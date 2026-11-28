@@ -723,12 +723,20 @@ class PlayerController(
             val range = (start * 1000).toLong() until (end * 1000).toLong()
             when (type) {
                 "intro", "recap" -> if (intro == null) intro = range
-                "outro", "credits" -> if (outroStartMs == null) outroStartMs = range.first
+                // Un « générique » en début d'épisode (TheIntroDB marque ainsi
+                // les génériques d'ouverture) n'annonce pas la fin.
+                "outro", "credits" -> if (outroStartMs == null && isClosingStart(range.first)) outroStartMs = range.first
             }
             SegmentKind.of(type)?.let { found += Segment(it, range) }
         }
         segments = found.sortedBy { it.range.first }
     }
+
+    /** Un générique qui commence dans la seconde moitié : celui de fin, pas d'ouverture. */
+    private fun isClosingStart(startMs: Long): Boolean = durationMs > 0 && startMs >= durationMs / 2
+
+    /** Générique de fin (pas celui d'ouverture) : c'est lui qui mène à la suite. */
+    fun isClosing(s: Segment): Boolean = s.kind.isEnd && isClosingStart(s.range.first)
 
     /** Passage en cours à proposer de sauter (intro, récap, générique, aperçu), ou `null`. */
     val activeSegment: Segment?
@@ -741,7 +749,7 @@ class PlayerController(
     val nearEnd: Boolean
         get() {
             if (next == null || durationMs <= 0 || durationMs - positionMs <= 1_000) return false
-            val outro = outroStartMs ?: segments.firstOrNull { it.kind.isEnd }?.range?.first
+            val outro = outroStartMs ?: segments.firstOrNull { isClosing(it) }?.range?.first
             return if (outro != null) positionMs >= outro else durationMs - positionMs <= 25_000
         }
 

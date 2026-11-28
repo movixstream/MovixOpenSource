@@ -121,7 +121,7 @@ fun PlayerScreen(target: PlayTarget, onExit: () -> Unit, onOpenSettings: () -> U
     // le passage en cours ; en fin d'épisode, carte « Épisode suivant » avec
     // compte à rebours qui lance la suite (Retour : on regarde le générique).
     // Enchaînement coupé dans les réglages : la carte reste, sans compte à rebours.
-    val segment = c.activeSegment?.takeUnless { it.kind.isEnd && c.next != null }
+    val segment = c.activeSegment?.takeUnless { c.isClosing(it) && c.next != null }
     var creditsKept by remember(c.target.request) { mutableStateOf(false) }
     val nextCard = c.nearEnd && !creditsKept && !c.stillWatching
     val autoplay = UiPrefs.flag(values, UiKeys.AUTOPLAY_NEXT)

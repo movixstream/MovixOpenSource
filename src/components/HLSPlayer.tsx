@@ -7711,7 +7711,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
    * après le hook y dépose le résultat, et `handleTimeUpdate` le lit sans
    * dépendre de l'ordre des déclarations.
    */
-  const outroTriggerRef = useRef<{ start: number | null; loading: boolean }>({ start: null, loading: false });
+  const outroTriggerRef = useRef<{ starts: number[]; loading: boolean }>({ starts: [], loading: false });
 
   /**
    * Faut-il proposer la suite maintenant ?
@@ -7725,7 +7725,14 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     if (!duration || duration === 0) return false;
 
     if (nextPrefs.trigger === 'segment') {
-      const { start, loading } = outroTriggerRef.current;
+      const { starts, loading } = outroTriggerRef.current;
+      // Seul un générique de la seconde moitié annonce la fin : TheIntroDB
+      // marque aussi `credits` le générique d'ouverture (0 → 1 min), qui
+      // proposerait sinon la suite dès les premières secondes.
+      let start: number | null = null;
+      for (const s of starts) {
+        if (s >= duration / 2 && (start === null || s < start)) start = s;
+      }
       if (start !== null) return currentTime >= start;
       // Tant que les bases répondent, on ne déclenche pas le repli : sinon le
       // seuil passerait devant un générique qui arrive une seconde plus tard.
@@ -7890,21 +7897,20 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   /**
    * Alimente le déclencheur « au générique » de la proposition « À suivre ».
    *
-   * On prend la borne de départ la plus tôt entre `outro` et `credits` : les
-   * deux désignent la même chose selon les bases, et la plus précoce est celle
-   * où l'épisode est réellement fini.
+   * On garde les départs de `outro` et `credits` : les deux désignent la même
+   * chose selon les bases. `shouldShowNextContent` prend le plus tôt de ceux
+   * qui tombent dans la seconde moitié (un `credits` d'ouverture est ignoré).
    *
    * Note : `mediaSegments` est déjà filtré par les réglages de saut. Couper le
    * type « générique » là-bas prive donc aussi ce déclencheur — le panneau de
    * réglages le signale plutôt que de laisser la bascule sans effet visible.
    */
   useEffect(() => {
-    let earliest: number | null = null;
+    const starts: number[] = [];
     for (const segment of mediaSegments) {
-      if (segment.type !== 'outro' && segment.type !== 'credits') continue;
-      if (earliest === null || segment.start < earliest) earliest = segment.start;
+      if (segment.type === 'outro' || segment.type === 'credits') starts.push(segment.start);
     }
-    outroTriggerRef.current = { start: earliest, loading: segmentsLoading };
+    outroTriggerRef.current = { starts, loading: segmentsLoading };
   }, [mediaSegments, segmentsLoading]);
 
   // Les réglages de saut sont écrits directement dans localStorage : l'écriture
