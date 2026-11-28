@@ -720,6 +720,10 @@ class PlayerController(
             val start = num(seg, "start") ?: continue
             val end = num(seg, "end") ?: continue
             if (end <= start) continue
+            // Relevé fait sur une autre version : une intro d'une heure, ou un
+            // passage qui couvre la moitié du flux, n'est pas à proposer.
+            if ((type == "intro" || type == "recap") && end - start > 600) continue
+            if (durationMs > 0 && (end - start) * 1000 > durationMs / 2) continue
             val range = (start * 1000).toLong() until (end * 1000).toLong()
             when (type) {
                 "intro", "recap" -> if (intro == null) intro = range

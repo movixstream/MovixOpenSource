@@ -121,7 +121,10 @@ fun PlayerScreen(target: PlayTarget, onExit: () -> Unit, onOpenSettings: () -> U
     // le passage en cours ; en fin d'épisode, carte « Épisode suivant » avec
     // compte à rebours qui lance la suite (Retour : on regarde le générique).
     // Enchaînement coupé dans les réglages : la carte reste, sans compte à rebours.
-    val segment = c.activeSegment?.takeUnless { c.isClosing(it) && c.next != null }
+    // Retour ferme le bouton « Passer… » de ce passage, comme sur Netflix,
+    // au lieu de quitter l'épisode.
+    var dismissedSegment by remember(c.target.request) { mutableStateOf<Segment?>(null) }
+    val segment = c.activeSegment?.takeUnless { (c.isClosing(it) && c.next != null) || it == dismissedSegment }
     var creditsKept by remember(c.target.request) { mutableStateOf(false) }
     val nextCard = c.nearEnd && !creditsKept && !c.stillWatching
     val autoplay = UiPrefs.flag(values, UiKeys.AUTOPLAY_NEXT)
@@ -143,6 +146,7 @@ fun PlayerScreen(target: PlayTarget, onExit: () -> Unit, onOpenSettings: () -> U
             c.formatIssue != null -> c.dismissFormatIssue()
             nextCard -> creditsKept = true
             controls && c.phase == PlayerPhase.PLAYING -> controls = false
+            segment != null -> dismissedSegment = segment
             else -> onExit()
         }
     }
