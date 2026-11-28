@@ -1,12 +1,12 @@
 {
-  "versionCode": 12,
-  "versionName": "0.3.3",
+  "versionCode": 13,
+  "versionName": "0.3.4",
   "apkUrl": "https://raw.githubusercontent.com/movixstream/MovixOpenSource/main/app-tv/movix-tv.apk",
   "apkSize": 21070815,
-  "apkSha256": "60433c9efd32aa937f8099a4e4c9620b001502d3813e603d82675179929ea01d",
+  "apkSha256": "ad331cf9b3fe6269866df05f245d9b10321d9556e718fb990643ede416eb9291",
   "minSdk": 25,
   "notes": {
-    "fr": "Nouvelle source Vodix : nos propres vidéos, jusqu'en 4K, lues directement par la télé (copie 1080p sur les box qui ne lisent pas la 4K). La version MULTI s'affiche correctement.",
-    "en": "New Vodix source: our own videos, up to 4K, played directly by the TV (1080p copy on boxes that can't play 4K). The MULTI version now shows correctly."
+    "fr": "Le son n'est plus décalé sur certaines vidéos Vodix (Game of Thrones en VF). La touche Retour ferme le bouton « Passer l'intro » au lieu de quitter l'épisode.",
+    "en": "Audio is no longer out of sync on some Vodix videos (Game of Thrones in French). The Back button now closes the \"Skip intro\" button instead of leaving the episode."
   }
 }
