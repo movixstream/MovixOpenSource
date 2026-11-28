@@ -142,6 +142,13 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
             .setUri(url)
             .setMimeType(if (kind == StreamKind.HLS) MimeTypes.APPLICATION_M3U8 else null)
             .build()
+        if (kind == StreamKind.HLS) {
+            // Retard de départ des pistes fMP4, ignoré par Media3 : son
+            // français de Vodix 2 s en avance sinon ([EditListHlsExtractorFactory]).
+            return androidx.media3.exoplayer.hls.HlsMediaSource.Factory(dataSourceFactory(headers))
+                .setExtractorFactory(EditListHlsExtractorFactory())
+                .createMediaSource(item)
+        }
         return DefaultMediaSourceFactory(dataSourceFactory(headers)).createMediaSource(item)
     }
 }
