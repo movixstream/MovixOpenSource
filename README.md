@@ -79,7 +79,7 @@ Movix fait partie d'**ix**, une petite famille de projets dont les noms finissen
 | Movix | `[M]` en rouge, crochets perforés comme une pellicule | streaming de films, séries et anime |
 | [Loadix](https://loadix.fun) | `[L]` en bleu | index communautaire francophone de releases DDL et NZB |
 
-Les annonces des projets passent par l’espace Matrix [#groupe-ix:matrix.org](<https://matrix.to/#/%23groupe-ix:matrix.org>). Les logos, leurs versions rondes pour les avatars et le script qui les génère sont dans [`brand/`](brand/).
+Les annonces des projets passent par l’espace Matrix [#groupe-ix:matrix.org](<https://matrix.to/#/%23groupe-ix:matrix.org>). Les logos, leurs versions rondes pour les avatars et le script qui les génère sont dans [`brand/`](brand/). Les logos sont sous licence [CC BY-SA 4.0](brand/LICENSE.md).
 
 ## Ce que contient le repo
 
