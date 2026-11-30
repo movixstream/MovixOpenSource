@@ -134,8 +134,13 @@ class VodixSources(
 
         /** Domaine Movix autorisé dans les règles d'accès de Vodix. */
         private const val SITE_ORIGIN = "https://movix.luxe"
-        private val GATE_HEADERS = mapOf("Origin" to SITE_ORIGIN)
-        val PLAY_HEADERS = mapOf("Referer" to "$SITE_ORIGIN/")
+
+        // User-Agent de navigateur sur tous les appels : le pare-feu Cloudflare
+        // de vodix.top refuse (403) les clients nommés « okhttp », « curl »…
+        // sur `/e/` et `/media` depuis l'attaque du 2026-11-29.
+        private val UA = "User-Agent" to com.movix.tv.player.MediaHeaders.SIGNED_USER_AGENT
+        private val GATE_HEADERS = mapOf("Origin" to SITE_ORIGIN, UA)
+        val PLAY_HEADERS = mapOf("Referer" to "$SITE_ORIGIN/", UA)
         private val JSON_TYPE = "application/json".toMediaType()
 
         private operator fun JsonElement?.get(key: String): JsonElement? = (this as? JsonObject)?.get(key)
