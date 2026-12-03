@@ -1,0 +1,124 @@
+name: iOS Native (SwiftUI)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'app-ios/**'
+      - '.github/workflows/ios-native.yml'
+  pull_request:
+    paths:
+      - 'app-ios/**'
+      - '.github/workflows/ios-native.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build, test and package native iOS IPA
+    runs-on: macos-15
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Select latest Xcode
+        run: |
+          XCODE="$(ls -d /Applications/Xcode_26*.app /Applications/Xcode_16*.app 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [ -n "$XCODE" ]; then
+            sudo xcode-select -s "$XCODE/Contents/Developer"
+          fi
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Generate Xcode project
+        working-directory: app-ios
+        run: xcodegen generate
+
+      - name: Resolve version
+        id: artifact
+        working-directory: app-ios
+        run: |
+          VERSION="$(node -p "require('./version.json').version")"
+          BUILD_NUMBER="$(node -p "require('./version.json').buildNumber")"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
+
+      - name: Select an available iPhone simulator
+        id: simulator
+        run: |
+          UDID="$(xcrun simctl list devices available \
+            | grep -E '^[[:space:]]+iPhone' \
+            | grep -oE '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}' \
+            | head -n 1)"
+          if [ -z "$UDID" ]; then
+            echo "No available iPhone simulator on this runner" >&2
+            exit 1
+          fi
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+
+      - name: Run unit tests on simulator
+        working-directory: app-ios
+        run: |
+          xcodebuild test \
+            -project Movix.xcodeproj \
+            -scheme Movix \
+            -configuration Debug \
+            -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}" \
+            -derivedDataPath "$GITHUB_WORKSPACE/app-ios/build/dd-sim" \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO
+
+      - name: Build unsigned device binary
+        working-directory: app-ios
+        env:
+          MOVIX_TMDB_KEY: ${{ secrets.VITE_TMDB_API_KEY }}
+        run: |
+          xcodebuild build \
+            -project Movix.xcodeproj \
+            -scheme Movix \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$GITHUB_WORKSPACE/app-ios/build/dd" \
+            MARKETING_VERSION=${{ steps.artifact.outputs.version }} \
+            CURRENT_PROJECT_VERSION=${{ steps.artifact.outputs.build_number }} \
+            MOVIX_TMDB_KEY="${MOVIX_TMDB_KEY:-}" \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY= \
+            CODE_SIGN_ENTITLEMENTS=
+
+      - name: Package unsigned IPA
+        working-directory: app-ios
+        env:
+          IOS_APP_PATH: build/dd/Build/Products/Release-iphoneos/Movix.app
+          IOS_OUTPUT_DIR: build/unsigned-ipa
+        run: bash scripts/package-unsigned-ipa.sh
+
+      - name: Validate unsigned IPA
+        working-directory: app-ios
+        run: |
+          unzip -t build/unsigned-ipa/Movix-unsigned.ipa
+          (cd build/unsigned-ipa && shasum -a 256 -c Movix-unsigned.ipa.sha256)
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Movix-iOS-Native-unsigned-${{ steps.artifact.outputs.version }}-${{ github.run_number }}
+          path: |
+            app-ios/build/unsigned-ipa/Movix-unsigned.ipa
+            app-ios/build/unsigned-ipa/Movix-unsigned.ipa.sha256
+          if-no-files-found: error

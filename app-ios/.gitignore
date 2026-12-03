@@ -1,0 +1,6 @@
+Movix.xcodeproj/
+build/
+DerivedData/
+*.ipa
+*.sha256
+.DS_Store
