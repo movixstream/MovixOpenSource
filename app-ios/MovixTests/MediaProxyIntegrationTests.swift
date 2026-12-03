@@ -776,8 +776,10 @@ final class MediaProxyIntegrationTests: XCTestCase {
       isComplete: false
     )
 
+    // Le premier bloc est lu avant l'en-tête pour détecter un MPEG-TS
+    // enveloppé dans un PNG ; ensuite, aucune lecture sans envoi terminé.
     await connection.waitForSend()
-    XCTAssertEqual(body.readCount, 0)
+    XCTAssertEqual(body.readCount, 1)
     connection.completeNextSend()
     await connection.waitForSend(count: 2)
     XCTAssertEqual(body.readCount, 1)

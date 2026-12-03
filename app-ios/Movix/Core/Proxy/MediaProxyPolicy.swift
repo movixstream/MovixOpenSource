@@ -471,12 +471,14 @@ enum MediaProxyPolicy {
   }
 
   private static func numericAddresses(for host: String) -> [MediaProxyIPAddress]? {
-    if let strictAddress = MediaProxyIPAddress(host) { return [strictAddress] }
-    // Toutes les lectures possibles sont gardées : la forme héritée d'inet_aton
-    // (octal, hexadécimal, 1 à 4 parties) est décodée ici, car getaddrinfo ne
-    // la reconnaît pas de la même façon selon la version d'iOS.
+    // Toutes les lectures possibles sont gardées : l'inet_pton de Darwin lit
+    // « 0177.0.0.1 » comme 177.0.0.1 (décimal) alors que la forme héritée
+    // d'inet_aton (octal, hexadécimal, 1 à 4 parties) y voit 127.0.0.1.
     var addresses: [MediaProxyIPAddress] = []
-    if let legacy = legacyIPv4Address(host) { addresses.append(legacy) }
+    if let strictAddress = MediaProxyIPAddress(host) { addresses.append(strictAddress) }
+    if let legacy = legacyIPv4Address(host), !addresses.contains(legacy) {
+      addresses.append(legacy)
+    }
     if let resolved = addressesFromGetAddrInfo(host: host, service: nil, flags: AI_NUMERICHOST) {
       addresses.append(contentsOf: resolved.filter { !addresses.contains($0) })
     }
