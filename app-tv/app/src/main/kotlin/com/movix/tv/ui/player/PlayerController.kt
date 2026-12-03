@@ -648,7 +648,7 @@ class PlayerController(
         // Déjà en cours (premier lancement et extraction de fond) : on attend la même.
         inFlight[embed]?.let { return it.await() }
         val job = scope.async {
-            val result = runCatching { container.extractor.extract(embed) }.getOrElse { Extraction(embed, null, error = it.toString()) }
+            val result = runCatching { container.extractor.extract(embed, EXTRACT_TIMEOUT_MS) }.getOrElse { Extraction(embed, null, error = it.toString()) }
             Log.i("MovixExtract", "${source.host ?: "?"} ${if (result.ok) "ok" else "échec (${result.error})"} en ${result.elapsedMs} ms")
             extracted[embed] = result
             inFlight.remove(embed)
@@ -1308,6 +1308,11 @@ class PlayerController(
         const val QUALITY_PROBES = 3
         const val QUALITY_PROBE_MS = 12_000L
         const val EXTRACT_WAIT_MS = 30_000L
+        /**
+         * Un lien qui ne s'extrait pas en 2 s est abandonné : un hébergeur en
+         * panne (Uqload le 2026-12-03) faisait attendre jusqu'à 25 s.
+         */
+        const val EXTRACT_TIMEOUT_MS = 2_000L
         /** Lecteurs encore à extraire montrés dans le panneau Source. */
         const val MAX_DEVICE_ROWS = 30
         val GENERIC_TRACK = Regex("""(?i)(track|piste|audio|sound|son|subtitle|sous-titres?)\s*#?\d*|\d+""")
