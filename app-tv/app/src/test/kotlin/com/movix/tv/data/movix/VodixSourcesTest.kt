@@ -90,6 +90,8 @@ class VodixSourcesTest {
         // VF : seulement les « forcés ».
         val vf = VodixSources.parseSubtitles(manifest, lists, language = "MULTI")
         assertEquals("Français forcés", vf.single { it.isDefault }.label)
+        // Le drapeau « forcés » suit la piste : le lecteur l'écarte quand le son est étranger.
+        assertEquals(listOf(false, true, false), vf.map { it.forced })
     }
 
     @Test

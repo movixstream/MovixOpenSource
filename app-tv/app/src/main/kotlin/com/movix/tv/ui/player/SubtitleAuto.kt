@@ -20,15 +20,23 @@ object SubtitleAuto {
      * voulue pour l'instant. Ordre de recherche : sous-titres de la source
      * (la piste « par défaut » d'abord), pistes du flux, puis en ligne
      * ([searched] arrive trié, les plus téléchargés d'abord).
+     *
+     * [audioLang] : langue du son lu (« fr », « ja »…), `null` si inconnue.
+     * Son étranger (japonais, anglais…) : jamais de sous-titres « forcés »,
+     * qui ne traduisent que quelques passages ; sans préférence, les
+     * français complets de la source s'ouvrent d'office.
      */
-    fun pick(pref: String?, source: PlaybackSource, embedded: List<TrackOption>, searched: List<SubtitleTrack>): SubtitleChoice? {
+    fun pick(pref: String?, source: PlaybackSource, embedded: List<TrackOption>, searched: List<SubtitleTrack>, audioLang: String? = null): SubtitleChoice? {
+        val foreign = audioLang != null && audioLang != "fr"
+        val subtitles = if (foreign) source.subtitles.filterNot { it.forced } else source.subtitles
         if (pref == null) {
+            if (foreign) subtitles.firstOrNull { langOf(it.lang) == "fr" }?.let { return SubtitleChoice.External(it) }
             // Règle d'avant les préférences : français d'office pour une VOSTFR, ou la piste par défaut.
-            val fr = source.subtitles.firstOrNull { it.lang.startsWith("fr") } ?: source.subtitles.firstOrNull { it.isDefault }
+            val fr = subtitles.firstOrNull { it.lang.startsWith("fr") } ?: subtitles.firstOrNull { it.isDefault }
             return if (fr != null && (source.language == Lang.VOSTFR || fr.isDefault)) SubtitleChoice.External(fr) else SubtitleChoice.Off
         }
         if (pref == OFF) return SubtitleChoice.Off
-        val own = source.subtitles.filter { langOf(it.lang) == pref }
+        val own = subtitles.filter { langOf(it.lang) == pref }
         (own.firstOrNull { it.isDefault } ?: own.firstOrNull())?.let { return SubtitleChoice.External(it) }
         embedded.firstOrNull { langOf(it.language) == pref }?.let { return SubtitleChoice.Embedded(it) }
         searched.firstOrNull { langOf(it.lang) == pref }?.let { return SubtitleChoice.External(it) }

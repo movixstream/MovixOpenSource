@@ -29,6 +29,27 @@ class SubtitleAutoTest {
     }
 
     @Test
+    fun foreignAudioOpensFullFrenchNeverForced() {
+        // Vodix MULTi : français complets, puis forcés (la piste « par défaut » d'une VF).
+        val full = sub("fr")
+        val forced = SubtitleTrack("https://subs.test/fr/forced", "Français forcés", "fr", "vtt", isDefault = true, forced = true)
+        val multi = src(Lang.VF, full, forced)
+        // Son japonais ou anglais, sans préférence : les complets.
+        assertEquals(SubtitleChoice.External(full), SubtitleAuto.pick(null, multi, emptyList(), emptyList(), audioLang = "ja"))
+        assertEquals(SubtitleChoice.External(full), SubtitleAuto.pick(null, multi, emptyList(), emptyList(), audioLang = "en"))
+        // Préférence « fr » : les complets aussi, pas la piste par défaut forcée.
+        assertEquals(SubtitleChoice.External(full), SubtitleAuto.pick("fr", multi, emptyList(), emptyList(), audioLang = "ja"))
+        // Son français ou inconnu : rien ne change.
+        assertEquals(SubtitleChoice.External(forced), SubtitleAuto.pick("fr", multi, emptyList(), emptyList(), audioLang = "fr"))
+        assertEquals(SubtitleChoice.Off, SubtitleAuto.pick(null, multi, emptyList(), emptyList(), audioLang = "fr"))
+        assertEquals(SubtitleChoice.Off, SubtitleAuto.pick(null, multi, emptyList(), emptyList(), audioLang = null))
+        // Son étranger et seulement des forcés : rien plutôt que des passages isolés.
+        val onlyForced = src(Lang.VF, forced)
+        assertEquals(SubtitleChoice.Off, SubtitleAuto.pick(null, onlyForced, emptyList(), emptyList(), audioLang = "ja"))
+        assertNull(SubtitleAuto.pick("fr", onlyForced, emptyList(), emptyList(), audioLang = "ja"))
+    }
+
+    @Test
     fun offPreferenceKeepsSubtitlesOffEvenOnVostfr() {
         assertEquals(SubtitleChoice.Off, SubtitleAuto.pick(SubtitleAuto.OFF, src(Lang.VOSTFR, sub("fr", default = true)), listOf(embedded("fr", 0)), emptyList()))
     }

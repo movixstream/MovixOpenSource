@@ -44,6 +44,8 @@ data class SubtitleTrack(
     val downloads: Int? = null,
     /** En-têtes exigés par l'hôte du fichier (`Referer` de Vodix). */
     val headers: Map<String, String> = emptyMap(),
+    /** Sous-titres « forcés » : seuls les passages en langue étrangère sont traduits. */
+    val forced: Boolean = false,
 )
 
 /**

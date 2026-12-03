@@ -1002,7 +1002,7 @@ class PlayerController(
         if (subsManual || subsAutoDone) return
         val source = current ?: return
         val pref = prefs().subtitlesFor(subtitleVersion().name)
-        when (val pick = SubtitleAuto.pick(pref, source, embeddedTextTracks, searchedSubtitles)) {
+        when (val pick = SubtitleAuto.pick(pref, source, embeddedTextTracks, searchedSubtitles, selectedAudio?.language)) {
             null -> Unit
             SubtitleChoice.Off -> if (subtitle != SubtitleChoice.Off) applySubtitle(SubtitleChoice.Off)
             else -> {

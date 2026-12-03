@@ -111,7 +111,8 @@ class VodixSources(
      * Sous-titres texte extraits du fichier (`subtitles.json`) et ajoutés dans
      * le Studio (`external-subtitles`), à côté du manifeste et lus avec son
      * jeton. Le français d'abord ; la piste par défaut : en VO/VOSTFR les
-     * français complets, sinon les français « forcés » s'il y en a.
+     * français complets, sinon les français « forcés » s'il y en a. Le
+     * lecteur passe outre quand le son lu est étranger (SubtitleAuto.pick).
      */
     private suspend fun subtitles(manifest: HttpUrl, language: String?): List<SubtitleTrack> = coroutineScope {
         val lists = listOf("subtitles.json", "external-subtitles").map { name ->
@@ -263,7 +264,7 @@ class VodixSources(
             val original = language?.trim()?.uppercase() in setOf("VO", "VOSTFR")
             val wanted = if (original) subs.firstOrNull { it.lang == "fr" && !it.forced } ?: subs.firstOrNull { it.lang == "fr" }
             else subs.firstOrNull { it.lang == "fr" && it.forced }
-            return subs.map { SubtitleTrack(it.url, it.label, it.lang, "vtt", isDefault = it === wanted, headers = PLAY_HEADERS) }
+            return subs.map { SubtitleTrack(it.url, it.label, it.lang, "vtt", isDefault = it === wanted, headers = PLAY_HEADERS, forced = it.forced) }
         }
     }
 }
