@@ -2,6 +2,17 @@ name: iOS Native (SwiftUI)
 
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: 'GitHub macOS runner'
+        required: false
+        default: 'macos-15-intel'
+        type: choice
+        options:
+          - macos-15-intel
+          - macos-26-intel
+          - macos-15
+          - macos-26
   push:
     branches:
       - main
@@ -20,7 +31,7 @@ concurrency:
 jobs:
   build:
     name: Build, test and package native iOS IPA
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 45
     permissions:
       contents: read
