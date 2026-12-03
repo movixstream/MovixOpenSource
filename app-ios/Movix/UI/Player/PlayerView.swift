@@ -6,6 +6,7 @@ struct PlayerView: View {
   @StateObject private var viewModel: PlayerViewModel
   @State private var showSourcesSheet = false
   @State private var showChrome = true
+  @State private var hideChromeTask: Task<Void, Never>?
 
   init(request: PlayRequest, container: AppContainer) {
     _viewModel = StateObject(wrappedValue: PlayerViewModel(request: request, container: container))
@@ -15,13 +16,12 @@ struct PlayerView: View {
     ZStack {
       Color.black.ignoresSafeArea()
 
-      AVPlayerViewControllerRepresentable(player: viewModel.engine.player)
-        .ignoresSafeArea()
-        .onTapGesture {
-          withAnimation(.easeInOut(duration: 0.2)) {
-            showChrome.toggle()
-          }
-        }
+      // Le tap est capté côté UIKit : AVPlayerViewController absorbe les
+      // gestes SwiftUI posés sur la vue.
+      AVPlayerViewControllerRepresentable(player: viewModel.engine.player) {
+        toggleChrome()
+      }
+      .ignoresSafeArea()
 
       statusOverlay
 
@@ -30,6 +30,7 @@ struct PlayerView: View {
           topBar
           Spacer()
         }
+        .transition(.opacity)
       }
     }
     .sheet(isPresented: $showSourcesSheet) {
@@ -38,8 +39,42 @@ struct PlayerView: View {
     .task {
       await viewModel.start()
     }
+    .onChange(of: viewModel.phase) { _ in
+      revealChrome()
+    }
+    .onChange(of: showSourcesSheet) { _ in
+      revealChrome()
+    }
     .onDisappear {
+      hideChromeTask?.cancel()
       viewModel.stop()
+    }
+  }
+
+  /// La barre du haut reste visible pendant le chargement, une erreur ou le
+  /// choix de source ; en lecture elle disparaît après quelques secondes,
+  /// comme les contrôles natifs, et un tap la fait revenir.
+  private func revealChrome() {
+    withAnimation(.easeInOut(duration: 0.2)) { showChrome = true }
+    scheduleChromeHide()
+  }
+
+  private func toggleChrome() {
+    if showChrome, viewModel.phase == .playing, !showSourcesSheet {
+      hideChromeTask?.cancel()
+      withAnimation(.easeInOut(duration: 0.2)) { showChrome = false }
+    } else {
+      revealChrome()
+    }
+  }
+
+  private func scheduleChromeHide() {
+    hideChromeTask?.cancel()
+    guard viewModel.phase == .playing, !showSourcesSheet else { return }
+    hideChromeTask = Task { @MainActor in
+      try? await Task.sleep(nanoseconds: 3_500_000_000)
+      guard !Task.isCancelled, viewModel.phase == .playing, !showSourcesSheet else { return }
+      withAnimation(.easeInOut(duration: 0.3)) { showChrome = false }
     }
   }
 
@@ -95,6 +130,7 @@ struct PlayerView: View {
         ForEach([Float(0.75), 1.0, 1.25, 1.5, 2.0], id: \.self) { rate in
           Button {
             viewModel.engine.setRate(rate)
+            scheduleChromeHide()
           } label: {
             if viewModel.engine.playbackRate == rate {
               Label("\(rate, specifier: "%.2g")×", systemImage: "checkmark")
@@ -228,9 +264,19 @@ struct PlayerView: View {
 
 private struct AVPlayerViewControllerRepresentable: UIViewControllerRepresentable {
   let player: AVPlayer
+  let onTap: () -> Void
+
+  func makeCoordinator() -> Coordinator { Coordinator(onTap: onTap) }
 
   func makeUIViewController(context: Context) -> AVPlayerViewController {
     let controller = AVPlayerViewController()
+    let tap = UITapGestureRecognizer(
+      target: context.coordinator,
+      action: #selector(Coordinator.handleTap)
+    )
+    tap.cancelsTouchesInView = false
+    tap.delegate = context.coordinator
+    controller.view.addGestureRecognizer(tap)
     controller.player = player
     controller.allowsPictureInPicturePlayback = true
     controller.canStartPictureInPictureAutomaticallyFromInline = true
@@ -239,8 +285,25 @@ private struct AVPlayerViewControllerRepresentable: UIViewControllerRepresentabl
   }
 
   func updateUIViewController(_ controller: AVPlayerViewController, context: Context) {
+    context.coordinator.onTap = onTap
     if controller.player !== player {
       controller.player = player
+    }
+  }
+
+  final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+    var onTap: () -> Void
+
+    init(onTap: @escaping () -> Void) { self.onTap = onTap }
+
+    @objc func handleTap() { onTap() }
+
+    // Laisse les contrôles natifs (play, barre de progression) recevoir le tap.
+    func gestureRecognizer(
+      _ gestureRecognizer: UIGestureRecognizer,
+      shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+    ) -> Bool {
+      true
     }
   }
 }

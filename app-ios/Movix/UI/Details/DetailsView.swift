@@ -126,12 +126,16 @@ struct DetailsView: View {
 
   private var headerBanner: some View {
     ZStack(alignment: .bottomLeading) {
-      AsyncCachedImage(url: item.backdropURL(width: "w1280") ?? item.posterURL(width: "w500")) {
-        MovixColors.panel
-      }
-      .frame(height: 280)
-      .frame(maxWidth: .infinity)
-      .clipped()
+      // Même principe que HeroBannerView : l'image ne doit pas élargir la page.
+      Color.clear
+        .frame(height: 280)
+        .frame(maxWidth: .infinity)
+        .overlay(
+          AsyncCachedImage(url: item.backdropURL(width: "w1280") ?? item.posterURL(width: "w500")) {
+            MovixColors.panel
+          }
+        )
+        .clipped()
 
       LinearGradient(
         colors: [.clear, MovixColors.ink.opacity(0.85), MovixColors.ink],
@@ -143,6 +147,8 @@ struct DetailsView: View {
         Text(details?.displayTitle.isEmpty == false ? details!.displayTitle : item.title)
           .font(MovixFonts.display(26))
           .foregroundColor(MovixColors.text)
+          .lineLimit(3)
+          .fixedSize(horizontal: false, vertical: true)
 
         HStack(spacing: 10) {
           if let year = details?.year ?? item.year {
@@ -166,9 +172,12 @@ struct DetailsView: View {
         .font(MovixFonts.body(13, weight: .medium))
         .foregroundColor(MovixColors.muted)
       }
+      .frame(maxWidth: .infinity, alignment: .leading)
       .padding(.horizontal, 16)
       .padding(.bottom, 12)
     }
+    .frame(maxWidth: .infinity)
+    .clipped()
   }
 
   private var actionButtons: some View {

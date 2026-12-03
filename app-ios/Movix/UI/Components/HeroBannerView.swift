@@ -26,11 +26,16 @@ struct HeroBannerView: View {
 
   private func heroSlide(_ item: MediaItem) -> some View {
     ZStack(alignment: .bottomLeading) {
-      AsyncCachedImage(url: item.backdropURL(width: "w1280") ?? item.posterURL(width: "w500")) {
-        MovixColors.panel
-      }
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .clipped()
+      // L'image en .fill déborde de sa largeur proposée : posée en overlay
+      // d'un Color.clear, elle ne dicte plus la largeur du slide et le texte
+      // reste dans l'écran.
+      Color.clear
+        .overlay(
+          AsyncCachedImage(url: item.backdropURL(width: "w1280") ?? item.posterURL(width: "w500")) {
+            MovixColors.panel
+          }
+        )
+        .clipped()
 
       LinearGradient(
         colors: [
@@ -119,9 +124,12 @@ struct HeroBannerView: View {
         }
         .padding(.top, 4)
       }
+      .frame(maxWidth: .infinity, alignment: .leading)
       .padding(.horizontal, 16)
       .padding(.bottom, 34)
     }
+    .frame(maxWidth: .infinity)
+    .clipped()
     .contentShape(Rectangle())
     .onTapGesture {
       onDetails(item)
