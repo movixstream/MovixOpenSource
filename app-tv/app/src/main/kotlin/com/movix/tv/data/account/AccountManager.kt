@@ -9,6 +9,7 @@ import com.movix.tv.data.age.AgeRules
 import com.movix.tv.data.local.LocalStore
 import com.movix.tv.data.local.TvKeys
 import com.movix.tv.data.movix.VipManager
+import com.movix.tv.data.movix.VipSubmitResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -352,13 +353,41 @@ class AccountManager(
     }
 
     /**
-     * Clé VIP rangée dans le profil choisi (`access_code`, comme à la liaison) :
-     * importée seulement si la télé n'est pas déjà VIP ; revérifiée par le serveur.
+     * Clé VIP du profil (`access_code`) lue au changement de profil et à chaque
+     * tirage ([VipProfileRule]) : la télé sans VIP la prend (revérifiée par le
+     * serveur) ; un profil sans clé reçoit celle de la télé.
      */
-    internal suspend fun importProfileVip(raw: String?) {
-        val key = raw?.trim()?.removeSurrounding("\"")?.trim()?.takeIf { it.isNotEmpty() } ?: return
-        if (vip.state.value.vip) return
-        runCatching { vip.submit(key) }
+    internal suspend fun syncProfileVip(raw: String?) {
+        val key = VipProfileRule.profileKey(raw)
+        when (VipProfileRule.action(vip.state.value, key)) {
+            VipProfileRule.Action.IMPORT -> runCatching { vip.submit(key!!) }
+            VipProfileRule.Action.SHARE -> shareVip()
+            VipProfileRule.Action.NONE -> Unit
+        }
+    }
+
+    /** Clé tapée dans les réglages : vérifiée, puis rangée dans le profil pour tout le compte. */
+    suspend fun submitVip(raw: String): VipSubmitResult {
+        val result = vip.submit(raw)
+        if (result == VipSubmitResult.OK) shareVip()
+        return result
+    }
+
+    /**
+     * Range la clé VIP de la télé dans le profil qui regarde ; le serveur la
+     * recopie dans les autres profils du compte. Échec réseau : réessayé au
+     * prochain tirage si le profil n'a toujours pas de clé.
+     */
+    private suspend fun shareVip() {
+        val account = current ?: return
+        val ops = VipProfileRule.shareOps(vip.state.value).takeIf { it.isNotEmpty() } ?: return
+        try {
+            api.sync(account.token, account.userType, account.userId, account.profileId, ops)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w("MovixAccount", "clé VIP non envoyée au compte : ${e.message}")
+        }
     }
 
     /**

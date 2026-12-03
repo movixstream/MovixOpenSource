@@ -270,7 +270,7 @@ private fun VipPane() {
         if (vipBusy) return
         vipBusy = true
         scope.launch {
-            vipMessage = when (container.vip.submit(vipInput)) {
+            vipMessage = when (container.accounts.submitVip(vipInput)) {
                 VipSubmitResult.OK -> null
                 VipSubmitResult.INVALID -> R.string.settings_vip_bad
                 VipSubmitResult.NETWORK -> R.string.settings_vip_network

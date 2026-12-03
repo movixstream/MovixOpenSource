@@ -15,6 +15,11 @@ data class VipState(
     val key: String? = null,
     val vip: Boolean = false,
     val expiresAt: String? = null,
+    /**
+     * Clé confirmée par le serveur depuis le lancement. Une clé seulement
+     * relue du stockage peut être périmée : on ne la recopie pas dans le compte.
+     */
+    val checked: Boolean = false,
 )
 
 /** Résultat d'une saisie de clé dans les réglages. */
@@ -65,7 +70,7 @@ class VipManager(
         val key = _state.value.key ?: return
         val check = runCatching { api.checkVip(key) }.getOrNull() ?: return
         if (check.vip) {
-            _state.value = VipState(key, true, check.expiresAtText)
+            _state.value = VipState(key, true, check.expiresAtText, checked = true)
         } else if (_state.value.key == key) {
             write(null)
             _state.value = VipState()
@@ -78,7 +83,7 @@ class VipManager(
         val check = runCatching { api.checkVip(key) }.getOrNull() ?: return VipSubmitResult.NETWORK
         if (!check.vip) return VipSubmitResult.INVALID
         write(key)
-        _state.value = VipState(key, true, check.expiresAtText)
+        _state.value = VipState(key, true, check.expiresAtText, checked = true)
         return VipSubmitResult.OK
     }
 

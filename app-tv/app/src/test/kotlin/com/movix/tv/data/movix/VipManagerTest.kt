@@ -89,5 +89,19 @@ class VipManagerTest {
         vip.refresh()
         assertEquals("VIP-old", stored)
         assertTrue(vip.state.value.vip)
+        // Pas confirmée : la télé ne la recopie pas dans le compte.
+        assertFalse(vip.state.value.checked)
+    }
+
+    @Test
+    fun keyIsConfirmedOnlyAfterTheServerSaysVip() = runTest {
+        stored = "VIP-old"
+        server.enqueue(MockResponse.Builder().body("""{"vip":true,"expiresAt":null}""").build())
+        val vip = manager(backgroundScope)
+        vip.restore()
+        assertFalse(vip.state.value.checked)
+        vip.refresh()
+        assertTrue(vip.state.value.checked)
+        assertNull(vip.state.value.expiresAt)
     }
 }
