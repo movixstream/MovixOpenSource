@@ -1,12 +1,12 @@
 {
-  "versionCode": 14,
-  "versionName": "0.3.5",
+  "versionCode": 15,
+  "versionName": "0.3.6",
   "apkUrl": "https://raw.githubusercontent.com/movixstream/MovixOpenSource/main/app-tv/movix-tv.apk",
   "apkSize": 21070815,
-  "apkSha256": "a67603f593739e83b759c1c925dfc6a9315fdb9e865acb80b2dd0edb9ce3ec9e",
+  "apkSha256": "022a213ec60f56117778b827740b7d1d47b476b314cc1e6550e18bb8bbb6cbe6",
   "minSdk": 25,
   "notes": {
-    "fr": "La source Vodix est de retour : elle avait disparu à cause d'un blocage de son pare-feu.",
-    "en": "The Vodix source is back: it had disappeared because its firewall was blocking the app."
+    "fr": "Ta clé VIP vaut maintenant pour tous les profils du compte, qu'elle soit entrée sur la télé ou sur le site. Sous-titres français complets quand le son est dans une autre langue.",
+    "en": "Your VIP key now works for every profile on the account, whether you enter it on the TV or on the website. Full French subtitles when the audio is in another language."
   }
 }
