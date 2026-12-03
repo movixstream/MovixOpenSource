@@ -1309,10 +1309,10 @@ class PlayerController(
         const val QUALITY_PROBE_MS = 12_000L
         const val EXTRACT_WAIT_MS = 30_000L
         /**
-         * Un lien qui ne s'extrait pas en 2 s est abandonné : un hébergeur en
+         * Un lien qui ne s'extrait pas en 3 s est abandonné : un hébergeur en
          * panne (Uqload le 2026-12-03) faisait attendre jusqu'à 25 s.
          */
-        const val EXTRACT_TIMEOUT_MS = 2_000L
+        const val EXTRACT_TIMEOUT_MS = 3_000L
         /** Lecteurs encore à extraire montrés dans le panneau Source. */
         const val MAX_DEVICE_ROWS = 30
         val GENERIC_TRACK = Regex("""(?i)(track|piste|audio|sound|son|subtitle|sous-titres?)\s*#?\d*|\d+""")

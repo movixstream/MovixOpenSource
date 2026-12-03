@@ -2193,9 +2193,9 @@ function detectSupportedEmbeds(sources) {
 /**
  * Extract a single embed URL - main dispatcher
  */
-// Un lien qui ne s'extrait pas en 2 s est abandonné : un hébergeur en panne
+// Un lien qui ne s'extrait pas en 3 s est abandonné : un hébergeur en panne
 // (Uqload le 2026-12-03) faisait attendre le lecteur jusqu'à 25 s.
-const EXTRACT_TIMEOUT_MS = 2000;
+const EXTRACT_TIMEOUT_MS = 3000;
 
 async function extractSingle(type, url) {
     const fn = EXTRACT_FN[type];

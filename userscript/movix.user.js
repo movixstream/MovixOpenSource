@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Movix Proxy Extension (Tampermonkey)
 // @namespace    https://movix.cash
-// @version      1.7.10
+// @version      1.7.11
 // @description  Extension proxy pour Live TV Movix - Contourne CORS, injecte les headers et extrait les sources Nexus - version userscript Tampermonkey
 // @author       Movix
 // @updateURL    https://github.com/movixstream/MovixOpenSource/raw/refs/heads/main/userscript/movix.user.js
@@ -661,7 +661,7 @@
 
   const USERSCRIPT_MANIFEST = {
     name: "Movix Proxy Extension",
-    version: "1.7.10",
+    version: "1.7.11",
     description:
       "Extension proxy pour Live TV Movix - Contourne CORS, injecte les headers et extrait les sources Nexus",
   };
@@ -5361,10 +5361,25 @@
   /**
    * Extract a single embed URL - main dispatcher
    */
+  // Un lien qui ne s'extrait pas en 3 s est abandonné : un hébergeur en panne
+  // (Uqload le 2026-12-03) faisait attendre le lecteur jusqu'à 25 s.
+  const EXTRACT_TIMEOUT_MS = 3000;
+
   async function extractSingle(type, url) {
     const fn = EXTRACT_FN[type];
     if (!fn) return { success: false, error: `Unknown embed type: ${type}` };
-    return await fn(url);
+    let timer;
+    const timeout = new Promise((resolve) => {
+      timer = setTimeout(
+        () => resolve({ success: false, error: `${type}: extraction timeout (${EXTRACT_TIMEOUT_MS} ms)` }),
+        EXTRACT_TIMEOUT_MS,
+      );
+    });
+    try {
+      return await Promise.race([fn(url), timeout]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /**

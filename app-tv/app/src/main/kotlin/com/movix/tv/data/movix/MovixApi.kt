@@ -71,7 +71,7 @@ class MovixApi(
             if (!resolve || vipKey == null) return@withContext fetchSource(path, query, vipKey, resolve = false, timeoutMs = 0)
             // L'extraction du serveur attend jusqu'à 25 s un hébergeur en panne
             // (Uqload le 2026-12-03) : tout le choix des sources l'attendait.
-            // Passé [resolveWaitMs] (2 s), la liste simple est redemandée et
+            // Passé [resolveWaitMs] (3 s), la liste simple est redemandée et
             // l'appareil extrait lui-même, comme sans VIP.
             try {
                 fetchSource(path, query, vipKey, resolve = true, timeoutMs = resolveWaitMs)
@@ -116,4 +116,4 @@ class MovixApi(
 }
 
 /** Attente maximale de l'extraction du serveur (`?resolve=1`) avant de redemander la liste simple. */
-private const val RESOLVE_WAIT_MS = 2_000L
+private const val RESOLVE_WAIT_MS = 3_000L
