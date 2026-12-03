@@ -229,6 +229,10 @@ struct AnimeSeason: Decodable, Sendable {
     path = (try? c.decode(String.self, forKey: .path)) ?? ""
     episodes = (try? c.decode([AnimeEpisode].self, forKey: .episodes)) ?? []
   }
+
+  private enum CodingKeys: String, CodingKey {
+    case name, path, episodes
+  }
 }
 
 struct AnimeWork: Decodable, Sendable {
@@ -241,6 +245,10 @@ struct AnimeWork: Decodable, Sendable {
     name = (try? c.decode(String.self, forKey: .name)) ?? ""
     slug = try? c.decodeIfPresent(String.self, forKey: .slug)
     seasons = (try? c.decode([AnimeSeason].self, forKey: .seasons)) ?? []
+  }
+
+  private enum CodingKeys: String, CodingKey {
+    case name, slug, seasons
   }
 }
 
