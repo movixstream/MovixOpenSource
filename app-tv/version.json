@@ -1,12 +1,12 @@
 {
-  "versionCode": 15,
-  "versionName": "0.3.6",
+  "versionCode": 16,
+  "versionName": "0.3.7",
   "apkUrl": "https://raw.githubusercontent.com/movixstream/MovixOpenSource/main/app-tv/movix-tv.apk",
-  "apkSize": 21070815,
-  "apkSha256": "022a213ec60f56117778b827740b7d1d47b476b314cc1e6550e18bb8bbb6cbe6",
+  "apkSize": 20941651,
+  "apkSha256": "bd49846af53af6800d2cc532f06790950e8c66b3ab7ef93afc5eaa912e3fb5a6",
   "minSdk": 25,
   "notes": {
-    "fr": "Ta clé VIP vaut maintenant pour tous les profils du compte, qu'elle soit entrée sur la télé ou sur le site. Sous-titres français complets quand le son est dans une autre langue.",
-    "en": "Your VIP key now works for every profile on the account, whether you enter it on the TV or on the website. Full French subtitles when the audio is in another language."
+    "fr": "Plus fiable chez les FAI qui bloquent des sites : l'appli passe par le DNS de Cloudflare. Les vidéos se lancent plus vite : un lecteur en panne n'est plus attendu plus de 3 secondes.",
+    "en": "More reliable on ISPs that block sites: the app now uses Cloudflare DNS. Videos start faster: a broken player is no longer waited on for more than 3 seconds."
   }
 }
