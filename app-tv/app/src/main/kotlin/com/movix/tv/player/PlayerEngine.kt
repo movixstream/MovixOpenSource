@@ -1,15 +1,12 @@
 package com.movix.tv.player
 
 import android.content.Context
-import android.util.Log
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.ResolvingDataSource
-import androidx.media3.datasource.cronet.CronetDataSource
-import androidx.media3.datasource.cronet.CronetUtil
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -19,58 +16,23 @@ import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import com.movix.tv.data.movix.StreamKind
 import okhttp3.OkHttpClient
-import org.chromium.net.CronetEngine
-import java.util.concurrent.Executors
 
 /**
  * Fabrique du lecteur, partagée par toute l'appli.
  *
  * Chaîne réseau d'une requête du lecteur (manifeste, segments, clés) :
- * Cronet (empreinte TLS de Chrome ; OkHttp si les services Google manquent,
- * cas des Fire TV), libcurl-impersonate pour Fsvid/Vidzy
- * ([CurlImpersonateDataSource]) → en-têtes par hôte ([MediaHeaders]) →
+ * OkHttp (DNS chiffré de Cloudflare, voir `CloudflareDns`),
+ * libcurl-impersonate pour Fsvid/Vidzy ([CurlImpersonateDataSource], même
+ * DNS) → en-têtes par hôte ([MediaHeaders]) →
  * déballage des segments PNG+MPEG-TS ([PngTsDataSource]).
  */
 class PlayerEngine(private val context: Context, private val http: OkHttpClient, private val lowRam: Boolean) {
-    private val cronetExecutor by lazy { Executors.newFixedThreadPool(4) }
-
-    /**
-     * Moteur Cronet, construit une fois (chargement du fournisseur des services
-     * Google : 50 à 200 ms). Appelé hors du fil principal, pendant la
-     * recherche des sources.
-     */
-    val cronet: CronetEngine? by lazy {
-        if (cronetDisabledForTest()) return@lazy null.also { Log.i("MovixPlayer", "Cronet coupé (debug.movix.nocronet), repli OkHttp") }
-        runCatching { CronetUtil.buildCronetEngine(context, MediaHeaders.SIGNED_USER_AGENT, false) }
-            .getOrNull()
-            .also { Log.i("MovixPlayer", if (it != null) "Cronet ${it.versionString}" else "Cronet absent, repli OkHttp") }
-    }
-
-    /**
-     * Essai d'un appareil sans Cronet (Fire TV sans services Google) sur un
-     * émulateur qui en a : `adb shell setprop debug.movix.nocronet 1`.
-     * Ignoré en release.
-     */
-    private fun cronetDisabledForTest(): Boolean = com.movix.tv.BuildConfig.BUILD_TYPE != "release" && runCatching {
-        Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, "debug.movix.nocronet") == "1"
-    }.getOrDefault(false)
-
     private fun upstream(): DataSource.Factory {
         val okHttp = OkHttpDataSource.Factory(playbackHttp)
-        val cronetFactory = cronet?.let {
-            CronetDataSource.Factory(it, cronetExecutor)
-                .setConnectionTimeoutMs(8_000)
-                .setReadTimeoutMs(20_000)
-                .setHandleSetCookieRequests(true)
-        }
         // Fsvid/Vidzy : profil Chrome complet ; OkHttp si la bibliothèque manque.
         val impersonated = if (CurlImpersonate.available) CurlImpersonateDataSource.Factory(context) else okHttp
-        // Hôtes dont l'adresse de lecture est liée à l'IP qui l'a demandée
-        // (Vodix) : OkHttp, comme pour l'échange. Cronet passerait par l'IPv6
-        // alors qu'OkHttp a obtenu le jeton en IPv4 (Ipv4FirstDns) → 403.
-        val main = cronetFactory?.let { HostRoutingDataSource.Factory(it, okHttp, IpBoundHosts::contains) } ?: okHttp
         return HostRoutingDataSource.Factory(
-            main,
+            okHttp,
             impersonated,
             HostRoutingDataSource::needsBrowserImpersonation,
         )

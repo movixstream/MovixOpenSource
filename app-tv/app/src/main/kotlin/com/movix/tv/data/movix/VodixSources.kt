@@ -58,7 +58,6 @@ class VodixSources(
         val body = runCatching { api.getSource(path, emptyMap(), vipKey = null, resolve = false) }.getOrNull() ?: return emptyList()
         if (body.pending) return emptyList()
         val (base, listed) = parseList(runCatching { json.parseToJsonElement(body.body) }.getOrNull()) ?: return emptyList()
-        com.movix.tv.player.IpBoundHosts.add(base.host)
         val kept = forDevice(listed.take(MAX_SOURCES), decodes2160p())
         return coroutineScope {
             kept.map { item ->

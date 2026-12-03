@@ -118,7 +118,6 @@ class VodixSourcesTest {
         assertTrue("aucune source Vodix", sources.isNotEmpty())
         val first = sources.first()
         assertEquals(Provider.VODIX, first.provider)
-        assertTrue(com.movix.tv.player.IpBoundHosts.contains("vodix.top"))
         val playlist = http.newCall(
             okhttp3.Request.Builder().url(first.streamUrl!!).apply { first.headers.forEach { (k, v) -> header(k, v) } }.build(),
         ).execute().use { it.body.string() }

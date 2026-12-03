@@ -373,8 +373,6 @@ class PlayerController(
                 val d = runCatching { container.catalog.info(target.request.type, target.request.tmdbId) }.getOrNull() ?: return@launch
                 target = target.copy(title = target.title.ifBlank { d.item.title }, backdropPath = target.backdropPath ?: d.item.backdropPath)
             }
-            // Cronet se charge pendant que les routes répondent.
-            launch(Dispatchers.IO) { container.playerEngine.cronet }
             var req = target.request
             if (!req.isTv && req.imdbId == null) {
                 val imdb = withTimeoutOrNull(4_000) {

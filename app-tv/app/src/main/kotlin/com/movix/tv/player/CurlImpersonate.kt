@@ -7,7 +7,6 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.net.Inet6Address
-import java.net.InetAddress
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.security.KeyStore
@@ -103,12 +102,12 @@ object CurlImpersonate {
         return transfer
     }
 
-    // Résolu ici puis imposé à curl : sur Android, son résolveur (c-ares) ne
-    // trouve pas les serveurs DNS du système.
+    // Résolu ici (Cloudflare, comme OkHttp) puis imposé à curl : sur Android,
+    // son résolveur (c-ares) ne trouve pas les serveurs DNS du système.
     private fun resolveEntry(host: String): String {
         val name = host.lowercase(Locale.US).trimEnd('.')
         val addresses = try {
-            InetAddress.getAllByName(name).toList()
+            com.movix.tv.data.net.CloudflareDns.lookup(name)
         } catch (error: Exception) {
             throw UnknownHostException("Media DNS failed").apply { initCause(error) }
         }

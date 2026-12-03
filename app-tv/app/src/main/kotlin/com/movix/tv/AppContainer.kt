@@ -17,7 +17,7 @@ import com.movix.tv.data.movix.StreamProbe
 import com.movix.tv.data.movix.VipManager
 import com.movix.tv.data.net.ApiHostInterceptor
 import com.movix.tv.data.net.ApiHostResolver
-import com.movix.tv.data.net.Ipv4FirstDns
+import com.movix.tv.data.net.CloudflareDns
 import com.movix.extract.BytecodeCache
 import com.movix.extract.ExtractorRuntime
 import com.movix.extract.OkHttpBridge
@@ -58,10 +58,11 @@ class AppContainer(context: Context) {
         // de 5. En HTTP/2 les requêtes partagent une seule connexion.
         .dispatcher(Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 24 })
         .cache(Cache(File(context.cacheDir, "http"), 20L * 1024 * 1024))
+        // DNS chiffré de Cloudflare (domaines bloqués par le DNS des FAI),
         // IPv4 d'abord : sur un réseau où l'IPv6 est annoncé mais ne passe pas
         // (box mal réglée, émulateur), chaque connexion attendait son délai
         // IPv6 avant de se rabattre — 20 s pour le premier écran.
-        .dns(Ipv4FirstDns)
+        .dns(CloudflareDns)
         .eventListenerFactory(com.movix.tv.data.net.SlowCallLogger.Factory)
         .connectTimeout(6, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)

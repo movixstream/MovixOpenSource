@@ -274,6 +274,8 @@ dependencies {
     implementation(libs.serialization.json)
     implementation(libs.coroutines.android)
     implementation(libs.okhttp)
+    // Résolutions par le DNS chiffré de Cloudflare (data/net/CloudflareDns.kt).
+    implementation(libs.okhttp.dnsoverhttps)
     // Extraction des lecteurs embed : userscript Movix dans QuickJS natif (pas de WebView).
     implementation(project(":extractor"))
     // QR de l'écran de connexion (38 Ko, sans dépendance).
@@ -291,11 +293,6 @@ dependencies {
     // Son Dolby / DTS décodé par l'appli quand la télé ne sait ni le décoder ni
     // l'envoyer à l'ampli (module ffmpeg/, environ 1,1 Mo par ABI).
     implementation(project(":ffmpeg"))
-    // Cronet : la vraie empreinte TLS de Chrome (les CDN Fsvid/Vidzy bloquent
-    // celle d'OkHttp). Chargé depuis les services Google quand ils existent ;
-    // sinon (Fire TV) repli sur OkHttp.
-    implementation(libs.media3.cronet)
-    implementation(libs.play.services.cronet)
 
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)
