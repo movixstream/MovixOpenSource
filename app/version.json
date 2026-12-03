@@ -1,13 +1,13 @@
 {
-  "version": "2.6.15",
-  "buildNumber": 52,
+  "version": "2.6.16",
+  "buildNumber": 53,
   "apkUrl": "https://raw.githubusercontent.com/movixstream/MovixOpenSource/main/app/movix-android.apk",
-  "apkSizeBytes": 79347507,
-  "apkSha256": "aeac17819eafa5573018c2fa97fe3c48e82f46242e967411f999fd253849de33",
+  "apkSizeBytes": 79347779,
+  "apkSha256": "12cd3518a3896f8804f2b396dee6aeabdc02ade6ec4539e61c5aa8d052dab870",
   "mandatory": false,
-  "releasedAt": "2026-11-24T15:52:55.000Z",
+  "releasedAt": "2026-12-03T19:36:48.000Z",
   "releaseNotes": {
-    "fr": "Les animes se lancent mieux : les lecteurs Voe d'Anime-Sama sont maintenant lus directement dans l'app.",
-    "en": "Anime episodes start more reliably: Anime-Sama's Voe players now play directly in the app."
+    "fr": "Les vidéos se lancent plus vite : un lecteur en panne n'est plus attendu plus de 3 secondes.",
+    "en": "Videos start faster: a broken player is no longer waited on for more than 3 seconds."
   }
 }
