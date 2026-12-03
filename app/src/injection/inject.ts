@@ -1,3 +1,4 @@
+import { buildAppChromeShim } from './app-chrome-shim';
 import { buildBridgeRuntime } from './bridge-runtime';
 import { buildCastShim } from './cast-shim';
 import {
@@ -15,6 +16,7 @@ export function buildInjectedJavaScript(
     mediaProxyXhrRoutingEnabled?: boolean;
     journalConsoleEnabled?: boolean;
     mediaProxyScheme?: string | null;
+    appChromeEnabled?: boolean;
   } = {},
 ): string {
   const castShim = buildCastShim();
@@ -22,6 +24,8 @@ export function buildInjectedJavaScript(
     options.pictureInPictureMode ?? 'disabled',
   );
   const playbackAwakeShim = buildPlaybackAwakeShim();
+  // Plein écran tenu par la page et barre d'état (app iOS).
+  const appChromeShim = options.appChromeEnabled ? buildAppChromeShim() : '';
   const bridge = buildBridgeRuntime({
     mediaProxyRoutingEnabled: options.mediaProxyRoutingEnabled,
     mediaProxyCapabilityEnabled: options.mediaProxyCapabilityEnabled,
@@ -37,6 +41,8 @@ ${castShim}
 ${pipShim}
 
 ${playbackAwakeShim}
+
+${appChromeShim}
 
 ${bridge}
 

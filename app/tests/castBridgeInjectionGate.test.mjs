@@ -102,6 +102,8 @@ function loadBridge(overrides = {}, nativeModules = {}, copyDiagnostics = async 
       };
     }
     if (id === './playbackAwake') return { setPlaybackAwakeOwner: () => {} };
+    if (id === './appChrome') return { setAppChromeState: () => {}, resetAppChromeState: () => {} };
+    if (id === '../injection/app-chrome-shim') return { MOVIX_APP_CHROME_V1: 'MOVIX_APP_CHROME_V1' };
     if (id === './pictureInPicture') {
       return {
         enterPictureInPicture: async () => {},

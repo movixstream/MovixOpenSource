@@ -119,17 +119,117 @@ type NativeFullscreenVideo = HTMLVideoElement & {
   webkitExitFullscreen?: () => void;
 };
 
+/**
+ * Pont posé par l'app iOS Movix (voir `app/src/injection/app-chrome-shim.ts`).
+ * Il demande à l'app de passer en plein écran (barre d'outils et marge du
+ * haut retirées) et de cacher ou montrer la barre d'état (heure, batterie).
+ */
+interface MovixAppChrome {
+  setImmersive: (immersive: boolean) => void;
+  setStatusBarHidden: (hidden: boolean) => void;
+}
+
+declare global {
+  interface Window {
+    MovixAppChrome?: MovixAppChrome;
+  }
+}
+
+/** Attribut posé sur l'élément qui occupe le plein écran « de l'app ». */
+const APP_FULLSCREEN_ATTRIBUTE = 'data-app-fullscreen';
+/** Attribut posé sur `<html>` tant que ce plein écran est en cours. */
+const APP_FULLSCREEN_ACTIVE_ATTRIBUTE = 'data-app-fullscreen-active';
+
+/** Élément qui occupe le plein écran de l'app, s'il y en a un. */
+let appFullscreenElement: HTMLElement | null = null;
+
+const getAppChrome = (): MovixAppChrome | null => {
+  if (typeof window === 'undefined') return null;
+  const chrome = window.MovixAppChrome;
+  return chrome && typeof chrome.setImmersive === 'function' ? chrome : null;
+};
+
+/**
+ * Dans l'app iOS, sur iPad, le plein écran WebKit d'un élément ajoute un
+ * bouton « X / image dans l'image » qu'on ne peut pas cacher, et garde
+ * l'heure et la batterie affichées en permanence. On le remplace par un plein
+ * écran tenu par la page : le lecteur couvre la WebView, et l'app retire tout
+ * ce qui l'entoure. Sur iPhone, le plein écran d'un élément n'existe pas : le
+ * plein écran natif de la vidéo reste utilisé, comme avant.
+ */
+const shouldUseAppFullscreen = (): boolean => {
+  if (!getAppChrome()) return false;
+  const doc = document as Document & { webkitFullscreenEnabled?: boolean };
+  return doc.fullscreenEnabled === true || doc.webkitFullscreenEnabled === true;
+};
+
+const notifyFullscreenChange = (): void => {
+  document.dispatchEvent(new Event('fullscreenchange'));
+};
+
+/** Quitte le plein écran de l'app. Renvoie `true` s'il était en cours. */
+const clearAppFullscreen = (): boolean => {
+  const element = appFullscreenElement;
+  if (!element) return false;
+  appFullscreenElement = null;
+  element.removeAttribute(APP_FULLSCREEN_ATTRIBUTE);
+  document.documentElement.removeAttribute(APP_FULLSCREEN_ACTIVE_ATTRIBUTE);
+  const chrome = getAppChrome();
+  chrome?.setStatusBarHidden(false);
+  chrome?.setImmersive(false);
+  notifyFullscreenChange();
+  return true;
+};
+
+const enterAppFullscreen = (element: HTMLElement): void => {
+  if (appFullscreenElement === element) return;
+  if (appFullscreenElement) appFullscreenElement.removeAttribute(APP_FULLSCREEN_ATTRIBUTE);
+  appFullscreenElement = element;
+  element.setAttribute(APP_FULLSCREEN_ATTRIBUTE, '');
+  document.documentElement.setAttribute(APP_FULLSCREEN_ACTIVE_ATTRIBUTE, '');
+  getAppChrome()?.setImmersive(true);
+  notifyFullscreenChange();
+};
+
+/**
+ * Cache l'heure et la batterie dans l'app iOS pendant le plein écran. Sans
+ * effet hors de l'app ou hors plein écran : l'app ignore la demande tant
+ * qu'elle n'est pas en plein écran.
+ */
+export const setAppStatusBarHidden = (hidden: boolean): void => {
+  getAppChrome()?.setStatusBarHidden(hidden);
+};
+
+/**
+ * Ferme le plein écran de l'app si son élément a quitté la page. À appeler
+ * après le démontage d'un lecteur : un vrai plein écran se ferme tout seul
+ * quand son élément disparaît.
+ */
+export const releaseDetachedAppFullscreen = (): void => {
+  if (appFullscreenElement && !appFullscreenElement.isConnected) clearAppFullscreen();
+};
+
 /** Élément actuellement en plein écran, toutes préfixations confondues. */
 export const getFullscreenElement = (): Element | null => {
   if (typeof document === 'undefined') return null;
   const doc = document as FullscreenDocument;
-  return (
+  const nativeElement =
     doc.fullscreenElement ||
     doc.webkitFullscreenElement ||
     doc.mozFullScreenElement ||
     doc.msFullscreenElement ||
-    null
-  );
+    null;
+  if (nativeElement) return nativeElement;
+
+  if (appFullscreenElement && !appFullscreenElement.isConnected) {
+    // L'élément a été retiré de la page (lecteur démonté) : un vrai plein
+    // écran se fermerait tout seul, celui de l'app doit faire pareil. La
+    // sortie est différée pour ne pas prévenir les écouteurs pendant qu'un
+    // composant lit cette valeur.
+    queueMicrotask(clearAppFullscreen);
+    return null;
+  }
+  return appFullscreenElement;
 };
 
 /** L'hôte persistant du plein écran, s'il est monté. */
@@ -224,6 +324,15 @@ export const enterPlayerFullscreen = async ({
 }: EnterFullscreenOptions): Promise<boolean> => {
   const host = useHost ? getPlayerFullscreenHost() : null;
 
+  if (shouldUseAppFullscreen()) {
+    const target = host || container || video;
+    if (target) {
+      if (target === host) host.setAttribute(HOST_OWNED_ATTRIBUTE, '');
+      enterAppFullscreen(target);
+      return true;
+    }
+  }
+
   if (host && await requestFullscreenOn(host)) {
     host.setAttribute(HOST_OWNED_ATTRIBUTE, '');
     return true;
@@ -251,6 +360,8 @@ export const enterPlayerFullscreen = async ({
 export const exitPlayerFullscreen = async (video?: HTMLVideoElement | null): Promise<void> => {
   const host = getPlayerFullscreenHost();
   host?.removeAttribute(HOST_OWNED_ATTRIBUTE);
+
+  if (clearAppFullscreen()) return;
 
   const doc = document as FullscreenDocument;
   const exit =

@@ -48,6 +48,8 @@ import {
 } from './pictureInPicture';
 import type { PreparedNativePlaybackSource } from './nativePlayback';
 import { setPlaybackAwakeOwner } from './playbackAwake';
+import { resetAppChromeState, setAppChromeState } from './appChrome';
+import { MOVIX_APP_CHROME_V1 } from '../injection/app-chrome-shim';
 import {
   createCastLoadIdentity,
   createCastLoadSingleFlight,
@@ -694,6 +696,8 @@ export function clearBridgeCapabilities(
   pipShimCapabilities.delete(webViewRef);
   castLoadSingleFlights.delete(webViewRef);
   castLoadPreparations.delete(webViewRef);
+  // Nouvelle page : le plein écran du lecteur ne lui survit pas.
+  resetAppChromeState();
 }
 
 function invalidateCastLoadCacheForStatus(webViewRef: object, status: NativeCastStatus): void {
@@ -1649,6 +1653,21 @@ export async function handleBridgeMessage(
           id: p.id,
           success: false,
           error: 'Local media proxy unavailable',
+        });
+      }
+      return;
+    }
+    if (p.type === 'APP_CHROME_SET') {
+      if (
+        Platform.OS === 'ios'
+        && trustedTopFrame
+        && p.capability === MOVIX_APP_CHROME_V1
+        && typeof p.immersive === 'boolean'
+        && typeof p.statusBarHidden === 'boolean'
+      ) {
+        setAppChromeState({
+          immersive: p.immersive,
+          statusBarHidden: p.statusBarHidden,
         });
       }
       return;

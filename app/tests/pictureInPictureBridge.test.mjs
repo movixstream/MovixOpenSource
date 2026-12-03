@@ -171,6 +171,8 @@ function loadBridge(pipOverrides = {}, runtimeOverrides = {}) {
         recordJournalEntry: () => {},
       };
     }
+    if (id === './appChrome') return { setAppChromeState: () => {}, resetAppChromeState: () => {} };
+    if (id === '../injection/app-chrome-shim') return { MOVIX_APP_CHROME_V1: 'MOVIX_APP_CHROME_V1' };
     if (id === './playbackAwake') {
       return {
         setPlaybackAwakeOwner: (owner, active) => {

@@ -26,6 +26,7 @@ import {
   startPictureInPictureEventForwarding,
 } from '../services/bridge';
 import { setLocalPlaybackAwake } from '../services/playbackAwake';
+import { getAppChromeState, subscribeAppChrome } from '../services/appChrome';
 import {
   getPreparedNativePlaybackSourceProtocolVersion,
   setPictureInPicturePlaybackActive,
@@ -82,6 +83,9 @@ const BASE_INJECTION_OPTIONS = {
   // handler est enregistré sur la configuration WKWebView (patch
   // react-native-webview) et relaie vers le proxy local.
   mediaProxyScheme: Platform.OS === 'ios' ? 'movix-media' : null,
+  // Sur iPad, le lecteur tient lui-même le plein écran et pilote la barre
+  // d'état : plus de bouton « X / PiP » d'Apple ni d'heure par-dessus le film.
+  appChromeEnabled: Platform.OS === 'ios',
 } as const;
 
 // Construit une fois par état de capture, pas à chaque rendu : le script
@@ -243,6 +247,13 @@ const WebViewBrowser = forwardRef<WebViewBrowserRef, WebViewBrowserProps>(
       isNetworkJournalEnabled,
     );
     useEffect(() => subscribeNetworkJournal(setJournalConsole), []);
+    const [immersive, setImmersive] = useState(
+      () => getAppChromeState().immersive,
+    );
+    useEffect(
+      () => subscribeAppChrome(state => setImmersive(state.immersive)),
+      [],
+    );
     const injectedJS = useMemo(
       () => injectedJavaScriptFor(journalConsole),
       [journalConsole],
@@ -289,7 +300,9 @@ const WebViewBrowser = forwardRef<WebViewBrowserRef, WebViewBrowserProps>(
         allowsInlineMediaPlayback={true}
         allowsPictureInPictureMediaPlayback={Platform.OS === 'ios'}
         allowsFullscreenVideo={true}
-        allowsBackForwardNavigationGestures={true}
+        // Pas de retour par glissement depuis le bord tant que le lecteur
+        // couvre l'écran : on déplace la tête de lecture à cet endroit.
+        allowsBackForwardNavigationGestures={!immersive}
         // Sécurité
         // Turnstile utilise aussi des documents internes about:srcdoc.
         // about:blank est déjà autorisé par react-native-webview.

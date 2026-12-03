@@ -66,6 +66,8 @@ async function loadBridge({ platform = 'ios', openResult = validIOSLocalURL(2812
         });
       }
       if (specifier === './playbackAwake') return { setPlaybackAwakeOwner: noop };
+      if (specifier === './appChrome') return { setAppChromeState: noop, resetAppChromeState: noop };
+      if (specifier === '../injection/app-chrome-shim') return { MOVIX_APP_CHROME_V1: 'MOVIX_APP_CHROME_V1' };
       if (specifier === './pictureInPicture') {
         return {
           enterPictureInPicture: asyncNoop,

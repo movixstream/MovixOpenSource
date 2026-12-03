@@ -10,6 +10,7 @@ import {
   ActivityIndicator,
   AppState,
   PlatformColor,
+  StatusBar,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { WebViewNavigation } from 'react-native-webview';
@@ -24,6 +25,7 @@ import MirrorErrorScreen from '../components/MirrorErrorScreen';
 import { setLocalPlaybackAwake } from '../services/playbackAwake';
 import { setPictureInPicturePlaybackActive } from '../services/pictureInPicture';
 import { useBrowserUIPrefs } from '../hooks/useBrowserUIPrefs';
+import { getAppChromeState, subscribeAppChrome } from '../services/appChrome';
 import { useAddress } from '../context/AddressContext';
 import SettingsScreen from './SettingsScreen';
 
@@ -55,6 +57,16 @@ export default function BrowserScreen() {
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [isPictureInPictureActive, setIsPictureInPictureActive] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  // Plein écran du lecteur demandé par la page (iPad) : l'app s'efface.
+  const [appChrome, setAppChrome] = useState(getAppChromeState);
+  useEffect(() => subscribeAppChrome(setAppChrome), []);
+  const immersive = appChrome.immersive;
+
+  // L'heure et la batterie suivent les contrôles du lecteur en plein écran.
+  useEffect(() => {
+    StatusBar.setHidden(appChrome.statusBarHidden, 'fade');
+  }, [appChrome.statusBarHidden]);
+  useEffect(() => () => StatusBar.setHidden(false, 'fade'), []);
   const networkRetriesRef = useRef({ count: 0, since: 0 });
 
   const activeUrl = urlChain[mirrorIndex] ?? '';
@@ -171,7 +183,7 @@ export default function BrowserScreen() {
 
   return (
     <View style={[styles.container, {
-      paddingTop: isPictureInPictureActive ? 0 : insets.top,
+      paddingTop: isPictureInPictureActive || immersive ? 0 : insets.top,
     }]}>
       <View style={styles.webViewContainer}>
         <WebViewBrowser
@@ -184,7 +196,7 @@ export default function BrowserScreen() {
         />
       </View>
 
-      {!isPictureInPictureActive && !toolbarHidden && (
+      {!isPictureInPictureActive && !immersive && !toolbarHidden && (
         <View style={{ paddingBottom: insets.bottom }}>
           {Platform.OS === 'ios' ? (
             <IOSBrowserToolbar
@@ -252,7 +264,7 @@ export default function BrowserScreen() {
         </View>
       </Modal>
 
-      {!isPictureInPictureActive && navBarHidden && (
+      {!isPictureInPictureActive && !immersive && navBarHidden && (
         <MiniPill onPress={() => setSettingsVisible(true)} />
       )}
     </View>

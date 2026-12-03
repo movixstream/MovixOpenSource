@@ -58,6 +58,10 @@ function renderWebView(os = 'ios', version = '18.0') {
       clearBridgeCapabilities: () => { clearedCapabilities += 1; },
     },
     '../services/playbackAwake': {},
+    '../services/appChrome': {
+      getAppChromeState: () => ({ immersive: false, statusBarHidden: false }),
+      subscribeAppChrome: () => () => {},
+    },
     '../services/pictureInPicture': {
       getPreparedNativePlaybackSourceProtocolVersion: () => 1,
     },

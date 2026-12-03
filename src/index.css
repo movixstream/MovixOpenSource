@@ -1582,6 +1582,41 @@ body,
   background: #000;
 }
 
+/* Plein écran tenu par la page dans l'app iOS (iPad) : l'app retire sa
+   barre d'outils, et l'élément couvre lui-même toute la WebView. Mêmes règles
+   que `:fullscreen` ci-dessus et que `.player-fullscreen-fill` ci-dessous. */
+html[data-app-fullscreen-active],
+html[data-app-fullscreen-active] body {
+  overflow: hidden;
+}
+
+#movix-fullscreen-host[data-app-fullscreen] {
+  overflow: visible;
+  background: #000;
+}
+
+[data-app-fullscreen]:not(#movix-fullscreen-host) {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border-radius: 0;
+  background: #000;
+  z-index: 2147483000;
+}
+
+video[data-app-fullscreen] {
+  object-fit: contain;
+}
+
+.video-container[data-app-fullscreen] .control-bar {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
 .video-container.player-fullscreen-fill {
   position: fixed;
   inset: 0;

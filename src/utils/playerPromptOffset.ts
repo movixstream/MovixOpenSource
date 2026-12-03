@@ -10,6 +10,7 @@
 // au moment où l'une remplace l'autre.
 
 import type { NextContentDisplay } from './nextContentPrefs';
+import { getFullscreenElement } from './playerFullscreenPersistence';
 
 export interface ViewportShape {
   isMobile: boolean;
@@ -55,7 +56,7 @@ export function readViewportShape(): ViewportShape {
   return {
     isMobile: window.innerWidth < 768,
     isLandscape: window.innerWidth > window.innerHeight,
-    isFullscreen: !!document.fullscreenElement,
+    isFullscreen: !!getFullscreenElement(),
   };
 }
 

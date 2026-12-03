@@ -165,6 +165,8 @@ import {
   enterPlayerFullscreen,
   exitPlayerFullscreen,
   getFullscreenElement,
+  setAppStatusBarHidden,
+  releaseDetachedAppFullscreen,
   isEpisodeAutoplaySuppressed,
   isHostFullscreenActive,
   isKeepFullscreenEnabled,
@@ -5738,7 +5740,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     });
 
     const handleDocumentPointerMove = (e: Event) => {
-      if (document.fullscreenElement || container.contains(e.target as Node)) {
+      if (getFullscreenElement() || container.contains(e.target as Node)) {
         onUserPointerActivity(e);
       }
     };
@@ -6269,6 +6271,19 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       document.removeEventListener('webkitfullscreenchange', syncFullscreenState);
     };
   }, [fullscreenTarget, hidePlayerChrome]);
+
+  // App iOS : l'heure et la batterie suivent les contrôles en plein écran.
+  // Cachées pendant qu'on regarde, elles reviennent avec la barre de lecture
+  // (pause, tap sur la vidéo). Hors de l'app, l'appel ne fait rien.
+  useEffect(() => {
+    setAppStatusBarHidden(isFullscreen && !showControls);
+  }, [isFullscreen, showControls]);
+
+  useEffect(() => () => {
+    setAppStatusBarHidden(false);
+    // Après le retrait du lecteur de la page, pas pendant.
+    setTimeout(releaseDetachedAppFullscreen, 0);
+  }, []);
 
   // Add state for PiP error message display
   const [pipError, setPipError] = useState<string | null>(null);
