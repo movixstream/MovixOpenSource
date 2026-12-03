@@ -1009,12 +1009,34 @@ private final class TestLoopbackListener: MediaProxyLoopbackListener, @unchecked
 
   var wasCancelled: Bool { lock.withLock { cancelled } }
 
-  func start(on queue: DispatchQueue) {}
+  // Comme NWListener, aucun état n'est livré avant start(on:) : le test peut
+  // obtenir le listener avant que le serveur n'ait posé ses gestionnaires.
+  private var started = false
+  private var pendingStates: [MediaProxyLoopbackState] = []
+
+  func start(on queue: DispatchQueue) {
+    let snapshot = lock.withLock { () -> ([MediaProxyLoopbackState], ((MediaProxyLoopbackState) -> Void)?) in
+      started = true
+      defer { pendingStates.removeAll() }
+      return (pendingStates, updateHandler)
+    }
+    // Livré sur la file, comme NWListener : le serveur appelle start(on:)
+    // en tenant son verrou.
+    guard !snapshot.0.isEmpty, let handler = snapshot.1 else { return }
+    queue.async { snapshot.0.forEach { handler($0) } }
+  }
 
   func cancel() { lock.withLock { cancelled = true } }
 
   func transition(to state: MediaProxyLoopbackState) {
-    lock.withLock { updateHandler }?(state)
+    let handler = lock.withLock { () -> ((MediaProxyLoopbackState) -> Void)? in
+      guard started else {
+        pendingStates.append(state)
+        return nil
+      }
+      return updateHandler
+    }
+    handler?(state)
   }
 
   func accept(_ connection: MediaProxyLoopbackConnection) {
@@ -1209,7 +1231,7 @@ private class TestUpstreamBody: MediaProxyUpstreamBody, @unchecked Sendable {
   func cancel() { lock.withLock { isCancelled = true } }
 }
 
-private final class TestBackpressureBody: TestUpstreamBody {
+private final class TestBackpressureBody: TestUpstreamBody, @unchecked Sendable {
   private let metricsLock = NSLock()
   private var activeReads = 0
   private var maximumReads = 0

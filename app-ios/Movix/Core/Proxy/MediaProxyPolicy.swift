@@ -472,7 +472,63 @@ enum MediaProxyPolicy {
 
   private static func numericAddresses(for host: String) -> [MediaProxyIPAddress]? {
     if let strictAddress = MediaProxyIPAddress(host) { return [strictAddress] }
-    return addressesFromGetAddrInfo(host: host, service: nil, flags: AI_NUMERICHOST)
+    // Toutes les lectures possibles sont gardées : la forme héritée d'inet_aton
+    // (octal, hexadécimal, 1 à 4 parties) est décodée ici, car getaddrinfo ne
+    // la reconnaît pas de la même façon selon la version d'iOS.
+    var addresses: [MediaProxyIPAddress] = []
+    if let legacy = legacyIPv4Address(host) { addresses.append(legacy) }
+    if let resolved = addressesFromGetAddrInfo(host: host, service: nil, flags: AI_NUMERICHOST) {
+      addresses.append(contentsOf: resolved.filter { !addresses.contains($0) })
+    }
+    return addresses.isEmpty ? nil : addresses
+  }
+
+  /// Décode un littéral IPv4 au sens d'inet_aton et du WHATWG URL Standard :
+  /// 1 à 4 parties décimales, octales (`0` initial) ou hexadécimales (`0x`),
+  /// la dernière couvrant les octets restants (`127.1`, `0x7f000001`).
+  static func legacyIPv4Address(_ host: String) -> MediaProxyIPAddress? {
+    let parts = host.split(separator: ".", omittingEmptySubsequences: false)
+    guard (1...4).contains(parts.count) else { return nil }
+    var values: [UInt64] = []
+    for part in parts {
+      guard let value = legacyIPv4Part(part) else { return nil }
+      values.append(value)
+    }
+    let leading = values.dropLast()
+    guard leading.allSatisfy({ $0 <= 0xff }), let last = values.last else { return nil }
+    let lastBits = UInt64(8 * (5 - values.count))
+    guard last < (UInt64(1) << lastBits) else { return nil }
+    var number: UInt64 = 0
+    for (index, value) in leading.enumerated() {
+      number |= value << UInt64(8 * (3 - index))
+    }
+    number |= last
+    return .v4([
+      UInt8((number >> 24) & 0xff),
+      UInt8((number >> 16) & 0xff),
+      UInt8((number >> 8) & 0xff),
+      UInt8(number & 0xff),
+    ])
+  }
+
+  private static func legacyIPv4Part(_ part: Substring) -> UInt64? {
+    guard !part.isEmpty, part.count <= 34 else { return nil }
+    var digits = part
+    var radix = 10
+    if digits.hasPrefix("0x") || digits.hasPrefix("0X") {
+      digits = digits.dropFirst(2)
+      radix = 16
+      if digits.isEmpty { return 0 }
+    } else if digits.count > 1, digits.hasPrefix("0") {
+      digits = digits.dropFirst()
+      radix = 8
+    }
+    guard digits.allSatisfy({ $0.isHexDigit }),
+          let value = UInt64(digits, radix: radix),
+          value <= UInt64(UInt32.max) else {
+      return nil
+    }
+    return value
   }
 
   private static func addressesFromGetAddrInfo(

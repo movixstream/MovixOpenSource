@@ -458,9 +458,10 @@ final class MediaProxyServer: @unchecked Sendable {
     defer { client.finish() }
     let localRequest: MediaProxyLocalRequest
     do {
-      let data = try await receiveRequest(from: client)
+      let (data, peerClosed) = try await receiveRequest(from: client)
       client.markRequestReadFinished()
       localRequest = try MediaProxyHTTPParser.parse(data)
+      if !peerClosed { client.watchForPeerClose() }
     } catch let error as MediaProxyHTTPParserError {
       let status = error == .requestTooLarge ? 431 : 400
       await sendLocalError(status, headOnly: client.isHeadRequest, to: client)
@@ -857,9 +858,11 @@ final class MediaProxyServer: @unchecked Sendable {
         client: client
       )
     }
+    // Même contexte que les envois précédents : un message `.finalMessage`
+    // ouvert derrière un `.defaultStream` incomplet n'est jamais émis sur TCP.
     try await sendLeased(
       nil,
-      context: .finalMessage,
+      context: .defaultStream,
       isComplete: true,
       lease: lease,
       client: client
@@ -881,9 +884,11 @@ final class MediaProxyServer: @unchecked Sendable {
       client: client
     )
     if !body.isEmpty {
+      // L'en-tête est parti en `.defaultStream` incomplet : le corps doit
+      // terminer ce même flux, sinon Network.framework le garde en file.
       try await sendLeased(
         body,
-        context: .finalMessage,
+        context: .defaultStream,
         isComplete: true,
         lease: lease,
         client: client
@@ -950,8 +955,11 @@ final class MediaProxyServer: @unchecked Sendable {
     }
   }
 
-  private func receiveRequest(from client: MediaProxyClientConnection) async throws -> Data {
+  private func receiveRequest(
+    from client: MediaProxyClientConnection
+  ) async throws -> (data: Data, peerClosed: Bool) {
     var request = Data()
+    var peerClosed = false
     let requestDeadline = client.requestDeadline
     while request.range(of: Data([13, 10, 13, 10])) == nil {
       let chunk = try await receive(
@@ -971,8 +979,9 @@ final class MediaProxyServer: @unchecked Sendable {
          request.range(of: Data([13, 10, 13, 10])) == nil {
         throw MediaProxyHTTPParserError.incompleteRequest
       }
+      peerClosed = chunk.isComplete
     }
-    return request
+    return (request, peerClosed)
   }
 
   private func receive(
@@ -1378,6 +1387,23 @@ private final class MediaProxyClientConnection: @unchecked Sendable {
   func cancel() {
     markDisconnected()
     connection.cancel()
+  }
+
+  /// Une fois la requête lue, le serveur ne lit plus rien : sans lecture en
+  /// attente, la fermeture du client (FIN/RST) ne change pas l'état de
+  /// NWConnection et l'amont continuerait à être téléchargé. Cette lecture
+  /// de veille annule la réponse dès que le client part.
+  func watchForPeerClose() {
+    let shouldWatch = lock.withLock { !disconnected && !finished }
+    guard shouldWatch else { return }
+    connection.receive(maximumLength: 4_096) { [weak self] _, isComplete, error in
+      guard let self = self else { return }
+      if error != nil || isComplete {
+        self.cancel()
+      } else {
+        self.watchForPeerClose()
+      }
+    }
   }
 
   func finish() {
