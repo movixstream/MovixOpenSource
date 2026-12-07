@@ -14,6 +14,15 @@ export const MOCK_ENV = {
   VITE_ANALYTICS_PROVIDER: 'none',
 };
 
+// Le serveur est ouvert au réseau local : seuls les fichiers du site doivent en
+// sortir. Une liste `server.fs.deny` remplace celle de Vite, d'où sa reprise
+// en tête (valeurs par défaut de Vite 8).
+export const MOCK_FS_DENY = [
+  '.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml', '**/.git/**',
+  '**/.secrets/**', '*.{p8,mobileprovision,keystore,jks}',
+  '**/app/**', '**/API/**', '**/.claude/**', '**/.superpowers/**',
+];
+
 const HOSTS = [
   ['https://api.themoviedb.org', '/__mock/tmdb'],
   ['https://image.tmdb.org', '/__mock/img'],

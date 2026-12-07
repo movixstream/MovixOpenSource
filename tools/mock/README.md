@@ -10,6 +10,8 @@ npx vite --config tools/mock/vite.config.ts
 
 Sur le téléphone, ouvrir l'adresse « Network » du réseau Wi-Fi affichée par Vite (`http://<IP du PC>:3000`). Windows demande une fois d'autoriser Node.js dans le pare-feu (réseau privé). Autre port : variable `PORT`.
 
+Le serveur est visible de tout le réseau : ne le lancer que sur un Wi-Fi de confiance. Il ne sert que le site ; `.env`, les clés, `app/` et `API/` sont refusés.
+
 Un bandeau « Données fictives » reste affiché en bas à gauche.
 
 ## Ce qui est simulé

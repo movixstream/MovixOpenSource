@@ -3,7 +3,7 @@
 import { defineConfig, mergeConfig } from 'vite'
 import { fileURLToPath } from 'node:url'
 import repoConfig from '../../vite.config'
-import { MOCK_ENV, movixMock } from './plugin.mjs'
+import { MOCK_ENV, MOCK_FS_DENY, movixMock } from './plugin.mjs'
 
 // Vite lit l'environnement après avoir chargé ce fichier : ces valeurs passent
 // donc devant un éventuel .env, qui ne doit jamais servir ici.
@@ -14,6 +14,7 @@ const fromHere = (relative: string) => fileURLToPath(new URL(relative, import.me
 export default defineConfig((env) =>
   mergeConfig(repoConfig(env), {
     root: fromHere('../..'),
+    server: { fs: { deny: MOCK_FS_DENY } },
     plugins: [movixMock({ srcDir: fromHere('../../src') })],
   }),
 )
