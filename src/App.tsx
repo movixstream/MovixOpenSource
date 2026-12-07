@@ -239,10 +239,12 @@ const shouldPreserveScrollOnBack = () => readLocalStorage('settings_disable_auto
 
 const shouldDisableRouteScrollToTop = () => readLocalStorage('settings_disable_route_scroll_to_top') === 'true';
 
-const isSmoothScrollEnabled = () => readLocalStorage('settings_smooth_scroll') !== 'false';
-
+// Seul Lenis anime la remontée de façon fiable. Sans lui (appareils tactiles par
+// défaut, voir SmoothScroll), un scrollTo natif animé peut s'arrêter en route
+// pendant que la page suivante se construit (iOS), et la page reste en bas.
+// La remontée est alors immédiate, puis rejouée une fois après le rendu.
 const shouldAnimateScrollToTop = () => {
-  if (!isSmoothScrollEnabled()) {
+  if (!(window as Window & { lenis?: unknown }).lenis) {
     return false;
   }
 
