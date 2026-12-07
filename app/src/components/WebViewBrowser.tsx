@@ -83,9 +83,11 @@ const BASE_INJECTION_OPTIONS = {
   // handler est enregistré sur la configuration WKWebView (patch
   // react-native-webview) et relaie vers le proxy local.
   mediaProxyScheme: Platform.OS === 'ios' ? 'movix-media' : null,
-  // Sur iPad, le lecteur tient lui-même le plein écran et pilote la barre
-  // d'état : plus de bouton « X / PiP » d'Apple ni d'heure par-dessus le film.
-  appChromeEnabled: Platform.OS === 'ios',
+  // Le lecteur tient lui-même le plein écran et pilote la barre d'état :
+  // l'app retire sa barre d'outils, et cache l'heure et la batterie (plus la
+  // barre de navigation sur Android). Sur iPad, plus de bouton « X / PiP »
+  // d'Apple par-dessus le film.
+  appChromeEnabled: Platform.OS === 'ios' || Platform.OS === 'android',
 } as const;
 
 // Construit une fois par état de capture, pas à chaque rendu : le script

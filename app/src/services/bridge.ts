@@ -1658,9 +1658,13 @@ export async function handleBridgeMessage(
       return;
     }
     if (p.type === 'APP_CHROME_SET') {
+      // iOS ne transmet pas le cadre d'origine (`isTopFrame` absent) :
+      // exiger `trustedTopFrame` faisait ignorer chaque demande, et le
+      // lecteur couvrait la page sans que l'app retire sa barre d'outils ni
+      // sa marge du haut. Même règle que les messages GM : page Movix, et
+      // premier niveau quand la plateforme le dit.
       if (
-        Platform.OS === 'ios'
-        && trustedTopFrame
+        isTrustedGmDocument(context)
         && p.capability === MOVIX_APP_CHROME_V1
         && typeof p.immersive === 'boolean'
         && typeof p.statusBarHidden === 'boolean'

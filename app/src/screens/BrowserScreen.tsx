@@ -25,13 +25,21 @@ import MirrorErrorScreen from '../components/MirrorErrorScreen';
 import { setLocalPlaybackAwake } from '../services/playbackAwake';
 import { setPictureInPicturePlaybackActive } from '../services/pictureInPicture';
 import { useBrowserUIPrefs } from '../hooks/useBrowserUIPrefs';
-import { getAppChromeState, subscribeAppChrome } from '../services/appChrome';
+import {
+  getAppChromeState,
+  resetAppChromeState,
+  subscribeAppChrome,
+} from '../services/appChrome';
+import { setSystemBarsImmersive } from '../services/systemBars';
+import { APP_EXIT_FULLSCREEN_EVENT } from '../injection/app-chrome-shim';
 import { useAddress } from '../context/AddressContext';
 import SettingsScreen from './SettingsScreen';
 
 const MAX_NETWORK_RETRIES = 2;
 const NETWORK_RETRY_WINDOW_MS = 30_000;
 const NETWORK_RETRY_DELAY_MS = 1000;
+// Délai laissé à la page pour quitter son plein écran après un retour Android.
+const EXIT_FULLSCREEN_GRACE_MS = 400;
 
 export default function BrowserScreen() {
   const insets = useSafeAreaInsets();
@@ -57,16 +65,29 @@ export default function BrowserScreen() {
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [isPictureInPictureActive, setIsPictureInPictureActive] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
-  // Plein écran du lecteur demandé par la page (iPad) : l'app s'efface.
+  // Plein écran du lecteur demandé par la page : l'app s'efface.
   const [appChrome, setAppChrome] = useState(getAppChromeState);
   useEffect(() => subscribeAppChrome(setAppChrome), []);
   const immersive = appChrome.immersive;
+  const immersiveRef = useRef(immersive);
+  immersiveRef.current = immersive;
 
-  // L'heure et la batterie suivent les contrôles du lecteur en plein écran.
+  // iOS : l'heure et la batterie suivent les contrôles du lecteur en plein
+  // écran.
   useEffect(() => {
+    if (Platform.OS !== 'ios') return;
     StatusBar.setHidden(appChrome.statusBarHidden, 'fade');
   }, [appChrome.statusBarHidden]);
-  useEffect(() => () => StatusBar.setHidden(false, 'fade'), []);
+  useEffect(() => () => {
+    if (Platform.OS === 'ios') StatusBar.setHidden(false, 'fade');
+  }, []);
+
+  // Android : barre d'état et barre de navigation cachées pendant tout le
+  // plein écran ; un glissement depuis le bord les rappelle un instant.
+  useEffect(() => {
+    setSystemBarsImmersive(immersive);
+  }, [immersive]);
+  useEffect(() => () => setSystemBarsImmersive(false), []);
   const networkRetriesRef = useRef({ count: 0, since: 0 });
 
   const activeUrl = urlChain[mirrorIndex] ?? '';
@@ -83,6 +104,20 @@ export default function BrowserScreen() {
     const handler = BackHandler.addEventListener('hardwareBackPress', () => {
       if (settingsVisible) {
         setSettingsVisible(false);
+        return true;
+      }
+      if (immersiveRef.current) {
+        // Retour = sortir du plein écran, pas quitter la page. Un site trop
+        // ancien pour comprendre la demande garde le plein écran : on rend
+        // alors l'interface de l'app et on recule comme avant.
+        webViewRef.current?.injectJavaScript(
+          `window.dispatchEvent(new Event(${JSON.stringify(APP_EXIT_FULLSCREEN_EVENT)}));true;`,
+        );
+        setTimeout(() => {
+          if (!immersiveRef.current) return;
+          resetAppChromeState();
+          webViewRef.current?.goBack();
+        }, EXIT_FULLSCREEN_GRACE_MS);
         return true;
       }
       if (canGoBack) {

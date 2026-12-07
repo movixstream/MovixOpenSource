@@ -11,6 +11,7 @@ import com.movix.app.CastPackage
 import com.movix.app.proxy.MediaProxyPackage
 import com.movix.app.playback.PlaybackAwakePackage
 import com.movix.app.pip.PictureInPicturePackage
+import com.movix.app.systembars.SystemBarsPackage
 import com.movix.app.update.UpdatePackage
 
 class MainApplication : Application(), ReactApplication {
@@ -25,6 +26,7 @@ class MainApplication : Application(), ReactApplication {
                     add(MediaProxyPackage())
                     add(PlaybackAwakePackage())
                     add(PictureInPicturePackage())
+                    add(SystemBarsPackage())
                 }
 
             override fun getJSMainModuleName(): String = "index"

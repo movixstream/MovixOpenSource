@@ -1,12 +1,16 @@
 export const MOVIX_APP_CHROME_V1 = 'MOVIX_APP_CHROME_V1';
 
 /**
- * Injecté avant le site, sur iOS seulement. Le lecteur Movix l'utilise pour
- * tenir lui-même le plein écran sur iPad (voir
- * `src/utils/playerFullscreenPersistence.ts`) : l'app retire alors sa barre
- * d'outils et sa marge du haut, et cache l'heure et la batterie quand le
- * lecteur cache ses contrôles.
+ * Injecté avant le site, sur iOS et Android. Le lecteur Movix l'utilise pour
+ * tenir lui-même le plein écran (voir `src/utils/playerFullscreenPersistence.ts`) :
+ * l'app retire alors sa barre d'outils et sa marge du haut, et cache les
+ * barres du système.
+ *
+ * Dans l'autre sens, l'app envoie l'événement `APP_EXIT_FULLSCREEN_EVENT` à la
+ * page (bouton retour d'Android) : le lecteur quitte son plein écran.
  */
+export const APP_EXIT_FULLSCREEN_EVENT = 'movix-app-exit-fullscreen';
+
 export function buildAppChromeShim(): string {
   return `
 (function() {
