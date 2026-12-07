@@ -5,7 +5,7 @@
 // [méthode, chemin sous /api, corps renvoyé en 200]
 const OVERRIDES = [];
 
-const NOT_SIMULATED = { status: 404, body: { error: 'Route non simulée (données fictives)' } };
+const NOT_SIMULATED = { status: 404, body: { error: 'Route non simulée (données fictives)' }, unknownRoute: true };
 
 export function handleMainApi(method, pathname) {
   const override = OVERRIDES.find(([m, pattern]) => m === method && pattern.test(pathname));

@@ -79,3 +79,9 @@ test('le middleware répond pour l’API principale et le proxy', () => {
 test('le middleware laisse passer le reste', () => {
   assert.equal(call('/src/main.tsx').nextCalled, true);
 });
+
+test('le middleware marque les routes TMDB non simulées, pas les identifiants absents', () => {
+  assert.equal(call('/__mock/tmdb/3/inconnu').res.headers['x-mock-unknown-route'], '1');
+  assert.equal(call('/__mock/tmdb/3/movie/550').res.headers['x-mock-unknown-route'], undefined);
+  assert.equal(call('/__mock/main/api/inconnu').res.headers['x-mock-unknown-route'], '1');
+});

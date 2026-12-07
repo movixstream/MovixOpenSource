@@ -40,11 +40,14 @@ function send(res, status, contentType, body, cacheControl = 'no-store') {
 
 const reported = new Set();
 
-function sendJson(req, res, pathname, { status, body }) {
+function sendJson(req, res, pathname, { status, body, unknownRoute }) {
   const key = `${req.method} ${pathname}`;
-  if (status === 404 && !reported.has(key)) {
-    reported.add(key);
-    console.warn(`[mock] non simulé : ${key}`);
+  if (unknownRoute) {
+    res.setHeader('X-Mock-Unknown-Route', '1');
+    if (!reported.has(key)) {
+      reported.add(key);
+      console.warn(`[mock] non simulé : ${key}`);
+    }
   }
   send(res, status, 'application/json; charset=utf-8', JSON.stringify(body));
 }

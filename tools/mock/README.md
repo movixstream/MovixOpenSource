@@ -19,7 +19,7 @@ Un bandeau « Données fictives » reste affiché en bas à gauche.
 | Accueil, catalogues, fiches film, série, personne et collection, saisons, recherche | Compte, profils, historique, synchronisation |
 | Affiches et images (SVG générés) | Lecteur et sources |
 
-Les routes non simulées répondent 404 et sont notées une fois dans le terminal (`[mock] non simulé : …`).
+Les routes non simulées répondent 404 et sont notées une fois dans le terminal (`[mock] non simulé : …`). Les quelques identifiants TMDB réels écrits en dur dans l'accueil (sélection de l'équipe, sagas) reçoivent un élément inventé.
 
 ## Tester une branche
 
@@ -29,6 +29,16 @@ Fusionner la branche dans une branche locale qui contient cet outil, puis lancer
 git switch -c test/ma-branche main
 git merge ma-branche
 ```
+
+## Vérifier sans téléphone
+
+Serveur lancé, un Chrome ou Edge sans fenêtre, réglé comme un iPhone, parcourt l'accueil, les catalogues, une fiche film, une fiche série et la recherche :
+
+```bash
+node tools/mock/smoke.browser.mjs http://localhost:3000
+```
+
+Il échoue sur une exception, une page sans image ou une route TMDB non simulée. `SMOKE_SHOTS=<dossier>` garde une capture par page.
 
 ## Code
 
@@ -40,5 +50,6 @@ git merge ma-branche
 | `tmdb.mjs` | Réponses au format TMDB v3 |
 | `images.mjs` | Images SVG |
 | `mainApi.mjs` | API principale et proxy |
+| `smoke.browser.mjs` | Vérification sans fenêtre |
 
 Tests : `node --test "tools/mock/*.test.mjs"`.

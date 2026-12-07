@@ -8,7 +8,27 @@ const NOT_FOUND = {
   status: 404,
   body: { success: false, status_code: 34, status_message: 'The resource you requested could not be found.' },
 };
+// Route que ce service ne connaît pas (à distinguer d'un identifiant absent, que
+// TMDB signale aussi par un 404) : le serveur la note pour qu'on la simule.
+const UNKNOWN_ROUTE = { ...NOT_FOUND, unknownRoute: true };
 const ok = (body) => ({ status: 200, body });
+
+// Identifiants TMDB réels écrits en dur dans le site (src/pages/Home.tsx :
+// sélection de l'équipe, sagas). Ils reçoivent un élément inventé, sous leur
+// propre identifiant, pour que ces rangées de l'accueil s'affichent.
+const TV_ALIASES = new Map([[108545, 2001]]);
+
+function findShow(catalog, id) {
+  const show = catalog.shows.find((s) => s.id === id);
+  if (show) return show;
+  const target = catalog.shows.find((s) => s.id === TV_ALIASES.get(id));
+  return target && { ...target, id };
+}
+
+function findCollection(catalog, id) {
+  const own = catalog.collections.find((c) => c.id === id);
+  return own ?? { ...catalog.collections[id % catalog.collections.length], id };
+}
 
 const normalize = (text) =>
   String(text ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
@@ -162,24 +182,25 @@ function withAppended(details, resources, params) {
 
 function mediaRoute(type, id, sub, params, catalog) {
   const entries = {
-    movie: [catalog.movies, movieResources, ({ credits: _c, ...rest }) => rest],
-    tv: [catalog.shows, showResources, ({ credits: _c, seasons, ...rest }) => ({
+    movie: [() => catalog.movies.find((m) => m.id === id), movieResources, ({ credits: _c, ...rest }) => rest],
+    tv: [() => findShow(catalog, id), showResources, ({ credits: _c, seasons, ...rest }) => ({
       ...rest,
       seasons: seasons.map(({ episodes: _e, ...season }) => season),
     })],
-    person: [catalog.people, personResources, (person) => person],
+    person: [() => catalog.people.find((p) => p.id === id), personResources, (person) => person],
   };
-  const [pool, resourcesFor, details] = entries[type];
-  const media = pool.find((item) => item.id === id);
+  const [find, resourcesFor, details] = entries[type];
+  const media = find();
   if (!media) return NOT_FOUND;
   const resources = resourcesFor(media, catalog, params);
   if (!sub) return withAppended(details(media), resources, params);
-  return Object.hasOwn(resources, sub) ? ok(resources[sub]()) : NOT_FOUND;
+  return Object.hasOwn(resources, sub) ? ok(resources[sub]()) : UNKNOWN_ROUTE;
 }
 
-function seasonRoute(showId, seasonNumber, episodeNumber, catalog) {
-  const season = catalog.shows.find((s) => s.id === showId)?.seasons.find((s) => s.season_number === seasonNumber);
+function seasonRoute(showId, seasonNumber, episodeNumber, sub, catalog) {
+  const season = findShow(catalog, showId)?.seasons.find((s) => s.season_number === seasonNumber);
   if (!season) return NOT_FOUND;
+  if (sub) return sub === 'videos' ? ok({ id: season.id, results: [] }) : UNKNOWN_ROUTE;
   if (episodeNumber === undefined) return ok({ _id: String(season.id), ...season });
   const episode = season.episodes.find((e) => e.episode_number === episodeNumber);
   return episode ? ok(episode) : NOT_FOUND;
@@ -260,8 +281,9 @@ const CONFIGURATION = {
 };
 
 const ROUTES = [
-  [/^\/3\/tv\/(\d+)\/season\/(\d+)(?:\/episode\/(\d+))?$/, (m, _p, c) =>
-    seasonRoute(Number(m[1]), Number(m[2]), m[3] === undefined ? undefined : Number(m[3]), c)],
+  [/^\/3\/tv\/(\d+)\/season\/(\d+)(?:\/episode\/(\d+))?(?:\/([a-z_]+))?$/, (m, _p, c) =>
+    seasonRoute(Number(m[1]), Number(m[2]), m[3] === undefined ? undefined : Number(m[3]), m[4], c)],
+  [/^\/3\/watch\/providers\/(movie|tv)$/, () => ok({ results: [] })],
   [/^\/3\/trending\/(all|movie|tv|person)\/(day|week)$/, (m, p, c) => {
     const pools = {
       all: () => [...c.movies.map(movieItem), ...c.shows.map(showItem)],
@@ -278,8 +300,8 @@ const ROUTES = [
   [/^\/3\/genre\/(movie|tv)\/list$/, (m, _p, c) => ok({ genres: c.genres[m[1]] })],
   [/^\/3\/configuration$/, () => ok(CONFIGURATION)],
   [/^\/3\/collection\/(\d+)$/, (m, _p, c) => {
-    const collection = c.collections.find((item) => item.id === Number(m[1]));
-    return collection ? ok({ ...collection, parts: collection.parts.map(movieItem) }) : NOT_FOUND;
+    const collection = findCollection(c, Number(m[1]));
+    return ok({ ...collection, parts: collection.parts.map(movieItem) });
   }],
   [/^\/3\/(movie|tv|person)\/(\d+)(?:\/(.+))?$/, (m, p, c) => mediaRoute(m[1], Number(m[2]), m[3], p, c)],
 ];
@@ -289,5 +311,5 @@ export function handleTmdb(pathname, params, catalog = getCatalog()) {
     const match = pattern.exec(pathname);
     if (match) return handler(match, params, catalog);
   }
-  return NOT_FOUND;
+  return UNKNOWN_ROUTE;
 }

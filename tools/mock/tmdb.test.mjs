@@ -104,3 +104,29 @@ test('collections, personnes, genres et configuration répondent', () => {
   assert.ok(get('/3/genre/movie/list').body.genres.length >= 10);
   assert.ok(get('/3/configuration').body.images.secure_base_url);
 });
+
+test('une route inconnue est signalée, un identifiant absent ne l’est pas', () => {
+  const unknown = get('/3/inconnu');
+  assert.equal(unknown.status, 404);
+  assert.equal(unknown.unknownRoute, true);
+  assert.equal(get('/3/movie/550').unknownRoute, undefined);
+  assert.equal(get('/3/tv/2001/season/0').unknownRoute, undefined);
+});
+
+test('les vidéos d’une saison et la liste des plateformes répondent', () => {
+  assert.deepEqual(get('/3/tv/2001/season/1/videos').body.results, []);
+  assert.ok(Array.isArray(get('/3/watch/providers/movie').body.results));
+  assert.ok(Array.isArray(get('/3/watch/providers/tv').body.results));
+});
+
+test('les identifiants TMDB réels écrits en dur dans le site reçoivent un élément inventé', () => {
+  const saga = get('/3/collection/10');
+  assert.equal(saga.status, 200);
+  assert.equal(saga.body.id, 10);
+  assert.equal(saga.body.parts.length, 3);
+  const featured = get('/3/tv/108545');
+  assert.equal(featured.status, 200);
+  assert.equal(featured.body.id, 108545);
+  assert.equal(featured.body.name, catalog.shows[0].name);
+  assert.equal(get('/3/tv/108545/season/1').status, 200);
+});
