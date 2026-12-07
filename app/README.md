@@ -136,6 +136,10 @@ https://raw.githubusercontent.com/movixstream/MovixOpenSource/main/app/movix-sca
 
 Différence importante : Scarlet signe avec un **certificat d'entreprise partagé**, pas avec le compte Apple de l'utilisateur. Rien à installer sur un ordinateur, aucune limite de 3 apps, aucune re-signature hebdomadaire — mais quand Apple révoque ce certificat, toutes les apps installées via Scarlet cessent de s'ouvrir d'un coup, jusqu'à ce que Scarlet en obtienne un nouveau. SideStore/AltStore reste donc la voie recommandée.
 
+### Builds de test sur iPhone
+
+Pour installer sur un iPhone l'app d'une branche avant sa publication, voir [.github/ios-ota](../.github/ios-ota/README.md).
+
 ## DNS 1.1.1.1
 
 ### Android
