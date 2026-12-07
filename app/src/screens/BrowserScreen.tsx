@@ -11,6 +11,7 @@ import {
   AppState,
   PlatformColor,
   StatusBar,
+  useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { WebViewNavigation } from 'react-native-webview';
@@ -71,6 +72,10 @@ export default function BrowserScreen() {
   const immersive = appChrome.immersive;
   const immersiveRef = useRef(immersive);
   immersiveRef.current = immersive;
+  // Sur iPhone, ce plein écran n'existe pas : en paysage, le lecteur remplit
+  // la WebView sans que l'app le sache, et le pill se poserait sur la vidéo.
+  const { width, height } = useWindowDimensions();
+  const iPhoneLandscape = Platform.OS === 'ios' && !Platform.isPad && width > height;
 
   // iOS : l'heure et la batterie suivent les contrôles du lecteur en plein
   // écran.
@@ -299,7 +304,7 @@ export default function BrowserScreen() {
         </View>
       </Modal>
 
-      {!isPictureInPictureActive && !immersive && navBarHidden && (
+      {!isPictureInPictureActive && !immersive && !iPhoneLandscape && navBarHidden && (
         <MiniPill onPress={() => setSettingsVisible(true)} />
       )}
     </View>
