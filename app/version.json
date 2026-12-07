@@ -1,13 +1,13 @@
 {
-  "version": "2.6.16",
-  "buildNumber": 53,
+  "version": "2.6.18",
+  "buildNumber": 55,
   "apkUrl": "https://raw.githubusercontent.com/movixstream/MovixOpenSource/main/app/movix-android.apk",
-  "apkSizeBytes": 79347779,
-  "apkSha256": "12cd3518a3896f8804f2b396dee6aeabdc02ade6ec4539e61c5aa8d052dab870",
+  "apkSizeBytes": 79349463,
+  "apkSha256": "da0130d025cc5ac4ea74173053133d0543709edfd3aeb68cf1c555a6ea76ea07",
   "mandatory": false,
-  "releasedAt": "2026-12-03T19:36:48.000Z",
+  "releasedAt": "2026-12-07T17:26:34.000Z",
   "releaseNotes": {
-    "fr": "Les vidéos se lancent plus vite : un lecteur en panne n'est plus attendu plus de 3 secondes.",
-    "en": "Videos start faster: a broken player is no longer waited on for more than 3 seconds."
+    "fr": "Le plein écran du lecteur cache enfin les barres de l'appli et du téléphone. Sur Android, le bouton retour sort du plein écran.",
+    "en": "Player fullscreen now hides the app and phone bars. On Android, the back button exits fullscreen."
   }
 }
