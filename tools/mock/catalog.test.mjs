@@ -38,6 +38,7 @@ test('les titres de films sont uniques, avec des accents et des genres connus', 
 
 test('les sorties se répartissent entre passé et avenir', () => {
   const day = '2026-12-07';
+  assert.equal(catalog.today, day);
   assert.ok(catalog.movies.filter((m) => m.release_date > day).length >= 10);
   assert.ok(catalog.movies.filter((m) => m.release_date < day).length >= 100);
 });
@@ -49,6 +50,12 @@ test('chaque série a 1 à 4 saisons de 6 à 10 épisodes', () => {
       assert.ok(season.episode_count >= 6 && season.episode_count <= 10);
       assert.equal(season.episodes.length, season.episode_count);
     }
+  }
+});
+
+test('seules les séries en cours ont un prochain épisode', () => {
+  for (const show of catalog.shows) {
+    assert.equal(show.next_episode_to_air !== null, show.status === 'Returning Series', `série ${show.id}`);
   }
 });
 

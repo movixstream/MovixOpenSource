@@ -225,13 +225,14 @@ export function createCatalog(today) {
     const id = 2001 + index;
     const seasonCount = random.int(1, 4);
     // 1 série sur 5 est en cours : les deux derniers épisodes sortent après aujourd’hui.
+    // Les autres sont terminées depuis au moins un an.
     const ongoing = index % 5 === 0;
     const genres = random.sample(TV_GENRES, random.int(1, 3));
     const runtime = random.int(25, 60);
     const counts = Array.from({ length: seasonCount }, () => random.int(6, 10));
     const firstEpisodeDay = ongoing
       ? 3 - 7 * (counts[seasonCount - 1] - 2) - 365 * (seasonCount - 1)
-      : -random.int(2, 15) * 365;
+      : -random.int(seasonCount + 1, 15) * 365;
     const seasons = counts.map((count, s) => {
       const seasonNumber = s + 1;
       const start = firstEpisodeDay + 365 * s;
@@ -313,7 +314,7 @@ export function createCatalog(today) {
     };
   });
 
-  return { movies, shows, people, collections, genres: { movie: MOVIE_GENRES, tv: TV_GENRES } };
+  return { today: date(0), movies, shows, people, collections, genres: { movie: MOVIE_GENRES, tv: TV_GENRES } };
 }
 
 let cached;
