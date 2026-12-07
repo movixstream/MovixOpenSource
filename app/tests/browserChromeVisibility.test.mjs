@@ -28,8 +28,11 @@ function load(relativePath, dependencies) {
 
 function MiniPill() {}
 
-/** Rend BrowserScreen, barres masquées, et dit si le pill fait partie de l'arbre. */
-function rendersMiniPill({ isPad = false, width, height, immersive = false }) {
+/**
+ * Rend BrowserScreen sur iOS et renvoie ce qui est affiché par-dessus la page :
+ * la barre du bas (barres affichées) ou le pill (barres masquées).
+ */
+function renderChrome({ isPad = false, width, height, immersive = false, bars = false }) {
   const react = {
     createElement: (type, props, ...children) => ({ type, props, children }),
     useCallback: callback => callback,
@@ -59,12 +62,15 @@ function rendersMiniPill({ isPad = false, width, height, immersive = false }) {
     '../services/playbackAwake': { setLocalPlaybackAwake() {} },
     '../services/pictureInPicture': { setPictureInPicturePlaybackActive() {} },
     '../hooks/useBrowserUIPrefs': {
-      useBrowserUIPrefs: () => ({ prefs: { showUrlBar: false, showNavBar: false } }),
+      useBrowserUIPrefs: () => ({ prefs: { showUrlBar: bars, showNavBar: bars } }),
     },
     '../services/appChrome': {
       getAppChromeState: () => ({ immersive, statusBarHidden: false }),
+      resetAppChromeState() {},
       subscribeAppChrome: () => () => {},
     },
+    '../services/systemBars': { setSystemBarsImmersive() {} },
+    '../injection/app-chrome-shim': { APP_EXIT_FULLSCREEN_EVENT: 'movix-app-exit-fullscreen' },
     '../context/AddressContext': {
       useAddress: () => ({
         config: { primaryUrl: 'https://movix.tax', mirrors: [], telegramUrl: '' },
@@ -75,26 +81,43 @@ function rendersMiniPill({ isPad = false, width, height, immersive = false }) {
     './SettingsScreen': 'SettingsScreen',
   });
 
-  const contains = node => {
-    if (Array.isArray(node)) return node.some(contains);
+  const contains = (node, type) => {
+    if (Array.isArray(node)) return node.some(child => contains(child, type));
     if (!node || typeof node !== 'object') return false;
-    return node.type === MiniPill || contains(node.children);
+    return node.type === type || contains(node.children, type);
   };
-  return contains(BrowserScreen());
+  const tree = BrowserScreen();
+  return { pill: contains(tree, MiniPill), toolbar: contains(tree, 'IOSBrowserToolbar') };
 }
 
+const iPhonePortrait = { width: 390, height: 844 };
+const iPhoneLandscape = { width: 844, height: 390 };
+const iPadLandscape = { isPad: true, width: 1180, height: 820 };
+
 test('the pill stays reachable on iPhone in portrait', () => {
-  assert.equal(rendersMiniPill({ width: 390, height: 844 }), true);
+  assert.equal(renderChrome(iPhonePortrait).pill, true);
 });
 
 test('the pill does not cover the video on iPhone in landscape', () => {
-  assert.equal(rendersMiniPill({ width: 844, height: 390 }), false);
+  assert.equal(renderChrome(iPhoneLandscape).pill, false);
 });
 
 test('the pill stays reachable on iPad in landscape outside the player fullscreen', () => {
-  assert.equal(rendersMiniPill({ isPad: true, width: 1180, height: 820 }), true);
+  assert.equal(renderChrome(iPadLandscape).pill, true);
 });
 
 test('the pill hides during the player fullscreen held by the app', () => {
-  assert.equal(rendersMiniPill({ isPad: true, width: 1180, height: 820, immersive: true }), false);
+  assert.equal(renderChrome({ ...iPadLandscape, immersive: true }).pill, false);
+});
+
+test('the bottom bar stays on iPhone in portrait', () => {
+  assert.equal(renderChrome({ ...iPhonePortrait, bars: true }).toolbar, true);
+});
+
+test('the bottom bar gives the screen to the video on iPhone in landscape', () => {
+  assert.equal(renderChrome({ ...iPhoneLandscape, bars: true }).toolbar, false);
+});
+
+test('the bottom bar stays on iPad in landscape outside the player fullscreen', () => {
+  assert.equal(renderChrome({ ...iPadLandscape, bars: true }).toolbar, true);
 });

@@ -73,7 +73,8 @@ export default function BrowserScreen() {
   const immersiveRef = useRef(immersive);
   immersiveRef.current = immersive;
   // Sur iPhone, ce plein écran n'existe pas : en paysage, le lecteur remplit
-  // la WebView sans que l'app le sache, et le pill se poserait sur la vidéo.
+  // la WebView sans que l'app le sache. La barre du bas et le pill s'effacent
+  // donc comme en plein écran, pour ne pas mordre sur la vidéo.
   const { width, height } = useWindowDimensions();
   const iPhoneLandscape = Platform.OS === 'ios' && !Platform.isPad && width > height;
 
@@ -236,7 +237,7 @@ export default function BrowserScreen() {
         />
       </View>
 
-      {!isPictureInPictureActive && !immersive && !toolbarHidden && (
+      {!isPictureInPictureActive && !immersive && !iPhoneLandscape && !toolbarHidden && (
         <View style={{ paddingBottom: insets.bottom }}>
           {Platform.OS === 'ios' ? (
             <IOSBrowserToolbar
