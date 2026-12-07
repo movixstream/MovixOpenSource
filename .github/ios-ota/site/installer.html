@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
+<title>Installer Movix</title><style>
+:root{color-scheme:dark;font-family:Inter,-apple-system,system-ui,sans-serif;background:#101217;color:#f6f7fa}
+body{margin:0;min-height:90svh;display:grid;place-items:center}
+main{width:min(24rem,calc(100% - 3rem));text-align:center}
+img{display:block;width:88px;height:88px;margin:0 auto 1.4rem;border-radius:22px}
+h1{font-size:2.5rem;margin:.5rem 0}p{color:#c7cbd4;line-height:1.55}
+a{display:block;background:#f6f7fb;color:#171923;font-weight:650;text-decoration:none;padding:1rem;border-radius:.85rem;margin:1.65rem 0}
+a:focus-visible{outline:3px solid #82caff;outline-offset:4px}[hidden]{display:none}
+</style><main><img src="movix.png" alt="" width="88" height="88"><h1>Movix</h1>
+<p>Version __VERSION__ · build __BUILD__</p>
+<a id="installer" hidden>Installer ou mettre à jour Movix</a>
+<p id="info">Ouvre le lien privé d’installation dans Safari sur ton iPhone ou ton iPad.</p></main>
+<script>
+const code = location.hash.slice(1);
+if (/^[A-Za-z0-9_-]{32}$/.test(code)) {
+  const domainePersonnel = location.hostname === '__DOMAIN__';
+  const site = domainePersonnel ? 'https://__DOMAIN__' : 'https://__PAGES_HOST__';
+  const fichier = domainePersonnel ? 'manifest.plist' : 'manifest-pages.plist';
+  const manifeste = site + '/movix/fichiers/' + code + '/__RELEASE__/' + fichier;
+  const installer = document.getElementById('installer');
+  installer.href = 'itms-services://?action=download-manifest&url=' + encodeURIComponent(manifeste);
+  installer.hidden = false;
+  document.getElementById('info').textContent = 'Dans Safari, touche le bouton puis confirme l’installation.';
+}
+</script></html>
