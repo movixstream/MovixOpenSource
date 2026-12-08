@@ -1,7 +1,8 @@
 // src/components/SegmentVotePrompt.tsx
 //
 // Carte de vote sur une proposition de la communauté, affichée quand la
-// lecture traverse une séquence proposée mais pas encore adoptée.
+// lecture traverse une séquence proposée mais pas encore adoptée, et quelques
+// secondes après (`VOTE_GRACE_MS`) pour laisser le temps de répondre.
 //
 // Elle ne propose PAS de sauter : une proposition non adoptée ne déclenche
 // aucun saut, c'est tout l'intérêt du seuil. Le geste demandé est de dire si
@@ -31,6 +32,8 @@ import { getPromptBottomRem, readViewportShape } from '../utils/playerPromptOffs
 
 interface SegmentVotePromptProps {
   submission: CommunitySubmission | null;
+  /** La lecture a dépassé la proposition : la question parle alors au passé. */
+  ended: boolean;
   color: string;
   adoptionScore: number;
   /** `false` quand la session n'est pas connectée : la carte explique pourquoi. */
@@ -85,6 +88,7 @@ function formatSeconds(ms: number): string {
 
 const SegmentVotePrompt: React.FC<SegmentVotePromptProps> = ({
   submission,
+  ended,
   color,
   adoptionScore,
   canVote,
@@ -100,7 +104,7 @@ const SegmentVotePrompt: React.FC<SegmentVotePromptProps> = ({
 
   // Le signalement se déplie DANS la carte : ouvrir une fenêtre par-dessus le
   // lecteur pour trois mots serait disproportionné, et la carte disparaît de
-  // toute façon dès qu'on sort de la séquence.
+  // toute façon peu après la fin de la séquence.
   const [reporting, setReporting] = useState(false);
   const [reportStatus, setReportStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
 
@@ -127,9 +131,12 @@ const SegmentVotePrompt: React.FC<SegmentVotePromptProps> = ({
   const bottomRem = getPromptBottomRem(readViewportShape(), controlsVisible);
 
   return (
-    <AnimatePresence>
+    // `key` + `mode="wait"` : d'une proposition à la suivante, la carte sort
+    // puis revient, pour qu'un clic visé sur l'une ne tombe pas sur l'autre.
+    <AnimatePresence mode="wait">
       {submission && (
         <motion.div
+          key={submission.id}
           data-player-controls=""
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
@@ -148,7 +155,9 @@ const SegmentVotePrompt: React.FC<SegmentVotePromptProps> = ({
             <div className="min-w-0 flex-1 p-3">
               <div className="flex items-start justify-between gap-2">
                 <p className="text-sm font-medium text-white">
-                  {t('watch.voteQuestion', { name: t(SEGMENT_LABEL_KEY[submission.type]) })}
+                  {t(ended ? 'watch.voteQuestionEnded' : 'watch.voteQuestionOngoing', {
+                    name: t(SEGMENT_LABEL_KEY[submission.type]),
+                  })}
                 </p>
                 <div className="flex shrink-0 items-center gap-1">
                   {/* Signaler : pour les bornes fantaisistes, celles qu'aucun

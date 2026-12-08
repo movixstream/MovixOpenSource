@@ -283,3 +283,33 @@ export function mergeTrustedProposals(
 
   return resolveOverlaps([...segments, ...promoted]);
 }
+
+/**
+ * Durée pendant laquelle la carte de vote reste après la fin de la
+ * proposition : une séquence courte, ou rattrapée en cours de route, ne
+ * laissait pas le temps de lire la question.
+ */
+export const VOTE_GRACE_MS = 10_000;
+
+/**
+ * Proposition à soumettre au vote à `currentMs` : celle que la lecture
+ * traverse d'abord, sinon `graceId` pendant `VOTE_GRACE_MS` après sa fin.
+ *
+ * `graceId` est la proposition dont la carte a été vue pendant le passage,
+ * sans saut depuis : une fin franchie par « Passer », le saut automatique ou
+ * la barre de progression ne doit pas demander l'avis sur un passage non vu.
+ */
+export function pickVotableSubmission(
+  submissions: CommunitySubmission[],
+  currentMs: number,
+  dismissed: ReadonlySet<string>,
+  graceId: string | null,
+): CommunitySubmission | null {
+  let justEnded: CommunitySubmission | null = null;
+  for (const submission of submissions) {
+    if (submission.adopted || dismissed.has(submission.id) || currentMs < submission.startMs) continue;
+    if (currentMs < submission.endMs) return submission;
+    if (submission.id === graceId && currentMs < submission.endMs + VOTE_GRACE_MS) justEnded = submission;
+  }
+  return justEnded;
+}
