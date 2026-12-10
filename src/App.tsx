@@ -239,10 +239,11 @@ const shouldPreserveScrollOnBack = () => readLocalStorage('settings_disable_auto
 
 const shouldDisableRouteScrollToTop = () => readLocalStorage('settings_disable_route_scroll_to_top') === 'true';
 
-const isSmoothScrollEnabled = () => readLocalStorage('settings_smooth_scroll') !== 'false';
-
+// La remontée n'est animée que si Lenis tourne, c'est-à-dire si le réglage
+// « Défilement fluide » est actif (désactivé par défaut sur écran tactile, voir
+// SmoothScroll). Sinon elle est immédiate, puis rejouée une fois après le rendu.
 const shouldAnimateScrollToTop = () => {
-  if (!isSmoothScrollEnabled()) {
+  if (!(window as Window & { lenis?: unknown }).lenis) {
     return false;
   }
 
@@ -281,8 +282,11 @@ const resetNestedScrollableContainers = (): number => {
   return resetCount;
 };
 
+// 'instant' et non 'auto' : 'auto' suit `html { scroll-behavior: smooth }`
+// (index.css), que seul Lenis neutralise. Sans lui, iOS animerait la remontée
+// depuis l'ancienne position et la page s'afficherait d'abord en bas.
 const forceViewportTop = () => {
-  window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   document.documentElement.scrollTop = 0;
   document.body.scrollTop = 0;
 };
@@ -297,7 +301,7 @@ const scrollViewportToTop = (mode: 'smooth' | 'instant') => {
       force: true
     });
   } else {
-    window.scrollTo({ top: 0, left: 0, behavior: mode === 'smooth' ? 'smooth' : 'auto' });
+    window.scrollTo({ top: 0, left: 0, behavior: mode });
   }
 
   if (mode === 'instant') {
