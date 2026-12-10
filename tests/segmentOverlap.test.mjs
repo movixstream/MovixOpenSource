@@ -7,6 +7,9 @@
 // se traduisent à l'écran par deux marqueurs superposés et deux cartes qui se
 // disputent le même coin.
 //
+// Le dernier test couvre le choix de la carte de vote (`pickVotableSubmission`),
+// du même module.
+//
 // Le module est transpilé à la volée (même approche que `calendarCache`) :
 // TypeScript est déjà une dépendance, et cela évite un harnais de test de plus.
 import test from 'node:test';
@@ -27,7 +30,7 @@ const load = () => {
   return mod.exports;
 };
 
-const { applyProviderPreferences, mergeTrustedProposals } = load();
+const { applyProviderPreferences, mergeTrustedProposals, pickVotableSubmission, VOTE_GRACE_MS } = load();
 
 /** Réglages neutres : rien ne doit être écarté par un seuil dans ces cas. */
 const settings = {
@@ -116,4 +119,21 @@ test('séquences disjointes : rien ne bouge', () => {
   );
   assert.equal(result.length, 2);
   assertNoOverlap(result);
+});
+
+test('carte de vote : délai après la fin pour la carte vue seulement, la proposition en cours passe devant', () => {
+  const intro = { id: 'a', type: 'intro', startMs: 10000, endMs: 20000, adopted: false };
+  const recap = { id: 'b', type: 'recap', startMs: 22000, endMs: 30000, adopted: false };
+  const none = new Set();
+
+  assert.equal(pickVotableSubmission([intro], 10000, none, null), intro);
+  assert.equal(pickVotableSubmission([intro], 9999, none, null), null);
+  // Vue pendant le passage : la carte reste VOTE_GRACE_MS après la fin.
+  assert.equal(pickVotableSubmission([intro], 20000 + VOTE_GRACE_MS - 1, none, 'a'), intro);
+  assert.equal(pickVotableSubmission([intro], 20000 + VOTE_GRACE_MS, none, 'a'), null);
+  // Fin franchie par un saut (aucune carte vue) : pas de délai.
+  assert.equal(pickVotableSubmission([intro], 21000, none, null), null);
+  assert.equal(pickVotableSubmission([intro, recap], 25000, none, 'a'), recap);
+  assert.equal(pickVotableSubmission([intro], 21000, new Set(['a']), 'a'), null);
+  assert.equal(pickVotableSubmission([{ ...intro, adopted: true }], 15000, none, null), null);
 });

@@ -31,6 +31,7 @@ import {
 import { useLightMode } from '../context/LightModeContext';
 import { useMediaSegments } from '../hooks/useMediaSegments';
 import type { MediaSegment } from '../services/mediaSegmentsService';
+import { pickVotableSubmission } from '../utils/segmentConsensus';
 import * as skipSegmentPrefs from '../utils/skipSegmentPrefs';
 import type {
   ProviderId,
@@ -8048,7 +8049,15 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   }, [refreshSegments]);
 
   /**
-   * Proposition non adoptée qui couvre la position courante.
+   * Proposition dont la carte de vote a été vue pendant le passage : seule elle
+   * garde sa carte après sa fin. Tout saut l'efface (`onSeeking` de la vidéo).
+   */
+  const [voteGraceId, setVoteGraceId] = useState<string | null>(null);
+  const clearVoteGrace = useCallback(() => setVoteGraceId(null), []);
+
+  /**
+   * Proposition non adoptée qui couvre la position courante, ou qui vient de
+   * se terminer (voir `pickVotableSubmission`).
    *
    * Une proposition adoptée n'apparaît pas ici : elle est devenue un vrai saut
    * et c'est `SkipSegmentPrompt` qui la porte.
@@ -8061,20 +8070,20 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     // recouvre presque toujours une séquence déjà connue des bases externes
     // (proposer une intro sur un épisode que SkipDB connaît est le cas
     // courant), et l'écarter pour ça revenait à ne plus jamais proposer de
-    // vote. Le conflit d'affichage avec le bouton « Passer » est réglé au
-    // rendu, par `skipPromptVisible ? null : votableSubmission` : les deux
-    // cartes occupent la même place, jamais en même temps.
-    const currentMs = currentTime * 1000;
-    return communitySubmissions.find(submission =>
-      !submission.adopted
-      && !dismissedVotes.has(submission.id)
-      && currentMs >= submission.startMs
-      && currentMs < submission.endMs,
-    ) ?? null;
+    // vote. Le conflit d'affichage avec le bouton « Passer » est réglé par
+    // `displayedVote` : les deux cartes occupent la même place, jamais en même
+    // temps.
+    return pickVotableSubmission(communitySubmissions, currentTime * 1000, dismissedVotes, voteGraceId);
   }, [
-    communitySubmissions, currentTime, dismissedVotes,
+    communitySubmissions, currentTime, dismissedVotes, voteGraceId,
     skipSettings.mode, skipSettings.showMarkers, skipSettings.showCommunityProposals,
   ]);
+
+  // Une erreur de vote concerne la proposition affichée, pas la suivante.
+  const votableSubmissionId = votableSubmission?.id ?? null;
+  useEffect(() => {
+    setVoteError(null);
+  }, [votableSubmissionId]);
 
   const handleVote = useCallback(async (value: 1 | -1) => {
     if (!votableSubmission || votingBusy) return;
@@ -8427,6 +8436,16 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     && !upNextVisible
     && activeMediaSegment !== null
     && !dismissedSegments.has(segmentKey(activeMediaSegment));
+
+  // Carte de vote réellement affichée : le bouton « Passer » prend sa place.
+  const displayedVote = skipPromptVisible ? null : votableSubmission;
+  const voteEnded = displayedVote !== null && currentTime * 1000 >= displayedVote.endMs;
+  // Vue pendant le passage : elle aura droit au délai après sa fin. Reposé
+  // après un saut qui atterrit encore dans la même proposition.
+  const watchedVoteId = displayedVote && !voteEnded ? displayedVote.id : null;
+  useEffect(() => {
+    if (watchedVoteId !== null && watchedVoteId !== voteGraceId) setVoteGraceId(watchedVoteId);
+  }, [watchedVoteId, voteGraceId]);
 
   // Logos TMDB : celui de la série pour un épisode, celui du film proposé
   // sinon. Le hook sert déjà les carrousels, il partage donc son cache de
@@ -11723,6 +11742,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
             {...{ referrerPolicy: "strict-origin-when-cross-origin" } as React.VideoHTMLAttributes<HTMLVideoElement>}
             poster={poster}
             onTimeUpdate={handleTimeUpdate}
+            onSeeking={clearVoteGrace}
             preload="auto"
             x-webkit-airplay="allow"
             disableRemotePlayback={false}
@@ -13074,7 +13094,8 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       </AnimatePresence>
 
       <SegmentVotePrompt
-        submission={skipPromptVisible ? null : votableSubmission}
+        submission={displayedVote}
+        ended={voteEnded}
         color={skipSettings.colors[votableSubmission?.type ?? 'intro']}
         adoptionScore={adoptionScore}
         canVote={canContribute}
