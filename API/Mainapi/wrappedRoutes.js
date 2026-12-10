@@ -14,13 +14,14 @@ const router = express.Router();
 const jwt = require('jsonwebtoken');
 const { fetchTmdbDetails } = require('./utils/tmdbCache');
 const { fetchWrappedCommunity } = require('./utils/wrappedCommunity');
-const { buildRace, buildFormatWinners, buildEras } = require('./utils/wrappedStory');
+const { buildRace, buildFormatWinners, buildOtherTitles, buildEras } = require('./utils/wrappedStory');
 const { runBudgetedBatches } = require('./utils/wrappedEnrichment');
 const { takeWrappedTime } = require('./utils/wrappedTimeBudget');
 const { normalizeViewing, normalizePage, resolveTrackPeriod } = require('./utils/wrappedTrackInput');
 const { getWrappedPercentile } = require('./utils/wrappedPercentile');
 const { createGate } = require('./utils/concurrencyGate');
 const { creditRefereeWatch } = require('./utils/referralProgress');
+const { normalizeHeatTarget, normalizeHeatBuckets, recordWatchHeat } = require('./utils/watchHeat');
 
 // Lazy import pour éviter les dépendances circulaires au démarrage
 let _syncModule = null;
@@ -591,6 +592,18 @@ router.post('/track', verifyToken, trackRateLimit, async (req, res) => {
                 }),
             })
                 .catch((error) => console.warn('[Wrapped] Minutes du parrainage non comptées :', error?.message || error));
+
+            // « Moments les plus vus » : les tranches du film que le lecteur
+            // vient de lire arrivent dans ce même envoi (utils/watchHeat.js).
+            // Seulement avec du temps crédité, une tranche par seconde au
+            // plus, sans attendre et sans faire échouer l'envoi : c'est un
+            // décor du lecteur, pas une donnée du récap.
+            const heatTarget = normalizeHeatTarget(viewing);
+            const heatBuckets = heatTarget ? normalizeHeatBuckets(req.body.heat, creditedDuration) : [];
+            if (heatBuckets.length > 0) {
+                recordWatchHeat(pool, heatTarget, heatBuckets)
+                    .catch((error) => console.warn('[Wrapped] Tranches lues non comptées :', error?.message || error));
+            }
         } else if (type === 'page') {
             // Validate page-specific fields
             const page = normalizePage({ pageName, meta });
@@ -684,6 +697,81 @@ router.get('/progress', verifyToken, progressRateLimit, async (req, res) => {
         res.json({ success: true, seconds });
     } catch (error) {
         console.error('[Wrapped] Error reading progress:', error);
+        res.status(500).json({ success: false, error: 'Internal server error' });
+    }
+});
+
+// Effacement : appelé une fois, quand le membre coupe la collecte dans ses réglages.
+const deleteRateLimit = rateLimitPerAccount('delete', 5, 60);
+
+// Par paquets : un gros compte ne bloque pas les tables le temps d'un seul DELETE.
+const DELETE_BATCH_ROWS = 5000;
+const DELETE_MAX_BATCHES = 400;
+const FIRST_WRAPPED_YEAR = 2024;
+
+async function deleteAccountRows(table, userId) {
+    let total = 0;
+    for (let batch = 0; batch < DELETE_MAX_BATCHES; batch += 1) {
+        const [result] = await pool.execute(`DELETE FROM ${table} WHERE user_id = ? LIMIT ${DELETE_BATCH_ROWS}`, [userId]);
+        const removed = Number(result?.affectedRows) || 0;
+        total += removed;
+        if (removed < DELETE_BATCH_ROWS) return { total, complete: true };
+    }
+    return { total, complete: false };
+}
+
+/**
+ * DELETE /api/wrapped/data
+ * Efface toutes les données Wrapped du compte du jeton (tous ses profils, toutes
+ * les années), puis les récaps déjà calculés en cache. C'est la promesse faite
+ * par les réglages quand le membre coupe la collecte.
+ */
+router.delete('/data', verifyToken, deleteRateLimit, async (req, res) => {
+    if (!pool) {
+        return res.status(503).json({ success: false, error: 'Database not available' });
+    }
+    const userId = req.user?.sub ? String(req.user.sub) : null;
+    if (!userId) {
+        return res.status(401).json({ success: false, error: 'Token invalide' });
+    }
+
+    try {
+        const viewing = await deleteAccountRows('wrapped_viewing_data', userId);
+        const pages = await deleteAccountRows('wrapped_pages_data', userId);
+
+        // Un récap encore en calcul sur ce worker écrirait son résultat après
+        // l'effacement : on l'attend avant de vider le cache.
+        const userType = req.user.userType || 'legacy';
+        let profileIds = [];
+        try {
+            const { readAccountProfiles } = getSyncModule();
+            const profiles = await readAccountProfiles(req.user.userType || 'oauth', userId);
+            profileIds = (profiles || []).map(profile => profile && profile.id).filter(Boolean).map(String);
+        } catch (error) {
+            console.warn('[Wrapped] Profils illisibles pendant l\'effacement :', error?.message || error);
+        }
+        const keys = [];
+        for (let year = FIRST_WRAPPED_YEAR; year <= new Date().getFullYear(); year += 1) {
+            for (const profile of ['all', ...profileIds]) {
+                keys.push(`${WRAPPED_CACHE_PREFIX}${userType}:${userId}-${profile}-${year}`);
+            }
+        }
+        await Promise.allSettled(keys.map(key => inFlightGenerations.get(key)).filter(Boolean));
+        if (redisReady()) {
+            await Promise.allSettled(keys.map(key => redis.del(key)));
+        }
+
+        const complete = viewing.complete && pages.complete;
+        if (!complete) {
+            console.warn(`[Wrapped] Effacement partiel pour ${userId} : relancer la demande.`);
+        }
+        res.status(complete ? 200 : 202).json({
+            success: complete,
+            deleted: { viewing: viewing.total, pages: pages.total },
+            ...(complete ? {} : { error: 'Effacement incomplet, réessaie.' }),
+        });
+    } catch (error) {
+        console.error('[Wrapped] Error deleting data:', error);
         res.status(500).json({ success: false, error: 'Internal server error' });
     }
 });
@@ -1114,7 +1202,8 @@ router.get('/generate/:year', verifyToken, generateRateLimit, async (req, res) =
                 ...era,
                 title: toWrappedTopContent(era.title, 1)
             })),
-            formatWinners: buildFormatWinners(enrichedStoryContent).map((item, index) => toWrappedTopContent(item, index + 1))
+            formatWinners: buildFormatWinners(enrichedStoryContent).map((item, index) => toWrappedTopContent(item, index + 1)),
+            others: buildOtherTitles(enrichedStoryContent, topContent).map((item, index) => toWrappedTopContent(item, index + 1))
         } : null;
 
         // Apply to first/last watch

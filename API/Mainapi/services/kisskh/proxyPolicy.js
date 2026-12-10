@@ -362,6 +362,17 @@ function createKisskhProxyPolicy(deps = {}) {
     await remove(keys.failures, keys.quarantine);
   }
 
+  // KissKH limite chaque adresse IP : un 429 ne met de côté que ce proxy, pour
+  // la durée demandée par Retry-After (au moins le délai du disjoncteur).
+  async function quarantine429(proxy, headers = {}) {
+    const keys = proxyKeys(proxy);
+    const nowMs = now();
+    const until = parseRetryAfterValue(pickRetryAfter(headers), nowMs, circuitDefaultMs);
+    const quarantineMs = Math.min(quarantineMaxMs, Math.max(1_000, until - nowMs));
+    await write(keys.quarantine, nowMs + quarantineMs, quarantineMs);
+    return quarantineMs;
+  }
+
   async function record429(proxyOrHeaders, maybeHeaders = null) {
     const headers = maybeHeaders === null ? proxyOrHeaders : maybeHeaders;
     const nowMs = now();
@@ -381,7 +392,9 @@ function createKisskhProxyPolicy(deps = {}) {
     return nextUntil;
   }
 
-  return Object.freeze({ assertCircuitClosed, record429, recordFailure, recordSuccess, reserve, reserveGlobal });
+  return Object.freeze({
+    assertCircuitClosed, quarantine429, record429, recordFailure, recordSuccess, reserve, reserveGlobal,
+  });
 }
 
 module.exports = { createKisskhProxyPolicy };

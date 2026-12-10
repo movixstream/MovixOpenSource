@@ -42,7 +42,7 @@ def load_proxy_headers():
         '_with_fsvid_vidzy_gate_key', '_is_fsvid_vidzy_media_candidate',
         '_fetch_embed_page_via_socks', '_fsvid_vidzy_master_is_fake', '_extract_fsvid_vidzy_m3u8',
         '_is_retryable_egress_failure', '_service_proxy_via_random_socks',
-        '_random_socks5_session_key',
+        '_random_socks5_session_key', '_fsvid_vidzy_gate_key_age', '_retry_fsvid_vidzy_with_fresh_key',
     }
     proxy_class.body = [
         node for node in proxy_class.body
@@ -248,8 +248,12 @@ class FsvidVidzyGateKeyTests(unittest.IsolatedAsyncioTestCase):
         # la page ; le master leurre reste leurre lu depuis n'importe quelle IP.
         embed = 'https://fsvid.lol/embed-example.html'
         master = self.MASTER.split('?', 1)[0]
-        marked = FakeGateSession({embed: (200, '<html></html>'), master: (200, self.FAKE_MASTER)})
-        clean = FakeGateSession({embed: (200, '<html></html>'), master: (200, self.REAL_MASTER)})
+        gates = {
+            'https://fsvid.lol/gk': (200, {'ok': 1, 'gk': self.KEY}),
+            'https://v6.vidzy.cc/gate.php': (200, {'ok': 1, 'gk': self.KEY}),
+        }
+        marked = FakeGateSession({embed: (200, '<html></html>'), master: (200, self.FAKE_MASTER), **gates})
+        clean = FakeGateSession({embed: (200, '<html></html>'), master: (200, self.REAL_MASTER), **gates})
         proxy, cache = self._extracting_proxy('fsvid', {'proxy_1': marked, 'proxy_2': clean})
         with patch.object(random, 'shuffle', lambda keys: keys.sort()):
             response = await proxy.fsvid_extract_handler(SimpleNamespace(query={'url': embed}))
@@ -262,8 +266,12 @@ class FsvidVidzyGateKeyTests(unittest.IsolatedAsyncioTestCase):
     async def test_extraction_reports_a_decoy_when_every_egress_is_marked(self):
         embed = 'https://vidzy.cc/embed-example.html'
         master = self.MASTER.split('?', 1)[0]
+        gates = {
+            'https://fsvid.lol/gk': (200, {'ok': 1, 'gk': self.KEY}),
+            'https://v6.vidzy.cc/gate.php': (200, {'ok': 1, 'gk': self.KEY}),
+        }
         egresses = {
-            f'proxy_{index}': FakeGateSession({embed: (200, '<html></html>'), master: (200, self.FAKE_MASTER)})
+            f'proxy_{index}': FakeGateSession({embed: (200, '<html></html>'), master: (200, self.FAKE_MASTER), **gates})
             for index in range(2)
         }
         proxy, cache = self._extracting_proxy('vidzy', egresses)
@@ -272,6 +280,33 @@ class FsvidVidzyGateKeyTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(cache.set.called)
         self.assertTrue(all(session.calls for session in egresses.values()))
         self.assertEqual(proxy.sessions['normal'].calls, [])
+
+    async def test_stale_cached_key_is_replaced_before_switching_egress(self):
+        # 2026-11-26 : leurres sur toutes les sorties tant que la clé en cache
+        # restait la même ; une clé neuve, même sortie, rend le vrai flux.
+        fresh = f'freshKeyfreshKeyfreshKeyfreshKey.{int(time.time())}.86400'
+        embed = 'https://vidzy.cc/embed-example.html'
+        master = self.MASTER.split('?', 1)[0]
+        real, fake = self.REAL_MASTER, self.FAKE_MASTER
+
+        class KeyAwareSession(FakeGateSession):
+            def get(self, url, **kwargs):
+                if url.split('?', 1)[0] == master:
+                    self.replies[master] = (200, real if f'gk={fresh}' in url else fake)
+                return super().get(url, **kwargs)
+
+        egress = KeyAwareSession({
+            embed: (200, '<html></html>'), master: (200, fake),
+            'https://v6.vidzy.cc/gate.php': (200, {'ok': 1, 'gk': fresh}),
+            'https://fsvid.lol/gk': (200, {'ok': 1, 'gk': fresh}),
+        })
+        proxy, cache = self._extracting_proxy('vidzy', {'proxy_1': egress})
+        response = await proxy.vidzy_extract_handler(SimpleNamespace(query={'url': embed}))
+        self.assertEqual(response.status, 200)
+        self.assertIn(f'gk={fresh}', response.text)
+        self.assertNotIn(self.KEY, response.text)
+        self.assertEqual(proxy._fsvid_vidzy_gate_key_entry[0], fresh)
+        self.assertEqual(egress.calls.count(embed), 1)
 
     def setUp(self):
         self.proxy = load_proxy_headers()

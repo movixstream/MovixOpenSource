@@ -299,6 +299,27 @@ test('429 opens one shared breaker, parses integer Retry-After and blocks reserv
   assert.equal(await policy.reserve(), PROXY_A);
 });
 
+test('a per-proxy 429 sets only that proxy aside and leaves the shared breaker closed', async () => {
+  const { createKisskhProxyPolicy } = require('../proxyPolicy');
+  const redis = createRedisDouble();
+  let clock = 100_000;
+  const selection = selectionDouble([[PROXY_A, PROXY_B]]);
+  const policy = createKisskhProxyPolicy({
+    redis,
+    ...selection,
+    now: () => clock,
+    circuitDefaultMs: 60_000,
+  });
+  assert.equal(await policy.quarantine429(PROXY_A, { 'retry-after': '120' }), 120_000);
+  assert.equal(redis.calls.some((call) => call[0] === 'set' && call[1].endsWith(':breaker:429')), false);
+  await policy.assertCircuitClosed();
+  assert.equal(await policy.reserve(), PROXY_B);
+  clock = 220_000;
+  assert.equal(await policy.reserve(), PROXY_A);
+  assert.equal(await policy.quarantine429(PROXY_A, {}), 60_000, 'missing Retry-After uses the breaker delay');
+  assert.equal(await policy.quarantine429(PROXY_A, { 'retry-after': '99999' }), 900_000, 'capped at the max quarantine');
+});
+
 test('Retry-After HTTP-date is honored and short/missing values use at least 60 seconds', async () => {
   const { createKisskhProxyPolicy } = require('../proxyPolicy');
   for (const retryAfter of ['Thu, 01 Jan 1970 00:03:20 GMT', '1', undefined]) {

@@ -129,6 +129,11 @@ class AppContainer(context: Context) {
     val swiftflux = SwiftFluxClient(http, json, movix.baseUrl)
     /** Rangée « Reprendre » lue sur le serveur (historique en base). */
     val history = HistoryApi(http, json, movix.baseUrl)
+    /** Temps de visionnage envoyé pour le Wrapped (comme le site). */
+    val wrapped = com.movix.tv.data.account.WrappedApi(http, movix.baseUrl)
+
+    /** Appli au premier plan (onStart → onStop) : le temps du Wrapped ne compte pas en fond. */
+    @Volatile var inForeground = true
 
     private val _wakeups = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     /**

@@ -15,10 +15,16 @@ export interface EmbeddedSubtitle {
   format: 'srt' | 'vtt';
   content?: string;
   default?: boolean;
+  /** Sous-titres « forcés » : seuls les passages en langue étrangère sont traduits. */
+  forced?: boolean;
+  /** `url` est une liste de répliques en images (voir bitmapSubtitles.ts), pas un texte. */
+  bitmap?: boolean;
 }
 
 export interface EmbeddedSubtitleTrack extends SubtitleTrack {
   isDefault: boolean;
+  forced: boolean;
+  bitmap: boolean;
 }
 
 const MAX_TRACKS_PER_MEDIA = 8;
@@ -62,6 +68,8 @@ export function sanitizeEmbeddedSubtitles(raw: unknown): EmbeddedSubtitle[] {
       format: record.format === 'srt' ? 'srt' : 'vtt',
       content,
       default: record.default === true,
+      forced: record.forced === true,
+      bitmap: record.bitmap === true,
     });
     if (subtitles.length >= MAX_TRACKS_PER_MEDIA) break;
   }
@@ -88,6 +96,8 @@ export function registerEmbeddedSubtitles(mediaUrl: string | undefined, provider
     format: subtitle.format,
     encoding: 'plain',
     isDefault: Boolean(subtitle.default),
+    forced: Boolean(subtitle.forced),
+    bitmap: Boolean(subtitle.bitmap),
   }));
 
   releaseTracks(registry.get(mediaUrl));

@@ -533,6 +533,19 @@ const HeroSliderInner: React.FC<HeroSliderInnerProps> = ({ items, promos }) => {
         aria-hidden="true"
         className="halloween-hero-glow pointer-events-none absolute inset-y-0 left-3 right-3 sm:left-6 sm:right-6 md:left-12 md:right-12 lg:left-20 lg:right-20 rounded-2xl sm:rounded-3xl"
       />
+      {/* Guirlande du thème Noël, posée sur le bord haut du cadre (devant
+          lui : christmas-ui.css). Hors thème, ses calques restent vides. */}
+      <div
+        aria-hidden="true"
+        className="christmas-hero-garland pointer-events-none absolute inset-y-0 left-3 right-3 sm:left-6 sm:right-6 md:left-12 md:right-12 lg:left-20 lg:right-20"
+      >
+        <span className="christmas-garland-strip" />
+        <span className="christmas-garland-glow christmas-garland-glow-a" />
+        <span className="christmas-garland-glow christmas-garland-glow-b" />
+        <span className="christmas-garland-end christmas-garland-end-left" />
+        <span className="christmas-garland-end christmas-garland-end-right" />
+        <span className="christmas-garland-bow" />
+      </div>
       <div
         ref={imageContainerRef}
         data-hero-frame
@@ -582,18 +595,21 @@ const HeroSliderInner: React.FC<HeroSliderInnerProps> = ({ items, promos }) => {
 
               return (
                 <div
-                  className="embla__slide h-full relative"
+                  className={`embla__slide h-full relative ${isActive ? 'z-[1]' : ''}`}
                   key={slide.key}
                   style={{ userSelect: 'none', flex: '0 0 100%', minWidth: 0 }}
                 >
                   {/* La couverture tient compte de la hauteur sur mobile.
-                      Les appareils en mode léger et Morph gardent leurs limites. */}
+                      Les appareils en mode léger et Morph gardent leurs limites.
+                      Embla place les slides au demi-pixel près : sans ce
+                      débord d'1 px (et la slide active au-dessus), le bord de
+                      l'image voisine restait visible en fine ligne sur le côté. */}
                   {!isMorph && (
                     <img
                       ref={(image) => { backdropRefs.current[idx] = image; }}
                       src={morphImages[idx] || undefined}
                       alt={getSlideLabel(slide)}
-                      className="absolute inset-0 w-full h-full object-cover z-0"
+                      className="absolute inset-y-0 -left-px w-[calc(100%+2px)] h-full object-cover z-0"
                       style={{ objectPosition: getSlideObjectPosition(slide) }}
                       draggable={false}
                       loading={isActive || shouldPreload(idx) ? 'eager' : 'lazy'}
@@ -604,7 +620,7 @@ const HeroSliderInner: React.FC<HeroSliderInnerProps> = ({ items, promos }) => {
 
                   {!isMorph && (
                     <>
-                      {heroBaseGradient && <div className="absolute inset-0 z-10 pointer-events-none" style={{ background: HERO_GRADIENT }} />}
+                      {heroBaseGradient && <div className="absolute inset-y-0 -inset-x-px z-10 pointer-events-none" style={{ background: HERO_GRADIENT }} />}
                       {renderContent(slide, idx)}
                     </>
                   )}

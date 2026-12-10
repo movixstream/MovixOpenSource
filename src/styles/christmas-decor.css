@@ -1,0 +1,531 @@
+/* ─── Thème Noël : décor plein écran ─────────────────────────────────────────
+   Chargé avec ChristmasDecor, seulement quand le thème est actif (et hors
+   mode léger). Mêmes règles que le décor d'Halloween (halloween-decor.css) :
+   - seuls `transform` et `opacity` sont animés, sur des éléments HTML ;
+   - aucun filtre sur un élément animé ;
+   - les conteneurs sont isolés (`contain: strict`) et calés par le bas, à la
+     hauteur de l'écran barre d'adresse cachée (`lvh`) : sur mobile, ils
+     suivent la barre à chaque image au lieu d'attendre la fin du geste ;
+   - les boucles durent 3,6 s ou un multiple, pour finir ensemble. */
+.christmas-backdrop,
+.christmas-atmosphere {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 100vh;
+  height: 100lvh;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+}
+/* Derrière tout le site : nuit bleue qui s'éclaircit vers le bas, et sapins
+   enneigés sur les bords. Le fond du site est rendu transparent dans
+   christmas-ui.css ; la grande image et les affiches restent opaques. */
+.christmas-backdrop {
+  z-index: -1;
+  background:
+    radial-gradient(120% 64% at 50% 112%, #15294a 0%, rgb(13 26 46 / 0.62) 42%, rgb(5 7 12 / 0) 76%),
+    linear-gradient(#04060b, #060a13 55%, #0a1524);
+}
+/* Devant le site : coins de cadeaux et traîneau. La neige est celle des
+   effets d'ambiance du site (AmbientLayer), allumée par le thème. */
+.christmas-atmosphere { z-index: 40; }
+/* Calque du traîneau, calé par le HAUT : sur mobile, un calque calé par le
+   bas descend et remonte avec la barre d'adresse à chaque défilement, et le
+   traîneau, tout en haut, sautait avec lui. */
+.christmas-sky {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 100vh;
+  height: 100lvh;
+  z-index: 40;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+}
+
+/* ─── Sapins du fond ─────────────────────────────────────────────────────────
+   Deux plans par bord : un rideau lointain, pâle et fixe, et quatre sapins
+   proches, une image chacun, qui se balancent au vent autour de leur pied et
+   lâchent parfois un peu de neige (ChristmasDecor). Les deux plans remontent
+   un peu au défilement ; ils dépassent sous l'écran pour ne jamais montrer
+   leur pied. */
+/* Proportions du dessin (380 × 720) gardées : sinon les sapins s'étirent en
+   hauteur sur les écrans larges. Hauteur visée 74vh, largeur plafonnée. */
+.christmas-firs {
+  position: absolute;
+  bottom: -64px;
+  width: min(30vw, calc((74vh + 64px) * 380 / 720));
+  aspect-ratio: 380 / 720;
+}
+.christmas-firs-left { left: -1vw; }
+.christmas-firs-right { right: -1vw; }
+.christmas-firs-far,
+.christmas-firs-near {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+.christmas-firs-far { background: no-repeat bottom / 100% 100%; }
+.christmas-firs-left > .christmas-firs-far { background-image: url('../assets/christmas/firs-left-far.webp'); }
+.christmas-firs-right > .christmas-firs-far { background-image: url('../assets/christmas/firs-right-far.webp'); }
+.christmas-fir {
+  position: absolute;
+  background: no-repeat 0 0 / 100% 100%;
+  animation: christmas-fir-sway 10.8s ease-in-out infinite alternate;
+}
+@keyframes christmas-fir-sway {
+  from { transform: rotate(-0.7deg); }
+  to { transform: rotate(0.6deg); }
+}
+/* Neige qui glisse d'une branche : trois flocons, une fois par cycle. */
+.christmas-fir-shed {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgb(226 236 252 / 0.9);
+  box-shadow: 5px -3px 0 -0.5px rgb(226 236 252 / 0.8), -4px 5px 0 -0.5px rgb(226 236 252 / 0.7);
+  opacity: 0;
+  animation: christmas-fir-shed 14.4s linear infinite;
+}
+@keyframes christmas-fir-shed {
+  0% { opacity: 0; transform: translate3d(0, 0, 0); }
+  1.5% { opacity: 1; }
+  11% { opacity: 0; transform: translate3d(5px, 90px, 0); }
+  100% { opacity: 0; transform: translate3d(5px, 90px, 0); }
+}
+/* Sapins seulement sur grand écran : ailleurs, le contenu touche les bords. */
+@media (max-width: 1279px) {
+  .christmas-firs { display: none; }
+}
+
+/* ─── Coins du bas : neige, cadeaux, sucre d'orge ────────────────────────────
+   Calques rendus en 3D (scripts/christmas3d), du fond vers l'avant :
+   branches, neige et gros cadeau, sucre d'orge du jour, souris, petit
+   cadeau, branches de devant. Les branches et leurs ampoules se balancent
+   autour du coin, le petit cadeau sautille de temps en temps comme s'il y
+   avait quelque chose dedans, la souris grignote et la neige scintille. */
+.christmas-corner {
+  position: absolute;
+  bottom: -8px;
+  width: clamp(150px, 20vw, 300px);
+  aspect-ratio: 300 / 276;
+}
+.christmas-corner-left { left: -12px; }
+.christmas-corner-right { right: -12px; }
+/* Propriétés séparées, pas le raccourci `background` : ce sélecteur l'emporte
+   sur ceux qui posent chaque image, et le raccourci les effacerait. */
+.christmas-corner > span:not(.christmas-corner-sparkle),
+.christmas-corner-glow {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  background-position: bottom;
+  background-size: 100% 100%;
+}
+.christmas-corner-left > .christmas-corner-back { background-image: url('../assets/christmas/corner-left-back.webp'); }
+.christmas-corner-left > .christmas-corner-mid { background-image: url('../assets/christmas/corner-left-mid.webp'); }
+.christmas-corner-left > .christmas-corner-gift { background-image: url('../assets/christmas/corner-left-gift.webp'); }
+.christmas-corner-left > .christmas-corner-front { background-image: url('../assets/christmas/corner-left-front.webp'); }
+.christmas-corner-right > .christmas-corner-back { background-image: url('../assets/christmas/corner-right-back.webp'); }
+.christmas-corner-right > .christmas-corner-mid { background-image: url('../assets/christmas/corner-right-mid.webp'); }
+.christmas-corner-right > .christmas-corner-gift { background-image: url('../assets/christmas/corner-right-gift.webp'); }
+.christmas-corner-right > .christmas-corner-front { background-image: url('../assets/christmas/corner-right-front.webp'); }
+
+.christmas-corner-back {
+  transform-origin: 0 100%;
+  animation: christmas-bough-sway 7.2s ease-in-out infinite alternate;
+}
+.christmas-corner-right > .christmas-corner-back {
+  transform-origin: 100% 100%;
+  animation-direction: alternate-reverse;
+  animation-delay: -2.4s;
+}
+@keyframes christmas-bough-sway {
+  from { transform: rotate(-1.1deg); }
+  to { transform: rotate(0.9deg); }
+}
+
+/* Pied du petit cadeau : (67 %, 96 %) du coin gauche, en miroir à droite. */
+.christmas-corner-gift {
+  transform-origin: 67% 96%;
+  animation: christmas-gift-hop 10.8s ease-out infinite;
+}
+.christmas-corner-right > .christmas-corner-gift {
+  transform-origin: 33% 96%;
+  animation-delay: -5.4s;
+}
+@keyframes christmas-gift-hop {
+  0%, 86%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  87.5% { transform: translate3d(0, -2.6%, 0) rotate(-2.5deg); }
+  89% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  90.2% { transform: translate3d(0, -1.4%, 0) rotate(1.8deg); }
+  91.4% { transform: translate3d(0, 0, 0) rotate(0deg); }
+}
+
+/* Souris : elle mâchonne son bout de sucre d'orge par petites saccades et
+   lâche des miettes ; le 24, repue, elle dort en respirant doucement. Les
+   points viennent du rendu (assets.MOUSE_SPOTS, en % du coin gauche, en
+   miroir à droite) : pied (29 %, 95 %), bouche (25,2 %, 85,9 %), tête
+   endormie (25,3 %, 88,1 %). L'image du sucre d'orge est posée par
+   ChristmasDecor.tsx, une par jour. */
+.christmas-corner-left > .christmas-corner-mouse { background-image: url('../assets/christmas/corner-left-mouse.webp'); }
+.christmas-corner-right > .christmas-corner-mouse { background-image: url('../assets/christmas/corner-right-mouse.webp'); }
+.christmas-corner-left > .christmas-corner-mouse-asleep {
+  background-image: url('../assets/christmas/corner-left-mouse-asleep.webp');
+}
+.christmas-corner-right > .christmas-corner-mouse-asleep {
+  background-image: url('../assets/christmas/corner-right-mouse-asleep.webp');
+}
+.christmas-corner-mouse {
+  --christmas-mouse-tilt: -1.4deg;
+  transform-origin: 29% 95%;
+  animation: christmas-mouse-nibble 3.6s ease-in-out infinite;
+}
+.christmas-corner-right > .christmas-corner-mouse {
+  --christmas-mouse-tilt: 1.4deg;
+  transform-origin: 71% 95%;
+  animation-delay: -1.8s;
+}
+@keyframes christmas-mouse-nibble {
+  0%, 52%, 94%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  58%, 70%, 82% { transform: translate3d(0, -0.4%, 0) rotate(var(--christmas-mouse-tilt)); }
+  64%, 76%, 88% { transform: translate3d(0, 0, 0) rotate(0deg); }
+}
+.christmas-mouse-crumbs {
+  position: absolute;
+  left: 25.2%;
+  top: 85.9%;
+  width: 3%;
+  aspect-ratio: 1;
+  margin-left: -1.5%;
+  background:
+    radial-gradient(circle at 30% 25%, #f7f1eb 0 20%, transparent 25%),
+    radial-gradient(circle at 72% 50%, #d62839 0 17%, transparent 22%),
+    radial-gradient(circle at 42% 82%, #f7f1eb 0 15%, transparent 20%);
+  opacity: 0;
+  animation: christmas-mouse-crumbs 3.6s ease-in infinite;
+}
+.christmas-corner-right .christmas-mouse-crumbs {
+  left: 74.8%;
+  animation-delay: -1.8s;
+}
+@keyframes christmas-mouse-crumbs {
+  0%, 58% { opacity: 0; transform: translate3d(0, 0, 0); }
+  64% { opacity: 1; transform: translate3d(0, 0, 0); }
+  96% { opacity: 0; transform: translate3d(0, 260%, 0); }
+  100% { opacity: 0; transform: translate3d(0, 0, 0); }
+}
+.christmas-corner-mouse-asleep {
+  animation: christmas-mouse-breathe 3.6s ease-in-out infinite alternate;
+}
+@keyframes christmas-mouse-breathe {
+  from { transform: scale(1, 1); }
+  to { transform: scale(1.012, 1.03); }
+}
+/* Deux « z » qui montent de la tête vers le milieu de l'écran, à contretemps. */
+.christmas-mouse-zzz {
+  --christmas-zzz-drift: 140%;
+  position: absolute;
+  left: 25.3%;
+  top: 84%;
+}
+.christmas-corner-right .christmas-mouse-zzz {
+  --christmas-zzz-drift: -140%;
+  left: 74.7%;
+}
+.christmas-mouse-zzz > span {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  font: 700 clamp(9px, 0.95vw, 14px) / 1 ui-rounded, system-ui, sans-serif;
+  color: #f4f4f0;
+  text-shadow: 0 0 6px rgb(160 200 255 / 0.6);
+  opacity: 0;
+  animation: christmas-mouse-zzz 7.2s ease-out infinite;
+}
+.christmas-mouse-zzz > span::before { content: 'z'; }
+.christmas-mouse-zzz > span + span {
+  font-size: clamp(7px, 0.7vw, 11px);
+  animation-delay: -3.6s;
+}
+@keyframes christmas-mouse-zzz {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.6); }
+  15% { opacity: 0.9; }
+  70%, 100% { opacity: 0; transform: translate3d(var(--christmas-zzz-drift), -260%, 0) scale(1.15); }
+}
+
+.christmas-corner-glow { animation: christmas-twinkle 7.2s ease-in-out infinite; }
+.christmas-corner-left .christmas-corner-glow { background-image: url('../assets/christmas/corner-left-glow.webp'); }
+.christmas-corner-right .christmas-corner-glow {
+  background-image: url('../assets/christmas/corner-right-glow.webp');
+  animation-delay: -3.6s;
+}
+@keyframes christmas-twinkle {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+
+/* Éclat sur la neige : petite étoile à quatre branches qui s'allume et s'éteint. */
+.christmas-corner-sparkle {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  margin: -5.5px;
+  background:
+    radial-gradient(circle, rgb(255 255 255 / 0.95) 0 1.2px, rgb(255 255 255 / 0) 2.6px),
+    linear-gradient(90deg, transparent 44%, rgb(255 255 255 / 0.85) 50%, transparent 56%),
+    linear-gradient(transparent 44%, rgb(255 255 255 / 0.85) 50%, transparent 56%);
+  opacity: 0;
+  animation: christmas-snow-sparkle 7.2s ease-in-out infinite;
+}
+@keyframes christmas-snow-sparkle {
+  0%, 30%, 100% { opacity: 0; transform: scale(0.3) rotate(0deg); }
+  15% { opacity: 1; transform: scale(1) rotate(45deg); }
+}
+
+/* ─── Traîneau ───────────────────────────────────────────────────────────────
+   Il traverse l'écran de gauche à droite en 12 s environ, puis attend hors
+   champ le reste du cycle. Trois mouvements emboîtés : la traversée (linéaire),
+   l'ondulation du vol, et le galop de chaque renne. Attrapé au vol, il lâche
+   des cadeaux et file (ChristmasSleighFlight). */
+.christmas-sleigh {
+  position: absolute;
+  left: 0;
+  top: 17%;
+  width: clamp(230px, 35vw, 520px);
+  animation: christmas-sleigh-fly 21.6s linear infinite;
+  will-change: transform;
+}
+@keyframes christmas-sleigh-fly {
+  0% { transform: translate3d(-110%, 0, 0); }
+  55%, 100% { transform: translate3d(calc(100vw + 10%), -6vh, 0); }
+}
+.christmas-sleigh-wave {
+  animation: christmas-sleigh-wave 3.6s ease-in-out infinite alternate;
+}
+@keyframes christmas-sleigh-wave {
+  from { transform: translate3d(0, -2.2vh, 0) rotate(-1.4deg); }
+  to { transform: translate3d(0, 2.2vh, 0) rotate(-5deg); }
+}
+.christmas-sleigh-rig {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 672 / 236;
+}
+.christmas-sleigh-rig img {
+  position: absolute;
+  max-width: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.christmas-sleigh-deer,
+.christmas-sleigh-sled {
+  pointer-events: auto;
+  cursor: pointer;
+}
+/* Renne : un corps et quatre pattes en deux morceaux (ChristmasDeer).
+   Tout suit la même foulée de 0,9 s, écrite en huit instants ;
+   `--christmas-gallop-delay` décale chaque renne du précédent. */
+.christmas-sleigh-deer {
+  position: absolute;
+  transform-origin: 40% 60%;
+  animation: christmas-deer-bob 0.9s linear infinite;
+  animation-delay: var(--christmas-gallop-delay, 0s);
+}
+/* Chaque patte tourne autour de la hanche ou de l'épaule (origine posée par
+   le composant) ; dedans, le bas de la patte tourne autour du genou. Les
+   deux calques ont la taille du renne : tout s'y place en pourcentages.
+   Propriétés séparées, pas de raccourci `animation` sans nom : le minifieur
+   du build (lightningcss) le réécrit en `animation: none` et les pattes ne
+   bougent plus. */
+.christmas-leg,
+.christmas-leg-knee {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation-duration: 0.9s;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  animation-delay: var(--christmas-gallop-delay, 0s);
+}
+.christmas-leg-front { animation-name: christmas-front-hip; }
+.christmas-leg-front > .christmas-leg-knee { animation-name: christmas-front-knee; }
+.christmas-leg-hind { animation-name: christmas-hind-hip; }
+.christmas-leg-hind > .christmas-leg-knee { animation-name: christmas-hind-knee; }
+/* Pattes de l'autre flanc : un huitième de foulée de retard. */
+.christmas-leg-far.christmas-leg-front { animation-name: christmas-front-hip-far; }
+.christmas-leg-far.christmas-leg-front > .christmas-leg-knee { animation-name: christmas-front-knee-far; }
+.christmas-leg-far.christmas-leg-hind { animation-name: christmas-hind-hip-far; }
+.christmas-leg-far.christmas-leg-hind > .christmas-leg-knee { animation-name: christmas-hind-knee-far; }
+.christmas-sleigh-sled {
+  transform-origin: 50% 80%;
+  animation: christmas-sled-bob 3.6s ease-in-out infinite;
+}
+/* Galop : renne étiré à 0 % (pattes avant tendues devant, arrière derrière),
+   ramassé à mi-foulée. Angles positifs : le sabot part vers l'arrière. Le
+   corps monte quand le renne s'étire. */
+@keyframes christmas-deer-bob {
+  0%, 100% { transform: translate3d(0, -2.4%, 0) rotate(-1.6deg); }
+  12.5% { transform: translate3d(0, -1.6%, 0) rotate(-1deg); }
+  25% { transform: translate3d(0, 0%, 0) rotate(0deg); }
+  37.5% { transform: translate3d(0, 1.4%, 0) rotate(1deg); }
+  50% { transform: translate3d(0, 2%, 0) rotate(1.4deg); }
+  62.5% { transform: translate3d(0, 1.4%, 0) rotate(1deg); }
+  75% { transform: translate3d(0, 0%, 0) rotate(0deg); }
+  87.5% { transform: translate3d(0, -1.6%, 0) rotate(-1deg); }
+}
+@keyframes christmas-front-hip {
+  0%, 100% { transform: rotate(-50deg); }
+  12.5% { transform: rotate(-40deg); }
+  25% { transform: rotate(-24deg); }
+  37.5% { transform: rotate(-4deg); }
+  50% { transform: rotate(14deg); }
+  62.5% { transform: rotate(10deg); }
+  75% { transform: rotate(-14deg); }
+  87.5% { transform: rotate(-38deg); }
+}
+@keyframes christmas-front-hip-far {
+  0%, 100% { transform: rotate(-38deg); }
+  12.5% { transform: rotate(-50deg); }
+  25% { transform: rotate(-40deg); }
+  37.5% { transform: rotate(-24deg); }
+  50% { transform: rotate(-4deg); }
+  62.5% { transform: rotate(14deg); }
+  75% { transform: rotate(10deg); }
+  87.5% { transform: rotate(-14deg); }
+}
+@keyframes christmas-front-knee {
+  0%, 100% { transform: rotate(6deg); }
+  12.5% { transform: rotate(4deg); }
+  25% { transform: rotate(6deg); }
+  37.5% { transform: rotate(12deg); }
+  50% { transform: rotate(30deg); }
+  62.5% { transform: rotate(72deg); }
+  75% { transform: rotate(88deg); }
+  87.5% { transform: rotate(46deg); }
+}
+@keyframes christmas-front-knee-far {
+  0%, 100% { transform: rotate(46deg); }
+  12.5% { transform: rotate(6deg); }
+  25% { transform: rotate(4deg); }
+  37.5% { transform: rotate(6deg); }
+  50% { transform: rotate(12deg); }
+  62.5% { transform: rotate(30deg); }
+  75% { transform: rotate(72deg); }
+  87.5% { transform: rotate(88deg); }
+}
+@keyframes christmas-hind-hip {
+  0%, 100% { transform: rotate(46deg); }
+  12.5% { transform: rotate(44deg); }
+  25% { transform: rotate(30deg); }
+  37.5% { transform: rotate(6deg); }
+  50% { transform: rotate(-22deg); }
+  62.5% { transform: rotate(-36deg); }
+  75% { transform: rotate(-20deg); }
+  87.5% { transform: rotate(18deg); }
+}
+@keyframes christmas-hind-hip-far {
+  0%, 100% { transform: rotate(18deg); }
+  12.5% { transform: rotate(46deg); }
+  25% { transform: rotate(44deg); }
+  37.5% { transform: rotate(30deg); }
+  50% { transform: rotate(6deg); }
+  62.5% { transform: rotate(-22deg); }
+  75% { transform: rotate(-36deg); }
+  87.5% { transform: rotate(-20deg); }
+}
+@keyframes christmas-hind-knee {
+  0%, 100% { transform: rotate(-8deg); }
+  12.5% { transform: rotate(24deg); }
+  25% { transform: rotate(58deg); }
+  37.5% { transform: rotate(70deg); }
+  50% { transform: rotate(52deg); }
+  62.5% { transform: rotate(22deg); }
+  75% { transform: rotate(6deg); }
+  87.5% { transform: rotate(-4deg); }
+}
+@keyframes christmas-hind-knee-far {
+  0%, 100% { transform: rotate(-4deg); }
+  12.5% { transform: rotate(-8deg); }
+  25% { transform: rotate(24deg); }
+  37.5% { transform: rotate(58deg); }
+  50% { transform: rotate(70deg); }
+  62.5% { transform: rotate(52deg); }
+  75% { transform: rotate(22deg); }
+  87.5% { transform: rotate(6deg); }
+}
+@keyframes christmas-sled-bob {
+  0%, 100% { transform: translate3d(0, 1.2%, 0) rotate(0.8deg); }
+  50% { transform: translate3d(0, -1.6%, 0) rotate(-1deg); }
+}
+/* Traînée d'étincelles derrière la caisse : deux éclats par boucle. */
+.christmas-sleigh-sparkle {
+  position: absolute;
+  opacity: 0;
+  animation: christmas-sparkle 3.6s linear infinite;
+}
+.christmas-sleigh-sparkle svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+@keyframes christmas-sparkle {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.4); }
+  9% { opacity: 1; transform: translate3d(-8%, 3%, 0) scale(1); }
+  45% { opacity: 0; transform: translate3d(-260%, 70%, 0) scale(0.3); }
+  50% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.4); }
+  59% { opacity: 1; transform: translate3d(-8%, 3%, 0) scale(1); }
+  95%, 100% { opacity: 0; transform: translate3d(-260%, 70%, 0) scale(0.3); }
+}
+/* Cadeau lâché par le traîneau : posé au point du clic, animé par le script. */
+.christmas-gift {
+  position: absolute;
+  margin: -16px 0 0 -16px;
+  max-width: none;
+  will-change: transform;
+}
+
+/* Mobile et écran tactile : pas de vol en boucle. Le traîneau n'est affiché
+   que pendant un passage (`data-flying`, posé par ChristmasSleighFlight) ;
+   le reste du temps, galop et étincelles ne tournent pas. Réafficher le
+   traîneau relance toutes ses animations depuis le début. */
+@media (max-width: 1023px), (pointer: coarse) {
+  .christmas-corner { width: clamp(112px, 32vw, 170px); }
+  .christmas-sleigh {
+    display: none;
+    top: 13%;
+    width: clamp(210px, 58vw, 300px);
+    animation: christmas-sleigh-pass 14.4s linear both;
+  }
+  .christmas-sleigh[data-flying] { display: block; }
+}
+@keyframes christmas-sleigh-pass {
+  from { transform: translate3d(-110%, 0, 0); }
+  to { transform: translate3d(calc(100vw + 10%), -6vh, 0); }
+}
+
+/* Menu ouvert (Header.tsx pose l'attribut sur les conteneurs du décor) : il
+   se fige le temps du menu, sans disparaître. */
+.christmas-backdrop[data-explore-paused] *,
+.christmas-atmosphere[data-explore-paused] *,
+.christmas-sky[data-explore-paused] * { animation-play-state: paused; }
+
+/* Animations de fond coupées (réglage ou « réduire les animations ») : un
+   traîneau immobile n'a rien d'un vol, on le retire ; les lueurs restent
+   allumées sans battre. */
+html[data-no-bg-anim] .christmas-sleigh { display: none; }
+html[data-no-bg-anim] .christmas-corner-glow {
+  animation: none;
+  opacity: 0.8;
+}
+html[data-no-bg-anim] :is(.christmas-fir, .christmas-corner-back, .christmas-corner-gift, .christmas-corner-mouse) {
+  animation: none;
+}
+html[data-no-bg-anim] :is(.christmas-fir-shed, .christmas-corner-sparkle, .christmas-mouse-crumbs, .christmas-mouse-zzz) {
+  display: none;
+}

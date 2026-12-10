@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { defaultWrappedYear, getWrappedExperiment, isWrappedTestRoute } from '../src/utils/wrappedExperiment.ts';
+import { defaultWrappedYear, getWrappedExperiment, isWrappedTestRoute, wrappedTestPersona } from '../src/utils/wrappedExperiment.ts';
 
 test('seules les routes Wrapped explicitement en test peuvent ignorer la sélection du profil', () => {
     for (const pathname of ['/wrapped', '/wrapped/', '/wrapped/2026', '/wrapped/2026/']) {
@@ -30,4 +30,16 @@ test('B reste la version par défaut et seul test=true active les fixtures', () 
     assert.deepEqual(getWrappedExperiment('?version=b&test=true'), { test: true, version: 'B' });
     assert.deepEqual(getWrappedExperiment('?version=a'), { test: false, version: 'A' });
     assert.deepEqual(getWrappedExperiment('?test=false&version=A'), { test: false, version: 'A' });
+});
+
+test('le profil d’essai vient de l’URL, et seulement sous la forme d’un identifiant de profil', () => {
+    assert.equal(wrappedTestPersona('?test=true&persona=horror'), 'horror');
+    assert.equal(wrappedTestPersona('?persona=night-owl&test=true'), 'night-owl');
+    assert.equal(wrappedTestPersona('?test=true&persona=Elite-1PCT'), 'elite-1pct');
+    assert.equal(wrappedTestPersona('?test=true&persona=%20scifi%20'), 'scifi');
+    for (const search of ['', '?test=true', '?persona=', '?persona=../reel', '?persona=a%20b', '?persona=-horror', '?persona=horror-', '?persona=<script>', `?persona=${'a'.repeat(33)}`]) {
+        assert.equal(wrappedTestPersona(search), null, search);
+    }
+    // Le profil d'essai ne change rien au choix de la version ni au mode test.
+    assert.deepEqual(getWrappedExperiment('?test=true&persona=horror'), { test: true, version: 'B' });
 });

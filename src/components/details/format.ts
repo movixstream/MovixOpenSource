@@ -3,7 +3,8 @@
  * partiel de certaines TV jette sur une option ou une langue inconnue.
  */
 
-const withIntl = <T,>(attempts: Array<() => T>, fallback: T): T => {
+/** Première forme qu'`Intl` accepte, sinon `fallback`. Aussi utilisé par les sagas. */
+export const withIntl = <T,>(attempts: Array<() => T>, fallback: T): T => {
   for (const attempt of attempts) {
     try {
       return attempt();

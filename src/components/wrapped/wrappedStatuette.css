@@ -1,0 +1,603 @@
+/* Page « Ton profil » (3.11), plein cadre : le membre reçoit son prix. Une
+   statuette dorée (rendu de Blender) se dresse dans un faisceau, sur
+   une scène aux couleurs de l'ambiance ; l'intitulé du prix à sa gauche, ce qui
+   l'a valu à sa droite, le pseudo gravé sur la plaque du socle.
+   Toutes les tailles sont des centièmes de la page (--iw, --ih, --imin, --imax).
+   La statuette se pose par trois mesures : sa hauteur (--stat-h), son axe
+   (--stat-x) et la ligne du sol (--stat-ground) ; le décor et le texte se
+   règlent sur elles. Le mouvement de l'entrée est en CSS (transform et opacity) ;
+   --stat-start, donné par le composant, le cale sur la musique. L'or reste or :
+   seules les lumières autour prennent la couleur de l'ambiance. */
+
+[data-wrapped-experience] .wrapped-statuette {
+    /* Hauteur libre entre les deux barres du récit. */
+    --stat-room: calc(100 * var(--ih) - var(--page-top) - var(--page-bottom));
+    /* 80 % de la hauteur de l'écran, tant que les barres lui en laissent la place. */
+    --stat-h: min(80 * var(--ih), var(--stat-room) - 6.8 * var(--ih));
+    --stat-w: calc(var(--stat-h) * var(--stat-aspect));
+    /* Son axe, à droite du milieu : l'intitulé du prix demande plus de place que les traits. */
+    --stat-x: calc(60 * var(--iw));
+    /* Ligne où le socle touche le sol ; dessous, il reste la place de son reflet et de l'invite. */
+    --stat-ground: calc(100 * var(--ih) - var(--page-bottom) - 5.6 * var(--ih));
+    /* Le pied du rideau, un mètre et demi derrière le socle : il passe derrière ses gradins. */
+    --stat-horizon: calc(var(--stat-ground) - var(--stat-h) * .22);
+    /* Le haut du socle (30 % de la hauteur), plus large que la figure : le texte reste au-dessus. */
+    --stat-shelf: calc(var(--stat-ground) - var(--stat-h) * .32);
+    /* Au-dessus du socle, la figure ne prend que le milieu : le texte s'approche jusque-là. */
+    --stat-clear: calc(var(--stat-w) * .3);
+    --stat-copy-w: calc(var(--stat-x) - var(--stat-clear) - var(--page-side));
+    /* Hauteur de la plaque à l'écran : la gravure s'y mesure. --stat-plaque, sa part de la hauteur du
+       rendu, vient du composant (les mesures du rendu changent quand un trophée est retouché). */
+    --stat-plaque-h: calc(var(--stat-h) * var(--stat-plaque, .096));
+    --stat-title: min(8.4 * var(--iw), 12.6 * var(--ih));
+    /* Les plis du rideau : deux rythmes qui ne tombent jamais ensemble, pour qu'aucun pli ne ressemble à son voisin. */
+    --stat-folds:
+        repeating-linear-gradient(90deg,
+            rgba(0, 0, 0, 0) 0,
+            rgba(0, 0, 0, .34) calc(1.5 * var(--imax)),
+            rgba(var(--wrapped-primary-rgb), .11) calc(2.5 * var(--imax)),
+            rgba(var(--wrapped-light-rgb), .05) calc(2.9 * var(--imax)),
+            rgba(0, 0, 0, 0) calc(4.4 * var(--imax))),
+        repeating-linear-gradient(90deg,
+            rgba(0, 0, 0, 0) 0,
+            rgba(0, 0, 0, .22) calc(2.7 * var(--imax)),
+            rgba(var(--wrapped-primary-rgb), .08) calc(4.9 * var(--imax)),
+            rgba(0, 0, 0, 0) calc(7.3 * var(--imax)));
+}
+
+/* ——— Le décor : un rideau de scène, son plancher, le faisceau ——— */
+[data-wrapped-experience] .wrapped-statuette-wall {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, var(--wrapped-night) 0%, color-mix(in srgb, var(--wrapped-deep) 38%, var(--wrapped-ink)) 70%, var(--wrapped-ink) 100%);
+}
+/* Les plis du rideau : nets sur les côtés, ils s'effacent derrière la statuette. */
+[data-wrapped-experience] .wrapped-statuette-folds {
+    position: absolute;
+    inset: 0 0 auto;
+    height: var(--stat-horizon);
+    background: var(--stat-folds);
+    -webkit-mask-image: radial-gradient(calc(var(--stat-w) * 1.5) 80% at var(--stat-x) 46%, rgba(0, 0, 0, .12) 0%, #000 100%);
+    mask-image: radial-gradient(calc(var(--stat-w) * 1.5) 80% at var(--stat-x) 46%, rgba(0, 0, 0, .12) 0%, #000 100%);
+}
+/* Le plancher : sombre et lisse, éclairci là où il rejoint le rideau, dont il renvoie les plis. */
+[data-wrapped-experience] .wrapped-statuette-floor {
+    position: absolute;
+    inset: var(--stat-horizon) 0 0;
+    background:
+        linear-gradient(180deg, rgba(0, 0, 0, .42), rgba(0, 0, 0, 0) calc(1.6 * var(--ih))),
+        linear-gradient(180deg, color-mix(in srgb, var(--wrapped-primary) 30%, var(--wrapped-ink)) 0%, var(--wrapped-ink) 78%);
+}
+[data-wrapped-experience] .wrapped-statuette-floor::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: calc(15 * var(--ih));
+    background: var(--stat-folds);
+    opacity: .6;
+    -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, .75), rgba(0, 0, 0, 0));
+    mask-image: linear-gradient(180deg, rgba(0, 0, 0, .75), rgba(0, 0, 0, 0));
+}
+/* Contre-jour : la couleur de l'ambiance, derrière la figure. */
+[data-wrapped-experience] .wrapped-statuette-halo {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(calc(var(--stat-w) * 1.25) calc(var(--stat-h) * .62) at var(--stat-x) calc(var(--stat-ground) - var(--stat-h) * .6),
+        rgba(var(--wrapped-primary-rgb), .62), rgba(var(--wrapped-primary-rgb), .2) 52%, rgba(var(--wrapped-primary-rgb), 0));
+    animation: wrapped-page-on 1.1s var(--page-ease) backwards;
+    animation-delay: calc(var(--stat-start) + .1s);
+}
+/* Le faisceau : un cône de lumière qui tombe des cintres sur le socle. Le flou est sur le
+   contenant et la découpe sur le cône : dans l'autre sens, la découpe trancherait le flou. */
+[data-wrapped-experience] .wrapped-statuette-beam {
+    position: absolute;
+    left: calc(var(--stat-x) - var(--stat-w) * .95);
+    width: calc(var(--stat-w) * 1.9);
+    top: calc(-6 * var(--ih));
+    height: calc(var(--stat-ground) + 2 * var(--ih));
+    filter: blur(calc(1.5 * var(--imin)));
+    animation: wrapped-statuette-beam .9s linear backwards;
+    animation-delay: var(--stat-start);
+}
+[data-wrapped-experience] .wrapped-statuette-beam > i {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(var(--wrapped-light-rgb), .42) 0%, rgba(var(--wrapped-light-rgb), .2) 46%, rgba(var(--wrapped-light-rgb), .05) 100%);
+    clip-path: polygon(45% 0, 55% 0, 96% 100%, 4% 100%);
+}
+/* La poussière dans le faisceau : quelques grains qui dérivent, très lentement. */
+[data-wrapped-experience] .wrapped-statuette-dust {
+    position: absolute;
+    left: calc(var(--stat-x) - var(--stat-w) * .6);
+    width: calc(var(--stat-w) * 1.2);
+    top: calc(var(--stat-ground) - var(--stat-h) * .98);
+    height: calc(var(--stat-h) * .8);
+    animation: wrapped-page-on 1.6s var(--page-ease) backwards;
+    animation-delay: calc(var(--stat-start) + .9s);
+}
+[data-wrapped-experience] .wrapped-statuette-dust > i {
+    --s: max(1.5px, .2 * var(--imin));
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    width: var(--s);
+    height: var(--s);
+    border-radius: 50%;
+    background: rgba(var(--wrapped-light-rgb), .95);
+    box-shadow: 0 0 calc(var(--s) * 1.6) rgba(var(--wrapped-light-rgb), .7);
+    opacity: 0;
+    animation: wrapped-statuette-dust var(--t) linear var(--d) infinite;
+}
+[data-wrapped-experience] .wrapped-statuette-dust > i:nth-child(1) { --x: 16%; --y: 14%; --t: 13s; --d: -2s; --dx: 2.6; --dy: 7; --o: .5; }
+[data-wrapped-experience] .wrapped-statuette-dust > i:nth-child(2) { --x: 74%; --y: 9%; --t: 16s; --d: -9s; --dx: -3.2; --dy: 9; --o: .42; --s: max(2px, .3 * var(--imin)); }
+[data-wrapped-experience] .wrapped-statuette-dust > i:nth-child(3) { --x: 33%; --y: 38%; --t: 11s; --d: -5s; --dx: 3.8; --dy: -5; --o: .34; }
+[data-wrapped-experience] .wrapped-statuette-dust > i:nth-child(4) { --x: 84%; --y: 46%; --t: 15s; --d: -12s; --dx: -2.2; --dy: -8; --o: .5; }
+[data-wrapped-experience] .wrapped-statuette-dust > i:nth-child(5) { --x: 8%; --y: 62%; --t: 14s; --d: -7s; --dx: 4.4; --dy: 5; --o: .38; --s: max(2px, .3 * var(--imin)); }
+[data-wrapped-experience] .wrapped-statuette-dust > i:nth-child(6) { --x: 62%; --y: 70%; --t: 12s; --d: -1s; --dx: -4; --dy: -6; --o: .44; }
+[data-wrapped-experience] .wrapped-statuette-dust > i:nth-child(7) { --x: 46%; --y: 4%; --t: 17s; --d: -14s; --dx: 1.6; --dy: 10; --o: .36; }
+[data-wrapped-experience] .wrapped-statuette-dust > i:nth-child(8) { --x: 92%; --y: 82%; --t: 13s; --d: -4s; --dx: -5; --dy: -4; --o: .3; }
+[data-wrapped-experience] .wrapped-statuette-dust > i:nth-child(9) { --x: 24%; --y: 86%; --t: 15s; --d: -10s; --dx: 3; --dy: -9; --o: .4; }
+/* Vitesse constante : un grain ne ralentit ni n'accélère, il passe. */
+@keyframes wrapped-statuette-dust {
+    0% { opacity: 0; transform: translate(0, 0); }
+    18% { opacity: var(--o); }
+    82% { opacity: var(--o); }
+    100% { opacity: 0; transform: translate(calc(var(--dx) * var(--imin)), calc(var(--dy) * var(--imin))); }
+}
+/* La flaque de lumière au pied du socle. */
+[data-wrapped-experience] .wrapped-statuette-pool {
+    position: absolute;
+    left: calc(var(--stat-x) - var(--stat-w) * 1.15);
+    width: calc(var(--stat-w) * 2.3);
+    top: calc(var(--stat-ground) - var(--stat-h) * .2);
+    height: calc(var(--stat-h) * .34);
+    background: radial-gradient(closest-side, rgba(var(--wrapped-light-rgb), .34), rgba(var(--wrapped-primary-rgb), .22) 55%, rgba(var(--wrapped-primary-rgb), 0));
+    animation: wrapped-page-on 1.1s var(--page-ease) backwards;
+    animation-delay: calc(var(--stat-start) + .1s);
+}
+/* Le grain commun, et les bords de la scène dans l'ombre. */
+[data-wrapped-experience] .wrapped-statuette-shade {
+    position: absolute;
+    inset: 0;
+    background:
+        var(--wrapped-grain),
+        radial-gradient(120% 100% at var(--stat-x) 44%, rgba(0, 0, 0, 0) 38%, color-mix(in srgb, var(--wrapped-ink) 72%, transparent) 100%);
+    background-size: 160px 160px, 100% 100%;
+}
+/* Un projecteur qu'on allume : il hésite, puis tient. */
+@keyframes wrapped-statuette-beam {
+    0% { opacity: 0; }
+    14% { opacity: .75; }
+    24% { opacity: .2; }
+    42% { opacity: .9; }
+    52% { opacity: .68; }
+    100% { opacity: 1; }
+}
+
+/* ——— La statuette ——— */
+[data-wrapped-experience] .wrapped-statuette-prize {
+    position: absolute;
+    z-index: 1;
+    left: calc(var(--stat-x) - var(--stat-w) / 2);
+    top: calc(var(--stat-ground) - var(--stat-h) * .9988);
+    width: var(--stat-w);
+    height: var(--stat-h);
+    cursor: grab;
+    /* Le doigt qui glisse de côté la fait tourner ; de haut en bas, le navigateur garde la main. */
+    touch-action: pan-y;
+    -webkit-tap-highlight-color: transparent;
+    outline: none;
+}
+[data-wrapped-experience] .wrapped-statuette-prize[data-dragging] { cursor: grabbing; }
+/* Le repère du clavier entoure le socle et passe derrière la figure : autour de toute la
+   statuette, il barrerait le titre et les traits, qui s'avancent jusqu'à elle au-dessus du socle. */
+[data-wrapped-experience] .wrapped-statuette-ring { border-radius: calc(1.4 * var(--imin)); pointer-events: none; }
+[data-wrapped-experience] .wrapped-statuette-prize:focus-visible .wrapped-statuette-ring {
+    outline: 2px solid var(--wrapped-light);
+    outline-offset: max(3px, .6 * var(--imin));
+}
+[data-wrapped-experience] .wrapped-statuette-rise {
+    position: absolute;
+    inset: 0;
+    animation: wrapped-page-rise 1s var(--page-ease) backwards;
+    animation-delay: calc(var(--stat-start) + .3s);
+}
+[data-wrapped-experience] .wrapped-statuette-rise > * { position: absolute; }
+/* Tant que les rendus arrivent : leur aperçu flou. Ensuite ils le relaient en fondu. */
+[data-wrapped-experience] .wrapped-statuette-placeholder {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    filter: blur(calc(.9 * var(--imin)));
+    transition: opacity .4s var(--page-ease);
+}
+[data-wrapped-experience] .wrapped-statuette-plinth,
+[data-wrapped-experience] .wrapped-statuette-figure,
+[data-wrapped-experience] .wrapped-statuette-reflection,
+[data-wrapped-experience] .wrapped-statuette-plaque { opacity: 0; transition: opacity .4s var(--page-ease); }
+[data-wrapped-experience] .wrapped-statuette-prize[data-ready] :is(.wrapped-statuette-plinth, .wrapped-statuette-figure, .wrapped-statuette-plaque) { opacity: 1; }
+[data-wrapped-experience] .wrapped-statuette-prize[data-ready] .wrapped-statuette-reflection { opacity: .42; }
+[data-wrapped-experience] .wrapped-statuette-prize[data-ready] .wrapped-statuette-placeholder { opacity: 0; }
+
+/* En 3D (`wrappedStatuetteLive.ts`, par défaut) : une toile dessine le socle et la figure en direct. Le socle,
+   la planche et le reflet en images s'effacent. La plaque CSS reste là, invisible : la page y mesure
+   toujours la gravure, que le moteur peint sur la plaque du modèle. */
+[data-wrapped-experience] .wrapped-statuette-live {
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    transition: opacity .4s var(--page-ease);
+}
+[data-wrapped-experience] .wrapped-statuette-prize[data-ready] .wrapped-statuette-live { opacity: 1; }
+[data-wrapped-experience] .wrapped-statuette-prize[data-live] :is(.wrapped-statuette-plinth, .wrapped-statuette-figure, .wrapped-statuette-reflection) { display: none; }
+[data-wrapped-experience] .wrapped-statuette-prize[data-live] .wrapped-statuette-plaque { visibility: hidden; }
+[data-wrapped-experience] .wrapped-statuette-prize[data-live] .wrapped-statuette-plaque-main > span,
+[data-wrapped-experience] .wrapped-statuette-prize[data-live] .wrapped-statuette-plaque-sub,
+[data-wrapped-experience] .wrapped-statuette-prize[data-live] .wrapped-statuette-glint { animation: none; }
+
+/* Le bouton qui compare 3D et images : seulement sur la page de test, en bas à droite. */
+[data-wrapped-experience] .wrapped-statuette-mode {
+    position: absolute;
+    z-index: 3;
+    right: var(--page-side);
+    bottom: calc(var(--page-bottom) + 1.2 * var(--ih));
+    min-height: 40px;
+    padding: 0 1.1em;
+    border: 1px solid rgba(var(--wrapped-light-rgb), .34);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--wrapped-ink) 70%, transparent);
+    color: var(--wrapped-paper);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+[data-wrapped-experience] .wrapped-statuette-mode[aria-pressed='true'] { border-color: var(--wrapped-light); }
+[data-wrapped-experience] .wrapped-statuette-mode:focus-visible { outline: 2px solid var(--wrapped-light); outline-offset: 3px; }
+
+/* Le socle et sa teinte forment un groupe à part : la teinte ne se mêle qu'à lui. */
+[data-wrapped-experience] .wrapped-statuette-plinth { isolation: isolate; }
+[data-wrapped-experience] .wrapped-statuette-plinth > img { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* La laque est noire : une lumière de couleur n'y laisse que des reflets de sa couleur.
+   Multiplier par la couleur de l'ambiance fait exactement cela ; le masque épargne l'or. */
+[data-wrapped-experience] .wrapped-statuette-tint {
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--wrapped-primary) 58%, var(--wrapped-light));
+    mix-blend-mode: multiply;
+    opacity: .92;
+    -webkit-mask-size: 100% 100%;
+    mask-size: 100% 100%;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+}
+[data-wrapped-experience] .wrapped-statuette-figure { display: block; }
+/* Le plancher est lisse : le socle s'y reflète, retourné, et se perd vite. */
+[data-wrapped-experience] .wrapped-statuette-reflection {
+    transform: scaleY(-1);
+    filter: blur(calc(.12 * var(--imin)));
+    -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, .8), rgba(0, 0, 0, 0) 38%);
+    mask-image: linear-gradient(to top, rgba(0, 0, 0, .8), rgba(0, 0, 0, 0) 38%);
+}
+
+/* La plaque : le pseudo gravé dans l'or, lettre par lettre, puis un reflet la traverse. */
+[data-wrapped-experience] .wrapped-statuette-plaque {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: calc(var(--stat-plaque-h) * .07);
+    overflow: hidden;
+    /* Les quatre vis de la plaque restent libres. */
+    padding: 0 4.6%;
+    text-align: center;
+    color: color-mix(in srgb, var(--wrapped-ink) 88%, transparent);
+    /* Gravé : une arête claire sous la lettre, une ombre au-dessus. */
+    text-shadow: 0 1px 0 rgba(255, 255, 255, .34), 0 -1px 0 rgba(0, 0, 0, .3);
+}
+/* Le composant mesure les lettres (.wrapped-statuette-plaque-probe, hors de vue) et donne
+   à la ligne la taille qui la fait tenir (--stat-fit), coupée d'une ellipse s'il le faut. */
+[data-wrapped-experience] .wrapped-statuette-plaque-main,
+[data-wrapped-experience] .wrapped-statuette-plaque-probe {
+    font-family: var(--page-display);
+    line-height: 1.08;
+    letter-spacing: .005em;
+    white-space: pre;
+}
+[data-wrapped-experience] .wrapped-statuette-plaque-main {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    font-size: calc(var(--stat-plaque-h) * .4 * var(--stat-fit));
+}
+[data-wrapped-experience] .wrapped-statuette-plaque-probe {
+    position: absolute;
+    left: 0;
+    top: 0;
+    /* Mesurées huit fois plus grandes : leurs largeurs, arrondies au pixel, restent justes sur un téléphone. */
+    font-size: calc(var(--stat-plaque-h) * .4 * 8);
+    visibility: hidden;
+    pointer-events: none;
+}
+[data-wrapped-experience] .wrapped-statuette-plaque-main > span {
+    animation: wrapped-page-on .28s var(--page-ease) backwards;
+    animation-delay: calc(var(--stat-start) + 1.9s + var(--i) * var(--stat-letter));
+}
+[data-wrapped-experience] .wrapped-statuette-plaque-sub {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    font-size: calc(var(--stat-plaque-h) * .17);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: .16em;
+    text-indent: .16em;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
+    opacity: .86;
+    animation: wrapped-page-on .5s var(--page-ease) backwards;
+    animation-delay: calc(var(--stat-start) + 2s + var(--stat-letters) * var(--stat-letter));
+}
+[data-wrapped-experience] .wrapped-statuette-glint {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(104deg, rgba(255, 255, 255, 0) 36%, rgba(255, 255, 255, .6) 50%, rgba(255, 255, 255, 0) 64%);
+    transform: translateX(110%);
+    animation: wrapped-statuette-glint 1s var(--page-ease) backwards;
+    animation-delay: calc(var(--stat-start) + 2.1s + var(--stat-letters) * var(--stat-letter));
+}
+@keyframes wrapped-statuette-glint { from { transform: translateX(-110%); } to { transform: translateX(110%); } }
+
+/* L'invite, sous le socle, sur son reflet ; elle s'efface dès que le membre a pris la statuette. */
+[data-wrapped-experience] .wrapped-statuette-hint {
+    position: absolute;
+    left: 50%;
+    top: calc(100% + 1.7 * var(--ih));
+    margin: 0;
+    padding: .5em 1em;
+    border: 1px solid rgba(var(--wrapped-light-rgb), .3);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--wrapped-ink) 66%, transparent);
+    font-size: clamp(11.5px, .78 * var(--iw), 15px);
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    color: color-mix(in srgb, var(--wrapped-paper) 88%, transparent);
+    pointer-events: none;
+    transform: translateX(-50%);
+    transition: opacity .3s var(--page-ease);
+    animation: wrapped-page-on .6s var(--page-ease) backwards;
+    animation-delay: calc(var(--stat-start) + 3.1s);
+}
+[data-wrapped-experience] .wrapped-statuette-hint-drag { display: flex; align-items: center; gap: .55em; margin-left: -.15em; }
+[data-wrapped-experience] .wrapped-statuette-hint-drag > svg { width: 1.25em; height: 1.25em; color: var(--wrapped-light); }
+[data-wrapped-experience] .wrapped-statuette-hint-keys { display: none; align-items: center; gap: .3em; margin-left: -.3em; }
+/* Deux touches dessinées ; elles dépassent un peu de la ligne pour que la pastille garde sa hauteur. */
+[data-wrapped-experience] .wrapped-statuette-hint-keys > kbd {
+    display: grid;
+    place-items: center;
+    width: 1.5em;
+    height: 1.5em;
+    margin: -.25em 0;
+    border: 1px solid rgba(var(--wrapped-light-rgb), .5);
+    border-radius: .32em;
+    color: var(--wrapped-light);
+}
+[data-wrapped-experience] .wrapped-statuette-hint-keys > kbd + kbd { margin-right: .3em; }
+[data-wrapped-experience] .wrapped-statuette-hint-keys > kbd > svg { width: 1em; height: 1em; }
+[data-wrapped-experience] .wrapped-statuette-hint[data-hidden] { opacity: 0; animation: none; }
+/* Au clavier, l'invite montre les touches : sur la statuette, les flèches la font tourner au lieu
+   de changer de page. Elle reste jusqu'à la première flèche, même si la souris est déjà passée. */
+[data-wrapped-experience] .wrapped-statuette-prize:focus-visible .wrapped-statuette-hint-drag { display: none; }
+[data-wrapped-experience] .wrapped-statuette-prize:focus-visible .wrapped-statuette-hint-keys { display: flex; }
+[data-wrapped-experience] .wrapped-statuette-prize:focus-visible:not([data-keyed]) .wrapped-statuette-hint { opacity: 1; }
+[data-wrapped-experience] .wrapped-statuette-prize:focus-visible[data-keyed] .wrapped-statuette-hint { opacity: 0; animation: none; }
+
+/* ——— Le texte : l'intitulé du prix à gauche de la figure, ce qui l'a valu à droite ——— */
+/* Il ne prend aucun geste : ce qui tombe sur lui va à la statuette ou au récit. */
+[data-wrapped-experience] .wrapped-statuette-text { display: contents; pointer-events: none; }
+[data-wrapped-experience] .wrapped-statuette-copy,
+[data-wrapped-experience] .wrapped-statuette-reasons {
+    position: absolute;
+    z-index: 2;
+    top: var(--page-top);
+    bottom: calc(100 * var(--ih) - var(--stat-shelf) + 1 * var(--ih));
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-top: calc(3 * var(--ih));
+}
+[data-wrapped-experience] .wrapped-statuette-copy { left: var(--page-side); width: var(--stat-copy-w); }
+[data-wrapped-experience] .wrapped-statuette-kicker {
+    animation: wrapped-page-rise .7s var(--page-ease) backwards;
+    animation-delay: calc(var(--stat-start) + .75s);
+}
+/* Trois classes : ces règles reprennent des réglages du socle commun (marges, taille, césure). */
+[data-wrapped-experience] .wrapped-statuette .wrapped-statuette-title {
+    margin-top: calc(2 * var(--imin));
+    /* Le mot le plus long tient dans la colonne : le composant donne sa largeur, en cadratins. */
+    font-size: min(var(--stat-title), calc(var(--stat-copy-w) / var(--stat-word)));
+    line-height: .95;
+    overflow-wrap: normal;
+    text-shadow: 0 .03em .4em rgba(0, 0, 0, .5);
+    animation: wrapped-page-rise .8s var(--page-ease) backwards;
+    animation-delay: calc(var(--stat-start) + .83s);
+}
+[data-wrapped-experience] .wrapped-statuette-title > span { white-space: nowrap; }
+[data-wrapped-experience] .wrapped-statuette .wrapped-statuette-citation {
+    max-width: 25ch;
+    margin-top: calc(3 * var(--imin));
+    font-size: clamp(15px, 1.34 * var(--iw), 28px);
+    line-height: 1.36;
+    animation: wrapped-page-rise .7s var(--page-ease) backwards;
+    animation-delay: calc(var(--stat-start) + .98s);
+}
+
+[data-wrapped-experience] .wrapped-statuette-reasons {
+    left: calc(var(--stat-x) + var(--stat-clear));
+    width: min(26 * var(--iw), 100 * var(--iw) - var(--stat-x) - var(--stat-clear) - var(--page-side));
+}
+[data-wrapped-experience] .wrapped-statuette-reasons-label {
+    margin: 0;
+    font-size: clamp(13px, 1.02 * var(--iw), 21px);
+    font-weight: 600;
+    line-height: 1.3;
+    color: color-mix(in srgb, var(--wrapped-paper) 66%, transparent);
+    animation: wrapped-page-on .6s var(--page-ease) backwards;
+    animation-delay: calc(var(--stat-start) + 1.35s);
+}
+[data-wrapped-experience] .wrapped-statuette-reasons > ul { margin: calc(1.6 * var(--imin)) 0 0; padding: 0; list-style: none; }
+[data-wrapped-experience] .wrapped-statuette-reasons li {
+    padding: calc(1.8 * var(--imin)) 0;
+    border-top: 1px solid color-mix(in srgb, var(--wrapped-paper) 22%, transparent);
+    animation: wrapped-page-rise .7s var(--page-ease) backwards;
+    animation-delay: calc(var(--stat-start) + 1.45s + var(--i) * 80ms);
+}
+[data-wrapped-experience] .wrapped-statuette-reasons li:last-child { padding-bottom: 0; }
+[data-wrapped-experience] .wrapped-statuette-trait {
+    margin: 0;
+    font-family: var(--page-display);
+    font-size: clamp(18px, 1.64 * var(--iw), 37px);
+    line-height: 1.06;
+    letter-spacing: -.01em;
+    text-wrap: balance;
+}
+[data-wrapped-experience] .wrapped-statuette-evidence {
+    margin: .5em 0 0;
+    font-size: clamp(14px, 1.02 * var(--iw), 21px);
+    line-height: 1.4;
+    text-wrap: pretty;
+    color: color-mix(in srgb, var(--wrapped-paper) 82%, transparent);
+}
+[data-wrapped-experience] .wrapped-statuette-evidence > strong { font-weight: 800; color: var(--wrapped-accent); }
+/* Le nombre de titres ferme la liste : son chiffre en grand, comme un total. */
+[data-wrapped-experience] .wrapped-statuette-count > .wrapped-statuette-evidence { margin: 0; }
+[data-wrapped-experience] .wrapped-statuette-count strong {
+    margin-right: .18em;
+    font-family: var(--page-display);
+    font-size: 1.9em;
+    font-weight: 400;
+    line-height: 1;
+    letter-spacing: -.02em;
+    vertical-align: -.06em;
+}
+
+/* Aucun trait ni aucun titre à citer : la statuette prend la place de leur colonne, l'intitulé grandit. */
+@media (min-aspect-ratio: 1501 / 1000) {
+    [data-wrapped-experience] .wrapped-statuette:not([data-reasons]) { --stat-x: calc(68 * var(--iw)); }
+}
+
+/* ——— Écran entre deux (tablette couchée) : la statuette à droite, tout le texte à gauche ——— */
+@media (min-aspect-ratio: 1201 / 1000) and (max-aspect-ratio: 3 / 2) {
+    [data-wrapped-experience] .wrapped-statuette {
+        --stat-x: calc(74 * var(--iw));
+        --stat-copy-w: calc(var(--stat-x) - var(--stat-w) / 2 - var(--page-side) - 3 * var(--iw));
+    }
+    [data-wrapped-experience] .wrapped-statuette-text {
+        position: absolute;
+        z-index: 2;
+        left: var(--page-side);
+        top: var(--page-top);
+        bottom: var(--page-bottom);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: calc(4 * var(--ih));
+        width: var(--stat-copy-w);
+    }
+    [data-wrapped-experience] .wrapped-statuette-copy,
+    [data-wrapped-experience] .wrapped-statuette-reasons { position: static; display: block; width: auto; padding: 0; }
+}
+
+/* ——— Écran haut (téléphone) : le texte en bas, la statuette au-dessus, aussi grande qu'il le permet ——— */
+@media (max-aspect-ratio: 6 / 5) {
+    [data-wrapped-experience] .wrapped-statuette {
+        --stat-x: calc(50 * var(--iw));
+        /* Le composant mesure le texte (--stat-text) ; le socle se pose juste au-dessus, avec la place de l'invite. */
+        --stat-ground: calc(100 * var(--ih) - var(--page-bottom) - .8 * var(--ih) - var(--stat-text, 32 * var(--ih)) - max(5.6 * var(--ih), 49px));
+        --stat-h: max(24 * var(--ih), min(56 * var(--ih), 118 * var(--iw), var(--stat-ground) - var(--page-top) - .6 * var(--ih)));
+        --stat-copy-w: calc(100 * var(--iw) - 2 * var(--page-side));
+        --stat-title: min(10 * var(--iw), 5.6 * var(--ih));
+    }
+    [data-wrapped-experience] .wrapped-statuette-hint { top: calc(100% + 1.3 * var(--ih)); }
+    [data-wrapped-experience] .wrapped-statuette-text {
+        position: absolute;
+        z-index: 2;
+        left: var(--page-side);
+        right: var(--page-side);
+        bottom: calc(var(--page-bottom) + .8 * var(--ih));
+        display: flex;
+        flex-direction: column;
+        gap: calc(1.5 * var(--ih));
+    }
+    [data-wrapped-experience] .wrapped-statuette-copy,
+    [data-wrapped-experience] .wrapped-statuette-reasons { position: static; display: block; width: auto; padding: 0; }
+    [data-wrapped-experience] .wrapped-statuette .wrapped-statuette-title { margin-top: calc(.9 * var(--ih)); }
+    [data-wrapped-experience] .wrapped-statuette-reasons li { padding: calc(1.05 * var(--ih)) 0; }
+    [data-wrapped-experience] .wrapped-statuette-trait { font-size: clamp(15.5px, 4.3 * var(--iw), 22px); }
+    [data-wrapped-experience] .wrapped-statuette-evidence { margin-top: .3em; font-size: clamp(13px, 3.5 * var(--iw), 16.5px); line-height: 1.34; }
+    [data-wrapped-experience] .wrapped-statuette-count strong { font-size: 1.5em; }
+}
+
+/* ——— Écran bas (téléphone couché) : le texte se range à côté de la statuette entière, sur toute la hauteur libre ——— */
+@media (max-height: 480px) and (min-aspect-ratio: 1501 / 1000) {
+    [data-wrapped-experience] .wrapped-statuette {
+        /* Plus assez de hauteur au-dessus du socle : le texte s'arrête avant lui et descend jusqu'à la barre. */
+        --stat-clear: calc(var(--stat-w) / 2 + 2 * var(--iw));
+        --stat-title: min(8.4 * var(--iw), 16 * var(--ih));
+    }
+    [data-wrapped-experience] .wrapped-statuette-copy,
+    [data-wrapped-experience] .wrapped-statuette-reasons { bottom: calc(var(--page-bottom) + 2 * var(--ih)); padding-top: 0; }
+    [data-wrapped-experience] .wrapped-statuette-reasons li { padding: calc(1.5 * var(--ih)) 0; }
+    [data-wrapped-experience] .wrapped-statuette-trait { font-size: clamp(14px, 4.2 * var(--ih), 18px); }
+    [data-wrapped-experience] .wrapped-statuette-evidence { margin-top: .35em; font-size: clamp(12px, 3.3 * var(--ih), 14px); line-height: 1.34; }
+    [data-wrapped-experience] .wrapped-statuette-count strong { font-size: 1.6em; }
+}
+
+/* La place va à la statuette (écran haut) ou manque (écran bas) : la phrase du prix et le libellé
+   de la liste restent pour les lecteurs d'écran, plus à l'œil. */
+@media (max-aspect-ratio: 6 / 5), (max-height: 480px) {
+    [data-wrapped-experience] .wrapped-statuette .wrapped-statuette-citation,
+    [data-wrapped-experience] .wrapped-statuette-reasons-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+    [data-wrapped-experience] .wrapped-statuette-reasons > ul { margin: 0; }
+}
+
+/* ——— Téléphone : supprime le flou Gaussian du faisceau, les 9 grains infinis et le grain SVG autour de la 3D ——— */
+@media (pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 600px) {
+    [data-wrapped-experience] .wrapped-statuette-beam { filter: none; }
+    [data-wrapped-experience] .wrapped-statuette-beam > i {
+        clip-path: none;
+        -webkit-mask-image: conic-gradient(from 164deg at 50% 0, transparent 0deg, rgba(0, 0, 0, .4) 6deg, #000 16deg, rgba(0, 0, 0, .4) 26deg, transparent 32deg, transparent 360deg);
+        mask-image: conic-gradient(from 164deg at 50% 0, transparent 0deg, rgba(0, 0, 0, .4) 6deg, #000 16deg, rgba(0, 0, 0, .4) 26deg, transparent 32deg, transparent 360deg);
+    }
+    [data-wrapped-experience] .wrapped-statuette-dust { display: none; }
+    [data-wrapped-experience] .wrapped-statuette-shade {
+        background: radial-gradient(120% 100% at var(--stat-x) 44%, rgba(0, 0, 0, 0) 38%, color-mix(in srgb, var(--wrapped-ink) 72%, transparent) 100%);
+        background-size: 100% 100%;
+    }
+    [data-wrapped-experience] .wrapped-statuette-reflection { filter: none; }
+}
+
+/* ——— Mouvement réduit : rien ne se déplace, tout arrive en fondu ; la statuette ne tourne que sous la main ——— */
+@media (prefers-reduced-motion: reduce) {
+    [data-wrapped-experience] .wrapped-statuette-beam { animation-name: wrapped-page-on; animation-timing-function: var(--page-ease); }
+    [data-wrapped-experience] .wrapped-statuette-rise,
+    [data-wrapped-experience] .wrapped-statuette-kicker,
+    [data-wrapped-experience] .wrapped-statuette .wrapped-statuette-title,
+    [data-wrapped-experience] .wrapped-statuette .wrapped-statuette-citation,
+    [data-wrapped-experience] .wrapped-statuette-reasons li { animation-name: wrapped-page-on; }
+    [data-wrapped-experience] .wrapped-statuette-glint { display: none; }
+    /* La poussière reste suspendue. */
+    [data-wrapped-experience] .wrapped-statuette-dust > i { opacity: calc(var(--o) * .7); animation: none; }
+}

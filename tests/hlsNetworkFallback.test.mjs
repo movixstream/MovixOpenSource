@@ -68,6 +68,7 @@ function playerFixture() {
   });
   class Hls extends EventEmitter {
     static Events = new Proxy({}, { get: (_, name) => name });
+    static DefaultConfig = {};
     static ErrorTypes = ErrorTypes;
     static ErrorDetails = ErrorDetails;
     static isSupported = () => true;
@@ -95,7 +96,10 @@ function playerFixture() {
     setHasFatalPlaybackError: noop,
     requestHlsFallback, src, normalizeUqloadEmbedUrl: url => url,
     kisskhSources: [], isMP4Source: () => false, contentTypeMp4Urls: new Set(),
-    createHlsConfig: () => ({}), purstreamSources: [], console: silentConsole, window,
+    createHlsConfig: () => ({}), attachBufferBudget: () => () => {}, createEditListFragmentLoader: loader => loader, noteHlsCreation: noop,
+    subtitleUrl: undefined, playbackRevision: 0, restoreLocalPlayback: noop,
+    watchFrameDrops: () => noop,
+    purstreamSources: [], console: silentConsole, window,
     failed429Segments: new Set(), isVideoLevelFailure, isDnsLikeError,
     decideHlsAudioFailure: fatal => fatal ? 'switch-source' : 'keep-source',
     isSubtitleLoadError: sourceFunction('src/components/HLSPlayer.tsx', 'isSubtitleLoadError'),

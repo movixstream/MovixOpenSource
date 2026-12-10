@@ -99,9 +99,11 @@ interface EmptyStateProps {
   description: string;
   /** `pending` : action en cours (bouton seulement, voir Button). */
   action?: { label: string; to?: string; onClick?: () => void; pending?: boolean };
+  /** Contenu en plus sous la description (détail d'une erreur…). */
+  children?: React.ReactNode;
 }
 
-export function EmptyState({ icon, title, description, action }: EmptyStateProps) {
+export function EmptyState({ icon, title, description, action, children }: EmptyStateProps) {
   return (
     <div className="flex flex-col items-start gap-4 rounded-xl bg-gray-900 px-6 py-10 sm:flex-row sm:items-center sm:px-8">
       <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-red-600/15 text-red-400 [&>svg]:h-6 [&>svg]:w-6">
@@ -110,6 +112,7 @@ export function EmptyState({ icon, title, description, action }: EmptyStateProps
       <div className="min-w-0 flex-1">
         <h3 className="text-lg font-semibold text-white">{title}</h3>
         <p className="mt-1 max-w-xl text-[15px] leading-relaxed text-white/60">{description}</p>
+        {children}
       </div>
       {action && (action.to ? (
         <Link to={action.to} className={buttonClass('primary')}>{action.label}</Link>

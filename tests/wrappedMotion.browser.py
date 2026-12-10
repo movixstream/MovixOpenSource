@@ -133,7 +133,7 @@ TRACE = """({label,duration}) => new Promise(resolve=>{
 })"""
 
 FLIGHT_KINDS = {
-    'favorite': 'poster', 'top-five': 'podium', 'race': 'track', 'persona': 'stamp', 'closing': 'print',
+    'favorite': 'poster', 'top-five': 'podium', 'persona': 'stamp', 'closing': 'print',
 }
 
 def assert_settled_viewport(mode, label, target, final):
@@ -196,8 +196,9 @@ async def verify(work):
                                 if mode == 'legacy':
                                     print('legacy gallery retention:', {'t': round(retained[0]['t'], 1), 'scenes': retained[0]['mountedScenes']}, flush=True)
                         if destination == 'rhythm' and mode != 'reduced':
-                            rounded = [frame['clip'] for frame in frames if 50 <= frame['t'] <= 650 and 'round' in frame['clip']]
-                            assert any('round 0%' not in clip and 'round 0px' not in clip for clip in rounded), (mode, label, 'orbit-radius', rounded)
+                            # Travelling : la page arrive de plus loin (ou de plus près au retour) puis se pose.
+                            scales = [float(frame['transform'][7:].split(',')[0]) for frame in frames if frame['scene'] == target and frame['t'] <= 400 and frame['transform'].startswith('matrix(')]
+                            assert any(abs(scale - 1) > 0.01 for scale in scales), (mode, label, 'dolly-scale', scales)
                         if target == 'closing' and label == 'Scène suivante':
                             assert trace['final']['closingPosterPosition'] == 'absolute', (mode, trace['final'])
                         if flight_kind:
@@ -232,7 +233,18 @@ async def verify(work):
                 await page.wait_for_timeout(1600)
                 assert await page.get_by_role('progressbar').get_attribute('aria-valuenow') == '6'
                 if mode == 'normal':
-                    await page.get_by_role('button', name='Partager votre Wrapped', exact=True).click()
+                    # Partage de la page en cours : feuille, format carré, Échap la referme.
+                    await page.get_by_role('button', name='Partager cette page', exact=True).click()
+                    sheet = page.get_by_role('dialog', name='Partager cette page')
+                    await sheet.wait_for()
+                    await sheet.get_by_role('button', name='Carré 1:1', exact=True).click()
+                    await page.wait_for_function('''() => document.querySelector('[role=dialog] img')?.naturalHeight === 1080''')
+                    await page.keyboard.press('Escape')
+                    await sheet.wait_for(state='detached')
+                    assert await page.get_by_role('progressbar').get_attribute('aria-valuenow') == '6'
+                    while await page.get_by_role('progressbar').get_attribute('aria-valuenow') != str(count):
+                        await page.get_by_role('button', name='Scène suivante', exact=True).click()
+                        await page.wait_for_timeout(950)
                     await page.get_by_role('button', name='Ton film · 18 s', exact=True).click()
                     generate = page.get_by_role('button', name='Générer le film', exact=True)
                     # La bande-son est proposée par défaut : la génération attend son décodage.

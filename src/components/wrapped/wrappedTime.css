@@ -1,0 +1,633 @@
+/* Page « Ton temps » (3.2), plein cadre : le grand panneau à volets d'un hall de
+   cinéma, puis une salle de 100 sièges sur toute la hauteur de l'écran.
+   Toutes les tailles sont des centièmes de la page (--iw, --ih) : la même mise
+   en place tient du téléphone à l'écran de 2000 px. Tout le mouvement est en CSS
+   (transform et opacity), hors du fil principal. Les départs viennent du
+   composant, calés sur la musique : chaque palette, chaque siège et le
+   projecteur reçoivent le leur en ligne ; --time-after est l'arrivée de la
+   comparaison. */
+
+[data-wrapped-experience] .wrapped-time {
+    /* Le panneau dépasse un peu la colonne du texte : il traverse l'écran. */
+    --time-bleed: calc(var(--page-side) * .4);
+    /* Hauteur libre entre les deux barres. Les blocs s'y mesurent : sur un écran bas, rien ne passe dessous. */
+    --time-room: calc(100 * var(--ih) - var(--page-top) - var(--page-bottom));
+    /* La salle (rendu de 1600 × 2000) : de la fenêtre de la cabine (4,65 % de sa hauteur) au pied
+       du premier rang (75,7 %), elle tient entre les barres ; la scène déborde sous l'écran. */
+    --hall-h: calc((var(--time-room) - 2 * var(--ih)) / .7105);
+    --hall-w: calc(var(--hall-h) * .8);
+    --hall-top: calc(var(--page-top) + var(--ih) - var(--hall-h) * .0465);
+    /* Son axe : à droite, contre le bord tant que l'écran n'est pas très large. */
+    --hall-x: min(100 * var(--iw) - var(--hall-w) / 2, 74 * var(--iw));
+    /* Largeur laissée au classement, à gauche de la salle (son mur gauche peut passer dessous). */
+    --rank-w: calc(var(--hall-x) - var(--hall-w) * .36 - var(--page-side));
+}
+
+/* Lueurs du décor : une par temps, elles se relaient en fondu. */
+[data-wrapped-experience] .wrapped-time-haze { position: absolute; inset: 0; opacity: 0; transition: opacity .7s var(--page-ease); }
+[data-wrapped-experience] .wrapped-time-haze[data-for=board] {
+    background:
+        radial-gradient(74% 46% at 50% 37%, rgba(var(--wrapped-primary-rgb), .4), rgba(var(--wrapped-primary-rgb), 0)),
+        radial-gradient(46% 34% at 22% 88%, rgba(var(--wrapped-primary-rgb), .16), rgba(var(--wrapped-primary-rgb), 0));
+}
+[data-wrapped-experience] .wrapped-time-haze[data-for=hall] {
+    background:
+        radial-gradient(calc(var(--hall-w) * .86) calc(var(--hall-h) * .52) at var(--hall-x) calc(var(--hall-top) + var(--hall-h) * .4), rgba(var(--wrapped-primary-rgb), .36), rgba(var(--wrapped-primary-rgb), 0)),
+        radial-gradient(52% 46% at 20% 50%, rgba(var(--wrapped-primary-rgb), .2), rgba(var(--wrapped-primary-rgb), 0));
+}
+[data-wrapped-experience] .wrapped-time[data-beat="0"] .wrapped-time-haze[data-for=board],
+[data-wrapped-experience] .wrapped-time[data-beat="1"] .wrapped-time-haze[data-for=hall] { opacity: 1; }
+
+/* Les deux temps occupent toute la page ; le récit passe de l'un à l'autre.
+   Le panneau s'en va par le haut, comme hissé ; la salle approche en s'éclairant.
+   Celui qui part s'efface vite, celui qui arrive attend un instant : les deux ne se lisent jamais l'un sur l'autre. */
+[data-wrapped-experience] .wrapped-time-beat {
+    position: absolute;
+    inset: 0;
+    isolation: isolate;
+    transition: opacity .6s var(--page-ease) .12s, transform .6s var(--page-ease) .12s;
+}
+[data-wrapped-experience] .wrapped-time-beat[data-state=past],
+[data-wrapped-experience] .wrapped-time-beat[data-state=next] { opacity: 0; pointer-events: none; transition-duration: .3s; transition-delay: 0s; }
+[data-wrapped-experience] .wrapped-time-beat[data-scene=board][data-state=past] { transform: translateY(calc(-3 * var(--ih))); }
+
+/* ——— Premier temps : le panneau ——— */
+[data-wrapped-experience] .wrapped-time-beat[data-scene=board] {
+    /* Ce qui reste une fois les marges du temps retirées : le panneau et le titre s'y taillent leur part. */
+    --time-free: calc(var(--time-room) - 3.8 * var(--ih));
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: calc(var(--page-top) + 2.2 * var(--ih)) var(--page-side) calc(var(--page-bottom) + 1.6 * var(--ih));
+}
+/* `.wrapped-time` devant les classes du socle : ces règles l'emportent quel que soit l'ordre des feuilles. */
+[data-wrapped-experience] .wrapped-time .wrapped-time-kicker { flex: none; margin-bottom: calc(1.8 * var(--ih)); animation: wrapped-page-rise .6s var(--page-ease) backwards; }
+
+/* Un tableau de hall, sombre : chiffres en papier, unité en or. Sur écran
+   large, chiffres et unité tiennent sur une ligne qui prend toute la largeur :
+   la palette d'un chiffre (--wd) se déduit du nombre de palettes (--nd, --nl). */
+[data-wrapped-experience] .wrapped-time-board {
+    --pad: calc(2.2 * var(--iw));
+    --gd: calc(1 * var(--iw));
+    --gl: calc(.5 * var(--iw));
+    --sep: calc(2.6 * var(--iw));
+    --in: calc(100 * var(--iw) - 2 * var(--page-side) + 2 * var(--time-bleed) - 2 * var(--pad));
+    /* Une lettre fait 54 % de la largeur d'un chiffre, et sa palette une fois et demie sa largeur. Sur un écran bas,
+       ou avec un seul chiffre, la hauteur borne les chiffres : les lettres prennent alors la largeur qui reste. Leurs
+       palettes s'élargissent sans grandir (--lh : la hauteur des chiffres, moins l'en-tête, 2,15 fois son corps filet
+       compris, et un peu d'air), jusqu'à devenir presque carrées. Le mot tient ainsi la largeur du filet, « HOURS » comme « HEURES ». */
+    --head: clamp(11px, calc(1.05 * var(--iw)), 21px);
+    --wd: min(calc((var(--in) - (var(--nd) - 1) * var(--gd) - var(--sep) - (var(--nl) - 1) * var(--gl)) / (var(--nd) + .54 * var(--nl))), calc(var(--time-free) * .29));
+    --lh: calc(var(--wd) * 1.375 - 2.15 * var(--head) - 1px - 2.2 * var(--ih));
+    --wl: min(calc((var(--in) - var(--nd) * var(--wd) - (var(--nd) - 1) * var(--gd) - var(--sep) - (var(--nl) - 1) * var(--gl)) / var(--nl)), calc(var(--lh) / 1.1));
+    --la: 1.5;
+    position: relative;
+    flex: none;
+    margin-inline: calc(-1 * var(--time-bleed));
+    padding: calc(var(--pad) * .82) var(--pad) calc(var(--pad) * .9);
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "digits head" "digits letters";
+    column-gap: var(--sep);
+    row-gap: calc(1.2 * var(--ih));
+    border-radius: calc(1.3 * var(--iw));
+    background-color: #0f0f13;
+    background-image: var(--wrapped-grain), linear-gradient(180deg, #1b1b21, #0c0c10);
+    background-size: 160px 160px, 100% 100%;
+    /* Une seule lumière, d'en haut : filet clair en haut, ombre portée dessous, teintée par l'ambiance. */
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, .1),
+        inset 0 0 0 1px rgba(255, 255, 255, .03),
+        0 calc(3.4 * var(--ih)) calc(7 * var(--ih)) rgba(0, 0, 0, .6),
+        0 0 calc(14 * var(--ih)) rgba(var(--wrapped-primary-rgb), .26);
+    animation: wrapped-time-drop .8s var(--page-ease) .06s backwards;
+}
+[data-wrapped-experience] .wrapped-time-board-head {
+    grid-area: head;
+    align-self: start;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1em;
+    padding-bottom: .95em;
+    border-bottom: 1px solid rgba(var(--wrapped-highlight-rgb), .22);
+    font-size: var(--head);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: .2em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--wrapped-highlight);
+}
+[data-wrapped-experience] .wrapped-time-board-room { display: inline-flex; align-items: center; gap: .5em; }
+[data-wrapped-experience] .wrapped-time-board-room svg { flex: none; width: 1.2em; height: 1.2em; }
+[data-wrapped-experience] .wrapped-time-row { display: flex; gap: var(--gap); min-width: 0; }
+[data-wrapped-experience] .wrapped-time-row[data-kind=digits] {
+    grid-area: digits;
+    --gap: var(--gd);
+    --tile-w: var(--wd);
+    --tile-h: calc(var(--wd) * 1.375);
+    --glyph: .76;
+    color: var(--wrapped-paper);
+}
+/* L'unité se pose au pied des chiffres, comme un exposant à l'envers. Si ses palettes, bornées, ne
+   tiennent pas toute la largeur (mot très court), elles s'écartent : ses deux bords restent ceux du filet. */
+[data-wrapped-experience] .wrapped-time-row[data-kind=letters] {
+    grid-area: letters;
+    align-self: end;
+    justify-content: space-between;
+    --gap: var(--gl);
+    --tile-w: var(--wl);
+    --tile-h: min(calc(var(--wl) * var(--la)), var(--lh));
+    --glyph: .6;
+    color: var(--wrapped-highlight);
+}
+[data-wrapped-experience] .wrapped-time-tile {
+    --r: calc(var(--tile-w) * .07);
+    --slit: max(2px, calc(var(--tile-h) * .009));
+    position: relative;
+    flex: none;
+    width: var(--tile-w);
+    height: var(--tile-h);
+    border-radius: var(--r);
+    background: #121216;
+    box-shadow: 0 calc(var(--tile-h) * .045) calc(var(--tile-h) * .11) rgba(0, 0, 0, .55);
+    font-family: var(--page-display);
+    font-size: calc(var(--tile-h) * var(--glyph));
+    line-height: 1;
+}
+/* Fente entre les deux moitiés, et les axes de part et d'autre. */
+[data-wrapped-experience] .wrapped-time-tile::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(50% - var(--slit) / 2);
+    height: var(--slit);
+    background: rgba(0, 0, 0, .9);
+    z-index: 30;
+}
+[data-wrapped-experience] .wrapped-time-tile::after {
+    --pin: max(2px, calc(var(--tile-w) * .055));
+    content: '';
+    position: absolute;
+    left: calc(var(--slit) * -1);
+    right: calc(var(--slit) * -1);
+    top: calc(50% - var(--tile-h) * .055);
+    height: calc(var(--tile-h) * .11);
+    border-radius: var(--slit);
+    background: linear-gradient(90deg, #3a3a44 0 var(--pin), transparent var(--pin) calc(100% - var(--pin)), #3a3a44 calc(100% - var(--pin)));
+    z-index: 31;
+}
+[data-wrapped-experience] .wrapped-time-half {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 50%;
+    overflow: hidden;
+    backface-visibility: hidden;
+}
+[data-wrapped-experience] .wrapped-time-half[data-half=top] {
+    top: 0;
+    border-radius: var(--r) var(--r) 0 0;
+    background: linear-gradient(180deg, #2b2b33, #1f1f25);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
+    transform-origin: 50% 100%;
+}
+/* La moitié basse est dans l'ombre de la charnière. */
+[data-wrapped-experience] .wrapped-time-half[data-half=bottom] {
+    bottom: 0;
+    border-radius: 0 0 var(--r) var(--r);
+    background: linear-gradient(180deg, #151519, #17171c 22%, #121216);
+    transform-origin: 50% 0;
+}
+[data-wrapped-experience] .wrapped-time-half > span {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 200%;
+    display: grid;
+    place-items: center;
+}
+[data-wrapped-experience] .wrapped-time-half[data-half=top] > span { top: 0; }
+[data-wrapped-experience] .wrapped-time-half[data-half=bottom] > span { bottom: 0; }
+/* La moitié haute tombe comme sous son poids ; la basse se pose et s'arrête net. */
+[data-wrapped-experience] .wrapped-time-half[data-flap=fall] {
+    animation-name: wrapped-time-fall;
+    animation-timing-function: cubic-bezier(.55, .055, .675, .19);
+    animation-fill-mode: forwards;
+}
+[data-wrapped-experience] .wrapped-time-half[data-flap=land] {
+    opacity: 0;
+    animation-name: wrapped-time-land;
+    animation-timing-function: cubic-bezier(.215, .61, .355, 1);
+    animation-fill-mode: forwards;
+}
+
+/* Sous le panneau : la comparaison à gauche, en grand ; les formats à droite, posés sur sa dernière ligne. */
+[data-wrapped-experience] .wrapped-time-after {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    column-gap: calc(6 * var(--iw));
+    align-items: end;
+    align-content: center;
+    padding-top: calc(2 * var(--ih));
+}
+/* Ni comparaison ni formats (quelques minutes, format inconnu) : le panneau se centre seul dans la page. */
+[data-wrapped-experience] .wrapped-time-after:empty { display: none; }
+[data-wrapped-experience] .wrapped-time .wrapped-glow { inset: calc(-4 * var(--ih)) calc(-4 * var(--iw)); }
+[data-wrapped-experience] .wrapped-time .wrapped-time-compare { --lead: min(var(--page-title), calc(var(--time-free) * .113)); font-size: var(--lead); color: var(--wrapped-paper); }
+[data-wrapped-experience] .wrapped-time .wrapped-time-compare[data-long] { font-size: calc(var(--lead) * .8); }
+[data-wrapped-experience] .wrapped-time .wrapped-time-extra { max-width: 42ch; margin-top: calc(1.3 * var(--ih)); }
+[data-wrapped-experience] .wrapped-time-rise { animation: wrapped-time-rise .7s var(--page-ease) var(--time-after) backwards; }
+[data-wrapped-experience] .wrapped-time-formats {
+    display: flex;
+    flex-direction: column;
+    gap: calc(1.2 * var(--ih));
+    padding-bottom: .35em;
+    animation-delay: calc(var(--time-after) + .08s);
+}
+[data-wrapped-experience] .wrapped-time-formats-label {
+    margin: 0;
+    font-size: var(--page-kicker);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: .26em;
+    text-transform: uppercase;
+    color: color-mix(in srgb, var(--wrapped-paper) 60%, transparent);
+}
+[data-wrapped-experience] .wrapped-time-bar {
+    height: max(10px, calc(2 * var(--ih)));
+    border-radius: 999px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, .08);
+}
+/* La fenêtre glisse vers la droite, son contenu d'autant vers la gauche : la barre se dévoile sans bouger. */
+[data-wrapped-experience] .wrapped-time-bar-window { height: 100%; overflow: hidden; animation: wrapped-time-wipe .9s var(--page-ease) calc(var(--time-after) + .2s) backwards; }
+[data-wrapped-experience] .wrapped-time-bar-fill { display: flex; height: 100%; animation: wrapped-time-unwipe .9s var(--page-ease) calc(var(--time-after) + .2s) backwards; }
+[data-wrapped-experience] .wrapped-time-bar-fill > span { flex: none; height: 100%; }
+[data-wrapped-experience] .wrapped-time-bar-fill > span:not(:last-child) { box-shadow: inset -2px 0 0 rgba(8, 6, 14, .85); }
+[data-wrapped-experience] .wrapped-time-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35em 1.7em;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: clamp(13px, 1.2 * var(--iw), 24px);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: color-mix(in srgb, var(--wrapped-paper) 84%, transparent);
+}
+[data-wrapped-experience] .wrapped-time-legend li { display: flex; align-items: center; gap: .5em; white-space: nowrap; }
+[data-wrapped-experience] .wrapped-time-legend i { flex: none; width: .62em; height: .62em; border-radius: 999px; }
+
+/* ——— Second temps : le classement en géant, la salle sur toute la hauteur ——— */
+[data-wrapped-experience] .wrapped-time-rank-copy {
+    position: absolute;
+    z-index: 1;
+    left: var(--page-side);
+    top: var(--page-top);
+    bottom: var(--page-bottom);
+    width: var(--rank-w);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-bottom: calc(3 * var(--ih));
+    transition: transform .7s var(--page-ease);
+}
+[data-wrapped-experience] .wrapped-time-beat[data-state=next] .wrapped-time-rank-copy { transform: translateY(calc(2.4 * var(--ih))); }
+/* « Top 12 % » fait 4,7 fois sa taille de large : il prend toute la colonne, sans jamais la dépasser. */
+[data-wrapped-experience] .wrapped-time-rank {
+    margin: calc(1.7 * var(--ih)) 0 calc(2.2 * var(--ih));
+    font-family: var(--page-display);
+    font-size: min(9.4 * var(--iw), 21 * var(--ih), calc(var(--rank-w) / 4.9));
+    font-weight: 400;
+    line-height: .86;
+    letter-spacing: -.035em;
+    white-space: nowrap;
+    color: var(--wrapped-paper);
+}
+[data-wrapped-experience] .wrapped-time .wrapped-time-rank-caption { max-width: 30ch; font-size: clamp(15px, 1.3 * var(--iw), 27px); }
+/* Sans rendu de la salle, le classement tient la page à lui seul. */
+[data-wrapped-experience] .wrapped-time-beat[data-hall=none] .wrapped-time-rank-copy { right: var(--page-side); width: auto; align-items: center; text-align: center; }
+[data-wrapped-experience] .wrapped-time-beat[data-hall=none] .wrapped-time-rank { font-size: min(15 * var(--iw), 30 * var(--ih)); }
+
+[data-wrapped-experience] .wrapped-time-hall {
+    position: absolute;
+    left: calc(var(--hall-x) - var(--hall-w) / 2);
+    top: var(--hall-top);
+    width: var(--hall-w);
+    transform-origin: 50% 42%;
+    transition: transform 1.1s var(--page-ease);
+}
+[data-wrapped-experience] .wrapped-time-beat[data-state=next] .wrapped-time-hall { transform: scale(1.045); }
+/* Halo derrière la salle : ses murs s'y perdent au lieu de s'arrêter net. */
+[data-wrapped-experience] .wrapped-time-hall::before {
+    content: '';
+    position: absolute;
+    inset: -3% -18% 16%;
+    z-index: -1;
+    background: radial-gradient(closest-side, rgba(var(--wrapped-primary-rgb), .3), rgba(var(--wrapped-primary-rgb), 0));
+}
+/* 1em = un centième de la largeur de la salle : lumières et étiquette gardent leurs proportions à toutes les tailles. */
+[data-wrapped-experience] .wrapped-time-room {
+    position: relative;
+    width: 100%;
+    font-size: calc(var(--hall-w) / 100);
+    background-size: cover;
+    /* Les murs et le plafond se fondent dans la page ; aucun siège n'est sous le fondu (ils tiennent entre 7,6 % et 92,4 %). */
+    -webkit-mask-image:
+        linear-gradient(90deg, transparent, rgba(0, 0, 0, .14) 2%, rgba(0, 0, 0, .5) 4%, rgba(0, 0, 0, .86) 6%, #000 7.5%, #000 92.5%, rgba(0, 0, 0, .86) 94%, rgba(0, 0, 0, .5) 96%, rgba(0, 0, 0, .14) 98%, transparent),
+        linear-gradient(180deg, transparent, rgba(0, 0, 0, .5) 2.4%, #000 4.6%);
+    mask-image:
+        linear-gradient(90deg, transparent, rgba(0, 0, 0, .14) 2%, rgba(0, 0, 0, .5) 4%, rgba(0, 0, 0, .86) 6%, #000 7.5%, #000 92.5%, rgba(0, 0, 0, .86) 94%, rgba(0, 0, 0, .5) 96%, rgba(0, 0, 0, .14) 98%, transparent),
+        linear-gradient(180deg, transparent, rgba(0, 0, 0, .5) 2.4%, #000 4.6%);
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+}
+[data-wrapped-experience] .wrapped-time-room-image { position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; }
+/* Le rendu est neutre : la couleur de l'ambiance le teinte, les sièges allumés restent dorés. */
+[data-wrapped-experience] .wrapped-time-room-tint { position: absolute; inset: 0; background: var(--wrapped-primary); mix-blend-mode: color; opacity: .5; }
+/* Quand le projecteur s'allume, la salle baisse autour de ton siège : les sièges dorés, posés au-dessus, ressortent. */
+[data-wrapped-experience] .wrapped-time-room-dim {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 46em 42em at var(--mine-x) var(--mine-y), transparent, color-mix(in srgb, var(--wrapped-ink) 20%, transparent) 45%, color-mix(in srgb, var(--wrapped-ink) 54%, transparent));
+    opacity: 1;
+    animation: wrapped-time-on 1s var(--page-ease) backwards;
+    pointer-events: none;
+}
+[data-wrapped-experience] .wrapped-time-seat {
+    position: absolute;
+    background-repeat: no-repeat;
+    opacity: 1;
+    animation: wrapped-time-seat .55s var(--page-ease) backwards;
+}
+/* Un siège allumé éclaire un peu ses voisins. */
+[data-wrapped-experience] .wrapped-time-seat::after {
+    content: '';
+    position: absolute;
+    inset: -34% -40%;
+    background: radial-gradient(closest-side, rgba(var(--wrapped-highlight-rgb), .3), rgba(var(--wrapped-highlight-rgb), 0));
+    pointer-events: none;
+}
+[data-wrapped-experience] .wrapped-time-seat[data-mine]::after {
+    inset: -64% -78%;
+    background: radial-gradient(closest-side, rgba(var(--wrapped-highlight-rgb), .5), rgba(var(--wrapped-highlight-rgb), .16) 56%, rgba(var(--wrapped-highlight-rgb), 0));
+}
+
+/* Le faisceau du projecteur. Sa boîte part de la lentille de la cabine (haut, centre)
+   et tourne autour d'elle jusqu'à ton siège ; le composant donne sa taille et ses
+   angles. Deux couches jumelles tournent ensemble : un voile de lumière devant les
+   sièges, puis un éclat qui s'ajoute à la salle. Tout est fait de dégradés : aucun
+   bord dur, aucun aplat. */
+[data-wrapped-experience] .wrapped-time-spot {
+    /* La lumière du projecteur : l'or de l'ambiance, blanchi. */
+    --spot-light: color-mix(in srgb, var(--wrapped-highlight) 58%, var(--wrapped-paper));
+    /* Le profil du cône d'un bord à l'autre, vu depuis la lentille : rien, la pénombre, le plein, la pénombre, rien.
+       Les bords s'élargissent avec la distance, comme une vraie pénombre. */
+    --cone: conic-gradient(from calc(180deg - var(--spot-half)) at 50% 0, transparent 0deg, rgba(0, 0, 0, .14) calc(var(--spot-half) * .2), rgba(0, 0, 0, .52) calc(var(--spot-half) * .45), rgba(0, 0, 0, .9) calc(var(--spot-half) * .75), #000 var(--spot-half), rgba(0, 0, 0, .9) calc(var(--spot-half) * 1.25), rgba(0, 0, 0, .52) calc(var(--spot-half) * 1.55), rgba(0, 0, 0, .14) calc(var(--spot-half) * 1.8), transparent calc(var(--spot-half) * 2), transparent 360deg);
+    /* La lumière s'éteint juste après le fauteuil (il est à 86 % de la boîte). */
+    --fade: linear-gradient(180deg, #000, #000 84%, rgba(0, 0, 0, .5) 93%, transparent);
+    position: absolute;
+    transform: translateX(-50%) rotate(var(--spot-to));
+    transform-origin: 50% 0;
+    opacity: 0;
+    animation: wrapped-time-sweep var(--spot-sweep, .72s) var(--page-ease-move) both;
+    pointer-events: none;
+}
+/* L'éclat s'ajoute aux couleurs de la salle (« screen » là où « plus-lighter » n'existe pas). */
+[data-wrapped-experience] .wrapped-time-spot[data-layer=glow] { mix-blend-mode: screen; mix-blend-mode: plus-lighter; }
+/* Le voile : de l'air éclairé entre la cabine et toi. Il passe devant les sièges et les
+   estompe un peu : on voit un cône de lumière, pas des sièges plus clairs. Un grain
+   par-dessus : la lumière accroche l'air de la salle. */
+[data-wrapped-experience] .wrapped-time-spot-cone,
+[data-wrapped-experience] .wrapped-time-spot-shine {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    -webkit-mask-image: var(--cone), var(--fade);
+    mask-image: var(--cone), var(--fade);
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+}
+[data-wrapped-experience] .wrapped-time-spot-cone {
+    background-image: var(--wrapped-grain), linear-gradient(180deg, color-mix(in srgb, var(--spot-light) 72%, transparent), color-mix(in srgb, var(--spot-light) 58%, transparent) 9%, color-mix(in srgb, var(--spot-light) 48%, transparent) 40%, color-mix(in srgb, var(--spot-light) 44%, transparent) 80%, color-mix(in srgb, var(--spot-light) 38%, transparent));
+    background-size: 160px 160px, 100% 100%;
+    animation: wrapped-time-flicker 2.8s cubic-bezier(.45, 0, .55, 1) infinite;
+}
+/* Son halo : la même forme, ajoutée à la salle, pour que le cône brille aussi sur le mur noir du fond. */
+[data-wrapped-experience] .wrapped-time-spot-shine {
+    background: linear-gradient(180deg, rgba(var(--wrapped-highlight-rgb), .5), rgba(var(--wrapped-highlight-rgb), .3) 10%, rgba(var(--wrapped-highlight-rgb), .18) 44%, rgba(var(--wrapped-highlight-rgb), .14));
+}
+/* Poussière dans la lumière : deux nappes de grains qui montent à des vitesses
+   différentes. Chaque nappe avance d'un motif entier, la boucle ne se voit pas. */
+[data-wrapped-experience] .wrapped-time-spot-dust,
+[data-wrapped-experience] .wrapped-time-spot-dust::after {
+    position: absolute;
+    inset: 0 0 -12em;
+    background-image:
+        radial-gradient(circle at 1.3em 1.9em, rgba(var(--wrapped-highlight-rgb), .95), rgba(var(--wrapped-highlight-rgb), 0) .16em),
+        radial-gradient(circle at 5.6em 4.4em, rgba(var(--wrapped-highlight-rgb), .8), rgba(var(--wrapped-highlight-rgb), 0) .12em),
+        radial-gradient(circle at 3.2em 7.3em, rgba(var(--wrapped-highlight-rgb), .9), rgba(var(--wrapped-highlight-rgb), 0) .2em),
+        radial-gradient(circle at 7.4em 9.6em, rgba(var(--wrapped-highlight-rgb), .7), rgba(var(--wrapped-highlight-rgb), 0) .13em),
+        radial-gradient(circle at 2.1em 10.8em, rgba(var(--wrapped-highlight-rgb), .75), rgba(var(--wrapped-highlight-rgb), 0) .1em);
+    background-size: 9em 12em;
+    animation: wrapped-time-dust 13s linear infinite;
+}
+[data-wrapped-experience] .wrapped-time-spot-dust::after {
+    content: '';
+    inset: 0 0 -12em;
+    background-size: 13em 12em;
+    background-position: 4em 5em;
+    opacity: .6;
+    animation-duration: 21s;
+}
+/* Le cœur du faisceau : moitié moins ouvert, presque blanc, vif à la lentille. Il reste visible jusqu'au
+   fauteuil, même devant un siège doré : c'est lui qui dit que la lumière va tout droit. */
+[data-wrapped-experience] .wrapped-time-spot-core {
+    --core: calc(var(--spot-half) * .5);
+    --heart: conic-gradient(from calc(180deg - var(--core)) at 50% 0, transparent 0deg, rgba(0, 0, 0, .3) calc(var(--core) * .4), rgba(0, 0, 0, .85) calc(var(--core) * .8), #000 var(--core), rgba(0, 0, 0, .85) calc(var(--core) * 1.2), rgba(0, 0, 0, .3) calc(var(--core) * 1.6), transparent calc(var(--core) * 2), transparent 360deg);
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--wrapped-paper) 56%, transparent), color-mix(in srgb, var(--wrapped-paper) 36%, transparent) 14%, color-mix(in srgb, var(--wrapped-paper) 25%, transparent) 50%, color-mix(in srgb, var(--wrapped-paper) 19%, transparent) 82%, transparent 95%);
+    -webkit-mask-image: var(--heart);
+    mask-image: var(--heart);
+}
+/* La flaque de lumière sur ton siège et ses voisins ; elle reste à plat quand le faisceau penche. */
+[data-wrapped-experience] .wrapped-time-spot-pool {
+    position: absolute;
+    left: 50%;
+    aspect-ratio: 1 / .72;
+    transform: translate(-50%, -50%) rotate(calc(-1 * var(--spot-to)));
+    background: radial-gradient(closest-side, rgba(var(--wrapped-highlight-rgb), .62), rgba(var(--wrapped-highlight-rgb), .3) 36%, rgba(var(--wrapped-highlight-rgb), .09) 70%, rgba(var(--wrapped-highlight-rgb), 0));
+}
+/* La lentille : un éclat à la fenêtre de la cabine, et son trait de lumière à l'horizontale. */
+[data-wrapped-experience] .wrapped-time-lens {
+    position: absolute;
+    width: 9em;
+    height: 9em;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(closest-side, var(--wrapped-paper), rgba(var(--wrapped-highlight-rgb), .78) 11%, rgba(var(--wrapped-highlight-rgb), .26) 34%, rgba(var(--wrapped-highlight-rgb), 0));
+    mix-blend-mode: screen;
+    mix-blend-mode: plus-lighter;
+    opacity: 1;
+    animation: wrapped-time-lamp .5s var(--page-ease) backwards;
+    pointer-events: none;
+}
+[data-wrapped-experience] .wrapped-time-lens::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 28em;
+    height: .7em;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(closest-side, rgba(var(--wrapped-highlight-rgb), .55), rgba(var(--wrapped-highlight-rgb), 0));
+}
+[data-wrapped-experience] .wrapped-time-pin {
+    position: absolute;
+    z-index: 2;
+    padding: .34em .7em .36em;
+    border-radius: 999px;
+    background: var(--wrapped-paper);
+    color: var(--wrapped-ink);
+    font-size: clamp(14px, 1.8em, 23px);
+    font-weight: 800;
+    line-height: 1.1;
+    white-space: nowrap;
+    box-shadow: 0 .4em 1.1em rgba(0, 0, 0, .5), 0 0 1.7em rgba(var(--wrapped-highlight-rgb), .55);
+    /* Sous le siège, la pointe en haut : le faisceau arrive d'en haut et reste entier jusqu'à toi. */
+    transform: translate(-50%, .62em);
+    opacity: 1;
+    animation: wrapped-time-pin .5s var(--page-ease) backwards;
+}
+[data-wrapped-experience] .wrapped-time-pin::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% - 1px);
+    border-style: solid;
+    border-width: 0 .44em .56em;
+    border-color: transparent transparent var(--wrapped-paper);
+    transform: translateX(-50%);
+}
+
+/* Écran haut (téléphone) : tout s'empile. Le panneau garde ses deux rangées, la salle
+   prend la largeur de l'écran et le bas de la page, le classement se centre au-dessus. */
+@media (max-aspect-ratio: 6 / 5) {
+    [data-wrapped-experience] .wrapped-time {
+        --hall-w: min(112 * var(--iw), calc((var(--time-room) - 27 * var(--ih)) / .7105 * .8));
+        --hall-h: calc(var(--hall-w) * 1.25);
+        --hall-top: calc(100 * var(--ih) - var(--page-bottom) - var(--ih) - var(--hall-h) * .757);
+        --hall-x: calc(50 * var(--iw));
+    }
+    [data-wrapped-experience] .wrapped-time-board {
+        --pad: max(12px, 3.4 * var(--iw));
+        --gd: calc(2.2 * var(--iw));
+        --gl: calc(1.1 * var(--iw));
+        --wd: min(calc((var(--in) - (var(--nd) - 1) * var(--gd)) / var(--nd)), calc(13 * var(--ih)), calc(29 * var(--iw)));
+        --wl: min(calc((var(--in) - (var(--nl) - 1) * var(--gl)) / var(--nl)), calc(6 * var(--ih)), calc(13.4 * var(--iw)));
+        /* L'unité a sa propre rangée : rien ne borne plus la hauteur de ses palettes. */
+        --lh: calc(100 * var(--ih));
+        --la: 1.36;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto;
+        grid-template-areas: "head" "digits" "letters";
+        row-gap: calc(1.4 * var(--ih));
+        padding: calc(var(--pad) * 1.05) var(--pad) calc(var(--pad) * 1.25);
+        border-radius: calc(4 * var(--iw));
+    }
+    [data-wrapped-experience] .wrapped-time-board-head { padding-bottom: 0; border-bottom: 0; }
+    [data-wrapped-experience] .wrapped-time-row { justify-content: center; }
+    [data-wrapped-experience] .wrapped-time-row[data-kind=letters] { align-self: auto; justify-content: center; }
+    [data-wrapped-experience] .wrapped-time-after { grid-template-columns: minmax(0, 1fr); row-gap: calc(3.6 * var(--ih)); align-items: start; }
+    [data-wrapped-experience] .wrapped-time .wrapped-glow { inset: -2.25rem -2.5rem; }
+    [data-wrapped-experience] .wrapped-time .wrapped-time-compare { --lead: var(--page-title); }
+    [data-wrapped-experience] .wrapped-time-legend { justify-content: space-between; column-gap: 1em; }
+    [data-wrapped-experience] .wrapped-time-rank-copy {
+        right: var(--page-side);
+        bottom: auto;
+        width: auto;
+        height: calc(var(--hall-top) + var(--hall-h) * .04 - var(--page-top));
+        padding-bottom: 0;
+    }
+    [data-wrapped-experience] .wrapped-time-rank { margin: calc(1.2 * var(--ih)) 0 calc(1.3 * var(--ih)); font-size: min(18.4 * var(--iw), 9.6 * var(--ih)); }
+    [data-wrapped-experience] .wrapped-time .wrapped-time-rank-caption { max-width: 34ch; font-size: var(--page-caption); }
+    [data-wrapped-experience] .wrapped-time-beat[data-hall=none] .wrapped-time-rank-copy { top: var(--page-top); bottom: var(--page-bottom); height: auto; }
+}
+
+@keyframes wrapped-time-fall { from { transform: perspective(4.2em) rotateX(0deg); } to { transform: perspective(4.2em) rotateX(-90deg); } }
+@keyframes wrapped-time-land { from { opacity: 1; transform: perspective(4.2em) rotateX(90deg); } to { opacity: 1; transform: perspective(4.2em) rotateX(0deg); } }
+@keyframes wrapped-time-drop { from { opacity: 0; transform: translateY(calc(-3.4 * var(--ih))); } to { opacity: 1; transform: none; } }
+@keyframes wrapped-time-rise { from { opacity: 0; transform: translateY(calc(2.4 * var(--imin))); } to { opacity: 1; transform: none; } }
+@keyframes wrapped-time-wipe { from { transform: translateX(-100%); } to { transform: none; } }
+@keyframes wrapped-time-unwipe { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes wrapped-time-on { from { opacity: 0; } to { opacity: 1; } }
+/* Un siège s'allume comme une veilleuse : un éclat, une baisse, puis la lumière. */
+@keyframes wrapped-time-seat {
+    0% { opacity: 0; }
+    30% { opacity: 1; }
+    50% { opacity: .55; }
+    100% { opacity: 1; }
+}
+/* Le projecteur s'allume côté allée, balaie la rangée et s'arrête sur ton siège. */
+@keyframes wrapped-time-sweep {
+    0% { opacity: 0; transform: translateX(-50%) rotate(var(--spot-from)); }
+    30% { opacity: 1; }
+    100% { opacity: 1; transform: translateX(-50%) rotate(var(--spot-to)); }
+}
+@keyframes wrapped-time-lamp { from { opacity: 0; transform: translate(-50%, -50%) scale(.6); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+@keyframes wrapped-time-flicker { 0%, 100% { opacity: 1; } 42% { opacity: .84; } 58% { opacity: .96; } }
+@keyframes wrapped-time-dust { from { transform: translateY(0); } to { transform: translateY(-12em); } }
+@keyframes wrapped-time-pin {
+    from { opacity: 0; transform: translate(-50%, 2em); }
+    to { opacity: 1; transform: translate(-50%, .62em); }
+}
+
+/* Téléphone : retire les animations infinies du projecteur et le grain SVG pour garder le budget GPU. */
+@media (pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 600px) {
+    [data-wrapped-experience] .wrapped-time-board {
+        background-image: linear-gradient(180deg, #1b1b21, #0c0c10);
+        background-size: 100% 100%;
+    }
+    [data-wrapped-experience] .wrapped-time-spot {
+        opacity: 1;
+        animation-fill-mode: backwards;
+    }
+    [data-wrapped-experience] .wrapped-time-spot-cone {
+        background-image: linear-gradient(180deg, color-mix(in srgb, var(--spot-light) 72%, transparent), color-mix(in srgb, var(--spot-light) 58%, transparent) 9%, color-mix(in srgb, var(--spot-light) 48%, transparent) 40%, color-mix(in srgb, var(--spot-light) 44%, transparent) 80%, color-mix(in srgb, var(--spot-light) 38%, transparent));
+        background-size: 100% 100%;
+        animation: none;
+    }
+    [data-wrapped-experience] .wrapped-time-spot-dust,
+    [data-wrapped-experience] .wrapped-time-spot-dust::after { animation: none; }
+}
+
+/* Mouvement réduit : le total est là tout de suite, la salle déjà allumée ; plus rien
+   ne glisse ni ne tourne. Restent des fondus : le passage d'un temps à l'autre,
+   et le faisceau, qui apparaît sur ton siège sans balayer la rangée. */
+@media (prefers-reduced-motion: reduce) {
+    [data-wrapped-experience] .wrapped-time-half[data-flap] { animation-duration: 1ms !important; animation-delay: 0s !important; }
+    [data-wrapped-experience] .wrapped-time-rise,
+    [data-wrapped-experience] .wrapped-time-bar-window,
+    [data-wrapped-experience] .wrapped-time-bar-fill,
+    [data-wrapped-experience] .wrapped-time-seat,
+    [data-wrapped-experience] .wrapped-time-pin { animation: none; opacity: 1; }
+    [data-wrapped-experience] .wrapped-time-kicker,
+    [data-wrapped-experience] .wrapped-time-board { animation: wrapped-page-on .3s ease both; }
+    [data-wrapped-experience] .wrapped-time-spot,
+    [data-wrapped-experience] .wrapped-time-lens,
+    [data-wrapped-experience] .wrapped-time-room-dim { animation: wrapped-time-on .6s ease both; }
+    [data-wrapped-experience] .wrapped-time-spot-cone,
+    [data-wrapped-experience] .wrapped-time-spot-dust,
+    [data-wrapped-experience] .wrapped-time-spot-dust::after { animation: none; }
+    [data-wrapped-experience] .wrapped-time-beat { transition: opacity .3s ease; }
+    [data-wrapped-experience] .wrapped-time-beat[data-state] { transform: none; }
+    [data-wrapped-experience] .wrapped-time-beat[data-state] .wrapped-time-rank-copy,
+    [data-wrapped-experience] .wrapped-time-beat[data-state] .wrapped-time-hall { transform: none; transition: none; }
+}

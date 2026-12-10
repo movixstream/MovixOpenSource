@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { MAIN_API } from '../config/runtime';
+import { describeRequestFailure, hostOf, type RequestFailureCause, type RequestFailureInfo } from '../utils/requestFailure';
 
 // --- Types ---
 
@@ -98,9 +99,15 @@ export interface HistoryListResponse {
  */
 export type HistoryListFailure = 'unauthenticated' | 'unavailable' | 'network' | 'incomplete';
 
+/** Cause probable d'un échec de requête (voir utils/requestFailure). */
+export type HistoryFailureCause = RequestFailureCause;
+
+/** Ce qu'on sait d'un échec de requête, affiché à l'utilisateur et à donner au staff. */
+export type HistoryFailureInfo = RequestFailureInfo;
+
 export type HistoryListResult =
   | { ok: true; data: HistoryListResponse }
-  | { ok: false; reason: HistoryListFailure };
+  | { ok: false; reason: HistoryListFailure; info?: HistoryFailureInfo };
 
 export interface HistoryListQuery {
   status: HistoryStatus;
@@ -293,6 +300,10 @@ function failureOf(error: unknown): HistoryListFailure {
   return 'unavailable';
 }
 
+function apiHost(): string | null {
+  return hostOf(MAIN_API);
+}
+
 /**
  * Lit une page de l'historique complet du profil (onglet « Historique »).
  * Les valeurs hors limites sont ramenées aux défauts de la route.
@@ -308,6 +319,7 @@ export async function fetchHistoryList(query: HistoryListQuery): Promise<History
   const size = Number.isFinite(query.pageSize) && query.pageSize >= 1
     ? Math.min(Math.floor(query.pageSize), MAX_PAGE_SIZE)
     : DEFAULT_PAGE_SIZE;
+  const startedAt = Date.now();
   try {
     const response = await axios.get(`${MAIN_API}/api/history/list`, {
       params: {
@@ -323,7 +335,17 @@ export async function fetchHistoryList(query: HistoryListQuery): Promise<History
     const data = response?.data;
     if (isObject(data) && data.complete === false) return failed('incomplete');
     if (!isObject(data) || data.complete !== true || !Array.isArray(data.items) || !isObject(data.counts) || !isObject(data.stats)) {
-      return failed('unavailable');
+      return {
+        ok: false,
+        reason: 'unavailable',
+        info: {
+          cause: 'bad_response',
+          status: typeof response?.status === 'number' ? response.status : null,
+          code: null,
+          host: apiHost(),
+          elapsedMs: Math.max(0, Math.round(Date.now() - startedAt)),
+        },
+      };
     }
     const { counts, stats } = data;
     return {
@@ -346,7 +368,7 @@ export async function fetchHistoryList(query: HistoryListQuery): Promise<History
       },
     };
   } catch (error) {
-    return failed(failureOf(error));
+    return { ok: false, reason: failureOf(error), info: describeRequestFailure(error, startedAt, apiHost()) };
   }
 }
 

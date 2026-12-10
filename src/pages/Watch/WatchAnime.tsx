@@ -1303,9 +1303,9 @@ const WatchAnime: React.FC = () => {
     const body = document.body;
     if (!body) return;
     body.style.overflow = 'hidden';
-    body.style.height = '100vh';
+    body.style.height = '100dvh';
     document.documentElement.style.overflow = 'hidden';
-    document.documentElement.style.height = '100vh';
+    document.documentElement.style.height = '100dvh';
     return () => {
       body.style.overflow = '';
       body.style.height = '';
@@ -1340,7 +1340,7 @@ const WatchAnime: React.FC = () => {
   }
 
   return (
-    <div style={{ minHeight: 'calc(var(--vh, 1vh) * 100)', overflow: 'hidden' }} className="w-full bg-gray-900 text-white overflow-hidden fixed inset-0">
+    <div style={{ overflow: 'hidden' }} className="w-full bg-gray-900 text-white overflow-hidden fixed inset-0">
       <div
         hidden
         data-premid-watch-context=""

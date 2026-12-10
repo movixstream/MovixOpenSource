@@ -380,6 +380,7 @@ const LikeDislikeButton: React.FC<LikeDislikeButtonProps> = ({ contentType, cont
         onClick={() => handleVote('like')}
         disabled={isLoading || verifying}
         data-halloween-frame="orange"
+        data-christmas-holly="left"
         className={`${compact ? 'flex h-10 items-center gap-1.5 rounded-full px-3.5 text-sm' : 'flex items-center gap-2 px-4 py-2 rounded-lg'} transition-all duration-300 ${userVote === 'like'
           ? 'bg-green-500/30 text-green-300 shadow-lg shadow-green-500/20'
           : 'bg-white/10 text-gray-300 hover:bg-white/20 hover:text-white'
@@ -438,6 +439,7 @@ const LikeDislikeButton: React.FC<LikeDislikeButtonProps> = ({ contentType, cont
         onClick={() => handleVote('dislike')}
         disabled={isLoading || verifying}
         data-halloween-frame="red"
+        data-christmas-holly="right"
         className={`${compact ? 'flex h-10 items-center gap-1.5 rounded-full px-3.5 text-sm' : 'flex items-center gap-2 px-4 py-2 rounded-lg'} transition-all duration-300 ${userVote === 'dislike'
           ? 'bg-red-500/30 text-red-300 shadow-lg shadow-red-500/20'
           : 'bg-white/10 text-gray-300 hover:bg-white/20 hover:text-white'

@@ -6,6 +6,7 @@ import {
   getDirectionalResizeDistance,
   getSubtitleGuideSnap,
   getSubtitleEdgeStyles,
+  getSubtitleSizeRatio,
   normalizeSubtitlePreferences,
   preferencesFromDrag,
   scaleSubtitleFontSizeFromPointer,
@@ -60,7 +61,13 @@ const POSITION_IDLE_TRANSITION = 'transform 180ms cubic-bezier(.2,.8,.2,1)';
 const CUE_IDLE_TRANSITION = 'font-size 160ms ease-out, padding 160ms ease-out';
 
 export const SubtitlePreview: React.FC<SubtitlePreviewProps> = ({ preferences, onChange, compact = false }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // Même unité que les réglages : la taille se lit en pourcentage de la taille normale.
+  const formatSize = useMemo(() => {
+    const formatter = new Intl.NumberFormat(i18n.language, { style: 'percent', maximumFractionDigits: 0 });
+    return (fontSizePx: number) => formatter.format(getSubtitleSizeRatio(fontSizePx));
+  }, [i18n.language]);
+  const customTextRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const cuePositionRef = useRef<HTMLDivElement>(null);
   const cueRef = useRef<HTMLDivElement>(null);
@@ -138,6 +145,11 @@ export const SubtitlePreview: React.FC<SubtitlePreviewProps> = ({ preferences, o
     measure();
     return () => observer.disconnect();
   }, [sample, preferences.fontSizePx, preferences.fontFamily, preferences.fontWeight]);
+
+  // React 18 n'écrit pas l'attribut `inert` : il est posé à la main sur la zone repliée.
+  useLayoutEffect(() => {
+    if (customTextRef.current) customTextRef.current.inert = !customMode;
+  }, [customMode]);
 
   useEffect(() => {
     const updateFullscreen = () => setIsFullscreen(document.fullscreenElement === frameRef.current);
@@ -384,7 +396,7 @@ export const SubtitlePreview: React.FC<SubtitlePreviewProps> = ({ preferences, o
     );
     cuePosition.style.transform = cueTransform(nextPlacement.leftPx, nextPlacement.bottomPx);
     activeScaleHandleRef.current?.setAttribute('aria-valuenow', String(Math.round(nextFontSizePx)));
-    if (scaleValueRef.current) scaleValueRef.current.textContent = `${Number(nextFontSizePx.toFixed(1))} px`;
+    if (scaleValueRef.current) scaleValueRef.current.textContent = formatSize(nextFontSizePx);
     pendingFontSizeRef.current = nextFontSizePx;
     pendingScalePatchRef.current = patch;
   };
@@ -443,7 +455,7 @@ export const SubtitlePreview: React.FC<SubtitlePreviewProps> = ({ preferences, o
     pendingScalePatchRef.current = null;
     scalingRef.current = true;
     stylePreviewActiveRef.current = true;
-    cueRef.current.style.transition = 'none';
+    if (cueRef.current) cueRef.current.style.transition = 'none';
     if (cuePositionRef.current) cuePositionRef.current.style.transition = 'none';
     activeScaleHandleRef.current = event.currentTarget;
     setIsScaling(true);
@@ -487,7 +499,7 @@ export const SubtitlePreview: React.FC<SubtitlePreviewProps> = ({ preferences, o
       }
     }
     if (finalPatch) onChange(finalPatch);
-    if (scaleValueRef.current) scaleValueRef.current.textContent = `${Number((pendingFontSizeRef.current ?? preferences.fontSizePx).toFixed(1))} px`;
+    if (scaleValueRef.current) scaleValueRef.current.textContent = formatSize(pendingFontSizeRef.current ?? preferences.fontSizePx);
     pendingFontSizeRef.current = null;
     pendingScalePatchRef.current = null;
     activeScaleHandleRef.current = null;
@@ -646,7 +658,7 @@ export const SubtitlePreview: React.FC<SubtitlePreviewProps> = ({ preferences, o
             ref={scaleValueRef}
             className={`pointer-events-none absolute bottom-full left-1/2 mb-3 -translate-x-1/2 whitespace-nowrap rounded-md bg-black/90 px-2 py-1 text-[11px] font-semibold tabular-nums text-white shadow-lg transition-[transform,opacity] duration-150 ${isScaling ? 'translate-y-0 opacity-100' : 'translate-y-1 opacity-0'}`}
           >
-            {Number(preferences.fontSizePx.toFixed(1))} px
+            {formatSize(preferences.fontSizePx)}
           </span>
 
           {SCALE_HANDLES.map((handle) => (
@@ -711,8 +723,8 @@ export const SubtitlePreview: React.FC<SubtitlePreviewProps> = ({ preferences, o
       </div>
 
       <div
+        ref={customTextRef}
         aria-hidden={!customMode}
-        inert={!customMode}
         className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${customMode ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
       >
         <div className="min-h-0 overflow-hidden">

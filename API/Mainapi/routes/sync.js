@@ -811,6 +811,62 @@ async function writeProfileData(userType, userId, profileId, data) {
   }
 }
 
+// Clé VIP : un achat vaut pour tout le compte, pas pour un seul profil.
+const VIP_SYNC_KEYS = Object.freeze(['access_code', 'access_code_expires', 'is_vip']);
+
+function touchesVipKeys(ops) {
+  return ops.some(op => VIP_SYNC_KEYS.includes(op.key));
+}
+
+/**
+ * Recopie la clé VIP d'un profil dans les autres profils du compte.
+ * - Clé posée : les autres profils reçoivent la même clé.
+ * - Clé retirée : on ne la retire ailleurs que si c'était la même clé, pour
+ *   qu'un vieux code périmé d'un profil n'efface pas le bon code des autres.
+ * Chaque profil est écrit sous son propre verrou. Une erreur sur un profil
+ * n'empêche pas les autres.
+ */
+async function propagateVipKeys(userType, userId, sourceProfileId, { previousCode, values }) {
+  const profiles = await readAccountProfiles(userType, userId);
+  const nextCode = values.access_code;
+  if (!nextCode && !previousCode) return;
+
+  for (const profile of profiles) {
+    const targetId = profile && profile.id;
+    if (!targetId || targetId === sourceProfileId) continue;
+
+    try {
+      await withProfileSyncLock(userType, userId, targetId, async () => {
+        const snapshot = await readProfileSnapshot(userType, userId, targetId);
+        const data = snapshot.original ? { ...snapshot.original } : { ...snapshot.data };
+        let changed = false;
+
+        if (nextCode) {
+          for (const key of VIP_SYNC_KEYS) {
+            const value = values[key];
+            if (typeof value === 'string') {
+              if (data[key] !== value) { data[key] = value; changed = true; }
+            } else if (key !== 'access_code' && data[key] !== undefined) {
+              delete data[key];
+              changed = true;
+            }
+          }
+        } else if (data.access_code === previousCode) {
+          for (const key of VIP_SYNC_KEYS) {
+            if (data[key] !== undefined) { delete data[key]; changed = true; }
+          }
+        }
+
+        if (changed) {
+          await writeLockedProfileSnapshot(userType, userId, targetId, sanitizeProfileData(data));
+        }
+      });
+    } catch (error) {
+      console.error(`[SYNC] Clé VIP non recopiée dans le profil ${targetId}:`, error.message);
+    }
+  }
+}
+
 // === Routes ===
 
 // POST /sync
@@ -944,14 +1000,28 @@ router.post('/sync', syncRateLimit, rejectOversizedSync, authorizeSyncWrite, ...
       startHistoryMirror(owner, ops, finalValues, previousValues,
         freshHistoryKeysOf(ops, previousValues, finalValues, importSource));
 
-      return nextSnapshot.stats;
+      return {
+        stats: nextSnapshot.stats,
+        vipChange: touchesVipKeys(ops) ? {
+          previousCode: importSource.access_code,
+          values: Object.fromEntries(VIP_SYNC_KEYS.map(key => [key, serverData[key]]))
+        } : null
+      };
     });
+
+    // La clé VIP vaut pour tout le compte : la recopier dans les autres
+    // profils, sans faire attendre la réponse.
+    if (syncResult.vipChange) {
+      propagateVipKeys(userType, finalUserId, profileId, syncResult.vipChange).catch((error) => {
+        console.error(`[SYNC] Recopie de la clé VIP impossible pour ${userType}:${finalUserId}:`, error.message);
+      });
+    }
 
     return res.status(200).json({
       success: true,
       stats: {
-        profileBytes: syncResult.bytes,
-        profileKeyCount: syncResult.keyCount,
+        profileBytes: syncResult.stats.bytes,
+        profileKeyCount: syncResult.stats.keyCount,
         profileQuotaBytes: SYNC_LIMITS.maxProfileBytes
       }
     });

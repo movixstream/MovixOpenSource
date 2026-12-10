@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
 
@@ -20,8 +21,8 @@ registerHooks({
     },
 });
 
-/** Appel de dessin avec le style courant : remplissage, contour et ombre active. */
-type Call = { name: string; args: unknown[]; fill: unknown; stroke: unknown; shadow: unknown };
+/** Appel de dessin avec le style courant : remplissage, contour, ombre active et mode de fusion. */
+type Call = { name: string; args: unknown[]; fill: unknown; stroke: unknown; shadow: unknown; composite: unknown };
 
 /** Contexte 2D minimal qui enregistre chaque appel de dessin et chaque arrêt de dégradé. */
 function recorder() {
@@ -50,7 +51,7 @@ function recorder() {
             if (key in target) return target[key];
             return (...args: unknown[]) => {
                 const shadow = Number(target.shadowBlur) > 0 || Number(target.shadowOffsetY) > 0 ? target.shadowColor : null;
-                calls.push({ name: String(key), args, fill: target.fillStyle, stroke: target.strokeStyle, shadow });
+                calls.push({ name: String(key), args, fill: target.fillStyle, stroke: target.strokeStyle, shadow, composite: target.globalCompositeOperation });
             };
         },
         set(target, key, value) { target[key] = value; return true; },
@@ -59,18 +60,20 @@ function recorder() {
     return { ctx, calls, stops };
 }
 
-const canvases: Array<ReturnType<typeof recorder>> = [];
+/** Chaque canevas créé, avec l'élément rendu au code : un dessin peut le citer comme source. */
+const canvases: Array<ReturnType<typeof recorder> & { element: object }> = [];
 Object.assign(globalThis, {
     document: {
         createElement: () => {
             const record = recorder();
-            canvases.push(record);
-            return { width: 0, height: 0, getContext: () => record.ctx, toBlob: (done: (blob: Blob) => void) => done(new Blob(['png'], { type: 'image/png' })) };
+            const element = { width: 0, height: 0, getContext: () => record.ctx, toBlob: (done: (blob: Blob) => void) => done(new Blob(['png'], { type: 'image/png' })) };
+            canvases.push({ ...record, element });
+            return element;
         },
     },
 });
 
-const { generateWrappedShareCard, WRAPPED_SHARE_CARD_SIZES, WRAPPED_SHARE_POSTER_BOXES } = await import('../src/utils/wrappedShareCards.ts');
+const { generateWrappedShareCard, wrappedShareBlob, WRAPPED_SHARE_CARD_SIZES, WRAPPED_SHARE_POSTER_BOXES } = await import('../src/utils/wrappedShareCards.ts');
 const { WRAPPED_THEMES, WRAPPED_THEME_IDS, wrappedContrast, wrappedRgb } = await import('../src/utils/wrappedTheme.ts');
 type Data = Parameters<typeof generateWrappedShareCard>[0];
 type Format = Parameters<typeof generateWrappedShareCard>[1];
@@ -124,6 +127,21 @@ async function render(data: Data, format: Format) {
 }
 
 const destination = (call: Call) => call.args.slice(5, 9) as number[];
+
+/** Tous les canevas d'un export : l'image, puis ses canevas de travail. */
+async function renderAll(data: Data, format: Format) {
+    const start = canvases.length;
+    await generateWrappedShareCard(data, format);
+    return canvases.slice(start);
+}
+
+const CINEMA = JSON.parse(readFileSync(new URL('../src/assets/wrapped/rooms/cinema.json', import.meta.url), 'utf8'));
+const ROOMS = {
+    fr: { src: 'https://room.test/cinema-sm.webp', meta: CINEMA, name: 'Une salle de ciné rien que pour toi', kicker: 'Ton top 5, chez toi', ranks: [1, 2, 3, 4, 5].map(rank => `N° ${rank}`) },
+    en: { src: 'https://room.test/cinema-sm.webp', meta: CINEMA, name: 'A cinema all to yourself', kicker: 'Your top 5, at home', ranks: [1, 2, 3, 4, 5].map(rank => `No. ${rank}`) },
+};
+const source = (call: Call) => (call.args[0] as { src?: string; getContext?: unknown } | undefined);
+const isCanvas = (call: Call) => typeof source(call)?.getContext === 'function';
 
 test('les rectangles d’affiche tiennent dans leur PNG, en 2:3 et en pixels entiers', () => {
     for (const format of POSTER_FORMATS) {
@@ -314,4 +332,146 @@ test('deux images générées en même temps gardent chacune leur ambiance', asy
             assert.deepEqual([...colors].filter(color => foreign.has(color)), [], data.domain);
         }
     }
+});
+
+test('Ta salle : la salle, son nom et le classement en français et en anglais, la période une fois', async () => {
+    assert.deepEqual(WRAPPED_SHARE_CARD_SIZES.room, { width: 1080, height: 1920 });
+    for (const [lang, room] of Object.entries(ROOMS)) {
+        const { blob, calls, texts } = await render(fixture({ room }), 'room');
+        assert.equal(blob.type, 'image/png', lang);
+        for (const text of [room.kicker.toLocaleUpperCase(), 'Un', 'Deux', 'Trois', 'Quatre', 'Cinq', '10 h', '6 h', '01', '05', 'movix.test']) {
+            assert.ok(texts.includes(text), `${lang} ${text}`);
+        }
+        // Le nom de la salle peut passer sur deux lignes, jamais abrégé.
+        assert.ok(texts.join(' ').includes(room.name), lang);
+        assert.equal(texts.filter(text => text === 'PERIOD_LINE').length, 1, lang);
+        // Le bandeau de la salle est posé d'un bloc, sur toute la largeur.
+        const band = calls.filter(call => call.name === 'drawImage' && isCanvas(call));
+        assert.equal(band.length, 1, lang);
+        assert.equal(band[0].args[1], 0, lang);
+    }
+});
+
+test('Ta salle : écran, affiches et plaques posés en perspective, chacun multiplié une seule fois', async () => {
+    for (const [lang, room] of Object.entries(ROOMS)) {
+        const [, ...helpers] = await renderAll(fixture({ room, backdropUrl: 'https://image.test/backdrop.jpg' }), 'room');
+        const all = helpers.flatMap(helper => helper.calls);
+        // Le panorama est recadré une fois ; l'écran passe le backdrop, les murs les affiches n°2 à n°5.
+        assert.equal(all.filter(call => call.name === 'drawImage' && source(call)?.src === room.src).length, 1, lang);
+        const drawn = all.filter(call => call.name === 'drawImage' && !isCanvas(call)).map(call => source(call)?.src);
+        for (const src of ['https://image.test/backdrop.jpg', 'https://image.test/1.jpg', 'https://image.test/4.jpg']) assert.ok(drawn.includes(src), `${lang} ${src}`);
+        assert.ok(!drawn.includes('https://image.test/0.jpg'), `${lang} : l’affiche du n°1 ne remplace pas le backdrop`);
+        // Plaques gravées sous les quatre affiches ; l'écran n'en a pas.
+        const engraved = all.filter(call => call.name === 'fillText').map(call => String(call.args[0]));
+        assert.deepEqual(room.ranks.filter(rank => engraved.includes(rank)), room.ranks.slice(1), lang);
+        // Cinq cadres et quatre plaques : chaque calque de triangles est multiplié une seule fois sur le bandeau.
+        const band = helpers.find(helper => helper.calls.some(call => call.name === 'drawImage' && source(call)?.src === room.src));
+        assert.ok(band, lang);
+        assert.equal(band.calls.filter(call => call.name === 'drawImage' && isCanvas(call)).length, 9, lang);
+        const triangles = all.filter(call => call.name === 'setTransform').length;
+        assert.ok(triangles >= 9 * 2, lang);
+        assert.equal(all.filter(call => call.name === 'clip').length, triangles, lang);
+    }
+});
+
+test('Ta salle : chaque calque referme ses coutures, puis retrouve le contour exact de son cadre', async () => {
+    const [, ...helpers] = await renderAll(fixture({ room: ROOMS.fr }), 'room');
+    const layer = helpers.find(helper => helper.calls.some(call => call.name === 'clip'));
+    assert.ok(layer);
+    // T : un triangle ; S : le calque recopié sur lui-même ; C : le calque recoupé à son quadrilatère.
+    const steps = layer.calls.map(call => {
+        if (call.name === 'drawImage' && call.args[0] === layer.element) return call.args.length === 3 && call.composite === 'source-over' ? 'S' : '?';
+        if (call.name === 'drawImage') return call.args.length === 9 && call.composite === 'source-over' ? 'T' : '?';
+        if (call.name === 'fill') return call.composite === 'destination-in' ? 'C' : '?';
+        return '';
+    }).join('');
+    // Cinq cadres et quatre plaques : chaque fois ses triangles, deux recopies, puis la découpe.
+    assert.match(steps, /^(T+SSC){9}$/);
+    assert.equal(layer.ctx.imageSmoothingQuality, 'high');
+});
+
+test('Ta salle : sans affiche, chaque cadre montre son titre comme dans l’app', async () => {
+    const data = fixture({ room: ROOMS.fr, items: fixture().items.map(item => ({ ...item, posterUrl: null })) });
+    const [main, ...helpers] = await renderAll(data, 'room');
+    const framed = helpers.flatMap(helper => helper.calls.filter(call => call.name === 'fillText').map(call => String(call.args[0])));
+    for (const title of ['Un', 'Deux', 'Trois', 'Quatre', 'Cinq']) assert.ok(framed.includes(title), title);
+    assert.ok(helpers.some(helper => helper.calls.some(call => call.name === 'fillRect' && call.fill === '#1b1820')));
+    assert.ok(!main.calls.some(call => call.name === 'drawImage' && !isCanvas(call)));
+    // Classement plus court que cinq : les cadres vides restent sombres, sans plaque.
+    const [, ...short] = await renderAll(fixture({ room: ROOMS.fr, items: fixture().items.slice(0, 2) }), 'room');
+    const shortCalls = short.flatMap(helper => helper.calls);
+    assert.equal(shortCalls.filter(call => call.name === 'fillRect' && call.fill === '#151319').length, 3);
+    assert.deepEqual(ROOMS.fr.ranks.filter(rank => shortCalls.some(call => call.name === 'fillText' && call.args[0] === rank)), ['N° 2']);
+});
+
+test('Ta salle : sans salle, sans panorama ou sans titre, le classement au même format', async () => {
+    const reference = (await render(fixture(), 'top-five')).texts;
+    for (const data of [fixture(), fixture({ room: null }), fixture({ room: { ...ROOMS.fr, src: 'https://room.test/fail.webp' } })]) {
+        const { blob, texts } = await render(data, 'room');
+        assert.equal(blob.type, 'image/png');
+        assert.deepEqual(texts, reference);
+    }
+    const empty = await render(fixture({ room: ROOMS.fr, items: [] }), 'room');
+    assert.deepEqual(empty.texts, (await render(fixture({ items: [] }), 'top-five')).texts);
+});
+
+test('Ta salle : l’image et ses canevas de travail rendent leur mémoire', async () => {
+    // Le grain partagé est créé une fois pour toutes avant la mesure.
+    await generateWrappedShareCard(fixture(), 'story');
+    const sizes: number[][] = [];
+    const create = document.createElement;
+    document.createElement = (() => {
+        const canvas = (create as () => { width: number; height: number })();
+        sizes.push([0, 0]);
+        const index = sizes.length - 1;
+        return new Proxy(canvas, { set(target, key, value) { Reflect.set(target, key, value); sizes[index] = [target.width, target.height]; return true; } });
+    }) as typeof document.createElement;
+    try {
+        await generateWrappedShareCard(fixture({ room: ROOMS.fr }), 'room');
+    } finally {
+        document.createElement = create;
+    }
+    assert.equal(sizes.length, 4);
+    assert.deepEqual(sizes, [[0, 0], [0, 0], [0, 0], [0, 0]]);
+});
+
+test('fin du récit : l’Affiche par défaut, « Ta salle » parmi les formats, textes en français et en anglais', () => {
+    const share = readFileSync(new URL('../src/components/wrapped/WrappedShare.tsx', import.meta.url), 'utf8');
+    assert.match(share, /const FORMATS: readonly WrappedShareFormat\[\] = \['poster', 'story', 'top-five', 'ticket', 'room'\];/);
+    // Format et images vivent dans le récit : un aller-retour par « Tous mes chiffres » les garde,
+    // d'autres données repartent de l'Affiche.
+    const experience = readFileSync(new URL('../src/components/wrapped/WrappedExperience.tsx', import.meta.url), 'utf8');
+    assert.match(experience, /useState<WrappedShareFormat>\('poster'\)/);
+    assert.match(experience, /setThemeChoice\(null\);[^\n]*setShareFormat\('poster'\)/);
+    assert.match(experience, /<WrappedShare cache=\{shareCache\} format=\{shareFormat\} onFormat=\{setShareFormat\}/);
+    // L'ambiance active, choisie à nouveau, ne recrée pas les données des images.
+    assert.match(experience, /const roomTheme = themeChoice \|\| autoTheme;/);
+    assert.match(experience, /\[profileShareData, roomTheme, t\]\);/);
+    for (const lang of ['fr', 'en']) {
+        const strings = JSON.parse(readFileSync(new URL(`../src/i18n/locales/${lang}.json`, import.meta.url), 'utf8'));
+        for (const format of ['poster', 'story', 'top-five', 'ticket', 'room']) assert.ok(strings.wrappedStory.formats[format], `${lang} ${format}`);
+        for (const key of ['save', 'allNumbers', 'more', 'myFilm', 'new']) assert.ok(strings.wrappedFinish[key], `${lang} ${key}`);
+    }
+});
+
+test('fin du récit : une image par format et par cache, redessinée après un échec', async () => {
+    const cache = { data: fixture(), blobs: new Map<Format, Promise<Blob>>() };
+    const poster = wrappedShareBlob(cache, 'poster');
+    assert.equal(wrappedShareBlob(cache, 'poster'), poster);
+    assert.ok((await poster) instanceof Blob);
+    assert.equal(wrappedShareBlob(cache, 'poster'), poster);
+    // Un échec (ici, plus aucun canevas) ne reste pas en cache : le prochain essai redessine.
+    const create = document.createElement;
+    document.createElement = (() => ({ width: 0, height: 0, getContext: () => null })) as unknown as typeof document.createElement;
+    let failed: Promise<Blob> | undefined;
+    try {
+        failed = wrappedShareBlob(cache, 'ticket');
+        await assert.rejects(failed);
+    } finally {
+        document.createElement = create;
+    }
+    assert.equal(cache.blobs.has('ticket'), false);
+    const again = wrappedShareBlob(cache, 'ticket');
+    assert.notEqual(again, failed);
+    assert.ok((await again) instanceof Blob);
 });

@@ -1,0 +1,433 @@
+/* Page 3.6, « Devine ton numéro 1 » : une scène de théâtre rendue en 3D, trois rideaux.
+
+   Le rendu arrive en couches (voir wrappedCurtainsAssets.ts). Le velours est gris
+   clair : chaque couche de velours est multipliée par la couleur de l'ambiance
+   (`background-blend-mode: multiply`), le cadre de scène et ses ors passent
+   par-dessus tels quels. Tout est placé en pourcentages du rendu, lui-même mis à
+   l'échelle pour que sa zone utile tienne entre les barres du récit. */
+
+[data-wrapped-experience] .wrapped-curtains-page {
+    /* --cu-u : pixels d'écran pour un pixel du rendu. La zone utile (--cu-sw × --cu-sh, à
+       --cu-sx, --cu-sy dans le rendu) est contenue entre les barres, et centrée. */
+    --cu-u: min(calc(100 * var(--iw) / var(--cu-sw)), calc((100 * var(--ih) - var(--page-top) - var(--page-bottom)) / var(--cu-sh)));
+    --cu-x: calc((100 * var(--iw) - var(--cu-sw) * var(--cu-u)) / 2 - var(--cu-sx) * var(--cu-u));
+    --cu-y: calc(var(--page-top) + (100 * var(--ih) - var(--page-top) - var(--page-bottom) - var(--cu-sh) * var(--cu-u)) / 2 - var(--cu-sy) * var(--cu-u));
+    --cu-velvet: var(--wrapped-primary);
+    --cu-gold: var(--wrapped-highlight);
+    /* Fil d'accroche de l'affiche : du haut de la travée au haut de l'affiche, en part de l'affiche. */
+    --cu-wire: 13.6%;
+    background: #040404;
+}
+[data-wrapped-experience] .wrapped-curtains-page[data-layout=sm] { --cu-wire: 29%; }
+
+/* Le rendu déborde de l'écran dans presque tous les cas. Sinon (fenêtre presque carrée, écran très
+   large), ses bords sont faits pour se raccorder à ce fond : au-dessus, le velours du lambrequin se
+   prolonge en aplat, au gris de son bord haut (--cu-tone) ; sur les côtés et en bas, le noir. L'aplat
+   descend derrière le lambrequin : il tient sa place tant que l'image n'est pas arrivée. */
+[data-wrapped-experience] .wrapped-curtains-backdrop {
+    --cu-flat: color-mix(in srgb, var(--cu-velvet) var(--cu-tone), #000);
+    background: linear-gradient(var(--cu-flat), var(--cu-flat)) calc(var(--cu-x) + var(--cu-fade) * var(--cu-u)) 0 / calc((var(--cu-w) - 2 * var(--cu-fade)) * var(--cu-u)) max(0px, calc(var(--cu-y) + (var(--cu-pelmet) - 70) * var(--cu-u))) no-repeat, #040404;
+}
+
+[data-wrapped-experience] .wrapped-curtains-plane {
+    position: absolute;
+    left: var(--cu-x);
+    top: var(--cu-y);
+    width: calc(var(--cu-w) * var(--cu-u));
+    height: calc(var(--cu-h) * var(--cu-u));
+    pointer-events: none;
+}
+
+/* ── Le décor ─────────────────────────────────────────────────────────────── */
+
+[data-wrapped-experience] .wrapped-curtains-scene { isolation: isolate; }
+[data-wrapped-experience] .wrapped-curtains-scene > * { position: absolute; }
+[data-wrapped-experience] .wrapped-curtains-drape { z-index: 1; overflow: hidden; }
+[data-wrapped-experience] .wrapped-curtains-drape > * { position: absolute; inset: 0; }
+
+/* Le rendu se pose en fondu sur des rideaux dessinés en CSS, qui restent s'il n'arrive pas. */
+[data-wrapped-experience] .wrapped-curtains-cloth,
+[data-wrapped-experience] .wrapped-curtains-pelmet,
+[data-wrapped-experience] .wrapped-curtains-stage { opacity: 0; transition: opacity .45s var(--page-ease); }
+[data-wrapped-experience] .wrapped-curtains-page[data-decor] .wrapped-curtains-cloth,
+[data-wrapped-experience] .wrapped-curtains-page[data-decor] .wrapped-curtains-pelmet,
+[data-wrapped-experience] .wrapped-curtains-page[data-decor] .wrapped-curtains-stage { opacity: 1; }
+
+[data-wrapped-experience] .wrapped-curtains-flat { background: #030303; }
+[data-wrapped-experience] .wrapped-curtains-flat::before,
+[data-wrapped-experience] .wrapped-curtains-flat::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 50.5%;
+    background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--cu-velvet) 62%, #000) 0, color-mix(in srgb, var(--cu-velvet) 92%, #000) 7%, color-mix(in srgb, var(--cu-velvet) 40%, #000) 14%);
+    transition: transform var(--cu-open) var(--page-ease) var(--cu-open-at);
+}
+[data-wrapped-experience] .wrapped-curtains-flat::before { left: 0; transform-origin: 0 50%; }
+[data-wrapped-experience] .wrapped-curtains-flat::after { right: 0; transform-origin: 100% 50%; }
+[data-wrapped-experience] .wrapped-curtains-drape[data-open] .wrapped-curtains-flat::before,
+[data-wrapped-experience] .wrapped-curtains-drape[data-open] .wrapped-curtains-flat::after { transform: scaleX(.26); }
+
+/* Velours : l'image grise multipliée par la couleur de l'ambiance. */
+[data-wrapped-experience] .wrapped-curtains-cloth {
+    background-color: var(--cu-velvet);
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+    background-blend-mode: multiply;
+}
+/* L'ouverture : la vidéo (`CurtainsVideo`), multipliée de même par le velours de son fond. Cachée
+   jusqu'à ce qu'elle joue : avant, le rideau fermé est dessous, et c'est sa première image. */
+[data-wrapped-experience] .wrapped-curtains-film { isolation: isolate; background-color: var(--cu-velvet); opacity: 0; }
+[data-wrapped-experience] .wrapped-curtains-film[data-playing] { opacity: 1; }
+[data-wrapped-experience] .wrapped-curtains-film video { display: block; width: 100%; height: 100%; object-fit: fill; mix-blend-mode: multiply; pointer-events: none; }
+/* Le rideau ouvert, en pleine définition, relève la dernière image de l'ouverture… */
+[data-wrapped-experience] .wrapped-curtains-page .wrapped-curtains-cloth[data-kind=open] { animation: wrapped-page-on 90ms linear calc(var(--cu-open-at) + var(--cu-open)) backwards; }
+/* … ou remplace le rideau fermé par un fondu (mouvement réduit, images pas encore là)… */
+[data-wrapped-experience] .wrapped-curtains-page[data-mode=fade] .wrapped-curtains-cloth[data-kind=open] { animation: wrapped-page-on var(--cu-open) var(--page-ease) var(--cu-open-at) backwards; }
+/* … ou est déjà là quand on revient sur la page. */
+[data-wrapped-experience] .wrapped-curtains-page[data-mode=instant] .wrapped-curtains-cloth[data-kind=open] { animation: none; }
+[data-wrapped-experience] .wrapped-curtains-page[data-mode=instant] .wrapped-curtains-flat::before,
+[data-wrapped-experience] .wrapped-curtains-page[data-mode=instant] .wrapped-curtains-flat::after { transition: none; }
+
+[data-wrapped-experience] .wrapped-curtains-pelmet {
+    z-index: 2;
+    background-color: var(--cu-velvet);
+    background-image: var(--cu-image);
+    background-size: 100% 100%;
+    background-blend-mode: multiply;
+    -webkit-mask: var(--cu-image) 0 0 / 100% 100% no-repeat;
+    mask: var(--cu-image) 0 0 / 100% 100% no-repeat;
+}
+[data-wrapped-experience] .wrapped-curtains-stage { z-index: 3; inset: 0; background-size: 100% 100%; }
+
+/* Reflet des rideaux sur le plancher : le rendu le donne gris, on le teinte comme eux. Il
+   s'efface quand le rideau s'ouvre. Sans le plancher du rendu (image pas encore là, ou absente),
+   il n'a rien à teinter et se verrait comme un pavé clair : il attend le décor. */
+[data-wrapped-experience] .wrapped-curtains-sheen {
+    z-index: 4;
+    opacity: 0;
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--cu-velvet) 70%, #fff), #fff 80%);
+    mix-blend-mode: multiply;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 16%, #000 84%, transparent);
+    mask-image: linear-gradient(to right, transparent, #000 16%, #000 84%, transparent);
+    transition: opacity .6s var(--page-ease) var(--cu-open-at);
+}
+[data-wrapped-experience] .wrapped-curtains-page[data-decor] .wrapped-curtains-sheen { opacity: 1; }
+[data-wrapped-experience] .wrapped-curtains-page[data-decor] .wrapped-curtains-sheen[data-open] { opacity: .25; }
+
+/* La gloire : la lumière seule du projecteur, teintée à l'or du numéro 1, ajoutée en mode « écran ». */
+[data-wrapped-experience] .wrapped-curtains-glory {
+    z-index: 5;
+    background-color: var(--cu-gold);
+    background-image: radial-gradient(ellipse 46% 42% at 50% 44%, #fff, #000 72%);
+    background-size: 100% 100%;
+    background-blend-mode: multiply;
+    mix-blend-mode: screen;
+    animation: wrapped-page-on .9s var(--page-ease) var(--cu-glory-at) backwards;
+}
+[data-wrapped-experience] .wrapped-curtains-page[data-mode=instant] .wrapped-curtains-glory { animation: none; }
+
+/* ── Le titre, sur le lambrequin ──────────────────────────────────────────── */
+
+[data-wrapped-experience] .wrapped-curtains-head {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: calc(16 * var(--cu-u));
+    text-align: center;
+}
+[data-wrapped-experience] .wrapped-curtains-head .wrapped-page-kicker { font-size: max(11px, calc(16 * var(--cu-u))); color: var(--cu-gold); }
+[data-wrapped-experience] .wrapped-curtains-head .wrapped-page-title {
+    font-size: calc(104 * var(--cu-u));
+    white-space: nowrap;
+    text-shadow: 0 calc(4 * var(--cu-u)) calc(22 * var(--cu-u)) rgba(0, 0, 0, .5);
+}
+[data-wrapped-experience] .wrapped-curtains-page[data-layout=sm] .wrapped-curtains-head { gap: calc(20 * var(--cu-u)); }
+[data-wrapped-experience] .wrapped-curtains-page[data-layout=sm] .wrapped-curtains-head .wrapped-page-title { font-size: calc(88 * var(--cu-u)); white-space: normal; }
+
+/* ── Les trois choix : une affiche suspendue devant chaque rideau ─────────── */
+
+[data-wrapped-experience] .wrapped-curtains-choice {
+    position: absolute;
+    display: block;
+    padding: 0;
+    border: 0;
+    border-radius: calc(8 * var(--cu-u));
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    pointer-events: auto;
+    transition: opacity .6s var(--page-ease);
+    -webkit-tap-highlight-color: transparent;
+}
+[data-wrapped-experience] .wrapped-curtains-choice:disabled { cursor: default; }
+/* Le rideau entier est le bouton : son contour d'or, bien à l'intérieur de la travée. */
+[data-wrapped-experience] .wrapped-curtains-choice:focus-visible { outline: max(3px, calc(5 * var(--cu-u))) solid var(--cu-gold); outline-offset: calc(-12 * var(--cu-u)); }
+
+[data-wrapped-experience] .wrapped-curtains-hang {
+    position: absolute;
+    top: 9.5%;
+    left: 23%;
+    display: block;
+    width: 54%;
+    transform-origin: 50% 0;
+    transition: transform .5s var(--page-ease), opacity .5s var(--page-ease);
+}
+[data-wrapped-experience] .wrapped-curtains-page[data-layout=sm] .wrapped-curtains-hang { top: 13%; left: 8%; width: 84%; }
+[data-wrapped-experience] .wrapped-curtains-wires {
+    position: absolute;
+    right: 16%;
+    bottom: 100%;
+    left: 16%;
+    height: var(--cu-wire);
+    border-right: 1px solid color-mix(in srgb, var(--cu-gold) 55%, transparent);
+    border-left: 1px solid color-mix(in srgb, var(--cu-gold) 55%, transparent);
+}
+[data-wrapped-experience] .wrapped-curtains-poster {
+    display: block;
+    width: 100%;
+    box-shadow: 0 0 0 max(1px, calc(2.5 * var(--cu-u))) color-mix(in srgb, var(--cu-gold) 75%, #000), 0 calc(20 * var(--cu-u)) calc(44 * var(--cu-u)) rgba(0, 0, 0, .6);
+}
+/* Le halo d'or du numéro 1 : un calque à part, qui monte en fondu (l'ombre de l'affiche, elle, ne bouge pas).
+   Même arrondi que l'affiche (WRAPPED_POSTER_BORDER_RADIUS). */
+[data-wrapped-experience] .wrapped-curtains-halo {
+    position: absolute;
+    inset: 0;
+    border-radius: 6% / 4%;
+    box-shadow: 0 0 0 max(2px, calc(4 * var(--cu-u))) var(--cu-gold), 0 0 calc(64 * var(--cu-u)) color-mix(in srgb, var(--cu-gold) 62%, transparent);
+    animation: wrapped-page-on .6s var(--page-ease) var(--cu-glory-at) backwards;
+}
+[data-wrapped-experience] .wrapped-curtains-plate {
+    position: absolute;
+    top: 84%;
+    right: 9%;
+    left: 9%;
+    display: flex;
+    justify-content: center;
+    transition: transform .5s var(--page-ease) var(--cu-glory-at);
+}
+[data-wrapped-experience] .wrapped-curtains-name {
+    min-width: 0;
+    max-width: 100%;
+    padding: .42em 0;
+    border: 1px solid color-mix(in srgb, var(--cu-gold) 62%, transparent);
+    border-radius: .4em;
+    background: color-mix(in srgb, var(--wrapped-ink) 84%, transparent);
+    font-size: clamp(12px, calc(23 * var(--cu-u)), 26px);
+    font-weight: 700;
+    line-height: 1.16;
+    text-align: center;
+}
+/* Le titre est coupé dans sa propre boîte, sans marge en haut ni en bas : sur le cartel lui-même,
+   le haut de la ligne suivante dépassait dans la marge du bas. Les marges de côté restent ici,
+   les points de suspension en ont besoin pour ne pas être rognés. */
+[data-wrapped-experience] .wrapped-curtains-name > span {
+    display: -webkit-box;
+    overflow: hidden;
+    padding: 0 .85em;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+[data-wrapped-experience] .wrapped-curtains-page[data-layout=sm] .wrapped-curtains-plate { top: 61.5%; right: 3%; left: 3%; }
+[data-wrapped-experience] .wrapped-curtains-page[data-layout=sm] .wrapped-curtains-name { padding: .4em 0; }
+[data-wrapped-experience] .wrapped-curtains-page[data-layout=sm] .wrapped-curtains-name > span { padding: 0 .5em; -webkit-line-clamp: 3; line-clamp: 3; }
+/* Travée étroite et mot plus long que la ligne : composé plus serré, il n'est plus coupé à une lettre de la fin. */
+[data-wrapped-experience] .wrapped-curtains-page[data-layout=sm] .wrapped-curtains-name[data-long] { font-size: clamp(10.5px, calc(21 * var(--cu-u)), 22px); letter-spacing: -.015em; }
+[data-wrapped-experience] .wrapped-curtains-page[data-layout=sm] .wrapped-curtains-name[data-long] > span { padding: 0 .4em; }
+
+@media (hover: hover) and (pointer: fine) {
+    [data-wrapped-experience] .wrapped-curtains-choice:not(:disabled):hover .wrapped-curtains-hang { transform: translateY(-1.6%); }
+}
+[data-wrapped-experience] .wrapped-curtains-choice:not(:disabled):active .wrapped-curtains-hang { transform: scale(.985); transition-duration: .14s; }
+
+/* Arrivée par le raccord « galerie » : les trois affiches descendent au bout de leurs fils,
+   celle du milieu d'abord. `backwards` : une fois posées, l'animation ne retient plus rien. */
+[data-wrapped-experience] .wrapped-curtains-page[data-assemble] .wrapped-curtains-hang { animation: wrapped-curtains-drop .7s var(--page-ease) calc(.12s + var(--cu-order) * 70ms) backwards; }
+[data-wrapped-experience] .wrapped-curtains-page[data-assemble] .wrapped-curtains-plate { animation: wrapped-page-on .4s var(--page-ease) calc(.44s + var(--cu-order) * 70ms) backwards; }
+@keyframes wrapped-curtains-drop { from { opacity: 0; transform: translateY(-14%) rotate(2.5deg); } to { opacity: 1; transform: none; } }
+
+/* Après le choix. `won` : le numéro 1 ; `lost` : le rideau choisi à tort ; `passed` : l'autre. */
+[data-wrapped-experience] .wrapped-curtains-choice[data-result=won] .wrapped-curtains-hang { transform: scale(1.07); transition-delay: var(--cu-glory-at); }
+[data-wrapped-experience] .wrapped-curtains-choice[data-result=won] .wrapped-curtains-plate { transform: translateY(calc(24 * var(--cu-u))); }
+[data-wrapped-experience] .wrapped-curtains-page[data-layout=sm] .wrapped-curtains-choice[data-result=won] .wrapped-curtains-plate { transform: translateY(calc(12 * var(--cu-u))); }
+/* Le mauvais rideau s'ouvre sur le vide : son affiche remonte dans les cintres (coupée au bord de la
+   travée, comme si elle passait derrière le lambrequin) et ne laisse que la scène nue. */
+[data-wrapped-experience] .wrapped-curtains-choice[data-result=lost] { overflow: hidden; }
+[data-wrapped-experience] .wrapped-curtains-choice[data-result=lost] .wrapped-curtains-hang {
+    opacity: 0;
+    transform: translateY(-150%);
+    transition: transform .65s var(--page-ease-move) calc(var(--cu-open-at) + var(--cu-open) * .3), opacity .1s linear calc(var(--cu-open-at) + var(--cu-open) * .3 + .6s);
+}
+[data-wrapped-experience] .wrapped-curtains-choice[data-result=passed] { opacity: .5; }
+
+/* Les rayons de la gloire tournent lentement derrière l'affiche du numéro 1. */
+[data-wrapped-experience] .wrapped-curtains-rays {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(to right, transparent 9%, #000 22%, #000 78%, transparent 91%);
+    mask-image: linear-gradient(to right, transparent 9%, #000 22%, #000 78%, transparent 91%);
+    mix-blend-mode: screen;
+    animation: wrapped-page-on 1.1s var(--page-ease) calc(var(--cu-glory-at) + .2s) backwards;
+}
+[data-wrapped-experience] .wrapped-curtains-rays::before {
+    content: '';
+    position: absolute;
+    top: 45%;
+    left: 50%;
+    width: 210%;
+    aspect-ratio: 1;
+    background: repeating-conic-gradient(color-mix(in srgb, var(--cu-gold) 42%, transparent) 0deg 5deg, transparent 5deg 18deg);
+    -webkit-mask-image: radial-gradient(circle, #000 10%, transparent 58%);
+    mask-image: radial-gradient(circle, #000 10%, transparent 58%);
+    transform: translate(-50%, -50%);
+    animation: wrapped-curtains-turn 48s linear infinite;
+}
+@keyframes wrapped-curtains-turn { from { transform: translate(-50%, -50%) rotate(0deg); } to { transform: translate(-50%, -50%) rotate(360deg); } }
+
+[data-wrapped-experience] .wrapped-curtains-medal,
+[data-wrapped-experience] .wrapped-curtains-missed {
+    position: absolute;
+    left: 50%;
+    padding: .34em .8em .3em;
+    border-radius: 999px;
+    font-family: var(--page-display);
+    font-size: clamp(13px, calc(27 * var(--cu-u)), 32px);
+    line-height: 1;
+    white-space: nowrap;
+}
+[data-wrapped-experience] .wrapped-curtains-medal {
+    top: 0;
+    background: var(--cu-gold);
+    color: var(--wrapped-ink);
+    box-shadow: 0 calc(6 * var(--cu-u)) calc(18 * var(--cu-u)) rgba(0, 0, 0, .45);
+    transform: translate(-50%, -55%);
+    animation: wrapped-curtains-medal .5s var(--page-ease) calc(var(--cu-glory-at) + .45s) backwards;
+}
+@keyframes wrapped-curtains-medal { from { opacity: 0; transform: translate(-50%, -20%) scale(.92); } to { opacity: 1; transform: translate(-50%, -55%); } }
+[data-wrapped-experience] .wrapped-curtains-missed {
+    top: 44%;
+    font-size: clamp(15px, calc(40 * var(--cu-u)), 46px);
+    border: 1px solid color-mix(in srgb, var(--wrapped-paper) 55%, transparent);
+    background: color-mix(in srgb, var(--wrapped-ink) 88%, transparent);
+    color: var(--wrapped-paper);
+    transform: translate(-50%, -50%) rotate(-7deg);
+    animation: wrapped-curtains-missed .4s var(--page-ease) calc(var(--cu-open-at) + var(--cu-open) * .3 + .45s) backwards;
+}
+@keyframes wrapped-curtains-missed { from { opacity: 0; transform: translate(-50%, -50%) rotate(-7deg) scale(1.12); } to { opacity: 1; transform: translate(-50%, -50%) rotate(-7deg); } }
+/* Travée étroite : le tampon garde de l'air entre les deux pans (« Missed » touchait les colonnes). */
+[data-wrapped-experience] .wrapped-curtains-page[data-layout=sm] .wrapped-curtains-missed { font-size: clamp(13px, calc(32 * var(--cu-u)), 30px); }
+/* Retour sur la page : tout est déjà en place. */
+[data-wrapped-experience] .wrapped-curtains-page[data-mode=instant] .wrapped-curtains-medal,
+[data-wrapped-experience] .wrapped-curtains-page[data-mode=instant] .wrapped-curtains-missed,
+[data-wrapped-experience] .wrapped-curtains-page[data-mode=instant] .wrapped-curtains-halo,
+[data-wrapped-experience] .wrapped-curtains-page[data-mode=instant] .wrapped-curtains-rays { animation: none; }
+[data-wrapped-experience] .wrapped-curtains-page[data-mode=instant] .wrapped-curtains-hang,
+[data-wrapped-experience] .wrapped-curtains-page[data-mode=instant] .wrapped-curtains-plate,
+[data-wrapped-experience] .wrapped-curtains-page[data-mode=instant] .wrapped-curtains-choice,
+[data-wrapped-experience] .wrapped-curtains-page[data-mode=instant] .wrapped-curtains-sheen { transition: none; }
+
+/* ── Sur le plancher : la consigne, puis le verdict et la suite ───────────── */
+
+[data-wrapped-experience] .wrapped-curtains-foot {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: calc(34 * var(--cu-u));
+    text-align: center;
+}
+[data-wrapped-experience] .wrapped-curtains-page[data-layout=sm] .wrapped-curtains-foot { flex-direction: column; justify-content: flex-start; gap: calc(26 * var(--cu-u)); padding-top: calc(34 * var(--cu-u)); }
+[data-wrapped-experience] .wrapped-curtains-hint,
+[data-wrapped-experience] .wrapped-curtains-verdict {
+    max-width: 52ch;
+    margin: 0;
+    font-size: clamp(14px, calc(23 * var(--cu-u)), 25px);
+    line-height: 1.34;
+    text-shadow: 0 1px calc(14 * var(--cu-u)) rgba(0, 0, 0, .85);
+    text-wrap: pretty;
+}
+[data-wrapped-experience] .wrapped-curtains-page[data-layout=sm] .wrapped-curtains-hint,
+[data-wrapped-experience] .wrapped-curtains-page[data-layout=sm] .wrapped-curtains-verdict { max-width: 30ch; font-size: clamp(14px, calc(31 * var(--cu-u)), 19px); }
+[data-wrapped-experience] .wrapped-curtains-hint { color: color-mix(in srgb, var(--wrapped-paper) 86%, transparent); }
+[data-wrapped-experience] .wrapped-curtains-verdict { font-weight: 650; animation: wrapped-page-rise .5s var(--page-ease) var(--cu-verdict-at) backwards; }
+[data-wrapped-experience] .wrapped-curtains-verdict:empty { display: none; }
+
+[data-wrapped-experience] .wrapped-curtains-next {
+    flex: none;
+    min-height: 44px;
+    border: 0;
+    font: inherit;
+    cursor: pointer;
+    pointer-events: auto;
+    -webkit-tap-highlight-color: transparent;
+}
+[data-wrapped-experience] .wrapped-curtains-next:focus-visible { outline: 3px solid var(--wrapped-paper); outline-offset: 3px; }
+/* « Passer » : discret, mais toujours là. */
+[data-wrapped-experience] .wrapped-curtains-next[data-kind=skip] {
+    padding: 0 .7em;
+    border-radius: 8px;
+    background: none;
+    color: color-mix(in srgb, var(--wrapped-paper) 74%, transparent);
+    font-size: clamp(13px, calc(19 * var(--cu-u)), 19px);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--wrapped-paper) 40%, transparent);
+    text-underline-offset: .28em;
+    transition: color .2s ease;
+}
+[data-wrapped-experience] .wrapped-curtains-page[data-layout=sm] .wrapped-curtains-next[data-kind=skip] { font-size: clamp(13px, calc(29 * var(--cu-u)), 17px); }
+/* « Continuer » : le bouton d'or, après le verdict. */
+[data-wrapped-experience] .wrapped-curtains-next[data-kind=continue] {
+    min-height: 48px;
+    padding: 0 1.5em;
+    border-radius: 999px;
+    background: var(--cu-gold);
+    color: var(--wrapped-ink);
+    font-size: clamp(15px, calc(21 * var(--cu-u)), 21px);
+    font-weight: 800;
+    box-shadow: 0 calc(10 * var(--cu-u)) calc(30 * var(--cu-u)) rgba(0, 0, 0, .5);
+    transition: transform .16s var(--page-ease);
+    animation: wrapped-page-rise .5s var(--page-ease) var(--cu-next-at) backwards;
+}
+[data-wrapped-experience] .wrapped-curtains-next[data-kind=continue]:active { transform: scale(.97); }
+@media (hover: hover) and (pointer: fine) {
+    [data-wrapped-experience] .wrapped-curtains-next[data-kind=skip]:hover { color: var(--wrapped-paper); }
+    [data-wrapped-experience] .wrapped-curtains-next[data-kind=continue]:hover { transform: scale(1.03); }
+}
+[data-wrapped-experience] .wrapped-curtains-page[data-mode=instant] .wrapped-curtains-verdict,
+[data-wrapped-experience] .wrapped-curtains-page[data-mode=instant] .wrapped-curtains-next[data-kind=continue] { animation: none; }
+
+/* Téléphone : coupe la rotation continue du cône masqué 210% × 210% en mode screen. */
+@media (pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 600px) {
+    [data-wrapped-experience] .wrapped-curtains-rays::before { animation: none; }
+}
+
+/* Mouvement réduit : plus aucun déplacement, des fondus ; l'image finale est la même. */
+@media (prefers-reduced-motion: reduce) {
+    [data-wrapped-experience] .wrapped-curtains-hang { transition: opacity .3s ease; }
+    [data-wrapped-experience] .wrapped-curtains-choice[data-result=won] .wrapped-curtains-hang,
+    [data-wrapped-experience] .wrapped-curtains-choice[data-result=won] .wrapped-curtains-plate,
+    [data-wrapped-experience] .wrapped-curtains-page[data-layout=sm] .wrapped-curtains-choice[data-result=won] .wrapped-curtains-plate,
+    [data-wrapped-experience] .wrapped-curtains-choice:not(:disabled):hover .wrapped-curtains-hang,
+    [data-wrapped-experience] .wrapped-curtains-choice:not(:disabled):active .wrapped-curtains-hang { transform: none; }
+    /* L'affiche du mauvais rideau s'efface sur place au lieu de remonter. */
+    [data-wrapped-experience] .wrapped-curtains-choice[data-result=lost] .wrapped-curtains-hang { transform: none; transition: opacity .3s ease calc(var(--cu-open-at) + var(--cu-open) * .3); }
+    [data-wrapped-experience] .wrapped-curtains-page[data-mode=instant] .wrapped-curtains-hang { transition: none; }
+    [data-wrapped-experience] .wrapped-curtains-page[data-assemble] .wrapped-curtains-hang { animation-name: wrapped-page-on; }
+    [data-wrapped-experience] .wrapped-curtains-rays::before { animation: none; }
+    [data-wrapped-experience] .wrapped-curtains-medal { animation-name: wrapped-page-on; }
+    [data-wrapped-experience] .wrapped-curtains-missed { animation-name: wrapped-page-on; }
+    [data-wrapped-experience] .wrapped-curtains-verdict,
+    [data-wrapped-experience] .wrapped-curtains-next[data-kind=continue] { animation-name: wrapped-page-on; }
+    [data-wrapped-experience] .wrapped-curtains-next[data-kind=continue] { transition: none; }
+    [data-wrapped-experience] .wrapped-curtains-next[data-kind=continue]:hover,
+    [data-wrapped-experience] .wrapped-curtains-next[data-kind=continue]:active { transform: none; }
+    [data-wrapped-experience] .wrapped-curtains-flat::before,
+    [data-wrapped-experience] .wrapped-curtains-flat::after { transition: none; }
+}

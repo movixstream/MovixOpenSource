@@ -80,12 +80,17 @@ export default {
         cardEnter: {
           "0%": { opacity: "0", transform: "translateY(20px)" },
           "100%": { opacity: "1", transform: "translateY(0)" },
-        },
-      },
+        },      },
     },
   },
   plugins: [
     require("tailwindcss-animate"),
+    // `landscape-phone:` — téléphone tenu à l'horizontale : assez large pour
+    // `md`, trop bas pour empiler un cadre 16:9 et du contenu dessous.
+    // Variante, et surtout pas taille d'écran : une taille « raw » dans
+    // `screens` coupe sans erreur toutes les variantes `min-[…]:` et
+    // `max-[…]:` du projet (paliers 1440 et 1700 px des grandes images).
+    ({ addVariant }) => addVariant("landscape-phone", "@media (orientation: landscape) and (max-height: 540px)"),
     // Valeurs par défaut des couleurs thémables, émises avec `@tailwind base`.
     ({ addBase }) => addBase({
       ":root": Object.fromEntries(Object.entries(THEMABLE_COLORS).map(([name, rgb]) => [`--movix-${name}`, rgb])),

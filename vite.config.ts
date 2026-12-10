@@ -319,6 +319,13 @@ export default defineConfig(({ mode, command }) => {
           '**/wasm/**',
           '**/userscript/**',
           '**/others/**',
+          // Dossiers de travail locaux (non suivis par git). work/ contient
+          // des profils Edge headless dont les fichiers (Cookies…) restent
+          // verrouillés tant qu'Edge tourne : chokidar reçoit EBUSY en
+          // posant sa surveillance et fait planter tout le serveur Vite.
+          '**/work/**',
+          '**/.taste-skill/**',
+          '**/.edge-*/**',
         ],
       },
     },

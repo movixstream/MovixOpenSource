@@ -183,7 +183,7 @@ test('metadata cache TTLs are exact, sensitive payload stays in bounded local LR
   const result = await setup.resolver.resolveTv({ tmdbId: 154825, season: 1, episode: 3 });
   assert.equal(result.subtitles.length, 4);
 
-  const matchWrite = setup.redis.writes.find(([key]) => key === 'kisskh:match:v1:tv:154825');
+  const matchWrite = setup.redis.writes.find(([key]) => key === 'kisskh:match:v4:tv:154825:1');
   const episodesWrite = setup.redis.writes.find(([key]) => key === 'kisskh:episodes:v2:4608');
   assert.deepEqual(matchWrite.slice(2, 4), ['EX', 86_400]);
   assert.deepEqual(episodesWrite.slice(2, 4), ['EX', 21_600]);
@@ -278,7 +278,7 @@ test('runtime TTL environment changes Redis EX, lock PX, local expiry, and capab
   await setup.cache.setNotFound('tv', 154825, 1, 99, 'episode_missing');
 
   const writeTtl = (key) => setup.redis.writes.find(([writtenKey]) => writtenKey === key)?.slice(2, 4);
-  assert.deepEqual(writeTtl('kisskh:match:v1:tv:154825'), ['EX', 11]);
+  assert.deepEqual(writeTtl('kisskh:match:v4:tv:154825:1'), ['EX', 11]);
   assert.deepEqual(writeTtl('kisskh:episodes:v2:4608'), ['EX', 12]);
   assert.deepEqual(writeTtl('kisskh:not-found:v4:tv:154825:1:99'), ['EX', 13]);
   assert.deepEqual(
@@ -606,9 +606,8 @@ test('match cache v2 keeps seasons independently while mirroring v1 for code rol
 
   assert.equal((await cache.getMatch('tv', 124364, 1)).kisskhDramaId, 6419);
   assert.equal((await cache.getMatch('tv', 124364, 4)).kisskhDramaId, 12852);
-  assert.ok(redis.writes.some(([key]) => key === 'kisskh:match:v2:tv:124364:1'));
-  assert.ok(redis.writes.some(([key]) => key === 'kisskh:match:v2:tv:124364:4'));
-  assert.ok(redis.writes.some(([key]) => key === 'kisskh:match:v1:tv:124364'));
+  assert.ok(redis.writes.some(([key]) => key === 'kisskh:match:v4:tv:124364:1'));
+  assert.ok(redis.writes.some(([key]) => key === 'kisskh:match:v4:tv:124364:4'));
 });
 
 test('not-found errors cache only the normalized code for exactly 900 seconds', async () => {
@@ -961,6 +960,52 @@ test('resolving episode 1 never collapses the cached drama list before episode 2
   assert.deepEqual(episodeCalls, [29922, 29936]);
 });
 
+test('a season missing from the cached TMDB details never falls back to absolute numbering', async () => {
+  // Copie TMDB périmée : elle ne connaît que la saison 1.
+  const episodeCalls = [];
+  const makeSetup = () => makeResolver({
+    resolveProvider: undefined,
+    async fetchTmdbDetails(_url, _key, id) {
+      return {
+        id, name: '3 Body Problem', original_name: '3 Body Problem', first_air_date: '2024-03-21',
+        origin_country: ['US'], number_of_seasons: 1,
+        seasons: [{ season_number: 1, episode_count: 8, air_date: '2024-03-21' }],
+      };
+    },
+    async fetchTmdbAlternativeTitles(_url, _key, id) { return { id, results: [] }; },
+    kisskhClient: {
+      async list(page, pageSize) { return { page, pageSize, totalCount: 1,
+        data: [{ id: 8822, title: '3 Body Problem', episodesCount: 8, releaseDate: '2024-03-23T20:51:40' }] }; },
+      async search() { return []; },
+      async getDrama() {
+        return {
+          id: 8822,
+          title: '3 Body Problem',
+          releaseDate: '2024-03-23T20:51:40',
+          episodes: Array.from({ length: 8 }, (_, index) => ({ id: 149684 + index, number: index + 1 })),
+        };
+      },
+      async getEpisode(id) {
+        episodeCalls.push(id);
+        return { Video: `https://media.example/Ep${id}.m3u8` };
+      },
+      async getSubtitles() { return []; },
+    },
+    tmdbApiUrl: 'https://api.themoviedb.org/3',
+    tmdbApiKey: 'injected-test-key',
+    logger: { info() {}, warn() {} },
+  });
+
+  await assert.rejects(
+    makeSetup().resolver.resolveTv({ tmdbId: 108545, season: 2, episode: 1 }),
+    (error) => ['not_found', 'episode_missing'].includes(error?.code),
+  );
+  assert.deepEqual(episodeCalls, []);
+
+  const seasonOne = await makeSetup().resolver.resolveTv({ tmdbId: 108545, season: 1, episode: 1 });
+  assert.equal(seasonOne.match.kisskhDramaId, 8822);
+});
+
 test('the tmdb-only match key never reuses a season-one drama for a distinct later-season match', async () => {
   const dramaCalls = [];
   const setup = makeResolver({
@@ -1016,8 +1061,8 @@ test('TV and movie catalogue caches isolate identical TMDB coordinates on disk a
   assert.deepEqual(await fresh.getResolution('tv', 9910, 0, 1), tv);
   assert.deepEqual(await fresh.getResolution('movie', 9910, 0, 1), movie);
   assert.deepEqual((await fsp.readdir(cacheDir)).sort(), [
-    'movie-9910-0-1.json',
-    'tv-9910-0-1.json',
+    'movie-9910-0-1-v3.json',
+    'tv-9910-0-1-v3.json',
   ]);
   assert.ok(redis.values.has('kisskh:not-found:v4:tv:9910:0:2'));
   assert.ok(redis.values.has('kisskh:not-found:v5:movie:9910:0:2'));

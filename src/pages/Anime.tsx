@@ -18,8 +18,8 @@ import {
   type AnimeHomePayload,
   type AnimeHomeShow,
 } from '../services/animeSamaService';
-import { genreSearchHref } from '@/utils/genreSearchLink';
 import { pickGenrePosters } from '@/utils/genreTiles';
+import { ANIME_GENRE_TILES, animeCatalogHref, animeGenreLabel } from '@/utils/animeSamaGenres';
 
 const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
 const IMMEDIATE_LOAD_COUNT = 2;
@@ -42,16 +42,23 @@ interface Category {
   items: AnimeShow[];
 }
 
+// Genres TMDB du repli (`loadAnimeShowsFromTmdb`) : listes et rangées par genre.
 const ANIME_GENRE_CONFIG = [
-  { id: 16, labelKey: 'genres.id_16', route: genreSearchHref('anime', 16), discoverGenres: '16' },
-  { id: 10759, labelKey: 'genres.id_10759', route: genreSearchHref('anime', 10759), discoverGenres: '16,10759' },
-  { id: 10765, labelKey: 'genres.id_10765', route: genreSearchHref('anime', 10765), discoverGenres: '16,10765' },
-  { id: 35, labelKey: 'genres.id_35', route: genreSearchHref('anime', 35), discoverGenres: '16,35' },
-  { id: 18, labelKey: 'genres.id_18', route: genreSearchHref('anime', 18), discoverGenres: '16,18' },
-  { id: 9648, labelKey: 'genres.id_9648', route: genreSearchHref('anime', 9648), discoverGenres: '16,9648' },
-  { id: 10751, labelKey: 'genres.id_10751', route: genreSearchHref('anime', 10751), discoverGenres: '16,10751' },
-  { id: 10762, labelKey: 'genres.id_10762', route: genreSearchHref('anime', 10762), discoverGenres: '16,10762' },
+  { id: 16, discoverGenres: '16' },
+  { id: 10759, discoverGenres: '16,10759' },
+  { id: 10765, discoverGenres: '16,10765' },
+  { id: 35, discoverGenres: '16,35' },
+  { id: 18, discoverGenres: '16,18' },
+  { id: 9648, discoverGenres: '16,9648' },
+  { id: 10751, discoverGenres: '16,10751' },
+  { id: 10762, discoverGenres: '16,10762' },
 ] as const;
+
+// Tuiles « Parcourir par genre » : genres d'anime-sama, vers le catalogue.
+const TILE_POSTERS_CACHE_KEY = 'movix_anime_genre_tiles_v1';
+const TILE_POSTER_FETCH_LIMIT = 8;
+// Tuile « Tous les animes » : affiches du genre Animation de la page.
+const ALL_ANIME_TILE = { id: 'all', color: '#0e7490' } as const;
 
 const CATEGORY_PRIORITY = [10759, 10765, 35, 18, 9648, 10751, 10762];
 
@@ -383,6 +390,34 @@ const loadAnimeShowsFromTmdb = async (language: string) => {
   return { shows, genrePosters };
 };
 
+/**
+ * Deux affiches par tuile de genre, tirées du catalogue (œuvres reliées à
+ * TMDB), sans reprendre une œuvre déjà montrée par une tuile précédente.
+ */
+const loadGenreTilePosters = async (): Promise<Record<string, string[]>> => {
+  try {
+    const cached = JSON.parse(sessionStorage.getItem(TILE_POSTERS_CACHE_KEY) || 'null') as
+      { at: number; posters: Record<string, string[]> } | null;
+    if (cached && Date.now() - cached.at < DATA_CACHE_TTL_MS) return cached.posters;
+  } catch {
+    // Cache illisible : on recharge.
+  }
+
+  const pages = await Promise.all(ANIME_GENRE_TILES.map((tile) =>
+    fetchAnimeCatalogue({ genre: tile.name, type: 'tv', linked: true, limit: TILE_POSTER_FETCH_LIMIT })));
+  const picked = pickGenrePosters(pages.map((page) =>
+    page.items.flatMap((item) => (item.tmdb && item.posterPath ? [{ id: item.tmdb.id, poster_path: item.posterPath }] : []))));
+  const posters = Object.fromEntries(ANIME_GENRE_TILES.map((tile, index) => [tile.name, picked[index]]));
+  if (pages.some((page) => page.items.length > 0)) {
+    try {
+      sessionStorage.setItem(TILE_POSTERS_CACHE_KEY, JSON.stringify({ at: Date.now(), posters }));
+    } catch {
+      // Ignore cache write failures.
+    }
+  }
+  return posters;
+};
+
 const readHomeCache = (key: string): AnimeHomePayload | null => {
   try {
     const cached = JSON.parse(sessionStorage.getItem(key) || 'null') as (AnimeHomePayload & { at?: number }) | null;
@@ -412,6 +447,7 @@ const Anime: React.FC = () => {
   const [topContent, setTopContent] = useState<AnimeShow[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [genreImages, setGenreImages] = useState<Record<number, string[] | undefined>>({});
+  const [tilePosters, setTilePosters] = useState<Record<string, string[] | undefined>>({});
   const [siteShows, setSiteShows] = useState<SiteShows>(NO_SITE_SHOWS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -427,14 +463,33 @@ const Anime: React.FC = () => {
     return t(`genres.id_${genreId}`, { defaultValue: `Genre ${genreId}` });
   }, [t]);
 
-  const genreItems = useMemo(() => {
-    return ANIME_GENRE_CONFIG.map((genre) => ({
-      id: genre.id,
-      name: t(genre.labelKey),
-      route: genre.route,
-      posters: genreImages[genre.id],
-    }));
-  }, [genreImages, t]);
+  const genreItems = useMemo(() => [
+    {
+      ...ALL_ANIME_TILE,
+      name: t('animeCatalog.allAnime'),
+      route: animeCatalogHref(),
+      posters: genreImages[16],
+    },
+    ...ANIME_GENRE_TILES.map((tile) => ({
+      id: tile.name,
+      name: animeGenreLabel(tile.name, i18n.resolvedLanguage ?? i18n.language ?? 'fr'),
+      route: animeCatalogHref(tile.name),
+      color: tile.color,
+      posters: tilePosters[tile.name],
+    })),
+  ], [genreImages, i18n.language, i18n.resolvedLanguage, t, tilePosters]);
+
+  // Affiches des tuiles : après le reste de la page, elles ne la retardent pas.
+  useEffect(() => {
+    if (loading) return undefined;
+    let cancelled = false;
+    loadGenreTilePosters().then((posters) => {
+      if (!cancelled) setTilePosters(posters);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [loading]);
 
   const organizeContentByCategories = useCallback((items: AnimeShow[]) => {
     const filteredItems = uniqueById(items).filter(isValidAnimeShow);

@@ -164,8 +164,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const data = await response.json();
 
       if (response.ok && data.success) {
-        // Sauvegarder le code d'accès et l'expiration
-        localStorage.setItem('access_code', code);
+        // Sauvegarder le code d'accès et l'expiration. Le serveur renvoie la
+        // clé exacte : elle corrige un « l » tapé à la place d'un « I », etc.
+        const savedKey = typeof data.data?.key === 'string' && data.data.key.trim()
+          ? data.data.key.trim()
+          : code.trim();
+        localStorage.setItem('access_code', savedKey);
         const rawExpires = data.data.expiresAt;
         if (rawExpires) {
           const d = new Date(typeof rawExpires === 'number' ? rawExpires : rawExpires);

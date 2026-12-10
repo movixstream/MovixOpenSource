@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  AMBIENT_MIN_OPACITY, DEFAULT_AMBIENT_OPTIONS, normalizeAmbientOptions, toggleAmbientEffect,
+  AMBIENT_MIN_OPACITY, DEFAULT_AMBIENT_OPTIONS, christmasSnowOptions, normalizeAmbientOptions, toggleAmbientEffect,
 } from '../src/components/ambient/ambientOptions.ts';
 
 test('sans rien de stocké, les réglages par défaut', () => {
@@ -47,4 +47,15 @@ test('on mélange les effets, sans pouvoir couper le dernier', () => {
   const less = toggleAmbientEffect(toggleAmbientEffect(mixed, 'snow'), 'rain');
   assert.deepEqual(less.effects, ['leaves']);
   assert.equal(toggleAmbientEffect(less, 'leaves'), less);
+});
+
+test('le thème Noël impose une neige seule et forte, sans toucher aux autres réglages', () => {
+  const mine = { effects: ['leaves', 'rain'], intensity: 'light', opacity: 0.6, settle: 'cards', fade: false } as const;
+  const snow = christmasSnowOptions({ ...mine, effects: [...mine.effects] });
+  assert.deepEqual(snow.effects, ['snow']);
+  assert.equal(snow.intensity, 'heavy');
+  assert.equal(snow.opacity, 0.6);
+  assert.equal(snow.settle, 'cards');
+  assert.equal(snow.fade, false);
+  assert.equal(christmasSnowOptions(mine, true).intensity, 'normal');
 });

@@ -1186,9 +1186,19 @@ async function getMoviePlayersForUrl(pageUrl) {
   return await extractFStreamPlayers(contentResponse.data, false, pageUrl, { apiTried: true });
 }
 
+// Révision du contrôle d'identité. Une identité acceptée par les seuls acteurs
+// et créateur avant la lecture de l'année FStream (révision 2) est revue : elle
+// a pu retenir la suite Netflix de 2019 pour « Top Boy » de 2011.
+const FSTREAM_IDENTITY_REVISION = 2;
+const isIdentityOutdated = identity => identity?.reason === 'corroborated_metadata'
+  && identity.revision !== FSTREAM_IDENTITY_REVISION;
+
 // Une fiche déjà validée permet de rafraîchir les épisodes même si le titre
 // TMDB change et que la recherche FStream ne reconnaît plus ce nouveau nom.
-async function refreshCachedFStreamSeries(cachedData, id, season, episode) {
+// `refuted` reçoit le lien en cache quand sa revérification le refuse : la
+// recherche peut ne plus le revoir (autre adresse, résultats changés), et sans
+// ce signal l'ancienne fiche resterait servie après chaque échec.
+async function refreshCachedFStreamSeries(cachedData, id, season, episode, refuted = null) {
   const bestMatch = cachedData?.search?.bestMatch;
   if (cachedData?.success !== true || !(Number(cachedData.total) > 0)
       || String(cachedData.tmdb?.id) !== String(id)
@@ -1208,7 +1218,7 @@ async function refreshCachedFStreamSeries(cachedData, id, season, episode) {
     let identity = cachedData.metadata?.identity;
     let tmdb = cachedData.tmdb;
     let seasonYear = cachedData.metadata?.seasonYear;
-    if (!identity?.accepted) {
+    if (!identity?.accepted || isIdentityOutdated(identity)) {
       const [details, seasonData, page] = await Promise.all([
         getFStreamTMDBDetails(id, 'tv'), fetchTmdbSeason(TMDB_API_URL, TMDB_API_KEY, id, season),
         axiosFStreamRequest({ method: 'get', url: pageUrl, timeout: 10000 }),
@@ -1218,8 +1228,11 @@ async function refreshCachedFStreamSeries(cachedData, id, season, episode) {
         type: 'tv', details, seasonData });
       identity = await verifier.verify(parseSourceIdentity(page.data), { season });
       refreshStep('cached_series_identity', identity);
-      if (!identity.accepted) return null;
-      identity = { ...identity, tmdbId: details.id };
+      if (!identity.accepted) {
+        refuted?.add(pageUrl);
+        return null;
+      }
+      identity = { ...identity, tmdbId: details.id, revision: FSTREAM_IDENTITY_REVISION };
       tmdb = details;
       seasonYear = yearOf(seasonData?.air_date);
     }
@@ -1699,7 +1712,7 @@ async function findValidatedFStream(tmdb, type, season, seasonData) {
       refreshStep('candidate_empty', { url: candidate.link });
       return null;
     }
-    return { candidate, players, identity: { ...identity, tmdbId: tmdb.id }, candidateCount };
+    return { candidate, players, identity: { ...identity, tmdbId: tmdb.id, revision: FSTREAM_IDENTITY_REVISION }, candidateCount };
   };
   for (let pass = 0; pass < 2; pass++) {
     if (pass) {
@@ -1768,9 +1781,12 @@ async function findValidatedFStream(tmdb, type, season, seasonData) {
   return { failureCode: confirmedWithoutPlayers ? 'extraction_empty' : 'content_not_found', rejected };
 }
 
-async function loadFStreamContent(type, id, season, cachedData) {
+// `legacyKey` : ancien cache par épisode repris faute de cache de saison. Une
+// fiche réfutée l'efface aussi, sinon il resterait servi à la place.
+async function loadFStreamContent(type, id, season, cachedData, legacyKey = null) {
+  const refuted = new Set();
   if (type === 'tv') {
-    const refreshed = await refreshCachedFStreamSeries(cachedData, id, season, null);
+    const refreshed = await refreshCachedFStreamSeries(cachedData, id, season, null, refuted);
     if (refreshed) return refreshed;
   }
   const [tmdb, seasonData] = await Promise.all([
@@ -1781,7 +1797,11 @@ async function loadFStreamContent(type, id, season, cachedData) {
   if (!tmdb) throw Object.assign(new Error('Métadonnées TMDB indisponibles'), { code: 'TMDB_UNAVAILABLE' });
   const found = await findValidatedFStream(tmdb, type, season, seasonData);
   const cachedLink = cachedData?.search?.bestMatch?.link;
-  if (!found.candidate && cachedLink && found.rejected?.has(canonicalFStreamUrl(cachedLink))) {
+  // Même fiche sous une autre adresse (slug long ou court) : comparer le numéro.
+  const cachedPageId = extractPageIdFromUrl(cachedLink);
+  const isCachedPage = link => link === canonicalFStreamUrl(cachedLink)
+    || Boolean(cachedPageId) && extractPageIdFromUrl(link) === cachedPageId;
+  if (!found.candidate && cachedLink && [...(found.rejected || []), ...refuted].some(isCachedPage)) {
     if (!tmdb.name_no_lang || type === 'tv' && !seasonData) {
       // Fiche en-US ou saison perdue (TMDB saturé) : le refus peut venir d'un titre
       // ou d'une année manquants. Le cache valide est gardé, revu au prochain essai.
@@ -1791,6 +1811,17 @@ async function loadFStreamContent(type, id, season, cachedData) {
       // servi pour le film français) : le cache ne doit plus la servir.
       refreshStep('cached_selection_refuted', { url: cachedLink });
       await invalidateFStreamCache(generateFStreamCacheKey(type, id, season ?? null));
+      // Les anciens caches des autres épisodes portent la même fiche : les effacer
+      // ensemble, sinon chacun attend sa propre réfutation, 10 min par épisode.
+      const legacyKeys = new Set([legacyKey].filter(Boolean));
+      if (legacyKey) {
+        for (const number of Object.keys(cachedData?.episodes || {}).filter(key => /^[1-9]\d{0,3}$/.test(key))) {
+          legacyKeys.add(generateFStreamCacheKey(type, id, season, number));
+        }
+      }
+      for (const key of legacyKeys) {
+        if (key === legacyKey || (await getFStreamRefreshInfo(key)).entry) await invalidateFStreamCache(key);
+      }
     }
   }
   if (!found.candidate) return uncachedFStreamResponse(404, {
@@ -1818,14 +1849,17 @@ async function getFStreamSeason(type, id, season, episode) {
   const valid = data => type !== 'tv' || isFStreamCachedSelectionValid(data, season);
   const state = await getFStreamRefreshInfo(cacheKey);
   let cachedData = state.entry?.data;
+  let legacyKey = null;
   if (!cachedData && type === 'tv' && episode) {
     // Migration progressive des anciens caches par épisode, sans supprimer de liens.
-    cachedData = (await getFStreamRefreshInfo(generateFStreamCacheKey(type, id, season, episode))).entry?.data;
+    legacyKey = generateFStreamCacheKey(type, id, season, episode);
+    cachedData = (await getFStreamRefreshInfo(legacyKey)).entry?.data;
+    if (!cachedData) legacyKey = null;
   }
   if (!(cachedData?.success && cachedData.total > 0 && valid(cachedData))) cachedData = null;
   const refresh = () => getOrCreateFStreamRequest(cacheKey, () => withRefreshDiagnostics({
     source: 'FStream', cacheKey, type, id, season, episode, background: Boolean(cachedData),
-  }, redis, () => refreshFStreamCache(cacheKey, () => loadFStreamContent(type, id, season, cachedData), valid)));
+  }, redis, () => refreshFStreamCache(cacheKey, () => loadFStreamContent(type, id, season, cachedData, legacyKey), valid)));
   if (!cachedData) return { data: await refresh(), revalidate: null };
   const stale = !state.isFresh || !state.entry;
   return { data: cachedData, revalidate: stale ? () => setImmediate(() => { void refresh().catch(() => {}); }) : null };

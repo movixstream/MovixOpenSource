@@ -446,7 +446,16 @@ const decoderFor = async (keyframe: EncodedKeyframe): Promise<VideoDecoder> => {
   if (decoder && decoder.state === 'configured' && decoderKey === key) return decoder;
 
   closeDecoder();
-  const config: VideoDecoderConfig = { codec: keyframe.codec, optimizeForLatency: true };
+  // Décodage au processeur seulement : un décodeur matériel ouvert ici, à la
+  // définition du film (une seule qualité chez Vodix, souvent en 4K), entre en
+  // concurrence avec celui de la vidéo. Quand celui-ci flanche, Chrome finit
+  // la lecture au processeur, à quelques images par seconde. Sans décodeur
+  // logiciel pour ce codec (HEVC dans Chrome), pas de miniature.
+  const config: VideoDecoderConfig = {
+    codec: keyframe.codec,
+    optimizeForLatency: true,
+    hardwareAcceleration: 'prefer-software',
+  };
   if (keyframe.description) config.description = keyframe.description as BufferSource;
 
   let supported = false;
@@ -455,7 +464,7 @@ const decoderFor = async (keyframe: EncodedKeyframe): Promise<VideoDecoder> => {
   } catch {
     supported = false;
   }
-  if (!supported) throw unsupported(`codec non décodable ici : ${keyframe.codec}`);
+  if (!supported) throw unsupported(`pas de décodeur logiciel ici pour ${keyframe.codec}`);
 
   const created: VideoDecoder = new VideoDecoder({
     output: (frame) => {
@@ -477,7 +486,24 @@ const decoderFor = async (keyframe: EncodedKeyframe): Promise<VideoDecoder> => {
   return created;
 };
 
+/** Plus de survol depuis ce délai : le décodeur est rendu. */
+const DECODER_IDLE_MS = 3000;
+let idleTimer: ReturnType<typeof setTimeout> | null = null;
+
 const decodeKeyframe = async (keyframe: EncodedKeyframe): Promise<VideoFrame> => {
+  if (idleTimer) clearTimeout(idleTimer);
+  idleTimer = null;
+  try {
+    return await decodeWithDecoder(keyframe);
+  } finally {
+    idleTimer = setTimeout(() => {
+      idleTimer = null;
+      closeDecoder();
+    }, DECODER_IDLE_MS);
+  }
+};
+
+const decodeWithDecoder = async (keyframe: EncodedKeyframe): Promise<VideoFrame> => {
   const active = await decoderFor(keyframe);
   try {
     return await new Promise<VideoFrame>((resolve, reject) => {

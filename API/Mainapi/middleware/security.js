@@ -78,7 +78,10 @@ function domainRestriction(req, res, next) {
     'movix.luxe',
     'vovu.tv',
     'movix.dog',
-    'movix.miami'
+    'movix.miami',
+    'movix.tokyo',
+    'movix.paris',
+    'movix.ninja'
   ];
 
   const origin = req.get('origin');

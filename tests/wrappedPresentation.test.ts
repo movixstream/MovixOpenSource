@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import i18next from 'i18next';
 import type { WrappedData } from '../src/services/wrappedService.ts';
-import { buildWrappedShareData, formatWrappedDuration, formatWrappedDurationParts, wrappedGesture, wrappedImageUrl, wrappedMediaKey, wrappedMonth, wrappedQuizOptions, wrappedTopPercent } from '../src/utils/wrappedPresentation.ts';
+import { buildWrappedShareData, formatWrappedDuration, formatWrappedDurationParts, wrappedImageUrl, wrappedMediaKey, wrappedMonth, wrappedQuizOptions, wrappedTopPercent } from '../src/utils/wrappedPresentation.ts';
 
 test('devinette : la place de la bonne réponse dépend des titres, pas de l’année', () => {
     const top = (ids: number[]) => ids.map((tmdbId, index) => ({ type: 'movie' as const, tmdbId, title: `Titre ${tmdbId}`, rank: index + 1 }));
@@ -36,9 +36,12 @@ test('le « top X % » ne s’affiche que s’il est connu et flatteur', () => {
 test('le texte du « top X % » existe dans les deux langues', () => {
     for (const locale of ['fr', 'en']) {
         const messages = JSON.parse(readFileSync(new URL(`../src/i18n/locales/${locale}.json`, import.meta.url), 'utf8'));
-        assert.match(messages.wrappedCinema.topPercent, /\{\{percent\}\}/);
-        assert.match(messages.wrappedCinema.topPercent, /Movix/);
+        assert.match(messages.wrappedTime.rankTitle, /\{\{percent\}\}/);
+        for (const form of ['rankCaption_one', 'rankCaption_other']) assert.match(messages.wrappedTime[form], /Movix/, `${locale}.${form}`);
+        assert.match(messages.wrappedTime.rankCaption_other, /\{\{count\}\}/);
     }
+    // Le « % » ne part jamais seul à la ligne sous le grand titre.
+    assert.match(JSON.parse(readFileSync(new URL('../src/i18n/locales/fr.json', import.meta.url), 'utf8')).wrappedTime.rankTitle, /\}\}\u00a0%$/);
 });
 
 test('le bouton vers l’année passée a son texte dans les deux langues', () => {
@@ -89,15 +92,6 @@ test('les petites durées restent exactes et les valeurs invalides restent affic
     for (const value of [-1, NaN, Infinity]) assert.equal(formatWrappedDuration(value, 'fr'), '0 min');
     assert.equal(wrappedMonth(8, 'en'), 'August');
     assert.equal(wrappedMonth(13, 'fr'), '—');
-});
-
-test('le maintien et le défilement vertical ne naviguent pas', () => {
-    assert.equal(wrappedGesture(0, 0, 500, 0.8), 0);
-    assert.equal(wrappedGesture(10, 120, 100, 0.8), 0);
-    assert.equal(wrappedGesture(-70, 10, 450, 0.8), 1);
-    assert.equal(wrappedGesture(70, 10, 450, 0.1), -1);
-    assert.equal(wrappedGesture(1, 1, 100, 0.8), 1);
-    assert.equal(wrappedGesture(1, 1, 100, 0.1), -1);
 });
 
 test('les médias exportés conservent les posters de chaque type', async () => {

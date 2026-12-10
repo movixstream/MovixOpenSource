@@ -115,6 +115,7 @@ function harness({ cached = null, paused = false, proxyManager } = {}) {
     getMovieDataFromCoflix: async () => ({ player_links: NEW_LINKS }),
     getTvDataFromCoflix: async () => ({ seasons: [], current_episode: null }),
     filterEmmmmbedReaders: (value) => value,
+    calculateTitleSimilarity: (a, b) => (a === b ? 1 : 0.3),
   });
 
   const call = async (id = '42') => {
@@ -319,4 +320,36 @@ test('Coflix : sans isCoflixCircuitOpen (ou sans proxyManager), l’actualisatio
     assert.deepEqual(h.calls.searches, ['Film']);
     assert.deepEqual(h.calls.writes.at(-1).player_links, NEW_LINKS);
   }
+});
+
+test('Coflix : un cache jouable lié à une fiche d’un autre titre est remplacé', async () => {
+  // « Harry Potter » (série) avait reçu « Harry Potter : Les Sorciers de la pâtisserie ».
+  const cached = { ...staleCache(), coflix_title: 'Film : Le Spin-off' };
+  const h = harness({ cached });
+  h.setSearch(async () => []);
+  await h.call();
+  await settle();
+
+  assert.equal(h.calls.writes.length, 1, 'le mauvais cache est remplacé');
+  assert.equal(h.calls.writes[0].message, 'Contenu non disponible');
+  assert.equal(h.calls.writes[0].player_links, undefined);
+});
+
+test('Coflix : un cache jouable du bon titre est gardé quand la recherche ne trouve rien', async () => {
+  const cached = { ...staleCache(), coflix_title: 'Film' };
+  const h = harness({ cached });
+  h.setSearch(async () => []);
+  await h.call();
+  await settle();
+
+  assert.equal(h.calls.writes.length, 0, 'le cache jouable reste en place');
+});
+
+test('Coflix : le titre de la fiche choisie est enregistré', async () => {
+  const h = harness({ cached: staleCache() });
+  h.setSearch(async () => [{ url: 'https://coflix.invalid/film', title: 'Film', similarity: 1 }]);
+  await h.call();
+  await settle();
+
+  assert.equal(h.calls.writes[0].coflix_title, 'Film');
 });

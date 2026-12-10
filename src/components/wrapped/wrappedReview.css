@@ -1,0 +1,557 @@
+/* Page 3.10, « la critique de presse » (`WrappedReview.tsx`). L'écran entier est
+   une affiche de cinéma : l'image du titre commenté en plein cadre, teintée à
+   l'ambiance, et par-dessus le commentaire du membre composé comme une citation
+   de presse (lauriers, étoiles, guillemets, signature), puis ses chiffres en
+   bandeau. Sans commentaire phare, les chiffres et les titres les plus discutés
+   font l'affiche. Tout le mouvement est en CSS : `transform` et `opacity`.
+
+   `--u` est l'unité de l'affiche : un centième de la largeur de la page, plafonné
+   par sa hauteur pour qu'une fenêtre basse garde toutes ses lignes. */
+[data-wrapped-experience] .wrapped-review {
+    --u: min(var(--iw), 1.7 * var(--ih));
+    --review-quote-max: calc(15 * var(--u));
+    --review-quote-min: calc(2.2 * var(--u));
+    --review-read: clamp(16px, 1.3 * var(--u), 27px);
+    --review-side: max(var(--page-side), 9 * var(--iw));
+    --review-gold: var(--wrapped-highlight);
+    align-items: stretch;
+    padding: var(--page-top) 0 var(--page-bottom);
+    text-align: center;
+}
+
+/* Le fond : l'image en noir et blanc, reteintée par l'ambiance (`color` garde ses
+   lumières, change sa couleur), assombrie là où le texte se pose, puis le grain.
+   Tant que l'image n'est pas là (ou s'il n'y en a pas), la teinte reste éteinte
+   et les rubans du Wrapped se voient derrière le voile.
+   L'image est sombre par son propre filtre, pas seulement par le voile posé
+   dessus : si les calques du dessus arrivent une image après elle (vu sur le banc
+   pendant le raccord entre deux pages), on ne voit jamais une photo claire. */
+[data-wrapped-experience] .wrapped-review-picture,
+[data-wrapped-experience] .wrapped-review-strips { position: absolute; inset: 0; display: flex; }
+[data-wrapped-experience] .wrapped-review-strips { gap: max(2px, calc(.16 * var(--u))); }
+[data-wrapped-experience] .wrapped-review-strip { flex: 1 1 0px; min-width: 0; display: flex; overflow: hidden; animation: wrapped-review-strip 1s var(--page-ease) backwards; animation-delay: calc(.1s + var(--i, 0) * 80ms); }
+[data-wrapped-experience] .wrapped-review-art {
+    flex: 1 1 0px;
+    min-width: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 26%;
+    filter: grayscale(1) contrast(1.14) brightness(.6);
+    opacity: 0;
+    transition: opacity .7s var(--page-ease);
+    -webkit-user-drag: none;
+}
+[data-wrapped-experience] .wrapped-review-art[data-loaded="true"] { opacity: 1; }
+/* Trois affiches côte à côte font un fond plus chargé qu'une seule image : un cran plus sombre. */
+[data-wrapped-experience] .wrapped-review-strip .wrapped-review-art { filter: grayscale(1) contrast(1.14) brightness(.5); }
+/* Lent travelling avant, qui se pose pendant que la citation arrive. */
+[data-wrapped-experience] .wrapped-review-picture .wrapped-review-art { transform: scale(1.03); animation: wrapped-review-push 8s var(--page-ease) backwards; }
+[data-wrapped-experience] .wrapped-review-tint {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(150deg, var(--wrapped-primary), var(--wrapped-deep) 82%);
+    mix-blend-mode: color;
+    opacity: 0;
+    transition: opacity .7s var(--page-ease);
+}
+[data-wrapped-experience] .wrapped-review-backdrop[data-lit="true"] .wrapped-review-tint { opacity: .9; }
+[data-wrapped-experience] .wrapped-review-shade {
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(180deg, color-mix(in srgb, var(--wrapped-ink) 66%, transparent), transparent 28%, transparent 56%, color-mix(in srgb, var(--wrapped-ink) 90%, transparent)),
+        radial-gradient(120% 86% at 50% 44%, color-mix(in srgb, var(--wrapped-ink) 23%, transparent), color-mix(in srgb, var(--wrapped-ink) 70%, transparent));
+}
+/* Sans image, ce sont les rubans, vifs, qui passent sous le texte : un voile de plus, qui s'efface quand l'image arrive. */
+[data-wrapped-experience] .wrapped-review-shade::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--wrapped-ink) 34%, transparent);
+    transition: opacity .7s var(--page-ease);
+}
+[data-wrapped-experience] .wrapped-review-backdrop[data-lit="true"] .wrapped-review-shade::before { opacity: 0; }
+/* Commentaire déplié : la lumière baisse derrière le texte à lire. */
+[data-wrapped-experience] .wrapped-review-shade::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--wrapped-ink) 48%, transparent);
+    opacity: 0;
+    transition: opacity .4s var(--page-ease);
+}
+[data-wrapped-experience] .wrapped-review:has(.wrapped-review-zone[data-mode="open"]) .wrapped-review-shade::after { opacity: 1; }
+[data-wrapped-experience] .wrapped-review-grain { position: absolute; inset: 0; background-image: var(--wrapped-grain); background-size: 160px 160px; opacity: .75; }
+
+/* L'écusson : deux branches de laurier autour du titre de la page et de ce que le
+   commentaire a reçu. Les feuilles se déploient du pied à la pointe. */
+[data-wrapped-experience] .wrapped-review-crest {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: calc(.5 * var(--u));
+    margin-top: calc(.5 * var(--u));
+    padding: 0 var(--page-side);
+    color: var(--review-gold);
+}
+[data-wrapped-experience] .wrapped-review-laurel { flex: none; width: auto; height: calc(8.8 * var(--u)); overflow: visible; }
+[data-wrapped-experience] .wrapped-review-laurel[data-side="right"] { transform: scaleX(-1); }
+/* Affiche sans citation : l'écusson n'a que son titre, ses branches se resserrent autour de lui. */
+[data-wrapped-experience] .wrapped-review[data-variant="plain"] .wrapped-review-laurel { height: calc(6.8 * var(--u)); }
+[data-wrapped-experience] .wrapped-review-stem {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.3;
+    stroke-linecap: round;
+    animation: wrapped-page-on .5s var(--page-ease) backwards;
+    animation-delay: var(--review-crest-at, 0s);
+}
+[data-wrapped-experience] .wrapped-review-leaf {
+    fill: currentColor;
+    animation: wrapped-review-leaf .5s var(--page-ease) backwards;
+    animation-delay: calc(var(--review-crest-at, 0s) + var(--i, 0) * 30ms);
+}
+/* Le haut d'une affiche est souvent chargé (un titre, des visages) : une ombre douce détache l'écusson de l'image. */
+[data-wrapped-experience] .wrapped-review-award {
+    min-width: 0;
+    text-shadow: 0 calc(.06 * var(--u)) calc(.9 * var(--u)) color-mix(in srgb, var(--wrapped-ink) 72%, transparent);
+    animation: wrapped-page-rise .7s var(--page-ease) backwards;
+    animation-delay: calc(var(--review-crest-at, 0s) + .12s);
+}
+/* Le titre porte son retour à la ligne dans le texte (`pre-line`) : sa boîte a la
+   largeur de sa plus longue ligne, et les lauriers le serrent au plus près. */
+[data-wrapped-experience] .wrapped-review-title {
+    margin: 0;
+    font-family: var(--page-display);
+    font-size: max(11px, calc(1.72 * var(--u)));
+    font-weight: 400;
+    line-height: 1.05;
+    letter-spacing: .012em;
+    text-transform: uppercase;
+    white-space: pre-line;
+    text-wrap: balance;
+    color: var(--wrapped-paper);
+}
+[data-wrapped-experience] .wrapped-review-echo {
+    display: flex;
+    flex-direction: column;
+    margin: calc(.5 * var(--u)) 0 0;
+    font-size: max(11px, calc(1.02 * var(--u)));
+    font-weight: 600;
+    line-height: 1.28;
+}
+
+/* Les étoiles : un habillage de citation de presse. Elles tombent une à une. */
+[data-wrapped-experience] .wrapped-review-stars {
+    flex: none;
+    display: flex;
+    justify-content: center;
+    gap: calc(.62 * var(--u));
+    margin-top: calc(1.05 * var(--u));
+    color: var(--review-gold);
+}
+[data-wrapped-experience] .wrapped-review-star {
+    width: calc(3.4 * var(--u));
+    height: calc(3.4 * var(--u));
+    fill: currentColor;
+    stroke: currentColor;
+    stroke-width: 1.4;
+    stroke-linejoin: round;
+    filter: drop-shadow(0 0 calc(.7 * var(--u)) rgba(var(--wrapped-highlight-rgb), .42));
+    animation: wrapped-review-star .5s var(--page-ease) backwards;
+    animation-delay: calc(var(--review-stars-at, 0s) + var(--i, 0) * var(--review-star-step, 80ms));
+}
+
+/* La citation. Sa zone prend toute la hauteur laissée par le reste ; le composant
+   y cherche la plus grande taille de lettres qui tient, entre les deux bornes
+   portées par la sonde (largeur = taille maximale, hauteur = taille minimale).
+   Base de 0 px partout : le texte ne doit jamais pousser la hauteur de la page. */
+[data-wrapped-experience] .wrapped-review-figure { flex: 1 1 0px; min-height: 0; display: flex; flex-direction: column; margin: 0; }
+[data-wrapped-experience] .wrapped-review-zone {
+    position: relative;
+    flex: 1 1 0px;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: calc(1 * var(--u)) var(--review-side) 0;
+}
+[data-wrapped-experience] .wrapped-review-probe { position: absolute; left: 0; top: 0; width: var(--review-quote-max); height: var(--review-quote-min); visibility: hidden; pointer-events: none; }
+/* Le cadre ne coupe pas au ras du texte. L'ombre des lettres déborde de leur boîte
+   (plus de la moitié de leur taille) : coupée au bord du cadre, elle dessinait un
+   rectangle sombre derrière la citation (vu sur capture, sur téléphone surtout,
+   où le texte va d'un bord à l'autre). Le cadre coupe donc plus loin : aux bords
+   de l'écran en largeur, cinq unités au-delà de lui en hauteur. Ce n'est qu'un
+   garde-fou : le texte est composé pour tenir dans le cadre. */
+[data-wrapped-experience] .wrapped-review-frame { flex: 1 1 0px; min-height: 0; width: 100%; display: flex; flex-direction: column; clip-path: inset(calc(-5 * var(--u)) calc(-100 * var(--iw))); }
+/* Le défileur ne sert qu'à la lecture du commentaire déplié. Hors lecture il n'a pas de boîte : le texte est posé directement dans le cadre. */
+[data-wrapped-experience] .wrapped-review-scroll { display: contents; }
+[data-wrapped-experience] .wrapped-review-quote {
+    flex: none;
+    width: 100%;
+    margin: auto 0;
+    padding: .08em 0 .12em;
+    font-family: var(--page-display);
+    font-size: var(--review-quote-min);
+    font-weight: 400;
+    line-height: 1.05;
+    letter-spacing: -.015em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    color: var(--wrapped-paper);
+    text-shadow: 0 .03em .4em color-mix(in srgb, var(--wrapped-ink) 78%, transparent);
+    outline: none;
+}
+/* Un mot est un bloc : il peut monter à sa place, ligne après ligne (`--l`). */
+[data-wrapped-experience] .wrapped-review-word {
+    display: inline-block;
+    max-width: 100%;
+    animation: wrapped-review-line .6s var(--page-ease) backwards;
+    animation-delay: calc(var(--review-quote-at, 0s) + var(--l, 0) * var(--review-line-step, .08s));
+}
+[data-wrapped-experience] .wrapped-review-more { display: inline-block; }
+[data-wrapped-experience] .wrapped-review-word[hidden],
+[data-wrapped-experience] .wrapped-review-more[hidden] { display: none; }
+/* Or : les guillemets de la citation et, sur l'affiche sans citation, le chiffre qui ouvre chaque ligne. */
+[data-wrapped-experience] .wrapped-review-mark,
+[data-wrapped-experience] .wrapped-review-quote [data-lead="true"] { color: var(--review-gold); }
+/* Un long commentaire, ce sont cent mots et plus : il monte d'un seul bloc, pas mot à mot. */
+[data-wrapped-experience] .wrapped-review-quote[data-dense] { animation: wrapped-page-rise .7s var(--page-ease) backwards; animation-delay: var(--review-quote-at, 0s); }
+[data-wrapped-experience] .wrapped-review-quote[data-dense] .wrapped-review-word { animation: none; }
+/* Une fois l'entrée jouée, plus rien ne rejoue : déplier ou replier ne fait qu'un fondu. */
+[data-wrapped-experience] .wrapped-review-quote[data-still="true"] .wrapped-review-word { animation: none; }
+[data-wrapped-experience] .wrapped-review-quote[data-still="true"][data-dense] { animation: none; }
+[data-wrapped-experience] .wrapped-review-quote[data-still="true"][data-swap="true"] { animation: wrapped-page-on .3s var(--page-ease) backwards; }
+
+/* Commentaire long déplié : un texte à lire, qui défile dans sa zone. Le cadre
+   déborde d'une unité de chaque côté du texte : l'ombre des premières lettres de
+   chaque ligne n'est pas coupée, et la barre de défilement reste hors du texte.
+   Le défileur fond en haut et en bas (un masque) : ce masque effacerait son
+   propre anneau de focus, que le cadre porte donc à sa place (vu sur capture).
+   Le fondu du bas fait une ligne de haut : tant qu'il reste du texte dessous, la
+   dernière ligne visible s'efface et l'on comprend qu'il y a une suite (sur
+   capture, le texte s'arrêtait net entre deux lignes, sans rien annoncer). La
+   marge du bas, de la même hauteur, laisse la toute dernière ligne en sortir. */
+[data-wrapped-experience] .wrapped-review-zone[data-mode="open"] .wrapped-review-frame {
+    width: calc(100% + 2 * var(--u));
+    margin: 0 calc(-1 * var(--u));
+    border-radius: calc(.5 * var(--u));
+    clip-path: none;
+}
+[data-wrapped-experience] .wrapped-review-zone[data-mode="open"] .wrapped-review-frame:has(> .wrapped-review-scroll:focus-visible) { outline: 2px solid var(--wrapped-light); outline-offset: 2px; }
+[data-wrapped-experience] .wrapped-review-zone[data-mode="open"] .wrapped-review-scroll {
+    flex: 1 1 0px;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: .9em var(--u) calc(1.6 * var(--review-read));
+    overflow: hidden auto;
+    outline: none;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--wrapped-paper) 42%, transparent) transparent;
+    -webkit-mask-image: linear-gradient(180deg, transparent, #000 .9em, #000 calc(100% - 1.6 * var(--review-read)), transparent);
+    mask-image: linear-gradient(180deg, transparent, #000 .9em, #000 calc(100% - 1.6 * var(--review-read)), transparent);
+}
+[data-wrapped-experience] .wrapped-review-zone[data-mode="open"] .wrapped-review-quote {
+    max-width: 36em;
+    margin: auto;
+    font-family: Inter, Arial, sans-serif;
+    font-size: var(--review-read);
+    font-weight: 600;
+    line-height: 1.5;
+    letter-spacing: 0;
+    text-align: start;
+    text-wrap: pretty;
+}
+
+/* Les deux boutons de la page : dévoiler le spoiler, lire le commentaire entier. */
+[data-wrapped-experience] .wrapped-review-button {
+    flex: none;
+    min-height: 44px;
+    margin-top: calc(.8 * var(--u));
+    padding: .55em 1.3em;
+    border: 1px solid color-mix(in srgb, var(--wrapped-paper) 48%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--wrapped-ink) 62%, transparent);
+    color: var(--wrapped-paper);
+    font-family: Inter, Arial, sans-serif;
+    font-size: max(13px, calc(.95 * var(--u)));
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform .16s var(--page-ease), background-color .2s ease, border-color .2s ease;
+    animation: wrapped-page-on .4s var(--page-ease) backwards;
+}
+[data-wrapped-experience] .wrapped-review-button:active { transform: scale(.97); }
+[data-wrapped-experience] .wrapped-review-button:focus-visible { outline: 2px solid var(--wrapped-light); outline-offset: 3px; }
+
+/* Spoiler : le texte n'est pas dans la page. À sa place, des lignes caviardées et
+   un bandeau collé en travers de l'affiche, d'un bord de l'écran à l'autre. */
+[data-wrapped-experience] .wrapped-review-veil {
+    flex: 1 1 0px;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+[data-wrapped-experience] .wrapped-review-redacted { position: relative; display: grid; justify-items: center; gap: calc(.9 * var(--u)); width: 100%; }
+[data-wrapped-experience] .wrapped-review-redacted > i {
+    display: block;
+    width: 84%;
+    height: calc(3.3 * var(--u));
+    border-radius: calc(.28 * var(--u));
+    /* Des lignes caviardées à l'encre, pas des blocs clairs : on doit lire « texte caché », pas « ça charge ». */
+    background: color-mix(in srgb, var(--wrapped-ink) 74%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wrapped-paper) 12%, transparent);
+    animation: wrapped-page-rise .6s var(--page-ease) backwards;
+    animation-delay: calc(var(--review-quote-at, 0s) + var(--i, 0) * 60ms);
+}
+[data-wrapped-experience] .wrapped-review-redacted > i:nth-child(2) { width: 100%; }
+[data-wrapped-experience] .wrapped-review-redacted > i:nth-child(3) { width: 56%; }
+[data-wrapped-experience] .wrapped-review-tape {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: calc(100 * var(--iw) + 12 * var(--u));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1.1em;
+    height: calc(3.7 * var(--u));
+    overflow: hidden;
+    white-space: nowrap;
+    background: var(--review-gold);
+    color: var(--wrapped-ink);
+    font-family: var(--page-display);
+    font-size: calc(1.6 * var(--u));
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    box-shadow: 0 calc(.5 * var(--u)) calc(1.8 * var(--u)) rgba(0, 0, 0, .5);
+    transform: translate(-50%, -50%) rotate(-4deg);
+    animation: wrapped-review-tape .8s var(--page-ease) backwards;
+    animation-delay: calc(var(--review-quote-at, 0s) + .16s);
+}
+[data-wrapped-experience] .wrapped-review-tape > span { flex: none; }
+[data-wrapped-experience] .wrapped-review-tape > span:nth-child(even) { opacity: .55; }
+[data-wrapped-experience] .wrapped-review-veil .wrapped-review-button { margin-top: calc(2.2 * var(--u)); animation-delay: calc(var(--review-quote-at, 0s) + .5s); }
+
+/* La signature : le pseudo en lettres d'affiche (coupé s'il est très long, le
+   rôle reste toujours lisible), puis le titre commenté. */
+[data-wrapped-experience] .wrapped-review-credit {
+    flex: none;
+    margin-top: calc(1 * var(--u));
+    padding: 0 var(--page-side);
+    animation: wrapped-page-rise .7s var(--page-ease) backwards;
+    animation-delay: var(--review-credit-at, 0s);
+}
+[data-wrapped-experience] .wrapped-review-signature {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    margin: 0;
+    font-family: var(--page-display);
+    font-size: max(13px, calc(1.6 * var(--u)));
+    line-height: 1.3;
+}
+[data-wrapped-experience] .wrapped-review-signature > span { flex: none; white-space: pre; }
+[data-wrapped-experience] .wrapped-review-signature > .wrapped-review-name { flex: 0 1 auto; min-width: 0; max-width: 24em; overflow: hidden; text-overflow: ellipsis; }
+/* Le rôle est en or, comme les lauriers et les étoiles : l'affiche n'a qu'une couleur d'accent. */
+[data-wrapped-experience] .wrapped-review-role { font-family: Inter, Arial, sans-serif; font-size: max(11px, .8em); font-weight: 600; color: var(--review-gold); }
+/* Texte centré puis coupé : le navigateur pose « … » au bout d'une ligne déjà centrée, sans la recentrer. Le
+   dernier point sortait alors du bloc et disparaissait (« de.. », vu sur capture). La marge intérieure d'un demi
+   cadratin, la moitié de la largeur des trois points, lui garde sa place. Même réglage pour les titres du bandeau. */
+[data-wrapped-experience] .wrapped-review-about {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    max-width: calc(62ch + 1em);
+    margin: calc(.35 * var(--u)) auto 0;
+    padding: 0 .5em;
+    overflow: hidden;
+    font-size: max(12px, calc(1.05 * var(--u)));
+    line-height: 1.35;
+    text-wrap: balance;
+    color: color-mix(in srgb, var(--wrapped-paper) 76%, transparent);
+}
+[data-wrapped-experience] .wrapped-review-about > cite { font-style: normal; font-weight: 600; color: var(--wrapped-paper); }
+
+/* Le bandeau : il traverse l'écran d'un bord à l'autre, entre deux filets. */
+[data-wrapped-experience] .wrapped-review-band {
+    position: relative;
+    flex: none;
+    margin-top: calc(1.25 * var(--u));
+    padding: calc(1.05 * var(--u)) var(--page-side);
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--wrapped-ink) 56%, transparent) 16%, color-mix(in srgb, var(--wrapped-ink) 56%, transparent) 84%, transparent);
+    animation: wrapped-page-on .6s var(--page-ease) backwards;
+    animation-delay: var(--review-band-at, 0s);
+}
+[data-wrapped-experience] .wrapped-review-band::before,
+[data-wrapped-experience] .wrapped-review-band::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--wrapped-paper) 52%, transparent) 14%, color-mix(in srgb, var(--wrapped-paper) 52%, transparent) 86%, transparent);
+    animation: wrapped-review-rule .9s var(--page-ease) backwards;
+    animation-delay: var(--review-band-at, 0s);
+}
+[data-wrapped-experience] .wrapped-review-band::before { top: 0; }
+[data-wrapped-experience] .wrapped-review-band::after { bottom: 0; }
+[data-wrapped-experience] .wrapped-review-counts { display: flex; align-items: stretch; justify-content: center; margin: 0; padding: 0; list-style: none; }
+[data-wrapped-experience] .wrapped-review-count {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: calc(.8 * var(--u));
+    min-width: 0;
+    padding: 0 calc(3.4 * var(--u));
+    animation: wrapped-page-rise .7s var(--page-ease) backwards;
+    animation-delay: calc(var(--review-band-at, 0s) + .1s + var(--i, 0) * 70ms);
+}
+[data-wrapped-experience] .wrapped-review-count + .wrapped-review-count { border-left: 1px solid color-mix(in srgb, var(--wrapped-paper) 26%, transparent); }
+[data-wrapped-experience] .wrapped-review-count > dd { order: -1; margin: 0; font-family: var(--page-display); font-size: calc(3.6 * var(--u)); line-height: 1; }
+[data-wrapped-experience] .wrapped-review-count > dt {
+    max-width: 13em;
+    font-size: max(11px, calc(1.02 * var(--u)));
+    font-weight: 600;
+    line-height: 1.22;
+    text-align: left;
+    color: color-mix(in srgb, var(--wrapped-paper) 78%, transparent);
+}
+/* Affiche sans citation : le bandeau porte la distribution, un titre discuté sous chaque image. */
+[data-wrapped-experience] .wrapped-review-legend { margin: 0 0 calc(.6 * var(--u)); font-size: max(11px, calc(1.02 * var(--u))); font-weight: 600; line-height: 1.2; color: var(--review-gold); }
+[data-wrapped-experience] .wrapped-review-cast > .wrapped-review-count { flex: 1 1 0px; flex-direction: column; gap: calc(.2 * var(--u)); padding: 0 calc(1.4 * var(--u)); }
+/* La place des points de suspension (voir « à propos de… ») est prise sur la marge de la case, pas sur le texte. */
+[data-wrapped-experience] .wrapped-review-cast-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    margin: 0 -.5em;
+    padding: 0 .5em;
+    overflow: hidden;
+    font-family: var(--page-display);
+    font-size: max(12px, calc(1.6 * var(--u)));
+    line-height: 1.12;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+}
+[data-wrapped-experience] .wrapped-review-cast-count { font-size: max(11px, calc(1.02 * var(--u))); font-weight: 600; line-height: 1.25; color: color-mix(in srgb, var(--wrapped-paper) 78%, transparent); }
+
+@keyframes wrapped-review-push { from { transform: scale(1.16); } to { transform: scale(1.03); } }
+@keyframes wrapped-review-strip { from { opacity: 0; transform: translateY(5%) scale(1.06); } to { opacity: 1; transform: none; } }
+@keyframes wrapped-review-leaf { from { opacity: 0; transform: scale(.3); } to { opacity: 1; transform: none; } }
+@keyframes wrapped-review-star { from { opacity: 0; transform: translateY(-110%) scale(1.9) rotate(-28deg); } to { opacity: 1; transform: none; } }
+@keyframes wrapped-review-line { from { opacity: 0; transform: translateY(.45em); } to { opacity: 1; transform: none; } }
+@keyframes wrapped-review-tape { from { opacity: 0; transform: translate(-68%, -50%) rotate(-4deg); } to { opacity: 1; transform: translate(-50%, -50%) rotate(-4deg); } }
+@keyframes wrapped-review-rule { from { opacity: 0; transform: scaleX(.25); } to { opacity: 1; transform: none; } }
+
+/* Écran haut (téléphone) : la même affiche, empilée. L'unité suit la largeur,
+   plafonnée par la hauteur ; les chiffres passent au-dessus de leur libellé. */
+@media (max-aspect-ratio: 6 / 5) {
+    [data-wrapped-experience] .wrapped-review {
+        --u: min(2.56 * var(--iw), 1.18 * var(--ih));
+        --review-quote-max: calc(12 * var(--u));
+        --review-quote-min: calc(2.1 * var(--u));
+        --review-side: var(--page-side);
+    }
+    [data-wrapped-experience] .wrapped-review-art { object-position: 50% 32%; }
+    /* Une affiche en hauteur a souvent son sujet, clair, en plein milieu : là où passe le texte. Le centre du voile est plus dense. */
+    [data-wrapped-experience] .wrapped-review-shade {
+        background:
+            linear-gradient(180deg, color-mix(in srgb, var(--wrapped-ink) 66%, transparent), transparent 26%, transparent 60%, color-mix(in srgb, var(--wrapped-ink) 90%, transparent)),
+            radial-gradient(140% 76% at 50% 46%, color-mix(in srgb, var(--wrapped-ink) 36%, transparent), color-mix(in srgb, var(--wrapped-ink) 72%, transparent));
+    }
+    [data-wrapped-experience] .wrapped-review-crest { gap: calc(.9 * var(--u)); padding: 0 calc(1.2 * var(--u)); }
+    [data-wrapped-experience] .wrapped-review-laurel { height: calc(9 * var(--u)); }
+    [data-wrapped-experience] .wrapped-review-title { font-size: calc(1.95 * var(--u)); }
+    [data-wrapped-experience] .wrapped-review-echo { font-size: max(11px, calc(1.28 * var(--u))); }
+    [data-wrapped-experience] .wrapped-review-stars { gap: calc(.8 * var(--u)); margin-top: calc(1.2 * var(--u)); }
+    [data-wrapped-experience] .wrapped-review-star { width: calc(3.3 * var(--u)); height: calc(3.3 * var(--u)); }
+    [data-wrapped-experience] .wrapped-review-zone { margin-top: calc(1.2 * var(--u)); }
+    /* Affiche sans citation : sur un écran étroit, chaque chiffre a sa ligne, en grand, son libellé dessous.
+       (Le libellé le plus long fixe la taille du texte : le chiffre, court, peut être presque deux fois plus gros.) */
+    [data-wrapped-experience] .wrapped-review-quote [data-lead="true"] { display: block; font-size: 1.9em; }
+    [data-wrapped-experience] .wrapped-review-credit { margin-top: calc(1.2 * var(--u)); }
+    [data-wrapped-experience] .wrapped-review-signature { font-size: max(13px, calc(1.85 * var(--u))); }
+    [data-wrapped-experience] .wrapped-review-about { margin-top: calc(.5 * var(--u)); font-size: max(12px, calc(1.32 * var(--u))); }
+    [data-wrapped-experience] .wrapped-review-button { font-size: max(13px, calc(1.35 * var(--u))); }
+    [data-wrapped-experience] .wrapped-review-tape { font-size: calc(1.7 * var(--u)); }
+    [data-wrapped-experience] .wrapped-review-band { margin-top: calc(1.4 * var(--u)); padding: calc(1.25 * var(--u)) calc(1.2 * var(--u)); background: color-mix(in srgb, var(--wrapped-ink) 56%, transparent); }
+    [data-wrapped-experience] .wrapped-review-count { flex: 1 1 0px; flex-direction: column; justify-content: flex-start; gap: calc(.4 * var(--u)); padding: 0 calc(.5 * var(--u)); }
+    [data-wrapped-experience] .wrapped-review-count > dd { font-size: calc(3.3 * var(--u)); }
+    [data-wrapped-experience] .wrapped-review-count > dt { max-width: none; font-size: max(11px, calc(1.15 * var(--u))); text-align: center; }
+    [data-wrapped-experience] .wrapped-review-legend { font-size: max(11px, calc(1.2 * var(--u))); }
+    [data-wrapped-experience] .wrapped-review-cast > .wrapped-review-count { padding: 0 calc(.75 * var(--u)); }
+    [data-wrapped-experience] .wrapped-review-cast-title { -webkit-line-clamp: 3; font-size: max(12px, calc(1.45 * var(--u))); }
+    [data-wrapped-experience] .wrapped-review-cast-count { font-size: max(11px, calc(1.1 * var(--u))); }
+}
+
+/* Écran bas (téléphone couché, petite fenêtre) : les barres du Wrapped prennent
+   près de la moitié de la hauteur, et la citation n'avait plus qu'une ligne ou
+   deux (vu sur capture à 568 × 320 : le bouton recouvrait la signature). Tout ce
+   qui entoure la citation tient ici sur une ligne (écusson, signature), et le
+   bouton passe à droite du texte au lieu de lui prendre sa hauteur. */
+@media (max-height: 480px) and (min-aspect-ratio: 6 / 5) {
+    [data-wrapped-experience] .wrapped-review-crest { margin-top: 0; }
+    [data-wrapped-experience] .wrapped-review-laurel,
+    [data-wrapped-experience] .wrapped-review[data-variant="plain"] .wrapped-review-laurel { height: calc(5.4 * var(--u)); }
+    [data-wrapped-experience] .wrapped-review-title { white-space: normal; }
+    [data-wrapped-experience] .wrapped-review-echo { flex-direction: row; justify-content: center; gap: calc(1.4 * var(--u)); margin-top: calc(.3 * var(--u)); }
+    [data-wrapped-experience] .wrapped-review-stars { margin-top: calc(.6 * var(--u)); }
+    [data-wrapped-experience] .wrapped-review-star { width: calc(2.8 * var(--u)); height: calc(2.8 * var(--u)); }
+    [data-wrapped-experience] .wrapped-review-zone { flex-direction: row; gap: calc(1.6 * var(--u)); margin-top: calc(.6 * var(--u)); }
+    /* En ligne, le cadre garde toute la hauteur de la zone : c'est elle que le composant mesure. */
+    [data-wrapped-experience] .wrapped-review-frame,
+    [data-wrapped-experience] .wrapped-review-veil { align-self: stretch; }
+    [data-wrapped-experience] .wrapped-review-zone > .wrapped-review-button { margin-top: 0; }
+    [data-wrapped-experience] .wrapped-review-redacted { gap: calc(.5 * var(--u)); }
+    [data-wrapped-experience] .wrapped-review-redacted > i { height: calc(1.5 * var(--u)); }
+    [data-wrapped-experience] .wrapped-review-redacted > i:nth-child(3) { display: none; }
+    [data-wrapped-experience] .wrapped-review-tape { height: calc(2.7 * var(--u)); font-size: calc(1.3 * var(--u)); }
+    [data-wrapped-experience] .wrapped-review-veil .wrapped-review-button { margin-top: calc(.9 * var(--u)); }
+    [data-wrapped-experience] .wrapped-review-credit { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 calc(1.3 * var(--u)); margin-top: calc(.6 * var(--u)); }
+    [data-wrapped-experience] .wrapped-review-signature,
+    [data-wrapped-experience] .wrapped-review-about { flex: 0 1 auto; min-width: 0; }
+    [data-wrapped-experience] .wrapped-review-about { -webkit-line-clamp: 1; margin: 0; }
+    [data-wrapped-experience] .wrapped-review-band { margin-top: calc(.8 * var(--u)); padding-top: calc(.7 * var(--u)); padding-bottom: calc(.7 * var(--u)); }
+}
+
+@media (hover: hover) and (pointer: fine) {
+    [data-wrapped-experience] .wrapped-review-button:hover { border-color: var(--wrapped-paper); background: color-mix(in srgb, var(--wrapped-paper) 16%, var(--wrapped-ink)); }
+}
+
+/* Téléphone : évite le travelling 8s sur une image filtrée + blendée plein écran, le grain SVG et les 5 drop-shadow. */
+@media (pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 600px) {
+    [data-wrapped-experience] .wrapped-review-picture .wrapped-review-art { animation: none; transform: scale(1.03); }
+    [data-wrapped-experience] .wrapped-review-grain { display: none; }
+    [data-wrapped-experience] .wrapped-review-star { filter: none; }
+}
+
+/* Mouvement réduit : chaque bloc apparaît sur place, tout de suite, et l'image ne bouge pas. */
+@media (prefers-reduced-motion: reduce) {
+    [data-wrapped-experience] .wrapped-review-strip,
+    [data-wrapped-experience] .wrapped-review-stem,
+    [data-wrapped-experience] .wrapped-review-leaf,
+    [data-wrapped-experience] .wrapped-review-award,
+    [data-wrapped-experience] .wrapped-review-star,
+    [data-wrapped-experience] .wrapped-review-word,
+    [data-wrapped-experience] .wrapped-review-quote[data-dense],
+    [data-wrapped-experience] .wrapped-review-redacted > i,
+    [data-wrapped-experience] .wrapped-review-tape,
+    [data-wrapped-experience] .wrapped-review-button,
+    [data-wrapped-experience] .wrapped-review-credit,
+    [data-wrapped-experience] .wrapped-review-band,
+    [data-wrapped-experience] .wrapped-review-band::before,
+    [data-wrapped-experience] .wrapped-review-band::after,
+    [data-wrapped-experience] .wrapped-review-count { animation-name: wrapped-page-on !important; animation-duration: .3s !important; animation-delay: 0s !important; }
+    [data-wrapped-experience] .wrapped-review-picture .wrapped-review-art { animation: none; transform: scale(1.03); }
+    [data-wrapped-experience] .wrapped-review-button { transition: none; }
+}

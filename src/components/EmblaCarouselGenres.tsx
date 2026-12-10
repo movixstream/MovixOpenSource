@@ -12,6 +12,8 @@ interface GenreItem {
   route: string;
   /** Affiches choisies par pickGenrePosters (deux au plus). */
   posters?: string[];
+  /** Couleur de la tuile, pour un genre qui n'est pas un genre TMDB. */
+  color?: string;
 }
 
 // Courbe de sortie franche pour l'appui sur la tuile.
@@ -109,7 +111,7 @@ const EmblaCarouselGenres: React.FC<EmblaCarouselGenresProps> = ({ title, items 
     }
   }, [emblaApi, getStep, effectivePrefs.transitions]);
 
-  const tileTones = useMemo(() => items.map((genre) => genreTileTones(genre.id)), [items]);
+  const tileTones = useMemo(() => items.map((genre) => genreTileTones(genre.id, genre.color)), [items]);
 
   return (
     <div className="w-full relative">

@@ -54,18 +54,6 @@ export function ringSector(cx: number, cy: number, inner: number, outer: number,
     return `M ${a.x} ${a.y} A ${outer} ${outer} 0 ${large} 1 ${b.x} ${b.y} L ${c.x} ${c.y} A ${inner} ${inner} 0 ${large} 0 ${d.x} ${d.y} Z`;
 }
 
-export function formatSectors(items: WrappedData['byType']) {
-    const valid = items.filter(item => Number.isFinite(item.minutes) && item.minutes > 0);
-    const total = valid.reduce((sum, item) => sum + item.minutes, 0);
-    let angle = 0;
-    return valid.map(item => {
-        const start = angle;
-        angle += item.minutes / total * 360;
-        const gap = Math.min(2.5, (angle - start) * 0.15);
-        return { ...item, start: start + gap / 2, end: angle - gap / 2, middle: (start + angle) / 2 };
-    });
-}
-
 export function wrappedHours(hours: WrappedData['listeningClock']) {
     return Array.from({ length: 24 }, (_, hour) => {
         const value = hours?.find(item => item.hour === hour)?.minutes || 0;

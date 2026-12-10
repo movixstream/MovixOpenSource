@@ -516,3 +516,22 @@ test('TMDB alternative titles return the cached payload without HTTP', async () 
     delete require.cache[tmdbPath];
   }
 });
+
+test('a same-title series from another country is never matched', () => {
+  const { buildTmdbTitleCandidates, rankKisskhCandidates } = matcher();
+  // TMDB 3797 « Life » (NBC, 2007) n'est pas le drama coréen « Life » (JTBC).
+  const titles = buildTmdbTitleCandidates({ localized: { name: 'Life' }, original: { original_name: 'Life' } });
+  const criteria = { titles, year: '2007-09-26', countries: ['US'], seasonNumber: 1, seasonCount: 2 };
+  assert.deepEqual(rankKisskhCandidates(criteria, [{ id: 842, title: 'Life', country: 'South Korea' }]), []);
+  assert.deepEqual(
+    rankKisskhCandidates(criteria, [{ id: 9, title: 'Life', country: 'United States' }]).map((e) => e.candidate.id),
+    [9],
+  );
+  // Pays absent (résultat de recherche) ou inconnu : rien n'est écarté.
+  assert.equal(rankKisskhCandidates(criteria, [{ id: 1, title: 'Life' }]).length, 1);
+  assert.equal(rankKisskhCandidates(criteria, [{ id: 2, title: 'Life', country: 'Atlantis' }]).length, 1);
+  // Chine, Hong Kong et Taïwan restent compatibles entre eux.
+  assert.equal(rankKisskhCandidates(
+    { titles, countries: ['CN'] }, [{ id: 3, title: 'Life', country: 'Taiwan' }],
+  ).length, 1);
+});

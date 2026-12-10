@@ -22,6 +22,7 @@ const { getAdoptedCandidates } = require('./communityStore');
 
 const {
   DURATION_TOLERANCE_SEC,
+  MAX_OPENING_SEC,
   UPSTREAM_TIMEOUT_MS,
   USER_AGENT,
 } = require('./constants');
@@ -42,12 +43,20 @@ const JSON_HEADERS = { 'User-Agent': USER_AGENT, Accept: 'application/json' };
  * un autre encodage ferait sauter l'utilisateur en plein milieu d'une scene.
  */
 function accept(candidate, duration) {
+  relabelOpeningCredits(candidate, duration);
   const { start, end, referenceLength } = candidate;
   if (!Number.isFinite(start) || !Number.isFinite(end)) return false;
   if (start < 0 || end <= start) return false;
   // Segment d'une seconde : bruit de saisie, pas un generique.
   if (end - start < 2) return false;
   if (duration !== null && end > duration + 1) return false;
+  // Une intro ou un récap de plusieurs dizaines de minutes n'existe pas :
+  // c'est un relevé fait sur une autre version, ou une fin ouverte mal bornée.
+  const maxLength = MAX_OPENING_SEC[candidate.type];
+  if (maxLength !== undefined && end - start > maxLength) return false;
+  // Aucun passage à sauter ne couvre la moitié du flux : sauter l'épisode
+  // entier n'a pas de sens, le relevé ne correspond pas à cet encodage.
+  if (duration !== null && duration > 0 && end - start > duration / 2) return false;
   if (
     duration !== null &&
     Number.isFinite(referenceLength) &&
@@ -57,6 +66,26 @@ function accept(candidate, duration) {
     return false;
   }
   return true;
+}
+
+/**
+ * Un « générique de fin » placé au début est un générique d'ouverture mal
+ * rangé (ex. TheIntroDB, Flash S1É8 : `credits` de 0 à 67 s, un seul
+ * relevé). Laissé tel quel, les lecteurs y voient la fin de l'épisode et
+ * proposent la suite dès les premières secondes : on le range en `intro`.
+ * Sans durée connue, seul un départ à 0 est assez sûr pour trancher.
+ *
+ * Tout le passage doit tenir dans la première moitié : un générique de fin à
+ * fin ouverte (TheIntroDB `end_ms: null`), relevé sur une version plus courte
+ * que le flux, commence avant la moitié mais court jusqu'au bout. Le ranger en
+ * `intro` affichait « Passer l'intro » en plein épisode.
+ */
+function relabelOpeningCredits(candidate, duration) {
+  if (candidate.type !== 'outro' && candidate.type !== 'credits') return;
+  const opening = duration !== null && duration > 0
+    ? candidate.end <= duration / 2
+    : candidate.start === 0;
+  if (opening) candidate.type = 'intro';
 }
 
 /**

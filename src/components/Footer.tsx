@@ -21,7 +21,7 @@ import webassemblyLogo from '@/assets/technology-logos/webassembly.svg';
 import { MovixWordmark } from './brand/MovixWordmark';
 import './Footer.css';
 
-// Développé avec ❤️ par @mysticsaba, projet commencé à 14 ans.
+// Développé avec ❤️ par @mysticsaba, projet créé par un étudiant.
 const createFooterMaskIcon = (logo: string) => ({ className, size = 20 }: LucideProps) => (
   <span
     className={`footer-mask-icon ${className ?? ''}`}

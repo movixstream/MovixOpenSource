@@ -26,11 +26,28 @@ test('un profil communautaire ouvre sur son vrai commentaire, sans déplacer le 
     const scenes = selectWrappedScenes(data);
     assert.equal(wrappedStoryMode(data), 'community');
     assert.equal(scenes[1], 'community');
-    assert.deepEqual(scenes.slice(scenes.indexOf('quiz'), scenes.indexOf('quiz') + 3), ['quiz', 'favorite', 'top-five']);
-    assert.ok(scenes.indexOf('race') > scenes.indexOf('favorite'));
+    // Les rideaux révèlent le n°1, puis on entre directement dans la salle.
+    assert.deepEqual(scenes.slice(scenes.indexOf('quiz'), scenes.indexOf('quiz') + 2), ['quiz', 'room']);
+    assert.ok(scenes.indexOf('race') > scenes.indexOf('room'));
     assert.equal(scenes.length, 10);
     assert.equal(new Set(scenes).size, scenes.length);
     assert.deepEqual(data, copy);
+});
+
+test('la salle 3D montre un top 5 complet ; avec moins de cinq titres, le podium reste', () => {
+    const full = fixture();
+    assert.equal(full.topContent.length, 5);
+    assert.ok(selectWrappedScenes(full).includes('room'));
+    assert.ok(!selectWrappedScenes(full).includes('top-five'));
+    for (const count of [1, 2, 3, 4]) {
+        const short = fixture();
+        short.topContent = short.topContent.slice(0, count);
+        const scenes = selectWrappedScenes(short);
+        assert.ok(!scenes.includes('room'), `${count} titres`);
+        assert.ok(scenes.includes('top-five'), `${count} titres`);
+        if (count >= 3) assert.equal(scenes[scenes.indexOf('quiz') + 1], 'top-five');
+        assert.ok(scenes.length <= 10);
+    }
 });
 
 test('le montage change avec les données, les activités absentes ne créent aucun chapitre', () => {
@@ -46,6 +63,14 @@ test('le montage change avec les données, les activités absentes ne créent au
     assert.deepEqual(selectWrappedScenes(sparse), ['intro', 'persona', 'closing']);
     assert.equal(hasWrappedCommunity(sparse), false);
     assert.deepEqual(wrappedTraitFacts({ ...sparse, byType: [] }), []);
+});
+
+test('sous une demi-minute, pas de page du temps : le panneau n’aurait que « 0 MINUTE » à montrer', () => {
+    const data = fixture();
+    data.stats.totalMinutes = 0.4;
+    assert.ok(!selectWrappedScenes(data).includes('time'));
+    data.stats.totalMinutes = 0.5;
+    assert.ok(selectWrappedScenes(data).includes('time'));
 });
 
 test('la course cumule les vrais mois, garde les formats distincts et atteint les totaux annuels', () => {

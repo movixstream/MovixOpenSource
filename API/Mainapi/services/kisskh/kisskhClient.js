@@ -301,6 +301,19 @@ function assertPositiveId(value) {
   if (!Number.isSafeInteger(value) || value <= 0) throw invalidInput();
 }
 
+// Hôte et port seulement : jamais l'identifiant ni le mot de passe du proxy.
+function proxyLabel(proxy) {
+  try {
+    if (typeof proxy === 'string') {
+      const parsed = new URL(proxy);
+      return `${parsed.hostname}:${parsed.port}`;
+    }
+    return `${proxy?.host || '?'}:${proxy?.port || '?'}`;
+  } catch {
+    return '?';
+  }
+}
+
 function createKisskhClient(deps = {}) {
   const providerBaseUrl = getProviderBaseUrl(deps.baseUrl);
   const allowedHostValues = deps.allowedHosts || [new URL(providerBaseUrl).hostname];
@@ -315,7 +328,8 @@ function createKisskhClient(deps = {}) {
   const baseUrl = validateMetadataUrl(providerBaseUrl, allowedHosts);
   if (baseUrl.pathname !== '/' || baseUrl.search) throw new TypeError('baseUrl KissKH invalide');
   const proxyPolicy = deps.proxyPolicy;
-  if (!proxyPolicy || ['reserve', 'reserveGlobal', 'recordSuccess', 'recordFailure', 'record429', 'assertCircuitClosed']
+  if (!proxyPolicy || ['reserve', 'reserveGlobal', 'recordSuccess', 'recordFailure', 'quarantine429', 'record429',
+    'assertCircuitClosed']
     .some((name) => typeof proxyPolicy[name] !== 'function')) {
     throw new TypeError('policy proxy KissKH invalide');
   }
@@ -425,10 +439,22 @@ function createKisskhClient(deps = {}) {
 
   async function executeAttempts(pathname) {
     const allowImagePng = /^\/api\/DramaList\/Episode\/\d+\.png(?:\?|$)/.test(pathname);
+    // Un 429 vise l'IP du proxy, pas KissKH entier : ce proxy est mis de côté
+    // et l'essai suivant en prend un autre. Le disjoncteur commun ne s'ouvre
+    // que si tous les essais, ou tous les proxys encore libres, sont limités.
+    let rateLimitedHeaders = null;
+    let allRateLimited = true;
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
       assertProviderAvailable();
       const proxy = await proxyPolicy.reserve();
-      if (!proxy) throw new KisskhError('provider_unavailable', 'Proxy KissKH indisponible');
+      if (!proxy) {
+        if (rateLimitedHeaders && allRateLimited) {
+          await proxyPolicy.record429(rateLimitedHeaders);
+          console.warn('[KissKH] 429 et plus aucun proxy libre, KissKH coupé pour tout le monde');
+          throw new KisskhError('provider_rate_limited', 'KissKH temporairement limite');
+        }
+        throw new KisskhError('provider_unavailable', 'Proxy KissKH indisponible');
+      }
       let response;
       try {
         response = await requestWithRedirects(new URL(pathname, baseUrl).href, proxy);
@@ -436,15 +462,26 @@ function createKisskhClient(deps = {}) {
         if (error instanceof KisskhError
             && ['provider_rate_limited', 'provider_security'].includes(error.code)) throw error;
         const kind = error?.code === 'ETIMEDOUT' || /timeout/i.test(String(error?.message || '')) ? 'timeout' : 'transport';
+        allRateLimited = false;
         await proxyPolicy.recordFailure(proxy, kind);
         if (attempt + 1 === maxAttempts) throw providerUnavailable();
         continue;
       }
       const status = Number(response?.status);
       if (status === 429) {
-        await proxyPolicy.record429(proxy, response.headers || {});
-        throw new KisskhError('provider_rate_limited', 'KissKH temporairement limite');
+        rateLimitedHeaders = response.headers || {};
+        const quarantineMs = await proxyPolicy.quarantine429(proxy, rateLimitedHeaders);
+        console.warn(`[KissKH] 429 via le proxy ${proxyLabel(proxy)}, mis de côté ${Math.round(quarantineMs / 1000)} s`);
+        if (attempt + 1 === maxAttempts) {
+          if (allRateLimited) {
+            await proxyPolicy.record429(rateLimitedHeaders);
+            console.warn('[KissKH] 429 sur tous les essais, KissKH coupé pour tout le monde');
+          }
+          throw new KisskhError('provider_rate_limited', 'KissKH temporairement limite');
+        }
+        continue;
       }
+      allRateLimited = false;
       if (status === 408 || (status >= 500 && status < 600)) {
         await proxyPolicy.recordFailure(proxy, 'transport');
         if (attempt + 1 === maxAttempts) throw providerUnavailable();

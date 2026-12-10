@@ -43,6 +43,7 @@ import {
 } from '../utils/vavooChannelGroups';
 import { isBareIpStreamUrl } from '../utils/streamHost';
 import { isLowLatencyEnabled } from '../utils/lowLatencyPref';
+import { attachBufferBudget, initialHlsBufferConfig } from '../utils/hlsBufferBudget';
 import { readLocalStorage, writeLocalStorage } from '../utils/browserStorage';
 import { createFctvPlaylistLoader } from '@/utils/fctvPlaylistLoader';
 import { prepareNativeHlsStartup } from '@/utils/nativeHlsStartup';
@@ -1123,6 +1124,7 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
 
         let cancelled = false;
         let cleanupNativeHls: (() => void) | undefined;
+        let stopBufferBudget: (() => void) | undefined;
         const isDash = streamUrl.endsWith('.mpd');
 
         // Check if we should force proxy (e.g. for HTTP streams or specific providers)
@@ -1324,11 +1326,8 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
                 enableWorker: true,
                 lowLatencyMode: isLowLatencyEnabled('livetv'), // opt-in via Settings › Performance
                 startPosition: -1, // Start at live edge instead of beginning
-                backBufferLength: 30,
-                maxBufferLength: 30,
-                maxMaxBufferLength: 60,
+                ...initialHlsBufferConfig(),
                 liveDurationInfinity: true,
-                liveBackBufferLength: 30,
                 // Live sync: stay close to live edge
                 liveSyncDurationCount: 3,
                 liveMaxLatencyDurationCount: 6,
@@ -1374,6 +1373,7 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
             const hls = new Hls(hlsConfig);
 
             hlsRef.current = hls;
+            stopBufferBudget = attachBufferBudget(hls, Hls, video);
 
             hls.loadSource(finalUrl);
             hls.attachMedia(video);
@@ -1668,6 +1668,7 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
         return () => {
             cancelled = true;
             cleanupNativeHls?.();
+            stopBufferBudget?.();
             // Reset watchdog state on stream change
             stallCountRef.current = 0;
             lastTimeRef.current = 0;

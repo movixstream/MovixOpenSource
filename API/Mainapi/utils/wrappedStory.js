@@ -39,6 +39,27 @@ function buildFormatWinners(rows) {
     });
 }
 
+/**
+ * Les autres titres de l'année, pour le défilé d'affiches de l'ouverture : les
+ * plus regardés hors du top, seulement ceux qui ont déjà une affiche (aucun
+ * appel TMDB de plus), sans doublon.
+ */
+function buildOtherTitles(rows, excluded = [], limit = 20) {
+    const seen = new Set(excluded.map((row) => `${row.content_type}:${row.content_id}`));
+    const others = [];
+    const sorted = rows
+        .filter((row) => STORY_MEDIA_TYPES.has(row.content_type) && row.poster_path)
+        .sort((a, b) => number(b.seconds) - number(a.seconds) || String(a.content_id).localeCompare(String(b.content_id)));
+    for (const row of sorted) {
+        const key = `${row.content_type}:${row.content_id}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        others.push({ ...row, duration: number(row.seconds) / 60 });
+        if (others.length >= limit) break;
+    }
+    return others;
+}
+
 function monthChoice(rows) {
     const media = rows.filter((row) => STORY_MEDIA_TYPES.has(row.content_type));
     const total = media.reduce((sum, row) => sum + number(row.seconds), 0);
@@ -102,4 +123,4 @@ function buildEras(monthlyRows, year, now) {
     });
 }
 
-module.exports = { buildRace, buildFormatWinners, buildEras, includedMonths };
+module.exports = { buildRace, buildFormatWinners, buildOtherTitles, buildEras, includedMonths };

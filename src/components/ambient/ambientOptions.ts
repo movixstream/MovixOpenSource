@@ -77,6 +77,28 @@ export function toggleAmbientEffect(options: AmbientOptions, effect: AmbientEffe
   return { ...options, effects };
 }
 
+/**
+ * Neige du thème Noël : le thème allume lui-même les effets d'ambiance, en
+ * neige seule, tant que la personne n'a pas allumé les siens. Forte sur
+ * ordinateur ; normale sur mobile (`compact`), où la neige forte occupe le
+ * processeur au point de faire ramer le site et le décor. Où elle se pose,
+ * la fonte et l'opacité restent ses réglages.
+ */
+export function christmasSnowOptions(options: AmbientOptions, compact = false): AmbientOptions {
+  return { ...options, effects: ['snow'], intensity: compact ? 'normal' : 'heavy' };
+}
+
+/** Mobile et écran tactile : même requête que le décor Noël (christmas-decor.css). */
+export const COMPACT_DECOR_QUERY = '(max-width: 1023px), (pointer: coarse)';
+
+export function isCompactDecor(): boolean {
+  try {
+    return window.matchMedia(COMPACT_DECOR_QUERY).matches;
+  } catch {
+    return false;
+  }
+}
+
 const parse = (value: string | null): unknown => {
   try { return JSON.parse(value || 'null'); } catch { return null; }
 };

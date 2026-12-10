@@ -11,6 +11,11 @@ export function sourceFunction(file, name, bindings = {}, includes = '') {
     if (ts.isVariableDeclaration(node) && node.name.getText(source) === name && node.initializer?.getText(source).includes(includes)) {
       expression = node.initializer.getText(source);
     }
+    // `function nom() {}` (aussi `async`) : relue comme expression de fonction.
+    if (ts.isFunctionDeclaration(node) && node.name?.getText(source) === name && node.body
+      && node.getText(source).includes(includes)) {
+      expression = node.getText(source).replace(/^export\s+/, '');
+    }
     ts.forEachChild(node, visit);
   };
   visit(source);

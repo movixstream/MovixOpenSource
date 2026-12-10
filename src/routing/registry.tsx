@@ -34,6 +34,7 @@ export const ROUTES: RouteEntry[] = [
   // Catalog pages
   { path: '/movies',                  loader: lz(() => import('../pages/Movies')),                  fallback: <CatalogSkeleton variant="movies" /> },
   { path: '/anime',                   loader: lz(() => import('../pages/Anime')),                   fallback: <CatalogSkeleton variant="anime" /> },
+  { path: '/anime/catalogue',         loader: lz(() => import('../pages/AnimeCatalogPage')) },
   { path: '/tv-shows',                loader: lz(() => import('../pages/TVShows')),                 fallback: <CatalogSkeleton variant="tv" /> },
   { path: '/collections',             loader: lz(() => import('../pages/Collections')) },
   { path: '/list-catalog',            loader: lz(() => import('../pages/SharedListsCatalogPage')) },
@@ -43,6 +44,7 @@ export const ROUTES: RouteEntry[] = [
   { path: '/ftv',                     loader: lz(() => import('../pages/FranceTV/FranceTVBrowse')) },
   { path: '/top10',                   loader: lz(() => import('../pages/Top10Page')) },
   { path: '/calendar',                loader: lz(() => import('../pages/CalendarPage')) },
+  { path: '/4k',                      loader: lz(() => import('../pages/UhdPage')), tvExcluded: true },
 
   // Provider catalogs
   { path: '/provider/:providerId',                          loader: lz(() => import('../pages/ProviderContent')) },

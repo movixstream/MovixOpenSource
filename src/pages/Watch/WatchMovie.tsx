@@ -34,8 +34,9 @@ import { useProfile } from '../../context/ProfileContext';
 import { isContentAllowed, getClassificationLabel } from '../../utils/certificationUtils';
 import { getCoflixPreferredUrl } from '../../utils/coflix';
 import { KisskhServiceError, resolveKisskhMovie } from '../../services/kisskhService';
+import { loadVodixSources, type VodixSource } from '../../services/vodixService';
+import { trackVodixOnRadar, type VodixRadarTrack } from '../../components/watch/loading/vodixRadar';
 import SwiftfluxGate from '../../components/SwiftfluxGate';
-import { useSwiftfluxTokenPrefetch } from '@/hooks/useSwiftfluxTokenPrefetch';
 import {
   readSwiftflux,
   type SwiftfluxEntry,
@@ -192,6 +193,20 @@ interface J1fMovieResponse {
   cache_timestamp: string;
 }
 
+// Source Ibdov : la Main API rend directement les m3u8 (lecteur sharecloudy),
+// lues par hls.js comme les autres liens directs.
+interface IbdovPlayer {
+  name: string;
+  url: string;
+  embed?: string;
+  host?: string;
+  type: 'VF' | 'VOSTFR';
+}
+interface IbdovMovieResponse {
+  success: boolean;
+  players?: { vf?: IbdovPlayer[]; vostfr?: IbdovPlayer[] };
+}
+
 // Interface pour la source SwiftFlow — meme forme que J1F (1jour1film)
 interface SwiftflowMovieResponse {
   success: boolean;
@@ -251,6 +266,7 @@ const MOVIE_RADAR_SITES = [
   { id: 'omega', label: 'Omega' },
   { id: 'purstream', label: 'Bravo' },
   { id: 'kisskh', label: 'KissKH' },
+  { id: 'ibdov', label: 'Ibdov' },
 ];
 
 type PlayerSourceType = 'primary' | 'vostfr' | 'videasy' | 'vidsrccc' | 'vidsrcsu' | 'vidsrcwtf1' | 'vidsrcwtf5' | 'multi' | 'omega' | 'darkino' | 'mp4' | 'coflix' | 'frembed' | 'custom' | 'nexus_hls' | 'nexus_file' | 'fstream' | 'wiflix' | 'j1f' | 'swiftflow' | 'viper' | 'vidmoly' | 'dropload' | 'adfree' | 'bravo' | 'kisskh' | number;
@@ -414,8 +430,6 @@ const WatchMovie: React.FC = () => {
   // Radar de l'écran de chargement : sites interrogés, lecteurs trouvés et
   // extractions en cours, plus la coupure du bouton « Lancer maintenant ».
   const radar = useSourceRadar();
-  // Vérification Turnstile invisible de SwiftFlux, faite pendant le chargement.
-  const swiftfluxPrefetch = useSwiftfluxTokenPrefetch();
   const [loadingMeta, setLoadingMeta] = useState<string | null>(null);
   // Genres, note et accroche de l'écran de chargement.
   const [loadingDetails, setLoadingDetails] = useState<{ genres: string[]; rating: number | null; tagline: string | null }>({ genres: [], rating: null, tagline: null });
@@ -438,7 +452,20 @@ const WatchMovie: React.FC = () => {
   const [darkinoSources, setDarkinoSources] = useState<any[]>([]);
   const [, setDarkinoId] = useState<string | null>(null);
   const [selectedDarkinoSource, setSelectedDarkinoSource] = useState<number>(0);
-  const [mp4Sources, setMp4Sources] = useState<{ url: string; label?: string; language?: string; isVip?: boolean }[]>([]);
+  const [customMp4Sources, setMp4Sources] = useState<{ url: string; label?: string; language?: string; isVip?: boolean }[]>([]);
+  // Nos vidéos Vodix passent en tête des liens directs : manifestes déjà
+  // échangés auprès de Vodix, joués par hls.js comme les autres liens.
+  const [vodixSources, setVodixSources] = useState<VodixSource[]>([]);
+  // Nombre de vidéos Vodix en tête de mp4Sources, lu dans les rappels asynchrones.
+  const vodixSourcesRef = useRef<VodixSource[]>([]);
+  // Chargement Vodix en cours : le choix automatique l'attend un peu, Vodix passe en premier.
+  const vodixPromiseRef = useRef<Promise<VodixSource[]>>(Promise.resolve([]));
+  // Lignes Vodix de l'écran de chargement (annoncées, puis prêtes une à une).
+  const vodixRadarRef = useRef<VodixRadarTrack | null>(null);
+  const mp4Sources = useMemo(
+    () => [...vodixSources.map(({ url, label, language, quality, code }) => ({ url, label, language, quality, isVip: false, vodix: true, vodixCode: code })), ...customMp4Sources],
+    [vodixSources, customMp4Sources],
+  );
   const [selectedMp4Source, setSelectedMp4Source] = useState<number>(0);
 
   // SwiftFlux (MP4 direct du catalogue SwiftFlow). Trois états distincts :
@@ -725,6 +752,38 @@ const WatchMovie: React.FC = () => {
   });
 
   useEffect(() => {
+    setVodixSources([]);
+    vodixSourcesRef.current = [];
+    vodixPromiseRef.current = Promise.resolve([]);
+    vodixRadarRef.current = null;
+    // Les vidéos Vodix sont reliées à la fiche TMDB : pas aux versions alternatives.
+    if (!id || movieVersion) return undefined;
+    const controller = new AbortController();
+    // En tête du groupe « Movix » de l'écran de chargement, dès que le Main
+    // API les annonce : elles n'attendent pas d'être toutes ouvertes.
+    const track = trackVodixOnRadar(radar);
+    vodixRadarRef.current = track;
+    vodixPromiseRef.current = loadVodixSources({ kind: 'movie', tmdbId: id }, controller.signal, track.hooks)
+      .then((sources) => {
+        if (controller.signal.aborted) return [];
+        vodixSourcesRef.current = sources;
+        setVodixSources(sources);
+        return sources;
+      })
+      .catch(() => []);
+    return () => controller.abort();
+  }, [id, movieVersion, radar]);
+
+  // mp4Sources commence par les vidéos Vodix : quand elles arrivent ou
+  // partent, l'index choisi suit le même lien.
+  const vodixCountRef = useRef(0);
+  useEffect(() => {
+    const delta = vodixSources.length - vodixCountRef.current;
+    vodixCountRef.current = vodixSources.length;
+    if (delta !== 0) setSelectedMp4Source((index) => Math.max(0, index + delta));
+  }, [vodixSources.length]);
+
+  useEffect(() => {
     kisskhRequestAbortRef.current?.abort();
     const kisskhController = new AbortController();
     const kisskhGeneration = kisskhRequestGenerationRef.current + 1;
@@ -837,6 +896,8 @@ const WatchMovie: React.FC = () => {
     setLoadingText(t('watch.loadingSources'));
     // KissKH n'est pas interrogé pour une version alternative (voir son effet).
     radar.reset(MOVIE_RADAR_SITES.filter((site) => (site.id !== 'purstream' || canUseBravo) && (site.id !== 'kisskh' || !movieVersion)));
+    // Vidéos Vodix déjà là avant ce chargement : le reset vient de les effacer.
+    radar.addLinks('movix', vodixRadarRef.current?.links() ?? []);
 
 
     try {
@@ -983,7 +1044,10 @@ const WatchMovie: React.FC = () => {
           .map((link: { url: string; label?: string; language?: string }) => ({
             url: link.url, host: 'MP4 direct', lang: `${link.language ?? ''} ${link.label ?? ''}`, state: 'ready' as const,
           }));
-        radar.answer('movix', [...mp4, ...custom]);
+        // « Movix » n'a fini que quand Vodix a aussi dit ce qu'il a : pas de
+        // « rien » affiché juste avant l'arrivée de nos vidéos.
+        radar.addLinks('movix', [...mp4, ...custom]);
+        void radar.race(vodixRadarRef.current?.listed ?? Promise.resolve(), undefined).then(() => radar.answer('movix'));
         radar.answer('frembed', availability.frembedAvailable && !movieVersion
           ? [{ url: `frembed://movie/${id}`, host: 'Frembed', lang: 'VF', state: 'embed' }]
           : []);
@@ -1148,11 +1212,6 @@ const WatchMovie: React.FC = () => {
           });
         }
         radar.answer('swiftflow', links);
-        const swiftfluxUrls = links.filter((link) => link.host === 'SwiftFlux').map((link) => link.url);
-        if (swiftfluxUrls.length > 0) {
-          // Réussie ou non, le lecteur reste jouable (case visible en plan B).
-          swiftfluxPrefetch.start(() => swiftfluxUrls.forEach((url) => radar.setState(url, 'ready')));
-        }
         return data;
       }).finally(() => setLoadingSwiftflow(false));
 
@@ -1175,6 +1234,29 @@ const WatchMovie: React.FC = () => {
         return data;
       }).finally(() => setLoadingViper(false));
 
+      // =========== CHECK IBDOV SOURCE ===========
+      // Liens m3u8 déjà résolus par la Main API : rien à extraire ici.
+      const ibdovPromise: Promise<IbdovMovieResponse | null> = radar.race(
+        fetchCatalog(`${MAIN_API}/api/ibdov/movie/${id}`)
+          .then(response => response.data as IbdovMovieResponse)
+          .catch(error => {
+            console.error('Error fetching Ibdov source:', error);
+            return null;
+          }),
+        null,
+      ).then((data) => {
+        const links: RadarLinkInput[] = [];
+        if (data?.success && data.players) {
+          (['vf', 'vostfr'] as const).forEach((category) => {
+            (data.players?.[category] || []).forEach((player) => {
+              if (player?.url) links.push({ url: player.url, host: 'Ibdov', lang: category, state: 'ready' });
+            });
+          });
+        }
+        radar.answer('ibdov', links);
+        return data;
+      });
+
       // =========== AWAIT ALL SOURCE CHECKS TO COMPLETE ===========
       const [
         darkinoResult,
@@ -1186,7 +1268,8 @@ const WatchMovie: React.FC = () => {
         wiflixResult,
         viperResult,
         j1fResult,
-        swiftflowResult
+        swiftflowResult,
+        ibdovResult
       ] = await Promise.all([
         darkinoPromise,
         availabilityPromise,
@@ -1197,7 +1280,8 @@ const WatchMovie: React.FC = () => {
         wiflixPromise,
         viperPromise,
         j1fPromise,
-        swiftflowPromise
+        swiftflowPromise,
+        ibdovPromise
       ]);
 
       // =========== TRAITEMENT DES RÉSULTATS SWIFTFLUX ===========
@@ -1871,6 +1955,16 @@ const WatchMovie: React.FC = () => {
       ];
 
       finalHlsSources = [...finalHlsSources, ...j1fPass.hls, ...swiftflowPass.hls];
+
+      // Ibdov : m3u8 directes, VF puis VOSTFR, après les autres liens.
+      if (ibdovResult?.success && ibdovResult.players) {
+        const ibdovHls = (['vf', 'vostfr'] as const).flatMap((category) =>
+          (ibdovResult.players?.[category] || [])
+            .filter((player) => player?.url)
+            .map((player) => ({ url: player.url, label: `Ibdov ${category.toUpperCase()}` })),
+        );
+        finalHlsSources = [...finalHlsSources, ...ibdovHls];
+      }
       finalFileSources = [...finalFileSources, ...j1fPass.file, ...swiftflowPass.file];
 
       // VF devant, VOSTFR derrière — l'ordre historique du bloc Viper.
@@ -1927,7 +2021,10 @@ const WatchMovie: React.FC = () => {
       // =========== FIN DES EXTRACTIONS ===========
       console.log('✅ Extractions M3U8 terminées');
       radar.settle();
-      setLoadingExtractions(false);
+      // `loadingExtractions` ne retombe qu'une fois la source choisie (plus
+      // bas) : entre les deux, l'attente Vodix peut durer jusqu'à 4 s, et sans
+      // source la page affichait l'iframe Frembed (son choix des lecteurs) au
+      // lieu de la popup pub.
 
       // --- Determine Default Selected Source (priority-driven) ---
       // L'ordre est piloté par `pickAutoSelectedSource` qui lit les prefs utilisateur
@@ -1952,6 +2049,19 @@ const WatchMovie: React.FC = () => {
       // Retourne true si l'id a été géré avec succès, false sinon.
       const applyEmbedConfig = async (sourceId: TopLevelSourceId): Promise<boolean> => {
         switch (sourceId) {
+          case 'vodix': {
+            // Nos vidéos Vodix ouvrent mp4Sources : la meilleure version est en tête.
+            const first = vodixSourcesRef.current[0];
+            if (!first) return false;
+            setSelectedSource('mp4');
+            setSelectedMp4Source(0);
+            setVideoSource(first.url);
+            setEmbedUrl(null);
+            setEmbedType(null);
+            currentSourceRef.current = 'mp4';
+            setOnlyVostfrAvailable(false);
+            return true;
+          }
           case 'nexus_hls': {
             // Tri par priorité hoster (M4) — applique le pin user (ex. uqload first).
             const prefsNh = getSourcePriorityPrefs();
@@ -2042,7 +2152,8 @@ const WatchMovie: React.FC = () => {
           }
           case 'mp4': {
             setSelectedSource('mp4');
-            setSelectedMp4Source(0);
+            // fetchedMp4Sources[0] vient après les vidéos Vodix dans mp4Sources.
+            setSelectedMp4Source(vodixSourcesRef.current.length);
             setVideoSource(fetchedMp4Sources[0].url);
             currentSourceRef.current = 'mp4';
             return true;
@@ -2253,9 +2364,19 @@ const WatchMovie: React.FC = () => {
 
       // Lien Uqload uploadé en custom : il passe en tête quand aucun lecteur
       // direct (HLS / Viblix) n'existe et que l'user n'a pas réglé sa priorité.
+      // Nos vidéos Vodix sont en tête de l'ordre par défaut : on attend leur
+      // chargement 4 s au plus avant de choisir. Elles se classent ensuite comme
+      // les autres sources (Réglages → Priorité des sources).
+      const vodixReady = await Promise.race([
+        vodixPromiseRef.current,
+        new Promise<VodixSource[]>((resolve) => { window.setTimeout(() => resolve(vodixSourcesRef.current), 4000); }),
+      ]);
+      const vodixAvailable = vodixReady.length > 0 && vodixSourcesRef.current.length > 0;
+
       let uqloadPromoted = false;
       if (
-        (embedOriginLink || uqloadLink)
+        !vodixAvailable
+        && (embedOriginLink || uqloadLink)
         && finalHlsSources.length === 0
         && fetchedMp4Sources.length === 0
         && !hasRememberedPlayer()
@@ -2283,6 +2404,7 @@ const WatchMovie: React.FC = () => {
         // 'vostfr' reste marqué hasData:false car il n'a pas de fetch dédié côté
         // film (vostfr = fallback final géré plus bas).
         const availability: SourceAvailability[] = [
+          { id: 'vodix', hasData: vodixAvailable },
           { id: 'nexus_hls', hasData: finalHlsSources.length > 0 },
           { id: 'nexus_file', hasData: finalFileSources.length > 0 },
           { id: 'bravo', hasData: localBravoSources.length > 0 && canUseBravo },
@@ -2335,6 +2457,9 @@ const WatchMovie: React.FC = () => {
           setLoadingError(false);
         }
       }
+
+      // Source choisie : l'écran de chargement peut partir, la popup pub suit.
+      setLoadingExtractions(false);
 
       // Fetch next movie after sources to avoid dependency issues
       try {
@@ -2554,9 +2679,13 @@ const WatchMovie: React.FC = () => {
                     return dk ? { url: dk.m3u8, label: dk.label || dk.quality } : undefined;
                   })()
                 : undefined;
+        // Une vidéo Vodix est jouée comme lien direct (`mp4`) mais se retient
+        // sous son propre nom, pour revenir sur Vodix et pas sur un autre lien.
+        const pickedVodix = type === 'mp4'
+          && vodixSourcesRef.current.some(source => source.url === acceptedPlaybackUrl);
         setLastPlayer(
-          type === 'kisskh_main' ? 'kisskh' : type,
-          hosterKeyOf(pickedItem ?? { url: acceptedPlaybackUrl }),
+          pickedVodix ? 'vodix' : type === 'kisskh_main' ? 'kisskh' : type,
+          pickedVodix ? null : hosterKeyOf(pickedItem ?? { url: acceptedPlaybackUrl }),
         );
       }
 
@@ -2878,9 +3007,9 @@ const WatchMovie: React.FC = () => {
     const body = document.body;
     if (!body) return;
     body.style.overflow = 'hidden';
-    body.style.height = '100vh';
+    body.style.height = '100dvh';
     document.documentElement.style.overflow = 'hidden';
-    document.documentElement.style.height = '100vh';
+    document.documentElement.style.height = '100dvh';
     return () => {
       body.style.overflow = '';
       body.style.height = '';
@@ -2991,7 +3120,7 @@ const WatchMovie: React.FC = () => {
   })();
 
   return (
-    <div style={{ minHeight: 'calc(var(--vh, 1vh) * 100)', overflow: 'hidden' }} className="w-full bg-black overflow-hidden fixed inset-0">
+    <div style={{ overflow: 'hidden' }} className="w-full bg-black overflow-hidden fixed inset-0">
       <div
         hidden
         data-premid-watch-context=""
@@ -3013,6 +3142,7 @@ const WatchMovie: React.FC = () => {
         radar={radar}
         onBack={() => navigate(-1)}
         onVisibleChange={setLoadingScreenOpen}
+        endsOn={onlyVostfrAvailable ? 'notFound' : 'player'}
       />
       {isLoading ? (
         <div className="h-full bg-black" />
@@ -3113,7 +3243,8 @@ const WatchMovie: React.FC = () => {
             {t('watch.back')}
           </button>
 
-          {/* Boutons en haut à droite */}
+          {/* Boutons en haut à droite, une fois l'écran de chargement parti */}
+          {!loadingScreenOpen && (
           <div className="fixed top-6 right-8 z-[10000] flex items-center gap-2">
             {/* Bouton Ouvrir dans une nouvelle page */}
             <button
@@ -3135,6 +3266,7 @@ const WatchMovie: React.FC = () => {
               <span className="hidden sm:inline">{t('watch.sources')}</span>
             </button>
           </div>
+          )}
 
           {/* Iframe pour les sources FStream */}
           <iframe
@@ -3968,7 +4100,8 @@ const WatchMovie: React.FC = () => {
             {t('watch.back')}
           </button>
 
-          {/* Boutons en haut à droite */}
+          {/* Boutons en haut à droite, une fois l'écran de chargement parti */}
+          {!loadingScreenOpen && (
           <div className="fixed top-6 right-8 z-[10000] flex items-center gap-2">
             {/* Bouton Ouvrir dans une nouvelle page */}
             <button
@@ -3990,6 +4123,7 @@ const WatchMovie: React.FC = () => {
               <span className="hidden sm:inline">{t('watch.sources')}</span>
             </button>
           </div>
+          )}
 
           {/* Iframe pour les sources embed */}
           <iframe
@@ -4098,7 +4232,8 @@ const WatchMovie: React.FC = () => {
             {t('watch.back')}
           </button>
 
-          {/* Boutons en haut à droite */}
+          {/* Boutons en haut à droite, une fois l'écran de chargement parti */}
+          {!loadingScreenOpen && (
           <div className="fixed top-6 right-8 z-[10000] flex items-center gap-2">
             {/* Bouton Ouvrir dans une nouvelle page */}
             <button
@@ -4120,6 +4255,7 @@ const WatchMovie: React.FC = () => {
               <span className="hidden sm:inline">{t('watch.sources')}</span>
             </button>
           </div>
+          )}
 
           <iframe
             src={selectedSource === 'vostfr' ? `https://player.videasy.net/movie/${id}` : `${getFrembedBase()}/api/film.php?id=${id}`}
@@ -4222,7 +4358,6 @@ const WatchMovie: React.FC = () => {
             setSelectedSource('swiftflux');
             setSwiftfluxGateOpen(false);
           }}
-          takePrefetchedToken={swiftfluxPrefetch.take}
           onClose={() => setSwiftfluxGateOpen(false)}
         />
       )}

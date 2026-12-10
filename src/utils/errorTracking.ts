@@ -51,6 +51,23 @@ const createEventId = (): string => {
 };
 
 /**
+ * Vrai quand le stockage du navigateur refuse maintenant tout accès. Le script
+ * de secours d'index.html remplace un stockage refusé par un stockage en
+ * mémoire, mais seulement au chargement : Safari peut retirer l'accès en
+ * pleine visite (GlitchTip FRONTEND-N0 : « The operation is insecure » sur
+ * chaque lecture après une navigation). Un rechargement repasse par ce script.
+ */
+const isStorageDeniedNow = (): boolean => {
+  try {
+    window.localStorage.getItem('__movix_storage_probe__');
+    window.sessionStorage.getItem('__movix_storage_probe__');
+    return false;
+  } catch {
+    return true;
+  }
+};
+
+/**
  * Erreurs « récupérables » : pas un bug du code, un rechargement suffit.
  *  - chunks dynamiques périmés après un déploiement (isChunkLoadError)
  *  - course React + traduction automatique du navigateur (removeChild/insertBefore)
@@ -66,6 +83,13 @@ export const isRecoverableError = (error: unknown, fromErrorBoundary = false): b
   // Seul ErrorBoundary programme ce rechargement. Les erreurs globales
   // restent observables : beforeSend ne doit pas les masquer sans reprise.
   if (fromErrorBoundary && typeof document !== 'undefined' && !document.body) return true;
+  // Stockage retiré en cours de visite : le rendu plante sur la première
+  // lecture. Le rechargement, limité en nombre, installe le stockage en
+  // mémoire. Une SecurityError sans rapport (stockage encore lisible) reste
+  // un crash remonté.
+  if (fromErrorBoundary
+    && String((error as { name?: unknown })?.name || '') === 'SecurityError'
+    && isStorageDeniedNow()) return true;
   if (isChunkLoadError(error)) return true;
   const msg = String((error as { message?: unknown })?.message || '');
   // lazyWithRetry marque déjà un import résolu sans module en ChunkLoadError.
@@ -314,6 +338,50 @@ const isThrownOutsideOwnBundle = (event: ErrorEvent, ownBundle: RegExp): boolean
   return false;
 };
 
+/** Chunk de hls.js seul (import dynamique de `loadHlsModule`), moderne ou legacy. */
+const HLS_CHUNK = /\/assets\/hls(?:-legacy)?-[A-Za-z0-9_-]{8}\.js(?:[?#]|$)/;
+
+/**
+ * hls.js 1.6 lit `SourceBuffer.buffered` sans protection à quelques endroits
+ * (`_abandonRulesCheck`, chargement de fragment). Quand le navigateur retire
+ * les tampons — décodeur qui refuse le flux (« DECODER_ERROR_NOT_SUPPORTED »),
+ * MediaSource fermée —, son minuteur lève une InvalidStateError non
+ * rattrapée juste avant que le lecteur change de source sur l'erreur vidéo
+ * (GlitchTip FRONTEND-LK, ML, M1 : ~280 événements). La panne de lecture est
+ * déjà traitée par le lecteur : seul ce bruit, levé depuis hls.js, est jeté.
+ */
+const isDetachedSourceBufferRead = (event: ErrorEvent): boolean => {
+  const exception = lastValue(event);
+  if (!exception || exception.mechanism?.handled !== false) return false;
+  if (exception.type !== 'InvalidStateError') return false;
+  if (!/SourceBuffer has been removed from the parent media source|^The object is in an invalid state\.$/
+    .test(exception.value || '')) return false;
+  const frames = (exception.stacktrace?.frames ?? []).filter((frame) => !isNativeFrame(frame));
+  const thrower = frames[frames.length - 1];
+  return Boolean(thrower) && HLS_CHUNK.test(thrower.filename || thrower.abs_path || '');
+};
+
+/**
+ * Une page HTML servie à la place d'un de nos chunks legacy : onglet resté
+ * ouvert après un déploiement (le fichier n'existe plus, l'hébergeur renvoie
+ * index.html) ou page de défi. SystemJS exécute la balise, le navigateur lève
+ * une SyntaxError sur le « < » en colonne 1, puis l'import est rejeté et
+ * lazyWithRetry recharge (`isSystemJsNotInstantiatedError`). Seule l'erreur
+ * globale qui double cette reprise est jetée (GlitchTip FRONTEND-L3 à L6, LA,
+ * LC, LD, M4, MA). Une vraie erreur de syntaxe n'est jamais en colonne 1 sur
+ * un « < ».
+ */
+const isHtmlServedAsChunk = (event: ErrorEvent, ownBundle: RegExp): boolean => {
+  const exception = lastValue(event);
+  if (!exception || exception.mechanism?.handled !== false) return false;
+  if (exception.type !== 'SyntaxError') return false;
+  if (!/^(?:Unexpected token '<'|expected expression, got '<')$/.test(exception.value || '')) return false;
+  const frames = (exception.stacktrace?.frames ?? []).filter((frame) => !isNativeFrame(frame));
+  if (frames.length !== 1) return false;
+  const [frame] = frames;
+  return frame.colno === 1 && ownBundle.test(frame.filename || frame.abs_path || '');
+};
+
 /** Au-delà, le fetch d'asset qui précède n'explique plus le rejet. */
 const CHUNK_FETCH_WINDOW_S = 10;
 
@@ -470,6 +538,8 @@ const startSdk = (Sentry: typeof SentrySdk, dsn: string): void => {
       if (isWrappedInvisibleCallback(event)) return null;
       if (isBoundaryErrorThrownByForeignCode(event, ownBundle)) return null;
       if (isInjectedBrowserError(event)) return null;
+      if (isDetachedSourceBufferRead(event)) return null;
+      if (isHtmlServedAsChunk(event, ownBundle)) return null;
       if (followsFailedChunkFetch(event, ownBundle)) return null;
       event.contexts = {
         ...event.contexts,
@@ -522,4 +592,24 @@ export const captureCrash = (error: unknown, errorInfo: ErrorInfo): string | nul
   if (sdk) send(sdk);
   else if (pendingCaptures.length < MAX_EVENTS_PER_PAGE_LOAD) pendingCaptures.push(send);
   return eventId;
+};
+
+/**
+ * Remonte une anomalie de lecture qui n'est pas un crash, mais que seul le
+ * terrain révèle (ex. : lecteur HLS recréé en boucle). L'erreur est créée par
+ * l'appelant, dans nos chunks : elle passe donc les filtres par cadre de pile.
+ * Les détails (`extra`) ne doivent porter aucune donnée personnelle ni adresse
+ * à jeton.
+ */
+export const capturePlaybackAnomaly = (error: Error, extra: Record<string, unknown>): void => {
+  if (!enabled) return;
+  const send = (Sentry: typeof SentrySdk) => {
+    Sentry.captureException(error, {
+      level: 'warning',
+      tags: { movix_anomaly: error.name },
+      extra,
+    });
+  };
+  if (sdk) send(sdk);
+  else if (pendingCaptures.length < MAX_EVENTS_PER_PAGE_LOAD) pendingCaptures.push(send);
 };

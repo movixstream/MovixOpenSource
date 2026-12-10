@@ -47,6 +47,8 @@ export function scoreAnimeSignals(
   // Donghua = animation chinoise (CN/TW/HK, langue zh). anime-sama en héberge une partie.
   const isCnLike =
     origin.includes('CN') || origin.includes('TW') || origin.includes('HK') || lang === 'zh';
+  // Aeni = animation coréenne (Tomb Raider King, Solo Leveling côté KR…).
+  const isKrLike = origin.includes('KR') || lang === 'ko';
 
   if (origin.includes('JP')) {
     score += 40;
@@ -101,6 +103,16 @@ export function scoreAnimeSignals(
     score += 30;
     reasons.push('kw=donghua');
   }
+  // Même règle pour l'aeni : genre Animation exigé, pour laisser de côté les
+  // dramas coréens en prises de vues réelles.
+  if (isKrLike && hasAnimationGenre) {
+    score += 40;
+    reasons.push('aeni=KR+animation');
+  }
+  if (keywordSet.has('aeni') || keywordSet.has('korean animation')) {
+    score += 30;
+    reasons.push('kw=aeni');
+  }
 
   if (hasAnimationGenre) {
     score += 10;
@@ -112,7 +124,7 @@ export function scoreAnimeSignals(
 
 /**
  * Seuil par défaut = 40 : il faut au moins un signal fort (JP, ja, studio JP, kw+JP,
- * donghua CN+animation, kw donghua). Le genre "Animation" seul (+10) ne suffit plus.
+ * donghua CN+animation, aeni KR+animation, kw donghua/aeni). Le genre "Animation" seul (+10) ne suffit plus.
  */
 export function isLikelyAnime(
   detail: TmdbTvDetail | null | undefined,

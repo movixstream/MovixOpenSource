@@ -1,17 +1,26 @@
 import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import type { WrappedStageVars } from '@/utils/wrappedStage';
 import { motion, usePresence } from 'framer-motion';
-import WrappedImage from './WrappedImage';
-import { wrappedScenePose, wrappedTransitionDuration, WRAPPED_APERTURE_REST, WRAPPED_CAMERA_REST, WRAPPED_EASE_MORPH, WRAPPED_FRAME_ANIMATION, type WrappedTransition } from '@/utils/wrappedMotion';
+import { WrappedRibbonSurface } from './WrappedRibbons';
+import { wrappedLeanTiming, wrappedScenePose, wrappedTransitionDuration, WRAPPED_APERTURE_REST, WRAPPED_CAMERA_REST, WRAPPED_EASE_MORPH, WRAPPED_EASE_OUT, WRAPPED_FRAME_ANIMATION, type WrappedTransition } from '@/utils/wrappedMotion';
 
-/** Deux scènes coexistent pendant le glissement, chacune avec son propre défilement. */
-export default function WrappedSceneViewport({ children, scene, direction, reducedMotion, tone, backdrop, onViewport, onMeasure, transitionKind = 'fade' }: {
+/**
+ * Deux scènes coexistent pendant le glissement, chacune avec son propre défilement.
+ * Sur téléphone (`lean`), elles se suivent : la sortante s'éteint et s'en va avant
+ * que l'entrante ne soit montée, pour ne jamais payer deux pages de calques à la fois.
+ */
+export default function WrappedSceneViewport({ children, scene, direction, reducedMotion, colors, onViewport, onMeasure, transitionKind = 'fade', bleed = false, lean = false }: {
     children: ReactNode;
     scene: string;
     direction: number;
     transitionKind?: WrappedTransition;
     reducedMotion: boolean;
-    tone: { background: string; accent: string };
-    backdrop: string | null;
+    /** Couleurs de l'ambiance pour cette scène : elles restent les siennes pendant le raccord. */
+    colors: WrappedStageVars;
+    /** Page plein cadre : pas de marges, son gabarit évite lui-même les barres. */
+    bleed?: boolean;
+    /** Petit écran tactile : pages l'une après l'autre (`AnimatePresence` en mode `wait`). */
+    lean?: boolean;
     onViewport: (element: HTMLDivElement) => void;
     onMeasure: (element: HTMLDivElement, contentHeight: number) => void;
 }) {
@@ -20,14 +29,27 @@ export default function WrappedSceneViewport({ children, scene, direction, reduc
     const contentRef = useRef<HTMLDivElement>(null);
     const removeRef = useRef(safeToRemove);
     removeRef.current = safeToRemove;
+    const removedRef = useRef(false);
+    const finishExit = () => {
+        if (removedRef.current) return;
+        removedRef.current = true;
+        removeRef.current?.();
+    };
+    const usesClip = !lean && !reducedMotion && transitionKind === 'print';
 
     useEffect(() => {
-        if (present) return;
-        // Une sortie immobile se termine immédiatement pour Framer. Garder son
-        // image derrière le masque entrant évite une ouverture sur une page vide.
-        const timer = setTimeout(() => removeRef.current?.(), reducedMotion ? 160 : 840);
+        if (present) {
+            removedRef.current = false;
+            return;
+        }
+        // Sur téléphone (`lean`), `onAnimationComplete` retire la page dès la fin réelle de son
+        // fondu (jamais une coupure sèche en plein fondu) ; ce délai sert de filet si l'onglet dort.
+        // Sur ordinateur (`sync`), une sortie immobile se termine aussitôt pour Framer : on garde
+        // son image derrière le masque entrant le temps du raccord.
+        const delay = lean ? wrappedLeanTiming(transitionKind, reducedMotion).exit * 1000 + 220 : reducedMotion ? 160 : 840;
+        const timer = setTimeout(finishExit, delay);
         return () => clearTimeout(timer);
-    }, [present, reducedMotion]);
+    }, [present, reducedMotion, lean, transitionKind]);
 
     useLayoutEffect(() => {
         const viewport = viewportRef.current;
@@ -48,18 +70,19 @@ export default function WrappedSceneViewport({ children, scene, direction, reduc
 
     return <motion.div {...WRAPPED_FRAME_ANIMATION} ref={viewportRef} data-wrapped-scene={scene} data-lenis-prevent aria-hidden={!present || undefined}
         custom={{ direction, transitionKind, reducedMotion }} initial="enter" animate="center" exit="exit"
+        onAnimationComplete={definition => { if (lean && !present && definition === 'exit') finishExit(); }}
         variants={{
-            enter: () => wrappedScenePose(transitionKind, direction, 'enter', reducedMotion),
-            center: { opacity: 1, transform: reducedMotion ? 'none' : WRAPPED_CAMERA_REST, clipPath: WRAPPED_APERTURE_REST },
+            enter: () => wrappedScenePose(transitionKind, direction, 'enter', reducedMotion, lean),
+            center: { opacity: 1, transform: reducedMotion ? 'none' : WRAPPED_CAMERA_REST, ...(usesClip ? { clipPath: WRAPPED_APERTURE_REST } : {}) },
             exit: (navigation: { direction: number; transitionKind: WrappedTransition; reducedMotion: boolean }) => ({
-                ...wrappedScenePose(navigation.transitionKind, navigation.direction, 'exit', navigation.reducedMotion),
-                transition: { duration: wrappedTransitionDuration(navigation.transitionKind, navigation.reducedMotion), ease: [...WRAPPED_EASE_MORPH], ...(navigation.transitionKind === 'gallery' && !navigation.reducedMotion ? { opacity: { duration: 0.24 } } : {}) },
+                ...wrappedScenePose(navigation.transitionKind, navigation.direction, 'exit', navigation.reducedMotion, lean),
+                transition: lean ? { duration: wrappedLeanTiming(navigation.transitionKind, navigation.reducedMotion).exit, ease: 'easeIn' } : { duration: wrappedTransitionDuration(navigation.transitionKind, navigation.reducedMotion), ease: [...WRAPPED_EASE_MORPH], ...(navigation.transitionKind === 'gallery' && !navigation.reducedMotion ? { opacity: { duration: 0.24 } } : {}) },
             }),
         }}
-        transition={{ duration: wrappedTransitionDuration(transitionKind, reducedMotion), ease: [...WRAPPED_EASE_MORPH], ...(transitionKind === 'gallery' && !reducedMotion ? { opacity: { duration: 0.24, delay: 0.12 } } : {}) }}
-        className={`absolute inset-0 touch-pan-y overflow-x-hidden overflow-y-auto overscroll-contain ${present ? '' : 'pointer-events-none'}`}
-        style={{ '--wrapped-accent': tone.accent, '--wrapped-background': tone.background, backgroundColor: tone.background, zIndex: present ? 1 : 0 } as CSSProperties}>
-        {backdrop && <div className="pointer-events-none absolute inset-0 opacity-[0.12] lg:left-1/3 lg:opacity-20" aria-hidden="true"><WrappedImage src={backdrop} alt="" backdrop className="h-full w-full" /><div className="absolute inset-0 bg-gradient-to-r from-[var(--wrapped-background)] via-transparent to-transparent" /></div>}
-        <div ref={contentRef} className="wrapped-scene-content relative flex min-h-full flex-col justify-center px-5 py-3 sm:px-7 lg:px-12">{children}</div>
+        transition={lean ? { duration: wrappedLeanTiming(transitionKind, reducedMotion).enter, ease: [...WRAPPED_EASE_OUT] } : { duration: wrappedTransitionDuration(transitionKind, reducedMotion), ease: [...WRAPPED_EASE_MORPH], ...(transitionKind === 'gallery' && !reducedMotion ? { opacity: { duration: 0.24, delay: 0.12 } } : {}) }}
+        className={`absolute inset-0 touch-pan-y ${bleed ? 'overflow-hidden' : 'overflow-x-hidden overflow-y-auto overscroll-contain'} ${scene === 'room' ? '' : 'wrapped-stage-ground'} ${present ? '' : 'pointer-events-none'}`}
+        style={{ ...colors, backgroundColor: scene === 'room' ? colors['--wrapped-background'] : undefined, zIndex: present ? 1 : 0 } as CSSProperties}>
+        <WrappedRibbonSurface scene={scene} />
+        <div ref={contentRef} data-bleed={bleed} className={`wrapped-scene-content relative flex min-h-full flex-col ${bleed ? '' : 'justify-center px-5 sm:px-7 lg:px-12'}`}>{children}</div>
     </motion.div>;
 }

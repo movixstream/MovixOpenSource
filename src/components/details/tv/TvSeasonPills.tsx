@@ -13,6 +13,16 @@ export interface TvSeasonPillsProps {
 }
 
 /**
+ * Préfixe le numéro aux saisons qui portent un nom propre (« 1. Murder House »,
+ * comme les épisodes « 4. Nom »). Rien pour « Saison 3 », qui le contient
+ * déjà, ni pour les épisodes spéciaux (saison 0).
+ */
+function withSeasonNumber({ number, name }: TvSeasonOption): string {
+  if (number <= 0 || new RegExp(`(^|\\D)${number}(\\D|$)`).test(name)) return name;
+  return `${number}. ${name}`;
+}
+
+/**
  * Choix de la saison : un menu déroulant à la largeur de son texte, nom et
  * pastille « N épisodes », quel que soit le nombre de saisons. Une seule
  * hauteur de ligne au-dessus des épisodes, même pour Pokémon ou One Piece,
@@ -27,7 +37,7 @@ export function TvSeasonPills({ seasons, selected, onSelect, ariaLabel, classNam
       value={selected === null ? '' : String(selected)}
       options={seasons.map((season) => ({
         value: String(season.number),
-        label: season.name,
+        label: withSeasonNumber(season),
         count: season.episodeCount,
         countLabel: season.episodeCountLabel,
       }))}

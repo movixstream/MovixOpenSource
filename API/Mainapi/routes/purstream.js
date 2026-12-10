@@ -26,6 +26,14 @@ const PURSTREAM_STATUS_URL = 'https://purstream.wiki/api/status';
 const PURSTREAM_CACHE_DIR = CACHE_DIR.PURSTREAM;
 const PURSTREAM_STATUS_TTL_MS = 5 * 60 * 1000;
 const PURSTREAM_CACHE_REFRESH_MS = 6 * 60 * 60 * 1000;
+// Titres retirés à la main : la fiche PurStream correspond bien au titre TMDB,
+// mais la vidéo ne fonctionne pas. On répond 404 avant tout cache ou appel
+// amont, pour que le lecteur ne propose plus PurStream sur ces titres.
+// Clé : `${type}:${tmdbId}`.
+const PURSTREAM_EXCLUDED = new Set([
+  'tv:253', // Star Trek (1966)
+]);
+const isExcluded = (type, tmdbId) => PURSTREAM_EXCLUDED.has(`${type}:${Number(tmdbId)}`);
 const refreshState = createWiflixRefreshState({ successRefreshMs: PURSTREAM_CACHE_REFRESH_MS,
   isNegative: data => Boolean(data?.__not_found) });
 
@@ -404,6 +412,7 @@ router.get('/movie/:tmdbId/stream', async (req, res) => {
   try {
     const { tmdbId } = req.params;
     if (!tmdbId || isNaN(tmdbId)) return res.status(400).json({ error: 'TMDB ID invalide' });
+    if (isExcluded('movie', tmdbId)) return res.status(404).json({ error: 'Film non trouvé sur PurStream' });
 
     // Vérifier VIP pour proxifier les URLs
     const accessKey = req.headers['x-access-key'] || null;
@@ -475,6 +484,7 @@ router.get('/tv/:tmdbId/stream', async (req, res) => {
     if (!tmdbId || isNaN(tmdbId)) return res.status(400).json({ error: 'TMDB ID invalide' });
     if (!season || isNaN(season)) return res.status(400).json({ error: 'Le paramètre season est requis' });
     if (!episode || isNaN(episode)) return res.status(400).json({ error: 'Le paramètre episode est requis' });
+    if (isExcluded('tv', tmdbId)) return res.status(404).json({ error: 'Série non trouvée sur PurStream' });
 
     // Vérifier VIP pour proxifier les URLs
     const accessKey = req.headers['x-access-key'] || null;

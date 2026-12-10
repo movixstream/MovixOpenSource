@@ -23,8 +23,51 @@ const COUNTRY_ALIASES = new Map([
   ['china', 'cn'],
   ['tw', 'tw'],
   ['taiwan', 'tw'],
+  ['hk', 'hk'],
+  ['hong kong', 'hk'],
   ['th', 'th'],
   ['thailand', 'th'],
+  ['ph', 'ph'],
+  ['philippines', 'ph'],
+  ['id', 'id'],
+  ['indonesia', 'id'],
+  ['vn', 'vn'],
+  ['vietnam', 'vn'],
+  ['my', 'my'],
+  ['malaysia', 'my'],
+  ['sg', 'sg'],
+  ['singapore', 'sg'],
+  ['in', 'in'],
+  ['india', 'in'],
+  ['us', 'us'],
+  ['usa', 'us'],
+  ['united states', 'us'],
+  ['united states of america', 'us'],
+  ['gb', 'gb'],
+  ['uk', 'gb'],
+  ['united kingdom', 'gb'],
+  ['ca', 'ca'],
+  ['canada', 'ca'],
+  ['au', 'au'],
+  ['australia', 'au'],
+  ['fr', 'fr'],
+  ['france', 'fr'],
+  ['es', 'es'],
+  ['spain', 'es'],
+  ['de', 'de'],
+  ['germany', 'de'],
+  ['tr', 'tr'],
+  ['turkey', 'tr'],
+]);
+
+const KNOWN_COUNTRIES = new Set(COUNTRY_ALIASES.values());
+
+// Chine, Hong Kong et Taïwan coproduisent souvent : KissKH et TMDB peuvent
+// ranger la même série dans l'un ou l'autre.
+const COUNTRY_GROUPS = new Map([
+  ['cn', 'greater-china'],
+  ['hk', 'greater-china'],
+  ['tw', 'greater-china'],
 ]);
 
 function normalizeTitle(value) {
@@ -200,6 +243,17 @@ function normalizeCountry(value) {
   return COUNTRY_ALIASES.get(normalized) || normalized;
 }
 
+// Un même titre peut désigner deux séries sans rapport (« Life », NBC 2007,
+// et « Life », JTBC 2018) : un pays connu des deux côtés et différent écarte
+// le candidat, même si le titre colle parfaitement.
+function countryConflicts(country, expectedCountries) {
+  if (!KNOWN_COUNTRIES.has(country) || expectedCountries.size === 0) return false;
+  const known = [...expectedCountries].filter((entry) => KNOWN_COUNTRIES.has(entry));
+  if (!known.length || known.includes(country)) return false;
+  const group = COUNTRY_GROUPS.get(country);
+  return !group || !known.some((entry) => COUNTRY_GROUPS.get(entry) === group);
+}
+
 function candidateTitle(candidate) {
   return firstTitle(candidate, ['title', 'name', 'dramaName']);
 }
@@ -247,6 +301,13 @@ function rankKisskhCandidates(criteria = {}, candidates = []) {
   if (!titles.length || !Array.isArray(candidates)) return [];
   const requestedSeason = criteria.seasonNumber;
   if (requestedSeason !== undefined) assertSeasonNumber(requestedSeason);
+  // Une saison que TMDB (ou sa copie en cache) ne connaît pas encore ne doit
+  // jamais retomber sur la numérotation absolue : « S2E1 » deviendrait
+  // l'épisode 1 de la saison 1 (ex. 3 Body Problem, saison 2 pas sortie).
+  const knownSeasonCount = Number(criteria.seasonCount);
+  if (Number.isSafeInteger(requestedSeason) && requestedSeason > 1
+      && Number.isFinite(knownSeasonCount) && knownSeasonCount > 0
+      && knownSeasonCount < requestedSeason) return [];
   const hasMultipleTmdbSeasons = Number(criteria.seasonCount) > 1;
   const requiresExplicitMarker = hasMultipleTmdbSeasons
     && Number.isSafeInteger(requestedSeason)
@@ -259,6 +320,8 @@ function rankKisskhCandidates(criteria = {}, candidates = []) {
   for (let index = 0; index < candidates.length; index += 1) {
     const candidate = candidates[index];
     if (!candidate || typeof candidate !== 'object') continue;
+    const country = normalizeCountry(candidate.country ?? candidate.countryCode ?? candidate.country_code);
+    if (countryConflicts(country, expectedCountries)) continue;
     let best = null;
     for (const analysis of candidateTitleAnalyses(candidate)) {
       const { analyzed } = analysis;
@@ -290,7 +353,6 @@ function rankKisskhCandidates(criteria = {}, candidates = []) {
       if (expectedYear !== null && candidateYear !== null && Math.abs(expectedYear - candidateYear) <= 1) {
         score += candidateYear === expectedYear ? 6 : 4;
       }
-      const country = normalizeCountry(candidate.country ?? candidate.countryCode ?? candidate.country_code);
       if (country && expectedCountries.has(country)) score += 4;
       if (Number.isSafeInteger(criteria.expectedEpisodeCount) && criteria.expectedEpisodeCount > 0
           && candidateEpisodeCount === criteria.expectedEpisodeCount) score += 6;

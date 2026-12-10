@@ -90,11 +90,13 @@ Démarrer ou redémarrer Main API après l’installation des fichiers. Sans ces
 - persistance frontend : `routes/sync.js`, historique et progression : `routes/history.js`
 - recherche et catalogues : `routes/search.js`, `routes/tmdb.js`
 - scraping / lecture : `routes/cpasmal.js`, `routes/fstream.js`, `routes/wiflix.js`, `liveTvRoutes.js`
+- Ibdov (films, spectacles, documentaires ; domaine changeable par `IBDOV_BASE_URL`) : `routes/ibdov.js`, `GET /api/ibdov/movie/<id TMDB>`
 - communautaire : `commentsRoutes.js`, `likesRoutes.js`, `sharedListsRoutes.js`, `wishboardRoutes.js`, `linkSubmissionsRoutes.js`
 - VIP / paiements : `utils/vipDonations.js`, `routes/vipDonations.js` ; réglages des dons gérés depuis l'admin (montant libre, moyens actifs, cartes cadeaux, contacts) : `utils/vipDonationSettings.js`
 - publicités réglées depuis l'admin (emplacements, rotation, ciblage, statistiques) : `routes/monetization.js`, `utils/monetizationSettings.js`, `utils/monetizationPicker.js`, `utils/monetizationStats.js`
 - parrainage (code par compte, jours VIP pour le parrain et le filleul, activé depuis l'admin ; temps de visionnage pris au Wrapped) : `routes/referral.js`, `utils/referralProgress.js`, `utils/referralSettings.js`, `utils/referralRules.js`
 - promos du grand carrousel (slides ajoutées en haut des pages Accueil, Films, Séries, Plateformes et Animés, réglées depuis l'admin carrousel par carrousel ; images et clics par jour gardés en base) : `routes/heroPromos.js`, `utils/heroPromoSettings.js`, tables du groupe `heroPromo` (`db/schema/heroPromo.js`). Un lien vers un autre site passe par `GET /api/hero-promos/<id>/go`, qui compte le clic puis redirige, comme `/api/go` pour les pubs
+- « moments les plus vus » du lecteur (courbe au-dessus de la barre de progression, comptée avec les envois du Wrapped) : `routes/watchHeat.js`, `utils/watchHeat.js`, `GET /api/watch-heat/<movie|tv|anime>/<id TMDB>`
 
 ## Historique et progression
 

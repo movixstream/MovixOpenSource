@@ -82,6 +82,7 @@ let shouldUpdateCacheFrenchStream;
 let shouldUpdateCacheLecteurVideo;
 // Coflix helpers (from coflix.js)
 let searchCoflixByTitle;
+let calculateTitleSimilarity;
 let getMovieDataFromCoflix;
 let getTvDataFromCoflix;
 let filterEmmmmbedReaders;
@@ -106,6 +107,7 @@ function configure(deps) {
   if (deps.shouldUpdateCacheLecteurVideo) shouldUpdateCacheLecteurVideo = deps.shouldUpdateCacheLecteurVideo;
   // Coflix
   if (deps.searchCoflixByTitle) searchCoflixByTitle = deps.searchCoflixByTitle;
+  if (deps.calculateTitleSimilarity) calculateTitleSimilarity = deps.calculateTitleSimilarity;
   if (deps.getMovieDataFromCoflix) getMovieDataFromCoflix = deps.getMovieDataFromCoflix;
   if (deps.getTvDataFromCoflix) getTvDataFromCoflix = deps.getTvDataFromCoflix;
   if (deps.filterEmmmmbedReaders) filterEmmmmbedReaders = deps.filterEmmmmbedReaders;
@@ -132,6 +134,29 @@ function hasPlayableCoflixResult(data, type) {
   }
 
   return false;
+}
+
+// Titre de la fiche Coflix d'un cache jouable : `coflix_title`, ou pour un
+// ancien cache de série le nom avant « — » dans le titre de l'épisode
+// (« Harry Potter : Les Sorciers de la pâtisserie — S01E01 · … »).
+function cachedCoflixTitle(data, type) {
+  if (data?.coflix_title) return data.coflix_title;
+  if (type !== 'tv') return null;
+  const episodeTitle = data?.current_episode?.title;
+  if (typeof episodeTitle !== 'string' || !episodeTitle.includes(' — ')) return null;
+  return episodeTitle.split(' — ')[0].trim() || null;
+}
+
+// Vrai si le cache jouable vient d'une fiche Coflix d'un autre titre : la
+// recherche ne trouve plus rien, mais le cache garderait sinon le mauvais
+// contenu pour toujours (il est préservé tant qu'il est jouable).
+function cachedCoflixTitleMismatch(data, type, tmdbDetails) {
+  if (typeof calculateTitleSimilarity !== 'function') return false;
+  const coflixTitle = cachedCoflixTitle(data, type);
+  if (!coflixTitle) return false;
+  const titles = [tmdbDetails?.title, tmdbDetails?.original_title].filter(Boolean);
+  if (!titles.length) return false;
+  return Math.max(...titles.map((t) => calculateTitleSimilarity(t, coflixTitle))) < 0.7;
 }
 
 async function saveCoflixCachePreservingPlayable(cacheKey, type, candidate) {
@@ -631,6 +656,10 @@ router.get('/tmdb/:type/:id', async (req, res) => {
           break;
         }
         if (chosen) wrongShow = false;
+        if (!chosen && hasPlayableCoflixResult(latest, type) &&
+            cachedCoflixTitleMismatch(latest, type, tmdbDetails)) {
+          wrongShow = true;
+        }
 
         if (!chosen) {
           const unavailableResult = {
@@ -653,7 +682,9 @@ router.get('/tmdb/:type/:id', async (req, res) => {
         const coflixUrl = chosen.url;
 
         let result = {
-          tmdb_details: tmdbDetails
+          tmdb_details: tmdbDetails,
+          // Permet de reconnaître plus tard un cache lié au mauvais titre.
+          coflix_title: chosen.title || null,
         };
 
         // Recuperer les donnees specifiques selon le type

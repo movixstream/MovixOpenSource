@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, lazy, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Clapperboard,
+  Server as VodixIcon,
   Flag,
   GalleryHorizontalEnd,
   Gift,
@@ -38,6 +39,11 @@ import VipKeysManager from './VipKeysManager';
 import AnimatedBorderCard from './ui/animated-border-card';
 import ShinyText from './ui/shiny-text';
 
+// L'onglet Vodix est un module facultatif : sans le fichier, la carte et la
+// section n'existent pas (import.meta.glob ne casse pas sur un fichier absent).
+const adminVodixLoader = import.meta.glob<{ default: React.ComponentType }>('./AdminVodix.tsx')['./AdminVodix.tsx'];
+const AdminVodix = adminVodixLoader ? lazy(adminVodixLoader) : null;
+
 type AdminSection =
   | 'links'
   | 'vip-keys'
@@ -45,6 +51,7 @@ type AdminSection =
   | 'vip-donation-settings'
   | 'monetization'
   | 'hero-promos'
+  | 'vodix'
   | 'referral'
   | 'oauth-apps'
   | 'wishboard'
@@ -130,6 +137,14 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ role }) => {
         accent: 'text-orange-300',
         highlight: '251 146 60'
       },
+      ...(AdminVodix ? [{
+        id: 'vodix' as const,
+        title: t('admin.vodix.dashboardTitle'),
+        description: t('admin.vodix.dashboardDescription'),
+        icon: VodixIcon,
+        accent: 'text-cyan-300',
+        highlight: '34 211 238'
+      }] : []),
       {
         id: 'referral',
         title: t('referral.admin.dashboardTitle'),
@@ -349,6 +364,18 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ role }) => {
                 {t('heroPromo.admin.dashboardTitle')}
               </h2>
               <AdminHeroPromos />
+            </div>
+          )}
+
+          {activeSection === 'vodix' && role === 'admin' && AdminVodix && (
+            <div>
+              <h2 className="mb-6 flex items-center gap-3 text-2xl font-bold text-white">
+                <VodixIcon className="h-6 w-6 text-cyan-300" />
+                {t('admin.vodix.dashboardTitle')}
+              </h2>
+              <Suspense fallback={null}>
+                <AdminVodix />
+              </Suspense>
             </div>
           )}
 

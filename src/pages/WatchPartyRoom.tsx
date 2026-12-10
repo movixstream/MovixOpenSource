@@ -19,6 +19,7 @@ import WatchPartySyncInfoModal from '../components/WatchPartySyncInfoModal';
 import { CLASSIC_HOST_INTERVAL_MS, LocalPlayerSnapshot, SYNC_PRO_HOST_INTERVAL_MS, WatchPartySyncWorkerInput, WatchPartySyncWorkerOutput } from '../utils/watchpartySync';
 import { enterPlayerFullscreen, exitPlayerFullscreen, getFullscreenElement } from '../utils/playerFullscreenPersistence';
 import { copyText } from '../utils/clipboard';
+import { loadVodixSources, vodixCodeFromPartyRef, type VodixSource } from '../services/vodixService';
 
 const MAIN_API = WATCHPARTY_API;
 const SYNC_WORKER_STARTUP_TIMEOUT_MS = 5000;
@@ -329,21 +330,82 @@ const WatchPartyRoom: React.FC = () => {
     });
   }, [roomInfo?.media?.bravoSources, roomInfo?.media?.mp4Sources, roomInfo?.media?.currentBravoSource?.url]);
 
+  // Vodix : le salon ne connaît que les codes (« vodix:<code> ») ; l'adresse
+  // d'un manifeste est liée à l'IP de qui l'a demandée. Chaque participant
+  // ouvre donc ses propres manifestes, avec ses sous-titres.
+  const roomMedia = roomInfo?.media;
+  const needsVodix = Boolean(
+    roomMedia?.mediaId && (
+      vodixCodeFromPartyRef(roomMedia.src) !== null
+      || (roomMedia.mp4Sources || []).some((source) => vodixCodeFromPartyRef(source.url) !== null)
+    ),
+  );
+  const vodixKey = needsVodix && roomMedia
+    ? `${roomMedia.mediaType}:${roomMedia.mediaId}:${roomMedia.seasonNumber ?? ''}:${roomMedia.episodeNumber ?? ''}`
+    : '';
+  const [vodixState, setVodixState] = useState<{ key: string; loading: boolean; sources: VodixSource[] }>({ key: '', loading: false, sources: [] });
+  useEffect(() => {
+    if (!vodixKey || !roomMedia?.mediaId) {
+      setVodixState({ key: '', loading: false, sources: [] });
+      return;
+    }
+    const controller = new AbortController();
+    setVodixState({ key: vodixKey, loading: true, sources: [] });
+    const target = roomMedia.mediaType === 'tv'
+      ? { kind: 'tv' as const, tmdbId: roomMedia.mediaId, season: roomMedia.seasonNumber || 1, episode: roomMedia.episodeNumber || 1 }
+      : { kind: 'movie' as const, tmdbId: roomMedia.mediaId };
+    loadVodixSources(target, controller.signal)
+      .then((sources) => setVodixState({ key: vodixKey, loading: false, sources }))
+      .catch((error) => {
+        if ((error as Error)?.name === 'AbortError') return;
+        setVodixState({ key: vodixKey, loading: false, sources: [] });
+      });
+    return () => controller.abort();
+    // vodixKey résume le média ; roomMedia change d'identité à chaque mise à jour du salon.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vodixKey]);
+  const vodixReady = vodixState.key === vodixKey && !vodixState.loading;
+
   const mp4Sources = useMemo(() => {
-    return (roomInfo?.media?.mp4Sources || []).filter((source) => {
+    const localVodix = new Map(vodixState.key === vodixKey ? vodixState.sources.map((source) => [source.code, source]) : []);
+    return (roomInfo?.media?.mp4Sources || []).flatMap((source) => {
+      const code = vodixCodeFromPartyRef(source.url);
+      if (code !== null) {
+        // Vidéo pas encore ouverte (ou refusée) chez ce participant : rien à proposer.
+        const local = localVodix.get(code);
+        return local ? [{ url: local.url, label: local.label, language: local.language, quality: local.quality, vodix: true, vodixCode: local.code }] : [];
+      }
       const isBravoByUrl = bravoSources.some((bravoSource) => bravoSource.url === source.url);
       const label = source.label?.toLowerCase() || '';
-      return !isBravoByUrl && !label.includes('bravo');
+      return !isBravoByUrl && !label.includes('bravo') ? [source] : [];
     });
-  }, [roomInfo?.media?.mp4Sources, bravoSources]);
+  }, [roomInfo?.media?.mp4Sources, bravoSources, vodixState, vodixKey]);
 
   // SwiftFlux passe par un CDN qui redirige vers un autre domaine : en mode CORS
   // le navigateur refuse de suivre la 302. On ne retire `crossOrigin` que quand
   // c'est bien cette source qui joue — les autres en dépendent pour le booster
   // de volume et l'égaliseur.
+  // Source réellement jouée : une référence Vodix devient le manifeste de ce
+  // participant. Si sa vidéo n'a pas pu s'ouvrir, une autre version Vodix,
+  // puis la première autre source du salon.
+  const playableMediaSrc = useMemo(() => {
+    const code = vodixCodeFromPartyRef(currentMediaSrc);
+    if (code === null) return currentMediaSrc;
+    if (!vodixReady) return null;
+    const local = vodixState.sources.find((source) => source.code === code) ?? vodixState.sources[0];
+    if (local) return local.url;
+    const media = roomInfo?.media;
+    return mp4Sources.find((source) => !('vodix' in source))?.url
+      || bravoSources[0]?.url
+      || media?.nightflixSources?.[0]?.src
+      || media?.nexusSources?.[0]?.url
+      || null;
+  }, [currentMediaSrc, vodixReady, vodixState.sources, mp4Sources, bravoSources, roomInfo?.media]);
+  const vodixUnavailable = vodixCodeFromPartyRef(currentMediaSrc) !== null && vodixReady && !playableMediaSrc;
+
   const activeSourceFollowsRedirect = useMemo(
-    () => mp4Sources.some((source) => source.followsRedirect && source.url === currentMediaSrc),
-    [mp4Sources, currentMediaSrc],
+    () => mp4Sources.some((source) => 'followsRedirect' in source && source.followsRedirect && source.url === playableMediaSrc),
+    [mp4Sources, playableMediaSrc],
   );
 
   // Moved an effect hook for source changes up to avoid conditional rendering issues.
@@ -1741,11 +1803,11 @@ const WatchPartyRoom: React.FC = () => {
         >
           <div className="absolute inset-0 p-1 sm:p-2 lg:p-4">
             <div className="h-full w-full relative rounded-lg overflow-hidden shadow-lg bg-black">
-              {currentMediaSrc && roomInfo && masterPlaybackState ? (
+              {playableMediaSrc && roomInfo && masterPlaybackState ? (
                 <MemoizedHLSPlayer
                   ref={playerRef}
                   videoRef={videoElementForEventRef}
-                  src={currentMediaSrc}
+                  src={playableMediaSrc}
                   poster={roomInfo.media?.poster}
                   controls={true}
                   className="w-full h-full object-contain rounded-lg"
@@ -1782,7 +1844,8 @@ const WatchPartyRoom: React.FC = () => {
                 />
               ) : (
                 <div className="w-full h-full flex items-center justify-center text-gray-400">
-                  {!currentMediaSrc ? t('watchParty.loadingMediaSource') :
+                  {vodixUnavailable ? t('watchParty.mediaSourceNotAvailable') :
+                    !playableMediaSrc ? t('watchParty.loadingMediaSource') :
                     !roomInfo?.media.src ? t('watchParty.mediaSourceNotAvailable') :
                       t('watchParty.waitingForPlaybackState')}
                 </div>

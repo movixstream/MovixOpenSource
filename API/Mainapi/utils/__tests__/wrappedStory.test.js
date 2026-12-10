@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { buildRace, buildFormatWinners, buildEras } = require('../wrappedStory');
+const { buildRace, buildFormatWinners, buildOtherTitles, buildEras } = require('../wrappedStory');
 
 const now = new Date(Date.UTC(2026, 5, 15));
 const row = (month, type, id, seconds, genres = []) => ({ month, content_type: type, content_id: String(id), content_title: `${type}-${id}`, seconds, genres });
@@ -54,4 +54,21 @@ test('un genre doit représenter 40 % du mois réel, pas seulement des titres co
     const rows = [row(1, 'movie', 1, 30, ['Drama']), row(1, 'tv', 2, 20, ['Comedy']), row(1, 'anime', 3, 20, ['Action']), row(1, 'movie', 4, 30, [])];
     const eras = buildEras(rows, 2026, now);
     assert.deepEqual(eras.map(item => [item.kind, item.label, item.share]), [['format', 'movie', 60]]);
+});
+
+test('les autres titres : hors du top, avec affiche, sans doublon, les plus regardés d’abord', () => {
+    const withPoster = (type, id, seconds) => ({ ...row(0, type, id, seconds), poster_path: `/${type}-${id}.jpg` });
+    const rows = [
+        withPoster('movie', 1, 900),
+        withPoster('tv', 2, 300),
+        row(0, 'movie', 3, 800),
+        withPoster('anime', 4, 500),
+        withPoster('live-tv', 5, 700),
+        withPoster('tv', 2, 300),
+        withPoster('movie', 6, 100),
+    ];
+    const others = buildOtherTitles(rows, [{ content_type: 'movie', content_id: '1' }]);
+    assert.deepEqual(others.map(item => `${item.content_type}:${item.content_id}`), ['anime:4', 'tv:2', 'movie:6']);
+    assert.equal(others[0].duration, 500 / 60);
+    assert.equal(buildOtherTitles(rows, [], 2).length, 2);
 });

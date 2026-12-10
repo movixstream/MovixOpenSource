@@ -137,13 +137,16 @@ const PersonDetails = (): JSX.Element => {
 
   // Biographie de la section « À propos » : paragraphes, repliée si longue.
   const paragraphs = biography.split(/\n+/).map((paragraph) => paragraph.trim()).filter(Boolean);
-  const bioFolds = biography.length > BIO_FOLD_AT;
   let previewLength = 0;
-  const shownParagraphs = !bioFolds || bioExpanded ? paragraphs : paragraphs.filter((paragraph, index) => {
+  const previewParagraphs = paragraphs.filter((paragraph, index) => {
     const keep = index === 0 || previewLength < BIO_PREVIEW;
     previewLength += paragraph.length;
     return keep;
   });
+  // Replier seulement si l'aperçu cache vraiment des paragraphes : sinon
+  // « Lire la suite » n'aurait rien à montrer.
+  const bioFolds = biography.length > BIO_FOLD_AT && previewParagraphs.length < paragraphs.length;
+  const shownParagraphs = !bioFolds || bioExpanded ? paragraphs : previewParagraphs;
 
   const shareUrl = buildSiteUrl(`/person/${person.id}`);
   const seoDescription = biography

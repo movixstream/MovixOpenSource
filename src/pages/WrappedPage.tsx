@@ -6,7 +6,7 @@ import { useProfile } from '@/context/ProfileContext';
 import { fetchWrappedData, type WrappedResponse } from '@/services/wrappedService';
 import type { WrappedSession, WrappedVersion } from '@/types/wrapped';
 import { formatWrappedDuration } from '@/utils/wrappedPresentation';
-import { defaultWrappedYear, getWrappedExperiment } from '@/utils/wrappedExperiment';
+import { defaultWrappedYear, getWrappedExperiment, wrappedTestPersona, wrappedTestProfileName } from '@/utils/wrappedExperiment';
 import WrappedRenderer, { WrappedLoading } from '@/components/wrapped/WrappedRenderer';
 
 const WrappedTestPreview = lazy(() => import('@/components/wrapped/WrappedTestPreview'));
@@ -145,6 +145,8 @@ export default function WrappedPage() {
         else navigate('/');
     }, [navigate]);
     const experiment = getWrappedExperiment(search);
+    const persona = wrappedTestPersona(search);
+    const profile = wrappedTestProfileName(search);
     const currentYear = new Date().getFullYear();
     const year = yearParam ? Number(yearParam) : defaultWrappedYear();
 
@@ -153,6 +155,6 @@ export default function WrappedPage() {
     if (!Number.isInteger(year) || year < 2024 || year > currentYear) return <WrappedGate title={t('wrappedStory.invalidYear')} onClose={onClose} />;
 
     return <Suspense fallback={<WrappedLoading year={year} onClose={onClose} />}>
-        <WrappedTestPreview key={year} year={year} version={experiment.version} onClose={onClose} />
+        <WrappedTestPreview key={`${year}-${persona ?? ''}-${profile ?? ''}`} year={year} version={experiment.version} persona={persona} profile={profile} onClose={onClose} />
     </Suspense>;
 }

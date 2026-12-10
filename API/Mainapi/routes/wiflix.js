@@ -568,7 +568,7 @@ async function extractWiflixPlayers(pageUrl) {
 
     // Le DOM déjà chargé évite une seconde analyse de la fiche.
     const identity = parseSourceIdentity($);
-    return { players, links, tokenCount, pageUrl, pageKey: wiflixPageKey(rawHtml),
+    return { players, links, tokenCount, pageUrl, pageSigner: wiflixPageSigner(rawHtml),
       releaseYear: identity.year, identity, debugHtml: links.length === 0 ? rawHtml : null };
   } catch (error) {
     return {
@@ -583,20 +583,44 @@ async function extractWiflixPlayers(pageUrl) {
 // La fiche ne porte plus l'URL du lecteur mais un jeton, différent à chaque
 // chargement. Le site l'échange par POST /ajax_player.php (v = jeton, k = clé
 // de la page, b = 1 hors navigateur automatisé) contre {"u": URL}.
+// Depuis fin novembre 2026, un script de la page ajoute aussi s (signature du
+// jeton) et t (1 après un vrai clic). Sans eux, la réponse garde la même forme
+// mais porte des liens leurres (Vidara en 404) : rien ne signale l'échec.
 const WIFLIX_TOKEN_PREFIX = "fx1_";
 const WIFLIX_TOKEN_CONCURRENCY = 4;
 
-// Clé de la page (window._fx_k) : tableau _a XOR _m, partie avant « | ».
-function wiflixPageKey(html) {
-  const match = /var _a=\[([\d,\s]+)\],\s*_m=(\d+)/.exec(html);
-  if (!match) return "";
-  const mask = Number(match[2]);
-  const decoded = match[1].split(",").map((code) => String.fromCharCode(Number(code) ^ mask)).join("");
-  return decoded.split("|")[0];
+// Paramètres de signature de la page, tous tirés au hasard à chaque
+// chargement : tableau _a XOR _m = « clé|sel », graine _in, multiplicateur _mu.
+function wiflixPageSigner(html) {
+  const start = html.indexOf("var _a=[");
+  if (start < 0) return null;
+  const end = html.indexOf("</script>", start);
+  const script = html.slice(start, end < 0 ? undefined : end);
+  const codes = /var _a=\[([\d,\s]+)\]/.exec(script);
+  const number = (name) => {
+    const match = new RegExp(`[,;\\s]${name}=(\\d+)`).exec(script);
+    return match ? Number(match[1]) : NaN;
+  };
+  const mask = number("_m");
+  if (!codes || !Number.isFinite(mask)) return null;
+  const decoded = codes[1].split(",").map((code) => String.fromCharCode(Number(code) ^ mask)).join("");
+  const [key, salt = ""] = decoded.split("|");
+  return { key, salt, seed: number("_in"), multiplier: number("_mu") };
 }
 
-async function resolveWiflixToken(token, pageUrl, pageKey) {
+// Reprise exacte de _sg(v, k) du site, cas « navigateur non automatisé ».
+function wiflixTokenSignature(token, signer) {
+  if (!signer || !Number.isFinite(signer.seed) || !Number.isFinite(signer.multiplier)) return null;
+  const text = `${token}|${signer.key}|${signer.salt}`;
+  let hash = signer.seed;
+  for (let i = 0; i < text.length; i++) hash = ((hash * signer.multiplier) + text.charCodeAt(i)) & 0x7fffffff;
+  return `00000000${hash.toString(16)}`.slice(-8);
+}
+
+async function resolveWiflixToken(token, pageUrl, signer) {
   const origin = new URL(pageUrl).origin;
+  const signature = wiflixTokenSignature(token, signer);
+  const signed = signature ? `&s=${signature}&t=1` : "";
   const res = await makeWiflixRequest(`${origin}/ajax_player.php`, {
     method: "POST",
     timeout: 15000,
@@ -608,7 +632,7 @@ async function resolveWiflixToken(token, pageUrl, pageKey) {
       "Origin": origin,
       accept: "*/*",
     },
-    data: `v=${encodeURIComponent(token)}&k=${encodeURIComponent(pageKey || "")}&b=1`,
+    data: `v=${encodeURIComponent(token)}&k=${encodeURIComponent(signer?.key || "")}&b=1${signed}`,
   });
   let url = null;
   try { url = JSON.parse(res.data)?.u; } catch { /* réponse non JSON */ }
@@ -629,7 +653,7 @@ async function completeWiflixPlayers(extraction) {
     while (queue.length && !rateLimited) {
       const link = queue.shift();
       try {
-        const url = await resolveWiflixToken(link.token, extraction.pageUrl, extraction.pageKey);
+        const url = await resolveWiflixToken(link.token, extraction.pageUrl, extraction.pageSigner);
         if (url) resolved.set(link, url);
         else failed++;
       } catch (error) {

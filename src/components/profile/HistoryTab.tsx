@@ -19,6 +19,7 @@ import {
   deleteTitleHistory,
   fetchHistoryList,
   isHistoryDisabled,
+  type HistoryFailureInfo,
   type HistoryListFailure,
   type HistoryListItem,
   type HistoryListResponse,
@@ -31,6 +32,7 @@ import HistoryStats from './HistoryStats';
 import HistoryStatusSwitch from './HistoryStatusSwitch';
 import { historyRowKey, pageCount } from './historyFormat';
 import { fetchTmdb } from './storage';
+import RequestFailureDetail from '@/components/RequestFailureDetail';
 import { Button, EmptyState } from './ui';
 import {
   applyValues,
@@ -77,6 +79,7 @@ function hasSession(): boolean {
   }
 }
 
+
 export default function HistoryTab() {
   const { t, i18n } = useTranslation();
   const reduceMotion = useReducedMotion();
@@ -84,6 +87,7 @@ export default function HistoryTab() {
   const [page, setPage] = useState(1);
   const [data, setData] = useState<HistoryListResponse | null>(null);
   const [failure, setFailure] = useState<HistoryListFailure | null>(null);
+  const [failureInfo, setFailureInfo] = useState<HistoryFailureInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
   const [estimateOpen, setEstimateOpen] = useState(false);
@@ -124,9 +128,11 @@ export default function HistoryTab() {
       setLoading(false);
       if (result.ok) {
         setFailure(null);
+        setFailureInfo(null);
         setData(result.data);
       } else {
         setFailure(result.reason);
+        setFailureInfo(result.info ?? null);
       }
     });
     return () => {
@@ -432,16 +438,34 @@ export default function HistoryTab() {
       description: t('profilePage.history.sessionDesc', 'Ta connexion a expiré ou ce profil n’est plus lié à ton compte. Reconnecte-toi pour retrouver ton historique.'),
       action: { label: t('profilePage.auth.login'), to: '/create-account' },
     },
-    network: {
+    network: failureInfo?.cause === 'timeout' ? {
+      icon: <Hourglass />,
+      title: t('profilePage.history.timeoutTitle', 'Le serveur met trop de temps à répondre'),
+      description: t('profilePage.history.timeoutDesc', 'Aucune réponse en {{seconds}} s. Le serveur est peut-être chargé, ou ta connexion est lente. Réessaie dans un instant.', {
+        seconds: Math.max(1, Math.round((failureInfo.elapsedMs ?? 5000) / 1000)),
+      }),
+      action: retryAction,
+    } : failureInfo?.cause === 'offline' ? {
+      icon: <CloudOff />,
+      title: t('profilePage.history.offlineTitle', 'Pas de connexion internet'),
+      description: t('profilePage.history.offlineDesc', 'Ton appareil est hors ligne. Reconnecte-toi puis réessaie.'),
+      action: retryAction,
+    } : {
       icon: <CloudOff />,
       title: t('profilePage.history.networkTitle', 'Serveur injoignable'),
-      description: t('profilePage.history.networkDesc', 'Le serveur ne répond pas. Vérifie ta connexion puis réessaie.'),
+      description: t('profilePage.history.blockedDesc', 'Ton navigateur n’a reçu aucune réponse de {{host}}. Le plus souvent, l’adresse est bloquée par ton fournisseur internet, un bloqueur de pub, un VPN ou un pare-feu. Essaie un autre réseau (4G), un autre navigateur ou un DNS comme 1.1.1.1.', {
+        host: failureInfo?.host ?? t('profilePage.history.blockedHostFallback', 'notre serveur'),
+      }),
       action: retryAction,
     },
     unavailable: {
       icon: <ServerOff />,
       title: t('profilePage.history.unavailableTitle', 'Historique indisponible'),
-      description: t('profilePage.history.unavailableDesc', 'L’historique ne peut pas être chargé pour le moment. Réessaie un peu plus tard.'),
+      description: failureInfo?.cause === 'http' && failureInfo.status
+        ? t('profilePage.history.httpDesc', 'Le serveur a répondu par une erreur {{status}}. Réessaie un peu plus tard.', { status: failureInfo.status })
+        : failureInfo?.cause === 'bad_response'
+          ? t('profilePage.history.badResponseDesc', 'Le serveur a envoyé une réponse illisible. Réessaie un peu plus tard.')
+          : t('profilePage.history.unavailableDesc', 'L’historique ne peut pas être chargé pour le moment. Réessaie un peu plus tard.'),
       action: retryAction,
     },
     incomplete: {
@@ -473,7 +497,9 @@ export default function HistoryTab() {
     <div ref={rootRef}>
       {failure ? (
         <div ref={failureRef} tabIndex={-1} className={`rounded-xl ${FOCUS_RING}`}>
-          <EmptyState {...failures[failure]} />
+          <EmptyState {...failures[failure]}>
+            {failureInfo && <RequestFailureDetail info={failureInfo} context="historique" />}
+          </EmptyState>
         </div>
       ) : (
         <div className="space-y-5">

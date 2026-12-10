@@ -25,6 +25,7 @@ export function useDripDither(
   const [loaded, setLoaded] = useState<{ src: string; sample: HTMLImageElement } | null>(null);
   const [painted, setPainted] = useState<string | null>(null);
   const signature = useRef<string | null>(null);
+  const failedSample = useRef<HTMLImageElement | null>(null);
   const timer = useRef(0);
   const tint = useMemo<DripTint | null>(() => {
     const hex = tintColor ? /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(tintColor) : null;
@@ -50,7 +51,16 @@ export function useDripDither(
       timer.current = 0;
       const frame = frameRef.current;
       const canvas = canvasRef.current;
-      signature.current = frame && canvas && sample ? paintDripDither(frame, canvas, sample, signature.current, tint) : null;
+      if (sample && failedSample.current === sample) return;
+      try {
+        signature.current = frame && canvas && sample ? paintDripDither(frame, canvas, sample, signature.current, tint) : null;
+      } catch {
+        // Le navigateur refuse le canevas (mémoire pleine, canevas invalide :
+        // GlitchTip FRONTEND-LI, M6, L9 sur Safari et Firefox). Le voile CSS
+        // reprend la main, et cette image n'est plus retentée.
+        failedSample.current = sample;
+        signature.current = null;
+      }
       setPainted(signature.current && src);
     }, 50);
   }, [frameRef, canvasRef, sample, src, tint]);

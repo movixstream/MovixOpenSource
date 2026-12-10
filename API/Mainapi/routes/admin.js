@@ -13,7 +13,7 @@ const { ipKeyGenerator } = require('express-rate-limit');
 
 const { isAdmin, isUploaderOrAdmin } = require('../middleware/auth');
 const { getPool } = require('../mysqlPool');
-const { verifyAccessKey, invalidateVipCache } = require('../checkVip');
+const { verifyAccessKey, resolveLookalikeAccessKey, invalidateVipCache } = require('../checkVip');
 const { buildResolvedMaps } = require('../utils/embedExtraction');
 const { ANIME_SAMA_CACHE_DIR } = require('../utils/cacheManager');
 const { createRedisRateLimitStore } = require('../utils/redisRateLimitStore');
@@ -247,7 +247,19 @@ router.post('/verify-access-code', vipCodeRateLimit, async (req, res) => {
     }
 
     // Utiliser le module centralisé checkVip
-    const vipStatus = await verifyAccessKey(code);
+    let canonicalKey = typeof code === 'string' ? code.trim() : code;
+    let vipStatus = await verifyAccessKey(code);
+
+    // Clé introuvable : l'utilisateur a peut-être tapé « l » pour « I »,
+    // « 0 » pour « O »… On retrouve la vraie clé et on la renvoie au site,
+    // qui l'enregistre à la place de la saisie.
+    if (!vipStatus.vip && !vipStatus.reason) {
+      const resolved = await resolveLookalikeAccessKey(code);
+      if (resolved && resolved !== canonicalKey) {
+        canonicalKey = resolved;
+        vipStatus = await verifyAccessKey(resolved);
+      }
+    }
 
     if (!vipStatus.vip) {
       if (vipStatus.reason === 'key_expired') {
@@ -272,7 +284,7 @@ router.post('/verify-access-code', vipCodeRateLimit, async (req, res) => {
       success: true,
       message: 'Code d\'accès valide',
       data: {
-        key: code,
+        key: canonicalKey,
         duration: vipStatus.duration,
         expiresAt: vipStatus.expiresAt
       }

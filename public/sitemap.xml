@@ -47,6 +47,13 @@
   </url>
 
   <url>
+    <loc>__MOVIX_SITE_URL__/4k</loc>
+    <lastmod>__MOVIX_BUILD_DATE__</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+
+  <url>
     <loc>__MOVIX_SITE_URL__/collections</loc>
     <lastmod>__MOVIX_BUILD_DATE__</lastmod>
     <changefreq>weekly</changefreq>

@@ -220,9 +220,10 @@ export const CarouselCard = React.memo<{
 }) => {
   const { t } = useTranslation();
   const [starred, setStarred] = useState(initialStarred);
-  // Nombre d'ajouts faits depuis cette carte : le thème Halloween fait
-  // descendre l'araignée du bouton à chaque ajout.
-  const [spiderDrops, setSpiderDrops] = useState(0);
+  // Nombre d'ajouts faits depuis cette carte : à chaque ajout, le thème
+  // Halloween fait descendre l'araignée du bouton, le thème Noël y fait
+  // tomber un cadeau.
+  const [watchlistDrops, setWatchlistDrops] = useState(0);
   const title = item.title || item.name || '';
   const isCollection = item.media_type === 'collection';
 
@@ -298,7 +299,7 @@ export const CarouselCard = React.memo<{
       list.unshift(newItem);
       localStorage.setItem(key, JSON.stringify(list));
       setStarred(true);
-      setSpiderDrops((count) => count + 1);
+      setWatchlistDrops((count) => count + 1);
       toast.success(`${title} ${t('lists.addedToList')}`, { duration: 2000 });
     }
   }, [item, title, t, isCollection]);
@@ -367,10 +368,11 @@ export const CarouselCard = React.memo<{
           <WatchlistAction
             data-card-watchlist
             // Alterne entre deux valeurs pour relancer l'animation à chaque ajout.
-            data-spider-drop={spiderDrops ? (spiderDrops % 2 ? 'a' : 'b') : undefined}
-            // Remontée finie : l'araignée retourne au seul survol.
-            onAnimationEnd={spiderDrops ? (e) => {
-              if (e.animationName.startsWith('halloween-watchlist-spider')) setSpiderDrops(0);
+            data-watchlist-drop={watchlistDrops ? (watchlistDrops % 2 ? 'a' : 'b') : undefined}
+            // Animation finie : l'araignée retourne au seul survol, le cadeau
+            // disparaît.
+            onAnimationEnd={watchlistDrops ? (e) => {
+              if (/^(halloween-watchlist-spider|christmas-watchlist-gift)/.test(e.animationName)) setWatchlistDrops(0);
             } : undefined}
             type={preview ? undefined : 'button'}
             onClick={preview ? undefined : toggleWatchlist}

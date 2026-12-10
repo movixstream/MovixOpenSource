@@ -248,7 +248,9 @@ test('le coupe-circuit Flemmix reste une indisponibilité, sans journal à chaqu
 // data-n, clé de page dans un tableau XOR.
 const b64 = (text) => Buffer.from(text).toString('base64');
 const keyScript = (key, mask = 65) => `<script>(function(){var _a=[${
-  [...`${key}|sl`].map((c) => c.charCodeAt(0) ^ mask).join(',')}],_m=${mask},_in=1;})();</script>`;
+  [...`${key}|sl`].map((c) => c.charCodeAt(0) ^ mask).join(',')}],_m=${mask},_in=1284,_mu=269,_d="";})();</script>`;
+// Signatures calculées par le script du site lui-même (_sg) pour cette page.
+const siteSignatures = { fx1_aaa: '2408b616', fx1_bbb: '674126c1', fx1_ccc: '2a79976c' };
 const tokenPage = keyScript('cle42')
   + '<div class="tabs-sel linkstab">'
   + `<a data-v="fx1_aaa" onclick="playSafe(this)"><span data-n="${b64('Vidara')}">Lecteur HD</span></a>`
@@ -264,7 +266,8 @@ function tokenSource(resolve) {
     makeWiflixRequest: async (url, options = {}) => {
       if (!options.method) return { data: tokenPage };
       const params = new URLSearchParams(options.data);
-      calls.push({ url, referer: options.headers.Referer, v: params.get('v'), k: params.get('k'), b: params.get('b') });
+      calls.push({ url, referer: options.headers.Referer, v: params.get('v'), k: params.get('k'), b: params.get('b'),
+        s: params.get('s'), t: params.get('t') });
       return { data: await resolve(params.get('v')) };
     },
   });
@@ -295,6 +298,9 @@ test('les jetons fx1_ sont échangés après coup, dans l’ordre de la fiche', 
     assert.equal(call.referer, pageUrl);
     assert.equal(call.k, 'cle42');
     assert.equal(call.b, '1');
+    // Sans signature, le site rend des liens leurres de même forme.
+    assert.equal(call.s, siteSignatures[call.v]);
+    assert.equal(call.t, '1');
   }
   // Déjà complétée : rien à refaire.
   assert.deepEqual({ ...await context.complete(extraction) }, { ok: true });

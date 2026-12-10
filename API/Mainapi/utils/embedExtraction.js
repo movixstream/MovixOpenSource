@@ -123,7 +123,10 @@ const EXTRACTORS = Object.freeze({
     },
 });
 
-const EXTRACT_TIMEOUT_MS = 25000;
+// 3 s par lien : un hébergeur en panne (Uqload le 2026-12-03) faisait
+// attendre la réponse de la route jusqu'à 25 s ; le client extrait alors
+// lui-même ce qui manque.
+const EXTRACT_TIMEOUT_MS = 3000;
 // Un épisode compte rarement plus de 7-8 sources. Quatre extractions
 // simultanées gardent la latence basse sans marteler les hébergeurs.
 const DEFAULT_CONCURRENCY = 4;

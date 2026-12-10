@@ -5,6 +5,9 @@
 // cadre 16:9 entre les crochets, mais l'image est éteinte. À droite (en
 // dessous sur téléphone), ce qui se passe et le bouton vers les lecteurs VO.
 //
+// Variante « notReleased » : l'épisode n'est pas encore sorti (date de
+// diffusion dans le futur) ; le bouton lance quand même les lecteurs.
+//
 // L'écran remplit son parent : la page garde son menu des sources par-dessus.
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -27,10 +30,15 @@ interface WatchNotFoundScreenProps {
   rating?: number | null;
   onBack: () => void;
   onChooseVo: () => void;
+  /** « noFrench » par défaut ; « notReleased » pour un épisode à venir. */
+  variant?: 'noFrench' | 'notReleased';
+  /** Date de sortie (AAAA-MM-JJ), pour la variante « notReleased ». */
+  releaseDate?: string | null;
 }
 
 const WatchNotFoundScreen: React.FC<WatchNotFoundScreenProps> = ({
   kind, backdropUrl, logoUrl, title, meta, subtitle, genres, rating, onBack, onChooseVo,
+  variant = 'noFrench', releaseDate,
 }) => {
   const { t, i18n } = useTranslation();
   const [logoFailed, setLogoFailed] = useState(false);
@@ -43,6 +51,20 @@ const WatchNotFoundScreen: React.FC<WatchNotFoundScreenProps> = ({
   const shownGenres = (genres ?? []).filter(Boolean).slice(0, 2);
   const ratingLabel = rating && rating > 0 ? formatDetailsRating(rating, i18n.language) : null;
   const hasInfoLine = Boolean(meta || shownGenres.length > 0 || ratingLabel);
+
+  const notReleased = variant === 'notReleased';
+  const textKey = notReleased ? 'watch.loadingScreen.notReleased' : 'watch.loadingScreen.notFound';
+  const releaseLabel = (() => {
+    if (!releaseDate) return null;
+    const date = new Date(`${releaseDate}T12:00:00`);
+    if (Number.isNaN(date.getTime())) return null;
+    return date.toLocaleDateString(i18n.language, { day: 'numeric', month: 'long', year: 'numeric' });
+  })();
+  const description = notReleased
+    ? (releaseLabel
+      ? t('watch.loadingScreen.notReleased.episodeDesc', { date: releaseLabel })
+      : t('watch.loadingScreen.notReleased.episodeDescNoDate'))
+    : t(kind === 'movie' ? 'watch.loadingScreen.notFound.movieDesc' : 'watch.loadingScreen.notFound.episodeDesc');
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-black text-stone-50">
@@ -125,29 +147,31 @@ const WatchNotFoundScreen: React.FC<WatchNotFoundScreenProps> = ({
             <div role="status" className="flex flex-col gap-3">
               <div className="flex items-center gap-2.5 text-[13px] font-medium text-stone-400">
                 <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full shadow-[inset_0_0_0_1.5px_#78716c]" />
-                {t('watch.loadingScreen.notFound.kicker')}
+                {t(`${textKey}.kicker`)}
               </div>
               <h2 className="text-balance text-[28px] font-semibold leading-[1.1] tracking-tight md:text-[34px]">
-                {t('watch.loadingScreen.notFound.title')}
+                {t(`${textKey}.title`)}
               </h2>
               <p className="max-w-[44ch] text-pretty text-[15px] leading-relaxed text-stone-300">
-                {t(kind === 'movie' ? 'watch.loadingScreen.notFound.movieDesc' : 'watch.loadingScreen.notFound.episodeDesc')}
+                {description}
               </p>
             </div>
 
+            {!notReleased && (
             <div className="flex gap-2.5 rounded-xl bg-amber-300/[.07] px-3.5 py-3 text-[13px] leading-snug text-amber-100/90 ring-1 ring-inset ring-amber-200/15">
               <AlertTriangle className="mt-px h-4 w-4 shrink-0 text-amber-300" strokeWidth={2.2} aria-hidden="true" />
               <span className="text-pretty">{t('watch.loadingScreen.notFound.warning')}</span>
             </div>
+            )}
 
             <button
               type="button"
               onClick={onChooseVo}
               className="group mt-1 flex h-14 w-full items-center justify-between gap-3 rounded-[14px] bg-stone-50 px-[18px] text-left text-neutral-950 transition-[background-color,transform] duration-200 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-[.98] lg:h-[52px] lg:rounded-xl"
             >
-              <span className="text-[15px] font-semibold">{t('watch.loadingScreen.notFound.cta')}</span>
+              <span className="text-[15px] font-semibold">{t(`${textKey}.cta`)}</span>
               <span className="flex items-center gap-1.5 truncate text-xs font-medium opacity-65">
-                {t('watch.loadingScreen.notFound.ctaSub')}
+                {t(`${textKey}.ctaSub`)}
                 <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
               </span>
             </button>

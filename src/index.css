@@ -1553,6 +1553,96 @@ body,
   border-radius: 0 !important;
 }
 
+/* Découpes arrondies écrites en clip-path (cadre du HeroSlider, remplissage
+   du bouton « Maintenir… ») : border-radius ne les touche pas. Le rayon du
+   bouton est une variable posée en ligne ; !important la remplace. */
+.square-corners [class*="[clip-path:inset(0_round"] {
+  clip-path: inset(0) !important;
+}
+
+.square-corners .hb-root {
+  --hb-radius: 0px !important;
+}
+
+/* Anneaux de chargement (bordure dont un côté est coloré autrement, qui
+   tourne) : carrés eux aussi, mais une rotation continue fait balayer les
+   coins et paraît bancale. Le carré bascule donc d'un quart de tour à la
+   fois, avec un temps d'arrêt à chaque quart. Quatre paliers jusqu'à 360°
+   pour que le côté ouvert reparte d'où il était, sans saut à la boucle. */
+.square-corners .rounded-full.animate-spin {
+  animation: square-corners-spin 1.6s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+@keyframes square-corners-spin {
+  0% { transform: rotate(0deg); }
+  25% { transform: rotate(90deg); }
+  50% { transform: rotate(180deg); }
+  75% { transform: rotate(270deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .square-corners .rounded-full.animate-spin {
+    animation-duration: 3.2s;
+  }
+}
+
+/* Carré complet : un anneau n'a qu'une partie de sa bordure. En carré, il
+   resterait un carré ouvert ou un simple trait. Les côtés manquants
+   deviennent une piste pâle de la même couleur, comme la piste d'un anneau.
+
+   1. Un ou deux côtés seulement (border-b-2, border-t-2, les deux) : les
+      quatre côtés reçoivent leur bordure, un masque pâlit ceux qui n'en
+      avaient pas. L'élément est vide : le masque ne touche que la bordure. */
+.square-corners .rounded-full.animate-spin[class~="border-b-2"],
+.square-corners .rounded-full.animate-spin[class~="border-t-2"] {
+  border-width: 2px;
+  --square-spin-track: rgb(0 0 0 / 0.25);
+}
+
+.square-corners .rounded-full.animate-spin[class~="border-b-2"] {
+  -webkit-mask-image: linear-gradient(to top, #000 2px, var(--square-spin-track) 2px);
+  mask-image: linear-gradient(to top, #000 2px, var(--square-spin-track) 2px);
+}
+
+.square-corners .rounded-full.animate-spin[class~="border-t-2"] {
+  -webkit-mask-image: linear-gradient(to bottom, #000 2px, var(--square-spin-track) 2px);
+  mask-image: linear-gradient(to bottom, #000 2px, var(--square-spin-track) 2px);
+}
+
+.square-corners .rounded-full.animate-spin[class~="border-t-2"][class~="border-b-2"] {
+  -webkit-mask-image: linear-gradient(#000 2px, var(--square-spin-track) 2px calc(100% - 2px), #000 calc(100% - 2px));
+  mask-image: linear-gradient(#000 2px, var(--square-spin-track) 2px calc(100% - 2px), #000 calc(100% - 2px));
+}
+
+/* 2. Un côté transparent (border-t-transparent) : sa couleur n'existe nulle
+      part en CSS. Une copie de la bordure, tournée d'un quart de tour et
+      pâlie, pose sa couleur sur le côté vide ; sur les trois autres, elle
+      se fond dans la même couleur. */
+.square-corners .rounded-full.animate-spin[class~="border-t-transparent"] {
+  --square-spin-border: 2px;
+}
+
+.square-corners .rounded-full.animate-spin[class~="border-t-transparent"][class~="border-4"] {
+  --square-spin-border: 4px;
+}
+
+.square-corners .rounded-full.animate-spin[class~="border-t-transparent"]:not(.absolute):not(.fixed) {
+  position: relative;
+}
+
+.square-corners .rounded-full.animate-spin[class~="border-t-transparent"]::before {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--square-spin-border));
+  border-style: solid;
+  border-width: inherit;
+  border-color: inherit;
+  transform: rotate(90deg);
+  opacity: 0.25;
+  pointer-events: none;
+}
+
 /* ═══════════════════════════════════════════════════════════════
    Plein écran du lecteur porté par le conteneur racine de l'app
    (#movix-fullscreen-host, voir utils/playerFullscreenPersistence.ts).
@@ -1582,7 +1672,7 @@ body,
   background: #000;
 }
 
-/* Plein écran tenu par la page dans l'app iOS (iPad) : l'app retire sa
+/* Plein écran tenu par la page dans l'app (iPad, Android) : l'app retire sa
    barre d'outils, et l'élément couvre lui-même toute la WebView. Mêmes règles
    que `:fullscreen` ci-dessus et que `.player-fullscreen-fill` ci-dessous. */
 html[data-app-fullscreen-active],
@@ -1613,6 +1703,106 @@ video[data-app-fullscreen] {
   object-fit: contain;
 }
 
+iframe[data-app-fullscreen] {
+  border: 0;
+}
+
+/* Icône lecture / pause (PlayPauseIcon) : les deux icônes sont empilées, et
+   celle qui n'est pas active est rétrécie et transparente. Transitions, donc
+   interruptibles ; 160 ms, départ vif et arrivée douce. */
+.play-pause-icon {
+  position: relative;
+  display: inline-block;
+  flex: none;
+}
+
+.play-pause-icon > svg {
+  position: absolute;
+  inset: 0;
+  transition: opacity 160ms cubic-bezier(0.23, 1, 0.32, 1), transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.play-pause-icon > .play-pause-icon__pause,
+.play-pause-icon[data-playing] > .play-pause-icon__play {
+  opacity: 0;
+  transform: scale(0.6);
+}
+
+.play-pause-icon[data-playing] > .play-pause-icon__pause {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .play-pause-icon > svg {
+    transition: opacity 160ms ease;
+    transform: none !important;
+  }
+}
+
+/* Courbe « moments les plus vus » au-dessus de la barre du lecteur
+   (HLSSeekBar). Cachée au repos : elle sort de la barre au survol de la
+   souris, ou tant qu'on fait glisser le rond (au doigt, pas de survol : un
+   tap laisserait la courbe affichée). Sortie plus rapide que l'entrée, et
+   seulement opacity + transform. */
+.seek-heat {
+  opacity: 0;
+  transform: scaleY(0.88);
+  transform-origin: center bottom;
+  transition: opacity 120ms ease-out, transform 120ms ease-out;
+}
+
+.progress-bar[data-scrubbing] .seek-heat {
+  opacity: 1;
+  transform: none;
+  transition: opacity 180ms cubic-bezier(0.23, 1, 0.32, 1), transform 180ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .progress-bar:hover .seek-heat {
+    opacity: 1;
+    transform: none;
+    transition: opacity 180ms cubic-bezier(0.23, 1, 0.32, 1), transform 180ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seek-heat {
+    transform: none !important;
+  }
+}
+
+/* Barre du lecteur sur téléphone : chaque bouton devient une tuile de verre
+   de 40 px. Les sélecteurs ne visent que les boutons posés directement dans
+   la rangée, pas ceux des menus qui s'ouvrent au-dessus. */
+.player-touch-tiles .player-touch-tile,
+.player-touch-tiles .player-touch-group > button,
+.player-touch-tiles .player-touch-group > div > button {
+  /* Même arrondi que le bouton « Retour » du lecteur (rounded-lg). */
+  border-radius: 0.5rem;
+  /* Verre clair et flou : visible sur les bandes noires autour de la vidéo
+     comme sur l'image (un noir translucide n'y laissait aucun cadre). */
+  background-color: rgb(255 255 255 / 0.13);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.player-touch-tiles .player-touch-group > button,
+.player-touch-tiles .player-touch-group > div > button {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+.player-touch-tiles .player-touch-group > div {
+  height: 2.5rem;
+}
+
+.player-touch-tiles .player-touch-tile:active,
+.player-touch-tiles .player-touch-group > button:active,
+.player-touch-tiles .player-touch-group > div > button:active {
+  background-color: rgb(255 255 255 / 0.24);
+}
+
 .video-container[data-app-fullscreen] .control-bar {
   padding-bottom: max(1rem, env(safe-area-inset-bottom));
 }
@@ -1620,8 +1810,16 @@ video[data-app-fullscreen] {
 .video-container.player-fullscreen-fill {
   position: fixed;
   inset: 0;
-  width: 100vw;
-  height: 100vh;
+  /* Pas de 100vw/100vh : sur iPad, le plein écran garde la barre d'état en
+     haut et 100vh vaut toute la hauteur de l'écran. Le lecteur dépassait
+     alors en bas et la barre de contrôle était coupée. `inset: 0` suffit à
+     couvrir exactement la zone visible ; 100 % d'un élément fixe = la zone
+     visible aussi. */
+  width: 100%;
+  height: 100%;
+  /* Pendant le chargement, le lecteur porte `aspect-[16/9]` : sans ça, ce
+     ratio l'emporte et le lecteur ne remplit plus l'écran en hauteur. */
+  aspect-ratio: auto;
   max-width: none;
   max-height: none;
   margin: 0;
@@ -1629,6 +1827,15 @@ video[data-app-fullscreen] {
   background: #000;
   /* Au-dessus des overlays de la page lecteur (z-index max ~10002). */
   z-index: 2147483000;
+}
+
+/* Barre de contrôle au-dessus de l'indicateur d'accueil (iPad, iPhone). */
+.video-container.player-fullscreen-fill .control-bar {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+.video-container:fullscreen .control-bar {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
 }
 
 .video-container.player-fullscreen-fill video {
@@ -1790,8 +1997,14 @@ html.tv-mode :focus {
   60%, 100% { transform: translateX(260%) skewX(-18deg); }
 }
 
-/* Barre indéterminée de la vérification invisible SwiftFlux (`SwiftfluxGate`). */
-@keyframes swiftflux-slide {
-  0% { transform: translateX(-110%); }
-  100% { transform: translateX(260%); }
+/* Bouton Wrapped de l'en-tête : un billet de cinéma aux couleurs de Movix.
+   Deux encoches mordent le billet au niveau du talon (--stub) ; chaque moitié
+   du masque porte la sienne, sans composition de masques. */
+.wrapped-ticket {
+  --notch: 3.5px;
+  -webkit-mask: radial-gradient(circle at calc(100% - var(--stub)) 0, #0000 var(--notch), #000 calc(var(--notch) + 0.5px)) top / 100% 51% no-repeat,
+    radial-gradient(circle at calc(100% - var(--stub)) 100%, #0000 var(--notch), #000 calc(var(--notch) + 0.5px)) bottom / 100% 51% no-repeat;
+  mask: radial-gradient(circle at calc(100% - var(--stub)) 0, #0000 var(--notch), #000 calc(var(--notch) + 0.5px)) top / 100% 51% no-repeat,
+    radial-gradient(circle at calc(100% - var(--stub)) 100%, #0000 var(--notch), #000 calc(var(--notch) + 0.5px)) bottom / 100% 51% no-repeat;
 }
+.wrapped-ticket[data-size=chip] { --notch: 2.5px; }

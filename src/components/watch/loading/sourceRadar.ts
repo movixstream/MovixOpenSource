@@ -52,6 +52,10 @@ export interface RadarLinkInput {
   /** Nom affiché imposé (« MP4 direct », « Frembed »…). */
   host?: string;
   state?: RadarPlayerState;
+  /** Langue sûre, affichée même pour un site hors `SITES_WITH_LANGUAGE` (nos vidéos Vodix). */
+  language?: string | null;
+  /** Placé en tête des lecteurs déjà connus (nos vidéos Vodix, en haut de « Movix »). */
+  first?: boolean;
 }
 
 /** Ce que `runExtractionPass` accepte pour tenir le radar à jour. */
@@ -125,6 +129,8 @@ export interface SourceRadar {
   addLinks: (siteId: string, links: RadarLinkInput[]) => void;
   /** Change l'état d'un lecteur déjà connu (extraction maison d'une page). */
   setState: (url: string, state: RadarPlayerState) => void;
+  /** Retire un lecteur annoncé qui ne sera finalement pas proposé (vidéo Vodix refusée). */
+  drop: (url: string) => void;
   /** Branche une passe `runExtractionPass` de ce site sur le radar. */
   pass: (siteId: string) => RadarPassHooks;
   /** Fin du chargement : tout lecteur encore en attente se lit en iframe. */
@@ -160,24 +166,28 @@ export function createSourceRadar(): SourceRadar {
     const site = sites.find((entry) => entry.id === siteId);
     const known = new Set(players.map((player) => player.key));
     const added: RadarPlayer[] = [];
+    const addedFirst: RadarPlayer[] = [];
     for (const link of links) {
       if (!link || typeof link.url !== 'string' || !link.url) continue;
       const key = linkKey(link.url);
       if (known.has(key)) continue;
       known.add(key);
-      added.push({
+      (link.first ? addedFirst : added).push({
         key,
         site: siteId,
         host: link.host ?? hostOf(link.url, link.name),
-        lang: SITES_WITH_LANGUAGE.has(siteId) ? radarLanguage(link.lang, link.name) : null,
+        lang: link.language !== undefined
+          ? (link.language || null)
+          : SITES_WITH_LANGUAGE.has(siteId) ? radarLanguage(link.lang, link.name) : null,
         // Trouvé = jouable dans l'iframe du site, tant qu'une extraction ne
         // dit pas mieux.
         state: link.state ?? 'embed',
         admin: !!site?.admin,
       });
     }
-    if (added.length > 0) players = [...players, ...added];
-    return added.length > 0;
+    if (added.length === 0 && addedFirst.length === 0) return false;
+    players = [...addedFirst, ...players, ...added];
+    return true;
   };
 
   // Avec l'extension, on suit chaque lecteur. Sans elle (extraction serveur
@@ -225,6 +235,13 @@ export function createSourceRadar(): SourceRadar {
     },
     setState(url, state) {
       if (updateState(linkKey(url), state)) emit();
+    },
+    drop(url) {
+      const key = linkKey(url);
+      const kept = players.filter((player) => player.key !== key);
+      if (kept.length === players.length) return;
+      players = kept;
+      emit();
     },
     pass(siteId) {
       const passGeneration = generation;

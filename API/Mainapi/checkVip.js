@@ -106,6 +106,54 @@ async function verifyAccessKey(accessKey) {
     }
 }
 
+// Lettres qui se confondent à l'œil (selon la police) : I majuscule, l minuscule
+// et 1 ; O, o et 0. Une clé recopiée depuis une image ou un message les mélange.
+const LOOKALIKE_CHARS = /[Il1|Oo0]/g;
+
+function lookalikeForm(key) {
+    return key.replace(/[Il1|]/g, '1').replace(/[Oo0]/g, '0').toLowerCase();
+}
+
+/**
+ * Retrouve la vraie clé quand l'utilisateur a tapé un caractère sosie
+ * (« l » au lieu de « I », « 0 » au lieu de « O »…). Ne sert qu'à la saisie
+ * de la clé (route limitée en débit) : les autres routes gardent la
+ * comparaison exacte avec la clé enregistrée.
+ *
+ * @param {string} accessKey - La clé tapée
+ * @returns {Promise<string|null>} La clé exacte en base, ou null si aucune
+ *   ou plusieurs clés correspondent.
+ */
+async function resolveLookalikeAccessKey(accessKey) {
+    if (typeof accessKey !== 'string') return null;
+    const typed = accessKey.trim();
+    // Clés imprimables uniquement, longueur raisonnable, au moins un sosie.
+    if (!/^[\x21-\x7e]{6,128}$/.test(typed)) return null;
+    const lookalikeCount = (typed.match(LOOKALIKE_CHARS) || []).length;
+    if (lookalikeCount === 0 || lookalikeCount > 12) return null;
+
+    const pattern = typed
+        .replace(/[\\%_]/g, (c) => `\\${c}`)
+        .replace(LOOKALIKE_CHARS, '_');
+
+    try {
+        const pool = getPool();
+        if (!pool) return null;
+        const [rows] = await pool.execute(
+            'SELECT key_value FROM access_keys WHERE key_value LIKE ? LIMIT 10',
+            [pattern]
+        );
+        const wanted = lookalikeForm(typed);
+        const matches = rows
+            .map((row) => row.key_value)
+            .filter((value) => typeof value === 'string' && lookalikeForm(value) === wanted);
+        return matches.length === 1 ? matches[0] : null;
+    } catch (error) {
+        console.error('[checkVip] Error resolving lookalike key:', error.message);
+        return null;
+    }
+}
+
 /**
  * Middleware Express qui extrait la clé du header `x-access-key`
  * et attache le résultat VIP à `req.vipStatus`.
@@ -215,6 +263,7 @@ function startVipCacheSubscriber() {
 
 module.exports = {
     verifyAccessKey,
+    resolveLookalikeAccessKey,
     vipMiddleware,
     requireVip,
     invalidateVipCache,

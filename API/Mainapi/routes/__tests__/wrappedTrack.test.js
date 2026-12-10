@@ -17,12 +17,24 @@ function fakePool() {
   const queries = [];
   const inserts = [];
   const statements = [];
+  const heat = [];
+  const state = { heatFails: false };
   return {
     rows,
     queries,
     inserts,
     statements,
+    heat,
+    state,
     async execute(sql, params) {
+      // Tranches lues (« moments les plus vus ») : une table à part, hors du
+      // récap ; ses paramètres sont [type, id, saison, épisode, 100 drapeaux].
+      if (sql.includes('watch_heat')) {
+        if (state.heatFails) throw new Error('table watch_heat absente');
+        const [contentType, tmdbId, season, episode, ...flags] = params;
+        heat.push({ contentType, tmdbId, season, episode, buckets: flags.flatMap((flag, index) => (flag ? [index] : [])) });
+        return [{ affectedRows: 1 }];
+      }
       const kind = sql.trim().split(/\s+/)[0];
       statements.push(sql.replace(/\s+/g, ' ').trim());
       queries.push(kind === 'UPDATE' || kind === 'INSERT' ? `${kind} ${/(wrapped_\w+)/.exec(sql)[1]}` : kind);
@@ -279,4 +291,60 @@ test('wrapped/track : une session supprimée est refusée même avec un jeton bi
   const res = await f.track({ type: 'viewing', contentType: 'movie', contentId: '603', duration: 60, hourOfDay: 21 });
   assert.equal(res.statusCode, 401);
   assert.deepEqual(f.pool.queries, []);
+});
+
+test('wrapped/track : les tranches lues par le lecteur comptent pour le titre, une requête de plus', async () => {
+  const f = await fixture();
+  const episode = { type: 'viewing', contentType: 'tv', contentId: '1399', seasonNumber: 1, episodeNumber: 2, hourOfDay: 21 };
+
+  assert.equal((await f.track({ ...episode, duration: 30, heat: [13, 12, 12] })).statusCode, 200);
+  assert.equal((await f.track({ ...episode, duration: 30 })).statusCode, 200);
+  assert.equal((await f.track({ type: 'viewing', contentType: 'movie', contentId: '603', hourOfDay: 21, duration: 30, heat: [99] })).statusCode, 200);
+
+  assert.deepEqual(f.pool.heat, [
+    { contentType: 'tv', tmdbId: 1399, season: 1, episode: 2, buckets: [12, 13] },
+    { contentType: 'movie', tmdbId: 603, season: 0, episode: 0, buckets: [99] },
+  ]);
+  // Le récap, lui, garde ses requêtes : rien de plus sans tranches.
+  assert.deepEqual(f.pool.queries, [
+    'UPDATE wrapped_viewing_data', 'INSERT wrapped_viewing_data',
+    'UPDATE wrapped_viewing_data',
+    'UPDATE wrapped_viewing_data', 'INSERT wrapped_viewing_data',
+  ]);
+});
+
+test('wrapped/track : tranches refusées hors film, série et anime, ou mal formées ; bornées au temps crédité', async () => {
+  const f = await fixture();
+  const movie = { type: 'viewing', contentType: 'movie', contentId: '603', hourOfDay: 21 };
+
+  await f.track({ type: 'viewing', contentType: 'live-tv', contentId: 'tf1.fr', hourOfDay: 20, duration: 30, heat: [1, 2] });
+  await f.track({ type: 'page', pageName: 'home', duration: 30, heat: [1, 2] });
+  await f.track({ type: 'viewing', contentType: 'tv', contentId: '1399', hourOfDay: 20, duration: 30, heat: [1, 2] });
+  for (const heat of ['12', [1.5], [100], [-1], [1, '2'], new Array(101).fill(3)]) {
+    assert.equal((await f.track({ ...movie, duration: 30, heat })).statusCode, 200);
+  }
+  assert.deepEqual(f.pool.heat, []);
+
+  // 3 s créditées : 3 tranches au plus, quel que soit le nombre annoncé.
+  await f.track({ ...movie, duration: 3, heat: [10, 11, 12, 13, 14, 15] });
+  assert.deepEqual(f.pool.heat.map((entry) => entry.buckets), [[10, 11, 12]]);
+});
+
+test('wrapped/track : sans temps crédité, pas de tranches ; une panne de leur table ne fait pas échouer l’envoi', async () => {
+  const f = await fixture({ realBudget: true });
+  const movie = { type: 'viewing', contentType: 'movie', contentId: '603', hourOfDay: 21 };
+
+  // 2e envoi immédiat : plus de temps réel à créditer, donc rien d'écrit.
+  await f.track({ ...movie, duration: 60 });
+  const second = await f.track({ ...movie, duration: 60, heat: [1, 2] });
+  assert.equal(second.statusCode, 200);
+  assert.deepEqual(f.pool.heat, []);
+
+  const g = await fixture();
+  g.pool.state.heatFails = true;
+  const res = await g.track({ ...movie, duration: 30, heat: [1, 2] });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.success, true);
+  assert.deepEqual([...g.pool.rows.values()], [30]);
 });

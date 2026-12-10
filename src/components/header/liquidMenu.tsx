@@ -44,6 +44,13 @@ const insetAround =(el: HTMLElement, trigger: HTMLElement | null, radius: number
 
 const insetAll =(inset: number, radius: number): Inset => [inset, inset, inset, inset, radius];
 
+// Option « Coins carrés » (Paramètres > Apparence) : classe posée sur <html>.
+// La règle CSS qui met tous les border-radius à 0 ne touche ni le tracé SVG
+// du menu ni ses découpes clip-path : ce sont des rayons calculés ici, qu'on
+// lit à chaque ouverture pour suivre l'option sans recharger la page.
+const squareCorners = () => typeof document !== 'undefined'
+  && document.documentElement.classList.contains('square-corners');
+
 // Découpe en place sur chaque élément, telle qu'écrite par clipTo.
 const clips = new WeakMap<HTMLElement, Inset>();
 const clipTweens = new WeakMap<HTMLElement, ClipTween>();
@@ -228,6 +235,7 @@ interface GooGeometry {
   joint: number;
   poolRadius: number; // demi-hauteur finale de la flaque
   poolAspect: number; // largeur / hauteur de la flaque
+  square: boolean; // coins carrés : patte droite, sans pincement
 }
 
 const px = (v: number) => String(Math.round(v * 100) / 100);
@@ -238,7 +246,7 @@ const px = (v: number) => String(Math.round(v * 100) / 100);
 const gooPath = (g: GooGeometry) => {
   const { L, R, T, B, PL, PR, PT, PB, br, pr, flareL, flareR } = g;
   const h = PT - B;
-  const pinch = Math.min(4, (R - L) / 10);
+  const pinch = g.square ? 0 : Math.min(4, (R - L) / 10);
   const d = [
     `M${px(L + br)} ${px(T)}`,
     `H${px(R - br)}`,
@@ -296,7 +304,7 @@ const dropPath = (g: GooGeometry) => {
   const cx = (L + R) / 2;
   const top = B + j;
   const h = PT - top;
-  const pinch = Math.min(3, nh / 3);
+  const pinch = g.square ? 0 : Math.min(3, nh / 3);
   const right = bottomJoin(g, 1);
   const left = bottomJoin(g, -1);
   const d = [
@@ -475,7 +483,10 @@ export const LiquidDropdown: React.FC<LiquidDropdownProps> = ({
       let R = hasTrigger ? trigger.right - origin.left : (PL + PR) / 2 + 1;
       const T = hasTrigger ? trigger.top - origin.top : PT - 2;
       const B = hasTrigger ? Math.min(trigger.bottom - origin.top, PT - 1) : PT - 1;
-      const pr = Math.min(panelRadius, (PR - PL) / 2, (PB - PT) / 2);
+      // Coins carrés : bouton, panneau et patte en angles droits, sans
+      // l'évasement ni les raccords arrondis qui font « Dynamic Island ».
+      const square = squareCorners();
+      const pr = square ? 0 : Math.min(panelRadius, (PR - PL) / 2, (PB - PT) / 2);
       const reach = (PT - B) * 0.7;
       // Patte étroite : centrée sous le bouton, elle ne touche jamais un bord
       // du panneau. Patte pleine largeur : un bouton trop près d'un bord
@@ -488,8 +499,8 @@ export const LiquidDropdown: React.FC<LiquidDropdownProps> = ({
       const cx = (L + R) / 2;
       const sideL = neckHalf === null ? L : cx - neckHalf;
       const sideR = neckHalf === null ? R : cx + neckHalf;
-      const flareL = flushL ? 0 : Math.max(0, Math.min(16, reach, sideL - (PL + pr)));
-      const flareR = flushR ? 0 : Math.max(0, Math.min(16, reach, PR - pr - sideR));
+      const flareL = flushL || square ? 0 : Math.max(0, Math.min(16, reach, sideL - (PL + pr)));
+      const flareR = flushR || square ? 0 : Math.max(0, Math.min(16, reach, PR - pr - sideR));
       const halfWidth = Math.max(cx - PL, PR - cx);
       const height = Math.max(1, PB - PT);
       // Panneau haut et étroit (profil, notifications) : une flaque plus
@@ -498,11 +509,11 @@ export const LiquidDropdown: React.FC<LiquidDropdownProps> = ({
       const poolAspect = Math.min(2.4, Math.max(neckHalf === null ? 1 : 1.8, halfWidth / height));
       const g: GooGeometry = {
         L, R, T, B, PL, PR, PT, PB,
-        br: Math.max(0, Math.min(triggerRadius, (R - L) / 2, (B - T) / 2)),
+        br: square ? 0 : Math.max(0, Math.min(triggerRadius, (R - L) / 2, (B - T) / 2)),
         pr,
-        flareL, flareR, flushL, flushR, poolAspect,
+        flareL, flareR, flushL, flushR, poolAspect, square,
         neckHalf,
-        joint: Math.max(2, Math.min(6, (PT - B) / 3)),
+        joint: square ? 0 : Math.max(2, Math.min(6, (PT - B) / 3)),
         // La flaque doit atteindre les coins du bas, liseré compris.
         poolRadius: Math.hypot(halfWidth / poolAspect, height) + 6,
       };
@@ -795,9 +806,10 @@ export const LiquidSheet: React.FC<LiquidSheetProps> = ({
     const panel = panelRef.current;
     const content = contentRef.current;
     if (!veil || !panel || !content) return;
-    const shape = insetAll(SHEET_INSET, SHEET_RADIUS);
+    const square = squareCorners();
+    const shape = insetAll(SHEET_INSET, square ? 0 : SHEET_RADIUS);
     playTo(veil, 'opacity', '1', 250, EASE_OUT_CSS, { from: first ? '0' : undefined });
-    const from = first && !reduceMotion ? insetAround(panel, triggerRef.current, triggerRadius) : undefined;
+    const from = first && !reduceMotion ? insetAround(panel, triggerRef.current, square ? 0 : triggerRadius) : undefined;
     clipRef.current = null;
     if (reduceMotion || (first && !from)) {
       // Sans bouton mesurable ou avec animations réduites : un simple fondu.
@@ -896,7 +908,7 @@ export const LiquidSheet: React.FC<LiquidSheetProps> = ({
     closingRef.current = true;
     cancelAnimationFrame(gateRef.current.raf);
     observerRef.current?.disconnect();
-    const button = reduceMotion ? null : insetAround(panel, triggerRef.current, triggerRadius);
+    const button = reduceMotion ? null : insetAround(panel, triggerRef.current, squareCorners() ? 0 : triggerRadius);
     const closing = [
       playTo(content, 'opacity', '0', 100, EASE_OUT_CSS),
       playTo(veil, 'opacity', '0', 250, EASE_OUT_CSS),
@@ -956,6 +968,123 @@ export const LiquidSheet: React.FC<LiquidSheetProps> = ({
           {children}
         </div>
       </div>
+    </div>
+  );
+};
+
+/* ─── Petit menu : la goutte monte du bouton ─────────────────────────────────
+   Pour un bouton posé en bas (barre du lecteur) : le rond du bouton s'étire
+   vers le haut jusqu'au menu, puis y rentre à la fermeture. Même découpe à
+   ressort que LiquidSheet, à l'échelle d'un menu de quelques lignes. */
+
+const POPOVER_OPEN_MS = 420;
+const POPOVER_CLOSE_MS = 260;
+const POPOVER_EDGE_FADE_MS = 80;
+
+type LiquidPopoverProps = Omit<React.HTMLAttributes<HTMLDivElement>, 'children'> & {
+  /** Bouton d'où sort le menu. Il doit se trouver dans la boîte du menu. */
+  triggerRef: React.RefObject<HTMLElement>;
+  /** Rayon du bouton (un rond de 20 px : 10). */
+  triggerRadius: number;
+  /** Rayon des coins du menu ouvert. */
+  panelRadius: number;
+  children: React.ReactNode;
+};
+
+/**
+ * Menu qui sort d'un bouton placé sous lui. La boîte du menu descend jusqu'au
+ * bouton (marge basse donnée par `className`) : fermée, sa découpe épouse le
+ * bouton ; ouverte, elle s'arrête au bas du contenu. Doit rester sous un
+ * AnimatePresence, qui attend que le menu soit rentré dans le bouton.
+ */
+export const LiquidPopover: React.FC<LiquidPopoverProps> = ({
+  triggerRef, triggerRadius, panelRadius, className, children, ...rest
+}) => {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [isPresent, safeToRemove] = usePresence();
+  const reduceMotion = useReducedMotionConfig();
+  const closingRef = useRef(false);
+
+  // Découpe du menu ouvert : toute la boîte, moins la marge qui rejoint le bouton.
+  const openShape = (): Inset | null => {
+    const root = rootRef.current;
+    const content = contentRef.current;
+    if (!root || !content) return null;
+    const gap = quarter(root.getBoundingClientRect().bottom - content.getBoundingClientRect().bottom);
+    return [0, 0, Math.max(0, gap), 0, squareCorners() ? 0 : panelRadius];
+  };
+
+  const open = (first: boolean) => {
+    const root = rootRef.current;
+    const content = contentRef.current;
+    const shape = openShape();
+    if (!root || !content || !shape) return;
+    const from = first && !reduceMotion
+      ? insetAround(root, triggerRef.current, squareCorners() ? 0 : triggerRadius)
+      : undefined;
+    if (reduceMotion || (first && !from)) {
+      // Sans bouton mesurable ou avec animations réduites : un simple fondu.
+      clipTo(root, shape, 0, 0);
+      playTo(root, 'opacity', '1', 200, EASE_OUT_CSS, { from: first ? '0' : undefined });
+    } else {
+      playTo(root, 'opacity', '1', first ? POPOVER_EDGE_FADE_MS : 150, first ? 'linear' : EASE_OUT_CSS, { from: first ? '0' : undefined });
+      clipTo(root, shape, POPOVER_OPEN_MS, 0.2, { from: from ?? undefined });
+    }
+    // Le texte attend que la goutte soit montée.
+    playTo(content, 'opacity', '1', 180, EASE_OUT_CSS, {
+      from: first ? '0' : undefined,
+      delay: first && !reduceMotion ? 120 : 0,
+    });
+  };
+
+  // Posé avant la première image : rien ne s'affiche d'abord en entier.
+  useLayoutEffect(() => {
+    open(true);
+    // Au montage seulement : la fermeture et la réouverture sont plus bas.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    const content = contentRef.current;
+    if (!root || !content) return;
+    root.inert = !isPresent;
+    if (isPresent) {
+      if (!closingRef.current) return;
+      closingRef.current = false;
+      open(false);
+      return;
+    }
+    closingRef.current = true;
+    const button = reduceMotion ? null : insetAround(root, triggerRef.current, squareCorners() ? 0 : triggerRadius);
+    const closing = [
+      playTo(content, 'opacity', '0', 90, EASE_OUT_CSS),
+      ...(button
+        ? [
+          clipTo(root, button, POPOVER_CLOSE_MS, 0, { delay: 40 }),
+          playTo(root, 'opacity', '0', POPOVER_EDGE_FADE_MS, 'linear', { delay: 40 + POPOVER_CLOSE_MS - POPOVER_EDGE_FADE_MS }),
+        ]
+        : [playTo(root, 'opacity', '0', 150, EASE_OUT_CSS)]),
+    ];
+    let cancelled = false;
+    settled(closing).then(() => {
+      if (!cancelled) safeToRemove?.();
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPresent]);
+
+  return (
+    <div
+      {...rest}
+      ref={rootRef}
+      data-liquid-surface
+      className={cn('bg-[#141416] [will-change:opacity]', className)}
+    >
+      <div ref={contentRef}>{children}</div>
     </div>
   );
 };

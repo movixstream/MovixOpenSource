@@ -26,7 +26,7 @@ export function ensureShareFonts(): Promise<void> {
     return fontsPromise;
 }
 
-function decodeImage(src: string, crossOrigin = false): Promise<HTMLImageElement | null> {
+function decodeImage(src: string, crossOrigin = false, patience = 4000): Promise<HTMLImageElement | null> {
     return new Promise(resolve => {
         const image = new Image();
         const finish = (result: HTMLImageElement | null) => {
@@ -36,7 +36,7 @@ function decodeImage(src: string, crossOrigin = false): Promise<HTMLImageElement
             if (!result) image.removeAttribute('src');
             resolve(result);
         };
-        const timer = setTimeout(() => finish(null), 4000);
+        const timer = setTimeout(() => finish(null), patience);
         if (crossOrigin) image.crossOrigin = 'anonymous';
         image.onload = () => finish(image);
         image.onerror = () => finish(null);
@@ -62,4 +62,22 @@ export async function loadCanvasImage(src: string): Promise<HTMLImageElement | n
         clearTimeout(timeout);
         if (blobUrl) URL.revokeObjectURL(blobUrl);
     }
+}
+
+/**
+ * Une image servie par le site lui-même (un rendu 3D, une texture) : la même
+ * adresse que dans la page, donc le même cache, et une toile qui reste
+ * lisible. Une image d'un autre domaine (les affiches) passe par
+ * `loadCanvasImage`. Les rendus pèsent lourd : on leur laisse quinze secondes.
+ */
+export function loadSiteImage(src: string): Promise<HTMLImageElement | null> {
+    let own = /^(data|blob):/.test(src);
+    if (!own) {
+        try {
+            own = new URL(src, window.location.href).origin === window.location.origin;
+        } catch {
+            return Promise.resolve(null);
+        }
+    }
+    return own ? decodeImage(src, false, 15000) : loadCanvasImage(src);
 }

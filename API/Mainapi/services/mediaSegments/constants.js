@@ -31,6 +31,12 @@ const CLUSTER_END_TOLERANCE_SEC = 6;
 /** Ecart tolere entre la duree de reference d'un fournisseur et la duree reelle. */
 const DURATION_TOLERANCE_SEC = 5;
 
+/**
+ * Longueur maximale d'une intro ou d'un récap, en secondes. Au-delà, le relevé
+ * vient d'une autre version de l'épisode ou d'une fin ouverte mal bornée.
+ */
+const MAX_OPENING_SEC = Object.freeze({ intro: 300, recap: 600 });
+
 /** Deux segments de types differents qui se recouvrent a ce point font doublon. */
 const OVERLAP_MERGE_RATIO = 0.6;
 
@@ -43,6 +49,7 @@ module.exports = {
   CLUSTER_START_TOLERANCE_SEC,
   CLUSTER_END_TOLERANCE_SEC,
   DURATION_TOLERANCE_SEC,
+  MAX_OPENING_SEC,
   OVERLAP_MERGE_RATIO,
   UPSTREAM_TIMEOUT_MS,
   USER_AGENT,

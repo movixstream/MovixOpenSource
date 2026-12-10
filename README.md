@@ -97,6 +97,15 @@ Les annonces des projets passent par l’espace Matrix [#groupe-ix:matrix.org](<
 | `wasm/watchparty-sync/` | Moteur Rust/WASM de la Sync Pro | [WatchParty Sync WASM](wasm/watchparty-sync/README.md) |
 | `cloudflareproxy/` | Worker Cloudflare CORS/proxy | [Cloudflare Proxy](cloudflareproxy/README.md) |
 
+### Ce qui n'est pas dans ce repo
+
+Movix est open source, mais le service en ligne s'appuie aussi sur des briques privées du groupe ix. Elles ne sont pas publiées ici :
+
+- **Vodix**, notre hébergeur vidéo : son serveur, ses routes côté Main API et son onglet d'administration.
+- Les clés, comptes et serveurs de production.
+
+Le lecteur sait lire une source Vodix, mais sans ce serveur elle n'apparaît simplement pas : le reste du site fonctionne sans elle. La page 4K, qui ne vit que par Vodix, reste vide.
+
 ## Architecture du monorepo
 
 ```text

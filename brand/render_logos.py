@@ -43,6 +43,7 @@ LIGHT = "#F4F4F0"  # texte des versions inverses
 INK = "#000000"
 RED = "#DC2626"    # rouge du « MOVIX » de l'en-tête du site
 BLUE = "#3B6EFF"   # bleu de Loadix
+VIOLET = "#8B5CF6"  # violet de Vodix (brand/vodix.svg du dépôt Vodix)
 
 AVATAR_SCALE = 0.84  # avatars ronds (Discord, Telegram…) : les coins tiennent dans le cercle
 ROUND_SCALE = 0.86   # icône ronde Android, détourée en cercle
@@ -235,11 +236,29 @@ ICON_PERFORATIONS = ([(12, 20), (80, 88)], (28.3, 38.05, 47.8, 57.55, 67.3), 4, 
 ICON_FONT = 42
 ICON_SPACING = -3
 
+# Vodix : mêmes crochets coupés en quatre morceaux (brand/vodix.svg du dépôt
+# Vodix, repris par src/components/watch/VodixMark.tsx).
+VODIX_BRACKET_L = [
+    [(12, 15), (36, 15), (36, 23), (20, 23), (20, 31.2), (12, 31.2)],
+    [(12, 33.8), (20, 33.8), (20, 48.7), (12, 48.7)],
+    [(12, 51.3), (20, 51.3), (20, 66.2), (12, 66.2)],
+    [(12, 68.8), (20, 68.8), (20, 77), (36, 77), (36, 85), (12, 85)],
+]
+VODIX_BRACKET_R = [[(100 - x, y) for x, y in piece] for piece in VODIX_BRACKET_L]
+
 
 def icon(name):
     s = ICON_FONT / UPM
     baseline = 50 + CAP * s / 2  # hauteur de capitale centrée, comme l'icône Loadix
     brackets = [ICON_BRACKET_L, ICON_BRACKET_R]
+    if name == "vodix":
+        # Icône Vodix ; le kit de base ne l'écrit pas (elle vit dans le dépôt
+        # Vodix), les logos de Noël s'en servent.
+        glyph = CMAP[ord("V")]
+        x0, _, x1, _ = ink_box(outline(glyph, s, 0, baseline)[1])
+        ox = 50 - (x0 + x1) / 2
+        return [frame_layer(VIOLET, VODIX_BRACKET_L + VODIX_BRACKET_R),
+                text_layer(INK, [outline(glyph, s, ox, baseline)])]
     if name == "loadix":
         # Comme le PNG Loadix : text-anchor middle compte l'approche -3 dans
         # la chasse, d'où le L décalé de 1,5 vers la droite.

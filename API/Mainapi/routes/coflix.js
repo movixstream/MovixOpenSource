@@ -272,6 +272,33 @@ async function searchCoflixUncached(title, mediaType, releaseYear) {
   }
 }
 
+// Sous-titres qui ne désignent pas une autre œuvre : « Fallout : la série ».
+const NEUTRAL_SUBTITLES = new Set([
+  "la serie", "serie", "serie tv", "the series", "tv series",
+  "le film", "film", "the movie",
+]);
+
+// Vrai si l'un des titres est l'autre suivi d'un séparateur et d'un
+// sous-titre (« X : Y », « X - Y », « X — Y », « X | Y »).
+function titleSpinOffOf(title1, title2) {
+  const keepSeparators = (str) =>
+    str
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .replace(/\s*[:|–—]\s*|\s+-\s+/g, " | ")
+      .replace(/[^\p{L}\p{N}\s|]/gu, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  const a = keepSeparators(title1);
+  const b = keepSeparators(title2);
+  const [shorter, longer] = a.length <= b.length ? [a, b] : [b, a];
+  if (!shorter || !longer.startsWith(`${shorter} | `)) {
+    return false;
+  }
+  const subtitle = longer.slice(shorter.length + 3).trim();
+  return !!subtitle && !NEUTRAL_SUBTITLES.has(subtitle);
+}
+
 // Fonction utilitaire pour calculer la similarite entre deux titres
 function calculateTitleSimilarity(title1, title2) {
   if (!title1 || !title2) return 0;
@@ -353,6 +380,14 @@ function calculateTitleSimilarity(title1, title2) {
   if (hasLocation1 !== hasLocation2) {
     return 0.25;
   }
+
+  // « Titre : sous-titre » n'est pas « Titre » : c'est une autre œuvre de la
+  // même licence. « Harry Potter » (série HBO, TMDB 224377) recevait
+  // « Harry Potter : Les Sorciers de la pâtisserie » par le bonus de tête
+  // plus bas (0,9). La normalisation efface les « : », on relit donc les
+  // titres en gardant les séparateurs.
+  const spinOff = titleSpinOffOf(t1, t2);
+  if (spinOff) return 0.3;
 
   // Short titles
   if (norm1.length <= 10 || norm2.length <= 10) {

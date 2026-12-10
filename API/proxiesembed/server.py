@@ -788,7 +788,11 @@ elif PROXY_SOURCE != 'socks5':
     )
     PROXY_SOURCE = 'socks5'
 
+# Temps maximal d'une route d'extraction (/api/extract-*, /api/voe/m3u8).
+EXTRACT_TIMEOUT_S = 3.0
+
 DEEPBRID_API_KEY = os.environ.get('DEEPBRID_API_KEY', '').strip()
+DEEPBRID_MAX_PROXY_ATTEMPTS = 3
 REAL_DEBRID_API_KEY = os.environ.get('REAL_DEBRID_API_KEY', '').strip()
 REAL_DEBRID_API_BASE = 'https://api.real-debrid.com/rest/1.0'
 DEBRIDR_BASE_URL = 'https://debridr.com'
@@ -995,6 +999,11 @@ _FSVID_VIDZY_DECOY_PATH = re.compile(r'^/e/seg\d+\.ts$', re.IGNORECASE)
 # Marque interne d'une réponse leurre, pour réessayer par une autre sortie SOCKS.
 FSVID_VIDZY_DECOY_HEADER = 'X-Movix-Decoy'
 FSVID_VIDZY_DECOY_MAX_EGRESS = 4
+# Sortie SOCKS dont la page d'embed Fsvid/Vidzy a donné un master leurre :
+# écartée de l'extraction pendant ce temps (le CDN juge l'IP de la page).
+FSVID_VIDZY_DECOY_EGRESS_SECONDS = 1800
+# Clé de `_socks_egress_penalties` pour ces sorties, commune à Fsvid et Vidzy.
+FSVID_VIDZY_DECOY_PENALTY_KEY = 'fsvid-vidzy-embed-decoy'
 # Relais Fsvid/Vidzy/Uqload par le pool SOCKS : sorties essayées par requête,
 # statuts qui font changer de sortie et mise à l'écart d'une sortie refusée.
 SOCKS_EGRESS_MAX_ATTEMPTS = 4
@@ -1114,8 +1123,15 @@ FSVID_VIDZY_GATE_QUERY = urllib.parse.urlencode([
     ('v', 'p1'), ('cw', '159.56'), ('cw2', '170.34'), ('wg', '1'), ('dpr', '1'),
     ('sw', '1920'), ('hw', '8'), ('ft', 'TOP'), ('rf', ''),
 ])
-FSVID_VIDZY_GATE_MAX_AGE = 6 * 3600
+# La clé est partagée par toutes les sorties et tous les lecteurs : la garder
+# peu de temps. Le 2026-11-26, le serveur recevait des masters leurres sur ses
+# 1000 sorties alors qu'un script neuf, dans le même conteneur, lisait le vrai
+# flux ; seul un redémarrage, qui vide ce cache, les faisait cesser.
+FSVID_VIDZY_GATE_MAX_AGE = 30 * 60
 FSVID_VIDZY_GATE_RETRY_AFTER = 60
+# Master leurre avec une clé émise il y a plus longtemps que ça : en demander
+# une neuve avant de changer de sortie (au plus une fois par minute).
+FSVID_VIDZY_GATE_REFRESH_MIN_AGE = 60
 _FSVID_VIDZY_GATE_KEY = re.compile(r'[A-Za-z0-9_.-]{16,512}')
 _FSVID_VIDZY_INLINE_GATE = re.compile(
     r'fetch\(\s*[\'"](https://[a-z0-9.-]+/gate\.php)\?',
@@ -1999,6 +2015,21 @@ class ProxyServer:
             headers=error_headers
         )
     
+    @staticmethod
+    def _extract_with_timeout(handler):
+        """Route d'extraction abandonnée après EXTRACT_TIMEOUT_S.
+
+        Un hébergeur en panne (Uqload le 2026-12-03) faisait attendre le
+        lecteur jusqu'à 25 s ; il passe maintenant au lien suivant.
+        """
+        async def wrapped(request: web.Request) -> web.StreamResponse:
+            try:
+                return await asyncio.wait_for(handler(request), timeout=EXTRACT_TIMEOUT_S)
+            except asyncio.TimeoutError:
+                logger.warning(f'[EXTRACT] {request.path} abandonné après {EXTRACT_TIMEOUT_S:g} s')
+                return web.json_response({'error': 'Extraction timeout'}, status=504)
+        return wrapped
+
     def setup_cors(self):
         """Configure CORS middleware"""
         @web.middleware
@@ -2119,17 +2150,17 @@ class ProxyServer:
         self.app.router.add_get('/streamed-proxy', self.streamed_proxy_handler)
         
         # Extraction endpoints
-        self.app.router.add_get('/api/voe/m3u8', self.voe_m3u8_handler)
-        self.app.router.add_get('/api/extract-fsvid', self.fsvid_extract_handler)
-        self.app.router.add_get('/api/extract-vidzy', self.vidzy_extract_handler)
-        self.app.router.add_get('/api/extract-vidmoly', self.vidmoly_extract_handler)
-        self.app.router.add_get('/api/extract-sibnet', self.sibnet_extract_handler)
-        self.app.router.add_get('/api/extract-uqload', self.uqload_extract_handler)
-        self.app.router.add_get('/api/extract-doodstream', self.doodstream_extract_handler)
-        self.app.router.add_get('/api/extract-lulustream', self.lulustream_extract_handler)
-        self.app.router.add_get('/api/extract-veev', self.veev_extract_handler)
-        self.app.router.add_get('/api/extract-vidara', self.vidara_extract_handler)
-        self.app.router.add_get('/api/extract-seekstreaming', self.seekstreaming_extract_handler)
+        self.app.router.add_get('/api/voe/m3u8', self._extract_with_timeout(self.voe_m3u8_handler))
+        self.app.router.add_get('/api/extract-fsvid', self._extract_with_timeout(self.fsvid_extract_handler))
+        self.app.router.add_get('/api/extract-vidzy', self._extract_with_timeout(self.vidzy_extract_handler))
+        self.app.router.add_get('/api/extract-vidmoly', self._extract_with_timeout(self.vidmoly_extract_handler))
+        self.app.router.add_get('/api/extract-sibnet', self._extract_with_timeout(self.sibnet_extract_handler))
+        self.app.router.add_get('/api/extract-uqload', self._extract_with_timeout(self.uqload_extract_handler))
+        self.app.router.add_get('/api/extract-doodstream', self._extract_with_timeout(self.doodstream_extract_handler))
+        self.app.router.add_get('/api/extract-lulustream', self._extract_with_timeout(self.lulustream_extract_handler))
+        self.app.router.add_get('/api/extract-veev', self._extract_with_timeout(self.veev_extract_handler))
+        self.app.router.add_get('/api/extract-vidara', self._extract_with_timeout(self.vidara_extract_handler))
+        self.app.router.add_get('/api/extract-seekstreaming', self._extract_with_timeout(self.seekstreaming_extract_handler))
         
         # Service-specific proxy routes (dedicated headers, no regex detection needed)
         self.app.router.add_get('/voe-proxy', self.voe_proxy_handler)
@@ -2249,6 +2280,11 @@ class ProxyServer:
             'User-Agent': 'movix-proxiesembed/1.0',
         }
 
+    @staticmethod
+    def _is_deepbrid_ip_blocked(result: Dict[str, Any]) -> bool:
+        message = str(result.get('error', '') or result.get('message', '') or '').lower()
+        return 'detected' in message and ('vpn' in message or 'vps' in message or 'proxy' in message)
+
     async def _unlock_with_deepbrid(self, link: str, password: str) -> Response:
         """Unlock a link via Deepbrid."""
         if not DEEPBRID_API_KEY:
@@ -2257,29 +2293,60 @@ class ProxyServer:
         headers = {
             'Authorization': f'Bearer {DEEPBRID_API_KEY}',
         }
-        form_data = aiohttp.FormData()
-        form_data.add_field('link', link)
-        if password:
-            form_data.add_field('pass', password)
 
-        try:
-            async with aiohttp.ClientSession() as session:
-                async with session.post(
-                    'https://www.deepbrid.com/api/v1/generate/link',
-                    headers=headers,
-                    data=form_data,
-                    timeout=ClientTimeout(total=30)
-                ) as resp:
-                    status_code = resp.status
-                    raw_text = (await resp.text()).strip()
-        except aiohttp.ClientError as e:
-            logger.warning(f'[DEBRID][DEEPBRID] Network error: {e}')
+        # Deepbrid refuse les IP de VPS (« Proxy, VPN or VPS detected ») : on
+        # passe par le pool SOCKS5, en changeant de sortie si l'une est refusée.
+        # Sans pool configuré, on garde l'appel direct.
+        proxy_urls = [
+            url for url in (_build_aiohttp_socks_proxy_url(proxy, default_type='socks5') for proxy in PROXIES)
+            if url
+        ]
+        random.shuffle(proxy_urls)
+        attempts: List[Optional[str]] = proxy_urls[:DEEPBRID_MAX_PROXY_ATTEMPTS] or [None]
+
+        result = None
+        status_code = 0
+        raw_text = ''
+        for attempt_index, proxy_url in enumerate(attempts, start=1):
+            form_data = aiohttp.FormData()
+            form_data.add_field('link', link)
+            if password:
+                form_data.add_field('pass', password)
+
+            connector = ProxyConnector.from_url(proxy_url, rdns=True, limit=1) if proxy_url else None
+            egress = _redact_proxy_url(proxy_url) if proxy_url else 'direct'
+            try:
+                async with aiohttp.ClientSession(connector=connector) as session:
+                    async with session.post(
+                        'https://www.deepbrid.com/api/v1/generate/link',
+                        headers=headers,
+                        data=form_data,
+                        timeout=ClientTimeout(total=30)
+                    ) as resp:
+                        status_code = resp.status
+                        raw_text = (await resp.text()).strip()
+            except (aiohttp.ClientError, asyncio.TimeoutError, OSError) as e:
+                logger.warning(f'[DEBRID][DEEPBRID] Network error via {egress} ({attempt_index}/{len(attempts)}): {e}')
+                result = None
+                raw_text = ''
+                status_code = 0
+                continue
+
+            try:
+                result = json.loads(raw_text) if raw_text else None
+            except ValueError:
+                result = None
+
+            if isinstance(result, dict) and self._is_deepbrid_ip_blocked(result):
+                logger.warning(f'[DEBRID][DEEPBRID] Egress refused by Deepbrid via {egress} ({attempt_index}/{len(attempts)})')
+                continue
+            break
+
+        if status_code == 0 and result is None:
             return web.json_response({'status': 'error', 'error': 'Deepbrid est injoignable pour le moment, réessaie plus tard.'}, status=502)
 
-        try:
-            result = json.loads(raw_text) if raw_text else None
-        except ValueError:
-            result = None
+        if isinstance(result, dict) and self._is_deepbrid_ip_blocked(result):
+            return web.json_response({'status': 'error', 'error': 'Deepbrid refuse nos adresses IP de sortie pour le moment, réessaie plus tard.'}, status=502)
 
         # Deepbrid passe par Cloudflare : quand son serveur tombe, on reçoit une
         # page texte (« error code: 522 ») au lieu du JSON attendu.
@@ -4898,6 +4965,51 @@ class ProxyServer:
             or is_fsvid_vidzy_fake_master(text, m3u8_url, response_url)
         )
 
+    @staticmethod
+    def _fsvid_vidzy_gate_key_age(url: str) -> Optional[float]:
+        """Âge en secondes de la clé `gk` d'une URL (`<signature>.<émission>.<durée>`)."""
+        try:
+            gate_key = urllib.parse.parse_qs(urlparse(url).query).get('gk', [''])[0]
+            return time.time() - int(gate_key.split('.')[1])
+        except (IndexError, ValueError, TypeError):
+            return None
+
+    async def _retry_fsvid_vidzy_with_fresh_key(
+        self,
+        bare_url: str,
+        keyed_url: str,
+        html: str,
+        provider: str,
+        session: Optional[aiohttp.ClientSession],
+        ssl: Any,
+    ) -> Tuple[str, Optional[bool]]:
+        """Master leurre avec la clé en cache : la remplacer, puis tester sans clé.
+
+        Rend (URL à garder, leurre ?). Les journaux disent laquelle des trois
+        lectures (clé en cache, clé neuve, sans clé) donne le vrai flux.
+        """
+        tag = provider.upper()
+        age = self._fsvid_vidzy_gate_key_age(keyed_url)
+        if age is None or age < FSVID_VIDZY_GATE_REFRESH_MIN_AGE:
+            return keyed_url, True
+        self._fsvid_vidzy_gate_key_entry = None
+        fresh_url = await self._with_fsvid_vidzy_gate_key(bare_url, html, provider, session)
+        if fresh_url != keyed_url and fresh_url != bare_url:
+            fresh_fake = await self._fsvid_vidzy_master_is_fake(fresh_url, provider, session, ssl=ssl)
+            if fresh_fake is False:
+                logger.warning(
+                    '[%s-EXTRACT] Clé gk de %d min refusée, clé neuve acceptée',
+                    tag, age // 60,
+                )
+                return fresh_url, False
+        bare_fake = await self._fsvid_vidzy_master_is_fake(bare_url, provider, session, ssl=ssl)
+        logger.warning(
+            '[%s-EXTRACT] Leurre aussi avec une clé gk neuve (ancienne : %d min) ; sans clé : %s',
+            tag, age // 60,
+            {None: 'illisible', True: 'leurre', False: 'vrai flux'}[bare_fake],
+        )
+        return fresh_url, True
+
     async def _extract_fsvid_vidzy_m3u8(
         self,
         url: str,
@@ -4923,6 +5035,7 @@ class ProxyServer:
         for _ in range(FSVID_VIDZY_DECOY_MAX_EGRESS):
             status, html, page_session = await self._fetch_embed_page_via_socks(
                 url, headers, tag, ssl=ssl, exclude=tried,
+                penalty_key=FSVID_VIDZY_DECOY_PENALTY_KEY,
             )
             if html is None:
                 last_status = status or last_status
@@ -4937,16 +5050,28 @@ class ProxyServer:
                 )
                 return None, web.json_response({'error': 'M3U8 not found'}, status=404)
 
-            m3u8_url = await self._with_fsvid_vidzy_gate_key(m3u8_url, html, provider, page_session)
+            bare_url = m3u8_url
+            m3u8_url = await self._with_fsvid_vidzy_gate_key(bare_url, html, provider, page_session)
             fake = await self._fsvid_vidzy_master_is_fake(m3u8_url, provider, page_session, ssl=ssl)
+            if fake and m3u8_url != bare_url:
+                m3u8_url, fake = await self._retry_fsvid_vidzy_with_fresh_key(
+                    bare_url, m3u8_url, html, provider, page_session, ssl,
+                )
             if fake is False:
                 return m3u8_url, None
             if fake is None:
                 fallback = fallback or m3u8_url
                 continue
+            egress_key = self._session_key_of(page_session)
+            if egress_key and egress_key != 'normal':
+                # Gardée à l'écart des prochaines extractions : sans ça, le
+                # tirage au hasard la reprenait dès la demande suivante.
+                self._socks_egress_penalties.setdefault(FSVID_VIDZY_DECOY_PENALTY_KEY, {})[egress_key] = (
+                    time.monotonic() + FSVID_VIDZY_DECOY_EGRESS_SECONDS
+                )
             logger.warning(
-                '[%s-EXTRACT] Master leurre via cette sortie pour %s, autre sortie',
-                tag, redact_url_for_log(url),
+                '[%s-EXTRACT] Master leurre via %s pour %s, sortie écartée %d min, autre sortie',
+                tag, egress_key or '?', redact_url_for_log(url), FSVID_VIDZY_DECOY_EGRESS_SECONDS // 60,
             )
             if page_session is self.sessions.get('normal'):
                 break
@@ -6510,6 +6635,12 @@ class ProxyServer:
         key = self._random_socks5_session_key()
         return self.sessions.get(key, self.sessions['normal']) if key else self.sessions['normal']
 
+    def _session_key_of(self, session: Optional[aiohttp.ClientSession]) -> Optional[str]:
+        """Nom de la session (`proxy_N`, `normal`) dans `self.sessions`, ou None."""
+        if session is None:
+            return None
+        return next((key for key, value in self.sessions.items() if value is session), None)
+
     async def _fetch_embed_page_via_socks(
         self,
         url: str,
@@ -6517,6 +6648,7 @@ class ProxyServer:
         tag: str,
         ssl: Any = True,
         exclude: Optional[set] = None,
+        penalty_key: Optional[str] = None,
     ) -> Tuple[int, Optional[str], Optional[aiohttp.ClientSession]]:
         """Page d'embed par le pool SOCKS : (statut, HTML, session utilisée).
 
@@ -6527,6 +6659,8 @@ class ProxyServer:
         injoignable ou refusée est remplacée par une autre ; sans pool, on
         reste en direct. La session est rendue pour demander la clé `gk` par
         la même sortie. `exclude` : `id()` des sessions déjà essayées.
+        `penalty_key` : sorties mises à l'écart dans `_socks_egress_penalties`,
+        essayées en dernier seulement (jamais toutes bloquées).
         """
         exclude = exclude or set()
         keys = [
@@ -6536,6 +6670,14 @@ class ProxyServer:
         has_pool = bool(keys)
         keys = [key for key in keys if id(self.sessions[key]) not in exclude]
         random.shuffle(keys)
+        if penalty_key:
+            now = time.monotonic()
+            penalties = self._socks_egress_penalties.setdefault(penalty_key, {})
+            for key, until in list(penalties.items()):
+                if until <= now:
+                    del penalties[key]
+            # Tri stable : les sorties écartées passent derrière les autres.
+            keys.sort(key=lambda key: key in penalties)
         if not keys and has_pool:
             return 0, None, None
         attempts = keys[:EMBED_SOCKS_ATTEMPTS] or ['normal']

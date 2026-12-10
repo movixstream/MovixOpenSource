@@ -168,6 +168,21 @@ export function carveCircle(
   return total;
 }
 
+/**
+ * Plus grand écart de hauteur (px) entre un tas et l'image qu'on en a gardée ;
+ * la recherche s'arrête dès que `limit` est atteint.
+ */
+export function maxChange(h: Float32Array, drawn: Float32Array, limit = Infinity): number {
+  let max = 0;
+  for (let i = 0; i < h.length; i++) {
+    const d = Math.abs(h[i] - drawn[i]);
+    if (d <= max) continue;
+    max = d;
+    if (max >= limit) break;
+  }
+  return max;
+}
+
 /** Rééchantillonne une carte des hauteurs vers `n` colonnes (redimensionnement du bas de l'écran). */
 export function resample(h: Float32Array, n: number): Float32Array {
   const out = new Float32Array(n);

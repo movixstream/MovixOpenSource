@@ -2,13 +2,19 @@ import React, { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspens
 import { createPortal } from 'react-dom';
 import { useLightMode } from '@/context/LightModeContext';
 import { isHalloweenSeason, setHalloweenTheme, useHalloweenTheme } from '@/hooks/useHalloweenTheme';
+import { isChristmasSeason, setChristmasTheme, useChristmasTheme } from '@/hooks/useChristmasTheme';
 import { HalloweenBatIcon, HalloweenLantern, HalloweenPumpkinIcon, HalloweenThemeToggleIcon } from './halloween/HalloweenIcons';
 import HalloweenDayBanner from './halloween/HalloweenDayBanner';
+import ChristmasDayBanner from './christmas/ChristmasDayBanner';
+import { ChristmasThemeToggleIcon } from './christmas/ChristmasIcons';
 import { MovixWordmark } from './brand/MovixWordmark';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import { isHiddenOnTv } from '@/routing/registry';
-import { Film, Search, X, Star, Tv2, Users, Clapperboard, Bell, Tv, Lightbulb, Network, List, Radio, Unlock, ChevronDown, ExternalLink, LayoutGrid, Settings, Dices, Sparkles, HelpCircle, Github, CalendarDays, Puzzle, Smartphone, MonitorPlay } from 'lucide-react';
+import { Film, Search, X, Star, Tv2, Users, Clapperboard, Bell, Tv, Lightbulb, Network, List, Radio, Unlock, ChevronDown, ExternalLink, LayoutGrid, Settings, Dices, Sparkles, HelpCircle, Github, CalendarDays, Puzzle, Smartphone, MonitorPlay, Gift } from 'lucide-react';
+import { defaultWrappedYear } from '@/utils/wrappedExperiment';
+import { wrappedHeaderButtonYear } from '@/utils/wrappedPromo';
+import WrappedHeaderButton from './wrapped/WrappedHeaderButton';
 import { motion, AnimatePresence } from 'framer-motion';
 import ProfileMenu from './ProfileMenu';
 import NotificationsPopup from './NotificationsPopup';
@@ -41,6 +47,9 @@ const Header: React.FC = () => {
   // Citrouille qui allume ou éteint le thème : en octobre, ou dès que le thème
   // est actif pour pouvoir le couper ; le reste de l'année, seul le réglage.
   const showHalloweenToggle = halloween || isHalloweenSeason();
+  const christmas = useChristmasTheme();
+  // Boule de Noël : même règle, en décembre.
+  const showChristmasToggle = christmas || isChristmasSeason();
   const [isExploreOpen, setIsExploreOpen] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -53,7 +62,7 @@ const Header: React.FC = () => {
 
   // Signale un menu ouvert (Explorer, notifications, profil ou canaux, sur ordinateur
   // comme sur mobile) : le décor
-  // Halloween se fige le temps du menu (voir halloween-decor.css).
+  // Halloween ou Noël se fige le temps du menu (voir halloween-decor.css).
   // L'attribut de pause va sur les trois conteneurs du décor, pas sur
   // <html> : une règle CSS lue depuis <html> recalculait le style de toute la
   // page (~100 ms bloquées sur Chrome Android, à l'ouverture comme à la
@@ -62,7 +71,7 @@ const Header: React.FC = () => {
   useEffect(() => {
     if (!pauseDecor) return;
     const root = document.documentElement;
-    const decor = document.querySelectorAll('.halloween-backdrop, .halloween-atmosphere, .halloween-overhead');
+    const decor = document.querySelectorAll('.halloween-backdrop, .halloween-atmosphere, .halloween-overhead, .christmas-backdrop, .christmas-atmosphere, .christmas-sky');
     root.setAttribute('data-explore-open', '');
     decor.forEach((el) => el.setAttribute('data-explore-paused', ''));
     return () => {
@@ -125,6 +134,25 @@ const Header: React.FC = () => {
     { name: t('nav.search'), path: '/search', icon: <Search size={16} />, isActive: location.pathname === '/search' },
   ], [t, location.pathname]);
 
+  // Wrapped : en tête de « Découvrir » pendant la campagne (décembre et
+  // janvier, année du récap annoncée), en fin de groupe le reste de l'année.
+  const wrappedEntry = useMemo(() => {
+    const now = new Date();
+    return {
+      campaign: now.getMonth() === 11 || now.getMonth() === 0,
+      item: { name: t('nav.wrappedYear', { year: defaultWrappedYear(now) }), path: '/wrapped', icon: <Gift size={18} />, desc: t('nav.wrappedDesc') },
+    };
+  }, [t]);
+
+  // Bouton Wrapped de l'en-tête pendant la campagne (hors TV, collecte active).
+  // Relu à chaque changement de page : couper la collecte dans les réglages le retire.
+  const wrappedHeaderYear = useMemo(() => wrappedHeaderButtonYear({
+    now: new Date(),
+    collection: readLocalStorage('privacy_data_collection'),
+    tv: isHiddenOnTv('/wrapped'),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [location.pathname]);
+
   // Groupes du mega menu — rangés par intention plutôt que par type de contenu :
   // ce que je cherche à voir / avec qui / ce qui passe maintenant / le reste.
   const exploreGroups: ExploreGroup[] = useMemo(() => [
@@ -132,11 +160,15 @@ const Header: React.FC = () => {
       // Trouver quoi regarder, du plus dirigé au plus sérendipitaire.
       title: t('nav.groupDiscover'),
       items: [
+        ...(wrappedEntry.campaign ? [wrappedEntry.item] : []),
         { name: t('nav.collections'), path: '/collections', icon: <Film size={18} />, desc: t('nav.collectionsDesc') },
         { name: t('nav.top10'), path: '/top10', icon: <Star size={18} />, desc: t('nav.top10Desc') },
+        // Pas d'icône « 4K » chez lucide : le sigle, dans un cadre de la taille des autres icônes.
+        { name: t('nav.uhd'), path: '/4k', icon: <span aria-hidden="true" className="flex h-[18px] w-[18px] items-center justify-center rounded-[4px] border-[1.5px] border-current text-[7.5px] font-extrabold leading-none tracking-tight">4K</span>, desc: t('nav.uhdDesc') },
         { name: t('nav.suggestions'), path: '/suggestion', icon: <Sparkles size={18} />, desc: t('nav.suggestionsDesc') },
         { name: t('nav.roulette'), path: '/roulette', icon: <Dices size={18} />, desc: t('roulette.navDesc') },
         { name: t('nav.cinegraph'), path: '/cinegraph', icon: <Network size={18} />, desc: t('nav.cinegraphDesc') },
+        ...(wrappedEntry.campaign ? [] : [wrappedEntry.item]),
       ]
     },
     {
@@ -181,7 +213,7 @@ const Header: React.FC = () => {
     // Sur TV, les entrées hors périmètre V1 (CinéGraph, Watch Party) mèneraient
     // à <NotFound /> : on les retire, puis on écarte les groupes vidés.
     .map(g => ({ ...g, items: g.items.filter(item => !isHiddenOnTv(item.path)) }))
-    .filter(g => g.items.length > 0), [t, isVip]);
+    .filter(g => g.items.length > 0), [t, isVip, wrappedEntry]);
 
   // Auth
   useEffect(() => {
@@ -433,15 +465,18 @@ const Header: React.FC = () => {
             la largeur de l'en-tête fixe : selon le navigateur, 100vw inclut
             la barre de défilement, sous laquelle passe toute la page. */}
         <HalloweenDayBanner hidden={pauseDecor || isMobileSearchOpen} />
+        <ChristmasDayBanner hidden={pauseDecor || isMobileSearchOpen} />
         <div className="relative z-10 w-screen">
           <div className="max-w-[1920px] mx-auto">
             {/* La citrouille ajoute un bouton : sous 390 px, les écarts passent
                 à ceux des petits écrans pour que la ligne tienne avec la
                 cloche et l'avatar. Sous 361 px, marge de 8 px au lieu de 12
                 pour la même raison. */}
-            <div className={`flex items-center h-16 px-3 sm:px-6 md:px-12 lg:px-20 gap-3 md:gap-5 lg:gap-3 xl:gap-5 max-[360px]:gap-1 max-[360px]:px-2 ${showHalloweenToggle ? 'max-[389px]:gap-1' : ''}`}>
+            <div className={`flex items-center h-16 px-3 sm:px-6 md:px-12 lg:px-20 gap-3 md:gap-5 lg:gap-3 xl:gap-5 max-[360px]:gap-1 max-[360px]:px-2 ${showHalloweenToggle || showChristmasToggle ? 'max-[389px]:gap-1' : ''}`}>
 
-              {/* Logo */}
+              {/* Logo. Sur téléphone, le bouton Wrapped de la campagne se range
+                  dessous : à 390 px, la ligne n'a plus un pixel de libre. */}
+              <div className="flex shrink-0 flex-col items-start">
               <Link
                 to="/"
                 className="flex items-center hover:scale-105 transition-transform duration-300 flex-shrink-0"
@@ -463,6 +498,10 @@ const Header: React.FC = () => {
                   <MovixWordmark className="h-[30px] w-auto md:h-9" />
                 </span>
               </Link>
+              {wrappedHeaderYear !== null && (
+                <WrappedHeaderButton year={wrappedHeaderYear} variant="chip" className="-mt-px md:hidden" />
+              )}
+              </div>
 
               {/* Canaux officiels : un petit menu Matrix. */}
               <CommunityMenu />
@@ -523,6 +562,11 @@ const Header: React.FC = () => {
                     ? <HalloweenBatIcon className={`transition-transform duration-200 ${isExploreOpen ? 'rotate-180' : ''}`} />
                     : <ChevronDown size={14} className={`transition-transform duration-200 ${isExploreOpen ? 'rotate-180' : ''}`} />}
                 </button>
+
+                {/* Wrapped, pendant la campagne : bien en vue, à côté d'Explorer. */}
+                {wrappedHeaderYear !== null && (
+                  <WrappedHeaderButton year={wrappedHeaderYear} variant="pill" className="ml-1.5" />
+                )}
               </nav>
 
               {/* Spacer */}
@@ -556,6 +600,10 @@ const Header: React.FC = () => {
 
               {/* Right section */}
               <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+                {/* Tablette : le bouton Wrapped passe ici (la ligne n'a pas de menu). */}
+                {wrappedHeaderYear !== null && (
+                  <WrappedHeaderButton year={wrappedHeaderYear} variant="pill" className="mr-1 hidden md:inline-flex lg:hidden" />
+                )}
                 {isAprilFoolsAdminVisible && (
                   <Link
                     to={APRIL_FOOLS_ADMIN_PATH}
@@ -594,6 +642,22 @@ const Header: React.FC = () => {
                     title={t(halloween ? 'header.halloweenOff' : 'header.halloweenOn')}
                   >
                     <HalloweenThemeToggleIcon lit={halloween} />
+                  </motion.button>
+                )}
+
+                {/* Thème Noël : la boule l'allume ou l'éteint, en décembre. */}
+                {showChristmasToggle && (
+                  <motion.button
+                    type="button"
+                    data-christmas-toggle
+                    className="group flex items-center justify-center p-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 max-[345px]:hidden"
+                    whileTap={{ scale: 0.9 }}
+                    onClick={() => setChristmasTheme(!christmas)}
+                    aria-label={t('settings.christmasTheme')}
+                    aria-pressed={christmas}
+                    title={t(christmas ? 'header.christmasOff' : 'header.christmasOn')}
+                  >
+                    <ChristmasThemeToggleIcon lit={christmas} />
                   </motion.button>
                 )}
 
@@ -865,9 +929,11 @@ const Header: React.FC = () => {
       {/* Spacer */}
       <div className="w-full h-0" aria-hidden="true" />
 
-      {isAmbientActive && effectivePrefs.bgAnimations && (
+      {/* Effets d'ambiance allumés par la personne, ou neige forte du thème
+          Noël tant qu'elle n'a pas allumé les siens. */}
+      {(isAmbientActive || christmas) && effectivePrefs.bgAnimations && (
         <Suspense fallback={null}>
-          <AmbientLayer />
+          <AmbientLayer christmasSnow={christmas && !isAmbientActive} />
         </Suspense>
       )}
     </HeaderPanelsContext.Provider>

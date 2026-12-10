@@ -421,6 +421,7 @@ tmdbRouter.configure({
   limitConcurrency3,
   // Coflix helpers
   searchCoflixByTitle: coflix.searchCoflixByTitle,
+  calculateTitleSimilarity: coflix.calculateTitleSimilarity,
   getMovieDataFromCoflix: coflix.getMovieDataFromCoflix,
   getTvDataFromCoflix: coflix.getTvDataFromCoflix,
   filterEmmmmbedReaders: coflix.filterEmmmmbedReaders,
@@ -525,6 +526,7 @@ app.use('/api/fstream', require('./routes/fstream'));
 app.use('/api/wiflix', require('./routes/wiflix'));
 app.use('/api/j1f', require('./routes/j1f'));
 app.use('/api/swiftflow', require('./routes/swiftflow'));
+app.use('/api/ibdov', require('./routes/ibdov'));
 app.use('/api', require('./routes/sync'));
 app.use('/api', require('./routes/mediaSegments'));
 app.use('/api/profiles', require('./routes/profiles'));
@@ -541,10 +543,17 @@ app.use('/api', vipPayblisRouter);
 app.use('/api', require('./routes/monetization').router);
 // IA des commentaires réglée depuis l'admin : /api/admin/comments-ai*.
 app.use('/api', require('./routes/commentsAiAdmin'));
+// Vidéos hébergées sur Vodix : /api/vodix/*, /api/admin/vodix/*.
+// Module facultatif : sans le fichier, ces routes n'existent pas.
+if (require('fs').existsSync(require('path').join(__dirname, 'routes', 'vodix.js'))) {
+  app.use('/api', require('./routes/vodix').createVodixRouter());
+}
 // Parrainage : /api/referral/*, /api/admin/referral*.
 app.use('/api', require('./routes/referral').router);
 // Promos du grand carrousel : /api/hero-promos*, /api/admin/hero-promos*.
 app.use('/api', require('./routes/heroPromos').router);
+// « Moments les plus vus » du lecteur : /api/watch-heat/*.
+app.use('/api', require('./routes/watchHeat'));
 app.use('/api/darkiworld', darkiworldRouter);
 app.use('/api/drama', voirdramaRouter);
 app.use('/api/ftv', francetvRouter);
@@ -807,6 +816,16 @@ const appReady = (async () => {
         console.log('Anime-Sama index tables initialized successfully');
       } catch (error) {
         console.error('Anime-Sama index tables init error:', error?.message || error);
+      }
+
+      // « Moments les plus vus » du lecteur (idempotent). Sans cette table,
+      // les tranches lues ne sont pas comptées et aucune courbe ne s'affiche :
+      // l'API démarre quand même.
+      try {
+        await ensureTableGroup(pool, 'watchHeat');
+        console.log('Watch heat table initialized successfully');
+      } catch (error) {
+        console.error('Watch heat table init error:', error?.message || error);
       }
     });
 

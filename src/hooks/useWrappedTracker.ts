@@ -1,6 +1,7 @@
 import { useEffect, useRef, useCallback } from 'react';
 import { getResolvedUserId } from '../utils/accountAuth';
 import { createWrappedTracker, type WrappedTracker } from '../utils/wrappedTrackerCore';
+import { heatKey, restoreHeatBuckets, setHeatTarget, takeHeatBuckets, toHeatTarget } from '../utils/watchHeat';
 
 const MAIN_API = import.meta.env.VITE_MAIN_API;
 
@@ -93,6 +94,11 @@ export function useWrappedTracker(options: UseWrappedTrackerOptions) {
             duration: seconds,
         };
 
+        // « Moments les plus vus » : les tranches du film que le lecteur HLS
+        // vient de lire partent dans ce même envoi (utils/watchHeat.ts).
+        let heatTargetKey: string | null = null;
+        let heat: number[] = [];
+
         if (target.mode === 'viewing') {
             payload.contentType = target.data.contentType;
             payload.contentId = target.data.contentId;
@@ -100,6 +106,10 @@ export function useWrappedTracker(options: UseWrappedTrackerOptions) {
             payload.seasonNumber = target.data.seasonNumber;
             payload.episodeNumber = target.data.episodeNumber;
             payload.hourOfDay = now.getHours();
+            const heatTarget = toHeatTarget(target.data);
+            heatTargetKey = heatTarget ? heatKey(heatTarget) : null;
+            heat = heatTargetKey ? takeHeatBuckets(heatTargetKey) : [];
+            if (heat.length > 0) payload.heat = heat;
         } else {
             payload.pageName = target.data.pageName;
             payload.contentId = target.data.contentId;
@@ -116,9 +126,13 @@ export function useWrappedTracker(options: UseWrappedTrackerOptions) {
                 body: JSON.stringify(payload),
                 keepalive: true,
             });
-            return response.ok || (response.status >= 400 && response.status < 500 && response.status !== 429);
+            const settled = response.ok || (response.status >= 400 && response.status < 500 && response.status !== 429);
+            // Envoi à retenter : ses tranches repartent avec le suivant.
+            if (!settled && heatTargetKey) restoreHeatBuckets(heatTargetKey, heat);
+            return settled;
         } catch {
             // Silent fail — wrapped tracking is non-critical
+            if (heatTargetKey) restoreHeatBuckets(heatTargetKey, heat);
             return false;
         }
     }, [getUserInfo]);
@@ -150,8 +164,12 @@ export function useWrappedTracker(options: UseWrappedTrackerOptions) {
 
     // Changement de contenu (film, épisode, chaîne) : le reste part à l'ancien.
     useEffect(() => {
-        tracker.setTarget(targetRef.current);
-    }, [tracker, targetKey]);
+        const next = targetRef.current;
+        tracker.setTarget(next);
+        // Après l'envoi du reste à l'ancien contenu : ce que le lecteur lit
+        // ensuite compte pour le nouveau. Une page (mode « page ») n'y touche pas.
+        if (mode === 'viewing') setHeatTarget(next?.mode === 'viewing' ? toHeatTarget(next.data) : null);
+    }, [tracker, targetKey, mode]);
 
     useEffect(() => {
         const handleVisibilityChange = () => tracker.setVisible(!document.hidden);
@@ -175,8 +193,9 @@ export function useWrappedTracker(options: UseWrappedTrackerOptions) {
             clearTimeout(retryTimer);
             // Démontage : envoie le reste de la cible en cours.
             tracker.setTarget(null);
+            if (mode === 'viewing') setHeatTarget(null);
         };
-    }, [tracker]);
+    }, [tracker, mode]);
 
     return {
         isTracking: isActive && isDataCollectionEnabled(),

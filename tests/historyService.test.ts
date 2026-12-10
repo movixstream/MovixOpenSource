@@ -30,9 +30,16 @@ function loadService(storage: Record<string, string>, response: Answer = { statu
   }).outputText;
   const exports = {};
   const localStorage = { getItem: (key: string) => (key in storage ? storage[key] : null) };
+  const failureSource = readFileSync(new URL('../src/utils/requestFailure.ts', import.meta.url), 'utf8');
+  const failureJs = ts.transpileModule(failureSource, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const requestFailure = {};
+  new Function('exports', failureJs)(requestFailure);
   new Function('exports', 'require', 'localStorage', js)(exports, (name: string) => {
     if (name === 'axios') return axios;
     if (name === '../config/runtime') return { MAIN_API: 'https://api.test' };
+    if (name === '../utils/requestFailure') return requestFailure;
     throw new Error(`module inattendu : ${name}`);
   }, localStorage);
   return { service: exports as Service, calls };
@@ -286,6 +293,32 @@ test('fetchHistoryList : route absente (404), erreur serveur ou réponse mal for
 test('fetchHistoryList : pas de réponse du serveur (réseau, délai) → « network »', async () => {
   assert.equal(await failureOf(new Error('réseau')), 'network');
   assert.equal(await failureOf(Object.assign(new Error('timeout'), { code: 'ECONNABORTED' })), 'network');
+});
+
+async function infoOf(answer: Answer) {
+  const { service } = loadService(LOGGED_IN, answer);
+  const result = await service.fetchHistoryList(FIRST_PAGE);
+  assert.equal(result.ok, false);
+  return result.ok ? null : result.info ?? null;
+}
+
+test('fetchHistoryList : le détail de l’échec donne la cause, le code et l’hôte', async () => {
+  const timeout = await infoOf(Object.assign(new Error('timeout of 5000ms exceeded'), { code: 'ECONNABORTED' }));
+  assert.equal(timeout?.cause, 'timeout');
+  assert.equal(timeout?.code, 'ECONNABORTED');
+  assert.equal(timeout?.status, null);
+  assert.equal(timeout?.host, 'api.test');
+  assert.ok(typeof timeout?.elapsedMs === 'number' && timeout.elapsedMs >= 0);
+
+  const blocked = await infoOf(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }));
+  assert.equal(blocked?.cause, 'no_response');
+  assert.equal(blocked?.code, 'ERR_NETWORK');
+
+  const server = await infoOf(httpError(502, { code: 'UPSTREAM_DOWN' }));
+  assert.deepEqual({ cause: server?.cause, status: server?.status, code: server?.code }, { cause: 'http', status: 502, code: 'UPSTREAM_DOWN' });
+
+  const garbled = await infoOf({ status: 200, data: '<html></html>' });
+  assert.deepEqual({ cause: garbled?.cause, status: garbled?.status }, { cause: 'bad_response', status: 200 });
 });
 
 test('fetchHistoryList : session refusée ou profil inconnu du compte → « unauthenticated »', async () => {

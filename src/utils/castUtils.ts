@@ -27,7 +27,7 @@ export interface AirPlayState {
   error?: string;
 }
 
-const isIOSBrowser = (): boolean => typeof navigator !== 'undefined' && (
+export const isIOSBrowser = (): boolean => typeof navigator !== 'undefined' && (
   /iPad|iPhone|iPod/i.test(navigator.userAgent)
   || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 );

@@ -1,0 +1,130 @@
+/* ─── Rangée « Spécial Noël » de l'accueil ───────────────────────────────────
+   Chargé avec ChristmasSpecialRow, en décembre, thème actif ou non. Même
+   montage que la rangée Halloween (halloween-special.css) : compte à rebours,
+   choix de l'ambiance à curseur glissant, lueur derrière les cartes. */
+
+.christmas-special {
+  position: relative;
+}
+
+/* Lueur de l'ambiance, derrière les cartes : peinte une fois par changement. */
+.christmas-special-glow {
+  position: absolute;
+  inset: 2.5rem -1rem -0.5rem;
+  pointer-events: none;
+  background: radial-gradient(60% 85% at 50% 100%, var(--christmas-special-glow), transparent 72%);
+}
+.christmas-special[data-mood='family'] { --christmas-special-glow: rgb(245 205 107 / 0.14); }
+.christmas-special[data-mood='fun'] { --christmas-special-glow: rgb(34 197 94 / 0.13); }
+.christmas-special[data-mood='love'] { --christmas-special-glow: rgb(220 38 38 / 0.17); }
+
+/* Ambiance en cours de chargement : les films affichés s'estompent. */
+.christmas-special[data-loading] .embla-slide {
+  opacity: 0.45;
+  transition: opacity 0.2s ease;
+}
+
+/* ─── Compte à rebours et choix de l'ambiance ─────────────────────────────── */
+.christmas-special-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.christmas-countdown {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 1.875rem;
+  padding: 0 0.7rem;
+  border-radius: 999px;
+  border: 1px solid rgb(245 205 107 / 0.4);
+  background: rgb(245 205 107 / 0.12);
+  color: #fde9b0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.christmas-meter {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  background: rgb(255 255 255 / 0.05);
+}
+
+/* Curseur qui glisse sous l'ambiance choisie : or, vert sapin, rouge. */
+.christmas-meter-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 6px) / 3);
+  border-radius: 999px;
+  background-color: #b7791f;
+  box-shadow: 0 0 14px -2px var(--christmas-meter-glow, rgb(245 205 107 / 0.7));
+  transition: transform 0.3s cubic-bezier(0.23, 1, 0.32, 1), background-color 0.3s ease;
+}
+.christmas-meter[data-mood='fun'] .christmas-meter-thumb {
+  transform: translateX(100%);
+  background-color: #15803d;
+  --christmas-meter-glow: rgb(34 197 94 / 0.7);
+}
+.christmas-meter[data-mood='love'] .christmas-meter-thumb {
+  transform: translateX(200%);
+  background-color: #b91c1c;
+  --christmas-meter-glow: rgb(220 38 38 / 0.8);
+}
+
+.christmas-meter-option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  height: 1.75rem;
+  padding: 0 0.8rem;
+  border-radius: 999px;
+  /* Atténué par l'opacité du bouton entier, pas par une couleur
+     transparente : sinon les traits de l'icône s'additionnent là où ils se
+     croisent. */
+  color: #fff;
+  opacity: 0.6;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: opacity 0.2s ease;
+}
+.christmas-meter-option:hover,
+.christmas-meter-option[aria-checked='true'] {
+  opacity: 1;
+}
+.christmas-meter-option:focus-visible {
+  outline: 2px solid #f5cd6b;
+  outline-offset: 2px;
+}
+
+/* Petits écrans : icônes seules, l'ambiance choisie est écrite à côté. */
+.christmas-meter-caption {
+  display: none;
+  align-items: center;
+  gap: 0.375rem;
+  color: #fff;
+  opacity: 0.75;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+@media (max-width: 639px) {
+  .christmas-meter-label { display: none; }
+  .christmas-meter-option { padding: 0 0.85rem; }
+  .christmas-meter-caption { display: inline-flex; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .christmas-meter-thumb { transition: none; }
+}

@@ -30,15 +30,20 @@ const CHANGE_EVENT = 'movix-source-priority-changed';
  * les sources embed (fstream/omega/wiflix/j1f/swiftflow). Migration :
  * repositionnement inconditionnel (source trop récente pour qu'un ordre
  * volontaire existe) — voir migrateV3toV4.
+ *
+ * **v4 → v5** (2026-12-10) : `vodix` devient une source classable comme les
+ * autres. Elle entre en tête de liste, là où le lecteur la plaçait déjà
+ * d'office — voir migrateV4toV5.
  */
-const SCHEMA_VERSION = 4 as const;
-type LegacySourcePriorityPrefs<V extends 1 | 2 | 3> = Omit<SourcePriorityPrefs, 'version'> & {
+const SCHEMA_VERSION = 5 as const;
+type LegacySourcePriorityPrefs<V extends 1 | 2 | 3 | 4> = Omit<SourcePriorityPrefs, 'version'> & {
   version: V;
 };
 type PersistedSourcePriorityPrefs = SourcePriorityPrefs
   | LegacySourcePriorityPrefs<1>
   | LegacySourcePriorityPrefs<2>
-  | LegacySourcePriorityPrefs<3>;
+  | LegacySourcePriorityPrefs<3>
+  | LegacySourcePriorityPrefs<4>;
 
 /** Ancien ordre built-in (pré-v3). Sert au comparateur du migrator v2→v3. */
 const V2_DEFAULT_BUILTIN_HOSTER_ORDER: readonly string[] = [
@@ -70,7 +75,7 @@ const V2_DEFAULT_BUILTIN_HOSTER_ORDER: readonly string[] = [
  * les fournissent pas.
  */
 const DEFAULT_MOVIES_TV_ORDER: readonly TopLevelSourceId[] = [
-  'nexus_hls', 'swiftflux', 'bravo', 'mp4', 'darkino',
+  'vodix', 'nexus_hls', 'swiftflux', 'bravo', 'mp4', 'darkino',
   'fstream', 'omega', 'wiflix', 'j1f', 'swiftflow', 'viper', 'coflix',
   'custom', 'frembed', 'vox', 'kisskh', 'vostfr',
 ];
@@ -134,7 +139,7 @@ export const DEFAULT_SOURCE_PRIORITY_PREFS: SourcePriorityPrefs = buildDefaults(
 function isValidPrefs(obj: unknown): obj is PersistedSourcePriorityPrefs {
   if (!obj || typeof obj !== 'object') return false;
   const p = obj as Partial<Omit<SourcePriorityPrefs, 'version'>> & { version?: unknown };
-  const versionOk = p.version === 1 || p.version === 2 || p.version === 3 || p.version === 4;
+  const versionOk = p.version === 1 || p.version === 2 || p.version === 3 || p.version === 4 || p.version === 5;
   return versionOk
     && !!p.categories
     && !!p.categories.moviesTv
@@ -233,7 +238,7 @@ function migrateV2toV3(
  */
 function migrateV3toV4(
   parsed: LegacySourcePriorityPrefs<3>,
-): SourcePriorityPrefs {
+): LegacySourcePriorityPrefs<4> {
   const order = parsed.categories.moviesTv.sourceOrder;
   const idx = order.findIndex((e) => e.id === 'swiftflux');
 
@@ -254,6 +259,43 @@ function migrateV3toV4(
     categories: {
       ...parsed.categories,
       moviesTv: { ...parsed.categories.moviesTv, sourceOrder },
+    },
+  };
+}
+
+/**
+ * Migration v4 → v5 : `vodix` entre dans l'ordre des sources. Avant, le
+ * lecteur prenait nos vidéos Vodix d'office, avant tout le reste : on garde ce
+ * comportement en l'insérant en tête. Sans ce migrator, `mergeWithDefaults`
+ * l'ajouterait en FIN de liste chez ceux qui ont déjà un ordre enregistré.
+ *
+ * Une source épinglée reste première (c'est un choix explicite) : `vodix`
+ * passe alors juste derrière, et en tête de l'ordre restauré à l'unpin.
+ */
+function migrateV4toV5(
+  parsed: LegacySourcePriorityPrefs<4>,
+): SourcePriorityPrefs {
+  const moviesTv = parsed.categories.moviesTv;
+  const vodix = { id: 'vodix' as TopLevelSourceId, enabled: true };
+  const withVodix = (
+    list: Array<{ id: TopLevelSourceId; enabled: boolean }>,
+    at: number,
+  ) => {
+    if (list.some((e) => e.id === 'vodix')) return list;
+    return [...list.slice(0, at), vodix, ...list.slice(at)];
+  };
+  const pin = moviesTv.pinnedSource ?? null;
+
+  return {
+    ...parsed,
+    version: 5,
+    categories: {
+      ...parsed.categories,
+      moviesTv: {
+        ...moviesTv,
+        sourceOrder: withVodix(moviesTv.sourceOrder, pin ? 1 : 0),
+        pinnedSource: pin ? { ...pin, snapshot: withVodix(pin.snapshot, 0) } : null,
+      },
     },
   };
 }
@@ -378,7 +420,11 @@ export function getSourcePriorityPrefs(): SourcePriorityPrefs {
     const v4 = v3.version === 3
       ? migrateV3toV4(v3)
       : v3;
-    return mergeWithDefaults(v4);
+    // Migration v4 → v5 (vodix classable, inséré en tête)
+    const v5 = v4.version === 4
+      ? migrateV4toV5(v4)
+      : v4;
+    return mergeWithDefaults(v5);
   } catch {
     return buildDefaults();
   }

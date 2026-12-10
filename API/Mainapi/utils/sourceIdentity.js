@@ -87,6 +87,9 @@ function parseSourceIdentity(input) {
     if (label === 'acteurs') identity.cast.push(...names(value));
     if (label === 'synopsis') identity.synopsis = value.replace(/^.*?en Streaming Complet\s*:\s*/i, '');
   });
+  // FStream n'a pas de « Date de sortie » : l'année est dans la ligne de faits
+  // sous le titre (« -16 - 2019 - Crime, Drame - 44 min »).
+  identity.year ||= yearOf($('.facts .release').first().text());
   const description = $('.fdesc').first().clone();
   description.find('h1,h2,h3,h4,.fdesc-title').remove();
   if (description.text().trim()) identity.synopsis = description.text().replace(/\s+/g, ' ').trim();
@@ -170,6 +173,14 @@ function createIdentityVerifier({ apiUrl, apiKey, type, details, english = null,
     }
     const posterMatch = sourceImages.some(p => posters.includes(p));
     if (posterMatch && titleScore >= 0.3) return { ...result, accepted: true, reason: 'tmdb_image', posterMatch };
+    // Fiche d'une autre année qu'une autre fiche TMDB au même titre revendique :
+    // « Top Boy » de 2011 et sa suite Netflix de 2019 ont le même créateur et
+    // les mêmes acteurs, seule l'année les sépare.
+    if (candidate.year && !yearMatches) {
+      const others = await findTmdbHomonyms({ apiUrl, apiKey, type, id: details.id, titles,
+        years: [Number(candidate.year)] }).catch(() => []);
+      if (others.length) return { ...result, reason: 'homonym_year', homonyms: others.map(item => item.id) };
+    }
     if (ambiguous && sourceImages.length) {
       for (const item of sameYearHomonyms) {
         const own = [item.poster_path, item.backdrop_path].filter(Boolean).map(p => p.split('/').pop());

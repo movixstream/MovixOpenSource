@@ -15,7 +15,9 @@ export type SubtitleFontFamily =
   | 'trebuchet'
   | 'tahoma'
   | 'serif'
-  | 'monospace';
+  | 'monospace'
+  // Police importée par l'utilisateur (voir subtitleCustomFont.ts).
+  | 'custom';
 export type SubtitleFontWeight = number;
 
 export const SUBTITLE_FONT_FAMILIES: Readonly<Record<SubtitleFontFamily, string>> = Object.freeze({
@@ -29,6 +31,8 @@ export const SUBTITLE_FONT_FAMILIES: Readonly<Record<SubtitleFontFamily, string>
   tahoma: 'Tahoma, Verdana, sans-serif',
   serif: 'Georgia, Cambria, "Times New Roman", serif',
   monospace: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+  // Tant que la police importée n'est pas chargée (ou absente sur cet appareil), Inter prend le relais.
+  custom: '"MovixSubtitleCustom", Inter, ui-sans-serif, system-ui, sans-serif',
 });
 
 const SUBTITLE_FONT_FAMILY_VALUES = Object.keys(SUBTITLE_FONT_FAMILIES) as SubtitleFontFamily[];
@@ -70,6 +74,107 @@ export const DEFAULT_SUBTITLE_PREFERENCES: Readonly<SubtitlePreferences> = Objec
 });
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+export const SUBTITLE_FONT_SIZE_RANGE = Object.freeze({ min: 8, max: 48 });
+export const SUBTITLE_BOTTOM_OFFSET_RANGE = Object.freeze({ min: 25, max: 900 });
+export const SUBTITLE_DELAY_LIMIT = 30;
+
+// Choix en un clic proposés dans l'interface. Les valeurs intermédiaires
+// (curseur, glisser dans l'aperçu, anciennes préférences) restent valides.
+export const SUBTITLE_SIZE_STEPS = Object.freeze([
+  { id: 'small', fontSizePx: 18 },
+  { id: 'medium', fontSizePx: 24 },
+  { id: 'large', fontSizePx: 30 },
+  { id: 'xlarge', fontSizePx: 36 },
+] as const);
+
+export const SUBTITLE_HEIGHT_STEPS = Object.freeze([
+  { id: 'low', bottomOffsetPx: 96 },
+  { id: 'raised', bottomOffsetPx: 220 },
+  { id: 'high', bottomOffsetPx: 900 },
+] as const);
+
+export const SUBTITLE_BACKGROUND_STEPS = Object.freeze([
+  { id: 'light', backgroundOpacity: 0.25 },
+  { id: 'normal', backgroundOpacity: 0.4 },
+  { id: 'strong', backgroundOpacity: 0.7 },
+  { id: 'solid', backgroundOpacity: 1 },
+] as const);
+
+export const SUBTITLE_EDGE_SIZE_STEPS = Object.freeze([
+  { id: 'thin', edgeSizePx: 1 },
+  { id: 'medium', edgeSizePx: 2 },
+  { id: 'thick', edgeSizePx: 4 },
+] as const);
+
+export const SUBTITLE_WEIGHT_STEPS = Object.freeze([
+  { id: 'normal', fontWeight: 400 },
+  { id: 'bold', fontWeight: 700 },
+  { id: 'heavy', fontWeight: 900 },
+] as const);
+
+/** Indice du cran le plus proche, pour toujours montrer un choix actif. */
+export function getNearestStepIndex(value: number, steps: readonly number[]): number {
+  if (!Number.isFinite(value)) return 0;
+  let nearestIndex = 0;
+  let nearestDistance = Number.POSITIVE_INFINITY;
+  steps.forEach((step, index) => {
+    const distance = Math.abs(step - value);
+    if (distance < nearestDistance) {
+      nearestIndex = index;
+      nearestDistance = distance;
+    }
+  });
+  return nearestIndex;
+}
+
+/** Taille rapportée à la taille normale (1 = 100 %), plus parlante que des pixels. */
+export function getSubtitleSizeRatio(fontSizePx: number): number {
+  const safe = Number.isFinite(fontSizePx) ? fontSizePx : DEFAULT_SUBTITLE_PREFERENCES.fontSizePx;
+  return Math.round((safe / DEFAULT_SUBTITLE_PREFERENCES.fontSizePx) * 100) / 100;
+}
+
+export type SubtitleStylePresetId = 'classic' | 'outline' | 'shadow' | 'yellow';
+
+export interface SubtitleStylePreset {
+  id: SubtitleStylePresetId;
+  // Un style ne règle que la couleur, le fond et le contour : la taille,
+  // la position, la police et l'épaisseur du texte restent celles de l'utilisateur.
+  patch: Readonly<SubtitlePreferencePatch>;
+}
+
+export const SUBTITLE_STYLE_PRESETS: ReadonlyArray<SubtitleStylePreset> = Object.freeze([
+  {
+    id: 'classic',
+    patch: Object.freeze({ color: '#ffffff', edgeStyle: 'none', backgroundEnabled: true, backgroundOpacity: 0.4 }),
+  },
+  {
+    id: 'outline',
+    patch: Object.freeze({ color: '#ffffff', edgeStyle: 'outline', edgeColor: '#000000', edgeSizePx: 2, backgroundEnabled: false }),
+  },
+  {
+    id: 'shadow',
+    patch: Object.freeze({ color: '#ffffff', edgeStyle: 'shadow', edgeColor: '#000000', edgeSizePx: 2, backgroundEnabled: false }),
+  },
+  {
+    id: 'yellow',
+    patch: Object.freeze({ color: '#fcd34d', edgeStyle: 'outline', edgeColor: '#000000', edgeSizePx: 2, backgroundEnabled: false }),
+  },
+] as const);
+
+export function getActiveSubtitlePresetId(preferences: SubtitlePreferences): SubtitleStylePresetId | null {
+  const match = SUBTITLE_STYLE_PRESETS.find(({ patch }) => (
+    (Object.keys(patch) as Array<keyof SubtitlePreferencePatch>).every((key) => preferences[key] === patch[key])
+  ));
+  return match?.id ?? null;
+}
+
+/** Vrai tant que rien n'a été personnalisé (le décalage n'est pas un réglage d'apparence). */
+export function isDefaultSubtitleAppearance(preferences: SubtitlePreferences): boolean {
+  return (Object.keys(DEFAULT_SUBTITLE_PREFERENCES) as Array<keyof SubtitlePreferences>).every((key) => (
+    key === 'delay' || key === 'fontSizeMode' || preferences[key] === DEFAULT_SUBTITLE_PREFERENCES[key]
+  ));
+}
 
 export function getSubtitleSafeWidthCss(maxWidthPercent: number): string {
   const normalized = clamp(Number.isFinite(maxWidthPercent) ? maxWidthPercent : 100, 20, 100);
@@ -121,24 +226,6 @@ export function scaleSubtitleFontSizeFromPointer(
     return Math.round(clamp(safeStartSize, 8, 48));
   }
   return Math.round(clamp(safeStartSize * (currentDistancePx / startDistancePx), 8, 48));
-}
-
-export function parseSubtitlePixelInput(
-  rawValue: string,
-  min: number,
-  max: number,
-  step = 1,
-): number | null {
-  const text = rawValue.trim().replace(/\s*px\s*$/i, '').replace(',', '.').trim();
-  if (!text) return null;
-  const parsed = Number(text);
-  if (!Number.isFinite(parsed)) return null;
-  const lowerBound = Math.min(min, max);
-  const upperBound = Math.max(min, max);
-  const safeStep = Number.isFinite(step) && step > 0 ? step : 1;
-  const clamped = clamp(parsed, lowerBound, upperBound);
-  const snapped = lowerBound + Math.round((clamped - lowerBound) / safeStep) * safeStep;
-  return Number(clamp(snapped, lowerBound, upperBound).toFixed(4));
 }
 
 export function getDirectionalResizeDistance(
@@ -279,7 +366,7 @@ export function normalizeSubtitlePreferences(value: unknown): SubtitlePreference
       ? raw.fontFamily as SubtitleFontFamily
       : 'standard',
     fontWeight: clamp(Math.round(fontWeight), 100, 900),
-    delay: clamp(typeof raw.delay === 'number' && Number.isFinite(raw.delay) ? raw.delay : 0, -10, 10),
+    delay: clamp(typeof raw.delay === 'number' && Number.isFinite(raw.delay) ? raw.delay : 0, -SUBTITLE_DELAY_LIMIT, SUBTITLE_DELAY_LIMIT),
   };
 }
 
@@ -326,6 +413,41 @@ export function saveSubtitlePreferences(
 
 export function resetSubtitleAppearance(current: SubtitlePreferences): SubtitlePreferences {
   return { ...DEFAULT_SUBTITLE_PREFERENCES, delay: current.delay };
+}
+
+export const SUBTITLE_DELAY_SCOPE_STORAGE_KEY = 'subtitleDelayScope';
+
+/**
+ * Le décalage corrige la synchro d'une vidéo précise. On retient pour laquelle
+ * (et avec quelle valeur) il a été réglé : il survit ainsi à un rechargement de
+ * la même vidéo, mais pas au passage à la suivante ni à une valeur venue d'ailleurs.
+ */
+export function isSubtitleDelayScopedTo(
+  contentKey: string | null,
+  delay: number,
+  storage: StorageLike | null = getBrowserStorage(),
+): boolean {
+  if (!contentKey || !storage) return false;
+  try {
+    const saved = storage.getItem(SUBTITLE_DELAY_SCOPE_STORAGE_KEY);
+    const scope: unknown = saved ? JSON.parse(saved) : null;
+    return isRecord(scope) && scope.contentKey === contentKey && scope.delay === delay;
+  } catch {
+    return false;
+  }
+}
+
+export function rememberSubtitleDelayScope(
+  contentKey: string | null,
+  delay: number,
+  storage: StorageLike | null = getBrowserStorage(),
+): void {
+  if (!contentKey || !storage) return;
+  try {
+    storage.setItem(SUBTITLE_DELAY_SCOPE_STORAGE_KEY, JSON.stringify({ contentKey, delay }));
+  } catch {
+    // Sans stockage, le décalage repart simplement de zéro à la prochaine vidéo.
+  }
 }
 
 export interface SubtitleViewport {
@@ -379,7 +501,7 @@ export function calculateSubtitlePlacement(
 }
 
 export function preferencesFromDrag(
-  preferences: SubtitlePreferences,
+  _preferences: SubtitlePreferences,
   viewport: SubtitleViewport,
   centerX: number,
   centerY: number,

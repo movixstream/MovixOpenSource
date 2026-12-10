@@ -18,6 +18,10 @@ import {
   createLatestProfileIntentGuard,
 } from '../utils/profileSelectionTransaction';
 import { replaceProfileStorage } from '../utils/profileStorage';
+import { getResolvedAccountContext } from '../utils/accountAuth';
+
+// Clé VIP : partagée par tous les profils du compte (voir loadProfileData).
+const VIP_STORAGE_KEYS = ['access_code', 'access_code_expires', 'is_vip'] as const;
 
 // Pending sync ops persisted by App.tsx flushPendingOpsSync at unload time.
 // We POST these to /api/sync BEFORE replaceProfileStorage wipes
@@ -514,7 +518,39 @@ export const ProfileProvider: React.FC<ProfileProviderProps> = ({ children }) =>
       }
 
       if (!isIntentCurrent()) return false;
+
+      // La clé VIP vaut pour tout le compte. Si cet appareil en a déjà une,
+      // un profil qui n'en a pas (ou en a une autre, souvent périmée) ne doit
+      // pas l'écraser. Un profil sans clé la reçoit : le serveur la recopie
+      // alors dans tous les profils du compte.
+      const localVipCode = localStorage.getItem('access_code');
+      let vipBackfillOps: Array<{ op: 'set'; key: string; value: string }> = [];
+      if (localVipCode && profileEntries.access_code !== localVipCode) {
+        const profileHadNoKey = !profileEntries.access_code;
+        for (const key of VIP_STORAGE_KEYS) delete profileEntries[key];
+        if (profileHadNoKey) {
+          vipBackfillOps = VIP_STORAGE_KEYS.flatMap((key) => {
+            const value = localStorage.getItem(key);
+            return value === null ? [] : [{ op: 'set' as const, key, value }];
+          });
+        }
+      }
+
       replaceProfileStorage(profileEntries);
+
+      if (vipBackfillOps.length > 0) {
+        const account = getResolvedAccountContext();
+        if (account.userType) {
+          axios.post(`${API_URL}/api/sync`, {
+            userType: account.userType,
+            userId: account.userId,
+            profileId,
+            ops: vipBackfillOps
+          }, {
+            headers: { Authorization: `Bearer ${authToken}` }
+          }).catch(() => { /* le prochain changement de profil réessaiera */ });
+        }
+      }
       profileDataHydratedRef.current = true;
 
       if (serverHasData) {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { chartAxis, chartCurve, formatSectors, polarPoint, ringSector, wrappedChartKey, wrappedHours, wrappedMonths } from '../src/utils/wrappedCharts.ts';
+import { chartAxis, chartCurve, polarPoint, ringSector, wrappedChartKey, wrappedHours, wrappedMonths } from '../src/utils/wrappedCharts.ts';
 
 test('l’échelle contient le maximum et garde une origine nulle', () => {
     for (const value of [0, 1, 12, 486, 8000, 200000, NaN]) {
@@ -25,18 +25,6 @@ test('la courbe garde les extrémités de chaque intervalle dans leur plage', ()
     const points = [{ x: 0, y: 10 }, { x: 20, y: 100 }, { x: 40, y: 5 }];
     assert.equal(chartCurve(points), 'M 0 10 C 10 10, 10 100, 20 100 C 30 100, 30 5, 40 5');
     assert.equal(chartCurve([]), '');
-});
-
-test('les secteurs s’appuient sur la durée et ignorent les valeurs invalides', () => {
-    const sectors = formatSectors([
-        { type: 'movie', minutes: 75, percent: 75, count: 2 },
-        { type: 'tv', minutes: 25, percent: 25, count: 1 },
-        { type: 'anime', minutes: 0, percent: 0, count: 0 },
-    ]);
-    assert.equal(sectors.length, 2);
-    assert.equal(sectors[0].middle, 135);
-    assert.equal(sectors[1].middle, 315);
-    assert.deepEqual(formatSectors([]), []);
 });
 
 test('les secteurs nuls et le cercle complet restent des chemins SVG valides', () => {

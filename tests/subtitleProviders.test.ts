@@ -19,6 +19,7 @@ import {
 } from '../src/services/subtitles/shegu.ts';
 import {
   buildOpenSubtitlesUrl,
+  buildOpenSubtitlesUrls,
   mapOpenSubtitlesEntries,
   normalizeLangCode,
   opensubtitlesLegacyProvider,
@@ -346,6 +347,77 @@ test('mapOpenSubtitlesEntries rejects unsupported formats and defaults to srt wh
   assert.equal(tracks[0].format, 'srt', 'entree sans SubFormat doit avoir format=srt par defaut');
   assert.equal(tracks[1].lang, 'es', 'entree avec SubFormat supporté vient en second');
   assert.equal(tracks[1].format, 'srt', 'format supporté doit etre conserve');
+});
+
+test('buildOpenSubtitlesUrls adds one request per wanted language, after the mixed one', () => {
+  assert.deepEqual(
+    buildOpenSubtitlesUrls({ type: 'movie', imdbId: '1375666', languages: ['fr', 'en', 'fr', 'xx', 'de'] }),
+    [
+      'https://rest.opensubtitles.org/search/imdbid-1375666',
+      'https://rest.opensubtitles.org/search/imdbid-1375666/sublanguageid-fre',
+      'https://rest.opensubtitles.org/search/imdbid-1375666/sublanguageid-eng',
+    ],
+  );
+  // L'API exige ses paramètres dans l'ordre alphabétique : sublanguageid en dernier.
+  assert.deepEqual(
+    buildOpenSubtitlesUrls({ type: 'tv', imdbId: '0903747', season: 1, episode: 2, languages: ['fr'] }),
+    [
+      'https://rest.opensubtitles.org/search/episode-2/imdbid-0903747/season-1',
+      'https://rest.opensubtitles.org/search/episode-2/imdbid-0903747/season-1/sublanguageid-fre',
+    ],
+  );
+  assert.deepEqual(buildOpenSubtitlesUrls({ type: 'movie', tmdbId: '27205', languages: ['fr'] }), []);
+});
+
+test('opensubtitlesLegacyProvider.search merges the per-language answers and survives one failure', async () => {
+  const originalFetch = globalThis.fetch;
+  const calls: string[] = [];
+  const entry = (file: string, iso: string) => ({
+    IDSubtitleFile: file,
+    SubFileName: `Inception.${iso}.srt`,
+    ISO639: iso,
+    SubFormat: 'srt',
+    SubDownloadLink: `https://dl.opensubtitles.org/en/download/src-api/vrf-x/filead/${file}.gz`,
+  });
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    calls.push(url);
+    if (url.endsWith('sublanguageid-eng')) return new Response('down', { status: 503 });
+    const body = url.endsWith('sublanguageid-fre')
+      ? [entry('2', 'fr'), entry('1', 'en')]
+      : [entry('1', 'en'), entry('3', 'tr')];
+    return new Response(JSON.stringify(body), { status: 200 });
+  }) as typeof fetch;
+  try {
+    const result = await opensubtitlesLegacyProvider.search(
+      { type: 'movie', imdbId: '1375666', languages: ['fr', 'en'] },
+      new AbortController().signal,
+    );
+    assert.equal(calls.length, 3);
+    assert.deepEqual(result.map(track => track.id).sort(), [
+      'opensubtitles:1',
+      'opensubtitles:2',
+      'opensubtitles:3',
+    ]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('opensubtitlesLegacyProvider.search rejects when every request fails', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () => new Response('down', { status: 503 })) as typeof fetch;
+  try {
+    await assert.rejects(
+      () => opensubtitlesLegacyProvider.search(
+        { type: 'movie', imdbId: '1375666', languages: ['fr'] },
+        new AbortController().signal,
+      ),
+      /503/,
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test('opensubtitlesLegacyProvider.search returns [] without an imdb id', async () => {

@@ -14,7 +14,7 @@ const PROXIES = [
 
 function fakePolicy(overrides = {}) {
   let nextProxy = 0;
-  const calls = { assert: 0, reserve: 0, reserveGlobal: 0, success: [], failure: [], rateLimited: [] };
+  const calls = { assert: 0, reserve: 0, reserveGlobal: 0, success: [], failure: [], rateLimited: [], quarantined: [] };
   return {
     calls,
     async assertCircuitClosed() { calls.assert += 1; },
@@ -27,6 +27,7 @@ function fakePolicy(overrides = {}) {
     async reserveGlobal() { calls.reserveGlobal += 1; },
     async recordSuccess(proxy) { calls.success.push(proxy); },
     async recordFailure(proxy, kind) { calls.failure.push([proxy, kind]); },
+    async quarantine429(proxy, headers) { calls.quarantined.push([proxy, headers]); return 90_000; },
     async record429(headers) { calls.rateLimited.push(headers); },
     ...overrides,
   };
@@ -247,19 +248,93 @@ test('Episode accepts the provider JSON body served as image/png while other met
   await assert.rejects(client.search('Business Proposal'), (error) => error.code === 'provider_security');
 });
 
-test('429 opens the global breaker and is not retried on another proxy', async () => {
+test('a 429 sets only that proxy aside and the next proxy answers', async () => {
   const calls = [];
   const policy = fakePolicy();
-  const client = require('../kisskhClient').createKisskhClient(createDeps(async (options) => {
-    calls.push(options);
-    return { status: 429, headers: { 'retry-after': '90' }, data: {} };
-  }, { proxyPolicy: policy }));
-  await assert.rejects(client.search('Business Proposal'), (error) => error.code === 'provider_rate_limited');
-  assert.equal(calls.length, 1);
-  assert.equal(policy.calls.reserve, 1);
-  assert.equal(policy.calls.assert, 1, 'transport rechecks the breaker after its global slot');
-  assert.equal(policy.calls.rateLimited.length, 1);
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    const client = require('../kisskhClient').createKisskhClient(createDeps(async (options) => {
+      calls.push(options);
+      if (calls.length === 1) return { status: 429, headers: { 'retry-after': '90' }, data: {} };
+      return ok([]);
+    }, { proxyPolicy: policy }));
+    assert.deepEqual(await client.search('Business Proposal'), []);
+  } finally {
+    console.warn = warn;
+  }
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].proxy, PROXIES[0]);
+  assert.equal(calls[1].proxy, PROXIES[1]);
+  assert.deepEqual(policy.calls.quarantined, [[PROXIES[0], { 'retry-after': '90' }]]);
+  assert.equal(policy.calls.rateLimited.length, 0, 'one limited proxy does not open the shared breaker');
   assert.equal(policy.calls.failure.length, 0);
+  assert.deepEqual(policy.calls.success, [PROXIES[1]]);
+});
+
+test('a 429 on every attempt opens the global breaker', async () => {
+  const calls = [];
+  const policy = fakePolicy();
+  const warn = console.warn;
+  const logs = [];
+  console.warn = (line) => logs.push(line);
+  try {
+    const client = require('../kisskhClient').createKisskhClient(createDeps(async (options) => {
+      calls.push(options);
+      return { status: 429, headers: { 'retry-after': '90' }, data: {} };
+    }, { proxyPolicy: policy, maxAttempts: 3 }));
+    await assert.rejects(client.search('Business Proposal'), (error) => error.code === 'provider_rate_limited');
+  } finally {
+    console.warn = warn;
+  }
+  assert.equal(calls.length, 3);
+  assert.equal(policy.calls.quarantined.length, 3);
+  assert.deepEqual(policy.calls.rateLimited, [{ 'retry-after': '90' }]);
+  assert.equal(policy.calls.failure.length, 0);
+  assert.ok(logs.every((line) => !line.includes('secret')), 'proxy credentials never reach the logs');
+});
+
+test('a 429 with no free proxy left opens the global breaker', async () => {
+  let reserves = 0;
+  const policy = fakePolicy({
+    async reserve() {
+      reserves += 1;
+      return reserves === 1 ? PROXIES[0] : null;
+    },
+  });
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    const client = require('../kisskhClient').createKisskhClient(createDeps(
+      async () => ({ status: 429, headers: {}, data: {} }),
+      { proxyPolicy: policy },
+    ));
+    await assert.rejects(client.search('Business Proposal'), (error) => error.code === 'provider_rate_limited');
+  } finally {
+    console.warn = warn;
+  }
+  assert.equal(policy.calls.quarantined.length, 1);
+  assert.equal(policy.calls.rateLimited.length, 1);
+});
+
+test('a 429 after a transport failure does not open the global breaker', async () => {
+  const policy = fakePolicy();
+  let calls = 0;
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    const client = require('../kisskhClient').createKisskhClient(createDeps(async () => {
+      calls += 1;
+      if (calls === 1) throw new Error('ECONNRESET');
+      return { status: 429, headers: {}, data: {} };
+    }, { proxyPolicy: policy, maxAttempts: 2 }));
+    await assert.rejects(client.search('Business Proposal'), (error) => error.code === 'provider_rate_limited');
+  } finally {
+    console.warn = warn;
+  }
+  assert.equal(policy.calls.failure.length, 1);
+  assert.equal(policy.calls.quarantined.length, 1);
+  assert.equal(policy.calls.rateLimited.length, 0);
 });
 
 test('a breaker opened during the global wait blocks transport without retrying or quarantining a proxy', async () => {

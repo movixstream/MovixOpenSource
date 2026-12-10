@@ -71,7 +71,13 @@ export function usePersonDetails(rawId: string | undefined): PersonDetailsState 
         const { data } = await axios.get<PersonResponse>(`https://api.themoviedb.org/3/person/${id}`, {
           params: { api_key: TMDB_API_KEY, language, append_to_response: 'combined_credits,external_ids' },
         });
-        let biography = data.biography?.trim() ?? '';
+        // Réponse qui n'est pas une fiche (page d'un portail, corps vide) :
+        // sans nom, le portrait plantait sur `name.trim()` (GlitchTip FRONTEND-M0).
+        if (!data || typeof data !== 'object' || typeof data.name !== 'string') {
+          if (!cancelled) setState({ ...EMPTY, id, loading: false, error: 'failed' });
+          return;
+        }
+        let biography = typeof data.biography === 'string' ? data.biography.trim() : '';
         let biographyInEnglish = false;
         if (!biography && !language.startsWith('en')) {
           try {

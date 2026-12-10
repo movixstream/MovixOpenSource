@@ -156,13 +156,20 @@ function validateTransportUrl(value: unknown): string {
     || url.username
     || url.password
     || url.hash
-    || (
-      url.pathname === '/kisskh-proxy'
-      && url.origin !== configuredProxyOrigin()
-      && !isLoopbackProxy(url)
-    )
   ) {
     throw new KisskhServiceError('upstream_unavailable');
+  }
+  // L'API signe ses liens avec UN domaine de proxy (ex. movix.tokyo), alors que
+  // chaque domaine du site a le sien (movix.paris → proxiesembed.movix.paris).
+  // La signature ne couvre que la route, la cible et l'expiration : on remet
+  // le lien sur le proxy de ce site au lieu de le refuser. Refuser vidait la
+  // liste KissKH et affichait « Pas de version française ». Et le domaine de
+  // l'API peut être bloqué chez les opérateurs, celui du site non.
+  if (url.pathname === '/kisskh-proxy' && !isLoopbackProxy(url)) {
+    const proxyOrigin = configuredProxyOrigin();
+    if (url.origin !== proxyOrigin) {
+      return `${proxyOrigin}${url.pathname}${url.search}`;
+    }
   }
   return url.href;
 }
@@ -318,10 +325,14 @@ async function readBoundedResponse(response: Response, maxBytes: number): Promis
   void reader.closed.catch(() => undefined);
   const chunks: Uint8Array[] = [];
   let total = 0;
+  let finished = false;
   try {
     while (true) {
       const { done, value } = await reader.read();
-      if (done) break;
+      if (done) {
+        finished = true;
+        break;
+      }
       if (!(value instanceof Uint8Array)) throw new KisskhServiceError('upstream_unavailable');
       total += value.byteLength;
       if (total > maxBytes) {
@@ -331,9 +342,17 @@ async function readBoundedResponse(response: Response, maxBytes: number): Promis
       chunks.push(value);
     }
   } finally {
-    // Pale Moon lève « The ReadableStream reader was released » ici quand le
-    // flux est déjà fermé : le verrou est alors déjà rendu.
-    try { reader.releaseLock(); } catch { /* déjà libéré */ }
+    // Flux lu jusqu'au bout : rien à rendre. Sur un flux fermé, releaseLock
+    // remplace `reader.closed` par une nouvelle promesse rejetée, que Pale
+    // Moon signale comme non rattrapée (GlitchTip FRONTEND-M3, LG, LB).
+    if (!finished) {
+      // Pale Moon lève aussi « The ReadableStream reader was released » ici
+      // quand le verrou est déjà rendu.
+      try {
+        reader.releaseLock();
+        void reader.closed.catch(() => undefined);
+      } catch { /* déjà libéré */ }
+    }
   }
 
   const output = new Uint8Array(total);

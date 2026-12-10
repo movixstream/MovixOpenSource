@@ -5,14 +5,17 @@
 // qui tombe vit dans le repère de l'écran ; ce qui se pose est attaché aux
 // cards (`.carousel-card` ou `[data-ambient-surface]`) et au bas de l'écran.
 // Le curseur creuse la neige et fait voler feuilles et bonbons, un appui sur
-// un tas de neige forme une boule qu'on lance. Physique des tas : voir
-// pilePhysics.ts ; dessins : voir ambientSprites.ts et ambientHalloweenArt.ts.
+// un tas de neige forme une boule qu'on lance, et un geste vif fait un courant
+// d'air qui emporte ce qui vole. Vent et vol : voir flightPhysics.ts ; tas :
+// pilePhysics.ts ; dessins : ambientSprites.ts et ambientHalloweenArt.ts.
 import {
-  capacityProfile, carveCircle, columnCount, cornerDrop, deposit, melt, relax, resample, smooth,
+  capacityProfile, carveCircle, columnCount, cornerDrop, deposit, maxChange, melt, relax, resample, smooth,
 } from './pilePhysics';
-import type { AmbientIntensity, AmbientOptions } from './ambientOptions';
+import { Air, fly, type Flyer, type Vec } from './flightPhysics';
+import { isCompactDecor, type AmbientIntensity, type AmbientOptions } from './ambientOptions';
 import {
-  LEAF_COLORS, LEAF_DRAW, LEAF_SHAPES, PETAL_DRAW, PETAL_TINTS, POPCORN_SHAPES, buildSprites, type Sprites,
+  LEAF_COLORS, LEAF_DRAW, LEAF_SHAPES, PETAL_DRAW, PETAL_TINTS, POPCORN_SHAPES,
+  SNOW_BOKEH, SNOW_CLODS, SNOW_CRYSTALS, SNOW_TUFTS, buildSprites, type Sprites,
 } from './ambientSprites';
 // Type seul : les dessins d'Halloween ne se chargent que si l'effet est coché.
 import type { HalloweenArt } from './ambientHalloweenArt';
@@ -35,20 +38,42 @@ const HAZE_RATE = 0.07;
 const HAZE_DROP = 5;
 /** Vitesse de tassement des tas de neige (diffusion, par seconde). */
 const SETTLE_RATE = 2.5;
+/** Mobile : temps d'arrêt (s) avant de redessiner les tas après un défilement. */
+const SETTLE_DELAY = 0.18;
+/**
+ * Mobile : écart minimal entre deux images du moteur (ms). Un écran 120 Hz en
+ * demande une toutes les 8 ms ; la neige n'en est pas plus belle, le téléphone
+ * chauffe et finit par ralentir tout le site. Une sur deux suffit ; un écran
+ * 60 ou 90 Hz garde toutes les siennes.
+ */
+const MIN_FRAME_MS = 10;
+/**
+ * Image gardée de chaque tas (voir `pileImage`) : refaite tout de suite s'il a
+ * changé de `jump` px quelque part (flocon posé, curseur, boule), sinon au plus
+ * toutes les `every` secondes. `pad` : marge autour du tracé ; `shadow` :
+ * décalage de l'ombre portée ; `maxSide` : au-delà (px réels), le tas est
+ * tracé directement ; `pool` : canvas gardés pour resservir.
+ */
+const PILE = { jump: 0.5, every: 0.5, pad: 2, shadow: 1.6, maxSide: 8192, pool: 24 };
+/** Points du bord haut d'une card (part de sa largeur) où l'on regarde si quelque chose passe devant. */
+const OCCLUSION_PROBES = [0.12, 0.5, 0.88];
+/** Après un geste ou un défilement, durée (s) pendant laquelle on regarde de près ce qui passe devant les cards. */
+const OCCLUSION_WATCH = 0.8;
 const MAX_GRAINS = 900;
 const MAX_FLUTTERS = 900;
 const MAX_RIPPLES = 70;
+const MAX_PUFFS = 40;
 const BALL_MAX_VOLUME = Math.PI * 11 * 11;
 const CURSOR_RADIUS = { mouse: 13, touch: 18 };
+/** Courant d'air du curseur : rayon (px), vitesse du geste qui le déclenche, part transmise à l'air, plafond (px/s). */
+const DRAFT = { radius: 95, from: 140, share: 0.35, max: 520 };
 const INTENSITY: Record<Exclude<AmbientIntensity, 'variable'>, number> = { light: 0.5, normal: 1, heavy: 1.86 };
 /** Éléments à l'écran pour 2 Mpx (≈ 1920 × 1080), à intensité normale. */
 const DENSITY = { snow: 140, leaves: 24, petals: 42, rain: 120, candies: 22, popcorn: 36 };
-/** Flocons — lointain, moyen, proche : seuls les deux derniers se posent. */
-const LAYERS = [
-  { weight: 0.35, r: [0.6, 1.1], vy: [22, 36], alpha: 0.4, wind: 0.5 },
-  { weight: 0.4, r: [1.1, 1.9], vy: [38, 58], alpha: 0.72, wind: 0.8 },
-  { weight: 0.25, r: [1.9, 3.1], vy: [56, 84], alpha: 0.95, wind: 1 },
-] as const;
+/** En deçà de cette profondeur (0 = au loin, 1 = tout près), un flocon n'est qu'un point et ne se pose pas. */
+const FLAKE_FAR = 0.34;
+/** Part des flocons qui passent tout près de l'objectif : gros, flous, vite sortis. */
+const FLAKE_LENS = 0.035;
 /** Pluie — lointaine, moyenne, proche : seules les deux dernières éclaboussent. */
 const RAIN_LAYERS = [
   { weight: 0.4, vy: [620, 760], len: [9, 13], alpha: 0.2, width: 1, wind: 0.7 },
@@ -57,10 +82,7 @@ const RAIN_LAYERS = [
 ] as const;
 /** La pluie tombe toujours un peu de biais (px/s), le vent fait le reste. */
 const RAIN_SLANT = 60;
-/** Feuilles et pétales prennent le vent bien plus que les flocons ; un bonbon, à peine. */
-const FLUTTER_WIND = 2.2;
-const CANDY_WIND = 0.7;
-const POPCORN_WIND = 1.2;
+const RAIN_WIND = 2;
 /** Volume d'une feuille de demi-longueur 12 px dans son tas (px²) ; un pétale de 5 px ; une fleur ; un bonbon de 12 px. */
 const LEAF_VOLUME = 70;
 const PETAL_VOLUME = 26;
@@ -86,9 +108,24 @@ const litterSpread = (size: number, colW: number) => Math.max(1, (size * 0.8) / 
 type Falling = 'snow' | 'leaves' | 'petals' | 'rain' | 'popcorn' | 'halloween';
 const FALLING: Falling[] = ['snow', 'leaves', 'petals', 'rain', 'popcorn', 'halloween'];
 
-interface Flake {
-  x: number; y: number; prevY: number; r: number; vy: number; layer: number;
-  phase: number; freq: number; amp: number;
+/** Vent lu au point d'un élément, réécrit à chaque lecture. */
+const WIND: Vec = { x: 0, y: 0 };
+/** Hauteurs d'un tas dont on n'a encore gardé aucune image. */
+const NO_HEIGHTS = new Float32Array(0);
+
+/** Point doux au loin, amas de cristaux, cristal à six branches, flocon flou tout près de l'objectif. */
+const FlakeKind = { Speck: 0, Tuft: 1, Crystal: 2, Lens: 3 } as const;
+type FlakeKind = (typeof FlakeKind)[keyof typeof FlakeKind];
+
+interface Flake extends Flyer {
+  prevY: number; kind: FlakeKind; variant: number;
+  /** Côté du dessin (px) et opacité : plus le flocon est près, plus il est grand et net. */
+  size: number; alpha: number;
+  /** Balancement : phase, fréquence (rad/s), inclinaison maximale (rad). */
+  phase: number; freq: number; rock: number;
+  rot: number; spin: number; flip: number; flipSpeed: number;
+  /** Volume laissé en se posant (px²) ; 0 : il passe devant tout. */
+  vol: number;
 }
 
 const FlutterKind = { Leaf: 0, Petal: 1, Flower: 2, Candy: 3, Popcorn: 4 } as const;
@@ -97,20 +134,22 @@ type FlutterKind = (typeof FlutterKind)[keyof typeof FlutterKind];
 const isSolid = (kind: FlutterKind) => kind === FlutterKind.Candy || kind === FlutterKind.Popcorn;
 
 /** Feuille, pétale ou fleur qui virevolte en tombant ; bonbon qui tombe en tournant. */
-interface Flutter {
+interface Flutter extends Flyer {
   kind: FlutterKind; variant: number;
-  x: number; y: number; prevY: number; size: number; vy: number;
-  /** Balancement : phase, fréquence (rad/s), amplitude (px/s). */
-  phase: number; freq: number; amp: number;
+  prevY: number; size: number;
+  /** Balancement : phase, fréquence (rad/s), inclinaison maximale (rad). */
+  phase: number; freq: number; rock: number;
+  /** Feuille qui tourne sur elle-même en dérivant d'un côté (-1 ou 1) au lieu de se balancer (0). */
+  tumble: number;
   rot: number; spin: number; flip: number; flipSpeed: number;
-  /** Élan reçu du curseur ou d'une card qui glisse, vite amorti. */
-  kx: number; ky: number;
   /** Temps restant avant de s'effacer (balayage), sinon -1. */
   fade: number;
   /** 0 = fraîche, 1 = sèche : gardé quand une feuille posée s'envole. */
   dry: number;
   /** Chassée d'un tas : en plus du compte, elle n'est pas remplacée une fois sortie de l'écran. */
   loose: boolean;
+  /** Bonbon ou pop-corn qui a déjà rebondi : la prochaine fois, il se pose. */
+  bounced: boolean;
 }
 
 /** Feuille, pétale ou fleur posés sur une surface. */
@@ -128,7 +167,7 @@ interface Litter {
   age: number; life: number; vol: number; expiring: boolean;
 }
 
-interface Drop { x: number; y: number; prevY: number; vy: number; len: number; layer: number }
+interface Drop { x: number; y: number; prevY: number; vx: number; vy: number; len: number; layer: number }
 
 /** Goutte qui coule par à-coups sur une affiche, suivie de sa traînée. */
 interface Bead {
@@ -152,7 +191,12 @@ interface Grain {
   skip: Surface | null; skipFor: number;
   /** Temps pendant lequel le grain ne se pose sur aucune card (blocs d'une card retirée). */
   cardsOff: number;
+  /** Une motte tourne sur elle-même en tombant. */
+  rot: number; spin: number;
 }
+
+/** Nuage de poudre soulevé par un choc : il gonfle, dérive avec le vent et s'efface. */
+interface Puff { x: number; y: number; vx: number; vy: number; r: number; age: number; life: number }
 
 interface Splat { x: number; y: number; age: number; life: number; blobs: number[] }
 
@@ -173,9 +217,16 @@ interface Surface {
   maxH: number;
   left: number; top: number; width: number; height: number;
   prevLeft: number; vx: number;
+  /** Mobile : bord haut à l'image précédente, et depuis combien de temps la card n'a pas bougé (s). */
+  prevTop: number; still: number;
   clipEl: Element | null; clipL: number; clipR: number;
   visible: boolean; onScreen: boolean; occluded: boolean; alpha: number;
   peak: number;
+  /** Décalage du relief : chaque tas a ses propres bosses. */
+  seed: number;
+  /** Image gardée du tas de neige, les hauteurs qu'elle montre, et ce qui la rend périmée si ça change. */
+  pile: HTMLCanvasElement | null; drawn: Float32Array;
+  pileAt: number; pileUp: number; pileScale: number; pileLight: boolean;
   spillL: number; spillR: number;
   haze: number;
   splats: Splat[];
@@ -188,6 +239,8 @@ interface Landing { s: Surface; col: number; y: number }
 interface Ball {
   x: number; y: number; vx: number; vy: number; r: number; vol: number;
   held: boolean; flight: number; origin: Surface | null;
+  /** Elle roule en volant, et sème un peu de poudre derrière elle. */
+  rot: number; trail: number;
 }
 
 interface Pumpkin { at: number; size: number; phase: number }
@@ -204,7 +257,14 @@ export class AmbientEngine {
   private sprites: Sprites;
   private W = 0;
   private H = 0;
+  /** Hauteur réelle du canevas : sur mobile, la plus grande hauteur d'écran vue (barre d'adresse cachée). */
+  private bufH = 0;
   private dpr = 1;
+  /** Mobile et écran tactile : le défilement y va plus vite que le canevas. */
+  private compact = false;
+  private scrollY = 0;
+  /** Depuis combien de temps la page n'a ni défilé ni changé de hauteur (s). */
+  private pageStill = 1;
   private raf = 0;
   private last = 0;
   private time = 0;
@@ -225,6 +285,10 @@ export class AmbientEngine {
   private popcorn: Flutter[] = [];
   private drops: Drop[] = [];
   private grains: Grain[] = [];
+  private puffs: Puff[] = [];
+  private air = new Air();
+  /** Courant d'air du curseur à cette image (px/s) ; nul quand il est lent ou absent. */
+  private draft = { on: false, vx: 0, vy: 0 };
   private ripples: Ripple[] = [];
   private glints: Array<{ s: Surface; col: number; life: number }> = [];
   /** Dessins du thème Halloween, absents tant que l'effet n'a jamais été coché. */
@@ -235,7 +299,6 @@ export class AmbientEngine {
   private bats: Bat[] = [];
   private nextGhost = 3;
   private nextBat = 2;
-  private rainVx = RAIN_SLANT;
   private surfaces = new Map<Element, Surface>();
   private active: Surface[] = [];
   private observed = new WeakSet<Element>();
@@ -246,6 +309,11 @@ export class AmbientEngine {
   private clipTop = 0;
   private scrollX = 0;
   private occlusionCursor = 0;
+  /** Temps restant (s) à regarder de près ce qui passe devant les cards. */
+  private watch = OCCLUSION_WATCH;
+  /** Cadre des rangées qui coupent leurs cards, lu une fois par image. */
+  private clips = new Map<Element, DOMRect>();
+  private pilePool: HTMLCanvasElement[] = [];
   private light = false;
   private reduced = false;
   private reducedQuery: MediaQueryList | null = null;
@@ -286,6 +354,7 @@ export class AmbientEngine {
     window.addEventListener('pointerup', this.onPointerUp, { capture: true });
     window.addEventListener('pointercancel', this.onPointerUp, { capture: true });
     window.addEventListener('click', this.onClick, { capture: true });
+    window.addEventListener('keydown', this.onKeyDown, { passive: true, capture: true });
     window.addEventListener('dragstart', this.onHeldGuard, { capture: true });
     window.addEventListener('selectstart', this.onHeldGuard, { capture: true });
     window.addEventListener('blur', this.onBlur);
@@ -312,6 +381,7 @@ export class AmbientEngine {
     window.removeEventListener('pointerup', this.onPointerUp, { capture: true });
     window.removeEventListener('pointercancel', this.onPointerUp, { capture: true });
     window.removeEventListener('click', this.onClick, { capture: true });
+    window.removeEventListener('keydown', this.onKeyDown, { capture: true });
     window.removeEventListener('dragstart', this.onHeldGuard, { capture: true });
     window.removeEventListener('selectstart', this.onHeldGuard, { capture: true });
     window.removeEventListener('blur', this.onBlur);
@@ -321,6 +391,10 @@ export class AmbientEngine {
     window.removeEventListener('touchend', this.onTouchEnd);
     window.removeEventListener('touchcancel', this.onTouchEnd);
     this.setCursor('');
+    for (const s of this.surfaces.values()) this.dropPile(s);
+    this.dropPile(this.ground);
+    for (const image of this.pilePool) image.width = image.height = 0;
+    this.pilePool.length = 0;
     this.surfaces.clear();
   }
 
@@ -402,10 +476,11 @@ export class AmbientEngine {
       h: new Float32Array(n), lh: new Float32Array(n), lhShown: new Float32Array(n),
       cap: new Float32Array(n), base: new Float32Array(n),
       layoutWidth: -1, radius, maxH: 0,
-      left: 0, top: 0, width: 0, height: 0, prevLeft: NaN, vx: 0,
+      left: 0, top: 0, width: 0, height: 0, prevLeft: NaN, vx: 0, prevTop: NaN, still: 0,
       clipEl, clipL: 0, clipR: 0,
       visible: !el, onScreen: !el, occluded: false, alpha: el ? 0 : 1,
-      peak: 0, spillL: 0, spillR: 0, haze: Math.random() * HAZE_DROP, splats: [],
+      peak: 0, seed: rand(0, TAU), spillL: 0, spillR: 0, haze: Math.random() * HAZE_DROP, splats: [],
+      pile: null, drawn: NO_HEIGHTS, pileAt: 0, pileUp: 0, pileScale: 0, pileLight: false,
       litter: [], maxLitter: 0, litterDirty: false,
       beads: [], drips: [], beadIn: rand(0.2, 1.5), wet: 0,
     };
@@ -434,10 +509,17 @@ export class AmbientEngine {
         s.visible = false;
         s.onScreen = false;
         s.prevLeft = NaN;
-        if (s.peak <= 0.05 && s.splats.length === 0 && s.litter.length === 0) this.surfaces.delete(entry.target);
+        s.prevTop = NaN;
+        this.dropPile(s);
+        if (this.isBare(s)) this.surfaces.delete(entry.target);
       }
     }
   };
+
+  /** Plus rien de posé sur la surface : hors de l'écran, inutile de la garder. */
+  private isBare(s: Surface): boolean {
+    return s.peak <= 0.05 && s.splats.length === 0 && s.litter.length === 0;
+  }
 
   private scan = () => {
     const nodes = document.querySelectorAll(SURFACE_SELECTOR);
@@ -454,13 +536,25 @@ export class AmbientEngine {
     const W = document.documentElement.clientWidth || window.innerWidth;
     const H = window.innerHeight;
     const mobile = W < 768;
-    this.dpr = Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 2);
+    this.compact = isCompactDecor();
+    // Sur mobile, la barre d'adresse qui se cache agrandit l'écran par le bas.
+    // Le canevas garde la plus grande hauteur vue : pas de bande vide en bas
+    // pendant que la barre glisse, et pas de canevas vidé puis réalloué à
+    // chaque aller-retour de la barre. Le sol, lui, suit la hauteur visible.
+    const reshaped = W !== this.W || dpr !== this.dpr;
+    const bufH = this.compact && !reshaped ? Math.max(H, this.bufH) : H;
+    if (reshaped || bufH !== this.bufH) {
+      this.canvas.width = Math.round(W * dpr);
+      this.canvas.height = Math.round(bufH * dpr);
+      this.canvas.style.width = `${W}px`;
+      this.canvas.style.height = `${bufH}px`;
+    }
+    if (this.H > 0 && H !== this.H) this.pageStill = 0;
+    this.dpr = dpr;
     this.W = W;
     this.H = H;
-    this.canvas.width = Math.round(W * this.dpr);
-    this.canvas.height = Math.round(H * this.dpr);
-    this.canvas.style.width = `${W}px`;
-    this.canvas.style.height = `${H}px`;
+    this.bufH = bufH;
     const g = this.ground;
     const n = clamp(Math.round(W / 5), 8, 400);
     if (n !== g.n) {
@@ -489,12 +583,20 @@ export class AmbientEngine {
     const scrollX = window.scrollX;
     const scrollDx = scrollX - this.scrollX;
     this.scrollX = scrollX;
-    const clips = new Map<Element, DOMRect>();
+    const scrollY = window.scrollY;
+    if (scrollY !== this.scrollY || scrollDx !== 0) this.pageStill = 0;
+    else this.pageStill += dt;
+    this.scrollY = scrollY;
+    // La page vient de bouger : les cards passent sous l'en-tête ou une barre fixe.
+    this.watch = this.pageStill < SETTLE_DELAY ? OCCLUSION_WATCH : this.watch - dt;
+    const clips = this.clips;
+    clips.clear();
     this.active.length = 0;
     for (const [el, s] of this.surfaces) {
       if (!el.isConnected) {
         // Card retirée (changement de page, rangée rechargée) : ce qu'elle portait tombe d'un bloc.
         if (s.onScreen && (s.peak > 0.3 || s.litter.length > 0)) this.dropAll(s);
+        this.dropPile(s);
         this.surfaces.delete(el);
         this.io.unobserve(el);
         this.observed.delete(el);
@@ -502,8 +604,11 @@ export class AmbientEngine {
       }
       if (!s.visible) continue;
       const r = el.getBoundingClientRect();
-      if (r.width < 2 || r.height < 2) { s.onScreen = false; continue; }
+      if (r.width < 2 || r.height < 2) { s.onScreen = false; this.dropPile(s); continue; }
       if (Math.abs(r.width - s.layoutWidth) > 0.5) this.shape(s, r.width);
+      const moved = Number.isNaN(s.prevTop) || Math.abs(r.top - s.prevTop) > 0.5 || Math.abs(r.left - s.prevLeft) > 0.5;
+      s.still = moved ? 0 : s.still + dt;
+      s.prevTop = r.top;
       // Vitesse propre de la card (glissement du carrousel), sans le défilement de la page.
       const dx = Number.isNaN(s.prevLeft) ? 0 : r.left - s.prevLeft + scrollDx;
       // Un saut de mise en page n'est pas un mouvement : rien ne tombe pour autant.
@@ -526,29 +631,47 @@ export class AmbientEngine {
       s.clipR = Math.min(this.W, clipR);
       s.onScreen = s.clipR - s.clipL > 1 && r.top - s.maxH * 2 < this.H && r.bottom + 8 > this.clipTop;
       if (s.onScreen) this.active.push(s);
+      else this.dropPile(s);
     }
     this.checkOcclusion();
+    // Sur mobile, le navigateur fait défiler la page (et glisser les carrousels)
+    // plus vite que le canevas n'est redessiné : un tas suivrait sa card avec
+    // une image de retard et sautillerait à côté. Il disparaît donc d'un coup
+    // dès que sa card bouge, et revient en fondu quand elle s'arrête. Le tas du
+    // bas de l'écran s'efface aussi pendant le défilement : la barre d'adresse
+    // qui glisse le ferait flotter au-dessus du bord.
     for (const s of this.active) {
+      if (this.compact && s.still < SETTLE_DELAY) { s.alpha = 0; continue; }
       const target = s.occluded ? 0 : 1;
       s.alpha += (target - s.alpha) * Math.min(1, dt * 10);
     }
+    const ground = this.ground;
+    const groundTarget = this.compact && this.pageStill < SETTLE_DELAY ? 0 : 1;
+    ground.alpha += (groundTarget - ground.alpha) * Math.min(1, dt * (groundTarget < ground.alpha ? 16 : 8));
   }
 
   /**
    * Une fenêtre, un menu ou le header peut passer devant une card : on teste
    * quelques cards par image, en trois points de leur bord haut. Un seul point
    * couvert suffit à cacher le tas, pour ne jamais dessiner par-dessus une fenêtre.
+   * Chaque test fait chercher à la page ce qu'il y a sous le point : c'est ce
+   * que le moteur lui demande de plus cher. Quatre cards par image tant que
+   * quelque chose peut venir devant (geste, touche, défilement), une seule au
+   * repos. Sur mobile, rien pendant que la page défile : les tas sont cachés,
+   * et les cards sont toutes revues à l'arrêt, avant qu'ils ne reviennent.
    */
   private checkOcclusion(): void {
     const list = this.active;
-    if (list.length === 0) return;
-    const count = Math.min(list.length, 4);
+    if (list.length === 0 || (this.compact && this.pageStill < SETTLE_DELAY / 2)) return;
+    const count = this.watch > 0 ? Math.min(list.length, 4) : 1;
     for (let k = 0; k < count; k++) {
       const s = list[(this.occlusionCursor + k) % list.length];
+      // Rien n'y est posé et rien ne s'y posera : pas besoin de savoir ce qui passe devant.
+      if (!this.settleCards && this.isBare(s) && s.wet <= 0 && s.beads.length === 0 && s.drips.length === 0) continue;
       const y = Math.max(s.top + 6, this.clipTop + 2);
       if (y > s.top + s.height || y >= this.H) { s.occluded = true; continue; }
       let occluded = false;
-      for (const f of [0.12, 0.5, 0.88]) {
+      for (const f of OCCLUSION_PROBES) {
         const x = clamp(s.left + s.width * f, s.clipL + 2, s.clipR - 2);
         const hit = document.elementFromPoint(x, y);
         if (hit && hit !== document.documentElement && hit !== document.body
@@ -562,6 +685,10 @@ export class AmbientEngine {
   // ------------------------------------------------------------------ Boucle
 
   private tick = (now: number) => {
+    if (this.compact && this.last && now - this.last < MIN_FRAME_MS) {
+      this.raf = requestAnimationFrame(this.tick);
+      return;
+    }
     const dt = this.last ? Math.min(0.05, (now - this.last) / 1000) : 1 / 60;
     this.last = now;
     this.step(dt);
@@ -577,16 +704,18 @@ export class AmbientEngine {
     this.updateDensity();
     this.updatePresence(dt);
     this.layout(dt);
-    const wind = this.wind();
-    this.updateFlakes(dt, wind);
-    this.updateFlutters(this.leaves, this.fx.leaves ? this.count(DENSITY.leaves, 4, 70) : 0, this.spawnLeaf, dt, wind * FLUTTER_WIND);
-    this.updateFlutters(this.petals, this.fx.petals ? this.count(DENSITY.petals, 6, 120) : 0, this.spawnPetal, dt, wind * FLUTTER_WIND);
-    this.updateFlutters(this.candies, this.fx.halloween && this.art ? this.count(DENSITY.candies, 4, 60) : 0, this.spawnCandy, dt, wind * CANDY_WIND);
-    this.updateFlutters(this.popcorn, this.fx.popcorn ? this.count(DENSITY.popcorn, 6, 100) : 0, this.spawnPopcorn, dt, wind * POPCORN_WIND);
-    this.updateRain(dt, wind);
+    this.air.frame(this.time);
+    this.updateDraft();
+    this.updateFlakes(dt);
+    this.updateFlutters(this.leaves, this.fx.leaves ? this.count(DENSITY.leaves, 4, 70) : 0, this.spawnLeaf, dt);
+    this.updateFlutters(this.petals, this.fx.petals ? this.count(DENSITY.petals, 6, 120) : 0, this.spawnPetal, dt);
+    this.updateFlutters(this.candies, this.fx.halloween && this.art ? this.count(DENSITY.candies, 4, 60) : 0, this.spawnCandy, dt);
+    this.updateFlutters(this.popcorn, this.fx.popcorn ? this.count(DENSITY.popcorn, 6, 100) : 0, this.spawnPopcorn, dt);
+    this.updateRain(dt);
     this.updatePointer(dt);
     this.updateBall(dt);
     this.updateGrains(dt);
+    this.updatePuffs(dt);
     this.updateSurfaces(dt);
     this.updateRipples(dt);
     this.updateHalloween(dt);
@@ -639,9 +768,29 @@ export class AmbientEngine {
     return Math.round(clamp(base * this.densityRatio, min, max) * area * mobile * reduced * this.quality * this.share);
   }
 
-  private wind(): number {
-    const t = this.time;
-    return 14 * Math.sin(t * 0.11) + 7 * Math.sin(t * 0.37 + 1.3);
+  /** Un geste vif du curseur (ou du doigt) déplace l'air autour de lui. */
+  private updateDraft(): void {
+    const p = this.pointer;
+    const speed = Math.hypot(p.vx, p.vy);
+    const draft = this.draft;
+    draft.on = p.active && !this.reduced && !this.ball?.held && speed > DRAFT.from;
+    if (!draft.on) return;
+    const k = Math.min(DRAFT.share, DRAFT.max / speed);
+    draft.vx = p.vx * k;
+    draft.vy = p.vy * k;
+  }
+
+  /** Ce qui vole près du curseur est pris dans son courant d'air, d'autant plus qu'il en est proche. */
+  private blow(p: Flyer, dt: number): void {
+    const dx = p.x - this.pointer.x;
+    const dy = p.y - this.pointer.y;
+    const d2 = dx * dx + dy * dy;
+    const r2 = DRAFT.radius * DRAFT.radius;
+    if (d2 >= r2) return;
+    const near = 1 - d2 / r2;
+    const k = near * near * Math.min(1, dt * 10) * Math.min(1, p.windage);
+    p.vx += (this.draft.vx - p.vx) * k;
+    p.vy += (this.draft.vy - p.vy) * k;
   }
 
   /** Remplit l'écran d'un effet d'un coup, réparti sur toute la hauteur. */
@@ -665,34 +814,74 @@ export class AmbientEngine {
 
   // -------------------------------------------------------------------- Neige
 
+  /**
+   * Un flocon, à une profondeur tirée au sort : au loin un point lent que le
+   * vent déplace peu, tout près un amas de cristaux qui tombe vite et se
+   * balance. Les plus proches sont parfois de vrais cristaux à six branches.
+   */
   private spawnFlake(y: number): Flake {
-    const pick = Math.random();
-    const layer = pick < LAYERS[0].weight ? 0 : pick < LAYERS[0].weight + LAYERS[1].weight ? 1 : 2;
-    const L = LAYERS[layer];
+    const mobile = this.W < 768 ? 0.85 : 1;
+    const x = rand(-20, this.W + 20);
+    const turn = { phase: rand(0, TAU), rot: rand(0, TAU) };
+    if (Math.random() < FLAKE_LENS) {
+      const fall = rand(150, 215);
+      return {
+        ...turn, x, y, prevY: y, vx: 0, vy: fall, fall, edge: 1.2, windage: 1.25, tau: 0.5,
+        kind: FlakeKind.Lens, variant: Math.floor(Math.random() * SNOW_BOKEH),
+        size: rand(14, 24) * mobile, alpha: rand(0.14, 0.26),
+        freq: rand(1, 2), rock: rand(0.2, 0.5), spin: rand(-0.6, 0.6), flip: 0, flipSpeed: 0, vol: 0,
+      };
+    }
+    // Plus un flocon est près, plus il sort vite de l'écran : on en tire donc un peu plus de proches.
+    const z = Math.random() ** 1.25;
+    const fall = (22 + 74 * z) * rand(0.85, 1.15);
+    const base = { ...turn, x, y, prevY: y, vx: 0, vy: fall, fall, windage: 0.45 + 0.5 * z, tau: 0.1 + 0.25 * z };
+    if (z < FLAKE_FAR) {
+      return {
+        ...base, edge: 1.1, kind: FlakeKind.Speck, variant: 0,
+        size: rand(2, 3.6), alpha: 0.35 + 0.7 * z,
+        freq: rand(1.2, 2.6), rock: rand(0.3, 0.6), spin: 0, flip: 0, flipSpeed: 0, vol: 0,
+      };
+    }
+    const near = ((z - FLAKE_FAR) / (1 - FLAKE_FAR)) ** 1.5;
+    // Une plaquette de glace offre plus de prise à l'air qu'un amas : elle se balance et se retourne davantage.
+    const crystal = z > 0.6 && Math.random() < 0.3;
+    const size = (4.4 + 7.2 * near) * rand(0.85, 1.15) * mobile * (crystal ? 1.15 : 1);
     return {
-      x: rand(-20, this.W + 20), y, prevY: y,
-      r: rand(L.r[0], L.r[1]), vy: rand(L.vy[0], L.vy[1]), layer,
-      phase: rand(0, TAU), freq: rand(0.6, 1.6), amp: rand(6, 22),
+      ...base, edge: crystal ? rand(1.6, 2.2) : rand(1.25, 1.5),
+      kind: crystal ? FlakeKind.Crystal : FlakeKind.Tuft,
+      variant: Math.floor(Math.random() * (crystal ? SNOW_CRYSTALS : SNOW_TUFTS)),
+      size, alpha: 0.68 + 0.3 * near,
+      freq: rand(1.4, 3.4), rock: crystal ? rand(0.6, 1) : rand(0.35, 0.8),
+      spin: rand(0.2, 1.1) * (Math.random() < 0.5 ? -1 : 1),
+      flip: rand(0, TAU), flipSpeed: crystal ? rand(1, 2.6) : rand(0.4, 1.2),
+      vol: DEPOSIT_GAIN * clamp(0.2 * size * size + 2, 3, 30),
     };
   }
 
-  private updateFlakes(dt: number, wind: number): void {
+  private updateFlakes(dt: number): void {
     const flakes = this.flakes;
     const target = this.fx.snow ? this.count(DENSITY.snow, 15, 400) : 0;
     if (flakes.length === 0 && target === 0) return;
-    const speed = this.reduced ? 0.6 : 1;
+    const pace = this.reduced ? 0.6 : 1;
+    const air = this.air;
+    const draft = this.draft.on;
     for (let i = flakes.length - 1; i >= 0; i--) {
       const f = flakes[i];
       f.prevY = f.y;
-      f.y += f.vy * speed * dt;
-      f.x += (wind * LAYERS[f.layer].wind + Math.sin(f.phase + this.time * f.freq) * f.amp) * speed * dt;
+      f.phase += f.freq * dt;
+      f.rot += f.spin * dt;
+      f.flip += f.flipSpeed * dt;
+      if (draft) this.blow(f, dt);
+      // Le flocon penche d'un côté puis de l'autre : il glisse, ralentit à plat, repart.
+      fly(f, f.rock * Math.sin(f.phase), air.at(f.x, f.y, WIND), dt, pace);
       if (f.x < -30) f.x += this.W + 60;
       else if (f.x > this.W + 30) f.x -= this.W + 60;
-      let gone = f.y > this.H + 10;
-      if (!gone && f.layer > 0) {
+      let gone = f.y > this.H + f.size;
+      if (!gone && f.vol > 0 && f.y > f.prevY) {
         const hit = this.findLanding(f.x, f.prevY, f.y, null);
         if (hit && (hit.s.ground || Math.random() < LANDING_CHANCE)) {
-          this.land(hit, f.x, Math.PI * f.r * f.r * DEPOSIT_GAIN, 2.2);
+          this.land(hit, f.x, f.vol, 2.2);
           gone = true;
         }
       }
@@ -701,7 +890,7 @@ export class AmbientEngine {
           flakes[i] = flakes[flakes.length - 1];
           flakes.pop();
         } else {
-          flakes[i] = this.spawnFlake(rand(-30, -4));
+          flakes[i] = this.spawnFlake(rand(-40, -14));
         }
       }
     }
@@ -709,7 +898,7 @@ export class AmbientEngine {
     const missing = target - flakes.length;
     if (missing > 0) {
       const add = Math.min(missing, Math.max(1, Math.ceil(target * dt * 0.6)));
-      for (let k = 0; k < add; k++) flakes.push(this.spawnFlake(rand(-30, -4)));
+      for (let k = 0; k < add; k++) flakes.push(this.spawnFlake(rand(-40, -14)));
     }
   }
 
@@ -747,68 +936,94 @@ export class AmbientEngine {
 
   // ---------------------------------------------- Feuilles, pétales, bonbons
 
+  /**
+   * Feuille ou pétale : une plaque légère. La plupart se balancent (glissade
+   * d'un côté, arrêt à plat, glissade de l'autre) ; quelques-unes tournent
+   * sur elles-mêmes et dérivent d'un seul côté.
+   */
   private spawnLeaf = (y: number): Flutter => {
     const size = rand(8, 15) * (this.W < 768 ? 0.85 : 1);
+    const tumble = Math.random() < 0.18 ? (Math.random() < 0.5 ? -1 : 1) : 0;
+    const freq = tumble ? rand(4, 7) : rand(1.1, 2.1);
+    const fall = (tumble ? rand(34, 52) : rand(28, 46)) * (0.7 + size / 30);
     return {
       kind: FlutterKind.Leaf, variant: Math.floor(Math.random() * LEAF_SHAPES * LEAF_COLORS),
-      x: rand(-20, this.W + 20), y, prevY: y, size, vy: rand(48, 82) * (0.7 + size / 30),
-      phase: rand(0, TAU), freq: rand(1.1, 2.1), amp: rand(38, 85),
-      rot: rand(0, TAU), spin: rand(-0.5, 0.5), flip: rand(0, TAU), flipSpeed: rand(1.2, 3.2),
-      kx: 0, ky: 0, fade: -1, dry: 0, loose: false,
+      x: rand(-20, this.W + 20), y, prevY: y, vx: 0, vy: fall, size,
+      fall, edge: tumble ? 2.2 : rand(3, 4.2), windage: 1, tau: rand(0.25, 0.4),
+      phase: rand(0, TAU), freq, rock: rand(0.55, 0.95), tumble,
+      rot: rand(0, TAU), spin: rand(-0.5, 0.5), flip: rand(0, TAU), flipSpeed: tumble ? freq : rand(1.2, 3.2),
+      fade: -1, dry: 0, loose: false, bounced: false,
     };
   };
 
   private spawnPetal = (y: number): Flutter => {
     // De temps en temps, une fleur entière descend en tournant sur sa tige.
     const flower = Math.random() < 0.035;
+    const tumble = !flower && Math.random() < 0.12 ? (Math.random() < 0.5 ? -1 : 1) : 0;
+    const freq = tumble ? rand(5, 8) : flower ? rand(0.9, 1.9) : rand(1.2, 2.3);
+    const fall = flower ? rand(58, 80) : rand(22, 38);
     return {
       kind: flower ? FlutterKind.Flower : FlutterKind.Petal,
       variant: flower ? 0 : Math.floor(Math.random() * PETAL_TINTS),
-      x: rand(-20, this.W + 20), y, prevY: y,
-      size: flower ? rand(8, 11) : rand(3.6, 6.4), vy: flower ? rand(62, 88) : rand(34, 60),
-      phase: rand(0, TAU), freq: rand(0.9, 1.9), amp: flower ? rand(10, 22) : rand(24, 58),
+      x: rand(-20, this.W + 20), y, prevY: y, vx: 0, vy: fall,
+      size: flower ? rand(8, 11) : rand(3.6, 6.4),
+      fall, edge: flower ? 1.35 : tumble ? 2.2 : rand(2.6, 3.6), windage: flower ? 0.8 : 1.1,
+      tau: flower ? 0.35 : rand(0.18, 0.3),
+      phase: rand(0, TAU), freq, rock: flower ? rand(0.3, 0.5) : rand(0.6, 1), tumble,
       rot: rand(0, TAU), spin: flower ? rand(1.6, 3) * (Math.random() < 0.5 ? -1 : 1) : rand(-0.9, 0.9),
-      flip: rand(0, TAU), flipSpeed: flower ? rand(0.5, 1) : rand(2, 4.6),
-      kx: 0, ky: 0, fade: -1, dry: 0, loose: false,
+      flip: rand(0, TAU), flipSpeed: flower ? rand(0.5, 1) : tumble ? freq : rand(2, 4.6),
+      fade: -1, dry: 0, loose: false, bounced: false,
     };
   };
 
-  /** Neige de bonbons : chute lente, léger balancement, chacun tourne à son rythme. */
+  /** Neige de bonbons : chute lente, léger balancement, chacun tourne à son rythme. Trop lourd pour suivre le vent. */
   private spawnCandy = (y: number): Flutter => {
     const kinds = this.art ? this.art.candies.length : 1;
+    const fall = rand(52, 90);
     return {
       kind: FlutterKind.Candy, variant: Math.floor(Math.random() * kinds),
-      x: rand(-20, this.W + 20), y, prevY: y, size: rand(9.5, 14) * (this.W < 768 ? 0.85 : 1), vy: rand(52, 92),
-      phase: rand(0, TAU), freq: rand(0.7, 1.5), amp: rand(10, 28),
+      x: rand(-20, this.W + 20), y, prevY: y, vx: 0, vy: fall, size: rand(9.5, 14) * (this.W < 768 ? 0.85 : 1),
+      fall, edge: 1.25, windage: 0.35, tau: 0.45,
+      phase: rand(0, TAU), freq: rand(0.7, 1.5), rock: rand(0.4, 0.8), tumble: 0,
       rot: rand(0, TAU), spin: rand(0.5, 1.7) * (Math.random() < 0.5 ? -1 : 1), flip: 0, flipSpeed: 0,
-      kx: 0, ky: 0, fade: -1, dry: 0, loose: false,
+      fade: -1, dry: 0, loose: false, bounced: false,
     };
   };
 
   /** Pop-corn : léger, il culbute vite et dérive un peu plus qu'un bonbon. */
-  private spawnPopcorn = (y: number): Flutter => ({
-    kind: FlutterKind.Popcorn, variant: Math.floor(Math.random() * POPCORN_SHAPES),
-    x: rand(-20, this.W + 20), y, prevY: y, size: rand(6, 9.5) * (this.W < 768 ? 0.9 : 1), vy: rand(58, 104),
-    phase: rand(0, TAU), freq: rand(0.8, 1.7), amp: rand(8, 24),
-    rot: rand(0, TAU), spin: rand(1.4, 3.8) * (Math.random() < 0.5 ? -1 : 1), flip: 0, flipSpeed: 0,
-    kx: 0, ky: 0, fade: -1, dry: 0, loose: false,
-  });
+  private spawnPopcorn = (y: number): Flutter => {
+    const fall = rand(56, 100);
+    return {
+      kind: FlutterKind.Popcorn, variant: Math.floor(Math.random() * POPCORN_SHAPES),
+      x: rand(-20, this.W + 20), y, prevY: y, vx: 0, vy: fall, size: rand(6, 9.5) * (this.W < 768 ? 0.9 : 1),
+      fall, edge: 1.35, windage: 0.6, tau: 0.3,
+      phase: rand(0, TAU), freq: rand(0.8, 1.7), rock: rand(0.4, 0.9), tumble: 0,
+      rot: rand(0, TAU), spin: rand(1.4, 3.8) * (Math.random() < 0.5 ? -1 : 1), flip: 0, flipSpeed: 0,
+      fade: -1, dry: 0, loose: false, bounced: false,
+    };
+  };
 
-  private updateFlutters(list: Flutter[], target: number, spawn: (y: number) => Flutter, dt: number, wind: number): void {
+  /** Inclinaison d'une feuille à cet instant : elle se balance, ou fait le tour complet si elle tournoie. */
+  private tilt(f: Flutter): number {
+    return f.tumble !== 0 ? f.phase : f.rock * Math.sin(f.phase);
+  }
+
+  private updateFlutters(list: Flutter[], target: number, spawn: (y: number) => Flutter, dt: number): void {
     if (list.length === 0 && target === 0) return;
-    const speed = this.reduced ? 0.6 : 1;
-    const damp = Math.exp(-dt * 2.6);
+    const pace = this.reduced ? 0.6 : 1;
+    const air = this.air;
+    const draft = this.draft.on;
     for (let i = list.length - 1; i >= 0; i--) {
       const f = list[i];
-      // Balancement de pendule : la feuille ralentit sa chute au bout de chaque aller.
-      const swing = Math.cos(f.phase + this.time * f.freq);
       f.prevY = f.y;
-      f.x += ((wind + swing * f.amp) * speed + f.kx) * dt;
-      f.y += (f.vy * (0.72 + 0.28 * Math.abs(swing)) * speed + f.ky) * dt;
-      f.kx *= damp;
-      f.ky *= damp;
+      f.phase += f.freq * dt;
       f.rot += f.spin * dt;
       f.flip += f.flipSpeed * dt;
+      air.at(f.x, f.y, WIND);
+      // Une feuille qui tournoie est portée de côté par sa propre rotation.
+      if (f.tumble !== 0) WIND.x += (f.tumble * f.fall * 0.8) / f.windage;
+      if (draft) this.blow(f, dt);
+      fly(f, this.tilt(f), WIND, dt, pace);
       if (f.x < -40) f.x += this.W + 80;
       else if (f.x > this.W + 40) f.x -= this.W + 80;
       let gone = f.y > this.H + 24;
@@ -818,7 +1033,10 @@ export class AmbientEngine {
       } else if (!gone && f.y > f.prevY) {
         const hit = this.findLanding(f.x, f.prevY, f.y, null);
         // Le sol répond à chaque image une fois atteint : on n'y pose la feuille qu'au passage.
-        if (hit && f.prevY <= hit.y && this.settle(hit, f)) gone = true;
+        if (hit && f.prevY <= hit.y) {
+          if (this.bounces(f, hit)) this.bounce(f, hit);
+          else if (this.settle(hit, f)) gone = true;
+        }
       }
       if (!gone) continue;
       if (list.length > target || f.fade >= 0 || f.loose) {
@@ -835,21 +1053,39 @@ export class AmbientEngine {
     }
   }
 
+  /** Un bonbon ou un pop-corn qui arrive assez vite rebondit une fois avant de se poser. */
+  private bounces(f: Flutter, hit: Landing): boolean {
+    if (f.bounced || this.reduced || !isSolid(f.kind) || f.vy < 40) return false;
+    return hit.s.ground || Math.random() < LANDING_CHANCE;
+  }
+
+  private bounce(f: Flutter, hit: Landing): void {
+    f.bounced = true;
+    f.y = hit.y - 0.5;
+    f.prevY = f.y;
+    f.vy = -f.vy * rand(1.1, 1.7);
+    // Il repart de travers, emporté par la card si elle glisse, et se met à tourner.
+    f.vx += rand(-45, 45) + hit.s.vx * 0.3;
+    f.spin = rand(2.5, 6) * (f.vx < 0 ? -1 : 1);
+  }
+
   /** Angle et écrasement d'une feuille en vol à cet instant. */
   private pose(f: Flutter): { rot: number; flipY: number; glint: number } {
     if (isSolid(f.kind)) return { rot: f.rot, flipY: 1, glint: 0 };
     const c = Math.abs(Math.cos(f.flip));
     if (f.kind === FlutterKind.Flower) return { rot: f.rot, flipY: 0.78 + 0.22 * c, glint: 0 };
-    const sway = Math.sin(f.phase + this.time * f.freq);
-    if (f.kind === FlutterKind.Leaf) return { rot: f.rot + sway * 0.65, flipY: Math.max(0.14, c), glint: 0 };
+    // Elle penche du côté où elle glisse.
+    const lean = f.tumble !== 0 ? 0 : f.rock * Math.sin(f.phase);
+    if (f.kind === FlutterKind.Leaf) return { rot: f.rot + lean * 0.8, flipY: Math.max(0.14, c), glint: 0 };
     // Un pétale accroche la lumière un instant en se retournant.
-    return { rot: f.rot + sway * 0.5, flipY: Math.max(0.14, c), glint: Math.max(0, 1 - Math.abs(c - 0.35) / 0.2) * 0.55 };
+    return { rot: f.rot + lean * 0.6, flipY: Math.max(0.14, c), glint: Math.max(0, 1 - Math.abs(c - 0.35) / 0.2) * 0.55 };
   }
 
   /** Pose une feuille ou un pétale sur le tas touché ; faux s'il n'y a pas de place. */
   private settle(hit: Landing, f: Flutter): boolean {
     const s = hit.s;
-    if (!s.ground && Math.random() > LANDING_CHANCE) return false;
+    // Ce qui vient de rebondir sur une card s'y pose : il ne passe pas au travers au deuxième contact.
+    if (!s.ground && !f.bounced && Math.random() > LANDING_CHANCE) return false;
     if (s.h[hit.col] + s.lh[hit.col] >= s.cap[hit.col]) return false;
     if (s.litter.length >= s.maxLitter) {
       // Tas complet : la plus ancienne s'efface pour laisser la place.
@@ -922,11 +1158,15 @@ export class AmbientEngine {
     const calm = this.reduced ? 0.4 : 1;
     list.push({
       kind: it.kind, variant: it.variant, x: s.left + it.x, y, prevY: y, size: it.size,
-      vy: leaf ? rand(48, 82) : solid ? rand(55, 98) : rand(34, 60),
+      // L'élan reçu s'use tout seul : l'air la freine, puis elle reprend sa chute.
+      vx: vx * calm, vy: vy * calm,
+      fall: leaf ? rand(28, 46) : solid ? rand(55, 98) : rand(22, 38),
+      edge: leaf ? rand(3, 4.2) : solid ? 1.3 : rand(2.6, 3.6),
+      windage: leaf ? 1 : solid ? 0.45 : 1.1, tau: solid ? 0.4 : rand(0.25, 0.4),
       phase: rand(0, TAU), freq: leaf ? rand(1.1, 2.1) : rand(0.9, 1.9),
-      amp: leaf ? rand(38, 85) : solid ? rand(10, 26) : rand(24, 58),
+      rock: solid ? rand(0.4, 0.8) : rand(0.6, 0.95), tumble: 0,
       rot: it.rot, spin: rand(-2.5, 2.5), flip: rand(0, TAU), flipSpeed: leaf ? rand(2, 4.5) : rand(2.5, 5),
-      kx: vx * calm, ky: vy * calm, fade, dry: this.litterDry(it), loose: true,
+      fade, dry: this.litterDry(it), loose: true, bounced: true,
     });
   }
 
@@ -984,21 +1224,25 @@ export class AmbientEngine {
     const pick = Math.random();
     const layer = pick < RAIN_LAYERS[0].weight ? 0 : pick < RAIN_LAYERS[0].weight + RAIN_LAYERS[1].weight ? 1 : 2;
     const L = RAIN_LAYERS[layer];
-    return { x: rand(-60, this.W + 60), y, prevY: y, vy: rand(L.vy[0], L.vy[1]), len: rand(L.len[0], L.len[1]), layer };
+    return {
+      x: rand(-60, this.W + 60), y, prevY: y, vx: RAIN_SLANT * L.wind, vy: rand(L.vy[0], L.vy[1]),
+      len: rand(L.len[0], L.len[1]), layer,
+    };
   }
 
-  private updateRain(dt: number, wind: number): void {
+  private updateRain(dt: number): void {
     const drops = this.drops;
     const target = this.fx.rain ? this.count(DENSITY.rain, 20, 420) : 0;
     if (drops.length === 0 && target === 0) return;
     const speed = this.reduced ? 0.6 : 1;
-    const vx = RAIN_SLANT + wind * 5;
-    this.rainVx = vx;
+    const air = this.air;
     for (let i = drops.length - 1; i >= 0; i--) {
       const d = drops[i];
       d.prevY = d.y;
+      // Chaque goutte penche selon le vent là où elle est : une rafale traverse l'averse comme un rideau.
+      d.vx = (RAIN_SLANT + air.flow(d.x, d.y) * RAIN_WIND) * RAIN_LAYERS[d.layer].wind;
       d.y += d.vy * speed * dt;
-      d.x += vx * RAIN_LAYERS[d.layer].wind * speed * dt;
+      d.x += d.vx * speed * dt;
       if (d.x < -70) d.x += this.W + 140;
       else if (d.x > this.W + 70) d.x -= this.W + 140;
       let gone = d.y - d.len > this.H;
@@ -1108,16 +1352,18 @@ export class AmbientEngine {
 
   // ------------------------------------------------------------------ Grains
 
-  private addGrain(g: Omit<Grain, 'prevY' | 'life' | 'maxLife' | 'skipFor' | 'cardsOff' | 'water'> & {
+  private addGrain(g: Omit<Grain, 'prevY' | 'life' | 'maxLife' | 'skipFor' | 'cardsOff' | 'water' | 'rot' | 'spin'> & {
     life?: number; skipFor?: number; cardsOff?: number; water?: boolean;
   }): void {
     if (this.grains.length >= MAX_GRAINS) return;
     const life = g.life ?? 0;
     this.grains.push({
       ...g, prevY: g.y, life, maxLife: life, skipFor: g.skipFor ?? 0.25, cardsOff: g.cardsOff ?? 0, water: g.water ?? false,
+      rot: rand(0, TAU), spin: rand(-6, 6),
     });
   }
 
+  /** Poussière de neige projetée, et le petit nuage qui reste en l'air après le choc. */
   private powder(x: number, y: number, count: number, spread: number, upward: number): void {
     for (let k = 0; k < count; k++) {
       const life = rand(0.35, 0.8);
@@ -1126,28 +1372,62 @@ export class AmbientEngine {
         r: rand(0.5, 1.1), vol: 0, kind: GrainKind.Powder, life, skip: null,
       });
     }
+    if (count < 4 || this.reduced || this.puffs.length >= MAX_PUFFS) return;
+    this.puffs.push({
+      x, y: y - 2, vx: rand(-spread, spread) * 0.12, vy: -upward * rand(0.08, 0.16),
+      r: clamp(count * 0.8, 4, 12), age: 0, life: rand(0.6, 1.1),
+    });
+  }
+
+  private updatePuffs(dt: number): void {
+    const puffs = this.puffs;
+    for (let i = puffs.length - 1; i >= 0; i--) {
+      const p = puffs[i];
+      p.age += dt;
+      if (p.age >= p.life) {
+        puffs[i] = puffs[puffs.length - 1];
+        puffs.pop();
+        continue;
+      }
+      // Le nuage ne pèse rien : il prend la vitesse du vent et ne retombe pas.
+      const k = Math.min(1, dt * 3);
+      p.vx += (this.air.flow(p.x, p.y) - p.vx) * k;
+      p.vy -= p.vy * k;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+    }
   }
 
   private updateGrains(dt: number): void {
     const grains = this.grains;
+    const air = this.air;
     for (let i = grains.length - 1; i >= 0; i--) {
       const g = grains[i];
       let dead = false;
       if (g.kind === GrainKind.Powder) {
-        // La poudre de neige flotte ; une gouttelette retombe franchement.
+        // La poudre de neige flotte et part avec le vent ; une gouttelette retombe franchement.
         const float = g.water ? 1 : 0.3;
-        const drag = g.water ? 0.6 : 2.5;
+        const drag = Math.min(1, (g.water ? 0.6 : 2.5) * dt);
         g.vy += GRAVITY * float * dt;
-        g.vx *= 1 - drag * dt;
-        g.vy *= 1 - drag * dt;
+        g.vx += ((g.water ? 0 : air.flow(g.x, g.y)) - g.vx) * drag;
+        g.vy -= g.vy * drag;
         g.x += g.vx * dt;
         g.y += g.vy * dt;
         g.life -= dt;
         dead = g.life <= 0;
       } else {
         g.vy += GRAVITY * dt;
-        g.vx *= 1 - 1.2 * dt;
-        g.vy *= 1 - 0.4 * dt;
+        if (g.water) {
+          g.vx *= 1 - 1.2 * dt;
+          g.vy *= 1 - 0.4 * dt;
+        } else {
+          // L'air freine d'autant plus que le grain est petit : la neige projetée retombe
+          // en poudre légère que le vent emporte, une motte tombe presque droit.
+          const drag = Math.min(1, (3.2 / g.r) * dt);
+          g.vx += (air.flow(g.x, g.y) - g.vx) * drag;
+          g.vy -= g.vy * drag;
+          g.rot += g.spin * dt;
+        }
         g.prevY = g.y;
         g.x += g.vx * dt;
         g.y += g.vy * dt;
@@ -1220,9 +1500,12 @@ export class AmbientEngine {
   private updateSurfaces(dt: number): void {
     // Hors de l'écran, les tas ne font que fondre et se faner, une image sur dix.
     const offscreenTick = this.frame % 10 === 0;
-    for (const s of this.surfaces.values()) {
+    for (const [el, s] of this.surfaces) {
       if (s.onScreen) this.updateSurface(s, dt);
-      else if (offscreenTick && (s.peak > 0 || s.litter.length > 0)) this.idleSurface(s, dt * 10);
+      else if (!offscreenTick) continue;
+      else if (s.peak > 0 || s.litter.length > 0) this.idleSurface(s, dt * 10);
+      // Tout a fondu loin de l'écran : la card sera retrouvée si elle y revient.
+      else if (!s.visible && s.splats.length === 0) this.surfaces.delete(el);
     }
     this.updateSurface(this.ground, dt);
     this.updateGlints(dt);
@@ -1544,6 +1827,7 @@ export class AmbientEngine {
   };
 
   private movePointer(x: number, y: number, t: number, touch: boolean): void {
+    this.watch = OCCLUSION_WATCH;
     const p = this.pointer;
     const dt = (t - p.t) / 1000;
     if (p.active && dt > 0 && dt < 0.2) {
@@ -1564,6 +1848,7 @@ export class AmbientEngine {
   };
 
   private onPointerDown = (e: PointerEvent) => {
+    this.watch = OCCLUSION_WATCH;
     this.suppressClick = false;
     if (e.pointerType !== 'mouse' || e.button !== 0 || this.ball) return;
     const hit = this.snowAt(e.clientX, e.clientY);
@@ -1587,13 +1872,14 @@ export class AmbientEngine {
     this.history.length = 0;
     this.ball = {
       x: e.clientX, y: e.clientY, vx: 0, vy: 0, r: this.ballRadius(vol), vol,
-      held: true, flight: 0, origin: s,
+      held: true, flight: 0, origin: s, rot: rand(0, TAU), trail: 0,
     };
     this.powder(e.clientX, hit.y, 5, 40, 80);
     this.setCursor('grabbing');
   };
 
   private onPointerUp = (e: PointerEvent) => {
+    this.watch = OCCLUSION_WATCH;
     const ball = this.ball;
     if (!ball?.held || e.pointerType !== 'mouse') return;
     e.preventDefault();
@@ -1624,10 +1910,16 @@ export class AmbientEngine {
   }
 
   private onClick = (e: MouseEvent) => {
+    this.watch = OCCLUSION_WATCH;
     if (!this.suppressClick) return;
     this.suppressClick = false;
     e.preventDefault();
     e.stopPropagation();
+  };
+
+  /** Une touche peut ouvrir ou fermer un menu, une fenêtre. */
+  private onKeyDown = () => {
+    this.watch = OCCLUSION_WATCH;
   };
 
   private onHeldGuard = (e: Event) => {
@@ -1660,6 +1952,7 @@ export class AmbientEngine {
   };
 
   private onTouchEnd = (e: TouchEvent) => {
+    this.watch = OCCLUSION_WATCH;
     if (e.touches.length === 0) this.pointer.active = false;
   };
 
@@ -1697,6 +1990,17 @@ export class AmbientEngine {
     const y0 = ball.y;
     ball.x += ball.vx * dt;
     ball.y += ball.vy * dt;
+    ball.rot += (ball.vx / Math.max(ball.r, 4)) * 0.35 * dt;
+    // Lancée fort, elle perd un peu de poudre en route.
+    ball.trail -= dt * Math.hypot(ball.vx, ball.vy);
+    if (ball.trail <= 0 && !this.reduced) {
+      ball.trail = rand(26, 44);
+      this.addGrain({
+        x: ball.x + rand(-ball.r, ball.r) * 0.5, y: ball.y + rand(-ball.r, ball.r) * 0.5,
+        vx: ball.vx * 0.25 + rand(-20, 20), vy: ball.vy * 0.25 + rand(-20, 20),
+        r: rand(0.5, 1), vol: 0, kind: GrainKind.Powder, life: rand(0.3, 0.6), skip: null,
+      });
+    }
     const grace = ball.flight < 0.06;
     // Une card touchée de face garde une tache de neige.
     for (const s of this.active) {
@@ -1744,7 +2048,7 @@ export class AmbientEngine {
   private draw(): void {
     const ctx = this.ctx;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    ctx.clearRect(0, 0, this.W, this.H);
+    ctx.clearRect(0, 0, this.W, this.bufH);
     if (this.master <= 0) return;
     for (const s of this.active) this.drawFace(s);
     for (const s of this.active) {
@@ -1761,24 +2065,29 @@ export class AmbientEngine {
     this.drawParticles();
     this.drawRain();
     this.drawBall();
+    this.drawLens();
     ctx.globalAlpha = 1;
   }
 
-  private pilePath(s: Surface, dy: number): void {
-    const ctx = this.ctx;
+  /** Contour du tas d'une surface dont le coin haut gauche est en (`left`, `top`). */
+  private pilePath(ctx: CanvasRenderingContext2D, s: Surface, left: number, top: number): void {
     const { n, h, base } = s;
     const colW = s.width / n;
-    const left = s.left;
-    const top = s.top + dy;
     const edge = s.ground ? 0 : Math.min(s.radius, s.width / 2);
+    // La neige ne se pose jamais en nappe lisse : de petites bosses, propres à chaque tas,
+    // d'autant plus marquées qu'il est épais. Dessin seulement, la physique garde ses hauteurs.
+    const bump = (i: number) => {
+      const x = (i + 0.5) * colW;
+      return (0.55 * Math.sin(x * 0.29 + s.seed) + 0.45 * Math.sin(x * 0.115 + s.seed * 1.7)) * Math.min(1, h[i] / 3) * 0.75;
+    };
     ctx.beginPath();
     ctx.moveTo(left, top + edge);
     let px = left + 0.5 * colW;
-    let py = top + base[0] - h[0];
+    let py = top + base[0] - h[0] - bump(0);
     ctx.lineTo(px, py);
     for (let i = 1; i < n; i++) {
       const x = left + (i + 0.5) * colW;
-      const y = top + base[i] - h[i];
+      const y = top + base[i] - h[i] - bump(i);
       ctx.quadraticCurveTo(px, py, (px + x) / 2, (py + y) / 2);
       px = x;
       py = y;
@@ -1790,27 +2099,101 @@ export class AmbientEngine {
     ctx.closePath();
   }
 
+  /** Trace le tas d'une surface : l'ombre portée sous la neige, puis la neige, plus claire en haut. */
+  private paintPile(ctx: CanvasRenderingContext2D, s: Surface, left: number, top: number): void {
+    this.pilePath(ctx, s, left, top + PILE.shadow);
+    ctx.fillStyle = this.light ? 'rgba(60,80,110,0.22)' : 'rgba(6,12,24,0.35)';
+    ctx.fill();
+    this.pilePath(ctx, s, left, top);
+    const grad = ctx.createLinearGradient(0, top - s.peak, 0, top + (s.ground ? 0 : 3));
+    grad.addColorStop(0, '#ffffff');
+    // Le dessus reste blanc sur presque toute l'épaisseur : l'ombre bleutée se tasse au pied du tas.
+    grad.addColorStop(0.55, this.light ? '#edf2f9' : '#f4f8fd');
+    grad.addColorStop(1, this.light ? '#bccde2' : '#c9d9ec');
+    ctx.fillStyle = grad;
+    ctx.fill();
+  }
+
+  /**
+   * Image du tas d'une surface, à la taille réelle de l'écran. Tracer un tas
+   * (deux contours courbes remplis) est ce que le dessin a de plus lourd, et
+   * un tas ne change presque pas d'une image à l'autre : on garde donc son
+   * image, que `drawPile` n'a plus qu'à coller, et on ne la refait que s'il a
+   * changé. `null` : surface trop large pour une image, à tracer directement.
+   */
+  private pileImage(s: Surface): HTMLCanvasElement | null {
+    const k = this.dpr;
+    const up = Math.ceil(Math.max(s.maxH, s.peak) + PILE.pad);
+    const down = Math.ceil((s.ground ? 0 : Math.min(s.radius, s.width / 2)) + PILE.shadow + 1);
+    const w = Math.ceil(s.width * k);
+    const h = Math.ceil((up + down) * k);
+    if (w > PILE.maxSide) return null;
+    let image = s.pile;
+    const fits = !!image && image.width === w && image.height === h && s.drawn.length === s.n
+      && s.pileUp === up && s.pileScale === k && s.pileLight === this.light;
+    if (image && fits) {
+      const change = maxChange(s.h, s.drawn, PILE.jump);
+      if (change < 0.01 || (change < PILE.jump && this.time - s.pileAt < PILE.every)) return image;
+    }
+    if (!image) image = s.pile = this.pilePool.pop() ?? document.createElement('canvas');
+    const g = image.getContext('2d');
+    // Mémoire graphique épuisée : pas d'image, le tas est tracé directement.
+    if (!g) return null;
+    if (image.width !== w || image.height !== h) {
+      image.width = w;
+      image.height = h;
+    } else {
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, w, h);
+    }
+    g.setTransform(k, 0, 0, k, 0, up * k);
+    this.paintPile(g, s, 0, 0);
+    if (s.drawn.length !== s.n) s.drawn = new Float32Array(s.n);
+    s.drawn.set(s.h);
+    // La première image est datée au hasard : les tas d'une rangée ne se refont pas tous en même temps.
+    s.pileAt = fits ? this.time : this.time - rand(0, PILE.every);
+    s.pileUp = up;
+    s.pileScale = k;
+    s.pileLight = this.light;
+    return image;
+  }
+
+  /** Rend l'image du tas d'une surface qui n'est plus à l'écran. */
+  private dropPile(s: Surface): void {
+    const image = s.pile;
+    if (!image) return;
+    s.pile = null;
+    if (this.pilePool.length < PILE.pool) this.pilePool.push(image);
+    else image.width = image.height = 0;
+  }
+
   private drawPile(s: Surface): void {
     if (s.peak < 0.15 || s.alpha < 0.02) return;
     const ctx = this.ctx;
-    ctx.save();
-    if (!s.ground) {
-      ctx.beginPath();
-      ctx.rect(s.clipL, this.clipTop, s.clipR - s.clipL, this.H - this.clipTop);
-      ctx.clip();
-    }
     ctx.globalAlpha = this.master * s.alpha;
-    // Ombre portée sous la neige, puis la neige, plus claire en haut.
-    this.pilePath(s, 1.6);
-    ctx.fillStyle = this.light ? 'rgba(60,80,110,0.22)' : 'rgba(6,12,24,0.35)';
-    ctx.fill();
-    this.pilePath(s, 0);
-    const grad = ctx.createLinearGradient(0, s.top - s.peak, 0, s.top + (s.ground ? 0 : 3));
-    grad.addColorStop(0, '#ffffff');
-    grad.addColorStop(1, this.light ? '#c4d3e6' : '#d3e0ef');
-    ctx.fillStyle = grad;
-    ctx.fill();
-    ctx.restore();
+    const image = this.pileImage(s);
+    if (!image) {
+      ctx.save();
+      if (!s.ground) {
+        ctx.beginPath();
+        ctx.rect(s.clipL, this.clipTop, s.clipR - s.clipL, this.H - this.clipTop);
+        ctx.clip();
+      }
+      this.paintPile(ctx, s, s.left, s.top);
+      ctx.restore();
+      return;
+    }
+    // Collée sur un pixel entier de l'écran, l'image reste nette. Ce qui dépasse
+    // de la rangée ou passe sous l'en-tête est rogné dans l'image elle-même.
+    const k = this.dpr;
+    const x = Math.round(s.left * k) / k;
+    const y = Math.round((s.top - s.pileUp) * k) / k;
+    const x0 = s.ground ? x : Math.max(x, s.clipL);
+    const x1 = s.ground ? x + image.width / k : Math.min(x + image.width / k, s.clipR);
+    const y0 = s.ground ? y : Math.max(y, this.clipTop);
+    const y1 = s.ground ? y + image.height / k : Math.min(y + image.height / k, this.H);
+    if (x1 <= x0 || y1 <= y0) return;
+    ctx.drawImage(image, (x0 - x) * k, (y0 - y) * k, (x1 - x0) * k, (y1 - y0) * k, x0, y0, x1 - x0, y1 - y0);
   }
 
   /** Colle un dessin de feuille, de pétale ou de fleur : tourné, écrasé, plus ou moins sec. */
@@ -2000,39 +2383,52 @@ export class AmbientEngine {
     const sp = this.sprites;
     const snow = this.light ? sp.snowLight : sp.snow;
     const water = this.light ? sp.waterLight : sp.water;
-    const snowAlpha = this.master * this.presence.snow;
-    if (snowAlpha > 0) {
-      for (const f of this.flakes) {
-        const size = f.r * 3;
-        ctx.globalAlpha = snowAlpha * LAYERS[f.layer].alpha;
-        ctx.drawImage(snow, f.x - size / 2, f.y - size / 2, size, size);
-      }
-    }
+    this.drawFlakes();
     this.drawFlutters(this.leaves, this.presence.leaves);
     this.drawFlutters(this.petals, this.presence.petals);
     this.drawFlutters(this.candies, this.presence.halloween);
     this.drawFlutters(this.popcorn, this.presence.popcorn);
     this.drawBats();
+    for (const p of this.puffs) {
+      const t = p.age / p.life;
+      const size = p.r * (2 + 3 * easeOut(t));
+      ctx.globalAlpha = this.master * 0.5 * (1 - t) * (1 - t);
+      ctx.drawImage(snow.puff, p.x - size / 2, p.y - size / 2, size, size);
+    }
     let lumps = 0;
-    for (const g of this.grains) {
+    for (let i = 0; i < this.grains.length; i++) {
+      const g = this.grains[i];
       if (g.kind === GrainKind.Lump) { lumps++; continue; }
-      const size = g.r * 2.8;
-      ctx.globalAlpha = this.master * (g.kind === GrainKind.Powder ? Math.max(0, g.life / g.maxLife) * 0.8 : 0.95);
-      ctx.drawImage(g.water ? water : snow, g.x - size / 2, g.y - size / 2, size, size);
+      if (g.water || g.kind === GrainKind.Powder) {
+        const size = g.r * 2.8;
+        ctx.globalAlpha = this.master * (g.kind === GrainKind.Powder ? Math.max(0, g.life / g.maxLife) * 0.8 : 0.95);
+        ctx.drawImage(g.water ? water : snow.speck, g.x - size / 2, g.y - size / 2, size, size);
+        continue;
+      }
+      // Neige projetée : de petits amas irréguliers, pas des billes.
+      const size = g.r * 4.4;
+      ctx.globalAlpha = this.master * 0.95;
+      ctx.drawImage(snow.tufts[this.grainShape(g, SNOW_TUFTS)], g.x - size / 2, g.y - size / 2, size, size);
     }
     if (lumps === 0) return;
-    // Les blocs sont des mottes pleines, pas des flocons flous.
+    // Les blocs sont des mottes pleines qui tournent en tombant.
+    const k = this.dpr;
     ctx.globalAlpha = this.master;
-    ctx.fillStyle = this.light ? '#e3ebf5' : '#eef4fb';
-    ctx.beginPath();
-    for (const g of this.grains) {
+    for (let i = 0; i < this.grains.length; i++) {
+      const g = this.grains[i];
       if (g.kind !== GrainKind.Lump) continue;
-      ctx.moveTo(g.x + g.r, g.y);
-      ctx.arc(g.x, g.y, g.r, 0, TAU);
-      ctx.moveTo(g.x + g.r * 0.3 + g.r * 0.65, g.y - g.r * 0.4);
-      ctx.arc(g.x + g.r * 0.3, g.y - g.r * 0.4, g.r * 0.65, 0, TAU);
+      const cos = Math.cos(g.rot) * k;
+      const sin = Math.sin(g.rot) * k;
+      const size = g.r * 3;
+      ctx.setTransform(cos, sin, -sin, cos, g.x * k, g.y * k);
+      ctx.drawImage(snow.clods[this.grainShape(g, SNOW_CLODS)], -size / 2, -size / 2, size, size);
     }
-    ctx.fill();
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+  }
+
+  /** Dessin d'un grain parmi `count` : tiré de sa vitesse de rotation, qui ne change jamais, pour qu'il garde sa forme. */
+  private grainShape(g: Grain, count: number): number {
+    return Math.floor(Math.abs(g.spin) * 7) % count;
   }
 
   private drawRain(): void {
@@ -2045,12 +2441,11 @@ export class AmbientEngine {
       // Un seul tracé par plan : des centaines de traits ne coûtent que trois appels.
       for (let layer = 0; layer < RAIN_LAYERS.length; layer++) {
         const L = RAIN_LAYERS[layer];
-        const vx = this.rainVx * L.wind;
         ctx.beginPath();
         for (const d of this.drops) {
           if (d.layer !== layer) continue;
           ctx.moveTo(d.x, d.y);
-          ctx.lineTo(d.x - (vx / d.vy) * d.len, d.y - d.len);
+          ctx.lineTo(d.x - (d.vx / d.vy) * d.len, d.y - d.len);
         }
         ctx.globalAlpha = base * L.alpha;
         ctx.lineWidth = L.width;
@@ -2163,13 +2558,64 @@ export class AmbientEngine {
     ctx.beginPath();
     ctx.arc(x + r * 0.15, y + r * 0.25, r, 0, TAU);
     ctx.fill();
-    const grad = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
-    grad.addColorStop(0, '#ffffff');
-    grad.addColorStop(0.7, '#eef4fb');
-    grad.addColorStop(1, '#bccbdd');
-    ctx.fillStyle = grad;
+    // Les creux de la neige tassée tournent avec la boule ; la lumière, elle, vient toujours d'en haut à gauche.
+    const k = this.dpr;
+    const cos = Math.cos(ball.rot) * k;
+    const sin = Math.sin(ball.rot) * k;
+    const side = (r * 32) / 15;
+    ctx.setTransform(cos, sin, -sin, cos, x * k, y * k);
+    ctx.drawImage((this.light ? this.sprites.snowLight : this.sprites.snow).ball, -side / 2, -side / 2, side, side);
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    const shine = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
+    shine.addColorStop(0, 'rgba(255,255,255,0.55)');
+    shine.addColorStop(0.6, 'rgba(255,255,255,0)');
+    shine.addColorStop(1, 'rgba(120,145,180,0.3)');
+    ctx.fillStyle = shine;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, TAU);
     ctx.fill();
+  }
+
+  /** Flocons tout près de l'objectif : ils passent devant tout le reste. */
+  private drawLens(): void {
+    const alpha = this.master * this.presence.snow;
+    if (alpha <= 0) return;
+    const ctx = this.ctx;
+    const bokeh = (this.light ? this.sprites.snowLight : this.sprites.snow).bokeh;
+    for (const f of this.flakes) {
+      if (f.kind !== FlakeKind.Lens) continue;
+      ctx.globalAlpha = alpha * f.alpha;
+      ctx.drawImage(bokeh[f.variant], f.x - f.size / 2, f.y - f.size / 2, f.size, f.size);
+    }
+  }
+
+  /**
+   * Flocons : les points lointains d'abord, d'un trait ; puis les amas et les
+   * cristaux, qui tournent et se présentent tantôt de face, tantôt de biais.
+   */
+  private drawFlakes(): void {
+    const alpha = this.master * this.presence.snow;
+    if (alpha <= 0 || this.flakes.length === 0) return;
+    const ctx = this.ctx;
+    const k = this.dpr;
+    const sp = this.light ? this.sprites.snowLight : this.sprites.snow;
+    for (const f of this.flakes) {
+      if (f.kind !== FlakeKind.Speck) continue;
+      ctx.globalAlpha = alpha * f.alpha;
+      ctx.drawImage(sp.speck, f.x - f.size / 2, f.y - f.size / 2, f.size, f.size);
+    }
+    for (const f of this.flakes) {
+      if (f.kind !== FlakeKind.Tuft && f.kind !== FlakeKind.Crystal) continue;
+      const rot = f.rot + f.rock * Math.sin(f.phase) * 0.6;
+      // Un cristal est plat : vu de biais, il s'amincit. Un amas garde son épaisseur.
+      const flat = f.kind === FlakeKind.Crystal ? 0.3 : 0.7;
+      const flipY = flat + (1 - flat) * Math.abs(Math.cos(f.flip));
+      const cos = Math.cos(rot) * k;
+      const sin = Math.sin(rot) * k;
+      ctx.setTransform(cos, sin, -sin * flipY, cos * flipY, f.x * k, f.y * k);
+      ctx.globalAlpha = alpha * f.alpha;
+      ctx.drawImage(f.kind === FlakeKind.Tuft ? sp.tufts[f.variant] : sp.crystals[f.variant], -f.size / 2, -f.size / 2, f.size, f.size);
+    }
+    ctx.setTransform(k, 0, 0, k, 0, 0);
   }
 }

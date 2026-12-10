@@ -1,0 +1,81 @@
+{
+ "size": [
+  742,
+  1314
+ ],
+ "ground": 1312.46,
+ "base": [
+  0,
+  916,
+  742,
+  398
+ ],
+ "figure": [
+  233,
+  0,
+  276,
+  948
+ ],
+ "plaque": [
+  149.8,
+  1075.54,
+  442.4,
+  126.4
+ ],
+ "turn": 180.0,
+ "rest": 15.0,
+ "sheet": {
+  "frames": 36,
+  "columns": 9,
+  "rows": 4,
+  "cell": [
+   276,
+   948
+  ]
+ },
+ "small": {
+  "frames": 24,
+  "columns": 6,
+  "rows": 4,
+  "cell": [
+   182,
+   626
+  ]
+ },
+ "trophies": [
+  "reel",
+  "action",
+  "animation",
+  "anime-fan",
+  "binger",
+  "cinephile",
+  "comedy",
+  "comfort-watcher",
+  "critic",
+  "documentary",
+  "drama",
+  "early-bird",
+  "elite-1pct",
+  "explorer",
+  "explorer-elite",
+  "horror",
+  "legend",
+  "live-watcher",
+  "marathon",
+  "movie-lover",
+  "night-owl",
+  "omnivore",
+  "otaku",
+  "romance",
+  "scifi",
+  "series-addict",
+  "snacker",
+  "streak-machine",
+  "superfan",
+  "thriller",
+  "tv-enthusiast",
+  "weeb-supreme"
+ ],
+ "default": "reel",
+ "placeholder": "data:image/webp;base64,UklGRiIDAABXRUJQVlA4WAoAAAAQAAAAHwAANwAAQUxQSBoBAAARb6CgbRs2VAbdvxEREK/od5UiB3Bt2zb23I+x7a+Orcqdbau1k9JOKle2bVU/Kus8zf+Pc/PnCSL6PwHEujtD0O5xpUmeDKp1sDMJJU0cb1SxmNhD+essh3pUKOdwB/LXEdyhXEGxdnwyg8pYO9zANVfmlvULmFWfIqHYH3PDq/MzwjFqXlOfEYlRiV/BXVGYr+DfvG8nTJMSwCxgiB5gnKA/AZxwTQAiTgJgccR4Rij1CzTGMwp3s5LBSQAsLhaA+18SAItzNysZ2xDTG/lnxjNbmWgkABYTm7ADkJ7AWYvt0IHV8Q7O4hKQThZqTL6FAbNNCJEAzf5FLI4jRI3LJ8SA2yYSULJNNOIXTbCGpt5Ic2amUcoUlKdWUDgg4gEAANAJAJ0BKiAAOAA+6WarUiklI6KoGAlZIB0JZgDIBQm88lX/oCVrjNvHjqC7pApV9uK0cNpbx7rDIu7XpwKPVmA1idxvWn2LvMMsUc1Bt8oP3HLLAbspZAD+/Edtkq7kBKhjyX9gmpAvjfZQF3apSa0kU81OiISvpqeQkwOk4ADuu3DdTy9BHtfUwM1hR16jhbyO6qT9Ad54sM+2Yiz/9TB5aEzk9pkEIx9RaXL1Fs/aXVVLTxny2zP9T2geMCh1MvXtFUxHszYrJ/wukYrw29F+e/Omari/pPT6aFcMZvBBCnMaOEo9Im9Qi4QbBE0xqFiuxYkxCLYgwkC9X0ABlJGoAEQkK8YviwhwPv7OHc6Pj/p3DXWK9u8/YHj7Q7eLkz4Xh3srQDLDG/BIviDSHx7A7/c1d7TZb4Zrl14nOr19JvHMo3/lKLxgqdKgNBPrITfPeM8ZTuUBb8c/zBWq2naa6BXmbgmIEDkJqDjOjRCYfdeAxCt/8OWJM3aa3EogicXVm4ZEhk/BCmQSSifU0adqCxSoCMHaNYZhqPVPvWnCYRs1KC+QsDP3RBncCYcMumeQDX6v33klkGu06n6Gbxw/Q/US42o9LdvDdhUtigJc+qyDA2cK6MYNQTUTmlYXAAAA"
+}

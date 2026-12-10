@@ -41,6 +41,7 @@ function playerFixture({ hlsSupported = true, autoPlay = false } = {}) {
   let fallbacks = 0;
   class Hls extends EventEmitter {
     static Events = new Proxy({}, { get: (_, name) => name });
+    static DefaultConfig = {};
     static isSupported = () => hlsSupported;
     levels = [{ height: 1080 }];
     currentLevel = 0;
@@ -78,7 +79,9 @@ function playerFixture({ hlsSupported = true, autoPlay = false } = {}) {
     requestHlsFallback: () => { fallbacks++; },
     src: 'https://media.test/master.m3u8', normalizeUqloadEmbedUrl: url => url,
     kisskhSources: [], isMP4Source: () => false, contentTypeMp4Urls: new Set(),
-    createHlsConfig: () => ({}), purstreamSources: [], console: silentConsole, window: {},
+    createHlsConfig: () => ({}), attachBufferBudget: () => () => {}, createEditListFragmentLoader: loader => loader, noteHlsCreation: noop,
+    subtitleUrl: undefined, playbackRevision: 0, watchFrameDrops: () => noop,
+    purstreamSources: [], console: silentConsole, window: {},
     qualitiesRef: { current: [] }, qualityPreferenceRef: { current: 'auto' },
     buildHlsQualityOptions: levels => levels, setQualities: noop,
     selectLevelForPreference: () => 0, formatDetectedStreamQuality: () => '1080p',

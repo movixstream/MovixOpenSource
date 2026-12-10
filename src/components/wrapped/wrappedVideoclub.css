@@ -1,0 +1,373 @@
+/* Page « Ton vidéoclub » (3.3) : le mur d'un vidéoclub la nuit, un rayon
+   par genre. Les pièces rendues dans Blender (mur, planche, cassettes) sont
+   neutres : elles prennent ici la couleur de l'ambiance et celle de chaque
+   enseigne. Le nom des enseignes est du texte, pour la traduction. Le
+   composant pose les mesures en variables (--vc-*) ; tout le mouvement
+   automatique est en CSS (transform, opacity, clip-path), sauf la visite
+   le long des rayons, que le glisser peut reprendre à tout moment. */
+
+/* Cette page déborde de la colonne du texte : les rayons vont d'un bord à l'autre. */
+[data-wrapped-experience] .wrapped-stage-column.wrapped-vc-column { max-width: none; padding-left: 0; padding-right: 0; }
+[data-wrapped-experience] .wrapped-vc-copy { width: 100%; max-width: 36rem; margin: 0 auto; padding: 0 1.5rem; }
+[data-wrapped-experience] .wrapped-vc-title {
+    margin-top: .5rem;
+    font-family: 'Archivo Black', Inter, Arial, sans-serif;
+    font-size: clamp(2.25rem, min(11.5vw, 5.4dvh), 3.5rem);
+    line-height: .95;
+    letter-spacing: -.02em;
+    color: var(--wrapped-paper);
+}
+[data-wrapped-experience] .wrapped-vc-caption { max-width: 22rem; margin-top: .625rem; font-size: 15px; line-height: 1.45; color: rgba(255, 255, 255, .8); }
+/* Écran bas : la phrase cède sa place aux rayons. */
+@media (max-height: 640px) { [data-wrapped-experience] .wrapped-vc-caption { display: none; } }
+
+/* Le mur : rendu neutre, teint à la couleur de l'ambiance, assombri en haut pour le texte et en bas vers le sol. */
+[data-wrapped-experience] .wrapped-vc-backdrop { position: absolute; inset: 0; background: var(--wrapped-ink); }
+[data-wrapped-experience] .wrapped-vc-wall { position: absolute; top: 0; bottom: 0; left: 0; width: 100%; background-repeat: repeat; }
+[data-wrapped-experience] .wrapped-vc-wall[data-fallback] { background-image: repeating-linear-gradient(180deg, #2a2a30 0 21px, #141418 21px 24px); }
+[data-wrapped-experience] .wrapped-vc-tint { position: absolute; inset: 0; background: linear-gradient(180deg, var(--wrapped-primary), var(--wrapped-deep) 70%); mix-blend-mode: color; opacity: .6; }
+[data-wrapped-experience] .wrapped-vc-shade {
+    position: absolute;
+    inset: 0;
+    background-image: var(--wrapped-grain), linear-gradient(180deg, var(--wrapped-ink) 0%, transparent 38%, transparent 74%, rgba(0, 0, 0, .62) 100%);
+    background-size: 160px 160px, 100% 100%;
+}
+
+/* Le magasin : le tube du plafond, sa lumière sur le mur, les rayons, l'indice. */
+[data-wrapped-experience] .wrapped-vc-store { position: relative; display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; margin-top: clamp(.875rem, 2.4dvh, 1.5rem); }
+[data-wrapped-experience] .wrapped-vc-tube {
+    flex: none;
+    height: 4px;
+    background: #fff;
+    box-shadow: 0 0 14px 3px rgba(var(--wrapped-light-rgb), .9), 0 0 60px 10px rgba(var(--wrapped-light-rgb), .35);
+    animation: wrapped-vc-tube .7s linear var(--vc-start) backwards;
+}
+[data-wrapped-experience] .wrapped-vc-spill {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 80%;
+    pointer-events: none;
+    background: radial-gradient(130% 70% at 50% 0%, rgba(var(--wrapped-light-rgb), .2), rgba(var(--wrapped-light-rgb), 0) 72%);
+    mix-blend-mode: screen;
+    animation: wrapped-vc-tube .7s linear var(--vc-start) backwards;
+}
+/* Un tube de néon qui s'allume : quelques ratés, puis la pleine lumière. */
+@keyframes wrapped-vc-tube {
+    0% { opacity: .12; }
+    10% { opacity: 1; }
+    18% { opacity: .3; }
+    32% { opacity: .9; }
+    40% { opacity: .4; }
+    58%, 100% { opacity: 1; }
+}
+
+/* Glisser ne sélectionne rien, et un appui long n'ouvre pas le menu des images. */
+[data-wrapped-experience] .wrapped-vc-view {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-top: clamp(.5rem, 1.6dvh, 1rem);
+    overflow: hidden;
+    touch-action: none;
+    outline: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+/* Coupé sur les côtés seulement : la lueur de la première enseigne peut dépasser en haut. */
+@supports (overflow: clip) {
+    [data-wrapped-experience] .wrapped-vc-view { overflow-x: clip; overflow-y: visible; }
+}
+[data-wrapped-experience] .wrapped-vc-view[data-wrapped-interactive] { cursor: grab; }
+[data-wrapped-experience] .wrapped-vc-view[data-dragging] { cursor: grabbing; }
+[data-wrapped-experience] .wrapped-vc-view:focus-visible { outline: 2px solid var(--wrapped-light); outline-offset: -4px; border-radius: .75rem; }
+/* La pile est centrée, l'ombre de la dernière planche gardée dessous. `safe` : si elle déborde
+   malgré tout, c'est par le bas, jamais en coupant la première enseigne. */
+[data-wrapped-experience] .wrapped-vc-track {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    justify-content: safe center;
+    gap: var(--vc-row-gap);
+    padding-left: var(--vc-inset);
+    padding-bottom: var(--vc-shadow);
+    will-change: transform;
+}
+
+/* Un rayon : l'enseigne, puis l'étagère qui se déroule de gauche à droite. */
+[data-wrapped-experience] .wrapped-vc-row { --vc-tone: var(--wrapped-light); --vc-tone-rgb: var(--wrapped-light-rgb); position: relative; }
+[data-wrapped-experience] .wrapped-vc-row[data-tone=highlight] { --vc-tone: var(--wrapped-highlight); --vc-tone-rgb: var(--wrapped-highlight-rgb); }
+
+[data-wrapped-experience] .wrapped-vc-sign {
+    display: flex;
+    align-items: baseline;
+    gap: .6em;
+    height: var(--vc-sign-line);
+    margin: 0 0 var(--vc-sign-gap);
+    padding-left: var(--vc-end-left);
+    font-family: 'Archivo Black', Inter, Arial, sans-serif;
+    line-height: var(--vc-sign-line);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+/* Tube éteint dessous, tube allumé par-dessus : seule l'opacité du second bouge. */
+[data-wrapped-experience] .wrapped-vc-neon { position: relative; color: rgba(255, 255, 255, .13); }
+[data-wrapped-experience] .wrapped-vc-neon::before {
+    content: '';
+    position: absolute;
+    inset: -.9em -1.1em;
+    background: radial-gradient(closest-side, rgba(var(--vc-tone-rgb), .26), rgba(var(--vc-tone-rgb), 0));
+    opacity: 1;
+    animation: wrapped-vc-neon .6s linear var(--vc-lit) backwards;
+}
+[data-wrapped-experience] .wrapped-vc-neon::after {
+    content: attr(data-text);
+    position: absolute;
+    inset: 0;
+    color: #fff;
+    text-shadow: 0 0 .22em var(--vc-tone), 0 0 .7em var(--vc-tone), 0 0 1.6em var(--vc-tone);
+    opacity: 1;
+    animation: wrapped-vc-neon .6s linear var(--vc-lit) backwards;
+}
+/* La troisième enseigne grésille, comme dans tout vidéoclub qui se respecte. */
+[data-wrapped-experience] .wrapped-vc-row[data-flicker] .wrapped-vc-neon::after {
+    animation: wrapped-vc-neon .6s linear var(--vc-lit) backwards, wrapped-vc-flick 3.2s linear calc(var(--vc-lit) + 1.2s) infinite;
+}
+[data-wrapped-experience] .wrapped-vc-share {
+    font-family: Inter, Arial, sans-serif;
+    font-size: .8em;
+    font-weight: 800;
+    letter-spacing: 0;
+    color: var(--vc-tone);
+    opacity: 1;
+    animation: wrapped-vc-fade .3s cubic-bezier(.23, 1, .32, 1) var(--vc-lit) backwards;
+}
+@keyframes wrapped-vc-neon {
+    0% { opacity: 0; }
+    8% { opacity: .9; }
+    16% { opacity: .15; }
+    30% { opacity: 1; }
+    38% { opacity: .35; }
+    48%, 100% { opacity: 1; }
+}
+@keyframes wrapped-vc-flick {
+    0%, 18%, 22%, 62%, 64%, 100% { opacity: 1; }
+    20%, 63% { opacity: .25; }
+}
+@keyframes wrapped-vc-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* L'étagère se déroule ; une fois au bout, plus rien ne la coupe (ombres comprises). */
+[data-wrapped-experience] .wrapped-vc-shelf {
+    position: relative;
+    height: calc(var(--vc-h) + var(--vc-below));
+    animation: wrapped-vc-unroll var(--vc-for) cubic-bezier(.23, 1, .32, 1) var(--vc-at) backwards;
+}
+@keyframes wrapped-vc-unroll {
+    from { clip-path: inset(-48px 100% -64px 0); }
+    to { clip-path: inset(-48px -24px -64px -24px); }
+}
+
+/* La planche : bout gauche, milieu répété, bout droit, posés sur la ligne des boîtes. */
+[data-wrapped-experience] .wrapped-vc-board { position: absolute; left: 0; right: 0; top: var(--vc-board-top); height: var(--vc-board-h); display: flex; pointer-events: none; }
+[data-wrapped-experience] .wrapped-vc-board > i { display: block; height: 100%; background-repeat: no-repeat; }
+[data-wrapped-experience] .wrapped-vc-board > i:nth-child(1) { flex: none; width: var(--vc-end-left); background-image: var(--vc-shelf); background-size: var(--vc-shelf-size); background-position: 0 0; }
+/* Le milieu se répète à sa taille et se coupe là où le bout droit commence : la tuile est faite pour
+   être coupée n'importe où (voir encode.py). Étirée pour finir juste, elle déformerait les rayons courts. */
+[data-wrapped-experience] .wrapped-vc-board > i:nth-child(2) { flex: 1 1 auto; background-image: var(--vc-tile); background-size: var(--vc-tile-size); background-repeat: repeat-x; }
+[data-wrapped-experience] .wrapped-vc-board > i:nth-child(3) { flex: none; width: var(--vc-end-right); background-image: var(--vc-shelf); background-size: var(--vc-shelf-size); background-position: 100% 0; }
+/* Sans rendu : la planche de la maquette, en dégradé de bois. */
+[data-wrapped-experience] .wrapped-vc-board[data-fallback] {
+    top: var(--vc-h);
+    height: calc(var(--vc-h) * .12);
+    border-radius: 2px;
+    background: linear-gradient(180deg, #8a5a32 0%, #5b3519 60%, #2e1a0b 100%);
+    box-shadow: 0 8px 14px rgba(0, 0, 0, .6);
+}
+
+[data-wrapped-experience] .wrapped-vc-items {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: flex;
+    align-items: flex-end;
+    gap: var(--vc-gap);
+    height: var(--vc-h);
+    margin: 0;
+    padding: 0 0 0 var(--vc-end-left);
+    list-style: none;
+}
+
+/* Une jaquette dans son boîtier de plastique, posée sur sa tranche du bas, un peu de travers. */
+[data-wrapped-experience] .wrapped-vc-cover {
+    position: relative;
+    flex: none;
+    width: var(--vc-cw);
+    height: var(--vc-h);
+    padding: var(--vc-rim);
+    border-radius: calc(var(--vc-rim) * 1.6);
+    background: linear-gradient(180deg, #26262c, #0c0c0f);
+    box-shadow: 0 calc(var(--vc-h) * .05) calc(var(--vc-h) * .12) rgba(0, 0, 0, .6), inset 0 0 0 .5px rgba(255, 255, 255, .16);
+    transform: rotate(var(--tilt));
+    transform-origin: 50% 100%;
+}
+[data-wrapped-experience] .wrapped-vc-cover img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 1px; user-select: none; }
+/* Le reflet de la pochette transparente. */
+[data-wrapped-experience] .wrapped-vc-cover::after {
+    content: '';
+    position: absolute;
+    inset: var(--vc-rim);
+    pointer-events: none;
+    background: linear-gradient(118deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 34%, rgba(255, 255, 255, 0) 72%, rgba(255, 255, 255, .06));
+}
+[data-wrapped-experience] .wrapped-vc-blank {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    width: 100%;
+    height: 100%;
+    padding: 10% 8%;
+    overflow: hidden;
+    border-radius: 1px;
+    background: linear-gradient(160deg, var(--wrapped-deep), var(--wrapped-ink));
+    color: var(--wrapped-paper);
+}
+[data-wrapped-experience] .wrapped-vc-blank svg { width: 32%; height: auto; color: var(--wrapped-light); }
+[data-wrapped-experience] .wrapped-vc-blank span {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: max(8px, calc(var(--vc-h) * .11));
+    font-weight: 800;
+    line-height: 1.15;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+}
+
+/* Les cassettes sur la tranche : le rendu en gris, posé sur du noir, multiplié par la couleur de
+   l'enseigne, puis découpé à sa silhouette. Le noir dessous garde sombres les ombres à demi
+   transparentes (entre les cassettes, sur le mur au-dessus) : posé sur la couleur, il l'aurait
+   laissée passer en halo. Les pastilles, d'un blanc pur, prennent la couleur du néon.
+   `color-mix` passe par @supports : avec var(), une valeur inconnue ne retombe pas sur la ligne d'avant. */
+[data-wrapped-experience] .wrapped-vc-spines {
+    --vc-tint: var(--vc-tone);
+    flex: none;
+    height: var(--vc-spines-h);
+    margin-bottom: calc(-1 * var(--vc-spines-drop));
+    background-color: #000;
+    background-image: linear-gradient(var(--vc-tint), var(--vc-tint)), var(--vc-spines);
+    background-size: 100% 100%, var(--vc-spines-size);
+    background-position: 0 0, var(--vc-spine-at) 0;
+    background-repeat: no-repeat, repeat-x;
+    background-blend-mode: multiply, normal;
+    -webkit-mask-image: var(--vc-spines);
+    mask-image: var(--vc-spines);
+    -webkit-mask-size: var(--vc-spines-size);
+    mask-size: var(--vc-spines-size);
+    -webkit-mask-position: var(--vc-spine-at) 0;
+    mask-position: var(--vc-spine-at) 0;
+    -webkit-mask-repeat: repeat-x;
+    mask-repeat: repeat-x;
+}
+@supports (color: color-mix(in srgb, red, blue)) {
+    [data-wrapped-experience] .wrapped-vc-spines { --vc-tint: color-mix(in srgb, var(--vc-tone) 72%, #fff); }
+}
+/* Sans rendu : des tranches sombres à étiquette claire, teintées pareil. */
+[data-wrapped-experience] .wrapped-vc-spines[data-fallback] {
+    height: calc(var(--vc-h) * .98);
+    margin-bottom: 0;
+    background-color: transparent;
+    background-image:
+        linear-gradient(180deg, transparent 12%, rgba(var(--vc-tone-rgb), .55) 12% 20%, transparent 20% 58%, rgba(255, 255, 255, .5) 58% 84%, transparent 84%),
+        repeating-linear-gradient(90deg, #1d1d22 0 calc(var(--vc-h) * .11), #34343c calc(var(--vc-h) * .11) calc(var(--vc-h) * .125), transparent calc(var(--vc-h) * .125) calc(var(--vc-h) * .134));
+    background-size: auto;
+    background-position: 0 0;
+    background-repeat: repeat;
+    background-blend-mode: normal;
+    -webkit-mask-image: none;
+    mask-image: none;
+}
+
+/* L'indice du glisser, centré sous les rayons. */
+[data-wrapped-experience] .wrapped-vc-hint {
+    align-self: center;
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin-top: clamp(.5rem, 1.6dvh, .875rem);
+    padding: .375rem .75rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .08);
+    font-size: 13px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, .8);
+    transition: opacity .3s cubic-bezier(.23, 1, .32, 1);
+}
+[data-wrapped-experience] .wrapped-vc-hint[data-hidden] { opacity: 0; }
+
+/* Écran large (`data-aside`, posé par le composant) : le titre se range à gauche des rayons,
+   comme une enseigne peinte sur le mur, au lieu de laisser un tiers d'écran vide. Les rayons
+   gagnent toute la hauteur de la page : leurs jaquettes grandissent. Ils tiennent tous à
+   l'écran, donc plus rien à longer et plus d'indice. */
+[data-wrapped-experience] .wrapped-vc[data-aside] .wrapped-vc-copy {
+    --vc-side: max(1.5rem, 5vw);
+    --vc-copy-w: calc(var(--vc-aside, 37vw) - var(--vc-side) - 3.2vw);
+    position: absolute;
+    z-index: 1;
+    top: var(--wrapped-chrome-top);
+    bottom: var(--wrapped-chrome-bottom);
+    left: var(--vc-side);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    width: var(--vc-copy-w);
+    max-width: none;
+    margin: 0;
+    padding: 0 0 4vh;
+    /* Le titre est posé sur le mur : une touche à cet endroit va aux rayons, comme ailleurs sur la page. */
+    pointer-events: none;
+}
+[data-wrapped-experience] .wrapped-vc[data-aside] .wrapped-vc-kicker { font-size: clamp(12px, .8vw, 15px); line-height: 1.2; }
+/* « vidéoclub » fait 5,1 fois son corps de large, « Your video » 5,6 fois : le mot le plus long tient dans la colonne. */
+[data-wrapped-experience] .wrapped-vc[data-aside] .wrapped-vc-title { margin-top: .16em; font-size: min(5.2vw, 12.5vh, calc(var(--vc-copy-w) / 5.7)); line-height: .92; text-wrap: balance; }
+[data-wrapped-experience] .wrapped-vc[data-aside] .wrapped-vc-caption { max-width: 24rem; margin-top: 1.1em; font-size: clamp(15px, 1.15vw, 23px); }
+[data-wrapped-experience] .wrapped-vc[data-aside] .wrapped-vc-store { margin-top: 0; }
+[data-wrapped-experience] .wrapped-vc[data-aside] .wrapped-vc-hint { display: none; }
+/* Le mur s'assombrit vers la gauche, sous le titre ; la lumière du tube reste sur les rayons. */
+[data-wrapped-experience] .wrapped-vc[data-aside] .wrapped-vc-shade {
+    background-image:
+        var(--wrapped-grain),
+        linear-gradient(90deg, rgba(0, 0, 0, .5), rgba(0, 0, 0, .3) 24%, rgba(0, 0, 0, 0) 46%),
+        linear-gradient(180deg, var(--wrapped-ink) 0%, transparent 30%, transparent 74%, rgba(0, 0, 0, .62) 100%);
+    background-size: 160px 160px, 100% 100%, 100% 100%;
+}
+
+/* Téléphone : évite le grain SVG plein écran, la passe screen du tube et le grésillement infini. */
+@media (pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 600px) {
+    [data-wrapped-experience] .wrapped-vc-shade {
+        background-image: linear-gradient(180deg, var(--wrapped-ink) 0%, transparent 38%, transparent 74%, rgba(0, 0, 0, .62) 100%);
+        background-size: 100% 100%;
+    }
+    [data-wrapped-experience] .wrapped-vc[data-aside] .wrapped-vc-shade {
+        background-image:
+            linear-gradient(90deg, rgba(0, 0, 0, .5), rgba(0, 0, 0, .3) 24%, rgba(0, 0, 0, 0) 46%),
+            linear-gradient(180deg, var(--wrapped-ink) 0%, transparent 30%, transparent 74%, rgba(0, 0, 0, .62) 100%);
+        background-size: 100% 100%, 100% 100%;
+    }
+    [data-wrapped-experience] .wrapped-vc-spill { mix-blend-mode: normal; }
+    [data-wrapped-experience] .wrapped-vc-row[data-flicker] .wrapped-vc-neon::after { animation: wrapped-vc-neon .6s linear var(--vc-lit) backwards; }
+}
+
+/* Mouvement réduit : tout est allumé et en place dès l'arrivée, enseigne qui grésille comprise.
+   Les pseudo-éléments n'entrent pas dans :is(), d'où leurs règles à part. */
+[data-wrapped-experience] .wrapped-vc[data-still] :is(.wrapped-vc-tube, .wrapped-vc-spill, .wrapped-vc-shelf, .wrapped-vc-share) { animation: none; opacity: 1; }
+[data-wrapped-experience] .wrapped-vc[data-still] .wrapped-vc-neon::before,
+[data-wrapped-experience] .wrapped-vc[data-still] .wrapped-vc-neon::after { animation: none; opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+    [data-wrapped-experience] .wrapped-vc :is(.wrapped-vc-tube, .wrapped-vc-spill, .wrapped-vc-shelf, .wrapped-vc-share) { animation: none; opacity: 1; }
+    [data-wrapped-experience] .wrapped-vc .wrapped-vc-row .wrapped-vc-neon::before,
+    [data-wrapped-experience] .wrapped-vc .wrapped-vc-row .wrapped-vc-neon::after { animation: none; opacity: 1; }
+}

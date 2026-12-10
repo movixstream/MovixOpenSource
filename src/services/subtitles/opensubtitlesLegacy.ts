@@ -65,11 +65,39 @@ interface LegacyEntry {
   SubDownloadLink?: unknown;
 }
 
+/** ISO 639-1 → code ISO 639-2 attendu par `sublanguageid`. */
+const ISO_639_1_TO_2: Readonly<Record<string, string>> = Object.freeze(
+  Object.fromEntries(Object.entries(ISO_639_2_TO_1).map(([long, short]) => [short, long])),
+);
+
+/** Au-delà, chaque langue coûte une requête de plus à chaque épisode. */
+const MAX_LANGUAGE_REQUESTS = 2;
+
 /**
- * L'appel sans `sublanguageid` renvoie deja toutes les langues d'un coup.
- * L'ancien second appel filtre par langue devient inutile : la liste unifiee
- * du panneau filtre en local.
+ * L'appel sans `sublanguageid` renvoie toutes les langues d'un coup, mais il
+ * s'arrête à 100 fichiers : sur un titre très sous-titré (« Inception »), le
+ * français peut ne pas y figurer du tout alors qu'il en existe vingt. Les
+ * langues voulues (`query.languages`) ont donc chacune leur requête en plus.
+ *
+ * Les paramètres restent dans l'ordre alphabétique exigé par l'API :
+ * episode, imdbid, season, sublanguageid.
  */
+export function buildOpenSubtitlesUrls(query: SubtitleQuery): string[] {
+  const base = buildOpenSubtitlesUrl(query);
+  if (!base) return [];
+
+  const urls = [base];
+  const seen = new Set<string>();
+  for (const lang of query.languages ?? []) {
+    const code = ISO_639_1_TO_2[String(lang || '').toLowerCase()];
+    if (!code || seen.has(code)) continue;
+    seen.add(code);
+    urls.push(`${base}/sublanguageid-${code}`);
+    if (seen.size >= MAX_LANGUAGE_REQUESTS) break;
+  }
+  return urls;
+}
+
 export function buildOpenSubtitlesUrl(query: SubtitleQuery): string | null {
   if (!query.imdbId) return null;
   const imdb = encodeURIComponent(String(query.imdbId));
@@ -132,14 +160,24 @@ export const opensubtitlesLegacyProvider: SubtitleProvider = {
   id: 'opensubtitles',
   label: 'OpenSubtitles',
   async search(query, signal) {
-    const url = buildOpenSubtitlesUrl(query);
-    if (!url) return [];
+    const urls = buildOpenSubtitlesUrls(query);
+    if (!urls.length) return [];
 
-    return mapOpenSubtitlesEntries(await fetchJsonWithTimeout(url, {
+    const settled = await Promise.allSettled(urls.map(url => fetchJsonWithTimeout(url, {
       label: 'opensubtitles',
       timeoutMs: REQUEST_TIMEOUT_MS,
       signal,
       headers: { 'User-Agent': 'Movix/1.0' },
-    }));
+    })));
+
+    // Une requête par langue qui échoue ne doit pas effacer les autres ; si
+    // toutes échouent, l'erreur remonte à searchAll comme avant.
+    const payloads = settled.flatMap(outcome => (
+      outcome.status === 'fulfilled' && Array.isArray(outcome.value) ? outcome.value : []
+    ));
+    if (settled.every(outcome => outcome.status === 'rejected')) {
+      throw (settled[0] as PromiseRejectedResult).reason;
+    }
+    return mapOpenSubtitlesEntries(payloads);
   },
 };

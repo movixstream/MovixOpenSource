@@ -1,0 +1,316 @@
+/* Page « La course » (3.9), plein cadre : la course du film de fin, jouée en direct
+   sur une toile (`film/race.ts`, rendus de `brand/wrapped-run/`). Un carton de
+   titre, la grille et ses feux, la poursuite, le duel, la photo-finish ; puis le
+   classement s'écrit à droite des deux premiers (paysage) ou sous leurs pieds
+   (portrait), avec « Rejouer la course ».
+   Le composant mesure la page et pose en pixels : la boîte de la toile
+   (--run-x, -y, -w, -h), l'échelle du cadrage (--run-u : pixels de l'écran pour
+   un pixel du cadrage) et la boîte du classement (--run-panel-x, -y, -w, -h).
+   Ici, seuls `opacity` et `transform` s'animent ; la course, elle, est peinte
+   image par image sur la toile. */
+
+[data-wrapped-experience] .wrapped-track {
+    --run-x: 0px;
+    --run-y: 0px;
+    --run-w: 100%;
+    --run-h: 100%;
+    --run-u: 1px;
+    --run-panel-x: 0px;
+    --run-panel-y: 0px;
+    --run-panel-w: 0px;
+    --run-panel-h: 0px;
+    --run-gold: var(--wrapped-highlight);
+    /* Le classement arrive quand l'éclair de la photo est retombé et que la caméra s'est posée. */
+    --run-in: .6s;
+}
+
+/* ——— Le décor : la nuit, puis la toile de la course ——— */
+[data-wrapped-experience] .wrapped-track-night {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(90% 70% at 50% 44%, color-mix(in srgb, var(--wrapped-deep) 46%, var(--wrapped-ink)) 0%, var(--wrapped-ink) 78%);
+}
+/* La toile, à la taille et à la place calculées par le composant. Cachée pendant le carton du titre :
+   la course s'ouvre elle-même sur un noir, d'où la grille apparaît. */
+[data-wrapped-experience] .wrapped-track-screen {
+    --run-fade-x: linear-gradient(90deg, transparent 0, #000 9%, #000 91%, transparent 100%);
+    --run-fade-y: linear-gradient(180deg, transparent 0, #000 13%, #000 87%, transparent 100%);
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: var(--run-w);
+    height: var(--run-h);
+    transform: translate3d(var(--run-x), var(--run-y), 0);
+    opacity: 0;
+    transition: opacity .18s linear;
+}
+[data-wrapped-experience] .wrapped-track[data-shown] .wrapped-track-screen { opacity: 1; }
+[data-wrapped-experience] .wrapped-track-screen canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+/* Écran presque carré ou très allongé : l'image est plus petite que la page, ses bords découverts se fondent dans la nuit. */
+[data-wrapped-experience] .wrapped-track-screen[data-bleed-y] {
+    -webkit-mask-image: var(--run-fade-y);
+    mask-image: var(--run-fade-y);
+}
+[data-wrapped-experience] .wrapped-track-screen[data-bleed-x] {
+    -webkit-mask-image: var(--run-fade-x);
+    mask-image: var(--run-fade-x);
+}
+[data-wrapped-experience] .wrapped-track-screen[data-bleed-x][data-bleed-y] {
+    -webkit-mask-image: var(--run-fade-y), var(--run-fade-x);
+    mask-image: var(--run-fade-y), var(--run-fade-x);
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+}
+/* À l'arrivée, la piste s'éteint sous le classement : à droite des deux premiers, ou sous leurs pieds. */
+[data-wrapped-experience] .wrapped-track-scrim {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity .5s var(--page-ease);
+}
+[data-wrapped-experience] .wrapped-track[data-kind='wide'] .wrapped-track-scrim {
+    background: linear-gradient(90deg,
+        transparent calc(var(--run-panel-x) - 104 * var(--run-u)),
+        color-mix(in srgb, var(--wrapped-ink) 86%, transparent) calc(var(--run-panel-x) - 10 * var(--run-u)),
+        color-mix(in srgb, var(--wrapped-ink) 93%, transparent) 100%);
+}
+[data-wrapped-experience] .wrapped-track[data-kind='tall'] .wrapped-track-scrim {
+    background: linear-gradient(180deg,
+        transparent calc(var(--run-panel-y) - 130 * var(--run-u)),
+        color-mix(in srgb, var(--wrapped-ink) 88%, transparent) calc(var(--run-panel-y) - 8 * var(--run-u)),
+        color-mix(in srgb, var(--wrapped-ink) 95%, transparent) 100%);
+}
+[data-wrapped-experience] .wrapped-track[data-phase='finished'] .wrapped-track-scrim {
+    opacity: 1;
+    transition-delay: calc(var(--run-in) - .2s);
+}
+[data-wrapped-experience] .wrapped-track[data-plain] .wrapped-track-scrim { display: none; }
+
+/* ——— Le carton du titre : seul sur la nuit, il s'efface quand la grille apparaît ——— */
+[data-wrapped-experience] .wrapped-track-card {
+    position: absolute;
+    inset: var(--page-top) var(--page-side) var(--page-bottom);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: calc(2.6 * var(--imin));
+    text-align: center;
+    pointer-events: none;
+    transition: opacity .3s var(--page-ease), transform .6s var(--page-ease);
+}
+[data-wrapped-experience] .wrapped-track-title { animation: wrapped-page-rise .7s var(--page-ease) .3s both; }
+[data-wrapped-experience] .wrapped-track-caption { animation: wrapped-page-rise .7s var(--page-ease) .46s both; }
+[data-wrapped-experience] .wrapped-track:not([data-phase='intro']) .wrapped-track-card {
+    opacity: 0;
+    transform: scale(1.06);
+}
+
+/* ——— L'arrivée : la phrase du gagnant, le classement, « Rejouer » ——— */
+[data-wrapped-experience] .wrapped-track-results {
+    position: absolute;
+    left: var(--run-panel-x);
+    top: var(--run-panel-y);
+    display: grid;
+    box-sizing: border-box;
+    width: var(--run-panel-w);
+    height: var(--run-panel-h);
+    min-width: 0;
+}
+/* Paysage : une colonne à droite de la photo-finish, centrée dans la hauteur. */
+[data-wrapped-experience] .wrapped-track[data-kind='wide'] .wrapped-track-results {
+    --run-row: clamp(40px, calc(var(--run-panel-h) * .125), 104px);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, auto) auto;
+    align-content: center;
+    row-gap: calc(var(--run-row) * .3);
+}
+/* Portrait : la phrase et le bouton sur une ligne, le classement dessous jusqu'à la barre du bas. */
+[data-wrapped-experience] .wrapped-track[data-kind='tall'] .wrapped-track-results {
+    --run-row: 58px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, auto);
+    align-content: start;
+    column-gap: 12px;
+    row-gap: clamp(4px, calc(.9 * var(--ih)), 12px);
+    padding-bottom: calc(.6 * var(--ih));
+}
+[data-wrapped-experience] .wrapped-track-verdict {
+    align-self: center;
+    min-width: 0;
+    margin: 0;
+    font-family: var(--page-display);
+    font-size: clamp(22px, calc(var(--run-panel-w) * .088), 56px);
+    font-weight: 400;
+    line-height: 1.05;
+    letter-spacing: -.015em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    color: var(--wrapped-paper);
+}
+[data-wrapped-experience] .wrapped-track-verdict[data-long] { font-size: clamp(19px, calc(var(--run-panel-w) * .07), 46px); }
+[data-wrapped-experience] .wrapped-track[data-kind='tall'] .wrapped-track-verdict { font-size: clamp(17px, calc(var(--run-panel-w) * .062), 30px); }
+[data-wrapped-experience] .wrapped-track[data-kind='tall'] .wrapped-track-verdict[data-long] { font-size: clamp(15px, calc(var(--run-panel-w) * .05), 24px); }
+[data-wrapped-experience] .wrapped-track-verdict > span {
+    display: block;
+    animation: wrapped-page-rise .55s var(--page-ease) var(--run-in) both;
+}
+/* Portrait : deux lignes au plus, le classement a besoin du reste. Le titre entier se lit sur la première ligne du classement. */
+[data-wrapped-experience] .wrapped-track[data-kind='tall'] .wrapped-track-verdict > span {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+
+/* Le classement : une vraie liste, dans l'ordre d'arrivée. Ses lignes se partagent la hauteur qui reste. */
+[data-wrapped-experience] .wrapped-track-list {
+    display: grid;
+    grid-auto-rows: minmax(0, var(--run-row));
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+[data-wrapped-experience] .wrapped-track[data-kind='tall'] .wrapped-track-list { grid-column: 1 / -1; }
+[data-wrapped-experience] .wrapped-track-list li {
+    display: grid;
+    grid-template-columns: calc(var(--run-row) * .42) auto minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: center;
+    column-gap: clamp(8px, calc(var(--run-panel-w) * .03), 20px);
+    min-height: 0;
+    /* Si la place manque, une ligne se rogne : elle ne déborde jamais sur sa voisine. */
+    overflow: hidden;
+    animation: wrapped-page-rise .5s var(--page-ease) calc(var(--run-in) + .1s + var(--run-place) * .07s) both;
+}
+[data-wrapped-experience] .wrapped-track-list li + li { box-shadow: inset 0 1px 0 color-mix(in srgb, var(--wrapped-paper) 12%, transparent); }
+[data-wrapped-experience] .wrapped-track-row-rank {
+    font-family: var(--page-display);
+    font-size: min(calc(var(--run-row) * .44), 40px);
+    font-weight: 400;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    color: color-mix(in srgb, var(--wrapped-paper) 46%, transparent);
+}
+[data-wrapped-experience] .wrapped-track-row-poster {
+    height: 76%;
+    aspect-ratio: 2 / 3;
+}
+[data-wrapped-experience] .wrapped-track-row-poster > div {
+    width: 100%;
+    height: 100%;
+}
+[data-wrapped-experience] .wrapped-track-row-title {
+    overflow: hidden;
+    font-size: clamp(14px, calc(var(--run-panel-w) * .04), 23px);
+    font-weight: 700;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: color-mix(in srgb, var(--wrapped-paper) 82%, transparent);
+}
+[data-wrapped-experience] .wrapped-track-row-time {
+    font-size: clamp(13px, calc(var(--run-panel-w) * .034), 19px);
+    font-weight: 600;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: color-mix(in srgb, var(--wrapped-paper) 62%, transparent);
+}
+/* Le premier : l'or du film, et tout le blanc. */
+[data-wrapped-experience] .wrapped-track-list li[data-first] .wrapped-track-row-rank,
+[data-wrapped-experience] .wrapped-track-list li[data-first] .wrapped-track-row-time { color: var(--run-gold); }
+[data-wrapped-experience] .wrapped-track-list li[data-first] .wrapped-track-row-title { color: var(--wrapped-paper); }
+/* Peu de hauteur par ligne : les petites affiches s'effacent, le texte garde sa taille. */
+[data-wrapped-experience] .wrapped-track[data-slim] .wrapped-track-row-poster { display: none; }
+[data-wrapped-experience] .wrapped-track[data-slim] .wrapped-track-list li { grid-template-columns: 1.3em minmax(0, 1fr) auto; }
+[data-wrapped-experience] .wrapped-track[data-slim] .wrapped-track-row-rank { font-size: 1.05em; }
+[data-wrapped-experience] .wrapped-track[data-slim] .wrapped-track-row-title { font-size: 13px; }
+[data-wrapped-experience] .wrapped-track[data-slim] .wrapped-track-row-time { font-size: 12px; }
+
+/* « Rejouer la course » : une pastille sous le classement ; en portrait, un rond à droite de la phrase. */
+[data-wrapped-experience] .wrapped-track-replay {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    justify-self: start;
+    gap: .55em;
+    min-width: 44px;
+    min-height: 44px;
+    margin: 0;
+    padding: 0 1.15em 0 .95em;
+    border: 0;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--wrapped-paper) 14%, transparent);
+    color: var(--wrapped-paper);
+    font: inherit;
+    font-size: clamp(13px, calc(var(--run-panel-w) * .03), 16px);
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform .16s var(--page-ease);
+    animation: wrapped-page-on .5s var(--page-ease) calc(var(--run-in) + .5s) both;
+}
+[data-wrapped-experience] .wrapped-track-replay svg {
+    flex: none;
+    width: 1.15em;
+    height: 1.15em;
+}
+[data-wrapped-experience] .wrapped-track-replay:active { transform: scale(.97); }
+[data-wrapped-experience] .wrapped-track-replay:focus-visible {
+    outline: 2px solid var(--wrapped-accent);
+    outline-offset: 3px;
+}
+@media (hover: hover) and (pointer: fine) {
+    [data-wrapped-experience] .wrapped-track-replay:hover { background: color-mix(in srgb, var(--wrapped-paper) 22%, transparent); }
+}
+[data-wrapped-experience] .wrapped-track[data-kind='tall'] .wrapped-track-replay {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+    width: 44px;
+    padding: 0;
+    font-size: 16px;
+}
+[data-wrapped-experience] .wrapped-track[data-kind='tall'] .wrapped-track-replay span { display: none; }
+
+/* Sans piste (les images ne sont pas venues) : le classement au milieu de la page, sur la nuit. */
+[data-wrapped-experience] .wrapped-track[data-plain] .wrapped-track-results { align-content: center; }
+
+/* La sonde : elle porte, en pixels, les barres du récit (largeur : celle du haut ; hauteur : celle du bas)
+   et, par son enfant, la marge de la page. Le composant les lit pour placer la toile. */
+[data-wrapped-experience] .wrapped-track-probe {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: var(--page-top);
+    height: var(--page-bottom);
+    visibility: hidden;
+    pointer-events: none;
+}
+[data-wrapped-experience] .wrapped-track-probe > i {
+    display: block;
+    width: var(--page-side);
+    height: 0;
+}
+
+/* ——— Mouvement réduit : rien ne court ni ne glisse, tout apparaît sur place ——— */
+@media (prefers-reduced-motion: reduce) {
+    [data-wrapped-experience] .wrapped-track { --run-in: 0s; }
+    [data-wrapped-experience] .wrapped-track-screen,
+    [data-wrapped-experience] .wrapped-track-scrim,
+    [data-wrapped-experience] .wrapped-track-card,
+    [data-wrapped-experience] .wrapped-track-replay { transition: none; }
+    [data-wrapped-experience] .wrapped-track:not([data-phase='intro']) .wrapped-track-card { transform: none; }
+    [data-wrapped-experience] .wrapped-track-title,
+    [data-wrapped-experience] .wrapped-track-caption,
+    [data-wrapped-experience] .wrapped-track-verdict > span,
+    [data-wrapped-experience] .wrapped-track-list li,
+    [data-wrapped-experience] .wrapped-track-replay { animation: wrapped-page-on .3s linear both; }
+}

@@ -488,8 +488,9 @@ video {
 
 .video-container:fullscreen {
   background: black;
-  width: 100vw;
-  height: 100vh;
+  /* 100% et non 100vh : sur iPad, 100vh inclut la barre d'état. */
+  width: 100%;
+  height: 100%;
 }
 
 .video-container:fullscreen video {

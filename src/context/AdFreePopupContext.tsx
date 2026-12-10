@@ -6,6 +6,7 @@ import { hasAdToOpen, startMonetizationConfigSync } from '../services/monetizati
 import { readLocalStorage } from '../utils/browserStorage';
 import { isMovixAppWebView } from '../utils/wrappedShareFile';
 import { readHalloweenTheme } from '../hooks/useHalloweenTheme';
+import { readChristmasTheme } from '../hooks/useChristmasTheme';
 import { useLightMode } from './LightModeContext';
 
 
@@ -119,15 +120,17 @@ export const AdFreePopupProvider: React.FC<{ children: React.ReactNode }> = ({ c
     let timer: number | undefined;
     const warm = () => {
       if (cancelled || getAdPopupMode() !== 'normal') return;
-      // Thème Halloween activé : ce sont ses motifs que la popup affichera
-      // (réglage lu directement : la classe du thème est retirée au lecteur).
-      const halloween = readHalloweenTheme();
-      void Promise.all([
-        import('../utils/cinemaRainSprites'),
-        halloween ? import('../data/halloweenMotifs') : null,
-      ])
-        .then(([{ preloadCinemaRainSprites }, halloweenMotifs]) => {
-          if (!cancelled) void preloadCinemaRainSprites(halloweenMotifs ? { catalog: halloweenMotifs.HALLOWEEN_CATALOG } : undefined);
+      // Thème Halloween ou Noël activé : ce sont ses motifs que la popup
+      // affichera (réglage lu directement : la classe du thème est retirée au
+      // lecteur).
+      const seasonalCatalog = readHalloweenTheme()
+        ? import('../data/halloweenMotifs').then(({ HALLOWEEN_CATALOG }) => HALLOWEEN_CATALOG)
+        : readChristmasTheme()
+          ? import('../data/christmasMotifs').then(({ CHRISTMAS_CATALOG }) => CHRISTMAS_CATALOG)
+          : null;
+      void Promise.all([import('../utils/cinemaRainSprites'), seasonalCatalog])
+        .then(([{ preloadCinemaRainSprites }, catalog]) => {
+          if (!cancelled) void preloadCinemaRainSprites(catalog ? { catalog } : undefined);
         })
         .catch(() => { /* La popup prépare elle-même son décor en secours. */ });
     };

@@ -4,6 +4,7 @@ import { fetchAnimeByTmdb } from '@/services/animeSamaService';
 import { collectTmdbNames, pickBestAnimeMatch, type AnimeSamaCandidate } from '@/utils/animeMatcher';
 import {
   getAnimeMatcherForId, getSearchNameForId, searchWithFallback, shouldDefaultAnimeModeToOff,
+  shouldHideAnimeModeForId,
 } from '@/utils/searchUtils';
 import type { AnimeData, TVShow } from './tvData';
 
@@ -100,6 +101,27 @@ export function useTvAnime({ id, tvShow, looksLikeAnime, englishName, alternativ
     return () => { cancelled = true; };
   }, [id, looksLikeAnime, loadAnimeData]);
 
+  // Sans profil d'anime d'après TMDB, on demande quand même à anime-sama si
+  // une de ses fiches est reliée à cet ID : c'est une preuve sûre, sans
+  // comparer de noms (ex. un anime coréen que les signaux TMDB ratent).
+  const [linkedByTmdb, setLinkedByTmdb] = useState(false);
+  useEffect(() => {
+    setLinkedByTmdb(false);
+    if (looksLikeAnime || !tvShow?.id || shouldHideAnimeModeForId(id || '')) return;
+    let cancelled = false;
+    void fetchAnimeByTmdb<AnimeSamaCandidate>('tv', tvShow.id).then((linked) => {
+      if (cancelled) return;
+      const match = linked.find((anime) => Array.isArray(anime.seasons) && anime.seasons.length > 0);
+      if (!match) return;
+      const found = withoutEmptySeasons(match);
+      if (!found.seasons.length) return;
+      setAnimeData(found);
+      setLinkedByTmdb(true);
+      setAnimeMode(!shouldDefaultAnimeModeToOff(id || ''));
+    });
+    return () => { cancelled = true; };
+  }, [id, tvShow?.id, looksLikeAnime]);
+
   /** Active le mode anime (en cherchant l'œuvre au besoin) ; rend `false` si aucune n'est trouvée. */
   const enableAnimeMode = async (): Promise<boolean> => {
     const resolved = animeData || await loadAnimeData();
@@ -108,5 +130,8 @@ export function useTvAnime({ id, tvShow, looksLikeAnime, englishName, alternativ
     return true;
   };
 
-  return { animeMode, setAnimeMode, animeData, loadingAnimeData, enableAnimeMode };
+  /** Vrai si la fiche doit proposer le mode anime (profil TMDB ou fiche anime-sama reliée). */
+  const hasAnimeMode = looksLikeAnime || linkedByTmdb;
+
+  return { animeMode, setAnimeMode, animeData, loadingAnimeData, enableAnimeMode, hasAnimeMode };
 }

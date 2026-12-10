@@ -8,9 +8,15 @@
 // mobiles passent par un proxy local en http://127.0.0.1. Elle bloque ce qui
 // ne sert jamais ici : plugins (<object>), <base> détourné, scripts en http,
 // et l'intégration du site dans une iframe d'un autre domaine.
+//
+// `data:` dans script-src est obligatoire : @vitejs/plugin-legacy reconnaît un
+// navigateur moderne en important un module `data:text/javascript,…`, et
+// chaque chunk moderne importe le même. Sans lui, tous les navigateurs
+// retombent sur le bundle legacy (SystemJS + polyfills), bien plus lourd.
+// Il n'ouvre rien de plus que 'unsafe-inline', déjà présent.
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self' https: data: blob:",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https: blob:",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https: data: blob:",
   "style-src 'self' 'unsafe-inline' https:",
   "img-src 'self' https: http: data: blob:",
   "media-src 'self' https: http: data: blob:",

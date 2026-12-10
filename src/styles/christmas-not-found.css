@@ -1,0 +1,188 @@
+/* ─── Thème Noël : page 404 ───────────────────────────────────────────────────
+   Chargée avec ChristmasNotFound, seulement sur la 404 et thème actif. Seuls
+   `transform` et `opacity` bougent, sur des éléments HTML : rien à repeindre.
+   `data-animated='false'` (mode léger, animations coupées) fige tout. */
+
+/* ─── Le « 0 » : une boule suspendue à son fil ───────────────────────────────
+   Taille en em : elle suit la police du « 404 ». La case garde la place du
+   chiffre ; le fil monte au-dessus de la ligne. */
+.christmas-404-bauble {
+  position: relative;
+  display: inline-block;
+  width: 0.62em;
+  height: 0.74em;
+  margin: 0 0.03em;
+  vertical-align: middle;
+}
+.christmas-404-bauble-swing {
+  position: absolute;
+  left: 50%;
+  top: -0.34em;
+  width: 0.62em;
+  height: 1.08em;
+  margin-left: -0.31em;
+  transform-origin: 50% 0;
+}
+.christmas-404-bauble-thread {
+  position: absolute;
+  left: calc(50% - 1px);
+  top: 0;
+  width: 2px;
+  height: 0.42em;
+  background: linear-gradient(rgb(245 205 107 / 0), #f5cd6b 30%, #b8892c);
+}
+.christmas-404-bauble-body {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 0.62em;
+  height: 0.713em;
+  filter: drop-shadow(0 0.04em 0.08em rgb(0 0 0 / 0.55)) drop-shadow(0 0 0.1em rgb(245 205 107 / 0.35));
+}
+.christmas-404-bauble[data-animated='true'] .christmas-404-bauble-swing {
+  animation: christmas-404-swing 3.4s ease-in-out infinite alternate;
+}
+@keyframes christmas-404-swing {
+  from { transform: rotate(-6deg); }
+  to { transform: rotate(6deg); }
+}
+
+/* ─── Le renne perdu ─────────────────────────────────────────────────────────
+   Debout sur un petit tas de neige. Un cycle de 9 s : il regarde à droite,
+   gratte le sol, un « ? » lui sort de la tête ; petit saut, il se tourne
+   vers la gauche et recommence ; puis revient. */
+.christmas-lost {
+  position: relative;
+  width: 168px;
+  height: 164px;
+  margin: 0 auto;
+}
+.christmas-lost-snow {
+  position: absolute;
+  left: -6px;
+  right: -6px;
+  bottom: 0;
+  height: 30px;
+  background:
+    radial-gradient(ellipse 38% 26% at 50% 42%, rgb(15 23 42 / 0.4), transparent 70%),
+    radial-gradient(ellipse 50% 50% at 50% 55%, #f8fbff, rgb(214 228 245 / 0.85) 50%, rgb(214 228 245 / 0) 72%);
+}
+.christmas-lost-hop {
+  position: absolute;
+  left: 9px;
+  bottom: 12px;
+  width: 150px;
+  aspect-ratio: 162 / 142;
+}
+.christmas-lost-turn,
+.christmas-lost-deer {
+  position: absolute;
+  inset: 0;
+}
+.christmas-lost-turn { transform-origin: 50% 100%; }
+.christmas-lost-deer { filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.45)); }
+
+/* Pattes au repos. La feuille du traîneau (christmas-decor.css), chargée
+   avec le décor, les fait galoper : on coupe ici son animation. Angles
+   négatifs : le sabot part vers l'avant. Les jarrets sont pliés pour que les
+   quatre sabots touchent la neige. */
+.christmas-lost .christmas-lost-deer .christmas-leg,
+.christmas-lost .christmas-lost-deer .christmas-leg-knee {
+  animation: none;
+}
+.christmas-lost .christmas-lost-deer .christmas-leg-front { transform: rotate(-3deg); }
+.christmas-lost .christmas-lost-deer .christmas-leg-front.christmas-leg-far { transform: rotate(5deg); }
+.christmas-lost .christmas-lost-deer .christmas-leg-hind { transform: rotate(-16deg); }
+.christmas-lost .christmas-lost-deer .christmas-leg-hind > .christmas-leg-knee { transform: rotate(36deg); }
+.christmas-lost .christmas-lost-deer .christmas-leg-hind.christmas-leg-far { transform: rotate(-10deg); }
+.christmas-lost .christmas-lost-deer .christmas-leg-hind.christmas-leg-far > .christmas-leg-knee { transform: rotate(28deg); }
+
+/* Bulles « ? » : une de chaque côté, au-dessus de la tête. */
+.christmas-lost-bubble {
+  position: absolute;
+  top: -10px;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, #fbf3df 60%, #ead7ae);
+  box-shadow: 0 4px 12px -4px rgb(0 0 0 / 0.6), inset 0 -2px 0 rgb(184 137 44 / 0.35);
+  color: #b91c1c;
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1;
+  opacity: 0;
+  pointer-events: none;
+}
+.christmas-lost-bubble::after {
+  content: '';
+  position: absolute;
+  bottom: -9px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fbf3df;
+}
+.christmas-lost-bubble-right { left: 118px; }
+.christmas-lost-bubble-right::after { left: 2px; }
+.christmas-lost-bubble-left { left: 20px; }
+.christmas-lost-bubble-left::after { right: 2px; }
+/* Figé : il regarde à droite, perplexe. */
+.christmas-lost[data-animated='false'] .christmas-lost-bubble-right { opacity: 1; }
+
+.christmas-lost[data-animated='true'] .christmas-lost-turn { animation: christmas-lost-turn 9s infinite; }
+.christmas-lost[data-animated='true'] .christmas-lost-hop { animation: christmas-lost-hop 9s infinite; }
+.christmas-lost[data-animated='true'] .christmas-lost-bubble-right { animation: christmas-lost-bubble 9s infinite; }
+.christmas-lost[data-animated='true'] .christmas-lost-bubble-left { animation: christmas-lost-bubble 9s -4.5s infinite; }
+/* Il gratte la neige du sabot avant, une fois de chaque côté. */
+.christmas-lost[data-animated='true'] .christmas-lost-deer .christmas-leg-front:not(.christmas-leg-far) {
+  animation: christmas-lost-paw-hip 4.5s infinite;
+}
+.christmas-lost[data-animated='true'] .christmas-lost-deer .christmas-leg-front:not(.christmas-leg-far) > .christmas-leg-knee {
+  animation: christmas-lost-paw-knee 4.5s infinite;
+}
+
+/* Demi-tour en écrasant la largeur : il passe de face un court instant. */
+@keyframes christmas-lost-turn {
+  0%, 42% { transform: scaleX(1); animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+  48%, 92% { transform: scaleX(-1); animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+  98%, 100% { transform: scaleX(1); }
+}
+@keyframes christmas-lost-hop {
+  0%, 41%, 49%, 91%, 99%, 100% { transform: translateY(0); animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1); }
+  45%, 95% { transform: translateY(-8px); animation-timing-function: cubic-bezier(0.32, 0, 0.67, 0); }
+}
+@keyframes christmas-lost-bubble {
+  0%, 10% { opacity: 0; transform: translateY(8px) scale(0.5); }
+  14% { opacity: 1; transform: translateY(-2px) scale(1.08); }
+  17%, 34% { opacity: 1; transform: translateY(0) scale(1); }
+  39%, 100% { opacity: 0; transform: translateY(-8px) scale(0.9); }
+}
+/* Sur un demi-cycle : à 4,5 s il recommence, tourné de l'autre côté. */
+@keyframes christmas-lost-paw-hip {
+  0%, 44% { transform: rotate(-3deg); }
+  50% { transform: rotate(-32deg); }
+  56% { transform: rotate(-6deg); }
+  62% { transform: rotate(-30deg); }
+  68%, 100% { transform: rotate(-3deg); }
+}
+@keyframes christmas-lost-paw-knee {
+  0%, 44% { transform: rotate(0deg); }
+  50% { transform: rotate(62deg); }
+  56% { transform: rotate(8deg); }
+  62% { transform: rotate(56deg); }
+  68%, 100% { transform: rotate(0deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .christmas-404-bauble[data-animated='true'] .christmas-404-bauble-swing,
+  .christmas-lost[data-animated='true'] .christmas-lost-turn,
+  .christmas-lost[data-animated='true'] .christmas-lost-hop,
+  .christmas-lost[data-animated='true'] .christmas-lost-bubble,
+  .christmas-lost[data-animated='true'] .christmas-lost-deer .christmas-leg-front:not(.christmas-leg-far),
+  .christmas-lost[data-animated='true'] .christmas-lost-deer .christmas-leg-front:not(.christmas-leg-far) > .christmas-leg-knee {
+    animation: none;
+  }
+  .christmas-lost[data-animated='true'] .christmas-lost-bubble-right { opacity: 1; }
+}

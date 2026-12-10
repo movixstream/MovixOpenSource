@@ -33,6 +33,12 @@ export interface SubtitleQuery {
   imdbId?: string;
   season?: number;
   episode?: number;
+  /**
+   * Langues voulues en priorité (ISO 639-1). OpenSubtitles legacy coupe sa
+   * réponse à 100 fichiers toutes langues mêlées : sans requête dédiée, une
+   * langue peut manquer entièrement sur un titre très sous-titré.
+   */
+  languages?: string[];
 }
 
 export interface SubtitleProvider {

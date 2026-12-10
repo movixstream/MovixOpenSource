@@ -1,4 +1,5 @@
 import type { SubtitleFontFamily } from './subtitlePreferences';
+import { restoreCustomSubtitleFont } from './subtitleCustomFont';
 
 const CDN_ORIGIN = 'https://cdn.jsdelivr.net';
 
@@ -35,6 +36,10 @@ function ensureSubtitleFontPreconnect(): void {
 
 export function ensureSubtitleFontLoaded(fontFamily: SubtitleFontFamily): void {
   if (typeof document === 'undefined') return;
+  if (fontFamily === 'custom') {
+    void restoreCustomSubtitleFont();
+    return;
+  }
   const stylesheets = SUBTITLE_FONT_STYLESHEETS[fontFamily];
   if (!stylesheets) return;
 

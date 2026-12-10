@@ -23,7 +23,8 @@ const CACHE_DIR = {
   NOCTAFLIX: path.join(__dirname, '..', 'cache', 'noctaflix'),
   FTV: path.join(__dirname, '..', 'cache', 'ftv'),
   J1F: path.join(__dirname, '..', 'cache', '1jour1film'),
-  SWIFTFLOW: path.join(__dirname, '..', 'cache', 'swiftflow')
+  SWIFTFLOW: path.join(__dirname, '..', 'cache', 'swiftflow'),
+  IBDOV: path.join(__dirname, '..', 'cache', 'ibdov')
 };
 
 const DEFAULT_CACHE_REFRESH_WINDOW_MS = 40 * 60 * 1000;

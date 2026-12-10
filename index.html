@@ -217,6 +217,54 @@
             })();
         </script>
         <script>
+            // PlayStation 4 : son WebKit (« Version/17.0 ») accepte les modules
+            // ES mais ne sait pas lier les chunks des routes : « Importing
+            // binding name 't' is not found » à l'ouverture d'une fiche ou du
+            // lecteur, rechargement compris. Les 49 événements GlitchTip de
+            // cette erreur viennent tous de la PS4. Sur cette console seulement,
+            // le bundle moderne est neutralisé et le bundle legacy (SystemJS,
+            // sans modules natifs) prend le relais, comme sur les navigateurs
+            // sans modules.
+            // Chaque <script type="module"> inséré par l'analyseur est bloqué
+            // avant son exécution : le navigateur vide la file de microtâches
+            // (donc les MutationObserver) avant de préparer un script. Le
+            // bundle legacy n'est chargé que si l'entrée moderne a bien été
+            // bloquée : jamais deux applications dans la même page.
+            // ES5 uniquement : ce bloc n'est pas transpilé.
+            (function () {
+                if (!/PlayStation 4/.test(navigator.userAgent)) return;
+                if (typeof MutationObserver !== "function") return;
+                var blockedEntry = false;
+                var observer = new MutationObserver(function (mutations) {
+                    for (var i = 0; i < mutations.length; i++) {
+                        var nodes = mutations[i].addedNodes;
+                        for (var j = 0; j < nodes.length; j++) {
+                            var node = nodes[j];
+                            if (node.nodeName !== "SCRIPT" || node.type !== "module") continue;
+                            node.type = "javascript/blocked";
+                            // Seul un module avec src suit ce bloc : l'entrée.
+                            if (node.src) blockedEntry = true;
+                        }
+                    }
+                });
+                observer.observe(document.documentElement, { childList: true, subtree: true });
+                document.addEventListener("DOMContentLoaded", function () {
+                    observer.disconnect();
+                    var polyfills = document.getElementById("vite-legacy-polyfill");
+                    var entry = document.getElementById("vite-legacy-entry");
+                    if (!blockedEntry || !polyfills || !entry) return;
+                    window.__MOVIX_PS4_LEGACY__ = true;
+                    // Même chargement que le chargeur de @vitejs/plugin-legacy.
+                    var script = document.createElement("script");
+                    script.src = polyfills.src;
+                    script.onload = function () {
+                        System.import(entry.getAttribute("data-src"));
+                    };
+                    document.body.appendChild(script);
+                });
+            })();
+        </script>
+        <script>
             // Object.hasOwn is ES2022 (Chrome 93+, Safari 15.4+, Firefox 92+). react-markdown
             // calls it directly; older Chromium builds (e.g. Chrome 88 on armv7l) crash without this.
             if (typeof Object.hasOwn !== "function") {

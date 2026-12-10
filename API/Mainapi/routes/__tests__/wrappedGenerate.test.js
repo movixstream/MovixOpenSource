@@ -69,7 +69,7 @@ async function fixture({ pool = fakePool(), redis = fakeRedis(), profiles = [{ i
       fetchTmdbDetails: async () => (tmdb ? { title: 'Fight Club', poster_path: '/p.jpg', genres: [{ name: 'Drame' }], release_date: '1999-10-15' } : null),
     },
     './utils/wrappedCommunity': { fetchWrappedCommunity: async () => null },
-    './utils/wrappedStory': { buildRace: () => null, buildFormatWinners: () => [], buildEras: () => [] },
+    './utils/wrappedStory': { buildRace: () => null, buildFormatWinners: () => [], buildOtherTitles: () => [], buildEras: () => [] },
     './routes/sync': { readAccountProfiles: async () => profiles },
   };
   vm.runInNewContext(await fs.readFile(filename, 'utf8'), {

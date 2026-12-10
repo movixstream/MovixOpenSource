@@ -40,8 +40,9 @@ export function getPromptBottomRem(
     base = isFullscreen ? 5 : 1;      // bottom-20 / bottom-4
   }
 
-  // Dégage la barre de contrôles quand elle est visible.
-  return base + (controlsVisible ? 4.5 : 0);
+  // Dégage la barre de contrôles quand elle est visible. Sur téléphone, ses
+  // boutons sont des tuiles de 40 px : elle est plus haute.
+  return base + (controlsVisible ? (isMobile ? 6 : 4.5) : 0);
 }
 
 /**

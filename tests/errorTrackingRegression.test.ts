@@ -23,6 +23,37 @@ test('un document intact conserve les vraies erreurs de code', () => {
   assert.equal(isRecoverable(new TypeError('Cannot read properties of null')), false);
 });
 
+// FRONTEND-N0 : Safari retire l'accès au stockage en pleine visite.
+const insecureError = () => Object.assign(new Error('The operation is insecure.'), { name: 'SecurityError' });
+
+test('un stockage retiré en cours de visite est repris par un rechargement', () => {
+  const isRecoverable = sourceFunction('src/utils/errorTracking.ts', 'isRecoverableError', {
+    isChunkLoadError: () => false, document: { body: {} }, isStorageDeniedNow: () => true,
+  });
+  assert.equal(isRecoverable(insecureError(), true), true);
+  // Les erreurs globales n'ont pas de rechargement : elles restent visibles.
+  assert.equal(isRecoverable(insecureError()), false);
+});
+
+test('une SecurityError avec un stockage lisible reste un crash', () => {
+  const isRecoverable = sourceFunction('src/utils/errorTracking.ts', 'isRecoverableError', {
+    isChunkLoadError: () => false, document: { body: {} }, isStorageDeniedNow: () => false,
+  });
+  assert.equal(isRecoverable(insecureError(), true), false);
+});
+
+test('la sonde du stockage détecte un accès refusé', () => {
+  const readable = { getItem: () => null };
+  const refused = { getItem: () => { throw insecureError(); } };
+  const probe = (localStorage: unknown, sessionStorage: unknown) =>
+    sourceFunction('src/utils/errorTracking.ts', 'isStorageDeniedNow', {
+      window: { localStorage, sessionStorage },
+    })();
+  assert.equal(probe(readable, readable), false);
+  assert.equal(probe(refused, readable), true);
+  assert.equal(probe(readable, refused), true);
+});
+
 test('seules les signatures injectées connues et automatiques sont exclues', () => {
   const isInjected = sourceFunction('src/utils/errorTracking.ts', 'isInjectedBrowserError');
   const event = (value: string, handled = false) => ({ exception: { values: [{ value, mechanism: { handled } }] } });

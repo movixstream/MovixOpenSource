@@ -352,6 +352,7 @@ const MovieDetails = (): JSX.Element => {
                 ref={primaryButtonRef}
                 variant="primary"
                 size="hero"
+                data-christmas-gift
                 icon={playIcon}
                 detail={primaryAction.detail}
                 progress={primaryAction.progress}

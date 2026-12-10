@@ -657,6 +657,7 @@ const TVDetails = (): JSX.Element => {
                 ref={primaryButtonRef}
                 variant="primary"
                 size="hero"
+                data-christmas-gift
                 icon={playIcon}
                 detail={primaryAction.detail}
                 progress={primaryAction.progress}
@@ -806,7 +807,7 @@ const TVDetails = (): JSX.Element => {
                       tmdb: details.tmdbSeasonsDetails[selectedSeason]?.episodes?.length ?? 0,
                     }) : undefined,
                   } : null}
-                  animeMode={details.looksLikeAnime ? { active: animeMode, loading: anime.loadingAnimeData, onToggle: handleAnimeModeToggle } : null}
+                  animeMode={anime.hasAnimeMode ? { active: animeMode, loading: anime.loadingAnimeData, onToggle: handleAnimeModeToggle } : null}
                   view={episodeCount > 0 ? { options: viewOptions, value: effectiveView, onChange: setEpisodeView } : null}
                 />
               </div>

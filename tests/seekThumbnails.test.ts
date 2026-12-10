@@ -15,6 +15,7 @@ import {
   parseMoov,
 } from '../src/services/seekThumbnails/mp4Keyframe.ts';
 import { scanTsKeyframe } from '../src/services/seekThumbnails/tsKeyframe.ts';
+import { getSeekSpritesUrl, parseSpriteVtt, registerSeekSprites, spriteCueIndex } from '../src/services/seekThumbnails/spriteSheet.ts';
 import {
   box, buildFragment, buildInitSegment, buildMp4, buildTs, bytes, fakeAccessUnit, FAKE_AVCC,
 } from './seekThumbnailFixtures.ts';
@@ -291,4 +292,41 @@ test('HLS : un fragment devient une demande de miniature', () => {
   const sampleAes = { method: 'SAMPLE-AES', uri: 'skd://key', iv, key: null };
   assert.equal(hlsThumbnailTarget({ ...fragments[0], decryptdata: sampleAes }, playlist), null);
   assert.equal(hlsThumbnailTarget({ ...fragments[0], gap: true }, playlist), null);
+});
+
+test('planche Vodix : repères lus, images rangées à côté du fichier', () => {
+  const base = 'https://vodix.top/media/abc/v1/jeton/seek.vtt';
+  const vtt = [
+    'WEBVTT',
+    '',
+    '00:00:10.000 --> 00:00:20.000',
+    'seek-000.jpg#xywh=160,0,160,90',
+    '',
+    '00:00:00.000 --> 00:00:10.000',
+    'seek-000.jpg#xywh=0,0,160,90',
+    '',
+    '01:00:00.000 --> 01:00:10.000',
+    'https://ailleurs.example/seek-001.jpg#xywh=0,0,160,90',
+    '',
+    '00:00:20.000 --> 00:00:30.000',
+    'seek-000.jpg#xywh=0,90,0,90',
+  ].join('\n');
+  const cues = parseSpriteVtt(vtt, base);
+  // Triés, sans l'image d'un autre domaine ni la case vide.
+  assert.equal(cues.length, 2);
+  assert.deepEqual(cues[0], { start: 0, end: 10, url: 'https://vodix.top/media/abc/v1/jeton/seek-000.jpg', x: 0, y: 0, w: 160, h: 90 });
+  assert.equal(cues[1].x, 160);
+
+  assert.equal(spriteCueIndex(cues, 0), 0);
+  assert.equal(spriteCueIndex(cues, 9.9), 0);
+  assert.equal(spriteCueIndex(cues, 10), 1);
+  assert.equal(spriteCueIndex(cues, 999), 1);
+  assert.equal(spriteCueIndex([], 5), -1);
+});
+
+test('planche Vodix : déclarée pour l’adresse jouée', () => {
+  registerSeekSprites('https://vodix.top/media/a/v/t/index.m3u8?v=1', 'https://vodix.top/media/a/v/t/seek.vtt');
+  assert.equal(getSeekSpritesUrl('https://vodix.top/media/a/v/t/index.m3u8?v=1'), 'https://vodix.top/media/a/v/t/seek.vtt');
+  assert.equal(getSeekSpritesUrl('https://vodix.top/autre.m3u8'), null);
+  assert.equal(getSeekSpritesUrl(undefined), null);
 });

@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import type { WrappedData, WrappedTopContent } from '@/services/wrappedService';
-import type { WrappedScene, WrappedShareCardData, WrappedSignatureScene } from '@/types/wrapped';
-import { selectWrappedScenes, wrappedGenreKey, wrappedSignatureKind, wrappedTraitFacts } from './wrappedStory.ts';
+import type { WrappedScene, WrappedShareCardData } from '@/types/wrapped';
+import { selectWrappedScenes, wrappedGenreKey, wrappedTraitFacts } from './wrappedStory.ts';
 import { wrappedThemeFor } from './wrappedTheme.ts';
 
 // Les formateurs Intl sont coûteux à créer pendant un survol de graphique.
@@ -44,7 +44,7 @@ export function wrappedQuizOptions<T extends Pick<WrappedTopContent, 'type' | 't
 }
 
 /** Le backend fournit normalement un chemin TMDB ; accepter aussi ses URLs complètes. */
-export function wrappedImageUrl(path: string | null | undefined, size: 'w500' | 'w1280' = 'w500'): string | null {
+export function wrappedImageUrl(path: string | null | undefined, size: 'w185' | 'w500' | 'w1280' = 'w500'): string | null {
     if (!path?.trim()) return null;
     if (path.startsWith('/') && !path.startsWith('//')) return `https://image.tmdb.org/t/p/${size}${path}`;
     try {
@@ -139,70 +139,12 @@ export function wrappedTraits(data: WrappedData, t: TFunction): { label: string;
     }));
 }
 
-const share = (value: number, total: number) => total > 0 && Number.isFinite(value) ? Math.max(0, Math.min(1, value / total)) : 0;
-
-/** Contenu du plan signature du film, déjà localisé ; null quand aucun fait ne le justifie. */
-export function wrappedSignatureScene(data: WrappedData, locale: string, t: TFunction): WrappedSignatureScene | null {
-    const kind = wrappedSignatureKind(data);
-    if (!kind) return null;
-    const title = t(`wrappedVideo.signature.${kind}`);
-    const number = numberFormatter(locale);
-    const percent = (value: number) => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(Math.max(0, value) / 100);
-    if (kind === 'clock') {
-        const clock = Array.from({ length: 24 }, (_, hour) => Math.max(0, data.listeningClock?.find(item => item.hour === hour)?.minutes || 0));
-        const maximum = Math.max(...clock), total = clock.reduce((sum, value) => sum + value, 0);
-        const peak = data.peakHour != null && data.peakHour >= 0 && data.peakHour < 24 ? data.peakHour : clock.indexOf(maximum);
-        const hour = (value: number) => new Intl.DateTimeFormat(locale, { hour: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, 1, value)));
-        const habit = wrappedTraitFacts(data).find(trait => trait.id === 'night' || trait.id === 'early');
-        return {
-            kind, title, label: t('wrappedStory.peakHour'), value: hour(peak), peak,
-            caption: habit ? t(`wrappedMotion.evidence.${habit.id}`, { percent: habit.percent }) : t('wrappedVideo.signatureClockCaption', { percent: Math.round(share(clock[peak], total) * 100) }),
-            rows: clock.map((minutes, index) => ({ label: hour(index), value: formatWrappedDuration(minutes, locale), share: share(minutes, maximum) })),
-        };
-    }
-    if (kind === 'streak') {
-        const days = Math.max(0, Math.round(data.stats.longestStreak || 0)), active = Math.max(0, Math.round(data.stats.totalActiveDays || 0));
-        return {
-            kind, title, label: t('wrappedVideo.signatureStreakLabel'), value: number.format(days), unit: t('wrappedStory.consecutiveDays'),
-            caption: active ? t('wrappedVideo.signatureActiveDays', { count: active }) : undefined, rows: [],
-        };
-    }
-    if (kind === 'community' && data.community) {
-        const { commentsPosted, repliesPosted, discussedTitles } = data.community;
-        const total = Math.max(0, commentsPosted) + Math.max(0, repliesPosted);
-        const values = [commentsPosted, repliesPosted, discussedTitles].map(value => Math.max(0, value || 0));
-        const maximum = Math.max(...values);
-        return {
-            kind, title, label: t('wrappedCinema.communityKicker'), value: number.format(total), unit: t('wrappedCinema.spokenContributions', { count: total }),
-            caption: t('wrappedCinema.communityStoryHint'), peak: values.indexOf(maximum),
-            rows: ['comments', 'replies', 'discussedTitles'].map((key, index) => ({ label: t(`wrappedCinema.${key}`), value: number.format(values[index]), share: share(values[index], maximum) })),
-        };
-    }
-    if (kind === 'formats') {
-        const formats = data.byType.filter(item => item.minutes > 0).sort((a, b) => b.minutes - a.minutes);
-        return {
-            kind, title, label: t('wrappedVideo.signatureFormatsLabel'), value: wrappedTypeLabel(formats[0].type, t), peak: 0,
-            caption: t('wrappedMotion.evidence.format', { percent: formats[0].percent }),
-            rows: formats.map(item => ({ label: wrappedTypeLabel(item.type, t), value: percent(item.percent), share: share(item.percent, 100) })),
-        };
-    }
-    // Genres : parts indépendantes, car un titre peut avoir plusieurs genres.
-    const genres = (data.topGenres || []).filter(item => item.minutes > 0).slice(0, 4);
-    if (!genres.length) return null;
-    return {
-        kind: 'genres', title, label: t('wrappedCinema.genresKicker'), value: wrappedGenre(genres[0].name, t), peak: 0,
-        caption: t('wrappedCinema.overlappingGenres'),
-        rows: genres.map(item => ({ label: wrappedGenre(item.name, t), value: percent(item.percent), share: share(item.percent, 100) })),
-    };
-}
-
 export function buildWrappedShareData(data: WrappedData, locale: string, t: TFunction, domain: string): WrappedShareCardData {
     const now = data.isDemo ? new Date(data.year + 1, 0, 1) : new Date();
     return {
         year: data.year,
         domain,
         theme: wrappedThemeFor(data),
-        signatureScene: wrappedSignatureScene(data, locale, t),
         backdropUrl: wrappedImageUrl(data.topContent[0]?.backdrop_path, 'w1280'),
         period: wrappedPeriod(data, locale, t, now),
         watchTime: formatWrappedDuration(data.stats.totalMinutes, locale),
@@ -234,9 +176,3 @@ export function buildWrappedShareData(data: WrappedData, locale: string, t: TFun
     };
 }
 
-/** Un maintien ne navigue pas ; un mouvement vertical reste un défilement. */
-export function wrappedGesture(dx: number, dy: number, elapsedMs: number, position: number): -1 | 0 | 1 {
-    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) return dx < 0 ? 1 : -1;
-    if (Math.abs(dx) <= 8 && Math.abs(dy) <= 8 && elapsedMs < 300) return position < 0.35 ? -1 : 1;
-    return 0;
-}

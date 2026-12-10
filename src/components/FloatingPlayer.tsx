@@ -7,6 +7,8 @@ import type Hls from 'hls.js';
 import { safePlay } from '../utils/safePlay';
 import { isLowLatencyEnabled } from '../utils/lowLatencyPref';
 import { loadHlsModule } from '../utils/loadHlsModule';
+import { createEditListFragmentLoader } from '../utils/fmp4EditList';
+import { attachBufferBudget, initialHlsBufferConfig } from '../utils/hlsBufferBudget';
 
 type HlsCtor = typeof Hls;
 let HlsLib: HlsCtor | null = null;
@@ -95,6 +97,7 @@ const FloatingPlayer: React.FC = () => {
     const isHLS = videoSrc.includes('.m3u8') || videoSrc.includes('m3u8');
 
     let cancelled = false;
+    let stopBufferBudget: (() => void) | undefined;
 
     if (isHLS) {
       void (async () => {
@@ -104,11 +107,11 @@ const FloatingPlayer: React.FC = () => {
           const hls = new Hls({
             enableWorker: true,
             lowLatencyMode: isLowLatencyEnabled('movies'), // mini-lecteur = même scope que films/séries
-            backBufferLength: 90,
-            maxBufferLength: 30,
-            maxMaxBufferLength: 60,
+            ...initialHlsBufferConfig(),
+            fLoader: createEditListFragmentLoader(Hls.DefaultConfig.loader),
           });
 
+          stopBufferBudget = attachBufferBudget(hls, Hls, video);
           hls.loadSource(videoSrc);
           hls.attachMedia(video);
           hlsRef.current = hls;
@@ -134,6 +137,7 @@ const FloatingPlayer: React.FC = () => {
 
     return () => {
       cancelled = true;
+      stopBufferBudget?.();
       if (hlsRef.current) {
         hlsRef.current.destroy();
         hlsRef.current = null;

@@ -5,10 +5,13 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useLightMode } from '../context/LightModeContext';
 import { ChevronRight, ExternalLink, Gauge, Loader2 } from 'lucide-react';
 import ReactCountryFlag from 'react-country-flag';
+import { isPlainLanguageLabel, resolveLanguageCode } from '../utils/languageAliases';
 import { Select, SelectTrigger, SelectContent, SelectItem } from '@/components/ui/select';
 import CustomDropdown from './CustomDropdown';
 import { computeFacets, filterTracks } from '../services/subtitles/index.ts';
 import type { SubtitleFilters, SubtitleTrack } from '../services/subtitles/index.ts';
+import { SubtitleDelayControl } from './subtitles/SubtitleDelayControl';
+import type { SubtitleAutoSyncControls } from '../hooks/useSubtitleAutoSync';
 import { SubtitleStyleControls } from './subtitles/SubtitleStyleControls';
 import SkipSegmentsPanel from './Settings/SkipSegmentsPanel';
 import * as skipSegmentPrefs from '../utils/skipSegmentPrefs';
@@ -31,6 +34,7 @@ import type {
 } from '../types/sourcePriority';
 import type { KisskhSource, KisskhSubtitleTrack } from '../types/kisskh';
 import type { SubtitlePreferencePatch, SubtitlePreferences } from '../utils/subtitlePreferences';
+import VodixMark from './watch/VodixMark';
 import {
   AUTOPLAY_SECONDS_MAX,
   PERCENTAGE_MAX,
@@ -39,6 +43,7 @@ import {
   TIME_BEFORE_END_MIN,
   type NextContentPrefs,
 } from '../utils/nextContentPrefs';
+import { PLAYER_CINEMA_ROOMS, type PlayerCinemaRoom } from '@/utils/playerCinemaRoom';
 
 /**
  * Milestone 4 — mapping des `source_main` types (labels internes du panneau
@@ -62,6 +67,7 @@ const SOURCE_MAIN_TO_TOP_LEVEL: Record<string, TopLevelSourceId> = {
   vox_main: 'vox',
   kisskh_main: 'kisskh',
   bravo_main: 'bravo',
+  vodix_main: 'vodix',
   vostfr_main: 'vostfr',
   frembed_main: 'frembed',
   mp4: 'mp4',
@@ -79,6 +85,8 @@ interface HLSPlayerSettingsPanelProps extends Record<string, any> {
   previewSubtitlePreferences: (patch: SubtitlePreferencePatch) => void;
   commitSubtitlePreferences: () => void;
   resetSubtitleAppearance: () => void;
+  subtitleAutoSync?: SubtitleAutoSyncControls;
+  subtitleAutoSyncAvailable?: boolean;
 }
 
 // Translation target language codes with their country codes for flags
@@ -167,6 +175,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
     showSwiftflowMenu,
     showNexusMenu,
     showBravoMenu,
+    showVodixMenu = false,
     showViperMenu,
     showVoxMenu,
     showVostfrMenu,
@@ -211,6 +220,8 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
     previewSubtitlePreferences,
     commitSubtitlePreferences,
     resetSubtitleAppearance,
+    subtitleAutoSync,
+    subtitleAutoSyncAvailable = false,
     playbackSpeed,
     handlePlaybackSpeedChange,
     pauseGrayscaleEnabled,
@@ -255,6 +266,9 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
     handleCustomOledChange,
     setCustomOled,
     getVideoOledFilter,
+    cinemaRoom,
+    handleCinemaRoomChange,
+    openCinemaSeatPicker,
     videoRef,
     videoAspectRatio,
     setVideoAspectRatio,
@@ -711,6 +725,8 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                             // Main Nexus button is active if any child Nexus source is playing
                             isActive = (nexusHlsSources && nexusHlsSources.some(ns => ns.url === src)) ||
                               (nexusFileSources && nexusFileSources.some(ns => ns.url === src));
+                          } else if (source.type === 'vodix_main') {
+                            isActive = (source.children ?? []).some((version: { url: string }) => version.url === src);
                           } else if (source.type === 'mp4') {
                             isActive = src === source.url; // Direct comparison for MP4
                           } else if (source.type === 'swiftflux') {
@@ -754,6 +770,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                   <div className="min-w-0 flex flex-1 flex-col">
                                     <span className={`${isActive ? 'text-red-600 font-medium' : 'text-white'} ${''
                                       }`}>
+                                      {source.type === 'vodix_main' && <VodixMark className="mr-2 inline-block h-[1.15em] w-[1.15em] align-[-0.2em]" />}
                                       {source.label}
                                       {topLevelForPin && pinnedSourceId === topLevelForPin && (
                                         <span className="ml-2 text-xs text-amber-400 font-semibold">#1</span>
@@ -762,7 +779,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                     {group.type === 'hls' && (source.mediaType === 'mp4' || source.type === 'mp4' || source.type === 'm3u8') && renderSourceQualityMeta(source.url, isActive, source.quality, source.label)}
                                   </div>
                                   <div className="ml-3 flex items-center gap-2">
-                                    {(source.type === 'darkino_main' || source.type === 'omega_main' || source.type === 'multi_main' || source.type === 'fstream_main' || source.type === 'wiflix_main' || source.type === 'j1f_main' || source.type === 'swiftflow_main' || source.type === 'nexus_main' || source.type === 'bravo_main' || source.type === 'viper_main' || source.type === 'vox_main') && (
+                                    {(source.type === 'darkino_main' || source.type === 'omega_main' || source.type === 'multi_main' || source.type === 'fstream_main' || source.type === 'wiflix_main' || source.type === 'j1f_main' || source.type === 'swiftflow_main' || source.type === 'nexus_main' || source.type === 'bravo_main' || source.type === 'viper_main' || source.type === 'vox_main' || source.type === 'vodix_main') && (
                                       <ChevronRight className={`w-4 h-4 transition-transform ${(source.type === 'darkino_main' && showDarkinoMenu) ||
                                         (source.type === 'omega_main' && showOmegaMenu) ||
                                         (source.type === 'multi_main' && showCoflixMenu) ||
@@ -773,7 +790,8 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                         (source.type === 'nexus_main' && showNexusMenu) ||
                                         (source.type === 'bravo_main' && showBravoMenu) ||
                                         (source.type === 'viper_main' && showViperMenu) ||
-                                        (source.type === 'vox_main' && showVoxMenu)
+                                        (source.type === 'vox_main' && showVoxMenu) ||
+                                        (source.type === 'vodix_main' && showVodixMenu)
                                         ? 'rotate-90' : ''}`}
                                       />
                                     )}
@@ -1460,6 +1478,46 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                   )}
                                 </AnimatePresence>
                               )}
+                              {/* Sous-menu Vodix : une ligne par version (qualité · langue) */}
+                              {source.type === 'vodix_main' && (
+                                <AnimatePresence>
+                                  {showVodixMenu && (
+                                    <motion.div
+                                      initial={{ opacity: 0, scale: 0.95, transformOrigin: "top" }}
+                                      animate={{ opacity: 1, scale: 1 }}
+                                      exit={{ opacity: 0, scale: 0.95 }}
+                                      transition={{ duration: 0.2, ease: "easeOut" }}
+                                      className="ml-4 pl-2 border-l-2 border-gray-700 mb-2"
+                                    >
+                                      {(source.children ?? []).map((version: { id: string; label: string; detail?: string; url: string }, index: number) => {
+                                        const isVersionActive = src === version.url;
+                                        return (
+                                          <motion.div
+                                            key={version.id}
+                                            initial={{ opacity: 0, x: -20 }}
+                                            animate={{ opacity: 1, x: 0 }}
+                                            transition={{ duration: 0.2, delay: index * 0.03 }}
+                                            className="mb-1 ml-4 flex items-stretch gap-2"
+                                          >
+                                            <button
+                                              onClick={() => handleSourceChange('mp4', version.id, version.url)}
+                                              className={`w-full flex-1 px-4 py-2 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center bg-gray-900/40 text-gray-300 ${isVersionActive ? 'ring-2 ring-red-500 bg-gray-800/80' : ''}`}
+                                            >
+                                              <div className="min-w-0 flex flex-1 flex-col">
+                                                <span className={isVersionActive ? 'text-red-600 font-medium' : 'text-white'}>{version.label}</span>
+                                                {version.detail && <span className="text-xs text-gray-400">{version.detail}</span>}
+                                                {renderSourceQualityMeta(version.url, isVersionActive, undefined, version.label)}
+                                              </div>
+                                              {isVersionActive && <span className="text-xs px-2 py-0.5 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                                            </button>
+                                            {renderCopySourceButton(version.url)}
+                                          </motion.div>
+                                        );
+                                      })}
+                                    </motion.div>
+                                  )}
+                                </AnimatePresence>
+                              )}
                               {/* Sous-menu Bravo (PurStream) */}
                               {source.type === 'bravo_main' && (
                                 <AnimatePresence>
@@ -1707,12 +1765,20 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                         className={`w-full px-3 py-2 text-sm text-left hover:bg-gray-800/50 rounded ${currentAudioTrack === track.id ? 'text-red-600' : 'text-white'
                           }`}
                       >
-                        <div className="flex justify-between items-center">
+                        {/* La langue d'abord, dans la langue du site et avec son
+                            drapeau ; le nom d'origine seulement s'il apprend
+                            autre chose (« Commentaire », « 5.1 »). Sans langue
+                            connue (« und » et « Audio 1 »), le nom seul. */}
+                        {resolveLanguageCode(track.language, track.name) === 'unknown' ? (
                           <span>{track.name}</span>
-                          <span className="text-xs text-gray-400">
-                            {getLanguageName(track.language)}
-                          </span>
-                        </div>
+                        ) : (
+                          <div className="flex justify-between items-center gap-3">
+                            <span>{getLanguageName(track.language, track.name)}</span>
+                            {!isPlainLanguageLabel(track.name) && (
+                              <span className="truncate text-xs text-gray-400">{track.name}</span>
+                            )}
+                          </div>
+                        )}
                       </button>
                     ))}
                   </motion.div>
@@ -1741,6 +1807,16 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                         </div>
                       </button>
                     </div>
+
+                    <SubtitleDelayControl
+                      className="mb-4"
+                      delay={subtitlePreferences.delay}
+                      onChange={patchSubtitlePreferences}
+                      onPreviewChange={previewSubtitlePreferences}
+                      onCommitPreview={commitSubtitlePreferences}
+                      autoSync={subtitleAutoSync && subtitleAutoSyncAvailable ? subtitleAutoSync : undefined}
+                      hasSubtitles={currentSubtitle !== 'off'}
+                    />
 
                     {/* Internal subtitles section */}
                     {subtitles.length > 0 ? (
@@ -2096,14 +2172,6 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                     transition={getTransition({ duration: 0.25 })}
                     className="w-full pr-2 space-y-4"
                   >
-                    <a
-                      href="/settings#subtitles"
-                      onClick={() => setShowSettings(false)}
-                      className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-cyan-400/20 bg-cyan-400/10 px-3 py-2 text-sm font-medium text-cyan-100 transition-colors hover:bg-cyan-400/15"
-                    >
-                      <span>{t('watch.moreSubtitleSettings')}</span>
-                      <ExternalLink className="h-4 w-4 shrink-0" />
-                    </a>
                     <SubtitleStyleControls
                       preferences={subtitlePreferences}
                       onChange={patchSubtitlePreferences}
@@ -2111,6 +2179,16 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                       onCommitPreview={commitSubtitlePreferences}
                       onReset={resetSubtitleAppearance}
                       density="compact"
+                      footer={(
+                        <a
+                          href="/settings#subtitles"
+                          onClick={() => setShowSettings(false)}
+                          className="flex min-h-11 items-center justify-between gap-3 rounded-lg text-sm text-gray-400 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                        >
+                          <span>{t('watch.moreSubtitleSettings')}</span>
+                          <ExternalLink aria-hidden="true" className="h-4 w-4 shrink-0" />
+                        </a>
+                      )}
                     />
                   </motion.div>
                 )}
@@ -2951,6 +3029,36 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                         {t('watch.oledInfo')}
                       </p>
                     </div>
+
+                    {/* Salle 3D : la vidéo passe sur l'écran d'une vraie salle de ciné en 3D */}
+                    {handleCinemaRoomChange && (
+                      <div className="pt-4 mt-2 border-t border-gray-800">
+                        <h3 className="text-base font-semibold text-white mb-1">{t('watch.cinemaRoom.title')}</h3>
+                        <p className="text-xs text-gray-400 mb-3">{t('watch.cinemaRoom.desc')}</p>
+                        <div className="grid grid-cols-2 gap-2">
+                          {(['off', ...PLAYER_CINEMA_ROOMS] as PlayerCinemaRoom[]).map(room => (
+                            <button
+                              key={room}
+                              type="button"
+                              aria-pressed={cinemaRoom === room}
+                              onClick={() => handleCinemaRoomChange(room)}
+                              className={`min-h-11 px-3 py-2 text-sm text-left rounded-lg transition-colors ${cinemaRoom === room ? 'bg-red-600 text-white font-medium' : 'bg-gray-900/60 text-gray-200 hover:bg-gray-800/80'}`}
+                            >
+                              {t(`watch.cinemaRoom.rooms.${room}`)}
+                            </button>
+                          ))}
+                        </div>
+                        {cinemaRoom !== 'off' && openCinemaSeatPicker && (
+                          <button
+                            type="button"
+                            onClick={openCinemaSeatPicker}
+                            className="mt-2 w-full min-h-11 px-3 py-2 text-sm text-left rounded-lg bg-gray-900/60 text-gray-200 hover:bg-gray-800/80 transition-colors"
+                          >
+                            {t('watch.cinemaRoom.chooseSeat')}
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </motion.div>
                 )}
               </AnimatePresence>

@@ -269,11 +269,11 @@ html.halloween-theme [data-card-watchlist]::after {
   html.halloween-theme [data-card-watchlist]::after { content: ''; }
 }
 /* Deux noms d'animation identiques : passer de l'un à l'autre la relance. */
-html.halloween-theme [data-card-watchlist][data-spider-drop]::after {
+html.halloween-theme [data-card-watchlist][data-watchlist-drop]::after {
   content: '';
   animation: halloween-watchlist-spider-a 2.6s both;
 }
-html.halloween-theme [data-card-watchlist][data-spider-drop='b']::after {
+html.halloween-theme [data-card-watchlist][data-watchlist-drop='b']::after {
   animation-name: halloween-watchlist-spider-b;
 }
 @keyframes halloween-watchlist-spider-a {
@@ -291,7 +291,7 @@ html.halloween-theme [data-card-watchlist][data-spider-drop='b']::after {
   100% { height: 34px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  html.halloween-theme [data-card-watchlist][data-spider-drop]::after { animation: none; }
+  html.halloween-theme [data-card-watchlist][data-watchlist-drop]::after { animation: none; }
 }
 /* Détails au survol : note et année aux icônes orange. */
 html.halloween-theme [data-card-rating] svg,

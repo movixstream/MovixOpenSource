@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  capacityProfile, carveCircle, columnCount, cornerDrop, deposit, melt, relax, resample, smooth, sum,
+  capacityProfile, carveCircle, columnCount, cornerDrop, deposit, maxChange, melt, relax, resample, smooth, sum,
 } from '../src/components/ambient/pilePhysics.ts';
 
 const volume = (h: Float32Array, colW: number) => sum(h) * colW;
@@ -95,4 +95,13 @@ test('colonnes et rééchantillonnage', () => {
   const r = resample(new Float32Array([2, 2, 2, 2]), 9);
   assert.equal(r.length, 9);
   assert.ok(r.every((v) => Math.abs(v - 2) < 1e-6));
+});
+
+test("l'écart avec l'image gardée d'un tas", () => {
+  const drawn = new Float32Array([2, 4, 6, 4]);
+  assert.equal(maxChange(drawn, drawn), 0);
+  const h = new Float32Array([2, 4.5, 3, 4]);
+  assert.equal(maxChange(h, drawn), 3);
+  // Dès que la limite est atteinte, inutile de chercher plus loin : un écart au moins égal suffit.
+  assert.ok(maxChange(h, drawn, 0.25) >= 0.25);
 });

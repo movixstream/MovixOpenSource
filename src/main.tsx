@@ -7,6 +7,7 @@ import App from './App.tsx'
 import axios from 'axios'
 import { api } from './services/api'
 import { registerBlockDetection } from './services/blockDetection'
+import { registerApiUnreachableNotice } from './services/apiUnreachableNotice'
 import { initAnalytics } from './utils/analytics'
 import { installHttpCache } from './utils/httpCache'
 import { persistTvPlatformFromUrl } from './utils/tvPlatform'
@@ -17,6 +18,8 @@ import './styles/light-mode.css'
 import './styles/halloween.css'
 import { HALLOWEEN_ENABLED_ATTR, HALLOWEEN_THEME_CLASS, readHalloweenTheme } from './hooks/useHalloweenTheme'
 import { loadHalloweenTheme } from './utils/halloweenThemeAssets'
+import { CHRISTMAS_THEME_CLASS, readChristmasTheme } from './hooks/useChristmasTheme'
+import { loadChristmasTheme } from './utils/christmasThemeAssets'
 import { initErrorTracking } from './utils/errorTracking'
 import { initFlexGapSupport } from './utils/flexGapSupport'
 import { installResizeObserverFallback } from './utils/resizeObserverFallback'
@@ -185,11 +188,25 @@ if (readHalloweenTheme()) {
   loadHalloweenTheme();
 }
 
+// Thème Noël : même principe. La classe ouvre l'habillage, chargé tout de
+// suite pour que la guirlande et le fil d'ampoules arrivent avec la page.
+// ChristmasAtmosphere prend ensuite le relais (et retire la classe sur les
+// lecteurs).
+if (readChristmasTheme()) {
+  document.documentElement.classList.add(CHRISTMAS_THEME_CLASS);
+  loadChristmasTheme();
+}
+
 // Register block detection on both the default axios (used by most services)
 // and the api instance (used by contentAPI). Both need their own interceptors
 // since instances created via axios.create() don't inherit from the default.
 registerBlockDetection(axios)
 registerBlockDetection(api)
+
+// Alerte « serveur Movix injoignable » : dit pourquoi et renvoie vers
+// movix.online (voir services/apiUnreachableNotice.tsx).
+registerApiUnreachableNotice(axios)
+registerApiUnreachableNotice(api)
 
 // Cache des lectures de catalogue (TMDB, /api/content) : une réponse déjà vue
 // est resservie sans réseau, et rafraîchie en arrière-plan si elle a vieilli.

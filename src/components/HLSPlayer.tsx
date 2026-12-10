@@ -1,8 +1,10 @@
 import { motion, AnimatePresence } from 'framer-motion';
+import { LiquidPopover } from '@/components/header/liquidMenu';
+import PlayPauseIcon from '@/components/PlayPauseIcon';
 import { getFrembedBase } from '../utils/frembedConfig';
 import React, { useEffect, useLayoutEffect, useRef, useState, useCallback, forwardRef, useImperativeHandle, memo, useMemo, useSyncExternalStore } from 'react';
 import type HlsType from 'hls.js';
-import { Play, Pause, Volume2, VolumeX, Maximize, Minimize, Settings, Rewind, FastForward, Volume1, ChevronRight, PictureInPicture, Users, Loader2, Repeat, Cast, Airplay, Info, X, Copy, Check, Lock, Gauge, Scissors } from 'lucide-react';
+import { Play, Pause, Volume2, VolumeX, Maximize, Minimize, Settings, Rewind, FastForward, Volume1, ChevronRight, PictureInPicture, Users, Loader2, Repeat, Cast, Airplay, Info, X, Copy, Check, Lock, Gauge, Scissors, MoreHorizontal } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import SkipSegmentPrompt from './SkipSegmentPrompt';
 import SkipTransitionOverlay, { SKIP_FADE_IN_MS, SKIP_FADE_OUT_MS } from './SkipTransitionOverlay';
@@ -30,6 +32,8 @@ import {
 } from '../services/mediaSegmentsService';
 import { useLightMode } from '../context/LightModeContext';
 import { useMediaSegments } from '../hooks/useMediaSegments';
+import { useWatchHeatCurve } from '../hooks/useWatchHeatCurve';
+import { heatTopRange, noteHeatPlayback } from '../utils/watchHeat';
 import type { MediaSegment } from '../services/mediaSegmentsService';
 import { pickVotableSubmission } from '../utils/segmentConsensus';
 import * as skipSegmentPrefs from '../utils/skipSegmentPrefs';
@@ -42,6 +46,8 @@ import type {
 import axios from 'axios';
 import type pakoType from 'pako';
 import { loadHlsModule } from '../utils/loadHlsModule';
+import { noteHlsCreation } from '../utils/hlsReloadWatch';
+import { createEditListFragmentLoader } from '../utils/fmp4EditList';
 
 let HlsLib: typeof HlsType | null = null;
 const loadHls = async (): Promise<typeof HlsType> => {
@@ -68,6 +74,9 @@ import { isPlayerControlInteractionTarget } from '../utils/playerControlInteract
 import { focusPlayerControl, getPlayerNavigationKey } from '../utils/playerKeyboardNavigation';
 import { isLowLatencyEnabled } from '../utils/lowLatencyPref';
 import { SeekThumbnailer } from '../services/seekThumbnails/seekThumbnailer';
+import { getSeekSpritesUrl, SpriteThumbnails, type SpriteFrame } from '../services/seekThumbnails/spriteSheet';
+import { watchFrameDrops } from '../utils/frameDropWatch';
+import { attachBufferBudget, initialHlsBufferConfig } from '../utils/hlsBufferBudget';
 import {
   findFragmentAt,
   hlsThumbnailTarget,
@@ -87,10 +96,10 @@ import {
   isRemotePlaybackSupported,
   getCastUnavailableReason,
   isWebCastSupported,
+  isIOSBrowser,
 } from '../utils/castUtils';
 import {
   getLocalPlaybackInitPolicy,
-  getLocalPlaybackSeekTime,
   normalizeLocalMediaDuration,
 } from '../utils/castLocalPlaybackRecovery';
 import { observeNativeAudioTracks, selectNativeAudioTrack } from '../utils/nativeAudioTracks';
@@ -155,6 +164,7 @@ import {
 } from '../utils/seekStreamingCandidates';
 import type { SeekStreamingHlsSource } from '../utils/seekStreamingCandidates';
 import { fetchKisskhSubtitle } from '../services/kisskhService';
+import { vodixPartyRef } from '../services/vodixService';
 import { createVttBlobUrl, kisskhTrackToVtt } from '../utils/kisskhSubtitles';
 import { applySelectedTextTrackMode } from '../utils/subtitleTrackSelection';
 import {
@@ -182,11 +192,15 @@ import {
 import { getPointerKind, getServerPointerKind, subscribePointerKind } from '../utils/pointerKind';
 import { formatSubtitleTextToSafeHtml } from '../utils/subtitleFormatting';
 import { useSubtitlePreferences } from '../hooks/useSubtitlePreferences';
+import { useSubtitleAutoSync } from '../hooks/useSubtitleAutoSync';
+import type { TimedCue } from '../services/subtitles/autoSync.ts';
 import {
   calculateSubtitlePlacement,
   getSubtitleEdgeStyles,
   getSubtitleSafeWidthCss,
+  isSubtitleDelayScopedTo,
   normalizeSubtitlePreferences,
+  rememberSubtitleDelayScope,
   SUBTITLE_FONT_FAMILIES,
   SUBTITLE_STYLE_CHANGED_EVENT,
   SUBTITLE_STYLE_PREVIEW_EVENT,
@@ -203,7 +217,10 @@ import {
 import { useExternalSubtitles } from '../hooks/useExternalSubtitles.ts';
 import type { SubtitleTrack } from '../services/subtitles/index.ts';
 import { translateSubtitleTexts } from '../services/subtitles/translate.ts';
-import { getEmbeddedSubtitleContent, getEmbeddedSubtitleTracks } from '../utils/embeddedSubtitles.ts';
+import { getEmbeddedSubtitleContent, getEmbeddedSubtitleTracks, type EmbeddedSubtitleTrack } from '../utils/embeddedSubtitles.ts';
+import { audioLanguageOf, pickAutoEmbeddedSubtitle } from '../utils/autoEmbeddedSubtitle.ts';
+import { displayLanguageName, resolveLanguageCode } from '../utils/languageAliases.ts';
+import { bitmapCueUrl, bitmapCuesToWebVtt, nextBitmapFrame } from '../utils/bitmapSubtitles.ts';
 import { isHiddenOnTv } from '@/routing/registry';
 import { releaseTvSpatialNav, suppressTvSpatialNav } from '@/utils/tvSpatialNav';
 import type {
@@ -215,6 +232,12 @@ import { readLocalStorage, removeLocalStorage, writeLocalStorage } from '../util
 import { getTvmazeSeasonsOverride } from '../services/tvmazeEpisodeList';
 import { useHalloweenTheme } from '../hooks/useHalloweenTheme';
 import { HalloweenProgressPumpkin } from './halloween/HalloweenIcons';
+import { useChristmasTheme } from '../hooks/useChristmasTheme';
+import { ChristmasProgressBauble } from './christmas/ChristmasIcons';
+import HLSSeekBar from './HLSSeekBar';
+import VodixMark from './watch/VodixMark';
+import { usePlayerCinemaRoom } from './PlayerCinemaRoom';
+import { PLAYER_CINEMA_ROOM_STORAGE_KEY, parsePlayerCinemaRoom, type PlayerCinemaRoom } from '../utils/playerCinemaRoom';
 
 const EMPTY_KISSKH_SOURCES: KisskhSource[] = [];
 const EMPTY_KISSKH_SUBTITLES: KisskhSubtitleTrack[] = [];
@@ -230,33 +253,10 @@ interface SubtitleTranslationHistoryEntry {
   cues: SubtitleCueSnapshot[];
 }
 
-const SUBTITLE_LANGUAGE_ALIASES: Record<string, string> = {
-  ara: 'ar', arabic: 'ar', arabe: 'ar',
-  eng: 'en', english: 'en', anglais: 'en',
-  fra: 'fr', fre: 'fr', french: 'fr', francais: 'fr', français: 'fr',
-  ind: 'id', indonesia: 'id', indonesian: 'id', indonesien: 'id', indonésien: 'id',
-  khm: 'km', khmer: 'km', cambodian: 'km',
-  kor: 'ko', korean: 'ko', coreen: 'ko', coréen: 'ko',
-  may: 'ms', msa: 'ms', malay: 'ms', malais: 'ms',
-  vie: 'vi', vietnamese: 'vi', vietnamien: 'vi',
-};
-
+// Code ou nom de langue (« fre », « und » + « French », « Japonais ») ramené
+// au code à deux lettres ; « unknown » si rien ne la dit.
 function normalizeSubtitleLanguageCode(code?: string, label?: string): string {
-  const normalize = (value?: string) => (value || '')
-    .normalize('NFKD')
-    .replace(/\p{M}+/gu, '')
-    .trim()
-    .toLowerCase()
-    .replace(/_/g, '-')
-    .split('-')[0]
-    .replace(/[^a-z]/g, '');
-  const normalizedCode = normalize(code);
-  const normalizedLabel = normalize(label);
-  return SUBTITLE_LANGUAGE_ALIASES[normalizedCode]
-    || SUBTITLE_LANGUAGE_ALIASES[normalizedLabel]
-    || normalizedCode
-    || normalizedLabel
-    || 'unknown';
+  return resolveLanguageCode(code, label);
 }
 
 const PAUSE_GRAYSCALE_KEY = 'playerPauseGrayscaleEnabled';
@@ -280,6 +280,7 @@ const SOURCE_MAIN_TO_TOP_LEVEL: Record<string, TopLevelSourceId> = {
   vox_main: 'vox',
   kisskh_main: 'kisskh',
   bravo_main: 'bravo',
+  vodix_main: 'vodix',
   vostfr_main: 'vostfr',
   frembed_main: 'frembed',
   mp4: 'mp4',
@@ -653,6 +654,10 @@ const isMP4Source = (url: string): boolean => {
   return false;
 };
 
+/** Bascules AirPlay automatiques permises par fenêtre (voir l'effet AirPlay). */
+const AIRPLAY_FLAP_LIMIT = 3;
+const AIRPLAY_FLAP_WINDOW_MS = 60_000;
+
 /**
  * Vrai quand la forme de l'URL ne tranche pas entre HLS et MP4.
  *
@@ -714,16 +719,26 @@ function resolveCastContentType(
     : 'application/vnd.apple.mpegurl';
 }
 
+/** Miniature de la barre : image décodée (WebCodecs) ou case d'une planche. */
+type SeekThumbnail = ImageBitmap | SpriteFrame;
+
 /** Dessine une miniature de la barre de progression dans son canvas. */
-const paintSeekThumbnail = (canvas: HTMLCanvasElement, bitmap: ImageBitmap) => {
+const paintSeekThumbnail = (canvas: HTMLCanvasElement, thumbnail: SeekThumbnail) => {
+  const sprite = 'image' in thumbnail ? thumbnail : null;
+  const bitmap = 'image' in thumbnail ? null : thumbnail;
+  const width = sprite ? sprite.w : bitmap?.width ?? 0;
+  const height = sprite ? sprite.h : bitmap?.height ?? 0;
   // Largeur nulle : l'image a été libérée du cache entre-temps.
-  if (!bitmap.width) return;
+  if (!width) return;
   try {
-    if (canvas.width !== bitmap.width || canvas.height !== bitmap.height) {
-      canvas.width = bitmap.width;
-      canvas.height = bitmap.height;
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
     }
-    canvas.getContext('2d')?.drawImage(bitmap, 0, 0);
+    const context = canvas.getContext('2d');
+    if (!context) return;
+    if (sprite) context.drawImage(sprite.image, sprite.x, sprite.y, width, height, 0, 0, width, height);
+    else if (bitmap) context.drawImage(bitmap, 0, 0);
   } catch {
     /* image libérée pendant le dessin */
   }
@@ -741,10 +756,11 @@ const createHlsConfig = (src: string) => {
     enableWorker: true,
     lowLatencyMode: isLowLatencyEnabled('movies'), // opt-in via Settings › Performance
     startFragPrefetch: true,
-    backBufferLength: isServersicuro ? 60 : 90,
-    maxBufferLength: isServersicuro ? 20 : 30, // Augmenter pour serversicuro
-    maxMaxBufferLength: isServersicuro ? 300 : 600, // Augmenter pour serversicuro
-    maxBufferSize: isServersicuro ? 30 * 1000 * 1000 : 60 * 1000 * 1000, // Augmenter pour serversicuro
+    // Tampon devant et derrière compté en octets selon l'appareil (iPhone,
+    // Android, PC…), puis converti en secondes d'après le débit du flux par
+    // attachBufferBudget : en secondes fixes, une 4K Vodix dépassait ce que
+    // Safari ou Chrome gardent, et la lecture sautait ou passait au noir.
+    ...initialHlsBufferConfig(),
     maxBufferHole: 0.5,
     highBufferWatchdogPeriod: 2,
     // Configuration pour prévenir les erreurs de buffer append
@@ -991,7 +1007,9 @@ interface HLSPlayerProps {
   episodeNumber?: number;
   subtitleUrl?: string; // Optional subtitle URL
   darkinoSources?: any[];
-  mp4Sources?: { url: string; label?: string; language?: string; isVip?: boolean }[];
+  /** `vodix` : nos vidéos Vodix, regroupées dans le sous-menu « Vodix » (une ligne par version). */
+  /** `vodixCode` : code de la vidéo Vodix, seul élément partageable en watchparty (l'adresse est liée à l'IP). */
+  mp4Sources?: { url: string; label?: string; language?: string; isVip?: boolean; vodix?: boolean; vodixCode?: string; quality?: string }[];
   /**
    * SwiftFlux n'a pas de liste d'URL à proposer : son fichier ne se débloque
    * qu'après la porte d'entrée (pub + Turnstile), côté page. Le menu n'affiche
@@ -1162,6 +1180,8 @@ interface SourceOption {
   quality?: string;
   language?: string;
   mediaType?: 'hls' | 'mp4';
+  /** Lignes d'un sous-menu porté par la source elle-même (Vodix : une par version). */
+  children?: { id: string; label: string; detail?: string; url: string }[];
 }
 
 interface SourceGroup {
@@ -1248,6 +1268,9 @@ const CONTROLS_IDLE_HIDE_MS = 5_000;
  * resurgir l'interface qu'on vient tout juste d'escamoter.
  */
 const FULLSCREEN_SETTLE_MS = 500;
+
+/** Durée d'appui sur Espace au-delà de laquelle on passe en x2 au lieu de mettre en pause. */
+const SPACE_HOLD_DELAY_MS = 350;
 
 const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   src,
@@ -1542,6 +1565,20 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     return (readLocalStorage('playerVideoOled') as any) || 'off';
   });
 
+  // Mode « salle 3D » : la vidéo passe sur l'écran d'une salle du Wrapped.
+  const [cinemaRoom, setCinemaRoom] = useState<PlayerCinemaRoom>(() => parsePlayerCinemaRoom(readLocalStorage(PLAYER_CINEMA_ROOM_STORAGE_KEY)));
+  const handleCinemaRoomChange = useCallback((room: PlayerCinemaRoom) => {
+    setCinemaRoom(room);
+    // La salle s'ouvre sur le plan des places la première fois : on lui laisse l'écran.
+    if (room !== 'off') setShowSettings(false);
+    writeLocalStorage(PLAYER_CINEMA_ROOM_STORAGE_KEY, room);
+  }, []);
+  const cinemaRoomView = usePlayerCinemaRoom(cinemaRoom, videoRef, isPlaying);
+  const openCinemaSeatPicker = useCallback(() => {
+    setShowSettings(false);
+    cinemaRoomView.openSeatPicker();
+  }, [cinemaRoomView.openSeatPicker]);
+
   // Custom video OLED values
   const [customOled, setCustomOled] = useState(() => {
     const defaults = { contrast: 1, saturate: 1, brightness: 1, sepia: 0 };
@@ -1637,6 +1674,8 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   const contentQualityKeyRef = useRef(contentQualityKey);
   const qualityPreferenceRef = useRef<HlsQualityPreference>(qualityPreference);
   const [effectiveQualityHeight, setEffectiveQualityHeight] = useState<number | null>(null);
+  // Image HDR (PQ ou HLG) annoncée par le manifeste du niveau en cours.
+  const [isHdrStream, setIsHdrStream] = useState(false);
   const failedLevelsRef = useRef(new Set<number>());
   const fallbackLevelRef = useRef<number | null>(null);
   const [sourceStreamQualities, setSourceStreamQualities] = useState<Record<string, string>>(() => getInitialSourceQualityState());
@@ -1730,6 +1769,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     qualitiesRef.current = [];
     setQualities([]);
     setEffectiveQualityHeight(null);
+    setIsHdrStream(false);
   }, [src]);
 
   const handleQualityPreferenceChange = useCallback((preference: HlsQualityPreference) => {
@@ -1795,6 +1835,14 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   const fullscreenSettleUntilRef = useRef(0);
   const [audioTracks, setAudioTracks] = useState<AudioTrack[]>([]);
   const [currentAudioTrack, setCurrentAudioTrack] = useState<number>(0);
+  // Langue du son lu (« fr », « ja »…, null si le manifeste ne la dit pas) :
+  // elle décide des sous-titres Vodix ouverts d'office.
+  const playingAudioLanguage = audioLanguageOf(audioTracks.find(track => track.id === currentAudioTrack)?.language);
+  const playingAudioLanguageRef = useRef(playingAudioLanguage);
+  playingAudioLanguageRef.current = playingAudioLanguage;
+  // Sous-titres intégrés ouverts par l'automatisme (« internal:N » ou « off ») ;
+  // null dès que le spectateur en a choisi d'autres : on n'y touche plus.
+  const embeddedAutoSubtitleRef = useRef<string | null>(null);
   // Nouvel état pour la largeur du menu paramètres
   const [settingsMenuWidth, setSettingsMenuWidth] = useState(0);
   const settingsMenuRef = useRef<HTMLDivElement>(null);
@@ -1815,16 +1863,26 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     if (!focusableTarget) return;
 
     window.requestAnimationFrame(() => {
-      try {
-        focusableTarget.scrollIntoView({
-          block: 'nearest',
-          inline: 'nearest'
-        });
-      } catch {
-        // Firefox < 58 refuse la valeur 'nearest' de ScrollLogicalPosition
-        // et lève une TypeError : on retombe sur la forme booléenne, comprise
-        // partout (false = aligner le bas de l'élément sur le bas visible).
-        try { focusableTarget.scrollIntoView(false); } catch { /* sans défilement */ }
+      // Pas de scrollIntoView : il fait défiler TOUS les ancêtres, y compris
+      // le conteneur du lecteur (overflow-hidden reste défilable par script).
+      // À l'ouverture, le panneau s'élargit depuis 0 px : le bouton visé
+      // déborde à droite et le lecteur glissait de quelques pixels. On ne
+      // fait donc défiler que la liste verticale qui contient le bouton.
+      // On s'arrête au cadre du lecteur : ni lui ni la page ne doivent bouger.
+      let scroller: HTMLElement | null = focusableTarget.parentElement;
+      while (scroller && !scroller.hasAttribute(HLS_PLAYER_ROOT_ATTRIBUTE)) {
+        const { overflowY } = window.getComputedStyle(scroller);
+        if ((overflowY === 'auto' || overflowY === 'scroll') && scroller.scrollHeight > scroller.clientHeight) break;
+        scroller = scroller.parentElement;
+      }
+      if (!scroller || scroller.hasAttribute(HLS_PLAYER_ROOT_ATTRIBUTE)) return;
+
+      const targetRect = focusableTarget.getBoundingClientRect();
+      const scrollerRect = scroller.getBoundingClientRect();
+      if (targetRect.top < scrollerRect.top) {
+        scroller.scrollTop -= scrollerRect.top - targetRect.top;
+      } else if (targetRect.bottom > scrollerRect.bottom) {
+        scroller.scrollTop += targetRect.bottom - scrollerRect.bottom;
       }
     });
   }, []);
@@ -1833,7 +1891,6 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     scrollSourceMenuTargetIntoView(event.target);
   }, [scrollSourceMenuTargetIntoView]);
 
-  const progressBarRef = useRef<HTMLDivElement>(null);
   const [showNextMovie, setShowNextMovie] = useState(false);
   const [showNextMovieOverlay, setShowNextMovieOverlay] = useState(false);
   const [hasIgnored, setHasIgnored] = useState(false);
@@ -1923,8 +1980,10 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   const [previewStyle, setPreviewStyle] = useState({});
   // Miniatures WebCodecs de la barre de progression (services/seekThumbnails).
   const seekThumbnailerRef = useRef<SeekThumbnailer | null>(null);
+  // Planche d'aperçus publiée par l'hébergeur (Vodix) : passe avant WebCodecs.
+  const spriteThumbnailsRef = useRef<SpriteThumbnails | null>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const shownThumbnailRef = useRef<ImageBitmap | null>(null);
+  const shownThumbnailRef = useRef<SeekThumbnail | null>(null);
   const thumbnailTokenRef = useRef(0);
   const [thumbnailShown, setThumbnailShown] = useState(false);
 
@@ -1977,6 +2036,24 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   useEffect(() => {
     subtitleDelayRef.current = subtitlePreferences.delay;
   }, [subtitlePreferences.delay]);
+
+  // Le décalage corrige la synchro d'une vidéo précise : il repart de zéro sur la
+  // suivante, mais reste en place si la même vidéo est rechargée. Sans identifiant
+  // de contenu, rien n'est retenu et il repart de zéro à chaque ouverture du lecteur.
+  const subtitleDelayScopeKey = movieId || tvShowId ? contentQualityKey : null;
+  const subtitleDelayCheckedContentRef = useRef<string | null>(null);
+  useEffect(() => {
+    const delay = subtitlePreferences.delay;
+    if (subtitleDelayCheckedContentRef.current !== contentQualityKey) {
+      subtitleDelayCheckedContentRef.current = contentQualityKey;
+      if (delay !== 0 && !isSubtitleDelayScopedTo(subtitleDelayScopeKey, delay)) {
+        // L'effet repasse avec un décalage nul et le retient pour cette vidéo.
+        patchSubtitlePreferences({ delay: 0 });
+        return;
+      }
+    }
+    rememberSubtitleDelayScope(subtitleDelayScopeKey, delay);
+  }, [contentQualityKey, patchSubtitlePreferences, subtitleDelayScopeKey, subtitlePreferences.delay]);
 
   useEffect(() => {
     subtitleLivePreferencesRef.current = subtitlePreferences;
@@ -2117,6 +2194,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   const [showViperMenu, setShowViperMenu] = useState(false);
   const [showVoxMenu, setShowVoxMenu] = useState(false);
   const [showBravoMenu, setShowBravoMenu] = useState(false);
+  const [showVodixMenu, setShowVodixMenu] = useState(false);
 
   // Setup cinep DNR headers for PurStream sources (non-VIP extension users)
   useEffect(() => {
@@ -2338,6 +2416,14 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   // Un délai de chargement ne permet pas d'en déduire la cause.
   const [castSdkUnavailable, setCastSdkUnavailable] = useState(false);
   const [showCastMenu, setShowCastMenu] = useState(false);
+  // Menu « ⋯ » de la barre du téléphone : il range les boutons secondaires.
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
+  // La barre qui se cache referme le menu : sinon il se rouvrirait tout seul
+  // au prochain affichage des contrôles.
+  useEffect(() => {
+    if (!showControls) setShowMoreMenu(false);
+  }, [showControls]);
   const [castError, setCastError] = useState<string | null>(null);
   const [isCastLoading, setIsCastLoading] = useState(false);
   const [castCurrentTime, setCastCurrentTime] = useState(0);
@@ -2353,6 +2439,8 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   const canRequestAirPlay = airPlaySupported || airPlayAvailable;
   const [nativeAirPlay, setNativeAirPlay] = useState(false);
   const nativeAirPlayRef = useRef(false);
+  // Instants des bascules AirPlay automatiques (pas celles du bouton).
+  const airPlayAutoSwitchesRef = useRef<number[]>([]);
   const [playbackRevision, setPlaybackRevision] = useState(0);
   const playbackRestoreRef = useRef<{ contentKey: string; time: number; playing: boolean } | null>(null);
   const [airPlayError, setAirPlayError] = useState<string | null>(null);
@@ -2475,6 +2563,14 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   // Overlays raccourcis clavier
   const [showStreamInfo, setShowStreamInfo] = useState(false);
   const [showShortcutsHelp, setShowShortcutsHelp] = useState(false);
+
+  // Espace maintenu = x2 tant que la touche reste appuyée (comme YouTube).
+  // Pendant la lecture, la pause attend le relâchement : un appui bref met en
+  // pause, un appui long accélère sans jamais mettre en pause.
+  const [isSpaceSpeedBoost, setIsSpaceSpeedBoost] = useState(false);
+  const spaceHoldPendingRef = useRef(false);
+  const spaceHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const spaceBoostPreviousRateRef = useRef<number | null>(null);
 
   const showOsd = useCallback((message: string) => {
     toast(message, { duration: 1500 });
@@ -2661,7 +2757,11 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     if (!url || url === '#') return Promise.resolve();
     return new Promise<void>((resolve) => {
       let settled = false;
-      const hls = new HlsCtor(createHlsConfig(url));
+      const hls = new HlsCtor({
+        ...createHlsConfig(url),
+        autoStartLoad: false,
+        startFragPrefetch: false,
+      });
       const finish = () => { if (settled) return; settled = true; clearTimeout(timer); try { hls.destroy(); } catch { /* noop */ } resolve(); };
       const timer = setTimeout(finish, 12000); // ponytail: 12s per link, dead links resolve empty instead of stalling the scan
       hls.on(HlsCtor.Events.MANIFEST_PARSED, (_e, data) => {
@@ -2911,9 +3011,17 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       })) : [])
     ];
 
+    // Vodix : l'adresse du manifeste est liée à l'IP de l'hôte et ne lit pas
+    // chez les invités. On partage « vodix:<code> » ; chaque participant ouvre
+    // son propre manifeste dans le salon.
+    const shareMp4Url = (source: { url: string; vodix?: boolean; vodixCode?: string }) =>
+      source.vodix && source.vodixCode ? vodixPartyRef(source.vodixCode) : source.url;
+    const playingVodix = (mp4Sources ?? []).find((source) => source.vodix && source.vodixCode && source.url === src);
+    const sharedSrc = playingVodix ? shareMp4Url(playingVodix) : src;
+
     // Navigate to watchparty creation page with media info
     const mediaInfo = {
-      src, // This will be the initially selected main source
+      src: sharedSrc, // This will be the initially selected main source
       position: currentPosition,
       title: title || tvShow?.name || "Media",
       poster: poster,
@@ -2940,7 +3048,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       // Add generic MP4/file sources to the media info
       mp4Sources: [
         ...(Array.isArray(mp4Sources) ? mp4Sources.map(source => ({
-          url: source.url,
+          url: shareMp4Url(source),
           label: source.label,
           language: source.language,
           isVip: source.isVip
@@ -3047,7 +3155,9 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
 
       if (!firstFocusable) return;
 
-      firstFocusable.focus();
+      // preventScroll : sinon le navigateur fait défiler le lecteur pour
+      // montrer le bouton, encore hors cadre pendant l'ouverture du panneau.
+      firstFocusable.focus({ preventScroll: true });
       scrollSourceMenuTargetIntoView(firstFocusable);
     });
 
@@ -3085,6 +3195,31 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
 
     const hlsSources: SourceOption[] = [];
     const embedSources: SourceOption[] = [];
+
+    // Nos vidéos Vodix : un sous-menu « Vodix » en tête, une ligne par version
+    // (qualité · langue). Chaque ligne garde l'index de mp4Sources, comme les
+    // autres liens directs.
+    const vodixChildren = (mp4Sources ?? []).flatMap((source, index) => {
+      if (!source.vodix) return [];
+      const version = [source.quality, source.language].filter(Boolean);
+      // Libellé posé dans l'admin (« Vodix Director's Cut »…) : affiché en dessous.
+      const named = (source.label || '').replace(/^Vodix\s*/, '');
+      return [{
+        id: `mp4_${index}`,
+        label: version.join(' · ') || named || 'Vodix',
+        detail: named && named !== version.join(' ') ? named : undefined,
+        url: source.url,
+      }];
+    });
+    if (vodixChildren.length > 0) {
+      hlsSources.push({
+        type: 'vodix_main',
+        id: 'vodix_main',
+        label: t('watch.vodixSource', { count: vodixChildren.length }),
+        url: '#',
+        children: vodixChildren,
+      });
+    }
 
     // Add AdFree m3u8 source if available
     if (adFreeM3u8Url) {
@@ -3135,6 +3270,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     // Process MP4 sources
     if (mp4Sources && mp4Sources.length > 0) {
       mp4Sources.forEach((source, index) => {
+        if (source.vodix) return; // dans le sous-menu « Vodix »
         hlsSources.push({
           type: 'mp4',
           id: `mp4_${index}`,
@@ -3422,7 +3558,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     return groups;
   }, [
     darkinoSources?.length,
-    mp4Sources?.length,
+    mp4Sources,
     swiftfluxAvailable,
     swiftfluxUrl,
     kisskhSources,
@@ -3487,6 +3623,11 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
 
   // Fonction pour gérer le changement de source
   const handleSourceChange = (sourceType: string, sourceId: string, sourceUrl: string) => {
+    // Sous-menu « Vodix » : ouvrir / fermer, sans toucher aux autres.
+    if (sourceType === 'vodix_main') {
+      setShowVodixMenu((open) => !open);
+      return;
+    }
     // --- Dropdown Toggle Handling (Doesn't close settings) ---
     if (sourceType === 'darkino_main' || sourceType === 'omega_main' || sourceType === 'multi_main' || sourceType === 'vostfr_main' || sourceType === 'nexus_main' || sourceType === 'fstream_main' || sourceType === 'wiflix_main' || sourceType === 'j1f_main' || sourceType === 'swiftflow_main' || sourceType === 'viper_main' || sourceType === 'vox_main' || sourceType === 'bravo_main') {
       setShowDarkinoMenu(sourceType === 'darkino_main' ? !showDarkinoMenu : false);
@@ -3501,6 +3642,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       setShowViperMenu(sourceType === 'viper_main' ? !showViperMenu : false);
       setShowVoxMenu(sourceType === 'vox_main' ? !showVoxMenu : false);
       setShowBravoMenu(sourceType === 'bravo_main' ? !showBravoMenu : false);
+      setShowVodixMenu(false);
       return; // Return here, DON'T close settings
     }
 
@@ -3710,6 +3852,14 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     // The non-HLS branches (MP4, native canPlayType) only need this guard for the
     // shared types in the cleanup; the effect re-runs once Hls is available.
     if (!Hls) return;
+    // Pas de source : le lecteur sert de menu des sources aux lecteurs embed
+    // (`src=''` dans les pages Watch), ou une source SwiftFlux n'est pas
+    // encore résolue. Sans ce garde, hls.js chargeait l'adresse de la page
+    // comme manifeste à chaque ouverture du menu (GlitchTip HlsReloadLoop :
+    // toutes les « sources » remontées étaient l'URL de la page), et le
+    // chemin natif de Safari posait `video.src = ''`, dont l'erreur pouvait
+    // déclencher un changement de source.
+    if (!src.trim()) return;
 
     const playbackPolicy = getLocalPlaybackInitPolicy({
       wasCasting: postCastPlaybackSuppressedRef.current,
@@ -3985,6 +4135,9 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       const hlsConfig = {
         ...createHlsConfig(normalizedSrc),
         autoStartLoad: false,
+        // Retard de départ des pistes fMP4, ignoré par Chromium (Chrome,
+        // navigateur Tesla) : son français de Vodix 2 s en avance sinon.
+        fLoader: createEditListFragmentLoader(Hls.DefaultConfig.loader),
       };
       // Cinep/purstream masters can declare direct-.vtt subtitles that crash
       // hls.js — route them through the proxy vttwrap endpoint. Video stays direct.
@@ -3993,6 +4146,10 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
         hlsConfig.pLoader = makeCinepSubtitlePLoader(Hls);
       }
       console.log(`📡 [HLSPlayer] Initializing HLS with URL: ${normalizedSrc.substring(0, 100)}...`);
+      noteHlsCreation(normalizedSrc, {
+        src, autoPlay, subtitleUrl, Hls, requestHlsFallback, isCasting, kisskhSources,
+        contentTypeMp4Urls, nativeAirPlay, playbackRevision, restoreLocalPlayback,
+      });
       const hls = new Hls(hlsConfig);
       // Compteurs propres à cette source et à chaque piste : un fragment audio
       // reçu ne répare pas un segment vidéo inaccessible (et inversement).
@@ -4006,6 +4163,8 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       };
 
       hlsRef.current = hls;
+      // Branché avant loadSource/attachMedia pour ne rater ni MEDIA_ATTACHING ni BUFFER_CREATED.
+      const stopBufferBudget = attachBufferBudget(hls, Hls, video);
       // Le proxy sera automatiquement appliqué par xhrSetup si nécessaire
       hls.loadSource(normalizedSrc);
       hls.attachMedia(video);
@@ -4119,6 +4278,14 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
         );
       });
 
+      // Piste audio réellement choisie par hls.js : celle marquée DEFAULT dans
+      // le manifeste au démarrage, puis chaque changement. Sans ça, l'état
+      // garderait l'index de la source précédente (ou 0) et les sous-titres
+      // automatiques se régleraient sur une mauvaise langue.
+      hls.on(Hls.Events.AUDIO_TRACK_SWITCHING, (_event, data) => {
+        if (typeof data.id === 'number' && data.id >= 0) setCurrentAudioTrack(data.id);
+      });
+
       hls.on(Hls.Events.LEVELS_UPDATED, (_event, data) => {
         const nextOptions = buildHlsQualityOptions(data.levels);
         qualitiesRef.current = nextOptions;
@@ -4169,6 +4336,8 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       // Listener pour détecter les fragments chargés avec succès (pour nettoyer la liste des échecs 429)
       hls.on(Hls.Events.LEVEL_SWITCHED, (_event, data) => {
         setEffectiveQualityHeight(hls.levels[data.level]?.height || null);
+        const videoRange = hls.levels[data.level]?.videoRange;
+        setIsHdrStream(videoRange === 'PQ' || videoRange === 'HLG');
         updateCurrentSourceStreamQuality(data.level);
       });
 
@@ -4255,6 +4424,24 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
           }
         }, 1000);
       };
+
+      // Lecture tombée à quelques images par seconde : le navigateur a lâché
+      // le décodeur de la carte graphique et décode au processeur jusqu'au
+      // rechargement de la page (vu sur les vidéos Vodix, 4K ou HEVC).
+      // Rattacher le média recrée le décodeur, sans perdre la position.
+      let decoderRecoveries = 0;
+      const stopFrameDropWatch = watchFrameDrops(video, () => {
+        if (hlsRef.current !== hls || decoderRecoveries >= 2) return;
+        decoderRecoveries += 1;
+        console.warn(`🎞️ Images perdues en masse : nouveau décodeur (${decoderRecoveries}/2)`);
+        const resume = !video.paused;
+        if (resume) {
+          hls.once(Hls.Events.MEDIA_ATTACHED, () => {
+            safePlay(video).catch(error => console.warn('Reprise après nouveau décodeur :', error));
+          });
+        }
+        hls.recoverMediaError();
+      });
 
       hls.on(Hls.Events.ERROR, (_event, data) => {
         // A broken/unsupported subtitle must never kill video playback — drop
@@ -4628,6 +4815,8 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
         clearBufferingTimeout(); // Clear timeout on cleanup
         clearSourceTimeout(); // Clear source timeout on cleanup
         clearStallWatchdog();
+        stopFrameDropWatch();
+        stopBufferBudget();
         // Nettoyer les tentatives de récupération
         if ((window as any).hlsRecoveryAttempts) {
           delete (window as any).hlsRecoveryAttempts;
@@ -4951,6 +5140,8 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     if (!video) return;
 
     const handleTimeUpdate = () => {
+      // « Moments les plus vus » : la tranche du film en cours de lecture.
+      noteHeatPlayback(video);
       if (isDragging) return;
       setCurrentTime(video.currentTime);
       setDuration(normalizeLocalMediaDuration(video.duration));
@@ -5288,10 +5479,29 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     }
   };
 
-  // Pistes du lecteur Uqload : toutes ajoutées comme sous-titres intégrés,
-  // comme sur Uqload. La piste « default » (souvent le français) s'active
+  // « internal:N » de la piste intégrée `sub` dans le <video>, « off » sans piste.
+  const embeddedSubtitleSelection = (sub: EmbeddedSubtitleTrack | null): string => {
+    const video = videoRef.current;
+    const index = sub ? embeddedSubtitleTracks.indexOf(sub) : -1;
+    if (!video || index < 0) return 'off';
+    const element = video.querySelectorAll<HTMLTrackElement>('track[data-embedded="1"]')[index];
+    const position = element ? Array.from(video.textTracks).indexOf(element.track) : -1;
+    return position >= 0 ? `internal:${position}` : 'off';
+  };
+
+  // Piste intégrée à ouvrir d'office. Vodix : d'après la langue du son lu
+  // (son étranger → français complets). Uqload : sa piste « default ».
+  const autoEmbeddedSubtitle = (): EmbeddedSubtitleTrack | null => {
+    const audioAware = embeddedSubtitleTracks.some(track => track.provider === 'vodix');
+    return pickAutoEmbeddedSubtitle(embeddedSubtitleTracks, audioAware ? playingAudioLanguageRef.current : null);
+  };
+
+  // Pistes du lecteur de l'hébergeur (Uqload, Vodix) : toutes ajoutées comme
+  // sous-titres intégrés. La piste choisie par autoEmbeddedSubtitle s'active
   // seule, sans écraser un choix déjà fait.
   useEffect(() => {
+    const previousAuto = embeddedAutoSubtitleRef.current;
+    embeddedAutoSubtitleRef.current = null;
     const video = videoRef.current;
     if (!video) return;
     const removeEmbedded = () => {
@@ -5302,6 +5512,11 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       });
     };
     removeEmbedded();
+    // Piste ouverte d'office pour la source précédente (autre version Vodix…) :
+    // elle vient d'être retirée, on repart de « off » pour rechoisir ici.
+    if (previousAuto && previousAuto !== 'off' && currentSubtitleRef.current === previousAuto) {
+      handleSubtitleChange('off');
+    }
     if (!embeddedSubtitleTracks.length) return;
 
     let cancelled = false;
@@ -5320,7 +5535,6 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     const attach = async () => {
       const texts = await Promise.all(embeddedSubtitleTracks.map(loadText));
       if (cancelled) return;
-      let defaultTrack: TextTrack | null = null;
       embeddedSubtitleTracks.forEach((sub, index) => {
         const trackEl = document.createElement('track');
         trackEl.kind = 'subtitles';
@@ -5328,18 +5542,19 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
         trackEl.srclang = sub.lang || 'und';
         trackEl.setAttribute('data-embedded', '1');
         const text = texts[index];
-        trackEl.src = text
-          ? URL.createObjectURL(new Blob([subtitleTextToWebVtt(text)], { type: 'text/vtt' }))
+        // Piste en images : sa liste de répliques devient un WebVTT à marques.
+        const vtt = text ? (sub.bitmap ? bitmapCuesToWebVtt(text, sub.url) : subtitleTextToWebVtt(text)) : null;
+        trackEl.src = vtt
+          ? URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' }))
           : sub.url;
         video.appendChild(trackEl);
         trackEl.track.mode = 'disabled';
-        if (sub.isDefault && !defaultTrack) defaultTrack = trackEl.track;
       });
-      const tracks = Array.from(video.textTracks);
-      setSubtitles(tracks);
-      if (defaultTrack && currentSubtitleRef.current === 'off') {
-        const index = tracks.indexOf(defaultTrack);
-        if (index >= 0) handleSubtitleChange(`internal:${index}`);
+      setSubtitles(Array.from(video.textTracks));
+      if (currentSubtitleRef.current === 'off') {
+        const selection = embeddedSubtitleSelection(autoEmbeddedSubtitle());
+        if (selection !== 'off') handleSubtitleChange(selection);
+        embeddedAutoSubtitleRef.current = selection;
       }
     };
 
@@ -5354,6 +5569,25 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   // handleSubtitleChange est recréée à chaque rendu ; seule la source compte.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [embeddedSubtitleTracks]);
+
+  // Le son change de langue (piste choisie dans les réglages, ou piste
+  // DEFAULT du manifeste connue après les sous-titres) : l'automatisme suit,
+  // tant que le spectateur n'a pas choisi lui-même ses sous-titres. Japonais
+  // ou anglais → français complets ; retour au français → français forcés.
+  useEffect(() => {
+    const auto = embeddedAutoSubtitleRef.current;
+    if (auto === null) return;
+    if (currentSubtitleRef.current !== auto) {
+      embeddedAutoSubtitleRef.current = null;
+      return;
+    }
+    const selection = embeddedSubtitleSelection(autoEmbeddedSubtitle());
+    if (selection === auto) return;
+    handleSubtitleChange(selection);
+    embeddedAutoSubtitleRef.current = selection;
+  // Les fonctions lues ici sont recréées à chaque rendu ; seule la langue compte.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playingAudioLanguage]);
 
   // Helper function to detect text encoding from byte array (exact same logic as server.js)
   const detectEncoding = (buffer: Uint8Array): string => {
@@ -5525,7 +5759,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       startTime: cue.startTime,
       endTime: cue.endTime,
       text: (cue as VTTCue).text,
-    }));
+    })).filter(cue => !bitmapCueUrl(cue.text)); // une image ne se traduit pas
 
     // Deduplicate cue texts
     const uniqueTexts: string[] = [];
@@ -6059,6 +6293,15 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     }
   }, [videoOledMode, customOled]);
 
+  // Sur un écran non HDR, Chrome convertit mal une vidéo HDR affichée en
+  // direct : peau brûlée, couleurs trop fortes. Un filtre CSS, même
+  // invisible, l'oblige à passer par le compositeur, qui convertit
+  // correctement. Un écran HDR garde l'image d'origine.
+  const hdrToneMapFilter = useMemo(() => {
+    if (!isHdrStream || typeof window === 'undefined' || !window.matchMedia) return undefined;
+    return window.matchMedia('(dynamic-range: high)').matches ? undefined : 'brightness(0.999)';
+  }, [isHdrStream]);
+
   // Handle volume boost change
   const handleVolumeBoostChange = useCallback((newBoost: number) => {
     const clampedBoost = Math.max(1, Math.min(3, newBoost)); // 100% to 300%
@@ -6080,6 +6323,84 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   const resetVolumeBoost = useCallback(() => {
     handleVolumeBoostChange(1);
   }, [handleVolumeBoostChange]);
+
+  // Synchro auto des sous-titres : l'analyseur écoute le son de la vidéo sur
+  // le même graphe Web Audio que le booster (un <video> ne se relie qu'une
+  // fois à un MediaElementSourceNode). Le graphe sort le son tel quel tant que
+  // le booster et l'égaliseur sont au neutre.
+  const autoSyncAnalyserRef = useRef<AnalyserNode | null>(null);
+  const subtitleAutoSyncAvailable = !disableCrossOrigin && !isIOSBrowser();
+  const getAutoSyncAnalyser = useCallback((): AnalyserNode | null => {
+    const video = videoRef.current;
+    if (!video || !subtitleAutoSyncAvailable || isCasting) return null;
+    // HLS lu par le navigateur lui-même (Safari sans MSE) : Web Audio y rend
+    // du silence. hls.js passe par une adresse blob:, qui reste lisible.
+    const playing = video.currentSrc || video.src;
+    if (!playing.startsWith('blob:') && /\.m3u8(\?|#|$)/i.test(playing)) return null;
+
+    const existing = autoSyncAnalyserRef.current;
+    if (existing && existing.context === audioContextRef.current && existing.context.state !== 'closed') {
+      return existing;
+    }
+    // Un contexte créé hors geste reste suspendu : la vidéo deviendrait muette
+    // jusqu'au prochain clic. On attend donc un geste pour créer le graphe.
+    const activation = (navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation;
+    if (!sourceNodeRef.current && activation && !activation.isActive) return null;
+    if (audioContextRef.current?.state === 'closed') return null;
+    if (!sourceNodeRef.current) initializeVolumeBooster();
+
+    const ctx = audioContextRef.current;
+    const source = sourceNodeRef.current;
+    if (!ctx || !source || ctx.state === 'closed') return null;
+    try {
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 2048;
+      analyser.smoothingTimeConstant = 0;
+      source.connect(analyser);
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      autoSyncAnalyserRef.current = analyser;
+      return analyser;
+    } catch {
+      return null;
+    }
+  }, [initializeVolumeBooster, isCasting, subtitleAutoSyncAvailable]);
+
+  const getAutoSyncCues = useCallback((): TimedCue[] => {
+    const video = videoRef.current;
+    if (!video) return [];
+    if (activeTranslatedSubtitleId) {
+      const entry = translatedSubtitleHistory.find(item => item.id === activeTranslatedSubtitleId);
+      return entry ? entry.cues.map(cue => ({ start: cue.startTime, end: cue.endTime })) : [];
+    }
+    const track = Array.from(video.textTracks).find(item => item.mode === 'showing' || item.mode === 'hidden');
+    if (!track?.cues) return [];
+    // Le WebVTT segmenté de HLS répète une même réplique d'un segment à l'autre.
+    const seen = new Set<string>();
+    const cues: TimedCue[] = [];
+    for (const cue of Array.from(track.cues)) {
+      const key = `${cue.startTime}-${cue.endTime}`;
+      if (seen.has(key) || !(cue.endTime > cue.startTime)) continue;
+      seen.add(key);
+      cues.push({ start: cue.startTime, end: cue.endTime });
+    }
+    return cues.sort((a, b) => a.start - b.start);
+  }, [activeTranslatedSubtitleId, translatedSubtitleHistory]);
+
+  const formatSubtitleOffset = useCallback((seconds: number) => (
+    `${new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2, signDisplay: 'exceptZero' }).format(seconds)} s`
+  ), [i18n.language]);
+
+  const subtitleAutoSync = useSubtitleAutoSync({
+    videoRef,
+    getAnalyser: getAutoSyncAnalyser,
+    getCues: getAutoSyncCues,
+    subtitleKey: currentSubtitle !== 'off' && !isCasting ? `${currentSubtitle}|${src}` : null,
+    delay: subtitlePreferences.delay,
+    applyDelay: (nextDelay) => patchSubtitlePreferences({ delay: nextDelay }),
+    onAutoApplied: (nextDelay) => {
+      toast(t('watch.subtitleAutoSyncApplied', { offset: formatSubtitleOffset(nextDelay) }), { duration: 3000 });
+    },
+  });
 
   // Effect to update gain node when volumeBoost changes
   useEffect(() => {
@@ -7284,12 +7605,29 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     }
 
     let wasConnected = false;
+    // iOS peut annoncer « branché » puis « débranché » en boucle : chaque
+    // bascule recréait hls.js, qui redemandait le manifeste à chaque fois
+    // (GlitchTip HlsReloadLoop, iPhone, 2026-11-29 : seul playbackRevision
+    // changeait, entre deux « [AirPlay] Wireless target changed »). Au-delà
+    // de quelques bascules par minute, le lecteur reste en lecture locale.
+    const allowAutoSwitch = () => {
+      const now = Date.now();
+      const recent = airPlayAutoSwitchesRef.current.filter(time => now - time < AIRPLAY_FLAP_WINDOW_MS);
+      if (recent.length >= AIRPLAY_FLAP_LIMIT) {
+        airPlayAutoSwitchesRef.current = recent;
+        return false;
+      }
+      recent.push(now);
+      airPlayAutoSwitchesRef.current = recent;
+      return true;
+    };
     const onStateChange = (state: { isAvailable: boolean; isConnected: boolean; isConnecting: boolean }) => {
       const disconnected = wasConnected && !state.isConnected;
       wasConnected = state.isConnected;
       setAirPlayAvailable(state.isAvailable);
       setIsAirPlaying(state.isConnected);
       if (state.isConnected && isAirPlaySupported()) {
+        if (nativeAirPlayRef.current || !allowAutoSwitch()) return;
         nativeAirPlayRef.current = true;
         setNativeAirPlay(true);
       } else if (disconnected && nativeAirPlayRef.current) {
@@ -7423,7 +7761,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     }
   };
 
-  const getLanguageName = (code: string): React.ReactNode => {
+  const getLanguageName = (code: string, label?: string): React.ReactNode => {
     const languages: { [key: string]: { name: string, countryCode?: string } } = {
       'fr': { name: t('languages.fr'), countryCode: 'FR' },
       'en': { name: t('languages.en'), countryCode: 'GB' },
@@ -7494,8 +7832,9 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       'zt': { name: t('languages.zt'), countryCode: 'TW' },
       'unknown': { name: t('common.unknown', 'Unknown') }
     };
-    const normalizedCode = normalizeSubtitleLanguageCode(code);
-    const lang = languages[normalizedCode] || { name: code };
+    const normalizedCode = normalizeSubtitleLanguageCode(code, label);
+    // Langue absente de la table : le navigateur sait la nommer (« tl » → « tagalog »).
+    const lang = languages[normalizedCode] || { name: displayLanguageName(normalizedCode, i18n.language) || code };
     return <><span style={{ display: 'inline-flex', verticalAlign: 'middle' }}>{lang.countryCode ? <ReactCountryFlag countryCode={lang.countryCode as string} svg style={{ width: '1.2em', height: '1.2em', borderRadius: '2px' }} /> : '🌐'}</span> {lang.name}</>;
   };
 
@@ -7507,24 +7846,6 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       });
       setShowNextMovie(false);
     }
-  };
-
-  const handleProgressClick = (e: React.MouseEvent<HTMLDivElement> | React.TouchEvent<HTMLDivElement>) => {
-    const progressBar = progressBarRef.current;
-    if (!progressBar || !videoRef.current) return;
-
-    const rect = progressBar.getBoundingClientRect();
-    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
-    const newTime = getLocalPlaybackSeekTime({
-      clientX,
-      left: rect.left,
-      width: rect.width,
-      duration,
-    });
-    if (newTime === null) return;
-
-    if (!seekVideoSafely(videoRef.current, newTime)) return;
-    setCurrentTime(newTime);
   };
 
   const getProgressKey = useCallback(() => {
@@ -7859,6 +8180,8 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   // progression. C'est le réglage qui compte, la classe du thème étant
   // retirée sur les lecteurs.
   const halloweenTheme = useHalloweenTheme();
+  // Thème Noël : une boule de sapin, même règle.
+  const christmasTheme = useChristmasTheme();
 
   // ==========================================================================
   // Saut d'intro / résumé / outro / crédits / aperçu
@@ -7909,6 +8232,14 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     // désynchroniserait la salle.
     enabled: !isWatchPartyGuest,
   });
+
+  // Courbe « moments les plus vus », demandée une fois la lecture lancée.
+  const heatCurve = useWatchHeatCurve(playbackStarted);
+  // Sommet de la vague : la bulle d'aperçu y affiche « Le plus revu ».
+  const heatTop = useMemo(() => heatTopRange(heatCurve), [heatCurve]);
+  const hoverFraction = hoverState.time !== null && duration > 0 ? hoverState.time / duration : null;
+  const hoverOnHeatTop = heatTop !== null && hoverFraction !== null
+    && hoverFraction >= heatTop.start && hoverFraction <= heatTop.end;
 
   /**
    * Alimente le déclencheur « au générique » de la proposition « À suivre ».
@@ -8652,6 +8983,25 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       // === Raccourcis basés sur e.key (caractère réel — compatible AZERTY/QWERTY) ===
       switch (key.toLowerCase()) {
         case ' ':
+          e.preventDefault();
+          // La répétition automatique de la touche ne relance pas lecture/pause en boucle.
+          if (e.repeat) return;
+          // En watch party, un x2 local désynchroniserait les autres spectateurs.
+          if (video.paused || onPlayerPlay || isWatchPartyGuest !== undefined) {
+            togglePlay();
+            return;
+          }
+          spaceHoldPendingRef.current = true;
+          if (spaceHoldTimerRef.current) clearTimeout(spaceHoldTimerRef.current);
+          spaceHoldTimerRef.current = setTimeout(() => {
+            spaceHoldTimerRef.current = null;
+            const heldVideo = videoRef.current;
+            if (!spaceHoldPendingRef.current || !heldVideo || heldVideo.paused) return;
+            spaceBoostPreviousRateRef.current = heldVideo.playbackRate;
+            heldVideo.playbackRate = 2;
+            setIsSpaceSpeedBoost(true);
+          }, SPACE_HOLD_DELAY_MS);
+          return;
         case 'k':
           e.preventDefault();
           togglePlay();
@@ -8826,12 +9176,49 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     };
   });
 
+  // Fin de l'appui sur Espace. `togglePause` vaut false quand l'appui est
+  // abandonné (fenêtre quittée, onglet caché) : on rend la vitesse sans pause.
+  const finishSpaceHoldRef = useRef<(togglePause: boolean) => void>(() => {});
+  useEffect(() => {
+    finishSpaceHoldRef.current = (togglePause: boolean) => {
+      if (!spaceHoldPendingRef.current) return;
+      spaceHoldPendingRef.current = false;
+      if (spaceHoldTimerRef.current) {
+        // Relâché avant le délai : simple appui, donc pause.
+        clearTimeout(spaceHoldTimerRef.current);
+        spaceHoldTimerRef.current = null;
+        if (togglePause) void togglePlay();
+        return;
+      }
+      const previousRate = spaceBoostPreviousRateRef.current;
+      spaceBoostPreviousRateRef.current = null;
+      if (previousRate !== null && videoRef.current) videoRef.current.playbackRate = previousRate;
+      setIsSpaceSpeedBoost(false);
+    };
+  });
+
   useEffect(() => {
     const handleKeyPress = (event: KeyboardEvent) => handlePlayerKeyDownRef.current(event);
+    const handleKeyUp = (event: KeyboardEvent) => {
+      if (event.key !== ' ' && event.code !== 'Space') return;
+      if (spaceHoldPendingRef.current) event.preventDefault();
+      finishSpaceHoldRef.current(true);
+    };
+    const abandonSpaceHold = () => finishSpaceHoldRef.current(false);
+    const handleVisibilityChange = () => {
+      if (document.hidden) abandonSpaceHold();
+    };
     document.addEventListener('keydown', handleKeyPress);
+    document.addEventListener('keyup', handleKeyUp);
+    window.addEventListener('blur', abandonSpaceHold);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
       document.removeEventListener('keydown', handleKeyPress);
+      document.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('blur', abandonSpaceHold);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (spaceHoldTimerRef.current) clearTimeout(spaceHoldTimerRef.current);
     };
   }, []);
 
@@ -9284,7 +9671,9 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
           // Un load()/changement de source peut effacer video.error pendant
           // le HEAD : ne pas relancer un repli pour l'ancienne source.
           if (isStale()) return;
-          if (mediaError.code === 4 || mediaError.message.includes('ERR_NAME_NOT_RESOLVED')) {
+          // `MediaError.message` manque aux vieux Safari (12.1 à 14.1 vus par
+          // GlitchTip FRONTEND-MU et voisins : « undefined is not an object »).
+          if (mediaError.code === 4 || (mediaError.message ?? '').includes('ERR_NAME_NOT_RESOLVED')) {
             console.log('Network error detected, attempting source switch');
             if (isDnsLikeError(null, mediaError)) {
               let host: string | undefined;
@@ -9398,9 +9787,9 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     if (node && shownThumbnailRef.current) paintSeekThumbnail(node, shownThumbnailRef.current);
   }, []);
 
-  const showThumbnail = (bitmap: ImageBitmap) => {
-    shownThumbnailRef.current = bitmap;
-    if (previewCanvasRef.current) paintSeekThumbnail(previewCanvasRef.current, bitmap);
+  const showThumbnail = (thumbnail: SeekThumbnail) => {
+    shownThumbnailRef.current = thumbnail;
+    if (previewCanvasRef.current) paintSeekThumbnail(previewCanvasRef.current, thumbnail);
     setThumbnailShown(true);
   };
 
@@ -9437,11 +9826,60 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     return fragment ? hlsThumbnailTarget(fragment, details.url) : null;
   };
 
+  /** Planche de la source en cours, s'il y en a une et qu'elle se lit. */
+  const getSpriteThumbnails = (): SpriteThumbnails | null => {
+    const url = getSeekSpritesUrl(src);
+    if (!url) return null;
+    let sprites = spriteThumbnailsRef.current;
+    if (sprites?.url !== url) {
+      sprites?.dispose();
+      sprites = new SpriteThumbnails(url);
+      spriteThumbnailsRef.current = sprites;
+    }
+    return sprites.disabled ? null : sprites;
+  };
+
+  /** Miniature tirée de la planche de l'hébergeur ; `false` s'il n'y en a pas. */
+  const requestSpriteThumbnail = (time: number): boolean => {
+    const sprites = getSpriteThumbnails();
+    if (!sprites) return false;
+
+    if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
+    const token = ++thumbnailTokenRef.current;
+
+    // Planche déjà là : la case se dessine à chaque mouvement, sans délai.
+    // (Un délai remis à zéro à chaque mouvement figeait l'aperçu tant que le
+    // curseur glissait.)
+    const ready = sprites.peek(time);
+    if (ready) {
+      showThumbnail(ready);
+      setLoadingPreview(false);
+      return true;
+    }
+
+    // Index ou planche en route : une seule requête par planche, partagée.
+    setLoadingPreview(true);
+    void sprites.load(time).then((frame) => {
+      if (token !== thumbnailTokenRef.current) return;
+      setLoadingPreview(false);
+      if (frame) {
+        showThumbnail(frame);
+        return;
+      }
+      shownThumbnailRef.current = null;
+      setThumbnailShown(false);
+      // Pas de planche pour cette vidéo : les miniatures WebCodecs prennent le relais.
+      if (sprites.disabled) requestSeekThumbnail(time);
+    });
+    return true;
+  };
+
   /**
    * Affiche la miniature de `time`. Rend `false` quand ce chemin ne peut rien
    * pour la source en cours : l'appelant garde alors son comportement d'avant.
    */
   const requestSeekThumbnail = (time: number): boolean => {
+    if (requestSpriteThumbnail(time)) return true;
     if (!SeekThumbnailer.isSupported()) return false;
     let thumbnails = seekThumbnailerRef.current;
     if (!thumbnails) {
@@ -9491,23 +9929,10 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     return true;
   };
 
-  const handleProgressHover = (e: React.MouseEvent<HTMLDivElement> | React.TouchEvent<HTMLDivElement>) => {
-    const progressBar = progressBarRef.current;
-    if (!progressBar || !duration || !containerRef.current) return;
-
-    const progressBarRect = progressBar.getBoundingClientRect();
-    const playerRect = containerRef.current.getBoundingClientRect();
-
-    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
-    const time = getLocalPlaybackSeekTime({
-      clientX,
-      left: progressBarRect.left,
-      width: progressBarRect.width,
-      duration,
-    });
-    if (time === null) return;
-
-    const xRelativeToPlayer = clientX - playerRect.left;
+  /** Survol de la barre : `time` et `clientX` viennent de `HLSSeekBar`. */
+  const handleProgressHover = (time: number, clientX: number) => {
+    if (!containerRef.current) return;
+    const xRelativeToPlayer = clientX - containerRef.current.getBoundingClientRect().left;
 
     // Update hover position and time immediately
     setHoverState(prev => ({ ...prev, time, x: xRelativeToPlayer, showPreview: false, previewUrl: null }));
@@ -9564,6 +9989,10 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       ?? (time >= lastFragment.start ? lastFragment : undefined);
 
     if (!fragment) return giveUp(`aucun fragment pour ${time.toFixed(1)}s`);
+    // fMP4 (Vodix…) : la fausse playlist n'a pas le segment d'initialisation.
+    // Elle téléchargerait un segment entier, parfois en 4K, dans une seconde
+    // vidéo qui ne s'affichera jamais.
+    if (fragment.initSegment) return giveUp('fMP4 sans segment d\'initialisation');
 
     let fragmentUrl: string;
     try {
@@ -9589,77 +10018,41 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       }
     }
   };
-  // Ajout d'un ref pour stocker la dernière position de drag
-  const lastDragClientXRef = useRef<number | null>(null);
-
-  const handleProgressDragStart = (e: React.MouseEvent<HTMLDivElement> | React.TouchEvent<HTMLDivElement>) => {
+  const handleProgressDragStart = (time: number, clientX: number) => {
     setIsDragging(true);
-    // Stocker la position initiale
-    let clientX: number;
-    if ('touches' in e) {
-      clientX = e.touches[0].clientX;
-    } else {
-      clientX = e.clientX;
-    }
-    lastDragClientXRef.current = clientX;
-    handleProgressHover(e); // Update position immediately
+    handleProgressHover(time, clientX);
   };
 
-  const handleProgressDragMove = (clientX: number) => {
-    lastDragClientXRef.current = clientX;
-    if (progressBarRef.current && duration && containerRef.current) {
-      const progressBarRect = progressBarRef.current.getBoundingClientRect();
-      const playerRect = containerRef.current.getBoundingClientRect();
-      const time = getLocalPlaybackSeekTime({
-        clientX,
-        left: progressBarRect.left,
-        width: progressBarRect.width,
-        duration,
-      });
-      if (time === null) return;
-      const xRelativeToPlayer = clientX - playerRect.left;
+  /** Au plus une fois par image : `HLSSeekBar` regroupe les mouvements. */
+  const handleProgressDragMove = (time: number, clientX: number) => {
+    if (!containerRef.current) return;
+    const xRelativeToPlayer = clientX - containerRef.current.getBoundingClientRect().left;
 
-      // Miniature du worker d'abord ; un MP4 n'a pas d'ancien aperçu derrière.
-      if (requestSeekThumbnail(time) || isMp4SourceResolved(src)) {
-        setHoverState(prev => ({ ...prev, time, x: xRelativeToPlayer, showPreview: false, previewUrl: null }));
-        setCurrentTime(time);
-        return;
-      }
-
-      setHoverState(prev => ({ ...prev, time, x: xRelativeToPlayer, showPreview: true })); // Toujours showPreview: true
+    // Miniature du worker d'abord ; un MP4 n'a pas d'ancien aperçu derrière.
+    if (requestSeekThumbnail(time) || isMp4SourceResolved(src)) {
+      setHoverState(prev => ({ ...prev, time, x: xRelativeToPlayer, showPreview: false, previewUrl: null }));
       setCurrentTime(time);
-      // --- Ajout pour le preview pendant le drag ---
-      if (hoverTimeoutRef.current) {
-        clearTimeout(hoverTimeoutRef.current);
-      }
-      if (previewHlsRef.current) {
-        previewHlsRef.current.destroy();
-        previewHlsRef.current = null;
-      }
-      hoverTimeoutRef.current = setTimeout(() => {
-        setLoadingPreview(true);
-        fetchPreviewFor(time);
-      }, 150);
+      return;
     }
+
+    setHoverState(prev => ({ ...prev, time, x: xRelativeToPlayer, showPreview: true }));
+    setCurrentTime(time);
+    // Ancien aperçu (segment HLS) : chargé quand le doigt marque une pause.
+    if (hoverTimeoutRef.current) {
+      clearTimeout(hoverTimeoutRef.current);
+    }
+    if (previewHlsRef.current) {
+      previewHlsRef.current.destroy();
+      previewHlsRef.current = null;
+    }
+    hoverTimeoutRef.current = setTimeout(() => {
+      setLoadingPreview(true);
+      fetchPreviewFor(time);
+    }, 150);
   };
 
-  const handleProgressDragEnd = () => {
-    setIsDragging(false);
-    // Utiliser la dernière position connue du curseur/touch pour le seek
-    if (videoRef.current && lastDragClientXRef.current !== null && progressBarRef.current && duration && containerRef.current) {
-      const progressBarRect = progressBarRef.current.getBoundingClientRect();
-      const seekTime = getLocalPlaybackSeekTime({
-        clientX: lastDragClientXRef.current,
-        left: progressBarRect.left,
-        width: progressBarRect.width,
-        duration,
-      });
-      if (seekTime !== null && seekVideoSafely(videoRef.current, seekTime)) {
-        setCurrentTime(seekTime);
-        setHoverState(prev => ({ ...prev, time: seekTime }));
-      }
-    }
-    // On garde le preview visible un court instant après le drag
+  const hideSeekPreviewSoon = () => {
+    // L'aperçu reste un court instant après le lâcher.
     setTimeout(() => {
       hideThumbnail();
       setHoverState({ time: null, x: 0, showPreview: false, previewUrl: null });
@@ -9667,48 +10060,27 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     }, 300);
   };
 
-  // Gestion des événements globaux pour le glissement
-  useEffect(() => {
-    const handleGlobalMouseMove = (e: MouseEvent) => {
-      if (!isDragging) return;
-      handleProgressDragMove(e.clientX);
-    };
-
-    const handleGlobalTouchMove = (e: TouchEvent) => {
-      if (!isDragging) return;
-      if (e.touches.length > 0) {
-        e.preventDefault(); // Prevent page scroll
-        handleProgressDragMove(e.touches[0].clientX);
-      }
-    };
-
-    const handleGlobalMouseUp = () => {
-      if (isDragging) {
-        handleProgressDragEnd();
-      }
-    };
-
-    const handleGlobalTouchEnd = () => {
-      if (isDragging) {
-        handleProgressDragEnd();
-      }
-      // Note: preventSyntheticClick() est maintenant géré par le gestionnaire global
-    };
-
-    if (isDragging) {
-      document.addEventListener('mousemove', handleGlobalMouseMove);
-      document.addEventListener('mouseup', handleGlobalMouseUp);
-      document.addEventListener('touchmove', handleGlobalTouchMove, { passive: false });
-      document.addEventListener('touchend', handleGlobalTouchEnd);
+  /** Lâcher : le seul moment où la vidéo saute. */
+  const handleProgressDragEnd = (seekTime: number) => {
+    setIsDragging(false);
+    const video = videoRef.current;
+    if (video && seekVideoSafely(video, seekTime)) {
+      setCurrentTime(seekTime);
+      setHoverState(prev => ({ ...prev, time: seekTime }));
+    } else if (video) {
+      // Saut refusé : la barre ne doit pas rester sur une position fantôme.
+      setCurrentTime(video.currentTime);
     }
+    hideSeekPreviewSoon();
+  };
 
-    return () => {
-      document.removeEventListener('mousemove', handleGlobalMouseMove);
-      document.removeEventListener('mouseup', handleGlobalMouseUp);
-      document.removeEventListener('touchmove', handleGlobalTouchMove);
-      document.removeEventListener('touchend', handleGlobalTouchEnd);
-    };
-  }, [isDragging, duration]);
+  /** Geste annulé par le système : rien ne saute, la barre revient. */
+  const handleProgressDragCancel = () => {
+    setIsDragging(false);
+    if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
+    if (videoRef.current) setCurrentTime(videoRef.current.currentTime);
+    hideSeekPreviewSoon();
+  };
 
   useEffect(() => {
     if (hoverState.time !== null && containerRef.current) {
@@ -9739,11 +10111,23 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   }, [isDragging, hoverState.x, hoverState.time]);
 
   // Les miniatures appartiennent à une source : on les jette quand elle change.
-  useEffect(() => () => {
-    thumbnailTokenRef.current++;
-    shownThumbnailRef.current = null;
-    setThumbnailShown(false);
-    seekThumbnailerRef.current?.reset();
+  useEffect(() => {
+    // Planche de l'hébergeur : son index se lit tout de suite (quelques Ko),
+    // pour que le premier survol n'attende que l'image.
+    const spritesUrl = getSeekSpritesUrl(src);
+    if (spritesUrl) {
+      const sprites = new SpriteThumbnails(spritesUrl);
+      spriteThumbnailsRef.current = sprites;
+      sprites.prefetch();
+    }
+    return () => {
+      thumbnailTokenRef.current++;
+      shownThumbnailRef.current = null;
+      setThumbnailShown(false);
+      seekThumbnailerRef.current?.reset();
+      spriteThumbnailsRef.current?.dispose();
+      spriteThumbnailsRef.current = null;
+    };
   }, [src]);
 
   useEffect(() => () => {
@@ -10220,6 +10604,8 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                       } else if (source.type === 'nexus_main') {
                         // Main Nexus button is active if any child Nexus source is playing
                         isActive = nexusHlsSources.some(ns => ns.url === src) || nexusFileSources.some(ns => ns.url === src);
+                      } else if (source.type === 'vodix_main') {
+                        isActive = (source.children ?? []).some((version) => version.url === src);
                       } else if (source.type === 'mp4') {
                         isActive = src === source.url; // Direct comparison for MP4
                       } else if (source.type === 'kisskh_main') {
@@ -10244,6 +10630,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                               <div className="min-w-0 flex flex-1 flex-col">
                                 <span className={`${isActive ? 'text-red-600 font-medium' : 'text-white'} ${''
                                   }`}>
+                                  {source.type === 'vodix_main' && <VodixMark className="mr-2 inline-block h-[1.15em] w-[1.15em] align-[-0.2em]" />}
                                   {source.label}
                                   {topLevelForPin && __pinnedSourceId === topLevelForPin && (
                                     <span className="ml-2 text-xs text-amber-400 font-semibold">#1</span>
@@ -10252,7 +10639,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                                 {group.type === 'hls' && (source.mediaType === 'mp4' || source.type === 'mp4' || source.type === 'm3u8') && renderSourceQualityMeta(source.url, isActive, source.quality, source.label)}
                               </div>
                               <div className="ml-3 flex items-center gap-2">
-                                {(source.type === 'darkino_main' || source.type === 'omega_main' || source.type === 'multi_main' || source.type === 'fstream_main' || source.type === 'wiflix_main' || source.type === 'j1f_main' || source.type === 'swiftflow_main' || source.type === 'nexus_main' || source.type === 'bravo_main' || source.type === 'viper_main' || source.type === 'vox_main') && (
+                                {(source.type === 'darkino_main' || source.type === 'omega_main' || source.type === 'multi_main' || source.type === 'fstream_main' || source.type === 'wiflix_main' || source.type === 'j1f_main' || source.type === 'swiftflow_main' || source.type === 'nexus_main' || source.type === 'bravo_main' || source.type === 'viper_main' || source.type === 'vox_main' || source.type === 'vodix_main') && (
                                   <ChevronRight className={`w-4 h-4 transition-transform ${(source.type === 'darkino_main' && showDarkinoMenu) ||
                                     (source.type === 'omega_main' && showOmegaMenu) ||
                                     (source.type === 'multi_main' && showCoflixMenu) ||
@@ -10263,7 +10650,8 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                                     (source.type === 'nexus_main' && showNexusMenu) ||
                                     (source.type === 'bravo_main' && showBravoMenu) ||
                                     (source.type === 'viper_main' && showViperMenu) ||
-                                    (source.type === 'vox_main' && showVoxMenu)
+                                    (source.type === 'vox_main' && showVoxMenu) ||
+                                    (source.type === 'vodix_main' && showVodixMenu)
                                     ? 'rotate-90' : ''}`}
                                   />
                                 )}
@@ -10286,6 +10674,46 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                             )}
                             {group.type === 'hls' && (source.mediaType === 'mp4' || source.type === 'mp4' || source.type === 'm3u8') && renderCopySourceButton(source.url)}
                           </div>
+                          {/* Sous-menu Vodix : une ligne par version (qualité · langue) */}
+                          {source.type === 'vodix_main' && (
+                            <AnimatePresence>
+                              {showVodixMenu && (
+                                <motion.div
+                                  initial={{ opacity: 0, scale: 0.95, transformOrigin: "top" }}
+                                  animate={{ opacity: 1, scale: 1 }}
+                                  exit={{ opacity: 0, scale: 0.95 }}
+                                  transition={{ duration: 0.2, ease: "easeOut" }}
+                                  className="ml-4 pl-2 border-l-2 border-gray-700 mb-2"
+                                >
+                                  {(source.children ?? []).map((version, index) => {
+                                    const isVersionActive = src === version.url;
+                                    return (
+                                      <motion.div
+                                        key={version.id}
+                                        initial={{ opacity: 0, x: -20 }}
+                                        animate={{ opacity: 1, x: 0 }}
+                                        transition={{ duration: 0.2, delay: index * 0.03 }}
+                                        className="mb-1 ml-4 flex items-stretch gap-2"
+                                      >
+                                        <button
+                                          onClick={() => handleSourceChange('mp4', version.id, version.url)}
+                                          className={`w-full flex-1 px-4 py-2 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center bg-gray-900/40 text-gray-300 ${isVersionActive ? 'ring-2 ring-red-500 bg-gray-800/80' : ''}`}
+                                        >
+                                          <div className="min-w-0 flex flex-1 flex-col">
+                                            <span className={isVersionActive ? 'text-red-600 font-medium' : 'text-white'}>{version.label}</span>
+                                            {version.detail && <span className="text-xs text-gray-400">{version.detail}</span>}
+                                            {renderSourceQualityMeta(version.url, isVersionActive, undefined, version.label)}
+                                          </div>
+                                          {isVersionActive && <span className="text-xs px-2 py-0.5 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                                        </button>
+                                        {renderCopySourceButton(version.url)}
+                                      </motion.div>
+                                    );
+                                  })}
+                                </motion.div>
+                              )}
+                            </AnimatePresence>
+                          )}
                           {/* Sous-menus animés comme dans le player */}
                           {source.type === 'darkino_main' && (
                             <AnimatePresence>
@@ -11101,6 +11529,10 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
 
 
 
+  const bitmapSubtitleFrames = activeSubtitleCues.flatMap((cue) => bitmapCueUrl(cue.text) ?? []);
+  const textSubtitleCues = bitmapSubtitleFrames.length
+    ? activeSubtitleCues.filter((cue) => !bitmapCueUrl(cue.text))
+    : activeSubtitleCues;
   const subtitlePlacement = calculateSubtitlePlacement(subtitlePreferences, {
     width: subtitleViewport.width,
     height: subtitleViewport.height,
@@ -11425,6 +11857,15 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       onTouchEnd={handleVideoTouchEnd}
       onTouchCancelCapture={handleVideoTouchReleaseCapture}
       onDoubleClick={handleDoubleTap}
+      onScroll={(event) => {
+        // Le cadre du lecteur ne doit jamais défiler : un focus ou un
+        // scrollIntoView dans un menu qui déborde le décalait, et la vidéo
+        // glissait. On le remet en place aussitôt.
+        const el = event.currentTarget;
+        if (event.target !== el) return;
+        if (el.scrollLeft !== 0) el.scrollLeft = 0;
+        if (el.scrollTop !== 0) el.scrollTop = 0;
+      }}
     >
       <CastRelayDisclosure
         open={showCastRelayDisclosure}
@@ -11679,6 +12120,8 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                       />
                       {halloweenTheme ? (
                         <HalloweenProgressPumpkin left="var(--slider-fill)" />
+                      ) : christmasTheme ? (
+                        <ChristmasProgressBauble left="var(--slider-fill)" />
                       ) : (
                         <div
                           className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/50 bg-white opacity-100 shadow-md transition-opacity duration-150 group-data-[dragging]:opacity-100 sm:h-4 sm:w-4"
@@ -11718,14 +12161,16 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       {!isCasting && (
         <div
           ref={videoWrapperRef}
-          className="w-full h-full relative"
+          className={`w-full h-full relative ${cinemaRoom !== 'off' ? 'overflow-hidden' : ''}`}
         >
+          {cinemaRoomView.backdrop}
           <video
             ref={videoRef}
             className={`w-full h-full ${getVideoObjectFitClass()} ${className} ${!isPlaying && pauseGrayscaleEnabled ? 'grayscale' : ''} ${isPipActive ? '' : 'subtitles-disabled'} transition-all duration-500 ${isFullscreenAnimating ? 'z-[9999] scale-[1.04] grayscale bg-black' : ''} ${shouldHideCursor ? 'cursor-none' : ''}`}
             style={{
-              filter: !isPlaying && pauseGrayscaleEnabled ? undefined : (videoOledMode !== 'off' ? getVideoOledFilter() : undefined),
-              transition: 'filter 0.5s ease'
+              filter: !isPlaying && pauseGrayscaleEnabled ? undefined : (videoOledMode !== 'off' ? getVideoOledFilter() : hdrToneMapFilter),
+              transition: 'filter 0.5s ease',
+              ...cinemaRoomView.videoStyle
             }}
             playsInline
             // Required so MediaElementAudioSourceNode (volume booster + audio enhancer)
@@ -11768,6 +12213,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
               />
             ))}
           </video>
+          {cinemaRoomView.overlay}
         </div>
       )}
 
@@ -11952,8 +12398,23 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       </AnimatePresence>
 
 
+      {/* Répliques en images (Blu-ray, DVD) : chaque image a la taille de la
+          vidéo et se pose dessus, cadrée comme elle. La suivante est chargée
+          d'avance, cachée. */}
+      {subtitleContainerVisible && bitmapSubtitleFrames.map((url) => (
+        <React.Fragment key={url}>
+          <img
+            src={url}
+            alt=""
+            draggable={false}
+            className={`pointer-events-none absolute inset-0 z-30 h-full w-full ${getVideoObjectFitClass()}`}
+          />
+          {nextBitmapFrame(url) && <img src={nextBitmapFrame(url)!} alt="" className="hidden" />}
+        </React.Fragment>
+      ))}
+
       {/* Custom subtitle renderer with dynamic styling */}
-      {subtitleContainerVisible && (
+      {subtitleContainerVisible && textSubtitleCues.length > 0 && (
         <div
           ref={subtitleCuePositionRef}
           className="pointer-events-none absolute z-30 transition-[bottom,left] duration-200 ease-out"
@@ -11969,7 +12430,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
             className="subtitle-container max-w-full whitespace-pre-line rounded px-4 py-2 text-center"
             style={subtitleCueStyle}
           >
-            {activeSubtitleCues.map((cue, index) => {
+            {textSubtitleCues.map((cue, index) => {
               const displayText = (translationLang && translatedCueTexts.get(cue.text)) || cue.text;
 
               return (
@@ -12161,7 +12622,9 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
 
       {/* Nouveaux boutons de contrôle au centre */}
       <AnimatePresence>
-        {showControls && (
+        {/* Pendant le voile « Intro passée » (z-30), ces boutons (z-50)
+            passeraient par-dessus son message : on les retire. */}
+        {showControls && !skippingKind && (
           <motion.div
             initial={{ opacity: 0, scale: 0.7, y: 20 }}
             animate={{
@@ -12180,6 +12643,9 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
               className="flex items-center justify-center gap-8 pointer-events-auto"
               data-player-controls=""
             >
+            {/* Sur téléphone, le double appui à gauche ou à droite fait déjà
+                -10 s / +10 s : un seul bouton lecture/pause, plus petit. */}
+            {!isMobile && (
             <motion.button
               disabled={isWatchPartyGuest}
               onClick={(e) => {
@@ -12201,6 +12667,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
             >
               <Rewind size={56} />
             </motion.button>
+            )}
             <motion.button
               disabled={isWatchPartyGuest}
               onClick={(e) => {
@@ -12217,14 +12684,14 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                 boxShadow: "0 0 32px rgba(255, 255, 255, 0.3)"
               }}
               whileTap={{
-                scale: 0.9,
-                rotate: 5
+                scale: 0.9
               }}
               transition={{ duration: 0.1 }}
-              className="bg-black/70 rounded-full p-8 text-white transition-colors shadow-xl pointer-events-auto"
+              className={`bg-black/70 rounded-full ${isMobile ? 'p-7' : 'p-8'} text-white transition-colors shadow-xl pointer-events-auto`}
             >
-              {isPlaying ? <Pause size={64} /> : <Play size={64} />}
+              <PlayPauseIcon playing={isPlaying} size={isMobile ? 48 : 64} />
             </motion.button>
+            {!isMobile && (
             <motion.button
               disabled={isWatchPartyGuest}
               onClick={(e) => {
@@ -12246,6 +12713,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
             >
               <FastForward size={56} />
             </motion.button>
+            )}
             </div>
           </motion.div>
         )}
@@ -12265,7 +12733,9 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
           animate={{ opacity: 1, scale: isDragging ? 0.95 : 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.9, y: 10 }}
           transition={{ duration: 0.15, ease: 'easeOut' }}
-          className="absolute bottom-24 bg-black rounded-lg overflow-hidden shadow-2xl z-50 border border-gray-700 pointer-events-none flex flex-col"
+          // Avec la vague des moments les plus vus (40 px au-dessus de la
+          // barre), la bulle monte d'autant pour ne pas la recouvrir.
+          className={`absolute ${heatCurve ? 'bottom-[7.75rem]' : 'bottom-24'} bg-black rounded-lg overflow-hidden shadow-2xl z-50 border border-gray-700 pointer-events-none flex flex-col`}
           style={previewStyle}
         >
           {/* Toujours afficher la miniature vidéo + le temps, même en drag */}
@@ -12294,6 +12764,13 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
               <div className="absolute inset-0 flex items-center justify-center bg-black/50">
                 <Loader2 className="w-6 h-6 animate-spin text-white" />
               </div>
+            )}
+            {/* Posée sur l'image, pas sous l'heure : la bulle ne change pas
+                de taille quand la souris passe sur le sommet. */}
+            {hoverOnHeatTop && (
+              <span className="absolute bottom-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/75 px-2 py-0.5 text-[11px] font-semibold leading-4 text-white">
+                {t('watch.mostReplayed')}
+              </span>
             )}
           </div>
           <div className="bg-black/80 w-full text-center py-1">
@@ -12501,26 +12978,23 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
           style={{ pointerEvents: showControls || isDragging ? 'auto' : 'none' }}
           aria-hidden={!showControls}
         >
-          <div
-            ref={progressBarRef}
-            className={`relative h-4 md:h-3 bg-gray-600/50 rounded-full mb-2 md:mb-4 group progress-bar ${!isWatchPartyGuest ? 'cursor-pointer' : 'cursor-not-allowed opacity-70'}`}
-            onClick={!isDragging && !isWatchPartyGuest ? handleProgressClick : undefined}
-            onMouseDown={!isWatchPartyGuest ? handleProgressDragStart : undefined}
-            onTouchStart={!isWatchPartyGuest ? (e) => {
-              handleProgressDragStart(e);
-              e.stopPropagation(); // Éviter le déclenchement du clic vidéo
-            } : undefined}
-            onMouseMove={!isWatchPartyGuest ? handleProgressHover : undefined}
-            onMouseLeave={!isWatchPartyGuest ? handleProgressLeave : undefined}
+          <HLSSeekBar
+            currentTime={currentTime}
+            duration={duration}
+            bufferedPercent={getBufferedWidth()}
+            disabled={isWatchPartyGuest}
+            halloween={halloweenTheme}
+            christmas={christmasTheme}
+            ariaLabel={t('watch.seekBarLabel')}
+            valueText={`${formatTime(currentTime)} / ${formatTime(duration)}`}
+            heat={heatCurve}
+            onHover={handleProgressHover}
+            onHoverEnd={handleProgressLeave}
+            onScrubStart={handleProgressDragStart}
+            onScrub={handleProgressDragMove}
+            onScrubEnd={handleProgressDragEnd}
+            onScrubCancel={handleProgressDragCancel}
           >
-            <div
-              className="absolute h-full bg-gray-600/50 rounded-full"
-              style={{ width: `${getBufferedWidth()}%` }}
-            />
-            <div
-              className="absolute h-full bg-red-600 rounded-full"
-              style={{ width: `${(currentTime / duration) * 100}%` }}
-            />
             {/* Séquences repérées (intro, résumé, outro, crédits, aperçu).
                 Dessinées APRÈS la barre lue
                 pour rester visibles une fois dépassés, et `pointer-events-none`
@@ -12528,7 +13002,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
             {skipSettings.showMarkers && duration > 0 && mediaSegments.map((segment, segmentIndex) => (
               <div
                 key={`${segment.type}-${segment.start}-${segmentIndex}`}
-                className="absolute h-full pointer-events-none rounded-full"
+                className="absolute h-full pointer-events-none"
                 style={{
                   left: `${Math.min(100, Math.max(0, (segment.start / duration) * 100))}%`,
                   // Plancher de 0.4% : un segment très court sur un long
@@ -12566,18 +13040,16 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                   })}
                 />
               ))}
-            {halloweenTheme ? (
-              <HalloweenProgressPumpkin left={`${(currentTime / duration) * 100}%`} />
-            ) : (
-              <div
-                className="absolute top-1/2 -translate-y-1/2 w-4 h-4 bg-red-600 rounded-full -ml-2"
-                style={{ left: `${(currentTime / duration) * 100}%` }}
-              />
-            )}
-          </div>
+          </HLSSeekBar>
 
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <div className="flex items-center gap-2 md:gap-4 flex-1 min-w-0">
+          {/* Sur un téléphone, la barre tient sur une ligne : les boutons
+              secondaires sont rangés dans le menu « ⋯ ». Le retour à la ligne
+              reste en filet de sécurité pour les écrans très étroits. */}
+          {/* Téléphone : des tuiles de verre de 40 px, plus faciles à toucher
+              (règles `.player-touch-tiles` d'index.css). À gauche pause et
+              heure, à droite le reste. */}
+          <div className={`flex items-center justify-between flex-wrap gap-x-2 gap-y-3 ${isMobile ? 'player-touch-tiles' : ''}`}>
+            <div className="flex items-center gap-2 md:gap-4 flex-auto">
               <div className="flex items-center gap-1 md:gap-2">
                 <button
                   data-player-primary-control=""
@@ -12586,19 +13058,21 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                   onTouchEnd={!isWatchPartyGuest ? (e) => {
                     e.stopPropagation();
                   } : undefined}
-                  className={`text-white transition-colors ${!isWatchPartyGuest ? 'hover:text-gray-300' : 'opacity-50 cursor-not-allowed'}`}
+                  className={`text-white transition-colors ${isMobile ? 'player-touch-tile flex h-10 w-10 items-center justify-center' : ''} ${!isWatchPartyGuest ? 'hover:text-gray-300' : 'opacity-50 cursor-not-allowed'}`}
                   disabled={isWatchPartyGuest}
                   aria-disabled={isWatchPartyGuest}
                 >
-                  {isPlaying ? <Pause size={isMobile ? 20 : 24} /> : <Play size={isMobile ? 20 : 24} />}
+                  <PlayPauseIcon playing={isPlaying} size={isMobile ? 22 : 24} />
                 </button>
+                {!isMobile && (
+                <>
                 <button
                   onClick={!isWatchPartyGuest ? () => skipTime(-10) : undefined}
                   className={`text-white transition-colors ${!isWatchPartyGuest ? 'hover:text-gray-300' : 'opacity-50 cursor-not-allowed'}`}
                   disabled={isWatchPartyGuest}
                   aria-disabled={isWatchPartyGuest}
                 >
-                  <Rewind size={isMobile ? 20 : 24} />
+                  <Rewind size={isMobile ? 22 : 24} />
                 </button>
                 <button
                   onClick={!isWatchPartyGuest ? () => skipTime(10) : undefined}
@@ -12606,27 +13080,33 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                   disabled={isWatchPartyGuest}
                   aria-disabled={isWatchPartyGuest}
                 >
-                  <FastForward size={isMobile ? 20 : 24} />
+                  <FastForward size={isMobile ? 22 : 24} />
                 </button>
-                <div className="relative group flex items-center h-[24px] mr-4">
+                </>
+                )}
+                {/* Sur téléphone, le son se règle avec les touches de l'appareil :
+                    pas de bouton volume. Il ne revient que si la vidéo est
+                    muette, car les touches ne savent pas lever ce silence. */}
+                {(!isMobile || videoRef.current?.muted || volume === 0) && (
+                <div className={`relative group flex items-center ${isMobile ? 'h-10' : 'h-[24px] mr-4'}`}>
                   <div className="flex items-center group/volume h-full">
                     <button
                       onClick={handleMuteToggle} // Use the updated handler
-                      className="text-white hover:text-gray-300 transition-colors flex items-center justify-center h-full"
+                      className={`text-white hover:text-gray-300 transition-colors flex items-center justify-center h-full ${isMobile ? 'player-touch-tile w-10' : ''}`}
                     >
                       {/* Icon logic should check videoRef.current.muted */}
                       {videoRef.current?.muted || volume === 0 ? (
-                        <VolumeX size={isMobile ? 20 : 24} />
+                        <VolumeX size={isMobile ? 22 : 24} />
                       ) : volume < 0.5 ? (
-                        <Volume1 size={isMobile ? 20 : 24} />
+                        <Volume1 size={isMobile ? 22 : 24} />
                       ) : (
-                        <Volume2 size={isMobile ? 20 : 24} />
+                        <Volume2 size={isMobile ? 22 : 24} />
                       )}
                     </button>
 
                     <div className={`
                       overflow-hidden transition-all duration-200 flex items-center h-full
-                      ${isMobile && !isFullscreen ? 'w-0' : 'ml-2 w-[112px]'}
+                      ${isMobile ? 'w-0' : 'ml-2 w-[112px]'}
                       ${!isMobile && !isFullscreen ? 'w-0 group-hover/volume:w-[112px]' : ''}
                     `}>
                       <div className="w-[100px] mx-[6px] flex items-center h-full">
@@ -12646,13 +13126,68 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                     </div>
                   </div>
                 </div>
+                )}
               </div>
-              <div className="text-white text-xs md:text-sm whitespace-nowrap min-w-[85px]">
+              <div className={`text-white whitespace-nowrap ${isMobile ? 'px-1 text-sm tabular-nums' : 'text-xs md:text-sm min-w-[85px]'}`}>
                 {formatTime(currentTime)} / {formatTime(duration)}
               </div>
             </div>
 
-            <div className="flex items-center gap-2 md:gap-4">
+            <div className="player-touch-group flex items-center justify-end flex-wrap gap-1 md:gap-4 ml-auto">
+              {/* Téléphone : studio, Watch Party, image dans l'image, boucle et
+                  verrou passent dans un menu pour garder la barre sur une ligne. */}
+              {isMobile && (
+                <div className="relative flex items-center h-[24px]">
+                  <button
+                    ref={moreButtonRef}
+                    onClick={(e) => { e.stopPropagation(); setShowMoreMenu((open) => !open); }}
+                    className="relative z-[51] text-white hover:text-red-600 transition-colors flex items-center justify-center"
+                    aria-label={t('watch.moreOptions')}
+                    aria-haspopup="menu"
+                    aria-expanded={showMoreMenu}
+                  >
+                    <MoreHorizontal size={22} color={showMoreMenu ? '#dc2626' : '#ffffff'} />
+                  </button>
+                  {/* Menu « liquide », comme ceux de l'en-tête : il monte du
+                      bouton et y rentre. Sa boîte descend jusqu'au bouton
+                      (52 px = tuile de 40 px + écart de 12 px). Rayon du bouton :
+                      celui des tuiles, 8 px. */}
+                  <AnimatePresence>
+                  {showMoreMenu && (
+                    <LiquidPopover
+                      role="menu"
+                      triggerRef={moreButtonRef}
+                      triggerRadius={8}
+                      panelRadius={14}
+                      onClick={(e) => e.stopPropagation()}
+                      className="absolute bottom-0 right-0 z-50 min-w-[220px] pb-[52px]"
+                    >
+                      <div className="p-1.5">
+                      {[
+                        studioButtonVisible && { key: 'studio', label: t('watch.studioOpen'), icon: Scissors, active: studioOpen, run: () => { toggleStudio(); } },
+                        !isHiddenOnTv('/watchparty/create') && { key: 'party', label: t('watch.watchParty'), icon: Users, active: isWatchPartyActive, run: () => { toggleWatchParty(); } },
+                        { key: 'pip', label: t('watch.pictureInPicture'), icon: PictureInPicture, active: isPipActive, run: () => { void togglePip(); } },
+                        { key: 'loop', label: t('watch.loopPlayback'), icon: Repeat, active: isLooping, run: () => { toggleLoop(); } },
+                        { key: 'lock', label: t('watch.lockControls'), icon: Lock, active: false, run: () => { enterLockMode(); } },
+                      ].map((item) => item && (
+                        <button
+                          key={item.key}
+                          role="menuitem"
+                          onClick={(e) => { e.stopPropagation(); setShowMoreMenu(false); item.run(); }}
+                          className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors active:bg-white/10 ${item.active ? 'text-red-500' : 'text-white'}`}
+                        >
+                          <item.icon size={18} />
+                          <span>{item.label}</span>
+                        </button>
+                      ))}
+                      </div>
+                    </LiquidPopover>
+                  )}
+                  </AnimatePresence>
+                </div>
+              )}
+              {!isMobile && (
+              <>
               {/* Studio de repérage : accès direct depuis la barre, sans passer
                   par Paramètres › Progression. Masqué quand la contribution est
                   impossible (session déconnectée, contenu non identifié, durée
@@ -12677,7 +13212,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                         ease: "easeInOut"
                       }}
                     >
-                      <Scissors size={isMobile ? 20 : 24} />
+                      <Scissors size={isMobile ? 22 : 24} />
                     </motion.div>
                   </button>
                 </div>
@@ -12702,7 +13237,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                       ease: "easeInOut"
                     }}
                   >
-                    <Users size={isMobile ? 20 : 24} />
+                    <Users size={isMobile ? 22 : 24} />
                   </motion.div>
                 </button>
               </div>
@@ -12725,7 +13260,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                       ease: "easeInOut"
                     }}
                   >
-                    <PictureInPicture size={isMobile ? 20 : 24} />
+                    <PictureInPicture size={isMobile ? 22 : 24} />
                   </motion.div>
                 </button>
               </div>
@@ -12747,7 +13282,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                       ease: "easeInOut"
                     }}
                   >
-                    <Repeat size={isMobile ? 20 : 24} />
+                    <Repeat size={isMobile ? 22 : 24} />
                   </motion.div>
                 </button>
               </div>
@@ -12760,8 +13295,10 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                 aria-label={t('watch.lockControls')}
                 title={t('watch.lockControls')}
               >
-                <Lock size={isMobile ? 20 : 24} />
+                <Lock size={isMobile ? 22 : 24} />
               </button>
+              </>
+              )}
               <div className="relative flex items-center h-[24px]">
                 <button
                   onClick={() => setShowSettings(!showSettings)}
@@ -12776,7 +13313,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                       ease: "easeInOut"
                     }}
                   >
-                    <Settings size={isMobile ? 20 : 24} />
+                    <Settings size={isMobile ? 22 : 24} />
                   </motion.div>
                 </button>
               </div>
@@ -12786,8 +13323,8 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                 className="text-white hover:text-red-600 transition-colors flex items-center justify-center h-[24px]"
               >
                 {isFullscreen ?
-                  <Minimize size={isMobile ? 20 : 24} /> :
-                  <Maximize size={isMobile ? 20 : 24} />
+                  <Minimize size={isMobile ? 22 : 24} /> :
+                  <Maximize size={isMobile ? 22 : 24} />
                 }
               </button>
               {/* Smart Cast/AirPlay Button - Always visible */}
@@ -12815,10 +13352,10 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                         title={t('watch.cast')}
                         style={{
                           display: 'inline-flex',
-                          width: `${isMobile ? 20 : 24}px`,
-                          height: `${isMobile ? 20 : 24}px`,
-                          maxWidth: `${isMobile ? 20 : 24}px`,
-                          maxHeight: `${isMobile ? 20 : 24}px`,
+                          width: `${isMobile ? 22 : 24}px`,
+                          height: `${isMobile ? 22 : 24}px`,
+                          maxWidth: `${isMobile ? 22 : 24}px`,
+                          maxHeight: `${isMobile ? 22 : 24}px`,
                           overflow: 'hidden',
                           ['--connected-color' as any]: '#dc2626',
                           ['--disconnected-color' as any]: '#ffffff'
@@ -12881,9 +13418,9 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                       >
                         {/* Show AirPlay icon if only AirPlay is available, Cast if only Cast is available, or Cast if both are available */}
                         {canRequestAirPlay && !castAvailable ? (
-                          <Airplay size={isMobile ? 20 : 24} />
+                          <Airplay size={isMobile ? 22 : 24} />
                         ) : (
-                          <Cast size={isMobile ? 20 : 24} />
+                          <Cast size={isMobile ? 22 : 24} />
                         )}
                       </motion.div>
                     </button>
@@ -13236,6 +13773,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
             showSwiftflowMenu,
             showNexusMenu,
             showBravoMenu,
+            showVodixMenu,
             showViperMenu,
             showVoxMenu,
             showVostfrMenu,
@@ -13276,6 +13814,8 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
             setSubtitleContainerVisible,
             refreshActiveCues,
             subtitlePreferences,
+            subtitleAutoSync,
+            subtitleAutoSyncAvailable,
             patchSubtitlePreferences,
             previewSubtitlePreferences,
             commitSubtitlePreferences,
@@ -13324,6 +13864,9 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
             handleCustomOledChange,
             setCustomOled,
             getVideoOledFilter,
+            cinemaRoom,
+            handleCinemaRoomChange,
+            openCinemaSeatPicker: cinemaRoomView.active ? openCinemaSeatPicker : undefined,
             videoRef,
             videoAspectRatio,
             setVideoAspectRatio,
@@ -13332,6 +13875,9 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
         />
         )}
       </AnimatePresence>
+
+      {/* Salle 3D : plan de salle pour choisir sa place, au-dessus de tout le lecteur */}
+      {cinemaRoomView.picker}
 
       {/* Episodes Menu - Internal to HLSPlayer for fullscreen compatibility */}
       <AnimatePresence>
@@ -13505,6 +14051,25 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
 
       {/* Overlay Infos du flux vidéo (Ctrl+J) */}
       <AnimatePresence>
+        {isSpaceSpeedBoost && (
+          <div className="pointer-events-none absolute inset-x-0 top-6 z-[20000] flex justify-center">
+            <motion.div
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.15 }}
+              role="status"
+              aria-label={t('watch.speedBoostActive')}
+              className="flex items-center gap-1.5 rounded-full bg-black/70 px-4 py-1.5 text-sm font-semibold text-white backdrop-blur-sm"
+            >
+              2x
+              <FastForward className="h-4 w-4 fill-current" aria-hidden="true" />
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
         {showStreamInfo && (
           <motion.div
             initial={{ opacity: 0, y: -20 }}
@@ -13655,6 +14220,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                 <div className="col-span-1 sm:col-span-2 text-xs font-bold text-red-400 uppercase tracking-wider mt-2 mb-1">{t('watch.shortcutsPlayback')}</div>
                 {[
                   ['Espace / K', t('watch.shortcutPlayPause')],
+                  [t('watch.shortcutHoldSpaceKey'), t('watch.shortcutHoldSpeed')],
                   ['J', t('watch.shortcutRewind10s')],
                   ['L', t('watch.shortcutForward10s')],
                   ['← / →', t('watch.shortcutSeek10s')],

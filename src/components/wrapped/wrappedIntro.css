@@ -1,0 +1,643 @@
+/* Page 3.1, l'ouverture : « le tunnel du projecteur ». Au centre de l'écran,
+   la lampe ; ses anneaux de lumière, aux couleurs de l'ambiance, grossissent
+   jusqu'à sortir de l'écran. L'amorce d'un vieux film compte de 5 à 1
+   par-dessus, puis l'éclair : les affiches de l'année traversent la lumière,
+   le mur des cinq premières se pose à droite et le titre claque à gauche, de
+   part et d'autre d'un trait de lumière. Écran haut ou presque carré : le mur
+   en haut, le titre en bas.
+
+   Tout bouge en CSS (transform et opacity seulement), hors du fil principal.
+   Les temps viennent du composant : --intro-start (début de l'amorce),
+   --intro-step (un chiffre), --intro-lit (l'éclair). Les couleurs aussi
+   (--intro-*-rgb, --intro-ring-*), calculées d'après l'ambiance. */
+[data-wrapped-experience] .wrapped-intro {
+    /* Unités de l'écran : celles de la fenêtre au premier instant ; le composant
+       mesure ensuite la boîte et les pose en pixels (elle suit alors la barre
+       d'adresse du téléphone et la gouttière de défilement). Les unités de
+       conteneur (cqh) rendaient zéro ici : la hauteur vient d'un flex. */
+    --iw: 1vw;
+    --ih: 1vh;
+    --imin: 1vmin;
+    --imax: 1vmax;
+    --intro-ease: cubic-bezier(.23, 1, .32, 1);
+    --intro-ease-move: cubic-bezier(.77, 0, .175, 1);
+    --intro-display: 'Archivo Black', 'Arial Black', Impact, sans-serif;
+    /* La lampe : centre du tunnel et axe de la mise en page. */
+    --lamp-x: 50%;
+    --lamp-y: 50%;
+    /* Le mur : son centre, la largeur d'une affiche, l'écart entre elles. */
+    --arc-x: calc(69.8 * var(--iw));
+    --arc-y: calc(50 * var(--ih));
+    --arc-turn: -5deg;
+    --pw: min(16 * var(--iw), 34 * var(--ih));
+    --spread: 1;
+    /* Le titre : « Ton année » et l'année font la même largeur, comme un bloc justifié. */
+    --side: max(16px, 5 * var(--iw), env(safe-area-inset-left, 0px));
+    --line: min(6.4 * var(--iw), 12.4 * var(--ih));
+    --year: min(14 * var(--iw), 27.2 * var(--ih));
+    --eyebrow: clamp(11px, .8 * var(--iw), 15px);
+    /* Les affiches qui passent s'écartent surtout dans le grand sens de l'écran. */
+    --fly-x: 1;
+    --fly-y: 1;
+    position: relative;
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    -webkit-user-select: none;
+    user-select: none;
+}
+@supports (height: 1dvh) {
+    [data-wrapped-experience] .wrapped-intro { --iw: 1dvw; --ih: 1dvh; --imin: 1dvmin; --imax: 1dvmax; }
+}
+/* Ni colonne étroite ni marges ici : l'écran entier sert de cadre, chaque bloc s'y place seul. */
+[data-wrapped-experience] .wrapped-stage-column.wrapped-intro-column { max-width: none; padding: 0; }
+/* La page s'en va en plein compte : le film s'arrête net, sans s'allumer derrière la suivante. */
+[data-wrapped-experience] .wrapped-intro[data-leaving=true] * { animation-play-state: paused; }
+
+/* ───── Le tunnel ───── */
+[data-wrapped-experience] .wrapped-intro-ground {
+    position: absolute;
+    inset: 0;
+    background-color: var(--wrapped-ink);
+    background-image: radial-gradient(circle calc(70 * var(--imax)) at var(--lamp-x) var(--lamp-y), rgba(var(--intro-deep-rgb), .2), rgba(var(--intro-deep-rgb), 0) 78%);
+}
+[data-wrapped-experience] .wrapped-intro-tunnel { position: absolute; inset: 0; transition: opacity .5s var(--intro-ease); }
+/* Chargement : exactement le décor de l'écran de départ (même tunnel, même lampe, même
+   rythme), pour que le passage de l'un à l'autre ne se voie pas. Seul le texte change. */
+[data-wrapped-experience] .wrapped-intro[data-phase=gate] .wrapped-intro-tunnel,
+[data-wrapped-experience] .wrapped-intro[data-phase=load] .wrapped-intro-tunnel { opacity: .78; }
+[data-wrapped-experience] .wrapped-intro[data-phase=load] { position: absolute; inset: 0; }
+[data-wrapped-experience] .wrapped-intro[data-phase=load] .wrapped-intro-scrim[data-for=gate] { opacity: 1; }
+[data-wrapped-experience] .wrapped-intro[data-phase=load] .wrapped-intro-lamp { animation: wrapped-intro-breathe 3.2s var(--intro-ease-move) infinite alternate; }
+/* Les anneaux sont dessinés dans un seul canvas (WrappedTunnel.tsx). Il déborde
+   un peu : le regard à la souris décale le tunnel sans montrer ses bords. */
+[data-wrapped-experience] .wrapped-intro-tunnel-canvas {
+    position: absolute;
+    inset: calc(-2 * var(--imin));
+    width: calc(100% + 4 * var(--imin));
+    height: calc(100% + 4 * var(--imin));
+}
+
+/* Voiles sombres sous le texte : un par temps (départ, amorce, écran allumé). */
+[data-wrapped-experience] .wrapped-intro-scrim { position: absolute; inset: 0; opacity: 0; transition: opacity .45s var(--intro-ease); }
+[data-wrapped-experience] .wrapped-intro-scrim[data-for=gate] {
+    background: radial-gradient(ellipse calc(47 * var(--iw)) calc(36 * var(--ih)) at 50% 50%, rgba(var(--intro-ink-rgb), .92), rgba(var(--intro-ink-rgb), .66) 56%, rgba(var(--intro-ink-rgb), 0) 100%);
+}
+[data-wrapped-experience] .wrapped-intro[data-phase=gate] .wrapped-intro-scrim[data-for=gate] { opacity: 1; }
+[data-wrapped-experience] .wrapped-intro-scrim[data-for=count] {
+    background: radial-gradient(circle calc(36 * var(--imin)) at 50% 50%, rgba(var(--intro-ink-rgb), .84), rgba(var(--intro-ink-rgb), .5) 60%, rgba(var(--intro-ink-rgb), 0) 100%);
+}
+[data-wrapped-experience] .wrapped-intro[data-phase=count] .wrapped-intro-scrim[data-for=count] { opacity: 1; animation: wrapped-intro-off .45s var(--intro-ease) var(--intro-lit) forwards; }
+[data-wrapped-experience] .wrapped-intro-scrim[data-for=lit] {
+    background: radial-gradient(ellipse calc(46 * var(--iw)) calc(58 * var(--ih)) at 20% 60%, rgba(var(--intro-ink-rgb), .82), rgba(var(--intro-ink-rgb), .5) 55%, rgba(var(--intro-ink-rgb), 0) 100%);
+    animation: wrapped-intro-on .45s var(--intro-ease) calc(var(--intro-lit) + .5s) both;
+}
+
+/* La lampe : elle respire en attendant, monte pendant l'amorce, brille à l'éclair. */
+[data-wrapped-experience] .wrapped-intro-lamp {
+    position: absolute;
+    left: var(--lamp-x);
+    top: var(--lamp-y);
+    width: calc(30 * var(--imin));
+    height: calc(30 * var(--imin));
+    margin: calc(-15 * var(--imin)) 0 0 calc(-15 * var(--imin));
+    border-radius: 50%;
+    background: radial-gradient(closest-side, #fff 0 4%, rgba(var(--intro-ring-core), .95) 8%, rgba(var(--wrapped-light-rgb), .5) 22%, rgba(var(--wrapped-primary-rgb), .24) 50%, rgba(var(--wrapped-primary-rgb), 0) 100%);
+    opacity: .3;
+    transition: opacity .5s var(--intro-ease);
+}
+[data-wrapped-experience] .wrapped-intro[data-phase=gate] .wrapped-intro-lamp { animation: wrapped-intro-breathe 3.2s var(--intro-ease-move) infinite alternate; }
+[data-wrapped-experience] .wrapped-intro[data-phase=count] .wrapped-intro-lamp { opacity: .75; animation: wrapped-intro-bright .5s var(--intro-ease) var(--intro-lit) forwards; }
+[data-wrapped-experience] .wrapped-intro[data-phase=skip] .wrapped-intro-lamp,
+[data-wrapped-experience] .wrapped-intro[data-phase=lit] .wrapped-intro-lamp { opacity: 1; }
+/* Le trait de lumière qui part de la lampe : l'axe entre le titre et le mur. */
+[data-wrapped-experience] .wrapped-intro-flare {
+    position: absolute;
+    left: var(--lamp-x);
+    top: var(--lamp-y);
+    width: calc(130 * var(--imax));
+    height: calc(1.2 * var(--imin));
+    margin: calc(-.6 * var(--imin)) 0 0 calc(-65 * var(--imax));
+    background: linear-gradient(90deg, rgba(var(--wrapped-light-rgb), 0) 14%, rgba(var(--wrapped-light-rgb), .5) 40%, #fff 50%, rgba(var(--wrapped-light-rgb), .5) 60%, rgba(var(--wrapped-light-rgb), 0) 86%);
+    filter: blur(calc(.22 * var(--imin)));
+    animation: wrapped-intro-flare 1.1s var(--intro-ease) calc(var(--intro-lit) + .08s) both;
+}
+
+/* ───── L'amorce : croix, cercles, perforations qui défilent, balayage, rayures ───── */
+[data-wrapped-experience] .wrapped-intro-leader { position: absolute; inset: 0; }
+[data-wrapped-experience] .wrapped-intro[data-phase=count] .wrapped-intro-leader { animation: wrapped-intro-out .35s var(--intro-ease) var(--intro-lit) forwards; }
+[data-wrapped-experience] .wrapped-intro-cross { position: absolute; background: rgba(var(--intro-paper-rgb), .2); }
+[data-wrapped-experience] .wrapped-intro-cross[data-axis=x] { left: 0; right: 0; top: var(--lamp-y); height: 1px; }
+[data-wrapped-experience] .wrapped-intro-cross[data-axis=y] { top: 0; bottom: 0; left: var(--lamp-x); width: 1px; }
+[data-wrapped-experience] .wrapped-intro-circle {
+    --d: 66;
+    position: absolute;
+    left: var(--lamp-x);
+    top: var(--lamp-y);
+    width: calc(var(--d) * var(--imin));
+    height: calc(var(--d) * var(--imin));
+    margin: calc(var(--d) * var(--imin) / -2) 0 0 calc(var(--d) * var(--imin) / -2);
+    border: 1.5px solid rgba(var(--intro-paper-rgb), .34);
+    border-radius: 50%;
+}
+[data-wrapped-experience] .wrapped-intro-circle[data-outer] { --d: 82; }
+[data-wrapped-experience] .wrapped-intro-perfs { position: absolute; top: var(--wrapped-chrome-top); bottom: 0; width: calc(3.4 * var(--imin)); overflow: hidden; }
+[data-wrapped-experience] .wrapped-intro-perfs[data-side=left] { left: max(1.7 * var(--imin), env(safe-area-inset-left, 0px)); }
+[data-wrapped-experience] .wrapped-intro-perfs[data-side=right] { right: max(1.7 * var(--imin), env(safe-area-inset-right, 0px)); }
+[data-wrapped-experience] .wrapped-intro-perfs > span {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(-6.2 * var(--imin));
+    bottom: calc(-6.2 * var(--imin));
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 62'%3E%3Crect x='5' y='13' width='24' height='36' rx='6' fill='%23fff' fill-opacity='.2'/%3E%3C/svg%3E");
+    background-size: calc(3.4 * var(--imin)) calc(6.2 * var(--imin));
+    animation: wrapped-intro-perf 2.2s linear infinite;
+}
+[data-wrapped-experience] .wrapped-intro[data-phase=count] .wrapped-intro-perfs > span { animation-duration: .16s; }
+[data-wrapped-experience] .wrapped-intro-mark {
+    position: absolute;
+    top: 50%;
+    margin: 0;
+    writing-mode: vertical-rl;
+    font-size: clamp(9px, .62 * var(--iw), 12px);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: .34em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: rgba(var(--intro-paper-rgb), .42);
+}
+[data-wrapped-experience] .wrapped-intro-mark[data-side=left] { left: calc(6.6 * var(--imin)); transform: translateY(-50%) rotate(180deg); }
+[data-wrapped-experience] .wrapped-intro-mark[data-side=right] { right: calc(6.6 * var(--imin)); transform: translateY(-50%); }
+/* L'aiguille part de midi et fait un tour par chiffre, sa traîne derrière elle. */
+[data-wrapped-experience] .wrapped-intro-sweep {
+    position: absolute;
+    left: var(--lamp-x);
+    top: var(--lamp-y);
+    width: calc(142 * var(--imax));
+    height: calc(142 * var(--imax));
+    margin: calc(-71 * var(--imax)) 0 0 calc(-71 * var(--imax));
+    border-radius: 50%;
+    background: conic-gradient(from 0deg, rgba(var(--intro-paper-rgb), 0) 0 286deg, rgba(var(--intro-paper-rgb), .2) 359.4deg, rgba(var(--intro-paper-rgb), .85) 359.6deg 360deg);
+    opacity: 0;
+}
+[data-wrapped-experience] .wrapped-intro[data-phase=count] .wrapped-intro-sweep { opacity: 1; animation: wrapped-intro-spin var(--intro-step) linear var(--intro-start) 5; }
+[data-wrapped-experience] .wrapped-intro-scratch { position: absolute; left: 31%; top: 0; bottom: 0; width: 1px; background: rgba(var(--intro-paper-rgb), .34); opacity: 0; }
+[data-wrapped-experience] .wrapped-intro-scratch[data-second] { left: 68%; }
+[data-wrapped-experience] .wrapped-intro[data-phase=count] .wrapped-intro-scratch { animation: wrapped-intro-scratch .9s steps(1, end) var(--intro-start) infinite; }
+[data-wrapped-experience] .wrapped-intro[data-phase=count] .wrapped-intro-scratch[data-second] { animation-duration: 1.3s; animation-delay: calc(var(--intro-start) - .4s); }
+[data-wrapped-experience] .wrapped-intro-flicker { position: absolute; inset: 0; background: #fff; opacity: 0; }
+[data-wrapped-experience] .wrapped-intro[data-phase=count] .wrapped-intro-flicker { animation: wrapped-intro-flicker .74s steps(1, end) var(--intro-start) infinite; }
+/* Le grain de la pellicule : fixe sur tout l'écran ; un second, sautillant, s'y ajoute pendant l'amorce et part avec elle. */
+[data-wrapped-experience] .wrapped-intro-grain { position: absolute; inset: 0; background-image: var(--wrapped-grain); background-size: 160px 160px; opacity: .5; }
+[data-wrapped-experience] .wrapped-intro-grain[data-live] { inset: -40px; opacity: 0; }
+[data-wrapped-experience] .wrapped-intro[data-phase=count] .wrapped-intro-grain[data-live] {
+    opacity: .4;
+    animation: wrapped-intro-grain .32s steps(1, end) infinite, wrapped-intro-off .45s var(--intro-ease) var(--intro-lit) forwards;
+}
+[data-wrapped-experience] .wrapped-intro-hint {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: max(22px, 4 * var(--ih), env(safe-area-inset-bottom, 0px) + 12px);
+    margin: 0;
+    text-align: center;
+    font-size: clamp(12px, .8 * var(--iw), 15px);
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: .08em;
+    color: rgba(var(--intro-paper-rgb), .7);
+    opacity: 0;
+}
+[data-wrapped-experience] .wrapped-intro[data-phase=count] .wrapped-intro-hint { animation: wrapped-intro-on .3s var(--intro-ease) calc(var(--intro-start) + .5s) both; }
+[data-wrapped-experience] .wrapped-intro-hint-click { display: none; }
+@media (hover: hover) and (pointer: fine) {
+    [data-wrapped-experience] .wrapped-intro-hint-touch { display: none; }
+    [data-wrapped-experience] .wrapped-intro-hint-click { display: inline; }
+}
+/* Les chiffres, hauts comme l'écran, posés sur la lampe. */
+[data-wrapped-experience] .wrapped-intro-digits { position: absolute; inset: 0; display: grid; place-items: center; }
+[data-wrapped-experience] .wrapped-intro-digit {
+    grid-area: 1 / 1;
+    /* Recentré à l'œil : le chiffre paraît plus bas que son centre. */
+    margin-bottom: calc(2.5 * var(--imin));
+    font-family: var(--intro-display);
+    font-size: calc(62 * var(--imin));
+    line-height: 1;
+    color: var(--wrapped-paper);
+    text-shadow: 0 0 calc(7 * var(--imin)) rgba(var(--wrapped-light-rgb), .5);
+    opacity: 0;
+    animation:
+        wrapped-intro-digit var(--intro-step) steps(1, end) calc(var(--intro-start) + var(--intro-step) * var(--i)),
+        wrapped-intro-pop var(--intro-step) var(--intro-ease) calc(var(--intro-start) + var(--intro-step) * var(--i));
+}
+
+/* ───── L'écran s'allume : éclair, affiches qui passent, mur des cinq ───── */
+[data-wrapped-experience] .wrapped-intro-flash {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle calc(76 * var(--imax)) at var(--lamp-x) var(--lamp-y), #fff 0, rgba(var(--intro-ring-core), .92) 20%, rgba(var(--wrapped-light-rgb), .35) 46%, rgba(var(--wrapped-light-rgb), 0) 74%);
+    opacity: 0;
+    animation: wrapped-intro-flash .95s var(--intro-ease) var(--intro-lit) both;
+}
+/* La scène en relief. Les affiches qui passent et le mur sont ses enfants
+   directs : la perspective ne se transmet pas plus loin. */
+[data-wrapped-experience] .wrapped-intro-scene { position: absolute; inset: 0; perspective: calc(180 * var(--imin)); perspective-origin: var(--lamp-x) var(--lamp-y); }
+[data-wrapped-experience] .wrapped-intro-fly {
+    position: absolute;
+    left: var(--lamp-x);
+    top: var(--lamp-y);
+    width: calc(22 * var(--imin));
+    height: calc(33 * var(--imin));
+    max-width: none;
+    margin: calc(-16.5 * var(--imin)) 0 0 calc(-11 * var(--imin));
+    border-radius: calc(1.3 * var(--imin));
+    object-fit: cover;
+    box-shadow: 0 calc(2 * var(--imin)) calc(6 * var(--imin)) rgba(0, 0, 0, .6);
+    opacity: 0;
+    /* Pas de `will-change` : l'animation suffit à lui donner son calque, et il est rendu une fois passée. */
+    animation: wrapped-intro-fly .85s linear calc(var(--intro-lit) + var(--dl)) both;
+}
+/* Une image pas encore arrivée ne laisse pas passer son ombre vide. */
+[data-wrapped-experience] .wrapped-intro-fly:not([data-ready]) { visibility: hidden; }
+[data-wrapped-experience] .wrapped-intro-arc {
+    position: absolute;
+    left: var(--arc-x);
+    top: var(--arc-y);
+    width: 0;
+    height: 0;
+    transform-style: preserve-3d;
+    transform: rotateX(3deg) rotateY(var(--arc-turn));
+}
+[data-wrapped-experience] .wrapped-intro-tilt { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-style: preserve-3d; }
+[data-wrapped-experience] .wrapped-intro-slot {
+    --rest: translate3d(calc(var(--pw) * var(--tx) * var(--spread)), 0, calc(var(--pw) * var(--tz))) rotateY(var(--ry)) rotate(0deg);
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: var(--pw);
+    margin: calc(var(--pw) * -.75) 0 0 calc(var(--pw) / -2);
+    transform: var(--rest);
+    will-change: transform, opacity;
+    animation: wrapped-intro-land 1.05s var(--intro-ease) calc(var(--intro-lit) + .42s + var(--d) * 85ms) both;
+}
+[data-wrapped-experience] .wrapped-intro-card {
+    position: relative;
+    overflow: hidden;
+    border-radius: calc(var(--pw) * .06);
+    background: #191922;
+    box-shadow: 0 calc(var(--pw) * .09) calc(var(--pw) * .24) rgba(0, 0, 0, .66), 0 0 calc(var(--pw) * .5) rgba(var(--wrapped-primary-rgb), .3);
+    animation: wrapped-intro-float 7s var(--intro-ease-move) calc(var(--n) * -1.4s) infinite alternate;
+}
+/* La lampe est à gauche du mur : un liseré de lumière sur ce bord, et les affiches du fond plus sombres. */
+[data-wrapped-experience] .wrapped-intro-card::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(90deg, rgba(var(--wrapped-light-rgb), .42), rgba(var(--wrapped-light-rgb), 0) 16%), linear-gradient(rgba(var(--intro-ink-rgb), var(--shade, 0)), rgba(var(--intro-ink-rgb), var(--shade, 0)));
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .13);
+    pointer-events: none;
+}
+
+/* ───── Textes et boutons ───── */
+[data-wrapped-experience] .wrapped-intro-pill {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: .55em;
+    border-radius: 999px;
+    line-height: 1;
+    white-space: nowrap;
+    transition: transform .15s var(--intro-ease), background-color .15s ease;
+}
+[data-wrapped-experience] .wrapped-intro-pill:active { transform: scale(.97); }
+[data-wrapped-experience] .wrapped-intro-pill:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+[data-wrapped-experience] .wrapped-intro-pill[data-kind=main] {
+    min-height: clamp(54px, 3.3 * var(--iw), 72px);
+    padding: 0 clamp(34px, 2.9 * var(--iw), 60px);
+    background: var(--wrapped-paper);
+    box-shadow: 0 10px 34px rgba(var(--wrapped-primary-rgb), .5);
+    font-size: clamp(17px, 1.06 * var(--iw), 21px);
+    font-weight: 800;
+    color: var(--wrapped-ink);
+}
+[data-wrapped-experience] .wrapped-intro-pill[data-kind=quiet],
+[data-wrapped-experience] .wrapped-intro-pill[data-kind=round] {
+    min-height: 44px;
+    padding: 0 18px;
+    background: rgba(var(--intro-paper-rgb), .1);
+    font-size: clamp(13px, .82 * var(--iw), 15px);
+    font-weight: 600;
+    color: rgba(var(--intro-paper-rgb), .9);
+}
+[data-wrapped-experience] .wrapped-intro-pill[data-kind=round] { display: none; width: 56px; height: 56px; padding: 0; font-size: 18px; }
+/* Couleur pleine et opacité sur l'icône : une couleur translucide marquerait les croisements de ses tracés. */
+[data-wrapped-experience] .wrapped-intro-pill svg { width: 1.25em; height: 1.25em; color: var(--wrapped-paper); opacity: .9; }
+@media (hover: hover) and (pointer: fine) {
+    [data-wrapped-experience] .wrapped-intro-pill[data-kind=main]:hover { background: #fff; }
+    [data-wrapped-experience] .wrapped-intro-pill[data-kind=quiet]:hover,
+    [data-wrapped-experience] .wrapped-intro-pill[data-kind=round]:hover { background: rgba(var(--intro-paper-rgb), .18); }
+}
+[data-wrapped-experience] .wrapped-intro-eyebrow {
+    margin: 0;
+    font-size: var(--eyebrow);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: .26em;
+    text-transform: uppercase;
+    color: var(--wrapped-light);
+}
+
+/* L'écran de départ : le titre au centre, sur la lampe ; le projecteur attend.
+   Au clic, il s'efface et l'amorce démarre. */
+[data-wrapped-experience] .wrapped-intro-gate {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: var(--wrapped-chrome-top) var(--side);
+    text-align: center;
+    transition: opacity .18s var(--intro-ease), transform .18s var(--intro-ease);
+}
+[data-wrapped-experience] .wrapped-intro-gate[data-leaving=true] { opacity: 0; transform: scale(.98); }
+/* Le texte de départ remplace celui du chargement : il monte en douceur, ligne après ligne,
+   au lieu d'apparaître d'un coup. */
+[data-wrapped-experience] .wrapped-intro[data-phase=gate] .wrapped-intro-gate > * { animation: wrapped-intro-rise .5s var(--intro-ease) both; }
+[data-wrapped-experience] .wrapped-intro[data-phase=gate] .wrapped-intro-gate > :nth-child(2) { animation-delay: .06s; }
+[data-wrapped-experience] .wrapped-intro[data-phase=gate] .wrapped-intro-gate > :nth-child(3) { animation-delay: .12s; }
+[data-wrapped-experience] .wrapped-intro[data-phase=gate] .wrapped-intro-gate > :nth-child(4) { animation-delay: .18s; }
+[data-wrapped-experience] .wrapped-intro-gate-title {
+    max-width: min(88 * var(--iw), 170 * var(--ih));
+    margin: clamp(12px, 2 * var(--ih), 26px) 0 0;
+    font-family: var(--intro-display);
+    font-size: min(7.2 * var(--iw), 13 * var(--ih));
+    font-weight: 400;
+    line-height: .94;
+    letter-spacing: -.02em;
+    /* Le saut de ligne du texte tombe après l'année. */
+    white-space: pre-line;
+    color: var(--wrapped-paper);
+}
+[data-wrapped-experience] .wrapped-intro-gate-caption {
+    max-width: 34ch;
+    margin: clamp(12px, 2.2 * var(--ih), 26px) 0 0;
+    font-size: clamp(15px, 1.2 * var(--iw), 24px);
+    line-height: 1.45;
+    text-wrap: pretty;
+    color: rgba(var(--intro-paper-rgb), .82);
+}
+[data-wrapped-experience] .wrapped-intro-gate-actions { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-top: clamp(22px, 4.4 * var(--ih), 50px); }
+[data-wrapped-experience] .wrapped-intro-gate .wrapped-intro-pill[data-kind=main] { min-height: clamp(56px, 3.8 * var(--iw), 84px); padding: 0 clamp(38px, 3.6 * var(--iw), 78px); font-size: clamp(17px, 1.25 * var(--iw), 25px); }
+[data-wrapped-experience] .wrapped-intro-gate .wrapped-intro-pill[data-kind=quiet] { min-height: clamp(44px, 2.5 * var(--iw), 54px); padding: 0 clamp(18px, 1.3 * var(--iw), 28px); font-size: clamp(13px, .9 * var(--iw), 17px); }
+
+/* Le titre de l'écran allumé, à gauche : « Ton année » au-dessus du trait de
+   lumière, l'année en dessous. Caché pendant l'amorce (ni clic ni tabulation
+   sur un bouton qu'on ne voit pas), il entre une seconde après l'éclair. */
+[data-wrapped-experience] .wrapped-intro-copy { position: absolute; inset: 0; }
+[data-wrapped-experience] .wrapped-intro[data-counting=true] .wrapped-intro-copy { visibility: hidden; }
+[data-wrapped-experience] .wrapped-intro-copy > .wrapped-intro-eyebrow {
+    position: absolute;
+    left: var(--side);
+    bottom: calc(53.4 * var(--ih) + var(--line) * .9);
+    animation: wrapped-intro-rise .5s var(--intro-ease) calc(var(--intro-lit) + 1.2s) both;
+}
+[data-wrapped-experience] .wrapped-intro-title { margin: 0; font-family: var(--intro-display); font-weight: 400; }
+/* « Ton année » se dévoile de haut en bas en se posant : la boîte qui la coupe
+   descend, le texte remonte d'autant, moins un cinquième de ligne. */
+[data-wrapped-experience] .wrapped-intro-line {
+    position: absolute;
+    left: calc(var(--side) - var(--line) * .04);
+    bottom: calc(51.5 * var(--ih) - var(--line) * .1);
+    overflow: hidden;
+    font-size: var(--line);
+    line-height: .9;
+    letter-spacing: -.02em;
+    white-space: nowrap;
+    color: var(--wrapped-paper);
+    animation: wrapped-intro-wipe .55s var(--intro-ease) calc(var(--intro-lit) + 1s) both;
+}
+/* Les marges laissent passer les accents et les jambages, que la ligne serrée coupe. */
+[data-wrapped-experience] .wrapped-intro-line > span { display: block; padding: .16em .06em .1em .04em; animation: wrapped-intro-wipe-in .55s var(--intro-ease) calc(var(--intro-lit) + 1s) both; }
+[data-wrapped-experience] .wrapped-intro-year {
+    position: absolute;
+    left: var(--side);
+    top: calc(51.1 * var(--ih));
+    margin-left: -.03em;
+    background: linear-gradient(180deg, #fff 8%, var(--wrapped-paper) 46%, rgb(var(--intro-year-rgb)) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    font-size: var(--year);
+    line-height: .8;
+    letter-spacing: -.035em;
+    white-space: nowrap;
+    color: transparent;
+    filter: drop-shadow(0 calc(1.2 * var(--imin)) calc(3 * var(--imin)) rgba(var(--intro-ink-rgb), .55));
+    transform-origin: 0 60%;
+    animation: wrapped-intro-slam .48s var(--intro-ease) calc(var(--intro-lit) + 1.1s) both;
+}
+[data-wrapped-experience] .wrapped-intro-below {
+    position: absolute;
+    left: var(--side);
+    top: calc(53.2 * var(--ih) + var(--year) * .8);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: calc(2.6 * var(--ih));
+    max-width: calc(var(--year) * 2.6);
+}
+[data-wrapped-experience] .wrapped-intro-tagline {
+    margin: 0;
+    font-size: clamp(16px, 1.28 * var(--iw), 26px);
+    line-height: 1.45;
+    text-wrap: pretty;
+    color: rgba(var(--intro-paper-rgb), .84);
+    animation: wrapped-intro-rise .5s var(--intro-ease) calc(var(--intro-lit) + 1.34s) both;
+}
+[data-wrapped-experience] .wrapped-intro-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; animation: wrapped-intro-rise .5s var(--intro-ease) calc(var(--intro-lit) + 1.42s) both; }
+
+/* ───── Écran haut ou presque carré : le mur en haut, le titre en bas, le trait de lumière entre les deux ───── */
+@media (max-aspect-ratio: 6 / 5) {
+    [data-wrapped-experience] .wrapped-intro {
+        --arc-x: calc(50 * var(--iw));
+        --arc-y: calc(30 * var(--ih));
+        --arc-turn: 0deg;
+        --pw: min(42 * var(--iw), 25 * var(--ih));
+        --spread: .8;
+        --side: max(16px, 6 * var(--iw), env(safe-area-inset-left, 0px));
+        --line: min(16.2 * var(--iw), 7.3 * var(--ih));
+        --year: min(35.4 * var(--iw), 16 * var(--ih));
+        --eyebrow: clamp(10px, 2.9 * var(--iw), 13px);
+        --fly-x: .64;
+        --fly-y: 1.56;
+    }
+    [data-wrapped-experience] .wrapped-intro-scrim[data-for=gate] {
+        background: radial-gradient(ellipse calc(62 * var(--iw)) calc(30 * var(--ih)) at 50% 50%, rgba(var(--intro-ink-rgb), .92), rgba(var(--intro-ink-rgb), .7) 58%, rgba(var(--intro-ink-rgb), 0) 100%);
+    }
+    [data-wrapped-experience] .wrapped-intro-scrim[data-for=lit] { background: linear-gradient(0deg, rgba(var(--intro-ink-rgb), .94), rgba(var(--intro-ink-rgb), .78) 34%, rgba(var(--intro-ink-rgb), 0) 54%); }
+    [data-wrapped-experience] .wrapped-intro-mark { display: none; }
+    [data-wrapped-experience] .wrapped-intro-card::after {
+        background: linear-gradient(0deg, rgba(var(--wrapped-light-rgb), .3), rgba(var(--wrapped-light-rgb), 0) 14%), linear-gradient(rgba(var(--intro-ink-rgb), var(--shade, 0)), rgba(var(--intro-ink-rgb), var(--shade, 0)));
+    }
+    [data-wrapped-experience] .wrapped-intro-gate-title { font-size: min(11.4 * var(--iw), 7.4 * var(--ih)); }
+    [data-wrapped-experience] .wrapped-intro-gate-caption { max-width: 30ch; font-size: clamp(15px, 4.1 * var(--iw), 18px); }
+    [data-wrapped-experience] .wrapped-intro-pill[data-kind=main] { font-size: 17px; }
+    [data-wrapped-experience] .wrapped-intro-pill[data-kind=quiet] { font-size: 14px; }
+    [data-wrapped-experience] .wrapped-intro-copy > .wrapped-intro-eyebrow { right: var(--side); top: calc(52.6 * var(--ih)); bottom: auto; text-align: center; }
+    [data-wrapped-experience] .wrapped-intro-line { left: var(--side); right: var(--side); top: calc(53.8 * var(--ih) + var(--eyebrow) - var(--line) * .16); bottom: auto; text-align: center; }
+    [data-wrapped-experience] .wrapped-intro-year { right: var(--side); top: calc(54.2 * var(--ih) + var(--eyebrow) + var(--line) * .9); margin-left: 0; text-align: center; transform-origin: 50% 60%; }
+    [data-wrapped-experience] .wrapped-intro-below {
+        right: var(--side);
+        top: auto;
+        bottom: max(20px, 3 * var(--ih), env(safe-area-inset-bottom, 0px) + 12px);
+        align-items: center;
+        gap: calc(1.8 * var(--ih));
+        max-width: none;
+    }
+    [data-wrapped-experience] .wrapped-intro-tagline { font-size: clamp(15px, 4.1 * var(--iw), 18px); text-align: center; }
+    /* Un grand bouton et la musique en rond à côté : le pouce les trouve en bas de l'écran. */
+    [data-wrapped-experience] .wrapped-intro-actions { flex-wrap: nowrap; width: min(100%, 430px); }
+    [data-wrapped-experience] .wrapped-intro-actions > .wrapped-intro-pill[data-kind=main] { flex: 1 1 auto; min-height: 56px; }
+    [data-wrapped-experience] .wrapped-intro-actions > .wrapped-intro-pill[data-kind=quiet] { display: none; }
+    [data-wrapped-experience] .wrapped-intro-actions > .wrapped-intro-pill[data-kind=round] { display: inline-flex; }
+}
+/* Écran large mais bas (téléphone à l'horizontale) : tout se resserre pour tenir
+   sans défiler ; le bouton musique reste dans la barre du haut. */
+@media (min-aspect-ratio: 6 / 5) and (max-height: 600px) {
+    [data-wrapped-experience] .wrapped-intro-actions > .wrapped-intro-pill[data-kind=quiet] { display: none; }
+}
+@media (min-aspect-ratio: 6 / 5) and (max-height: 480px) {
+    [data-wrapped-experience] .wrapped-intro { --line: min(6.4 * var(--iw), 10.5 * var(--ih)); --year: min(14 * var(--iw), 23 * var(--ih)); }
+    [data-wrapped-experience] .wrapped-intro-below { gap: calc(1.6 * var(--ih)); }
+    [data-wrapped-experience] .wrapped-intro-pill[data-kind=main] { min-height: 46px; }
+    [data-wrapped-experience] .wrapped-intro-gate-actions { margin-top: 14px; gap: 8px; }
+}
+
+@keyframes wrapped-intro-on { from { opacity: 0; } to { opacity: 1; } }
+@keyframes wrapped-intro-off { to { opacity: 0; } }
+@keyframes wrapped-intro-out { to { opacity: 0; transform: scale(1.06); } }
+@keyframes wrapped-intro-spin { to { transform: rotate(1turn); } }
+@keyframes wrapped-intro-breathe { from { opacity: .22; } to { opacity: .42; } }
+@keyframes wrapped-intro-bright { to { opacity: 1; } }
+@keyframes wrapped-intro-perf { to { transform: translateY(calc(6.2 * var(--imin))); } }
+@keyframes wrapped-intro-digit { from { opacity: 1; } to { opacity: 0; } }
+@keyframes wrapped-intro-pop { from { transform: scale(1.16); } 34%, to { transform: scale(1); } }
+@keyframes wrapped-intro-scratch {
+    0% { opacity: .9; transform: translateX(0); }
+    12% { opacity: 0; }
+    46% { opacity: .7; transform: translateX(calc(9 * var(--iw))); }
+    55% { opacity: 0; }
+    81% { opacity: .8; transform: translateX(calc(-14 * var(--iw))); }
+    88% { opacity: 0; }
+}
+@keyframes wrapped-intro-flicker {
+    0%, 100% { opacity: 0; }
+    8% { opacity: .06; }
+    10% { opacity: 0; }
+    34% { opacity: .1; }
+    36% { opacity: 0; }
+    61% { opacity: .05; }
+    63% { opacity: 0; }
+    82% { opacity: .08; }
+    84% { opacity: 0; }
+}
+@keyframes wrapped-intro-grain {
+    0% { transform: translate(0, 0); }
+    25% { transform: translate(-31px, 17px); }
+    50% { transform: translate(23px, -29px); }
+    75% { transform: translate(-13px, -37px); }
+}
+/* L'éclair part plein et s'ouvre en s'éteignant ; il commence à zéro pour rester invisible avant son heure. */
+@keyframes wrapped-intro-flash { 0% { opacity: 0; transform: scale(.82); } 4% { opacity: 1; } 100% { opacity: 0; transform: scale(1.3); } }
+@keyframes wrapped-intro-flare { from { opacity: 0; transform: scaleX(.12); } 30% { opacity: 1; } to { opacity: .9; transform: scaleX(1); } }
+/* Du fond du tunnel jusque derrière la caméra, à vitesse constante : l'image grossit de plus en plus vite. */
+@keyframes wrapped-intro-fly {
+    0% { opacity: 0; transform: translate3d(calc(var(--x) * var(--fly-x) * var(--imin)), calc(var(--y) * var(--fly-y) * var(--imin)), calc(-520 * var(--imin))) rotate(var(--r)); }
+    12%, 78% { opacity: 1; }
+    100% { opacity: 0; transform: translate3d(calc(var(--x) * var(--fly-x) * var(--imin)), calc(var(--y) * var(--fly-y) * var(--imin)), calc(150 * var(--imin))) rotate(var(--r)); }
+}
+@keyframes wrapped-intro-land {
+    from { opacity: 0; transform: translate3d(0, 0, calc(-420 * var(--imin))) rotateY(0deg) rotate(var(--fr)); }
+    20% { opacity: 1; }
+    to { opacity: 1; transform: var(--rest); }
+}
+@keyframes wrapped-intro-float { from { transform: translateY(-1.1%) rotate(-.45deg); } to { transform: translateY(1.1%) rotate(.45deg); } }
+@keyframes wrapped-intro-wipe { from { transform: translateY(-100%); } to { transform: translateY(0); } }
+@keyframes wrapped-intro-wipe-in { from { transform: translateY(117%); } to { transform: translateY(0); } }
+@keyframes wrapped-intro-slam { from { opacity: 0; transform: scale(1.26); } 50% { opacity: 1; } to { opacity: 1; transform: scale(1); } }
+@keyframes wrapped-intro-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+
+/* Téléphone : le budget de tuiles GPU est serré (~12 écrans). On ramène l'aiguille du
+   compte dans le cadran (0,3 écran au lieu de 4,4), on retire le grain SVG et le flash
+   stroboscopique, et on relâche les calques d'entrée une fois l'écran allumé. */
+@media (pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 600px) {
+    [data-wrapped-experience] .wrapped-intro-sweep {
+        width: calc(82 * var(--imin));
+        height: calc(82 * var(--imin));
+        margin: calc(-41 * var(--imin)) 0 0 calc(-41 * var(--imin));
+    }
+    [data-wrapped-experience] .wrapped-intro-grain,
+    [data-wrapped-experience] .wrapped-intro-flicker { display: none; }
+    [data-wrapped-experience] .wrapped-intro-flare {
+        filter: none;
+        opacity: .9;
+        animation-fill-mode: backwards;
+    }
+    [data-wrapped-experience] .wrapped-intro-scrim[data-for=lit] {
+        opacity: 1;
+        animation-fill-mode: backwards;
+    }
+    [data-wrapped-experience] .wrapped-intro-slot {
+        will-change: auto;
+        animation-fill-mode: backwards;
+    }
+    [data-wrapped-experience] .wrapped-intro-card {
+        animation: none;
+        box-shadow: 0 calc(var(--pw) * .08) calc(var(--pw) * .2) rgba(0, 0, 0, .62);
+    }
+    [data-wrapped-experience] .wrapped-intro-year { filter: none; }
+    [data-wrapped-experience] .wrapped-intro[data-phase=gate] .wrapped-intro-gate > *,
+    [data-wrapped-experience] .wrapped-intro-copy > .wrapped-intro-eyebrow,
+    [data-wrapped-experience] .wrapped-intro-line,
+    [data-wrapped-experience] .wrapped-intro-line > span,
+    [data-wrapped-experience] .wrapped-intro-year,
+    [data-wrapped-experience] .wrapped-intro-tagline,
+    [data-wrapped-experience] .wrapped-intro-actions { animation-fill-mode: backwards; }
+}
+
+/* Mouvement réduit : une image fixe (le tunnel arrêté, l'amorce sur son dernier
+   chiffre), puis un fondu vers l'écran allumé. Ni éclair, ni affiches qui
+   passent, ni rien qui tourne ou qui tremble. */
+@media (prefers-reduced-motion: reduce) {
+    [data-wrapped-experience] .wrapped-intro-perfs > span,
+    [data-wrapped-experience] .wrapped-intro-card { animation-play-state: paused; }
+    [data-wrapped-experience] .wrapped-intro[data-phase=gate] .wrapped-intro-lamp,
+    [data-wrapped-experience] .wrapped-intro[data-phase=load] .wrapped-intro-lamp,
+    [data-wrapped-experience] .wrapped-intro[data-phase] .wrapped-intro-sweep,
+    [data-wrapped-experience] .wrapped-intro[data-phase] .wrapped-intro-scratch,
+    [data-wrapped-experience] .wrapped-intro[data-phase] .wrapped-intro-flicker,
+    [data-wrapped-experience] .wrapped-intro-digit,
+    [data-wrapped-experience] .wrapped-intro-flash,
+    [data-wrapped-experience] .wrapped-intro-fly,
+    [data-wrapped-experience] .wrapped-intro-line > span { animation: none; }
+    [data-wrapped-experience] .wrapped-intro[data-phase] .wrapped-intro-sweep { opacity: 0; }
+    [data-wrapped-experience] .wrapped-intro-digit:last-child { opacity: 1; }
+    [data-wrapped-experience] .wrapped-intro-gate { transition: none; }
+    [data-wrapped-experience] .wrapped-intro[data-phase=gate] .wrapped-intro-gate > * { animation-name: wrapped-intro-on; }
+    /* Seulement pendant le compte : en attente, l'amorce reste là, à l'arrêt. */
+    [data-wrapped-experience] .wrapped-intro[data-phase=count] .wrapped-intro-leader,
+    [data-wrapped-experience] .wrapped-intro[data-phase=count] .wrapped-intro-digits,
+    [data-wrapped-experience] .wrapped-intro[data-phase=count] .wrapped-intro-grain[data-live] { animation: wrapped-intro-off .45s var(--intro-ease) var(--intro-lit) forwards; }
+    [data-wrapped-experience] .wrapped-intro-scrim[data-for=lit] { animation-delay: var(--intro-lit); }
+    [data-wrapped-experience] .wrapped-intro-flare,
+    [data-wrapped-experience] .wrapped-intro-slot,
+    [data-wrapped-experience] .wrapped-intro-copy > .wrapped-intro-eyebrow,
+    [data-wrapped-experience] .wrapped-intro-line,
+    [data-wrapped-experience] .wrapped-intro-year,
+    [data-wrapped-experience] .wrapped-intro-tagline,
+    [data-wrapped-experience] .wrapped-intro-actions { animation: wrapped-intro-on .5s var(--intro-ease) var(--intro-lit) both; }
+}

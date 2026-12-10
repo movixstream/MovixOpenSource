@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLightMode } from '@/context/LightModeContext';
 import { CINEMA_CATALOG, createCinemaMotifSequence, type CinemaMotifCatalog } from "@/data/cinemaMotifs";
 import { readHalloweenTheme } from '@/hooks/useHalloweenTheme';
+import { readChristmasTheme } from '@/hooks/useChristmasTheme';
 import type { CinemaMotif } from "@/types/cinemaMotifs";
 import { fitCanvasBitmapSize, isCanvasInvalidStateError } from '@/utils/canvasSizing';
 import {
@@ -253,27 +254,39 @@ class Particle {
 const PARTICLE_COUNT = 265;
 const IMAGE_PARTICLE_COUNT = Math.floor(PARTICLE_COUNT / 7.85) + 1;
 
-// Thème Halloween : bonbons, chauves-souris, araignées et lanterne à la place
-// des motifs cinéma. Le catalogue (et ses SVG) n'est téléchargé que si le
-// thème est activé, puis gardé pour la session. On lit le réglage et non la
-// classe du thème : celle-ci est retirée sur la page du lecteur, là même où
-// la popup s'ouvre le plus souvent.
-let halloweenCatalog: CinemaMotifCatalog | null = null;
-const halloweenActive = readHalloweenTheme;
+// Thèmes de saison : à la place des motifs cinéma, bonbons, chauves-souris,
+// araignées et lanterne pour Halloween ; cadeaux, boules, sucres d'orge,
+// flocons et étoile pour Noël. Le catalogue (et ses SVG) n'est téléchargé que
+// si le thème est activé, puis gardé pour la session. On lit le réglage et non
+// la classe du thème : celle-ci est retirée sur la page du lecteur, là même
+// où la popup s'ouvre le plus souvent.
+type SeasonalTheme = 'halloween' | 'christmas';
+const seasonalTheme = (): SeasonalTheme | null =>
+  readHalloweenTheme() ? 'halloween' : readChristmasTheme() ? 'christmas' : null;
+const seasonalCatalogs: Partial<Record<SeasonalTheme, CinemaMotifCatalog>> = {};
+const loadSeasonalCatalog = (theme: SeasonalTheme): Promise<CinemaMotifCatalog> =>
+  theme === 'halloween'
+    ? import('@/data/halloweenMotifs').then(({ HALLOWEEN_CATALOG }) => HALLOWEEN_CATALOG)
+    : import('@/data/christmasMotifs').then(({ CHRISTMAS_CATALOG }) => CHRISTMAS_CATALOG);
+const seasonalCatalogReady = () => {
+  const theme = seasonalTheme();
+  return !theme || seasonalCatalogs[theme] !== undefined;
+};
 
 const AdPopupCinemaRain = ({ unlocked = false }: { unlocked?: boolean }) => {
   const { effectivePrefs } = useLightMode();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const measureRef = useRef<(() => void) | null>(null);
-  const [catalogReady, setCatalogReady] = useState(() => !halloweenActive() || halloweenCatalog !== null);
+  const [catalogReady, setCatalogReady] = useState(seasonalCatalogReady);
 
   useLayoutEffect(() => { measureRef.current?.(); }, [unlocked]);
 
   useEffect(() => {
-    if (catalogReady) return;
+    const theme = seasonalTheme();
+    if (catalogReady || !theme) return;
     let cancelled = false;
-    import('@/data/halloweenMotifs')
-      .then(({ HALLOWEEN_CATALOG }) => { halloweenCatalog = HALLOWEEN_CATALOG; })
+    loadSeasonalCatalog(theme)
+      .then((catalog) => { seasonalCatalogs[theme] = catalog; })
       .catch(() => { /* Réseau coupé : pluie cinéma habituelle. */ })
       .finally(() => { if (!cancelled) setCatalogReady(true); });
     return () => { cancelled = true; };
@@ -281,7 +294,8 @@ const AdPopupCinemaRain = ({ unlocked = false }: { unlocked?: boolean }) => {
 
   useEffect(() => {
     if (!effectivePrefs.bgAnimations || !catalogReady) return;
-    const catalog = halloweenActive() && halloweenCatalog ? halloweenCatalog : CINEMA_CATALOG;
+    const theme = seasonalTheme();
+    const catalog = (theme && seasonalCatalogs[theme]) || CINEMA_CATALOG;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");

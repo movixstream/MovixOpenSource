@@ -20,6 +20,8 @@ import androidx.media3.common.text.CueGroup
 import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import com.movix.tv.AppContainer
+import com.movix.tv.data.account.WrappedTracker
+import com.movix.tv.data.account.WrappedView
 import com.movix.tv.data.local.Library
 import com.movix.tv.data.local.PlaybackPrefs
 import com.movix.tv.data.local.SubtitleStyle
@@ -262,6 +264,18 @@ class PlayerController(
     private var metaWritten = false
     private var pendingStartMs = 0L
 
+    /**
+     * Temps de visionnage du Wrapped : compté pendant la lecture (ou lecteur
+     * web ouvert), appli au premier plan. Horloge `elapsedRealtime` : la veille
+     * de la télé crée un trou, que le tracker ne compte pas.
+     */
+    private val wrapped = WrappedTracker<WrappedView>(
+        now = android.os.SystemClock::elapsedRealtime,
+        send = { view, seconds -> container.wrapped.track(container.accounts.current, view, seconds) },
+        ownerScope = scope,
+        detachedScope = container.appScope,
+    )
+
     private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(playing: Boolean) {
             isPlaying = playing
@@ -332,6 +346,7 @@ class PlayerController(
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
         scope.launch { tick() }
+        scope.launch { sendWrapped() }
         load()
     }
 
@@ -772,6 +787,7 @@ class PlayerController(
     private suspend fun tick() {
         var n = 0
         while (scope.isActive) {
+            updateWrapped()
             if (phase == PlayerPhase.PLAYING) {
                 positionMs = player.currentPosition.coerceAtLeast(0)
                 bufferedMs = player.bufferedPosition.coerceAtLeast(0)
@@ -784,6 +800,24 @@ class PlayerController(
                 if (++n % 40 == 0 && isPlaying) saveProgress()
             }
             delay(250)
+        }
+    }
+
+    private fun updateWrapped() {
+        // Épisode suivant, mode anime décidé : le reste part à l'ancienne cible.
+        WrappedView.of(target.request)?.let(wrapped::setTarget)
+        wrapped.setActive((phase == PlayerPhase.PLAYING && isPlaying) || webSource != null)
+        wrapped.setVisible(container.inForeground)
+    }
+
+    /** Envoi toutes les 30 s ; un envoi raté est retenté une fois, 4 s après. */
+    private suspend fun sendWrapped() {
+        while (scope.isActive) {
+            delay(WrappedTracker.SEND_INTERVAL_MS)
+            if (wrapped.tick()) {
+                delay(WrappedTracker.RETRY_DELAY_MS)
+                wrapped.tick()
+            }
         }
     }
 
@@ -1206,6 +1240,8 @@ class PlayerController(
 
     fun release() {
         saveProgress()
+        // Lecteur fermé : le reste du temps part tout de suite.
+        wrapped.setTarget(null)
         startWatch?.cancel()
         loadJob?.cancel()
         extractAllJob?.cancel()

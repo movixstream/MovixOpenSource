@@ -4,8 +4,9 @@ import { readLocalStorage, writeLocalStorage } from '@/utils/browserStorage';
 /**
  * Thème Halloween (Paramètres > Apparence, et citrouille de l'en-tête).
  *
- * Désactivé par défaut, sauf la dernière semaine d'octobre tant que la personne n'a rien choisi : un choix
- * explicite (« 1 » ou « 0 ») l'emporte toute l'année.
+ * Disponible seulement en octobre. Allumé tout seul la dernière semaine
+ * d'octobre tant que la personne n'a rien choisi ; un choix explicite
+ * (« 1 » ou « 0 ») l'emporte, mais seulement pendant octobre.
  *
  * La classe `halloween-theme` sur <html> redéfinit les variables de couleur
  * lues par Tailwind (voir `tailwind.config.js` et `src/styles/halloween.css`).
@@ -43,6 +44,10 @@ export const isHalloweenDay = (date = new Date()): boolean =>
 let memoryValue: boolean | null = null;
 
 export const readHalloweenTheme = (): boolean => {
+  // Hors octobre, le thème est éteint pour tout le monde : un « 1 » gardé
+  // depuis octobre (et suivi par /api/sync) ne le rallume pas. Le choix reste
+  // stocké et revient l'année suivante.
+  if (!isHalloweenSeason()) return false;
   const stored = readLocalStorage(HALLOWEEN_THEME_STORAGE_KEY);
   if (stored !== null) return stored === '1';
   return memoryValue ?? isHalloweenWeek();

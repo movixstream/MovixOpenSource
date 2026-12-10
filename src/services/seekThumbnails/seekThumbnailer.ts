@@ -191,7 +191,15 @@ export class SeekThumbnailer {
     this.startNext();
   }
 
-  private onResponse(response: ThumbnailResponse): void {
+  private onResponse(received: ThumbnailResponse): void {
+    // WebKit (Safari, Chrome iOS) livre parfois l'image transférée par le
+    // worker sous la forme `null`. Gardée en cache, elle faisait planter le
+    // lecteur à sa libération, au changement de source (GlitchTip
+    // FRONTEND-LJ, LR, LT… : « e.bitmap.close »). Une réponse sans image est
+    // un format non pris en charge : le lecteur reprend son ancien aperçu.
+    const response: ThumbnailResponse = received.type === 'thumbnail' && !received.bitmap
+      ? { type: 'failed', id: received.id, failure: 'unsupported', reason: 'image vide reçue du worker' }
+      : received;
     const active = this.active;
     if (!active || response.id !== active.id) {
       // Réponse d'une demande déjà abandonnée.

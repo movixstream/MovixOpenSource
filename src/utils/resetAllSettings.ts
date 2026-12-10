@@ -4,6 +4,7 @@ import { MOVIE_RELEASE_WARNINGS_KEY } from './movieReleasePreferences';
 import { SUBTITLE_STYLE_STORAGE_KEY } from './subtitlePreferences';
 import { pushPrefsToExtension, resetExtractionPrefs } from './extractionPrefs';
 import { HALLOWEEN_THEME_STORAGE_KEY } from '../hooks/useHalloweenTheme';
+import { CHRISTMAS_THEME_STORAGE_KEY } from '../hooks/useChristmasTheme';
 
 // Clés des réglages du menu Paramètres. Supprimer la clé suffit : chaque
 // réglage retombe sur sa valeur par défaut à la lecture suivante.
@@ -34,6 +35,7 @@ const SETTINGS_STORAGE_KEYS: readonly string[] = [
   'settings_episode_list_source',
   MOVIE_RELEASE_WARNINGS_KEY,
   HALLOWEEN_THEME_STORAGE_KEY,
+  CHRISTMAS_THEME_STORAGE_KEY,
   // Sous-titres
   SUBTITLE_STYLE_STORAGE_KEY,
   // Performance

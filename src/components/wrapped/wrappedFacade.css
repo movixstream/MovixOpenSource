@@ -1,0 +1,431 @@
+/* Page « Ton rythme » du Wrapped (`WrappedFacade.tsx`) : la façade d'un cinéma,
+   la nuit, plein cadre. Le rendu 3D est posé à sa taille d'origine dans une
+   « planche » que le composant met à l'échelle de l'écran : tout ce qui s'y
+   ajoute (lettres, affiches, ampoules) se place en pixels du rendu. Le
+   mouvement n'anime que `opacity` et `transform`. */
+[data-wrapped-experience] .wrapped-facade {
+    /* Blanc chaud des lampes du rendu : il ne suit pas l'ambiance, les plaques des lettres doivent se fondre dans le verre allumé. */
+    --facade-lamp: #f7e9d6;
+    --facade-lamp-rgb: 247, 233, 214;
+    --facade-ticket-tilt: -4deg;
+    /* D'où le ticket arrive : du coin bas gauche, en pivotant. */
+    --facade-ticket-from: translate3d(-14%, 52%, 0) rotate(-15deg);
+    --page-kicker: clamp(11px, .95 * var(--iw), 19px);
+    background: var(--wrapped-ink);
+}
+
+/* ─── Le rendu ─────────────────────────────────────────────────────────────── */
+
+/* Lent travelling avant vers l'enseigne pendant que la façade s'allume. */
+[data-wrapped-experience] .wrapped-facade-camera { position: absolute; inset: 0; animation: wrapped-facade-push 6s var(--page-ease) backwards; }
+@keyframes wrapped-facade-push { from { transform: scale(1.05); } to { transform: none; } }
+
+/* `isolation` : les couches se mélangent entre elles, pas avec le fond de rubans du récit. */
+[data-wrapped-experience] .wrapped-facade-plate { position: absolute; top: 0; left: 0; transform-origin: 0 0; isolation: isolate; background-size: 100% 100%; }
+[data-wrapped-experience] .wrapped-facade-layer { position: absolute; inset: 0; display: block; width: 100%; height: 100%; max-width: none; }
+/* La nuit prend la couleur de l'ambiance ; les lumières, ajoutées ensuite, gardent leur blanc chaud. */
+[data-wrapped-experience] .wrapped-facade-tint { position: absolute; inset: 0; background: var(--wrapped-primary); mix-blend-mode: color; opacity: .6; }
+[data-wrapped-experience] .wrapped-facade-layer:is([data-layer=glow], [data-layer=lights]) { mix-blend-mode: screen; }
+/* La marquise s'embrase comme une rampe de tubes : deux à-coups, puis elle tient. */
+[data-wrapped-experience] .wrapped-facade-layer[data-layer=lights] { opacity: 1; animation: wrapped-facade-strike .95s linear var(--facade-lights) backwards; }
+@keyframes wrapped-facade-strike {
+    0% { opacity: 0; }
+    7% { opacity: .7; }
+    15% { opacity: .14; }
+    26% { opacity: .86; }
+    35% { opacity: .5; }
+    48% { opacity: 1; }
+    57% { opacity: .84; }
+    68%, 100% { opacity: 1; }
+}
+
+/* Une affiche en vitrine : multipliée par le rendu, elle prend la lumière de sa rampe. */
+[data-wrapped-experience] .wrapped-facade-case { position: absolute; top: 0; left: 0; overflow: hidden; transform-origin: 0 0; mix-blend-mode: multiply; animation: wrapped-page-on .6s var(--page-ease) .1s backwards; }
+[data-wrapped-experience] .wrapped-facade-case img { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+
+/* ─── L'enseigne ───────────────────────────────────────────────────────────── */
+
+/* Le caisson à plat ; `font-size` vaut sa hauteur : dedans, 1em = une hauteur de caisson. */
+[data-wrapped-experience] .wrapped-facade-sign { position: absolute; top: 0; left: 0; display: grid; place-items: center; transform-origin: 0 0; line-height: 1; }
+/* En pile, la petite ligne au-dessus du titre ; en rangée, les petits mots empilés à sa gauche, calés contre lui. */
+[data-wrapped-experience] .wrapped-facade-lines { position: relative; display: flex; align-items: center; }
+[data-wrapped-experience] .wrapped-facade-lines[data-layout=stack] { flex-direction: column; }
+[data-wrapped-experience] .wrapped-facade-side { display: flex; flex-direction: column; align-items: flex-end; }
+/* Une ligne : `font-size` vaut le corps de ses lettres, les plaques se mesurent avec lui (`wrappedFacadeSign`). */
+[data-wrapped-experience] .wrapped-facade-line { display: flex; gap: 0.03em; font-family: var(--page-display); }
+/* La largeur de chaque plaque vient du calcul : celle de sa lettre. */
+[data-wrapped-experience] .wrapped-facade-tile { position: relative; flex: none; height: 100%; }
+/* La plaque éteinte : elle se devine à peine sur le verre sombre, puis s'efface quand le verre s'allume. */
+[data-wrapped-experience] .wrapped-facade-tile:not([data-space])::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: .045em;
+    background: color-mix(in srgb, var(--wrapped-paper) 8%, transparent);
+    animation: wrapped-facade-melt .4s linear calc(var(--facade-lights) + .05s) both;
+}
+/* Sa face allumée, par-dessus : la lettre, noire sur un petit caisson à elle seule, qui démarre comme un tube. */
+[data-wrapped-experience] .wrapped-facade-letter {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    isolation: isolate;
+    color: var(--wrapped-ink);
+    opacity: 1;
+    animation: wrapped-facade-tube .44s linear calc(var(--facade-letters) + var(--i) * var(--facade-step)) backwards;
+}
+/* Le texte de l'enseigne reste dans la page, transparent (il donne sa taille aux boîtes) ; ce qu'on voit est
+   sa toile (`Glyph` dans WrappedFacade.tsx) : sous perspective, Firefox découpe les grands glyphes, pas les images. */
+[data-wrapped-experience] .wrapped-facade :is(.wrapped-facade-letter, .wrapped-facade-neon) { -webkit-text-fill-color: transparent; }
+[data-wrapped-experience] .wrapped-facade-glyph { position: absolute; display: block; max-width: none; pointer-events: none; }
+/* Le petit caisson se fond dans le grand quand la marquise s'embrase : la lettre reste, noire sur le verre. */
+[data-wrapped-experience] .wrapped-facade-letter::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: .045em;
+    background: var(--facade-lamp);
+    box-shadow: 0 0 .32em rgba(var(--facade-lamp-rgb), .5);
+    animation: wrapped-facade-melt .55s linear calc(var(--facade-lights) + .12s) both;
+}
+/* La lumière de la marquise n'est pas arrivée : les petits caissons restent, le titre se lit. */
+[data-wrapped-experience] .wrapped-facade[data-unlit] .wrapped-facade-letter::before { animation: none; }
+/* Une fois les plaques fondues dans le verre allumé, on supprime leurs pseudo-éléments pour libérer les calques. */
+[data-wrapped-experience] .wrapped-facade[data-lit] .wrapped-facade-tile:not([data-space])::before,
+[data-wrapped-experience] .wrapped-facade[data-lit] .wrapped-facade-letter::before { content: none; }
+@keyframes wrapped-facade-tube {
+    0% { opacity: 0; }
+    18% { opacity: .95; }
+    31% { opacity: .28; }
+    54% { opacity: 1; }
+    66% { opacity: .66; }
+    80%, 100% { opacity: 1; }
+}
+@keyframes wrapped-facade-melt { from { opacity: 1; } to { opacity: 0; } }
+
+/* L'enseigne verticale : `font-size` vaut la largeur du panneau. Le néon éteint, puis allumé par-dessus. */
+[data-wrapped-experience] .wrapped-facade-blade { position: absolute; top: 0; left: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: .05em; transform-origin: 0 0; font-family: var(--page-display); line-height: 1; }
+[data-wrapped-experience] .wrapped-facade-neon { position: relative; font-size: .57em; color: color-mix(in srgb, var(--wrapped-paper) 13%, transparent); }
+/* Sous le nom, sa lecture en japonais (« ムービックス ») : six signes de Noto Sans JP, seuls embarqués
+   (`brand/wrapped-kana/`), pour le même néon sur tous les appareils. */
+@font-face { font-family: 'Movix Kana'; src: url('../../assets/wrapped/fonts/movix-kana.woff2') format('woff2'); font-weight: 100 900; font-display: block; unicode-range: U+30A0-30FF; }
+[data-wrapped-experience] .wrapped-facade-kana { margin-top: .22em; font-family: 'Movix Kana', 'Hiragino Sans', 'Yu Gothic', 'Noto Sans JP', sans-serif; font-size: .135em; white-space: nowrap; }
+[data-wrapped-experience] .wrapped-facade-neon b {
+    position: absolute;
+    inset: 0;
+    font-weight: 400;
+    /* Le halo (trois ombres, de .1em à 1.1em) est dessiné dans la toile du néon. */
+    color: color-mix(in srgb, var(--wrapped-highlight) 34%, #fff);
+    opacity: 1;
+    animation: wrapped-facade-tube .5s linear calc(var(--facade-lights) + .16s + var(--i) * .07s) backwards;
+}
+
+/* ─── Le chenillard ────────────────────────────────────────────────────────── */
+
+/* Le rendu allume toutes les petites ampoules du tour du caisson. Regroupées par phase (`--p`, 0..3)
+   dans 4 calques au lieu d'un par ampoule : même rendu visuel, 14x moins de calques GPU. */
+[data-wrapped-experience] .wrapped-facade-bulbs {
+    position: absolute;
+    pointer-events: none;
+    opacity: 0;
+    animation: wrapped-facade-chase 1.12s linear calc(var(--facade-lights) + .9s + var(--p) * .28s) infinite;
+}
+[data-wrapped-experience] .wrapped-facade-bulb {
+    position: absolute;
+    width: calc(7 * var(--r));
+    height: calc(7 * var(--r));
+    margin: calc(-3.5 * var(--r)) 0 0 calc(-3.5 * var(--r));
+    border-radius: 50%;
+    background: radial-gradient(closest-side, #fff 0, rgba(var(--facade-lamp-rgb), .95) 22%, rgba(var(--facade-lamp-rgb), .4) 46%, rgba(var(--facade-lamp-rgb), 0) 100%);
+}
+@keyframes wrapped-facade-chase {
+    0%, 50%, 100% { opacity: 0; }
+    12% { opacity: 1; }
+    30% { opacity: .5; }
+}
+/* Marquise restée éteinte (son image manque) : pas d'éclat sur des ampoules noires. */
+[data-wrapped-experience] .wrapped-facade[data-unlit] .wrapped-facade-bulbs { display: none; }
+
+/* ─── Les 24 heures ────────────────────────────────────────────────────────── */
+
+/* Une heure : un globe de verre éteint, posé sur celui du rendu (que la marquise éclaire trop pour qu'il ait l'air éteint). */
+[data-wrapped-experience] .wrapped-facade-hour {
+    position: absolute;
+    width: calc(2.5 * var(--r));
+    height: calc(2.5 * var(--r));
+    margin: calc(-1.25 * var(--r)) 0 0 calc(-1.25 * var(--r));
+    border-radius: 50%;
+    background:
+        radial-gradient(circle at 36% 30%, rgba(255, 255, 255, .42) 0, rgba(255, 255, 255, .1) 15%, rgba(255, 255, 255, 0) 32%),
+        radial-gradient(closest-side, color-mix(in srgb, var(--wrapped-primary) 30%, var(--wrapped-ink)) 0, var(--wrapped-ink) 80%, #000 100%);
+    box-shadow: 0 calc(.2 * var(--r)) calc(.5 * var(--r)) rgba(0, 0, 0, .5);
+}
+/* Sa lumière, ajoutée au rendu, se règle comme une ampoule sur un variateur : une heure à peine regardée rougeoie,
+   orangée ; plus elle compte, plus le verre dore puis blanchit (trois couches, dosées par `--level`), et plus son halo porte. */
+[data-wrapped-experience] .wrapped-facade-hour b {
+    --ember: color-mix(in srgb, var(--wrapped-highlight) 30%, #ff6210);
+    --gold: calc(var(--level) * (.4 + .6 * var(--level)));
+    --hot: calc(var(--level) * var(--level) * var(--level));
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background:
+        radial-gradient(closest-side, rgba(255, 255, 255, var(--hot)) 0, rgba(255, 255, 255, calc(.8 * var(--hot))) 46%, rgba(255, 255, 255, 0) 100%),
+        radial-gradient(closest-side, rgba(var(--wrapped-highlight-rgb), var(--gold)) 0, rgba(var(--wrapped-highlight-rgb), calc(.8 * var(--gold))) 72%, rgba(var(--wrapped-highlight-rgb), 0) 100%),
+        radial-gradient(circle at 50% 44%, var(--ember) 0, color-mix(in srgb, var(--ember) 78%, #5a1a00) 58%, color-mix(in srgb, var(--ember) 34%, #1c0700) 100%);
+    mix-blend-mode: screen;
+    opacity: calc(.7 + .25 * var(--level));
+    animation: wrapped-facade-hour .5s var(--page-ease) calc(var(--facade-hours) + var(--i) * var(--facade-hour-step)) backwards;
+}
+/* Le halo, troué à la taille du globe pour ne pas le recouvrir : ceux de deux heures voisines très regardées se rejoignent. */
+[data-wrapped-experience] .wrapped-facade-hour b::before {
+    content: '';
+    position: absolute;
+    inset: calc(-3.6 * var(--r));
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(var(--wrapped-highlight-rgb), 0) 0, rgba(var(--wrapped-highlight-rgb), 0) 20%, rgba(var(--wrapped-highlight-rgb), .72) 26%, rgba(var(--wrapped-highlight-rgb), .34) 44%, rgba(var(--wrapped-highlight-rgb), .1) 70%, rgba(var(--wrapped-highlight-rgb), 0) 100%);
+    opacity: var(--level);
+}
+/* Les autres heures restent un cran sous l'heure préférée, même les plus regardées. */
+@keyframes wrapped-facade-hour { from { opacity: 0; } to { opacity: calc(.7 + .25 * var(--level)); } }
+/* L'heure préférée : l'ampoule chauffée à blanc, qui déborde de son verre, un grand halo et le trait horizontal
+   d'un reflet d'objectif, qui respirent tant que la page reste. */
+[data-wrapped-experience] .wrapped-facade-hour[data-peak] b { opacity: 1; animation-name: wrapped-facade-peak; }
+@keyframes wrapped-facade-peak { from { opacity: 0; } to { opacity: 1; } }
+[data-wrapped-experience] .wrapped-facade-hour[data-peak] b::after { content: ''; position: absolute; inset: -8%; border-radius: 50%; background: radial-gradient(closest-side, #fff 0, #fff 64%, rgba(255, 255, 255, 0) 100%); }
+[data-wrapped-experience] .wrapped-facade-hour[data-peak] b::before {
+    inset: calc(-8.5 * var(--r));
+    background: radial-gradient(closest-side, rgba(var(--wrapped-highlight-rgb), 0) 0, rgba(var(--wrapped-highlight-rgb), 0) 10%, rgba(var(--wrapped-highlight-rgb), .85) 14%, rgba(var(--wrapped-highlight-rgb), .4) 30%, rgba(var(--wrapped-highlight-rgb), .12) 60%, rgba(var(--wrapped-highlight-rgb), 0) 100%);
+}
+[data-wrapped-experience] .wrapped-facade-hour[data-peak]::after {
+    content: '';
+    position: absolute;
+    top: calc(50% - .8 * var(--r));
+    left: calc(50% - 42 * var(--r));
+    width: calc(84 * var(--r));
+    height: calc(1.6 * var(--r));
+    border-radius: 50%;
+    background: radial-gradient(closest-side, #fff 0, color-mix(in srgb, var(--wrapped-highlight) 60%, #fff) 16%, rgba(var(--wrapped-highlight-rgb), .5) 42%, rgba(var(--wrapped-highlight-rgb), 0) 100%);
+    mix-blend-mode: screen;
+}
+[data-wrapped-experience] .wrapped-facade-hour[data-peak] b::before,
+[data-wrapped-experience] .wrapped-facade-hour[data-peak]::after {
+    opacity: 0;
+    animation: wrapped-facade-flare .9s var(--page-ease) var(--facade-peak) both, wrapped-facade-breathe 2.4s ease-in-out calc(var(--facade-peak) + .9s) infinite alternate;
+}
+@keyframes wrapped-facade-flare { from { opacity: 0; transform: scale(.5); } to { opacity: 1; transform: none; } }
+@keyframes wrapped-facade-breathe { from { opacity: 1; transform: none; } to { opacity: .7; transform: scale(.92); } }
+
+/* Voiles : le texte se lit sur la rue de gauche, les barres du récit sur le haut et le bas. */
+[data-wrapped-experience] .wrapped-facade-shade {
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(90deg, color-mix(in srgb, var(--wrapped-ink) 62%, transparent), transparent 27%),
+        linear-gradient(0deg, color-mix(in srgb, var(--wrapped-ink) 48%, transparent), transparent 17%);
+}
+
+/* ─── Le texte ─────────────────────────────────────────────────────────────── */
+
+/* À gauche de la marquise, à la hauteur de son bord haut : `--facade-room` et `--facade-sign-top` viennent du cadrage. */
+[data-wrapped-experience] .wrapped-facade-copy {
+    position: absolute;
+    top: max(calc(var(--page-top) + 2 * var(--ih)), var(--facade-sign-top));
+    left: var(--page-side);
+    display: flex;
+    flex-direction: column;
+    gap: calc(1.7 * var(--ih));
+    width: calc(var(--facade-room) - var(--page-side) - 1.6 * var(--iw));
+}
+[data-wrapped-experience] .wrapped-facade-kicker { animation: wrapped-page-rise .7s var(--page-ease) .1s backwards; }
+/* En paysage l'enseigne est le titre : celui-ci ne s'adresse qu'aux lecteurs d'écran. */
+[data-wrapped-experience] .wrapped-facade:not([data-view=tall]) .wrapped-facade-title { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+[data-wrapped-experience] .wrapped-facade-caption { text-shadow: 0 1px 12px color-mix(in srgb, var(--wrapped-ink) 70%, transparent); animation: wrapped-page-rise .7s var(--page-ease) calc(var(--facade-lights) + .1s) backwards; }
+/* La légende des ampoules : une pastille de leur couleur, puis la phrase. */
+[data-wrapped-experience] .wrapped-facade-legend {
+    display: flex;
+    gap: .6em;
+    align-items: baseline;
+    margin: 0;
+    font-size: calc(.8 * var(--page-caption));
+    line-height: 1.4;
+    color: color-mix(in srgb, var(--wrapped-paper) 62%, transparent);
+    text-shadow: 0 1px 12px color-mix(in srgb, var(--wrapped-ink) 70%, transparent);
+    animation: wrapped-page-rise .7s var(--page-ease) var(--facade-hours) backwards;
+}
+[data-wrapped-experience] .wrapped-facade-legend::before {
+    content: '';
+    flex: none;
+    width: .56em;
+    height: .56em;
+    border-radius: 50%;
+    background: var(--wrapped-highlight);
+    box-shadow: 0 0 .6em rgba(var(--wrapped-highlight-rgb), .9);
+}
+
+/* Paysage trop étroit pour un texte à gauche de la marquise : il passe au-dessus d'elle, sur une ligne. */
+[data-wrapped-experience] .wrapped-facade[data-copy=top] .wrapped-facade-copy { top: calc(var(--page-top) + 1 * var(--ih)); gap: calc(1.2 * var(--ih)); width: min(64 * var(--iw), 40rem); }
+[data-wrapped-experience] .wrapped-facade[data-copy=top] .wrapped-facade-caption { max-width: none; }
+[data-wrapped-experience] .wrapped-facade[data-copy=top] .wrapped-facade-legend { display: none; }
+[data-wrapped-experience] .wrapped-facade[data-copy=top] .wrapped-facade-shade {
+    background:
+        linear-gradient(180deg, color-mix(in srgb, var(--wrapped-ink) 78%, transparent), transparent 32%),
+        linear-gradient(0deg, color-mix(in srgb, var(--wrapped-ink) 48%, transparent), transparent 17%);
+}
+
+/* Téléphone couché : ni la hauteur d'une ligne au-dessus de la marquise, ni la largeur d'une vraie colonne. Le texte se serre à gauche, en petit, au-dessus du ticket. */
+[data-wrapped-experience] .wrapped-facade[data-copy=narrow] .wrapped-facade-copy { top: calc(var(--page-top) + 1 * var(--ih)); gap: calc(1.2 * var(--ih)); width: calc(var(--facade-room) - var(--page-side) - .6 * var(--iw)); }
+[data-wrapped-experience] .wrapped-facade[data-copy=narrow] .wrapped-facade-caption { font-size: 13px; line-height: 1.35; }
+[data-wrapped-experience] .wrapped-facade[data-copy=narrow] .wrapped-facade-legend { display: none; }
+[data-wrapped-experience] .wrapped-facade[data-copy=narrow] .wrapped-facade-kicker { letter-spacing: .1em; white-space: nowrap; }
+[data-wrapped-experience] .wrapped-facade[data-copy=narrow] .wrapped-facade-ticket { bottom: calc(var(--page-bottom) + 2 * var(--ih)); }
+
+/* ─── Le ticket du jour record ─────────────────────────────────────────────── */
+
+/* Tout s'y mesure avec sa largeur (`--tw`). L'ombre suit la déchirure : elle est sur l'enveloppe, la découpe sur le papier. */
+[data-wrapped-experience] .wrapped-facade-ticket {
+    /* Jamais plus large que la place qu'il a devant lui (`--facade-ticket-room`, mesurée jusqu'à la vitrine), à peu de chose près. */
+    --tw: max(11rem, min(25 * var(--iw), 54 * var(--ih), var(--facade-ticket-room) - var(--page-side) + .8 * var(--iw)));
+    position: absolute;
+    bottom: calc(var(--page-bottom) + 4.5 * var(--ih));
+    left: calc(var(--page-side) - .6 * var(--iw));
+    width: var(--tw);
+    transform: rotate(var(--facade-ticket-tilt));
+    transform-origin: 30% 60%;
+    filter: drop-shadow(0 calc(.025 * var(--tw)) calc(.045 * var(--tw)) rgba(0, 0, 0, .55));
+    color: var(--wrapped-ink);
+    animation: wrapped-facade-ticket .8s var(--page-ease) var(--facade-ticket) backwards;
+}
+@keyframes wrapped-facade-ticket {
+    from { opacity: 0; transform: var(--facade-ticket-from); }
+    to { opacity: 1; transform: rotate(var(--facade-ticket-tilt)); }
+}
+/* Paysage étroit : plus de rue à gauche où le poser sans cacher une vitrine ; il passe à droite, devant le mur de l'aile. */
+[data-wrapped-experience] .wrapped-facade[data-ticket=right] { --facade-ticket-tilt: 4deg; --facade-ticket-from: translate3d(14%, 52%, 0) rotate(15deg); }
+[data-wrapped-experience] .wrapped-facade[data-ticket=right] .wrapped-facade-ticket { right: calc(var(--page-side) - .6 * var(--iw)); left: auto; transform-origin: 70% 60%; }
+/* Le papier : or de l'ambiance, grain, bord droit déchiré, deux encoches au bout de la ligne de perforation. */
+[data-wrapped-experience] .wrapped-facade-ticket-paper {
+    position: relative;
+    display: flex;
+    background-color: var(--wrapped-highlight);
+    background-image: var(--wrapped-grain), linear-gradient(118deg, rgba(255, 255, 255, .34), rgba(255, 255, 255, 0) 42%, rgba(0, 0, 0, .16));
+    background-size: 160px 160px, 100% 100%;
+    clip-path: polygon(0 0, 97.2% 0, 99.1% 7%, 96.6% 13%, 99.6% 22%, 97.3% 30%, 100% 39%, 96.9% 47%, 99.3% 56%, 97% 64%, 99.8% 73%, 96.7% 82%, 98.9% 91%, 97.5% 100%, 0 100%);
+    -webkit-mask:
+        radial-gradient(circle at 79% 0, transparent calc(.021 * var(--tw)), #000 calc(.021 * var(--tw) + .6px)) top / 100% 51% no-repeat,
+        radial-gradient(circle at 79% 100%, transparent calc(.021 * var(--tw)), #000 calc(.021 * var(--tw) + .6px)) bottom / 100% 51% no-repeat;
+    mask:
+        radial-gradient(circle at 79% 0, transparent calc(.021 * var(--tw)), #000 calc(.021 * var(--tw) + .6px)) top / 100% 51% no-repeat,
+        radial-gradient(circle at 79% 100%, transparent calc(.021 * var(--tw)), #000 calc(.021 * var(--tw) + .6px)) bottom / 100% 51% no-repeat;
+}
+/* Le filet imprimé, comme sur un billet. */
+[data-wrapped-experience] .wrapped-facade-ticket-paper::before {
+    content: '';
+    position: absolute;
+    inset: calc(.022 * var(--tw)) 23.4% calc(.022 * var(--tw)) calc(.022 * var(--tw));
+    border: max(1px, calc(.003 * var(--tw))) solid color-mix(in srgb, var(--wrapped-ink) 34%, transparent);
+    border-radius: calc(.012 * var(--tw));
+    pointer-events: none;
+}
+[data-wrapped-experience] .wrapped-facade-ticket-body { display: flex; flex: 1 1 0%; flex-direction: column; min-width: 0; padding: calc(.062 * var(--tw)) calc(.03 * var(--tw)) calc(.058 * var(--tw)) calc(.064 * var(--tw)); }
+[data-wrapped-experience] .wrapped-facade-ticket-kicker { margin: 0; font-size: max(9px, calc(.034 * var(--tw))); font-weight: 800; line-height: 1; letter-spacing: .2em; text-transform: uppercase; opacity: .72; }
+/* La date : aussi grande que la ligne le permet, d'après son nombre de signes (`--chars`). */
+[data-wrapped-experience] .wrapped-facade-ticket-date {
+    margin: calc(.036 * var(--tw)) 0 0;
+    font-family: var(--page-display);
+    font-size: min(calc(.15 * var(--tw)), calc(.66 * var(--tw) / (var(--chars) * .62)));
+    line-height: .98;
+    letter-spacing: -.015em;
+    white-space: nowrap;
+}
+[data-wrapped-experience] .wrapped-facade-ticket-day { display: block; margin-bottom: calc(.012 * var(--tw)); font-family: Inter, system-ui, sans-serif; font-size: max(11px, calc(.046 * var(--tw))); font-weight: 700; line-height: 1.1; letter-spacing: 0; }
+[data-wrapped-experience] .wrapped-facade-ticket-day::first-letter { text-transform: uppercase; }
+[data-wrapped-experience] .wrapped-facade-ticket-duration { margin: calc(.03 * var(--tw)) 0 0; font-size: max(11px, calc(.046 * var(--tw))); font-weight: 600; line-height: 1.2; }
+/* La souche : texte couché, séparée du billet par les perforations. */
+[data-wrapped-experience] .wrapped-facade-ticket-stub {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: calc(.014 * var(--tw));
+    align-items: center;
+    justify-content: center;
+    width: 21%;
+    padding-right: 3%;
+    border-left: max(1.5px, calc(.005 * var(--tw))) dashed color-mix(in srgb, var(--wrapped-ink) 52%, transparent);
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    white-space: nowrap;
+}
+[data-wrapped-experience] .wrapped-facade-ticket-stub span:first-child { font-family: var(--page-display); font-size: calc(.052 * var(--tw)); line-height: 1; letter-spacing: .08em; text-transform: uppercase; }
+[data-wrapped-experience] .wrapped-facade-ticket-stub span + span { font-size: max(8px, calc(.03 * var(--tw))); font-weight: 700; line-height: 1; letter-spacing: .12em; font-variant-numeric: tabular-nums; opacity: .7; }
+
+/* ─── Écran haut : le texte dans le ciel, la façade, le ticket sur la chaussée ─ */
+
+[data-wrapped-experience] .wrapped-facade[data-view=tall] .wrapped-facade-shade {
+    background:
+        linear-gradient(180deg, color-mix(in srgb, var(--wrapped-ink) 70%, transparent), transparent 34%),
+        linear-gradient(0deg, color-mix(in srgb, var(--wrapped-ink) 60%, transparent), transparent 30%);
+}
+[data-wrapped-experience] .wrapped-facade[data-view=tall] .wrapped-facade-copy { top: calc(var(--page-top) + 1.4 * var(--ih)); right: var(--page-side); gap: calc(1.3 * var(--ih)); align-items: center; width: auto; text-align: center; }
+[data-wrapped-experience] .wrapped-facade[data-view=tall] .wrapped-facade-title { font-size: min(8.8 * var(--iw), 5.2 * var(--ih)); text-shadow: 0 2px 22px color-mix(in srgb, var(--wrapped-ink) 80%, transparent); animation: wrapped-page-rise .7s var(--page-ease) .18s backwards; }
+[data-wrapped-experience] .wrapped-facade[data-view=tall] .wrapped-facade-legend { display: none; }
+/* Sans ticket, la chaussée est libre : la légende des ampoules descend s'y poser. */
+[data-wrapped-experience] .wrapped-facade[data-view=tall]:not([data-record]) .wrapped-facade-copy { bottom: calc(var(--page-bottom) + 10 * var(--ih)); }
+[data-wrapped-experience] .wrapped-facade[data-view=tall]:not([data-record]) .wrapped-facade-legend { display: flex; max-width: 27ch; margin-top: auto; font-size: calc(.9 * var(--page-caption)); text-align: left; }
+[data-wrapped-experience] .wrapped-facade[data-view=tall] .wrapped-facade-ticket {
+    --tw: min(76 * var(--iw), 50 * var(--ih));
+    bottom: calc(var(--page-bottom) + 3.4 * var(--ih));
+    left: calc(50% - var(--tw) / 2);
+    transform-origin: 50% 50%;
+}
+
+/* ─── Sans rendu : l'enseigne seule sur le fond de l'ambiance ──────────────── */
+
+[data-wrapped-experience] .wrapped-facade[data-bare] .wrapped-facade-plate { background-image: radial-gradient(60% 50% at 50% 40%, rgba(var(--wrapped-primary-rgb), .3), rgba(var(--wrapped-primary-rgb), 0) 70%), linear-gradient(180deg, var(--wrapped-night), var(--wrapped-ink) 70%); }
+[data-wrapped-experience] .wrapped-facade[data-bare] .wrapped-facade-sign { border-radius: .03em; background: color-mix(in srgb, var(--wrapped-paper) 6%, var(--wrapped-ink)); box-shadow: 0 0 0 .05em color-mix(in srgb, var(--wrapped-paper) 16%, var(--wrapped-ink)), 0 .1em .5em rgba(0, 0, 0, .5); }
+[data-wrapped-experience] .wrapped-facade[data-bare] .wrapped-facade-sign::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--facade-lamp);
+    box-shadow: 0 0 1.2em rgba(var(--facade-lamp-rgb), .45);
+    opacity: 1;
+    animation: wrapped-facade-strike .95s linear var(--facade-lights) backwards;
+}
+
+/* ─── Téléphone : évite le travelling 6s sur 3 couches blendées et les 24 RenderPasses ─ */
+
+@media (pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 600px) {
+    [data-wrapped-experience] .wrapped-facade-camera { animation: none; }
+    [data-wrapped-experience] .wrapped-facade-hour b { mix-blend-mode: normal; }
+    [data-wrapped-experience] .wrapped-facade-hour[data-peak] b::before,
+    [data-wrapped-experience] .wrapped-facade-hour[data-peak]::after {
+        opacity: 1;
+        animation: wrapped-facade-flare .9s var(--page-ease) var(--facade-peak) backwards;
+    }
+    [data-wrapped-experience] .wrapped-facade-ticket { filter: none; }
+    [data-wrapped-experience] .wrapped-facade-ticket-paper {
+        background-image: linear-gradient(118deg, rgba(255, 255, 255, .34), rgba(255, 255, 255, 0) 42%, rgba(0, 0, 0, .16));
+        background-size: 100% 100%;
+    }
+}
+
+/* ─── Mouvement réduit : ni travelling, ni lettre après lettre, ni à-coups ; tout vient d'un fondu ─ */
+
+@media (prefers-reduced-motion: reduce) {
+    [data-wrapped-experience] .wrapped-facade-camera { animation: none; }
+    [data-wrapped-experience] .wrapped-facade :is(.wrapped-facade-layer[data-layer=lights], .wrapped-facade-letter, .wrapped-facade-neon b, .wrapped-facade-kicker, .wrapped-facade-title, .wrapped-facade-caption, .wrapped-facade-legend, .wrapped-facade-ticket),
+    [data-wrapped-experience] .wrapped-facade[data-bare] .wrapped-facade-sign::before { animation: wrapped-page-on .4s ease backwards; }
+    /* Les plaques n'ont plus de rôle : les lettres viennent d'un fondu, noires sur le verre (sauf si sa lumière manque). */
+    [data-wrapped-experience] .wrapped-facade-tile:not([data-space])::before,
+    [data-wrapped-experience] .wrapped-facade-letter::before { opacity: 0; animation: none; }
+    [data-wrapped-experience] .wrapped-facade[data-unlit] .wrapped-facade-letter::before { opacity: 1; }
+    [data-wrapped-experience] .wrapped-facade-bulbs { animation: none; }
+    [data-wrapped-experience] .wrapped-facade-hour b { opacity: calc(.7 + .25 * var(--level)); animation: none; }
+    [data-wrapped-experience] .wrapped-facade-hour[data-peak] b { opacity: 1; animation: none; }
+    [data-wrapped-experience] .wrapped-facade-hour[data-peak] b::before,
+    [data-wrapped-experience] .wrapped-facade-hour[data-peak]::after { opacity: 1; animation: wrapped-page-on .4s ease backwards; }
+}

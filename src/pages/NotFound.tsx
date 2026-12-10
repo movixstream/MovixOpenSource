@@ -1,10 +1,11 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import { ArrowLeft, Search, Clapperboard, Drama, RotateCcw, EyeOff, Ticket } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import { useLightMode } from '@/context/LightModeContext';
 import { useHalloweenTheme } from '@/hooks/useHalloweenTheme';
+import { useChristmasTheme } from '@/hooks/useChristmasTheme';
 import { SquareBackground } from '../components/ui/square-background';
 import ShinyText from '../components/ui/shiny-text';
 import { Button } from '../components/ui/button';
@@ -24,10 +25,32 @@ const HalloweenGhost = lazy(async () => {
   }
 });
 
+// Thème Noël : boule suspendue à la place du « 0 » et renne perdu à la place
+// de l'icône, téléchargés seulement s'ils doivent s'afficher. Un échec réseau
+// remet le « 0 » et laisse la place du renne vide.
+const loadChristmasNotFound = () => import('../components/christmas/ChristmasNotFound');
+const ChristmasNotFoundBauble = lazy(async () => {
+  try {
+    return { default: (await loadChristmasNotFound()).ChristmasNotFoundBauble };
+  } catch {
+    return { default: (_props: { animated: boolean }) => <>0</> };
+  }
+});
+const ChristmasLostReindeer = lazy<ComponentType<{ animated: boolean; label: string }>>(async () => {
+  try {
+    return { default: (await loadChristmasNotFound()).ChristmasLostReindeer };
+  } catch {
+    return { default: () => null };
+  }
+});
+
 const NotFound = () => {
   const { t } = useTranslation();
   const { effectivePrefs } = useLightMode();
   const halloween = useHalloweenTheme();
+  // Un seul thème à la fois (octobre ou décembre) ; Halloween d'abord si
+  // les deux aperçus sont ouverts.
+  const christmas = useChristmasTheme() && !halloween;
   const [variant] = useState(() => Math.floor(Math.random() * VARIANT_ICONS.length) + 1);
   const [bgMode] = useState<'combined' | 'static' | 'animated'>(() =>
     (localStorage.getItem('settings_bg_mode') as 'combined' | 'static' | 'animated') || 'combined'
@@ -42,7 +65,7 @@ const NotFound = () => {
     <SquareBackground squareSize={48} borderColor="rgba(239, 68, 68, 0.12)" mode={bgMode} className="min-h-screen bg-black text-white">
       <div className="flex flex-col items-center justify-center min-h-screen px-4 pt-24 pb-16 relative z-10">
         <div className="text-center max-w-lg mx-auto">
-          {/* 404 ; avec le thème Halloween, un petit fantôme remplace le 0. */}
+          {/* 404 ; un petit fantôme (Halloween) ou une boule (Noël) remplace le 0. */}
           <motion.div
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -55,6 +78,14 @@ const NotFound = () => {
                   4<span className="sr-only">0</span>
                   <Suspense fallback={<GhostSlot />}>
                     <HalloweenGhost animated={effectivePrefs.bgAnimations} />
+                  </Suspense>
+                  4
+                </>
+              ) : christmas ? (
+                <>
+                  4<span className="sr-only">0</span>
+                  <Suspense fallback={<GhostSlot />}>
+                    <ChristmasNotFoundBauble animated={effectivePrefs.bgAnimations} />
                   </Suspense>
                   4
                 </>
@@ -71,10 +102,10 @@ const NotFound = () => {
           >
             <h2 className="text-2xl sm:text-3xl font-bold">
               <ShinyText
-                text={t(halloween ? 'notFound.halloweenTitle' : `notFound.v${variant}Title`)}
+                text={t(halloween ? 'notFound.halloweenTitle' : christmas ? 'notFound.christmasTitle' : `notFound.v${variant}Title`)}
                 speed={3}
                 color="#ffffff"
-                shineColor={halloween ? '#fb923c' : '#ef4444'}
+                shineColor={halloween ? '#fb923c' : christmas ? '#f5cd6b' : '#ef4444'}
                 className="inline"
               />
             </h2>
@@ -87,11 +118,25 @@ const NotFound = () => {
             transition={{ delay: 0.35, duration: 0.5 }}
             className="text-white/50 mb-10 text-sm sm:text-base"
           >
-            {t(halloween ? 'notFound.halloweenDesc' : `notFound.v${variant}Desc`)}
+            {t(halloween ? 'notFound.halloweenDesc' : christmas ? 'notFound.christmasDesc' : `notFound.v${variant}Desc`)}
           </motion.p>
 
-          {/* Icône (le fantôme en tient lieu avec le thème Halloween) */}
-          {!halloween && (
+          {/* Renne perdu du thème Noël, à la place de l'icône. */}
+          {christmas && (
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.45, duration: 0.5 }}
+              className="mb-8 h-[164px]"
+            >
+              <Suspense fallback={null}>
+                <ChristmasLostReindeer animated={effectivePrefs.bgAnimations} label={t('notFound.christmasReindeer')} />
+              </Suspense>
+            </motion.div>
+          )}
+
+          {/* Icône (le fantôme ou le renne en tient lieu avec les thèmes) */}
+          {!halloween && !christmas && (
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}

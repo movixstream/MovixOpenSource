@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Images du thème Noël</title>
+<style>
+  html, body { margin: 0; background: #0a0d14; color: #dde; font: 12px system-ui; }
+  figure { display: inline-block; margin: 8px; vertical-align: top; }
+  canvas { display: block; outline: 1px dashed rgba(255, 255, 255, 0.12); max-width: 96vw; height: auto !important; }
+</style>
+<body>
+<!-- Planche de contrôle : ouvrir ce fichier dans un navigateur montre toutes les images.
+     Le script ../generate-christmas-assets.mjs appelle renderAsset(i) pour les écrire en WebP. -->
+<script src="art.js"></script>
+<script src="props.js"></script>
+<script src="fir.js"></script>
+<script src="scenes.js"></script>
+<script src="sleigh.js"></script>
+<script src="assets.js"></script>
+<script>
+  const paintAsset = (a) => {
+    const [canvas, g] = makeCanvas(a.w, a.h, a.scale);
+    a.paint(g, a.w, a.h);
+    return canvas;
+  };
+  window.assetCount = ASSETS.length;
+  window.renderAsset = (i) => {
+    const a = ASSETS[i];
+    return { name: a.name, width: a.w, height: a.h, data: paintAsset(a).toDataURL('image/webp', a.quality) };
+  };
+  if (new URLSearchParams(location.search).has('sheet')) {
+    for (const a of ASSETS) {
+      const figure = document.createElement('figure');
+      figure.append(paintAsset(a), document.createTextNode(`${a.name} · ${a.w}×${a.h}`));
+      document.body.appendChild(figure);
+    }
+  }
+</script>
+</body>

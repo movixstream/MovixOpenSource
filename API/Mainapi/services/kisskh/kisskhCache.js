@@ -251,7 +251,7 @@ function createKisskhCache(deps = {}) {
   }
 
   function resolutionFile(mediaType, tmdbId, season, episode) {
-    return diskCacheDir ? path.join(diskCacheDir, `${mediaType}-${tmdbId}-${season}-${episode}.json`) : null;
+    return diskCacheDir ? path.join(diskCacheDir, `${mediaType}-${tmdbId}-${season}-${episode}-v3.json`) : null;
   }
 
   function rememberSensitive(key, value, expiresAt) {
@@ -465,8 +465,9 @@ function createKisskhCache(deps = {}) {
       assertMediaType(mediaType);
       assertPositiveInteger(tmdbId, 'tmdbId');
       if (!Number.isSafeInteger(season) || season < 0) throw new TypeError('season invalide');
-      const value = await readJson(`kisskh:match:v2:${mediaType}:${tmdbId}:${season}`)
-        || await readJson(`kisskh:match:v1:${mediaType}:${tmdbId}`);
+      // v4 : les v1/v2 ont pu garder une saison 1 servie pour une saison > 1,
+      // les v3 une série d'un autre pays au même titre.
+      const value = await readJson(`kisskh:match:v4:${mediaType}:${tmdbId}:${season}`);
       try {
         const sanitized = value ? sanitizeMatch(value) : null;
         return sanitized?.season === season ? sanitized : null;
@@ -477,10 +478,7 @@ function createKisskhCache(deps = {}) {
       assertPositiveInteger(tmdbId, 'tmdbId');
       const sanitized = sanitizeMatch(value);
       if (sanitized.tmdbId !== tmdbId || sanitized.season !== season) throw securityError();
-      await Promise.all([
-        writeJson(`kisskh:match:v2:${mediaType}:${tmdbId}:${season}`, sanitized, matchTtlSeconds),
-        writeJson(`kisskh:match:v1:${mediaType}:${tmdbId}`, sanitized, matchTtlSeconds),
-      ]);
+      await writeJson(`kisskh:match:v4:${mediaType}:${tmdbId}:${season}`, sanitized, matchTtlSeconds);
       return sanitized;
     },
     async getCatalogSnapshot(options = {}) {

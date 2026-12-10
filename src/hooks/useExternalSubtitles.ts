@@ -132,8 +132,10 @@ export function useExternalSubtitles(
       const imdbId = await resolveImdbId(stableQuery, imdbCacheRef.current, controller.signal);
       if (cancelled) return;
 
+      // Langue de l'interface d'abord, puis l'anglais, le repli le plus fourni.
+      const languages = [...new Set([preferredLang, 'en'].filter(Boolean))];
       const search = await searchAll(
-        { ...stableQuery, ...(imdbId ? { imdbId } : {}) },
+        { ...stableQuery, ...(imdbId ? { imdbId } : {}), languages },
         controller.signal,
         { preferredLang },
       );

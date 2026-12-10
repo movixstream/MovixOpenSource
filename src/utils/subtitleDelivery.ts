@@ -33,7 +33,7 @@ interface PrepareCastSubtitleOptions {
 }
 
 const WEBVTT_CONTROL_LINE = /^(?:WEBVTT|NOTE|STYLE|REGION)(?:[ \t]|$)/;
-const WEBVTT_CUE = /(?:^|\n)\s*\d{2,}:\d{2}:\d{2}\.\d{3}\s+-->\s+\d{2,}:\d{2}:\d{2}\.\d{3}(?:\s|$)/;
+const WEBVTT_CUE = /(?:^|\n)\s*(?:\d{2,}:)?\d{2}:\d{2}\.\d{3}\s+-->\s+(?:\d{2,}:)?\d{2}:\d{2}\.\d{3}(?:\s|$)/;
 const MAX_INLINE_VTT_BYTES = 2 * 1024 * 1024;
 
 function formatTimestamp(secondsInput: number): string {
@@ -78,25 +78,41 @@ export function cuesToWebVtt(
   return `WEBVTT\n\n${blocks.join('\n\n')}${blocks.length > 0 ? '\n' : ''}`;
 }
 
+// « 1:02:03,400 », « 02:03.400 » → « 01:02:03.400 » : heures facultatives,
+// virgule SRT ou point WebVTT.
+const CUE_TIME = /^(?:(\d+):)?(\d{2}):(\d{2})[.,](\d{3})$/;
+
+function normalizeCueTime(value: string): string | null {
+  const match = CUE_TIME.exec(value);
+  if (!match) return null;
+  return `${(match[1] ?? '0').padStart(2, '0')}:${match[2]}:${match[3]}.${match[4]}`;
+}
+
+function normalizeCueTiming(line: string): string | null {
+  const match = /^(\S+)\s+-->\s+(\S+)$/.exec(line.trim());
+  if (!match) return null;
+  const start = normalizeCueTime(match[1]);
+  const end = normalizeCueTime(match[2]);
+  return start && end ? `${start} --> ${end}` : null;
+}
+
 export function subtitleTextToWebVtt(input: string): string {
   const normalized = String(input || '')
     .replace(/^\uFEFF/, '')
     .split('\u0000').join('')
     .replace(/\r\n?/g, '\n')
     .trim();
-  if (/^WEBVTT(?:[ \t]|$)/.test(normalized)) return `${normalized}\n`;
+  // Un vrai WebVTT passe tel quel. L'en-tête est suivi d'un retour à la
+  // ligne : sans lui dans le test, tout WebVTT repassait par la conversion
+  // SRT, qui jetait les horaires courts (« 05:12.300 », sans les heures).
+  if (/^WEBVTT(?:[ \t\n]|$)/.test(normalized)) return `${normalized}\n`;
 
   const blocks: string[] = [];
   for (const rawBlock of normalized.split(/\n[ \t]*\n+/)) {
     const lines = rawBlock.split('\n');
     if (/^\d+$/.test(lines[0]?.trim() || '')) lines.shift();
-    const timing = lines.shift()?.trim().replace(
-      /(\d{2,}:\d{2}:\d{2}),(\d{3})/g,
-      '$1.$2',
-    );
-    if (!timing || !/^\d{2,}:\d{2}:\d{2}\.\d{3}\s+-->\s+\d{2,}:\d{2}:\d{2}\.\d{3}$/.test(timing)) {
-      continue;
-    }
+    const timing = normalizeCueTiming(lines.shift() || '');
+    if (!timing) continue;
     const text = safeCueText(lines.join('\n').trimEnd());
     if (text) blocks.push(`${timing}\n${text}`);
   }

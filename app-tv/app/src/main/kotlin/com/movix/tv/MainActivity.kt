@@ -73,11 +73,13 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         Screensaver.touch()
+        container.inForeground = true
         container.sync.onForeground()
     }
 
     override fun onStop() {
         Screensaver.dismiss()
+        container.inForeground = false
         container.sync.onBackground()
         // Âges des titres (profils enfant) écrits tout de suite : l'appli peut être tuée en fond.
         container.appScope.launch { container.ages.save() }

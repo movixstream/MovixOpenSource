@@ -1,0 +1,609 @@
+/* Page « Époques et mois » (3.5) : une bande de pellicule 35 mm dans le couloir
+   du projecteur. La lampe est derrière la bande : on la voit par les
+   perforations (de vrais trous, découpés par un masque) et autour de la vue
+   du centre. Le composant mesure la zone de la bande et pose les tailles en
+   variables (--film-*) ; la boucle d'animation pose elle-même, sur chaque vue,
+   sa transformation 3D et l'opacité de son voile. Tout le reste du mouvement
+   est en CSS (transform, opacity). */
+
+/* La page est une grille : titre à gauche, phrase et règle des mois à droite,
+   la bande sur toute la largeur en dessous. Elle s'arrête au ras de la barre
+   du bas : les boutons du récit ne passent pas sur les marques de la pellicule. */
+[data-wrapped-experience] .wrapped-page.wrapped-film {
+    --film-cy: 58%;
+    --film-roll: -1.5deg;
+    --film-start: .3s;
+    /* Corps des textes d'une vue, en part de sa largeur : petit, courant, grand chiffre. */
+    --film-text-s: .0205;
+    --film-text-m: .026;
+    --film-text-l: .082;
+    /* Une perforation par pas, coins arrondis : près de l'image, la marge du bord reste aux marques. */
+    --film-perf-top: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill-rule='evenodd' d='M0 0h100v100H0z M30 44a8 8 0 0 1 8-8h24a8 8 0 0 1 8 8v36a8 8 0 0 1-8 8H38a8 8 0 0 1-8-8z'/%3E%3C/svg%3E");
+    --film-perf-bottom: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill-rule='evenodd' d='M0 0h100v100H0z M30 20a8 8 0 0 1 8-8h24a8 8 0 0 1 8 8v36a8 8 0 0 1-8 8H38a8 8 0 0 1-8-8z'/%3E%3C/svg%3E");
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas: "titles caption caption" "titles hint ruler" "stage stage stage";
+    column-gap: calc(2.4 * var(--iw));
+    padding: calc(var(--page-top) + .6 * var(--ih)) 0 calc(var(--page-bottom) - 6px);
+}
+
+/* Le couloir : noir, teinté par la lampe derrière la fenêtre, plus sombre vers les bords. */
+[data-wrapped-experience] .wrapped-film-backdrop {
+    background:
+        radial-gradient(70% 62% at 50% var(--film-cy), rgba(var(--wrapped-primary-rgb), .42), rgba(var(--wrapped-primary-rgb), .14) 46%, rgba(var(--wrapped-primary-rgb), 0) 76%),
+        linear-gradient(180deg, color-mix(in srgb, var(--wrapped-night) 62%, #000) 0%, color-mix(in srgb, var(--wrapped-ink) 70%, #000) 62%, #020203 100%);
+}
+/* Les rayons de la lampe dans la poussière : un éventail très pâle, centré sur la fenêtre. */
+[data-wrapped-experience] .wrapped-film-rays {
+    position: absolute;
+    left: 50%;
+    top: var(--film-cy);
+    width: calc(130 * var(--imax));
+    height: calc(130 * var(--imax));
+    margin: calc(-65 * var(--imax)) 0 0 calc(-65 * var(--imax));
+    background: repeating-conic-gradient(from 6deg, rgba(var(--wrapped-light-rgb), .1) 0deg 2.5deg, rgba(var(--wrapped-light-rgb), 0) 2.5deg 9deg, rgba(var(--wrapped-light-rgb), .05) 9deg 10.5deg, rgba(var(--wrapped-light-rgb), 0) 10.5deg 21deg);
+    -webkit-mask-image: radial-gradient(closest-side, #000 0%, rgba(0, 0, 0, .55) 34%, transparent 70%);
+    mask-image: radial-gradient(closest-side, #000 0%, rgba(0, 0, 0, .55) 34%, transparent 70%);
+    animation: wrapped-film-ignite .9s linear var(--film-start) backwards;
+}
+[data-wrapped-experience] .wrapped-film-dust { position: absolute; inset: 0; background-image: var(--wrapped-grain); background-size: 160px 160px; opacity: .55; }
+
+/* Le texte : au-dessus de la lumière de la lampe, qui déborde de la zone de la bande.
+   Surtitre, titre et phrase portent aussi une classe du socle : un cran de plus dans
+   le sélecteur, pour que ces règles passent quel que soit l'ordre des feuilles. */
+[data-wrapped-experience] .wrapped-film-titles { position: relative; z-index: 2; grid-area: titles; align-self: end; min-width: 0; padding-left: var(--page-side); }
+[data-wrapped-experience] .wrapped-film .wrapped-film-kicker { margin-bottom: calc(1.3 * var(--ih)); animation: wrapped-page-rise .7s var(--page-ease) calc(var(--film-start) - .1s) backwards; }
+[data-wrapped-experience] .wrapped-film .wrapped-film-title { animation: wrapped-page-rise .7s var(--page-ease) calc(var(--film-start) - .04s) backwards; }
+[data-wrapped-experience] .wrapped-film .wrapped-film-caption {
+    position: relative;
+    z-index: 2;
+    grid-area: caption;
+    align-self: end;
+    justify-self: end;
+    max-width: 38ch;
+    margin-right: var(--page-side);
+    text-align: right;
+    animation: wrapped-page-rise .7s var(--page-ease) calc(var(--film-start) + .02s) backwards;
+}
+
+/* La règle des douze mois, façon planche-contact : chaque case est claire comme son
+   mois, le record est en or, les mois de la vue en cours sont encadrés. */
+[data-wrapped-experience] .wrapped-film-ruler {
+    position: relative;
+    z-index: 2;
+    grid-area: ruler;
+    align-self: end;
+    justify-self: end;
+    --ruler-gap: calc(.22 * var(--iw));
+    --tick-w: calc(1.45 * var(--iw));
+    --tick-h: calc(.95 * var(--iw));
+    display: flex;
+    gap: var(--ruler-gap);
+    margin: calc(1.2 * var(--ih)) var(--page-side) 0 0;
+    animation: wrapped-page-rise .7s var(--page-ease) calc(var(--film-start) + .08s) backwards;
+}
+[data-wrapped-experience] .wrapped-film-tick { display: grid; justify-items: center; gap: calc(.3 * var(--iw)); width: var(--tick-w); }
+[data-wrapped-experience] .wrapped-film-tick > i {
+    position: relative;
+    width: 100%;
+    height: var(--tick-h);
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--wrapped-paper) 9%, transparent);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, .12);
+}
+/* La lumière du mois : un calque à part, pour que seule son opacité change. */
+[data-wrapped-experience] .wrapped-film-tick > i::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--wrapped-light); opacity: var(--film-light); }
+[data-wrapped-experience] .wrapped-film-tick[data-record] > i::before { background: var(--wrapped-highlight); }
+/* Un seul cadre pour toute la vue en cours, qu'elle couvre un mois ou une période :
+   un cadre par case se chevauchait d'une case à l'autre. Il glisse d'une vue à l'autre. */
+[data-wrapped-experience] .wrapped-film-ruler-frame {
+    position: absolute;
+    top: -3px;
+    left: -3px;
+    width: calc(var(--span) * var(--tick-w) + (var(--span) - 1) * var(--ruler-gap) + 6px);
+    height: calc(var(--tick-h) + 6px);
+    box-sizing: border-box;
+    border: 1.5px solid var(--wrapped-paper);
+    border-radius: 4px;
+    opacity: .95;
+    pointer-events: none;
+    transform: translateX(calc(var(--from) * (var(--tick-w) + var(--ruler-gap))));
+    transition: transform .3s var(--page-ease);
+}
+[data-wrapped-experience] .wrapped-film-tick > b { font-size: clamp(9px, .62 * var(--iw), 12px); font-weight: 700; line-height: 1; color: color-mix(in srgb, var(--wrapped-paper) 50%, transparent); transition: opacity .22s var(--page-ease); }
+[data-wrapped-experience] .wrapped-film-tick[data-on] > b { color: var(--wrapped-paper); }
+
+[data-wrapped-experience] .wrapped-film-hint {
+    position: relative;
+    z-index: 2;
+    grid-area: hint;
+    align-self: end;
+    justify-self: end;
+    display: flex;
+    align-items: center;
+    gap: .55em;
+    margin: 0;
+    font-size: clamp(12px, .78 * var(--iw), 15px);
+    line-height: 1.2;
+    color: color-mix(in srgb, var(--wrapped-paper) 62%, transparent);
+    transition: opacity .2s var(--page-ease);
+    animation: wrapped-page-on .6s var(--page-ease) calc(var(--film-start) + 1.5s) backwards;
+}
+[data-wrapped-experience] .wrapped-film-hint > svg { width: 1.25em; height: 1.25em; flex: none; }
+/* Dès que le membre a pris la bande, l'indice n'a plus rien à dire. */
+[data-wrapped-experience] .wrapped-film-hint[data-hidden] { opacity: 0; animation: none; }
+[data-wrapped-experience] .wrapped-film-hint-pointer { display: none; }
+@media (hover: hover) and (pointer: fine) {
+    [data-wrapped-experience] .wrapped-film-hint-pointer { display: inline; }
+    [data-wrapped-experience] .wrapped-film-hint-touch { display: none; }
+}
+
+/* La zone de la bande : c'est elle qu'on saisit. Un glissement vertical reste au navigateur. */
+[data-wrapped-experience] .wrapped-film-stage {
+    position: relative;
+    z-index: 1;
+    grid-area: stage;
+    min-height: 0;
+    margin-top: calc(1.5 * var(--ih));
+    outline: none;
+    cursor: grab;
+    touch-action: pan-y;
+    -webkit-tap-highlight-color: transparent;
+}
+[data-wrapped-experience] .wrapped-film-stage[data-dragging] { cursor: grabbing; }
+
+/* La lampe, derrière la bande : un cœur blanc, puis la couleur de l'ambiance. Elle
+   s'allume avec deux ratés, comme une lampe à arc. */
+[data-wrapped-experience] .wrapped-film-lamp {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: calc(var(--film-pitch, 50 * var(--iw)) * 1.7);
+    height: calc(var(--film-height, 60 * var(--ih)) * 1.55);
+    transform: translate(-50%, -50%);
+    background: radial-gradient(closest-side, #fff 0%, rgba(var(--wrapped-light-rgb), .92) 18%, rgba(var(--wrapped-primary-rgb), .62) 44%, rgba(var(--wrapped-primary-rgb), .2) 72%, rgba(var(--wrapped-primary-rgb), 0) 100%);
+    pointer-events: none;
+    animation: wrapped-film-ignite .9s linear var(--film-start) backwards;
+}
+/* Remplie en arrière seulement : allumée, la lumière retrouve son style de base (le même
+   que la dernière image) et l'animation finie ne lui garde pas un calque à elle. Sur
+   téléphone, ces calques de plus d'un écran faisaient manquer de mémoire graphique. */
+@keyframes wrapped-film-ignite {
+    0% { opacity: 0; }
+    8% { opacity: .9; }
+    16% { opacity: .2; }
+    30% { opacity: 1; }
+    38% { opacity: .45; }
+    52%, 100% { opacity: 1; }
+}
+
+/* La bobine : la lampe, la bande et son voile de lumière. En mouvement réduit, c'est
+   elle qui s'efface entre deux vues : la lampe part avec la bande, pour un fondu vers
+   le noir et non un éclair de lampe nue. */
+[data-wrapped-experience] .wrapped-film-reel { position: absolute; inset: 0; pointer-events: none; transition: opacity .2s var(--page-ease); }
+[data-wrapped-experience] .wrapped-film-reel[data-fading] { opacity: 0; transition-duration: .11s; }
+/* La scène en perspective. Son fondu d'entrée est posé ici, et non sur la bande :
+   une opacité sur la bande aplatirait sa 3D. */
+[data-wrapped-experience] .wrapped-film-scene {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    perspective: var(--film-eye);
+    animation: wrapped-page-on .5s var(--page-ease) var(--film-start) backwards;
+}
+[data-wrapped-experience] .wrapped-film-strip {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 0;
+    height: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    transform: rotate(var(--film-roll));
+    transform-style: preserve-3d;
+}
+/* Une vue : un panneau rigide qui tourne autour de son bord gauche. Un pixel de
+   recouvrement à droite : aucun jour entre deux panneaux à la pliure. */
+[data-wrapped-experience] .wrapped-film-cell {
+    position: absolute;
+    left: 0;
+    top: calc(var(--film-height) / -2);
+    width: calc(var(--film-pitch) + 1px);
+    height: var(--film-height);
+    transform-origin: 0 50%;
+}
+/* Le support : noir chaud, un filet de lumière sur chaque bord. Les perforations
+   sont de vrais trous : deux rangées de motifs, et un bloc plein pour l'image. */
+[data-wrapped-experience] .wrapped-film-body {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-rows: var(--film-band) minmax(0, 1fr) var(--film-band);
+    background: linear-gradient(180deg, #2a211b 0%, color-mix(in srgb, var(--wrapped-deep) 16%, #120e0c) 4%, color-mix(in srgb, var(--wrapped-deep) 10%, #0a0807) 50%, color-mix(in srgb, var(--wrapped-deep) 16%, #120e0c) 96%, #2a211b 100%);
+    box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .26), inset 0 -1.5px 0 rgba(255, 255, 255, .16);
+    -webkit-mask-image: var(--film-perf-top), var(--film-perf-bottom), linear-gradient(#000, #000);
+    mask-image: var(--film-perf-top), var(--film-perf-bottom), linear-gradient(#000, #000);
+    -webkit-mask-size: var(--film-step) var(--film-band), var(--film-step) var(--film-band), 100% calc(100% - 2 * var(--film-band) + 2px);
+    mask-size: var(--film-step) var(--film-band), var(--film-step) var(--film-band), 100% calc(100% - 2 * var(--film-band) + 2px);
+    -webkit-mask-position: 0 0, 0 100%, 0 50%;
+    mask-position: 0 0, 0 100%, 0 50%;
+    -webkit-mask-repeat: repeat-x, repeat-x, no-repeat;
+    mask-repeat: repeat-x, repeat-x, no-repeat;
+}
+[data-wrapped-experience] .wrapped-film-band { position: relative; min-width: 0; }
+/* Marques de bord, à l'encre ambrée des vraies pellicules : la marque en haut, les numéros de vue en bas. */
+[data-wrapped-experience] .wrapped-film-mark {
+    position: absolute;
+    font-size: calc(var(--film-band) * .15);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: rgba(var(--wrapped-highlight-rgb), .8);
+}
+[data-wrapped-experience] .wrapped-film-band[data-edge=top] .wrapped-film-mark { top: calc(var(--film-band) * .11); }
+[data-wrapped-experience] .wrapped-film-band[data-edge=bottom] .wrapped-film-mark { bottom: calc(var(--film-band) * .11); font-size: calc(var(--film-band) * .19); }
+[data-wrapped-experience] .wrapped-film-mark[data-at=start] { left: 5%; }
+[data-wrapped-experience] .wrapped-film-mark[data-at=end] { right: 5%; }
+[data-wrapped-experience] .wrapped-film-code {
+    position: absolute;
+    left: 42%;
+    bottom: calc(var(--film-band) * .11);
+    width: 16%;
+    height: calc(var(--film-band) * .17);
+    background: repeating-linear-gradient(90deg, rgba(var(--wrapped-highlight-rgb), .7) 0 2px, transparent 2px 5px, rgba(var(--wrapped-highlight-rgb), .7) 5px 9px, transparent 9px 12px, rgba(var(--wrapped-highlight-rgb), .7) 12px 13px, transparent 13px 17px);
+}
+
+[data-wrapped-experience] .wrapped-film-frame { position: relative; min-width: 0; min-height: 0; padding: 0 calc(var(--film-gap) / 2); }
+/* La fenêtre d'image : coins à peine arrondis, comme sur une vraie pellicule. */
+[data-wrapped-experience] .wrapped-film-view {
+    position: relative;
+    height: 100%;
+    overflow: hidden;
+    isolation: isolate;
+    border-radius: calc(var(--film-w) * .013);
+    color: var(--wrapped-paper);
+    background: #070608;
+}
+/* Par-dessus l'image : le grain, deux rayures qui courent le long de la bande et
+   quelques poussières. Les rayures sont à la même hauteur d'une vue à l'autre ;
+   le texte passe devant, sans quoi une rayure le barrerait. */
+[data-wrapped-experience] .wrapped-film-view::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    background-image:
+        linear-gradient(180deg, transparent calc(31% - 1px), rgba(255, 255, 255, .16) 31%, transparent calc(31% + 1px)),
+        linear-gradient(180deg, transparent calc(67% - 1px), rgba(0, 0, 0, .34) 67%, transparent calc(67% + 1.5px)),
+        radial-gradient(circle at 17% 23%, rgba(255, 255, 255, .5) 0 1px, transparent 1.7px),
+        radial-gradient(circle at 74% 58%, rgba(0, 0, 0, .55) 0 1.4px, transparent 2.1px),
+        radial-gradient(circle at 46% 88%, rgba(255, 255, 255, .38) 0 1px, transparent 1.7px),
+        var(--wrapped-grain);
+    background-size: auto, auto, auto, auto, auto, 160px 160px;
+    box-shadow: inset 0 0 calc(var(--film-w) * .07) rgba(0, 0, 0, .5);
+}
+[data-wrapped-experience] .wrapped-film-cell:nth-child(3n) .wrapped-film-view::after { background-position: 0 0, 0 0, 34% 40%, -22% 18%, 12% -30%, 40px 70px; }
+[data-wrapped-experience] .wrapped-film-cell:nth-child(3n + 1) .wrapped-film-view::after { background-position: 0 0, 0 0, -12% -8%, 30% -26%, -40% 6%, 90px 20px; }
+/* Le voile : la vue du centre est en pleine lumière, les autres dans l'ombre. Un
+   calque à part, dont la boucle ne change que l'opacité. */
+[data-wrapped-experience] .wrapped-film-shade { position: absolute; inset: 0; z-index: 6; background: #000; opacity: .74; pointer-events: none; }
+
+/* Vue d'époque. Dessous, le carton de titre : il se voit pendant le chargement de
+   l'image, et reste seul si elle manque. */
+[data-wrapped-experience] .wrapped-film-view[data-kind=era] {
+    background:
+        radial-gradient(90% 120% at 82% 30%, color-mix(in srgb, var(--wrapped-primary) 62%, #000), color-mix(in srgb, var(--wrapped-deep) 70%, #000) 52%, #070509 100%);
+}
+[data-wrapped-experience] .wrapped-film-card { position: absolute; inset: 0; overflow: hidden; }
+[data-wrapped-experience] .wrapped-film-card::before,
+[data-wrapped-experience] .wrapped-film-card::after { content: ''; position: absolute; border-radius: calc(var(--film-w) * .008); }
+[data-wrapped-experience] .wrapped-film-card::before { inset: calc(var(--film-w) * .026); border: 1.5px solid rgba(var(--wrapped-light-rgb), .5); }
+[data-wrapped-experience] .wrapped-film-card::after { inset: calc(var(--film-w) * .036); border: 1px solid rgba(var(--wrapped-light-rgb), .2); }
+/* Le numéro de l'époque, en creux, comme un chapitre : assez haut pour qu'un nom
+   sur deux lignes ne lui marche pas sur le pied. */
+[data-wrapped-experience] .wrapped-film-ordinal {
+    position: absolute;
+    right: 9%;
+    top: 39%;
+    transform: translateY(-50%);
+    font-family: var(--page-display);
+    font-size: calc(var(--film-h) * .66);
+    line-height: 1;
+    color: transparent;
+    -webkit-text-stroke: max(1.5px, calc(var(--film-w) * .0026)) rgba(var(--wrapped-light-rgb), .42);
+}
+[data-wrapped-experience] .wrapped-film-shot { position: absolute; inset: 0; z-index: 1; overflow: hidden; opacity: 0; transition: opacity .6s var(--page-ease); }
+[data-wrapped-experience] .wrapped-film-shot[data-ready] { opacity: 1; }
+[data-wrapped-experience] .wrapped-film-shot > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* Une affiche dans une vue en largeur : nette à droite, sur son propre flou. */
+[data-wrapped-experience] .wrapped-film-shot[data-inset] > img:first-child { transform: scale(1.18); filter: blur(calc(var(--film-w) * .028)) saturate(1.25) brightness(.62); }
+[data-wrapped-experience] .wrapped-film-shot > img.wrapped-film-poster {
+    inset: auto;
+    right: calc(var(--film-w) * .075);
+    top: 50%;
+    width: auto;
+    height: 82%;
+    aspect-ratio: 2 / 3;
+    transform: translateY(-50%) rotate(2.5deg);
+    border-radius: calc(var(--film-w) * .012);
+    box-shadow: 0 calc(var(--film-w) * .02) calc(var(--film-w) * .05) rgba(0, 0, 0, .62), 0 0 0 1px rgba(255, 255, 255, .14);
+}
+/* Sous le texte, quelle que soit l'image : le bas pour la légende, le coin du haut pour la part. */
+[data-wrapped-experience] .wrapped-film-scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background:
+        linear-gradient(0deg, rgba(0, 0, 0, .88) 0%, rgba(0, 0, 0, .52) 30%, rgba(0, 0, 0, 0) 62%),
+        linear-gradient(90deg, rgba(0, 0, 0, .5) 0%, rgba(0, 0, 0, 0) 58%),
+        radial-gradient(72% 58% at 0% 0%, rgba(0, 0, 0, .62) 0%, rgba(0, 0, 0, 0) 100%);
+}
+
+/* La légende d'une vue, en bas à gauche : la date ou l'étiquette, le nom, le détail. */
+[data-wrapped-experience] .wrapped-film-legend { position: absolute; left: calc(var(--film-w) * .065); right: calc(var(--film-w) * .065); bottom: calc(var(--film-w) * .058); z-index: 4; }
+/* Une affiche est posée à droite de la vue : la légende lui laisse sa place, le nom
+   prend le corps calculé pour cette largeur et le titre passe sous son étiquette. */
+[data-wrapped-experience] .wrapped-film-shot[data-inset] ~ .wrapped-film-legend { right: 47%; }
+[data-wrapped-experience] .wrapped-film-shot[data-inset] ~ .wrapped-film-legend .wrapped-film-name { font-size: var(--film-name-tight); }
+[data-wrapped-experience] .wrapped-film-shot[data-inset] ~ .wrapped-film-legend .wrapped-film-headline { flex-direction: column; gap: .12em; }
+[data-wrapped-experience] .wrapped-film-dates {
+    margin: 0;
+    font-size: max(9px, calc(var(--film-w) * var(--film-text-s)));
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: .2em;
+    text-transform: uppercase;
+    color: var(--wrapped-highlight);
+}
+[data-wrapped-experience] .wrapped-film-name {
+    margin: .14em 0 0;
+    font-family: var(--page-display);
+    font-size: var(--film-name);
+    font-weight: 400;
+    line-height: .95;
+    letter-spacing: -.02em;
+    text-wrap: balance;
+    overflow-wrap: break-word;
+    text-shadow: 0 2px calc(var(--film-w) * .03) rgba(0, 0, 0, .6);
+}
+[data-wrapped-experience] .wrapped-film-headline {
+    display: flex;
+    align-items: baseline;
+    gap: .6em;
+    min-width: 0;
+    margin: .5em 0 0;
+    font-size: max(10px, calc(var(--film-w) * var(--film-text-m)));
+    line-height: 1.2;
+}
+[data-wrapped-experience] .wrapped-film-headline > span { flex: none; color: color-mix(in srgb, var(--wrapped-paper) 68%, transparent); }
+/* Un titre long passe à la ligne, deux au plus : coupé au-delà, jamais au milieu de la première. */
+[data-wrapped-experience] .wrapped-film-headline > strong { display: -webkit-box; min-width: 0; max-width: 100%; overflow: hidden; font-weight: 700; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+[data-wrapped-experience] .wrapped-film-share { position: absolute; left: calc(var(--film-w) * .065); top: calc(var(--film-w) * .052); z-index: 4; display: grid; gap: .1em; margin: 0; }
+[data-wrapped-experience] .wrapped-film-share > strong {
+    font-family: var(--page-display);
+    font-size: calc(var(--film-w) * var(--film-text-l));
+    font-weight: 400;
+    line-height: .9;
+    letter-spacing: -.02em;
+    text-shadow: 0 2px calc(var(--film-w) * .03) rgba(0, 0, 0, .6);
+}
+/* Si la phrase passe sur deux lignes (l'anglais, plus long), elles s'équilibrent : jamais un mot seul sur la seconde. */
+[data-wrapped-experience] .wrapped-film-share > span { max-width: 15em; font-size: max(9px, calc(var(--film-w) * var(--film-text-s))); line-height: 1.25; text-wrap: balance; color: color-mix(in srgb, var(--wrapped-paper) 82%, transparent); text-shadow: 0 1px 8px rgba(0, 0, 0, .7); }
+
+/* Vue de mois : un disque de lumière, d'autant plus grand et plus clair que le
+   mois a été regardé (--film-light, de 0 à 1). */
+[data-wrapped-experience] .wrapped-film-view[data-kind=month] {
+    background:
+        radial-gradient(70% 105% at 76% 38%, rgba(var(--wrapped-primary-rgb), calc(.1 + .5 * var(--film-light))), rgba(var(--wrapped-primary-rgb), 0) 100%),
+        linear-gradient(150deg, color-mix(in srgb, var(--wrapped-deep) 56%, #000) 0%, #08060a 68%);
+}
+/* En haut à droite : le nom du mois garde toute la largeur de la vue, sous le disque. */
+[data-wrapped-experience] .wrapped-film-sun {
+    position: absolute;
+    left: 76%;
+    top: 38%;
+    width: calc(var(--film-w) * (.14 + .21 * var(--film-light)));
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%);
+}
+/* Le halo, puis le disque : la lampe vue de face. Le disque est de la couleur de la
+   lumière, plus ou moins franc ; son cœur blanc est un calque à part, qui ne s'allume
+   que pour les mois bien regardés (un mois faible reste un disque pâle, pas un disque
+   au cœur gris). */
+[data-wrapped-experience] .wrapped-film-sun::before {
+    content: '';
+    position: absolute;
+    inset: -70%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(var(--wrapped-light-rgb), .6), rgba(var(--wrapped-light-rgb), .16) 55%, rgba(var(--wrapped-light-rgb), 0));
+    opacity: var(--film-light);
+}
+[data-wrapped-experience] .wrapped-film-sun > i {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--wrapped-light) 0%, var(--wrapped-light) 62%, color-mix(in srgb, var(--wrapped-light) 55%, var(--wrapped-primary)) 100%);
+    box-shadow: 0 0 0 calc(var(--film-w) * .009) rgba(var(--wrapped-light-rgb), .16);
+    opacity: calc(.42 + .58 * var(--film-light));
+}
+[data-wrapped-experience] .wrapped-film-sun > i::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: radial-gradient(circle, #fff 0%, rgba(255, 255, 255, .7) 26%, rgba(255, 255, 255, 0) 68%);
+    opacity: var(--film-light);
+}
+/* Le mois record : un disque d'or, et ses rayons qui tournent lentement. */
+[data-wrapped-experience] .wrapped-film-view[data-state=record] { background: radial-gradient(70% 105% at 76% 38%, rgba(var(--wrapped-highlight-rgb), .46), rgba(var(--wrapped-highlight-rgb), 0) 100%), linear-gradient(150deg, color-mix(in srgb, var(--wrapped-deep) 56%, #000) 0%, #08060a 68%); }
+[data-wrapped-experience] .wrapped-film-view[data-state=record] .wrapped-film-sun::before { background: radial-gradient(closest-side, rgba(var(--wrapped-highlight-rgb), .6), rgba(var(--wrapped-highlight-rgb), 0)); }
+[data-wrapped-experience] .wrapped-film-view[data-state=record] .wrapped-film-sun > i {
+    background: radial-gradient(circle, #fff 0%, color-mix(in srgb, var(--wrapped-highlight) 62%, #fff) 34%, var(--wrapped-highlight) 68%, color-mix(in srgb, var(--wrapped-highlight) 66%, #000) 100%);
+    box-shadow: 0 0 0 calc(var(--film-w) * .009) rgba(var(--wrapped-highlight-rgb), .22);
+}
+/* Son cœur blanc est déjà dans son dégradé. */
+[data-wrapped-experience] .wrapped-film-view[data-state=record] .wrapped-film-sun > i::after { content: none; }
+[data-wrapped-experience] .wrapped-film-view[data-state=record] .wrapped-film-sun::after {
+    content: '';
+    position: absolute;
+    inset: -42%;
+    border-radius: 50%;
+    background: repeating-conic-gradient(rgba(var(--wrapped-highlight-rgb), .85) 0deg 1.6deg, rgba(var(--wrapped-highlight-rgb), 0) 1.6deg 15deg);
+    -webkit-mask-image: radial-gradient(closest-side, transparent 58%, #000 60%, rgba(0, 0, 0, .5) 80%, transparent 100%);
+    mask-image: radial-gradient(closest-side, transparent 58%, #000 60%, rgba(0, 0, 0, .5) 80%, transparent 100%);
+    animation: wrapped-film-turn 48s linear infinite;
+}
+@keyframes wrapped-film-turn { to { transform: rotate(360deg); } }
+/* Un mois sans rien : pas de lumière, le cercle vide d'une lune nouvelle. Un mois à venir : pellicule vierge. */
+[data-wrapped-experience] .wrapped-film-view:is([data-state=rest], [data-state=future]) .wrapped-film-sun { width: calc(var(--film-w) * .18); }
+[data-wrapped-experience] .wrapped-film-view:is([data-state=rest], [data-state=future]) .wrapped-film-sun::before,
+[data-wrapped-experience] .wrapped-film-view:is([data-state=rest], [data-state=future]) .wrapped-film-sun > i::after { content: none; }
+[data-wrapped-experience] .wrapped-film-view:is([data-state=rest], [data-state=future]) .wrapped-film-sun > i { background: none; box-shadow: none; border: max(1.5px, calc(var(--film-w) * .0026)) dashed color-mix(in srgb, var(--wrapped-paper) 46%, transparent); opacity: 1; }
+[data-wrapped-experience] .wrapped-film-view[data-state=future] { background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .045) 0 2px, transparent 2px 16px), #08060a; }
+[data-wrapped-experience] .wrapped-film-view[data-state=future] .wrapped-film-sun > i { border-style: dotted; }
+[data-wrapped-experience] .wrapped-film-view:is([data-state=rest], [data-state=future]) .wrapped-film-dates { color: color-mix(in srgb, var(--wrapped-paper) 62%, transparent); }
+[data-wrapped-experience] .wrapped-film-view:is([data-state=rest], [data-state=future]) .wrapped-film-name { color: color-mix(in srgb, var(--wrapped-paper) 70%, transparent); }
+[data-wrapped-experience] .wrapped-film-view[data-kind=month] .wrapped-film-name { margin-top: .22em; }
+[data-wrapped-experience] .wrapped-film-time {
+    margin: .2em 0 0;
+    font-family: var(--page-display);
+    font-size: calc(var(--film-w) * var(--film-text-l) * .78);
+    line-height: 1;
+    letter-spacing: -.01em;
+    color: var(--wrapped-light);
+}
+[data-wrapped-experience] .wrapped-film-view[data-state=record] .wrapped-film-time { color: var(--wrapped-highlight); }
+[data-wrapped-experience] .wrapped-film-view[data-state=rest] .wrapped-film-time { color: color-mix(in srgb, var(--wrapped-paper) 46%, transparent); }
+
+/* Vue d'amorce : la mire du décompte, rayée comme une amorce de laboratoire. */
+[data-wrapped-experience] .wrapped-film-view[data-kind=leader] { display: grid; place-items: center; background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .04) 0 2px, transparent 2px 15px), #0b090c; }
+[data-wrapped-experience] .wrapped-film-target {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: calc(var(--film-h) * .56);
+    aspect-ratio: 1;
+    border: max(1.5px, calc(var(--film-w) * .003)) solid color-mix(in srgb, var(--wrapped-paper) 34%, transparent);
+    border-radius: 50%;
+    font-family: var(--page-display);
+    font-size: calc(var(--film-h) * .3);
+    line-height: 1;
+    color: color-mix(in srgb, var(--wrapped-paper) 38%, transparent);
+}
+[data-wrapped-experience] .wrapped-film-target::before,
+[data-wrapped-experience] .wrapped-film-target::after { content: ''; position: absolute; background: color-mix(in srgb, var(--wrapped-paper) 20%, transparent); }
+[data-wrapped-experience] .wrapped-film-target::before { left: -60%; right: -60%; top: 50%; height: 1px; }
+[data-wrapped-experience] .wrapped-film-target::after { top: -40%; bottom: -40%; left: 50%; width: 1px; }
+[data-wrapped-experience] .wrapped-film-leader {
+    position: absolute;
+    left: calc(var(--film-w) * .065);
+    bottom: calc(var(--film-w) * .058);
+    font-size: max(9px, calc(var(--film-w) * var(--film-text-s)));
+    font-weight: 800;
+    letter-spacing: .3em;
+    text-transform: uppercase;
+    color: color-mix(in srgb, var(--wrapped-paper) 44%, transparent);
+}
+
+/* Devant la bande : le voile de lumière sur la vue du centre (la boucle le baisse
+   entre deux vues), l'ombre des deux côtés du couloir, et les repères de la fenêtre. */
+[data-wrapped-experience] .wrapped-film-bloom {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    z-index: 2;
+    width: calc(var(--film-pitch, 50 * var(--iw)) * 1.3);
+    height: calc(var(--film-height, 60 * var(--ih)) * 1.25);
+    transform: translate(-50%, -50%) rotate(var(--film-roll));
+    background: radial-gradient(closest-side, rgba(var(--wrapped-light-rgb), .2), rgba(var(--wrapped-light-rgb), .07) 58%, rgba(var(--wrapped-light-rgb), 0) 100%);
+    mix-blend-mode: screen;
+    pointer-events: none;
+    animation: wrapped-film-ignite .9s linear var(--film-start) backwards;
+}
+[data-wrapped-experience] .wrapped-film-vignette {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -70%;
+    bottom: -70%;
+    z-index: 3;
+    background: linear-gradient(90deg, rgba(0, 0, 0, .66) 0%, rgba(0, 0, 0, 0) 30%, rgba(0, 0, 0, 0) 70%, rgba(0, 0, 0, .66) 100%);
+    pointer-events: none;
+}
+[data-wrapped-experience] .wrapped-film-gate { position: absolute; left: 50%; top: 50%; z-index: 4; transform: translate(-50%, -50%) rotate(var(--film-roll)); pointer-events: none; animation: wrapped-page-on .5s var(--page-ease) calc(var(--film-start) + .7s) backwards; }
+[data-wrapped-experience] .wrapped-film-gate > i { position: absolute; width: calc(var(--film-w) * .034); aspect-ratio: 1; border: 0 solid var(--wrapped-highlight); }
+[data-wrapped-experience] .wrapped-film-gate > i:nth-child(1) { left: calc(var(--film-w) * -.012); top: calc(var(--film-w) * -.012); border-left-width: 2px; border-top-width: 2px; }
+[data-wrapped-experience] .wrapped-film-gate > i:nth-child(2) { right: calc(var(--film-w) * -.012); top: calc(var(--film-w) * -.012); border-right-width: 2px; border-top-width: 2px; }
+[data-wrapped-experience] .wrapped-film-gate > i:nth-child(3) { left: calc(var(--film-w) * -.012); bottom: calc(var(--film-w) * -.012); border-left-width: 2px; border-bottom-width: 2px; }
+[data-wrapped-experience] .wrapped-film-gate > i:nth-child(4) { right: calc(var(--film-w) * -.012); bottom: calc(var(--film-w) * -.012); border-right-width: 2px; border-bottom-width: 2px; }
+/* Au clavier, la fenêtre s'encadre : c'est la bande entière qui a le focus. */
+[data-wrapped-experience] .wrapped-film-stage:focus-visible .wrapped-film-gate { outline: 3px solid var(--wrapped-accent); outline-offset: calc(var(--film-w) * .02); border-radius: calc(var(--film-w) * .013); }
+
+/* Écran haut ou presque carré : on empile. Le titre, la phrase, la bande (vues en
+   hauteur), puis la règle des mois et l'indice. */
+@media (max-aspect-ratio: 6 / 5) {
+    [data-wrapped-experience] .wrapped-page.wrapped-film {
+        --film-cy: 52%;
+        --film-text-s: .041;
+        --film-text-m: .05;
+        --film-text-l: .15;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+        grid-template-areas: "titles" "caption" "stage" "ruler" "hint";
+        padding-bottom: calc(var(--page-bottom) + .8 * var(--ih));
+    }
+    [data-wrapped-experience] .wrapped-film-titles { padding: 0 var(--page-side); }
+    [data-wrapped-experience] .wrapped-film .wrapped-film-kicker { margin-bottom: calc(.9 * var(--ih)); }
+    [data-wrapped-experience] .wrapped-film .wrapped-film-caption { justify-self: start; max-width: 36ch; margin: calc(.9 * var(--ih)) var(--page-side) 0; text-align: left; }
+    [data-wrapped-experience] .wrapped-film-stage { margin-top: calc(1.4 * var(--ih)); }
+    [data-wrapped-experience] .wrapped-film-ruler { --ruler-gap: calc(1.1 * var(--iw)); --tick-w: calc(5.4 * var(--iw)); --tick-h: calc(3.5 * var(--iw)); justify-self: center; margin: calc(1.4 * var(--ih)) 0 0; }
+    [data-wrapped-experience] .wrapped-film-tick { gap: calc(1.2 * var(--iw)); }
+    [data-wrapped-experience] .wrapped-film-tick > b { font-size: clamp(9px, 2.6 * var(--iw), 12px); }
+    [data-wrapped-experience] .wrapped-film-hint { justify-self: center; margin-top: calc(1.2 * var(--ih)); font-size: clamp(12px, 3.3 * var(--iw), 14px); }
+    /* Une affiche en hauteur est souvent claire et chargée, son titre dessiné en haut : le
+       texte y demande un voile plus franc, en bas pour la légende, en haut pour la part
+       (et plus encore dans le coin où elle est écrite, sans assombrir tout le haut de l'affiche). */
+    [data-wrapped-experience] .wrapped-film-scrim {
+        background:
+            linear-gradient(0deg, rgba(0, 0, 0, .92) 0%, rgba(0, 0, 0, .7) 32%, rgba(0, 0, 0, 0) 66%),
+            linear-gradient(180deg, rgba(0, 0, 0, .72) 0%, rgba(0, 0, 0, .46) 18%, rgba(0, 0, 0, 0) 38%),
+            radial-gradient(100% 30% at 0% 0%, rgba(0, 0, 0, .55) 0%, rgba(0, 0, 0, 0) 100%);
+    }
+    [data-wrapped-experience] .wrapped-film-sun { left: 64%; top: 28%; width: calc(var(--film-w) * (.2 + .32 * var(--film-light))); }
+    [data-wrapped-experience] .wrapped-film-view:is([data-state=rest], [data-state=future]) .wrapped-film-sun { width: calc(var(--film-w) * .28); }
+    [data-wrapped-experience] .wrapped-film-ordinal { right: 8%; top: 34%; font-size: calc(var(--film-h) * .5); }
+    [data-wrapped-experience] .wrapped-film-headline { flex-direction: column; gap: .1em; }
+}
+
+/* Téléphone : évite les calques géants animés (rayons 130vmax, vignette débordante), le grain SVG et la rotation infinie. */
+@media (pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 600px) {
+    [data-wrapped-experience] .wrapped-film-rays { animation: none; }
+    [data-wrapped-experience] .wrapped-film-dust { display: none; }
+    [data-wrapped-experience] .wrapped-film-bloom { animation: none; mix-blend-mode: normal; }
+    [data-wrapped-experience] .wrapped-film-vignette { top: 0; bottom: 0; }
+    [data-wrapped-experience] .wrapped-film-view[data-state=record] .wrapped-film-sun::after { animation: none; }
+    [data-wrapped-experience] .wrapped-film-view::after {
+        background-image:
+            linear-gradient(180deg, transparent calc(31% - 1px), rgba(255, 255, 255, .16) 31%, transparent calc(31% + 1px)),
+            linear-gradient(180deg, transparent calc(67% - 1px), rgba(0, 0, 0, .34) 67%, transparent calc(67% + 1.5px)),
+            radial-gradient(circle at 17% 23%, rgba(255, 255, 255, .5) 0 1px, transparent 1.7px),
+            radial-gradient(circle at 74% 58%, rgba(0, 0, 0, .55) 0 1.4px, transparent 2.1px),
+            radial-gradient(circle at 46% 88%, rgba(255, 255, 255, .38) 0 1px, transparent 1.7px);
+        background-size: auto;
+    }
+}
+
+/* Mouvement réduit : rien ne glisse ni ne clignote. Les textes apparaissent sur
+   place, la lampe est allumée, les rayons du record ne tournent pas ; la boucle,
+   elle, passe d'une vue à l'autre par un fondu de la scène. */
+@media (prefers-reduced-motion: reduce) {
+    [data-wrapped-experience] .wrapped-film :is(.wrapped-film-kicker, .wrapped-film-title, .wrapped-film-caption, .wrapped-film-ruler) { animation-name: wrapped-page-on; }
+    [data-wrapped-experience] .wrapped-film :is(.wrapped-film-lamp, .wrapped-film-rays, .wrapped-film-bloom) { animation: none; }
+    [data-wrapped-experience] .wrapped-film .wrapped-film-sun::after { animation: none; }
+    [data-wrapped-experience] .wrapped-film .wrapped-film-ruler-frame { transition: none; }
+}

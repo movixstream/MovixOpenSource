@@ -1,8 +1,12 @@
-import type { WrappedShareCardData, WrappedShareFormat } from '@/types/wrapped';
+import type { WrappedShareCache, WrappedShareCardData, WrappedShareFormat } from '@/types/wrapped';
 import { WRAPPED_DISPLAY_FONT, WRAPPED_TEXT_FONT } from '@/utils/wrappedBrand';
 import { ensureShareFonts, loadCanvasImage } from '@/utils/wrappedCanvas';
 import { drawCanvasImage, drawRoundedRectPath, fitCanvasText } from '@/utils/wrappedCanvasLayout';
 import { WRAPPED_POSTER_RADIUS_RATIO } from '@/utils/wrappedPosterGeometry';
+import {
+    WRAPPED_ROOM_SLOTS, growWrappedRoomQuad, wrappedRoomBox, wrappedRoomCrop, wrappedRoomMesh, wrappedTriangleTransform,
+    type WrappedRoomPoint, type WrappedRoomQuad,
+} from '@/utils/wrappedRoom';
 import { drawWrappedGrain } from '@/utils/wrappedTexture';
 import { type WrappedPalette, wrappedContrast, wrappedRgb, wrappedThemePalette } from '@/utils/wrappedTheme';
 
@@ -25,6 +29,7 @@ export const WRAPPED_SHARE_CARD_SIZES: Readonly<Record<WrappedShareFormat, Reado
     'top-five': { width: 1080, height: 1920 },
     poster: { width: 1080, height: 1620 },
     ticket: { width: 1080, height: 1920 },
+    room: { width: 1080, height: 1920 },
 };
 
 /**
@@ -1123,6 +1128,241 @@ function drawTicket(ctx: CanvasRenderingContext2D, tone: Tone, data: WrappedShar
 }
 
 // ---------------------------------------------------------------------------
+// 5. Ta salle : la salle 3D de l'ambiance en plan large, les affiches posées en
+// perspective sur leurs cadres comme dans l'app, puis le classement en clair.
+
+/** Hauteur maximale du bandeau de la salle, en pixels du PNG. */
+const ROOM_BAND = 800;
+/** Couleurs de la scène de l'app (WrappedRoom.tsx) : l'image et la page se ressemblent. */
+const ROOM_EMPTY = '#151319';
+const ROOM_FALLBACK = '#1b1820';
+const ROOM_SCREEN = '#09090b';
+const ROOM_FALLBACK_TEXT = 'rgba(255,255,255,0.85)';
+const ROOM_FALLBACK_ICON = 'rgba(255,255,255,0.8)';
+const ROOM_ENGRAVING = 'rgba(52,34,18,0.92)';
+/** Cases de la grille de triangles : l'écran, plus grand, en demande davantage. */
+const ROOM_STEPS = { screen: 10, poster: 6, plate: 3 } as const;
+
+type Scratch = { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D };
+
+/** Canevas de travail ; null si le navigateur refuse un contexte 2D de plus. */
+function scratch(): Scratch | null {
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (ctx) return { canvas, ctx };
+    canvas.width = 0;
+    canvas.height = 0;
+    return null;
+}
+
+/** Redimensionner un canevas l'efface : chaque cadre repart d'une page vide. */
+function resize({ canvas }: Scratch, width: number, height: number) {
+    canvas.width = Math.max(1, Math.ceil(width));
+    canvas.height = Math.max(1, Math.ceil(height));
+}
+
+const mapQuad = (quad: WrappedRoomQuad, map: (point: WrappedRoomPoint) => WrappedRoomPoint): WrappedRoomQuad =>
+    [map(quad[0]), map(quad[1]), map(quad[2]), map(quad[3])];
+
+/** Icône « Film » de Lucide (grille de 24), celle de l'affiche manquante dans la salle. Un seul tracé : les croisements ne foncent pas. */
+function filmIcon(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(size / 24, size / 24);
+    drawRoundedRectPath(ctx, 3, 3, 18, 18, 2);
+    for (const [x1, y1, x2, y2] of [[7, 3, 7, 21], [3, 7.5, 7, 7.5], [3, 12, 21, 12], [3, 16.5, 7, 16.5], [17, 3, 17, 21], [17, 7.5, 21, 7.5], [17, 16.5, 21, 16.5]]) {
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+    }
+    ctx.strokeStyle = ROOM_FALLBACK_ICON;
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    ctx.restore();
+}
+
+/** Contenu d'un cadre, à plat, avec la règle de `RoomImage` dans l'app. */
+function paintRoomFrame(ctx: CanvasRenderingContext2D, width: number, height: number, item: Item | undefined, poster: Picture, backdrop: Picture, screen: boolean) {
+    if (!item) {
+        ctx.fillStyle = ROOM_EMPTY;
+        ctx.fillRect(0, 0, width, height);
+        return;
+    }
+    // L'écran passe le backdrop du n°1, sinon son affiche entière sur le noir de l'écran.
+    if (screen && backdrop) {
+        drawCanvasImage(ctx, backdrop, 0, 0, width, height, 'cover');
+        return;
+    }
+    if (poster) {
+        if (screen) {
+            ctx.fillStyle = ROOM_SCREEN;
+            ctx.fillRect(0, 0, width, height);
+        }
+        drawCanvasImage(ctx, poster, 0, 0, width, height, screen ? 'contain' : 'cover');
+        return;
+    }
+    ctx.fillStyle = ROOM_FALLBACK;
+    ctx.fillRect(0, 0, width, height);
+    const icon = screen ? 80 : 56;
+    const name = layout(ctx, item.title || '—', width - 80, { size: screen ? 48 : 36, lines: 4, weight: 600, leading: 1.25 });
+    const top = (height - icon - 20 - name.height) / 2;
+    filmIcon(ctx, (width - icon) / 2, top, icon);
+    paint(ctx, name, width / 2, top + icon + 20, ROOM_FALLBACK_TEXT, 'center');
+}
+
+/**
+ * Pose `source` en perspective sur `quad` (pixels du bandeau) et le multiplie
+ * par la lumière de la salle, comme le `mix-blend-multiply` de l'app. Les
+ * triangles sont réunis sur un calque avant la multiplication, sinon leurs
+ * recouvrements seraient assombris deux fois.
+ * Chaque triangle est un peu agrandi (ses sommets s'écartent de 0,6 px), mais
+ * ses côtés bougent bien moins sur un triangle fin : là, l'antialiasing de deux
+ * côtés voisins laisse une fente à moitié transparente, que la multiplication
+ * montrerait en filet clair. Le calque est donc recopié deux fois sur lui-même
+ * (alpha 1 − (1 − α)⁴ : les fentes se ferment, les couleurs restent), puis
+ * recoupé au quadrilatère, qui rend au contour son antialiasing.
+ */
+function multiplyOnto(target: CanvasRenderingContext2D, layer: Scratch, source: HTMLCanvasElement, quad: WrappedRoomQuad, steps: number) {
+    const box = wrappedRoomBox(quad);
+    const left = Math.floor(box.left) - 2, top = Math.floor(box.top) - 2;
+    resize(layer, Math.ceil(box.right) + 2 - left, Math.ceil(box.bottom) + 2 - top);
+    const { ctx } = layer;
+    // Une affiche de 450 px réduite sur un cadre de 60 px : sans lissage fort, elle crénelle.
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    const local = mapQuad(quad, ([x, y]) => [x - left, y - top]);
+    for (const { from, to } of wrappedRoomMesh(source.width, source.height, local, steps)) {
+        const transform = wrappedTriangleTransform(from, to);
+        if (!transform) continue;
+        const cx = (to[0][0] + to[1][0] + to[2][0]) / 3, cy = (to[0][1] + to[1][1] + to[2][1]) / 3;
+        ctx.save();
+        ctx.beginPath();
+        to.forEach(([x, y], index) => {
+            const reach = 0.6 / (Math.hypot(x - cx, y - cy) || 1);
+            if (index) ctx.lineTo(x + (x - cx) * reach, y + (y - cy) * reach);
+            else ctx.moveTo(x + (x - cx) * reach, y + (y - cy) * reach);
+        });
+        ctx.closePath();
+        ctx.clip();
+        const [a, b, c, d, e, f] = transform;
+        ctx.setTransform(a, b, c, d, e, f);
+        // Seul le morceau d'image sous le triangle est lu, avec une marge pour le débord.
+        const xs = from.map(point => point[0]), ys = from.map(point => point[1]);
+        const sx = Math.max(0, Math.floor(Math.min(...xs)) - 4), sy = Math.max(0, Math.floor(Math.min(...ys)) - 4);
+        const sw = Math.min(source.width, Math.ceil(Math.max(...xs)) + 4) - sx, sh = Math.min(source.height, Math.ceil(Math.max(...ys)) + 4) - sy;
+        ctx.drawImage(source, sx, sy, sw, sh, sx, sy, sw, sh);
+        ctx.restore();
+    }
+    ctx.drawImage(layer.canvas, 0, 0);
+    ctx.drawImage(layer.canvas, 0, 0);
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.beginPath();
+    local.forEach(([x, y], index) => {
+        if (index) ctx.lineTo(x, y);
+        else ctx.moveTo(x, y);
+    });
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    target.save();
+    target.globalCompositeOperation = 'multiply';
+    target.drawImage(layer.canvas, left, top);
+    target.restore();
+}
+
+/** Faux sans salle, sans panorama ou sans titre : l'appelant dessine alors le top 5. */
+function drawRoomCard(ctx: CanvasRenderingContext2D, tone: Tone, data: WrappedShareCardData, pictures: Picture[], backdrop: Picture, panorama: Picture): boolean {
+    const room = data.room;
+    const ratio = room && panorama ? (panorama.naturalWidth || panorama.width) / room.meta.size[0] : 0;
+    if (!room || !panorama || !data.items.length || !(ratio > 0)) return false;
+    const band = scratch(), frame = scratch(), layer = scratch();
+    try {
+        if (!band || !frame || !layer) return false;
+        const { height } = WRAPPED_SHARE_CARD_SIZES.room;
+        const { meta } = room;
+
+        // Bandeau : le panorama recadré sur les cadres, puis chaque image posée sur le sien.
+        const crop = wrappedRoomCrop(meta, WIDTH, ROOM_BAND);
+        const bandHeight = Math.round(crop.outputHeight);
+        const sx = WIDTH / crop.width, sy = bandHeight / crop.height;
+        const toBand = (quad: WrappedRoomQuad) => mapQuad(quad, ([x, y]) => [(x - crop.x) * sx, (y - crop.y) * sy]);
+        resize(band, WIDTH, bandHeight);
+        band.ctx.drawImage(panorama, crop.x * ratio, crop.y * ratio, crop.width * ratio, crop.height * ratio, 0, 0, WIDTH, bandHeight);
+        WRAPPED_ROOM_SLOTS.forEach((slot, index) => {
+            const quad = meta.frames[slot];
+            if (!quad) return;
+            const screen = slot === 'screen';
+            const item = data.items[index];
+            const frameHeight = screen ? 480 : 450;
+            resize(frame, Math.round(frameHeight * (meta.aspect?.[slot] ?? (screen ? 16 / 9 : 2 / 3))), frameHeight);
+            paintRoomFrame(frame.ctx, frame.canvas.width, frameHeight, item, pictures[index] ?? null, screen ? backdrop : null, screen);
+            // Mêmes débords que dans l'app : les bords du panorama se courbent.
+            const grown = growWrappedRoomQuad(quad, 0.8, (meta.bulge?.[slot] ?? 0) + (screen ? 1.5 : 0.8));
+            multiplyOnto(band.ctx, layer, frame.canvas, toBand(grown), screen ? ROOM_STEPS.screen : ROOM_STEPS.poster);
+            const plate = meta.frames[`plate${index + 1}`];
+            if (!plate || !item || screen) return;
+            resize(frame, Math.round(100 * (meta.aspect?.[`plate${index + 1}`] ?? 4.8)), 100);
+            const engraving = layout(frame.ctx, room.ranks[index] || String(index + 1), frame.canvas.width - 16, { size: 62, min: 36, display: true });
+            paint(frame.ctx, engraving, frame.canvas.width / 2, (100 - engraving.cap) / 2, ROOM_ENGRAVING, 'center');
+            multiplyOnto(band.ctx, layer, frame.canvas, toBand(plate), ROOM_STEPS.plate);
+        });
+        // Plafond et sol fondus dans l'encre de l'image.
+        const fade = band.ctx.createLinearGradient(0, 0, 0, bandHeight);
+        fade.addColorStop(0, 'rgba(0,0,0,0)');
+        fade.addColorStop(Math.min(0.3, 110 / bandHeight), 'rgba(0,0,0,1)');
+        fade.addColorStop(Math.max(0.7, 1 - 160 / bandHeight), 'rgba(0,0,0,1)');
+        fade.addColorStop(1, 'rgba(0,0,0,0)');
+        band.ctx.globalCompositeOperation = 'destination-in';
+        band.ctx.fillStyle = fade;
+        band.ctx.fillRect(0, 0, WIDTH, bandHeight);
+
+        // Haut : accroche de la salle et son nom, au-dessus du bandeau.
+        const kicker = layout(ctx, room.kicker, CONTENT, smallCaps(24));
+        const name = layout(ctx, room.name, CONTENT, { size: 86, min: 56, lines: 2, display: true, leading: 1.04 });
+        const nameTop = 192 + kicker.cap + 30;
+        const bandTop = Math.round(nameTop + name.height + 56);
+        ground(ctx, tone, WIDTH, height);
+        glow(ctx, WIDTH / 2, bandTop + bandHeight * 0.45, 900, tone.primary, 0.3);
+        glow(ctx, WIDTH - 60, height - 260, 700, tone.deep, 0.24);
+        vignette(ctx, tone, WIDTH, height);
+        drawWrappedGrain(ctx, WIDTH, height, 0.07, 11);
+        header(ctx, tone, `Wrapped ${data.year}`);
+        paint(ctx, kicker, MARGIN, 192, tone.light);
+        paint(ctx, name, MARGIN, nameTop, tone.paper);
+        ctx.drawImage(band.canvas, 0, bandTop);
+
+        // Bas : le classement en clair, le n°1 dans l'accent de l'écran.
+        const items = data.items.slice(0, 5);
+        const listTop = bandTop + bandHeight + 40;
+        const listBottom = height - 64 - 24 - 48;
+        const pitch = Math.min(104, (listBottom - listTop) / items.length);
+        let rowTop = listTop + Math.max(0, listBottom - listTop - pitch * items.length) / 2;
+        items.forEach((item, index) => {
+            const rank = layout(ctx, String(index + 1).padStart(2, '0'), 120, { size: 44, display: true });
+            const duration = layout(ctx, item.duration, 300, { size: 26, weight: 600 });
+            const title = layout(ctx, item.title, CONTENT - 96 - duration.width - 32, { size: 36, min: 28, weight: 800 });
+            const middle = rowTop + pitch / 2;
+            if (index) rule(ctx, MARGIN, WIDTH - MARGIN, Math.round(rowTop), alpha(tone.light, 0.14));
+            paint(ctx, rank, MARGIN, middle - rank.cap / 2, index ? alpha(tone.paper, 0.9) : tone.highlight);
+            paint(ctx, title, MARGIN + 96, middle - title.cap / 2, tone.paper);
+            paint(ctx, duration, WIDTH - MARGIN, middle - duration.cap / 2, tone.muted, 'right');
+            rowTop += pitch;
+        });
+        footer(ctx, tone, data, height - 64);
+        return true;
+    } finally {
+        // Les canevas de travail rendent leur mémoire tout de suite, comme l'image finale.
+        for (const part of [band, frame, layer]) {
+            if (!part) continue;
+            part.canvas.width = 0;
+            part.canvas.height = 0;
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
 
 export async function generateWrappedShareCard(data: WrappedShareCardData, format: WrappedShareFormat): Promise<Blob> {
     await ensureShareFonts();
@@ -1132,17 +1372,22 @@ export async function generateWrappedShareCard(data: WrappedShareCardData, forma
     canvas.height = height;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas unavailable');
-    const count = format === 'ticket' ? 0 : format === 'top-five' ? 5 : format === 'story' ? 3 : 1;
-    const [pictures, backdrop] = await Promise.all([
+    const count = format === 'ticket' ? 0 : format === 'top-five' || format === 'room' ? 5 : format === 'story' ? 3 : 1;
+    const room = format === 'room' && data.items.length ? data.room : null;
+    const [pictures, backdrop, panorama] = await Promise.all([
         Promise.all(data.items.slice(0, count).map(item => item.posterUrl ? loadCanvasImage(item.posterUrl) : null)),
-        format === 'story' && data.backdropUrl && data.items.length ? loadCanvasImage(data.backdropUrl) : Promise.resolve(null),
+        (format === 'story' || room) && data.backdropUrl && data.items.length ? loadCanvasImage(data.backdropUrl) : Promise.resolve(null),
+        room ? loadCanvasImage(room.src) : Promise.resolve(null),
     ]);
     // Palette propre à cet appel : un export lancé pendant les chargements garde la sienne.
     const tone = toneFor(data.theme);
     if (format === 'story') drawStory(ctx, tone, data, pictures, backdrop);
     else if (format === 'top-five') drawTopFive(ctx, tone, data, pictures);
     else if (format === 'poster') drawPosterCard(ctx, tone, data, pictures);
-    else drawTicket(ctx, tone, data);
+    else if (format === 'room') {
+        // Sans salle ou sans panorama : le classement, au même format.
+        if (!drawRoomCard(ctx, tone, data, pictures, backdrop, panorama)) drawTopFive(ctx, tone, data, pictures);
+    } else drawTicket(ctx, tone, data);
     return new Promise((resolve, reject) => canvas.toBlob(blob => {
         // Rend tout de suite la mémoire du canevas (8 Mo par image) : sur
         // iPhone, plusieurs formats et ambiances essayés à la suite
@@ -1152,4 +1397,20 @@ export async function generateWrappedShareCard(data: WrappedShareCardData, forma
         if (blob) resolve(blob);
         else reject(new Error('Canvas export failed'));
     }, 'image/png'));
+}
+
+/**
+ * Image d'un format pour ce cache : dessinée une seule fois, même quand la page
+ * de fin la redemande (retour de « Tous tes chiffres », préparation pendant le
+ * récit). Un échec ne reste pas en cache : le prochain essai la redessine.
+ */
+export function wrappedShareBlob(cache: WrappedShareCache, format: WrappedShareFormat): Promise<Blob> {
+    const known = cache.blobs.get(format);
+    if (known) return known;
+    const promise = generateWrappedShareCard(cache.data, format);
+    cache.blobs.set(format, promise);
+    promise.catch(() => {
+        if (cache.blobs.get(format) === promise) cache.blobs.delete(format);
+    });
+    return promise;
 }

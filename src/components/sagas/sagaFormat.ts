@@ -1,6 +1,7 @@
 // Mise en forme partagée par les pages des collections : nom affiché, années,
 // durées, montants. Rien ici ne lit le réseau ni le stockage.
 
+import { withIntl } from '../details/format.ts';
 import type { SagaProductionData } from './types';
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
@@ -57,25 +58,32 @@ export function formatRating(value: number, language: string): string {
   return value.toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 
-/** « 1,28 Md $ », « 160 M $ » : montant en dollars, abrégé. */
+/**
+ * « 1,28 Md $ », « 160 M $ » : montant en dollars, abrégé. Les vieux moteurs
+ * refusent `narrowSymbol` (Safari 13, Chrome 75) ou la notation compacte
+ * (Safari 14 et son ICU : GlitchTip FRONTEND-ME, L8, M7) : on retombe sur
+ * une forme plus simple au lieu de faire planter la page de la saga.
+ */
 export function formatCompactMoney(value: number, language: string, signed = false): string {
-  return new Intl.NumberFormat(language, {
-    style: 'currency',
-    currency: 'USD',
-    currencyDisplay: 'narrowSymbol',
-    notation: 'compact',
-    maximumSignificantDigits: 3,
-    signDisplay: signed ? 'exceptZero' : 'auto',
-  }).format(value);
+  const compact = { style: 'currency', currency: 'USD', notation: 'compact', maximumSignificantDigits: 3 } as const;
+  const sign = signed ? { signDisplay: 'exceptZero' } as const : {};
+  return withIntl([
+    () => new Intl.NumberFormat(language, { ...compact, ...sign, currencyDisplay: 'narrowSymbol' }).format(value),
+    () => new Intl.NumberFormat(language, { ...compact, ...sign }).format(value),
+    () => new Intl.NumberFormat(language, { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(value),
+  ], `${Math.round(value)} $`);
 }
 
 /** « +506 % » : part du budget, toujours signée. */
 export function formatSignedPercent(percent: number, language: string): string {
-  return new Intl.NumberFormat(language, {
-    style: 'percent',
-    maximumFractionDigits: 0,
-    signDisplay: 'exceptZero',
-  }).format(percent / 100);
+  const rounded = Math.round(percent);
+  return withIntl([
+    () => new Intl.NumberFormat(language, {
+      style: 'percent',
+      maximumFractionDigits: 0,
+      signDisplay: 'exceptZero',
+    }).format(percent / 100),
+  ], `${rounded > 0 ? '+' : ''}${rounded} %`);
 }
 
 /**

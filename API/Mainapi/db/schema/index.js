@@ -9,6 +9,7 @@ const { monetizationTables } = require('./monetization');
 const { referralTables } = require('./referral');
 const { heroPromoTables } = require('./heroPromo');
 const { animeSamaTables } = require('./animeSama');
+const { watchHeatTables } = require('./watchHeat');
 
 function deepFreeze(value) {
   if (!value || typeof value !== 'object' || Object.isFrozen(value)) {
@@ -21,7 +22,7 @@ function deepFreeze(value) {
 }
 
 const schema = Object.freeze(
-  [...coreTables, ...communityTables, ...oauthTables, ...vipTables, ...wrappedTables, ...historyTables, ...monetizationTables, ...referralTables, ...heroPromoTables, ...animeSamaTables]
+  [...coreTables, ...communityTables, ...oauthTables, ...vipTables, ...wrappedTables, ...historyTables, ...monetizationTables, ...referralTables, ...heroPromoTables, ...animeSamaTables, ...watchHeatTables]
     .map((table) => deepFreeze({ ...table })),
 );
 function getTable(name) { return schema.find((table) => table.name === name) || null; }

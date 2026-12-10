@@ -83,6 +83,8 @@ interface TrailStep {
 }
 
 const VIEW_STORAGE_KEY = 'cinegraph-view';
+/** React Flow compte ses mises à jour en BigInt, impossible à émuler. */
+const MAP_ENGINE_SUPPORTED = typeof BigInt === 'function';
 const ENTITY_TYPES: readonly EntityType[] = ['movie', 'tv', 'person'];
 const isEntityType = (value: string | null): value is EntityType => ENTITY_TYPES.includes(value as EntityType);
 
@@ -224,7 +226,10 @@ const CineGraphPage: React.FC = () => {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [hiddenZones, setHiddenZones] = useState<ReadonlySet<ZoneKind>>(() => new Set());
   const [viewPreference, setViewPreference] = useState<ViewMode>(readViewPreference);
-  const view: ViewMode = isWide ? viewPreference : 'list';
+  // La carte demande un grand écran et BigInt (React Flow) : absent avant
+  // Safari 14, il faisait planter la page (GlitchTip FRONTEND-LE).
+  const mapAvailable = isWide && MAP_ENGINE_SUPPORTED;
+  const view: ViewMode = mapAvailable ? viewPreference : 'list';
   const [canvasAttempt, setCanvasAttempt] = useState(0);
   const CineMapCanvas = canvasFor(canvasAttempt);
   const [fullscreen, setFullscreen] = useState(false);
@@ -604,7 +609,7 @@ const CineGraphPage: React.FC = () => {
             {trailNav}
             {zoneChips}
 
-            {isWide && (
+            {mapAvailable && (
               <div className="cg-view-toggle" role="group" aria-label={t('cinegraph.viewMode')}>
                 <button type="button" className={cn(view === 'map' && 'is-active')} aria-pressed={view === 'map'} onClick={() => changeView('map')}>
                   <MapIcon size={14} aria-hidden="true" />

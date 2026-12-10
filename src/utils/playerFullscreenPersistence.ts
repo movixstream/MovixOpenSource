@@ -120,9 +120,10 @@ type NativeFullscreenVideo = HTMLVideoElement & {
 };
 
 /**
- * Pont posé par l'app iOS Movix (voir `app/src/injection/app-chrome-shim.ts`).
- * Il demande à l'app de passer en plein écran (barre d'outils et marge du
- * haut retirées) et de cacher ou montrer la barre d'état (heure, batterie).
+ * Pont posé par l'app Movix, iOS et Android (voir
+ * `app/src/injection/app-chrome-shim.ts`). Il demande à l'app de passer en
+ * plein écran (barre d'outils et marge du haut retirées, barres du système
+ * cachées) et de cacher ou montrer la barre d'état (heure, batterie).
  */
 interface MovixAppChrome {
   setImmersive: (immersive: boolean) => void;
@@ -150,12 +151,13 @@ const getAppChrome = (): MovixAppChrome | null => {
 };
 
 /**
- * Dans l'app iOS, sur iPad, le plein écran WebKit d'un élément ajoute un
- * bouton « X / image dans l'image » qu'on ne peut pas cacher, et garde
- * l'heure et la batterie affichées en permanence. On le remplace par un plein
- * écran tenu par la page : le lecteur couvre la WebView, et l'app retire tout
- * ce qui l'entoure. Sur iPhone, le plein écran d'un élément n'existe pas : le
- * plein écran natif de la vidéo reste utilisé, comme avant.
+ * Dans l'app, le plein écran du navigateur ne suffit pas : sur iPad, WebKit
+ * ajoute un bouton « X / image dans l'image » qu'on ne peut pas cacher et garde
+ * l'heure et la batterie ; sur Android, la WebView laisse la main au code
+ * natif de la bibliothèque. On le remplace par un plein écran tenu par la
+ * page : le lecteur couvre la WebView, et l'app retire tout ce qui l'entoure.
+ * Sur iPhone, le plein écran d'un élément n'existe pas : le plein écran natif
+ * de la vidéo reste utilisé, comme avant.
  */
 const shouldUseAppFullscreen = (): boolean => {
   if (!getAppChrome()) return false;
@@ -681,3 +683,87 @@ export const restoreEpisodeHandoff = ({ state, getContainer, getVideo, useHost =
 
   return cleanup;
 };
+
+/**
+ * L'app demande la sortie du plein écran (bouton retour d'Android). Même nom
+ * que `APP_EXIT_FULLSCREEN_EVENT` dans `app/src/injection/app-chrome-shim.ts`.
+ * Sans plein écran de l'app en cours, rien ne se passe : l'app recule alors
+ * d'une page, comme un retour normal.
+ */
+const APP_EXIT_FULLSCREEN_EVENT = 'movix-app-exit-fullscreen';
+
+if (typeof window !== 'undefined') {
+  window.addEventListener(APP_EXIT_FULLSCREEN_EVENT, () => {
+    if (!appFullscreenElement) return;
+    getPlayerFullscreenHost()?.removeAttribute(HOST_OWNED_ATTRIBUTE);
+    clearAppFullscreen();
+  });
+}
+
+/** Élément en plein écran *natif* (hors plein écran de l'app). */
+const getNativeFullscreenElement = (): Element | null => {
+  const doc = document as FullscreenDocument;
+  return doc.fullscreenElement || doc.webkitFullscreenElement || null;
+};
+
+const exitNativeFullscreen = (): void => {
+  const doc = document as FullscreenDocument;
+  const exit = doc.exitFullscreen || doc.webkitExitFullscreen;
+  if (typeof exit !== 'function') return;
+  try {
+    void Promise.resolve(exit.call(doc)).catch(() => undefined);
+  } catch {
+    /* déjà sorti */
+  }
+};
+
+/**
+ * Lecteurs embed (iframe d'un site tiers) dans l'app : leur bouton plein écran
+ * appelle `requestFullscreen()` *dans l'iframe*, hors de notre code. Sur iPad,
+ * WebKit ouvre alors son plein écran à lui, avec le bouton « X / image dans
+ * l'image » et l'heure, que seule l'app peut cacher. On le rattrape ici : dès
+ * qu'une iframe passe en plein écran natif, on en sort et on la passe dans le
+ * plein écran de l'app (iframe qui couvre la WebView, barres retirées).
+ *
+ * Le lecteur embed croit alors être sorti du plein écran : un nouvel appui
+ * sur son bouton redemande le plein écran natif, et sert ici à en sortir.
+ */
+const onEmbedNativeFullscreen = (): void => {
+  const element = getNativeFullscreenElement();
+  if (!(element instanceof HTMLIFrameElement)) return;
+  if (!shouldUseAppFullscreen()) return;
+
+  const wasAppFullscreen = appFullscreenElement === element;
+  exitNativeFullscreen();
+  // WebKit ignore parfois une sortie demandée pendant l'animation d'entrée.
+  window.setTimeout(() => {
+    if (getNativeFullscreenElement() === element) exitNativeFullscreen();
+  }, 400);
+
+  if (wasAppFullscreen) {
+    clearAppFullscreen();
+    return;
+  }
+  enterAppFullscreen(element);
+  // Pas de contrôles à suivre dans une iframe tierce : heure et batterie
+  // restent cachées tant que l'embed couvre l'écran.
+  getAppChrome()?.setStatusBarHidden(true);
+
+  // Si l'iframe quitte la page (changement de source, de page), rendre les
+  // barres à l'app : sinon elle resterait sans barre d'outils.
+  const watchId = window.setInterval(() => {
+    if (appFullscreenElement !== element) {
+      window.clearInterval(watchId);
+      return;
+    }
+    if (!element.isConnected) {
+      window.clearInterval(watchId);
+      clearAppFullscreen();
+    }
+  }, 1000);
+};
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('fullscreenchange', onEmbedNativeFullscreen);
+  document.addEventListener('webkitfullscreenchange', onEmbedNativeFullscreen);
+}

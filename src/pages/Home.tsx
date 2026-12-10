@@ -23,6 +23,9 @@ import ConfirmDialog from '../components/ui/confirm-dialog';
 import ContentRowSkeleton from '../components/skeletons/ContentRowSkeleton';
 import { readLocalStorage } from '../utils/browserStorage';
 import { isHalloweenSeason } from '../hooks/useHalloweenTheme';
+import { isChristmasSeason } from '../hooks/useChristmasTheme';
+import { isHiddenOnTv } from '../routing/registry';
+import { WRAPPED_HOME_BANNER_KEY, wrappedHomeBannerYear } from '../utils/wrappedPromo';
 
 // Rangée « Spécial Halloween » : téléchargée seulement quand elle s'affiche
 // (en octobre, ou thème actif). Un échec réseau laisse simplement l'accueil
@@ -32,6 +35,24 @@ const HalloweenSpecialRow = lazy(async () => {
     return await import('../components/halloween/HalloweenSpecialRow');
   } catch {
     return { default: (_props: { language: string }) => null };
+  }
+});
+
+// Rangée « Spécial Noël » : même principe, en décembre.
+const ChristmasSpecialRow = lazy(async () => {
+  try {
+    return await import('../components/christmas/ChristmasSpecialRow');
+  } catch {
+    return { default: (_props: { language: string }) => null };
+  }
+});
+
+// Annonce du Wrapped : en décembre seulement, téléchargée quand elle s'affiche.
+const WrappedHomeBanner = lazy(async () => {
+  try {
+    return await import('../components/wrapped/WrappedHomeBanner');
+  } catch {
+    return { default: (_props: { year: number }) => null };
   }
 });
 
@@ -401,6 +422,16 @@ const Home: React.FC = () => {
   // « Spécial Halloween » : en octobre seulement, pour tout le monde, thème
   // allumé ou non.
   const showHalloweenRow = isHalloweenSeason();
+  // « Spécial Noël » : même règle, en décembre.
+  const showChristmasRow = isChristmasSeason();
+  // Bannière du Wrapped : décembre, compte connecté, collecte active, hors TV.
+  const [wrappedBannerYear] = useState(() => wrappedHomeBannerYear({
+    now: new Date(),
+    token: readLocalStorage('auth_token'),
+    collection: readLocalStorage('privacy_data_collection'),
+    closedYear: readLocalStorage(WRAPPED_HOME_BANNER_KEY),
+    tv: isHiddenOnTv('/wrapped'),
+  }));
   const [loading, setLoading] = useState(true);
   const [heroItems, setHeroItems] = useState<Media[]>([]);
   const [trending, setTrending] = useState<Media[]>([]);
@@ -1278,6 +1309,12 @@ const Home: React.FC = () => {
               </div>
             )}
 
+            {wrappedBannerYear !== null && (
+              <Suspense fallback={null}>
+                <WrappedHomeBanner year={wrappedBannerYear} />
+              </Suspense>
+            )}
+
             {!streamingPlatformsHidden && (
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
@@ -1317,6 +1354,17 @@ const Home: React.FC = () => {
                   <LazySection index={1} immediateLoadCount={IMMEDIATE_LOAD_COUNT}>
                     <Suspense fallback={<ContentRowSkeleton />}>
                       <HalloweenSpecialRow language={tmdbLanguage} />
+                    </Suspense>
+                  </LazySection>
+                </div>
+              )}
+
+              {/* Spécial Noël, à la même place en décembre. */}
+              {showChristmasRow && (
+                <div className="home-section content-row-container px-4 md:px-8">
+                  <LazySection index={1} immediateLoadCount={IMMEDIATE_LOAD_COUNT}>
+                    <Suspense fallback={<ContentRowSkeleton />}>
+                      <ChristmasSpecialRow language={tmdbLanguage} />
                     </Suspense>
                   </LazySection>
                 </div>

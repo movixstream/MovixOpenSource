@@ -67,14 +67,14 @@ function createFixture(t, tmdbDetails, { missing = true } = {}) {
     try { return JSON.parse(fs.readFileSync(path.join(cacheDir, `purstream_map_${type}_1399.json`), 'utf8')); }
     catch { return null; }
   };
-  const request = async (type) => {
+  const request = async (type, tmdbId = '1399') => {
     const handler = router.stack.find(layer => layer.route?.path === `/${type}/:tmdbId/stream`).route.stack[0].handle;
     const response = {
       statusCode: 200,
       status(code) { this.statusCode = code; return this; },
       json(body) { this.body = body; return this; },
     };
-    await handler({ params: { tmdbId: '1399' }, query: { season: '1', episode: '2' }, headers: {} }, response);
+    await handler({ params: { tmdbId }, query: { season: '1', episode: '2' }, headers: {} }, response);
     return response;
   };
   return { calls, mapping, request };
@@ -121,3 +121,12 @@ for (const type of ['tv', 'movie']) {
     assert.deepEqual(fixture.calls.failures, [['mapping_refresh_failed', 'TMDB_TRANSIENT']]);
   });
 }
+
+test('tv : un titre retiré à la main (Star Trek, 253) répond 404 sans TMDB ni PurStream', async (t) => {
+  const fixture = createFixture(t, async () => ({ name: 'Star Trek' }));
+
+  const response = await fixture.request('tv', '253');
+  assert.equal(response.statusCode, 404);
+  assert.equal(fixture.calls.tmdb.length, 0, 'aucun appel TMDB');
+  assert.equal(fixture.calls.axios.length, 0, 'aucun appel PurStream');
+});

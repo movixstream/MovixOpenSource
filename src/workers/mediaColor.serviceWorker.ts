@@ -12,7 +12,12 @@ export const MEDIA_COLOR_CACHE_NAME = 'movix-media-colors-v2'
 
 const TMDB_IMAGE_HOST = 'image.tmdb.org'
 const TMDB_IMAGE_PATH_RE = /^\/t\/p\/[^/]+\/[^/]+$/
-const MAX_CONCURRENT_IMAGE_FETCHES = 6
+// TMDB passe en HTTP/2 : 6 places faisaient attendre 1 à 2 s chaque affiche en
+// défilant la page 4K (700+ affiches), alors que le CDN répond en ~70 ms.
+const MAX_CONCURRENT_IMAGE_FETCHES = 16
+// Une image bloquée (réseau mobile, CDN lent) ne garde pas sa place au-delà :
+// la requête continue, mais les suivantes ne l'attendent plus.
+const IMAGE_FETCH_SLOT_MAX_MS = 8000
 const IMAGE_CACHE_MAX_ENTRIES = 600
 const IMAGE_CACHE_TRIM_SAMPLE_RATE = 1 / 20
 const MEDIA_COLOR_CACHE_MAX_ENTRIES = 256
@@ -98,24 +103,38 @@ async function trimCache(cache: Cache, maxEntries: number): Promise<void> {
   await Promise.all(keys.slice(0, keys.length - maxEntries).map((key) => cache.delete(key)))
 }
 
-function acquireImageFetchSlot(): Promise<void> {
-  return new Promise((resolve) => {
-    if (activeImageFetches < MAX_CONCURRENT_IMAGE_FETCHES) {
-      activeImageFetches++
-      resolve()
-      return
-    }
-    imageFetchQueue.push(resolve)
-  })
-}
-
-function releaseImageFetchSlot(): void {
-  const next = imageFetchQueue.shift()
+function handOverImageFetchSlot(): void {
+  // Dernière demandée, première servie : après un défilement rapide, les
+  // affiches à l'écran passent avant celles déjà dépassées.
+  const next = imageFetchQueue.pop()
   if (next) {
     next()
     return
   }
   activeImageFetches = Math.max(0, activeImageFetches - 1)
+}
+
+/** Attend une place ; la fonction rendue la libère une seule fois. */
+function acquireImageFetchSlot(): Promise<() => void> {
+  return new Promise((resolve) => {
+    const grant = () => {
+      let released = false
+      const release = () => {
+        if (released) return
+        released = true
+        clearTimeout(timer)
+        handOverImageFetchSlot()
+      }
+      const timer = setTimeout(release, IMAGE_FETCH_SLOT_MAX_MS)
+      resolve(release)
+    }
+    if (activeImageFetches < MAX_CONCURRENT_IMAGE_FETCHES) {
+      activeImageFetches++
+      grant()
+      return
+    }
+    imageFetchQueue.push(grant)
+  })
 }
 
 function writeImageResponse(source: string, response: Response): Promise<void> {
@@ -156,7 +175,7 @@ function startReadableImageFetch(request: Request): ReadableImageWork {
     resolveCacheWritten = resolve
   })
   const response = (async () => {
-    await acquireImageFetchSlot()
+    const releaseSlot = await acquireImageFetchSlot()
     let releaseAfterCacheWrite = false
     try {
       const fetched = await fetch(request, { mode: 'cors', credentials: 'omit' })
@@ -166,7 +185,7 @@ function startReadableImageFetch(request: Request): ReadableImageWork {
         releaseAfterCacheWrite = true
         void write.finally(() => {
           resolveCacheWritten()
-          releaseImageFetchSlot()
+          releaseSlot()
         })
       } else {
         resolveCacheWritten()
@@ -180,7 +199,7 @@ function startReadableImageFetch(request: Request): ReadableImageWork {
       resolveCacheWritten()
       throw error
     } finally {
-      if (!releaseAfterCacheWrite) releaseImageFetchSlot()
+      if (!releaseAfterCacheWrite) releaseSlot()
     }
   })()
 
@@ -206,17 +225,17 @@ function fetchOpaqueFallback(request: Request): Promise<Response> {
   if (existing) return existing
 
   const fetchPromise = (async () => {
-    await acquireImageFetchSlot()
+    const releaseSlot = await acquireImageFetchSlot()
     let releaseAfterCacheWrite = false
     try {
       const response = await fetch(request)
       if (response.ok || response.type === 'opaque') {
         releaseAfterCacheWrite = true
-        void writeImageResponse(source, response).finally(releaseImageFetchSlot)
+        void writeImageResponse(source, response).finally(releaseSlot)
       }
       return response
     } finally {
-      if (!releaseAfterCacheWrite) releaseImageFetchSlot()
+      if (!releaseAfterCacheWrite) releaseSlot()
     }
   })()
   opaqueImageFetches.set(source, fetchPromise)

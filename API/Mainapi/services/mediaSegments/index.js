@@ -27,7 +27,8 @@ const { DURATION_TOLERANCE_SEC } = require('./constants');
 const { PROVIDERS } = require('./providers');
 const { resolveImdbId, resolveMalId } = require('./identifiers');
 
-const CACHE_VERSION = 'v4';
+// v5 : jette les intros géantes (générique de fin à fin ouverte rangé en intro).
+const CACHE_VERSION = 'v5';
 const TTL_FOUND = 14 * 24 * 3600;   // 14 j — horodatages confirmes
 const TTL_EMPTY = 6 * 3600;         // 6 h — laisse une chance a une contribution recente
 

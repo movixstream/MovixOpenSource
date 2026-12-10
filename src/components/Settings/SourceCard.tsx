@@ -20,6 +20,7 @@ import type { TopLevelSourceId } from '../../types/sourcePriority';
  * Exporté pour réutilisation par M6 (overrides dialog).
  */
 export const SOURCE_LABELS: Record<TopLevelSourceId, string> = {
+  vodix: 'Vodix',
   darkino: 'Darkino',
   mp4: 'MP4 direct',
   nexus_hls: 'Nexus HLS',

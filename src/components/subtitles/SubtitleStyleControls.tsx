@@ -1,13 +1,28 @@
-import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { Minus, Plus, RotateCcw } from 'lucide-react';
+import React, { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown, Loader2, RotateCcw, Upload, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { BgColorPickerPanel } from '@/components/Settings/BgColorPickerPanel';
-import { SubtitlePreview } from '@/components/subtitles/SubtitlePreview';
-import { SmoothRange, type SmoothRangeHandle } from '@/components/ui/SmoothRange';
+import { SettingsToggle } from '@/components/Settings/SettingsToggle';
+import { SmoothRange } from '@/components/ui/SmoothRange';
+import { useCustomSubtitleFont } from '@/hooks/useCustomSubtitleFont';
+import { SUBTITLE_CUSTOM_FONT_ACCEPT } from '@/utils/subtitleCustomFont';
 import {
   DEFAULT_SUBTITLE_PREFERENCES,
-  parseSubtitlePixelInput,
+  getActiveSubtitlePresetId,
+  getNearestStepIndex,
+  getSubtitleEdgeStyles,
+  getSubtitleSizeRatio,
+  isDefaultSubtitleAppearance,
+  SUBTITLE_BACKGROUND_STEPS,
+  SUBTITLE_BOTTOM_OFFSET_RANGE,
+  SUBTITLE_EDGE_SIZE_STEPS,
   SUBTITLE_FONT_FAMILIES,
+  SUBTITLE_FONT_SIZE_RANGE,
+  SUBTITLE_HEIGHT_STEPS,
+  SUBTITLE_SIZE_STEPS,
+  SUBTITLE_STYLE_PRESETS,
+  SUBTITLE_WEIGHT_STEPS,
+  type SubtitleEdgeStyle,
   type SubtitleFontFamily,
   type SubtitlePreferencePatch,
   type SubtitlePreferences,
@@ -19,112 +34,23 @@ export interface SubtitleStyleControlsProps {
   onPreviewChange?: (patch: SubtitlePreferencePatch) => void;
   onCommitPreview?: () => void;
   onReset: () => void;
+  /**
+   * `compact` (lecteur) : l'essentiel d'abord, le reste replié, la vraie vidéo sert d'aperçu.
+   * `full` (paramètres) : tout est visible, rangé par groupes.
+   */
   density?: 'full' | 'compact';
-  showGlobalHeader?: boolean;
-  showPreview?: boolean;
+  /** Contenu libre affiché à la fin des réglages repliés du mode compact. */
+  footer?: React.ReactNode;
 }
 
+const FOCUS_RING = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
+const TEXT_BUTTON = `rounded text-xs font-medium text-red-400 transition-colors duration-150 hover:text-red-300 motion-reduce:transition-none ${FOCUS_RING}`;
 
-interface EditablePixelValueProps {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  step: number;
-  decimals?: number;
-  disabled?: boolean;
-  onCommit: (value: number) => void;
-}
-
-const EditablePixelValue = React.forwardRef<HTMLInputElement, EditablePixelValueProps>(({
-  label,
-  value,
-  min,
-  max,
-  step,
-  decimals = 0,
-  disabled = false,
-  onCommit,
-}, forwardedRef) => {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const startValueRef = useRef(value);
-  const dirtyRef = useRef(false);
-  const cancelledRef = useRef(false);
-  const formatDisplayValue = useCallback(
-    (next: number) => `${Number(next.toFixed(decimals))} px`,
-    [decimals],
-  );
-
-  useImperativeHandle(forwardedRef, () => inputRef.current as HTMLInputElement, []);
-
-  useEffect(() => {
-    const input = inputRef.current;
-    if (!input || document.activeElement === input) return;
-    input.value = formatDisplayValue(value);
-    input.setAttribute('aria-valuenow', value.toFixed(2));
-  }, [formatDisplayValue, value]);
-
-  return (
-    <input
-      ref={inputRef}
-      type="text"
-      inputMode="decimal"
-      role="spinbutton"
-      aria-label={label}
-      aria-valuemin={min}
-      aria-valuemax={max}
-      aria-valuenow={value}
-      disabled={disabled}
-      defaultValue={formatDisplayValue(value)}
-      onFocus={(event) => {
-        startValueRef.current = parseSubtitlePixelInput(event.currentTarget.value, min, max, step) ?? value;
-        dirtyRef.current = false;
-        cancelledRef.current = false;
-        event.currentTarget.value = String(Number(startValueRef.current.toFixed(decimals)));
-        event.currentTarget.select();
-      }}
-      onInput={() => { dirtyRef.current = true; }}
-      onBlur={(event) => {
-        const next = parseSubtitlePixelInput(event.currentTarget.value, min, max, step);
-        const shouldCommit = dirtyRef.current && !cancelledRef.current && next !== null;
-        const displayedValue = shouldCommit ? next : startValueRef.current;
-        event.currentTarget.value = formatDisplayValue(displayedValue);
-        event.currentTarget.setAttribute('aria-valuenow', displayedValue.toFixed(2));
-        dirtyRef.current = false;
-        cancelledRef.current = false;
-        if (shouldCommit) onCommit(next);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') {
-          event.preventDefault();
-          event.currentTarget.blur();
-        } else if (event.key === 'Escape') {
-          event.preventDefault();
-          cancelledRef.current = true;
-          event.currentTarget.blur();
-        }
-      }}
-      className="w-[5.5rem] rounded-md border border-transparent bg-transparent px-1.5 py-1 text-right text-sm font-medium tabular-nums text-white outline-none transition-colors hover:border-white/10 hover:bg-white/5 focus:border-red-500/50 focus:bg-black/30 focus:ring-2 focus:ring-red-500/20 disabled:cursor-default disabled:opacity-50"
-    />
-  );
-});
-EditablePixelValue.displayName = 'EditablePixelValue';
-
-const AutoStatus: React.FC<{ active: boolean; label: string }> = ({ active, label }) => (
-  <span
-    aria-hidden={!active}
-    className={`rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-200 transition-[transform,opacity] duration-200 ${active ? 'translate-y-0 opacity-100' : '-translate-y-1 opacity-0'}`}
-  >
-    {label}
-  </span>
-);
-
-const clampValue = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
-const EDGE_OPTIONS = ['shadow', 'outline', 'none'] as const;
-const WEIGHT_OPTIONS = [
-  { value: 400, labelKey: 'settings.subtitles.weightNormal' },
-  { value: 700, labelKey: 'settings.subtitles.weightBold' },
-] as const;
+const EDGE_OPTIONS: ReadonlyArray<{ value: SubtitleEdgeStyle; labelKey: string }> = [
+  { value: 'none', labelKey: 'settings.subtitles.edgeNone' },
+  { value: 'shadow', labelKey: 'settings.subtitles.edgeShadow' },
+  { value: 'outline', labelKey: 'settings.subtitles.edgeOutline' },
+];
 const FONT_OPTIONS: ReadonlyArray<{ value: SubtitleFontFamily; labelKey: string }> = [
   { value: 'standard', labelKey: 'settings.subtitles.fontStandard' },
   { value: 'atkinson', labelKey: 'settings.subtitles.fontAtkinson' },
@@ -137,6 +63,12 @@ const FONT_OPTIONS: ReadonlyArray<{ value: SubtitleFontFamily; labelKey: string 
   { value: 'serif', labelKey: 'settings.subtitles.fontSerif' },
   { value: 'monospace', labelKey: 'settings.subtitles.fontMonospace' },
 ];
+const CUSTOM_FONT_ERROR_KEYS = {
+  type: 'settings.subtitles.customFontErrorType',
+  size: 'settings.subtitles.customFontErrorSize',
+  invalid: 'settings.subtitles.customFontErrorInvalid',
+  unsupported: 'settings.subtitles.customFontErrorUnsupported',
+} as const;
 const COLOR_OPTIONS = [
   { color: '#ffffff', labelKey: 'settings.subtitles.colorWhite' },
   { color: '#fcd34d', labelKey: 'settings.subtitles.colorYellow' },
@@ -147,15 +79,198 @@ const COLOR_OPTIONS = [
   { color: '#d946ef', labelKey: 'settings.subtitles.colorMagenta' },
   { color: '#000000', labelKey: 'settings.subtitles.colorBlack' },
 ] as const;
+const PRESET_LABEL_KEYS = {
+  classic: 'settings.subtitles.presetClassic',
+  outline: 'settings.subtitles.presetOutline',
+  shadow: 'settings.subtitles.presetShadow',
+  yellow: 'settings.subtitles.presetYellow',
+} as const;
+const SIZE_LABEL_KEYS = {
+  small: 'settings.subtitles.sizeSmall',
+  medium: 'settings.subtitles.sizeMedium',
+  large: 'settings.subtitles.sizeLarge',
+  xlarge: 'settings.subtitles.sizeXLarge',
+} as const;
+const HEIGHT_LABEL_KEYS = {
+  low: 'settings.subtitles.positionLow',
+  raised: 'settings.subtitles.positionRaised',
+  high: 'settings.subtitles.positionHigh',
+} as const;
+const BACKGROUND_LABEL_KEYS = {
+  light: 'settings.subtitles.backgroundLight',
+  normal: 'settings.subtitles.backgroundNormal',
+  strong: 'settings.subtitles.backgroundStrong',
+  solid: 'settings.subtitles.backgroundSolid',
+} as const;
+const EDGE_SIZE_LABEL_KEYS = {
+  thin: 'settings.subtitles.edgeThin',
+  medium: 'settings.subtitles.edgeMedium',
+  thick: 'settings.subtitles.edgeThick',
+} as const;
+const WEIGHT_LABEL_KEYS = {
+  normal: 'settings.subtitles.weightNormal',
+  bold: 'settings.subtitles.weightBold',
+  heavy: 'settings.subtitles.weightHeavy',
+} as const;
+const SEGMENT_COLUMNS: Record<number, string> = { 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-4' };
 
 const expandShortHexColor = (color: string) => {
   const match = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(color);
-  return match ? `#${match[1]}${match[1]}${match[2]}${match[2]}${match[3]}${match[3]}` : color;
+  return match ? `#${match[1]}${match[1]}${match[2]}${match[2]}${match[3]}${match[3]}` : color.toLowerCase();
 };
 
-const formatDelay = (delayInSeconds: number) => {
-  const sign = delayInSeconds >= 0 ? '+' : '';
-  return `${sign}${Number(delayInSeconds.toFixed(1))}s`;
+/** Contenu dépliable : replié, il ne reçoit ni le focus ni les lecteurs d'écran. */
+const Reveal: React.FC<{ open: boolean; id?: string; children: React.ReactNode }> = ({ open, id, children }) => {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (ref.current) ref.current.inert = !open;
+  }, [open]);
+
+  return (
+    <div
+      ref={ref}
+      id={id}
+      aria-hidden={!open || undefined}
+      className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
+    >
+      {/* Les marges négatives laissent la place aux contours de focus sans décaler le contenu. */}
+      <div className="-mx-1 min-h-0 overflow-hidden px-1">
+        <div className="pb-1">{children}</div>
+      </div>
+    </div>
+  );
+};
+
+/** Valeur posée à la main : le curseur la met à jour pendant un glissement, sans rendu React. */
+const LiveValue: React.FC<{ outputRef: React.RefObject<HTMLSpanElement>; text: string }> = ({ outputRef, text }) => {
+  useLayoutEffect(() => {
+    if (outputRef.current) outputRef.current.textContent = text;
+  }, [outputRef, text]);
+
+  return <span ref={outputRef} className="text-sm tabular-nums text-gray-400" />;
+};
+
+interface SegmentedProps<T extends string | number> {
+  label: string;
+  options: ReadonlyArray<{ value: T; label: string }>;
+  value: T | null;
+  onSelect: (value: T) => void;
+}
+
+function Segmented<T extends string | number>({ label, options, value, onSelect }: SegmentedProps<T>) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className={`grid gap-1 rounded-xl border border-white/10 bg-white/[0.04] p-1 ${SEGMENT_COLUMNS[options.length] ?? 'grid-cols-2'}`}
+    >
+      {options.map((option) => {
+        const selected = option.value === value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={selected}
+            onClick={() => onSelect(option.value)}
+            className={`min-h-10 rounded-lg px-1.5 text-[13px] font-medium leading-tight transition-[background-color,color,transform] duration-150 active:scale-[.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white motion-reduce:transition-none ${selected
+              ? 'bg-red-600 text-white shadow-sm shadow-black/40'
+              : 'text-gray-300 hover:bg-white/10 hover:text-white'}`}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+interface RowProps {
+  title: string;
+  titleId?: string;
+  keywords?: string;
+  aside?: React.ReactNode;
+  hint?: string;
+  children?: React.ReactNode;
+}
+
+const Row: React.FC<RowProps> = ({ title, titleId, keywords, aside, hint, children }) => (
+  <div data-settings-search-title data-settings-search-keywords={keywords}>
+    <div className="flex min-h-8 items-center justify-between gap-3">
+      <h4 id={titleId} className="text-sm font-medium text-white">{title}</h4>
+      {aside}
+    </div>
+    {children}
+    {hint && <p className="mt-2 text-xs leading-relaxed text-gray-500">{hint}</p>}
+  </div>
+);
+
+interface ColorChoiceProps {
+  label: string;
+  value: string;
+  onSelect: (hex: string) => void;
+  pickerLayout: 'auto' | 'column';
+}
+
+const ColorChoice: React.FC<ColorChoiceProps> = ({ label, value, onSelect, pickerLayout }) => {
+  const { t } = useTranslation();
+  const pickerId = useId();
+  const [pickerOpen, setPickerOpen] = useState(false);
+  // La palette n'est montée qu'à sa première ouverture.
+  const [pickerMounted, setPickerMounted] = useState(false);
+  const isCustom = !COLOR_OPTIONS.some(({ color }) => color === value);
+  const commitCustom = useCallback((hex: string) => onSelect(expandShortHexColor(hex)), [onSelect]);
+  const swatchButton = (selected: boolean) => (
+    `h-10 w-10 shrink-0 rounded-full border-2 p-[3px] transition-[border-color,transform] duration-150 active:scale-95 motion-reduce:transition-none ${FOCUS_RING} ${selected
+      ? 'border-white'
+      : 'border-transparent hover:border-white/40'}`
+  );
+
+  return (
+    <>
+      <div role="group" aria-label={label} className="flex flex-wrap gap-1.5">
+        {COLOR_OPTIONS.map(({ color, labelKey }) => (
+          <button
+            key={color}
+            type="button"
+            aria-label={t(labelKey)}
+            aria-pressed={value === color}
+            onClick={() => onSelect(color)}
+            className={swatchButton(value === color)}
+          >
+            <span className="block h-full w-full rounded-full border border-white/25" style={{ backgroundColor: color }} />
+          </button>
+        ))}
+        <button
+          type="button"
+          aria-label={t('settings.subtitles.colorCustom')}
+          aria-expanded={pickerOpen}
+          aria-controls={pickerId}
+          onClick={() => {
+            setPickerMounted(true);
+            setPickerOpen((open) => !open);
+          }}
+          className={swatchButton(isCustom)}
+        >
+          <span
+            className={`block h-full w-full rounded-full border border-white/25 ${isCustom ? '' : 'bg-[conic-gradient(from_180deg,#ef4444,#f59e0b,#22c55e,#06b6d4,#3b82f6,#d946ef,#ef4444)]'}`}
+            style={isCustom ? { backgroundColor: value } : undefined}
+          />
+        </button>
+      </div>
+      <Reveal open={pickerOpen} id={pickerId}>
+        {pickerMounted && (
+          <BgColorPickerPanel
+            committedHex={value}
+            label={label}
+            hint={t('settings.subtitles.customColorHint')}
+            onCommit={commitCustom}
+            layout={pickerLayout}
+          />
+        )}
+      </Reveal>
+    </>
+  );
 };
 
 export const SubtitleStyleControls: React.FC<SubtitleStyleControlsProps> = ({
@@ -165,443 +280,468 @@ export const SubtitleStyleControls: React.FC<SubtitleStyleControlsProps> = ({
   onCommitPreview,
   onReset,
   density = 'full',
-  showGlobalHeader = false,
-  showPreview = true,
+  footer,
 }) => {
-  const { t } = useTranslation();
-  const [resetAnnouncement, setResetAnnouncement] = useState(0);
-  const commitTimerRef = useRef<number | null>(null);
-  const buttonPreviewFrameRef = useRef<number | null>(null);
-  const pendingButtonPatchRef = useRef<SubtitlePreferencePatch | null>(null);
-  const workingPreferencesRef = useRef(preferences);
-  const fontSizeRangeRef = useRef<SmoothRangeHandle>(null);
-  const heightRangeRef = useRef<SmoothRangeHandle>(null);
-  const fontSizeOutputRef = useRef<HTMLInputElement>(null);
-  const heightOutputRef = useRef<HTMLInputElement>(null);
-  const edgeSizeOutputRef = useRef<HTMLInputElement>(null);
-  const delayOutputRef = useRef<HTMLSpanElement>(null);
-  const backgroundOutputRef = useRef<HTMLSpanElement>(null);
-  const weightOutputRef = useRef<HTMLSpanElement>(null);
+  const { t, i18n } = useTranslation();
   const compact = density === 'compact';
-  const commitPreview = onCommitPreview ?? (() => undefined);
-  const cardClass = compact
-    ? 'space-y-3 rounded-xl border border-white/10 bg-white/[0.03] p-3'
-    : 'space-y-4 rounded-2xl border border-white/10 bg-gray-900/35 p-5';
-  const iconButton = 'inline-flex h-11 w-11 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-white transition-[transform,background-color,border-color] duration-150 hover:bg-white/10 active:scale-95 disabled:opacity-40';
-  const choiceButton = (selected: boolean) => `min-h-11 rounded-lg border px-3 py-2 text-sm transition-[transform,color,background-color,border-color] duration-150 active:scale-[.98] ${selected ? 'border-red-500/50 bg-red-600/20 text-white' : 'border-white/10 bg-white/5 text-white hover:bg-white/10'}`;
-  const heading = (title: string, description: string) => (
-    <>
-      <h3 className="font-semibold text-white">{title}</h3>
-      <p className="text-xs leading-relaxed text-gray-400">{description}</p>
-    </>
+  const moreId = useId();
+  const backgroundTitleId = useId();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [resetAnnouncement, setResetAnnouncement] = useState(0);
+  const sizeOutputRef = useRef<HTMLSpanElement>(null);
+  const fontInputRef = useRef<HTMLInputElement>(null);
+  const customFont = useCustomSubtitleFont();
+
+  const formatPercent = useMemo(() => {
+    const formatter = new Intl.NumberFormat(i18n.language, { style: 'percent', maximumFractionDigits: 0 });
+    return (ratio: number) => formatter.format(ratio);
+  }, [i18n.language]);
+  const formatSize = useCallback(
+    (fontSizePx: number) => formatPercent(getSubtitleSizeRatio(fontSizePx)),
+    [formatPercent],
+  );
+  const formatHeight = useCallback(
+    (bottomOffsetPx: number) => formatPercent(bottomOffsetPx / 1080),
+    [formatPercent],
   );
 
-  useEffect(() => {
-    workingPreferencesRef.current = preferences;
-  }, [preferences]);
-
-  const cancelQueuedButtonPatch = useCallback(() => {
-    if (commitTimerRef.current !== null) window.clearTimeout(commitTimerRef.current);
-    if (buttonPreviewFrameRef.current !== null) window.cancelAnimationFrame(buttonPreviewFrameRef.current);
-    commitTimerRef.current = null;
-    buttonPreviewFrameRef.current = null;
-    pendingButtonPatchRef.current = null;
-  }, []);
-
-  useEffect(() => cancelQueuedButtonPatch, [cancelQueuedButtonPatch]);
-
+  // Pendant un glissement, l'aperçu est appliqué sans rendu React ; l'enregistrement suit au relâchement.
   const previewChange = useCallback((patch: SubtitlePreferencePatch) => {
-    workingPreferencesRef.current = { ...workingPreferencesRef.current, ...patch };
     (onPreviewChange ?? onChange)(patch);
   }, [onChange, onPreviewChange]);
+  const commitPreview = useCallback(() => onCommitPreview?.(), [onCommitPreview]);
+  const previewSize = useCallback(
+    (fontSizePx: number) => previewChange({ fontSizeMode: 'manual', fontSizePx }),
+    [previewChange],
+  );
+  const previewHeight = useCallback(
+    (bottomOffsetPx: number) => previewChange({ bottomOffsetPx }),
+    [previewChange],
+  );
+  const selectColor = useCallback((color: string) => onChange({ color }), [onChange]);
+  const selectEdgeColor = useCallback((edgeColor: string) => onChange({ edgeColor }), [onChange]);
 
-  const commitPixelPatch = useCallback((patch: SubtitlePreferencePatch) => {
-    workingPreferencesRef.current = { ...workingPreferencesRef.current, ...patch };
-    onChange(patch);
-  }, [onChange]);
+  const handleFontFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    // Vider le champ permet de réimporter le même fichier.
+    event.target.value = '';
+    if (!file) return;
+    if (await customFont.importFont(file)) onChange({ fontFamily: 'custom' });
+  };
 
-  const flushButtonPreview = useCallback(() => {
-    buttonPreviewFrameRef.current = null;
-    const patch = pendingButtonPatchRef.current;
-    if (!patch) return;
-    pendingButtonPatchRef.current = null;
-    previewChange(patch);
-  }, [previewChange]);
+  const handleRemoveFont = async () => {
+    await customFont.removeFont();
+    if (preferences.fontFamily === 'custom') onChange({ fontFamily: DEFAULT_SUBTITLE_PREFERENCES.fontFamily });
+  };
 
   const handleReset = () => {
-    cancelQueuedButtonPatch();
     onReset();
     setResetAnnouncement((count) => count + 1);
   };
 
-  const queueButtonPatch = (
-    patch: SubtitlePreferencePatch,
-    rangeRef?: React.RefObject<SmoothRangeHandle>,
-    next?: number,
-  ) => {
-    workingPreferencesRef.current = { ...workingPreferencesRef.current, ...patch };
-    if (rangeRef && next !== undefined) rangeRef.current?.animateTo(next);
-    if (!onPreviewChange || !onCommitPreview) {
-      onChange(patch);
-      return;
-    }
-    pendingButtonPatchRef.current = { ...pendingButtonPatchRef.current, ...patch };
-    if (buttonPreviewFrameRef.current === null) {
-      buttonPreviewFrameRef.current = window.requestAnimationFrame(flushButtonPreview);
-    }
-    if (commitTimerRef.current !== null) window.clearTimeout(commitTimerRef.current);
-    commitTimerRef.current = window.setTimeout(() => {
-      commitTimerRef.current = null;
-      if (buttonPreviewFrameRef.current !== null) {
-        window.cancelAnimationFrame(buttonPreviewFrameRef.current);
-        flushButtonPreview();
-      }
-      onCommitPreview();
-    }, 160);
-  };
+  const activePresetId = getActiveSubtitlePresetId(preferences);
+  const isDefault = isDefaultSubtitleAppearance(preferences);
+  const offCenter = Math.abs(preferences.positionXPercent - 50) > 0.5;
+  const edgeActive = preferences.edgeStyle !== 'none';
+  const pickerLayout = compact ? 'column' : 'auto';
+  const chip = (selected: boolean) => (
+    `min-h-10 rounded-lg border px-3 text-sm transition-[background-color,border-color,color,transform] duration-150 active:scale-[.97] motion-reduce:transition-none ${FOCUS_RING} ${selected
+      ? 'border-red-500 bg-red-600/20 text-white'
+      : 'border-white/10 bg-white/[0.04] text-gray-200 hover:bg-white/10 hover:text-white'}`
+  );
 
-  const adjustFontSize = (delta: number) => {
-    const current = workingPreferencesRef.current.fontSizePx;
-    const next = clampValue(current + delta, 8, 48);
-    queueButtonPatch({ fontSizeMode: 'manual', fontSizePx: next }, fontSizeRangeRef, next);
-  };
+  const resetButton = (
+    <button
+      type="button"
+      onClick={handleReset}
+      disabled={isDefault}
+      className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-gray-300 transition-[background-color,color,opacity] duration-150 hover:bg-white/5 hover:text-white disabled:pointer-events-none disabled:opacity-35 motion-reduce:transition-none ${FOCUS_RING}`}
+    >
+      <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" />
+      {t('common.reset')}
+    </button>
+  );
 
-  const adjustHeight = (delta: number) => {
-    const current = workingPreferencesRef.current.bottomOffsetPx;
-    const next = clampValue(current + delta, 25, 900);
-    queueButtonPatch({ bottomOffsetPx: next }, heightRangeRef, next);
-  };
+  const presetTiles = (
+    <div className={`grid gap-2 ${compact ? 'grid-cols-4' : 'grid-cols-2 sm:grid-cols-4'}`}>
+      {SUBTITLE_STYLE_PRESETS.map(({ id, patch }) => {
+        const sample = { ...DEFAULT_SUBTITLE_PREFERENCES, ...patch };
+        const active = activePresetId === id;
+        return (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onChange(patch)}
+            className={`group rounded-xl text-center ${FOCUS_RING}`}
+          >
+            <span
+              className={`flex h-14 items-center justify-center overflow-hidden rounded-xl border bg-[linear-gradient(135deg,#7c8794,#3f4650_55%,#aab2bb)] transition-[border-color,box-shadow,transform] duration-150 group-active:scale-[.97] motion-reduce:transition-none ${active
+                ? 'border-red-500 shadow-[0_0_0_2px_rgba(239,68,68,.35)]'
+                : 'border-white/10 group-hover:border-white/35'}`}
+            >
+              <span
+                aria-hidden="true"
+                className="rounded px-1.5 py-0.5 text-base leading-none"
+                style={{
+                  color: sample.color,
+                  fontFamily: SUBTITLE_FONT_FAMILIES[preferences.fontFamily],
+                  fontWeight: preferences.fontWeight,
+                  backgroundColor: sample.backgroundEnabled ? `rgba(0,0,0,${sample.backgroundOpacity})` : 'transparent',
+                  ...getSubtitleEdgeStyles(sample.edgeStyle, sample.edgeColor, sample.edgeSizePx, 0.75),
+                }}
+              >
+                Aa
+              </span>
+            </span>
+            <span className={`mt-1.5 block text-xs transition-colors duration-150 motion-reduce:transition-none ${active ? 'font-semibold text-white' : 'text-gray-400 group-hover:text-gray-200'}`}>
+              {t(PRESET_LABEL_KEYS[id])}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
 
-  const adjustDelay = (delta: number) => {
-    const current = workingPreferencesRef.current.delay;
-    const next = clampValue(current + delta, -10, 10);
-    if (delayOutputRef.current) delayOutputRef.current.textContent = formatDelay(next);
-    queueButtonPatch({ delay: next });
-  };
+  const sizeSlider = (
+    <SmoothRange
+      label={t('settings.subtitles.textSize')}
+      min={SUBTITLE_FONT_SIZE_RANGE.min}
+      max={SUBTITLE_FONT_SIZE_RANGE.max}
+      step={1}
+      keyboardStep={1}
+      value={preferences.fontSizePx}
+      outputRef={sizeOutputRef}
+      formatValue={formatSize}
+      onPreview={previewSize}
+      onCommit={commitPreview}
+    />
+  );
 
-  const resetDelay = () => {
-    const next = DEFAULT_SUBTITLE_PREFERENCES.delay;
-    if (delayOutputRef.current) delayOutputRef.current.textContent = formatDelay(next);
-    queueButtonPatch({ delay: next });
-  };
+  const heightSlider = (
+    <SmoothRange
+      label={t('settings.subtitles.height')}
+      min={SUBTITLE_BOTTOM_OFFSET_RANGE.min}
+      max={SUBTITLE_BOTTOM_OFFSET_RANGE.max}
+      step={5}
+      keyboardStep={5}
+      value={preferences.bottomOffsetPx}
+      formatValue={formatHeight}
+      onPreview={previewHeight}
+      onCommit={commitPreview}
+    />
+  );
 
-  const resetFontSize = () => {
-    const next = DEFAULT_SUBTITLE_PREFERENCES.fontSizePx;
-    queueButtonPatch({ fontSizeMode: 'auto', fontSizePx: next }, fontSizeRangeRef, next);
-  };
-
-  const resetHeight = () => {
-    const next = DEFAULT_SUBTITLE_PREFERENCES.bottomOffsetPx;
-    queueButtonPatch({ bottomOffsetPx: next }, heightRangeRef, next);
-  };
-
-  const commitColor = useCallback((color: string) => {
-    onChange({ color: expandShortHexColor(color) });
-  }, [onChange]);
-  const previewColor = useCallback((color: string) => {
-    previewChange({ color: expandShortHexColor(color) });
-  }, [previewChange]);
-  const commitEdgeColor = useCallback((edgeColor: string) => {
-    onChange({ edgeColor: expandShortHexColor(edgeColor) });
-  }, [onChange]);
-  const previewEdgeColor = useCallback((edgeColor: string) => {
-    previewChange({ edgeColor: expandShortHexColor(edgeColor) });
-  }, [previewChange]);
-
-  return (
-    <div className={compact ? 'space-y-4' : 'space-y-5'}>
-      <div className={showGlobalHeader ? 'flex flex-wrap items-start justify-between gap-3' : 'flex justify-end'}>
-        {showGlobalHeader && <p className="max-w-2xl text-sm text-gray-400">{t('settings.subtitles.description')}</p>}
-        <button type="button" onClick={handleReset} className="min-h-11 rounded-lg border border-white/10 px-3 py-2 text-sm text-gray-200 transition-colors hover:bg-white/5">
-          <RotateCcw className="mr-2 inline h-4 w-4" />
-          {t('common.reset')}
-        </button>
-        {resetAnnouncement > 0 && <p key={resetAnnouncement} role="status" aria-live="polite" className="sr-only">{t('settings.subtitles.resetAnnounced')}</p>}
+  const sizeRow = (
+    <Row
+      title={t('settings.subtitles.textSize')}
+      keywords="taille,grand,petit,zoom,size"
+      aside={<LiveValue outputRef={sizeOutputRef} text={formatSize(preferences.fontSizePx)} />}
+      hint={compact ? undefined : t('settings.subtitles.textSizeHint')}
+    >
+      <div className="mt-2">
+        <Segmented
+          label={t('settings.subtitles.textSize')}
+          options={SUBTITLE_SIZE_STEPS.map(({ id, fontSizePx }) => ({ value: fontSizePx, label: t(SIZE_LABEL_KEYS[id]) }))}
+          value={preferences.fontSizePx}
+          onSelect={(fontSizePx) => onChange({ fontSizeMode: 'manual', fontSizePx })}
+        />
       </div>
+      {!compact && <div className="mt-1">{sizeSlider}</div>}
+    </Row>
+  );
 
-      <div className={cardClass} data-settings-search-title data-settings-search-keywords="décalage,temporel,synchronisation,sous-titres">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 className="font-semibold text-white">{t('watch.timeOffset')}</h3>
-            <p className="mt-1 text-sm text-gray-400">
-              {t('watch.currentLabel')} <span ref={delayOutputRef} className="font-medium tabular-nums text-white">{formatDelay(preferences.delay)}</span>
-            </p>
-          </div>
+  const positionRow = (
+    <Row
+      // Dans les paramètres, la carte s'appelle déjà « Position ».
+      title={t(compact ? 'settings.subtitles.position' : 'settings.subtitles.height')}
+      keywords="position,hauteur,haut,bas,centre,height"
+      aside={offCenter ? (
+        <button type="button" className={TEXT_BUTTON} onClick={() => onChange({ positionXPercent: 50 })}>
+          {t('settings.subtitles.recenter')}
+        </button>
+      ) : undefined}
+      hint={compact ? undefined : t('settings.subtitles.positionHint')}
+    >
+      <div className="mt-2">
+        <Segmented
+          label={t('settings.subtitles.position')}
+          options={SUBTITLE_HEIGHT_STEPS.map(({ id, bottomOffsetPx }) => ({ value: bottomOffsetPx, label: t(HEIGHT_LABEL_KEYS[id]) }))}
+          value={preferences.bottomOffsetPx}
+          onSelect={(bottomOffsetPx) => onChange({ bottomOffsetPx })}
+        />
+      </div>
+      {!compact && <div className="mt-1">{heightSlider}</div>}
+    </Row>
+  );
+
+  const opacityChoice = (
+    <Segmented
+      label={t('settings.subtitles.backgroundOpacity')}
+      options={SUBTITLE_BACKGROUND_STEPS.map(({ id, backgroundOpacity }) => ({ value: backgroundOpacity, label: t(BACKGROUND_LABEL_KEYS[id]) }))}
+      value={SUBTITLE_BACKGROUND_STEPS[getNearestStepIndex(
+        preferences.backgroundOpacity,
+        SUBTITLE_BACKGROUND_STEPS.map((step) => step.backgroundOpacity),
+      )].backgroundOpacity}
+      onSelect={(backgroundOpacity) => onChange({ backgroundOpacity })}
+    />
+  );
+
+  const backgroundRow = (
+    <Row
+      title={t('settings.subtitles.background')}
+      titleId={backgroundTitleId}
+      keywords="fond,bandeau,opacité,background"
+      aside={(
+        <SettingsToggle
+          checked={preferences.backgroundEnabled}
+          onToggle={() => onChange({ backgroundEnabled: !preferences.backgroundEnabled })}
+          aria-labelledby={backgroundTitleId}
+        />
+      )}
+      hint={compact ? undefined : t('settings.subtitles.backgroundHint')}
+    >
+      {!compact && (
+        <Reveal open={preferences.backgroundEnabled}>
+          <div className="pt-2">{opacityChoice}</div>
+        </Reveal>
+      )}
+    </Row>
+  );
+
+  const colorRow = (
+    <Row title={t('settings.subtitles.textColor')} keywords="couleur,blanc,jaune,bleu,cyan,vert,rouge,magenta,noir,color">
+      <div className="mt-2">
+        <ColorChoice
+          label={t('settings.subtitles.textColor')}
+          value={preferences.color}
+          onSelect={selectColor}
+          pickerLayout={pickerLayout}
+        />
+      </div>
+    </Row>
+  );
+
+  const fontRow = (
+    <Row
+      title={t('settings.subtitles.font')}
+      keywords="police,dyslexie,lisibilité,lexend,atkinson,opendyslexic,arial,verdana,trebuchet,tahoma,serif,chasse fixe,importer,otf,ttf,woff,font"
+      hint={t('settings.subtitles.fontHint')}
+    >
+      <div role="group" aria-label={t('settings.subtitles.font')} className="mt-2 flex flex-wrap gap-1.5">
+        {FONT_OPTIONS.map(({ value, labelKey }) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={preferences.fontFamily === value}
+            onClick={() => onChange({ fontFamily: value })}
+            className={chip(preferences.fontFamily === value)}
+            style={{ fontFamily: SUBTITLE_FONT_FAMILIES[value] }}
+          >
+            {t(labelKey)}
+          </button>
+        ))}
+        {customFont.font && (
           <button
             type="button"
-            className="min-h-11 rounded-lg border border-red-500/30 px-3 py-2 text-sm font-medium text-red-300 transition-colors hover:bg-red-500/10 hover:text-red-200"
-            onClick={resetDelay}
+            aria-pressed={preferences.fontFamily === 'custom'}
+            onClick={() => onChange({ fontFamily: 'custom' })}
+            className={`${chip(preferences.fontFamily === 'custom')} max-w-full truncate`}
+            style={{ fontFamily: SUBTITLE_FONT_FAMILIES.custom }}
+            title={customFont.font.name}
           >
-            {t('watch.resetLabel')}
+            {customFont.font.name}
           </button>
-        </div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {([
-            { delta: -3, label: t('watch.subtitleDelayBackLong') },
-            { delta: -0.5, label: t('watch.subtitleDelayBackShort') },
-            { delta: 0.5, label: t('watch.subtitleDelayForwardShort') },
-            { delta: 3, label: t('watch.subtitleDelayForwardLong') },
-          ] as const).map(({ delta, label }) => (
-            <button
-              key={delta}
-              type="button"
-              className="min-h-11 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-gray-200 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-40"
-              disabled={(delta < 0 && preferences.delay <= -10) || (delta > 0 && preferences.delay >= 10)}
-              onClick={() => adjustDelay(delta)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        )}
       </div>
-
-      {showPreview && (
-        <div className={cardClass} data-settings-search-title data-settings-search-keywords="aperçu,preview,position" data-position-x={preferences.positionXPercent}>
-          <h3 className="font-semibold text-white">{t('settings.subtitles.preview')}</h3>
-          <SubtitlePreview preferences={preferences} onChange={onChange} compact={compact} />
-        </div>
-      )}
-
-      <div className={cardClass} data-settings-search-title data-settings-search-keywords="taille,police,auto">
-        <div className="flex items-start justify-between gap-3">
-          <div>{heading(t('settings.subtitles.textSize'), t('settings.subtitles.textSizeDescription'))}</div>
-          <div className="flex shrink-0 items-center gap-2">
-            <EditablePixelValue
-              ref={fontSizeOutputRef}
-              label={t('settings.subtitles.textSize')}
-              value={preferences.fontSizePx}
-              min={8}
-              max={48}
-              step={1}
-              onCommit={(fontSizePx) => commitPixelPatch({ fontSizeMode: 'manual', fontSizePx })}
-            />
-            <AutoStatus active={preferences.fontSizeMode === 'auto'} label={t('settings.subtitles.auto')} />
-          </div>
-        </div>
-        <SmoothRange
-          ref={fontSizeRangeRef}
-          label={t('settings.subtitles.textSize')}
-          min={8}
-          max={48}
-          keyboardStep={1}
-          value={preferences.fontSizePx}
-          outputRef={fontSizeOutputRef}
-          formatValue={(value) => `${Number(value.toFixed(1))} px`}
-          onPreview={(fontSizePx) => previewChange({ fontSizeMode: 'manual', fontSizePx })}
-          onCommit={commitPreview}
+      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        <input
+          ref={fontInputRef}
+          type="file"
+          accept={SUBTITLE_CUSTOM_FONT_ACCEPT}
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden="true"
+          onChange={handleFontFile}
         />
-        <div className="flex items-center gap-2">
-          <button type="button" className={iconButton} aria-label={`${t('settings.subtitles.textSize')} −`} disabled={preferences.fontSizePx <= 8} onClick={() => adjustFontSize(-1)}><Minus className="h-4 w-4" /></button>
-          <button type="button" className={iconButton} aria-label={`${t('settings.subtitles.textSize')} +`} disabled={preferences.fontSizePx >= 48} onClick={() => adjustFontSize(1)}><Plus className="h-4 w-4" /></button>
-          <button type="button" className="ml-auto min-h-11 px-2 text-xs font-medium text-red-300 transition-colors hover:text-red-200" onClick={resetFontSize}>{t('settings.subtitles.backToAuto')}</button>
-        </div>
-      </div>
-
-      <div className={cardClass} data-settings-search-title data-settings-search-keywords="hauteur,position,bas,auto">
-        <div className="flex items-start justify-between gap-3">
-          <div>{heading(t('settings.subtitles.height'), t('settings.subtitles.heightDescription'))}</div>
-          <div className="flex shrink-0 items-center gap-2">
-            <EditablePixelValue
-              ref={heightOutputRef}
-              label={t('settings.subtitles.height')}
-              value={preferences.bottomOffsetPx}
-              min={25}
-              max={900}
-              step={1}
-              onCommit={(bottomOffsetPx) => commitPixelPatch({ bottomOffsetPx })}
-            />
-            <AutoStatus active={preferences.bottomOffsetPx === DEFAULT_SUBTITLE_PREFERENCES.bottomOffsetPx} label={t('settings.subtitles.auto')} />
-          </div>
-        </div>
-        <SmoothRange
-          ref={heightRangeRef}
-          label={t('settings.subtitles.height')}
-          min={25}
-          max={900}
-          keyboardStep={5}
-          value={preferences.bottomOffsetPx}
-          outputRef={heightOutputRef}
-          formatValue={(value) => `${Math.round(value)} px`}
-          onPreview={(bottomOffsetPx) => previewChange({ bottomOffsetPx })}
-          onCommit={commitPreview}
-        />
-        <div className="flex items-center gap-2">
-          <button type="button" className={iconButton} aria-label={`${t('settings.subtitles.height')} −`} disabled={preferences.bottomOffsetPx <= 25} onClick={() => adjustHeight(-5)}><Minus className="h-4 w-4" /></button>
-          <button type="button" className={iconButton} aria-label={`${t('settings.subtitles.height')} +`} disabled={preferences.bottomOffsetPx >= 900} onClick={() => adjustHeight(5)}><Plus className="h-4 w-4" /></button>
-          <button type="button" className="ml-auto min-h-11 px-2 text-xs font-medium text-red-300 transition-colors hover:text-red-200" onClick={resetHeight}>{t('settings.subtitles.backToAuto')}</button>
-        </div>
-      </div>
-
-      <div className={cardClass} data-settings-search-title data-settings-search-keywords="couleur,blanc,jaune,bleu,cyan,vert,rouge,magenta,noir">
-        {heading(t('settings.subtitles.textColor'), t('settings.subtitles.textColorDescription'))}
-        <div className="flex flex-wrap gap-2">
-          {COLOR_OPTIONS.map(({ color, labelKey }) => (
-            <button key={color} type="button" aria-label={t(labelKey)} aria-pressed={preferences.color === color} onClick={() => onChange({ color })} className={choiceButton(preferences.color === color)}>
-              <span className="block h-6 w-6 rounded-full border border-white/25 shadow-sm" style={{ backgroundColor: color }} />
-              <span className="sr-only">{t(labelKey)}</span>
-            </button>
-          ))}
-        </div>
-        <BgColorPickerPanel
-          committedHex={preferences.color}
-          inputLabel={t('settings.subtitles.textColor')}
-          hint={t('watch.customColorHint')}
-          onPreview={previewColor}
-          onCommit={commitColor}
-          layout="column"
-        />
-      </div>
-
-      <div className={cardClass} data-settings-search-title data-settings-search-keywords="contour,ombre">
-        {heading(t('settings.subtitles.edge'), t('settings.subtitles.edgeDescription'))}
-        <div className="flex flex-wrap gap-2">
-          {EDGE_OPTIONS.map((edgeStyle) => <button key={edgeStyle} type="button" aria-pressed={preferences.edgeStyle === edgeStyle} onClick={() => onChange({ edgeStyle })} className={choiceButton(preferences.edgeStyle === edgeStyle)}>{t(`settings.subtitles.edge${edgeStyle[0].toUpperCase()}${edgeStyle.slice(1)}`)}</button>)}
-        </div>
-        <div
-          aria-hidden={preferences.edgeStyle === 'none'}
-          inert={preferences.edgeStyle === 'none'}
-          className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${preferences.edgeStyle !== 'none' ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
+        <button
+          type="button"
+          onClick={() => fontInputRef.current?.click()}
+          disabled={customFont.busy}
+          className={`inline-flex min-h-10 items-center gap-2 rounded-lg border border-dashed border-white/20 bg-white/[0.02] px-3 text-sm text-gray-200 transition-[background-color,border-color,color,transform] duration-150 hover:border-white/40 hover:bg-white/10 hover:text-white active:scale-[.97] disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none ${FOCUS_RING}`}
         >
-          <div className="min-h-0 overflow-hidden">
-            <div className="space-y-4 border-t border-white/10 pt-4">
-            <div className="space-y-2">
-              <h4 className="text-sm font-medium text-white">{t('settings.subtitles.edgeColor')}</h4>
-              <div className="flex flex-wrap gap-2">
-                {COLOR_OPTIONS.map(({ color, labelKey }) => (
-                  <button key={color} type="button" aria-label={t(labelKey)} aria-pressed={preferences.edgeColor === color} onClick={() => onChange({ edgeColor: color })} className={choiceButton(preferences.edgeColor === color)}>
-                    <span className="block h-6 w-6 rounded-full border border-white/25 shadow-sm" style={{ backgroundColor: color }} />
-                    <span className="sr-only">{t(labelKey)}</span>
-                  </button>
-                ))}
-              </div>
-              <BgColorPickerPanel
-                committedHex={preferences.edgeColor}
-                inputLabel={t('settings.subtitles.edgeColor')}
-                hint={t('settings.subtitles.edgeColorHint')}
-                onPreview={previewEdgeColor}
-                onCommit={commitEdgeColor}
-                layout="column"
-              />
-            </div>
-            <div>
-              <div className="flex items-center justify-between gap-3">
-                <h4 className="text-sm font-medium text-white">{t('settings.subtitles.edgeSize')}</h4>
-                <div className="flex shrink-0 items-center gap-2">
-                  <EditablePixelValue
-                    ref={edgeSizeOutputRef}
-                    label={t('settings.subtitles.edgeSize')}
-                    value={preferences.edgeSizePx}
-                    min={0.5}
-                    max={6}
-                    step={0.1}
-                    decimals={1}
-                    disabled={preferences.edgeStyle === 'none'}
-                    onCommit={(edgeSizePx) => commitPixelPatch({ edgeSizePx })}
-                  />
-                  <AutoStatus active={preferences.edgeSizePx === DEFAULT_SUBTITLE_PREFERENCES.edgeSizePx} label={t('settings.subtitles.auto')} />
-                </div>
-              </div>
-              <SmoothRange
-                label={t('settings.subtitles.edgeSize')}
-                min={0.5}
-                max={6}
-                keyboardStep={0.5}
-                value={preferences.edgeSizePx}
-                disabled={preferences.edgeStyle === 'none'}
-                outputRef={edgeSizeOutputRef}
-                formatValue={(value) => `${Number(value.toFixed(1))} px`}
-                onPreview={(edgeSizePx) => previewChange({ edgeSizePx })}
-                onCommit={commitPreview}
-              />
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  className="min-h-11 px-2 text-xs font-medium text-red-300 transition-colors hover:text-red-200"
-                  onClick={() => onChange({ edgeSizePx: DEFAULT_SUBTITLE_PREFERENCES.edgeSizePx })}
-                >
-                  {t('common.reset')}
-                </button>
-              </div>
-            </div>
-          </div>
-          </div>
-        </div>
+          {customFont.busy
+            ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+            : <Upload aria-hidden="true" className="h-4 w-4" />}
+          {t(customFont.font ? 'settings.subtitles.customFontReplace' : 'settings.subtitles.customFontImport')}
+        </button>
+        {customFont.font && (
+          <button
+            type="button"
+            onClick={() => void handleRemoveFont()}
+            className={`inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-gray-400 transition-colors duration-150 hover:bg-white/5 hover:text-white motion-reduce:transition-none ${FOCUS_RING}`}
+          >
+            <X aria-hidden="true" className="h-3.5 w-3.5" />
+            {t('settings.subtitles.customFontRemove')}
+          </button>
+        )}
       </div>
+      {customFont.error
+        ? <p role="alert" className="mt-2 text-xs leading-relaxed text-red-400">{t(CUSTOM_FONT_ERROR_KEYS[customFont.error])}</p>
+        : <p className="mt-2 text-xs leading-relaxed text-gray-500">{t('settings.subtitles.customFontHint')}</p>}
+    </Row>
+  );
 
-      <div className={cardClass} data-settings-search-title data-settings-search-keywords="fond,bandeau,opacité">
-        {heading(t('settings.subtitles.background'), t('settings.subtitles.backgroundDescription'))}
-        <div className="flex items-center justify-between gap-3">
-          <button type="button" role="switch" aria-checked={preferences.backgroundEnabled} onClick={() => onChange({ backgroundEnabled: !preferences.backgroundEnabled })} className={choiceButton(preferences.backgroundEnabled)}>{preferences.backgroundEnabled ? t('common.enabled') : t('common.disabled')}</button>
-          <div aria-hidden={!preferences.backgroundEnabled} className={`flex shrink-0 items-center gap-2 transition-opacity duration-200 ${preferences.backgroundEnabled ? 'opacity-100' : 'opacity-0'}`}>
-            <span ref={backgroundOutputRef} className="text-sm font-medium tabular-nums text-white">{Math.round(preferences.backgroundOpacity * 100)}%</span>
-            <AutoStatus active={preferences.backgroundEnabled && preferences.backgroundOpacity === DEFAULT_SUBTITLE_PREFERENCES.backgroundOpacity} label={t('settings.subtitles.auto')} />
+  const weightRow = (
+    <Row title={t('settings.subtitles.weight')} keywords="gras,épaisse,épaisseur,bold">
+      <div className="mt-2">
+        <Segmented
+          label={t('settings.subtitles.weight')}
+          options={SUBTITLE_WEIGHT_STEPS.map(({ id, fontWeight }) => ({ value: fontWeight, label: t(WEIGHT_LABEL_KEYS[id]) }))}
+          value={SUBTITLE_WEIGHT_STEPS[getNearestStepIndex(
+            preferences.fontWeight,
+            SUBTITLE_WEIGHT_STEPS.map((step) => step.fontWeight),
+          )].fontWeight}
+          onSelect={(fontWeight) => onChange({ fontWeight })}
+        />
+      </div>
+    </Row>
+  );
+
+  const edgeRow = (
+    <Row title={t('settings.subtitles.edge')} keywords="contour,ombre,bordure,outline,shadow">
+      <div className="mt-2">
+        <Segmented
+          label={t('settings.subtitles.edge')}
+          options={EDGE_OPTIONS.map(({ value, labelKey }) => ({ value, label: t(labelKey) }))}
+          value={preferences.edgeStyle}
+          onSelect={(edgeStyle) => onChange({ edgeStyle })}
+        />
+      </div>
+      <Reveal open={edgeActive}>
+        <div className="space-y-3 pt-3">
+          <div>
+            <span className="mb-1.5 block text-xs text-gray-400">{t('settings.subtitles.edgeColorShort')}</span>
+            <ColorChoice
+              label={t('settings.subtitles.edgeColor')}
+              value={preferences.edgeColor}
+              onSelect={selectEdgeColor}
+              pickerLayout={pickerLayout}
+            />
           </div>
-        </div>
-        <div
-          aria-hidden={!preferences.backgroundEnabled}
-          inert={!preferences.backgroundEnabled}
-          className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${preferences.backgroundEnabled ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
-        >
-          <div className="min-h-0 overflow-hidden">
-            <SmoothRange
-              label={t('settings.subtitles.background')}
-              min={0}
-              max={1}
-              keyboardStep={0.05}
-              value={preferences.backgroundOpacity}
-              disabled={!preferences.backgroundEnabled}
-              outputRef={backgroundOutputRef}
-              formatValue={(value) => `${Math.round(value * 100)}%`}
-              onPreview={(backgroundOpacity) => previewChange({ backgroundOpacity })}
-              onCommit={commitPreview}
+          <div>
+            <span className="mb-1.5 block text-xs text-gray-400">{t('settings.subtitles.edgeSizeShort')}</span>
+            <Segmented
+              label={t('settings.subtitles.edgeSize')}
+              options={SUBTITLE_EDGE_SIZE_STEPS.map(({ id, edgeSizePx }) => ({ value: edgeSizePx, label: t(EDGE_SIZE_LABEL_KEYS[id]) }))}
+              value={SUBTITLE_EDGE_SIZE_STEPS[getNearestStepIndex(
+                preferences.edgeSizePx,
+                SUBTITLE_EDGE_SIZE_STEPS.map((step) => step.edgeSizePx),
+              )].edgeSizePx}
+              onSelect={(edgeSizePx) => onChange({ edgeSizePx })}
             />
           </div>
         </div>
-      </div>
+      </Reveal>
+    </Row>
+  );
 
-      <div className={cardClass} data-settings-search-title data-settings-search-keywords="police,dyslexie,lisibilité,lexend,atkinson,opendyslexic,arial,verdana,trebuchet,tahoma,serif,chasse fixe">
-        {heading(t('settings.subtitles.font'), t('settings.subtitles.fontDescription'))}
-        <div className="flex flex-wrap gap-2">
-          {FONT_OPTIONS.map(({ value, labelKey }) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={preferences.fontFamily === value}
-              onClick={() => onChange({ fontFamily: value })}
-              className={choiceButton(preferences.fontFamily === value)}
-              style={{ fontFamily: SUBTITLE_FONT_FAMILIES[value] }}
-            >
-              {t(labelKey)}
-            </button>
-          ))}
-        </div>
-      </div>
+  const resetStatus = resetAnnouncement > 0 && (
+    <p key={resetAnnouncement} role="status" aria-live="polite" className="sr-only">
+      {t('settings.subtitles.resetAnnounced')}
+    </p>
+  );
 
-      <div className={cardClass} data-settings-search-title data-settings-search-keywords="gras,épaisse">
-        {heading(t('settings.subtitles.weight'), t('settings.subtitles.weightDescription'))}
-        <div className="flex flex-wrap gap-2">
-          {WEIGHT_OPTIONS.map(({ value, labelKey }) => <button key={value} type="button" aria-pressed={preferences.fontWeight === value} onClick={() => onChange({ fontWeight: value })} className={choiceButton(preferences.fontWeight === value)}>{t(labelKey)}</button>)}
+  if (compact) {
+    return (
+      <div>
+        <div className="flex min-h-9 items-center justify-between gap-3">
+          <h4 className="text-sm font-medium text-white">{t('settings.subtitles.presets')}</h4>
+          {resetButton}
         </div>
-        <div>
-          <div className="flex items-center justify-between gap-3">
-            <h4 className="text-sm font-medium text-white">{t('settings.subtitles.weightSize')}</h4>
-            <div className="flex shrink-0 items-center gap-2">
-              <span ref={weightOutputRef} className="text-sm font-medium tabular-nums text-white">{preferences.fontWeight}</span>
-              <AutoStatus active={preferences.fontWeight === DEFAULT_SUBTITLE_PREFERENCES.fontWeight} label={t('settings.subtitles.auto')} />
-            </div>
-          </div>
-          <SmoothRange
-            label={t('settings.subtitles.weightSize')}
-            min={100}
-            max={900}
-            keyboardStep={100}
-            value={preferences.fontWeight}
-            animateExternalValue
-            outputRef={weightOutputRef}
-            formatValue={(value) => `${Math.round(value)}`}
-            onPreview={(fontWeight) => previewChange({ fontWeight: Math.round(fontWeight) })}
-            onCommit={commitPreview}
+        {resetStatus}
+        <div className="mt-2">{presetTiles}</div>
+        <div className="mt-5 space-y-5">
+          {sizeRow}
+          {positionRow}
+          {backgroundRow}
+        </div>
+
+        <button
+          type="button"
+          aria-expanded={moreOpen}
+          aria-controls={moreId}
+          onClick={() => setMoreOpen((open) => !open)}
+          className={`mt-5 flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.04] px-3 text-sm font-medium text-gray-200 transition-colors duration-150 hover:bg-white/10 hover:text-white motion-reduce:transition-none ${FOCUS_RING}`}
+        >
+          <span>{t(moreOpen ? 'settings.subtitles.less' : 'settings.subtitles.more')}</span>
+          <ChevronDown
+            aria-hidden="true"
+            className={`h-4 w-4 shrink-0 text-gray-400 transition-transform duration-200 motion-reduce:transition-none ${moreOpen ? 'rotate-180' : ''}`}
           />
+        </button>
+        <Reveal open={moreOpen} id={moreId}>
+          <div className="pt-5">{colorRow}</div>
+          <div className="pt-5">{fontRow}</div>
+          <div className="pt-5">{weightRow}</div>
+          <div className="pt-5">{edgeRow}</div>
+          <Reveal open={preferences.backgroundEnabled}>
+            <div className="pt-5">
+              <Row title={t('settings.subtitles.backgroundOpacity')}>
+                <div className="mt-2">{opacityChoice}</div>
+              </Row>
+            </div>
+          </Reveal>
+          <div className="pt-5">
+            <Row title={t('settings.subtitles.fine')}>
+              <span className="mt-2 block text-xs text-gray-400">{t('settings.subtitles.textSize')}</span>
+              {sizeSlider}
+              <span className="mt-1 block text-xs text-gray-400">{t('settings.subtitles.height')}</span>
+              {heightSlider}
+            </Row>
+          </div>
+          {footer && <div className="pt-4">{footer}</div>}
+        </Reveal>
+      </div>
+    );
+  }
+
+  const card = 'rounded-2xl border border-white/10 bg-gray-900/35 p-5';
+  const cardRows = 'mt-3 divide-y divide-white/[0.07] [&>*]:py-4 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0';
+
+  return (
+    <div className="space-y-5">
+      <div className={card}>
+        <div className="flex min-h-9 items-center justify-between gap-3">
+          <h3 className="font-semibold text-white">{t('settings.subtitles.presets')}</h3>
+          {resetButton}
+        </div>
+        {resetStatus}
+        <div className="mt-3">{presetTiles}</div>
+      </div>
+
+      <div className={card}>
+        <h3 className="font-semibold text-white">{t('settings.subtitles.groupText')}</h3>
+        <div className={cardRows}>
+          {sizeRow}
+          {colorRow}
+          {fontRow}
+          {weightRow}
+        </div>
+      </div>
+
+      <div className={card}>
+        <h3 className="font-semibold text-white">{t('settings.subtitles.groupReadability')}</h3>
+        <div className={cardRows}>
+          {backgroundRow}
+          {edgeRow}
+        </div>
+      </div>
+
+      <div className={card}>
+        <h3 className="font-semibold text-white">{t('settings.subtitles.groupPosition')}</h3>
+        <div className={cardRows}>
+          {positionRow}
         </div>
       </div>
     </div>

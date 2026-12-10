@@ -30,7 +30,10 @@ const STATIC_ALLOWED_DOMAINS = [
     'movix.college',
     'movix.luxe',
     'movix.dog',
-    'movix.miami'
+    'movix.miami',
+    'movix.tokyo',
+    'movix.paris',
+    'movix.ninja'
 ];
 
 function isAllowedStaticOrigin(origin) {

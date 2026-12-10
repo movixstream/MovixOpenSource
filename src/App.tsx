@@ -5,6 +5,7 @@ import { TooltipProvider } from './components/ui/tooltip';
 import Header from './components/Header';
 import Home from './pages/Home';
 import DnsBlockBanner from './components/DnsBlockBanner';
+import DomainMovedNotice from './components/DomainMovedNotice';
 import { AdFreePopupProvider } from './context/AdFreePopupContext';
 import { SearchProvider } from './context/SearchContext';
 import { AuthProvider } from './context/AuthContext';
@@ -40,6 +41,7 @@ import { DelayedSuspense } from './components/DelayedSuspense';
 import { RouteProgressBar } from './components/RouteProgressBar';
 import ScreenSaver from './components/ScreenSaver';
 import { HalloweenAtmosphere } from './components/HalloweenAtmosphere';
+import { ChristmasAtmosphere } from './components/ChristmasAtmosphere';
 import { useIdleTimer } from './hooks/useIdleTimer';
 import { startVipVerification } from './utils/vipUtils';
 import { readLocalStorage, readSessionStorage } from './utils/browserStorage';
@@ -1815,7 +1817,7 @@ const AppWithIntro: React.FC = () => {
     return () => window.removeEventListener('screensaver_settings_changed', handleSettingsChange);
   }, []);
   // Pages avec hero header (pas d'espace top): Home, ProviderContent, Movies, TVShows,
-  // et les fiches film, série et saga, dont la grande image passe sous l'en-tête.
+  // les fiches film, série et saga, et la page 4K, dont la grande image passe sous l'en-tête.
   // Leurs écrans sans image (chargement, erreur, blocage par âge) ajoutent eux-mêmes
   // la marge du haut.
   const currentPath = location.pathname;
@@ -1828,7 +1830,8 @@ const AppWithIntro: React.FC = () => {
     currentPath.startsWith('/movie/') ||
     currentPath.startsWith('/tv/') ||
     currentPath.startsWith('/collection/') ||
-    currentPath.startsWith('/person/');
+    currentPath.startsWith('/person/') ||
+    currentPath === '/4k';
   const isWrappedRoute = currentPath === '/wrapped' || currentPath.startsWith('/wrapped/');
   const shouldShowHeader = !isWatchRoute && !isWrappedRoute;
   const isAprilFoolsAdminRouteEnabled = isAprilFoolsAdminEnabled(location.search);
@@ -1931,6 +1934,8 @@ const AppWithIntro: React.FC = () => {
       {shouldShowHeader && <Header />}
       {/* Thème Halloween : coupé sur les mêmes routes que le Header */}
       <HalloweenAtmosphere suspended={!shouldShowHeader} />
+      {/* Thème Noël : même règle */}
+      <ChristmasAtmosphere suspended={!shouldShowHeader} />
       <PersistenceManager />
       <div className={shouldShowHeader && !isHeroHeaderPage ? 'pt-20' : ''}>
         <AlertNotificationManager />
@@ -2064,6 +2069,7 @@ function App() {
                       <TopProgressBar />
                       <Toaster position="bottom-right" richColors />
                       <DnsBlockBanner />
+                      <DomainMovedNotice />
                       <RequireUsernameChange />
                       <ReferralManager />
                     </IntroProvider>

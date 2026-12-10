@@ -1,30 +1,255 @@
+/* Barres du Wrapped posées sur la scène : hauteur de la barre du haut (boutons,
+   progression), de la barre du bas, encoche et barre de geste comprises. */
+[data-wrapped-experience] {
+    --wrapped-chrome-top: calc(max(10px, env(safe-area-inset-top)) + 66px);
+    --wrapped-chrome-bottom: calc(max(12px, env(safe-area-inset-bottom)) + 50px);
+    --wrapped-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)'/%3E%3C/svg%3E");
+}
+@media (min-width: 1024px) {
+    [data-wrapped-experience] { --wrapped-chrome-top: calc(max(20px, env(safe-area-inset-top)) + 74px); --wrapped-chrome-bottom: calc(max(20px, env(safe-area-inset-bottom)) + 54px); }
+}
+/* Le Wrapped se regarde comme un film : un glissement de la souris ou un appui long
+   ne surligne aucun texte, et aucun flash gris de tap n'apparaît sur téléphone. */
+[data-wrapped-experience] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+[data-wrapped-experience] :is(button, a, [role="button"]) { touch-action: manipulation; }
+[data-wrapped-experience] :is(input, textarea, [contenteditable="true"]) { -webkit-user-select: text; user-select: text; }
+
+/* Décor commun : dégradé de l'ambiance et grain fixe, qui ne défile pas avec la page. */
+[data-wrapped-experience] .wrapped-stage-ground {
+    background-color: var(--wrapped-ink);
+    background-image: var(--wrapped-grain), radial-gradient(120% 55% at 50% 0%, rgba(var(--wrapped-primary-rgb), .18), rgba(var(--wrapped-primary-rgb), 0) 70%), linear-gradient(180deg, var(--wrapped-night) 0%, var(--wrapped-ink) 62%);
+    background-size: 160px 160px, 100% 100%, 100% 100%;
+}
+[data-wrapped-experience] .wrapped-scene-content { padding-top: calc(var(--wrapped-chrome-top) + .25rem); padding-bottom: calc(var(--wrapped-chrome-bottom) + .25rem); }
+[data-wrapped-experience] .wrapped-scene-content[data-bleed=true] { padding: 0; }
+[data-wrapped-experience] .wrapped-stage-column { padding: var(--wrapped-chrome-top) 1.5rem var(--wrapped-chrome-bottom); }
+
+/* Socle d'une page plein cadre (`WrappedPage.tsx`). Elle couvre tout l'écran, sous
+   les barres : à elle de garder son texte hors de --page-top et --page-bottom.
+   Ses tailles sont des centièmes de sa boîte (--iw, --ih, --imin, --imax) : celles
+   de la fenêtre au premier instant, puis des pixels mesurés par le composant.
+   Écran haut ou presque carré : `@media (max-aspect-ratio: 6 / 5)`, comme l'ouverture. */
+[data-wrapped-experience] .wrapped-page {
+    --iw: 1vw;
+    --ih: 1vh;
+    --imin: 1vmin;
+    --imax: 1vmax;
+    --page-ease: cubic-bezier(.23, 1, .32, 1);
+    --page-ease-move: cubic-bezier(.77, 0, .175, 1);
+    --page-display: 'Archivo Black', 'Arial Black', Impact, sans-serif;
+    --page-top: var(--wrapped-chrome-top);
+    --page-bottom: var(--wrapped-chrome-bottom);
+    --page-side: max(16px, 5 * var(--iw), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+    --page-kicker: clamp(11px, .8 * var(--iw), 15px);
+    --page-title: min(5.4 * var(--iw), 10 * var(--ih));
+    --page-caption: clamp(15px, 1.15 * var(--iw), 23px);
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--wrapped-paper);
+}
+@supports (height: 1dvh) {
+    [data-wrapped-experience] .wrapped-page { --iw: 1dvw; --ih: 1dvh; --imin: 1dvmin; --imax: 1dvmax; }
+}
+@media (max-aspect-ratio: 6 / 5) {
+    [data-wrapped-experience] .wrapped-page { --page-title: min(10.6 * var(--iw), 6.4 * var(--ih)); --page-caption: clamp(15px, 4.1 * var(--iw), 18px); }
+}
+/* Le décor d'une page : tout l'écran, derrière le texte, sans prendre de clic. */
+[data-wrapped-experience] .wrapped-page-backdrop { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+/* La voix commune des pages : surtitre, grand titre, phrase. */
+[data-wrapped-experience] .wrapped-page-kicker {
+    margin: 0;
+    font-size: var(--page-kicker);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: .26em;
+    text-transform: uppercase;
+    color: var(--wrapped-accent);
+}
+[data-wrapped-experience] .wrapped-page-title {
+    margin: 0;
+    font-family: var(--page-display);
+    font-size: var(--page-title);
+    font-weight: 400;
+    line-height: .96;
+    letter-spacing: -.02em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+}
+[data-wrapped-experience] .wrapped-page-caption {
+    max-width: 34ch;
+    margin: 0;
+    font-size: var(--page-caption);
+    line-height: 1.45;
+    text-wrap: pretty;
+    color: color-mix(in srgb, var(--wrapped-paper) 80%, transparent);
+}
+/* Entrée d'un bloc : il monte en apparaissant ; en mouvement réduit, il apparaît sur place. */
+@keyframes wrapped-page-rise { from { opacity: 0; transform: translateY(calc(2.4 * var(--imin))); } to { opacity: 1; transform: none; } }
+@keyframes wrapped-page-on { from { opacity: 0; } to { opacity: 1; } }
+
+/* Lueur sous le texte : couleur vive, grain par-dessus, bords fondus par un masque. */
+[data-wrapped-experience] .wrapped-glow {
+    --wrapped-glow-rgb: var(--wrapped-primary-rgb);
+    position: absolute;
+    inset: -2.25rem -2.5rem;
+    pointer-events: none;
+    background-image: var(--wrapped-grain), linear-gradient(rgba(var(--wrapped-glow-rgb), .5), rgba(var(--wrapped-glow-rgb), .5));
+    background-size: 160px 160px, 100% 100%;
+    -webkit-mask-image: radial-gradient(closest-side, #000 15%, transparent);
+    mask-image: radial-gradient(closest-side, #000 15%, transparent);
+}
+[data-wrapped-experience] .wrapped-glow[data-tone=highlight] { --wrapped-glow-rgb: var(--wrapped-highlight-rgb); }
+
+/* Rubans de lumière derrière la page (`WrappedRibbons.tsx`) : l'image, petite,
+   est agrandie pour couvrir l'écran ; un grain par-dessus lui rend du détail.
+   Le fond ne défile pas avec la page (collé en haut, hauteur nulle) et ne prend
+   aucun clic. */
+[data-wrapped-experience] .wrapped-ribbons { position: sticky; top: 0; z-index: 0; height: 0; pointer-events: none; }
+[data-wrapped-experience] .wrapped-ribbons > canvas,
+[data-wrapped-experience] .wrapped-ribbons::after { position: absolute; left: 0; top: 0; width: 100%; height: 100dvh; }
+[data-wrapped-experience] .wrapped-ribbons::after { content: ''; background-image: var(--wrapped-grain); background-size: 160px 160px; opacity: .4; }
+/* Sur téléphone : le shader des rubans porte déjà son propre grain ; inutile d'empiler un calque SVG plein écran dessus. */
+[data-wrapped-experience][data-wrapped-lean=true] .wrapped-ribbons::after { display: none; }
+[data-wrapped-experience][data-wrapped-lean=true] .wrapped-stage-ground {
+    background-image: radial-gradient(120% 55% at 50% 0%, rgba(var(--wrapped-primary-rgb), .18), rgba(var(--wrapped-primary-rgb), 0) 70%), linear-gradient(180deg, var(--wrapped-night) 0%, var(--wrapped-ink) 62%);
+    background-size: 100% 100%, 100% 100%;
+}
+
+/* Voiles sous les barres : boutons lisibles sur une image claire. Le fondu finit en
+   douceur : sur un ruban clair, un dégradé droit laisserait voir une ligne à son bord. */
+[data-wrapped-experience] .wrapped-chrome-top { background: linear-gradient(180deg, rgba(0, 0, 0, .5), rgba(0, 0, 0, .16) 58%, rgba(0, 0, 0, .04) 84%, rgba(0, 0, 0, 0)); }
+[data-wrapped-experience] .wrapped-chrome-bottom { background: linear-gradient(0deg, rgba(0, 0, 0, .5), rgba(0, 0, 0, .16) 58%, rgba(0, 0, 0, .04) 84%, rgba(0, 0, 0, 0)); }
+
 [data-wrapped-experience] .wrapped-heading {
     font-size: clamp(1.8rem, min(5.2vw, 7dvh), 4.6rem);
     text-wrap: balance;
 }
 [data-wrapped-experience] .wrapped-scene-layout { gap: clamp(1rem, 3dvh, 3rem); }
 [data-wrapped-experience] .wrapped-scene-copy > * + * { margin-top: clamp(.65rem, 1.8dvh, 1.5rem); }
-[data-wrapped-experience] .wrapped-gallery { height: clamp(150px, 27dvh, 420px); }
-[data-wrapped-experience] .wrapped-gallery-poster { width: min(25vw, 16dvh, 195px); }
-[data-wrapped-experience] .wrapped-gallery[data-focused=true] { height: clamp(180px, 32dvh, 490px); }
-[data-wrapped-experience] .wrapped-gallery[data-focused=true] .wrapped-gallery-poster { width: min(37vw, 21dvh, 255px); }
-[data-wrapped-experience] .wrapped-share-preview { width: min(48vw, 25dvh, 280px); }
-[data-wrapped-experience] .wrapped-share-preview[data-format=poster] { width: min(48vw, 30dvh, 280px); }
 [data-wrapped-experience] [data-wrapped-scene] { scrollbar-width: thin; scrollbar-color: #647180 transparent; }
 @media (min-width: 768px) {
     [data-wrapped-experience] .wrapped-scene-layout { grid-template-columns: .9fr 1.1fr; }
-    [data-wrapped-experience] .wrapped-gallery { height: min(56dvh, 460px); }
-    [data-wrapped-experience] .wrapped-gallery-poster { width: min(14vw, 25dvh, 195px); }
-    [data-wrapped-experience] .wrapped-gallery[data-focused=true] { height: min(60dvh, 520px); }
-    [data-wrapped-experience] .wrapped-gallery[data-focused=true] .wrapped-gallery-poster { width: min(26vw, 34dvh, 300px); }
-    [data-wrapped-experience] .wrapped-share-preview { width: min(30vw, 36dvh, 340px); }
-    [data-wrapped-experience] .wrapped-share-preview[data-format=poster] { width: min(30vw, 43dvh, 340px); }
 }
 @media (max-height: 740px) {
-    [data-wrapped-experience] .wrapped-scene-content { padding-block: .5rem; }
     [data-wrapped-experience] .wrapped-quiz-options { max-width: 420px; margin-inline: auto; }
     [data-wrapped-experience] .wrapped-quiz-poster { width: min(100%, 15dvh); margin-inline: auto; }
     [data-wrapped-experience] .wrapped-podium { gap: .65rem; }
     [data-wrapped-experience] .wrapped-podium-poster { max-width: 13dvh; }
     [data-wrapped-experience] .wrapped-podium-poster[data-rank="0"] { max-width: 22dvh; }
+}
+
+/* Page 3.12, l'affiche de ton année. Téléphone : une colonne, l'image d'abord,
+   aussi grande que le permet la place des commandes sous elle. À l'horizontale,
+   téléphone compris : l'image à droite, le titre et les commandes à gauche
+   (sinon Partager et Enregistrer passeraient sous le bas de l'écran). */
+[data-wrapped-experience] .wrapped-share {
+    --wrapped-share-height: clamp(13rem, calc(100dvh - var(--wrapped-chrome-top) - var(--wrapped-chrome-bottom) - 18.5rem), 37.5rem);
+    display: flex;
+    width: 100%;
+    flex-direction: column;
+    align-items: center;
+}
+[data-wrapped-experience] .wrapped-share-preview {
+    --wrapped-share-ratio: .5625;
+    width: min(100%, calc(var(--wrapped-share-height) * var(--wrapped-share-ratio)));
+    aspect-ratio: var(--wrapped-share-ratio);
+}
+[data-wrapped-experience] .wrapped-share-preview[data-format=poster] { --wrapped-share-ratio: .666667; }
+@media (min-width: 560px) and (orientation: landscape) {
+    [data-wrapped-experience] .wrapped-share {
+        --wrapped-share-height: clamp(13rem, calc(100dvh - var(--wrapped-chrome-top) - var(--wrapped-chrome-bottom) - 3rem), 40rem);
+        display: grid;
+        grid-template-columns: minmax(0, 26rem) auto;
+        grid-template-areas: "header stage" "controls stage";
+        align-content: center;
+        justify-content: center;
+        column-gap: clamp(2.5rem, 6vw, 6rem);
+    }
+    [data-wrapped-experience] .wrapped-share-header { grid-area: header; align-self: end; }
+    /* Colonne de l'image à la largeur de l'Affiche (2:3, le format le plus large) :
+       changer de format ne fait pas glisser le texte. */
+    [data-wrapped-experience] .wrapped-share-stage { grid-area: stage; width: calc(var(--wrapped-share-height) * .666667); }
+    [data-wrapped-experience] .wrapped-share-controls { grid-area: controls; align-self: start; align-items: flex-start; }
+    [data-wrapped-experience] .wrapped-share-formats { margin-top: 0; justify-content: flex-start; }
+    [data-wrapped-experience] .wrapped-share-links { justify-content: flex-start; }
+    [data-wrapped-experience] .wrapped-share-preview { width: calc(var(--wrapped-share-height) * var(--wrapped-share-ratio)); }
+}
+/* Le titre ne s'affiche que s'il laisse la place aux commandes (pas sur un téléphone à l'horizontale). */
+@media (min-width: 560px) and (orientation: landscape) and (min-height: 560px) {
+    [data-wrapped-experience] .wrapped-share-header { position: static; width: auto; height: auto; margin: 0 0 1.75rem; overflow: visible; clip: auto; white-space: normal; }
+}
+
+/* Le film de fin, première face de la page. Téléphone : il prend toute la hauteur,
+   puis laisse la place à ses boutons quand il s'achève (ou dès qu'on les atteint
+   au clavier). Écran large : le film sur toute la hauteur, à la place de l'image ;
+   le titre et les boutons restent à gauche, visibles pendant qu'il joue. */
+[data-wrapped-experience] .wrapped-share[data-view=film] { min-height: calc(100dvh - var(--wrapped-chrome-top) - var(--wrapped-chrome-bottom) - .5rem); }
+[data-wrapped-experience] .wrapped-share[data-view=film] .wrapped-share-stage { flex: 1 1 0; min-height: 13rem; container-type: size; }
+[data-wrapped-experience] .wrapped-reel { position: relative; width: min(100cqw, calc(100cqh * .5625)); aspect-ratio: 9 / 16; }
+[data-wrapped-experience] .wrapped-reel-fold {
+    display: grid;
+    width: 100%;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows .55s cubic-bezier(.22, 1, .36, 1);
+}
+/* Les boutons sont l'unique rangée du pli, pas une zone de la page. */
+[data-wrapped-experience] .wrapped-reel-fold > .wrapped-share-controls { grid-area: auto; min-height: 0; overflow: hidden; }
+[data-wrapped-experience] .wrapped-share[data-settled=true] .wrapped-reel-fold,
+[data-wrapped-experience] .wrapped-reel-fold:focus-within { grid-template-rows: 1fr; }
+/* Le bouton de partage se remplit pendant que le film s'enregistre. */
+[data-wrapped-experience] .wrapped-reel-fill {
+    position: absolute;
+    inset: 0;
+    transform: scaleX(var(--wrapped-reel-part, 0));
+    transform-origin: left;
+    background: rgba(255, 255, 255, .2);
+    transition: opacity .2s ease-out;
+}
+@media (min-width: 560px) and (orientation: landscape) {
+    [data-wrapped-experience] .wrapped-share[data-view=film] {
+        --wrapped-reel-height: calc(100dvh - var(--wrapped-chrome-top) - var(--wrapped-chrome-bottom) - 1.5rem);
+        min-height: 0;
+    }
+    [data-wrapped-experience] .wrapped-share[data-view=film] .wrapped-share-stage { flex: none; width: calc(var(--wrapped-reel-height) * .5625); height: var(--wrapped-reel-height); min-height: 0; }
+    [data-wrapped-experience] .wrapped-reel-fold { grid-area: controls; align-self: start; grid-template-rows: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+    [data-wrapped-experience] .wrapped-reel-fold { transition: none; }
+}
+
+/* L'affiche s'imprime à l'arrivée : l'image se dévoile de haut en bas sous une
+   barre de lumière, sur la même courbe ; la barre s'éteint une fois en bas. */
+@keyframes wrapped-print { 0% { clip-path: inset(0 0 100% 0); } 88%, 100% { clip-path: inset(0); } }
+@keyframes wrapped-print-head {
+    0% { transform: translateY(-100%); opacity: 1; }
+    88% { transform: translateY(0); opacity: 1; }
+    100% { transform: translateY(0); opacity: 0; }
+}
+[data-wrapped-experience] .wrapped-print { animation: wrapped-print 2.6s cubic-bezier(.55, 0, .25, 1) both; }
+[data-wrapped-experience] .wrapped-print-head {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    will-change: transform;
+    animation: wrapped-print-head 2.6s cubic-bezier(.55, 0, .25, 1) both;
+}
+[data-wrapped-experience] .wrapped-print-head::after {
+    content: '';
+    position: absolute;
+    left: -8px;
+    right: -8px;
+    bottom: -1.5px;
+    height: 3px;
+    border-radius: 3px;
+    background: #fff;
+    box-shadow: 0 0 18px 6px rgba(var(--wrapped-light-rgb), .8);
+}
+@media (prefers-reduced-motion: reduce) {
+    [data-wrapped-experience] .wrapped-print { animation: none; }
+    [data-wrapped-experience] .wrapped-print-head { display: none; }
 }

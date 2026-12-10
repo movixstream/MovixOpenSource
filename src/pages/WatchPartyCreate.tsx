@@ -10,6 +10,7 @@ import { Users, Lock, Globe, Film, Tv, Play, Info } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { WATCHPARTY_API } from '../config/runtime';
 import WatchPartySyncInfoModal from '../components/WatchPartySyncInfoModal';
+import { vodixCodeFromPartyRef } from '../services/vodixService';
 
 const MAIN_API = WATCHPARTY_API;
 
@@ -63,7 +64,7 @@ interface MediaInfo {
   currentBravoSource?: BravoSourceInfo;
 }
 
-type DefaultSourceFamily = 'nightflix' | 'nexus' | 'bravo' | 'mp4';
+type DefaultSourceFamily = 'nightflix' | 'nexus' | 'bravo' | 'vodix' | 'mp4';
 
 interface DefaultSourceOption {
   value: string;
@@ -98,9 +99,14 @@ const resolveGenericMp4Sources = (mediaInfo: MediaInfo, bravoSources: BravoSourc
   const bravoUrls = new Set(bravoSources.map((source) => source.url));
   return (mediaInfo.mp4Sources || []).filter((source) => {
     const label = source.label?.toLowerCase() || '';
-    return !bravoUrls.has(source.url) && !label.includes('bravo');
+    return !bravoUrls.has(source.url) && !label.includes('bravo') && vodixCodeFromPartyRef(source.url) === null;
   });
 };
+
+// Vidéos Vodix : partagées par leur code (« vodix:<code> »), chaque participant
+// ouvre son propre manifeste dans le salon.
+const resolveVodixSources = (mediaInfo: MediaInfo): Mp4SourceInfo[] =>
+  (mediaInfo.mp4Sources || []).filter((source) => vodixCodeFromPartyRef(source.url) !== null);
 
 const WatchPartyCreate: React.FC = () => {
   const navigate = useNavigate();
@@ -177,9 +183,11 @@ const WatchPartyCreate: React.FC = () => {
         };
       }
 
-      if (family === 'mp4') {
-        const selectedMp4Source = resolveGenericMp4Sources(previousMediaInfo, resolveBravoSources(previousMediaInfo))
-          .find((source) => source.url === value);
+      if (family === 'mp4' || family === 'vodix') {
+        const candidates = family === 'vodix'
+          ? resolveVodixSources(previousMediaInfo)
+          : resolveGenericMp4Sources(previousMediaInfo, resolveBravoSources(previousMediaInfo));
+        const selectedMp4Source = candidates.find((source) => source.url === value);
         if (!selectedMp4Source) return previousMediaInfo;
         return {
           ...previousMediaInfo,
@@ -246,10 +254,12 @@ const WatchPartyCreate: React.FC = () => {
 
   const bravoSources = resolveBravoSources(mediaInfo);
   const mp4Sources = resolveGenericMp4Sources(mediaInfo, bravoSources);
+  const vodixSources = resolveVodixSources(mediaInfo);
   const activeSourceFamily: DefaultSourceFamily | null =
     (mediaInfo.currentBravoSource?.url || bravoSources.some((source) => source.url === mediaInfo.src)) ? 'bravo' :
       (mediaInfo.currentNexusSource?.url || mediaInfo.nexusSources?.some((source) => source.url === mediaInfo.src)) ? 'nexus' :
         mediaInfo.nightflixSources?.some((source) => source.src === mediaInfo.src) ? 'nightflix' :
+          vodixSources.some((source) => source.url === mediaInfo.src) ? 'vodix' :
             mp4Sources.some((source) => source.url === mediaInfo.src) ? 'mp4' :
               null;
 
@@ -260,7 +270,7 @@ const WatchPartyCreate: React.FC = () => {
     selectedValue: string;
   }> = [
       {
-        id: 'nightflix',
+        id: 'nightflix' as const,
         label: 'Nightflix',
         options: (mediaInfo.nightflixSources || []).map((source, index) => ({
           value: source.src,
@@ -269,7 +279,7 @@ const WatchPartyCreate: React.FC = () => {
         selectedValue: mediaInfo.nightflixSources?.find((source) => source.src === mediaInfo.src)?.src || mediaInfo.nightflixSources?.[0]?.src || ''
       },
       {
-        id: 'nexus',
+        id: 'nexus' as const,
         label: 'Nexus',
         options: (mediaInfo.nexusSources || []).map((source, index) => ({
           value: source.url,
@@ -278,7 +288,7 @@ const WatchPartyCreate: React.FC = () => {
         selectedValue: mediaInfo.currentNexusSource?.url || mediaInfo.nexusSources?.find((source) => source.url === mediaInfo.src)?.url || mediaInfo.nexusSources?.[0]?.url || ''
       },
       {
-        id: 'bravo',
+        id: 'bravo' as const,
         label: 'Bravo',
         options: bravoSources.map((source, index) => ({
           value: source.url,
@@ -287,7 +297,16 @@ const WatchPartyCreate: React.FC = () => {
         selectedValue: mediaInfo.currentBravoSource?.url || bravoSources.find((source) => source.url === mediaInfo.src)?.url || bravoSources[0]?.url || ''
       },
       {
-        id: 'mp4',
+        id: 'vodix' as const,
+        label: 'Vodix',
+        options: vodixSources.map((source, index) => ({
+          value: source.url,
+          label: source.label || buildSourceLabel('Vodix', source.language) || `Vodix ${index + 1}`
+        })),
+        selectedValue: vodixSources.find((source) => source.url === mediaInfo.src)?.url || vodixSources[0]?.url || ''
+      },
+      {
+        id: 'mp4' as const,
         label: 'MP4 / Fichier',
         options: mp4Sources.map((source, index) => ({
           value: source.url,

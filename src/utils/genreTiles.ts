@@ -65,11 +65,12 @@ export interface GenreTileTones {
 }
 
 /**
- * Tons d'une tuile à partir de la couleur du genre. Le haut reste proche de
- * la couleur d'origine pour que le nom blanc garde son contraste.
+ * Tons d'une tuile à partir de la couleur du genre (ou de `color`, pour un
+ * genre qui n'est pas un genre TMDB). Le haut reste proche de la couleur
+ * d'origine pour que le nom blanc garde son contraste.
  */
-export const genreTileTones = (genreId: number | string): GenreTileTones => {
-  const base = hexToRgb(GENRE_TILE_COLORS[Number(genreId)] ?? FALLBACK_TILE_COLOR);
+export const genreTileTones = (genreId: number | string, color?: string): GenreTileTones => {
+  const base = hexToRgb(color ?? GENRE_TILE_COLORS[Number(genreId)] ?? FALLBACK_TILE_COLOR);
   const top = mix(base, WHITE, 0.06);
   const middle = mix(base, BLACK, 0.45);
   const end = mix(base, BLACK, 0.86);

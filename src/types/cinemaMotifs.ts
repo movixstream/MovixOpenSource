@@ -9,6 +9,12 @@ export type HalloweenMotifId =
   | 'eyeball' | 'worm' | 'pumpkin-candy' | 'bat' | 'spider'
   | 'jack-o-lantern' | 'lantern';
 
+/** Motifs de la pluie quand le thème Noël est actif. */
+export type ChristmasMotifId =
+  | 'gift-red' | 'gift-green' | 'gift-cream' | 'bauble-red' | 'bauble-gold'
+  | 'bauble-blue' | 'candy-cane' | 'snowflake' | 'holly' | 'gingerbread'
+  | 'bell' | 'star';
+
 export interface CinemaProjection {
   image: string;
   /** Position normalisée de la sortie de l'objectif dans le SVG carré. */
@@ -19,7 +25,7 @@ export interface CinemaProjection {
 }
 
 export interface CinemaMotif {
-  id: CinemaMotifId | HalloweenMotifId;
+  id: CinemaMotifId | HalloweenMotifId | ChristmasMotifId;
   image: string;
   sizeRange: readonly [number, number];
   weight: number;

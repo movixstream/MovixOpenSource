@@ -14,6 +14,24 @@ export function getWrappedExperiment(search: string): { test: boolean; version: 
     };
 }
 
+/**
+ * Profil de spectateur demandé pour les données d'essai (`?test=true&persona=horror`),
+ * de quoi regarder la statuette de chaque profil. `null` sans demande valable.
+ */
+export function wrappedTestPersona(search: string): string | null {
+    const persona = new URLSearchParams(search).get('persona')?.trim().toLowerCase() ?? '';
+    return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(persona) && persona.length <= 32 ? persona : null;
+}
+
+/**
+ * Spectateur d'essai demandé (`?test=true&profil=anime`) : son nom seulement,
+ * les données de `src/data/wrappedTestData.ts` ne chargent qu'en mode test.
+ */
+export function wrappedTestProfileName(search: string): string | null {
+    const name = new URLSearchParams(search).get('profil')?.trim().toLowerCase() ?? '';
+    return /^[a-z]{1,24}$/.test(name) ? name : null;
+}
+
 export function isWrappedTestRoute(pathname: string, search: string): boolean {
     return /^\/wrapped(?:\/[^/]+)?\/?$/.test(pathname) && getWrappedExperiment(search).test;
 }

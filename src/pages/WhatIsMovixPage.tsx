@@ -1,388 +1,157 @@
-import React, { useEffect } from 'react';
-import { motion } from 'framer-motion';
-import { PrefetchLink as Link } from '@/routing/PrefetchLink';
-import { ArrowLeft, Crown, Sparkles, Heart, Rocket, Globe, Tv, Film, Users, Star } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
-import { SquareBackground } from '../components/ui/square-background';
-import ShinyText from '../components/ui/shiny-text';
-import AnimatedBorderCard from '../components/ui/animated-border-card';
-import { Button } from '../components/ui/button';
-import movixIcon from '@/assets/brand/movix.svg';
+import React, { useEffect, useState } from 'react';
+import axios from 'axios';
+import { motion, useReducedMotion } from 'framer-motion';
+import { Trans, useTranslation } from 'react-i18next';
+import { getTmdbLanguage } from '@/i18n';
+import { getTmdbImageUrl } from '@/utils/tmdbImages';
+import { IX_MATRIX_URL } from '@/config/community';
+import AboutRadar from '@/components/about/AboutRadar';
+import AboutSources from '@/components/about/AboutSources';
+import AboutVodix from '@/components/about/AboutVodix';
+import AboutFeatures from '@/components/about/AboutFeatures';
+import AboutClosing from '@/components/about/AboutClosing';
+import HintTip from '@/components/about/HintTip';
+import { ABOUT_CONTAINER } from '@/components/about/aboutLayout';
 
-// Sources supportées
-const supportedSources = [
-  { name: 'Wiflix', color: '#f97316' },
-  { name: '1jour1film', color: '#eab308' },
-  { name: 'SwiftFlow', color: '#818cf8' },
-  { name: 'Coflix', color: '#3b82f6' },
-  { name: 'Cpasmal', color: '#8b5cf6' },
-  { name: 'Anime-Sama', color: '#ec4899' },
-  { name: 'France.tv', color: '#14b8a6' },
-  { name: 'Northlive', color: '#f59e0b' },
-  { name: 'Vavoo', color: '#10b981' },
-  { name: 'Frembed', color: '#6366f1' },
-  { name: 'Darkiworld', color: '#22c55e' },
-  { name: 'VoirDrama', color: '#a855f7' },
-  { name: 'FStream', color: '#06b6d4' },
-  { name: 'French-Stream', color: '#e11d48' },
-  { name: 'Purstream', color: '#d946ef' },
-];
+// Page « C'est quoi Movix ? » (/about).
+//
+// L'idée : la page rejoue ce que Movix fait pour chaque titre. En haut, le
+// radar interroge pour de vrai les sources sur un film ; plus bas, la liste
+// des sources avec leur statut, Vodix, notre histoire et les fonctions.
+// Toutes les sections suivent la même colonne centrée (ABOUT_CONTAINER).
 
-// Timeline / Histoire de Movix
-const historyItems = [
-  {
-    icon: <Sparkles className="w-5 h-5" />,
-    titleKey: 'whatIsMovix.observation',
-    descKey: 'whatIsMovix.observationDesc',
-    color: '#f59e0b',
-  },
-  {
-    icon: <Rocket className="w-5 h-5" />,
-    titleKey: 'whatIsMovix.theIdea',
-    descKey: 'whatIsMovix.theIdeaDesc',
-    color: '#3b82f6',
-  },
-  {
-    icon: <Heart className="w-5 h-5" />,
-    titleKey: 'whatIsMovix.passionProject',
-    descKey: 'whatIsMovix.passionProjectDesc',
-    color: '#ec4899',
-  },
-  {
-    icon: <Users className="w-5 h-5" />,
-    titleKey: 'whatIsMovix.community',
-    descKey: 'whatIsMovix.communityDesc',
-    color: '#22c55e',
-  },
-  {
-    icon: <Star className="w-5 h-5" />,
-    titleKey: 'whatIsMovix.alwaysFurther',
-    descKey: 'whatIsMovix.alwaysFurtherDesc',
-    color: '#a855f7',
-  },
-];
+const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
+// Interstellar : le film d'exemple des sections Vodix et « Plus qu'un lecteur ».
+const SAMPLE_MOVIE_ID = '157336';
+const TELEGRAM_URL = 'https://t.me/annonces_ix';
 
-const WhatIsMovixPage: React.FC = () => {
-  const { t } = useTranslation();
-  // Masquer le footer
-  useEffect(() => undefined, []);
+function useSampleMovieImages() {
+  const [images, setImages] = useState<{ poster: string | null; backdrop: string | null }>({ poster: null, backdrop: null });
+  useEffect(() => {
+    const controller = new AbortController();
+    axios.get(`https://api.themoviedb.org/3/movie/${SAMPLE_MOVIE_ID}`, {
+      params: { api_key: TMDB_API_KEY, language: getTmdbLanguage() },
+      signal: controller.signal,
+    }).then(({ data }) => {
+      setImages({
+        poster: data?.poster_path ? getTmdbImageUrl(data.poster_path, { kind: 'poster', quality: 'auto', width: 92 }) : null,
+        backdrop: data?.backdrop_path ? getTmdbImageUrl(data.backdrop_path, { kind: 'backdrop', quality: 'auto', width: 780 }) : null,
+      });
+    }).catch(() => {
+      // Sans images, les sections gardent un aplat sombre.
+    });
+    return () => controller.abort();
+  }, []);
+  return images;
+}
 
-  useEffect(() => undefined, []);
-
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: { staggerChildren: 0.1 },
-    },
-  };
-
-  const itemVariants = {
-    hidden: { opacity: 0, y: 20 },
-    visible: { opacity: 1, y: 0 },
-  };
-
+/** Entrée d'une section : monte et apparaît une fois, rien sous « mouvement réduit ». */
+const Reveal: React.FC<{ children: React.ReactNode; delay?: number; className?: string }> = ({ children, delay = 0, className }) => {
+  const reduce = useReducedMotion();
   return (
-    <SquareBackground squareSize={48} borderColor="rgba(220, 38, 38, 0.10)" className="min-h-screen bg-black text-white">
-      <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-12 relative z-10 h-full overflow-y-auto">
-        {/* Back Button */}
-        <Link to="/" className="inline-flex items-center text-white/50 hover:text-white transition-colors mb-8 group/icon">
-          <ArrowLeft className="w-5 h-5 mr-2 text-white opacity-50 group-hover/icon:opacity-100 transition-[color,opacity]" />
-          {t('whatIsMovix.backToHome')}
-        </Link>
-
-        {/* Hero Section */}
-        <div className="max-w-4xl mx-auto text-center mb-16">
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="mb-6 relative"
-          >
-            {/* Logo Movix - tilted left like the mammoth image */}
-            <motion.div
-              initial={{ opacity: 0, rotate: -15, scale: 0.7 }}
-              animate={{ opacity: 1, rotate: -8, scale: 1 }}
-              transition={{ type: 'spring', stiffness: 120, damping: 14, delay: 0.1 }}
-              className="flex justify-center mb-8"
-            >
-              <img
-                src={movixIcon}
-                alt="Movix Logo"
-                className="w-28 h-28 sm:w-36 sm:h-36 md:w-44 md:h-44 drop-shadow-[0_0_40px_rgba(220,38,38,0.35)]"
-                style={{ transform: 'rotate(-8deg)' }}
-              />
-            </motion.div>
-
-            <h1 className="text-4xl md:text-6xl font-black tracking-tight mb-4 pb-4">
-              <span className="block py-2 leading-tight">
-                <ShinyText text={t('whatIsMovix.title').split('Movix')[0]} speed={3} color="#ffffff" shineColor="#dc2626" className="inline" />
-                <ShinyText text="Movix" speed={2} color="#dc2626" shineColor="#ffffff" className="inline" />
-                <ShinyText text={t('whatIsMovix.title').includes('?') ? ' ?' : ''} speed={3} color="#ffffff" shineColor="#dc2626" className="inline" />
-              </span>
-            </h1>
-          </motion.div>
-
-          {/* Main pitch */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3 }}
-            className="max-w-3xl mx-auto mb-8"
-          >
-            <p className="text-lg sm:text-xl text-white/70 leading-relaxed">
-              {t('whatIsMovix.accessTo')}
-            </p>
-          </motion.div>
-
-          {/* Source badges - like the AI chips in the image */}
-          <motion.div
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.45 }}
-            className="flex flex-wrap justify-center gap-2.5 sm:gap-3 max-w-3xl mx-auto mb-6"
-          >
-            {supportedSources.map((source, index) => (
-              <motion.div
-                key={source.name}
-                initial={{ opacity: 0, scale: 0.8 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ delay: 0.5 + index * 0.04 }}
-                whileHover={{ scale: 1.08, y: -2 }}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full border border-white/10 bg-white/5 backdrop-blur-sm hover:border-white/25 transition-colors cursor-default"
-              >
-                <span
-                  className="w-2 h-2 rounded-full flex-shrink-0"
-                  style={{ backgroundColor: source.color }}
-                />
-                <span className="text-sm font-medium text-white/90">{source.name}</span>
-              </motion.div>
-            ))}
-          </motion.div>
-
-          {/* Tagline */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.9 }}
-            className="mb-10"
-          >
-            <p className="text-xl sm:text-2xl text-white/50 font-light">
-              {t('whatIsMovix.inOnePlace')} <span className="text-white font-semibold">{t('whatIsMovix.forFree')}</span>.
-            </p>
-          </motion.div>
-
-          {/* CTA - Get Started */}
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 1.1 }}
-          >
-            <Link to="/">
-              <Button className="bg-red-600 hover:bg-red-700 text-white px-10 h-13 text-lg font-semibold gap-2 rounded-full shadow-lg shadow-red-600/25">
-                <Tv className="w-5 h-5" />
-                {t('whatIsMovix.startWatching')}
-              </Button>
-            </Link>
-          </motion.div>
-        </div>
-
-        {/* VIP Discover Banner */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          className="max-w-2xl mx-auto mb-20"
-        >
-          <Link to="/vip" className="block group">
-            <AnimatedBorderCard
-              highlightColor="234 179 8"
-              backgroundColor="12 12 12"
-              className="p-5 sm:p-6 text-center hover:scale-[1.01] transition-transform duration-300"
-            >
-              <div className="flex flex-col items-center gap-3">
-                <div className="flex items-center justify-center gap-3">
-                  <Crown className="w-6 h-6 text-yellow-500 group-hover:scale-110 transition-transform" />
-                  <div>
-                    <p className="text-white/50 text-sm">{t('whatIsMovix.wantMore')}</p>
-                    <p className="text-yellow-400 font-semibold text-base sm:text-lg group-hover:text-yellow-300 transition-colors">
-                      {t('whatIsMovix.discoverVip')}
-                    </p>
-                  </div>
-                  <Crown className="w-6 h-6 text-yellow-500 group-hover:scale-110 transition-transform" />
-                </div>
-                <p className="text-white/40 text-xs sm:text-sm text-center max-w-md leading-relaxed">
-                  {t('whatIsMovix.vipKeepsSiteAlive')}
-                </p>
-              </div>
-            </AnimatedBorderCard>
-          </Link>
-        </motion.div>
-
-        {/* Histoire de Movix */}
-        <motion.div
-          variants={containerVariants}
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, margin: '-50px' }}
-          className="max-w-4xl mx-auto mb-20"
-        >
-          <motion.div variants={itemVariants} className="text-center mb-12">
-            <h2 className="text-2xl sm:text-3xl font-bold text-white mb-3">{t('whatIsMovix.historyTitle')}</h2>
-            <p className="text-white/50 max-w-2xl mx-auto">
-              {t('whatIsMovix.historyDesc')}
-            </p>
-          </motion.div>
-
-          <div className="relative">
-            {/* Timeline line */}
-            <div className="absolute left-6 sm:left-8 top-0 bottom-0 w-px bg-gradient-to-b from-red-500/50 via-white/10 to-transparent" />
-
-            <div className="space-y-8">
-              {historyItems.map((item) => (
-                <motion.div
-                  key={item.titleKey}
-                  variants={itemVariants}
-                  className="relative pl-16 sm:pl-20"
-                >
-                  {/* Timeline dot */}
-                  <div
-                    className="absolute left-6 sm:left-8 top-6 w-5 h-5 -translate-x-1/2 rounded-full border-2 flex items-center justify-center"
-                    style={{
-                      borderColor: item.color,
-                      backgroundColor: `${item.color}20`,
-                    }}
-                  >
-                    <div
-                      className="w-2 h-2 rounded-full"
-                      style={{ backgroundColor: item.color }}
-                    />
-                  </div>
-
-                  <AnimatedBorderCard
-                    highlightColor={hexToRgb(item.color)}
-                    backgroundColor="12 12 12"
-                    className="p-5 sm:p-6"
-                  >
-                    <div className="flex items-start gap-3">
-                      <div
-                        className="p-2 rounded-lg flex-shrink-0"
-                        style={{ backgroundColor: `${item.color}15`, color: item.color }}
-                      >
-                        {item.icon}
-                      </div>
-                      <div>
-                        <h3 className="text-white font-semibold text-lg mb-1">{t(item.titleKey)}</h3>
-                        <p className="text-white/50 text-sm leading-relaxed">{t(item.descKey)}</p>
-                      </div>
-                    </div>
-                  </AnimatedBorderCard>
-                </motion.div>
-              ))}
-            </div>
-          </div>
-        </motion.div>
-
-        {/* Features summary */}
-        <motion.div
-          variants={containerVariants}
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, margin: '-50px' }}
-          className="max-w-5xl mx-auto mb-20"
-        >
-          <motion.div variants={itemVariants} className="text-center mb-10">
-            <h2 className="text-2xl sm:text-3xl font-bold text-white mb-3">{t('whatIsMovix.allYouNeed')}</h2>
-            <p className="text-white/50 max-w-xl mx-auto">
-              {t('whatIsMovix.allYouNeedDesc')}
-            </p>
-          </motion.div>
-
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {[
-              { icon: <Globe className="w-6 h-6" />, title: t('whatIsMovix.multiSources'), desc: t('whatIsMovix.multiSourcesDesc'), color: '#3b82f6' },
-              { icon: <Film className="w-6 h-6" />, title: t('whatIsMovix.hugeCatalog'), desc: t('whatIsMovix.hugeCatalogDesc'), color: '#f97316' },
-              { icon: <Tv className="w-6 h-6" />, title: t('whatIsMovix.directTV'), desc: t('whatIsMovix.directTVDesc'), color: '#14b8a6' },
-              { icon: <Users className="w-6 h-6" />, title: t('whatIsMovix.watchPartyFeature'), desc: t('whatIsMovix.watchPartyFeatureDesc'), color: '#ec4899' },
-              { icon: <Star className="w-6 h-6" />, title: t('whatIsMovix.sharedLists'), desc: t('whatIsMovix.sharedListsDesc'), color: '#f59e0b' },
-              { icon: <Sparkles className="w-6 h-6" />, title: t('whatIsMovix.modernUI'), desc: t('whatIsMovix.modernUIDesc'), color: '#a855f7' },
-            ].map((feature) => (
-              <motion.div key={feature.title} variants={itemVariants}>
-                <AnimatedBorderCard
-                  highlightColor={hexToRgb(feature.color)}
-                  backgroundColor="12 12 12"
-                  className="p-5 h-full"
-                >
-                  <div className="flex items-start gap-3">
-                    <div
-                      className="p-2 rounded-lg flex-shrink-0"
-                      style={{ backgroundColor: `${feature.color}15`, color: feature.color }}
-                    >
-                      {feature.icon}
-                    </div>
-                    <div>
-                      <h4 className="text-white font-semibold mb-1">{feature.title}</h4>
-                      <p className="text-white/45 text-sm leading-relaxed">{feature.desc}</p>
-                    </div>
-                  </div>
-                </AnimatedBorderCard>
-              </motion.div>
-            ))}
-          </div>
-        </motion.div>
-
-        {/* Bottom CTA */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          className="max-w-2xl mx-auto text-center pb-12"
-        >
-          <AnimatedBorderCard
-            highlightColor="220 38 38"
-            backgroundColor="10 10 10"
-            className="p-8 backdrop-blur-sm"
-          >
-            <img
-              src={movixIcon}
-              alt="Movix Logo"
-              className="w-12 h-12 mx-auto mb-4 drop-shadow-lg"
-            />
-            <h3 className="text-xl font-bold text-white mb-2">{t('whatIsMovix.readyToTry')}</h3>
-            <p className="text-white/50 text-sm mb-6 max-w-md mx-auto">
-              {t('whatIsMovix.readyToTryDesc')}
-            </p>
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-              <Link to="/">
-                <Button className="bg-red-600 hover:bg-red-700 text-white px-6 h-11 gap-2">
-                  <Tv className="w-4 h-4" />
-                  {t('whatIsMovix.exploreMovix')}
-                </Button>
-              </Link>
-              <Link to="/vip">
-                <Button variant="secondary" className="px-6 h-11 gap-2 border border-yellow-500/30 text-yellow-400 hover:bg-yellow-500/10">
-                  <Crown className="w-4 h-4" />
-                  {t('whatIsMovix.becomeVip')}
-                </Button>
-              </Link>
-              <Link to="/">
-                <Button variant="ghost" className="border border-white/20 hover:border-white/40 text-white h-11 px-5 gap-2">
-                  <ArrowLeft className="w-4 h-4" />
-                  {t('whatIsMovix.returnBtn')}
-                </Button>
-              </Link>
-            </div>
-          </AnimatedBorderCard>
-        </motion.div>
-      </div>
-    </SquareBackground>
+    <motion.div
+      className={className}
+      initial={reduce ? false : { opacity: 0, y: 24 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: '-60px' }}
+      transition={{ duration: 0.5, delay, ease: [0.22, 1, 0.36, 1] }}
+    >
+      {children}
+    </motion.div>
   );
 };
 
-// Helper: convert hex color to RGB string for AnimatedBorderCard
-function hexToRgb(hex: string): string {
-  const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-  if (!result) return '220 38 38';
-  return `${parseInt(result[1], 16)} ${parseInt(result[2], 16)} ${parseInt(result[3], 16)}`;
-}
+const LINK_CLASS = 'text-white underline decoration-white/30 underline-offset-[3px] transition-colors hover:decoration-white';
+
+const WhatIsMovixPage: React.FC = () => {
+  const { t } = useTranslation();
+  const images = useSampleMovieImages();
+  const discordTip = <HintTip tip={t('whatIsMovix.discordTip')} />;
+
+  return (
+    <div className="min-h-screen overflow-x-clip bg-black text-white">
+      {/* Premier écran : la phrase coupée en deux autour du radar */}
+      <section className="pb-12 pt-24 xl:grid xl:min-h-[min(100svh,960px)] xl:items-center xl:pb-16">
+        <div className={`${ABOUT_CONTAINER} grid gap-x-6 gap-y-7 xl:grid-cols-[minmax(0,1fr)_540px_minmax(0,1fr)] xl:items-center`}>
+          <h1 className="contents">
+            <span className="text-[clamp(40px,9vw,72px)] font-bold leading-none tracking-[-0.035em] xl:col-start-1 xl:row-start-1 xl:text-[48px]">
+              {t('whatIsMovix.hero.left')}
+            </span>
+            <span className="justify-self-end text-right text-[clamp(40px,9vw,72px)] font-bold leading-none tracking-[-0.035em] xl:col-start-3 xl:row-start-1 xl:text-[48px]">
+              {t('whatIsMovix.hero.right')}
+            </span>
+          </h1>
+          <div className="row-start-2 mx-auto w-full max-w-[620px] xl:col-start-2 xl:row-start-1 xl:max-w-none">
+            <AboutRadar />
+          </div>
+          <p className="max-w-[32em] text-lg xl:col-span-3 xl:row-start-2 xl:mx-auto xl:text-center">{t('whatIsMovix.hero.sub')}</p>
+        </div>
+      </section>
+
+      {/* Ce qu'est Movix, en quatre questions */}
+      <section className="py-20 md:py-28 lg:py-36">
+        <div className={ABOUT_CONTAINER}>
+          <Reveal>
+            <p className="max-w-[46em] text-[22px] leading-tight tracking-[-0.01em] md:text-[clamp(22px,2.2vw,32px)]">{t('whatIsMovix.intro.lead')}</p>
+          </Reveal>
+          <div className="mt-16 grid gap-x-8 gap-y-9 text-[15px] leading-normal text-zinc-400 sm:grid-cols-2 lg:grid-cols-4">
+            {(['who', 'what', 'where', 'follow'] as const).map((key, index) => (
+              <Reveal key={key} delay={index * 0.07}>
+                <p className="relative">
+                  <b className="text-white">{t(`whatIsMovix.intro.${key}`)}</b>{' '}
+                  {key === 'follow'
+                    ? (
+                      <Trans
+                        i18nKey="whatIsMovix.intro.followText"
+                        components={{
+                          telegram: <a href={TELEGRAM_URL} target="_blank" rel="noopener noreferrer" className={LINK_CLASS} />,
+                          matrix: <a href={IX_MATRIX_URL} target="_blank" rel="noopener noreferrer" className={LINK_CLASS} />,
+                          discord: discordTip,
+                        }}
+                      />
+                    )
+                    : t(`whatIsMovix.intro.${key}Text`)}
+                </p>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <AboutSources />
+
+      <AboutVodix posterUrl={images.poster} />
+
+      {/* Notre histoire, en lettre */}
+      <section id="histoire" className="scroll-mt-24 bg-[#111] py-24 md:py-32 lg:py-48">
+        <div className={ABOUT_CONTAINER}>
+          <Reveal className="mx-auto max-w-[560px]">
+            <span className="grid h-11 w-11 place-items-center rounded-full bg-red-600 text-lg font-extrabold" aria-hidden="true">M</span>
+            <div className="mt-2 space-y-5 text-[17px] leading-relaxed">
+              <p className="mt-5">{t('whatIsMovix.letter.p1')}</p>
+              <p>{t('whatIsMovix.letter.p2')}</p>
+              <p className="relative">
+                <Trans
+                  i18nKey="whatIsMovix.letter.p3"
+                  components={{ mark: <mark className="bg-red-600 px-1 text-white" />, discord: discordTip }}
+                />
+              </p>
+              <p>{t('whatIsMovix.letter.p4')}</p>
+              <p>{t('whatIsMovix.letter.p5')}</p>
+            </div>
+            <div className="mt-9">
+              <b className="block text-[22px] font-medium italic">{t('whatIsMovix.letter.sign')}</b>
+              <span className="text-[15px] text-zinc-400">{t('whatIsMovix.letter.role')}</span>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      <AboutFeatures backdropUrl={images.backdrop} />
+
+      <AboutClosing />
+    </div>
+  );
+};
 
 export default WhatIsMovixPage;
