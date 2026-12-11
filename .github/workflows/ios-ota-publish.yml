@@ -1,0 +1,155 @@
+name: iOS OTA publish
+
+# Signe Movix avec le profil Ad Hoc et publie la page d'installation OTA sur
+# Cloudflare Pages (variables IOS_OTA_DOMAIN et IOS_OTA_PAGES_PROJECT).
+#
+# - Toutes les heures : la dernière release officielle ios-v* de movixstream,
+#   si elle est plus récente que ce que sert la page.
+# - Run workflow, source « officiel » : republie la dernière release officielle.
+# - Run workflow, source « fork » : publie la branche indiquée de ce fork,
+#   numérotée <build>.<n> (54.1, 54.2…) pour que la release officielle
+#   suivante passe devant. L'IPA vient du workflow « iOS unsigned IPA » : un
+#   build réussi du même commit est réutilisé, sinon il est lancé et attendu.
+#
+# Le workflow ne fait rien tant que les secrets IOS_OTA_* et CLOUDFLARE_* ne
+# sont pas configurés.
+
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+    inputs:
+      source:
+        description: 'officiel : dernière release movixstream. fork : la branche ci-dessous.'
+        type: choice
+        options: [officiel, fork]
+        default: officiel
+      ref:
+        description: 'Branche de ce fork (source fork)'
+        type: string
+        default: main
+
+concurrency:
+  group: ios-ota-publish
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  publish:
+    name: Sign and publish the OTA page
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: read
+      actions: write # source fork : lancer « iOS unsigned IPA » et récupérer son IPA
+    env:
+      OTA_DOMAIN: ${{ vars.IOS_OTA_DOMAIN }}
+      OTA_PAGES_PROJECT: ${{ vars.IOS_OTA_PAGES_PROJECT }}
+    steps:
+      # Les secrets ne sont pas lisibles dans un `if:` : cette étape constate
+      # leur présence pour les suivantes.
+      - name: Check the configuration
+        id: configured
+        env:
+          P12: ${{ secrets.IOS_OTA_P12 }}
+          P12_PASSWORD: ${{ secrets.IOS_OTA_P12_PASSWORD }}
+          CERT: ${{ secrets.IOS_OTA_CERT }}
+          PROFILE: ${{ secrets.IOS_OTA_PROFILE }}
+          OTA_CODE: ${{ secrets.IOS_OTA_CODE }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          for name in OTA_DOMAIN OTA_PAGES_PROJECT P12 P12_PASSWORD CERT PROFILE OTA_CODE CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            if [ -z "${!name}" ]; then
+              echo "Configuration OTA incomplète ($name) : rien à publier."
+              echo "enabled=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the publisher
+        if: steps.configured.outputs.enabled == 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          sparse-checkout: .github/ios-ota
+          persist-credentials: false
+
+      - name: Install zsign, cryptography and Wrangler
+        if: steps.configured.outputs.enabled == 'true'
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 'https://github.com/zhlynn/zsign/releases/download/v1.1.3/zsign-linux-musl-static.tar.gz' -o "$RUNNER_TEMP/zsign.tgz"
+          echo "323533d2deb04c84149820f6123fa037adb3c2849d3c213833f9a212da219cad  $RUNNER_TEMP/zsign.tgz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/zsign"
+          tar -xzf "$RUNNER_TEMP/zsign.tgz" -C "$RUNNER_TEMP/zsign"
+          sudo install -m 755 "$(find "$RUNNER_TEMP/zsign" -type f -name zsign-musl -print -quit)" /usr/local/bin/zsign
+          zsign --version
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet --disable-pip-version-check cryptography==44.0.0
+          npm install --global --no-audit --no-fund wrangler@4.171.0
+
+      - name: Get the fork IPA
+        id: fork
+        if: steps.configured.outputs.enabled == 'true' && inputs.source == 'fork'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          commit="$(gh api "repos/$GITHUB_REPOSITORY/commits/$REF" --jq .sha)"
+          run="$(gh run list -R "$GITHUB_REPOSITORY" --workflow ios-unsigned.yml --commit "$commit" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+          if [ -z "$run" ]; then
+            since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            gh workflow run ios-unsigned.yml -R "$GITHUB_REPOSITORY" --ref "$REF"
+            for _ in $(seq 30); do
+              sleep 10
+              run="$(gh run list -R "$GITHUB_REPOSITORY" --workflow ios-unsigned.yml --branch "$REF" --event workflow_dispatch --created ">=$since" --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+              [ -n "$run" ] && break
+            done
+            [ -n "$run" ] || { echo "Le build iOS du fork n'a pas démarré." >&2; exit 1; }
+            echo "Build iOS lancé : $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run"
+            gh run watch "$run" -R "$GITHUB_REPOSITORY" --exit-status --interval 60 > /dev/null
+          fi
+          commit="$(gh run view "$run" -R "$GITHUB_REPOSITORY" --json headSha --jq .headSha)"
+          gh run download "$run" -R "$GITHUB_REPOSITORY" --pattern 'Movix-unsigned-*' --dir "$RUNNER_TEMP/fork"
+          ipa="$(find "$RUNNER_TEMP/fork" -name Movix-unsigned.ipa -print -quit)"
+          (cd "$(dirname "$ipa")" && sha256sum -c Movix-unsigned.ipa.sha256)
+          echo "IPA du build $run, commit $commit"
+          { echo "ipa=$ipa"; echo "commit=$commit"; } >> "$GITHUB_OUTPUT"
+
+      - name: Sign and publish
+        if: steps.configured.outputs.enabled == 'true'
+        env:
+          P12: ${{ secrets.IOS_OTA_P12 }}
+          P12_PASSWORD: ${{ secrets.IOS_OTA_P12_PASSWORD }}
+          CERT: ${{ secrets.IOS_OTA_CERT }}
+          PROFILE: ${{ secrets.IOS_OTA_PROFILE }}
+          OTA_CODE: ${{ secrets.IOS_OTA_CODE }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SOURCE: ${{ inputs.source || 'officiel' }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ inputs.ref }}
+          IPA: ${{ steps.fork.outputs.ipa }}
+          COMMIT: ${{ steps.fork.outputs.commit }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export OTA_SECRETS="$RUNNER_TEMP/movix-secrets"
+          mkdir "$OTA_SECRETS"
+          base64 -d <<< "$P12" > "$OTA_SECRETS/distribution.p12"
+          base64 -d <<< "$P12_PASSWORD" > "$OTA_SECRETS/p12-password"
+          base64 -d <<< "$CERT" > "$OTA_SECRETS/distribution.cer"
+          base64 -d <<< "$PROFILE" > "$OTA_SECRETS/profile.mobileprovision"
+          cp .github/ios-ota/apple-root.pem "$OTA_SECRETS/"
+          publish=(".github/ios-ota/publish.py")
+          if [ "$SOURCE" = fork ]; then
+            publish+=(fork --ipa "$IPA" --repo "$GITHUB_REPOSITORY" --commit "$COMMIT" --ref "$REF")
+          elif [ "$EVENT" = workflow_dispatch ]; then
+            publish+=(officiel --force)
+          else
+            publish+=(officiel)
+          fi
+          "$RUNNER_TEMP/venv/bin/python" "${publish[@]}"
