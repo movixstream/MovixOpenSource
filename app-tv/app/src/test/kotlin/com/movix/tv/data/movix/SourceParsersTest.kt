@@ -109,6 +109,19 @@ class SourceParsersTest {
         assertEquals("1080p - VF", s.label)
         assertEquals(StreamKind.HLS, s.kind)
         assertTrue(s.playable)
+        // Adresse du relais du serveur (clé VIP) : aucun en-tête à ajouter.
+        assertTrue(s.headers.isEmpty())
+    }
+
+    @Test
+    fun purstreamDirectAddressCarriesTheSiteHeaders() {
+        // Sans clé : l'adresse du CDN, lisible avec les en-têtes que pose l'extension du site.
+        val s = SourceParsers.purstream(j("""{"purstream_id":1,"sources":[{"url":"https://cdn.example/film/master.m3u8","name":"pur | 1080p | VF","format":"m3u8"}]}""")).single()
+        assertTrue(s.playable)
+        assertEquals("https://purstream.mx/", s.headers["Referer"])
+        assertEquals("https://purstream.mx", s.headers["Origin"])
+        // Le CDN refuse « okhttp » : nom d'un navigateur.
+        assertTrue(s.headers["User-Agent"]!!.contains("Chrome/"))
     }
 
     @Test

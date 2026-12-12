@@ -100,7 +100,7 @@ private const val SEEK_STEP_MS = 10_000L
  * après 4 s sans touche pendant la lecture.
  */
 @Composable
-fun PlayerScreen(target: PlayTarget, onExit: () -> Unit, onOpenSettings: () -> Unit) {
+fun PlayerScreen(target: PlayTarget, onExit: () -> Unit) {
     val container = LocalContext.current.container
     val scope = rememberCoroutineScope()
     val c = remember { PlayerController(container, scope, target) }
@@ -221,13 +221,9 @@ fun PlayerScreen(target: PlayTarget, onExit: () -> Unit, onOpenSettings: () -> U
         when (c.phase) {
             PlayerPhase.LOADING -> Waiting(target, stringResource(c.loadingText))
             // Rien de lisible nativement mais des lecteurs embed : on propose le lecteur web.
-            PlayerPhase.NEED_VIP, PlayerPhase.NO_SOURCE -> c.webSources.firstOrNull()?.let { web ->
+            PlayerPhase.NO_SOURCE -> c.webSources.firstOrNull()?.let { web ->
                 Waiting(target, stringResource(R.string.player_web_offer), action = stringResource(R.string.player_web_open), onAction = { c.openWeb(web) })
-            } ?: if (c.phase == PlayerPhase.NEED_VIP) {
-                Waiting(target, stringResource(R.string.player_need_vip), action = stringResource(R.string.no_key_action), onAction = onOpenSettings)
-            } else {
-                Waiting(target, stringResource(R.string.player_no_source), action = stringResource(R.string.player_back), onAction = onExit)
-            }
+            } ?: Waiting(target, stringResource(R.string.player_no_source), action = stringResource(R.string.player_back), onAction = onExit)
             PlayerPhase.PLAYING -> Unit
         }
 

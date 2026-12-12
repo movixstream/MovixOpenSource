@@ -32,7 +32,12 @@ class SourceRepositoryTest {
                 val path = request.url.encodedPath
                 return when {
                     path.startsWith("/api/fstream/movie/") -> MockResponse.Builder().body(
-                        """{"success":true,"players":{"VFF":[{"url":"https://voe.sx/e/1","player":"Voe","m3u8Url":"https://relay/voe-proxy?url=a.m3u8"}]}}""",
+                        """{"success":true,"players":{"VFF":[{"url":"https://voe.sx/e/1","player":"Voe"}]}}""",
+                    ).build()
+                    // Bravo : adresse du relais avec une clé, adresse directe du CDN sans.
+                    path == "/api/purstream/movie/42/stream" -> MockResponse.Builder().body(
+                        if (request.headers["x-access-key"] != null) """{"sources":[{"url":"https://relay/cinep-proxy?url=e&sig=q","name":"pur | 1080p | VF","format":"m3u8"}]}"""
+                        else """{"sources":[{"url":"https://cdn.example/film/master.m3u8","name":"pur | 1080p | VF","format":"m3u8"}]}""",
                     ).build()
                     path.startsWith("/api/purstream/") -> MockResponse.Builder().code(502).body("""{"error":"Erreur temporaire PurStream"}""").build()
                     path.startsWith("/api/wiflix/") -> MockResponse.Builder().code(500).body("{}").build()
@@ -53,11 +58,16 @@ class SourceRepositoryTest {
     fun tearDown() = server.close()
 
     @Test
-    fun movieCallsEveryRouteWithResolveAndKeyButNoOrigin() = runTest {
+    fun movieCallsEveryRouteWithoutResolveAndSendsTheKeyOnlyWhereItIsUsed() = runTest {
         // Vrai temps : sous runTest, le délai par route expirerait aussitôt (temps virtuel).
         val sources = withContext(Dispatchers.Default) { repo.load(PlayRequest(MediaType.MOVIE, 42, imdbId = "tt0000042"), vipKey = "VIP-x") }
-        assertEquals(2, sources.size)
-        assertTrue(sources.all { it.playable })
+        assertEquals(3, sources.size)
+        // Un lecteur « embed » n'est plus extrait par le serveur : la télé s'en charge.
+        val embed = sources.single { it.provider == Provider.FSTREAM }
+        assertTrue(!embed.playable && embed.embedUrl == "https://voe.sx/e/1")
+        // Bravo avec une clé : adresse du relais, sans en-tête.
+        val bravo = sources.single { it.provider == Provider.PURSTREAM }
+        assertTrue(bravo.playable && bravo.headers.isEmpty())
         // VoltaFlux : annoncé sans URL, à demander au moment de lire.
         val volta = sources.single { it.provider == Provider.VOLTAFLUX }
         assertTrue(volta.onDemand)
@@ -70,12 +80,22 @@ class SourceRepositoryTest {
         assertTrue("/api/voltaflux/movie/42" in paths)
         assertTrue(paths.none { it.endsWith("/resolve") })
         for (r in requests) {
-            assertEquals("VIP-x", r.headers["x-access-key"])
             assertNull(r.headers["Origin"]); assertNull(r.headers["Referer"])
-            val resolve = r.url.queryParameter("resolve")
-            if (r.url.encodedPath.startsWith("/api/purstream") || r.url.encodedPath.startsWith("/api/kisskh") || r.url.encodedPath.startsWith("/api/voltaflux")) assertNull(resolve)
-            else assertEquals("1", resolve)
+            // Plus d'extraction par le serveur, sur aucune route.
+            assertNull(r.url.queryParameter("resolve"))
+            val path = r.url.encodedPath
+            if (path.startsWith("/api/purstream") || path.startsWith("/api/kisskh")) assertEquals("VIP-x", r.headers["x-access-key"])
+            else assertNull(path, r.headers["x-access-key"])
         }
+    }
+
+    @Test
+    fun bravoPlaysWithoutAKey() = runTest {
+        val sources = withContext(Dispatchers.Default) { repo.load(PlayRequest(MediaType.MOVIE, 42), vipKey = null) }
+        val bravo = sources.single { it.provider == Provider.PURSTREAM }
+        assertTrue(bravo.playable)
+        assertEquals("https://cdn.example/film/master.m3u8", bravo.streamUrl)
+        assertEquals(SourceParsers.BRAVO_HEADERS, bravo.headers)
     }
 
     @Test

@@ -14,9 +14,9 @@ import kotlinx.serialization.json.contentOrNull
  * et tolérantes : un champ absent ou d'un autre type donne une liste vide,
  * jamais une exception.
  *
- * Avec `?resolve=1` et une clé VIP valide, le serveur pose `m3u8Url` (et
- * parfois `subtitles`) sur chaque lecteur qu'il sait extraire. C'est une URL
- * signée du relais Movix : aucun en-tête à ajouter.
+ * La télé ne demande plus au serveur d'extraire les lecteurs (`?resolve=1`) :
+ * un `m3u8Url` posé par le serveur reste lu s'il arrive, mais ce n'est plus
+ * le chemin normal. Les lecteurs s'extraient sur la télé.
  */
 object SourceParsers {
     // ---------- accès JSON tolérants ----------
@@ -172,6 +172,22 @@ object SourceParsers {
     }
 
     // ---------- /api/purstream (Bravo) ----------
+    /**
+     * En-têtes de l'adresse directe de Bravo : ceux que l'extension du site
+     * pose (`cinep`) et que le relais du serveur envoie, plus un User-Agent de
+     * navigateur. Le CDN répond 403 à « okhttp » (relevé le 2026-12-12).
+     */
+    val BRAVO_HEADERS = mapOf(
+        "Referer" to "https://purstream.mx/",
+        "Origin" to "https://purstream.mx",
+        "User-Agent" to MediaHeaders.SIGNED_USER_AGENT,
+    )
+
+    /**
+     * Sans clé, le serveur rend l'adresse directe du CDN : lisible avec
+     * [BRAVO_HEADERS]. Avec une clé, une adresse signée de son relais
+     * (`/cinep-proxy`), sans en-tête à ajouter.
+     */
     fun purstream(root: JsonElement?): List<PlaybackSource> = root["sources"].list.mapNotNull { s ->
         val url = s["url"].str ?: return@mapNotNull null
         val name = (s["name"].str ?: "Bravo").replace(Regex("""^pur\s*\|\s*""", RegexOption.IGNORE_CASE), "").replace(" | ", " - ")
@@ -179,6 +195,7 @@ object SourceParsers {
         PlaybackSource(
             Provider.PURSTREAM, name, language(name).takeIf { it != Lang.UNKNOWN } ?: Lang.VF,
             streamUrl = url, kind = if (format.contains("mp4")) StreamKind.FILE else kindFor(url, null),
+            headers = if ("/cinep-proxy" in url) emptyMap() else BRAVO_HEADERS,
         )
     }
 

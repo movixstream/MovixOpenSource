@@ -52,18 +52,18 @@ class AnimeLiveTest {
         assertEquals("saison2", AnimeMode.season(op, 2)?.path)
         assertEquals("Episode 62", AnimeMode.episode(op, 2, 1)?.episode?.name)
         // Sans indice TMDB ([hint] rend null) : le mode anime n'en a pas besoin.
-        assertTrue(sources.load(PlayRequest(MediaType.TV, 37854, 2, 1, anime = true), vipKey = null).isNotEmpty())
+        assertTrue(sources.load(PlayRequest(MediaType.TV, 37854, 2, 1, anime = true)).isNotEmpty())
         // Naruto Shippuden : une seule saison de 500 épisodes sur anime-sama.
         val ns = works.series(31910)!!
         assertEquals(500, AnimeMode.season(ns, 1)?.episodes?.size)
-        assertTrue(sources.load(PlayRequest(MediaType.TV, 31910, 1, 300, anime = true), vipKey = null).isNotEmpty())
+        assertTrue(sources.load(PlayRequest(MediaType.TV, 31910, 1, 300, anime = true)).isNotEmpty())
     }
 
     @Test
     fun sourcesComeWithPlayers() = runBlocking {
         live()
         val sources = AnimeSources(AnimeWorks(api), api) { _, _ -> AnimeHint(true, mapOf(1 to 59)) }
-            .load(PlayRequest(MediaType.TV, 95479, 1, 30), vipKey = null)
+            .load(PlayRequest(MediaType.TV, 95479, 1, 30))
         println(sources.joinToString("\n") { "  ${it.label}  ${it.embedUrl}" })
         assertTrue(sources.isNotEmpty())
         assertTrue(sources.all { it.embedUrl?.startsWith("http") == true })

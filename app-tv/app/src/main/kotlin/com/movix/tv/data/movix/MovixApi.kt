@@ -11,9 +11,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import android.util.Log
 import java.io.IOException
-import java.io.InterruptedIOException
 import java.util.concurrent.TimeUnit
 
 class SourceBody(val body: String, val pending: Boolean)
@@ -41,10 +39,9 @@ class MovixApi(
     private val client: OkHttpClient,
     private val json: Json,
     val baseUrl: HttpUrl = "https://api.movix.men/".toHttpUrl(),
-    private val resolveWaitMs: Long = RESOLVE_WAIT_MS,
 ) {
-    // Les routes de sources résolvent les lecteurs côté serveur : jusqu'à 25 s
-    // sur une source lente, mesuré sur le site. Le client partagé lit en 20 s.
+    // Une route de sources peut chercher son catalogue pendant de longues
+    // secondes. Le client partagé lit en 20 s.
     private val slowClient: OkHttpClient by lazy {
         client.newBuilder().readTimeout(30, TimeUnit.SECONDS).callTimeout(35, TimeUnit.SECONDS).build()
     }
@@ -63,41 +60,24 @@ class MovixApi(
      * 502, 204), [SourceBody.pending] si le serveur prépare encore la réponse
      * (202). Les autres erreurs remontent.
      *
-     * [resolve] ajoute `?resolve=1` : le serveur extrait les flux pour un VIP.
-     * [vipKey] part en `x-access-key` (PurStream et KissKH s'en servent sans resolve).
+     * Jamais de `?resolve=1` : les lecteurs s'extraient sur la télé, le
+     * serveur n'extrait plus rien pour elle. [vipKey] part en `x-access-key`
+     * sur les seules routes qui s'en servent (Bravo et KissKH : le serveur
+     * rend alors une adresse qui passe par son relais).
      */
-    suspend fun getSource(path: String, query: Map<String, String>, vipKey: String?, resolve: Boolean): SourceBody? =
+    suspend fun getSource(path: String, query: Map<String, String>, vipKey: String? = null): SourceBody? =
         withContext(Dispatchers.IO) {
-            if (!resolve || vipKey == null) return@withContext fetchSource(path, query, vipKey, resolve = false, timeoutMs = 0)
-            // L'extraction du serveur attend jusqu'à 25 s un hébergeur en panne
-            // (Uqload le 2026-12-03) : tout le choix des sources l'attendait.
-            // Passé [resolveWaitMs] (3 s), la liste simple est redemandée et
-            // l'appareil extrait lui-même, comme sans VIP.
-            try {
-                fetchSource(path, query, vipKey, resolve = true, timeoutMs = resolveWaitMs)
-            } catch (e: InterruptedIOException) {
-                Log.i("MovixSources", "$path : extraction du serveur trop lente, liste simple")
-                fetchSource(path, query, vipKey, resolve = false, timeoutMs = 0)
+            val u = url(path).newBuilder().apply { query.forEach { (k, v) -> addQueryParameter(k, v) } }.build()
+            val req = Request.Builder().url(u).apply { if (vipKey != null) header("x-access-key", vipKey) }.build()
+            slowClient.newCall(req).execute().use { res ->
+                when {
+                    res.code == 404 || res.code == 502 || res.code == 204 -> null
+                    res.code == 202 -> SourceBody("", pending = true)
+                    !res.isSuccessful -> throw MovixHttpException(res.code, "$path ${res.code}")
+                    else -> SourceBody(res.body.string(), pending = false)
+                }
             }
         }
-
-    private fun fetchSource(path: String, query: Map<String, String>, vipKey: String?, resolve: Boolean, timeoutMs: Long): SourceBody? {
-        val u = url(path).newBuilder().apply {
-            query.forEach { (k, v) -> addQueryParameter(k, v) }
-            if (resolve) addQueryParameter("resolve", "1")
-        }.build()
-        val req = Request.Builder().url(u).apply { if (vipKey != null) header("x-access-key", vipKey) }.build()
-        val call = slowClient.newCall(req)
-        if (timeoutMs > 0) call.timeout().timeout(timeoutMs, TimeUnit.MILLISECONDS)
-        return call.execute().use { res ->
-            when {
-                res.code == 404 || res.code == 502 || res.code == 204 -> null
-                res.code == 202 -> SourceBody("", pending = true)
-                !res.isSuccessful -> throw MovixHttpException(res.code, "$path ${res.code}")
-                else -> SourceBody(res.body.string(), pending = false)
-            }
-        }
-    }
 
     /** Segments (intro, générique) d'un titre, ou `null` s'il n'y en a pas. */
     suspend fun segments(type: String, tmdbId: Int, durationSec: Int, season: Int?, episode: Int?): String? =
@@ -114,6 +94,3 @@ class MovixApi(
 
     private fun url(path: String): HttpUrl = baseUrl.newBuilder().addPathSegments(path.trimStart('/')).build()
 }
-
-/** Attente maximale de l'extraction du serveur (`?resolve=1`) avant de redemander la liste simple. */
-private const val RESOLVE_WAIT_MS = 3_000L

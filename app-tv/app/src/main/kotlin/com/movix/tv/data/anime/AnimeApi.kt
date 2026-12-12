@@ -91,16 +91,15 @@ class AnimeApi(
 
     /**
      * Adresses des lecteurs d'un épisode ([seasonPath] = `path` de la saison,
-     * [index] = `index` de l'épisode). [vipKey] demande en plus les flux
-     * extraits par le serveur. `null` si l'épisode est inconnu ou l'appel échoue.
+     * [index] = `index` de l'épisode). `null` si l'épisode est inconnu ou
+     * l'appel échoue.
      */
-    suspend fun episode(slug: String, seasonPath: String, index: Int, vipKey: String?): AnimeEpisodeLinks? {
+    suspend fun episode(slug: String, seasonPath: String, index: Int): AnimeEpisodeLinks? {
         val u = url("anime/episode").newBuilder().addPathSegment(slug).apply {
             addQueryParameter("season", seasonPath)
             addQueryParameter("episode", index.toString())
-            if (vipKey != null) addQueryParameter("resolve", "1")
         }.build()
-        return get(slowClient, u, vipKey)
+        return get(slowClient, u)
     }
 
     /** Page du catalogue (œuvres reliées à TMDB seulement). Lève une exception si l'appel échoue. */
@@ -114,9 +113,8 @@ class AnimeApi(
         return get(client, u) ?: throw java.io.IOException("catalogue anime illisible")
     }
 
-    private suspend inline fun <reified T> get(http: OkHttpClient, u: HttpUrl, vipKey: String? = null): T? = withContext(Dispatchers.IO) {
-        val req = Request.Builder().url(u).apply { if (vipKey != null) header("x-access-key", vipKey) }.build()
-        http.newCall(req).execute().use { res ->
+    private suspend inline fun <reified T> get(http: OkHttpClient, u: HttpUrl): T? = withContext(Dispatchers.IO) {
+        http.newCall(Request.Builder().url(u).build()).execute().use { res ->
             if (!res.isSuccessful) return@withContext null
             runCatching { json.decodeFromString<T>(res.body.string()) }.getOrNull()
         }

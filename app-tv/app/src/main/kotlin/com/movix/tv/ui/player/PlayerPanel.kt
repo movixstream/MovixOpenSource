@@ -55,7 +55,6 @@ import com.movix.tv.data.local.SubtitleStyle
 import com.movix.tv.data.local.UiPrefs
 import com.movix.tv.data.movix.Lang
 import com.movix.tv.data.movix.PlaybackSource
-import com.movix.tv.data.movix.Provider
 import com.movix.tv.data.movix.QualityCheck
 import com.movix.tv.data.movix.QualityResult
 import com.movix.tv.player.Codecs
@@ -121,7 +120,6 @@ private class Option(
     val subtitle: String? = null,
     val selected: Boolean = false,
     val enabled: Boolean = true,
-    val vip: Boolean = false,
     val group: String? = null,
     val key: String? = null,
     val badge: String? = null,
@@ -272,15 +270,7 @@ private fun SourceRow(o: Option, modifier: Modifier) {
             .padding(horizontal = 12.dp, vertical = 9.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(o.title, style = MovixType.Button.copy(color = fg), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = !o.vip))
-            if (o.vip) {
-                Text(
-                    stringResource(R.string.player_vip),
-                    style = MovixType.Badge.copy(fontSize = 10.sp, color = if (focused) MovixColors.Gold else MovixColors.Ink),
-                    modifier = Modifier.background(if (focused) MovixColors.Ink else MovixColors.Gold, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
-                )
-                Spacer(Modifier.weight(1f))
-            }
+            Text(o.title, style = MovixType.Button.copy(color = fg), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (o.selected) Icon(MovixIcons.Check, MovixColors.Red, 16)
         }
         if (o.subtitle != null || o.badge != null) {
@@ -335,16 +325,14 @@ private fun options(
         val results = c.quality
         val best = QualityCheck.best(results)
         val bestBadge = context.getString(R.string.player_quality_best)
-        // Serveur Movix : flux résolus par le serveur. Extraction sur la télé :
-        // lecteurs dans l'ordre où ils ont été trouvés, un lecteur extrait
-        // gardant sa place ([PlayerController.deviceRows]).
+        // Serveur Movix : sources lisibles telles quelles. Extraction sur la
+        // télé : lecteurs dans l'ordre où ils ont été trouvés, un lecteur
+        // extrait gardant sa place ([PlayerController.deviceRows]).
         val serverSources = c.sources.filter { !it.extracted }
         val deviceList = c.deviceRows()
         listOf(qualityCheckOption(c, results, context)) + serverSources.mapIndexed { i, s ->
             Option(
                 s.label, sourceSubtitle(s, context.getString(R.string.player_native), results[s.id], context), selected = s.id == c.current?.id,
-                // Badge VIP seulement avec une clé VIP, et pas sur ce qui se lit sans (SwiftFlux, VoltaFlux, KissKH, fichiers).
-                vip = c.isVip && s.provider != Provider.SWIFTFLUX && s.provider != Provider.VOLTAFLUX && s.provider != Provider.KISSKH && (s.provider != Provider.LINKS || s.embedUrl != null),
                 group = if (i == 0) server else null,
                 key = "server:${s.id}",
                 badge = bestBadge.takeIf { s.id in best },

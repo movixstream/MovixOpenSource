@@ -16,7 +16,7 @@ data class AnimeHint(val animation: Boolean, val episodeCounts: Map<Int, Int>)
  * Sources anime-sama d'un film ou d'un épisode TMDB, comme la page de lecture
  * anime du site (`WatchAnime.tsx`) : l'œuvre reliée à l'ID TMDB par l'index
  * du serveur, l'épisode retrouvé par [AnimeMatch], puis ses lecteurs demandés
- * à `/anime/episode` (adresses à jour, flux extraits pour un VIP).
+ * à `/anime/episode` (adresses à jour).
  *
  * Seuls les titres d'animation sont demandés ([hint]) : inutile d'interroger
  * le serveur pour un film en prises de vue réelles.
@@ -26,10 +26,10 @@ class AnimeSources(
     private val api: AnimeApi,
     private val hint: suspend (MediaType, Int) -> AnimeHint?,
 ) {
-    suspend fun load(req: PlayRequest, vipKey: String?): List<PlaybackSource> {
+    suspend fun load(req: PlayRequest): List<PlaybackSource> {
         val target = target(req) ?: return emptyList()
         runCatching { Log.i("MovixSources", "anime-sama : ${target.slug} ${target.season.path} n°${target.episode.index} (${target.episode.name})") }
-        val fresh = runCatching { api.episode(target.slug, target.season.path, target.episode.index, vipKey) }.getOrNull()
+        val fresh = runCatching { api.episode(target.slug, target.season.path, target.episode.index) }.getOrNull()
         return sources(fresh?.links?.takeIf { l -> l.any { it.players.isNotEmpty() } } ?: target.episode.links, fresh?.m3u8ByPlayer.orEmpty())
     }
 

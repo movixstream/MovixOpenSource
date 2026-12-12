@@ -88,7 +88,7 @@
     <string name="settings_account_synced">Resume, history and My list are synced with the website.</string>
 
     <string name="settings_vip_title">VIP key</string>
-    <string name="settings_vip_body">Your Movix VIP key (VIP-…) plays videos from the Movix server.</string>
+    <string name="settings_vip_body">Your Movix VIP key (VIP-…). The TV plays every source, with or without a key.</string>
     <string name="settings_vip_save">Check and save</string>
     <string name="settings_vip_remove">Remove key</string>
     <string name="settings_vip_until">VIP active until %s.</string>
@@ -97,7 +97,6 @@
     <string name="settings_vip_bad">This key isn\'t VIP, or it has expired.</string>
     <string name="settings_vip_network">The Movix server isn\'t responding. Check the connection.</string>
 
-    <string name="player_need_vip">No player could be extracted on the TV. A VIP key unlocks the Movix server sources: add it in the settings.</string>
     <string name="player_extracting">Extracting the player on the TV…</string>
     <string name="player_extracting_short">extracting…</string>
     <string name="player_extract_failed">This player couldn\'t be extracted. Pick another one.</string>
@@ -138,7 +137,6 @@
     <string name="player_lang_all">All</string>
     <string name="player_translate">Translate to</string>
     <string name="player_back">Back</string>
-    <string name="player_vip">VIP</string>
     <string name="player_format_title">Unsupported format</string>
     <string name="player_format_video">This TV can\'t play this player\'s video (%1$s).</string>
     <string name="player_format_audio">This TV can\'t play this player\'s sound (%1$s).</string>

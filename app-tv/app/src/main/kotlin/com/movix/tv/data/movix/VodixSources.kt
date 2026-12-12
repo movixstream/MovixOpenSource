@@ -58,7 +58,7 @@ class VodixSources(
         // Numéros d'anime-sama : l'épisode TMDB demandé serait un autre.
         if (req.isAnimeMode) return emptyList()
         val path = if (req.isTv) "api/vodix/tv/${req.tmdbId}/${req.season ?: 1}/${req.episode ?: 1}" else "api/vodix/movie/${req.tmdbId}"
-        val body = runCatching { api.getSource(path, emptyMap(), vipKey = null, resolve = false) }.getOrNull() ?: return emptyList()
+        val body = runCatching { api.getSource(path, emptyMap()) }.getOrNull() ?: return emptyList()
         if (body.pending) return emptyList()
         val (base, listed) = parseList(runCatching { json.parseToJsonElement(body.body) }.getOrNull()) ?: return emptyList()
         val kept = forDevice(listed.take(MAX_SOURCES), decodes2160p())

@@ -109,6 +109,8 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
             // français de Vodix 2 s en avance sinon ([EditListHlsExtractorFactory]).
             return androidx.media3.exoplayer.hls.HlsMediaSource.Factory(dataSourceFactory(headers))
                 .setExtractorFactory(EditListHlsExtractorFactory())
+                // Sous-titres donnés par un fichier .vtt au lieu d'une playlist (Bravo).
+                .setPlaylistParserFactory(DirectSubtitlePlaylistParserFactory())
                 .createMediaSource(item)
         }
         return DefaultMediaSourceFactory(dataSourceFactory(headers)).createMediaSource(item)

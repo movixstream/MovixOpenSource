@@ -73,7 +73,7 @@ import okhttp3.Request
 @Immutable
 data class PlayTarget(val request: PlayRequest, val title: String, val backdropPath: String?)
 
-enum class PlayerPhase { LOADING, NEED_VIP, NO_SOURCE, PLAYING }
+enum class PlayerPhase { LOADING, NO_SOURCE, PLAYING }
 
 enum class VideoFormat { FIT, FILL, STRETCH }
 
@@ -198,8 +198,6 @@ class PlayerController(
     private val translations = androidx.compose.runtime.mutableStateMapOf<String, String>()
     private val pendingTranslations = HashSet<String>()
     private var translateJob: Job? = null
-    /** Clé VIP active : les lecteurs réservés aux VIP portent alors leur badge. */
-    val isVip: Boolean get() = container.vip.activeKey != null
     /** Sous-titre affiché : sa traduction quand elle est prête, sinon l'original. */
     val shownSubtitle: String? get() = subtitleText?.let { translations[it] ?: it }
     var subtitleOffsetMs by mutableLongStateOf(0L); private set
@@ -425,17 +423,16 @@ class PlayerController(
                 req = req.copy(imdbId = imdb)
             }
             launch { loadSearchedSubtitles(req) }
-            val vipKey = container.vip.activeKey
-            // Sans VIP, l'extraction sur la télé est probable : le moteur se
-            // prépare (≈ 0,2 s) pendant que les routes répondent.
-            if (vipKey == null) launch(Dispatchers.Default) { runCatching { container.extractor.warmUp() } }
+            // Les lecteurs s'extraient sur la télé : le moteur se prépare
+            // (≈ 0,2 s) pendant que les routes répondent.
+            launch(Dispatchers.Default) { runCatching { container.extractor.warmUp() } }
             // SwiftFlux : route ouverte aux télés, sans compte.
             val swiftflux: (suspend (Int) -> Pair<String, String?>?)? = container.swiftflux.let { client ->
                 val s = if (req.isTv) req.season ?: 1 else null
                 val e = if (req.isTv) req.episode ?: 1 else null
                 { index -> client.resolve(req.tmdbId, s, e, index)?.let { it.url to it.quality } }
             }
-            val all = container.sources.load(req, vipKey, swiftflux = swiftflux)
+            val all = container.sources.load(req, container.vip.activeKey, swiftflux = swiftflux)
             val ranked = SourceSelector.playable(all, prefer)
             // Seuls les liens que le userscript sait extraire sont proposés sur
             // la télé (les autres échouaient en « Unknown embed type ») ; leur
@@ -467,7 +464,7 @@ class PlayerController(
                 val ok = playFromDevice(start)
                 extractAllInBackground()
                 if (ok) return@launch
-                phase = if (vipKey == null) PlayerPhase.NEED_VIP else PlayerPhase.NO_SOURCE
+                phase = PlayerPhase.NO_SOURCE
                 return@launch
             }
             // Version préférée choisie (VOSTFR, VO) absente du serveur mais à

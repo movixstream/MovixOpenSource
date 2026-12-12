@@ -90,7 +90,7 @@
     <string name="settings_account_synced">Reprise, historique et Ma liste synchronisés avec le site.</string>
 
     <string name="settings_vip_title">Clé VIP</string>
-    <string name="settings_vip_body">Ta clé VIP Movix (VIP-…) lance les vidéos depuis le serveur Movix.</string>
+    <string name="settings_vip_body">Ta clé VIP Movix (VIP-…). La télé lit toutes les sources, avec ou sans clé.</string>
     <string name="settings_vip_save">Vérifier et enregistrer</string>
     <string name="settings_vip_remove">Retirer la clé</string>
     <string name="settings_vip_until">VIP actif jusqu\'au %s.</string>
@@ -99,7 +99,6 @@
     <string name="settings_vip_bad">Cette clé n\'est pas VIP, ou elle a expiré.</string>
     <string name="settings_vip_network">Le serveur Movix ne répond pas. Vérifie la connexion.</string>
 
-    <string name="player_need_vip">Aucun lecteur n\'a pu être extrait sur la télé. Une clé VIP donne accès aux sources du serveur Movix : ajoute-la dans les réglages.</string>
     <string name="player_extracting">Extraction du lecteur sur la télé…</string>
     <string name="player_extracting_short">extraction…</string>
     <string name="player_extract_failed">Ce lecteur n\'a pas pu être extrait. Choisis-en un autre.</string>
@@ -140,7 +139,6 @@
     <string name="player_lang_all">Toutes</string>
     <string name="player_translate">Traduire en</string>
     <string name="player_back">Retour</string>
-    <string name="player_vip">VIP</string>
     <string name="player_format_title">Format non pris en charge</string>
     <string name="player_format_video">Cette télé ne sait pas lire l\'image de ce lecteur (%1$s).</string>
     <string name="player_format_audio">Cette télé ne sait pas lire le son de ce lecteur (%1$s).</string>

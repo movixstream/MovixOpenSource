@@ -20,20 +20,21 @@ class SourceRepository(
     private val api: MovixApi,
     private val json: Json,
     /** Sources anime-sama des titres d'animation ([com.movix.tv.data.anime.AnimeSources]). */
-    private val anime: (suspend (PlayRequest, String?) -> List<PlaybackSource>)? = null,
+    private val anime: (suspend (PlayRequest) -> List<PlaybackSource>)? = null,
     /** Nos vidéos hébergées sur Vodix ([VodixSources]). */
     private val vodix: (suspend (PlayRequest) -> List<PlaybackSource>)? = null,
 ) {
 
     /**
-     * Une route : chemin, paramètres, `resolve` demandé, parseur.
+     * Une route : chemin, paramètres, parseur. [key] : la clé VIP y est
+     * envoyée, le serveur rend alors une adresse qui passe par son relais.
      * [retryPending] : redemander une réponse « en préparation ».
      */
     internal class Route(
         val provider: Provider,
         val path: String,
         val query: Map<String, String> = emptyMap(),
-        val resolve: Boolean = true,
+        val key: Boolean = false,
         val retryPending: Boolean = true,
         val parse: (JsonElement?) -> List<PlaybackSource>,
     )
@@ -46,15 +47,15 @@ class SourceRepository(
                 Route(Provider.LINKS, "api/links/movie/$id", parse = SourceParsers::links),
                 Route(Provider.COFLIX, "api/tmdb/movie/$id", parse = SourceParsers::coflix),
                 req.imdbId?.let { Route(Provider.OMEGA, "api/imdb/movie/$it", parse = SourceParsers::omega) },
-                Route(Provider.PURSTREAM, "api/purstream/movie/$id/stream", resolve = false, parse = SourceParsers::purstream),
+                Route(Provider.PURSTREAM, "api/purstream/movie/$id/stream", key = true, parse = SourceParsers::purstream),
                 Route(Provider.FSTREAM, "api/fstream/movie/$id") { SourceParsers.fstream(it, null) },
                 Route(Provider.WIFLIX, "api/wiflix/movie/$id") { SourceParsers.vfVostfr(Provider.WIFLIX, it, null) },
                 Route(Provider.J1F, "api/j1f/movie/$id") { SourceParsers.vfVostfr(Provider.J1F, it, null) },
                 Route(Provider.SWIFTFLOW, "api/swiftflow/movie/$id") { SourceParsers.vfVostfr(Provider.SWIFTFLOW, it, null) + SourceParsers.swiftfluxEntries(it) },
                 // Catalogue pas encore chargé (`pending`) : absent, sans faire attendre les autres routes.
-                Route(Provider.VOLTAFLUX, "api/voltaflux/movie/$id", resolve = false, retryPending = false, parse = SourceParsers::voltaflux),
+                Route(Provider.VOLTAFLUX, "api/voltaflux/movie/$id", retryPending = false, parse = SourceParsers::voltaflux),
                 Route(Provider.VIPER, "api/cpasmal/movie/$id") { SourceParsers.viper(it) },
-                Route(Provider.KISSKH, "api/kisskh/movie/$id", resolve = false, parse = SourceParsers::kisskh),
+                Route(Provider.KISSKH, "api/kisskh/movie/$id", key = true, parse = SourceParsers::kisskh),
             )
         }
         val s = req.season ?: 1
@@ -64,24 +65,25 @@ class SourceRepository(
         return listOf(
             Route(Provider.LINKS, "api/links/tv/$id", se, parse = SourceParsers::links),
             Route(Provider.COFLIX, "api/tmdb/tv/$id", se, parse = SourceParsers::coflix),
-            Route(Provider.PURSTREAM, "api/purstream/tv/$id/stream", se, resolve = false, parse = SourceParsers::purstream),
+            Route(Provider.PURSTREAM, "api/purstream/tv/$id/stream", se, key = true, parse = SourceParsers::purstream),
             Route(Provider.FSTREAM, "api/fstream/tv/$id/season/$s", ep) { SourceParsers.fstream(it, e) },
             Route(Provider.WIFLIX, "api/wiflix/tv/$id/$s", ep) { SourceParsers.vfVostfr(Provider.WIFLIX, it, e) },
             Route(Provider.J1F, "api/j1f/tv/$id/season/$s", ep) { SourceParsers.vfVostfr(Provider.J1F, it, e) },
             Route(Provider.SWIFTFLOW, "api/swiftflow/tv/$id/season/$s", ep) { SourceParsers.vfVostfr(Provider.SWIFTFLOW, it, e) + SourceParsers.swiftfluxEntries(it) },
-            Route(Provider.VOLTAFLUX, "api/voltaflux/tv/$id/season/$s", ep, resolve = false, retryPending = false, parse = SourceParsers::voltaflux),
+            Route(Provider.VOLTAFLUX, "api/voltaflux/tv/$id/season/$s", ep, retryPending = false, parse = SourceParsers::voltaflux),
             // L'appli React n'envoie pas `?episode` ici, mais le serveur n'enrichit
             // une série que s'il le reçoit (embedExtraction.js) : on l'ajoute.
             Route(Provider.VIPER, "api/cpasmal/tv/$id/$s/$e", ep) { SourceParsers.viper(it, isTv = true) },
-            Route(Provider.KISSKH, "api/kisskh/tv/$id", se, resolve = false, parse = SourceParsers::kisskh),
+            Route(Provider.KISSKH, "api/kisskh/tv/$id", se, key = true, parse = SourceParsers::kisskh),
             Route(Provider.VOX, "api/drama/tv/$id", se, parse = SourceParsers::vox),
         )
     }
 
     /**
-     * Toutes les sources de [req]. [vipKey] (clé VIP vérifiée) active
-     * `?resolve=1`. Chaque route a [perRouteMs] pour répondre ; une réponse
-     * « en préparation » (202 ou `pending:true`) est redemandée deux fois.
+     * Toutes les sources de [req]. Aucune ne demande de clé VIP : [vipKey]
+     * (clé vérifiée) ne part qu'aux routes [Route.key]. Chaque route a
+     * [perRouteMs] pour répondre ; une réponse « en préparation » (202 ou
+     * `pending:true`) est redemandée deux fois.
      */
     suspend fun load(
         req: PlayRequest,
@@ -92,7 +94,7 @@ class SourceRepository(
         val animeJob = anime?.let { load ->
             async {
                 val started = System.currentTimeMillis()
-                val result = withTimeoutOrNull(perRouteMs) { runCatching { load(req, vipKey) }.getOrNull() }.orEmpty()
+                val result = withTimeoutOrNull(perRouteMs) { runCatching { load(req) }.getOrNull() }.orEmpty()
                 runCatching {
                     Log.i("MovixSources", "${Provider.ANIME} : ${result.size} source(s), ${result.count { it.playable }} jouable(s), ${System.currentTimeMillis() - started} ms")
                 }
@@ -122,12 +124,7 @@ class SourceRepository(
                 result
             }
         }
-        (fromRoutes + listOfNotNull(animeJob, vodixJob)).awaitAll().flatten().filter { s ->
-            // Sans VIP, PurStream rend l'URL brute de l'amont, qui exige des
-            // en-têtes qu'on ne connaît pas : rien à lancer. KissKH, lui, se lit
-            // sans en-tête (vérifié le 2026-10-16 : playlist et segments PNG en 200).
-            vipKey != null || s.provider != Provider.PURSTREAM
-        }
+        (fromRoutes + listOfNotNull(animeJob, vodixJob)).awaitAll().flatten()
     }
 
     /**
@@ -152,7 +149,7 @@ class SourceRepository(
 
     private suspend fun fetch(route: Route, vipKey: String?): List<PlaybackSource> {
         repeat(3) { attempt ->
-            val body = runCatching { api.getSource(route.path, route.query, vipKey, route.resolve) }.getOrNull() ?: return emptyList()
+            val body = runCatching { api.getSource(route.path, route.query, vipKey.takeIf { route.key }) }.getOrNull() ?: return emptyList()
             val root = if (body.pending) null else runCatching { json.parseToJsonElement(body.body) }.getOrNull()
             if (!body.pending && !SourceParsers.isPending(root)) return runCatching { route.parse(root) }.getOrDefault(emptyList())
             if (!route.retryPending) return emptyList()

@@ -216,7 +216,6 @@ fun MovixRoot(onExit: () -> Unit) {
                 PlayerScreen(
                     target = route.target,
                     onExit = { nav.pop() },
-                    onOpenSettings = { nav.select(Section.SETTINGS) },
                 )
             }
             Route.Link -> LinkScreen(
