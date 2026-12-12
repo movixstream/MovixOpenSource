@@ -50,7 +50,7 @@ class VoltaFluxClientTest {
         )
         val s = SourceParsers.voltaflux(root).single()
         assertEquals(Provider.VOLTAFLUX, s.provider)
-        assertEquals("VoltaFlux VF - 1080p", s.label)
+        assertEquals("MiamMiam VF - 1080p", s.label)
         assertEquals(Lang.VF, s.language)
         assertEquals(StreamKind.HLS, s.kind)
         assertTrue(s.onDemand)

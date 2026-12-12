@@ -20,7 +20,7 @@ enum class Provider(val label: String) {
     /** Fichiers MP4 directs de SwiftFlow, réservés aux télés reliées (phase 5). */
     SWIFTFLUX("SwiftFlux"),
     /** Flux HLS dont l'URL à usage unique se demande au moment de lire ([PlaybackSource.onDemand]). */
-    VOLTAFLUX("VoltaFlux"),
+    VOLTAFLUX("MiamMiam"),
     VIPER("Viper"),
     KISSKH("KissKH"),
     VOX("Vox"),

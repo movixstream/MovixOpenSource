@@ -32,7 +32,7 @@ class SourceSelectorTest {
     }
 
     private fun volta(lang: Lang = Lang.VF) =
-        PlaybackSource(Provider.VOLTAFLUX, "VoltaFlux VF - 1080p", lang, quality = "1080p", kind = StreamKind.HLS, onDemand = true)
+        PlaybackSource(Provider.VOLTAFLUX, "MiamMiam VF - 1080p", lang, quality = "1080p", kind = StreamKind.HLS, onDemand = true)
 
     @Test
     fun voltafluxIsPlayableWithoutUrlAndRanksJustAfterSwiftflux() {

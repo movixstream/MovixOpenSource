@@ -263,7 +263,7 @@ object SourceParsers {
         return listOf(
             PlaybackSource(
                 provider = Provider.VOLTAFLUX,
-                label = "VoltaFlux ${lang.label}" + (quality?.let { " - $it" } ?: ""),
+                label = "${Provider.VOLTAFLUX.label} ${lang.label}" + (quality?.let { " - $it" } ?: ""),
                 language = lang,
                 quality = quality,
                 kind = StreamKind.HLS,

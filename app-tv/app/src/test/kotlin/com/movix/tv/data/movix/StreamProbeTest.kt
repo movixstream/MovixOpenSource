@@ -67,7 +67,7 @@ class StreamProbeTest {
     @Test
     fun onDemandSourceIsNeverFetched() = runBlocking {
         // Même si une URL s'y trouvait par erreur : aucune requête avant le lecteur.
-        val s = PlaybackSource(Provider.VOLTAFLUX, "VoltaFlux", Lang.VF, streamUrl = server.url("/hd").toString(), onDemand = true)
+        val s = PlaybackSource(Provider.VOLTAFLUX, "MiamMiam", Lang.VF, streamUrl = server.url("/hd").toString(), onDemand = true)
         val probe = StreamProbe(OkHttpClient())
         assertTrue(withContext(Dispatchers.IO) { probe.variants(listOf(s)) }.isEmpty())
         assertEquals(ProbeOutcome.Unknown, probe.probe(s, 2_000))
