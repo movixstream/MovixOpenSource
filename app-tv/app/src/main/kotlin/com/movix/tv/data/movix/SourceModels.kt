@@ -19,6 +19,8 @@ enum class Provider(val label: String) {
     SWIFTFLOW("SwiftFlow"),
     /** Fichiers MP4 directs de SwiftFlow, réservés aux télés reliées (phase 5). */
     SWIFTFLUX("SwiftFlux"),
+    /** Flux HLS dont l'URL à usage unique se demande au moment de lire ([PlaybackSource.onDemand]). */
+    VOLTAFLUX("VoltaFlux"),
     VIPER("Viper"),
     KISSKH("KissKH"),
     VOX("Vox"),
@@ -71,6 +73,13 @@ data class PlaybackSource(
     /** Fichier SwiftFlux annoncé (bloc `mp4`), dont l'URL reste à demander au serveur. */
     val mp4Index: Int? = null,
     /**
+     * URL à demander au serveur au moment exact de lire (VoltaFlux) : elle
+     * doit être ouverte par le lecteur dans la minute, se verrouille sur son
+     * réseau et ne vaut que pour cet épisode. Jamais gardée dans [streamUrl],
+     * jamais sondée avant lecture.
+     */
+    val onDemand: Boolean = false,
+    /**
      * Version exacte quand [language] la résume mal : « VF2 », « VA » (doublage
      * anglais), « VJ », « VKR », « VOSTENG » d'anime-sama. `null` ailleurs.
      */
@@ -88,8 +97,8 @@ data class PlaybackSource(
 ) {
     /** Version affichée : [langTag], sinon [shownLang], sinon celle de [language]. */
     val langLabel: String? get() = langTag ?: shownLang ?: language.label
-    val playable: Boolean get() = streamUrl != null
-    val id: String get() = "${provider.name}|${if (extracted) embedUrl else streamUrl ?: embedUrl}"
+    val playable: Boolean get() = streamUrl != null || onDemand
+    val id: String get() = if (onDemand) "${provider.name}|on-demand" else "${provider.name}|${if (extracted) embedUrl else streamUrl ?: embedUrl}"
 }
 
 /** Ce qu'on lit : un film, ou un épisode d'une série. */

@@ -7,6 +7,7 @@ import com.movix.tv.data.account.AccountManager
 import com.movix.tv.data.account.HistoryApi
 import com.movix.tv.data.account.SwiftFluxClient
 import com.movix.tv.data.account.SyncManager
+import com.movix.tv.data.account.VoltaFluxClient
 import com.movix.tv.data.imdb.ImdbSuggestions
 import com.movix.tv.data.local.LocalStore
 import kotlinx.coroutines.launch
@@ -127,6 +128,7 @@ class AppContainer(context: Context) {
     val sources = SourceRepository(movix, json, animeSources::load, vodixSources::load)
     val sync = SyncManager(appScope, store, accountApi, accounts, json)
     val swiftflux = SwiftFluxClient(http, json, movix.baseUrl)
+    val voltaflux = VoltaFluxClient(http, json, movix.baseUrl)
     /** Rangée « Reprendre » lue sur le serveur (historique en base). */
     val history = HistoryApi(http, json, movix.baseUrl)
     /** Temps de visionnage envoyé pour le Wrapped (comme le site). */

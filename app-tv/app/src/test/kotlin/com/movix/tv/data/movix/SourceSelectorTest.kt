@@ -31,6 +31,37 @@ class SourceSelectorTest {
         assertEquals(listOf(Provider.FSTREAM, Provider.WIFLIX, Provider.PURSTREAM, Provider.LINKS), list.map { it.provider })
     }
 
+    private fun volta(lang: Lang = Lang.VF) =
+        PlaybackSource(Provider.VOLTAFLUX, "VoltaFlux VF - 1080p", lang, quality = "1080p", kind = StreamKind.HLS, onDemand = true)
+
+    @Test
+    fun voltafluxIsPlayableWithoutUrlAndRanksJustAfterSwiftflux() {
+        val list = SourceSelector.playable(listOf(
+            src(Provider.LINKS, embed = null, kind = StreamKind.FILE),
+            src(Provider.PURSTREAM, embed = null),
+            volta(),
+            src(Provider.SWIFTFLUX, embed = null, kind = StreamKind.FILE),
+            src(Provider.FSTREAM),
+            src(Provider.VODIX, embed = null),
+        ))
+        assertEquals(
+            listOf(Provider.VODIX, Provider.FSTREAM, Provider.SWIFTFLUX, Provider.VOLTAFLUX, Provider.PURSTREAM, Provider.LINKS),
+            list.map { it.provider },
+        )
+        // Seule source : lancée, et jamais proposée à la sonde par son URL (elle n'en a pas).
+        val alone = SourceSelector.playable(listOf(volta(), volta()))
+        assertEquals(1, alone.size)
+        assertEquals(alone.single(), SourceSelector.pick(alone, isTv = false))
+        assertNull(alone.single().streamUrl)
+        assertEquals(1080, SourceSelector.declaredHeight(alone.single()))
+    }
+
+    @Test
+    fun voltafluxKeepsLanguageFirst() {
+        val list = SourceSelector.playable(listOf(volta(Lang.VOSTFR), src(Provider.COFLIX)))
+        assertEquals(Provider.COFLIX, list.first().provider)
+    }
+
     @Test
     fun hostOrderBreaksTies() {
         val list = SourceSelector.playable(listOf(

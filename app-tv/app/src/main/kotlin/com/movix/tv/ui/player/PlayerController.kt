@@ -35,6 +35,7 @@ import com.movix.tv.data.anime.AnimeMode
 import com.movix.tv.data.anime.AnimeWork
 import com.movix.tv.data.movix.PlaybackSource
 import com.movix.tv.data.movix.ProbeOutcome
+import com.movix.tv.data.movix.Provider
 import com.movix.tv.data.movix.QualityResult
 import com.movix.tv.data.movix.SourceSelector
 import com.movix.tv.data.movix.StreamKind
@@ -256,6 +257,11 @@ class PlayerController(
     private var embeddedCueText: String? = null
     private val failed = HashSet<String>()
     private var kindRetried = false
+    /** Demande d'URL d'une source à la demande (VoltaFlux) en cours. */
+    private var urlJob: Job? = null
+    /** URL déjà redemandée après une erreur, et position de la lecture à ce moment-là. */
+    private var urlRetried = false
+    private var urlRetryAtMs = 0L
     private var loadJob: Job? = null
     private var startWatch: Job? = null
     private var subsJob: Job? = null
@@ -306,6 +312,19 @@ class PlayerController(
                 val video = format?.sampleMimeType?.let(Codecs::isVideo) ?: (error.errorCode != PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED)
                 startWatch?.cancel()
                 reportFormatIssue(if (video) FormatIssue(name, null) else FormatIssue(null, name))
+                return
+            }
+            if (s.onDemand) {
+                // URL à usage unique refusée (403) ou expirée : une neuve est
+                // demandée au serveur. Deux erreurs au même endroit : source suivante.
+                val position = player.currentPosition.takeIf { it > 0 } ?: pendingStartMs
+                if (!urlRetried || kotlin.math.abs(position - urlRetryAtMs) >= URL_RETRY_GAP_MS) {
+                    urlRetried = true
+                    urlRetryAtMs = position
+                    prepare(s, position)
+                    return
+                }
+                failOver(position)
                 return
             }
             if (parsing && !kindRetried) {
@@ -359,6 +378,7 @@ class PlayerController(
 
     private fun load() {
         loadJob?.cancel()
+        urlJob?.cancel()
         deviceJob?.cancel()
         extractAllJob?.cancel()
         // Résultats de « Vérifier la qualité » : ceux de l'épisode d'avant ne valent plus.
@@ -557,6 +577,7 @@ class PlayerController(
     private fun play(source: PlaybackSource, startMs: Long) {
         current = source
         kindRetried = false
+        urlRetried = false
         formatIssue = null
         resetTracks()
         prepare(source, startMs)
@@ -577,7 +598,46 @@ class PlayerController(
 
     private fun prepare(source: PlaybackSource, startMs: Long) {
         pendingStartMs = startMs
-        player.setMediaSource(container.playerEngine.mediaSource(source.streamUrl!!, source.kind, source.headers), startMs)
+        urlJob?.cancel()
+        startWatch?.cancel()
+        val url = source.streamUrl
+        if (url != null) {
+            start(source, url, startMs)
+            return
+        }
+        // Source à la demande : l'URL est demandée maintenant et remise aussitôt
+        // au lecteur, sans jamais rejoindre la liste des sources.
+        // Vidé : la durée et la position de la vidéo d'avant ne doivent plus compter.
+        player.stop()
+        player.clearMediaItems()
+        urlJob = scope.launch {
+            val fresh = freshUrl(source)
+            if (current?.id != source.id) return@launch
+            if (fresh == null) failOver(startMs) else start(source, fresh, startMs)
+        }
+    }
+
+    /**
+     * URL neuve d'une source à la demande (VoltaFlux), pour l'épisode en
+     * cours, ou `null` si le serveur refuse ou tarde.
+     */
+    private suspend fun freshUrl(source: PlaybackSource): String? {
+        if (source.provider != Provider.VOLTAFLUX) return null
+        val req = target.request
+        return withTimeoutOrNull(URL_TIMEOUT_MS) {
+            runCatching {
+                container.voltaflux.resolve(
+                    req.tmdbId,
+                    if (req.isTv) req.season ?: 1 else null,
+                    if (req.isTv) req.episode ?: 1 else null,
+                    container.accounts.clientId(),
+                )
+            }.getOrNull()
+        }?.url
+    }
+
+    private fun start(source: PlaybackSource, url: String, startMs: Long) {
+        player.setMediaSource(container.playerEngine.mediaSource(url, source.kind, source.headers), startMs)
         player.prepare()
         player.playWhenReady = true
         player.setPlaybackSpeed(speed)
@@ -589,10 +649,11 @@ class PlayerController(
         }
     }
 
-    private fun failOver() {
+    /** [at] : position de reprise quand le lecteur n'a encore rien chargé (URL à la demande refusée). */
+    private fun failOver(at: Long? = null) {
         val s = current ?: return
         failed += s.id
-        val position = player.currentPosition.takeIf { it > 0 } ?: pendingStartMs
+        val position = at ?: player.currentPosition.takeIf { it > 0 } ?: pendingStartMs
         val nextSource = sources.firstOrNull { it.id !in failed }
         showNotice(com.movix.tv.R.string.player_source_failed)
         if (nextSource != null) {
@@ -857,7 +918,8 @@ class PlayerController(
 
     fun selectSource(source: PlaybackSource) {
         if (source.id == current?.id) return
-        val position = player.currentPosition.coerceAtLeast(0)
+        // URL à la demande encore attendue : le lecteur est vide, sa position ne vaut rien.
+        val position = if (urlJob?.isActive == true) pendingStartMs else player.currentPosition.coerceAtLeast(0)
         if (source.playable) {
             failed.remove(source.id)
             rememberVersion(source)
@@ -1244,6 +1306,7 @@ class PlayerController(
         wrapped.setTarget(null)
         startWatch?.cancel()
         loadJob?.cancel()
+        urlJob?.cancel()
         extractAllJob?.cancel()
         qualityJob?.cancel()
         player.removeListener(listener)
@@ -1315,6 +1378,8 @@ class PlayerController(
 
     /** Qualité d'une source : extraite d'abord si besoin, puis sondée, sans rien lire de la vidéo. */
     private suspend fun measure(s: PlaybackSource, probes: Semaphore): QualityResult {
+        // À la demande (VoltaFlux) : rien à sonder sans brûler son URL à usage unique.
+        if (s.onDemand) return QualityResult.Unknown
         val stream = if (s.playable) s else {
             val e = withTimeoutOrNull(EXTRACT_WAIT_MS) { extractLimited(s) }
             if (e == null || !e.ok) return QualityResult.Unavailable
@@ -1344,6 +1409,9 @@ class PlayerController(
         const val QUALITY_PROBES = 3
         const val QUALITY_PROBE_MS = 12_000L
         const val EXTRACT_WAIT_MS = 30_000L
+        /** Attente de l'URL d'une source à la demande, et avance minimale entre deux redemandes après erreur. */
+        const val URL_TIMEOUT_MS = 10_000L
+        const val URL_RETRY_GAP_MS = 30_000L
         /**
          * Un lien qui ne s'extrait pas en 3 s est abandonné : un hébergeur en
          * panne (Uqload le 2026-12-03) faisait attendre jusqu'à 25 s.

@@ -232,6 +232,29 @@ object SourceParsers {
         }
     }
 
+    /**
+     * Flux HLS annoncé par VoltaFlux (bloc `hls.entries`, jamais d'URL). La
+     * route de résolution ne prend pas d'index : une seule source par titre,
+     * dont l'URL se demande au moment de lire.
+     */
+    fun voltaflux(root: JsonElement?): List<PlaybackSource> {
+        val block = root["hls"]
+        if (!block["available"].bool) return emptyList()
+        val e = block["entries"].list.firstOrNull() ?: return emptyList()
+        val lang = language(e["language"].str).takeIf { it != Lang.UNKNOWN } ?: Lang.VF
+        val quality = e["quality"].str
+        return listOf(
+            PlaybackSource(
+                provider = Provider.VOLTAFLUX,
+                label = "VoltaFlux ${lang.label}" + (quality?.let { " - $it" } ?: ""),
+                language = lang,
+                quality = quality,
+                kind = StreamKind.HLS,
+                onDemand = true,
+            ),
+        )
+    }
+
     // ---------- /api/cpasmal (Viper) ----------
     /** Site : « Viper VF - voe 1 » pour un film, le serveur seul pour une série. */
     fun viper(root: JsonElement?, isTv: Boolean = false): List<PlaybackSource> = listOf("vf" to Lang.VF, "vostfr" to Lang.VOSTFR).flatMap { (key, lang) ->

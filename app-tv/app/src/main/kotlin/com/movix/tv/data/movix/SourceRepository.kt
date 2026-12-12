@@ -13,7 +13,8 @@ import kotlinx.serialization.json.JsonElement
  * Interroge en parallèle toutes les routes de sources de la Main API et rend
  * la liste brute des sources. Une route absente, en erreur ou trop lente
  * donne simplement zéro source. Les fichiers SwiftFlux ne s'obtiennent que
- * par la route signée des télés reliées.
+ * par la route signée des télés reliées. VoltaFlux n'est qu'annoncé ici :
+ * son URL se demande au moment de lire ([PlaybackSource.onDemand]).
  */
 class SourceRepository(
     private val api: MovixApi,
@@ -24,12 +25,16 @@ class SourceRepository(
     private val vodix: (suspend (PlayRequest) -> List<PlaybackSource>)? = null,
 ) {
 
-    /** Une route : chemin, paramètres, `resolve` demandé, parseur. */
+    /**
+     * Une route : chemin, paramètres, `resolve` demandé, parseur.
+     * [retryPending] : redemander une réponse « en préparation ».
+     */
     internal class Route(
         val provider: Provider,
         val path: String,
         val query: Map<String, String> = emptyMap(),
         val resolve: Boolean = true,
+        val retryPending: Boolean = true,
         val parse: (JsonElement?) -> List<PlaybackSource>,
     )
 
@@ -46,6 +51,8 @@ class SourceRepository(
                 Route(Provider.WIFLIX, "api/wiflix/movie/$id") { SourceParsers.vfVostfr(Provider.WIFLIX, it, null) },
                 Route(Provider.J1F, "api/j1f/movie/$id") { SourceParsers.vfVostfr(Provider.J1F, it, null) },
                 Route(Provider.SWIFTFLOW, "api/swiftflow/movie/$id") { SourceParsers.vfVostfr(Provider.SWIFTFLOW, it, null) + SourceParsers.swiftfluxEntries(it) },
+                // Catalogue pas encore chargé (`pending`) : absent, sans faire attendre les autres routes.
+                Route(Provider.VOLTAFLUX, "api/voltaflux/movie/$id", resolve = false, retryPending = false, parse = SourceParsers::voltaflux),
                 Route(Provider.VIPER, "api/cpasmal/movie/$id") { SourceParsers.viper(it) },
                 Route(Provider.KISSKH, "api/kisskh/movie/$id", resolve = false, parse = SourceParsers::kisskh),
             )
@@ -62,6 +69,7 @@ class SourceRepository(
             Route(Provider.WIFLIX, "api/wiflix/tv/$id/$s", ep) { SourceParsers.vfVostfr(Provider.WIFLIX, it, e) },
             Route(Provider.J1F, "api/j1f/tv/$id/season/$s", ep) { SourceParsers.vfVostfr(Provider.J1F, it, e) },
             Route(Provider.SWIFTFLOW, "api/swiftflow/tv/$id/season/$s", ep) { SourceParsers.vfVostfr(Provider.SWIFTFLOW, it, e) + SourceParsers.swiftfluxEntries(it) },
+            Route(Provider.VOLTAFLUX, "api/voltaflux/tv/$id/season/$s", ep, resolve = false, retryPending = false, parse = SourceParsers::voltaflux),
             // L'appli React n'envoie pas `?episode` ici, mais le serveur n'enrichit
             // une série que s'il le reçoit (embedExtraction.js) : on l'ajoute.
             Route(Provider.VIPER, "api/cpasmal/tv/$id/$s/$e", ep) { SourceParsers.viper(it, isTv = true) },
@@ -147,6 +155,7 @@ class SourceRepository(
             val body = runCatching { api.getSource(route.path, route.query, vipKey, route.resolve) }.getOrNull() ?: return emptyList()
             val root = if (body.pending) null else runCatching { json.parseToJsonElement(body.body) }.getOrNull()
             if (!body.pending && !SourceParsers.isPending(root)) return runCatching { route.parse(root) }.getOrDefault(emptyList())
+            if (!route.retryPending) return emptyList()
             if (attempt < 2) delay(2_500)
         }
         return emptyList()

@@ -343,8 +343,8 @@ private fun options(
         listOf(qualityCheckOption(c, results, context)) + serverSources.mapIndexed { i, s ->
             Option(
                 s.label, sourceSubtitle(s, context.getString(R.string.player_native), results[s.id], context), selected = s.id == c.current?.id,
-                // Badge VIP seulement avec une clé VIP, et pas sur ce qui se lit sans (SwiftFlux, KissKH, fichiers).
-                vip = c.isVip && s.provider != Provider.SWIFTFLUX && s.provider != Provider.KISSKH && (s.provider != Provider.LINKS || s.embedUrl != null),
+                // Badge VIP seulement avec une clé VIP, et pas sur ce qui se lit sans (SwiftFlux, VoltaFlux, KissKH, fichiers).
+                vip = c.isVip && s.provider != Provider.SWIFTFLUX && s.provider != Provider.VOLTAFLUX && s.provider != Provider.KISSKH && (s.provider != Provider.LINKS || s.embedUrl != null),
                 group = if (i == 0) server else null,
                 key = "server:${s.id}",
                 badge = bestBadge.takeIf { s.id in best },

@@ -33,7 +33,7 @@ object SourceSelector {
         Lang.entries.firstOrNull { it.name == name && it in LANG_RANKS } ?: Lang.VF
 
     private val PROVIDER_RANK = listOf(
-        Provider.VODIX, Provider.FSTREAM, Provider.SWIFTFLUX, Provider.WIFLIX, Provider.VIPER, Provider.J1F, Provider.OMEGA, Provider.LINKS,
+        Provider.VODIX, Provider.FSTREAM, Provider.SWIFTFLUX, Provider.VOLTAFLUX, Provider.WIFLIX, Provider.VIPER, Provider.J1F, Provider.OMEGA, Provider.LINKS,
         Provider.SWIFTFLOW, Provider.VOX, Provider.ANIME, Provider.PURSTREAM, Provider.KISSKH, Provider.COFLIX,
     )
 
@@ -46,6 +46,9 @@ object SourceSelector {
         s.provider == Provider.PURSTREAM -> 2
         s.provider == Provider.KISSKH -> 4
         s.provider == Provider.LINKS && s.embedUrl == null -> 3 // fichier MP4 communautaire
+        // Rangé avec SwiftFlux, juste derrière lui : 1080p au plus, et chaque
+        // lancement coûte une demande d'URL limitée par IP.
+        s.provider == Provider.VOLTAFLUX -> 1
         s.kind == StreamKind.HLS -> 0
         else -> 1
     }
@@ -72,7 +75,8 @@ object SourceSelector {
         val seenStream = HashSet<String>()
         val seenEmbed = HashSet<String>()
         return all.filter { it.playable }.sortedWith(comparator(prefer)).filter { s ->
-            seenStream.add(s.streamUrl!!) && (s.embedUrl == null || seenEmbed.add(s.embedUrl))
+            // Une source à la demande n'a pas encore d'URL : son identifiant en tient lieu.
+            seenStream.add(s.streamUrl ?: s.id) && (s.embedUrl == null || seenEmbed.add(s.embedUrl))
         }
     }
 

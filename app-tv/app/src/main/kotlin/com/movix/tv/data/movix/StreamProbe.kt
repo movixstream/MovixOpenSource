@@ -60,10 +60,12 @@ class StreamProbe(
      * Variantes lues pour chaque source de [sources], par [PlaybackSource.id].
      * Une source absente du résultat est inconnue : pas de réponse dans
      * [totalMs], playlist de segments sans variantes, format non reconnu.
+     * Une source à la demande (VoltaFlux) n'est jamais sondée : son URL à
+     * usage unique se verrouillerait sur cette requête au lieu du lecteur.
      */
     suspend fun variants(sources: List<PlaybackSource>, totalMs: Long = 4_000): Map<String, List<Variant>> = coroutineScope {
         val results = ConcurrentHashMap<String, List<Variant>>()
-        val jobs = sources.filter { it.streamUrl != null }.map { s ->
+        val jobs = sources.filter { it.streamUrl != null && !it.onDemand }.map { s ->
             async {
                 val url = s.streamUrl!!
                 val found = if (s.kind == StreamKind.HLS) fetch(url, s.headers, 0, MAX_PLAYLIST, ranged = false)?.let { HlsMaster.variants(it.decodeToString()) }
@@ -85,6 +87,8 @@ class StreamProbe(
      * l'inverse ; on regarde les premiers octets.
      */
     suspend fun probe(source: PlaybackSource, totalMs: Long): ProbeOutcome {
+        // À la demande : aucune requête avant le lecteur.
+        if (source.onDemand) return ProbeOutcome.Unknown
         val url = source.streamUrl ?: return ProbeOutcome.Unreachable
         return withTimeoutOrNull(totalMs) { probeOnce(url, source.headers, source.kind) } ?: ProbeOutcome.Unreachable
     }
