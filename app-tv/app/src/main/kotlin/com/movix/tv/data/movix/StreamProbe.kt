@@ -45,15 +45,23 @@ sealed interface ProbeOutcome {
  * et `CODECS=` pour chaque variante, et l'en-tête d'un MP4 (boîte `moov`)
  * la taille de l'image et les codecs. Quelques petites requêtes par
  * candidat, en parallèle.
+ *
+ * Deux patiences : au lancement ([variants]) tout le monde attend la sonde,
+ * une requête lente est vite abandonnée ([launchCallMs]) ; « Vérifier la
+ * qualité » ([probe]) ne retient personne et laisse plus de temps à chaque
+ * requête ([checkCallMs]), sinon une télé ou une connexion lente voit
+ * « ne répond pas » sur des sources qui marchent.
  */
 class StreamProbe(
     http: OkHttpClient,
     // Fsvid/Vidzy servent un faux master « 720p » à OkHttp : leur sonde passe
     // par libcurl-impersonate, comme le lecteur. Null dans les tests JVM.
     private val context: Context? = null,
+    private val launchCallMs: Long = LAUNCH_CALL_MS,
+    private val checkCallMs: Long = CHECK_CALL_MS,
 ) {
     private val client = http.newBuilder()
-        .callTimeout(PER_CALL_MS, TimeUnit.MILLISECONDS)
+        .callTimeout(launchCallMs, TimeUnit.MILLISECONDS)
         .build()
 
     /**
@@ -68,8 +76,8 @@ class StreamProbe(
         val jobs = sources.filter { it.streamUrl != null && !it.onDemand }.map { s ->
             async {
                 val url = s.streamUrl!!
-                val found = if (s.kind == StreamKind.HLS) fetch(url, s.headers, 0, MAX_PLAYLIST, ranged = false)?.let { HlsMaster.variants(it.decodeToString()) }
-                else Mp4Header.read { offset, length -> fetch(url, s.headers, offset, length, ranged = true) }?.let(::listOf)
+                val found = if (s.kind == StreamKind.HLS) fetch(url, s.headers, 0, MAX_PLAYLIST, ranged = false, launchCallMs)?.let { HlsMaster.variants(it.decodeToString()) }
+                else Mp4Header.read { offset, length -> fetch(url, s.headers, offset, length, ranged = true, launchCallMs) }?.let(::listOf)
                 if (!found.isNullOrEmpty()) results[s.id] = found
             }
         }
@@ -90,12 +98,12 @@ class StreamProbe(
         // À la demande : aucune requête avant le lecteur.
         if (source.onDemand) return ProbeOutcome.Unknown
         val url = source.streamUrl ?: return ProbeOutcome.Unreachable
-        return withTimeoutOrNull(totalMs) { probeOnce(url, source.headers, source.kind) } ?: ProbeOutcome.Unreachable
+        return withTimeoutOrNull(totalMs) { probeOnce(url, source.headers, source.kind, checkCallMs) } ?: ProbeOutcome.Unreachable
     }
 
-    private suspend fun probeOnce(url: String, headers: Map<String, String>, kind: StreamKind): ProbeOutcome {
+    private suspend fun probeOnce(url: String, headers: Map<String, String>, kind: StreamKind, callMs: Long): ProbeOutcome {
         // Premier morceau : la playlist entière (64 Ko) ou la première page d'un MP4, de même taille.
-        val head = fetch(url, headers, 0, MAX_PLAYLIST, ranged = kind == StreamKind.FILE) ?: return ProbeOutcome.Unreachable
+        val head = fetch(url, headers, 0, MAX_PLAYLIST, ranged = kind == StreamKind.FILE, callMs) ?: return ProbeOutcome.Unreachable
         val text = head.decodeToString(0, minOf(head.size, 512)).trimStart()
         if (text.startsWith("#EXTM3U")) {
             val found = HlsMaster.variants(head.decodeToString())
@@ -104,7 +112,7 @@ class StreamProbe(
         // Page web (lien expiré, captcha…) à la place du flux.
         if (text.startsWith("<")) return ProbeOutcome.Unreachable
         if (head.size >= 8 && String(head, 4, 4, Charsets.ISO_8859_1) == "ftyp") {
-            val mp4 = Mp4Header.read { offset, length -> if (offset == 0L) head else fetch(url, headers, offset, length, ranged = true) }
+            val mp4 = Mp4Header.read { offset, length -> if (offset == 0L) head else fetch(url, headers, offset, length, ranged = true, callMs) }
             return mp4?.let { ProbeOutcome.Found(listOf(it)) } ?: ProbeOutcome.Unknown
         }
         // Le serveur répond, mais ni HLS ni MP4 : MKV, AVI… lisibles, sans taille lue ici.
@@ -113,26 +121,28 @@ class StreamProbe(
 
     /**
      * [length] octets à partir de [offset] (requête `Range` si [ranged]), ou
-     * `null` si erreur. Un serveur qui ignore `Range` n'est lu qu'au début
-     * du fichier. Annuler la coroutine coupe la requête.
+     * `null` si erreur ou pas de réponse complète en [callMs]. Un serveur qui
+     * ignore `Range` n'est lu qu'au début du fichier. Annuler la coroutine
+     * coupe la requête.
      */
-    private suspend fun fetch(url: String, headers: Map<String, String>, offset: Long, length: Int, ranged: Boolean): ByteArray? {
+    private suspend fun fetch(url: String, headers: Map<String, String>, offset: Long, length: Int, ranged: Boolean, callMs: Long): ByteArray? {
         val appContext = context
         if (appContext != null && BrowserImpersonation.requiresImpersonation(url) && CurlImpersonate.available) {
             return runInterruptible(Dispatchers.IO) {
                 CurlImpersonateDataSource.readPrefix(appContext, url, headers, offset, length, ranged)
             }
         }
-        return fetchWithOkHttp(url, headers, offset, length, ranged)
+        return fetchWithOkHttp(url, headers, offset, length, ranged, callMs)
     }
 
-    private suspend fun fetchWithOkHttp(url: String, headers: Map<String, String>, offset: Long, length: Int, ranged: Boolean): ByteArray? = suspendCancellableCoroutine { cont ->
+    private suspend fun fetchWithOkHttp(url: String, headers: Map<String, String>, offset: Long, length: Int, ranged: Boolean, callMs: Long): ByteArray? = suspendCancellableCoroutine { cont ->
         val request = Request.Builder().url(url).apply {
             // Mêmes en-têtes que le lecteur (Referer de SwiftFlux, d'une extraction…).
             MediaHeaders.apply(url, headers).forEach { (k, v) -> header(k, v) }
             if (ranged) header("Range", "bytes=$offset-${offset + length - 1}")
         }.build()
         val call = client.newCall(request)
+        call.timeout().timeout(callMs, TimeUnit.MILLISECONDS)
         cont.invokeOnCancellation { call.cancel() }
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) = cont.resume(null)
@@ -153,7 +163,8 @@ class StreamProbe(
     }
 
     private companion object {
-        const val PER_CALL_MS = 3_500L
+        const val LAUNCH_CALL_MS = 3_500L
+        const val CHECK_CALL_MS = 8_000L
         const val MAX_PLAYLIST = 64 * 1024
     }
 }

@@ -33,6 +33,7 @@ import com.movix.tv.data.movix.Lang
 import com.movix.tv.data.movix.PlayRequest
 import com.movix.tv.data.anime.AnimeMode
 import com.movix.tv.data.anime.AnimeWork
+import com.movix.tv.data.movix.ExtractionRace
 import com.movix.tv.data.movix.PlaybackSource
 import com.movix.tv.data.movix.ProbeOutcome
 import com.movix.tv.data.movix.Provider
@@ -48,7 +49,9 @@ import com.movix.tv.player.qualityLabel
 import com.movix.tv.player.Subtitles
 import com.movix.extract.Extraction
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -229,13 +232,19 @@ class PlayerController(
     var loadingText by mutableIntStateOf(com.movix.tv.R.string.player_loading); private set
     /** Lecteur en cours d'extraction sur la télé (panneau Source). */
     var extractingId by mutableStateOf<String?>(null); private set
+    /**
+     * Lecteurs dont l'extraction sur la télé a échoué ([PlaybackSource.id]) :
+     * leur ligne reste dans le panneau Source, marquée « ne répond pas », et
+     * OK dessus relance l'extraction.
+     */
+    var extractFailed by mutableStateOf<Set<String>>(emptySet()); private set
 
     /** Extractions de cette séance, par lien embed (succès comme échecs). */
     private val extracted = HashMap<String, Extraction>()
-    private val inFlight = HashMap<String, kotlinx.coroutines.Deferred<Extraction>>()
+    private val inFlight = HashMap<String, Deferred<Extraction>>()
     private var deviceJob: Job? = null
     private var extractAllJob: Job? = null
-    /** Extractions de fond et de « Vérifier la qualité » : deux à la fois au plus (boîtiers lents). */
+    /** Extractions de fond et de « Vérifier la qualité » : deux tours à la fois ([extractInTurn]). */
     private val extractPermits = Semaphore(2)
 
     /** « Vérifier la qualité » : résultat par source ([PlaybackSource.id]), gardé jusqu'au changement d'épisode. */
@@ -385,7 +394,7 @@ class PlayerController(
         qualityJob?.cancel(); quality.clear(); qualityCheck = null
         phase = PlayerPhase.LOADING
         loadingText = com.movix.tv.R.string.player_loading
-        extracted.clear(); inFlight.values.forEach { it.cancel() }; inFlight.clear(); extractingId = null
+        extracted.clear(); inFlight.values.forEach { it.cancel() }; inFlight.clear(); extractingId = null; extractFailed = emptySet()
         sources = emptyList(); deviceSources = emptyList(); webSources = emptyList(); webSource = null; current = null
         searchedSubtitles = emptyList()
         failed.clear(); intro = null; outroStartMs = null; segments = emptyList(); next = null; nextEpisode = null; episodeTitle = null
@@ -467,7 +476,8 @@ class PlayerController(
             if (prefer != Lang.VF && first.language != prefer &&
                 SourceSelector.deviceCandidates(deviceSources, prefer).any { it.language == prefer && it.id !in failed }
             ) {
-                if (playFromDevice(start, only = prefer, maxBatches = 1)) {
+                // Le serveur a de quoi lire : pas d'attente des lecteurs lents ici.
+                if (playFromDevice(start, only = prefer, maxBatches = 1, waitSlow = false)) {
                     extractAllInBackground()
                     return@launch
                 }
@@ -480,9 +490,11 @@ class PlayerController(
     }
 
     /**
-     * Extrait tous les lecteurs extractibles pendant la lecture, deux à la
-     * fois : ceux qui marchent rejoignent la liste (lançables tout de suite),
-     * ceux qui échouent disparaissent de « Extraction sur la télé ».
+     * Extrait tous les lecteurs extractibles pendant la lecture, chacun à son
+     * tour ([extractInTurn]) : ceux qui marchent rejoignent la liste
+     * (lançables tout de suite), ceux qui échouent gardent leur ligne,
+     * marquée « ne répond pas ». La liste ne bouge pas sous le focus, et une
+     * télé ou une connexion lente ne vide plus « Extraction sur la télé ».
      */
     private fun extractAllInBackground() {
         extractAllJob?.cancel()
@@ -491,14 +503,12 @@ class PlayerController(
         extractAllJob = scope.launch {
             todo.map { s ->
                 launch {
-                    val e = extractPermits.withPermit { extract(s) }
+                    val e = extractInTurn(s).await()
                     if (e.ok) {
                         val playable = toPlayable(s, e)
                         if (sources.none { it.id == playable.id }) sources = sources + playable
-                    } else if (qualityCheck == null) {
-                        // Pendant ou après « Vérifier la qualité », la ligne reste,
-                        // marquée « ne répond pas » : la liste ne bouge pas sous le focus.
-                        deviceSources = deviceSources.filterNot { it.id == s.id }
+                    } else {
+                        markExtractFailed(s)
                     }
                 }
             }
@@ -675,20 +685,32 @@ class PlayerController(
      * [SourceSelector.deviceCandidates], et lance le premier qui marche.
      * [only] : cette langue seulement ; [maxBatches] : séries de trois au plus.
      * `false` si aucun n'a donné de flux.
+     *
+     * Une série a [EXTRACT_START_WAIT_MS] pour donner un flux, puis la
+     * suivante part : un hébergeur muet ne retarde pas le lancement. Ses
+     * lecteurs lents continuent pourtant ([EXTRACT_TIMEOUT_MS]) et comptent
+     * dès qu'ils finissent. [waitSlow] : après la dernière série, attendre
+     * ceux qui restent plutôt que d'annoncer « aucune source » (télé ou
+     * connexion lente, où rien ne répond en 3 s).
      */
-    private suspend fun playFromDevice(startMs: Long, only: Lang? = null, maxBatches: Int = Int.MAX_VALUE): Boolean {
+    private suspend fun playFromDevice(startMs: Long, only: Lang? = null, maxBatches: Int = Int.MAX_VALUE, waitSlow: Boolean = true): Boolean {
         val candidates = SourceSelector.deviceCandidates(deviceSources, preferredVersion)
             .filter { it.id !in failed && (only == null || it.language == only) }
         if (candidates.isEmpty()) return false
         loadingText = com.movix.tv.R.string.player_extracting
-        for (batch in candidates.chunked(3).take(maxBatches)) {
-            // Les extractions continuent en arrière-plan après le choix : leurs
-            // résultats (en cache) servent aux bascules suivantes.
-            val jobs = batch.map { s -> scope.async { extract(s) } }
-            val index = firstGoodInRankOrder(jobs)
-            batch.forEachIndexed { i, s -> if (jobs[i].isCompleted && !jobs[i].getCompleted().ok) failed += s.id }
+        val batches = candidates.chunked(3).take(maxBatches)
+        val tried = ArrayList<PlaybackSource>()
+        val jobs = ArrayList<Deferred<Extraction>>()
+        for ((n, batch) in batches.withIndex()) {
+            val from = jobs.size
+            batch.forEach { s -> tried += s; jobs += extractAsync(s) }
+            val wait = if (waitSlow && n == batches.lastIndex) Long.MAX_VALUE else EXTRACT_START_WAIT_MS
+            val index = ExtractionRace.firstGood(jobs, { it.ok }, waitMs = wait, graceFrom = from)
+            tried.forEachIndexed { i, s -> if (ExtractionRace.done(jobs[i])?.ok == false) markExtractFailed(s) }
             if (index != null) {
-                val playable = toPlayable(batch[index], jobs[index].getCompleted())
+                // Les autres extractions continuent en arrière-plan : leurs
+                // résultats (en cache) servent aux bascules suivantes.
+                val playable = toPlayable(tried[index], jobs[index].await())
                 sources = sources.filterNot { it.id == playable.id } + playable
                 phase = PlayerPhase.PLAYING
                 play(playable, startMs)
@@ -698,40 +720,50 @@ class PlayerController(
         return false
     }
 
-    /**
-     * Rang du meilleur lecteur extrait, sans attendre les lents : dès qu'un
-     * lecteur réussit, ceux mieux classés encore en cours ont [graceMs] pour
-     * finir. `null` si tous ont échoué.
-     */
-    private suspend fun firstGoodInRankOrder(jobs: List<kotlinx.coroutines.Deferred<Extraction>>, graceMs: Long = 800): Int? {
-        var firstSuccessAt = 0L
-        while (true) {
-            val ok = jobs.indices.firstOrNull { jobs[it].isCompleted && jobs[it].getCompleted().ok }
-            if (ok != null) {
-                if (firstSuccessAt == 0L) firstSuccessAt = System.currentTimeMillis()
-                val betterPending = (0 until ok).any { !jobs[it].isCompleted }
-                if (!betterPending || System.currentTimeMillis() - firstSuccessAt >= graceMs) return ok
-            } else if (jobs.all { it.isCompleted }) {
-                return null
-            }
-            delay(40)
-        }
+    /** Extraction ratée : plus essayée d'office, sa ligne marquée dans le panneau Source. */
+    private fun markExtractFailed(s: PlaybackSource) {
+        failed += s.id
+        extractFailed = extractFailed + s.id
     }
 
-    private suspend fun extract(source: PlaybackSource): Extraction {
-        val embed = source.embedUrl ?: return Extraction("", null, error = "no_embed")
-        extracted[embed]?.let { return it }
-        // Déjà en cours (premier lancement et extraction de fond) : on attend la même.
-        inFlight[embed]?.let { return it.await() }
+    /**
+     * Extraction d'un lecteur, lancée une seule fois par lien : déjà faite,
+     * elle est rendue telle quelle ; en cours, c'est la même qu'on reçoit.
+     * Elle a [EXTRACT_TIMEOUT_MS] pour finir, quel que soit le temps que
+     * l'appelant choisit de l'attendre.
+     */
+    private fun extractAsync(source: PlaybackSource): Deferred<Extraction> {
+        val embed = source.embedUrl ?: return CompletableDeferred(Extraction("", null, error = "no_embed"))
+        extracted[embed]?.let { return CompletableDeferred(it) }
+        // Déjà en cours (premier lancement et extraction de fond) : la même.
+        inFlight[embed]?.let { return it }
         val job = scope.async {
-            val result = runCatching { container.extractor.extract(embed, EXTRACT_TIMEOUT_MS) }.getOrElse { Extraction(embed, null, error = it.toString()) }
+            val result = try {
+                container.extractor.extract(embed, EXTRACT_TIMEOUT_MS)
+            } catch (e: Throwable) {
+                // Nouvel épisode : rien à retenir, surtout pas un faux échec pour ce lien.
+                if (e is CancellationException) throw e
+                Extraction(embed, null, error = e.toString())
+            }
             Log.i("MovixExtract", "${source.host ?: "?"} ${if (result.ok) "ok" else "échec (${result.error})"} en ${result.elapsedMs} ms")
             extracted[embed] = result
             inFlight.remove(embed)
             result
         }
         inFlight[embed] = job
-        return job.await()
+        return job
+    }
+
+    private suspend fun extract(source: PlaybackSource): Extraction = extractAsync(source).await()
+
+    /**
+     * Extraction à son tour, pour le fond et « Vérifier la qualité » : deux
+     * lecteurs à la fois, [EXTRACT_START_WAIT_MS] chacun. Un lecteur plus
+     * lent laisse sa place au suivant et finit derrière : un hébergeur muet
+     * ne retient pas la file, un boîtier lent n'est pas coupé pour autant.
+     */
+    private suspend fun extractInTurn(s: PlaybackSource): Deferred<Extraction> = extractPermits.withPermit {
+        extractAsync(s).also { job -> withTimeoutOrNull(EXTRACT_START_WAIT_MS) { job.join() } }
     }
 
     private fun toPlayable(source: PlaybackSource, e: Extraction): PlaybackSource = source.copy(
@@ -929,11 +961,14 @@ class PlayerController(
         // Lecteur à extraire : on garde la vidéo en cours tant que l'extraction n'a pas abouti.
         if (source.embedUrl == null || extractingId != null) return
         extractingId = source.id
+        // Nouvel essai demandé : l'échec d'avant ne vaut plus.
+        extractFailed = extractFailed - source.id
         scope.launch {
             extracted.remove(source.embedUrl)
             val e = extract(source)
             extractingId = null
             if (!e.ok) {
+                extractFailed = extractFailed + source.id
                 showNotice(com.movix.tv.R.string.player_extract_failed)
                 return@launch
             }
@@ -1381,7 +1416,9 @@ class PlayerController(
         // À la demande (VoltaFlux) : rien à sonder sans brûler son URL à usage unique.
         if (s.onDemand) return QualityResult.Unknown
         val stream = if (s.playable) s else {
-            val e = withTimeoutOrNull(EXTRACT_WAIT_MS) { extractLimited(s) }
+            // L'attente de son tour ne compte pas dans le délai : seule l'extraction elle-même est bornée.
+            val job = extractInTurn(s)
+            val e = withTimeoutOrNull(EXTRACT_WAIT_MS) { job.await() }
             if (e == null || !e.ok) return QualityResult.Unavailable
             // Extraite : lançable tout de suite, comme avec l'extraction de fond (même ligne, même place).
             toPlayable(s, e).also { p -> if (sources.none { it.id == p.id }) sources = sources + p }
@@ -1394,29 +1431,28 @@ class PlayerController(
         }
     }
 
-    /** Extraction déjà faite ou en cours réutilisée ; sinon une nouvelle, dans la limite de [extractPermits]. */
-    private suspend fun extractLimited(s: PlaybackSource): Extraction {
-        val embed = s.embedUrl ?: return Extraction("", null, error = "no_embed")
-        extracted[embed]?.let { return it }
-        inFlight[embed]?.let { return it.await() }
-        return extractPermits.withPermit { extract(s) }
-    }
-
     private companion object {
         /** Épisodes enchaînés seuls avant « Vous regardez toujours ? ». */
         const val STILL_WATCHING_AFTER = 3
-        /** « Vérifier la qualité » : sondes à la fois, délai par source, attente d'une extraction. */
+        /**
+         * « Vérifier la qualité » : sondes à la fois, délai par source (rien
+         * n'attend cette mesure : elle est plus patiente que la sonde du
+         * lancement), garde autour d'une extraction.
+         */
         const val QUALITY_PROBES = 3
-        const val QUALITY_PROBE_MS = 12_000L
-        const val EXTRACT_WAIT_MS = 30_000L
+        const val QUALITY_PROBE_MS = 16_000L
+        const val EXTRACT_WAIT_MS = 15_000L
         /** Attente de l'URL d'une source à la demande, et avance minimale entre deux redemandes après erreur. */
         const val URL_TIMEOUT_MS = 10_000L
         const val URL_RETRY_GAP_MS = 30_000L
         /**
-         * Un lien qui ne s'extrait pas en 3 s est abandonné : un hébergeur en
-         * panne (Uqload le 2026-12-03) faisait attendre jusqu'à 25 s.
+         * Personne n'attend un lien plus de 3 s : un hébergeur en panne
+         * (Uqload le 2026-12-03) faisait attendre le lancement jusqu'à 25 s.
+         * L'extraction, elle, a 10 s pour finir derrière : coupée à 3 s, une
+         * télé ou une connexion lente perdait tous ses lecteurs.
          */
-        const val EXTRACT_TIMEOUT_MS = 3_000L
+        const val EXTRACT_START_WAIT_MS = 3_000L
+        const val EXTRACT_TIMEOUT_MS = 10_000L
         /** Lecteurs encore à extraire montrés dans le panneau Source. */
         const val MAX_DEVICE_ROWS = 30
         val GENERIC_TRACK = Regex("""(?i)(track|piste|audio|sound|son|subtitle|sous-titres?)\s*#?\d*|\d+""")

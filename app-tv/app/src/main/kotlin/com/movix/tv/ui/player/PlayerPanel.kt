@@ -352,7 +352,14 @@ private fun options(
             )
         } + deviceList.mapIndexed { i, s ->
             val extracting = c.extractingId == s.id
-            val note = if (extracting) context.getString(R.string.player_extracting_short) else context.getString(R.string.player_device_soon)
+            // Extraction ratée : la ligne reste, OK dessus refait un essai.
+            val note = context.getString(
+                when {
+                    extracting -> R.string.player_extracting_short
+                    !s.playable && s.id in c.extractFailed -> R.string.player_quality_down
+                    else -> R.string.player_device_soon
+                },
+            )
             Option(
                 s.label, sourceSubtitle(s, note, results[s.id].takeUnless { extracting }, context), selected = s.id == c.current?.id, group = if (i == 0) device else null,
                 key = "device:${s.id}",

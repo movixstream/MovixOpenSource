@@ -42,6 +42,8 @@ class StreamProbeTest {
                 }
                 "/slow" -> MockResponse.Builder().body("#EXTM3U\n#EXT-X-STREAM-INF:RESOLUTION=1920x1080\n/v.m3u8\n")
                     .headersDelay(3, java.util.concurrent.TimeUnit.SECONDS).build()
+                "/slowish" -> MockResponse.Builder().body("#EXTM3U\n#EXT-X-STREAM-INF:RESOLUTION=1920x1080\n/v.m3u8\n")
+                    .headersDelay(1, java.util.concurrent.TimeUnit.SECONDS).build()
                 // Lien du relais sans extension : un MP4 servi à qui le prend pour du HLS (Range ou pas).
                 "/relay" -> {
                     val range = request.headers["Range"]
@@ -133,5 +135,17 @@ class StreamProbeTest {
         val tookMs = (System.nanoTime() - started) / 1_000_000
         assertEquals(ProbeOutcome.Unreachable, outcome)
         assertTrue("attente trop longue : $tookMs ms", tookMs < 3_000)
+    }
+
+    @Test
+    fun qualityCheckIsMorePatientThanTheLaunchProbe() = runBlocking {
+        // Réponse en 1 s : trop lente pour la sonde du lancement (ici 300 ms par
+        // requête), assez rapide pour « Vérifier la qualité », que rien n'attend.
+        val probe = StreamProbe(OkHttpClient(), launchCallMs = 300, checkCallMs = 4_000)
+        val slowish = source("/slowish")
+        withContext(Dispatchers.Default) {
+            assertTrue(probe.variants(listOf(slowish), totalMs = 3_000).isEmpty())
+            assertEquals(ProbeOutcome.Found(listOf(Variant(1080))), probe.probe(slowish, 5_000))
+        }
     }
 }
