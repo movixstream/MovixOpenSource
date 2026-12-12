@@ -3,6 +3,10 @@ package com.movix.tv.data.movix
 import com.movix.tv.data.tmdb.MediaType
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
@@ -12,9 +16,61 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicInteger
 
 class VodixSourcesTest {
     private val json = Json { ignoreUnknownKeys = true }
+
+    private val gate = """{"challenge":"c","bits":0,"url":"/e/abcd1234/source"}"""
+
+    /**
+     * Fausse Main API et faux Vodix sur un même serveur, avec une vidéo
+     * (`abcd1234`) : [challenge] choisit la réponse au défi selon le numéro
+     * de l'essai. [block] reçoit la source et le nombre de défis demandés.
+     */
+    private fun withVodix(challenge: (attempt: Int) -> MockResponse, block: suspend (VodixSources, () -> Int) -> Unit) {
+        val server = MockWebServer()
+        val attempts = AtomicInteger()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = when (request.url.encodedPath) {
+                "/api/vodix/movie/42" -> MockResponse.Builder().body(
+                    """{"success":true,"base":"${server.url("/")}","sources":[{"code":"abcd1234","quality":"1080p","language":"MULTI","label":""}]}""",
+                ).build()
+                "/e/abcd1234/challenge" -> challenge(attempts.incrementAndGet())
+                "/e/abcd1234/source" -> MockResponse.Builder().body("""{"url":"/media/x/index.m3u8"}""").build()
+                else -> MockResponse.Builder().code(404).build()
+            }
+        }
+        server.start()
+        try {
+            val http = OkHttpClient()
+            runBlocking { block(VodixSources(MovixApi(http, json, server.url("/")), http, json), attempts::get) }
+        } finally {
+            server.close()
+        }
+    }
+
+    @Test
+    fun passingServerErrorIsRetriedOnce() = withVodix({ n ->
+        if (n == 1) MockResponse.Builder().code(503).build() else MockResponse.Builder().body(gate).build()
+    }) { vodix, attempts ->
+        val sources = vodix.load(PlayRequest(MediaType.MOVIE, 42))
+        assertEquals(listOf("Vodix 1080p MULTI"), sources.map { it.label })
+        assertTrue(sources.single().streamUrl!!.endsWith("/media/x/index.m3u8"))
+        assertEquals(2, attempts())
+    }
+
+    @Test
+    fun clearRefusalIsNotRetried() = withVodix({ MockResponse.Builder().code(403).build() }) { vodix, attempts ->
+        assertTrue(vodix.load(PlayRequest(MediaType.MOVIE, 42)).isEmpty())
+        assertEquals(1, attempts())
+    }
+
+    @Test
+    fun secondFailureDropsTheVideoWithoutAThirdTry() = withVodix({ MockResponse.Builder().code(502).build() }) { vodix, attempts ->
+        assertTrue(vodix.load(PlayRequest(MediaType.MOVIE, 42)).isEmpty())
+        assertEquals(2, attempts())
+    }
 
     @Test
     fun solvedNonceStartsWithTheAskedZeroBits() = runBlocking {

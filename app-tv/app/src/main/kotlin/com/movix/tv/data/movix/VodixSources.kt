@@ -1,10 +1,12 @@
 package com.movix.tv.data.movix
 
 import android.util.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -21,6 +23,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
 import java.security.MessageDigest
 
 /**
@@ -62,13 +65,36 @@ class VodixSources(
         return coroutineScope {
             kept.map { item ->
                 async {
-                    runCatching { open(base, item) }
+                    runCatching { openWithRetry(base, item) }
                         .onFailure { e -> runCatching { Log.w("MovixSources", "Vodix ${item.code} ignorée : ${e.message}") } }
                         .getOrNull()
                 }
             }.awaitAll().filterNotNull()
         }
     }
+
+    /**
+     * Une vidéo refusée disparaît de la liste pour toute la séance : une
+     * coupure réseau ou une erreur 5xx passagère (redémarrage de Vodix) est
+     * donc retentée une fois. Pas un refus net (403, 404), ni un échec lent :
+     * le lancement attend cette liste, on ne double pas un long délai.
+     */
+    private suspend fun openWithRetry(base: HttpUrl, item: Listed): PlaybackSource {
+        val started = System.nanoTime()
+        return try {
+            open(base, item)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val quick = (System.nanoTime() - started) / 1_000_000 < RETRY_WITHIN_MS
+            if (!quick || !(e is IOException || (e is Refused && e.code >= 500))) throw e
+            delay(RETRY_DELAY_MS)
+            open(base, item)
+        }
+    }
+
+    /** Réponse HTTP d'erreur de Vodix. */
+    private class Refused(val code: Int, message: String) : Exception(message)
 
     /** Échange le défi d'une vidéo et rend la source prête à jouer, avec ses sous-titres. */
     private suspend fun open(base: HttpUrl, item: Listed): PlaybackSource {
@@ -99,7 +125,7 @@ class VodixSources(
         val answer = withContext(Dispatchers.IO) {
             val request = Request.Builder().url(exchange).post(payload.toRequestBody(JSON_TYPE)).apply { GATE_HEADERS.forEach { (k, v) -> header(k, v) } }.build()
             http.newCall(request).execute().use { res ->
-                if (!res.isSuccessful) error("échange refusé (HTTP ${res.code})")
+                if (!res.isSuccessful) throw Refused(res.code, "échange refusé (HTTP ${res.code})")
                 json.parseToJsonElement(res.body.string())
             }
         } as? JsonObject
@@ -123,7 +149,7 @@ class VodixSources(
     private suspend fun getJson(url: HttpUrl, headers: Map<String, String>): JsonElement? = withContext(Dispatchers.IO) {
         val request = Request.Builder().url(url).apply { headers.forEach { (k, v) -> header(k, v) } }.build()
         http.newCall(request).execute().use { res ->
-            if (!res.isSuccessful) error("HTTP ${res.code}")
+            if (!res.isSuccessful) throw Refused(res.code, "HTTP ${res.code}")
             json.parseToJsonElement(res.body.string())
         }
     }
@@ -131,6 +157,10 @@ class VodixSources(
     companion object {
         /** Au plus 8 vidéos par titre, comme le site. */
         const val MAX_SOURCES = 8
+
+        /** Nouvel essai d'une vidéo : seulement si le premier a échoué en moins de 5 s, après une courte pause. */
+        private const val RETRY_WITHIN_MS = 5_000L
+        private const val RETRY_DELAY_MS = 600L
 
         /** Domaine Movix autorisé dans les règles d'accès de Vodix. */
         private const val SITE_ORIGIN = "https://movix.luxe"
