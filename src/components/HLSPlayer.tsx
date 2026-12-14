@@ -106,6 +106,7 @@ import { observeNativeAudioTracks, selectNativeAudioTrack } from '../utils/nativ
 import { useAntiSpoilerSettings } from '../hooks/useAntiSpoilerSettings';
 import { useTranslation } from 'react-i18next';
 import { encodeId } from '../utils/idEncoder';
+import { completeMediaChange, mediaChangeRoomFor } from '../utils/watchPartyMediaChange';
 import { PROXIES_EMBED_API } from '../config/runtime';
 import { getTmdbLanguage } from '../i18n';
 import { getCoflixPreferredUrl } from '../utils/coflix';
@@ -3029,6 +3030,8 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       mediaId: movieId || tvShowId,
       seasonNumber,
       episodeNumber,
+      // Numérotation propre à la page anime : le salon n'en déduit pas d'épisode suivant.
+      isAnime,
       // Map darkinoSources to NightflixSourceInfo structure
       // Ensure that darkinoSources (which is of type any[] from props) is correctly processed
       // Assuming darkinoSources from props is an array of objects like: { m3u8: string, quality?: string, language?: string, label?: string }
@@ -3070,12 +3073,35 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       currentBravoSource: currentBravoSource
     };
 
+    // L'hôte d'une watch party est venu chercher ce contenu : il le rapporte au salon.
+    const changeRoomId = mediaChangeRoomFor({ movieId, tvShowId, seasonNumber, episodeNumber });
+    if (changeRoomId) {
+      completeMediaChange(mediaInfo);
+      // Remplace la page de lecture : « Retour » ne doit pas y relancer l'épisode en solo.
+      navigate(`/watchparty/room/${changeRoomId}`, { replace: true });
+      return;
+    }
+
     // Save media info to sessionStorage
     sessionStorage.setItem('watchPartyMedia', JSON.stringify(mediaInfo));
 
     // Navigate to watchparty creation page
     navigate('/watchparty/create');
   };
+
+  // Watch party : dès que la source du contenu choisi se lit, l'hôte repart
+  // dans le salon avec elle, sans repasser par le bouton watch party.
+  const toggleWatchPartyRef = useRef(toggleWatchParty);
+  toggleWatchPartyRef.current = toggleWatchParty;
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !src || !mediaChangeRoomFor({ movieId, tvShowId, seasonNumber, episodeNumber })) return;
+    const returnToRoom = () => {
+      if (mediaChangeRoomFor({ movieId, tvShowId, seasonNumber, episodeNumber })) toggleWatchPartyRef.current();
+    };
+    video.addEventListener('canplay', returnToRoom, { once: true });
+    return () => video.removeEventListener('canplay', returnToRoom);
+  }, [src, movieId, tvShowId, seasonNumber, episodeNumber]);
 
   // UseEffect pour calculer la largeur du menu des paramètres
   useEffect(() => {
@@ -12819,7 +12845,8 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
           aria-hidden={!showControls}
         >
           {/* Previous Episode Button - hide if at first episode of first season */}
-          {!(seasonNumber === 1 && episodeNumber === 1) && (
+          {/* Absents du salon de watch party, qui ne fournit que l'épisode suivant. */}
+          {onPreviousEpisode && !(seasonNumber === 1 && episodeNumber === 1) && (
             <motion.button
               onClick={(e) => {
                 e.stopPropagation();
@@ -12846,6 +12873,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
           )}
 
           {/* Episodes Button */}
+          {(onShowEpisodesMenu || (episodes && episodes.length > 0)) && (
           <motion.button
             onClick={(e) => {
               e.stopPropagation();
@@ -12881,6 +12909,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
             </svg>
             <span className="hidden sm:inline">{t('watch.episodes')}</span>
           </motion.button>
+          )}
 
           <motion.button
             onClick={(e) => {

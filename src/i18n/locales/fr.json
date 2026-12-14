@@ -4107,6 +4107,8 @@
     "settings": "Paramètres",
     "changeMedia": "Changer le contenu",
     "changeMediaDesc": "Choisir un autre film ou épisode",
+    "mediaChangeHint": "Watch party : dès qu'une source du lecteur Movix se lance, elle est envoyée au salon.",
+    "backToRoom": "Revenir au salon",
     "controlModeLabel": "Mode de contrôle",
     "pauseDesc": "Mettre en pause pour tout le monde",
     "mutedUsers": "Utilisateurs masqués",

@@ -8,6 +8,7 @@ Le service est volontairement concentré dans un seul fichier ESM, `watchparty.j
 
 - création de room avec code d'invitation
 - synchro lecture / pause / seek
+- changement de contenu par l'hôte (autre film, épisode suivant)
 - deux modes de sync : `classic` et `pro`
 - chat live, réactions et participants
 - contrôle par hôte, co-hosts ou mode démocratique

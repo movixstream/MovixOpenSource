@@ -20,6 +20,7 @@ import { CLASSIC_HOST_INTERVAL_MS, LocalPlayerSnapshot, SYNC_PRO_HOST_INTERVAL_M
 import { enterPlayerFullscreen, exitPlayerFullscreen, getFullscreenElement } from '../utils/playerFullscreenPersistence';
 import { copyText } from '../utils/clipboard';
 import { loadVodixSources, vodixCodeFromPartyRef, type VodixSource } from '../services/vodixService';
+import { findNextEpisode, startMediaChange, takeMediaChange, watchPathFor, type MediaChangeTarget, type NextEpisode } from '../utils/watchPartyMediaChange';
 
 const MAIN_API = WATCHPARTY_API;
 const SYNC_WORKER_STARTUP_TIMEOUT_MS = 5000;
@@ -51,6 +52,9 @@ const MemoizedHLSPlayer = memo(HLSPlayer, (prevProps, nextProps) => {
     // change sans que `src` bouge, le comparateur figerait l'ancienne valeur et
     // la source qui redirige repartirait en mode CORS.
     prevProps.disableCrossOrigin === nextProps.disableCrossOrigin &&
+    // Épisode suivant : connu après le montage, et réservé à l'hôte.
+    prevProps.nextEpisode === nextProps.nextEpisode &&
+    prevProps.onNextEpisode === nextProps.onNextEpisode &&
     (Math.abs((prevProps.initialTime || 0) - (nextProps.initialTime || 0)) < 1.0) // More precise for initialTime
   );
 });
@@ -1466,24 +1470,43 @@ const WatchPartyRoom: React.FC = () => {
     }
   };
 
-  // Change media (host only)
-  const handleChangeMedia = (media: { title: string; poster: string; mediaType: 'movie' | 'tv'; mediaId: string; seasonNumber?: number; episodeNumber?: number }) => {
-    if (!socketRef.current || !isCurrentUserHost || socketState !== SocketState.CONNECTED) return;
-    socketRef.current.emit('media:change', {
-      src: '',
-      title: media.title,
-      poster: media.poster,
-      mediaType: media.mediaType,
-      mediaId: media.mediaId,
-      seasonNumber: media.seasonNumber || 0,
-      episodeNumber: media.episodeNumber || 0,
-      nightflixSources: [],
-      nexusSources: [],
-      mp4Sources: [],
-      captions: [],
-    });
+  // Change media (host only). Le salon ne sait pas résoudre de sources : l'hôte
+  // passe par la page de lecture du contenu choisi, dont le lecteur le ramène
+  // ici avec les sources (voir utils/watchPartyMediaChange). Le serveur lui
+  // garde sa place pendant ce temps.
+  const handleChangeMedia = useCallback((target: MediaChangeTarget) => {
+    const socket = socketRef.current;
+    if (!socket || !roomId || !isCurrentUserHost || socketState !== SocketState.CONNECTED) return;
     setShowChangeMediaModal(false);
-  };
+    startMediaChange(roomId, target);
+    socket.timeout(3000).emit('media:preparing', () => navigate(watchPathFor(target)));
+  }, [roomId, isCurrentUserHost, socketState, navigate]);
+
+  const handleNextEpisode = useCallback((seasonNumber: number, episodeNumber: number) => {
+    const mediaId = roomInfo?.media?.mediaId;
+    if (mediaId) handleChangeMedia({ mediaType: 'tv', mediaId, seasonNumber, episodeNumber });
+  }, [roomInfo?.media?.mediaId, handleChangeMedia]);
+
+  // Retour de la page de lecture : l'hôte envoie à tous le contenu choisi.
+  useEffect(() => {
+    if (!roomId || !isCurrentUserHost || socketState !== SocketState.CONNECTED) return;
+    const media = takeMediaChange(roomId);
+    if (media) socketRef.current?.emit('media:change', media);
+  }, [roomId, isCurrentUserHost, socketState]);
+
+  // Épisode suivant proposé à l'hôte par le lecteur.
+  const [nextEpisode, setNextEpisode] = useState<NextEpisode | null>(null);
+  const currentMedia = roomInfo?.media;
+  useEffect(() => {
+    setNextEpisode(null);
+    if (!isCurrentUserHost || currentMedia?.mediaType !== 'tv' || currentMedia.isAnime || !currentMedia.mediaId
+      || currentMedia.seasonNumber == null || !currentMedia.episodeNumber) return;
+    let cancelled = false;
+    findNextEpisode(currentMedia.mediaId, currentMedia.seasonNumber, currentMedia.episodeNumber)
+      .then((episode) => { if (!cancelled) setNextEpisode(episode); })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [isCurrentUserHost, currentMedia?.mediaType, currentMedia?.isAnime, currentMedia?.mediaId, currentMedia?.seasonNumber, currentMedia?.episodeNumber]);
 
   // Start pause timer (host/co-host only)
   const handleStartPauseTimer = (duration: number) => {
@@ -1841,6 +1864,8 @@ const WatchPartyRoom: React.FC = () => {
                   seasonNumber={roomInfo.media?.seasonNumber}
                   episodeNumber={roomInfo.media?.episodeNumber}
                   title={roomInfo.media?.title}
+                  nextEpisode={nextEpisode}
+                  onNextEpisode={nextEpisode ? handleNextEpisode : undefined}
                 />
               ) : (
                 <div className="w-full h-full flex items-center justify-center text-gray-400">

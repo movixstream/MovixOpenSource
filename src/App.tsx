@@ -6,6 +6,7 @@ import Header from './components/Header';
 import Home from './pages/Home';
 import DnsBlockBanner from './components/DnsBlockBanner';
 import DomainMovedNotice from './components/DomainMovedNotice';
+import WatchPartyMediaChangeNotice from './components/WatchPartyMediaChangeNotice';
 import { AdFreePopupProvider } from './context/AdFreePopupContext';
 import { SearchProvider } from './context/SearchContext';
 import { AuthProvider } from './context/AuthContext';
@@ -2070,6 +2071,7 @@ function App() {
                       <Toaster position="bottom-right" richColors />
                       <DnsBlockBanner />
                       <DomainMovedNotice />
+                      <WatchPartyMediaChangeNotice />
                       <RequireUsernameChange />
                       <ReferralManager />
                     </IntroProvider>
