@@ -141,6 +141,8 @@ test('l’hôte parti choisir le contenu garde sa place, puis l’envoie à son 
   const { base, roomId, hostToken, host, guest } = await openRoom(t);
   const promotions = [];
   guest.on('room:info', (info) => { if (info.hostId === guest.id) promotions.push(info); });
+  const chat = [];
+  guest.on('room:chat', (message) => chat.push(message.text));
 
   await host.timeout(2000).emitWithAck('media:preparing');
   host.disconnect();
@@ -156,6 +158,9 @@ test('l’hôte parti choisir le contenu garde sa place, puis l’envoie à son 
   const updated = waitFor(guest, 'media:updated');
   back.emit('media:change', EPISODE_2);
   assert.equal((await updated).title, 'Série - S01E02');
+  // Sa place était gardée : le salon voit le choix en cours, pas un départ suivi d'une arrivée.
+  const choosing = 'L\'hôte choisit le prochain contenu…';
+  assert.deepEqual(chat.slice(chat.indexOf(choosing)), [choosing]);
 });
 
 test('sans retour de l’hôte, la place revient à l’invité après le délai', { skip }, async (t) => {

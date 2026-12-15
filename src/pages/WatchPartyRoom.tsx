@@ -307,6 +307,8 @@ const WatchPartyRoom: React.FC = () => {
   const initialFetchDoneRef = useRef(false);
   const continuousSyncIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const attemptReconnectRef = useRef<NodeJS.Timeout | null>(null);
+  // Connexion en cours : une connexion lancée avant un démontage ne doit plus s'ouvrir.
+  const connectAttemptRef = useRef(0);
   const lastKnownMainMediaIdentity = useRef<string | null>(null); // Ref to track main media identity
   const isSyncingRef = useRef(false); // Guard contre les boucles de feedback play/pause
   const syncWorkerRef = useRef<Worker | null>(null);
@@ -799,6 +801,7 @@ const WatchPartyRoom: React.FC = () => {
 
   const connectSocket = useCallback(async () => {
     if (!roomId) return;
+    const attempt = ++connectAttemptRef.current;
     const mounted = true;
     initialFetchDoneRef.current = false;
     setError(null); // Clear previous errors on new connection attempt
@@ -822,7 +825,7 @@ const WatchPartyRoom: React.FC = () => {
       const roomDetailsResponse = await axios.get(`${MAIN_API}/api/watchparty/room/${roomId}`, {
         headers: { 'x-watchparty-token': token }
       });
-      if (!mounted) return;
+      if (attempt !== connectAttemptRef.current) return;
       const fetchedRoomInfo = roomDetailsResponse.data.room as RoomInfo;
       setRoomInfo(fetchedRoomInfo);
       setChatEnabled(fetchedRoomInfo.chatEnabled ?? true);
@@ -1075,7 +1078,7 @@ const WatchPartyRoom: React.FC = () => {
       });
 
     } catch (err: unknown) {
-      if (!mounted) return;
+      if (attempt !== connectAttemptRef.current) return;
       console.error('Connection setup error:', err);
       // Token expiré ou révoqué (kick, redémarrage serveur) : on le jette pour
       // que l'utilisateur repasse par l'écran de code plutôt que de boucler.
@@ -1097,6 +1100,7 @@ const WatchPartyRoom: React.FC = () => {
   useEffect(() => {
     connectSocket(); // Initial connection attempt
     return () => {
+      connectAttemptRef.current += 1;
       if (socketRef.current) {
         socketRef.current.disconnect();
         socketRef.current = null;

@@ -576,6 +576,8 @@ watchpartyIO.on('connection', (socket) => {
   // L'hôte est celui qui détient le hostToken, plus « le premier socket arrivé » :
   // cette règle permettait de voler la room en se connectant avant son créateur.
   const isHost = role === 'host';
+  // Hôte de retour avec le contenu choisi : sa place était gardée, le salon n'a rien vu partir.
+  const backFromChoosing = isHost && room.hostAwayUntil > Date.now();
   if (isHost) {
     room.hostId = socket.id;
     room.hostAwayUntil = 0;
@@ -604,8 +606,9 @@ watchpartyIO.on('connection', (socket) => {
   socket.emit('ready:state', room.readyState);
 
   // System join message
-  const joinMessage = systemMessage(room, `${participant.nickname} a rejoint la Watch Party.`);
-  watchpartyIO.to(roomId).emit('room:chat', joinMessage);
+  if (!backFromChoosing) {
+    watchpartyIO.to(roomId).emit('room:chat', systemMessage(room, `${participant.nickname} a rejoint la Watch Party.`));
+  }
 
   // Send current playback state + chat history + pause timer
   socket.emit('room:playback', room.playbackState);
@@ -1138,7 +1141,9 @@ watchpartyIO.on('connection', (socket) => {
     const leaving = r.participants[idx];
     r.participants.splice(idx, 1);
 
-    const leaveMessage = systemMessage(r, `${leaving.nickname} a quitté la Watch Party.`);
+    // L'hôte parti choisir le prochain contenu garde sa place : pas d'annonce de départ.
+    const choosing = socket.id === r.hostId && (r.hostAwayUntil || 0) > Date.now();
+    const leaveMessage = choosing ? null : systemMessage(r, `${leaving.nickname} a quitté la Watch Party.`);
 
     // Reassign host if needed — tout de suite, sauf si l'hôte est parti choisir
     // le prochain contenu : on attend alors la fin du délai qu'il a demandé.
@@ -1171,7 +1176,7 @@ watchpartyIO.on('connection', (socket) => {
       }, 5 * 60 * 1000);
     } else {
       watchpartyIO.to(roomId).emit('room:participants', r.participants);
-      watchpartyIO.to(roomId).emit('room:chat', leaveMessage);
+      if (leaveMessage) watchpartyIO.to(roomId).emit('room:chat', leaveMessage);
       emitRoomInfo(roomId, r);
     }
   });
