@@ -6,6 +6,29 @@ export const SYNC_PRO_SOFT_THRESHOLD_SECONDS = 0.15;
 export const SYNC_PRO_HARD_THRESHOLD_SECONDS = 1;
 export const SYNC_PRO_MAX_RATE_DELTA = 0.05;
 
+/**
+ * À la pause, l'hôte est arrêté sur une image précise : un écart gardé jusque-là
+ * se retrouverait tel quel à la reprise. Au-delà, l'invité s'y aligne (les deux modes).
+ */
+export const PAUSED_SYNC_THRESHOLD_SECONDS = 0.5;
+
+/**
+ * Écart toléré par le mode classique avant de recaler un invité. En lecture, la
+ * position reçue a déjà l'âge du trajet réseau : un seuil serré ferait sauter
+ * l'invité sans cesse.
+ */
+export const classicSyncThreshold = (hostIsPlaying: boolean) => (hostIsPlaying ? 1.5 : PAUSED_SYNC_THRESHOLD_SECONDS);
+
+/**
+ * Vrai saut dans la lecture de l'hôte, et non sa simple progression : les deux
+ * états sont datés par le serveur. Un tel saut se suit même si l'invité charge encore.
+ */
+export const isTimelineJump = (previous: PlaybackState | null, next: PlaybackState) => {
+  if (!previous) return true;
+  const elapsed = previous.isPlaying ? (next.updatedAt - previous.updatedAt) / 1000 : 0;
+  return Math.abs(next.position - (previous.position + elapsed)) > 1;
+};
+
 export interface LocalPlayerSnapshot {
   now: number;
   currentTime: number;

@@ -16,7 +16,7 @@ import { FloatingReactionsContainer, REACTION_EMOJIS, extractReactionEmojis } fr
 import { useWrappedTracker } from '../hooks/useWrappedTracker';
 import { WATCHPARTY_API } from '../config/runtime';
 import WatchPartySyncInfoModal from '../components/WatchPartySyncInfoModal';
-import { CLASSIC_HOST_INTERVAL_MS, LocalPlayerSnapshot, SYNC_PRO_HOST_INTERVAL_MS, WatchPartySyncWorkerInput, WatchPartySyncWorkerOutput } from '../utils/watchpartySync';
+import { CLASSIC_HOST_INTERVAL_MS, classicSyncThreshold, isTimelineJump, LocalPlayerSnapshot, SYNC_PRO_HOST_INTERVAL_MS, WatchPartySyncWorkerInput, WatchPartySyncWorkerOutput } from '../utils/watchpartySync';
 import { enterPlayerFullscreen, exitPlayerFullscreen, getFullscreenElement } from '../utils/playerFullscreenPersistence';
 import { copyText } from '../utils/clipboard';
 import { loadVodixSources, vodixCodeFromPartyRef, type VodixSource } from '../services/vodixService';
@@ -305,6 +305,7 @@ const WatchPartyRoom: React.FC = () => {
   const attemptReconnectRef = useRef<NodeJS.Timeout | null>(null);
   const lastKnownMainMediaIdentity = useRef<string | null>(null); // Ref to track main media identity
   const isSyncingRef = useRef(false); // Guard contre les boucles de feedback play/pause
+  const syncSeekTargetRef = useRef<number | null>(null); // Position visée par le dernier recalage du salon
   const syncWorkerRef = useRef<Worker | null>(null);
   const syncWorkerCleanupRef = useRef<(() => void) | null>(null);
   const syncWorkerUnavailableRef = useRef(false);
@@ -473,6 +474,22 @@ const WatchPartyRoom: React.FC = () => {
     return () => clearTimeout(id);
   }, [newMessage]);
 
+  // Recalage demandé par le salon. Pendant la lecture, corriger une dérive alors
+  // que la vidéo charge encore relancerait le téléchargement : sur un réseau lent,
+  // l'invité ne démarrerait jamais. Un vrai saut de l'hôte (`force`) se suit quand même.
+  // Son `seeked`, parfois bien plus tard, n'est pas un geste de l'invité.
+  const syncSeek = useCallback((position: number, { force = false } = {}) => {
+    const player = playerRef.current;
+    if (!player) return;
+    const video = player.getVideoElement();
+    if (!force && video && !video.paused && (video.seeking || video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA)) {
+      console.log(`[WatchPartyRoom] Sync seek to ${position.toFixed(2)} deferred: video still loading.`);
+      return;
+    }
+    syncSeekTargetRef.current = position;
+    player.seek(position);
+  }, []);
+
   const applySyncCommand = useCallback((command: Extract<WatchPartySyncWorkerOutput, { type: 'command' }>) => {
     if (!playerRef.current) return;
 
@@ -493,13 +510,12 @@ const WatchPartyRoom: React.FC = () => {
       return;
     }
 
-    isSyncingRef.current = true;
-
     if (command.action === 'seek' && typeof command.value === 'number') {
-      playerRef.current.seek(command.value);
-      setTimeout(() => { isSyncingRef.current = false; }, 180);
+      syncSeek(command.value);
       return;
     }
+
+    isSyncingRef.current = true;
 
     if (command.action === 'pause') {
       playerRef.current.pause();
@@ -512,7 +528,7 @@ const WatchPartyRoom: React.FC = () => {
       .finally(() => {
         setTimeout(() => { isSyncingRef.current = false; }, 120);
       });
-  }, [canControlPlayback]);
+  }, [canControlPlayback, syncSeek]);
 
   const handleSyncWorkerMessage = useCallback((payload: WatchPartySyncWorkerOutput) => {
     if (payload.type === 'status') {
@@ -945,6 +961,7 @@ const WatchPartyRoom: React.FC = () => {
         // Store the actual player state BEFORE updating local state
         const wasActuallyPaused = playerRef.current ? playerRef.current.isPaused() : true;
         const currentVideoTime = playerRef.current ? playerRef.current.getCurrentTime() : 0;
+        const hostJumped = isTimelineJump(masterPlaybackStateRef.current, newState);
 
         setMasterPlaybackState(newState);
         masterPlaybackStateRef.current = newState;
@@ -967,7 +984,7 @@ const WatchPartyRoom: React.FC = () => {
         // Si le worker vient d'échouer, appliquer immédiatement le même état
         // garantit le repli classique sans attendre le prochain heartbeat.
         if (playerRef.current) {
-          const F_THRESHOLD = 1.5; // Sync threshold in seconds
+          const F_THRESHOLD = classicSyncThreshold(newState.isPlaying);
 
           console.log(`[WatchPartyRoom] PlayerRef current time: ${currentVideoTime.toFixed(2)}, Server position: ${newState.position.toFixed(2)}, wasActuallyPaused: ${wasActuallyPaused}`); // New log
 
@@ -976,9 +993,7 @@ const WatchPartyRoom: React.FC = () => {
               console.log('[WatchPartyRoom] Host: Ignoring self-initiated seek update to prevent loop.');
             } else {
               console.log(`[WatchPartyRoom] Syncing player position: local=${currentVideoTime.toFixed(2)}, server=${newState.position.toFixed(2)}`);
-              isSyncingRef.current = true;
-              playerRef.current.seek(newState.position);
-              setTimeout(() => { isSyncingRef.current = false; }, 200);
+              syncSeek(newState.position, { force: hostJumped });
             }
           }
 
@@ -1088,7 +1103,7 @@ const WatchPartyRoom: React.FC = () => {
       initialFetchDoneRef.current = true; // Mark fetch as done even if erroring to allow error display
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roomId, locationState.nickname, locationState.token, navigate, postSyncWorkerMessage]); // Removed userId and isCurrentUserHost to avoid re-triggering connection on their change
+  }, [roomId, locationState.nickname, locationState.token, navigate, postSyncWorkerMessage, syncSeek]); // Removed userId and isCurrentUserHost to avoid re-triggering connection on their change
 
   useEffect(() => {
     connectSocket(); // Initial connection attempt
@@ -1214,8 +1229,13 @@ const WatchPartyRoom: React.FC = () => {
   }, []);
 
   const handlePlayerSeeked = useCallback(() => {
-    // Ignorer les événements déclenchés par la sync serveur (anti-boucle)
-    if (isSyncingRef.current) {
+    // Ignorer les événements déclenchés par la sync serveur (anti-boucle). Un
+    // recalage interrompu sans `seeked` ne doit pas masquer le déplacement suivant.
+    const syncTarget = syncSeekTargetRef.current;
+    syncSeekTargetRef.current = null;
+    const landedOnSyncTarget = syncTarget !== null && playerRef.current !== null
+      && Math.abs(playerRef.current.getCurrentTime() - syncTarget) < 1;
+    if (isSyncingRef.current || landedOnSyncTarget) {
       console.log('[WatchPartyRoom] SEEK event ignored (syncing from server)');
       return;
     }
@@ -1262,10 +1282,10 @@ const WatchPartyRoom: React.FC = () => {
       // Only revert for users who DON'T have control
       if (Math.abs(newPosition - masterPlaybackState.position) > 1.0) {
         console.log(`[WatchPartyRoom] Participant tried to seek. Reverting to ${masterPlaybackState.position.toFixed(2)}`);
-        playerRef.current.seek(masterPlaybackState.position);
+        syncSeek(masterPlaybackState.position);
       }
     }
-  }, [commitLocalMasterPlaybackState, isCurrentUserHost, coHosts, userId, controlMode, masterPlaybackState]);
+  }, [commitLocalMasterPlaybackState, isCurrentUserHost, coHosts, userId, controlMode, masterPlaybackState, syncSeek]);
 
   const handlePlayerEnded = useCallback(() => {
     console.log('Event: onPlayerEnded');
