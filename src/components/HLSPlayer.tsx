@@ -7943,8 +7943,10 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     const key = getProgressKey();
     console.log(`[loadProgress] Called. Key: ${key}, Video readyState: ${video?.readyState}`);
 
-    if (!video || !key) {
-      console.log("[loadProgress] Aborted: No video or key.");
+    // Invité de watch party : le salon le place sur l'hôte. Sur un réseau lent,
+    // le premier `canplay` arrive après ce recalage et le ramènerait en arrière.
+    if (!video || !key || isWatchPartyGuest) {
+      console.log("[loadProgress] Aborted: No video or key, or position owned by the watch party.");
       setHasLoadedProgress(true); // Ensure this is set even if aborting early
       return;
     }
@@ -7997,7 +7999,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       video.addEventListener('canplay', setVideoTime, { once: true });
     }
     setHasLoadedProgress(true); // Mark progress load attempt as done
-  }, [getProgressKey, initialTime]);
+  }, [getProgressKey, initialTime, isWatchPartyGuest]);
   // Initialiser la sauvegarde périodique
   useEffect(() => {
     console.log("[Effect saveProgress Interval] Setting up interval.");
