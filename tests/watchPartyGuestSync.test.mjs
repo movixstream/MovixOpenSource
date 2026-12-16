@@ -583,7 +583,7 @@ function syncProRoom({ isCurrentUserHost, currentTime = 30 }) {
     classicSyncThreshold,
     setTimeout: () => 0,
   });
-  return { actions, apply };
+  return { actions, apply, video };
 }
 
 test('Sync Pro : l\'hôte, référence de la lecture, ne suit que les ordres planifiés', () => {
@@ -601,6 +601,22 @@ test('Sync Pro : à une pause planifiée, l\'hôte s\'arrête sur l\'image du sa
   const { actions, apply } = syncProRoom({ isCurrentUserHost: true, currentTime: 116.7 });
   apply({ type: 'command', action: 'pause', value: 115.8, force: true });
   assert.deepEqual(actions, [['pause'], ['seek', 115.8]]);
+});
+
+test('Sync Pro : à une lecture planifiée, l\'hôte repart de la position du salon', () => {
+  // Hôte recalé : il était en pause à 100 s, le salon joue à 103,1 s.
+  const { actions, apply, video } = syncProRoom({ isCurrentUserHost: true, currentTime: 100 });
+  video.paused = true;
+  apply({ type: 'command', action: 'play', value: 103.1, force: true });
+  assert.deepEqual(actions, [['seek', 103.1], ['play']]);
+});
+
+test('Sync Pro : une vidéo finie avant celle de l\'hôte n\'est pas relancée', () => {
+  const { actions, apply, video } = syncProRoom({ isCurrentUserHost: false, currentTime: 120 });
+  video.paused = true;
+  video.ended = true;
+  apply({ type: 'command', action: 'play' });
+  assert.deepEqual(actions, []);
 });
 
 test('Sync Pro : un participant qui contrôle la lecture suit quand même le salon', () => {
@@ -709,22 +725,86 @@ test('mode démocratique : le lecteur d\'un arrivant qui se place seul ne ramèn
   assert.deepEqual(emitted, [['playback:update', 90]]);
 });
 
-test('un geste envoyé reste en attente jusqu\'à la réponse du serveur, ou son délai', () => {
+test('un geste envoyé bloque les états jusqu\'à la réponse du serveur, ou son délai', () => {
   const acks = [];
   const sent = [];
+  const timers = [];
   const pendingPlaybackActionsRef = { current: 0 };
   const emitPlaybackAction = sourceFunction(ROOM, 'emitPlaybackAction', {
     useCallback: identity,
-    socketRef: { current: { timeout: (ms) => ({ emit: (event, data, ack) => { sent.push([event, data.reason, ms]); acks.push(ack); } }) } },
+    // `emit` simple : hors ligne, socket.io garde le geste et l'envoie à la reconnexion.
+    socketRef: { current: { emit: (event, data, ack) => { sent.push([event, data.reason]); acks.push(ack); } } },
     pendingPlaybackActionsRef,
     PLAYBACK_ACTION_ACK_TIMEOUT_MS: 3000,
+    setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
+    clearTimeout: (id) => { timers[id - 1].fn = null; },
   });
   emitPlaybackAction({ isPlaying: false, position: 30, reason: 'pause' });
   emitPlaybackAction({ isPlaying: false, position: 40, reason: 'seek' });
-  assert.deepEqual(sent, [['playback:update', 'pause', 3000], ['playback:update', 'seek', 3000]]);
+  assert.deepEqual(sent, [['playback:update', 'pause'], ['playback:update', 'seek']]);
+  assert.deepEqual(timers.map(({ ms }) => ms), [3000, 3000]);
   assert.equal(pendingPlaybackActionsRef.current, 2);
+  // Réponse au premier : son délai est annulé.
   acks[0]();
   assert.equal(pendingPlaybackActionsRef.current, 1);
-  acks[1](new Error('operation has timed out'));
+  assert.equal(timers[0].fn, null);
+  // Le second dépasse le délai ; sa réponse tardive ne compte pas deux fois.
+  timers[1].fn();
+  acks[1]();
   assert.equal(pendingPlaybackActionsRef.current, 0);
+});
+
+test('fin de vidéo : un invité en avance sur l\'hôte n\'est pas relancé depuis le début', () => {
+  // Salon classique : l'hôte joue encore à 119,5 s, la vidéo de l'invité est finie.
+  const video = fakeVideo({ currentTime: 120, paused: true, readyState: 4 });
+  video.ended = true;
+  const guest = classicGuest(video, { previous: state(118.5, true, 0) });
+  guest.onState(state(119.5, true, 1000));
+  assert.deepEqual(guest.actions, []);
+
+  // Sa pause de fin n'est pas non plus un geste à annuler.
+  const played = [];
+  const handlePlayerPause = sourceFunction(ROOM, 'handlePlayerPause', {
+    useCallback: identity,
+    isSyncingRef: { current: false },
+    isCurrentUserHost: false,
+    playerPlacedRef: { current: true },
+    coHosts: [],
+    userId: 'invite',
+    controlMode: 'host',
+    lastPlaybackEventTimeRef: { current: 0 },
+    lastPlaybackEventTypeRef: { current: null },
+    masterPlaybackState: state(119.5, true, 1000),
+    playerRef: { current: { getVideoElement: () => video, getCurrentTime: () => video.currentTime, play: async () => { played.push('play'); } } },
+    socketRef: { current: {} },
+    emitPlaybackAction: () => {},
+    commitLocalMasterPlaybackState: () => {},
+    setLocalPlayerVisualState: () => {},
+    setTimeout: () => 0,
+  });
+  const { log } = console;
+  console.log = () => {};
+  try { handlePlayerPause(); } finally { console.log = log; }
+  assert.deepEqual(played, []);
+});
+
+test('battement de l\'hôte : jamais mis en tampon pendant une coupure', () => {
+  const volatile = [];
+  let tick;
+  const heartbeat = sourceEffect(ROOM, "reason: 'heartbeat'", {
+    isCurrentUserHost: true,
+    socketRef: { current: { volatile: { emit: (event, data) => volatile.push([event, data.reason]) }, emit: () => { throw new Error('emit simple'); } } },
+    socketState: 'connected',
+    SocketState: { CONNECTED: 'connected' },
+    continuousSyncIntervalRef: { current: null },
+    playerRef: { current: { getCurrentTime: () => 12, isPaused: () => false } },
+    setInterval: (fn) => { tick = fn; return 1; },
+    clearInterval: () => {},
+    getHostPositionUpdateInterval: () => 1000,
+    syncMode: 'classic',
+  });
+  const { log } = console;
+  console.log = () => {};
+  try { heartbeat(); tick(); } finally { console.log = log; }
+  assert.deepEqual(volatile, [['playback:update', 'heartbeat']]);
 });

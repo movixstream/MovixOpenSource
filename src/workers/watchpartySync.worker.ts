@@ -35,7 +35,10 @@ let mode: SyncMode = 'classic';
 let masterState: PlaybackState | null = null;
 let clockOffsetMs = 0;
 let lastStatus: SyncStatusMessage['status'] = 'classic';
-let scheduledActionTimer: number | null = null;
+// Ordres planifiés pas encore exécutés. Deux ordres rapprochés (lecture puis
+// saut) s'exécutent tous les deux, dans l'ordre : l'hôte n'a pas d'autre moyen
+// de suivre les gestes des autres.
+const scheduledActionTimers = new Set<number>();
 let lastRateSent = 1;
 let lastHardSyncAt = 0;
 let lastPlayPauseAt = 0;
@@ -72,10 +75,8 @@ const forwardWorkerOutputs = (rawOutputs: unknown) => {
 };
 
 const clearScheduledAction = () => {
-  if (scheduledActionTimer !== null) {
-    clearTimeout(scheduledActionTimer);
-    scheduledActionTimer = null;
-  }
+  scheduledActionTimers.forEach((timer) => clearTimeout(timer));
+  scheduledActionTimers.clear();
 };
 
 const tryLoadWasmBundle = async () => {
@@ -171,8 +172,6 @@ const getExpectedPosition = (nowMs: number) => {
 const handleSchedule = (event: ScheduledPlaybackEvent) => {
   if (mode !== 'pro') return;
 
-  clearScheduledAction();
-
   masterState = {
     isPlaying: event.action === 'seek'
       ? masterState?.isPlaying ?? false
@@ -187,22 +186,24 @@ const handleSchedule = (event: ScheduledPlaybackEvent) => {
   }
 
   const targetDelayMs = Math.max(0, event.scheduledAt - (Date.now() + clockOffsetMs));
-  scheduledActionTimer = self.setTimeout(() => {
-    scheduledActionTimer = null;
+  const timer = self.setTimeout(() => {
+    scheduledActionTimers.delete(timer);
     if (event.action === 'seek') {
       // Saut de l'hôte, pas une dérive : le salon le suit même pendant un chargement.
       postCommand({ type: 'command', action: 'seek', value: event.position, force: true });
       return;
     }
 
+    // Avec la position du salon à cet instant : l'hôte, qui n'a pas de recalage,
+    // s'y place. Sinon il repartirait de la sienne et la donnerait au salon.
     if (event.action === 'play') {
-      postCommand({ type: 'command', action: 'play', force: true });
+      postCommand({ type: 'command', action: 'play', value: event.position, force: true });
       return;
     }
 
-    // Avec l'image où le salon s'arrête : l'hôte, qui n'a pas de recalage, s'y place.
     postCommand({ type: 'command', action: 'pause', value: event.position, force: true });
   }, targetDelayMs);
+  scheduledActionTimers.add(timer);
 };
 
 const handleLocalState = (state: LocalPlayerSnapshot) => {

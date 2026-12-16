@@ -146,6 +146,19 @@ test(`Sync Pro (${engine}) : mesures d'horloge reçues pendant le chargement du 
   assert.deepEqual(outputs.filter((m) => m.action === 'seek'), []);
 });
 
+test(`Sync Pro (${engine}) : deux ordres planifiés rapprochés s'exécutent tous les deux, dans l'ordre`, async () => {
+  const { send, outputs } = await loadWorker(engine);
+  const now = Date.now();
+  // Un participant relance la lecture puis saut aussitôt : l'hôte doit suivre les deux.
+  send({ type: 'schedule', event: { action: 'play', position: 40, scheduledAt: now + 50, serverNow: now, updatedBy: 'autre' } });
+  send({ type: 'schedule', event: { action: 'seek', position: 80, scheduledAt: now + 60, serverNow: now, updatedBy: 'autre' } });
+  await new Promise((resolve) => setTimeout(resolve, 120));
+  assert.deepEqual(
+    outputs.filter((m) => m.force).map(({ action, value }) => [action, value]),
+    [['play', 40], ['seek', 80]],
+  );
+});
+
 test(`Sync Pro (${engine}) : un geste local annule l'ordre planifié reçu juste avant`, async () => {
   const { send, outputs } = await loadWorker(engine);
   const now = Date.now();

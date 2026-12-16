@@ -140,3 +140,22 @@ test('mode démocratique : les battements de l’hôte repassent après le déla
   });
   assert.deepEqual(received.map(({ position }) => position), [63.2]);
 });
+
+test('Sync Pro : l’hôte recalé reçoit la position où reprendre', { skip }, async (t) => {
+  const { host, guest } = await openRoom(t);
+  const pro = waitFor(guest, 'sync:modeChanged', (m) => m.mode === 'pro');
+  host.emit('sync:setMode', { mode: 'pro' });
+  await pro;
+  const playing = waitFor(guest, 'playback:state', (s) => s.isPlaying);
+  host.emit('playback:update', { isPlaying: true, position: 100, reason: 'play' });
+  await playing;
+  await sleep(1000);
+  // L'hôte a perdu sa lecture : il reçoit un ordre de reprise à la position du salon.
+  const schedule = waitFor(host, 'playback:schedule');
+  host.emit('playback:update', { isPlaying: false, position: 100, reason: 'heartbeat' });
+  const { action, position, scheduledAt, serverNow } = await schedule;
+  assert.equal(action, 'play');
+  // Position du salon à l'heure prévue : environ 101 s plus le délai de l'ordre.
+  const expected = 100 + 1 + (scheduledAt - serverNow) / 1000;
+  assert.ok(Math.abs(position - expected) < 0.2, `position attendue vers ${expected.toFixed(2)} s, reçue ${position} s`);
+});

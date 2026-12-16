@@ -687,7 +687,9 @@ watchpartyIO.on('connection', (socket) => {
         const state = currentPlaybackState(r.playbackState, playbackUpdate.updatedAt);
         socket.emit('playback:state', state);
         if (r.syncMode === 'pro') {
-          socket.emit('playback:schedule', buildScheduledPlaybackEvent(state, state.isPlaying ? 'play' : 'pause'));
+          // Position du salon à l'heure où l'ordre s'exécutera.
+          const atSchedule = currentPlaybackState(r.playbackState, playbackUpdate.updatedAt + SYNC_PRO_SCHEDULE_DELAY_MS);
+          socket.emit('playback:schedule', buildScheduledPlaybackEvent(atSchedule, state.isPlaying ? 'play' : 'pause'));
         }
         return;
       }

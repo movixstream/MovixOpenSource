@@ -574,6 +574,15 @@ const WatchPartyRoom: React.FC = () => {
       return;
     }
 
+    if (command.action === 'play') {
+      // Lecture planifiée : on repart de la position du salon.
+      if (typeof command.value === 'number' && Math.abs(playerRef.current.getCurrentTime() - command.value) > classicSyncThreshold(false)) {
+        syncSeek(command.value, { force: true });
+      }
+      // Une vidéo finie repartirait de 0 : elle attend que le salon finisse ou recule.
+      if (playerRef.current.getVideoElement()?.ended) return;
+    }
+
     isSyncingRef.current = true;
 
     if (command.action === 'pause') {
@@ -603,6 +612,12 @@ const WatchPartyRoom: React.FC = () => {
       applySyncCommand(payload);
     }
   }, [applySyncCommand]);
+  // Le worker garde son horloge calibrée et l'état du salon quand l'hôte change :
+  // il appelle toujours la version courante de ce gestionnaire, sans être recréé.
+  const handleSyncWorkerMessageRef = useRef(handleSyncWorkerMessage);
+  useLayoutEffect(() => {
+    handleSyncWorkerMessageRef.current = handleSyncWorkerMessage;
+  });
 
   const clearSyncProbeTimers = useCallback(() => {
     syncProbeTimersRef.current.forEach((timerId) => window.clearTimeout(timerId));
@@ -736,7 +751,7 @@ const WatchPartyRoom: React.FC = () => {
     const handleMessage = (event: MessageEvent<WatchPartySyncWorkerOutput>) => {
       try {
         if (event.data?.type === 'status') clearSyncWorkerStartupTimer();
-        handleSyncWorkerMessage(event.data);
+        handleSyncWorkerMessageRef.current(event.data);
       } catch (workerError) {
         handleWorkerFailure(workerError);
       }
@@ -770,7 +785,7 @@ const WatchPartyRoom: React.FC = () => {
       clearSyncProbeTimers();
       cleanupWorker();
     };
-  }, [clearSyncProbeTimers, clearSyncWorkerStartupTimer, fallBackToClassicSync, handleSyncWorkerMessage, postSyncWorkerMessage]);
+  }, [clearSyncProbeTimers, clearSyncWorkerStartupTimer, fallBackToClassicSync, postSyncWorkerMessage]);
 
   useEffect(() => {
     syncModeRef.current = syncMode;
@@ -854,8 +869,10 @@ const WatchPartyRoom: React.FC = () => {
           // Use the actual paused state from the video element
           const isPlaying = !playerRef.current.isPaused();
 
-          // Even if handleTimeUpdate is active, we want a guaranteed update frequency here
-          socketRef.current.emit('playback:update', {
+          // Even if handleTimeUpdate is active, we want a guaranteed update frequency here.
+          // Jamais mis en tampon : rejoués d'un bloc à la reconnexion, ces battements
+          // seraient tous datés de leur arrivée et feraient reculer le salon.
+          socketRef.current.volatile.emit('playback:update', {
             isPlaying: isPlaying,
             position: currentTime,
             reason: 'heartbeat'
@@ -1088,7 +1105,7 @@ const WatchPartyRoom: React.FC = () => {
             }
           }
 
-          if (newState.isPlaying && wasActuallyPaused) {
+          if (newState.isPlaying && wasActuallyPaused && !playerRef.current.getVideoElement()?.ended) {
             console.log('[WatchPartyRoom] Server wants to play, local is paused. Calling play().');
             isSyncingRef.current = true;
             playerRef.current.play()
@@ -1210,13 +1227,21 @@ const WatchPartyRoom: React.FC = () => {
 
   // Geste local envoyé au salon. Jusqu'à la réponse du serveur, les états qu'il a
   // relayés avant de traiter ce geste sont dépassés : ils le déferaient chez son auteur.
+  // Sans réponse, les états ne sont plus ignorés après le délai, mais le geste reste
+  // en attente d'envoi : hors ligne, il part à la reconnexion (`timeout()` le jetterait).
   const emitPlaybackAction = useCallback((update: { isPlaying: boolean; position: number; reason: 'play' | 'pause' | 'seek' | 'ended' }) => {
     const socket = socketRef.current;
     if (!socket) return;
     pendingPlaybackActionsRef.current += 1;
-    socket.timeout(PLAYBACK_ACTION_ACK_TIMEOUT_MS).emit('playback:update', update, () => {
+    let settled = false;
+    const settle = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
       pendingPlaybackActionsRef.current = Math.max(0, pendingPlaybackActionsRef.current - 1);
-    });
+    };
+    const timer = setTimeout(settle, PLAYBACK_ACTION_ACK_TIMEOUT_MS);
+    socket.emit('playback:update', update, settle);
   }, []);
 
   // Player event handlers (passed to HLSPlayer)
@@ -1314,8 +1339,10 @@ const WatchPartyRoom: React.FC = () => {
         reason: 'pause'
       });
       console.log(`[WatchPartyRoom] User broadcasting PAUSE at ${currentTime.toFixed(2)}`);
-    } else if (!userCanControl && masterPlaybackState && masterPlaybackState.isPlaying && playerRef.current) {
-      // Guest sans contrôle : réverter immédiatement à l'état serveur
+    } else if (!userCanControl && masterPlaybackState && masterPlaybackState.isPlaying && playerRef.current
+      && !playerRef.current.getVideoElement()?.ended) {
+      // Guest sans contrôle : réverter immédiatement à l'état serveur. Sauf à la fin
+      // de sa vidéo, arrivée avant celle de l'hôte : la relancer la ferait repartir de 0.
       console.log('[WatchPartyRoom] Guest sans contrôle a tenté pause. Réversion à l\'état serveur (play).');
       isSyncingRef.current = true;
       playerRef.current.play()
