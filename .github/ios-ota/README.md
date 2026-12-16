@@ -39,7 +39,7 @@ Dans **Settings → Secrets and variables → Actions**. Pour un fichier, la val
 | `IOS_OTA_P12_PASSWORD` | secret | Le mot de passe du `.p12`, lui aussi en base64 : `printf '%s' 'mot-de-passe' \| base64` |
 | `IOS_OTA_CERT` | secret | Le `.cer` du même certificat, en base64 |
 | `IOS_OTA_PROFILE` | secret | Le profil `.mobileprovision`, en base64 |
-| `IOS_OTA_CODE` | secret | Le mot de passe à taper sur la page pour installer, en clair, 12 caractères minimum |
+| `IOS_OTA_CODE` | secret | Le mot de passe à taper sur la page pour installer, en clair, 20 caractères minimum. Prendre 4 ou 5 mots tirés au hasard (`cheval-agrafe-nuage-pivoine`), pas une phrase connue : la page n'a pas de limite d'essais |
 | `CLOUDFLARE_API_TOKEN` | secret | Le jeton Cloudflare de l'étape 2 |
 | `CLOUDFLARE_ACCOUNT_ID` | secret | L'identifiant du compte Cloudflare |
 | `IOS_OTA_DOMAIN` | variable | Le domaine ajouté au projet Pages, sans `https://` |

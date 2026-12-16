@@ -323,7 +323,8 @@ def main():
     parser.add_argument("--commit")
     parser.add_argument("--ref")
     args = parser.parse_args()
-    check(len(CODE) >= 12, "IOS_OTA_CODE must be at least 12 characters")
+    # Le dossier ne résiste aux essais en ligne que si le mot de passe est long et aléatoire.
+    check(len(CODE) >= 20, "IOS_OTA_CODE must be at least 20 characters")
 
     current = published()
     print("publié : " + (f"{current['version']} ({current['build']}, {current['source']})" if current else "aucun release.json"))
