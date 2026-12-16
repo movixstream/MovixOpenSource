@@ -16,7 +16,7 @@ import { FloatingReactionsContainer, REACTION_EMOJIS, extractReactionEmojis } fr
 import { useWrappedTracker } from '../hooks/useWrappedTracker';
 import { WATCHPARTY_API } from '../config/runtime';
 import WatchPartySyncInfoModal from '../components/WatchPartySyncInfoModal';
-import { CLASSIC_HOST_INTERVAL_MS, classicSyncThreshold, isTimeBuffered, isTimelineJump, LocalPlayerSnapshot, measureSeekLoad, SYNC_PRO_HOST_INTERVAL_MS, WatchPartySyncWorkerInput, WatchPartySyncWorkerOutput } from '../utils/watchpartySync';
+import { CLASSIC_HOST_INTERVAL_MS, bufferedRangeStart, classicSyncThreshold, isTimelineJump, LocalPlayerSnapshot, measureSeekLoad, SYNC_PRO_HOST_INTERVAL_MS, WatchPartySyncWorkerInput, WatchPartySyncWorkerOutput } from '../utils/watchpartySync';
 import { enterPlayerFullscreen, exitPlayerFullscreen, getFullscreenElement } from '../utils/playerFullscreenPersistence';
 import { copyText } from '../utils/clipboard';
 import { loadVodixSources, vodixCodeFromPartyRef, type VodixSource } from '../services/vodixService';
@@ -503,6 +503,8 @@ const WatchPartyRoom: React.FC = () => {
   // d'après le temps de reprise du recalage précédent. Viser sa seule position
   // laisserait l'invité en retard d'autant, donc recalé de nouveau, en boucle.
   // Une position déjà chargée se rejoint aussitôt : ni compensation, ni mesure.
+  // Si la cible compensée tombe dans une plage chargée, le début de cette plage
+  // suffit : on y repart sans attendre, et la mesure garde le vrai temps de reprise.
   const syncSeek = useCallback((position: number, { force = false } = {}) => {
     const player = playerRef.current;
     if (!player) return;
@@ -519,10 +521,15 @@ const WatchPartyRoom: React.FC = () => {
       console.log(`[WatchPartyRoom] Sync seek to ${position.toFixed(2)} deferred: video still loading.`);
       return;
     }
-    const mustLoad = playing && !isTimeBuffered(video, position);
-    const compensated = position + syncSeekLoadSecondsRef.current;
-    // Près de la fin, la cible compensée sortirait de la vidéo.
-    const target = mustLoad && !(compensated > video.duration - 1) ? compensated : position;
+    let target = position;
+    if (playing && bufferedRangeStart(video, position) === null) {
+      const compensated = position + syncSeekLoadSecondsRef.current;
+      const loadedFrom = bufferedRangeStart(video, compensated);
+      if (loadedFrom !== null) target = loadedFrom;
+      // Près de la fin, la cible compensée sortirait de la vidéo.
+      else if (!(compensated > video.duration - 1)) target = compensated;
+    }
+    const mustLoad = playing && bufferedRangeStart(video, target) === null;
     syncSeekTargetRef.current = target;
     player.seek(target);
     stopSyncSeekMeasureRef.current?.();
@@ -530,6 +537,14 @@ const WatchPartyRoom: React.FC = () => {
       ? measureSeekLoad(video, target, (seconds) => { syncSeekLoadSecondsRef.current = seconds; })
       : null;
   }, []);
+
+  // Le temps de reprise mesuré vaut pour cette source : une autre vidéo
+  // (autre serveur, autre débit) repart sans compensation.
+  useEffect(() => {
+    syncSeekLoadSecondsRef.current = 0;
+    stopSyncSeekMeasureRef.current?.();
+    stopSyncSeekMeasureRef.current = null;
+  }, [playableMediaSrc]);
 
   // Sync Pro : la lecture de l'hôte sert de référence, il ne suit que les ordres
   // planifiés (action d'un co-hôte ou d'un participant, pause minutée ou votée).
