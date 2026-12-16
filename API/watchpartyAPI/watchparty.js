@@ -393,6 +393,18 @@ function clampPauseDuration(value) {
   return Math.max(5, Math.min(600, Math.round(parsed)));
 }
 
+// Une pause décidée par le serveur (minuteur, vote) arrête tout le monde là où
+// la lecture en est. La dernière position reçue peut avoir une seconde d'âge :
+// la reprendre telle quelle ferait reculer l'hôte et les invités.
+function pausePlayback(room, updatedBy) {
+  const now = Date.now();
+  const state = room.playbackState;
+  const position = state.isPlaying
+    ? state.position + Math.max(0, now - state.updatedAt) / 1000
+    : state.position;
+  room.playbackState = { isPlaying: false, position, updatedAt: now, updatedBy };
+}
+
 // Chaque objet source est réduit à ses champs connus et borné en taille : sans ça,
 // un client pouvait stocker des mégaoctets arbitraires par room.
 function sanitizeSourceList(list, fields) {
@@ -500,18 +512,6 @@ function buildRoomInfo(roomId, room) {
     createdAt: room.createdAt,
     participants: room.participants
   };
-}
-
-// Une pause décidée par le serveur (minuteur, vote) arrête tout le monde là où
-// la lecture en est. La dernière position reçue peut avoir une seconde d'âge :
-// la reprendre telle quelle ferait reculer l'hôte et les invités.
-function pausePlayback(room, updatedBy) {
-  const now = Date.now();
-  const state = room.playbackState;
-  const position = state.isPlaying
-    ? state.position + Math.max(0, now - state.updatedAt) / 1000
-    : state.position;
-  room.playbackState = { isPlaying: false, position, updatedAt: now, updatedBy };
 }
 
 function emitRoomInfo(roomId, room) {
