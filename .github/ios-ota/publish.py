@@ -34,6 +34,8 @@ from verification import APP, BUNDLE, CLAIMS, REQUIRED, check, sha, verified_pro
 HERE = Path(__file__).resolve().parent
 SECRETS = Path(os.environ["OTA_SECRETS"])
 CODE = os.environ["OTA_CODE"].strip()
+# Dossier des fichiers : l'empreinte du mot de passe, que la page recalcule à partir de ce qui est tapé.
+FOLDER = sha(CODE.encode())
 DOMAIN = os.environ["OTA_DOMAIN"]
 PROJECT = os.environ["OTA_PAGES_PROJECT"]
 ACCOUNT = os.environ["CLOUDFLARE_ACCOUNT_ID"].strip()
@@ -49,8 +51,6 @@ HEADERS = """/*
 /
   Cache-Control: no-cache
 /release.json
-  Cache-Control: no-cache
-/movix/
   Cache-Control: no-cache
 /movix/fichiers/:code/:release/manifest.plist
   Content-Type: application/xml
@@ -214,28 +214,17 @@ def normalized(original, signed, output, components):
     check(output.stat().st_size <= 25 * MIB, "IPA exceeds the Cloudflare Pages per-file limit")
 
 
-def write_root_installer(site, html):
-    """La racine du domaine personnel installe directement, sans le code dans l'URL."""
-    gate = "const code = location.hash.slice(1);\nif (/^[A-Za-z0-9_-]{32}$/.test(code)) {"
-    check(html.count(gate) == 1, "unrecognized private installer gate")
-    root_html = html.replace(gate, f"const code = '{CODE}';\n{{")
-    check(root_html.count('src="movix.png"') == 1, "unrecognized installer icon")
-    root_html = root_html.replace('src="movix.png"', 'src="/movix/movix.png"', 1)
-    root_html = root_html.replace("Ouvre le lien privé d’installation", "Ouvre cette page")
-    (site / "index.html").write_text(root_html, encoding="utf-8")
-
-
 def make_site(site, ipa, version, build):
     signed_sha = sha(ipa.read_bytes())
     release = f"{version}-{build}-{signed_sha[:12]}"
-    assets = site / "movix" / "fichiers" / CODE / release
+    assets = site / "movix" / "fichiers" / FOLDER / release
     assets.mkdir(parents=True)
     shutil.copyfile(ipa, assets / "Movix.ipa")
     for icon in ("icon-57.png", "icon-512.png"):
         shutil.copyfile(HERE / "site" / icon, assets / icon)
     shutil.copyfile(HERE / "site" / "movix.png", site / "movix" / "movix.png")
     for filename, host in (("manifest.plist", DOMAIN), ("manifest-pages.plist", HOST)):
-        base = f"https://{host}/movix/fichiers/{CODE}/{release}/"
+        base = f"https://{host}/movix/fichiers/{FOLDER}/{release}/"
         item = {
             "assets": [{"kind": "software-package", "url": base + "Movix.ipa"},
                        {"kind": "display-image", "url": base + "icon-57.png"},
@@ -248,15 +237,14 @@ def make_site(site, ipa, version, build):
                        ("__DOMAIN__", DOMAIN), ("__PAGES_HOST__", HOST)):
         check(key in html, "unrecognized landing page template")
         html = html.replace(key, value)
-    (site / "movix" / "index.html").write_text(html, encoding="utf-8")
-    write_root_installer(site, html)
+    (site / "index.html").write_text(html, encoding="utf-8")
     shutil.copyfile(HERE / "site" / "404.html", site / "404.html")
     (site / "_headers").write_text(HEADERS)
     return {"version": version, "build": build, "release": release, "signed_sha": signed_sha}
 
 
 def verify_live(meta):
-    path = f"/movix/fichiers/{CODE}/{meta['release']}/"
+    path = f"/movix/fichiers/{FOLDER}/{meta['release']}/"
 
     def get(connection, resource, limit):
         # Sans User-Agent, Cloudflare peut refuser les requêtes venues d'un datacenter.
@@ -268,11 +256,11 @@ def verify_live(meta):
               f"production asset unavailable (HTTP {response.status} on {connection.host})")
         return data
 
-    for host, page, manifest_name in ((HOST, "/movix/", "manifest-pages.plist"), (DOMAIN, "/", "manifest.plist")):
+    for host, manifest_name in ((HOST, "manifest-pages.plist"), (DOMAIN, "manifest.plist")):
         with contextlib.closing(http.client.HTTPSConnection(host, timeout=25)) as connection:
-            html = get(connection, page + "?check=" + meta["release"], 524288)
+            html = get(connection, "/?check=" + meta["release"], 524288)
             check(meta["release"].encode() in html, "production page still on previous release")
-            check(page != "/" or b"location.hash" not in html, "public root installer page mismatch")
+            check(CODE.encode() not in html and FOLDER.encode() not in html, "installer page reveals the password")
             manifest = plistlib.loads(get(connection, path + manifest_name, 65536))
             item, = manifest["items"]
             package, = [a for a in item["assets"] if a["kind"] == "software-package"]
@@ -335,7 +323,7 @@ def main():
     parser.add_argument("--commit")
     parser.add_argument("--ref")
     args = parser.parse_args()
-    check(re.fullmatch(r"[A-Za-z0-9_-]{32}", CODE), "unexpected installer code")
+    check(len(CODE) >= 12, "IOS_OTA_CODE must be at least 12 characters")
 
     current = published()
     print("publié : " + (f"{current['version']} ({current['build']}, {current['source']})" if current else "aucun release.json"))

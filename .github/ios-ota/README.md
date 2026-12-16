@@ -1,6 +1,6 @@
 # Builds de test sur iPhone (OTA)
 
-Installe sur un iPhone l'app d'une branche du dépôt, ou la dernière release officielle, depuis une page web, sans App Store ni ordinateur. L'iPhone doit figurer dans le profil Ad Hoc qui sert à signer.
+Installe sur un iPhone l'app d'une branche du dépôt, ou la dernière release officielle, depuis une page web, sans App Store ni ordinateur. Pour installer, il faut le mot de passe de la page, et l'iPhone doit figurer dans le profil Ad Hoc qui sert à signer.
 
 ## Fonctionnement
 
@@ -8,7 +8,7 @@ Le workflow **iOS OTA publish** :
 
 1. récupère l'IPA non signée : celle de la dernière release officielle `ios-v*`, ou le build **iOS unsigned IPA** de la branche demandée, lancé puis attendu s'il n'existe pas encore pour ce commit ;
 2. vérifie le profil, le certificat et les entitlements, puis signe l'IPA avec le profil Ad Hoc ;
-3. publie la page d'installation sur Cloudflare Pages et la relit en ligne.
+3. publie la page d'installation sur Cloudflare Pages et la relit en ligne. Les fichiers sont rangés dans un dossier nommé d'après l'empreinte SHA-256 du mot de passe : la page la recalcule à partir de ce qui est tapé, et ni le mot de passe ni son empreinte ne sont écrits dans la page.
 
 Il tourne toutes les heures pour suivre les releases officielles. Un build de branche est numéroté `<build>.<n>` (55.1, 55.2…) : la release officielle suivante le remplace.
 
@@ -39,7 +39,7 @@ Dans **Settings → Secrets and variables → Actions**. Pour un fichier, la val
 | `IOS_OTA_P12_PASSWORD` | secret | Le mot de passe du `.p12`, lui aussi en base64 : `printf '%s' 'mot-de-passe' \| base64` |
 | `IOS_OTA_CERT` | secret | Le `.cer` du même certificat, en base64 |
 | `IOS_OTA_PROFILE` | secret | Le profil `.mobileprovision`, en base64 |
-| `IOS_OTA_CODE` | secret | 32 caractères parmi `A-Z a-z 0-9 _ -`, qui rendent l'adresse des fichiers impossible à deviner : `openssl rand -base64 24 \| tr '+/' '-_'` |
+| `IOS_OTA_CODE` | secret | Le mot de passe à taper sur la page pour installer, en clair, 12 caractères minimum |
 | `CLOUDFLARE_API_TOKEN` | secret | Le jeton Cloudflare de l'étape 2 |
 | `CLOUDFLARE_ACCOUNT_ID` | secret | L'identifiant du compte Cloudflare |
 | `IOS_OTA_DOMAIN` | variable | Le domaine ajouté au projet Pages, sans `https://` |
@@ -51,7 +51,7 @@ GitHub ne lance le workflow, à l'heure comme à la main, que s'il se trouve sur
 
 1. Pousser la branche sur le dépôt.
 2. **Actions → iOS OTA publish → Run workflow** : source `fork`, puis le nom de la branche.
-3. Sur l'iPhone, ouvrir `https://<IOS_OTA_DOMAIN>` dans Safari et toucher **Installer ou mettre à jour Movix**.
+3. Sur l'iPhone, ouvrir `https://<IOS_OTA_DOMAIN>` dans Safari, entrer le mot de passe, puis toucher **Installer ou mettre à jour Movix**.
 
 La source `officiel` republie la dernière release officielle, pour revenir à la version normale.
 
