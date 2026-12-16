@@ -8,7 +8,7 @@ Le workflow **iOS OTA publish** :
 
 1. récupère l'IPA non signée : celle de la dernière release officielle `ios-v*`, ou le build **iOS unsigned IPA** de la branche demandée, lancé puis attendu s'il n'existe pas encore pour ce commit ;
 2. vérifie le profil, le certificat et les entitlements, puis signe l'IPA avec le profil Ad Hoc ;
-3. publie la page d'installation sur Cloudflare Pages et la relit en ligne. Les fichiers sont rangés dans un dossier nommé d'après l'empreinte SHA-256 du mot de passe : la page la recalcule à partir de ce qui est tapé, et ni le mot de passe ni son empreinte ne sont écrits dans la page.
+3. publie la page d'installation sur Cloudflare Pages et la relit en ligne. Les fichiers sont rangés dans un dossier dérivé du mot de passe (PBKDF2, volontairement lent) : la page refait le calcul à partir de ce qui est tapé, et ni le mot de passe ni le nom du dossier ne sont écrits dans la page.
 
 Il tourne toutes les heures pour suivre les releases officielles. Un build de branche est numéroté `<build>.<n>` (55.1, 55.2…) : la release officielle suivante le remplace.
 

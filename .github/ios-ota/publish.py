@@ -11,6 +11,7 @@ publié est relu sur le site lui-même (release.json).
 import argparse
 import contextlib
 import copy
+import hashlib
 import http.client
 import json
 import os
@@ -34,8 +35,9 @@ from verification import APP, BUNDLE, CLAIMS, REQUIRED, check, sha, verified_pro
 HERE = Path(__file__).resolve().parent
 SECRETS = Path(os.environ["OTA_SECRETS"])
 PASSWORD = os.environ["OTA_PASSWORD"].strip()
-# Dossier des fichiers : l'empreinte du mot de passe, que la page recalcule à partir de ce qui est tapé.
-FOLDER = sha(PASSWORD.encode())
+# Dossier des fichiers : dérivé lentement du mot de passe (la page refait le calcul), pour qu'une adresse
+# qui fuit ne permette pas de retrouver le mot de passe en essayant des milliards de candidats.
+FOLDER = hashlib.pbkdf2_hmac("sha256", PASSWORD.encode(), b"movix-ota-dossier", 600_000).hex()
 DOMAIN = os.environ["OTA_DOMAIN"]
 PROJECT = os.environ["OTA_PAGES_PROJECT"]
 ACCOUNT = os.environ["CLOUDFLARE_ACCOUNT_ID"].strip()

@@ -20,9 +20,12 @@ const acces = document.getElementById('acces');
 const info = document.getElementById('info');
 acces.addEventListener('submit', async (event) => {
   event.preventDefault();
-  // Les fichiers sont dans un dossier nommé d'après l'empreinte SHA-256 du mot de passe.
-  const motDePasse = new TextEncoder().encode(document.getElementById('mot-de-passe').value.trim());
-  const empreinte = new Uint8Array(await crypto.subtle.digest('SHA-256', motDePasse));
+  info.textContent = 'Vérification…';
+  // Les fichiers sont dans un dossier dérivé du mot de passe (PBKDF2, comme publish.py).
+  const encodeur = new TextEncoder();
+  const cle = await crypto.subtle.importKey('raw', encodeur.encode(document.getElementById('mot-de-passe').value.trim()), 'PBKDF2', false, ['deriveBits']);
+  const empreinte = new Uint8Array(await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', hash: 'SHA-256', salt: encodeur.encode('movix-ota-dossier'), iterations: 600000 }, cle, 256));
   const dossier = Array.from(empreinte, (octet) => octet.toString(16).padStart(2, '0')).join('');
   const domainePersonnel = location.hostname === '__DOMAIN__';
   const site = domainePersonnel ? 'https://__DOMAIN__' : 'https://__PAGES_HOST__';
