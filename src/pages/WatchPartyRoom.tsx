@@ -578,6 +578,10 @@ const WatchPartyRoom: React.FC = () => {
 
     if (command.action === 'pause') {
       playerRef.current.pause();
+      // Pause planifiée : tout le monde s'arrête sur la même image, l'hôte compris.
+      if (typeof command.value === 'number' && Math.abs(playerRef.current.getCurrentTime() - command.value) > classicSyncThreshold(false)) {
+        syncSeek(command.value, { force: true });
+      }
       setTimeout(() => { isSyncingRef.current = false; }, 120);
       return;
     }

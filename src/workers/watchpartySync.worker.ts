@@ -200,7 +200,8 @@ const handleSchedule = (event: ScheduledPlaybackEvent) => {
       return;
     }
 
-    postCommand({ type: 'command', action: 'pause', force: true });
+    // Avec l'image où le salon s'arrête : l'hôte, qui n'a pas de recalage, s'y place.
+    postCommand({ type: 'command', action: 'pause', value: event.position, force: true });
   }, targetDelayMs);
 };
 

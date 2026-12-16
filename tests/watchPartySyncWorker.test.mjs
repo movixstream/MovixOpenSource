@@ -112,6 +112,8 @@ test(`Sync Pro (${engine}) : lecture et pause planifiées sont des ordres impos�
     outputs.filter((m) => m.action === 'play' || m.action === 'pause').map(({ action, force }) => [action, force]),
     [['play', true], ['pause', true]],
   );
+  // La pause donne l'image où le salon s'arrête.
+  assert.equal(outputs.find((m) => m.action === 'pause').value, 12);
 });
 
 test(`Sync Pro (${engine}) : l'action locale d'un participant est ramenée à l'heure du serveur`, async () => {

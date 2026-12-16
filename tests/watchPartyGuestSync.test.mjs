@@ -551,15 +551,16 @@ test('le lecteur du salon se redessine quand les droits du participant changent'
 });
 
 // `applySyncCommand` du salon, avec un lecteur qui note ce qu'on lui demande.
-function syncProRoom({ isCurrentUserHost }) {
-  const video = fakeVideo({ currentTime: 30, paused: false, readyState: 4 });
+function syncProRoom({ isCurrentUserHost, currentTime = 30 }) {
+  const video = fakeVideo({ currentTime, paused: false, readyState: 4 });
   const actions = [];
   const playerRef = {
     current: {
       getVideoElement: () => video,
+      getCurrentTime: () => video.currentTime,
       seek: (time) => { video.currentTime = time; actions.push(['seek', time]); },
       play: async () => { actions.push(['play']); },
-      pause: () => { actions.push(['pause']); },
+      pause: () => { video.paused = true; actions.push(['pause']); },
       setPlaybackRate: (rate) => { actions.push(['rate', rate]); },
     },
   };
@@ -579,6 +580,7 @@ function syncProRoom({ isCurrentUserHost }) {
     isCurrentUserHost,
     isSyncingRef: { current: false },
     syncSeek,
+    classicSyncThreshold,
     setTimeout: () => 0,
   });
   return { actions, apply };
@@ -592,6 +594,13 @@ test('Sync Pro : l\'hôte, référence de la lecture, ne suit que les ordres pla
   apply({ type: 'command', action: 'seek', value: 60, force: true });
   apply({ type: 'command', action: 'play', force: true });
   assert.deepEqual(actions, [['rate', 1], ['pause'], ['seek', 60], ['play']]);
+});
+
+test('Sync Pro : à une pause planifiée, l\'hôte s\'arrête sur l\'image du salon', () => {
+  // Un participant a mis en pause à 115,8 s ; l'hôte a continué jusqu'à l'heure prévue.
+  const { actions, apply } = syncProRoom({ isCurrentUserHost: true, currentTime: 116.7 });
+  apply({ type: 'command', action: 'pause', value: 115.8, force: true });
+  assert.deepEqual(actions, [['pause'], ['seek', 115.8]]);
 });
 
 test('Sync Pro : un participant qui contrôle la lecture suit quand même le salon', () => {

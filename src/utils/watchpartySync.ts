@@ -94,6 +94,7 @@ export interface SyncStatusMessage {
 export interface SyncCommandMessage {
   type: 'command';
   action: 'play' | 'pause' | 'seek' | 'setPlaybackRate' | 'resetPlaybackRate';
+  /** Position visée (saut, pause planifiée) ou vitesse de lecture. */
   value?: number;
   /**
    * Ordre planifié (action d'un participant, pause du serveur) : un saut se suit
