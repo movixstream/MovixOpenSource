@@ -108,7 +108,13 @@ async function openRoom(t) {
   const joined = await post(base, 'join', { roomCode: created.roomCode, nickname: 'Invité' });
   const host = await connect(t, base, created.roomId, created.hostToken, 'Hôte');
   const guest = await connect(t, base, created.roomId, joined.token, 'Invité');
-  return { base, roomId: created.roomId, hostToken: created.hostToken, host, guest };
+  return { base, roomId: created.roomId, roomCode: created.roomCode, hostToken: created.hostToken, guestToken: joined.token, host, guest };
+}
+
+// Participant de plus dans une room ouverte.
+async function joinAnother(t, { base, roomId, roomCode }, nickname) {
+  const { token } = await post(base, 'join', { roomCode, nickname });
+  return { token, socket: await connect(t, base, roomId, token, nickname) };
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -200,4 +206,73 @@ test('un invité ne peut ni réserver la place de l’hôte ni changer le conten
   guest.emit('media:change', EPISODE_2);
   await sleep(200);
   assert.equal(changed, false);
+});
+
+test('l’hôte reçoit la réponse du serveur à son changement de contenu', { skip }, async (t) => {
+  const { host, guest } = await openRoom(t);
+  assert.equal(await host.timeout(2000).emitWithAck('media:change', EPISODE_2), true);
+  assert.equal(await guest.timeout(2000).emitWithAck('media:change', FILM), false);
+  assert.equal(await host.timeout(2000).emitWithAck('media:change', { title: 'sans source' }), false);
+});
+
+test('un invité promu parti choisir garde sa place et envoie le contenu', { skip }, async (t) => {
+  const room = await openRoom(t);
+  const { base, roomId, guestToken, host, guest } = room;
+  const witness = (await joinAnother(t, room, 'Témoin')).socket;
+  const promoted = waitFor(witness, 'room:info', (info) => info.hostId === guest.id);
+  host.disconnect();
+  await promoted;
+
+  const promotions = [];
+  witness.on('room:info', (info) => { if (info.hostId === witness.id) promotions.push(info); });
+  await guest.timeout(2000).emitWithAck('media:preparing');
+  guest.disconnect();
+  await sleep(GRACE_MS / 4);
+
+  // De retour avec son propre token (pas celui de l'hôte d'origine) : sa place l'attendait.
+  const roster = waitFor(witness, 'room:participants', (list) => list.length === 2);
+  const back = await connect(t, base, roomId, guestToken, 'Invité');
+  assert.deepEqual((await roster).filter((p) => p.isHost).map((p) => p.id), [back.id]);
+  const updated = waitFor(witness, 'media:updated');
+  assert.equal(await back.timeout(2000).emitWithAck('media:change', EPISODE_2), true);
+  assert.equal((await updated).title, 'Série - S01E02');
+  await sleep(GRACE_MS);
+  assert.equal(promotions.length, 0, 'le témoin ne doit pas être promu');
+});
+
+test('la place gardée ne revient qu’au token qui l’a demandée', { skip }, async (t) => {
+  const room = await openRoom(t);
+  const other = await joinAnother(t, room, 'Autre');
+  await room.host.timeout(2000).emitWithAck('media:preparing');
+  room.host.disconnect();
+  await sleep(GRACE_MS / 4);
+  // Un autre invité qui se reconnecte pendant ce temps ne prend pas la place.
+  other.socket.disconnect();
+  const again = await connect(t, room.base, room.roomId, other.token, 'Autre');
+  const info = await waitFor(room.guest, 'room:info');
+  assert.notEqual(info.hostId, again.id);
+  assert.equal(await again.timeout(2000).emitWithAck('media:change', FILM), false);
+});
+
+test('un salon resté sans hôte revient au premier arrivé', { skip }, async (t) => {
+  const { base, roomId, guestToken, host, guest } = await openRoom(t);
+  // L'hôte part choisir et ne revient pas ; l'invité est déconnecté avant l'échéance.
+  await host.timeout(2000).emitWithAck('media:preparing');
+  host.disconnect();
+  await sleep(GRACE_MS / 4);
+  guest.disconnect();
+  await sleep(GRACE_MS * 1.5);
+
+  const back = await connect(t, base, roomId, guestToken, 'Invité');
+  assert.equal(await back.timeout(2000).emitWithAck('media:change', FILM), true, 'l’invité doit pouvoir piloter le salon');
+});
+
+test('l’annonce du choix en cours n’est faite qu’une fois', { skip }, async (t) => {
+  const { host, guest } = await openRoom(t);
+  const chat = [];
+  guest.on('room:chat', (message) => chat.push(message.text));
+  const choosing = 'L\'hôte choisit le prochain contenu…';
+  for (let i = 0; i < 5; i++) await host.timeout(2000).emitWithAck('media:preparing');
+  await sleep(100);
+  assert.equal(chat.filter((text) => text === choosing).length, 1);
 });

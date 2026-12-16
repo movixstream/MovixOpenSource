@@ -20,7 +20,7 @@ import { CLASSIC_HOST_INTERVAL_MS, LocalPlayerSnapshot, SYNC_PRO_HOST_INTERVAL_M
 import { enterPlayerFullscreen, exitPlayerFullscreen, getFullscreenElement } from '../utils/playerFullscreenPersistence';
 import { copyText } from '../utils/clipboard';
 import { loadVodixSources, vodixCodeFromPartyRef, type VodixSource } from '../services/vodixService';
-import { findNextEpisode, startMediaChange, takeMediaChange, watchPathFor, type MediaChangeTarget, type NextEpisode } from '../utils/watchPartyMediaChange';
+import { FROM_ROOM_STATE_KEY, findNextEpisode, hasChosenMedia, startMediaChange, takeMediaChange, watchPathFor, type MediaChangeTarget, type NextEpisode } from '../utils/watchPartyMediaChange';
 
 const MAIN_API = WATCHPARTY_API;
 const SYNC_WORKER_STARTUP_TIMEOUT_MS = 5000;
@@ -260,6 +260,10 @@ const WatchPartyRoom: React.FC = () => {
     isPlaying: false,
     position: 0,
   });
+  // L'hôte revient de la page de lecture avec le contenu choisi : pas de lecteur
+  // tant que le salon ne l'a pas reçu. L'ancien contenu reprendrait sinon à sa
+  // dernière position, que l'hôte renverrait à tout le salon.
+  const [awaitingChosenMedia, setAwaitingChosenMedia] = useState(() => !!roomId && hasChosenMedia(roomId));
   const [userId, setUserId] = useState<string>('');
   const [isCurrentUserHost, setIsCurrentUserHost] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -928,6 +932,10 @@ const WatchPartyRoom: React.FC = () => {
         if (!mounted) return;
         console.log('[WatchPartyRoom] Media changed by host:', newMedia?.title);
         setRoomInfo(prev => prev ? { ...prev, media: newMedia } : prev);
+        // Un nouveau contenu part du début, comme le serveur l'annonce : le lecteur
+        // monté ensuite ne doit pas reprendre la position de l'ancien.
+        setLocalPlayerVisualState({ isPlaying: false, position: 0 });
+        setAwaitingChosenMedia(false);
         // Reset player to new source
         if (playerRef.current) {
           playerRef.current.seekTo(0);
@@ -1478,12 +1486,18 @@ const WatchPartyRoom: React.FC = () => {
   // passe par la page de lecture du contenu choisi, dont le lecteur le ramène
   // ici avec les sources (voir utils/watchPartyMediaChange). Le serveur lui
   // garde sa place pendant ce temps.
+  // Un seul départ par changement : un double clic ouvrirait deux pages de lecture.
+  const leavingToChooseRef = useRef(false);
   const handleChangeMedia = useCallback((target: MediaChangeTarget) => {
     const socket = socketRef.current;
     if (!socket || !roomId || !isCurrentUserHost || socketState !== SocketState.CONNECTED) return;
+    if (leavingToChooseRef.current) return;
+    leavingToChooseRef.current = true;
     setShowChangeMediaModal(false);
     startMediaChange(roomId, target);
-    socket.timeout(3000).emit('media:preparing', () => navigate(watchPathFor(target)));
+    // L'état marque l'entrée de la page de lecture : le lecteur saura y revenir
+    // en arrière plutôt que d'empiler le salon une deuxième fois.
+    socket.timeout(3000).emit('media:preparing', () => navigate(watchPathFor(target), { state: { [FROM_ROOM_STATE_KEY]: roomId } }));
   }, [roomId, isCurrentUserHost, socketState, navigate]);
 
   const handleNextEpisode = useCallback((seasonNumber: number, episodeNumber: number) => {
@@ -1491,12 +1505,17 @@ const WatchPartyRoom: React.FC = () => {
     if (mediaId) handleChangeMedia({ mediaType: 'tv', mediaId, seasonNumber, episodeNumber });
   }, [roomInfo?.media?.mediaId, handleChangeMedia]);
 
-  // Retour de la page de lecture : l'hôte envoie à tous le contenu choisi.
+  // Retour de la page de lecture : l'hôte envoie à tous le contenu choisi. Seul
+  // le serveur sait s'il est encore l'hôte (sa place a pu expirer) : s'il refuse,
+  // le salon garde son contenu et le lecteur s'affiche.
   useEffect(() => {
-    if (!roomId || !isCurrentUserHost || socketState !== SocketState.CONNECTED) return;
+    if (!roomId || socketState !== SocketState.CONNECTED) return;
     const media = takeMediaChange(roomId);
-    if (media) socketRef.current?.emit('media:change', media);
-  }, [roomId, isCurrentUserHost, socketState]);
+    if (!media) return;
+    socketRef.current?.timeout(10000).emit('media:change', media, (err: Error | null, accepted?: boolean) => {
+      if (err || !accepted) setAwaitingChosenMedia(false);
+    });
+  }, [roomId, socketState]);
 
   // Épisode suivant proposé à l'hôte par le lecteur.
   const [nextEpisode, setNextEpisode] = useState<NextEpisode | null>(null);
@@ -1830,7 +1849,7 @@ const WatchPartyRoom: React.FC = () => {
         >
           <div className="absolute inset-0 p-1 sm:p-2 lg:p-4">
             <div className="h-full w-full relative rounded-lg overflow-hidden shadow-lg bg-black">
-              {playableMediaSrc && roomInfo && masterPlaybackState ? (
+              {playableMediaSrc && roomInfo && masterPlaybackState && !awaitingChosenMedia ? (
                 <MemoizedHLSPlayer
                   ref={playerRef}
                   videoRef={videoElementForEventRef}

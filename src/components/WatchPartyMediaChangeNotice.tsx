@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { pendingMediaChangeRoom } from '../utils/watchPartyMediaChange';
+import { pendingMediaChangeRoom, returnToRoom } from '../utils/watchPartyMediaChange';
 
 const TOAST_ID = 'watchparty-media-change';
 
@@ -12,7 +12,7 @@ const TOAST_ID = 'watchparty-media-change';
 const WatchPartyMediaChangeNotice: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
 
   useEffect(() => {
     const roomId = pathname.startsWith('/watch/') ? pendingMediaChangeRoom() : null;
@@ -25,10 +25,10 @@ const WatchPartyMediaChangeNotice: React.FC = () => {
       duration: Infinity,
       action: {
         label: t('watchParty.backToRoom'),
-        onClick: () => navigate(`/watchparty/room/${roomId}`, { replace: true }),
+        onClick: () => returnToRoom(navigate, roomId, state),
       },
     });
-  }, [pathname, t, navigate]);
+  }, [pathname, state, t, navigate]);
 
   return null;
 };

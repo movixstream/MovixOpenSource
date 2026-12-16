@@ -561,9 +561,15 @@ watchpartyIO.on('connection', (socket) => {
     return;
   }
 
+  // Place gardée pendant que l'hôte choisit le prochain contenu : elle revient au
+  // porteur du token qui l'a demandée, hôte d'origine comme invité promu.
+  const placeReserved = room.hostAwayUntil > Date.now();
+  const backFromChoosing = placeReserved && typeof room.hostAwayToken === 'string'
+    && safeCompare(token, room.hostAwayToken);
+
   // La capacité n'était vérifiée que dans POST /join, donc contournable en se
   // connectant directement au socket.
-  if (role !== 'host' && room.participants.length >= room.maxParticipants) {
+  if (role !== 'host' && !backFromChoosing && room.participants.length >= room.maxParticipants) {
     socket.emit('error', { message: 'This watch party is full.' });
     socket.disconnect();
     return;
@@ -575,12 +581,15 @@ watchpartyIO.on('connection', (socket) => {
 
   // L'hôte est celui qui détient le hostToken, plus « le premier socket arrivé » :
   // cette règle permettait de voler la room en se connectant avant son créateur.
-  const isHost = role === 'host';
-  // Hôte de retour avec le contenu choisi : sa place était gardée, le salon n'a rien vu partir.
-  const backFromChoosing = isHost && room.hostAwayUntil > Date.now();
+  // Exception : un salon que son hôte a quitté sans place gardée (tous partis en
+  // même temps) revient au premier arrivé, sinon plus personne ne le pilote.
+  const hostGone = room.hostId !== null && !placeReserved
+    && !room.participants.some((p) => p.id === room.hostId);
+  const isHost = role === 'host' || backFromChoosing || hostGone;
   if (isHost) {
     room.hostId = socket.id;
     room.hostAwayUntil = 0;
+    room.hostAwayToken = null;
     // L'invité promu pendant l'absence de l'hôte rend sa place.
     room.participants.forEach((p) => { p.isHost = false; });
   }
@@ -605,9 +614,13 @@ watchpartyIO.on('connection', (socket) => {
   });
   socket.emit('ready:state', room.readyState);
 
-  // System join message
+  // System join message. Hôte de retour avec le contenu choisi : sa place était
+  // gardée, le salon n'a rien vu partir.
   if (!backFromChoosing) {
     watchpartyIO.to(roomId).emit('room:chat', systemMessage(room, `${participant.nickname} a rejoint la Watch Party.`));
+  }
+  if (hostGone && role !== 'host') {
+    watchpartyIO.to(roomId).emit('room:chat', systemMessage(room, `${participant.nickname} est maintenant l'hôte de la Watch Party.`));
   }
 
   // Send current playback state + chat history + pause timer
@@ -856,19 +869,28 @@ watchpartyIO.on('connection', (socket) => {
   socket.on('media:preparing', (ack) => {
     const r = watchpartyRooms.get(roomId);
     if (!r || socket.id !== r.hostId) return;
+    // Annoncé une fois par départ : des appels répétés videraient l'historique du chat.
+    const alreadyAnnounced = r.hostAwayUntil > Date.now();
     r.hostAwayUntil = Date.now() + HOST_AWAY_GRACE_MS;
-    watchpartyIO.to(roomId).emit('room:chat', systemMessage(r, 'L\'hôte choisit le prochain contenu…'));
+    r.hostAwayToken = socket.data.token;
+    if (!alreadyAnnounced) {
+      watchpartyIO.to(roomId).emit('room:chat', systemMessage(r, 'L\'hôte choisit le prochain contenu…'));
+    }
     if (typeof ack === 'function') ack();
   });
 
-  socket.on('media:change', (media) => {
-    if (!watchpartyRooms.has(roomId)) return;
+  // `ack(true)` une fois le contenu diffusé, `ack(false)` s'il est refusé : l'hôte
+  // revenu de la page de lecture attend la réponse avant d'afficher le lecteur.
+  socket.on('media:change', (media, ack) => {
+    const reply = (accepted) => { if (typeof ack === 'function') ack(accepted); };
+    if (!watchpartyRooms.has(roomId)) return reply(false);
     const r = watchpartyRooms.get(roomId);
-    if (socket.id !== r.hostId) return;
+    if (socket.id !== r.hostId) return reply(false);
 
     const sanitized = sanitizeMedia(media);
-    if (!sanitized) return;
+    if (!sanitized) return reply(false);
     r.hostAwayUntil = 0; // contenu reçu : l'hôte n'a plus de place à réserver
+    r.hostAwayToken = null;
     r.media = sanitized;
     r.playbackState = {
       isPlaying: false,
@@ -880,6 +902,7 @@ watchpartyIO.on('connection', (socket) => {
     watchpartyIO.to(roomId).emit('media:updated', r.media);
     watchpartyIO.to(roomId).emit('playback:state', r.playbackState);
     emitRoomInfo(roomId, r);
+    reply(true);
   });
 
   // Ready toggle

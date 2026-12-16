@@ -5,7 +5,7 @@ import { getFrembedBase } from '../utils/frembedConfig';
 import React, { useEffect, useLayoutEffect, useRef, useState, useCallback, forwardRef, useImperativeHandle, memo, useMemo, useSyncExternalStore } from 'react';
 import type HlsType from 'hls.js';
 import { Play, Pause, Volume2, VolumeX, Maximize, Minimize, Settings, Rewind, FastForward, Volume1, ChevronRight, PictureInPicture, Users, Loader2, Repeat, Cast, Airplay, Info, X, Copy, Check, Lock, Gauge, Scissors, MoreHorizontal } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import SkipSegmentPrompt from './SkipSegmentPrompt';
 import SkipTransitionOverlay, { SKIP_FADE_IN_MS, SKIP_FADE_OUT_MS } from './SkipTransitionOverlay';
 import SegmentStudio, { type KnownRange } from './SegmentStudio';
@@ -106,7 +106,7 @@ import { observeNativeAudioTracks, selectNativeAudioTrack } from '../utils/nativ
 import { useAntiSpoilerSettings } from '../hooks/useAntiSpoilerSettings';
 import { useTranslation } from 'react-i18next';
 import { encodeId } from '../utils/idEncoder';
-import { completeMediaChange, mediaChangeRoomFor } from '../utils/watchPartyMediaChange';
+import { completeMediaChange, mediaChangeRoomFor, returnToRoom } from '../utils/watchPartyMediaChange';
 import { PROXIES_EMBED_API } from '../config/runtime';
 import { getTmdbLanguage } from '../i18n';
 import { getCoflixPreferredUrl } from '../utils/coflix';
@@ -1342,6 +1342,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
 }, ref) => {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
 
   // Réglage « reprendre la lecture » désactivé : en navigation SPA le document
   // garde son activation utilisateur, donc la lecture repartirait toute seule.
@@ -3077,8 +3078,9 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     const changeRoomId = mediaChangeRoomFor({ movieId, tvShowId, seasonNumber, episodeNumber });
     if (changeRoomId) {
       completeMediaChange(mediaInfo);
-      // Remplace la page de lecture : « Retour » ne doit pas y relancer l'épisode en solo.
-      navigate(`/watchparty/room/${changeRoomId}`, { replace: true });
+      // Quitte la page de lecture sans la laisser derrière le salon : « Retour »
+      // ne doit pas y relancer l'épisode en solo.
+      returnToRoom(navigate, changeRoomId, location.state);
       return;
     }
 

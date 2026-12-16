@@ -1,4 +1,5 @@
 import axios from 'axios';
+import type { NavigateFunction } from 'react-router-dom';
 import { TMDB_API_KEY, TMDB_API_URL } from '../config/config';
 import { getTmdbLanguage } from '../i18n';
 import { getTvmazeSeasonsOverride } from '../services/tvmazeEpisodeList';
@@ -56,6 +57,21 @@ export const watchPathFor = ({ mediaType, mediaId, seasonNumber, episodeNumber }
     ? `/watch/movie/${encodeId(mediaId)}`
     : `/watch/tv/${encodeId(mediaId)}/s/${seasonNumber}/e/${episodeNumber}`;
 
+// État de navigation que le salon pose sur la page de lecture où il envoie l'hôte.
+export const FROM_ROOM_STATE_KEY = 'watchPartyRoomId';
+
+/**
+ * Retour au salon depuis la page de lecture. Si le salon y a mené, on recule
+ * d'une page : l'historique redevient celui d'avant le changement. Aller vers le
+ * salon ajouterait une entrée par changement, que « Retour » et « Quitter »
+ * rouvriraient en coupant puis rouvrant la connexion de l'hôte.
+ */
+export const returnToRoom = (navigate: NavigateFunction, roomId: string, locationState: unknown): void => {
+  const fromRoom = (locationState as Record<string, unknown> | null)?.[FROM_ROOM_STATE_KEY];
+  if (fromRoom === roomId) navigate(-1);
+  else navigate(`/watchparty/room/${roomId}`, { replace: true });
+};
+
 /** Salon dont l'hôte est parti choisir un contenu, tant qu'il ne l'a pas trouvé. */
 export const pendingMediaChangeRoom = (): string | null => {
   const pending = read();
@@ -83,6 +99,12 @@ export const mediaChangeRoomFor = (playing: {
 export const completeMediaChange = (media: unknown): void => {
   const pending = read();
   if (pending) write({ ...pending, media });
+};
+
+/** L'hôte revient dans ce salon avec le contenu choisi, pas encore envoyé. */
+export const hasChosenMedia = (roomId: string): boolean => {
+  const pending = read();
+  return !!pending && pending.roomId === roomId && pending.media !== undefined;
 };
 
 /** Retire le changement en cours de ce salon et rend le média choisi, s'il y en a un. */

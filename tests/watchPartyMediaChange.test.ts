@@ -134,13 +134,20 @@ test('la liste TVmaze active remplace TMDB', async () => {
 
 // --- Parcours réel du salon et du lecteur, sur données fictives ---
 
-// Faux socket : garde les envois ; l'accusé de `media:preparing` répond tout de suite.
-function fakeSocket() {
+// Faux socket : garde les envois ; les accusés répondent tout de suite, `accepted`
+// étant la réponse du serveur à `media:change`.
+function fakeSocket({ accepted = true } = {}) {
   const sent: [string, unknown][] = [];
   return {
     sent,
     emit: (event: string, payload?: unknown) => { sent.push([event, payload]); },
-    timeout: () => ({ emit: (event: string, ack: () => void) => { sent.push([event, undefined]); ack(); } }),
+    timeout: () => ({
+      emit: (event: string, ...args: unknown[]) => {
+        const ack = args.pop() as (err: Error | null, accepted?: boolean) => void;
+        sent.push([event, args[0]]);
+        ack(null, accepted);
+      },
+    }),
   };
 }
 
@@ -150,6 +157,7 @@ const CONNECTED = { CONNECTED: 'connected' };
 function roomHandlers(mod: Module, { isCurrentUserHost = true } = {}) {
   const socket = fakeSocket();
   const visited: string[] = [];
+  const states: unknown[] = [];
   const modal = { open: true };
   const handleChangeMedia = sourceFunction('src/pages/WatchPartyRoom.tsx', 'handleChangeMedia', {
     useCallback: identity,
@@ -158,21 +166,31 @@ function roomHandlers(mod: Module, { isCurrentUserHost = true } = {}) {
     isCurrentUserHost,
     socketState: 'connected',
     SocketState: CONNECTED,
+    leavingToChooseRef: { current: false },
     setShowChangeMediaModal: (open: boolean) => { modal.open = open; },
     startMediaChange: mod.startMediaChange,
     watchPathFor: mod.watchPathFor,
-    navigate: (to: string) => { visited.push(to); },
+    FROM_ROOM_STATE_KEY: mod.FROM_ROOM_STATE_KEY,
+    navigate: (to: string, options?: { state?: unknown }) => { visited.push(to); states.push(options?.state); },
   });
   const handleNextEpisode = sourceFunction('src/pages/WatchPartyRoom.tsx', 'handleNextEpisode', {
     useCallback: identity,
     roomInfo: { media: { mediaId: '200' } },
     handleChangeMedia,
   });
-  return { socket, visited, modal, handleNextEpisode };
+  return { socket, visited, states, modal, handleChangeMedia, handleNextEpisode };
 }
 
-// Page de lecture de S01E02 avec des sources fictives.
-function watchPage(mod: Module, visited: string[], playing = { seasonNumber: 1, episodeNumber: 2 }, replaced: string[] = []) {
+// Page de lecture de S01E02 avec des sources fictives. `locationState` : état de
+// son entrée d'historique, posé par le salon qui y a mené.
+type Visit = string | number;
+function watchPage(
+  mod: Module,
+  visited: Visit[],
+  playing = { seasonNumber: 1, episodeNumber: 2 },
+  replaced: string[] = [],
+  locationState: unknown = null,
+) {
   const listeners: Record<string, () => void> = {};
   const video = {
     currentTime: 42,
@@ -203,9 +221,11 @@ function watchPage(mod: Module, visited: string[], playing = { seasonNumber: 1, 
     t: (key: string) => key,
     mediaChangeRoomFor: mod.mediaChangeRoomFor,
     completeMediaChange: mod.completeMediaChange,
-    navigate: (to: string, options?: { replace?: boolean }) => {
+    returnToRoom: mod.returnToRoom,
+    location: { state: locationState },
+    navigate: (to: Visit, options?: { replace?: boolean }) => {
       visited.push(to);
-      if (options?.replace) replaced.push(to);
+      if (options?.replace) replaced.push(String(to));
     },
     sessionStorage: { setItem: () => { throw new Error('ne doit pas créer de nouvelle watch party'); } },
   });
@@ -218,15 +238,18 @@ function watchPage(mod: Module, visited: string[], playing = { seasonNumber: 1, 
   return listeners;
 }
 
+// Effet du salon au retour de l'hôte. Rend les appels à `setAwaitingChosenMedia`.
 function sendPending(mod: Module, socket: ReturnType<typeof fakeSocket>) {
+  const awaiting: boolean[] = [];
   sourceEffect('src/pages/WatchPartyRoom.tsx', 'takeMediaChange(roomId)', {
     roomId: 'room-1',
-    isCurrentUserHost: true,
     socketState: 'connected',
     SocketState: CONNECTED,
     takeMediaChange: mod.takeMediaChange,
     socketRef: { current: socket },
+    setAwaitingChosenMedia: (value: boolean) => { awaiting.push(value); },
   })();
+  return awaiting;
 }
 
 test('parcours complet : l’épisode suivant part du salon et revient avec ses sources', () => {
@@ -238,20 +261,30 @@ test('parcours complet : l’épisode suivant part du salon et revient avec ses 
   assert.equal(room.modal.open, false);
   assert.deepEqual(room.socket.sent, [['media:preparing', undefined]]);
   assert.deepEqual(room.visited, ['/watch/tv/200/s/1/e/2']);
+  // Un second clic pendant le départ ne rouvre pas de page de lecture.
+  room.handleNextEpisode(1, 2);
+  assert.deepEqual(room.visited, ['/watch/tv/200/s/1/e/2']);
 
-  // 2. Page de lecture : la source se lit, le lecteur repart vers le salon.
+  // 2. Page de lecture : la source se lit, le lecteur repart vers le salon en
+  // reculant d'une page. L'historique redevient celui d'avant le changement :
+  // « Retour » ne relance pas l'épisode en solo et ne rouvre pas le salon.
+  const visited: Visit[] = [...room.visited];
   const replaced: string[] = [];
-  const listeners = watchPage(mod, room.visited, undefined, replaced);
+  const listeners = watchPage(mod, visited, undefined, replaced, room.states[0]);
   listeners.canplay();
-  assert.equal(room.visited.at(-1), '/watchparty/room/room-1');
-  // La page de lecture est remplacée : « Retour » ne la relance pas en solo.
-  assert.deepEqual(replaced, ['/watchparty/room/room-1']);
+  assert.equal(visited.at(-1), -1);
+  assert.deepEqual(replaced, []);
+  assert.equal(mod.hasChosenMedia('room-1'), true);
+  assert.equal(mod.hasChosenMedia('room-2'), false);
 
   // 3. Retour au salon : le média et toutes ses sources partent, une seule fois.
   const back = fakeSocket();
-  sendPending(mod, back);
+  const awaiting = sendPending(mod, back);
   sendPending(mod, back);
   assert.equal(back.sent.length, 1);
+  // Accepté : le lecteur attend `media:updated` pour s'afficher.
+  assert.deepEqual(awaiting, []);
+  assert.equal(mod.hasChosenMedia('room-1'), false);
   type SentMedia = {
     src: string; mediaType: string; mediaId: string; seasonNumber: number; episodeNumber: number; title: string; isAnime: boolean;
     nightflixSources: { src: string }[]; nexusSources: { url: string }[]; mp4Sources: { url: string }[];
@@ -305,18 +338,20 @@ test('sur la page de lecture, l’hôte voit comment envoyer le contenu ou reven
   const { mod } = load();
   const shown: { message: string; options: { action: { onClick: () => void } } }[] = [];
   const dismissed: string[] = [];
-  const visited: [string, unknown][] = [];
+  const visited: [string | number, unknown][] = [];
   const toast = Object.assign(
     (message: string, options: { action: { onClick: () => void } }) => { shown.push({ message, options }); },
     { dismiss: (id: string) => { dismissed.push(id); } },
   );
-  const notice = (pathname: string) => sourceEffect('src/components/WatchPartyMediaChangeNotice.tsx', 'pendingMediaChangeRoom()', {
+  const notice = (pathname: string, state: unknown = null) => sourceEffect('src/components/WatchPartyMediaChangeNotice.tsx', 'pendingMediaChangeRoom()', {
     pathname,
+    state,
     pendingMediaChangeRoom: mod.pendingMediaChangeRoom,
+    returnToRoom: mod.returnToRoom,
     toast,
     TOAST_ID: 'watchparty-media-change',
     t: (key: string) => key,
-    navigate: (to: string, options: unknown) => { visited.push([to, options]); },
+    navigate: (to: string | number, options: unknown) => { visited.push([to, options]); },
   })();
 
   notice('/watch/tv/200/s/1/e/2');
@@ -329,9 +364,94 @@ test('sur la page de lecture, l’hôte voit comment envoyer le contenu ou reven
   assert.equal(shown[0].message, 'watchParty.mediaChangeHint');
   shown[0].options.action.onClick();
   assert.deepEqual(visited, [['/watchparty/room/room-1', { replace: true }]]);
+  // Page ouverte par le salon : le retour recule vers son entrée d'historique.
+  notice('/watch/tv/200/s/1/e/2', { [mod.FROM_ROOM_STATE_KEY]: 'room-1' });
+  shown.at(-1)!.options.action.onClick();
+  assert.deepEqual(visited.at(-1), [-1, undefined]);
+  shown.splice(1);
 
   mod.completeMediaChange(MEDIA);
   notice('/watch/tv/200/s/1/e/2');
   assert.equal(shown.length, 1);
   assert.ok(dismissed.length >= 3);
+});
+
+// Gestionnaire `socket.on('<event>', …)` déclaré dans `connectSocket`.
+function socketHandler(file: string, event: string, bindings: Record<string, unknown>) {
+  const source = ts.createSourceFile(file, readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let handler: string | undefined;
+  const visit = (node: ts.Node) => {
+    if (ts.isCallExpression(node) && node.expression.getText(source) === 'socket.on' && node.arguments[0]?.getText(source) === `'${event}'`) {
+      handler = node.arguments[1].getText(source);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  if (!handler) throw new Error(`socket.on('${event}') introuvable dans ${file}`);
+  const js = ts.transpile(`const handler = ${handler};`, { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None });
+  return new Function(...Object.keys(bindings), `${js}\nreturn handler;`)(...Object.values(bindings));
+}
+
+test('l’hôte revenu attend le nouveau contenu, qui part du début', () => {
+  const { mod } = load();
+  mod.startMediaChange('room-1', EPISODE_2);
+  // Parti sans avoir choisi : le salon affiche son lecteur comme d'habitude.
+  assert.equal(mod.hasChosenMedia('room-1'), false);
+  mod.completeMediaChange(MEDIA);
+  assert.equal(mod.hasChosenMedia('room-1'), true);
+
+  // `media:updated` : le lecteur repart de 0, même si l'état reçu avant (l'ancien
+  // contenu) avait une position, et il peut s'afficher.
+  const calls: [string, unknown][] = [];
+  const onUpdated = socketHandler('src/pages/WatchPartyRoom.tsx', 'media:updated', {
+    mounted: true,
+    playerRef: { current: null },
+    setRoomInfo: () => {},
+    setLocalPlayerVisualState: (value: unknown) => { calls.push(['local', value]); },
+    setAwaitingChosenMedia: (value: unknown) => { calls.push(['awaiting', value]); },
+  });
+  const log = console.log;
+  console.log = () => {};
+  try {
+    onUpdated({ title: 'Série - S01E02' });
+  } finally {
+    console.log = log;
+  }
+  assert.deepEqual(calls, [['local', { isPlaying: false, position: 0 }], ['awaiting', false]]);
+});
+
+test('changement refusé par le serveur (place perdue) : le salon garde son contenu', () => {
+  const { mod } = load();
+  mod.startMediaChange('room-1', EPISODE_2);
+  mod.completeMediaChange(MEDIA);
+  const socket = fakeSocket({ accepted: false });
+  assert.deepEqual(sendPending(mod, socket), [false]);
+  assert.equal(socket.sent[0][0], 'media:change');
+  assert.equal(mod.hasChosenMedia('room-1'), false);
+});
+
+test('page de lecture ouverte hors du salon : le retour la remplace', () => {
+  const { mod } = load();
+  const calls: unknown[][] = [];
+  const navigate = (...args: unknown[]) => { calls.push(args); };
+  mod.returnToRoom(navigate as never, 'room-1', null);
+  mod.returnToRoom(navigate as never, 'room-1', { [mod.FROM_ROOM_STATE_KEY]: 'room-2' });
+  mod.returnToRoom(navigate as never, 'room-1', { [mod.FROM_ROOM_STATE_KEY]: 'room-1' });
+  assert.deepEqual(calls, [
+    ['/watchparty/room/room-1', { replace: true }],
+    ['/watchparty/room/room-1', { replace: true }],
+    [-1],
+  ]);
+});
+
+test('le lecteur du salon se redessine quand l’épisode suivant arrive', () => {
+  const same = sourceFunction('src/pages/WatchPartyRoom.tsx', 'MemoizedHLSPlayer', {
+    memo: (_component: unknown, compare: unknown) => compare,
+    HLSPlayer: null,
+  }) as (prev: Record<string, unknown>, next: Record<string, unknown>) => boolean;
+  const props = { src: 'a.m3u8', isPlaying: true, controls: true, initialTime: 0 };
+  const onNextEpisode = () => {};
+  assert.equal(same(props, { ...props }), true);
+  assert.equal(same(props, { ...props, nextEpisode: { seasonNumber: 1, episodeNumber: 3 } }), false);
+  assert.equal(same(props, { ...props, onNextEpisode }), false);
 });
