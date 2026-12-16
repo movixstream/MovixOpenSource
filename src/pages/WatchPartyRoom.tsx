@@ -16,7 +16,7 @@ import { FloatingReactionsContainer, REACTION_EMOJIS, extractReactionEmojis } fr
 import { useWrappedTracker } from '../hooks/useWrappedTracker';
 import { WATCHPARTY_API } from '../config/runtime';
 import WatchPartySyncInfoModal from '../components/WatchPartySyncInfoModal';
-import { CLASSIC_HOST_INTERVAL_MS, classicSyncThreshold, isTimelineJump, LocalPlayerSnapshot, SYNC_PRO_HOST_INTERVAL_MS, WatchPartySyncWorkerInput, WatchPartySyncWorkerOutput } from '../utils/watchpartySync';
+import { CLASSIC_HOST_INTERVAL_MS, classicSyncThreshold, isTimelineJump, LocalPlayerSnapshot, measureSeekLoad, SYNC_PRO_HOST_INTERVAL_MS, WatchPartySyncWorkerInput, WatchPartySyncWorkerOutput } from '../utils/watchpartySync';
 import { enterPlayerFullscreen, exitPlayerFullscreen, getFullscreenElement } from '../utils/playerFullscreenPersistence';
 import { copyText } from '../utils/clipboard';
 import { loadVodixSources, vodixCodeFromPartyRef, type VodixSource } from '../services/vodixService';
@@ -306,6 +306,10 @@ const WatchPartyRoom: React.FC = () => {
   const lastKnownMainMediaIdentity = useRef<string | null>(null); // Ref to track main media identity
   const isSyncingRef = useRef(false); // Guard contre les boucles de feedback play/pause
   const syncSeekTargetRef = useRef<number | null>(null); // Position visée par le dernier recalage du salon
+  // Temps mis par la vidéo à repartir après le dernier recalage en lecture, et
+  // arrêt de la mesure en cours (voir `syncSeek`).
+  const syncSeekLoadSecondsRef = useRef(0);
+  const stopSyncSeekMeasureRef = useRef<(() => void) | null>(null);
   const syncWorkerRef = useRef<Worker | null>(null);
   const syncWorkerCleanupRef = useRef<(() => void) | null>(null);
   const syncWorkerUnavailableRef = useRef(false);
@@ -478,16 +482,25 @@ const WatchPartyRoom: React.FC = () => {
   // que la vidéo charge encore relancerait le téléchargement : sur un réseau lent,
   // l'invité ne démarrerait jamais. Un vrai saut de l'hôte (`force`) se suit quand même.
   // Son `seeked`, parfois bien plus tard, n'est pas un geste de l'invité.
+  // En lecture, l'hôte avance pendant que la vidéo recharge : on vise là où il sera,
+  // d'après le temps de reprise du recalage précédent. Viser sa seule position
+  // laisserait l'invité en retard d'autant, donc recalé de nouveau, en boucle.
   const syncSeek = useCallback((position: number, { force = false } = {}) => {
     const player = playerRef.current;
     if (!player) return;
     const video = player.getVideoElement();
-    if (!force && video && !video.paused && (video.seeking || video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA)) {
+    const playing = !!video && !video.paused;
+    if (!force && playing && (video.seeking || video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA)) {
       console.log(`[WatchPartyRoom] Sync seek to ${position.toFixed(2)} deferred: video still loading.`);
       return;
     }
-    syncSeekTargetRef.current = position;
-    player.seek(position);
+    const target = playing ? position + syncSeekLoadSecondsRef.current : position;
+    syncSeekTargetRef.current = target;
+    player.seek(target);
+    stopSyncSeekMeasureRef.current?.();
+    stopSyncSeekMeasureRef.current = playing && video
+      ? measureSeekLoad(video, target, (seconds) => { syncSeekLoadSecondsRef.current = seconds; })
+      : null;
   }, []);
 
   const applySyncCommand = useCallback((command: Extract<WatchPartySyncWorkerOutput, { type: 'command' }>) => {
@@ -511,7 +524,7 @@ const WatchPartyRoom: React.FC = () => {
     }
 
     if (command.action === 'seek' && typeof command.value === 'number') {
-      syncSeek(command.value);
+      syncSeek(command.value, { force: command.force === true });
       return;
     }
 
@@ -988,6 +1001,18 @@ const WatchPartyRoom: React.FC = () => {
 
           console.log(`[WatchPartyRoom] PlayerRef current time: ${currentVideoTime.toFixed(2)}, Server position: ${newState.position.toFixed(2)}, wasActuallyPaused: ${wasActuallyPaused}`); // New log
 
+          // Sync play/pause state based on actual player state, not React state
+          // isSyncingRef empêche les callbacks DOM de ré-émettre pendant la sync.
+          // La pause passe avant le recalage : une vidéo arrêtée se recale tout de
+          // suite, alors qu'en lecture le recalage attendrait la fin du chargement,
+          // et le mode démocratique n'envoie plus de position pour le relancer.
+          if (!newState.isPlaying && !wasActuallyPaused) {
+            console.log('[WatchPartyRoom] Server wants to pause, local is playing. Calling pause().');
+            isSyncingRef.current = true;
+            playerRef.current.pause();
+            setTimeout(() => { isSyncingRef.current = false; }, 100);
+          }
+
           if (Math.abs(currentVideoTime - newState.position) > F_THRESHOLD) {
             if (isCurrentUserHost && Math.abs(lastSeekSourceTimeRef.current - newState.position) < 0.5 && newState.updatedBy === userId) {
               console.log('[WatchPartyRoom] Host: Ignoring self-initiated seek update to prevent loop.');
@@ -997,19 +1022,12 @@ const WatchPartyRoom: React.FC = () => {
             }
           }
 
-          // Sync play/pause state based on actual player state, not React state
-          // isSyncingRef empêche les callbacks DOM de ré-émettre pendant la sync
           if (newState.isPlaying && wasActuallyPaused) {
             console.log('[WatchPartyRoom] Server wants to play, local is paused. Calling play().');
             isSyncingRef.current = true;
             playerRef.current.play()
               .catch(e => console.error("[WatchPartyRoom] Error playing on sync:", e))
               .finally(() => { setTimeout(() => { isSyncingRef.current = false; }, 100); });
-          } else if (!newState.isPlaying && !wasActuallyPaused) {
-            console.log('[WatchPartyRoom] Server wants to pause, local is playing. Calling pause().');
-            isSyncingRef.current = true;
-            playerRef.current.pause();
-            setTimeout(() => { isSyncingRef.current = false; }, 100);
           }
         } else {
           console.warn('[WatchPartyRoom] playerRef.current is null when trying to sync playback state.');

@@ -502,6 +502,18 @@ function buildRoomInfo(roomId, room) {
   };
 }
 
+// Une pause décidée par le serveur (minuteur, vote) arrête tout le monde là où
+// la lecture en est. La dernière position reçue peut avoir une seconde d'âge :
+// la reprendre telle quelle ferait reculer l'hôte et les invités.
+function pausePlayback(room, updatedBy) {
+  const now = Date.now();
+  const state = room.playbackState;
+  const position = state.isPlaying
+    ? state.position + Math.max(0, now - state.updatedAt) / 1000
+    : state.position;
+  room.playbackState = { isPlaying: false, position, updatedAt: now, updatedBy };
+}
+
 function emitRoomInfo(roomId, room) {
   watchpartyIO.to(roomId).emit('room:info', buildRoomInfo(roomId, room));
 }
@@ -891,9 +903,7 @@ watchpartyIO.on('connection', (socket) => {
       duration: safeDuration
     };
     // Pause playback
-    r.playbackState.isPlaying = false;
-    r.playbackState.updatedAt = Date.now();
-    r.playbackState.updatedBy = socket.id;
+    pausePlayback(r, socket.id);
     watchpartyIO.to(roomId).emit('playback:state', r.playbackState);
     if (r.syncMode === 'pro') {
       watchpartyIO.to(roomId).emit('playback:schedule', buildScheduledPlaybackEvent(r.playbackState, 'pause'));
@@ -1018,9 +1028,7 @@ watchpartyIO.on('connection', (socket) => {
         duration: r.pauseVote.requestedDuration
       };
       // Pause playback
-      r.playbackState.isPlaying = false;
-      r.playbackState.updatedAt = Date.now();
-      r.playbackState.updatedBy = 'vote';
+      pausePlayback(r, 'vote');
       watchpartyIO.to(roomId).emit('playback:state', r.playbackState);
       if (r.syncMode === 'pro') {
         watchpartyIO.to(roomId).emit('playback:schedule', buildScheduledPlaybackEvent(r.playbackState, 'pause'));

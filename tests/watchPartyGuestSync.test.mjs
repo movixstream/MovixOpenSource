@@ -1,6 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import ts from 'typescript';
 import { sourceFunction } from './helpers/sourceFunction.mjs';
+
+const SYNC = 'src/utils/watchpartySync.ts';
+const ROOM = 'src/pages/WatchPartyRoom.tsx';
+const isTimelineJump = sourceFunction(SYNC, 'isTimelineJump');
+const classicSyncThreshold = sourceFunction(SYNC, 'classicSyncThreshold', {
+  PAUSED_SYNC_THRESHOLD_SECONDS: sourceFunction(SYNC, 'PAUSED_SYNC_THRESHOLD_SECONDS'),
+});
+// Mesure du temps de reprise, sur une horloge du test.
+const clock = { now: 0 };
+const realMeasureSeekLoad = sourceFunction(SYNC, 'measureSeekLoad', {
+  MAX_SEEK_LOAD_SECONDS: sourceFunction(SYNC, 'MAX_SEEK_LOAD_SECONDS'),
+});
+const measureSeekLoad = (video, target, onMeasured) => realMeasureSeekLoad(video, target, onMeasured, () => clock.now);
 
 const identity = (value) => value;
 
@@ -73,6 +88,9 @@ function guestRoom({ video, master, controlMode = 'host' }) {
     useCallback: identity,
     playerRef,
     syncSeekTargetRef,
+    syncSeekLoadSecondsRef: { current: 0 },
+    stopSyncSeekMeasureRef: { current: null },
+    measureSeekLoad,
     HTMLMediaElement: { HAVE_FUTURE_DATA: 3 },
   });
   const handlePlayerSeeked = sourceFunction('src/pages/WatchPartyRoom.tsx', 'handlePlayerSeeked', {
@@ -189,4 +207,166 @@ test('discontinuité : un saut de l\'hôte se distingue de sa lecture normale', 
   assert.equal(isTimelineJump(paused, { ...paused, updatedAt: 105_000 }), false, 'pause qui dure');
   assert.equal(isTimelineJump(paused, { ...paused, position: 40, updatedAt: 105_000 }), true, 'saut pendant la pause');
   assert.equal(isTimelineJump(null, playing), true, 'premier état reçu');
+});
+
+// Vrai gestionnaire `socket.on('playback:state')` du salon, branché sur un faux lecteur.
+function playbackStateHandler(file, bindings) {
+  const source = ts.createSourceFile(file, readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let handler;
+  const visit = (node) => {
+    if (ts.isCallExpression(node) && node.expression.getText(source) === 'socket.on' && node.arguments[0]?.getText(source) === "'playback:state'") {
+      handler = node.arguments[1].getText(source);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  const js = ts.transpile(`const handler = ${handler};`, { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None });
+  return new Function(...Object.keys(bindings), `${js}\nreturn handler;`)(...Object.values(bindings));
+}
+
+// Salon d'un invité en mode classique : vrai `syncSeek` et vrai gestionnaire d'état.
+function classicGuest(video, { previous = null, onSeek = () => {} } = {}) {
+  const actions = [];
+  const playerRef = {
+    current: {
+      getVideoElement: () => video,
+      getCurrentTime: () => video.currentTime,
+      isPaused: () => video.paused,
+      seek: (time) => { video.currentTime = time; actions.push(['seek', +time.toFixed(2)]); onSeek(time); },
+      pause: () => { video.paused = true; actions.push(['pause']); },
+      play: async () => { video.paused = false; actions.push(['play']); },
+    },
+  };
+  const syncSeekTargetRef = { current: null };
+  const syncSeek = sourceFunction(ROOM, 'syncSeek', {
+    useCallback: identity,
+    playerRef,
+    syncSeekTargetRef,
+    syncSeekLoadSecondsRef: { current: 0 },
+    stopSyncSeekMeasureRef: { current: null },
+    measureSeekLoad,
+    HTMLMediaElement: { HAVE_FUTURE_DATA: 3 },
+  });
+  const onState = playbackStateHandler(ROOM, {
+    mounted: true,
+    playerRef,
+    masterPlaybackStateRef: { current: previous },
+    setMasterPlaybackState: () => {},
+    setLocalPlayerVisualState: () => {},
+    syncModeRef: { current: 'classic' },
+    postSyncWorkerMessage: () => false,
+    isCurrentUserHost: false,
+    lastSeekSourceTimeRef: { current: 0 },
+    userId: 'invite',
+    isSyncingRef: { current: false },
+    setTimeout: () => 0,
+    isTimelineJump,
+    classicSyncThreshold,
+    syncSeek,
+  });
+  const quiet = (state) => {
+    const { log, warn } = console;
+    console.log = () => {};
+    console.warn = () => {};
+    try { onState(state); } finally { console.log = log; console.warn = warn; }
+  };
+  return { actions, onState: quiet, syncSeek };
+}
+
+const state = (position, isPlaying, updatedAt) => ({ isPlaying, position, updatedAt, updatedBy: 'hote' });
+
+test('salon classique : seuil serré à la pause, large en lecture', () => {
+  const playing = fakeVideo({ currentTime: 10, paused: false, readyState: 4 });
+  const guest = classicGuest(playing, { previous: state(9, true, 0) });
+  guest.onState(state(10.8, true, 1000)); // 0,8 s d'écart en lecture : l'âge du trajet, pas de saut
+  assert.deepEqual(guest.actions, []);
+
+  const paused = fakeVideo({ currentTime: 10, paused: true, readyState: 4 });
+  const atPause = classicGuest(paused, { previous: state(10.8, false, 1000) });
+  atPause.onState(state(10.8, false, 2000)); // même écart, hôte arrêté : on s'aligne
+  assert.deepEqual(atPause.actions, [['seek', 10.8]]);
+});
+
+test('salon classique : un saut de l\'hôte est suivi même si l\'invité charge', () => {
+  const video = fakeVideo({ currentTime: 100, paused: false, readyState: 2 });
+  const guest = classicGuest(video, { previous: state(100, true, 0) });
+  guest.onState(state(102, true, 1000)); // dérive pendant le chargement : reportée
+  guest.onState(state(1800, true, 2000)); // l'hôte saute à 30 min
+  assert.deepEqual(guest.actions, [['seek', 1800]]);
+});
+
+test('salon classique : à une pause reçue en plein chargement, l\'invité s\'arrête puis s\'aligne', () => {
+  // Mode démocratique : aucune position ne suivra pour relancer un recalage reporté.
+  const video = fakeVideo({ currentTime: 97, paused: false, readyState: 2 });
+  const guest = classicGuest(video, { previous: state(99, true, 0) });
+  guest.onState(state(100, false, 1000));
+  assert.deepEqual(guest.actions, [['pause'], ['seek', 100]]);
+});
+
+test('recalage en lecture : on vise là où sera l\'hôte, d\'après la reprise précédente', () => {
+  clock.now = 0;
+  const video = fakeVideo({ currentTime: 8, paused: false, readyState: 4 });
+  const { seeks, syncSeek } = guestRoom({ video, master: null });
+
+  syncSeek(10);
+  // La vidéo repart 3 s plus tard ; au premier `timeupdate`, elle a rejoué 0,25 s.
+  clock.now = 3250;
+  video.currentTime = 10.25;
+  video.dispatchEvent(new Event('timeupdate'));
+  syncSeek(20);
+  // En pause, l'hôte ne bouge pas : pas de compensation.
+  video.paused = true;
+  syncSeek(30);
+
+  assert.deepEqual(seeks, [10, 23, 30]);
+});
+
+test('mauvais réseau : chaque recalage coûte 3 s de chargement, l\'invité finit calé sans boucle', () => {
+  // Simulation pas à pas : l'hôte joue depuis 0 et envoie sa position chaque
+  // seconde (trajet 0,4 s). Chez l'invité, un creux réseau fige la vidéo de 10 à
+  // 13 s, puis chaque saut la bloque 3 s, le temps de charger la nouvelle position.
+  const LOAD = 3;
+  const LATENCY = 0.4;
+  const STEP = 0.05;
+  clock.now = 0;
+  const video = fakeVideo({ currentTime: 0, paused: false, readyState: 4 });
+  let readyAt = 0;
+  let seeks = 0;
+  const guest = classicGuest(video, {
+    previous: state(0, true, 0),
+    onSeek: () => { seeks++; video.seeking = true; video.readyState = 1; readyAt = clock.now + LOAD * 1000; },
+  });
+  const inbox = [];
+  for (let i = 1; i <= 120 / STEP; i++) {
+    clock.now = Math.round(i * STEP * 1000);
+    if (clock.now === 10_000) { video.readyState = 2; readyAt = 13_000; }
+    if (clock.now >= readyAt && video.readyState < 4) { video.seeking = false; video.readyState = 4; }
+    if (video.readyState === 4) {
+      video.currentTime += STEP;
+      video.dispatchEvent(new Event('timeupdate'));
+    }
+    if (clock.now % 1000 === 0) inbox.push({ at: clock.now + LATENCY * 1000, state: state(clock.now / 1000, true, clock.now) });
+    while (inbox.length && inbox[0].at <= clock.now) guest.onState(inbox.shift().state);
+  }
+  const gap = 120 - video.currentTime;
+  assert.ok(seeks <= 3, `au plus 3 recalages attendus, ${seeks} faits`);
+  assert.ok(Math.abs(gap) < 1.5, `écart final ${gap.toFixed(2)} s`);
+});
+
+test('Sync Pro : un ordre de saut planifié est suivi même pendant un chargement', () => {
+  const video = fakeVideo({ currentTime: 100, paused: false, readyState: 2 });
+  const { seeks, syncSeek } = guestRoom({ video, master: null });
+  const applySyncCommand = sourceFunction(ROOM, 'applySyncCommand', {
+    useCallback: identity,
+    playerRef: { current: { getVideoElement: () => video } },
+    canControlPlayback: false,
+    isSyncingRef: { current: false },
+    syncSeek,
+    setTimeout: () => 0,
+  });
+
+  applySyncCommand({ type: 'command', action: 'seek', value: 102 }); // dérive : reportée
+  applySyncCommand({ type: 'command', action: 'seek', value: 1800, force: true }); // saut de l'hôte
+
+  assert.deepEqual(seeks, [1800]);
 });

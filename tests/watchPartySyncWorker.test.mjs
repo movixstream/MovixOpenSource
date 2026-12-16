@@ -77,4 +77,23 @@ test(`Sync Pro (${engine}) : à la pause, l'invité s'aligne sur l'image de l'h�
 
   assert.deepEqual(outputs.filter((m) => m.action === 'seek').map((m) => m.value), [12]);
 });
+
+test(`Sync Pro (${engine}) : un saut de l'hôte est imposé, un recalage de dérive ne l'est pas`, async () => {
+  const { send, outputs } = await loadWorker(engine);
+  const now = Date.now();
+
+  // Saut planifié de l'hôte : le salon doit l'appliquer même si la vidéo charge encore.
+  send({ type: 'master-state', state: { isPlaying: true, position: 10, updatedAt: now, updatedBy: 'hote' } });
+  send({ type: 'schedule', event: { action: 'seek', position: 30, scheduledAt: now, serverNow: now, updatedBy: 'hote' } });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepEqual(outputs.filter((m) => m.action === 'seek'), [{ type: 'command', action: 'seek', value: 30, force: true }]);
+
+  // Dérive constatée par le moteur : simple recalage, que le salon peut différer.
+  outputs.length = 0;
+  send({ type: 'master-state', state: { isPlaying: true, position: 50, updatedAt: now, updatedBy: 'hote' } });
+  send({ type: 'local-state', state: { now: now + 1500, currentTime: 31.5, isPlaying: true, playbackRate: 1 } });
+  const drift = outputs.filter((m) => m.action === 'seek');
+  assert.equal(drift.length, 1, JSON.stringify(outputs));
+  assert.notEqual(drift[0].force, true);
+});
 }

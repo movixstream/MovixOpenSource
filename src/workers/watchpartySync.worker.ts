@@ -177,7 +177,8 @@ const handleSchedule = (event: ScheduledPlaybackEvent) => {
   scheduledActionTimer = self.setTimeout(() => {
     scheduledActionTimer = null;
     if (event.action === 'seek') {
-      postCommand({ type: 'command', action: 'seek', value: event.position });
+      // Saut de l'hôte, pas une dérive : le salon le suit même pendant un chargement.
+      postCommand({ type: 'command', action: 'seek', value: event.position, force: true });
       return;
     }
 

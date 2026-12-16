@@ -29,6 +29,37 @@ export const isTimelineJump = (previous: PlaybackState | null, next: PlaybackSta
   return Math.abs(next.position - (previous.position + elapsed)) > 1;
 };
 
+/** Au-delà, une reprise si lente n'est plus une mesure utile pour viser. */
+export const MAX_SEEK_LOAD_SECONDS = 10;
+
+/**
+ * Temps qu'une vidéo en lecture met à repartir après un saut vers `target` :
+ * temps écoulé, moins ce qu'elle a déjà rejoué au premier `timeupdate` après la
+ * cible. Rend la fonction qui abandonne la mesure (pause, saut suivant).
+ */
+export const measureSeekLoad = (
+  video: HTMLMediaElement,
+  target: number,
+  onMeasured: (seconds: number) => void,
+  now: () => number = () => performance.now(),
+) => {
+  const startedAt = now();
+  const stop = () => {
+    video.removeEventListener('timeupdate', onTimeUpdate);
+    video.removeEventListener('pause', stop);
+  };
+  const onTimeUpdate = () => {
+    const replayed = video.currentTime - target;
+    if (video.seeking || replayed <= 0) return;
+    stop();
+    const seconds = (now() - startedAt) / 1000 - replayed;
+    onMeasured(Math.min(MAX_SEEK_LOAD_SECONDS, Math.max(0, seconds)));
+  };
+  video.addEventListener('timeupdate', onTimeUpdate);
+  video.addEventListener('pause', stop);
+  return stop;
+};
+
 export interface LocalPlayerSnapshot {
   now: number;
   currentTime: number;
@@ -45,6 +76,8 @@ export interface SyncCommandMessage {
   type: 'command';
   action: 'play' | 'pause' | 'seek' | 'setPlaybackRate' | 'resetPlaybackRate';
   value?: number;
+  /** Saut décidé par l'hôte (ordre planifié), à suivre même pendant un chargement. */
+  force?: boolean;
 }
 
 export interface SyncEngineMessage {
