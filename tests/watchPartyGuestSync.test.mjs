@@ -321,6 +321,27 @@ test('recalage en lecture : on vise là où sera l\'hôte, d\'après la reprise 
   assert.deepEqual(seeks, [10, 23, 30]);
 });
 
+test('recalage en lecture : un saut venu d\'ailleurs pendant la mesure ne fausse pas la compensation', () => {
+  clock.now = 0;
+  const video = fakeVideo({ currentTime: 8, paused: false, readyState: 4 });
+  const { seeks, syncSeek } = guestRoom({ video, master: null });
+
+  syncSeek(10);
+  // Le saut du salon lui-même ne coupe pas la mesure.
+  video.currentTime = 10;
+  video.dispatchEvent(new Event('seeking'));
+  // Puis le lecteur se place seul plus loin (restauration au chargement).
+  clock.now = 1000;
+  video.currentTime = 12;
+  video.dispatchEvent(new Event('seeking'));
+  clock.now = 6000;
+  video.currentTime = 12.2;
+  video.dispatchEvent(new Event('timeupdate'));
+  syncSeek(20);
+
+  assert.deepEqual(seeks, [10, 20]);
+});
+
 test('mauvais réseau : chaque recalage coûte 3 s de chargement, l\'invité finit calé sans boucle', () => {
   // Simulation pas à pas : l'hôte joue depuis 0 et envoie sa position chaque
   // seconde (trajet 0,4 s). Chez l'invité, un creux réseau fige la vidéo de 10 à

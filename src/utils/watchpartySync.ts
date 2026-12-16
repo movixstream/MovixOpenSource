@@ -35,7 +35,9 @@ export const MAX_SEEK_LOAD_SECONDS = 10;
 /**
  * Temps qu'une vidéo en lecture met à repartir après un saut vers `target` :
  * temps écoulé, moins ce qu'elle a déjà rejoué au premier `timeupdate` après la
- * cible. Rend la fonction qui abandonne la mesure (pause, saut suivant).
+ * cible. Rend la fonction qui abandonne la mesure (pause, saut suivant). Un saut
+ * ailleurs (placement du lecteur, geste) l'abandonne aussi : ce n'est plus ce
+ * chargement-là qu'on chronomètre.
  */
 export const measureSeekLoad = (
   video: HTMLMediaElement,
@@ -47,6 +49,10 @@ export const measureSeekLoad = (
   const stop = () => {
     video.removeEventListener('timeupdate', onTimeUpdate);
     video.removeEventListener('pause', stop);
+    video.removeEventListener('seeking', onSeeking);
+  };
+  const onSeeking = () => {
+    if (Math.abs(video.currentTime - target) > 0.5) stop();
   };
   const onTimeUpdate = () => {
     const replayed = video.currentTime - target;
@@ -57,6 +63,7 @@ export const measureSeekLoad = (
   };
   video.addEventListener('timeupdate', onTimeUpdate);
   video.addEventListener('pause', stop);
+  video.addEventListener('seeking', onSeeking);
   return stop;
 };
 
