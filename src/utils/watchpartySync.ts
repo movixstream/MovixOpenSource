@@ -30,15 +30,15 @@ export const isTimelineJump = (previous: PlaybackState | null, next: PlaybackSta
 };
 
 /**
- * Vrai si la vidéo a déjà chargé `time` (avec une marge) : y sauter est alors
- * immédiat, sans temps de reprise à compenser ni à mesurer.
+ * Début de la plage déjà chargée qui contient `time` (avec une marge), sinon
+ * `null`. Y sauter est alors immédiat, sans temps de reprise à compenser ni à mesurer.
  */
-export const isTimeBuffered = (video: HTMLMediaElement, time: number) => {
+export const bufferedRangeStart = (video: HTMLMediaElement, time: number) => {
   const { buffered } = video;
   for (let i = 0; i < buffered.length; i++) {
-    if (time >= buffered.start(i) && time < buffered.end(i) - 0.5) return true;
+    if (time >= buffered.start(i) && time < buffered.end(i) - 0.5) return buffered.start(i);
   }
-  return false;
+  return null;
 };
 
 /** Au-delà, une reprise si lente n'est plus une mesure utile pour viser. */

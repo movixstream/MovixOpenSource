@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
-import { sourceFunction } from './helpers/sourceFunction.mjs';
+import { sourceEffect, sourceFunction } from './helpers/sourceFunction.mjs';
 
 const SYNC = 'src/utils/watchpartySync.ts';
 const ROOM = 'src/pages/WatchPartyRoom.tsx';
@@ -16,7 +16,7 @@ const realMeasureSeekLoad = sourceFunction(SYNC, 'measureSeekLoad', {
   MAX_SEEK_LOAD_SECONDS: sourceFunction(SYNC, 'MAX_SEEK_LOAD_SECONDS'),
 });
 const measureSeekLoad = (video, target, onMeasured) => realMeasureSeekLoad(video, target, onMeasured, () => clock.now);
-const isTimeBuffered = sourceFunction(SYNC, 'isTimeBuffered');
+const bufferedRangeStart = sourceFunction(SYNC, 'bufferedRangeStart');
 
 const identity = (value) => value;
 
@@ -97,7 +97,7 @@ function guestRoom({ video, master, controlMode = 'host' }) {
     syncSeekLoadSecondsRef: { current: 0 },
     stopSyncSeekMeasureRef: { current: null },
     measureSeekLoad,
-    isTimeBuffered,
+    bufferedRangeStart,
     HTMLMediaElement: { HAVE_FUTURE_DATA: 3 },
   });
   const handlePlayerSeeked = sourceFunction('src/pages/WatchPartyRoom.tsx', 'handlePlayerSeeked', {
@@ -252,7 +252,7 @@ function classicGuest(video, { previous = null, local = null, onSeek = () => {} 
     syncSeekLoadSecondsRef: { current: 0 },
     stopSyncSeekMeasureRef: { current: null },
     measureSeekLoad,
-    isTimeBuffered,
+    bufferedRangeStart,
     HTMLMediaElement: { HAVE_FUTURE_DATA: 3 },
   });
   const onState = playbackStateHandler(ROOM, {
@@ -371,6 +371,40 @@ test('recalage en lecture : une position déjà chargée se rejoint sans compens
   syncSeek(90);
 
   assert.deepEqual(seeks, [10, 60, 93]);
+});
+
+test('recalage en lecture : une cible compensée déjà chargée se rejoint au début de la zone chargée', () => {
+  clock.now = 0;
+  const video = fakeVideo({ currentTime: 8, paused: false, readyState: 4 });
+  const { seeks, syncSeek } = guestRoom({ video, master: null });
+
+  syncSeek(10);
+  clock.now = 3250;
+  video.currentTime = 10.25;
+  video.dispatchEvent(new Event('timeupdate'));
+  // 60 s n'est pas chargé, mais 63 s (60 + 3) l'est, depuis 61 s.
+  video.buffered = timeRanges([[61, 80]]);
+  syncSeek(60);
+  clock.now = 3300;
+  video.currentTime = 61.05;
+  video.dispatchEvent(new Event('timeupdate'));
+  // Ce départ immédiat n'a pas remplacé les 3 s mesurées.
+  syncSeek(100);
+
+  assert.deepEqual(seeks, [10, 61, 103]);
+});
+
+test('nouvelle source : le temps de reprise mesuré repart de zéro', () => {
+  const syncSeekLoadSecondsRef = { current: 3 };
+  let stopped = 0;
+  const stopSyncSeekMeasureRef = { current: () => { stopped++; } };
+  const reset = sourceEffect(ROOM, 'syncSeekLoadSecondsRef.current = 0', { syncSeekLoadSecondsRef, stopSyncSeekMeasureRef });
+
+  reset();
+
+  assert.equal(syncSeekLoadSecondsRef.current, 0);
+  assert.equal(stopped, 1);
+  assert.equal(stopSyncSeekMeasureRef.current, null);
 });
 
 test('recalage en lecture près de la fin : la cible reste dans la vidéo', () => {
