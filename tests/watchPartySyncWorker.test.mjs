@@ -49,7 +49,7 @@ async function loadWorker(engine, beforeEngine = () => {}) {
   assert.deepEqual(outputs.find((m) => m.type === 'engine'), { type: 'engine', implementation: engine });
   // Modules chargés et moteur choisi : le dossier temporaire ne sert plus.
   rmSync(dir, { recursive: true, force: true });
-  return { send, outputs };
+  return { send, outputs, self: globalThis.workerSelves[id] };
 }
 
 for (const engine of ['wasm', 'js']) {
@@ -170,3 +170,202 @@ test(`Sync Pro (${engine}) : un geste local annule l'ordre planifié reçu juste
   assert.deepEqual(outputs.filter((m) => m.action === 'pause'), []);
 });
 }
+
+// ——— Mode Sans perte : décidé par le worker seul, le moteur WASM reste chargé ———
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function losslessWorker(engine) {
+  const worker = await loadWorker(engine);
+  worker.send({ type: 'set-mode', mode: 'lossless' });
+  // Heure de chaque ordre de lecture, pour mesurer les départs.
+  worker.plays = [];
+  const post = worker.self.postMessage;
+  worker.self.postMessage = (message) => {
+    if (message.action === 'play') worker.plays.push(Date.now());
+    post(message);
+  };
+  worker.outputs.length = 0;
+  return worker;
+}
+
+const snapshot = (now, currentTime, isPlaying, extra = {}) => ({
+  type: 'local-state',
+  state: { now, currentTime, isPlaying, playbackRate: 1, ready: true, ...extra },
+});
+
+for (const engine of ['wasm', 'js']) {
+test(`Sans perte (${engine}) : le moteur reste chargé et la page reçoit un statut`, async () => {
+  const { send, outputs } = await loadWorker(engine);
+  outputs.length = 0;
+  send({ type: 'set-mode', mode: 'lossless' });
+  assert.ok(outputs.some((m) => m.type === 'status'), JSON.stringify(outputs));
+  outputs.length = 0;
+  send({ type: 'set-mode', mode: 'pro' });
+  assert.ok(outputs.some((m) => m.type === 'status'), JSON.stringify(outputs));
+  assert.equal(outputs.some((m) => m.type === 'engine'), false);
+});
+
+test(`Sans perte (${engine}) : un lecteur en retard ne saute pas, le salon l'attend jusqu'à ce qu'il soit prêt`, async () => {
+  const { send, outputs } = await losslessWorker(engine);
+  const now = Date.now();
+  send({ type: 'master-state', state: { isPlaying: true, position: 100, updatedAt: now, updatedBy: 'hote' } });
+  send(snapshot(now, 100, true));
+  send(snapshot(now + 1500, 100.3, true, { ready: false }));
+  assert.deepEqual(outputs.filter((m) => m.action === 'seek'), []);
+  assert.deepEqual(outputs.filter((m) => m.type === 'lossless-report'), [{ type: 'lossless-report', waiting: true, position: 100.3, ready: false }]);
+
+  // Le salon s'arrête pour lui : il donne sa position d'arrêt, puis se dit prêt une fois la suite chargée.
+  outputs.length = 0;
+  send({ type: 'master-state', state: { isPlaying: false, position: 101.4, updatedAt: now + 1600, updatedBy: null } });
+  send(snapshot(now + 1700, 100.4, false, { ready: false }));
+  send(snapshot(now + 2500, 100.4, false, { ready: true }));
+  assert.deepEqual(outputs.filter((m) => m.type === 'lossless-report').map(({ waiting, position, ready }) => [waiting, position, ready]), [
+    [true, 100.4, false],
+    [false, 100.4, true],
+  ]);
+  assert.deepEqual(outputs.filter((m) => m.action === 'seek'), []);
+});
+
+test(`Sans perte (${engine}) : à une pause planifiée, chacun s'arrête là où il en est`, async () => {
+  const { send, outputs } = await losslessWorker(engine);
+  const now = Date.now();
+  send({ type: 'master-state', state: { isPlaying: true, position: 50, updatedAt: now, updatedBy: 'hote' } });
+  send(snapshot(now, 50, true));
+  send({ type: 'schedule', event: { action: 'pause', position: 50.5, scheduledAt: now, serverNow: now, updatedBy: 'hote' } });
+  await sleep(20);
+  assert.deepEqual(outputs.filter((m) => m.type === 'command'), [{ type: 'command', action: 'pause' }]);
+});
+
+test(`Sans perte (${engine}) : à trois, le plus en retard repart à l'heure prévue, les autres après exactement leur avance`, async () => {
+  const stops = [100, 100.6, 101.2];
+  const workers = await Promise.all(stops.map(() => losslessWorker(engine)));
+  const now = Date.now();
+  // Chacun suivait le salon puis s'est arrêté à sa propre position.
+  workers.forEach(({ send }, i) => {
+    send({ type: 'master-state', state: { isPlaying: false, position: stops[i], updatedAt: now, updatedBy: null } });
+    send(snapshot(now, stops[i], false));
+  });
+  const scheduledAt = Date.now() + 250;
+  workers.forEach(({ send, outputs }) => {
+    outputs.length = 0;
+    send({ type: 'master-state', state: { isPlaying: true, position: 100, updatedAt: scheduledAt, updatedBy: 'hote' } });
+    send({ type: 'schedule', event: { action: 'play', position: 100, scheduledAt, serverNow: scheduledAt - 250, updatedBy: 'hote' } });
+  });
+  await sleep(1600);
+
+  workers.forEach(({ plays, outputs }, i) => {
+    const expected = scheduledAt + (stops[i] - 100) * 1000;
+    assert.equal(plays.length, 1, `un seul départ pour ${stops[i]} s`);
+    assert.ok(Math.abs(plays[0] - expected) < 60, `${stops[i]} s : départ à ${plays[0] - scheduledAt} ms, attendu ${expected - scheduledAt} ms`);
+    // Compte à rebours seulement s'il y a une avance, et il dure cette avance.
+    const countdown = outputs.find((m) => m.type === 'hold' && m.until !== null);
+    if (i === 0) assert.equal(countdown, undefined);
+    else assert.ok(Math.abs(countdown.until - expected) < 60, JSON.stringify(countdown));
+  });
+});
+
+test(`Sans perte (${engine}) : un lecteur nettement en avance s'arrête et attend exactement son avance`, async () => {
+  const { send, outputs, plays } = await losslessWorker(engine);
+  const now = Date.now();
+  send({ type: 'master-state', state: { isPlaying: true, position: 200, updatedAt: now - 1000, updatedBy: 'hote' } });
+  send(snapshot(now, 201, true));
+  send(snapshot(now, 202.5, true));
+  assert.deepEqual(outputs.filter((m) => m.type === 'command' && m.action !== 'resetPlaybackRate').map((m) => m.action), ['pause']);
+  const countdown = outputs.find((m) => m.type === 'hold' && m.until !== null);
+  assert.ok(Math.abs(countdown.until - (now + 1500)) < 60, JSON.stringify(countdown));
+  await sleep(1600);
+  assert.equal(plays.length, 1);
+  assert.ok(Math.abs(plays[0] - (now + 1500)) < 60, `départ à ${plays[0] - now} ms`);
+  assert.deepEqual(outputs.at(-2), { type: 'hold', until: null }, 'le compte à rebours disparaît au départ');
+});
+
+test(`Sans perte (${engine}) : un petit écart se rattrape en accélérant ou ralentissant, sans pause`, async () => {
+  const { send, outputs } = await losslessWorker(engine);
+  const now = Date.now();
+  send({ type: 'master-state', state: { isPlaying: true, position: 200, updatedAt: now - 1000, updatedBy: 'hote' } });
+  send(snapshot(now, 201, true));
+  send(snapshot(now + 100, 201.7, true)); // 0,6 s d'avance
+  send(snapshot(now + 200, 200.6, true)); // 0,6 s de retard
+  const commands = outputs.filter((m) => m.type === 'command');
+  assert.deepEqual(commands.map((m) => m.action), ['setPlaybackRate', 'setPlaybackRate']);
+  assert.ok(commands[0].value < 1, `ralentit (${commands[0].value})`);
+  assert.ok(commands[1].value > 1, `accélère (${commands[1].value})`);
+  assert.deepEqual(outputs.filter((m) => m.type === 'hold' || m.type === 'lossless-report'), []);
+});
+
+test(`Sans perte (${engine}) : une reprise reçue pendant un saut part de la position d'arrivée`, async () => {
+  const { send, outputs } = await losslessWorker(engine);
+  const now = Date.now();
+  send({ type: 'master-state', state: { isPlaying: false, position: 20, updatedAt: now, updatedBy: 'hote' } });
+  send(snapshot(now, 20, false));
+  outputs.length = 0;
+  send({ type: 'master-state', state: { isPlaying: false, position: 80, updatedAt: now + 250, updatedBy: 'hote' } });
+  send({ type: 'schedule', event: { action: 'seek', position: 80, scheduledAt: now + 250, serverNow: now, updatedBy: 'hote' } });
+  send({ type: 'master-state', state: { isPlaying: true, position: 80, updatedAt: now + 300, updatedBy: 'hote' } });
+  send({ type: 'schedule', event: { action: 'play', position: 80, scheduledAt: now + 300, serverNow: now + 50, updatedBy: 'hote' } });
+  assert.deepEqual(outputs.filter((m) => m.type !== 'status'), [], 'rien avant d\'être arrivé : ni compte à rebours, ni départ');
+  await sleep(280);
+  assert.deepEqual(outputs.filter((m) => m.type === 'command').map((m) => [m.action, m.value]), [['seek', 80]]);
+});
+
+test(`Sans perte (${engine}) : un saut voulu est suivi par tous, sans que son auteur le refasse`, async () => {
+  const author = await losslessWorker(engine);
+  const other = await losslessWorker(engine);
+  const now = Date.now();
+  for (const { send } of [author, other]) {
+    send({ type: 'master-state', state: { isPlaying: true, position: 20, updatedAt: now, updatedBy: 'hote' } });
+    send(snapshot(now, 20, true));
+  }
+  // L'auteur a sauté chez lui, aussitôt.
+  author.send({ type: 'master-state', state: { isPlaying: true, position: 50, updatedAt: now, updatedBy: 'moi' }, local: true });
+  author.send(snapshot(now, 50.2, true));
+  assert.deepEqual(author.outputs.filter((m) => m.action === 'seek'), []);
+  author.outputs.length = 0;
+  other.outputs.length = 0;
+  for (const { send } of [author, other]) {
+    send({ type: 'schedule', event: { action: 'seek', position: 50, scheduledAt: now, serverNow: now, updatedBy: 'hote' } });
+  }
+  await sleep(20);
+  assert.deepEqual(author.outputs.filter((m) => m.action === 'seek'), []);
+  assert.deepEqual(other.outputs.filter((m) => m.action === 'seek'), [{ type: 'command', action: 'seek', value: 50, force: true }]);
+});
+
+test(`Sans perte (${engine}) : pendant un saut annoncé, le lecteur n'attend ni ne retient personne`, async () => {
+  const { send, outputs } = await losslessWorker(engine);
+  const now = Date.now();
+  send({ type: 'master-state', state: { isPlaying: true, position: 20, updatedAt: now, updatedBy: 'hote' } });
+  send(snapshot(now, 20, true));
+  outputs.length = 0;
+  // Le salon saute à 50 : son état arrive juste avant l'ordre, le lecteur est encore à 20.
+  send({ type: 'master-state', state: { isPlaying: true, position: 50, updatedAt: now + 250, updatedBy: 'hote' } });
+  send(snapshot(now + 50, 20.05, true));
+  send({ type: 'schedule', event: { action: 'seek', position: 50, scheduledAt: now + 250, serverNow: now, updatedBy: 'hote' } });
+  send(snapshot(now + 100, 20.1, true));
+  assert.deepEqual(outputs.filter((m) => m.type !== 'status'), [], 'ni attente, ni pause, ni saut de placement');
+  await sleep(300);
+  assert.deepEqual(outputs.filter((m) => m.type !== 'status'), [{ type: 'command', action: 'seek', value: 50, force: true }]);
+});
+
+test(`Sans perte (${engine}) : un arrivant est placé d'un saut, ensuite plus jamais`, async () => {
+  const { send, outputs } = await losslessWorker(engine);
+  const now = Date.now();
+  send({ type: 'master-state', state: { isPlaying: true, position: 300, updatedAt: now, updatedBy: 'hote' } });
+  send(snapshot(now, 0, true));
+  assert.deepEqual(outputs.filter((m) => m.action === 'seek').map((m) => m.value), [300]);
+  assert.deepEqual(outputs.filter((m) => m.type === 'lossless-report'), [], 'pas encore placé : il ne retient pas le salon');
+
+  assert.deepEqual(outputs.filter((m) => m.type === 'placed'), []);
+
+  outputs.length = 0;
+  send(snapshot(now + 500, 300.4, true));
+  assert.deepEqual(outputs.filter((m) => m.type === 'placed'), [{ type: 'placed' }], 'la page sait qu\'il peut agir sur le salon');
+  send(snapshot(now + 3000, 301, true, { ready: false }));
+  assert.deepEqual(outputs.filter((m) => m.action === 'seek'), []);
+  assert.equal(outputs.filter((m) => m.type === 'lossless-report' && m.waiting).length, 1);
+});
+}
+
+test('Sans perte (wasm) : choisi avant la fin du chargement, le moteur WASM se charge quand même', async () => {
+  await loadWorker('wasm', (send) => send({ type: 'set-mode', mode: 'lossless' }));
+});

@@ -99,7 +99,11 @@ export interface PlaybackState {
   updatedBy: string | null;
 }
 
-export type SyncMode = 'classic' | 'pro';
+/**
+ * `lossless` (« Sans perte ») : personne ne saute de passage. Le salon s'arrête
+ * pour qui prend du retard, et qui est en avance attend sur place.
+ */
+export type SyncMode = 'classic' | 'pro' | 'lossless';
 
 export type SyncAction = 'play' | 'pause' | 'seek' | 'heartbeat' | 'ended';
 

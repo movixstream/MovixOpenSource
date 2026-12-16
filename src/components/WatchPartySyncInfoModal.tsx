@@ -20,7 +20,8 @@ const WatchPartySyncInfoModal: React.FC<WatchPartySyncInfoModalProps> = ({
       title: t('watchParty.syncHelpWhatChangesTitle'),
       items: [
         t('watchParty.syncHelpWhatChangesClassic'),
-        t('watchParty.syncHelpWhatChangesPro')
+        t('watchParty.syncHelpWhatChangesPro'),
+        t('watchParty.syncHelpWhatChangesLossless')
       ]
     },
     {
@@ -28,7 +29,8 @@ const WatchPartySyncInfoModal: React.FC<WatchPartySyncInfoModalProps> = ({
       title: t('watchParty.syncHelpWhenUseTitle'),
       items: [
         t('watchParty.syncHelpWhenUseClassic'),
-        t('watchParty.syncHelpWhenUsePro')
+        t('watchParty.syncHelpWhenUsePro'),
+        t('watchParty.syncHelpWhenUseLossless')
       ]
     },
     {

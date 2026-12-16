@@ -496,7 +496,7 @@ const WatchPartyCreate: React.FC = () => {
                       </button>
                     </div>
 
-                    <div className="grid gap-3 md:grid-cols-2">
+                    <div className="grid gap-3 md:grid-cols-3">
                       <button
                         type="button"
                         onClick={() => setSyncMode('classic')}
@@ -518,6 +518,17 @@ const WatchPartyCreate: React.FC = () => {
                       >
                         <p className="mb-1 text-sm font-semibold text-white">{t('watchParty.syncModePro')}</p>
                         <p className="text-xs leading-5 text-white/60">{t('watchParty.syncModeProDesc')}</p>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSyncMode('lossless')}
+                        className={`rounded-xl border p-4 text-left transition-all ${syncMode === 'lossless'
+                          ? 'border-red-500/40 bg-red-500/10 shadow-lg shadow-red-500/10'
+                          : 'border-white/10 bg-white/[0.03] hover:bg-white/10'
+                          }`}
+                      >
+                        <p className="mb-1 text-sm font-semibold text-white">{t('watchParty.syncModeLossless')}</p>
+                        <p className="text-xs leading-5 text-white/60">{t('watchParty.syncModeLosslessDesc')}</p>
                       </button>
                     </div>
                   </div>

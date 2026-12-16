@@ -17,6 +17,7 @@ const realMeasureSeekLoad = sourceFunction(SYNC, 'measureSeekLoad', {
 });
 const measureSeekLoad = (video, target, onMeasured) => realMeasureSeekLoad(video, target, onMeasured, () => clock.now);
 const bufferedRangeStart = sourceFunction(SYNC, 'bufferedRangeStart');
+const usesSyncEngine = sourceFunction(SYNC, 'usesSyncEngine');
 
 const identity = (value) => value;
 
@@ -78,7 +79,8 @@ test('hors watch party, le premier chargement reprend toujours à la position de
 });
 
 // Recalage du salon et réaction de l'invité à la fin d'un déplacement de la vidéo.
-function guestRoom({ video, master, controlMode = 'host', placed = true }) {
+function guestRoom({ video, master, controlMode = 'host', placed = true, mode = 'classic' }) {
+  const syncModeRef = { current: mode };
   const seeks = [];
   const emitted = [];
   const playerRef = {
@@ -98,10 +100,15 @@ function guestRoom({ video, master, controlMode = 'host', placed = true }) {
     stopSyncSeekMeasureRef: { current: null },
     measureSeekLoad,
     bufferedRangeStart,
+    syncModeRef,
+    losslessExcludedRef: { current: false },
     HTMLMediaElement: { HAVE_FUTURE_DATA: 3 },
   });
   const handlePlayerSeeked = sourceFunction('src/pages/WatchPartyRoom.tsx', 'handlePlayerSeeked', {
     useCallback: identity,
+    syncModeRef,
+    losslessExcludedRef: { current: false },
+    masterPlaybackStateRef: { current: master },
     isSyncingRef: { current: false },
     syncSeekTargetRef,
     lastPlaybackEventTimeRef: { current: 0 },
@@ -161,6 +168,31 @@ test('invité : un vrai déplacement de l\'invité est toujours annulé', () => 
   handlePlayerSeeked();
 
   assert.deepEqual(seeks, [12]);
+});
+
+test('Sans perte : le lecteur d\'un invité qui se déplace n\'est pas renvoyé en avant par la page', () => {
+  // Le salon s'est arrêté à 40 s pour attendre cet invité, encore à 37 s ; son
+  // lecteur se recale de lui-même (reprise après blocage). Le renvoyer à 40 s
+  // lui ferait rater 3 s : c'est le worker qui décide, sans jamais sauter en avant.
+  const video = fakeVideo({ currentTime: 37, paused: true, readyState: 4 });
+  const master = { isPlaying: false, position: 40, updatedAt: 0, updatedBy: 'hote' };
+  const { seeks, emitted, handlePlayerSeeked } = guestRoom({ video, master, mode: 'lossless' });
+
+  handlePlayerSeeked();
+
+  assert.deepEqual(seeks, []);
+  assert.deepEqual(emitted, []);
+});
+
+test('Sans perte : un saut pendant qu\'on attend sur place garde le salon en lecture', () => {
+  // Ce lecteur, en avance, est arrêté le temps que les autres le rejoignent.
+  const video = fakeVideo({ currentTime: 80, paused: true, readyState: 4 });
+  const master = { isPlaying: true, position: 20, updatedAt: Date.now(), updatedBy: 'hote' };
+  const { emitted, handlePlayerSeeked } = guestRoom({ video, master, controlMode: 'democratic', mode: 'lossless' });
+
+  handlePlayerSeeked();
+
+  assert.deepEqual(emitted, [['playback:update', { isPlaying: true, position: 80, reason: 'seek' }]]);
 });
 
 test('mode classique : à la pause, l\'invité est aligné sur l\'image de l\'hôte', () => {
@@ -296,6 +328,8 @@ function classicGuest(video, { previous = null, local = null, onSeek = () => {},
     stopSyncSeekMeasureRef: { current: null },
     measureSeekLoad,
     bufferedRangeStart,
+    syncModeRef: { current: 'classic' },
+    losslessExcludedRef: { current: false },
     HTMLMediaElement: { HAVE_FUTURE_DATA: 3 },
   });
   const onState = playbackStateHandler(ROOM, {
@@ -317,6 +351,7 @@ function classicGuest(video, { previous = null, local = null, onSeek = () => {},
     setTimeout: () => 0,
     isTimelineJump,
     classicSyncThreshold,
+    usesSyncEngine,
     syncSeek,
   });
   const quiet = (state) => {
@@ -551,7 +586,7 @@ test('le lecteur du salon se redessine quand les droits du participant changent'
 });
 
 // `applySyncCommand` du salon, avec un lecteur qui note ce qu'on lui demande.
-function syncProRoom({ isCurrentUserHost, currentTime = 30 }) {
+function syncProRoom({ isCurrentUserHost, currentTime = 30, mode = 'pro', loadSeconds = 0 }) {
   const video = fakeVideo({ currentTime, paused: false, readyState: 4 });
   const actions = [];
   const playerRef = {
@@ -568,16 +603,19 @@ function syncProRoom({ isCurrentUserHost, currentTime = 30 }) {
     useCallback: identity,
     playerRef,
     syncSeekTargetRef: { current: null },
-    syncSeekLoadSecondsRef: { current: 0 },
+    syncSeekLoadSecondsRef: { current: loadSeconds },
     stopSyncSeekMeasureRef: { current: null },
     measureSeekLoad,
     bufferedRangeStart,
+    syncModeRef: { current: mode },
+    losslessExcludedRef: { current: false },
     HTMLMediaElement: { HAVE_FUTURE_DATA: 3 },
   });
   const apply = sourceFunction(ROOM, 'applySyncCommand', {
     useCallback: identity,
     playerRef,
     isCurrentUserHost,
+    syncModeRef: { current: mode },
     isSyncingRef: { current: false },
     syncSeek,
     classicSyncThreshold,
@@ -652,6 +690,8 @@ function arrivingParticipant(video) {
     stopSyncSeekMeasureRef: { current: null },
     measureSeekLoad,
     bufferedRangeStart,
+    syncModeRef: { current: 'classic' },
+    losslessExcludedRef: { current: false },
     HTMLMediaElement: { HAVE_FUTURE_DATA: 3 },
   });
   const onState = playbackStateHandler(ROOM, {
@@ -673,10 +713,14 @@ function arrivingParticipant(video) {
     setTimeout: () => 0,
     isTimelineJump,
     classicSyncThreshold,
+    usesSyncEngine,
     syncSeek,
   });
   const onSeeked = sourceFunction(ROOM, 'handlePlayerSeeked', {
     useCallback: identity,
+    syncModeRef: { current: 'classic' },
+    losslessExcludedRef: { current: false },
+    masterPlaybackStateRef: { current: null },
     isSyncingRef: { current: false },
     syncSeekTargetRef,
     playerPlacedRef,
@@ -766,6 +810,7 @@ test('fin de vidéo : un invité en avance sur l\'hôte n\'est pas relancé depu
   const played = [];
   const handlePlayerPause = sourceFunction(ROOM, 'handlePlayerPause', {
     useCallback: identity,
+    syncModeRef: { current: 'classic' },
     isSyncingRef: { current: false },
     isCurrentUserHost: false,
     playerPlacedRef: { current: true },
@@ -807,4 +852,103 @@ test('battement de l\'hôte : jamais mis en tampon pendant une coupure', () => {
   console.log = () => {};
   try { heartbeat(); tick(); } finally { console.log = log; }
   assert.deepEqual(volatile, [['playback:update', 'heartbeat']]);
+});
+
+// ——— Mode Sans perte, côté salon ———
+
+test('Sans perte : l\'hôte n\'est pas une référence, il suit le salon comme les autres', () => {
+  const { actions, apply } = syncProRoom({ isCurrentUserHost: true, mode: 'lossless' });
+  apply({ type: 'command', action: 'setPlaybackRate', value: 1.03 });
+  apply({ type: 'command', action: 'pause' }); // attente sur place : il est en avance
+  assert.deepEqual(actions, [['rate', 1.03], ['pause']]);
+});
+
+// Geste de lecture d'un participant qui contrôle, en Sans perte.
+function losslessPlay({ roomPlaying, excluded = false }) {
+  const actions = [];
+  const emitted = [];
+  const handlePlayerPlay = sourceFunction(ROOM, 'handlePlayerPlay', {
+    useCallback: identity,
+    isSyncingRef: { current: false },
+    isCurrentUserHost: true,
+    coHosts: [],
+    userId: 'hote',
+    controlMode: 'host-only',
+    playerPlacedRef: { current: true },
+    lastPlaybackEventTimeRef: { current: 0 },
+    lastPlaybackEventTypeRef: { current: null },
+    syncModeRef: { current: 'lossless' },
+    losslessExcludedRef: { current: excluded },
+    syncWorkerRef: { current: {} },
+    masterPlaybackStateRef: { current: { isPlaying: roomPlaying, position: 10, updatedAt: 0, updatedBy: null } },
+    masterPlaybackState: { isPlaying: roomPlaying, position: 10, updatedAt: 0, updatedBy: null },
+    playerRef: { current: { pause: () => actions.push('pause'), getCurrentTime: () => 10.4 } },
+    socketRef: { current: {} },
+    emitPlaybackAction: (update) => emitted.push(update),
+    commitLocalMasterPlaybackState: () => actions.push('commit'),
+    setLocalPlayerVisualState: () => {},
+    setTimeout: () => 0,
+  });
+  const { log } = console;
+  console.log = () => {};
+  try { handlePlayerPlay(); } finally { console.log = log; }
+  return { actions, emitted };
+}
+
+test('Sans perte : salon en pause, lancer la lecture est une demande, le lecteur attend l\'heure prévue', () => {
+  const { actions, emitted } = losslessPlay({ roomPlaying: false });
+  assert.deepEqual(actions, ['pause'], 'pas de départ local avant les autres');
+  assert.deepEqual(emitted, [{ isPlaying: true, position: 10.4, reason: 'play' }]);
+});
+
+test('Sans perte : salon en lecture, le worker décide du départ, rien n\'est diffusé', () => {
+  const { actions, emitted } = losslessPlay({ roomPlaying: true });
+  assert.deepEqual(actions, []);
+  assert.deepEqual(emitted, []);
+});
+
+test('Sans perte : un participant que le salon n\'attend plus agit comme en Sync Pro', () => {
+  const { actions, emitted } = losslessPlay({ roomPlaying: false, excluded: true });
+  assert.deepEqual(actions, ['commit']);
+  assert.deepEqual(emitted.map((update) => update.reason), ['play']);
+});
+
+test('Sans perte : un saut voulu se suit à l\'image près, sans viser plus loin pour le chargement', () => {
+  // Sync Pro compense le temps de chargement mesuré ; Sans perte ferait sauter ces secondes.
+  const pro = syncProRoom({ isCurrentUserHost: false, mode: 'pro', loadSeconds: 3 });
+  pro.apply({ type: 'command', action: 'seek', value: 60, force: true });
+  assert.deepEqual(pro.actions, [['seek', 63]]);
+
+  const lossless = syncProRoom({ isCurrentUserHost: false, mode: 'lossless', loadSeconds: 3 });
+  lossless.apply({ type: 'command', action: 'seek', value: 60, force: true });
+  assert.deepEqual(lossless.actions, [['seek', 60]]);
+});
+
+test('Sans perte : la pause de fin de vidéo d\'un participant qui a le contrôle n\'arrête pas le salon', () => {
+  const video = fakeVideo({ currentTime: 120, paused: true, readyState: 4 });
+  video.ended = true;
+  const emitted = [];
+  const handlePlayerPause = sourceFunction(ROOM, 'handlePlayerPause', {
+    useCallback: identity,
+    syncModeRef: { current: 'lossless' },
+    isSyncingRef: { current: false },
+    isCurrentUserHost: true,
+    playerPlacedRef: { current: true },
+    coHosts: [],
+    userId: 'hote',
+    controlMode: 'host',
+    lastPlaybackEventTimeRef: { current: 0 },
+    lastPlaybackEventTypeRef: { current: null },
+    masterPlaybackState: { isPlaying: true, position: 118, updatedAt: 0, updatedBy: 'hote' },
+    playerRef: { current: { getVideoElement: () => video, getCurrentTime: () => video.currentTime } },
+    socketRef: { current: {} },
+    emitPlaybackAction: (data) => emitted.push(data),
+    commitLocalMasterPlaybackState: (data) => emitted.push(data),
+    setLocalPlayerVisualState: () => {},
+    setTimeout: () => 0,
+  });
+
+  handlePlayerPause();
+
+  assert.deepEqual(emitted, [], 'seule la fin de vidéo est signalée, sans arrêter les autres');
 });

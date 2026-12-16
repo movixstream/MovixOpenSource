@@ -107,6 +107,7 @@ Les familles d'événements à connaître :
 - playback : `playback:update`, `playback:state`, `playback:schedule`, `playback:buffering`
 - contrôle : `control:request`, `control:approve`, `control:deny`, `control:revoke`, `control:setMode`
 - sync pro : `sync:setMode`, `sync:probe`, `sync:probeResult`
+- sans perte : `lossless:report`, `lossless:skip`, `lossless:state`
 - collaboration : `ready:toggle`, `reaction:send`, `media:change`
 - moderation : `message:delete`, `participant:kick`
 - vote / pause : `pause:start`, `pause:cancel`, `vote:request`, `vote:cast`
