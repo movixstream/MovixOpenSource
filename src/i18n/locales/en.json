@@ -4116,7 +4116,8 @@
     "noSearchResults": "No results found",
     "season": "Season",
     "episodes": "episodes",
-    "mediaChanged": "Content has been changed"
+    "mediaChanged": "Content has been changed",
+    "mediaChangeRefused": "The new content could not be sent to the room."
   },
   "emojiPicker": {
     "search": "Search",

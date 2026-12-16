@@ -1511,11 +1511,24 @@ const WatchPartyRoom: React.FC = () => {
   useEffect(() => {
     if (!roomId || socketState !== SocketState.CONNECTED) return;
     const media = takeMediaChange(roomId);
-    if (!media) return;
+    // Choix expiré entre le clic et le retour : le salon garde son contenu.
+    if (!media) {
+      setAwaitingChosenMedia(false);
+      return;
+    }
     socketRef.current?.timeout(10000).emit('media:change', media, (err: Error | null, accepted?: boolean) => {
-      if (err || !accepted) setAwaitingChosenMedia(false);
+      if (!err && accepted) return;
+      setAwaitingChosenMedia(false);
+      setMessages(prev => [...prev, {
+        id: `media-change-refused-${Date.now()}`,
+        senderId: 'system',
+        senderNickname: 'System',
+        text: t('watchParty.mediaChangeRefused'),
+        timestamp: Date.now(),
+        type: 'system',
+      }]);
     });
-  }, [roomId, socketState]);
+  }, [roomId, socketState, t]);
 
   // Épisode suivant proposé à l'hôte par le lecteur.
   const [nextEpisode, setNextEpisode] = useState<NextEpisode | null>(null);

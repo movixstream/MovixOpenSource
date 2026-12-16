@@ -238,8 +238,9 @@ function watchPage(
   return listeners;
 }
 
-// Effet du salon au retour de l'hôte. Rend les appels à `setAwaitingChosenMedia`.
-function sendPending(mod: Module, socket: ReturnType<typeof fakeSocket>) {
+// Effet du salon au retour de l'hôte. Rend les appels à `setAwaitingChosenMedia` ;
+// les messages ajoutés au chat vont dans `messages`.
+function sendPending(mod: Module, socket: ReturnType<typeof fakeSocket>, messages: { type: string; text: string }[] = []) {
   const awaiting: boolean[] = [];
   sourceEffect('src/pages/WatchPartyRoom.tsx', 'takeMediaChange(roomId)', {
     roomId: 'room-1',
@@ -248,6 +249,8 @@ function sendPending(mod: Module, socket: ReturnType<typeof fakeSocket>) {
     takeMediaChange: mod.takeMediaChange,
     socketRef: { current: socket },
     setAwaitingChosenMedia: (value: boolean) => { awaiting.push(value); },
+    setMessages: (update: (prev: typeof messages) => typeof messages) => { messages.splice(0, messages.length, ...update(messages)); },
+    t: (key: string) => key,
   })();
   return awaiting;
 }
@@ -425,9 +428,26 @@ test('changement refusé par le serveur (place perdue) : le salon garde son cont
   mod.startMediaChange('room-1', EPISODE_2);
   mod.completeMediaChange(MEDIA);
   const socket = fakeSocket({ accepted: false });
-  assert.deepEqual(sendPending(mod, socket), [false]);
+  const messages: { type: string; text: string }[] = [];
+  assert.deepEqual(sendPending(mod, socket, messages), [false]);
   assert.equal(socket.sent[0][0], 'media:change');
   assert.equal(mod.hasChosenMedia('room-1'), false);
+  // L'hôte apprend pourquoi l'ancien contenu est resté.
+  assert.deepEqual(messages.map(({ type, text }) => [type, text]), [['system', 'watchParty.mediaChangeRefused']]);
+});
+
+test('choix expiré pendant le retour au salon : le lecteur de l’hôte réapparaît', () => {
+  let now = 1_000_000;
+  const { mod } = load({ now: () => now });
+  mod.startMediaChange('room-1', EPISODE_2);
+  mod.completeMediaChange(MEDIA);
+  // Le salon s'ouvre en attendant ce contenu…
+  assert.equal(mod.hasChosenMedia('room-1'), true);
+  // …mais la place gardée a expiré avant la connexion au serveur.
+  now += 6 * 60 * 1000;
+  const socket = fakeSocket({ accepted: true });
+  assert.deepEqual(sendPending(mod, socket), [false]);
+  assert.equal(socket.sent.length, 0);
 });
 
 test('page de lecture ouverte hors du salon : le retour la remplace', () => {
@@ -454,4 +474,31 @@ test('le lecteur du salon se redessine quand l’épisode suivant arrive', () =>
   assert.equal(same(props, { ...props }), true);
   assert.equal(same(props, { ...props, nextEpisode: { seasonNumber: 1, episodeNumber: 3 } }), false);
   assert.equal(same(props, { ...props, onNextEpisode }), false);
+});
+
+// Premier chargement du lecteur de l'hôte sur le nouveau contenu (position 0).
+function hostLoadProgress(isWatchPartyGuest: boolean | undefined) {
+  const video = Object.assign(new EventTarget(), { currentTime: 0, readyState: 1, duration: 3600 });
+  const seeks: number[] = [];
+  const loadProgress = sourceFunction('src/components/HLSPlayer.tsx', 'loadProgress', {
+    useCallback: (fn: unknown) => fn,
+    videoRef: { current: video },
+    getProgressKey: () => 'progress_100',
+    setHasLoadedProgress: () => {},
+    // L'hôte avait regardé ce film seul jusqu'à 40 min.
+    readLocalStorage: () => JSON.stringify({ position: 2400 }),
+    seekVideoSafely: (_target: unknown, time: number) => { seeks.push(time); },
+    initialTime: 0,
+    isWatchPartyGuest,
+  }) as () => void;
+  loadProgress();
+  video.readyState = 3;
+  video.dispatchEvent(new Event('canplay'));
+  return seeks;
+}
+
+test('nouveau contenu déjà commencé par l’hôte : le salon part quand même du début', () => {
+  assert.deepEqual(hostLoadProgress(false), []);
+  // Hors watch party, la reprise reste.
+  assert.deepEqual(hostLoadProgress(undefined), [2400]);
 });

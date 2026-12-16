@@ -7985,8 +7985,9 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
         if (initialTime && initialTime > 0 && initialTime < video.duration - 30) {
           console.log(`[loadProgress] Seeking to initialTime prop: ${initialTime}`);
           seekVideoSafely(video, initialTime);
-        } else {
-          // Otherwise, use localStorage progress
+        } else if (isWatchPartyGuest === undefined) {
+          // Otherwise, use localStorage progress. Pas dans une watch party : la
+          // position y appartient au salon, et l'hôte la diffuserait à tous.
           const savedProgress = readLocalStorage(key);
           if (savedProgress) {
             try {
@@ -8025,7 +8026,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       video.addEventListener('canplay', setVideoTime, { once: true });
     }
     setHasLoadedProgress(true); // Mark progress load attempt as done
-  }, [getProgressKey, initialTime]);
+  }, [getProgressKey, initialTime, isWatchPartyGuest]);
   // Initialiser la sauvegarde périodique
   useEffect(() => {
     console.log("[Effect saveProgress Interval] Setting up interval.");
