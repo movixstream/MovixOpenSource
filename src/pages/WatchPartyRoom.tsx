@@ -16,7 +16,7 @@ import { FloatingReactionsContainer, REACTION_EMOJIS, extractReactionEmojis } fr
 import { useWrappedTracker } from '../hooks/useWrappedTracker';
 import { WATCHPARTY_API } from '../config/runtime';
 import WatchPartySyncInfoModal from '../components/WatchPartySyncInfoModal';
-import { CLASSIC_HOST_INTERVAL_MS, classicSyncThreshold, isTimelineJump, LocalPlayerSnapshot, measureSeekLoad, SYNC_PRO_HOST_INTERVAL_MS, WatchPartySyncWorkerInput, WatchPartySyncWorkerOutput } from '../utils/watchpartySync';
+import { CLASSIC_HOST_INTERVAL_MS, classicSyncThreshold, isTimeBuffered, isTimelineJump, LocalPlayerSnapshot, measureSeekLoad, SYNC_PRO_HOST_INTERVAL_MS, WatchPartySyncWorkerInput, WatchPartySyncWorkerOutput } from '../utils/watchpartySync';
 import { enterPlayerFullscreen, exitPlayerFullscreen, getFullscreenElement } from '../utils/playerFullscreenPersistence';
 import { copyText } from '../utils/clipboard';
 import { loadVodixSources, vodixCodeFromPartyRef, type VodixSource } from '../services/vodixService';
@@ -316,6 +316,9 @@ const WatchPartyRoom: React.FC = () => {
   const syncWorkerStartupTimerRef = useRef<number | null>(null);
   const syncModeRef = useRef<SyncMode>('classic');
   const masterPlaybackStateRef = useRef<PlaybackState | null>(null);
+  // Dernier état reçu du serveur : `masterPlaybackStateRef` reçoit aussi les
+  // actions locales, datées par l'horloge de cet appareil.
+  const lastServerPlaybackStateRef = useRef<PlaybackState | null>(null);
   const syncProbeSequenceRef = useRef(0);
   const syncProbeTimersRef = useRef<number[]>([]);
   const localSyncIntervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -485,6 +488,7 @@ const WatchPartyRoom: React.FC = () => {
   // En lecture, l'hôte avance pendant que la vidéo recharge : on vise là où il sera,
   // d'après le temps de reprise du recalage précédent. Viser sa seule position
   // laisserait l'invité en retard d'autant, donc recalé de nouveau, en boucle.
+  // Une position déjà chargée se rejoint aussitôt : ni compensation, ni mesure.
   const syncSeek = useCallback((position: number, { force = false } = {}) => {
     const player = playerRef.current;
     if (!player) return;
@@ -494,11 +498,14 @@ const WatchPartyRoom: React.FC = () => {
       console.log(`[WatchPartyRoom] Sync seek to ${position.toFixed(2)} deferred: video still loading.`);
       return;
     }
-    const target = playing ? position + syncSeekLoadSecondsRef.current : position;
+    const mustLoad = playing && !isTimeBuffered(video, position);
+    const compensated = position + syncSeekLoadSecondsRef.current;
+    // Près de la fin, la cible compensée sortirait de la vidéo.
+    const target = mustLoad && !(compensated > video.duration - 1) ? compensated : position;
     syncSeekTargetRef.current = target;
     player.seek(target);
     stopSyncSeekMeasureRef.current?.();
-    stopSyncSeekMeasureRef.current = playing && video
+    stopSyncSeekMeasureRef.current = mustLoad
       ? measureSeekLoad(video, target, (seconds) => { syncSeekLoadSecondsRef.current = seconds; })
       : null;
   }, []);
@@ -974,7 +981,8 @@ const WatchPartyRoom: React.FC = () => {
         // Store the actual player state BEFORE updating local state
         const wasActuallyPaused = playerRef.current ? playerRef.current.isPaused() : true;
         const currentVideoTime = playerRef.current ? playerRef.current.getCurrentTime() : 0;
-        const hostJumped = isTimelineJump(masterPlaybackStateRef.current, newState);
+        const hostJumped = isTimelineJump(lastServerPlaybackStateRef.current, newState);
+        lastServerPlaybackStateRef.current = newState;
 
         setMasterPlaybackState(newState);
         masterPlaybackStateRef.current = newState;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -45,6 +45,8 @@ async function loadWorker(engine) {
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
   assert.deepEqual(outputs.find((m) => m.type === 'engine'), { type: 'engine', implementation: engine });
+  // Modules chargés et moteur choisi : le dossier temporaire ne sert plus.
+  rmSync(dir, { recursive: true, force: true });
   return { send, outputs };
 }
 

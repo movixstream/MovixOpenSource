@@ -16,14 +16,20 @@ const realMeasureSeekLoad = sourceFunction(SYNC, 'measureSeekLoad', {
   MAX_SEEK_LOAD_SECONDS: sourceFunction(SYNC, 'MAX_SEEK_LOAD_SECONDS'),
 });
 const measureSeekLoad = (video, target, onMeasured) => realMeasureSeekLoad(video, target, onMeasured, () => clock.now);
+const isTimeBuffered = sourceFunction(SYNC, 'isTimeBuffered');
 
 const identity = (value) => value;
 
 // Élément vidéo réduit à ce que lisent le lecteur et le salon.
-function fakeVideo({ currentTime = 0, readyState = 1, paused = true, seeking = false } = {}) {
+function fakeVideo({ currentTime = 0, readyState = 1, paused = true, seeking = false, buffered = [] } = {}) {
   const video = new EventTarget();
-  Object.assign(video, { currentTime, readyState, paused, seeking, duration: 120 });
+  Object.assign(video, { currentTime, readyState, paused, seeking, duration: 120, buffered: timeRanges(buffered) });
   return video;
+}
+
+// `TimeRanges` à partir de paires [début, fin].
+function timeRanges(pairs) {
+  return { length: pairs.length, start: (i) => pairs[i][0], end: (i) => pairs[i][1] };
 }
 
 test('invité : le premier chargement ne ramène pas la vidéo à la position d\'arrivée dans le salon', () => {
@@ -91,6 +97,7 @@ function guestRoom({ video, master, controlMode = 'host' }) {
     syncSeekLoadSecondsRef: { current: 0 },
     stopSyncSeekMeasureRef: { current: null },
     measureSeekLoad,
+    isTimeBuffered,
     HTMLMediaElement: { HAVE_FUTURE_DATA: 3 },
   });
   const handlePlayerSeeked = sourceFunction('src/pages/WatchPartyRoom.tsx', 'handlePlayerSeeked', {
@@ -225,7 +232,7 @@ function playbackStateHandler(file, bindings) {
 }
 
 // Salon d'un invité en mode classique : vrai `syncSeek` et vrai gestionnaire d'état.
-function classicGuest(video, { previous = null, onSeek = () => {} } = {}) {
+function classicGuest(video, { previous = null, local = null, onSeek = () => {} } = {}) {
   const actions = [];
   const playerRef = {
     current: {
@@ -245,12 +252,14 @@ function classicGuest(video, { previous = null, onSeek = () => {} } = {}) {
     syncSeekLoadSecondsRef: { current: 0 },
     stopSyncSeekMeasureRef: { current: null },
     measureSeekLoad,
+    isTimeBuffered,
     HTMLMediaElement: { HAVE_FUTURE_DATA: 3 },
   });
   const onState = playbackStateHandler(ROOM, {
     mounted: true,
     playerRef,
-    masterPlaybackStateRef: { current: previous },
+    masterPlaybackStateRef: { current: local ?? previous },
+    lastServerPlaybackStateRef: { current: previous },
     setMasterPlaybackState: () => {},
     setLocalPlayerVisualState: () => {},
     syncModeRef: { current: 'classic' },
@@ -340,6 +349,53 @@ test('recalage en lecture : un saut venu d\'ailleurs pendant la mesure ne fausse
   syncSeek(20);
 
   assert.deepEqual(seeks, [10, 20]);
+});
+
+test('recalage en lecture : une position déjà chargée se rejoint sans compensation ni nouvelle mesure', () => {
+  clock.now = 0;
+  const video = fakeVideo({ currentTime: 8, paused: false, readyState: 4 });
+  const { seeks, syncSeek } = guestRoom({ video, master: null });
+
+  // Premier recalage hors tampon : reprise mesurée à 3 s.
+  syncSeek(10);
+  clock.now = 3250;
+  video.currentTime = 10.25;
+  video.dispatchEvent(new Event('timeupdate'));
+  // L'hôte, bloqué, est revenu derrière l'invité : 60 s est déjà chargé.
+  video.buffered = timeRanges([[50, 75]]);
+  syncSeek(60);
+  clock.now = 3400;
+  video.currentTime = 60.1;
+  video.dispatchEvent(new Event('timeupdate'));
+  // Ce saut immédiat n'a pas remplacé la mesure : le suivant, hors tampon, reste compensé.
+  syncSeek(90);
+
+  assert.deepEqual(seeks, [10, 60, 93]);
+});
+
+test('recalage en lecture près de la fin : la cible reste dans la vidéo', () => {
+  clock.now = 0;
+  const video = fakeVideo({ currentTime: 100, paused: false, readyState: 4 });
+  const { seeks, syncSeek } = guestRoom({ video, master: null });
+
+  syncSeek(105);
+  clock.now = 3100;
+  video.currentTime = 105.1;
+  video.dispatchEvent(new Event('timeupdate'));
+  // 118 + 3 s dépasserait les 120 s de la vidéo.
+  syncSeek(118);
+
+  assert.deepEqual(seeks, [105, 118]);
+});
+
+test('saut d\'un autre participant : jugé sur le dernier état du serveur, pas sur l\'action locale', () => {
+  // Ce participant (mode démocratique) vient de sauter à 50 s ; son action
+  // locale est datée par son horloge, en avance de 4 s sur celle du serveur.
+  const video = fakeVideo({ currentTime: 50, paused: false, readyState: 2 });
+  const guest = classicGuest(video, { previous: state(10, true, 0), local: state(50, true, 5000) });
+  // Un autre participant ramène tout le monde à 46,5 s pendant que la vidéo charge.
+  guest.onState(state(46.5, true, 1000));
+  assert.deepEqual(guest.actions, [['seek', 46.5]]);
 });
 
 test('mauvais réseau : chaque recalage coûte 3 s de chargement, l\'invité finit calé sans boucle', () => {
