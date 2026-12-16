@@ -11,7 +11,8 @@ const repo = fileURLToPath(new URL('..', import.meta.url));
 // Charge le vrai worker Sync Pro, avec le vrai moteur WASM de public/ ou son
 // repli JavaScript, dans son propre faux `self` qui enregistre ce qu'il renvoie au salon.
 let instances = 0;
-async function loadWorker(engine) {
+// `beforeEngine` reçoit `send` pendant que le moteur se charge encore.
+async function loadWorker(engine, beforeEngine = () => {}) {
   const dir = mkdtempSync(join(tmpdir(), 'wp-sync-worker-'));
   const transpile = (file) => ts.transpileModule(readFileSync(join(repo, file), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
@@ -41,6 +42,7 @@ async function loadWorker(engine) {
   const send = (data) => listeners.forEach((listener) => listener({ data }));
   send({ type: 'init', mode: 'classic', state: null });
   send({ type: 'set-mode', mode: 'pro' });
+  beforeEngine(send);
   for (let i = 0; i < 100 && !outputs.some((m) => m.type === 'engine'); i++) {
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
@@ -125,5 +127,31 @@ test(`Sync Pro (${engine}) : l'action locale d'un participant est ramenée à l'
   send({ type: 'local-state', state: { now: now + 1000, currentTime: 51, isPlaying: true, playbackRate: 1 } });
   // Il est exactement où il doit être : aucun recalage.
   assert.deepEqual(outputs.filter((m) => m.action === 'seek'), []);
+});
+
+test(`Sync Pro (${engine}) : mesures d'horloge reçues pendant le chargement du moteur`, async () => {
+  const now = Date.now();
+  // L'horloge du serveur a 5 s d'avance ; les mesures arrivent avant le moteur.
+  const { send, outputs } = await loadWorker(engine, (early) => {
+    for (let i = 0; i < 3; i++) {
+      early({ type: 'probe-result', result: { probeId: `p${i}`, clientSentAt: now, serverReceivedAt: now + 5000, serverSentAt: now + 5000, clientReceivedAt: now } });
+    }
+  });
+  outputs.length = 0;
+  send({ type: 'master-state', state: { isPlaying: true, position: 50, updatedAt: now, updatedBy: 'moi' }, local: true });
+  send({ type: 'local-state', state: { now: now + 3000, currentTime: 53, isPlaying: true, playbackRate: 1 } });
+  // Action locale et position attendue utilisent le même décalage : aucun recalage.
+  assert.deepEqual(outputs.filter((m) => m.action === 'seek'), []);
+});
+
+test(`Sync Pro (${engine}) : un geste local annule l'ordre planifié reçu juste avant`, async () => {
+  const { send, outputs } = await loadWorker(engine);
+  const now = Date.now();
+  // Pause d'un autre participant, prévue dans 100 ms…
+  send({ type: 'schedule', event: { action: 'pause', position: 12, scheduledAt: now + 100, serverNow: now, updatedBy: 'autre' } });
+  // …mais ce participant relance la lecture avant : son geste passe après au serveur.
+  send({ type: 'master-state', state: { isPlaying: true, position: 12, updatedAt: now, updatedBy: 'moi' }, local: true });
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  assert.deepEqual(outputs.filter((m) => m.action === 'pause'), []);
 });
 }

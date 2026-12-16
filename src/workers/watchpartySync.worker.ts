@@ -40,6 +40,7 @@ let lastRateSent = 1;
 let lastHardSyncAt = 0;
 let lastPlayPauseAt = 0;
 const offsetSamples: number[] = [];
+const probeResults: SyncProbeResult[] = [];
 let wasmEngine: WasmEngine | null = null;
 
 const postStatus = (status: SyncStatusMessage['status']) => {
@@ -87,6 +88,11 @@ const tryLoadWasmBundle = async () => {
     if (masterState) {
       forwardWorkerOutputs(wasmEngine.ingest_master_state(masterState));
     }
+    // Mesures d'horloge arrivées pendant le chargement : sans elles, le moteur
+    // WASM et ce worker ne convertiraient pas les heures avec le même décalage.
+    for (const result of probeResults) {
+      forwardWorkerOutputs(wasmEngine.update_clock_offset(result));
+    }
     self.postMessage({ type: 'engine', implementation: 'wasm' } satisfies SyncEngineMessage);
   } catch {
     wasmEngine = null;
@@ -99,6 +105,7 @@ const resetEngine = () => {
   masterState = null;
   clockOffsetMs = 0;
   offsetSamples.length = 0;
+  probeResults.length = 0;
   lastRateSent = 1;
   lastHardSyncAt = 0;
   lastPlayPauseAt = 0;
@@ -132,8 +139,10 @@ const updateClockOffset = (result: SyncProbeResult) => {
     const estimatedOffsetMs = result.serverSentAt - (result.clientSentAt + roundTripMs / 2);
 
     offsetSamples.push(estimatedOffsetMs);
+    probeResults.push(result);
     if (offsetSamples.length > 5) {
       offsetSamples.shift();
+      probeResults.shift();
     }
 
     clockOffsetMs = offsetSamples.reduce((sum, sample) => sum + sample, 0) / offsetSamples.length;
@@ -277,6 +286,8 @@ self.addEventListener('message', (event: MessageEvent<WatchPartySyncWorkerInput>
       break;
     case 'master-state':
       // Action de ce participant, datée par son horloge : ramenée à celle du serveur.
+      // Elle remplace aussi un ordre planifié reçu avant elle et pas encore exécuté.
+      if (message.local) clearScheduledAction();
       masterState = message.local
         ? { ...message.state, updatedAt: message.state.updatedAt + clockOffsetMs }
         : message.state;

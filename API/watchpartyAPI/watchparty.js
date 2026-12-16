@@ -401,6 +401,11 @@ function playbackPositionAt(state, now) {
     : state.position;
 }
 
+// L'état du salon tel qu'il est à `now`, pour un client qui doit s'y caler.
+function currentPlaybackState(state, now) {
+  return { ...state, position: playbackPositionAt(state, now), updatedAt: now };
+}
+
 // Une pause décidée par le serveur (minuteur, vote) arrête tout le monde là où
 // la lecture en est : reprendre la dernière position reçue ferait reculer
 // l'hôte et les invités.
@@ -413,6 +418,7 @@ function pausePlayback(room, updatedBy) {
 
 // Un battement de l'hôte envoyé avant qu'il reçoive l'action d'un autre
 // participant décrit une lecture déjà dépassée : on l'ignore ce temps-là.
+// C'est aussi l'intervalle minimal entre deux recalages d'un hôte décalé.
 const HEARTBEAT_AFTER_ACTION_GRACE_MS = 3000;
 
 // Chaque objet source est réduit à ses champs connus et borné en taille : sans ça,
@@ -638,45 +644,64 @@ watchpartyIO.on('connection', (socket) => {
     watchpartyIO.to(roomId).emit('room:chat', msg);
   });
 
-  socket.on('playback:update', (data) => {
+  socket.on('playback:update', (data, ack) => {
     if (!watchpartyRooms.has(roomId)) return;
     const r = watchpartyRooms.get(roomId);
+    // L'auteur d'un geste attend cette réponse et ignore jusque-là les états
+    // relayés avant que son geste soit traité. Il reçoit ensuite l'état qui fait
+    // foi : le sien, ou celui du salon s'il n'avait pas le droit d'agir.
+    const settle = () => {
+      if (typeof ack !== 'function') return;
+      ack();
+      if (r.playbackState) socket.emit('playback:state', currentPlaybackState(r.playbackState, Date.now()));
+    };
     // Check if user can control: host, co-host, or democratic mode
     const canControl = socket.id === r.hostId ||
       r.coHosts.includes(socket.id) ||
       r.controlMode === 'democratic';
+    if (!canControl) return settle();
 
-    if (canControl) {
-      const position = sanitizeNumber(data?.position);
-      const playbackUpdate = {
-        isPlaying: data?.isPlaying === true,
-        position: position === null ? 0 : position,
-        updatedAt: Date.now(),
-        updatedBy: socket.id
-      };
-      const reason = ['play', 'pause', 'seek', 'heartbeat', 'ended'].includes(data?.reason)
-        ? data.reason
-        : 'heartbeat';
-      if (reason === 'heartbeat') {
-        // Un battement donne la position de l'hôte sans rien décider : il ne lance
-        // ni n'arrête la lecture, et n'écrase pas une action qu'il n'a pas encore suivie.
-        const action = r.lastPlaybackAction;
-        const foreignActionPending = action && action.by !== socket.id
-          && playbackUpdate.updatedAt - action.at < HEARTBEAT_AFTER_ACTION_GRACE_MS;
-        if ((r.playbackState && playbackUpdate.isPlaying !== r.playbackState.isPlaying) || foreignActionPending) return;
-      } else {
-        r.lastPlaybackAction = { by: socket.id, at: playbackUpdate.updatedAt };
+    const position = sanitizeNumber(data?.position);
+    const playbackUpdate = {
+      isPlaying: data?.isPlaying === true,
+      position: position === null ? 0 : position,
+      updatedAt: Date.now(),
+      updatedBy: socket.id
+    };
+    const reason = ['play', 'pause', 'seek', 'heartbeat', 'ended'].includes(data?.reason)
+      ? data.reason
+      : 'heartbeat';
+    if (reason === 'heartbeat') {
+      // Un battement donne la position de l'hôte sans rien décider : il ne lance
+      // ni n'arrête la lecture, et n'écrase pas une action qu'il n'a pas encore suivie.
+      if (socket.id !== r.hostId) return;
+      const action = r.lastPlaybackAction;
+      if (action && action.by !== socket.id && playbackUpdate.updatedAt - action.at < HEARTBEAT_AFTER_ACTION_GRACE_MS) return;
+      if (r.playbackState && playbackUpdate.isPlaying !== r.playbackState.isPlaying) {
+        // L'hôte ne suit plus le salon (geste perdu, reconnexion) : on le recale
+        // au lieu de suivre son lecteur, sans le relancer à chaque battement.
+        if (playbackUpdate.updatedAt - (r.lastHeartbeatResyncAt || 0) < HEARTBEAT_AFTER_ACTION_GRACE_MS) return;
+        r.lastHeartbeatResyncAt = playbackUpdate.updatedAt;
+        const state = currentPlaybackState(r.playbackState, playbackUpdate.updatedAt);
+        socket.emit('playback:state', state);
+        if (r.syncMode === 'pro') {
+          socket.emit('playback:schedule', buildScheduledPlaybackEvent(state, state.isPlaying ? 'play' : 'pause'));
+        }
+        return;
       }
-      r.playbackState = playbackUpdate;
-      // Broadcast aux autres clients (exclure le sender pour éviter la boucle de feedback)
-      socket.to(roomId).emit('playback:state', playbackUpdate);
-      if (r.syncMode === 'pro' && reason !== 'heartbeat') {
-        socket.to(roomId).emit(
-          'playback:schedule',
-          buildScheduledPlaybackEvent(playbackUpdate, reason === 'ended' ? 'pause' : reason)
-        );
-      }
+    } else {
+      r.lastPlaybackAction = { by: socket.id, at: playbackUpdate.updatedAt };
     }
+    r.playbackState = playbackUpdate;
+    // Broadcast aux autres clients (exclure le sender pour éviter la boucle de feedback)
+    socket.to(roomId).emit('playback:state', playbackUpdate);
+    if (r.syncMode === 'pro' && reason !== 'heartbeat') {
+      socket.to(roomId).emit(
+        'playback:schedule',
+        buildScheduledPlaybackEvent(playbackUpdate, reason === 'ended' ? 'pause' : reason)
+      );
+    }
+    settle();
   });
 
   // Control request from participant
@@ -1126,12 +1151,7 @@ watchpartyIO.on('connection', (socket) => {
     }
 
     // Demandé à chaque (re)connexion : la position du moment, pas la dernière reçue.
-    const now = Date.now();
-    socket.emit('playback:state', {
-      ...r.playbackState,
-      position: playbackPositionAt(r.playbackState, now),
-      updatedAt: now,
-    });
+    socket.emit('playback:state', currentPlaybackState(r.playbackState, Date.now()));
   });
 
   // Disconnect

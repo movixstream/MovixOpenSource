@@ -32,17 +32,23 @@ async function statesDuring(socket, ms, action) {
   return states;
 }
 
-test('un battement ne lance ni n’arrête la lecture', { skip }, async (t) => {
+test('un battement ne lance ni n’arrête la lecture : l’hôte décalé est recalé', { skip }, async (t) => {
   const { host, guest } = await openRoom(t);
   const playing = waitFor(guest, 'playback:state', (s) => s.isPlaying);
   host.emit('playback:update', { isPlaying: true, position: 10, reason: 'play' });
   await playing;
 
-  // Battement « en pause » alors que personne n'a mis en pause : écarté.
+  // Battement « en pause » alors que personne n'a mis en pause (geste perdu de
+  // l'hôte) : le salon continue, et l'hôte reçoit l'état à rejoindre, une fois.
+  const resync = statesDuring(host, 300, () => {});
   const received = await statesDuring(guest, 300, () => {
     host.emit('playback:update', { isPlaying: false, position: 10.5, reason: 'heartbeat' });
+    host.emit('playback:update', { isPlaying: false, position: 10.6, reason: 'heartbeat' });
   });
   assert.deepEqual(received, []);
+  const toHost = await resync;
+  assert.equal(toHost.length, 1);
+  assert.equal(toHost[0].isPlaying, true);
 
   // Battement cohérent : transmis.
   const next = await statesDuring(guest, 300, () => {
@@ -84,4 +90,52 @@ test('reconnexion : l’état renvoyé donne la position du moment', { skip }, a
   guest.emit('playback:getState');
   const { position } = await state;
   assert.ok(position >= 100.9 && position < 101.5, `position attendue vers 101 s, reçue ${position} s`);
+});
+
+test('mode démocratique : seul l’hôte envoie des battements', { skip }, async (t) => {
+  const { host, guest } = await openRoom(t, { democratic: true });
+  const received = await statesDuring(host, 300, () => {
+    guest.emit('playback:update', { isPlaying: false, position: 42, reason: 'heartbeat' });
+  });
+  assert.deepEqual(received, []);
+});
+
+test('geste d’un participant : réponse du serveur, puis l’état qui fait foi', { skip }, async (t) => {
+  const { guest } = await openRoom(t, { democratic: true });
+  const order = [];
+  guest.on('playback:state', (s) => order.push(['state', s.isPlaying, s.position]));
+  await new Promise((resolve) => {
+    guest.timeout(2000).emit('playback:update', { isPlaying: false, position: 30, reason: 'pause' }, (err) => {
+      order.push(['ack', err?.message ?? null]);
+      resolve();
+    });
+  });
+  await sleep(200);
+  assert.deepEqual(order, [['ack', null], ['state', false, 30]]);
+});
+
+test('host-only : le geste d’un invité sans contrôle est refusé et l’invité recalé', { skip }, async (t) => {
+  const { host, guest } = await openRoom(t);
+  const playing = waitFor(guest, 'playback:state', (s) => s.isPlaying);
+  host.emit('playback:update', { isPlaying: true, position: 10, reason: 'play' });
+  await playing;
+  const toHost = statesDuring(host, 300, () => {});
+  const state = waitFor(guest, 'playback:state');
+  guest.timeout(2000).emit('playback:update', { isPlaying: false, position: 99, reason: 'pause' }, () => {});
+  const { isPlaying, position } = await state;
+  assert.equal(isPlaying, true);
+  assert.ok(position >= 10 && position < 11, `position du salon attendue, reçue ${position}`);
+  assert.deepEqual(await toHost, []);
+});
+
+test('mode démocratique : les battements de l’hôte repassent après le délai de grâce', { skip }, async (t) => {
+  const { host, guest } = await openRoom(t, { democratic: true });
+  const playing = waitFor(host, 'playback:state', (s) => s.isPlaying);
+  guest.emit('playback:update', { isPlaying: true, position: 60, reason: 'play' });
+  await playing;
+  await sleep(3100);
+  const received = await statesDuring(guest, 300, () => {
+    host.emit('playback:update', { isPlaying: true, position: 63.2, reason: 'heartbeat' });
+  });
+  assert.deepEqual(received.map(({ position }) => position), [63.2]);
 });
