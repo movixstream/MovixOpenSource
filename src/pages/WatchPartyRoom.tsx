@@ -1508,15 +1508,23 @@ const WatchPartyRoom: React.FC = () => {
   // Retour de la page de lecture : l'hôte envoie à tous le contenu choisi. Seul
   // le serveur sait s'il est encore l'hôte (sa place a pu expirer) : s'il refuse,
   // le salon garde son contenu et le lecteur s'affiche.
+  const mediaChangeInFlightRef = useRef(false);
   useEffect(() => {
-    if (!roomId || socketState !== SocketState.CONNECTED) return;
+    const socket = socketRef.current;
+    if (!roomId || !socket || socketState !== SocketState.CONNECTED) return;
     const media = takeMediaChange(roomId);
-    // Choix expiré entre le clic et le retour : le salon garde son contenu.
     if (!media) {
-      setAwaitingChosenMedia(false);
+      // Choix expiré entre le clic et le retour : le salon garde son contenu.
+      // Une reconnexion pendant l'envoi attend, elle, la réponse du serveur.
+      if (!mediaChangeInFlightRef.current) setAwaitingChosenMedia(false);
       return;
     }
-    socketRef.current?.timeout(10000).emit('media:change', media, (err: Error | null, accepted?: boolean) => {
+    mediaChangeInFlightRef.current = true;
+    // Sans réponse, le contenu est presque toujours perdu (connexion coupée) :
+    // l'hôte est prévenu comme pour un refus. Une réponse tardive enverrait
+    // quand même `media:updated`, qui affiche le nouveau contenu.
+    socket.timeout(10000).emit('media:change', media, (err: Error | null, accepted?: boolean) => {
+      mediaChangeInFlightRef.current = false;
       if (!err && accepted) return;
       setAwaitingChosenMedia(false);
       setMessages(prev => [...prev, {

@@ -136,16 +136,20 @@ test('la liste TVmaze active remplace TMDB', async () => {
 
 // Faux socket : garde les envois ; les accusés répondent tout de suite, `accepted`
 // étant la réponse du serveur à `media:change`.
-function fakeSocket({ accepted = true } = {}) {
+// `answer: false` garde les accusés de réception dans `acks`, pour répondre plus tard.
+function fakeSocket({ accepted = true, answer = true } = {}) {
   const sent: [string, unknown][] = [];
+  const acks: ((err: Error | null, accepted?: boolean) => void)[] = [];
   return {
     sent,
+    acks,
     emit: (event: string, payload?: unknown) => { sent.push([event, payload]); },
     timeout: () => ({
       emit: (event: string, ...args: unknown[]) => {
         const ack = args.pop() as (err: Error | null, accepted?: boolean) => void;
         sent.push([event, args[0]]);
-        ack(null, accepted);
+        if (answer) ack(null, accepted);
+        else acks.push(ack);
       },
     }),
   };
@@ -240,14 +244,19 @@ function watchPage(
 
 // Effet du salon au retour de l'hôte. Rend les appels à `setAwaitingChosenMedia` ;
 // les messages ajoutés au chat vont dans `messages`.
-function sendPending(mod: Module, socket: ReturnType<typeof fakeSocket>, messages: { type: string; text: string }[] = []) {
-  const awaiting: boolean[] = [];
+function sendPending(
+  mod: Module,
+  socket: ReturnType<typeof fakeSocket>,
+  messages: { type: string; text: string }[] = [],
+  { awaiting = [] as boolean[], mediaChangeInFlightRef = { current: false } } = {},
+) {
   sourceEffect('src/pages/WatchPartyRoom.tsx', 'takeMediaChange(roomId)', {
     roomId: 'room-1',
     socketState: 'connected',
     SocketState: CONNECTED,
     takeMediaChange: mod.takeMediaChange,
     socketRef: { current: socket },
+    mediaChangeInFlightRef,
     setAwaitingChosenMedia: (value: boolean) => { awaiting.push(value); },
     setMessages: (update: (prev: typeof messages) => typeof messages) => { messages.splice(0, messages.length, ...update(messages)); },
     t: (key: string) => key,
@@ -434,6 +443,39 @@ test('changement refusé par le serveur (place perdue) : le salon garde son cont
   assert.equal(mod.hasChosenMedia('room-1'), false);
   // L'hôte apprend pourquoi l'ancien contenu est resté.
   assert.deepEqual(messages.map(({ type, text }) => [type, text]), [['system', 'watchParty.mediaChangeRefused']]);
+});
+
+test('reconnexion pendant l’envoi du contenu : le salon attend la réponse du serveur', () => {
+  const { mod } = load();
+  mod.startMediaChange('room-1', EPISODE_2);
+  mod.completeMediaChange(MEDIA);
+  const socket = fakeSocket({ answer: false });
+  const shared = { awaiting: [] as boolean[], mediaChangeInFlightRef: { current: false } };
+  sendPending(mod, socket, [], shared);
+  // La connexion revient avant la réponse : rien à renvoyer, l'ancien lecteur reste caché.
+  sendPending(mod, socket, [], shared);
+  assert.equal(socket.sent.length, 1);
+  assert.deepEqual(shared.awaiting, []);
+  // Accepté : `media:updated` affichera le nouveau contenu.
+  socket.acks[0](null, true);
+  assert.deepEqual(shared.awaiting, []);
+  // Plus rien en route : un retour suivant sans choix réaffiche le lecteur.
+  sendPending(mod, socket, [], shared);
+  assert.deepEqual(shared.awaiting, [false]);
+});
+
+test('aucune réponse du serveur : l’hôte retrouve le lecteur et est prévenu', () => {
+  const { mod } = load();
+  mod.startMediaChange('room-1', EPISODE_2);
+  mod.completeMediaChange(MEDIA);
+  const socket = fakeSocket({ answer: false });
+  const messages: { type: string; text: string }[] = [];
+  const shared = { awaiting: [] as boolean[], mediaChangeInFlightRef: { current: false } };
+  sendPending(mod, socket, messages, shared);
+  socket.acks[0](new Error('operation has timed out'));
+  assert.deepEqual(shared.awaiting, [false]);
+  assert.deepEqual(messages.map(({ type, text }) => [type, text]), [['system', 'watchParty.mediaChangeRefused']]);
+  assert.equal(shared.mediaChangeInFlightRef.current, false);
 });
 
 test('choix expiré pendant le retour au salon : le lecteur de l’hôte réapparaît', () => {
