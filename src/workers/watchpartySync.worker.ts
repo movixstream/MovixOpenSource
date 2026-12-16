@@ -125,22 +125,26 @@ const setMode = (nextMode: SyncMode) => {
 };
 
 const updateClockOffset = (result: SyncProbeResult) => {
+  // Calculé ici même avec le moteur WASM : les ordres planifiés et les actions
+  // locales sont convertis à l'heure du serveur par ce worker.
+  if (typeof result.clientReceivedAt === 'number') {
+    const roundTripMs = result.clientReceivedAt - result.clientSentAt;
+    const estimatedOffsetMs = result.serverSentAt - (result.clientSentAt + roundTripMs / 2);
+
+    offsetSamples.push(estimatedOffsetMs);
+    if (offsetSamples.length > 5) {
+      offsetSamples.shift();
+    }
+
+    clockOffsetMs = offsetSamples.reduce((sum, sample) => sum + sample, 0) / offsetSamples.length;
+  }
+
   if (wasmEngine) {
     forwardWorkerOutputs(wasmEngine.update_clock_offset(result));
     return;
   }
 
   if (typeof result.clientReceivedAt !== 'number') return;
-
-  const roundTripMs = result.clientReceivedAt - result.clientSentAt;
-  const estimatedOffsetMs = result.serverSentAt - (result.clientSentAt + roundTripMs / 2);
-
-  offsetSamples.push(estimatedOffsetMs);
-  if (offsetSamples.length > 5) {
-    offsetSamples.shift();
-  }
-
-  clockOffsetMs = offsetSamples.reduce((sum, sample) => sum + sample, 0) / offsetSamples.length;
   postStatus(offsetSamples.length >= 3 ? 'perfect' : 'calibrating');
 };
 
@@ -183,11 +187,11 @@ const handleSchedule = (event: ScheduledPlaybackEvent) => {
     }
 
     if (event.action === 'play') {
-      postCommand({ type: 'command', action: 'play' });
+      postCommand({ type: 'command', action: 'play', force: true });
       return;
     }
 
-    postCommand({ type: 'command', action: 'pause' });
+    postCommand({ type: 'command', action: 'pause', force: true });
   }, targetDelayMs);
 };
 
@@ -272,8 +276,11 @@ self.addEventListener('message', (event: MessageEvent<WatchPartySyncWorkerInput>
       setMode(message.mode);
       break;
     case 'master-state':
-      masterState = message.state;
-      if (wasmEngine) forwardWorkerOutputs(wasmEngine.ingest_master_state(message.state));
+      // Action de ce participant, datée par son horloge : ramenée à celle du serveur.
+      masterState = message.local
+        ? { ...message.state, updatedAt: message.state.updatedAt + clockOffsetMs }
+        : message.state;
+      if (wasmEngine) forwardWorkerOutputs(wasmEngine.ingest_master_state(masterState));
       break;
     case 'local-state':
       handleLocalState(message.state);

@@ -95,7 +95,10 @@ export interface SyncCommandMessage {
   type: 'command';
   action: 'play' | 'pause' | 'seek' | 'setPlaybackRate' | 'resetPlaybackRate';
   value?: number;
-  /** Saut décidé par l'hôte (ordre planifié), à suivre même pendant un chargement. */
+  /**
+   * Ordre planifié (action d'un participant, pause du serveur) : un saut se suit
+   * même pendant un chargement, et l'hôte, référence de la lecture, l'applique.
+   */
   force?: boolean;
 }
 
@@ -112,7 +115,7 @@ export type WatchPartySyncWorkerOutput =
 export type WatchPartySyncWorkerInput =
   | { type: 'init'; mode: SyncMode; state?: PlaybackState | null }
   | { type: 'set-mode'; mode: SyncMode }
-  | { type: 'master-state'; state: PlaybackState }
+  | { type: 'master-state'; state: PlaybackState; local?: boolean }
   | { type: 'local-state'; state: LocalPlayerSnapshot }
   | { type: 'probe-result'; result: SyncProbeResult }
   | { type: 'schedule'; event: ScheduledPlaybackEvent }

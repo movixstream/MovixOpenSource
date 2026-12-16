@@ -393,17 +393,27 @@ function clampPauseDuration(value) {
   return Math.max(5, Math.min(600, Math.round(parsed)));
 }
 
-// Une pause décidée par le serveur (minuteur, vote) arrête tout le monde là où
-// la lecture en est. La dernière position reçue peut avoir une seconde d'âge :
-// la reprendre telle quelle ferait reculer l'hôte et les invités.
-function pausePlayback(room, updatedBy) {
-  const now = Date.now();
-  const state = room.playbackState;
-  const position = state.isPlaying
+// Position de lecture à l'instant `now` : la dernière reçue a jusqu'à une
+// seconde d'âge, voire bien plus en mode démocratique.
+function playbackPositionAt(state, now) {
+  return state.isPlaying
     ? state.position + Math.max(0, now - state.updatedAt) / 1000
     : state.position;
-  room.playbackState = { isPlaying: false, position, updatedAt: now, updatedBy };
 }
+
+// Une pause décidée par le serveur (minuteur, vote) arrête tout le monde là où
+// la lecture en est : reprendre la dernière position reçue ferait reculer
+// l'hôte et les invités.
+function pausePlayback(room, updatedBy) {
+  const now = Date.now();
+  const position = playbackPositionAt(room.playbackState, now);
+  room.playbackState = { isPlaying: false, position, updatedAt: now, updatedBy };
+  room.lastPlaybackAction = { by: updatedBy, at: now };
+}
+
+// Un battement de l'hôte envoyé avant qu'il reçoive l'action d'un autre
+// participant décrit une lecture déjà dépassée : on l'ignore ce temps-là.
+const HEARTBEAT_AFTER_ACTION_GRACE_MS = 3000;
 
 // Chaque objet source est réduit à ses champs connus et borné en taille : sans ça,
 // un client pouvait stocker des mégaoctets arbitraires par room.
@@ -647,6 +657,16 @@ watchpartyIO.on('connection', (socket) => {
       const reason = ['play', 'pause', 'seek', 'heartbeat', 'ended'].includes(data?.reason)
         ? data.reason
         : 'heartbeat';
+      if (reason === 'heartbeat') {
+        // Un battement donne la position de l'hôte sans rien décider : il ne lance
+        // ni n'arrête la lecture, et n'écrase pas une action qu'il n'a pas encore suivie.
+        const action = r.lastPlaybackAction;
+        const foreignActionPending = action && action.by !== socket.id
+          && playbackUpdate.updatedAt - action.at < HEARTBEAT_AFTER_ACTION_GRACE_MS;
+        if ((r.playbackState && playbackUpdate.isPlaying !== r.playbackState.isPlaying) || foreignActionPending) return;
+      } else {
+        r.lastPlaybackAction = { by: socket.id, at: playbackUpdate.updatedAt };
+      }
       r.playbackState = playbackUpdate;
       // Broadcast aux autres clients (exclure le sender pour éviter la boucle de feedback)
       socket.to(roomId).emit('playback:state', playbackUpdate);
@@ -1105,7 +1125,13 @@ watchpartyIO.on('connection', (socket) => {
       };
     }
 
-    socket.emit('playback:state', r.playbackState);
+    // Demandé à chaque (re)connexion : la position du moment, pas la dernière reçue.
+    const now = Date.now();
+    socket.emit('playback:state', {
+      ...r.playbackState,
+      position: playbackPositionAt(r.playbackState, now),
+      updatedAt: now,
+    });
   });
 
   // Disconnect

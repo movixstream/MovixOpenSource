@@ -98,4 +98,32 @@ test(`Sync Pro (${engine}) : un saut de l'hôte est imposé, un recalage de dér
   assert.equal(drift.length, 1, JSON.stringify(outputs));
   assert.notEqual(drift[0].force, true);
 });
+
+test(`Sync Pro (${engine}) : lecture et pause planifiées sont des ordres imposés, que l'hôte suit aussi`, async () => {
+  const { send, outputs } = await loadWorker(engine);
+  const now = Date.now();
+  send({ type: 'schedule', event: { action: 'play', position: 10, scheduledAt: now, serverNow: now, updatedBy: 'co-hote' } });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  send({ type: 'schedule', event: { action: 'pause', position: 12, scheduledAt: now, serverNow: now, updatedBy: 'vote' } });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepEqual(
+    outputs.filter((m) => m.action === 'play' || m.action === 'pause').map(({ action, force }) => [action, force]),
+    [['play', true], ['pause', true]],
+  );
+});
+
+test(`Sync Pro (${engine}) : l'action locale d'un participant est ramenée à l'heure du serveur`, async () => {
+  const { send, outputs } = await loadWorker(engine);
+  const now = Date.now();
+  // L'horloge du serveur a 5 s d'avance sur celle de cet appareil.
+  for (let i = 0; i < 3; i++) {
+    send({ type: 'probe-result', result: { probeId: `p${i}`, clientSentAt: now, serverReceivedAt: now + 5000, serverSentAt: now + 5000, clientReceivedAt: now } });
+  }
+  // Ce participant (mode démocratique) saute à 50 s ; son état local est daté par son horloge.
+  outputs.length = 0;
+  send({ type: 'master-state', state: { isPlaying: true, position: 50, updatedAt: now, updatedBy: 'moi' }, local: true });
+  send({ type: 'local-state', state: { now: now + 1000, currentTime: 51, isPlaying: true, playbackRate: 1 } });
+  // Il est exactement où il doit être : aucun recalage.
+  assert.deepEqual(outputs.filter((m) => m.action === 'seek'), []);
+});
 }

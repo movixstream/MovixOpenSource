@@ -7943,9 +7943,10 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     const key = getProgressKey();
     console.log(`[loadProgress] Called. Key: ${key}, Video readyState: ${video?.readyState}`);
 
-    // Invité de watch party : le salon le place sur l'hôte. Sur un réseau lent,
-    // le premier `canplay` arrive après ce recalage et le ramènerait en arrière.
-    if (!video || !key || isWatchPartyGuest) {
+    // Watch party (`isWatchPartyGuest` défini) : le salon place chacun. Sur un réseau
+    // lent, le premier `canplay` arrive après ce recalage et le ramènerait en
+    // arrière ; chez qui contrôle la lecture, ce retour serait diffusé à tous.
+    if (!video || !key || isWatchPartyGuest !== undefined) {
       console.log("[loadProgress] Aborted: No video or key, or position owned by the watch party.");
       setHasLoadedProgress(true); // Ensure this is set even if aborting early
       return;
