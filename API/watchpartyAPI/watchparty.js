@@ -648,18 +648,20 @@ watchpartyIO.on('connection', (socket) => {
     if (!watchpartyRooms.has(roomId)) return;
     const r = watchpartyRooms.get(roomId);
     // L'auteur d'un geste attend cette réponse et ignore jusque-là les états
-    // relayés avant que son geste soit traité. Il reçoit ensuite l'état qui fait
-    // foi : le sien, ou celui du salon s'il n'avait pas le droit d'agir.
+    // relayés avant que son geste soit traité. Accepté, son lecteur est déjà dans
+    // l'état du salon ; refusé, il reçoit l'état à rejoindre.
     const settle = () => {
-      if (typeof ack !== 'function') return;
-      ack();
-      if (r.playbackState) socket.emit('playback:state', currentPlaybackState(r.playbackState, Date.now()));
+      if (typeof ack === 'function') ack();
     };
     // Check if user can control: host, co-host, or democratic mode
     const canControl = socket.id === r.hostId ||
       r.coHosts.includes(socket.id) ||
       r.controlMode === 'democratic';
-    if (!canControl) return settle();
+    if (!canControl) {
+      settle();
+      if (r.playbackState) socket.emit('playback:state', currentPlaybackState(r.playbackState, Date.now()));
+      return;
+    }
 
     const position = sanitizeNumber(data?.position);
     const playbackUpdate = {

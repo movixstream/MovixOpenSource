@@ -100,7 +100,7 @@ test('mode démocratique : seul l’hôte envoie des battements', { skip }, asyn
   assert.deepEqual(received, []);
 });
 
-test('geste d’un participant : réponse du serveur, puis l’état qui fait foi', { skip }, async (t) => {
+test('geste d’un participant : le serveur répond, sans lui renvoyer son propre état', { skip }, async (t) => {
   const { guest } = await openRoom(t, { democratic: true });
   const order = [];
   guest.on('playback:state', (s) => order.push(['state', s.isPlaying, s.position]));
@@ -111,7 +111,8 @@ test('geste d’un participant : réponse du serveur, puis l’état qui fait fo
     });
   });
   await sleep(200);
-  assert.deepEqual(order, [['ack', null], ['state', false, 30]]);
+  // Un renvoi de l'état pouvait défaire un geste suivant, fait entre-temps.
+  assert.deepEqual(order, [['ack', null]]);
 });
 
 test('host-only : le geste d’un invité sans contrôle est refusé et l’invité recalé', { skip }, async (t) => {
