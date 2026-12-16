@@ -173,7 +173,7 @@ test('Sans perte : l’hôte peut l’activer en cours de partie, pas un invité
   assert.equal(await ignored, false);
 
   const changed = waitFor(paul, 'sync:modeChanged', ({ mode }) => mode === 'lossless');
-  const message = announced(paul, 'Mode Sans perte activé');
+  const message = announced(paul, 'Mode « Ne rien rater » activé');
   host.emit('sync:setMode', { mode: 'lossless' });
   await changed;
   await message;

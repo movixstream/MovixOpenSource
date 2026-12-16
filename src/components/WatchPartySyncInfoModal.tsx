@@ -28,7 +28,6 @@ const WatchPartySyncInfoModal: React.FC<WatchPartySyncInfoModalProps> = ({
       icon: Radio,
       title: t('watchParty.syncHelpWhenUseTitle'),
       items: [
-        t('watchParty.syncHelpWhenUseClassic'),
         t('watchParty.syncHelpWhenUsePro'),
         t('watchParty.syncHelpWhenUseLossless')
       ]

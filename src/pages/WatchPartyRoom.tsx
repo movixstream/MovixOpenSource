@@ -1674,7 +1674,7 @@ const WatchPartyRoom: React.FC = () => {
   // ===== NEW FEATURE HANDLERS =====
 
   const syncModeName = syncMode === 'pro'
-    ? 'Sync Pro'
+    ? t('watchParty.syncModePro')
     : syncMode === 'lossless'
       ? t('watchParty.syncModeLossless')
       : t('watchParty.syncModeClassic');
@@ -2743,14 +2743,7 @@ const WatchPartyRoom: React.FC = () => {
                   </div>
 
                   {isCurrentUserHost ? (
-                    <div className="grid gap-2 md:grid-cols-3">
-                      <button
-                        onClick={() => { if (syncMode !== 'classic') handleSetSyncMode('classic'); }}
-                        className={`rounded-lg px-3 py-3 text-left text-sm font-medium transition-all ${syncMode === 'classic' ? 'bg-red-600 text-white' : 'bg-white/5 text-white/60 hover:bg-white/10'}`}
-                      >
-                        <p>{t('watchParty.syncModeClassic')}</p>
-                        <p className="mt-1 text-xs text-current/80">{t('watchParty.syncModeClassicDesc')}</p>
-                      </button>
+                    <div className="grid gap-2 md:grid-cols-2">
                       <button
                         onClick={() => { if (syncMode !== 'pro') handleSetSyncMode('pro'); }}
                         className={`rounded-lg px-3 py-3 text-left text-sm font-medium transition-all ${syncMode === 'pro' ? 'bg-red-600 text-white' : 'bg-white/5 text-white/60 hover:bg-white/10'}`}

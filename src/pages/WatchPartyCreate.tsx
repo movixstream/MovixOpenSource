@@ -114,7 +114,10 @@ const WatchPartyCreate: React.FC = () => {
   const [nickname, setNickname] = useState('');
   const [maxParticipants, setMaxParticipants] = useState(10);
   const [isPublic, setIsPublic] = useState(false);
-  const [syncMode, setSyncMode] = useState<SyncMode>('classic');
+  // Deux choix : « Rester ensemble » (Sync Pro) ou « Ne rien rater » (Sans perte).
+  // Le mode classique ne sert plus que de repli automatique quand Sync Pro ne
+  // peut pas démarrer sur un appareil.
+  const [syncMode, setSyncMode] = useState<SyncMode>('pro');
   const [mediaInfo, setMediaInfo] = useState<MediaInfo | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState('');
@@ -496,18 +499,7 @@ const WatchPartyCreate: React.FC = () => {
                       </button>
                     </div>
 
-                    <div className="grid gap-3 md:grid-cols-3">
-                      <button
-                        type="button"
-                        onClick={() => setSyncMode('classic')}
-                        className={`rounded-xl border p-4 text-left transition-all ${syncMode === 'classic'
-                          ? 'border-red-500/40 bg-red-500/10 shadow-lg shadow-red-500/10'
-                          : 'border-white/10 bg-white/[0.03] hover:bg-white/10'
-                          }`}
-                      >
-                        <p className="mb-1 text-sm font-semibold text-white">{t('watchParty.syncModeClassic')}</p>
-                        <p className="text-xs leading-5 text-white/60">{t('watchParty.syncModeClassicDesc')}</p>
-                      </button>
+                    <div className="grid gap-3 md:grid-cols-2">
                       <button
                         type="button"
                         onClick={() => setSyncMode('pro')}

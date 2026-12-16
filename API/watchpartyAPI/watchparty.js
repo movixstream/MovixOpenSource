@@ -1109,9 +1109,9 @@ watchpartyIO.on('connection', (socket) => {
     r.lossless = null;
     clearLosslessResume(roomId);
     const systemMsg = systemMessage(r, mode === 'pro'
-      ? 'Sync Pro activé par l’hôte. La synchronisation avancée est maintenant active.'
+      ? 'Mode « Rester ensemble » activé par l’hôte : tout le monde voit la même image.'
       : mode === 'lossless'
-        ? 'Mode Sans perte activé par l’hôte : le salon attend toujours la personne la plus en retard, personne ne rate rien.'
+        ? 'Mode « Ne rien rater » activé par l’hôte : le salon attend toujours la personne la plus en retard.'
         : 'Le mode de synchronisation classique a été réactivé par l’hôte.');
     watchpartyIO.to(roomId).emit('room:chat', systemMsg);
     emitLosslessState(roomId, r);
