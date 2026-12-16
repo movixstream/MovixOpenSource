@@ -33,9 +33,9 @@ from verification import APP, BUNDLE, CLAIMS, REQUIRED, check, sha, verified_pro
 
 HERE = Path(__file__).resolve().parent
 SECRETS = Path(os.environ["OTA_SECRETS"])
-CODE = os.environ["OTA_CODE"].strip()
+PASSWORD = os.environ["OTA_PASSWORD"].strip()
 # Dossier des fichiers : l'empreinte du mot de passe, que la page recalcule à partir de ce qui est tapé.
-FOLDER = sha(CODE.encode())
+FOLDER = sha(PASSWORD.encode())
 DOMAIN = os.environ["OTA_DOMAIN"]
 PROJECT = os.environ["OTA_PAGES_PROJECT"]
 ACCOUNT = os.environ["CLOUDFLARE_ACCOUNT_ID"].strip()
@@ -260,7 +260,7 @@ def verify_live(meta):
         with contextlib.closing(http.client.HTTPSConnection(host, timeout=25)) as connection:
             html = get(connection, "/?check=" + meta["release"], 524288)
             check(meta["release"].encode() in html, "production page still on previous release")
-            check(CODE.encode() not in html and FOLDER.encode() not in html, "installer page reveals the password")
+            check(PASSWORD.encode() not in html and FOLDER.encode() not in html, "installer page reveals the password")
             manifest = plistlib.loads(get(connection, path + manifest_name, 65536))
             item, = manifest["items"]
             package, = [a for a in item["assets"] if a["kind"] == "software-package"]
@@ -324,7 +324,7 @@ def main():
     parser.add_argument("--ref")
     args = parser.parse_args()
     # Le dossier ne résiste aux essais en ligne que si le mot de passe est long et aléatoire.
-    check(len(CODE) >= 20, "IOS_OTA_CODE must be at least 20 characters")
+    check(len(PASSWORD) >= 20, "IOS_OTA_PASSWORD must be at least 20 characters")
 
     current = published()
     print("publié : " + (f"{current['version']} ({current['build']}, {current['source']})" if current else "aucun release.json"))

@@ -56,11 +56,11 @@ jobs:
           P12_PASSWORD: ${{ secrets.IOS_OTA_P12_PASSWORD }}
           CERT: ${{ secrets.IOS_OTA_CERT }}
           PROFILE: ${{ secrets.IOS_OTA_PROFILE }}
-          OTA_CODE: ${{ secrets.IOS_OTA_CODE }}
+          OTA_PASSWORD: ${{ secrets.IOS_OTA_PASSWORD }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          for name in OTA_DOMAIN OTA_PAGES_PROJECT P12 P12_PASSWORD CERT PROFILE OTA_CODE CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+          for name in OTA_DOMAIN OTA_PAGES_PROJECT P12 P12_PASSWORD CERT PROFILE OTA_PASSWORD CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
             if [ -z "${!name}" ]; then
               echo "Configuration OTA incomplète ($name) : rien à publier."
               echo "enabled=false" >> "$GITHUB_OUTPUT"
@@ -126,7 +126,7 @@ jobs:
           P12_PASSWORD: ${{ secrets.IOS_OTA_P12_PASSWORD }}
           CERT: ${{ secrets.IOS_OTA_CERT }}
           PROFILE: ${{ secrets.IOS_OTA_PROFILE }}
-          OTA_CODE: ${{ secrets.IOS_OTA_CODE }}
+          OTA_PASSWORD: ${{ secrets.IOS_OTA_PASSWORD }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           SOURCE: ${{ inputs.source || 'officiel' }}
