@@ -1,12 +1,12 @@
 {
-  "versionCode": 17,
-  "versionName": "0.3.8",
+  "versionCode": 18,
+  "versionName": "0.3.9",
   "apkUrl": "https://raw.githubusercontent.com/movixstream/MovixOpenSource/main/app-tv/movix-tv.apk",
-  "apkSize": 20941275,
-  "apkSha256": "f8e8bfdcc9ccfc0c81649213e2ec6b5d3c6a7096c9dc7d3af9a28c96b843c00f",
+  "apkSize": 20941279,
+  "apkSha256": "85e1b30f32837de30cb9d467b2cd229e45bf76170dc82b8a19f6e294a56608ac",
   "minSdk": 25,
   "notes": {
-    "fr": "Télés et connexions lentes : les lecteurs ne disparaissent plus de la liste. Chacun a plus de temps pour répondre, sans ralentir le lancement. Un lecteur en échec reste affiché « ne répond pas » : OK dessus refait un essai. Toutes les sources se lisent sans clé VIP, Bravo compris. Nouvelle source MiamMiam. Le temps regardé sur la télé compte pour ton Wrapped.",
-    "en": "Slow TVs and connections: players no longer vanish from the list. Each one gets more time to answer, without slowing down the start. A failed player stays listed as “not responding”: press OK on it to try again. Every source now plays without a VIP key, Bravo included. New MiamMiam source. Time watched on the TV now counts toward your Wrapped."
+    "fr": "Vodix : les vidéos envoyées avec le nouveau format se lisent sur la télé.",
+    "en": "Vodix: videos sent with the new format now play on the TV."
   }
 }
