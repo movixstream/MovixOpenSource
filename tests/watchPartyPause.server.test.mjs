@@ -6,7 +6,8 @@ import { FILM, connect, post, skip, startServer, waitFor } from './helpers/watch
 // une seconde s'écoule sans nouvelle position (le battement n'est pas encore parti).
 async function roomPlayingFor1s(t, { syncMode } = {}) {
   const base = await startServer(t);
-  const created = await post(base, 'create', { nickname: 'Hôte', media: FILM, syncMode });
+  // Salon ouvert à 100 s : en Fluide, une lecture part de la position du salon.
+  const created = await post(base, 'create', { nickname: 'Hôte', media: { ...FILM, position: 100 }, syncMode });
   const joined = await post(base, 'join', { roomCode: created.roomCode, nickname: 'Invité' });
   const host = await connect(t, base, created.roomId, created.hostToken, 'Hôte');
   const guest = await connect(t, base, created.roomId, joined.token, 'Invité');

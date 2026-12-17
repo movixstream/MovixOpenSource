@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
-import { sourceEffect, sourceFunction } from './helpers/sourceFunction.mjs';
+import { sourceEffect, sourceFunction, sourceJsxHandler } from './helpers/sourceFunction.mjs';
 
 // La personne vient d'agir (clic, toucher, touche) : sans cela, un événement du
 // lecteur n'est pas un geste perso. Vrai par défaut ; un test le coupe.
@@ -109,6 +109,7 @@ function guestRoom({ video, master, controlMode = 'host', placed = true, mode = 
     syncModeRef,
     losslessExcludedRef: { current: false },
     HTMLMediaElement: { HAVE_FUTURE_DATA: 3 },
+    usesSyncEngine,
   });
   const handlePlayerSeeked = sourceFunction('src/pages/WatchPartyRoom.tsx', 'handlePlayerSeeked', {
     useCallback: identity,
@@ -387,6 +388,7 @@ function classicGuest(video, { previous = null, local = null, onSeek = () => {},
     syncModeRef: { current: 'classic' },
     losslessExcludedRef: { current: false },
     HTMLMediaElement: { HAVE_FUTURE_DATA: 3 },
+    usesSyncEngine,
   });
   const onState = playbackStateHandler(ROOM, {
     mounted: true,
@@ -627,6 +629,69 @@ test('Fluide : un ordre de saut planifié est suivi même pendant un chargement'
   assert.deepEqual(seeks, [1800]);
 });
 
+test('Fluide et Synchro : un saut de placement du worker n\'est pas reporté pendant un chargement', () => {
+  for (const mode of ['pro', 'lossless']) {
+    const video = fakeVideo({ currentTime: 100, paused: false, readyState: 2 });
+    const { seeks, syncSeek } = guestRoom({ video, master: null, mode });
+    // Le worker espace ses sauts de placement : reporté ici, celui-ci serait perdu.
+    syncSeek(300);
+    assert.deepEqual(seeks, [300], mode);
+  }
+});
+
+test('saisie : taper ou cliquer dans un champ (chat) n\'est pas un geste sur le lecteur', () => {
+  const TEXT_ENTRY_SELECTOR = sourceFunction(ROOM, 'TEXT_ENTRY_SELECTOR');
+  class FakeElement {
+    constructor(field) { this.field = field; }
+    closest(selector) { return this.field && selector === TEXT_ENTRY_SELECTOR ? this : null; }
+  }
+  const listeners = {};
+  const lastUserInputAtRef = { current: 0 };
+  const listen = sourceEffect(ROOM, 'noteUserInput', {
+    window: { addEventListener: (name, listener) => { listeners[name] = listener; }, removeEventListener: () => {} },
+    lastUserInputAtRef,
+    Element: FakeElement,
+    TEXT_ENTRY_SELECTOR,
+  });
+  listen();
+  listeners.keydown({ target: new FakeElement(true) });
+  listeners.pointerdown({ target: new FakeElement(true) });
+  assert.equal(lastUserInputAtRef.current, 0);
+  listeners.keydown({ target: new FakeElement(false) });
+  assert.ok(lastUserInputAtRef.current > 0);
+});
+
+test('repli sans worker dans un salon Fluide ou Synchro : l\'état du salon est redemandé toutes les 2 s', () => {
+  const run = (roomMode, localMode) => {
+    const intervals = [];
+    const emitted = [];
+    const poll = sourceEffect(ROOM, 'FALLBACK_STATE_POLL_MS', {
+      roomInfo: { syncMode: roomMode },
+      syncMode: localMode,
+      socketState: 'connected',
+      SocketState: { CONNECTED: 'connected' },
+      usesSyncEngine,
+      socketRef: { current: { emit: (event) => emitted.push(event) } },
+      setInterval: (fn, ms) => { intervals.push(ms); fn(); return 1; },
+      clearInterval: () => {},
+      FALLBACK_STATE_POLL_MS: sourceFunction(ROOM, 'FALLBACK_STATE_POLL_MS'),
+    });
+    poll();
+    return { intervals, emitted };
+  };
+  for (const roomMode of ['pro', 'lossless']) {
+    assert.deepEqual(run(roomMode, 'classic'), { intervals: [2000], emitted: ['playback:getState'] }, roomMode);
+    assert.deepEqual(run(roomMode, roomMode), { intervals: [], emitted: [] }, `${roomMode} avec worker`);
+  }
+  assert.deepEqual(run('classic', 'classic'), { intervals: [], emitted: [] }, 'classique : l\'hôte donne ses battements');
+});
+
+test('participant sans contrôle : pas de saut d\'intro, ni automatique ni proposé', () => {
+  const disabled = (canControlPlayback) => sourceJsxHandler(ROOM, 'disableSegmentSkips', 'canControlPlayback', { canControlPlayback });
+  assert.equal(disabled(false), true);
+  assert.equal(disabled(true), false);
+});
+
 // ——— Mode démocratique et co-hôtes ———
 
 test('le lecteur du salon se redessine quand les droits du participant changent', () => {
@@ -638,6 +703,7 @@ test('le lecteur du salon se redessine quand les droits du participant changent'
   assert.equal(same(props, { ...props }), true);
   // Passage en mode démocratique pendant une pause : rien d'autre ne bouge.
   assert.equal(same(props, { ...props, isWatchPartyGuest: false }), false);
+  assert.equal(same(props, { ...props, disableSegmentSkips: true }), false);
 });
 
 // `applySyncCommand` du salon, avec un lecteur qui note ce qu'on lui demande.
@@ -665,6 +731,7 @@ function syncProRoom({ isCurrentUserHost, currentTime = 30, mode = 'pro', loadSe
     syncModeRef: { current: mode },
     losslessExcludedRef: { current: false },
     HTMLMediaElement: { HAVE_FUTURE_DATA: 3 },
+    usesSyncEngine,
   });
   const apply = sourceFunction(ROOM, 'applySyncCommand', {
     useCallback: identity,
@@ -754,6 +821,7 @@ function arrivingParticipant(video) {
     syncModeRef: { current: 'classic' },
     losslessExcludedRef: { current: false },
     HTMLMediaElement: { HAVE_FUTURE_DATA: 3 },
+    usesSyncEngine,
   });
   const onState = playbackStateHandler(ROOM, {
     mounted: true,

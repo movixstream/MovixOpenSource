@@ -402,8 +402,11 @@ function playbackPositionAt(state, now) {
     : state.position;
 }
 
-// L'état du salon tel qu'il est à `now`, pour un client qui doit s'y caler.
+// L'état du salon tel qu'il est à `now`, pour un client qui doit s'y caler. Un
+// ordre planifié pas encore parti garde son heure : daté de `now`, il ferait
+// partir le client en avance d'autant.
 function currentPlaybackState(state, now) {
+  if (state.updatedAt > now) return state;
   return { ...state, position: playbackPositionAt(state, now), updatedAt: now };
 }
 
@@ -592,12 +595,21 @@ function emitControlState(roomId, room) {
   });
 }
 
+// Heure d'un nouvel ordre planifié, toujours après le précédent : si le délai
+// raccourcit (le plus lent est parti), un ordre ne doit pas passer avant celui
+// donné juste avant lui.
+function nextScheduledAt(room, now) {
+  const scheduledAt = Math.max(now + scheduleDelayMs(room), (room.lastScheduledAt || 0) + 1);
+  room.lastScheduledAt = scheduledAt;
+  return scheduledAt;
+}
+
 function buildScheduledPlaybackEvent(room, playbackUpdate, action) {
   const serverNow = Date.now();
   return {
     action,
     position: playbackUpdate.position,
-    scheduledAt: serverNow + scheduleDelayMs(room),
+    scheduledAt: nextScheduledAt(room, serverNow),
     serverNow,
     updatedBy: playbackUpdate.updatedBy
   };
@@ -609,12 +621,24 @@ const SYNC_MODES = ['classic', 'pro', 'lossless'];
 // qui extrapole la lecture depuis le dernier geste, et non le lecteur de l'hôte.
 const usesSyncEngine = (mode) => mode === 'pro' || mode === 'lossless';
 
+// Fluide laisse chacun jusqu'à 5 s du salon : une lecture ou une pause part de
+// la position du salon, pas de celle de son auteur, sinon un auteur en retard
+// ramènerait tout le monde en arrière. Proche du salon (zone morte des
+// clients), l'auteur garde l'image exacte où il a cliqué.
+const FLUID_GESTURE_TOLERANCE_SECONDS = 0.5;
+
+function fluidGesturePosition(room, authorPosition, now) {
+  if (!room.playbackState) return authorPosition;
+  const roomPosition = playbackPositionAt(room.playbackState, now);
+  return Math.abs(authorPosition - roomPosition) <= FLUID_GESTURE_TOLERANCE_SECONDS ? authorPosition : roomPosition;
+}
+
 // Modes à moteur : un geste part en ordre planifié à tout le salon, son auteur
 // compris, pour la même heure serveur. La lecture du salon n'avance qu'à partir
 // de cette heure.
 function scheduleForRoom(roomId, room, action, { isPlaying, position }, updatedBy) {
   const now = Date.now();
-  const scheduledAt = now + scheduleDelayMs(room);
+  const scheduledAt = nextScheduledAt(room, now);
   room.playbackState = { isPlaying, position, updatedAt: scheduledAt, updatedBy };
   room.lastPlaybackAction = { by: updatedBy, at: now };
   watchpartyIO.to(roomId).emit('playback:state', room.playbackState);
@@ -917,7 +941,11 @@ function waitForUnready(room) {
   const state = losslessState(room);
   const unready = room.participants.filter((p) => state.positions[p.id]?.ready === false
     && !state.waitingFor.includes(p.id) && !isLosslessExcluded(room, p.id));
-  unready.forEach((p) => state.waitingFor.push(p.id));
+  unready.forEach((p) => {
+    state.waitingFor.push(p.id);
+    // Une attente comme une autre : qui n'est jamais prêt à la reprise charge plus avant.
+    noteLosslessWaitCaused(room, p.id);
+  });
   return unready;
 }
 
@@ -1114,6 +1142,7 @@ watchpartyIO.on('connection', (socket) => {
           return;
         }
         // Fluide : chacun repart à l'heure prévue, d'où il est.
+        playbackUpdate.position = fluidGesturePosition(r, playbackUpdate.position, playbackUpdate.updatedAt);
         scheduleForRoom(roomId, r, 'play', { isPlaying: true, position: playbackUpdate.position }, socket.id);
       } else if (reason === 'seek') {
         // Tout le salon saute au même endroit et repart de là à l'heure prévue,
@@ -1135,6 +1164,7 @@ watchpartyIO.on('connection', (socket) => {
         }
       } else {
         noteLosslessPause(roomId, r, { auto: false });
+        if (!lossless) playbackUpdate.position = fluidGesturePosition(r, playbackUpdate.position, playbackUpdate.updatedAt);
         scheduleForRoom(roomId, r, 'pause', { isPlaying: false, position: playbackUpdate.position }, socket.id);
       }
       acceptGesture(roomId, r, socket.id, reason, playbackUpdate.position);

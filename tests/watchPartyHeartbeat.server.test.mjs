@@ -191,7 +191,8 @@ for (const syncMode of ['pro', 'lossless']) {
   test(`${syncMode} : chaque geste part à tout le salon, son auteur compris, après sa réponse`, { skip }, async (t) => {
     const { host, guest } = await openRoom(t, { syncMode });
     // Le saut est envoyé lecteur arrêté : il ne lance ni n'arrête la lecture du salon.
-    const steps = [['play', true, 5, true], ['seek', false, 40, true], ['pause', false, 41, false]];
+    // Positions proches du salon : l'auteur garde l'image où il a cliqué.
+    const steps = [['play', true, 0.2, true], ['seek', false, 40, true], ['pause', false, 40.3, false]];
     for (const [reason, isPlaying, position, roomPlaying] of steps) {
       const order = [];
       const onState = (s) => order.push(['state', s.isPlaying, s.position]);
@@ -228,7 +229,7 @@ test('Fluide : la fin de la vidéo chez l’un n’arrête pas les autres', { sk
 test('Fluide : une lecture demandée pendant la lecture ne déplace pas le salon', { skip }, async (t) => {
   const { host, guest } = await openRoom(t, { syncMode: 'pro' });
   const playing = waitFor(guest, 'playback:schedule', (e) => e.action === 'play');
-  await gesture(host, { isPlaying: true, position: 10, reason: 'play' });
+  await gesture(host, { isPlaying: true, position: 0, reason: 'play' });
   await playing;
 
   const received = [];
@@ -238,22 +239,74 @@ test('Fluide : une lecture demandée pendant la lecture ne déplace pas le salon
   await gesture(host, { isPlaying: true, position: 50, reason: 'play' });
   const { isPlaying, position } = await toHost;
   assert.equal(isPlaying, true);
-  assert.ok(position >= 10 && position < 11, `position du salon attendue, reçue ${position}`);
+  assert.ok(position >= 0 && position < 1, `position du salon attendue, reçue ${position}`);
   await sleep(300);
   assert.deepEqual(received, []);
 });
 
+test('Fluide : une lecture ou une pause part de la position du salon, pas de celle d’un auteur en retard', { skip }, async (t) => {
+  const { host, guest } = await openRoom(t, { syncMode: 'pro' });
+  const placed = waitFor(guest, 'playback:schedule', (e) => e.action === 'seek');
+  await gesture(host, { isPlaying: false, position: 100, reason: 'seek' });
+  await placed;
+
+  // L'hôte, 4 s derrière le salon, relance puis met en pause : le salon ne recule pas.
+  const play = waitFor(guest, 'playback:schedule', (e) => e.action === 'play');
+  await gesture(host, { isPlaying: true, position: 96, reason: 'play' });
+  assert.equal((await play).position, 100);
+  await sleep(600);
+  const pause = waitFor(guest, 'playback:schedule', (e) => e.action === 'pause');
+  await gesture(host, { isPlaying: false, position: 96.5, reason: 'pause' });
+  const { position } = await pause;
+  assert.ok(position >= 100 && position < 101, `position du salon attendue, reçue ${position}`);
+});
+
+test('état du salon : un ordre planifié pas encore parti garde son heure', { skip }, async (t) => {
+  const { host, guest } = await openRoom(t, { syncMode: 'pro' });
+  const play = waitFor(guest, 'playback:schedule', (e) => e.action === 'play');
+  await gesture(host, { isPlaying: true, position: 0, reason: 'play' });
+  const { scheduledAt } = await play;
+  const state = waitFor(guest, 'playback:state');
+  guest.emit('playback:getState');
+  const { isPlaying, position, updatedAt } = await state;
+  assert.ok(Date.now() < scheduledAt, 'réponse reçue avant le départ');
+  assert.deepEqual([isPlaying, position, updatedAt], [true, 0, scheduledAt]);
+});
+
+test('ordres planifiés : un délai qui raccourcit ne fait pas passer un ordre avant le précédent', { skip }, async (t) => {
+  const { host, guest } = await openRoom(t, { syncMode: 'pro' });
+  const probe = async (rttMs) => {
+    const answered = waitFor(guest, 'sync:probeResult');
+    guest.emit('sync:probe', { probeId: 1, clientSentAt: Date.now(), rttMs });
+    await answered;
+  };
+  await probe(1000);
+  const play = waitFor(guest, 'playback:schedule', (e) => e.action === 'play');
+  await gesture(host, { isPlaying: true, position: 0, reason: 'play' });
+  const first = await play;
+  await probe(10); // le plus lent s'est amélioré : délai minimal
+  const pause = waitFor(guest, 'playback:schedule', (e) => e.action === 'pause');
+  await gesture(host, { isPlaying: false, position: 0, reason: 'pause' });
+  const second = await pause;
+  assert.ok(second.scheduledAt > first.scheduledAt, `pause à ${second.scheduledAt - first.scheduledAt} ms de la lecture`);
+});
+
 test('délai des ordres planifiés : il suit l’aller-retour du plus lent, borné', { skip }, async (t) => {
   const { host, guest } = await openRoom(t, { syncMode: 'pro' });
+  let lastScheduledAt = 0;
   const delayAfter = async (rttMs, reason) => {
     if (rttMs !== undefined) {
       const answered = waitFor(guest, 'sync:probeResult');
       guest.emit('sync:probe', { probeId: 1, clientSentAt: Date.now(), rttMs });
       await answered;
     }
+    // Un ordre ne passe jamais avant le précédent : on mesure le délai une fois
+    // celui-ci parti.
+    await sleep(Math.max(0, lastScheduledAt - Date.now()) + 2);
     const event = waitFor(guest, 'playback:schedule', (e) => e.action === reason);
     await gesture(host, { isPlaying: reason === 'play', position: 1, reason });
     const { scheduledAt, serverNow } = await event;
+    lastScheduledAt = scheduledAt;
     return scheduledAt - serverNow;
   };
 

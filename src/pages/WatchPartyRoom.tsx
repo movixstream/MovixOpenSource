@@ -41,6 +41,12 @@ const SYNC_RECALIBRATE_PROBES = 2;
 // personne (clic, toucher, touche) vient du lecteur lui-même : placement,
 // saut interrompu, petit saut pendant un chargement.
 const USER_GESTURE_WINDOW_MS = 2000;
+// Champs de saisie : y taper ou cliquer n'agit pas sur le lecteur (son volume,
+// un `input` de type range, reste un geste).
+const TEXT_ENTRY_SELECTOR = 'textarea, select, [contenteditable]:not([contenteditable="false"]), input:not([type="range"]):not([type="checkbox"]):not([type="button"])';
+// Navigateur sans worker dans un salon Fluide ou Synchro : sans battement de
+// l'hôte, il redemande l'état du salon à ce rythme pour se recaler.
+const FALLBACK_STATE_POLL_MS = 2000;
 
 // Aller-retour typique de ce participant, transmis au serveur pour régler le
 // délai des ordres planifiés. La médiane ignore un aller-retour isolé très lent.
@@ -83,6 +89,7 @@ const MemoizedHLSPlayer = memo(HLSPlayer, (prevProps, nextProps) => {
     prevProps.controls === nextProps.controls &&
     // Droits de l'utilisateur : ils changent avec le mode du salon, même en pause.
     prevProps.isWatchPartyGuest === nextProps.isWatchPartyGuest &&
+    prevProps.disableSegmentSkips === nextProps.disableSegmentSkips &&
     // `crossOrigin` se pose au montage de l'élément vidéo : si ce drapeau
     // change sans que `src` bouge, le comparateur figerait l'ancienne valeur et
     // la source qui redirige repartirait en mode CORS.
@@ -377,7 +384,11 @@ const WatchPartyRoom: React.FC = () => {
     []
   );
   useEffect(() => {
-    const noteUserInput = () => { lastUserInputAtRef.current = Date.now(); };
+    const noteUserInput = (event: Event) => {
+      // Écrire dans le chat ou un champ n'est pas un geste sur le lecteur.
+      if (event.target instanceof Element && event.target.closest(TEXT_ENTRY_SELECTOR)) return;
+      lastUserInputAtRef.current = Date.now();
+    };
     const events = ['pointerdown', 'pointerup', 'touchstart', 'keydown'] as const;
     events.forEach((name) => window.addEventListener(name, noteUserInput, { capture: true, passive: true }));
     return () => events.forEach((name) => window.removeEventListener(name, noteUserInput, { capture: true }));
@@ -582,7 +593,10 @@ const WatchPartyRoom: React.FC = () => {
       return;
     }
     const playing = !!video && !video.paused;
-    if (!force && playing && (video.seeking || video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA)) {
+    // Modes à moteur : le worker espace déjà ses sauts de placement et attend
+    // leur chargement. Reporté ici, un saut serait perdu, pas relancé.
+    if (!force && !usesSyncEngine(syncModeRef.current) && playing
+      && (video.seeking || video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA)) {
       console.log(`[WatchPartyRoom] Sync seek to ${position.toFixed(2)} deferred: video still loading.`);
       return;
     }
@@ -996,6 +1010,16 @@ const WatchPartyRoom: React.FC = () => {
     };
   }, [postLocalPlayerSnapshot, socketState, syncMode]);
 
+  // Repli classique (worker absent) dans un salon Fluide ou Synchro : l'hôte n'y
+  // envoie aucun battement, le serveur n'envoie d'état qu'aux gestes. Ce
+  // navigateur redemande l'état du salon pour se recaler, hôte compris.
+  useEffect(() => {
+    const roomSyncMode = roomInfo?.syncMode || 'classic';
+    if (!usesSyncEngine(roomSyncMode) || usesSyncEngine(syncMode) || socketState !== SocketState.CONNECTED) return;
+    const timer = setInterval(() => socketRef.current?.emit('playback:getState'), FALLBACK_STATE_POLL_MS);
+    return () => clearInterval(timer);
+  }, [roomInfo?.syncMode, socketState, syncMode]);
+
   // Effect to manage host's continuous position broadcasting
   useEffect(() => {
     // Mode classique seulement : l'hôte y est la référence et donne sa position,
@@ -1283,6 +1307,8 @@ const WatchPartyRoom: React.FC = () => {
 
       socket.on('sync:modeChanged', ({ mode }: { mode: SyncMode }) => {
         if (!mounted) return;
+        // Le mode réel du salon, même quand ce navigateur suit en classique.
+        setRoomInfo((previous) => (previous ? { ...previous, syncMode: mode } : previous));
         setSyncMode(usesSyncEngine(mode) && syncWorkerUnavailableRef.current ? 'classic' : mode);
       });
 
@@ -2281,6 +2307,8 @@ const WatchPartyRoom: React.FC = () => {
                   isPlaying={localPlayerVisualState.isPlaying}
                   // Fluide : sans contrôle du salon, les boutons du lecteur restent utiles (pause perso).
                   isWatchPartyGuest={(!canControlPlayback && syncMode !== 'pro') || pauseCountdown > 0}
+                  // Saut d'intro automatique : un participant sans contrôle se détacherait du salon.
+                  disableSegmentSkips={!canControlPlayback}
                   darkinoSources={roomInfo.media?.nightflixSources?.map(nfSource => ({
                     m3u8: nfSource.src,
                     quality: nfSource.quality,

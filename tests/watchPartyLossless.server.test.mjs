@@ -336,6 +336,26 @@ test('Synchro : chaque attente causée relève l’avance chargée exigée, mêm
   assert.deepEqual((await third).readyBuffers, { [back.id]: 6 });
 });
 
+test('Synchro : attendre un lecteur pas encore prêt relève aussi son avance exigée', { skip }, async (t) => {
+  const { host, guests: [paul] } = await openRoom(t);
+  const playWhenUnready = async (position) => {
+    paul.emit('lossless:report', { waiting: false, position, ready: false });
+    await sleep(100);
+    const waited = waitFor(host, 'lossless:state', (state) => state.waitingFor.length === 1);
+    host.emit('playback:update', { isPlaying: true, position, reason: 'play' }, ack);
+    return (await waited).readyBuffers;
+  };
+  assert.deepEqual(await playWhenUnready(0), {}, 'une première attente garde l’exigence par défaut');
+  const play = scheduled(host, 'play', 4000);
+  paul.emit('lossless:report', { waiting: false, position: 0, ready: true });
+  await play;
+
+  const paused = scheduled(paul, 'pause');
+  host.emit('playback:update', { isPlaying: false, position: 1, reason: 'pause' }, ack);
+  await paused;
+  assert.deepEqual(await playWhenUnready(1), { [paul.id]: 6 });
+});
+
 test('Synchro : le tableau des écarts va à l’hôte et aux co-hôtes, au plus une fois par seconde', { skip }, async (t) => {
   const { host, guests: [paul, marie] } = await openRoom(t, ['Paul', 'Marie']);
   const panels = [];

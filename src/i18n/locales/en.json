@@ -3972,7 +3972,7 @@
     "syncHelpLimitsNetwork": "Sync does not remove buffering or a bad connection.",
     "syncHelpLimitsSource": "If the source or stream is unstable, sync will still be limited by the player.",
     "syncHelpLagTitle": "When someone lags",
-    "syncHelpLagPro": "Smooth: they fall behind on their own. A small gap is caught up by barely speeding up the video; beyond 5 seconds, a banner shows the gap and they choose to \"Rejoin\" the room.",
+    "syncHelpLagPro": "Smooth: they fall behind on their own. A small gap is closed by barely speeding up or slowing down the video; beyond 5 seconds, a banner shows the gap and they choose to \"Rejoin\" the room.",
     "syncHelpLagLossless": "In sync: beyond one second behind, the room waits for them and the chat says so. On resume, the one furthest behind starts first and the others join in, with a countdown.",
     "syncHelpPersonalTitle": "Pause for yourself",
     "syncHelpPersonalPro": "Smooth: \"Pause for me\" stops your player without stopping the room. You can then go back or forward on your own; \"Rejoin\" puts you back with the others.",

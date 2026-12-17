@@ -64,6 +64,8 @@ let placementSeeks = 0;
 // lecteur n'est pas un écart.
 let pendingSeeks = 0;
 let seekExpectedUntil = 0;
+// Le salon a sauté (état reçu) sans que l'ordre de saut soit encore arrivé.
+let jumpUnconfirmed = false;
 let lastSnapshot: LocalPlayerSnapshot | null = null;
 let lastLocalStateAt = 0;
 
@@ -169,6 +171,7 @@ const resetFollow = () => {
   lastReportedReady = null;
   lastDriftReportAt = 0;
   detached = false;
+  jumpUnconfirmed = false;
   postGap(null, false);
 };
 
@@ -497,6 +500,14 @@ const handleLocalState = (state: LocalPlayerSnapshot) => {
     return;
   }
   if (pendingSeeks > 0 || Date.now() < seekExpectedUntil) return;
+  if (jumpUnconfirmed) {
+    // L'ordre de saut n'est pas venu : la page l'a jeté pendant un geste de ce
+    // participant (lecture refusée, croisée avec le saut). Le lecteur se replace.
+    jumpUnconfirmed = false;
+    placed = false;
+    placementSeeks = 0;
+    lastHardSyncAt = 0;
+  }
 
   const { status, verdict } = readEngineOutputs(engine.tick(state));
   if (!verdict || !status) {
@@ -519,6 +530,7 @@ const handleSchedule = (event: ScheduledPlaybackEvent) => {
     updatedBy: event.updatedBy
   };
   engine.ingest_schedule(event);
+  if (event.action === 'seek') jumpUnconfirmed = false;
 
   if (mode === 'lossless') handleSynchroSchedule(event);
   else handleFluidSchedule(event);
@@ -562,6 +574,7 @@ self.addEventListener('message', (event: MessageEvent<WatchPartySyncWorkerInput>
           } else {
             // Le salon a sauté ailleurs : l'ordre de saut suit de près cet état.
             seekExpectedUntil = Date.now() + 1000;
+            jumpUnconfirmed = true;
           }
         }
       }

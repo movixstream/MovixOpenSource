@@ -260,6 +260,22 @@ test(`Fluide (${engine}) : un geste local annule l'ordre planifié reçu juste a
   await sleep(150);
   assert.deepEqual(outputs.filter((m) => m.action === 'pause'), []);
 });
+
+test(`Fluide (${engine}) : un saut du salon dont l'ordre n'arrive pas replace quand même le lecteur`, async () => {
+  const { send, outputs } = await loadWorker(engine);
+  const now = Date.now();
+  send({ type: 'master-state', state: { isPlaying: false, position: 100, updatedAt: now - 2000, updatedBy: 'hote' } });
+  send(snapshot(now, 100, false));
+  // Alice saute à 160 pendant que la page attendait la réponse à une lecture de
+  // ce participant : l'ordre de saut a été jeté, seul l'état du refus arrive.
+  send({ type: 'master-state', state: { isPlaying: false, position: 160, updatedAt: now + 250, updatedBy: 'alice' } });
+  outputs.length = 0;
+  send(snapshot(now + 300, 100, false));
+  assert.deepEqual(outputs.filter((m) => m.action === 'seek'), [], 'l\'ordre peut encore arriver');
+  await sleep(1050);
+  send(snapshot(Date.now(), 100, false));
+  assert.deepEqual(outputs.filter((m) => m.action === 'seek').map((m) => m.value), [160]);
+});
 }
 
 // ——— Mode Synchro (`lossless`) ———

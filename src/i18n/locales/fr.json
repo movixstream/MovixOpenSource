@@ -3981,7 +3981,7 @@
     "syncHelpLimitsNetwork": "La synchronisation n'enlève pas les buffers, ni une mauvaise connexion.",
     "syncHelpLimitsSource": "Si la source ou le flux est instable, la synchronisation restera limitée par le lecteur.",
     "syncHelpLagTitle": "Quand quelqu'un rame",
-    "syncHelpLagPro": "Fluide : il prend du retard seul. Un petit écart se rattrape en accélérant à peine la vidéo ; au-delà de 5 secondes, un bandeau lui montre l'écart et il choisit de « Rejoindre » le salon.",
+    "syncHelpLagPro": "Fluide : il prend du retard seul. Un petit écart se rattrape en accélérant ou ralentissant à peine la vidéo ; au-delà de 5 secondes, un bandeau lui montre l'écart et il choisit de « Rejoindre » le salon.",
     "syncHelpLagLossless": "Synchro : au-delà d'une seconde de retard, le salon l'attend et le chat l'annonce. À la reprise, le plus en retard repart en premier et les autres le rejoignent, avec un compte à rebours.",
     "syncHelpPersonalTitle": "Pause pour soi",
     "syncHelpPersonalPro": "Fluide : « Pause pour moi » arrête votre lecteur sans arrêter le salon. Vous pouvez ensuite reculer ou avancer pour vous seul ; « Rejoindre » vous remet avec les autres.",
