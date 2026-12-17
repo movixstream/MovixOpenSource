@@ -9786,11 +9786,18 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   }, [src, isCasting, isMp4SourceResolved, requestHlsFallback, t]);
 
   // Add event handler to restore position after source change
+  const initialTimeAppliedSrcRef = useRef<string | null>(null);
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
 
     const handleSourceLoaded = () => {
+      // Une fois par source : hls.js relance `loadedmetadata` sur la même
+      // source quand il rattache le média (recoverMediaError, nouveau
+      // décodeur) et y remet lui-même la position. La reprendre ici renvoyait
+      // au départ, et dans un salon tout le monde suivait l'hôte.
+      if (initialTimeAppliedSrcRef.current === src) return;
+      initialTimeAppliedSrcRef.current = src;
       // When a new source loads, check if we need to restore position
       if (initialTime && initialTime > 0) {
         console.log(`Setting initial time on source change: ${initialTime}`);

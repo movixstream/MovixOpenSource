@@ -692,6 +692,41 @@ test('participant sans contrôle : pas de saut d\'intro, ni automatique ni propo
   assert.equal(disabled(true), false);
 });
 
+// Effet « position de départ » du lecteur, sur une vidéo qui garde ses écouteurs.
+function sourceRestore(src, initialTime, appliedRef, seeks) {
+  const listeners = {};
+  const video = {
+    addEventListener: (type, listener) => { listeners[type] = listener; },
+    removeEventListener: (type) => { delete listeners[type]; },
+  };
+  const cleanup = sourceEffect('src/components/HLSPlayer.tsx', 'handleSourceLoaded', {
+    videoRef: { current: video },
+    initialTime,
+    src,
+    initialTimeAppliedSrcRef: appliedRef,
+    seekVideoSafely: (_video, time) => seeks.push(time),
+  })();
+  return { loadedMetadata: () => listeners.loadedmetadata?.(), cleanup };
+}
+
+test('le média rattaché par hls.js ne renvoie pas le lecteur à sa position de départ', () => {
+  const applied = { current: null };
+  const seeks = [];
+  const first = sourceRestore('a.m3u8', 12, applied, seeks);
+  first.loadedMetadata();
+  // recoverMediaError (nouveau décodeur) : même source, `loadedmetadata` de nouveau.
+  first.loadedMetadata();
+  first.cleanup();
+  // Dans un salon, la position de départ suit le salon ; la source reste la même.
+  const sameSource = sourceRestore('a.m3u8', 50, applied, seeks);
+  sameSource.loadedMetadata();
+  sameSource.cleanup();
+  assert.deepEqual(seeks, [12]);
+  // Une autre source repart bien de sa position de départ.
+  sourceRestore('b.m3u8', 30, applied, seeks).loadedMetadata();
+  assert.deepEqual(seeks, [12, 30]);
+});
+
 // ——— Mode démocratique et co-hôtes ———
 
 test('le lecteur du salon se redessine quand les droits du participant changent', () => {
