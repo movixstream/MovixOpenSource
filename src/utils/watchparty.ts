@@ -248,6 +248,7 @@ export interface WatchPartyRoom {
     mediaId?: string;
     seasonNumber?: number;
     episodeNumber?: number;
+    isAnime?: boolean; // Numérotation de la page anime, pas celle de TMDB
     nightflixSources?: NightflixSourceInfo[]; // Array of available Nightflix streams
     nexusSources?: NexusSourceInfo[]; // Array of available Nexus sources
     bravoSources?: BravoSourceInfo[]; // Array of available Bravo/PurStream sources
