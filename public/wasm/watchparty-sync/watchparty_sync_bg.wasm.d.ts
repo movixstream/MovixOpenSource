@@ -2,6 +2,7 @@
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
 export const __wbg_watchpartysyncengine_free: (a: number, b: number) => void;
+export const watchpartysyncengine_clock_offset_ms: (a: number) => number;
 export const watchpartysyncengine_get_status: (a: number) => [number, number];
 export const watchpartysyncengine_ingest_master_state: (a: number, b: any) => [number, number, number];
 export const watchpartysyncengine_ingest_schedule: (a: number, b: any) => [number, number, number];

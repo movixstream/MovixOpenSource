@@ -178,6 +178,9 @@ const MAX_NICKNAME_LENGTH = 32;
 const MAX_SOURCES_PER_LIST = 30;
 const MAX_STRING_LENGTH = 2048;
 const MAX_PARTICIPANTS_CAP = 50;
+// Temps laissé à l'hôte, parti résoudre les sources du prochain contenu sur sa
+// page de lecture, avant que sa place passe à un invité.
+const HOST_AWAY_GRACE_MS = Number(process.env.WATCHPARTY_HOST_AWAY_GRACE_MS || 5 * 60 * 1000);
 const MAX_EMOJI_LENGTH = 16;
 
 // Adresse du client réel. La machine n'est pas joignable directement sur son
@@ -274,6 +277,7 @@ async function loadRoomsFromDisk() {
       room.pendingControlRequests = [];
       room.readyState = {};
       room.pauseVote = null;
+      room.lossless = null;
       watchpartyRooms.set(room.id, room);
     });
     // Optionnel: supprimer le fichier après restauration, comme dans le serveur principal
@@ -393,6 +397,37 @@ function clampPauseDuration(value) {
   return Math.max(5, Math.min(600, Math.round(parsed)));
 }
 
+// Position de lecture à l'instant `now` : la dernière reçue a jusqu'à une
+// seconde d'âge, voire bien plus en mode démocratique.
+function playbackPositionAt(state, now) {
+  return state.isPlaying
+    ? state.position + Math.max(0, now - state.updatedAt) / 1000
+    : state.position;
+}
+
+// L'état du salon tel qu'il est à `now`, pour un client qui doit s'y caler. Un
+// ordre planifié pas encore parti garde son heure : daté de `now`, il ferait
+// partir le client en avance d'autant.
+function currentPlaybackState(state, now) {
+  if (state.updatedAt > now) return state;
+  return { ...state, position: playbackPositionAt(state, now), updatedAt: now };
+}
+
+// Une pause décidée par le serveur (minuteur, vote) arrête tout le monde là où
+// la lecture en est : reprendre la dernière position reçue ferait reculer
+// l'hôte et les invités.
+function pausePlayback(room, updatedBy) {
+  const now = Date.now();
+  const position = playbackPositionAt(room.playbackState, now);
+  room.playbackState = { isPlaying: false, position, updatedAt: now, updatedBy };
+  room.lastPlaybackAction = { by: updatedBy, at: now };
+}
+
+// Un battement de l'hôte envoyé avant qu'il reçoive l'action d'un autre
+// participant décrit une lecture déjà dépassée : on l'ignore ce temps-là.
+// C'est aussi l'intervalle minimal entre deux recalages d'un hôte décalé.
+const HEARTBEAT_AFTER_ACTION_GRACE_MS = 3000;
+
 // Chaque objet source est réduit à ses champs connus et borné en taille : sans ça,
 // un client pouvait stocker des mégaoctets arbitraires par room.
 function sanitizeSourceList(list, fields) {
@@ -419,6 +454,7 @@ function sanitizeMedia(media) {
     mediaId: sanitizeOptionalString(media?.mediaId, 64),
     seasonNumber: sanitizeNumber(media?.seasonNumber),
     episodeNumber: sanitizeNumber(media?.episodeNumber),
+    isAnime: media?.isAnime === true,
     nightflixSources: sanitizeSourceList(media?.nightflixSources, ['src', 'quality', 'language', 'label']),
     nexusSources: sanitizeSourceList(media?.nexusSources, ['url', 'label', 'type']),
     bravoSources: sanitizeSourceList(media?.bravoSources, ['url', 'label', 'language', 'isVip']),
@@ -442,15 +478,19 @@ function pushMessage(room, message) {
   return message;
 }
 
-function systemMessage(room, text) {
-  return pushMessage(room, {
+function buildSystemMessage(text) {
+  return {
     id: uuidv4(),
     senderId: 'system',
     senderNickname: 'System',
     text,
     timestamp: Date.now(),
     type: 'system'
-  });
+  };
+}
+
+function systemMessage(room, text) {
+  return pushMessage(room, buildSystemMessage(text));
 }
 
 // Rôle du porteur d'un token pour une room donnée : 'host', 'member' ou null.
@@ -483,7 +523,52 @@ function extractRequestToken(req) {
 
 // --- Socket.IO namespace dédié watchparty ---
 const watchpartyIO = io.of('/watchparty');
-const SYNC_PRO_SCHEDULE_DELAY_MS = 250;
+
+// Délai des ordres planifiés : l'ordre doit arriver chez le plus lent avant
+// l'heure prévue. Chaque page donne son aller-retour médian dans `sync:probe`.
+const SCHEDULE_DELAY_MIN_MS = 250;
+const SCHEDULE_DELAY_MAX_MS = 1500;
+const SYNC_RTT_MAX_MS = 5000;
+
+function scheduleDelayMs(room) {
+  const rtts = room.participants
+    .map((p) => watchpartyIO.sockets.get(p.id)?.data.rttMs)
+    .filter((rtt) => typeof rtt === 'number');
+  if (rtts.length === 0) return SCHEDULE_DELAY_MIN_MS;
+  const delay = Math.round(0.75 * Math.max(...rtts) + 100);
+  return Math.max(SCHEDULE_DELAY_MIN_MS, Math.min(SCHEDULE_DELAY_MAX_MS, delay));
+}
+
+// Gestes d'une personne sur la lecture du salon (les autres raisons sont des
+// battements ou la fin de la vidéo).
+const PLAYBACK_GESTURES = ['play', 'pause', 'seek'];
+// Un geste d'une autre personne arrivé si vite après le précédent s'est croisé
+// avec lui : l'accepter ferait faire au salon un aller-retour que personne n'a voulu.
+const CROSSED_GESTURE_MS = 1000;
+const GESTURE_EMOJIS = { play: '▶️', pause: '⏸️', seek: '⏩' };
+
+// 42:10, ou 1:02:05 au-delà d'une heure.
+function formatPlaybackTime(seconds) {
+  const total = Math.max(0, Math.floor(seconds));
+  const pad = (value) => String(value).padStart(2, '0');
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  return hours > 0 ? `${hours}:${pad(minutes)}:${pad(total % 60)}` : `${minutes}:${pad(total % 60)}`;
+}
+
+// « a mis en pause » pour le signer, « vient de mettre en pause » pour le rappeler.
+function gestureText(reason, position, done) {
+  if (reason === 'play') return done ? 'a relancé la lecture' : 'vient de relancer la lecture';
+  if (reason === 'pause') return done ? 'a mis en pause' : 'vient de mettre en pause';
+  return `${done ? 'a sauté' : 'vient de sauter'} à ${formatPlaybackTime(position)}`;
+}
+
+// Contraire : défaire ce que l'autre vient de faire, ou sauter ailleurs que lui.
+function isContraryGesture(previous, next) {
+  return (previous === 'pause' && next === 'play')
+    || (previous === 'play' && next === 'pause')
+    || (previous === 'seek' && next === 'seek');
+}
 
 function buildRoomInfo(roomId, room) {
   return {
@@ -502,6 +587,16 @@ function buildRoomInfo(roomId, room) {
   };
 }
 
+// Tous les participants restants sont authentifiés (ils ont présenté un token
+// valide de cette room), la promotion du plus ancien reste donc confinée aux
+// membres légitimes.
+function promoteOldestParticipant(roomId, room) {
+  const newHost = room.participants.sort((a, b) => a.joinedAt - b.joinedAt)[0];
+  room.hostId = newHost.id; newHost.isHost = true;
+  watchpartyIO.to(roomId).emit('room:chat', systemMessage(room, `${newHost.nickname} est maintenant l'hôte de la Watch Party.`));
+  noteLosslessHostChange(roomId, room);
+}
+
 function emitRoomInfo(roomId, room) {
   watchpartyIO.to(roomId).emit('room:info', buildRoomInfo(roomId, room));
 }
@@ -514,15 +609,370 @@ function emitControlState(roomId, room) {
   });
 }
 
-function buildScheduledPlaybackEvent(playbackUpdate, action) {
+// Heure d'un nouvel ordre planifié, toujours après le précédent : si le délai
+// raccourcit (le plus lent est parti), un ordre ne doit pas passer avant celui
+// donné juste avant lui.
+function nextScheduledAt(room, now) {
+  const scheduledAt = Math.max(now + scheduleDelayMs(room), (room.lastScheduledAt || 0) + 1);
+  room.lastScheduledAt = scheduledAt;
+  return scheduledAt;
+}
+
+function buildScheduledPlaybackEvent(room, playbackUpdate, action) {
   const serverNow = Date.now();
   return {
     action,
     position: playbackUpdate.position,
-    scheduledAt: serverNow + SYNC_PRO_SCHEDULE_DELAY_MS,
+    scheduledAt: nextScheduledAt(room, serverNow),
     serverNow,
     updatedBy: playbackUpdate.updatedBy
   };
+}
+
+const SYNC_MODES = ['classic', 'pro', 'lossless'];
+// Fluide (`pro`) et Synchro (`lossless`) passent par le moteur des clients :
+// horloge calibrée, ordres planifiés. La référence du salon y est le serveur,
+// qui extrapole la lecture depuis le dernier geste, et non le lecteur de l'hôte.
+const usesSyncEngine = (mode) => mode === 'pro' || mode === 'lossless';
+
+// Fluide laisse chacun jusqu'à 5 s du salon : une lecture ou une pause part de
+// la position du salon, pas de celle de son auteur, sinon un auteur en retard
+// ramènerait tout le monde en arrière. À moins d'une seconde du salon, l'auteur
+// garde l'image exacte où il a cliqué. La comparaison se fait à l'heure du clic :
+// réception moins la moitié de l'aller-retour de l'auteur.
+const FLUID_GESTURE_TOLERANCE_SECONDS = 1;
+
+function fluidGesturePosition(room, socket, authorPosition, receivedAt) {
+  if (!room.playbackState) return authorPosition;
+  const rttMs = typeof socket.data.rttMs === 'number' ? socket.data.rttMs : 0;
+  const roomPosition = playbackPositionAt(room.playbackState, receivedAt - rttMs / 2);
+  return Math.abs(authorPosition - roomPosition) <= FLUID_GESTURE_TOLERANCE_SECONDS ? authorPosition : roomPosition;
+}
+
+// Modes à moteur : un geste part en ordre planifié à tout le salon, son auteur
+// compris, pour la même heure serveur. La lecture du salon n'avance qu'à partir
+// de cette heure.
+function scheduleForRoom(roomId, room, action, { isPlaying, position }, updatedBy) {
+  const now = Date.now();
+  const scheduledAt = nextScheduledAt(room, now);
+  room.playbackState = { isPlaying, position, updatedAt: scheduledAt, updatedBy };
+  room.lastPlaybackAction = { by: updatedBy, at: now };
+  watchpartyIO.to(roomId).emit('playback:state', room.playbackState);
+  watchpartyIO.to(roomId).emit('playback:schedule', { action, position, scheduledAt, serverNow: now, updatedBy });
+  return scheduledAt;
+}
+
+// Geste accepté : il sert de référence contre les gestes croisés et, en mode
+// démocratique où tout le monde commande, il est signé dans le chat.
+function acceptGesture(roomId, room, participantId, reason, position, { sign = true } = {}) {
+  const nickname = nicknameOf(room, participantId);
+  room.lastGesture = { by: participantId, nickname, reason, position, at: Date.now() };
+  if (sign && room.controlMode === 'democratic') {
+    emitSystemMessage(roomId, room, `${GESTURE_EMOJIS[reason]} ${nickname} ${gestureText(reason, position, true)}`);
+  }
+}
+
+// --- Mode « Synchro » (`lossless`) ---
+// Personne ne saute de passage : le salon s'arrête pour qui prend du retard et
+// repart quand tout le monde est prêt. À la reprise, le plus en retard repart à
+// l'heure prévue et chacun des autres attend exactement son avance sur lui.
+// Chaque attente et chaque reprise sont annoncées dans le chat.
+
+// Au-delà de cet écart, une position n'est plus un retard mais un lecteur à
+// placer (arrivée, autre vidéo) : elle ne retient pas le salon.
+const LOSSLESS_JUMP_SECONDS = 10;
+// Laisse aux participants le temps de donner leur position d'arrêt.
+const LOSSLESS_RESUME_MIN_DELAY_MS = 1000;
+// Plus courte, une attente à la reprise n'est pas annoncée.
+const LOSSLESS_ANNOUNCE_MIN_SECONDS = 0.5;
+// Délai entre la fin d'une attente et la suivante pour un même participant :
+// sans lui, une alternance retard / prêt remplirait le chat de pauses et reprises.
+// Un vrai retard est redit par son lecteur et finit par passer.
+const LOSSLESS_WAIT_COOLDOWN_MS = 3000;
+// Avance chargée exigée pour repartir : 3 s, doublée à chaque attente causée
+// dans la fenêtre, jusqu'à 24 s. Qui bloque souvent le salon charge plus avant.
+const LOSSLESS_READY_BUFFER_SECONDS = 3;
+const LOSSLESS_READY_BUFFER_MAX_SECONDS = 24;
+const LOSSLESS_WAITS_WINDOW_MS = 2 * 60 * 1000;
+// Tableau des écarts de l'hôte : au plus un envoi par seconde. Un écart que la
+// page ne redit plus (toutes les 2 s) ne vaut plus.
+const SYNC_PANEL_INTERVAL_MS = 1000;
+const SYNC_DRIFT_STALE_MS = 6000;
+const losslessResumeTimers = new Map();
+const syncPanelTimers = new Map();
+
+function losslessState(room) {
+  if (!room.lossless) {
+    room.lossless = {
+      waitingFor: [],       // participants dont le retard arrête le salon
+      excludedTokens: [],   // jetons des participants que l'hôte n'attend plus (tient après un rechargement)
+      positions: {},        // participantId -> { position, at, ready } : position d'arrêt, vidéo prête
+      waitEndedAt: {},      // participantId -> fin de sa dernière attente
+      pausedAt: 0,          // dernière pause ou dernier saut : les positions d'avant ne valent plus
+      autoPaused: false,    // pause décidée par le serveur pour attendre quelqu'un
+      resumeWhenReady: false, // lecture demandée pendant une attente
+      waitsByToken: {},     // jeton -> heures des attentes causées (tient après un rechargement)
+      drifts: {},           // participantId -> { seconds, at } : dernier écart donné par sa page
+      panelSentAt: 0        // dernier envoi du tableau des écarts
+    };
+  }
+  const state = room.lossless;
+  state.waitingFor = state.waitingFor.filter((id) => room.participants.some((p) => p.id === id));
+  return state;
+}
+
+function tokenOf(participantId) {
+  return watchpartyIO.sockets.get(participantId)?.data.token || null;
+}
+
+// L'hôte est toujours attendu, y compris un participant devenu hôte.
+function isLosslessExcluded(room, participantId) {
+  if (participantId === room.hostId) return false;
+  const token = tokenOf(participantId);
+  return !!token && losslessState(room).excludedTokens.includes(token);
+}
+
+// Attentes causées par un participant dans la fenêtre, comptées par jeton :
+// recharger la page ne remet pas le compteur à zéro.
+function recentWaitCount(room, participantId, now) {
+  const times = losslessState(room).waitsByToken[tokenOf(participantId)] || [];
+  return times.filter((at) => now - at < LOSSLESS_WAITS_WINDOW_MS).length;
+}
+
+function noteLosslessWaitCaused(room, participantId) {
+  const token = tokenOf(participantId);
+  if (!token) return;
+  const now = Date.now();
+  const { waitsByToken } = losslessState(room);
+  for (const [key, times] of Object.entries(waitsByToken)) {
+    const fresh = times.filter((at) => now - at < LOSSLESS_WAITS_WINDOW_MS);
+    if (fresh.length > 0) waitsByToken[key] = fresh;
+    else delete waitsByToken[key];
+  }
+  (waitsByToken[token] ||= []).push(now);
+}
+
+function readyBufferSeconds(waits) {
+  if (waits === 0) return LOSSLESS_READY_BUFFER_SECONDS;
+  return Math.min(LOSSLESS_READY_BUFFER_MAX_SECONDS, LOSSLESS_READY_BUFFER_SECONDS * 2 ** (waits - 1));
+}
+
+// Devenir hôte lève pour de bon le « ne plus attendre » : sinon, l'hôte d'origine
+// revenu, il serait de nouveau ignoré alors que le salon l'attend peut-être.
+// Chacun reçoit la liste à jour (qui est attendu, qui ne l'est plus).
+function noteLosslessHostChange(roomId, room) {
+  if (!room.lossless) return;
+  const token = watchpartyIO.sockets.get(room.hostId)?.data.token;
+  const state = losslessState(room);
+  state.excludedTokens = state.excludedTokens.filter((excluded) => excluded !== token);
+  if (room.syncMode === 'lossless') emitLosslessState(roomId, room);
+}
+
+function clearLosslessResume(roomId) {
+  const timer = losslessResumeTimers.get(roomId);
+  if (timer) clearTimeout(timer);
+  losslessResumeTimers.delete(roomId);
+}
+
+function nicknameOf(room, id) {
+  return room.participants.find((p) => p.id === id)?.nickname || 'un participant';
+}
+
+function listNames(names) {
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}` : names[0] || '';
+}
+
+function losslessPayload(room) {
+  const state = losslessState(room);
+  const now = Date.now();
+  // Seulement les exigences relevées : les autres gardent celle par défaut.
+  const readyBuffers = {};
+  for (const participant of room.participants) {
+    const seconds = readyBufferSeconds(recentWaitCount(room, participant.id, now));
+    if (seconds > LOSSLESS_READY_BUFFER_SECONDS) readyBuffers[participant.id] = seconds;
+  }
+  return {
+    waitingFor: state.waitingFor.map((id) => ({ id, nickname: nicknameOf(room, id) })),
+    excluded: room.participants.filter((p) => isLosslessExcluded(room, p.id)).map((p) => p.id),
+    readyBuffers
+  };
+}
+
+function emitLosslessState(roomId, room) {
+  watchpartyIO.to(roomId).emit('lossless:state', losslessPayload(room));
+  requestSyncPanel(roomId, room);
+}
+
+// Tableau des écarts, réservé à l'hôte et aux co-hôtes : qui est en retard de
+// combien, qui fait attendre le salon et combien de fois récemment.
+function syncPanelPayload(room) {
+  const state = losslessState(room);
+  const now = Date.now();
+  return {
+    participants: room.participants.map((participant) => {
+      const drift = state.drifts[participant.id];
+      return {
+        id: participant.id,
+        nickname: participant.nickname,
+        drift: drift && now - drift.at < SYNC_DRIFT_STALE_MS ? drift.seconds : null,
+        waiting: state.waitingFor.includes(participant.id),
+        ready: state.positions[participant.id]?.ready !== false,
+        waits: recentWaitCount(room, participant.id, now),
+        excluded: isLosslessExcluded(room, participant.id)
+      };
+    })
+  };
+}
+
+function emitSyncPanel(roomId, room) {
+  losslessState(room).panelSentAt = Date.now();
+  const payload = syncPanelPayload(room);
+  room.participants
+    .filter((p) => p.id === room.hostId || room.coHosts.includes(p.id))
+    .forEach((p) => watchpartyIO.sockets.get(p.id)?.emit('sync:panel', payload));
+}
+
+// Envoie le tableau tout de suite, ou à la fin de la seconde en cours : le
+// dernier changement part toujours, sans dépasser un envoi par seconde.
+function requestSyncPanel(roomId, room) {
+  if (room.syncMode !== 'lossless' || syncPanelTimers.has(roomId)) return;
+  const wait = losslessState(room).panelSentAt + SYNC_PANEL_INTERVAL_MS - Date.now();
+  if (wait <= 0) {
+    emitSyncPanel(roomId, room);
+    return;
+  }
+  syncPanelTimers.set(roomId, setTimeout(() => {
+    syncPanelTimers.delete(roomId);
+    if (watchpartyRooms.get(roomId) !== room || room.syncMode !== 'lossless') return;
+    emitSyncPanel(roomId, room);
+  }, wait));
+}
+
+function emitSystemMessage(roomId, room, text) {
+  watchpartyIO.to(roomId).emit('room:chat', systemMessage(room, text));
+}
+
+// Une pause voulue (geste, minuteur, vote) annule la reprise automatique ; celle
+// du serveur la prévoit. Les positions d'arrêt reçues avant ne valent plus.
+function noteLosslessPause(roomId, room, { auto }) {
+  if (room.syncMode !== 'lossless') return;
+  const state = losslessState(room);
+  state.pausedAt = Date.now();
+  state.autoPaused = auto;
+  if (!auto) {
+    state.resumeWhenReady = false;
+    clearLosslessResume(roomId);
+  }
+}
+
+// Relance le salon depuis la position du participant le plus en retard. Le
+// lecteur de chacun repart quand cette lecture atteint sa propre position.
+function resumeLossless(roomId, room, actorId, actorPosition) {
+  const now = Date.now();
+  const state = losslessState(room);
+  const roomPosition = playbackPositionAt(room.playbackState, now);
+  const stops = [];
+  for (const participant of room.participants) {
+    if (isLosslessExcluded(room, participant.id)) continue;
+    const stop = participant.id === actorId && actorPosition !== null
+      ? { position: actorPosition, at: now }
+      : state.positions[participant.id];
+    if (!stop || stop.at < state.pausedAt) continue;
+    if (Math.abs(stop.position - roomPosition) >= LOSSLESS_JUMP_SECONDS) continue;
+    stops.push({ nickname: participant.nickname, position: stop.position });
+  }
+  const start = stops.length > 0 ? Math.min(...stops.map((stop) => stop.position)) : roomPosition;
+  state.autoPaused = false;
+  state.resumeWhenReady = false;
+  clearLosslessResume(roomId);
+  scheduleForRoom(roomId, room, 'play', { isPlaying: true, position: start }, actorId);
+  return stops.map((stop) => ({ nickname: stop.nickname, delay: stop.position - start }));
+}
+
+// « Paul tout de suite, Marie dans 2 s, Léo dans 4,5 s. », ou rien sans attente.
+function describeLosslessResume(offsets) {
+  const waits = offsets
+    .filter((offset) => offset.delay >= LOSSLESS_ANNOUNCE_MIN_SECONDS)
+    .sort((a, b) => a.delay - b.delay);
+  if (waits.length === 0) return '';
+  const first = offsets.filter((offset) => offset.delay < LOSSLESS_ANNOUNCE_MIN_SECONDS).map((offset) => offset.nickname);
+  const parts = first.length > 0 ? [`${listNames(first)} tout de suite`] : [];
+  waits.forEach((offset) => {
+    parts.push(`${offset.nickname} dans ${String(Math.round(offset.delay * 10) / 10).replace('.', ',')} s`);
+  });
+  return ` ${parts.join(', ')}.`;
+}
+
+// Reprise automatique, une fois que plus personne n'est attendu.
+function maybeResumeLossless(roomId, room) {
+  const state = losslessState(room);
+  const shouldResume = () => room.participants.length > 0
+    && state.waitingFor.length === 0
+    && (state.autoPaused || state.resumeWhenReady)
+    && !room.playbackState?.isPlaying;
+  if (!shouldResume() || losslessResumeTimers.has(roomId)) return;
+  // La pause part à l'heure prévue, puis les positions d'arrêt reviennent : au
+  // moins deux fois le délai des ordres, et jamais moins d'une seconde.
+  const minDelay = Math.max(LOSSLESS_RESUME_MIN_DELAY_MS, 2 * scheduleDelayMs(room));
+  const delay = Math.max(0, state.pausedAt + minDelay - Date.now());
+  losslessResumeTimers.set(roomId, setTimeout(() => {
+    losslessResumeTimers.delete(roomId);
+    if (watchpartyRooms.get(roomId) !== room || room.syncMode !== 'lossless') return;
+    losslessState(room);
+    if (!shouldResume()) return;
+    const unready = waitForUnready(room);
+    if (unready.length > 0) {
+      emitSystemMessage(roomId, room, `⏳ Le salon attend encore ${listNames(unready.map((p) => p.nickname))}.`);
+      emitLosslessState(roomId, room);
+      return;
+    }
+    const offsets = resumeLossless(roomId, room, null, null);
+    emitSystemMessage(roomId, room, `▶️ Reprise : tout le monde est prêt.${describeLosslessResume(offsets)}`);
+  }, delay));
+}
+
+function startLosslessWait(roomId, room, participantId) {
+  const state = losslessState(room);
+  if (state.waitingFor.includes(participantId)) return;
+  if (Date.now() - (state.waitEndedAt[participantId] || 0) < LOSSLESS_WAIT_COOLDOWN_MS) return;
+  state.waitingFor.push(participantId);
+  // Compté avant l'envoi de l'état : son exigence d'avance chargée part avec.
+  noteLosslessWaitCaused(room, participantId);
+  const name = nicknameOf(room, participantId);
+  if (room.playbackState?.isPlaying) {
+    pausePlayback(room, null);
+    noteLosslessPause(roomId, room, { auto: true });
+    watchpartyIO.to(roomId).emit('playback:state', room.playbackState);
+    watchpartyIO.to(roomId).emit('playback:schedule', buildScheduledPlaybackEvent(room, room.playbackState, 'pause'));
+    emitSystemMessage(roomId, room, `⏳ Pause automatique : le salon attend ${name}.`);
+  } else {
+    emitSystemMessage(roomId, room, `⏳ Le salon attend ${state.waitingFor.length > 1 ? 'aussi ' : ''}${name}.`);
+  }
+  emitLosslessState(roomId, room);
+}
+
+// Avant de repartir, le salon attend aussi qui n'a pas encore sa vidéo prête
+// (arrivée, saut) : sinon il partirait sans lui. Rend ceux ajoutés à l'attente.
+function waitForUnready(room) {
+  const state = losslessState(room);
+  const unready = room.participants.filter((p) => state.positions[p.id]?.ready === false
+    && !state.waitingFor.includes(p.id) && !isLosslessExcluded(room, p.id));
+  unready.forEach((p) => {
+    state.waitingFor.push(p.id);
+    // Une attente comme une autre : qui n'est jamais prêt à la reprise charge plus avant.
+    noteLosslessWaitCaused(room, p.id);
+  });
+  return unready;
+}
+
+function stopLosslessWait(roomId, room, participantId) {
+  const state = losslessState(room);
+  const index = state.waitingFor.indexOf(participantId);
+  if (index === -1) return;
+  state.waitingFor.splice(index, 1);
+  state.waitEndedAt[participantId] = Date.now();
+  emitLosslessState(roomId, room);
+  maybeResumeLossless(roomId, room);
 }
 
 watchpartyIO.on('connection', (socket) => {
@@ -548,9 +998,19 @@ watchpartyIO.on('connection', (socket) => {
     return;
   }
 
+  // Place gardée pendant que l'hôte choisit le prochain contenu : elle revient au
+  // porteur du token qui l'a demandée, hôte d'origine comme invité promu.
+  const placeReserved = room.hostAwayUntil > Date.now();
+  const backFromChoosing = placeReserved && typeof room.hostAwayToken === 'string'
+    && safeCompare(token, room.hostAwayToken);
+  // La place gardée n'est libre que si son porteur est parti : encore connecté
+  // (autre onglet), il passe par la limite de places, sinon il la dépasserait à volonté.
+  const backToFreeSeat = backFromChoosing
+    && !room.participants.some((p) => watchpartyIO.sockets.get(p.id)?.data.token === token);
+
   // La capacité n'était vérifiée que dans POST /join, donc contournable en se
   // connectant directement au socket.
-  if (role !== 'host' && room.participants.length >= room.maxParticipants) {
+  if (role !== 'host' && !backToFreeSeat && room.participants.length >= room.maxParticipants) {
     socket.emit('error', { message: 'This watch party is full.' });
     socket.disconnect();
     return;
@@ -562,8 +1022,18 @@ watchpartyIO.on('connection', (socket) => {
 
   // L'hôte est celui qui détient le hostToken, plus « le premier socket arrivé » :
   // cette règle permettait de voler la room en se connectant avant son créateur.
-  const isHost = role === 'host';
-  if (isHost) room.hostId = socket.id;
+  // Exception : un salon que son hôte a quitté sans place gardée (tous partis en
+  // même temps) revient au premier arrivé, sinon plus personne ne le pilote.
+  const hostGone = room.hostId !== null && !placeReserved
+    && !room.participants.some((p) => p.id === room.hostId);
+  const isHost = role === 'host' || backFromChoosing || hostGone;
+  if (isHost) {
+    room.hostId = socket.id;
+    room.hostAwayUntil = 0;
+    room.hostAwayToken = null;
+    // L'invité promu pendant l'absence de l'hôte rend sa place.
+    room.participants.forEach((p) => { p.isHost = false; });
+  }
 
   const participant = {
     id: socket.id,
@@ -584,10 +1054,17 @@ watchpartyIO.on('connection', (socket) => {
     pendingRequests: room.pendingControlRequests
   });
   socket.emit('ready:state', room.readyState);
+  if (isHost) noteLosslessHostChange(roomId, room);
+  else if (room.syncMode === 'lossless') socket.emit('lossless:state', losslessPayload(room));
 
-  // System join message
-  const joinMessage = systemMessage(room, `${participant.nickname} a rejoint la Watch Party.`);
-  watchpartyIO.to(roomId).emit('room:chat', joinMessage);
+  // System join message. Hôte de retour avec le contenu choisi : sa place était
+  // gardée, le salon n'a rien vu partir.
+  if (!backFromChoosing) {
+    watchpartyIO.to(roomId).emit('room:chat', systemMessage(room, `${participant.nickname} a rejoint la Watch Party.`));
+  }
+  if (hostGone && role !== 'host') {
+    watchpartyIO.to(roomId).emit('room:chat', systemMessage(room, `${participant.nickname} est maintenant l'hôte de la Watch Party.`));
+  }
 
   // Send current playback state + chat history + pause timer
   socket.emit('room:playback', room.playbackState);
@@ -616,35 +1093,148 @@ watchpartyIO.on('connection', (socket) => {
     watchpartyIO.to(roomId).emit('room:chat', msg);
   });
 
-  socket.on('playback:update', (data) => {
+  socket.on('playback:update', (data, ack) => {
     if (!watchpartyRooms.has(roomId)) return;
     const r = watchpartyRooms.get(roomId);
+    // L'auteur d'un geste attend cette réponse et ignore jusque-là les états
+    // relayés avant que son geste soit traité. Accepté, son lecteur est déjà dans
+    // l'état du salon ; refusé, il reçoit l'état à rejoindre.
+    const settle = () => {
+      if (typeof ack === 'function') ack();
+    };
     // Check if user can control: host, co-host, or democratic mode
     const canControl = socket.id === r.hostId ||
       r.coHosts.includes(socket.id) ||
       r.controlMode === 'democratic';
-
-    if (canControl) {
-      const position = sanitizeNumber(data?.position);
-      const playbackUpdate = {
-        isPlaying: data?.isPlaying === true,
-        position: position === null ? 0 : position,
-        updatedAt: Date.now(),
-        updatedBy: socket.id
-      };
-      const reason = ['play', 'pause', 'seek', 'heartbeat', 'ended'].includes(data?.reason)
-        ? data.reason
-        : 'heartbeat';
-      r.playbackState = playbackUpdate;
-      // Broadcast aux autres clients (exclure le sender pour éviter la boucle de feedback)
-      socket.to(roomId).emit('playback:state', playbackUpdate);
-      if (r.syncMode === 'pro' && reason !== 'heartbeat') {
-        socket.to(roomId).emit(
-          'playback:schedule',
-          buildScheduledPlaybackEvent(playbackUpdate, reason === 'ended' ? 'pause' : reason)
-        );
-      }
+    if (!canControl) {
+      settle();
+      if (r.playbackState) socket.emit('playback:state', currentPlaybackState(r.playbackState, Date.now()));
+      return;
     }
+
+    const position = sanitizeNumber(data?.position);
+    const playbackUpdate = {
+      isPlaying: data?.isPlaying === true,
+      position: position === null ? 0 : position,
+      updatedAt: Date.now(),
+      updatedBy: socket.id
+    };
+    const reason = ['play', 'pause', 'seek', 'heartbeat', 'ended'].includes(data?.reason)
+      ? data.reason
+      : 'heartbeat';
+    const engine = usesSyncEngine(r.syncMode);
+    // Modes à moteur : pas de battement. La lecture du salon est celle des gestes
+    // et des reprises, que chacun suit, hôte compris.
+    if (engine && reason === 'heartbeat') return settle();
+
+    // Gestes croisés : l'auteur n'avait pas encore reçu celui d'une autre personne.
+    // Il est remis dans l'état du salon et, s'il défaisait ce geste, on lui dit qui
+    // vient de faire quoi (à lui seul).
+    const last = r.lastGesture;
+    if (PLAYBACK_GESTURES.includes(reason) && last && last.by !== socket.id
+      && playbackUpdate.updatedAt - last.at < CROSSED_GESTURE_MS) {
+      settle();
+      if (r.playbackState) socket.emit('playback:state', currentPlaybackState(r.playbackState, playbackUpdate.updatedAt));
+      if (r.controlMode === 'democratic' && isContraryGesture(last.reason, reason)) {
+        socket.emit('room:chat', buildSystemMessage(`${last.nickname} ${gestureText(last.reason, last.position, false)}.`));
+      }
+      return;
+    }
+
+    if (engine) {
+      // Réponse d'abord : l'auteur ignore ce qui arrive avant elle, et l'ordre
+      // planifié lui est destiné comme aux autres.
+      settle();
+      const lossless = r.syncMode === 'lossless' ? losslessState(r) : null;
+      if (reason === 'ended') {
+        // Fin de la vidéo chez l'auteur : les autres vont jusqu'au bout de la leur
+        // au lieu de s'arrêter là où ils en sont.
+        noteLosslessPause(roomId, r, { auto: false });
+        r.lastPlaybackAction = { by: socket.id, at: playbackUpdate.updatedAt };
+        r.playbackState = playbackUpdate;
+        return;
+      }
+      if (reason === 'play') {
+        // L'auteur attend l'ordre planifié comme les autres. Salon déjà en
+        // lecture, il n'y a rien à décider : il reçoit où en est le salon.
+        if (r.playbackState?.isPlaying) {
+          socket.emit('playback:state', currentPlaybackState(r.playbackState, playbackUpdate.updatedAt));
+          return;
+        }
+        if (lossless) {
+          // La reprise part de la position du plus en retard.
+          acceptGesture(roomId, r, socket.id, reason, playbackUpdate.position, { sign: false });
+          if (waitForUnready(r).length > 0) emitLosslessState(roomId, r);
+          const name = nicknameOf(r, socket.id);
+          if (lossless.waitingFor.length > 0) {
+            lossless.resumeWhenReady = true;
+            socket.emit('playback:state', currentPlaybackState(r.playbackState, playbackUpdate.updatedAt));
+            const names = listNames(lossless.waitingFor.map((id) => nicknameOf(r, id)));
+            emitSystemMessage(roomId, r, `⏳ ${name} relance la lecture : le salon attend encore ${names}.`);
+            return;
+          }
+          const description = describeLosslessResume(resumeLossless(roomId, r, socket.id, playbackUpdate.position));
+          // Démocratie : l'annonce de la reprise porte la signature, sans second message.
+          if (r.controlMode === 'democratic') {
+            emitSystemMessage(roomId, r, `▶️ ${name} a relancé la lecture${description ? `, reprise échelonnée :${description}` : ''}`);
+          } else if (description) {
+            emitSystemMessage(roomId, r, `▶️ Reprise échelonnée :${description}`);
+          }
+          return;
+        }
+        // Fluide : chacun repart à l'heure prévue, d'où il est.
+        playbackUpdate.position = fluidGesturePosition(r, socket, playbackUpdate.position, playbackUpdate.updatedAt);
+        scheduleForRoom(roomId, r, 'play', { isPlaying: true, position: playbackUpdate.position }, socket.id);
+      } else if (reason === 'seek') {
+        // Tout le salon saute au même endroit et repart de là à l'heure prévue,
+        // l'auteur aussi, sinon il garderait l'avance du délai d'envoi. Un saut ne
+        // lance ni n'arrête la lecture (l'auteur pouvait attendre sur place).
+        const scheduledAt = scheduleForRoom(roomId, r, 'seek', {
+          isPlaying: r.playbackState?.isPlaying === true,
+          position: playbackUpdate.position
+        }, socket.id);
+        if (lossless) {
+          // Les positions d'arrêt sont à redonner, et une reprise en attente
+          // repart de ce saut : chacun a le temps d'y être prêt.
+          lossless.positions = {};
+          lossless.pausedAt = scheduledAt;
+          if (losslessResumeTimers.has(roomId)) {
+            clearLosslessResume(roomId);
+            maybeResumeLossless(roomId, r);
+          }
+        }
+      } else {
+        noteLosslessPause(roomId, r, { auto: false });
+        if (!lossless) playbackUpdate.position = fluidGesturePosition(r, socket, playbackUpdate.position, playbackUpdate.updatedAt);
+        scheduleForRoom(roomId, r, 'pause', { isPlaying: false, position: playbackUpdate.position }, socket.id);
+      }
+      acceptGesture(roomId, r, socket.id, reason, playbackUpdate.position);
+      return;
+    }
+
+    // Mode classique : le lecteur de l'hôte donne la référence par ses battements.
+    if (reason === 'heartbeat') {
+      // Un battement donne la position de l'hôte sans rien décider : il ne lance
+      // ni n'arrête la lecture, et n'écrase pas une action qu'il n'a pas encore suivie.
+      if (socket.id !== r.hostId) return;
+      const action = r.lastPlaybackAction;
+      if (action && action.by !== socket.id && playbackUpdate.updatedAt - action.at < HEARTBEAT_AFTER_ACTION_GRACE_MS) return;
+      if (r.playbackState && playbackUpdate.isPlaying !== r.playbackState.isPlaying) {
+        // L'hôte ne suit plus le salon (geste perdu, reconnexion) : on le recale
+        // au lieu de suivre son lecteur, sans le relancer à chaque battement.
+        if (playbackUpdate.updatedAt - (r.lastHeartbeatResyncAt || 0) < HEARTBEAT_AFTER_ACTION_GRACE_MS) return;
+        r.lastHeartbeatResyncAt = playbackUpdate.updatedAt;
+        socket.emit('playback:state', currentPlaybackState(r.playbackState, playbackUpdate.updatedAt));
+        return;
+      }
+    } else {
+      r.lastPlaybackAction = { by: socket.id, at: playbackUpdate.updatedAt };
+    }
+    r.playbackState = playbackUpdate;
+    // Broadcast aux autres clients (exclure le sender pour éviter la boucle de feedback)
+    socket.to(roomId).emit('playback:state', playbackUpdate);
+    settle();
+    if (PLAYBACK_GESTURES.includes(reason)) acceptGesture(roomId, r, socket.id, reason, playbackUpdate.position);
   });
 
   // Control request from participant
@@ -764,14 +1354,23 @@ watchpartyIO.on('connection', (socket) => {
     if (!watchpartyRooms.has(roomId)) return;
     const r = watchpartyRooms.get(roomId);
     if (socket.id !== r.hostId) return;
-    if (mode !== 'classic' && mode !== 'pro') return;
+    if (!SYNC_MODES.includes(mode)) return;
     if (r.syncMode === mode) return;
 
     r.syncMode = mode;
+    r.lossless = null;
+    clearLosslessResume(roomId);
     const systemMsg = systemMessage(r, mode === 'pro'
-      ? 'Sync Pro activé par l’hôte. La synchronisation avancée est maintenant active.'
-      : 'Le mode de synchronisation classique a été réactivé par l’hôte.');
+      ? 'Mode « Fluide » activé par l’hôte : la lecture n’est jamais coupée, chacun rattrape le salon en douceur.'
+      : mode === 'lossless'
+        ? 'Mode « Synchro » activé par l’hôte : le salon attend toujours la personne la plus en retard.'
+        : 'Le mode de synchronisation classique a été réactivé par l’hôte.');
     watchpartyIO.to(roomId).emit('room:chat', systemMsg);
+    emitLosslessState(roomId, r);
+    // Sans battement dans les modes à moteur : chacun part de la lecture du salon telle qu'elle est.
+    if (usesSyncEngine(mode) && r.playbackState) {
+      watchpartyIO.to(roomId).emit('playback:state', currentPlaybackState(r.playbackState, Date.now()));
+    }
     watchpartyIO.to(roomId).emit('sync:modeChanged', {
       mode,
       changedBy: socket.id
@@ -780,15 +1379,62 @@ watchpartyIO.on('connection', (socket) => {
   });
 
   socket.on('sync:probe', (payload) => {
-    const { probeId, clientSentAt } = payload || {};
+    const { probeId, clientSentAt, rttMs } = payload || {};
     if (!watchpartyRooms.has(roomId)) return;
     const serverReceivedAt = Date.now();
+    // Aller-retour médian mesuré par la page : règle le délai des ordres planifiés.
+    if (typeof rttMs === 'number' && Number.isFinite(rttMs)) {
+      socket.data.rttMs = Math.max(0, Math.min(SYNC_RTT_MAX_MS, rttMs));
+    }
     socket.emit('sync:probeResult', {
       probeId,
       clientSentAt,
       serverReceivedAt,
       serverSentAt: Date.now()
     });
+  });
+
+  // Mode Synchro : retard d'un participant et position de son lecteur à l'arrêt.
+  socket.on('lossless:report', (payload) => {
+    const r = watchpartyRooms.get(roomId);
+    if (!r || r.syncMode !== 'lossless') return;
+    if (!r.participants.some((p) => p.id === socket.id)) return;
+    const state = losslessState(r);
+    const position = sanitizeNumber(payload?.position);
+    const ready = payload?.ready !== false;
+    if (position !== null && position >= 0) state.positions[socket.id] = { position, at: Date.now(), ready };
+    if (isLosslessExcluded(r, socket.id)) return;
+    if (payload?.waiting === true) startLosslessWait(roomId, r, socket.id);
+    else if (ready) stopLosslessWait(roomId, r, socket.id);
+  });
+
+  // Mode Synchro : écart de ce lecteur avec le salon, pour le tableau de l'hôte.
+  socket.on('sync:drift', (payload) => {
+    const r = watchpartyRooms.get(roomId);
+    if (!r || r.syncMode !== 'lossless') return;
+    if (!r.participants.some((p) => p.id === socket.id)) return;
+    const seconds = typeof payload?.seconds === 'number' && Number.isFinite(payload.seconds) ? payload.seconds : null;
+    losslessState(r).drifts[socket.id] = { seconds, at: Date.now() };
+    requestSyncPanel(roomId, r);
+  });
+
+  // L'hôte n'attend plus un participant : le salon repart sans lui, qui sera
+  // recalé comme en Fluide.
+  socket.on('lossless:skip', (payload) => {
+    const r = watchpartyRooms.get(roomId);
+    if (!r || r.syncMode !== 'lossless' || socket.id !== r.hostId) return;
+    const participantId = sanitizeString(payload?.participantId, 64);
+    if (!participantId || participantId === r.hostId) return;
+    if (!r.participants.some((p) => p.id === participantId)) return;
+    const token = watchpartyIO.sockets.get(participantId)?.data.token;
+    if (!token || isLosslessExcluded(r, participantId)) return;
+    const state = losslessState(r);
+    state.excludedTokens.push(token);
+    emitSystemMessage(roomId, r, `⏭️ Le salon n'attend plus ${nicknameOf(r, participantId)}.`);
+    const index = state.waitingFor.indexOf(participantId);
+    if (index !== -1) state.waitingFor.splice(index, 1);
+    emitLosslessState(roomId, r);
+    maybeResumeLossless(roomId, r);
   });
 
   socket.on('playback:buffering', (payload) => {
@@ -830,13 +1476,33 @@ watchpartyIO.on('connection', (socket) => {
     emitRoomInfo(roomId, r);
   });
 
-  socket.on('media:change', (media) => {
-    if (!watchpartyRooms.has(roomId)) return;
+  // L'hôte part choisir le prochain contenu : les sources ne se résolvent que
+  // sur sa page de lecture. Sa place lui est gardée le temps qu'il revienne.
+  socket.on('media:preparing', (ack) => {
     const r = watchpartyRooms.get(roomId);
-    if (socket.id !== r.hostId) return;
+    if (!r || socket.id !== r.hostId) return;
+    // Annoncé une fois par départ : des appels répétés videraient l'historique du chat.
+    const alreadyAnnounced = r.hostAwayUntil > Date.now();
+    r.hostAwayUntil = Date.now() + HOST_AWAY_GRACE_MS;
+    r.hostAwayToken = socket.data.token;
+    if (!alreadyAnnounced) {
+      watchpartyIO.to(roomId).emit('room:chat', systemMessage(r, 'L\'hôte choisit le prochain contenu…'));
+    }
+    if (typeof ack === 'function') ack();
+  });
+
+  // `ack(true)` une fois le contenu diffusé, `ack(false)` s'il est refusé : l'hôte
+  // revenu de la page de lecture attend la réponse avant d'afficher le lecteur.
+  socket.on('media:change', (media, ack) => {
+    const reply = (accepted) => { if (typeof ack === 'function') ack(accepted); };
+    if (!watchpartyRooms.has(roomId)) return reply(false);
+    const r = watchpartyRooms.get(roomId);
+    if (socket.id !== r.hostId) return reply(false);
 
     const sanitized = sanitizeMedia(media);
-    if (!sanitized) return;
+    if (!sanitized) return reply(false);
+    r.hostAwayUntil = 0; // contenu reçu : l'hôte n'a plus de place à réserver
+    r.hostAwayToken = null;
     r.media = sanitized;
     r.playbackState = {
       isPlaying: false,
@@ -844,10 +1510,16 @@ watchpartyIO.on('connection', (socket) => {
       updatedAt: Date.now(),
       updatedBy: socket.id
     };
+    if (r.lossless) {
+      r.lossless = null;
+      clearLosslessResume(roomId);
+      emitLosslessState(roomId, r);
+    }
 
     watchpartyIO.to(roomId).emit('media:updated', r.media);
     watchpartyIO.to(roomId).emit('playback:state', r.playbackState);
     emitRoomInfo(roomId, r);
+    reply(true);
   });
 
   // Ready toggle
@@ -891,12 +1563,11 @@ watchpartyIO.on('connection', (socket) => {
       duration: safeDuration
     };
     // Pause playback
-    r.playbackState.isPlaying = false;
-    r.playbackState.updatedAt = Date.now();
-    r.playbackState.updatedBy = socket.id;
+    pausePlayback(r, socket.id);
+    noteLosslessPause(roomId, r, { auto: false });
     watchpartyIO.to(roomId).emit('playback:state', r.playbackState);
-    if (r.syncMode === 'pro') {
-      watchpartyIO.to(roomId).emit('playback:schedule', buildScheduledPlaybackEvent(r.playbackState, 'pause'));
+    if (usesSyncEngine(r.syncMode)) {
+      watchpartyIO.to(roomId).emit('playback:schedule', buildScheduledPlaybackEvent(r, r.playbackState, 'pause'));
     }
     watchpartyIO.to(roomId).emit('pause:timerStarted', r.pauseTimer);
     // System message
@@ -1018,12 +1689,11 @@ watchpartyIO.on('connection', (socket) => {
         duration: r.pauseVote.requestedDuration
       };
       // Pause playback
-      r.playbackState.isPlaying = false;
-      r.playbackState.updatedAt = Date.now();
-      r.playbackState.updatedBy = 'vote';
+      pausePlayback(r, 'vote');
+      noteLosslessPause(roomId, r, { auto: false });
       watchpartyIO.to(roomId).emit('playback:state', r.playbackState);
-      if (r.syncMode === 'pro') {
-        watchpartyIO.to(roomId).emit('playback:schedule', buildScheduledPlaybackEvent(r.playbackState, 'pause'));
+      if (usesSyncEngine(r.syncMode)) {
+        watchpartyIO.to(roomId).emit('playback:schedule', buildScheduledPlaybackEvent(r, r.playbackState, 'pause'));
       }
       watchpartyIO.to(roomId).emit('pause:timerStarted', r.pauseTimer);
 
@@ -1097,7 +1767,8 @@ watchpartyIO.on('connection', (socket) => {
       };
     }
 
-    socket.emit('playback:state', r.playbackState);
+    // Demandé à chaque (re)connexion : la position du moment, pas la dernière reçue.
+    socket.emit('playback:state', currentPlaybackState(r.playbackState, Date.now()));
   });
 
   // Disconnect
@@ -1108,17 +1779,36 @@ watchpartyIO.on('connection', (socket) => {
     if (idx === -1) return;
     const leaving = r.participants[idx];
     r.participants.splice(idx, 1);
+    // Mode Synchro : le salon n'attend pas quelqu'un qui est parti.
+    const wasWaited = r.lossless?.waitingFor.includes(socket.id);
+    if (r.lossless) {
+      delete r.lossless.positions[socket.id];
+      delete r.lossless.waitEndedAt[socket.id];
+      delete r.lossless.drifts[socket.id];
+    }
 
-    const leaveMessage = systemMessage(r, `${leaving.nickname} a quitté la Watch Party.`);
+    // L'hôte parti choisir le prochain contenu garde sa place : pas d'annonce de départ.
+    const choosing = socket.id === r.hostId && (r.hostAwayUntil || 0) > Date.now();
+    const leaveMessage = choosing ? null : systemMessage(r, `${leaving.nickname} a quitté la Watch Party.`);
 
-    // Reassign host if needed. Tous les participants restants sont authentifiés
-    // (ils ont présenté un token valide de cette room), la promotion du plus
-    // ancien reste donc confinée aux membres légitimes.
+    // Reassign host if needed — tout de suite, sauf si l'hôte est parti choisir
+    // le prochain contenu : on attend alors la fin du délai qu'il a demandé.
     if (socket.id === r.hostId && r.participants.length > 0) {
-      const newHost = r.participants.sort((a, b) => a.joinedAt - b.joinedAt)[0];
-      r.hostId = newHost.id; newHost.isHost = true;
-      const newHostMsg = systemMessage(r, `${newHost.nickname} est maintenant l'hôte de la Watch Party.`);
-      watchpartyIO.to(roomId).emit('room:chat', newHostMsg);
+      const deadline = r.hostAwayUntil || 0;
+      if (deadline > Date.now()) {
+        setTimeout(() => {
+          const still = watchpartyRooms.get(roomId);
+          // Revenu, ou reparti avec un nouveau délai : rien à faire.
+          if (!still || still.hostAwayUntil !== deadline || still.participants.length === 0
+            || still.participants.some(p => p.id === still.hostId)) return;
+          still.hostAwayUntil = 0;
+          promoteOldestParticipant(roomId, still);
+          watchpartyIO.to(roomId).emit('room:participants', still.participants);
+          emitRoomInfo(roomId, still);
+        }, deadline - Date.now());
+      } else {
+        promoteOldestParticipant(roomId, r);
+      }
     }
 
     // If empty, auto-clean after 5 min
@@ -1132,8 +1822,12 @@ watchpartyIO.on('connection', (socket) => {
       }, 5 * 60 * 1000);
     } else {
       watchpartyIO.to(roomId).emit('room:participants', r.participants);
-      watchpartyIO.to(roomId).emit('room:chat', leaveMessage);
+      if (leaveMessage) watchpartyIO.to(roomId).emit('room:chat', leaveMessage);
       emitRoomInfo(roomId, r);
+      if (wasWaited && r.syncMode === 'lossless') {
+        emitLosslessState(roomId, r);
+        maybeResumeLossless(roomId, r);
+      }
     }
   });
 });
@@ -1188,7 +1882,7 @@ app.post(
         createdByIp: getClientIp(req),
         maxParticipants: Math.max(2, Math.min(MAX_PARTICIPANTS_CAP, Number(maxParticipants) || 10)),
         isPublic: isPublic === true,
-        syncMode: syncMode === 'pro' ? 'pro' : 'classic',
+        syncMode: SYNC_MODES.includes(syncMode) ? syncMode : 'classic',
         chatEnabled: true,
         controlMode: 'host-only', // 'host-only' | 'democratic'
         coHosts: [],              // Array of participant IDs with control

@@ -8,6 +8,7 @@ Le service est volontairement concentré dans un seul fichier ESM, `watchparty.j
 
 - création de room avec code d'invitation
 - synchro lecture / pause / seek
+- changement de contenu par l'hôte (autre film, épisode suivant)
 - deux modes de sync : `classic` et `pro`
 - chat live, réactions et participants
 - contrôle par hôte, co-hosts ou mode démocratique
@@ -106,7 +107,8 @@ Les familles d'événements à connaître :
 - room : `room:info`, `room:participants`, `room:chat`, `room:chatToggled`
 - playback : `playback:update`, `playback:state`, `playback:schedule`, `playback:buffering`
 - contrôle : `control:request`, `control:approve`, `control:deny`, `control:revoke`, `control:setMode`
-- sync pro : `sync:setMode`, `sync:probe`, `sync:probeResult`
+- modes Fluide et Synchro : `sync:setMode`, `sync:probe`, `sync:probeResult`, `sync:drift`, `sync:panel`
+- attentes de Synchro : `lossless:report`, `lossless:skip`, `lossless:state`
 - collaboration : `ready:toggle`, `reaction:send`, `media:change`
 - moderation : `message:delete`, `participant:kick`
 - vote / pause : `pause:start`, `pause:cancel`, `vote:request`, `vote:cast`
