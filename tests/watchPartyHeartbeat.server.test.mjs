@@ -261,6 +261,23 @@ test('Fluide : une lecture ou une pause part de la position du salon, pas de cel
   assert.ok(position >= 100 && position < 101, `position du salon attendue, reçue ${position}`);
 });
 
+test('Fluide : un geste se juge à l’heure du clic, la latence de son auteur déduite', { skip }, async (t) => {
+  const { host, guest } = await openRoom(t, { syncMode: 'pro' });
+  const measured = waitFor(host, 'sync:probeResult');
+  host.emit('sync:probe', { probeId: 1, clientSentAt: Date.now(), rttMs: 3000 });
+  await measured;
+  const play = waitFor(guest, 'playback:schedule', (e) => e.action === 'play');
+  await gesture(host, { isPlaying: true, position: 0, reason: 'play' });
+  const { scheduledAt } = await play;
+  await sleep(scheduledAt + 2000 - Date.now());
+
+  // L'image vue par l'hôte au clic, 1,5 s avant que le serveur le reçoive.
+  const clicked = Math.round(((Date.now() - scheduledAt) / 1000 - 1.5) * 100) / 100;
+  const pause = waitFor(guest, 'playback:schedule', (e) => e.action === 'pause');
+  await gesture(host, { isPlaying: false, position: clicked, reason: 'pause' });
+  assert.equal((await pause).position, clicked);
+});
+
 test('état du salon : un ordre planifié pas encore parti garde son heure', { skip }, async (t) => {
   const { host, guest } = await openRoom(t, { syncMode: 'pro' });
   const play = waitFor(guest, 'playback:schedule', (e) => e.action === 'play');

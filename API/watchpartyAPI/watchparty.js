@@ -623,13 +623,15 @@ const usesSyncEngine = (mode) => mode === 'pro' || mode === 'lossless';
 
 // Fluide laisse chacun jusqu'à 5 s du salon : une lecture ou une pause part de
 // la position du salon, pas de celle de son auteur, sinon un auteur en retard
-// ramènerait tout le monde en arrière. Proche du salon (zone morte des
-// clients), l'auteur garde l'image exacte où il a cliqué.
-const FLUID_GESTURE_TOLERANCE_SECONDS = 0.5;
+// ramènerait tout le monde en arrière. À moins d'une seconde du salon, l'auteur
+// garde l'image exacte où il a cliqué. La comparaison se fait à l'heure du clic :
+// réception moins la moitié de l'aller-retour de l'auteur.
+const FLUID_GESTURE_TOLERANCE_SECONDS = 1;
 
-function fluidGesturePosition(room, authorPosition, now) {
+function fluidGesturePosition(room, socket, authorPosition, receivedAt) {
   if (!room.playbackState) return authorPosition;
-  const roomPosition = playbackPositionAt(room.playbackState, now);
+  const rttMs = typeof socket.data.rttMs === 'number' ? socket.data.rttMs : 0;
+  const roomPosition = playbackPositionAt(room.playbackState, receivedAt - rttMs / 2);
   return Math.abs(authorPosition - roomPosition) <= FLUID_GESTURE_TOLERANCE_SECONDS ? authorPosition : roomPosition;
 }
 
@@ -1142,7 +1144,7 @@ watchpartyIO.on('connection', (socket) => {
           return;
         }
         // Fluide : chacun repart à l'heure prévue, d'où il est.
-        playbackUpdate.position = fluidGesturePosition(r, playbackUpdate.position, playbackUpdate.updatedAt);
+        playbackUpdate.position = fluidGesturePosition(r, socket, playbackUpdate.position, playbackUpdate.updatedAt);
         scheduleForRoom(roomId, r, 'play', { isPlaying: true, position: playbackUpdate.position }, socket.id);
       } else if (reason === 'seek') {
         // Tout le salon saute au même endroit et repart de là à l'heure prévue,
@@ -1164,7 +1166,7 @@ watchpartyIO.on('connection', (socket) => {
         }
       } else {
         noteLosslessPause(roomId, r, { auto: false });
-        if (!lossless) playbackUpdate.position = fluidGesturePosition(r, playbackUpdate.position, playbackUpdate.updatedAt);
+        if (!lossless) playbackUpdate.position = fluidGesturePosition(r, socket, playbackUpdate.position, playbackUpdate.updatedAt);
         scheduleForRoom(roomId, r, 'pause', { isPlaying: false, position: playbackUpdate.position }, socket.id);
       }
       acceptGesture(roomId, r, socket.id, reason, playbackUpdate.position);
