@@ -261,6 +261,21 @@ test(`Fluide (${engine}) : un geste local annule l'ordre planifié reçu juste a
   assert.deepEqual(outputs.filter((m) => m.action === 'pause'), []);
 });
 
+test(`Fluide (${engine}) : une pause qui arrive après un long délai n'est pas prise pour un saut`, async () => {
+  const { send, outputs } = await loadWorker(engine);
+  const now = Date.now();
+  send({ type: 'master-state', state: { isPlaying: true, position: 50, updatedAt: now - 20000, updatedBy: 'hote' } });
+  send(snapshot(now, 70, true));
+  // Réseau très lent : ce lecteur est 10 s derrière, avec le bandeau « Rejoindre ».
+  send(snapshot(now + 100, 60, true));
+  // Pause sur l'image du clic (70), prévue 1,4 s plus tard : le salon semble reculer de 1,4 s.
+  send({ type: 'master-state', state: { isPlaying: false, position: 70, updatedAt: now + 1400, updatedBy: 'hote' } });
+  outputs.length = 0;
+  await sleep(1050);
+  send(snapshot(Date.now(), 61, true));
+  assert.deepEqual(outputs.filter((m) => m.action === 'seek'), [], 'ni placement ni saut en avant');
+});
+
 test(`Fluide (${engine}) : un saut du salon dont l'ordre n'arrive pas replace quand même le lecteur`, async () => {
   const { send, outputs } = await loadWorker(engine);
   const now = Date.now();

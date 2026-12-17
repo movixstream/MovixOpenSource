@@ -574,7 +574,10 @@ self.addEventListener('message', (event: MessageEvent<WatchPartySyncWorkerInput>
           } else {
             // Le salon a sauté ailleurs : l'ordre de saut suit de près cet état.
             seekExpectedUntil = Date.now() + 1000;
-            jumpUnconfirmed = true;
+            // Un saut ne lance ni n'arrête la lecture. Une lecture ou une pause
+            // arrive avec l'image du clic, datée de l'heure prévue : elle semble
+            // reculer du délai des ordres, sans qu'aucun saut soit à suivre.
+            jumpUnconfirmed = masterState.isPlaying === previous.isPlaying;
           }
         }
       }
