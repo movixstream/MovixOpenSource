@@ -254,6 +254,30 @@ test('la place gardée ne revient qu’au token qui l’a demandée', { skip }, 
   assert.equal(await again.timeout(2000).emitWithAck('media:change', FILM), false);
 });
 
+test('la place gardée ne fait pas dépasser la limite de places à son porteur resté connecté', { skip }, async (t) => {
+  const base = await startServer(t);
+  const created = await post(base, 'create', { nickname: 'Hôte', media: FILM, maxParticipants: 2 });
+  const room = { base, roomId: created.roomId, roomCode: created.roomCode };
+  const host = await connect(t, base, created.roomId, created.hostToken, 'Hôte');
+  const { token, socket: guest } = await joinAnother(t, room, 'Invité');
+  const promoted = waitFor(guest, 'room:info', (info) => info.hostId === guest.id);
+  host.disconnect();
+  await promoted;
+  await joinAnother(t, room, 'Témoin'); // salon plein : 2 sur 2
+  await guest.timeout(2000).emitWithAck('media:preparing');
+
+  // Sans quitter le salon, l'invité promu ouvre un autre onglet avec son token.
+  const extra = io(`${base}/watchparty`, {
+    query: { roomId: created.roomId, token, nickname: 'Invité' },
+    transports: ['websocket'],
+    reconnection: false,
+    forceNew: true,
+  });
+  t.after(() => extra.disconnect());
+  const refused = waitFor(extra, 'error');
+  assert.equal((await refused).message, 'This watch party is full.');
+});
+
 test('un salon resté sans hôte revient au premier arrivé', { skip }, async (t) => {
   const { base, roomId, guestToken, host, guest } = await openRoom(t);
   // L'hôte part choisir et ne revient pas ; l'invité est déconnecté avant l'échéance.

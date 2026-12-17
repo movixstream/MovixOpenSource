@@ -1003,10 +1003,14 @@ watchpartyIO.on('connection', (socket) => {
   const placeReserved = room.hostAwayUntil > Date.now();
   const backFromChoosing = placeReserved && typeof room.hostAwayToken === 'string'
     && safeCompare(token, room.hostAwayToken);
+  // La place gardée n'est libre que si son porteur est parti : encore connecté
+  // (autre onglet), il passe par la limite de places, sinon il la dépasserait à volonté.
+  const backToFreeSeat = backFromChoosing
+    && !room.participants.some((p) => watchpartyIO.sockets.get(p.id)?.data.token === token);
 
   // La capacité n'était vérifiée que dans POST /join, donc contournable en se
   // connectant directement au socket.
-  if (role !== 'host' && !backFromChoosing && room.participants.length >= room.maxParticipants) {
+  if (role !== 'host' && !backToFreeSeat && room.participants.length >= room.maxParticipants) {
     socket.emit('error', { message: 'This watch party is full.' });
     socket.disconnect();
     return;
