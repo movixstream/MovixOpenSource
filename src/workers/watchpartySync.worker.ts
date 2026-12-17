@@ -11,6 +11,7 @@ import {
   LOSSLESS_JUMP_SECONDS,
   LOSSLESS_WAIT_SECONDS,
   LosslessHoldMessage,
+  MAX_SEEK_LOAD_SECONDS,
   LosslessPlacedMessage,
   LosslessReportMessage,
   PLACEMENT_SECONDS,
@@ -36,7 +37,7 @@ interface WasmEngineModule {
 }
 
 /** Fluide : un lecteur qui charge mal n'est pas replacé indéfiniment, il rejoindra à la demande. */
-const FLUID_PLACEMENT_ATTEMPTS = 2;
+const FLUID_PLACEMENT_ATTEMPTS = 3;
 /** Fluide : à la pause, qui est en avance recule jusqu'à l'image de la pause (rien n'est perdu). */
 const FLUID_PAUSE_REWIND_MIN_SECONDS = 0.05;
 const FLUID_PAUSE_REWIND_MAX_SECONDS = 2;
@@ -238,12 +239,20 @@ const currentSnapshot = (): LocalPlayerSnapshot | null => {
   return { ...lastSnapshot, now, currentTime: lastSnapshot.currentTime + elapsed };
 };
 
+/**
+ * Le saut de placement précédent charge encore : le relancer couperait ce
+ * chargement, et la page n'aurait pas mesuré le temps de reprise qui lui sert à
+ * viser plus loin.
+ */
+const placementLoading = (state: LocalPlayerSnapshot) =>
+  placementSeeks > 0 && state.ready === false && state.now - lastHardSyncAt < MAX_SEEK_LOAD_SECONDS * 1000;
+
 /** Lecteur à placer (arrivée, autre vidéo, « Rejoindre ») : il saute, une fois. */
 const place = (state: LocalPlayerSnapshot, expectedPosition: number) => {
   if (!masterState) return;
   clearHold();
   resetRate();
-  if (state.now - lastHardSyncAt > 1200) {
+  if (state.now - lastHardSyncAt > 1200 && !placementLoading(state)) {
     lastHardSyncAt = state.now;
     placementSeeks += 1;
     postCommand({ type: 'command', action: 'seek', value: expectedPosition });
@@ -452,7 +461,8 @@ const handleFluidState = (state: LocalPlayerSnapshot, verdict: SyncDriftVerdict,
   }
 
   if (!placed) {
-    if (Math.abs(verdict.seconds) >= PLACEMENT_SECONDS && placementSeeks < FLUID_PLACEMENT_ATTEMPTS) {
+    const givenUp = placementSeeks >= FLUID_PLACEMENT_ATTEMPTS && !placementLoading(state);
+    if (Math.abs(verdict.seconds) >= PLACEMENT_SECONDS && !givenUp) {
       place(state, verdict.expected);
       return;
     }

@@ -37,6 +37,10 @@ const SYNC_SNAPSHOT_INTERVAL_MS = 250;
 const SYNC_PROBE_SPACING_MS = 250;
 const SYNC_INITIAL_PROBES = 5;
 const SYNC_RECALIBRATE_PROBES = 2;
+// Un événement du lecteur aussi longtemps après la dernière action de la
+// personne (clic, toucher, touche) vient du lecteur lui-même : placement,
+// saut interrompu, petit saut pendant un chargement.
+const USER_GESTURE_WINDOW_MS = 2000;
 
 // Aller-retour typique de ce participant, transmis au serveur pour régler le
 // délai des ordres planifiés. La médiane ignore un aller-retour isolé très lent.
@@ -367,6 +371,17 @@ const WatchPartyRoom: React.FC = () => {
   // pas déduit des messages du worker : la pause qui suit « Pause pour moi »
   // arrive parfois avant que le worker ait confirmé le détachement.
   const fluidDetachedRef = useRef(false);
+  const lastUserInputAtRef = useRef(0);
+  const userActedRecently = useCallback(
+    () => Date.now() - lastUserInputAtRef.current < USER_GESTURE_WINDOW_MS,
+    []
+  );
+  useEffect(() => {
+    const noteUserInput = () => { lastUserInputAtRef.current = Date.now(); };
+    const events = ['pointerdown', 'pointerup', 'touchstart', 'keydown'] as const;
+    events.forEach((name) => window.addEventListener(name, noteUserInput, { capture: true, passive: true }));
+    return () => events.forEach((name) => window.removeEventListener(name, noteUserInput, { capture: true }));
+  }, []);
   const masterPlaybackStateRef = useRef<PlaybackState | null>(null);
   // Dernier état reçu du serveur : `masterPlaybackStateRef` reçoit aussi les
   // actions locales, datées par l'horloge de cet appareil.
@@ -1433,6 +1448,9 @@ const WatchPartyRoom: React.FC = () => {
     }
 
     if (personal) {
+      // Sans action de la personne, ce n'est pas une pause perso : le worker
+      // garde ce lecteur sur le salon.
+      if (!userActedRecently()) return;
       detachFromRoom();
       setLocalPlayerVisualState(prev => ({ ...prev, isPlaying: true }));
       return;
@@ -1496,7 +1514,7 @@ const WatchPartyRoom: React.FC = () => {
     } else {
       setLocalPlayerVisualState(prev => ({ ...prev, isPlaying: true }));
     }
-  }, [commitLocalMasterPlaybackState, detachFromRoom, emitPlaybackAction, isCurrentUserHost, coHosts, userId, controlMode, masterPlaybackState]);
+  }, [commitLocalMasterPlaybackState, detachFromRoom, emitPlaybackAction, isCurrentUserHost, coHosts, userId, controlMode, masterPlaybackState, userActedRecently]);
 
   const handlePlayerPause = useCallback(() => {
     // Ignorer les événements déclenchés par la sync serveur (anti-boucle)
@@ -1519,6 +1537,7 @@ const WatchPartyRoom: React.FC = () => {
     }
 
     if (personal) {
+      if (!userActedRecently()) return;
       detachFromRoom();
       setLocalPlayerVisualState(prev => ({ ...prev, isPlaying: false }));
       return;
@@ -1564,7 +1583,7 @@ const WatchPartyRoom: React.FC = () => {
     } else {
       setLocalPlayerVisualState(prev => ({ ...prev, isPlaying: false }));
     }
-  }, [commitLocalMasterPlaybackState, detachFromRoom, emitPlaybackAction, isCurrentUserHost, coHosts, userId, controlMode, masterPlaybackState]);
+  }, [commitLocalMasterPlaybackState, detachFromRoom, emitPlaybackAction, isCurrentUserHost, coHosts, userId, controlMode, masterPlaybackState, userActedRecently]);
 
   const handlePlayerTimeUpdate = useCallback((currentTime: number) => {
     // Mettre à jour la position locale sans forcer isPlaying (respecter l'état réel du player)
@@ -1595,6 +1614,7 @@ const WatchPartyRoom: React.FC = () => {
     }
 
     if (personal) {
+      if (!userActedRecently()) return;
       detachFromRoom();
       return;
     }
@@ -1645,7 +1665,7 @@ const WatchPartyRoom: React.FC = () => {
       // worker le replace sur le salon, au lieu que le salon l'attende. Sauf avant
       // son placement (le worker s'en charge), ou quand le salon l'attend déjà :
       // son lecteur rattrape alors seul son chargement, ces sauts ne sont pas des gestes.
-      if (playerPlacedRef.current && !losslessWaitedRef.current) rejoinRoom();
+      if (playerPlacedRef.current && !losslessWaitedRef.current && userActedRecently()) rejoinRoom();
     } else if (!userCanControl && masterPlaybackState) {
       // Only revert for users who DON'T have control.
       if (Math.abs(newPosition - masterPlaybackState.position) > 1.0) {
@@ -1653,7 +1673,7 @@ const WatchPartyRoom: React.FC = () => {
         syncSeek(masterPlaybackState.position);
       }
     }
-  }, [commitLocalMasterPlaybackState, detachFromRoom, emitPlaybackAction, isCurrentUserHost, coHosts, userId, controlMode, masterPlaybackState, rejoinRoom, syncSeek]);
+  }, [commitLocalMasterPlaybackState, detachFromRoom, emitPlaybackAction, isCurrentUserHost, coHosts, userId, controlMode, masterPlaybackState, rejoinRoom, syncSeek, userActedRecently]);
 
   const handlePlayerEnded = useCallback(() => {
     console.log('Event: onPlayerEnded');

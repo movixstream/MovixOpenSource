@@ -4,6 +4,10 @@ import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { sourceEffect, sourceFunction } from './helpers/sourceFunction.mjs';
 
+// La personne vient d'agir (clic, toucher, touche) : sans cela, un événement du
+// lecteur n'est pas un geste perso. Vrai par défaut ; un test le coupe.
+let userActed = true;
+
 const SYNC = 'src/utils/watchpartySync.ts';
 const ROOM = 'src/pages/WatchPartyRoom.tsx';
 const isTimelineJump = sourceFunction(SYNC, 'isTimelineJump');
@@ -132,6 +136,7 @@ function guestRoom({ video, master, controlMode = 'host', placed = true, mode = 
     fluidDetachedRef: { current: detached },
     losslessWaitedRef: { current: waited },
     detachFromRoom: () => worker.push('detach'),
+    userActedRecently: () => userActed,
     rejoinRoom: () => worker.push('rejoin'),
   });
   return { seeks, emitted, worker, syncSeek, handlePlayerSeeked };
@@ -215,6 +220,24 @@ test('Fluide, hôte seul : le saut d\'un invité sans contrôle est pour lui seu
   assert.deepEqual(worker, ['detach']);
   assert.deepEqual(seeks, [], 'pas de réversion');
   assert.deepEqual(emitted, [], 'pas de geste pour le salon');
+});
+
+test('Fluide et Synchro : un saut du lecteur lui-même (sans action de la personne) n\'est pas un geste', () => {
+  // Saut interrompu pendant le placement, petit saut du lecteur pendant un chargement…
+  userActed = false;
+  try {
+    for (const mode of ['pro', 'lossless']) {
+      const video = fakeVideo({ currentTime: 90, paused: false, readyState: 4 });
+      const master = { isPlaying: true, position: 40, updatedAt: 0, updatedBy: 'hote' };
+      const { seeks, emitted, worker, handlePlayerSeeked } = guestRoom({ video, master, mode });
+      handlePlayerSeeked();
+      assert.deepEqual(worker, [], `${mode} : ni détachement ni replacement`);
+      assert.deepEqual(seeks, [], `${mode} : pas de réversion`);
+      assert.deepEqual(emitted, [], `${mode} : pas de geste pour le salon`);
+    }
+  } finally {
+    userActed = true;
+  }
 });
 
 test('Synchro : un saut pendant qu\'on attend sur place garde le salon en lecture', () => {
@@ -780,6 +803,7 @@ function arrivingParticipant(video) {
     fluidDetachedRef: { current: false },
     losslessWaitedRef: { current: false },
     detachFromRoom: () => {},
+    userActedRecently: () => userActed,
     rejoinRoom: () => {},
   });
   const quiet = (fn) => (...args) => {
@@ -872,6 +896,7 @@ test('fin de vidéo : un invité en avance sur l\'hôte n\'est pas relancé depu
     usesSyncEngine,
     fluidDetachedRef: { current: false },
     detachFromRoom: () => {},
+    userActedRecently: () => userActed,
   });
   const { log } = console;
   console.log = () => {};
@@ -962,6 +987,7 @@ function losslessPlay({ roomPlaying, excluded = false, mode = 'lossless', isHost
     setTimeout: () => 0,
     usesSyncEngine,
     detachFromRoom: () => worker.push('detach'),
+    userActedRecently: () => userActed,
   });
   const { log } = console;
   console.log = () => {};
@@ -1043,6 +1069,7 @@ test('Synchro : la pause de fin de vidéo d\'un participant qui a le contrôle n
     usesSyncEngine,
     fluidDetachedRef: { current: false },
     detachFromRoom: () => {},
+    userActedRecently: () => userActed,
   });
 
   handlePlayerPause();
@@ -1109,6 +1136,7 @@ function fluidRoom({ isHost = false, controlMode = 'host-only', roomPlaying = tr
     usesSyncEngine,
     fluidDetachedRef,
     detachFromRoom,
+    userActedRecently: () => userActed,
   });
   const quiet = (fn) => (...args) => {
     const { log } = console;

@@ -95,15 +95,26 @@ test(`Fluide (${engine}) : un lecteur qui n'arrive pas à se placer n'est pas re
   const { send, outputs } = await loadWorker(engine);
   const now = Date.now();
   send({ type: 'master-state', state: { isPlaying: true, position: 300, updatedAt: now, updatedBy: 'hote' } });
-  // Le saut n'a pas pu se faire (vidéo encore en chargement) : deux essais, pas plus.
-  send(snapshot(now, 0, true));
-  send(snapshot(now + 1300, 0, true));
-  send(snapshot(now + 2600, 0, true));
-  send(snapshot(now + 3900, 0, true));
-  assert.equal(outputs.filter((m) => m.action === 'seek').length, 2);
+  // Le saut n'a pas pu se faire (vidéo encore en chargement) : trois essais, pas plus.
+  for (let i = 0; i < 5; i++) send(snapshot(now + i * 1300, 0, true));
+  assert.equal(outputs.filter((m) => m.action === 'seek').length, 3);
   // Ensuite, c'est à la personne de rejoindre.
   const gaps = outputs.filter((m) => m.type === 'gap');
   assert.ok(gaps.length > 0 && gaps.every((m) => m.seconds > 300 && !m.detached), JSON.stringify(gaps));
+});
+
+test(`Fluide (${engine}) : un nouveau saut de placement attend que le précédent ait chargé`, async () => {
+  const { send, outputs } = await loadWorker(engine);
+  const now = Date.now();
+  send({ type: 'master-state', state: { isPlaying: true, position: 300, updatedAt: now, updatedBy: 'hote' } });
+  send(snapshot(now, 0, true));
+  // Arrivé à 300, il charge : le salon avance sans qu'on coupe ce chargement.
+  send(snapshot(now + 1300, 300, true, { ready: false }));
+  send(snapshot(now + 4000, 300, true, { ready: false }));
+  assert.equal(outputs.filter((m) => m.action === 'seek').length, 1);
+  // Chargé, mais 4 s derrière : un second saut, cette fois compensé par la page.
+  send(snapshot(now + 4100, 300.1, true));
+  assert.deepEqual(outputs.filter((m) => m.action === 'seek').map((m) => Math.round(m.value)), [300, 304]);
 });
 
 test(`Fluide (${engine}) : sous 0,5 s rien, au-delà la vitesse corrige (3 % au plus) jusqu'à 0,1 s`, async () => {
