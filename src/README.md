@@ -29,7 +29,7 @@ npm run wasm:watchparty-sync:build
 - découverte de films, séries, anime, collections et fiches personnes
 - pages de lecture pour films, séries et anime
 - Live TV et providers annexes
-- WatchParty, création de room, join, liste publique et deux modes de synchro : « Rester ensemble » (Sync Pro) et « Ne rien rater » (Sans perte)
+- WatchParty, création de room, join, liste publique et deux modes de synchro : « Fluide » (pause perso possible) et « Synchro » (le salon attend qui rame, tableau des écarts pour l'hôte)
 - comptes, auth, profils multiples et sessions
 - listes partagées, suggestions, Wishboard et soumission de liens
 - pages VIP, dons, cadeaux, invoices et Wrapped

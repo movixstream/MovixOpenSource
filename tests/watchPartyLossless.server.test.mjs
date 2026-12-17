@@ -6,7 +6,7 @@ import { FILM, connect, post, skip, startServer, waitFor } from './helpers/watch
 // attend qui prend du retard, repart depuis le plus en retard, et annonce chaque
 // attente et chaque reprise dans le chat.
 
-async function openRoom(t, guestNames = ['Paul'], { syncMode = 'lossless' } = {}) {
+async function openRoom(t, guestNames = ['Paul'], { syncMode = 'lossless', democratic = false } = {}) {
   const base = await startServer(t);
   const created = await post(base, 'create', { nickname: 'Hôte', media: FILM, syncMode });
   const host = await connect(t, base, created.roomId, created.hostToken, 'Hôte');
@@ -16,6 +16,11 @@ async function openRoom(t, guestNames = ['Paul'], { syncMode = 'lossless' } = {}
     const joined = await post(base, 'join', { roomCode: created.roomCode, nickname });
     tokens.push(joined.token);
     guests.push(await connect(t, base, created.roomId, joined.token, nickname));
+  }
+  if (democratic) {
+    const switched = waitFor(guests[0], 'control:state', (state) => state.controlMode === 'democratic');
+    host.emit('control:setMode', { mode: 'democratic' });
+    await switched;
   }
   return { base, roomId: created.roomId, host, guests, tokens, hostToken: created.hostToken };
 }
@@ -173,7 +178,7 @@ test('Sans perte : l’hôte peut l’activer en cours de partie, pas un invité
   assert.equal(await ignored, false);
 
   const changed = waitFor(paul, 'sync:modeChanged', ({ mode }) => mode === 'lossless');
-  const message = announced(paul, 'Mode « Ne rien rater » activé');
+  const message = announced(paul, 'Mode « Synchro » activé');
   host.emit('sync:setMode', { mode: 'lossless' });
   await changed;
   await message;
@@ -239,16 +244,19 @@ test('Sans perte : la fin de la vidéo chez l’un n’arrête pas les autres', 
   assert.deepEqual(received, []);
 });
 
-test('Sans perte : activé en pleine lecture, chacun reçoit l’état du salon', { skip }, async (t) => {
-  const { host, guests: [paul] } = await openRoom(t, ['Paul'], { syncMode: 'classic' });
-  const playing = waitFor(paul, 'playback:state', (value) => value.isPlaying);
-  host.emit('playback:update', { isPlaying: true, position: 12, reason: 'play' }, ack);
-  await playing;
+for (const mode of ['lossless', 'pro']) {
+  test(`${mode} : activé en pleine lecture, chacun reçoit l’état du salon`, { skip }, async (t) => {
+    const { host, guests: [paul] } = await openRoom(t, ['Paul'], { syncMode: 'classic' });
+    const playing = waitFor(paul, 'playback:state', (value) => value.isPlaying);
+    host.emit('playback:update', { isPlaying: true, position: 12, reason: 'play' }, ack);
+    await playing;
 
-  const state = waitFor(paul, 'playback:state', (value) => value.isPlaying && value.position >= 12);
-  host.emit('sync:setMode', { mode: 'lossless' });
-  await state;
-});
+    // Sans battement dans ce mode : personne ne recevrait plus la lecture du salon.
+    const state = waitFor(paul, 'playback:state', (value) => value.isPlaying && value.position >= 12);
+    host.emit('sync:setMode', { mode });
+    await state;
+  });
+}
 
 test('Sans perte : la lecture attend un lecteur qui n’a pas encore chargé', { skip }, async (t) => {
   const { host, guests: [paul] } = await openRoom(t);
@@ -303,4 +311,116 @@ test('Sans perte : un saut pendant une reprise en attente la décale d’autant'
   assert.equal(event.position, 40);
   assert.ok(event.serverNow - scheduledAt >= 990, `chacun a une seconde pour être prêt après le saut (${event.serverNow - scheduledAt} ms)`);
   assert.ok(event.serverNow - pause.serverNow >= 1250);
+});
+
+test('Synchro : chaque attente causée relève l’avance chargée exigée, même après un rechargement', { skip }, async (t) => {
+  const { base, roomId, host, guests: [paul, marie], tokens: [paulToken] } = await openRoom(t, ['Paul', 'Marie']);
+  await startPlaying(host, paul);
+  const { banner } = await waitForPaul(host, paul);
+  assert.deepEqual(banner.readyBuffers, {}, 'une première attente garde l’exigence par défaut');
+  const play = scheduled(host, 'play', 4000);
+  paul.emit('lossless:report', { waiting: false, position: 0.2 });
+  await play;
+
+  await sleep(3100); // délai entre deux attentes pour un même participant
+  const second = waitFor(host, 'lossless:state', (state) => state.waitingFor.length === 1);
+  paul.emit('lossless:report', { waiting: true, position: 1 });
+  assert.deepEqual((await second).readyBuffers, { [paul.id]: 6 });
+
+  // Compté par jeton : Paul recharge la page, son exigence le suit.
+  paul.disconnect();
+  const back = await connect(t, base, roomId, paulToken, 'Paul');
+  await scheduled(host, 'play', 4000);
+  const third = waitFor(host, 'lossless:state', (state) => state.waitingFor.some(({ id }) => id === marie.id));
+  marie.emit('lossless:report', { waiting: true, position: 1 });
+  assert.deepEqual((await third).readyBuffers, { [back.id]: 6 });
+});
+
+test('Synchro : le tableau des écarts va à l’hôte et aux co-hôtes, au plus une fois par seconde', { skip }, async (t) => {
+  const { host, guests: [paul, marie] } = await openRoom(t, ['Paul', 'Marie']);
+  const panels = [];
+  host.on('sync:panel', (panel) => panels.push({ at: Date.now(), panel }));
+  const toMarie = [];
+  marie.on('sync:panel', (panel) => toMarie.push(panel));
+  const paulIn = (panel) => panel.participants.find(({ id }) => id === paul.id);
+
+  const first = waitFor(host, 'sync:panel');
+  paul.emit('sync:drift', { seconds: 0.4 });
+  assert.deepEqual(paulIn(await first), {
+    id: paul.id, nickname: 'Paul', drift: 0.4, waiting: false, ready: true, waits: 0, excluded: false,
+  });
+  assert.equal((await first).participants.find(({ id }) => id === host.id).drift, null);
+
+  // Trois écarts d'affilée : un seul envoi, une seconde après le précédent, avec le dernier.
+  paul.emit('sync:drift', { seconds: 0.5 });
+  paul.emit('sync:drift', { seconds: 0.6 });
+  paul.emit('sync:drift', { seconds: 'beaucoup' });
+  await sleep(1400);
+  assert.equal(panels.length, 2);
+  assert.ok(panels[1].at - panels[0].at >= 900, `${panels[1].at - panels[0].at} ms entre deux envois`);
+  assert.equal(paulIn(panels[1].panel).drift, null, 'un écart invalide ne s’affiche pas');
+  assert.deepEqual(toMarie, [], 'un invité ne reçoit pas le tableau');
+
+  // Une attente change le tableau : Paul y est attendu, une fois.
+  const waiting = waitFor(host, 'sync:panel', (panel) => paulIn(panel).waiting);
+  paul.emit('lossless:report', { waiting: true, position: 0 });
+  assert.equal(paulIn(await waiting).waits, 1);
+
+  // Devenue co-hôte, Marie le reçoit aussi.
+  const asked = waitFor(host, 'control:requestReceived');
+  marie.emit('control:request');
+  await asked;
+  const approved = waitFor(marie, 'control:approved');
+  host.emit('control:approve', { participantId: marie.id });
+  await approved;
+  const cohost = waitFor(marie, 'sync:panel', (panel) => paulIn(panel).drift === -0.2, 2000);
+  paul.emit('sync:drift', { seconds: -0.2 });
+  await cohost;
+});
+
+test('hors Synchro : pas de tableau des écarts', { skip }, async (t) => {
+  const { host, guests: [paul] } = await openRoom(t, ['Paul'], { syncMode: 'pro' });
+  const panel = waitFor(host, 'sync:panel', () => true, 600).then(() => true, () => false);
+  paul.emit('sync:drift', { seconds: 0.4 });
+  // Un changement de mode redonne l'état des attentes, pas le tableau.
+  host.emit('sync:setMode', { mode: 'classic' });
+  assert.equal(await panel, false);
+});
+
+test('Synchro : la reprise laisse au moins deux fois le délai des ordres après la pause', { skip }, async (t) => {
+  const { host, guests: [paul] } = await openRoom(t);
+  const measured = waitFor(paul, 'sync:probeResult');
+  paul.emit('sync:probe', { probeId: 1, clientSentAt: Date.now(), rttMs: 1000 });
+  await measured;
+  await startPlaying(host, paul);
+  const { pause } = await waitForPaul(host, paul);
+  assert.equal(pause.scheduledAt - pause.serverNow, 850);
+
+  const resume = scheduled(host, 'play', 4000);
+  host.emit('lossless:report', { waiting: false, position: 0.2 });
+  paul.emit('lossless:report', { waiting: false, position: 0.2 });
+  const event = await resume;
+  assert.ok(event.serverNow - pause.serverNow >= 1690, `reprise ${event.serverNow - pause.serverNow} ms après la pause`);
+  assert.equal(event.scheduledAt - event.serverNow, 850);
+});
+
+test('Synchro, mode démocratique : la reprise est signée, sans second message', { skip }, async (t) => {
+  const { host, guests: [paul, marie] } = await openRoom(t, ['Paul', 'Marie'], { democratic: true });
+  const seekSigned = announced(host, '⏩ Paul a sauté à 1:40');
+  const seek = scheduled(marie, 'seek');
+  paul.emit('playback:update', { isPlaying: false, position: 100, reason: 'seek' }, ack);
+  const { scheduledAt, serverNow } = await seek;
+  await seekSigned;
+  await sleep(scheduledAt - serverNow + 50);
+  host.emit('lossless:report', { waiting: false, position: 101.2 });
+  marie.emit('lossless:report', { waiting: false, position: 100.6 });
+  await sleep(100);
+
+  const texts = [];
+  host.on('room:chat', (message) => { if (message.type === 'system') texts.push(message.text); });
+  const play = scheduled(host, 'play');
+  paul.emit('playback:update', { isPlaying: true, position: 100, reason: 'play' }, ack);
+  await play;
+  await sleep(200);
+  assert.deepEqual(texts, ['▶️ Paul a relancé la lecture, reprise échelonnée : Paul tout de suite, Marie dans 0,6 s, Hôte dans 1,2 s.']);
 });

@@ -1,29 +1,54 @@
 import { ParticipantSyncStatus, PlaybackState, ScheduledPlaybackEvent, SyncMode, SyncProbeResult } from './watchparty';
 
-export const SYNC_PRO_HOST_INTERVAL_MS = 250;
 export const CLASSIC_HOST_INTERVAL_MS = 1000;
-export const SYNC_PRO_SOFT_THRESHOLD_SECONDS = 0.15;
-export const SYNC_PRO_HARD_THRESHOLD_SECONDS = 1;
-export const SYNC_PRO_MAX_RATE_DELTA = 0.05;
 
 /** Modes qui passent par le worker : horloge calibrée et ordres planifiés. */
 export const usesSyncEngine = (mode: SyncMode) => mode !== 'classic';
 
-/**
- * Mode Sans perte. Un écart plus petit se rattrape en accélérant ou ralentissant
- * la vidéo, comme en Sync Pro. Un retard plus grand que `LOSSLESS_WAIT_SECONDS`
- * met le salon en pause pour ce participant ; une avance plus grande que
- * `LOSSLESS_HOLD_SECONDS` le fait attendre sur place. Au-delà de
+/*
+ * Règles des deux modes, appliquées par le moteur (Rust/WASM, et sa copie
+ * JavaScript `watchpartySyncEngine.ts`) selon l'écart avec le salon.
+ *
+ * Fluide (`pro`) : la lecture n'est jamais coupée ni sautée à cause des autres.
+ * Sous `FLUID_DEAD_ZONE_SECONDS`, rien ; au-delà, la vitesse corrige en douceur
+ * jusqu'à revenir sous `FLUID_SETTLE_SECONDS`. Au-delà de `FLUID_AWAY_SECONDS`,
+ * plus de correction : la personne choisit de rejoindre le salon.
+ *
+ * Synchro (`lossless`) : même image pour tous, rien de raté. Sous
+ * `SYNCHRO_DEAD_ZONE_SECONDS`, rien ; jusqu'à une seconde, la vitesse corrige ;
+ * plus en retard (`LOSSLESS_WAIT_SECONDS`), le salon l'attend ; plus en avance
+ * (`LOSSLESS_HOLD_SECONDS`), il attend le salon sur place. Au-delà de
  * `LOSSLESS_JUMP_SECONDS`, ce n'est plus un retard mais un lecteur à placer
  * (arrivée, autre vidéo) : il saute, une fois.
  */
+export const FLUID_DEAD_ZONE_SECONDS = 0.5;
+export const FLUID_SETTLE_SECONDS = 0.1;
+export const FLUID_GAIN = 0.06;
+export const FLUID_MAX_RATE_DELTA = 0.03;
+export const FLUID_AWAY_SECONDS = 5;
+export const SYNCHRO_DEAD_ZONE_SECONDS = 0.05;
+export const SYNCHRO_GAIN = 0.2;
+export const SYNCHRO_MAX_RATE_DELTA = 0.05;
 export const LOSSLESS_WAIT_SECONDS = 1;
 export const LOSSLESS_HOLD_SECONDS = 1;
 export const LOSSLESS_JUMP_SECONDS = 10;
+/** Écart sous lequel un lecteur qui arrive est considéré comme placé. */
+export const PLACEMENT_SECONDS = 1;
 /** Une attente plus courte ne mérite pas de compte à rebours. */
 export const LOSSLESS_COUNTDOWN_MIN_SECONDS = 0.5;
-/** Avance chargée qu'il faut à un participant attendu pour repartir sans rebloquer. */
+/**
+ * Avance chargée qu'il faut à un participant attendu pour repartir sans rebloquer.
+ * Le serveur la relève pour qui bloque souvent le salon, jusqu'au maximum.
+ */
 export const LOSSLESS_READY_BUFFER_SECONDS = 3;
+export const LOSSLESS_READY_BUFFER_MAX_SECONDS = 24;
+
+/** Mesures d'horloge gardées ; la plus rapide (aller-retour le plus court) sert. */
+export const CLOCK_SAMPLE_WINDOW = 8;
+/** Horloge remesurée en continu : un réseau chargé à l'arrivée fausse les premières mesures. */
+export const SYNC_RECALIBRATE_INTERVAL_MS = 30000;
+/** Synchro : fréquence à laquelle chacun donne son écart au salon (tableau de l'hôte). */
+export const DRIFT_REPORT_INTERVAL_MS = 2000;
 
 const HAVE_FUTURE_DATA = 3;
 const HAVE_ENOUGH_DATA = 4;
@@ -37,12 +62,16 @@ export const bufferedAhead = (video: HTMLMediaElement, time: number) => {
   return 0;
 };
 
-/** Assez chargé pour repartir : le navigateur le dit, ou quelques secondes d'avance (ou la fin) le sont. */
-export const isReadyToResume = (video: HTMLMediaElement) => {
+/**
+ * Assez chargé pour repartir : le navigateur le dit, ou `requiredSeconds` d'avance
+ * (ou la fin) le sont. Une exigence relevée par le serveur se compte sans l'avis
+ * du navigateur, qui s'est déjà montré trop optimiste pour ce participant.
+ */
+export const isReadyToResume = (video: HTMLMediaElement, requiredSeconds = LOSSLESS_READY_BUFFER_SECONDS) => {
   if (video.readyState < HAVE_FUTURE_DATA) return false;
-  if (video.readyState >= HAVE_ENOUGH_DATA) return true;
+  if (video.readyState >= HAVE_ENOUGH_DATA && requiredSeconds <= LOSSLESS_READY_BUFFER_SECONDS) return true;
   const remaining = Number.isFinite(video.duration) ? video.duration - video.currentTime : Infinity;
-  return bufferedAhead(video, video.currentTime) >= Math.min(LOSSLESS_READY_BUFFER_SECONDS, remaining - 0.1);
+  return bufferedAhead(video, video.currentTime) >= Math.min(requiredSeconds, remaining - 0.1);
 };
 
 /**
@@ -139,10 +168,40 @@ export interface SyncCommandMessage {
   /** Position visée (saut, pause planifiée) ou vitesse de lecture. */
   value?: number;
   /**
-   * Ordre planifié (action d'un participant, pause du serveur) : un saut se suit
-   * même pendant un chargement, et l'hôte, référence de la lecture, l'applique.
+   * Ordre planifié (geste d'un participant, pause du serveur) ou recul à l'image
+   * de la pause : il s'applique même pendant un chargement.
    */
   force?: boolean;
+}
+
+/**
+ * Verdict du moteur pour un instant : écart avec le salon (positif : en retard),
+ * position du salon, zone de la règle qui s'applique et vitesse à viser.
+ */
+export type SyncZone = 'sync' | 'rate' | 'behind' | 'ahead' | 'away';
+export interface SyncDriftVerdict {
+  type: 'drift';
+  seconds: number;
+  expected: number;
+  zone: SyncZone;
+  rate: number;
+}
+
+/**
+ * Fluide : écart avec le salon à afficher (positif : en retard), avec le bouton
+ * « Rejoindre ». `null` : rien à afficher. `detached` : la personne a quitté le
+ * fil du salon d'elle-même (pause perso, déplacement).
+ */
+export interface FluidGapMessage {
+  type: 'gap';
+  seconds: number | null;
+  detached: boolean;
+}
+
+/** Synchro : écart de ce lecteur à transmettre au serveur (tableau de l'hôte). */
+export interface DriftReportMessage {
+  type: 'drift-report';
+  seconds: number | null;
 }
 
 export interface SyncEngineMessage {
@@ -185,7 +244,9 @@ export type WatchPartySyncWorkerOutput =
   | SyncEngineMessage
   | LosslessReportMessage
   | LosslessHoldMessage
-  | LosslessPlacedMessage;
+  | LosslessPlacedMessage
+  | FluidGapMessage
+  | DriftReportMessage;
 
 export type WatchPartySyncWorkerInput =
   | { type: 'init'; mode: SyncMode; state?: PlaybackState | null }
@@ -194,8 +255,8 @@ export type WatchPartySyncWorkerInput =
   | { type: 'local-state'; state: LocalPlayerSnapshot }
   | { type: 'probe-result'; result: SyncProbeResult }
   | { type: 'schedule'; event: ScheduledPlaybackEvent }
+  /** Fluide : ce lecteur quitte le fil du salon (pause perso) ; plus aucune correction. */
+  | { type: 'detach' }
+  /** Revenir au salon : le lecteur s'y replace (bouton « Rejoindre », geste annulé en Synchro). */
+  | { type: 'rejoin' }
   | { type: 'reset' };
-
-export const clampPlaybackRate = (rate: number) => {
-  return Math.max(1 - SYNC_PRO_MAX_RATE_DELTA, Math.min(1 + SYNC_PRO_MAX_RATE_DELTA, rate));
-};

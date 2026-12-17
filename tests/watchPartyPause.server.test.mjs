@@ -4,9 +4,9 @@ import { FILM, connect, post, skip, startServer, waitFor } from './helpers/watch
 
 // Hôte et invité dans une room où l'hôte joue le film depuis 100 s, puis
 // une seconde s'écoule sans nouvelle position (le battement n'est pas encore parti).
-async function roomPlayingFor1s(t) {
+async function roomPlayingFor1s(t, { syncMode } = {}) {
   const base = await startServer(t);
-  const created = await post(base, 'create', { nickname: 'Hôte', media: FILM });
+  const created = await post(base, 'create', { nickname: 'Hôte', media: FILM, syncMode });
   const joined = await post(base, 'join', { roomCode: created.roomCode, nickname: 'Invité' });
   const host = await connect(t, base, created.roomId, created.hostToken, 'Hôte');
   const guest = await connect(t, base, created.roomId, joined.token, 'Invité');
@@ -57,4 +57,19 @@ test('pause minutée sur une lecture déjà en pause : la position ne bouge pas'
   const again = pausedState(guest);
   host.emit('pause:start', { duration: 60 });
   assert.equal((await again).position, 42);
+});
+
+test('pause minutée en Fluide : ordre planifié pour tous, avec le délai du plus lent', { skip }, async (t) => {
+  const { host, guest } = await roomPlayingFor1s(t, { syncMode: 'pro' });
+  const measured = waitFor(guest, 'sync:probeResult');
+  guest.emit('sync:probe', { probeId: 1, clientSentAt: Date.now(), rttMs: 600 });
+  await measured;
+
+  const orders = [host, guest].map((socket) => waitFor(socket, 'playback:schedule', (e) => e.action === 'pause'));
+  host.emit('pause:start', { duration: 60 });
+  for (const { position, scheduledAt, serverNow } of await Promise.all(orders)) {
+    assert.equal(scheduledAt - serverNow, 550, '0,75 × 600 + 100');
+    // La lecture n'a démarré qu'à l'heure prévue, 250 ms après le geste.
+    assert.ok(position >= 100.7 && position < 101.3, `pause attendue vers 100,75 s, reçue à ${position} s`);
+  }
 });

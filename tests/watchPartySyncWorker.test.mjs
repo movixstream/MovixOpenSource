@@ -19,8 +19,11 @@ async function loadWorker(engine, beforeEngine = () => {}) {
   }).outputText;
   const id = instances++;
   writeFileSync(join(dir, 'watchpartySync.mjs'), transpile('src/utils/watchpartySync.ts'));
+  writeFileSync(join(dir, 'watchpartySyncEngine.mjs'), transpile('src/utils/watchpartySyncEngine.ts')
+    .replace("'./watchpartySync'", "'./watchpartySync.mjs'"));
   writeFileSync(join(dir, 'worker.mjs'), `const self = globalThis.workerSelves[${id}];\n${transpile('src/workers/watchpartySync.worker.ts')
-    .replace("'../utils/watchpartySync'", "'./watchpartySync.mjs'")}`);
+    .replace("'../utils/watchpartySync'", "'./watchpartySync.mjs'")
+    .replace("'../utils/watchpartySyncEngine'", "'./watchpartySyncEngine.mjs'")}`);
 
   const listeners = [];
   const outputs = [];
@@ -52,86 +55,164 @@ async function loadWorker(engine, beforeEngine = () => {}) {
   return { send, outputs, self: globalThis.workerSelves[id] };
 }
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const snapshot = (now, currentTime, isPlaying, extra = {}) => ({
+  type: 'local-state',
+  state: { now, currentTime, isPlaying, playbackRate: 1, ready: true, ...extra },
+});
+
+const commands = (outputs) => outputs.filter((m) => m.type === 'command');
+
+// Lecteur Fluide déjà placé sur un salon qui joue à `position` depuis `now`.
+async function placedFluid(engine, position = 100) {
+  const worker = await loadWorker(engine);
+  const now = Date.now();
+  worker.send({ type: 'master-state', state: { isPlaying: true, position, updatedAt: now, updatedBy: 'hote' } });
+  worker.send(snapshot(now, position, true));
+  worker.outputs.length = 0;
+  return { ...worker, now };
+}
+
 for (const engine of ['wasm', 'js']) {
-test(`Sync Pro (${engine}) : le moteur suit les positions envoyées en continu par l'hôte`, async () => {
+test(`Fluide (${engine}) : un arrivant est placé d'un saut, puis plus aucun saut automatique`, async () => {
   const { send, outputs } = await loadWorker(engine);
   const now = Date.now();
-
-  // L'invité est arrivé pendant la lecture, puis l'hôte se déplace à 30 s.
-  send({ type: 'master-state', state: { isPlaying: true, position: 10, updatedAt: now, updatedBy: 'hote' } });
-  send({ type: 'schedule', event: { action: 'seek', position: 30, scheduledAt: now, serverNow: now, updatedBy: 'hote' } });
-  send({ type: 'local-state', state: { now, currentTime: 30, isPlaying: true, playbackRate: 1 } });
-  assert.equal(outputs.some((m) => m.action === 'pause'), false, 'l\'hôte joue : l\'invité ne doit pas être mis en pause');
-
-  // Position suivante de l'hôte, 20 s plus loin : l'invité doit la rejoindre.
+  send({ type: 'master-state', state: { isPlaying: true, position: 300, updatedAt: now, updatedBy: 'hote' } });
+  send(snapshot(now, 0, true));
+  assert.deepEqual(outputs.filter((m) => m.action === 'seek'), [{ type: 'command', action: 'seek', value: 300 }]);
   outputs.length = 0;
-  send({ type: 'master-state', state: { isPlaying: true, position: 50, updatedAt: now, updatedBy: 'hote' } });
-  send({ type: 'local-state', state: { now: now + 1500, currentTime: 31.5, isPlaying: true, playbackRate: 1 } });
+  send(snapshot(now + 300, 300.2, true));
+  assert.deepEqual(outputs.filter((m) => m.type === 'placed'), [{ type: 'placed' }]);
+
+  // Placé : même 3 s de retard ne le font plus sauter.
+  outputs.length = 0;
+  send(snapshot(now + 3000, 300, true));
+  assert.deepEqual(outputs.filter((m) => m.action === 'seek'), []);
+});
+
+test(`Fluide (${engine}) : un lecteur qui n'arrive pas à se placer n'est pas relancé sans fin`, async () => {
+  const { send, outputs } = await loadWorker(engine);
+  const now = Date.now();
+  send({ type: 'master-state', state: { isPlaying: true, position: 300, updatedAt: now, updatedBy: 'hote' } });
+  // Le saut n'a pas pu se faire (vidéo encore en chargement) : deux essais, pas plus.
+  send(snapshot(now, 0, true));
+  send(snapshot(now + 1300, 0, true));
+  send(snapshot(now + 2600, 0, true));
+  send(snapshot(now + 3900, 0, true));
+  assert.equal(outputs.filter((m) => m.action === 'seek').length, 2);
+  // Ensuite, c'est à la personne de rejoindre.
+  const gaps = outputs.filter((m) => m.type === 'gap');
+  assert.ok(gaps.length > 0 && gaps.every((m) => m.seconds > 300 && !m.detached), JSON.stringify(gaps));
+});
+
+test(`Fluide (${engine}) : sous 0,5 s rien, au-delà la vitesse corrige (3 % au plus) jusqu'à 0,1 s`, async () => {
+  const { send, outputs, now } = await placedFluid(engine);
+  send(snapshot(now + 1000, 100.7, true)); // 0,3 s de retard
+  assert.deepEqual(commands(outputs), []);
+  send(snapshot(now + 2000, 101.2, true)); // 0,8 s de retard
+  send(snapshot(now + 3000, 99, true)); // 4 s de retard
+  send(snapshot(now + 4000, 103.7, true)); // 0,3 s : la correction continue
+  send(snapshot(now + 5000, 104.95, true)); // 0,05 s : elle s'arrête
+  assert.deepEqual(commands(outputs).map((m) => [m.action, m.value && Math.round(m.value * 1000) / 1000]), [
+    ['setPlaybackRate', 1.03],
+    ['setPlaybackRate', 1.018],
+    ['resetPlaybackRate', undefined],
+  ]);
+  assert.deepEqual(outputs.filter((m) => m.type === 'gap'), []);
+});
+
+test(`Fluide (${engine}) : au-delà de 5 s, ni saut ni vitesse, la personne choisit de rejoindre`, async () => {
+  const { send, outputs, now } = await placedFluid(engine);
+  send(snapshot(now + 2000, 101, true)); // 1 s de retard : correction
+  send(snapshot(now + 10000, 102, true)); // 8 s de retard
+  assert.deepEqual(commands(outputs).map((m) => m.action), ['setPlaybackRate', 'resetPlaybackRate']);
+  assert.deepEqual(outputs.filter((m) => m.type === 'gap'), [{ type: 'gap', seconds: 8, detached: false }]);
+
+  // « Rejoindre » : le lecteur se replace sur le salon et le bandeau disparaît.
+  outputs.length = 0;
+  send({ type: 'rejoin' });
+  send(snapshot(now + 10100, 102.1, true));
+  assert.deepEqual(outputs.filter((m) => m.type === 'gap'), [{ type: 'gap', seconds: null, detached: false }]);
   const seek = outputs.find((m) => m.action === 'seek');
-  assert.ok(seek && Math.abs(seek.value - 51.5) < 0.1, `recalage attendu vers 51,5 s, reçu ${JSON.stringify(outputs)}`);
+  assert.ok(seek && Math.abs(seek.value - 110.1) < 0.1, JSON.stringify(outputs));
 });
 
-test(`Sync Pro (${engine}) : à la pause, l'invité s'aligne sur l'image de l'hôte`, async () => {
-  const { send, outputs } = await loadWorker(engine);
-  const now = Date.now();
-
-  // La pause est arrivée en retard : l'invité s'est arrêté 0,7 s avant l'image de l'hôte.
-  send({ type: 'master-state', state: { isPlaying: false, position: 12, updatedAt: now, updatedBy: 'hote' } });
-  send({ type: 'local-state', state: { now, currentTime: 11.3, isPlaying: false, playbackRate: 1 } });
-
-  assert.deepEqual(outputs.filter((m) => m.action === 'seek').map((m) => m.value), [12]);
+test(`Fluide (${engine}) : pause perso, plus aucun ordre ni correction jusqu'à « Rejoindre »`, async () => {
+  const { send, outputs, now } = await placedFluid(engine);
+  send({ type: 'detach' });
+  send(snapshot(now + 1000, 100.2, false));
+  send({ type: 'schedule', event: { action: 'seek', position: 400, scheduledAt: now + 1000, serverNow: now, updatedBy: 'hote' } });
+  send({ type: 'schedule', event: { action: 'pause', position: 400, scheduledAt: now + 1000, serverNow: now, updatedBy: 'hote' } });
+  await sleep(30);
+  send(snapshot(now + 2000, 100.2, false));
+  assert.deepEqual(commands(outputs), []);
+  assert.deepEqual(outputs.filter((m) => m.type === 'gap'), [
+    { type: 'gap', seconds: 0.8, detached: true },
+    { type: 'gap', seconds: 299.8, detached: true },
+  ]);
 });
 
-test(`Sync Pro (${engine}) : un saut de l'hôte est imposé, un recalage de dérive ne l'est pas`, async () => {
+test(`Fluide (${engine}) : lecture planifiée, chacun repart à l'heure prévue d'où il est`, async () => {
   const { send, outputs } = await loadWorker(engine);
   const now = Date.now();
-
-  // Saut planifié de l'hôte : le salon doit l'appliquer même si la vidéo charge encore.
-  send({ type: 'master-state', state: { isPlaying: true, position: 10, updatedAt: now, updatedBy: 'hote' } });
-  send({ type: 'schedule', event: { action: 'seek', position: 30, scheduledAt: now, serverNow: now, updatedBy: 'hote' } });
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.deepEqual(outputs.filter((m) => m.action === 'seek'), [{ type: 'command', action: 'seek', value: 30, force: true }]);
-
-  // Dérive constatée par le moteur : simple recalage, que le salon peut différer.
+  send({ type: 'master-state', state: { isPlaying: false, position: 50, updatedAt: now, updatedBy: 'hote' } });
+  send(snapshot(now, 50.3, false));
   outputs.length = 0;
-  send({ type: 'master-state', state: { isPlaying: true, position: 50, updatedAt: now, updatedBy: 'hote' } });
-  send({ type: 'local-state', state: { now: now + 1500, currentTime: 31.5, isPlaying: true, playbackRate: 1 } });
-  const drift = outputs.filter((m) => m.action === 'seek');
-  assert.equal(drift.length, 1, JSON.stringify(outputs));
-  assert.notEqual(drift[0].force, true);
+  send({ type: 'schedule', event: { action: 'play', position: 50, scheduledAt: now + 150, serverNow: now, updatedBy: 'hote' } });
+  // Le filet de sécurité ne devance pas l'ordre.
+  send(snapshot(Date.now(), 50.3, false));
+  assert.deepEqual(commands(outputs), []);
+  await sleep(200);
+  assert.deepEqual(commands(outputs), [{ type: 'command', action: 'play' }]);
 });
 
-test(`Sync Pro (${engine}) : lecture et pause planifiées sont des ordres imposés, que l'hôte suit aussi`, async () => {
-  const { send, outputs } = await loadWorker(engine);
-  const now = Date.now();
-  send({ type: 'schedule', event: { action: 'play', position: 10, scheduledAt: now, serverNow: now, updatedBy: 'co-hote' } });
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  send({ type: 'schedule', event: { action: 'pause', position: 12, scheduledAt: now, serverNow: now, updatedBy: 'vote' } });
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.deepEqual(
-    outputs.filter((m) => m.action === 'play' || m.action === 'pause').map(({ action, force }) => [action, force]),
-    [['play', true], ['pause', true]],
-  );
-  // La pause donne l'image où le salon s'arrête.
-  assert.equal(outputs.find((m) => m.action === 'pause').value, 12);
+test(`Fluide (${engine}) : pause planifiée, qui est en avance recule jusqu'à l'image, les autres restent`, async () => {
+  const ahead = await placedFluid(engine, 50);
+  const behind = await placedFluid(engine, 50);
+  ahead.send(snapshot(Date.now(), 50.6, true));
+  behind.send(snapshot(Date.now(), 49.8, true));
+  for (const { send, outputs } of [ahead, behind]) {
+    outputs.length = 0;
+    send({ type: 'schedule', event: { action: 'pause', position: 50.2, scheduledAt: Date.now(), serverNow: Date.now(), updatedBy: 'hote' } });
+  }
+  await sleep(20);
+  assert.deepEqual(commands(ahead.outputs), [
+    { type: 'command', action: 'pause' },
+    { type: 'command', action: 'seek', value: 50.2, force: true },
+  ]);
+  assert.deepEqual(commands(behind.outputs), [{ type: 'command', action: 'pause' }]);
 });
 
-test(`Sync Pro (${engine}) : l'action locale d'un participant est ramenée à l'heure du serveur`, async () => {
+test(`Fluide (${engine}) : un saut planifié est suivi même pendant un chargement, pas par son auteur`, async () => {
+  const other = await placedFluid(engine, 10);
+  const author = await placedFluid(engine, 10);
+  author.send(snapshot(Date.now(), 30.1, true));
+  for (const { send, outputs } of [other, author]) {
+    outputs.length = 0;
+    send({ type: 'schedule', event: { action: 'seek', position: 30, scheduledAt: Date.now(), serverNow: Date.now(), updatedBy: 'hote' } });
+  }
+  await sleep(20);
+  assert.deepEqual(other.outputs.filter((m) => m.action === 'seek'), [{ type: 'command', action: 'seek', value: 30, force: true }]);
+  assert.deepEqual(author.outputs.filter((m) => m.action === 'seek'), []);
+});
+
+test(`Fluide (${engine}) : l'action locale d'un participant est ramenée à l'heure du serveur`, async () => {
   const { send, outputs } = await loadWorker(engine);
   const now = Date.now();
   // L'horloge du serveur a 5 s d'avance sur celle de cet appareil.
   for (let i = 0; i < 3; i++) {
     send({ type: 'probe-result', result: { probeId: `p${i}`, clientSentAt: now, serverReceivedAt: now + 5000, serverSentAt: now + 5000, clientReceivedAt: now } });
   }
-  // Ce participant (mode démocratique) saute à 50 s ; son état local est daté par son horloge.
-  outputs.length = 0;
   send({ type: 'master-state', state: { isPlaying: true, position: 50, updatedAt: now, updatedBy: 'moi' }, local: true });
-  send({ type: 'local-state', state: { now: now + 1000, currentTime: 51, isPlaying: true, playbackRate: 1 } });
-  // Il est exactement où il doit être : aucun recalage.
-  assert.deepEqual(outputs.filter((m) => m.action === 'seek'), []);
+  outputs.length = 0;
+  send(snapshot(now + 1000, 51, true));
+  // Il est exactement où il doit être : ni saut ni vitesse.
+  assert.deepEqual(commands(outputs), []);
+  assert.deepEqual(outputs.filter((m) => m.type === 'status').map((m) => m.status), ['perfect']);
 });
 
-test(`Sync Pro (${engine}) : mesures d'horloge reçues pendant le chargement du moteur`, async () => {
+test(`Fluide (${engine}) : mesures d'horloge reçues pendant le chargement du moteur`, async () => {
   const now = Date.now();
   // L'horloge du serveur a 5 s d'avance ; les mesures arrivent avant le moteur.
   const { send, outputs } = await loadWorker(engine, (early) => {
@@ -139,41 +220,38 @@ test(`Sync Pro (${engine}) : mesures d'horloge reçues pendant le chargement du 
       early({ type: 'probe-result', result: { probeId: `p${i}`, clientSentAt: now, serverReceivedAt: now + 5000, serverSentAt: now + 5000, clientReceivedAt: now } });
     }
   });
-  outputs.length = 0;
   send({ type: 'master-state', state: { isPlaying: true, position: 50, updatedAt: now, updatedBy: 'moi' }, local: true });
-  send({ type: 'local-state', state: { now: now + 3000, currentTime: 53, isPlaying: true, playbackRate: 1 } });
-  // Action locale et position attendue utilisent le même décalage : aucun recalage.
-  assert.deepEqual(outputs.filter((m) => m.action === 'seek'), []);
+  outputs.length = 0;
+  send(snapshot(now + 3000, 53, true));
+  // Action locale et position attendue utilisent le même décalage : rien à corriger.
+  assert.deepEqual(commands(outputs), []);
 });
 
-test(`Sync Pro (${engine}) : deux ordres planifiés rapprochés s'exécutent tous les deux, dans l'ordre`, async () => {
+test(`Fluide (${engine}) : deux ordres planifiés rapprochés s'exécutent tous les deux, dans l'ordre`, async () => {
   const { send, outputs } = await loadWorker(engine);
   const now = Date.now();
-  // Un participant relance la lecture puis saut aussitôt : l'hôte doit suivre les deux.
   send({ type: 'schedule', event: { action: 'play', position: 40, scheduledAt: now + 50, serverNow: now, updatedBy: 'autre' } });
   send({ type: 'schedule', event: { action: 'seek', position: 80, scheduledAt: now + 60, serverNow: now, updatedBy: 'autre' } });
-  await new Promise((resolve) => setTimeout(resolve, 120));
+  await sleep(120);
   assert.deepEqual(
-    outputs.filter((m) => m.force).map(({ action, value }) => [action, value]),
-    [['play', 40], ['seek', 80]],
+    commands(outputs).filter((m) => m.action !== 'resetPlaybackRate').map(({ action, value }) => [action, value]),
+    [['play', undefined], ['seek', 80]],
   );
 });
 
-test(`Sync Pro (${engine}) : un geste local annule l'ordre planifié reçu juste avant`, async () => {
+test(`Fluide (${engine}) : un geste local annule l'ordre planifié reçu juste avant`, async () => {
   const { send, outputs } = await loadWorker(engine);
   const now = Date.now();
   // Pause d'un autre participant, prévue dans 100 ms…
   send({ type: 'schedule', event: { action: 'pause', position: 12, scheduledAt: now + 100, serverNow: now, updatedBy: 'autre' } });
   // …mais ce participant relance la lecture avant : son geste passe après au serveur.
   send({ type: 'master-state', state: { isPlaying: true, position: 12, updatedAt: now, updatedBy: 'moi' }, local: true });
-  await new Promise((resolve) => setTimeout(resolve, 150));
+  await sleep(150);
   assert.deepEqual(outputs.filter((m) => m.action === 'pause'), []);
 });
 }
 
-// ——— Mode Sans perte : décidé par le worker seul, le moteur WASM reste chargé ———
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// ——— Mode Synchro (`lossless`) ———
 
 async function losslessWorker(engine) {
   const worker = await loadWorker(engine);
@@ -189,13 +267,8 @@ async function losslessWorker(engine) {
   return worker;
 }
 
-const snapshot = (now, currentTime, isPlaying, extra = {}) => ({
-  type: 'local-state',
-  state: { now, currentTime, isPlaying, playbackRate: 1, ready: true, ...extra },
-});
-
 for (const engine of ['wasm', 'js']) {
-test(`Sans perte (${engine}) : le moteur reste chargé et la page reçoit un statut`, async () => {
+test(`Synchro (${engine}) : le moteur reste chargé et la page reçoit un statut`, async () => {
   const { send, outputs } = await loadWorker(engine);
   outputs.length = 0;
   send({ type: 'set-mode', mode: 'lossless' });
@@ -206,7 +279,7 @@ test(`Sans perte (${engine}) : le moteur reste chargé et la page reçoit un sta
   assert.equal(outputs.some((m) => m.type === 'engine'), false);
 });
 
-test(`Sans perte (${engine}) : un lecteur en retard ne saute pas, le salon l'attend jusqu'à ce qu'il soit prêt`, async () => {
+test(`Synchro (${engine}) : un lecteur en retard ne saute pas, le salon l'attend jusqu'à ce qu'il soit prêt`, async () => {
   const { send, outputs } = await losslessWorker(engine);
   const now = Date.now();
   send({ type: 'master-state', state: { isPlaying: true, position: 100, updatedAt: now, updatedBy: 'hote' } });
@@ -227,7 +300,7 @@ test(`Sans perte (${engine}) : un lecteur en retard ne saute pas, le salon l'att
   assert.deepEqual(outputs.filter((m) => m.action === 'seek'), []);
 });
 
-test(`Sans perte (${engine}) : à une pause planifiée, chacun s'arrête là où il en est`, async () => {
+test(`Synchro (${engine}) : à une pause planifiée, chacun s'arrête là où il en est`, async () => {
   const { send, outputs } = await losslessWorker(engine);
   const now = Date.now();
   send({ type: 'master-state', state: { isPlaying: true, position: 50, updatedAt: now, updatedBy: 'hote' } });
@@ -237,7 +310,7 @@ test(`Sans perte (${engine}) : à une pause planifiée, chacun s'arrête là où
   assert.deepEqual(outputs.filter((m) => m.type === 'command'), [{ type: 'command', action: 'pause' }]);
 });
 
-test(`Sans perte (${engine}) : à trois, le plus en retard repart à l'heure prévue, les autres après exactement leur avance`, async () => {
+test(`Synchro (${engine}) : à trois, le plus en retard repart à l'heure prévue, les autres après exactement leur avance`, async () => {
   const stops = [100, 100.6, 101.2];
   const workers = await Promise.all(stops.map(() => losslessWorker(engine)));
   const now = Date.now();
@@ -265,7 +338,7 @@ test(`Sans perte (${engine}) : à trois, le plus en retard repart à l'heure pr�
   });
 });
 
-test(`Sans perte (${engine}) : un lecteur nettement en avance s'arrête et attend exactement son avance`, async () => {
+test(`Synchro (${engine}) : un lecteur nettement en avance s'arrête et attend exactement son avance`, async () => {
   const { send, outputs, plays } = await losslessWorker(engine);
   const now = Date.now();
   send({ type: 'master-state', state: { isPlaying: true, position: 200, updatedAt: now - 1000, updatedBy: 'hote' } });
@@ -280,7 +353,7 @@ test(`Sans perte (${engine}) : un lecteur nettement en avance s'arrête et atten
   assert.deepEqual(outputs.at(-2), { type: 'hold', until: null }, 'le compte à rebours disparaît au départ');
 });
 
-test(`Sans perte (${engine}) : un petit écart se rattrape en accélérant ou ralentissant, sans pause`, async () => {
+test(`Synchro (${engine}) : un petit écart se rattrape en accélérant ou ralentissant, sans pause`, async () => {
   const { send, outputs } = await losslessWorker(engine);
   const now = Date.now();
   send({ type: 'master-state', state: { isPlaying: true, position: 200, updatedAt: now - 1000, updatedBy: 'hote' } });
@@ -294,7 +367,7 @@ test(`Sans perte (${engine}) : un petit écart se rattrape en accélérant ou ra
   assert.deepEqual(outputs.filter((m) => m.type === 'hold' || m.type === 'lossless-report'), []);
 });
 
-test(`Sans perte (${engine}) : une reprise reçue pendant un saut part de la position d'arrivée`, async () => {
+test(`Synchro (${engine}) : une reprise reçue pendant un saut part de la position d'arrivée`, async () => {
   const { send, outputs } = await losslessWorker(engine);
   const now = Date.now();
   send({ type: 'master-state', state: { isPlaying: false, position: 20, updatedAt: now, updatedBy: 'hote' } });
@@ -309,7 +382,7 @@ test(`Sans perte (${engine}) : une reprise reçue pendant un saut part de la pos
   assert.deepEqual(outputs.filter((m) => m.type === 'command').map((m) => [m.action, m.value]), [['seek', 80]]);
 });
 
-test(`Sans perte (${engine}) : un saut voulu est suivi par tous, sans que son auteur le refasse`, async () => {
+test(`Synchro (${engine}) : un saut voulu est suivi par tous, sans que son auteur le refasse`, async () => {
   const author = await losslessWorker(engine);
   const other = await losslessWorker(engine);
   const now = Date.now();
@@ -331,7 +404,7 @@ test(`Sans perte (${engine}) : un saut voulu est suivi par tous, sans que son au
   assert.deepEqual(other.outputs.filter((m) => m.action === 'seek'), [{ type: 'command', action: 'seek', value: 50, force: true }]);
 });
 
-test(`Sans perte (${engine}) : pendant un saut annoncé, le lecteur n'attend ni ne retient personne`, async () => {
+test(`Synchro (${engine}) : pendant un saut annoncé, le lecteur n'attend ni ne retient personne`, async () => {
   const { send, outputs } = await losslessWorker(engine);
   const now = Date.now();
   send({ type: 'master-state', state: { isPlaying: true, position: 20, updatedAt: now, updatedBy: 'hote' } });
@@ -347,7 +420,7 @@ test(`Sans perte (${engine}) : pendant un saut annoncé, le lecteur n'attend ni 
   assert.deepEqual(outputs.filter((m) => m.type !== 'status'), [{ type: 'command', action: 'seek', value: 50, force: true }]);
 });
 
-test(`Sans perte (${engine}) : un arrivant est placé d'un saut, ensuite plus jamais`, async () => {
+test(`Synchro (${engine}) : un arrivant est placé d'un saut, ensuite plus jamais`, async () => {
   const { send, outputs } = await losslessWorker(engine);
   const now = Date.now();
   send({ type: 'master-state', state: { isPlaying: true, position: 300, updatedAt: now, updatedBy: 'hote' } });
@@ -366,6 +439,50 @@ test(`Sans perte (${engine}) : un arrivant est placé d'un saut, ensuite plus ja
 });
 }
 
-test('Sans perte (wasm) : choisi avant la fin du chargement, le moteur WASM se charge quand même', async () => {
+for (const engine of ['wasm', 'js']) {
+test(`Synchro (${engine}) : chacun donne son écart au salon toutes les 2 s, pour le tableau de l'hôte`, async () => {
+  const { send, outputs } = await losslessWorker(engine);
+  const now = Date.now();
+  send({ type: 'master-state', state: { isPlaying: true, position: 100, updatedAt: now, updatedBy: 'hote' } });
+  send(snapshot(now, 99.87, true));
+  send(snapshot(now + 1000, 100.9, true));
+  send(snapshot(now + 2000, 101.7, true));
+  assert.deepEqual(outputs.filter((m) => m.type === 'drift-report'), [
+    { type: 'drift-report', seconds: 0.13 },
+    { type: 'drift-report', seconds: 0.3 },
+  ]);
+});
+
+test(`Synchro (${engine}) : « Rejoindre » replace un lecteur déplacé sans l'accord du salon`, async () => {
+  const { send, outputs } = await losslessWorker(engine);
+  const now = Date.now();
+  send({ type: 'master-state', state: { isPlaying: true, position: 100, updatedAt: now, updatedBy: 'hote' } });
+  send(snapshot(now, 100, true));
+  outputs.length = 0;
+  // Invité sans contrôle reculé de 5 s : son geste est annulé.
+  send({ type: 'rejoin' });
+  send(snapshot(now + 100, 95.1, true));
+  assert.deepEqual(outputs.filter((m) => m.action === 'seek').map((m) => Math.round(m.value * 10) / 10), [100.1]);
+  assert.deepEqual(outputs.filter((m) => m.type === 'lossless-report'), [], 'le salon ne l\'attend pas');
+});
+}
+
+for (const engine of ['wasm', 'js']) {
+test(`Synchro (${engine}) : un saut refusé (croisé avec celui d'un autre) ramène son auteur au salon`, async () => {
+  const { send, outputs } = await losslessWorker(engine);
+  const now = Date.now();
+  send({ type: 'master-state', state: { isPlaying: true, position: 100, updatedAt: now, updatedBy: 'hote' } });
+  send(snapshot(now, 100, true));
+  // Ce participant recule à 95 ; le serveur refuse et renvoie l'état du salon.
+  send({ type: 'master-state', state: { isPlaying: true, position: 95, updatedAt: now, updatedBy: 'moi' }, local: true });
+  send({ type: 'master-state', state: { isPlaying: true, position: 100.1, updatedAt: now + 100, updatedBy: 'autre' } });
+  outputs.length = 0;
+  send(snapshot(now + 100, 95, true));
+  assert.deepEqual(outputs.filter((m) => m.action === 'seek').map((m) => Math.round(m.value * 10) / 10), [100.1]);
+  assert.deepEqual(outputs.filter((m) => m.type === 'lossless-report'), [], 'le salon ne l\'attend pas');
+});
+}
+
+test('Synchro (wasm) : choisi avant la fin du chargement, le moteur WASM se charge quand même', async () => {
   await loadWorker('wasm', (send) => send({ type: 'set-mode', mode: 'lossless' }));
 });

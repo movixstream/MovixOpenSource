@@ -1,0 +1,327 @@
+{
+  "decide": [
+    {
+      "name": "Fluide : 0,3 s de retard, rien",
+      "mode": "pro",
+      "drift": 0.3,
+      "roomPlaying": true,
+      "localPlaying": true,
+      "correcting": false,
+      "zone": "sync",
+      "rate": 1,
+      "correctingAfter": false
+    },
+    {
+      "name": "Fluide : 0,5 s de retard, la vitesse corrige",
+      "mode": "pro",
+      "drift": 0.5,
+      "roomPlaying": true,
+      "localPlaying": true,
+      "correcting": false,
+      "zone": "rate",
+      "rate": 1.03,
+      "correctingAfter": true
+    },
+    {
+      "name": "Fluide : 0,3 s pendant une correction, elle continue",
+      "mode": "pro",
+      "drift": 0.3,
+      "roomPlaying": true,
+      "localPlaying": true,
+      "correcting": true,
+      "zone": "rate",
+      "rate": 1.018,
+      "correctingAfter": true
+    },
+    {
+      "name": "Fluide : 0,2 s pendant une correction, elle continue",
+      "mode": "pro",
+      "drift": 0.2,
+      "roomPlaying": true,
+      "localPlaying": true,
+      "correcting": true,
+      "zone": "rate",
+      "rate": 1.012,
+      "correctingAfter": true
+    },
+    {
+      "name": "Fluide : 0,05 s, la correction s'arrête",
+      "mode": "pro",
+      "drift": 0.05,
+      "roomPlaying": true,
+      "localPlaying": true,
+      "correcting": true,
+      "zone": "sync",
+      "rate": 1,
+      "correctingAfter": false
+    },
+    {
+      "name": "Fluide : 0,6 s d'avance, ralentit",
+      "mode": "pro",
+      "drift": -0.6,
+      "roomPlaying": true,
+      "localPlaying": true,
+      "correcting": false,
+      "zone": "rate",
+      "rate": 0.97,
+      "correctingAfter": true
+    },
+    {
+      "name": "Fluide : 2 s d'avance, 3 % au plus",
+      "mode": "pro",
+      "drift": -2,
+      "roomPlaying": true,
+      "localPlaying": true,
+      "correcting": false,
+      "zone": "rate",
+      "rate": 0.97,
+      "correctingAfter": true
+    },
+    {
+      "name": "Fluide : 4,9 s de retard, 3 % au plus",
+      "mode": "pro",
+      "drift": 4.9,
+      "roomPlaying": true,
+      "localPlaying": true,
+      "correcting": false,
+      "zone": "rate",
+      "rate": 1.03,
+      "correctingAfter": true
+    },
+    {
+      "name": "Fluide : 5 s de retard, trop loin pour corriger",
+      "mode": "pro",
+      "drift": 5,
+      "roomPlaying": true,
+      "localPlaying": true,
+      "correcting": true,
+      "zone": "away",
+      "rate": 1,
+      "correctingAfter": false
+    },
+    {
+      "name": "Fluide : 8 s d'avance, trop loin pour corriger",
+      "mode": "pro",
+      "drift": -8,
+      "roomPlaying": true,
+      "localPlaying": true,
+      "correcting": false,
+      "zone": "away",
+      "rate": 1,
+      "correctingAfter": false
+    },
+    {
+      "name": "Fluide : salon en pause, écart gardé sans vitesse",
+      "mode": "pro",
+      "drift": 2,
+      "roomPlaying": false,
+      "localPlaying": true,
+      "correcting": true,
+      "zone": "rate",
+      "rate": 1,
+      "correctingAfter": false
+    },
+    {
+      "name": "Fluide : lecteur arrêté, petit écart",
+      "mode": "pro",
+      "drift": 0.2,
+      "roomPlaying": true,
+      "localPlaying": false,
+      "correcting": false,
+      "zone": "sync",
+      "rate": 1,
+      "correctingAfter": false
+    },
+    {
+      "name": "Synchro : 0,03 s, rien",
+      "mode": "lossless",
+      "drift": 0.03,
+      "roomPlaying": true,
+      "localPlaying": true,
+      "correcting": false,
+      "zone": "sync",
+      "rate": 1,
+      "correctingAfter": false
+    },
+    {
+      "name": "Synchro : 0,05 s de retard, la vitesse corrige",
+      "mode": "lossless",
+      "drift": 0.05,
+      "roomPlaying": true,
+      "localPlaying": true,
+      "correcting": false,
+      "zone": "rate",
+      "rate": 1.01,
+      "correctingAfter": false
+    },
+    {
+      "name": "Synchro : 0,1 s d'avance, ralentit",
+      "mode": "lossless",
+      "drift": -0.1,
+      "roomPlaying": true,
+      "localPlaying": true,
+      "correcting": false,
+      "zone": "rate",
+      "rate": 0.98,
+      "correctingAfter": false
+    },
+    {
+      "name": "Synchro : 0,5 s de retard, 5 % au plus",
+      "mode": "lossless",
+      "drift": 0.5,
+      "roomPlaying": true,
+      "localPlaying": true,
+      "correcting": false,
+      "zone": "rate",
+      "rate": 1.05,
+      "correctingAfter": false
+    },
+    {
+      "name": "Synchro : 0,99 s d'avance, 5 % au plus",
+      "mode": "lossless",
+      "drift": -0.99,
+      "roomPlaying": true,
+      "localPlaying": true,
+      "correcting": false,
+      "zone": "rate",
+      "rate": 0.95,
+      "correctingAfter": false
+    },
+    {
+      "name": "Synchro : 1 s de retard, le salon attend",
+      "mode": "lossless",
+      "drift": 1,
+      "roomPlaying": true,
+      "localPlaying": true,
+      "correcting": false,
+      "zone": "behind",
+      "rate": 1,
+      "correctingAfter": false
+    },
+    {
+      "name": "Synchro : 1 s d'avance, attente sur place",
+      "mode": "lossless",
+      "drift": -1,
+      "roomPlaying": true,
+      "localPlaying": true,
+      "correcting": false,
+      "zone": "ahead",
+      "rate": 1,
+      "correctingAfter": false
+    },
+    {
+      "name": "Synchro : 12 s de retard, toujours en retard (le worker place)",
+      "mode": "lossless",
+      "drift": 12,
+      "roomPlaying": true,
+      "localPlaying": true,
+      "correcting": false,
+      "zone": "behind",
+      "rate": 1,
+      "correctingAfter": false
+    },
+    {
+      "name": "Synchro : salon en pause, écart gardé sans vitesse",
+      "mode": "lossless",
+      "drift": 0.5,
+      "roomPlaying": false,
+      "localPlaying": true,
+      "correcting": false,
+      "zone": "rate",
+      "rate": 1,
+      "correctingAfter": false
+    },
+    {
+      "name": "Synchro : lecteur arrêté et en retard",
+      "mode": "lossless",
+      "drift": 2,
+      "roomPlaying": true,
+      "localPlaying": false,
+      "correcting": false,
+      "zone": "behind",
+      "rate": 1,
+      "correctingAfter": false
+    }
+  ],
+  "clock": [
+    {
+      "name": "Aucune mesure : pas de décalage",
+      "samples": [],
+      "offsetMs": 0
+    },
+    {
+      "name": "La mesure la plus rapide l'emporte",
+      "samples": [
+        {
+          "offsetMs": 120,
+          "rttMs": 900
+        },
+        {
+          "offsetMs": 40,
+          "rttMs": 80
+        },
+        {
+          "offsetMs": 60,
+          "rttMs": 120
+        }
+      ],
+      "offsetMs": 40
+    },
+    {
+      "name": "Égalité : la première mesure",
+      "samples": [
+        {
+          "offsetMs": 10,
+          "rttMs": 50
+        },
+        {
+          "offsetMs": 30,
+          "rttMs": 50
+        }
+      ],
+      "offsetMs": 10
+    },
+    {
+      "name": "Fenêtre de 8 : une ancienne mesure rapide est oubliée",
+      "samples": [
+        {
+          "offsetMs": 999,
+          "rttMs": 1
+        },
+        {
+          "offsetMs": 50,
+          "rttMs": 300
+        },
+        {
+          "offsetMs": 52,
+          "rttMs": 200
+        },
+        {
+          "offsetMs": 51,
+          "rttMs": 150
+        },
+        {
+          "offsetMs": 49,
+          "rttMs": 400
+        },
+        {
+          "offsetMs": 48,
+          "rttMs": 500
+        },
+        {
+          "offsetMs": 53,
+          "rttMs": 600
+        },
+        {
+          "offsetMs": 47,
+          "rttMs": 700
+        },
+        {
+          "offsetMs": 46,
+          "rttMs": 800
+        }
+      ],
+      "offsetMs": 51
+    }
+  ]
+}

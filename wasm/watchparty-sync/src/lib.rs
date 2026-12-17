@@ -1,11 +1,30 @@
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
-const SOFT_THRESHOLD_SECONDS: f64 = 0.15;
-const HARD_THRESHOLD_SECONDS: f64 = 1.0;
-// À la pause, l'hôte est arrêté sur une image précise : l'invité s'y aligne avant la reprise.
-const PAUSED_THRESHOLD_SECONDS: f64 = 0.5;
-const MAX_RATE_DELTA: f64 = 0.05;
+// Règles des deux modes selon l'écart avec le salon (positif : en retard).
+// Copie JavaScript : src/utils/watchpartySyncEngine.ts. Cas communs aux deux :
+// tests/fixtures/watchpartySyncPolicy.json.
+//
+// Fluide (`pro`) : la lecture n'est jamais coupée ni sautée à cause des autres.
+// Sous la zone morte, rien ; au-delà, la vitesse corrige en douceur jusqu'à
+// revenir sous le seuil de fin. Trop loin, plus de correction : la personne
+// choisit de rejoindre le salon.
+const FLUID_DEAD_ZONE_SECONDS: f64 = 0.5;
+const FLUID_SETTLE_SECONDS: f64 = 0.1;
+const FLUID_GAIN: f64 = 0.06;
+const FLUID_MAX_RATE_DELTA: f64 = 0.03;
+const FLUID_AWAY_SECONDS: f64 = 5.0;
+// Synchro (`lossless`) : même image pour tous, rien de raté. Plus d'une seconde
+// de retard, le salon attend ; d'avance, le lecteur attend le salon sur place.
+const SYNCHRO_DEAD_ZONE_SECONDS: f64 = 0.05;
+const SYNCHRO_GAIN: f64 = 0.2;
+const SYNCHRO_MAX_RATE_DELTA: f64 = 0.05;
+const SYNCHRO_WAIT_SECONDS: f64 = 1.0;
+const SYNCHRO_HOLD_SECONDS: f64 = 1.0;
+// Mesures d'horloge gardées : la plus rapide (aller-retour le plus court) est
+// la moins faussée par un réseau chargé.
+const CLOCK_SAMPLE_WINDOW: usize = 8;
+const CALIBRATED_SAMPLES: usize = 3;
 
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -22,15 +41,12 @@ struct LocalPlayerSnapshot {
     now: f64,
     current_time: f64,
     is_playing: bool,
-    playback_rate: f64,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct SyncProbeResult {
-    probe_id: String,
     client_sent_at: f64,
-    server_received_at: f64,
     server_sent_at: f64,
     client_received_at: Option<f64>,
 }
@@ -41,44 +57,159 @@ struct ScheduledPlaybackEvent {
     action: String,
     position: f64,
     scheduled_at: f64,
-    server_now: f64,
     updated_by: Option<String>,
 }
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct WorkerCommand {
-    #[serde(rename = "type")]
-    kind: &'static str,
-    action: &'static str,
-    value: Option<f64>,
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Zone {
+    /// Écart négligeable : rien à faire.
+    Sync,
+    /// Écart rattrapé par la vitesse de lecture.
+    Rate,
+    /// Synchro : trop en retard, le salon l'attend.
+    Behind,
+    /// Synchro : trop en avance, il attend le salon sur place.
+    Ahead,
+    /// Fluide : trop loin pour corriger, la personne choisit de rejoindre.
+    Away,
 }
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct WorkerStatus {
-    #[serde(rename = "type")]
-    kind: &'static str,
-    status: &'static str,
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Verdict {
+    pub zone: Zone,
+    pub rate: f64,
+    /// Fluide : une correction en cours continue jusqu'au seuil de fin.
+    pub correcting: bool,
+}
+
+/// Règle d'un mode pour un écart donné. `correcting` : une correction était en
+/// cours au tour précédent (Fluide ne s'arrête qu'une fois l'écart vraiment résorbé).
+pub fn decide(mode: &str, drift: f64, room_playing: bool, local_playing: bool, correcting: bool) -> Verdict {
+    let abs_drift = drift.abs();
+    let moving = room_playing && local_playing;
+
+    if mode == "lossless" {
+        let zone = if drift >= SYNCHRO_WAIT_SECONDS {
+            Zone::Behind
+        } else if drift <= -SYNCHRO_HOLD_SECONDS {
+            Zone::Ahead
+        } else if abs_drift < SYNCHRO_DEAD_ZONE_SECONDS {
+            Zone::Sync
+        } else {
+            Zone::Rate
+        };
+        let rate = if zone == Zone::Rate && moving {
+            clamp_rate(1.0 + drift * SYNCHRO_GAIN, SYNCHRO_MAX_RATE_DELTA)
+        } else {
+            1.0
+        };
+        return Verdict { zone, rate, correcting: false };
+    }
+
+    if abs_drift >= FLUID_AWAY_SECONDS {
+        return Verdict { zone: Zone::Away, rate: 1.0, correcting: false };
+    }
+    if !moving {
+        let zone = if abs_drift < FLUID_DEAD_ZONE_SECONDS { Zone::Sync } else { Zone::Rate };
+        return Verdict { zone, rate: 1.0, correcting: false };
+    }
+    let correcting = abs_drift >= FLUID_DEAD_ZONE_SECONDS || (correcting && abs_drift >= FLUID_SETTLE_SECONDS);
+    if !correcting {
+        return Verdict { zone: Zone::Sync, rate: 1.0, correcting: false };
+    }
+    Verdict {
+        zone: Zone::Rate,
+        rate: clamp_rate(1.0 + drift * FLUID_GAIN, FLUID_MAX_RATE_DELTA),
+        correcting: true,
+    }
+}
+
+/// Décalage d'horloge de la mesure à l'aller-retour le plus court (la première
+/// en cas d'égalité). `samples` : (décalage, aller-retour) en millisecondes.
+pub fn estimate_offset(samples: &[(f64, f64)]) -> f64 {
+    let mut best: Option<(f64, f64)> = None;
+    for &(offset, rtt) in samples {
+        if best.map_or(true, |(_, best_rtt)| rtt < best_rtt) {
+            best = Some((offset, rtt));
+        }
+    }
+    best.map_or(0.0, |(offset, _)| offset)
+}
+
+fn clamp_rate(rate: f64, max_delta: f64) -> f64 {
+    rate.clamp(1.0 - max_delta, 1.0 + max_delta)
+}
+
+fn status_for(zone: Zone) -> &'static str {
+    match zone {
+        Zone::Sync => "perfect",
+        Zone::Rate => "adjusting",
+        _ => "unstable",
+    }
 }
 
 #[derive(Serialize)]
 #[serde(untagged)]
-enum SerializedOutput {
-    Command(WorkerCommand),
-    Status(WorkerStatus),
+enum Output {
+    Status {
+        #[serde(rename = "type")]
+        kind: &'static str,
+        status: &'static str,
+    },
+    Drift {
+        #[serde(rename = "type")]
+        kind: &'static str,
+        seconds: f64,
+        expected: f64,
+        zone: Zone,
+        rate: f64,
+    },
 }
 
+fn status(status: &'static str) -> Output {
+    Output::Status { kind: "status", status }
+}
+
+fn to_js(outputs: Vec<Output>) -> Result<JsValue, JsValue> {
+    serde_wasm_bindgen::to_value(&outputs).map_err(Into::into)
+}
+
+/// Moteur de décision : garde l'état du salon et l'horloge, et dit à chaque
+/// instantané du lecteur quelle règle s'applique. Le worker exécute.
 #[wasm_bindgen]
 pub struct WatchPartySyncEngine {
     mode: String,
     master_state: Option<PlaybackState>,
     clock_offset_ms: f64,
-    offset_samples: Vec<f64>,
-    last_rate_sent: f64,
-    last_hard_sync_at: f64,
-    last_play_pause_at: f64,
-    last_status: String,
+    clock_samples: Vec<(f64, f64)>,
+    correcting: bool,
+    last_status: &'static str,
+}
+
+impl WatchPartySyncEngine {
+    fn waiting_status(&self) -> &'static str {
+        if self.clock_samples.len() >= CALIBRATED_SAMPLES {
+            "adjusting"
+        } else {
+            "calibrating"
+        }
+    }
+
+    /// Ajoute une mesure d'horloge (décalage, aller-retour) et recalcule le décalage.
+    pub fn push_clock_sample(&mut self, offset_ms: f64, round_trip_ms: f64) {
+        self.clock_samples.push((offset_ms, round_trip_ms));
+        if self.clock_samples.len() > CLOCK_SAMPLE_WINDOW {
+            self.clock_samples.remove(0);
+        }
+        self.clock_offset_ms = estimate_offset(&self.clock_samples);
+    }
+}
+
+impl Default for WatchPartySyncEngine {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 #[wasm_bindgen]
@@ -89,11 +220,9 @@ impl WatchPartySyncEngine {
             mode: "classic".to_string(),
             master_state: None,
             clock_offset_ms: 0.0,
-            offset_samples: Vec::new(),
-            last_rate_sent: 1.0,
-            last_hard_sync_at: 0.0,
-            last_play_pause_at: 0.0,
-            last_status: "classic".to_string(),
+            clock_samples: Vec::new(),
+            correcting: false,
+            last_status: "classic",
         }
     }
 
@@ -101,256 +230,157 @@ impl WatchPartySyncEngine {
     pub fn reset(&mut self) {
         self.master_state = None;
         self.clock_offset_ms = 0.0;
-        self.offset_samples.clear();
-        self.last_rate_sent = 1.0;
-        self.last_hard_sync_at = 0.0;
-        self.last_play_pause_at = 0.0;
-        self.last_status = "classic".to_string();
+        self.clock_samples.clear();
+        self.correcting = false;
+        self.last_status = "classic";
     }
 
     #[wasm_bindgen]
     pub fn set_mode(&mut self, mode: String) -> Result<JsValue, JsValue> {
-        if mode != "classic" && mode != "pro" {
+        if mode != "classic" && mode != "pro" && mode != "lossless" {
             return Err(JsValue::from_str("Invalid sync mode"));
         }
-
-        self.mode = mode.clone();
-        self.last_rate_sent = 1.0;
-
-        if mode == "classic" {
-            self.last_status = "classic".to_string();
-            return outputs_to_js(vec![
-                Output::Status("classic"),
-                Output::ResetPlaybackRate,
-            ]);
-        }
-
-        let next_status = if self.offset_samples.len() >= 3 {
-            "adjusting"
-        } else {
-            "calibrating"
-        };
-        self.last_status = next_status.to_string();
-        outputs_to_js(vec![Output::Status(next_status)])
+        self.mode = mode;
+        self.correcting = false;
+        self.last_status = if self.mode == "classic" { "classic" } else { self.waiting_status() };
+        to_js(vec![status(self.last_status)])
     }
 
     #[wasm_bindgen]
     pub fn ingest_master_state(&mut self, state: JsValue) -> Result<JsValue, JsValue> {
-        let playback_state: PlaybackState = serde_wasm_bindgen::from_value(state)?;
-        self.master_state = Some(playback_state);
-        outputs_to_js(Vec::new())
+        self.master_state = Some(serde_wasm_bindgen::from_value(state)?);
+        to_js(Vec::new())
     }
 
     #[wasm_bindgen]
     pub fn ingest_schedule(&mut self, event: JsValue) -> Result<JsValue, JsValue> {
         let schedule: ScheduledPlaybackEvent = serde_wasm_bindgen::from_value(event)?;
+        // Un saut ne lance ni n'arrête la lecture du salon.
         let is_playing = if schedule.action == "seek" {
-            self.master_state
-                .as_ref()
-                .map(|state| state.is_playing)
-                .unwrap_or(false)
+            self.master_state.as_ref().map(|state| state.is_playing).unwrap_or(false)
         } else {
             schedule.action != "pause"
         };
-
         self.master_state = Some(PlaybackState {
             is_playing,
             position: schedule.position,
             updated_at: schedule.scheduled_at,
             updated_by: schedule.updated_by,
         });
-
-        outputs_to_js(Vec::new())
+        to_js(Vec::new())
     }
 
     #[wasm_bindgen]
     pub fn update_clock_offset(&mut self, result: JsValue) -> Result<JsValue, JsValue> {
-        let probe_result: SyncProbeResult = serde_wasm_bindgen::from_value(result)?;
-        let client_received_at = match probe_result.client_received_at {
-            Some(value) => value,
-            None => return outputs_to_js(Vec::new()),
+        let probe: SyncProbeResult = serde_wasm_bindgen::from_value(result)?;
+        let Some(client_received_at) = probe.client_received_at else {
+            return to_js(Vec::new());
         };
+        let round_trip_ms = client_received_at - probe.client_sent_at;
+        self.push_clock_sample(probe.server_sent_at - (probe.client_sent_at + round_trip_ms / 2.0), round_trip_ms);
+        to_js(Vec::new())
+    }
 
-        let round_trip_ms = client_received_at - probe_result.client_sent_at;
-        let estimated_offset_ms =
-            probe_result.server_sent_at - (probe_result.client_sent_at + round_trip_ms / 2.0);
-
-        self.offset_samples.push(estimated_offset_ms);
-        if self.offset_samples.len() > 5 {
-            self.offset_samples.remove(0);
-        }
-
-        let sample_sum = self.offset_samples.iter().copied().sum::<f64>();
-        self.clock_offset_ms = sample_sum / self.offset_samples.len() as f64;
-
-        let next_status = if self.offset_samples.len() >= 3 {
-            "perfect"
-        } else {
-            "calibrating"
-        };
-
-        self.last_status = next_status.to_string();
-        outputs_to_js(vec![Output::Status(next_status)])
+    #[wasm_bindgen]
+    pub fn clock_offset_ms(&self) -> f64 {
+        self.clock_offset_ms
     }
 
     #[wasm_bindgen]
     pub fn tick(&mut self, snapshot: JsValue) -> Result<JsValue, JsValue> {
-        let local_state: LocalPlayerSnapshot = serde_wasm_bindgen::from_value(snapshot)?;
-
-        if self.mode != "pro" {
-            self.last_status = "classic".to_string();
-            return outputs_to_js(vec![Output::Status("classic")]);
+        let local: LocalPlayerSnapshot = serde_wasm_bindgen::from_value(snapshot)?;
+        if self.mode == "classic" {
+            self.last_status = "classic";
+            return to_js(vec![status("classic")]);
         }
-
-        let master_state = match self.master_state.clone() {
-            Some(state) => state,
-            None => {
-                let next_status = if self.offset_samples.len() >= 3 {
-                    "adjusting"
-                } else {
-                    "calibrating"
-                };
-                self.last_status = next_status.to_string();
-                return outputs_to_js(vec![Output::Status(next_status)]);
-            }
+        let Some(master) = self.master_state.as_ref() else {
+            self.last_status = self.waiting_status();
+            return to_js(vec![status(self.last_status)]);
         };
 
-        let expected_position = if master_state.is_playing {
-            master_state.position
-                + ((local_state.now + self.clock_offset_ms - master_state.updated_at).max(0.0) / 1000.0)
+        let expected = if master.is_playing {
+            master.position + (local.now + self.clock_offset_ms - master.updated_at).max(0.0) / 1000.0
         } else {
-            master_state.position
+            master.position
         };
-
-        let drift_seconds = expected_position - local_state.current_time;
-        let abs_drift = drift_seconds.abs();
-        let mut outputs = Vec::new();
-
-        if master_state.is_playing && !local_state.is_playing && local_state.now - self.last_play_pause_at > 600.0
-        {
-            self.last_play_pause_at = local_state.now;
-            outputs.push(Output::Play);
-        } else if !master_state.is_playing
-            && local_state.is_playing
-            && local_state.now - self.last_play_pause_at > 600.0
-        {
-            self.last_play_pause_at = local_state.now;
-            outputs.push(Output::Pause);
-        }
-
-        let hard_threshold = if master_state.is_playing {
-            HARD_THRESHOLD_SECONDS
-        } else {
-            PAUSED_THRESHOLD_SECONDS
-        };
-        if abs_drift >= hard_threshold && local_state.now - self.last_hard_sync_at > 1200.0 {
-            self.last_hard_sync_at = local_state.now;
-            self.last_rate_sent = 1.0;
-            self.last_status = "unstable".to_string();
-            outputs.push(Output::Status("unstable"));
-            outputs.push(Output::Seek(expected_position));
-            outputs.push(Output::ResetPlaybackRate);
-            return outputs_to_js(outputs);
-        }
-
-        if !master_state.is_playing || !local_state.is_playing {
-            if (self.last_rate_sent - 1.0).abs() >= 0.001 {
-                self.last_rate_sent = 1.0;
-                outputs.push(Output::ResetPlaybackRate);
-            }
-
-            let status = if abs_drift < SOFT_THRESHOLD_SECONDS {
-                "perfect"
-            } else {
-                "adjusting"
-            };
-            self.last_status = status.to_string();
-            outputs.push(Output::Status(status));
-            return outputs_to_js(outputs);
-        }
-
-        if abs_drift < 0.08 {
-            if (self.last_rate_sent - 1.0).abs() >= 0.001 {
-                self.last_rate_sent = 1.0;
-                outputs.push(Output::ResetPlaybackRate);
-            }
-
-            self.last_status = "perfect".to_string();
-            outputs.push(Output::Status("perfect"));
-            return outputs_to_js(outputs);
-        }
-
-        let target_rate = clamp_playback_rate(1.0 + drift_seconds * 0.08);
-        if (target_rate - self.last_rate_sent).abs() >= 0.005 {
-            self.last_rate_sent = target_rate;
-            outputs.push(Output::SetPlaybackRate(target_rate));
-        }
-
-        let status = if abs_drift < 0.6 {
-            "adjusting"
-        } else {
-            "unstable"
-        };
-        self.last_status = status.to_string();
-        outputs.push(Output::Status(status));
-
-        outputs_to_js(outputs)
+        let drift = expected - local.current_time;
+        let verdict = decide(&self.mode, drift, master.is_playing, local.is_playing, self.correcting);
+        self.correcting = verdict.correcting;
+        self.last_status = status_for(verdict.zone);
+        to_js(vec![
+            status(self.last_status),
+            Output::Drift { kind: "drift", seconds: drift, expected, zone: verdict.zone, rate: verdict.rate },
+        ])
     }
 
     #[wasm_bindgen]
     pub fn get_status(&self) -> String {
-        self.last_status.clone()
+        self.last_status.to_string()
     }
 }
 
-fn clamp_playback_rate(rate: f64) -> f64 {
-    rate.clamp(1.0 - MAX_RATE_DELTA, 1.0 + MAX_RATE_DELTA)
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde::Deserialize;
 
-enum Output {
-    Play,
-    Pause,
-    Seek(f64),
-    SetPlaybackRate(f64),
-    ResetPlaybackRate,
-    Status(&'static str),
-}
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct DecideCase {
+        name: String,
+        mode: String,
+        drift: f64,
+        room_playing: bool,
+        local_playing: bool,
+        correcting: bool,
+        zone: Zone,
+        rate: f64,
+        correcting_after: bool,
+    }
 
-fn outputs_to_js(outputs: Vec<Output>) -> Result<JsValue, JsValue> {
-    let serialized = outputs
-        .into_iter()
-        .map(|output| match output {
-            Output::Play => SerializedOutput::Command(WorkerCommand {
-                kind: "command",
-                action: "play",
-                value: None,
-            }),
-            Output::Pause => SerializedOutput::Command(WorkerCommand {
-                kind: "command",
-                action: "pause",
-                value: None,
-            }),
-            Output::Seek(value) => SerializedOutput::Command(WorkerCommand {
-                kind: "command",
-                action: "seek",
-                value: Some(value),
-            }),
-            Output::SetPlaybackRate(value) => SerializedOutput::Command(WorkerCommand {
-                kind: "command",
-                action: "setPlaybackRate",
-                value: Some(value),
-            }),
-            Output::ResetPlaybackRate => SerializedOutput::Command(WorkerCommand {
-                kind: "command",
-                action: "resetPlaybackRate",
-                value: None,
-            }),
-            Output::Status(status) => SerializedOutput::Status(WorkerStatus {
-                kind: "status",
-                status,
-            }),
-        })
-        .collect::<Vec<_>>();
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct ClockSample {
+        offset_ms: f64,
+        rtt_ms: f64,
+    }
 
-    serde_wasm_bindgen::to_value(&serialized).map_err(Into::into)
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct ClockCase {
+        name: String,
+        samples: Vec<ClockSample>,
+        offset_ms: f64,
+    }
+
+    #[derive(Deserialize)]
+    struct Fixture {
+        decide: Vec<DecideCase>,
+        clock: Vec<ClockCase>,
+    }
+
+    fn fixture() -> Fixture {
+        serde_json::from_str(include_str!("../../../tests/fixtures/watchpartySyncPolicy.json")).unwrap()
+    }
+
+    #[test]
+    fn regles_communes_avec_la_copie_javascript() {
+        for case in fixture().decide {
+            let verdict = decide(&case.mode, case.drift, case.room_playing, case.local_playing, case.correcting);
+            assert_eq!(verdict.zone, case.zone, "{}", case.name);
+            assert!((verdict.rate - case.rate).abs() < 1e-9, "{} : vitesse {}", case.name, verdict.rate);
+            assert_eq!(verdict.correcting, case.correcting_after, "{}", case.name);
+        }
+    }
+
+    #[test]
+    fn horloge_commune_avec_la_copie_javascript() {
+        for case in fixture().clock {
+            let mut engine = WatchPartySyncEngine::new();
+            for sample in &case.samples {
+                engine.push_clock_sample(sample.offset_ms, sample.rtt_ms);
+            }
+            assert_eq!(engine.clock_offset_ms(), case.offset_ms, "{}", case.name);
+        }
+    }
 }

@@ -1,9 +1,14 @@
 /* tslint:disable */
 /* eslint-disable */
 
+/**
+ * Moteur de décision : garde l'état du salon et l'horloge, et dit à chaque
+ * instantané du lecteur quelle règle s'applique. Le worker exécute.
+ */
 export class WatchPartySyncEngine {
     free(): void;
     [Symbol.dispose](): void;
+    clock_offset_ms(): number;
     get_status(): string;
     ingest_master_state(state: any): any;
     ingest_schedule(event: any): any;
@@ -19,6 +24,7 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_watchpartysyncengine_free: (a: number, b: number) => void;
+    readonly watchpartysyncengine_clock_offset_ms: (a: number) => number;
     readonly watchpartysyncengine_get_status: (a: number) => [number, number];
     readonly watchpartysyncengine_ingest_master_state: (a: number, b: any) => [number, number, number];
     readonly watchpartysyncengine_ingest_schedule: (a: number, b: any) => [number, number, number];

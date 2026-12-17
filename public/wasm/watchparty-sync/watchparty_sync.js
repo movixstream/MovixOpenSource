@@ -1,5 +1,9 @@
 /* @ts-self-types="./watchparty_sync.d.ts" */
 
+/**
+ * Moteur de décision : garde l'état du salon et l'horloge, et dit à chaque
+ * instantané du lecteur quelle règle s'applique. Le worker exécute.
+ */
 export class WatchPartySyncEngine {
     __destroy_into_raw() {
         const ptr = this.__wbg_ptr;
@@ -10,6 +14,13 @@ export class WatchPartySyncEngine {
     free() {
         const ptr = this.__destroy_into_raw();
         wasm.__wbg_watchpartysyncengine_free(ptr, 0);
+    }
+    /**
+     * @returns {number}
+     */
+    clock_offset_ms() {
+        const ret = wasm.watchpartysyncengine_clock_offset_ms(this.__wbg_ptr);
+        return ret;
     }
     /**
      * @returns {string}
