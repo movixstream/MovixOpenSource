@@ -24,7 +24,8 @@ import okhttp3.OkHttpClient
  * OkHttp (DNS chiffré de Cloudflare, voir `CloudflareDns`),
  * libcurl-impersonate pour Fsvid/Vidzy ([CurlImpersonateDataSource], même
  * DNS) → en-têtes par hôte ([MediaHeaders]) →
- * déballage des segments PNG+MPEG-TS ([PngTsDataSource]).
+ * déballage des segments PNG+MPEG-TS ([PngTsDataSource]) et retrait des blocs
+ * des segments Vodix ([VodixBlocksDataSource]).
  */
 class PlayerEngine(private val context: Context, private val http: OkHttpClient, private val lowRam: Boolean) {
     private fun upstream(): DataSource.Factory {
@@ -48,7 +49,7 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
             val headers = MediaHeaders.apply(spec.uri.toString(), baseHeaders + spec.httpRequestHeaders)
             if (headers == spec.httpRequestHeaders) spec else spec.withRequestHeaders(headers)
         }
-        return PngTsDataSource.Factory(resolving)
+        return VodixBlocksDataSource.Factory(PngTsDataSource.Factory(resolving))
     }
 
     fun newPlayer(audioLanguages: List<String> = listOf("fr", "fre", "fra")): ExoPlayer {
