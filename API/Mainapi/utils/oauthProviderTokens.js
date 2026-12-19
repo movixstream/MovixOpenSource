@@ -9,6 +9,7 @@
  */
 
 const axios = require('axios');
+const crypto = require('node:crypto');
 
 const REQUEST_TIMEOUT_MS = 10000;
 
@@ -25,6 +26,11 @@ const CLIENT_ID_ENV = {
   google: 'GOOGLE_CLIENT_ID',
 };
 
+const APPLE_JWKS_URL = 'https://appleid.apple.com/auth/keys';
+const APPLE_ISSUER = 'https://appleid.apple.com';
+const APPLE_JWKS_CACHE_MS = 60 * 60 * 1000;
+let appleJwksCache = { keys: [], expiresAt: 0 };
+
 function getAllowedClientIds(provider, env = process.env) {
   const configured = String(env[CLIENT_ID_ENV[provider]] || '')
     .split(',')
@@ -32,6 +38,44 @@ function getAllowedClientIds(provider, env = process.env) {
     // Un `.env` copié tel quel depuis `.env.example` garde ses `YOUR_…`.
     .filter((value) => value && !value.startsWith('YOUR_'));
   return configured.length > 0 ? configured : DEFAULT_CLIENT_IDS[provider];
+}
+
+function decodeBase64Url(value) {
+  const normalized = String(value || '').replace(/-/g, '+').replace(/_/g, '/');
+  return Buffer.from(normalized + '='.repeat((4 - normalized.length % 4) % 4), 'base64');
+}
+
+async function fetchAppleJwks(http, now = Date.now()) {
+  if (appleJwksCache.expiresAt > now && appleJwksCache.keys.length) return appleJwksCache.keys;
+  const response = await http.get(APPLE_JWKS_URL, { timeout: REQUEST_TIMEOUT_MS });
+  if (!Array.isArray(response?.data?.keys)) throw new Error('Invalid Apple JWKS');
+  appleJwksCache = { keys: response.data.keys, expiresAt: now + APPLE_JWKS_CACHE_MS };
+  return appleJwksCache.keys;
+}
+
+async function verifyAppleIdentityToken(identityToken, { http = axios, env = process.env, nonce, now = Date.now() } = {}) {
+  const token = String(identityToken || '');
+  const parts = token.split('.');
+  if (parts.length !== 3 || !nonce) throw new Error('Invalid Apple identity token');
+  let header, claims;
+  try {
+    header = JSON.parse(decodeBase64Url(parts[0]).toString('utf8'));
+    claims = JSON.parse(decodeBase64Url(parts[1]).toString('utf8'));
+  } catch { throw new Error('Invalid Apple identity token'); }
+  if (header.alg !== 'RS256' || !header.kid || typeof claims.sub !== 'string') throw new Error('Invalid Apple identity token');
+  const allowed = String(env.APPLE_CLIENT_ID || '').split(',').map((v) => v.trim()).filter(Boolean);
+  if (!allowed.length || !allowed.includes(claims.aud) || claims.iss !== APPLE_ISSUER) throw wrongApplicationError('Apple');
+  const seconds = Math.floor(now / 1000);
+  if (!Number.isFinite(Number(claims.exp)) || Number(claims.exp) <= seconds || Number(claims.iat) > seconds + 60) throw new Error('Expired Apple identity token');
+  const actualNonce = crypto.createHash('sha256').update(String(nonce)).digest('hex');
+  if (typeof claims.nonce !== 'string' || !crypto.timingSafeEqual(Buffer.from(claims.nonce), Buffer.from(actualNonce))) throw new Error('Apple nonce mismatch');
+  const keys = await fetchAppleJwks(http, now);
+  const jwk = keys.find((key) => key.kid === header.kid && key.kty === 'RSA' && key.use === 'sig' && key.alg === 'RS256');
+  if (!jwk) { appleJwksCache.expiresAt = 0; throw new Error('Unknown Apple signing key'); }
+  const key = crypto.createPublicKey({ key: jwk, format: 'jwk' });
+  if (!crypto.verify('RSA-SHA256', Buffer.from(`${parts[0]}.${parts[1]}`), key, decodeBase64Url(parts[2]))) throw new Error('Invalid Apple token signature');
+  if (claims.email && typeof claims.email !== 'string') throw new Error('Invalid Apple email');
+  return { sub: claims.sub, email: claims.email || null, email_verified: claims.email_verified === true || claims.email_verified === 'true' };
 }
 
 function wrongApplicationError(provider) {
@@ -90,4 +134,6 @@ module.exports = {
   getAllowedClientIds,
   verifyDiscordAccessToken,
   verifyGoogleAccessToken,
+  verifyAppleIdentityToken,
+  _resetAppleJwksCache: () => { appleJwksCache = { keys: [], expiresAt: 0 }; },
 };
