@@ -157,3 +157,17 @@ Il lit une trentaine de fiches et fait une douzaine de demandes à `/api/lien.ph
 - Plusieurs tables MySQL sont initialisées automatiquement au démarrage.
 - Une partie du comportement applicatif dépend de caches disque et de proxys externes ; un bug peut venir d'ailleurs que du code route lui-même.
 - Si une feature touche la lecture vidéo, regarde aussi `API/proxiesembed/` et parfois l'extension navigateur.
+
+
+### Connexion Apple
+
+Configurer `APPLE_CLIENT_ID` avec l'identifiant Services ID déclaré chez Apple. Le backend vérifie la signature RS256 à partir des clés Apple, l'émetteur, l'audience, l'expiration et le nonce SHA-256 transmis avec l'identity token. Endpoint: `POST /api/auth/apple/verify` avec `identity_token` et `nonce`.
+
+### CryptoGate et paiement XMR
+
+L'intégration CryptoGate existante est celle des routes `/api/vip/invoices` et `/api/vip/cryptogate/webhook`; l'activation a lieu uniquement après l'événement signé `payment.paid`, puis le mécanisme de livraison existant déduplique les factures. Le contrat courant crée des liens EUR et ne permet pas de choisir une devise XMR ni de garantir une durée de 30 jours : ne pas annoncer XMR/30 jours comme activé sans endpoint invoice XMR pris en charge par le fournisseur et validation documentée du statut confirmé.
+
+
+### Offre 30 jours VIP / Monero
+
+`VIP_XMR_30_DAY_EUR` configure le prix fixe EUR. L’endpoint documenté `GET /api/payment-methods?amount=…&currency=EUR` expose `crypto.coins` avec `providerForApi` (ex. `crypto:xmr`) ; le lien de paiement reste EUR, l’écran hébergé demande au client de choisir XMR. Le webhook documente `payment.paid`, mais la documentation publique actuellement consultable ne documente aucun champ attestant la devise choisie dans le callback. Par conséquent, l’offre ne s’affiche que si `VIP_CRYPTOGATE_XMR_WEBHOOK_VERIFIED=true` est explicitement défini après vérification documentée du callback en production et que le serveur voit `payment.provider=crypto:xmr`; sinon disponibilité XMR est fermée et le webhook refusera l’attribution. Ne jamais activer ce paramètre en supposant la méthode payée. Aucune valeur de champ non documentée n’est injectée dans la création de paiement.
