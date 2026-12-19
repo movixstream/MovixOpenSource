@@ -14,7 +14,7 @@ const { getUserDataFilePath } = require('../utils/syncPolicy');
 // 'tv' : session ouverte par la liaison d'une TV (routes/tvLink.js). Elle ne
 // compte comme aucun fournisseur, donc ne peut pas gérer les liaisons du
 // compte (sinon un jeton TV volé permettait de lier son propre Discord).
-const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
+const AUTH_METHODS = ['discord', 'google', 'apple', 'bip39', 'tv'];
 const TV_SESSION_USER_AGENT = 'Movix TV';
 // Une session inutilisée pendant un an n'est plus acceptée : le JWT n'a pas
 // d'expiration propre, c'est la session qui en porte une.
