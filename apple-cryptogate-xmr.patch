@@ -17,6 +17,10 @@ index 75355d7..28b321f 100644
  VIP_INVOICE_EXPIRATION_MINUTES=YOUR_VIP_INVOICE_EXPIRATION_MINUTES # Exemple: 210
  VIP_BTC_XPUB=YOUR_VIP_BTC_XPUB # xpub BTC dedie a la reception, sans seed ni cle privee
  VIP_BTC_ADDRESS_TYPE=YOUR_VIP_BTC_ADDRESS_TYPE # Type d'adresse derivee: legacy | segwit | p2sh-segwit (optionnel, auto-detecte selon le prefixe si vide)
+diff --git a/API/Mainapi/README.md b/API/Mainapi/README.md
+index 7ea023b..7fc8454 100644
+--- a/API/Mainapi/README.md
++++ b/API/Mainapi/README.md
 @@ -157,3 +157,17 @@ Il lit une trentaine de fiches et fait une douzaine de demandes à `/api/lien.ph
  - Plusieurs tables MySQL sont initialisées automatiquement au démarrage.
  - Une partie du comportement applicatif dépend de caches disque et de proxys externes ; un bug peut venir d'ailleurs que du code route lui-même.
@@ -48,53 +52,91 @@ index 8b49882..926f243 100644
  const TV_SESSION_USER_AGENT = 'Movix TV';
  // Une session inutilisée pendant un an n'est plus acceptée : le JWT n'a pas
  // d'expiration propre, c'est la session qui en porte une.
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'bip39', 'tv'];
-@@ -34,7 +34,7 @@ const AUTH_METHODS = ['discord', 'google', 'google', 'bip39', 'tv'];
+diff --git a/API/Mainapi/routes/authRoutes.js b/API/Mainapi/routes/authRoutes.js
+index acbc461..de27173 100644
+--- a/API/Mainapi/routes/authRoutes.js
++++ b/API/Mainapi/routes/authRoutes.js
+@@ -17,7 +17,7 @@ const { getPool } = require('../mysqlPool');
+ const { createRedisRateLimitStore } = require('../utils/redisRateLimitStore');
+ const { verifyTurnstileFromRequest } = require('../utils/turnstile');
+ const { getSessionDeviceInfo } = require('../utils/sessionDeviceInfo');
+-const { verifyDiscordAccessToken, verifyGoogleAccessToken } = require('../utils/oauthProviderTokens');
++const { verifyDiscordAccessToken, verifyGoogleAccessToken, verifyAppleIdentityToken } = require('../utils/oauthProviderTokens');
+ const {
+   SUPPORTED_PROVIDERS,
+   isSupportedProvider,
+@@ -383,6 +383,14 @@ async function resolveProviderIdentity(provider, body) {
+         externalUser: user,
+       };
+     }
++    case 'apple': {
++      const identityToken = body?.identity_token;
++      const nonce = body?.nonce;
++      if (!identityToken || !nonce) return { success: false, status: 400, error: 'identity_token et nonce requis' };
++      const user = await verifyAppleIdentityToken(identityToken, { nonce });
++      const profile = { id: String(user.sub), username: user.email || `Apple-${user.sub}`, avatar: DEFAULT_AVATAR, provider: 'apple', createdAt: new Date().toISOString() };
++      return { success: true, provider, providerUserId: String(user.sub), authData: { userProfile: profile, provider }, externalUser: profile };
++    }
+     case 'google': {
+       const accessToken = body?.access_token;
+       if (!accessToken) {
+@@ -592,6 +600,22 @@ router.post('/google/verify', authRateLimit, ...authBodyParsers, async (req, res
+   }
+ });
+ 
++// POST /apple/verify
++router.post('/apple/verify', authRateLimit, ...authBodyParsers, async (req, res) => {
++  try {
++    const identityToken = req.body?.identity_token;
++    const nonce = req.body?.nonce;
++    if (!identityToken || !nonce) return res.status(400).json({ success: false, error: 'identity_token et nonce requis' });
++    const user = await verifyAppleIdentityToken(identityToken, { nonce });
++    const profile = { id: String(user.sub), username: user.email || `Apple-${user.sub}`, avatar: DEFAULT_AVATAR, provider: 'apple', createdAt: new Date().toISOString() };
++    const payload = await finalizeResolvedSession(req, { provider: 'apple', providerUserId: String(user.sub), fallbackUserType: 'oauth', sourceAuthData: { userProfile: profile, provider: 'apple' }, externalUser: profile });
++    return res.status(200).json(payload);
++  } catch (error) {
++    console.error('Apple verify error:', error.response?.status || error.message);
++    return res.status(401).json({ success: false, error: 'Échec de la vérification Apple' });
++  }
++});
++
+ // GET /links
+ router.get('/links', async (req, res) => {
+   try {
+@@ -140,7 +140,7 @@ const giftUnsealRateLimit = rateLimit({
+ });
+ 
+ router.get('/vip/donation-settings', setNoStore, async (req, res) => {
+-  const availability = getVipDonationAvailability();
++  const availability = await getVipDonationAvailability();
+   try {
+     const { settings, updatedAt } = await loadVipDonationSettings(getPool());
+     return res.json({
+@@ -180,7 +180,8 @@ router.post('/vip/invoices', setNoStore, createInvoiceRateLimit, async (req, res
+         paymentMethod: req.body?.payment_method,
+         coin: req.body?.coin,
+         recipientMode: req.body?.recipient_mode,
+-        payerEmail: req.body?.payer_email
++        payerEmail: req.body?.payer_email,
++        product: req.body?.product
+       },
+       {
+         auth,
+@@ -512,7 +512,7 @@ router.get('/admin/vip-donation-settings', setNoStore, isAdmin, async (req, res) => {
+     return res.json({
+       success: true,
+       settings,
+-      availability: getVipDonationAvailability(),
++      availability: await getVipDonationAvailability(),
+       updatedAt,
+       updatedBy
+     });
+@@ -534,7 +534,7 @@ router.put('/admin/vip-donation-settings', setNoStore, isAdmin, async (req, res) => {
+     return res.json({
+       success: true,
+       settings: saved.settings,
+-      availability: getVipDonationAvailability(),
++      availability: await getVipDonationAvailability(),
+       updatedAt: saved.updatedAt,
+       updatedBy: saved.updatedBy
+     });
