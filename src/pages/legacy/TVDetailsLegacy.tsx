@@ -68,7 +68,7 @@ import { useImageSlot } from '@/hooks/useImageSlot';
 import { getCoverImageWidth, getTmdbImageProps, getTmdbImageUrl } from '@/utils/tmdbImages';
 import { readLocalStorage, writeLocalStorage } from '@/utils/browserStorage';
 import { useTitleHistory } from '@/hooks/useTitleHistory';
-import { mergeEpisode, seedProgress, serverEpisodeMap, seriesFullyMarked, seriesResume } from '@/utils/titleHistoryMerge';
+import { mergeEpisode, seedEpisodeProgress, serverEpisodeMap, seriesFullyMarked, seriesResume } from '@/utils/titleHistoryMerge';
 import { genreSearchHref } from '@/utils/genreSearchLink';
 
 const MAIN_API = import.meta.env.VITE_MAIN_API;
@@ -160,8 +160,8 @@ interface CrewMember {
 }
 
 interface Episode {
-  sa: string | number;
-  epi: string | number;
+  sa: number;
+  epi: number;
   link?: string;
 }
 
@@ -1832,13 +1832,15 @@ const TVDetails: React.FC = () => {
     episodeNumber: number,
     position: number,
     duration: number,
-    hasProgress: boolean
+    hasProgress: boolean,
+    updatedAt: number
   }>({
     seasonNumber: 1,
     episodeNumber: 1,
     position: 0,
     duration: 0,
-    hasProgress: false
+    hasProgress: false,
+    updatedAt: 0
   });
 
   type ContinueWatchingTvEntry = {
@@ -1914,11 +1916,8 @@ const TVDetails: React.FC = () => {
               }
             }
 
-            const effectiveTimestamp = Number.isFinite(progressTs)
-              ? progressTs
-              : Number.isFinite(continueTs)
-                ? continueTs
-                : NaN;
+            // Dernière ouverture ou lecture, la plus récente (-Infinity sans date : écarté).
+            const effectiveTimestamp = Math.max(...[progressTs, continueTs].filter(Number.isFinite));
 
             considerCandidate(seasonFromContinue, episodeFromContinue, effectiveTimestamp, position, duration);
           }
@@ -1960,6 +1959,9 @@ const TVDetails: React.FC = () => {
           if (!animeMode && availableSeasons.length > 0 && !availableSeasons.includes(effectiveSeason)) {
             effectiveSeason = defaultStartSeason;
             effectiveEpisode = 1;
+            // Position d'un autre épisode : elle ne vaut pas pour celui-ci.
+            latestPosition = 0;
+            latestDuration = 0;
           }
 
           setContinueWatchingData({
@@ -1967,7 +1969,8 @@ const TVDetails: React.FC = () => {
             episodeNumber: effectiveEpisode,
             position: latestPosition,
             duration: latestDuration,
-            hasProgress: true
+            hasProgress: true,
+            updatedAt: latestTimestamp
           });
           return;
         }
@@ -1978,7 +1981,8 @@ const TVDetails: React.FC = () => {
           episodeNumber: 1,
           position: 0,
           duration: 0,
-          hasProgress: false
+          hasProgress: false,
+          updatedAt: 0
         });
       } catch (error) {
         console.error('Error parsing continue watching data:', error);
@@ -1987,22 +1991,23 @@ const TVDetails: React.FC = () => {
   }, [id, animeMode, availableSeasons, defaultStartSeason]);
 
   // Historique serveur de la série (autre appareil, lecteurs web, « Déjà vu ») :
-  // le stockage local gagne toujours, le serveur comble ce qui manque.
+  // reprise du plus récent du local et du serveur (voir seriesResume).
   const titleHistory = useTitleHistory('tv', id);
   const serverEpisodes = useMemo(() => serverEpisodeMap(titleHistory), [titleHistory]);
   const seriesMarked = seriesFullyMarked(titleHistory);
   const resumeData = seriesResume(continueWatchingData, titleHistory, {
     pageAnimeMode: animeMode,
     availableSeasons,
+    availableEpisodes,
     defaultStartSeason,
   });
 
   // Fonction pour continuer le visionnage
   const handleContinueWatching = () => {
     // Use the progress data if available, otherwise start from the first episode
-    // (reprise du serveur si le stockage local n'en a pas : resumeData).
-    let seasonToWatch = resumeData.hasProgress || resumeData.fromServer ? resumeData.seasonNumber : defaultStartSeason;
-    let episodeToWatch = resumeData.hasProgress || resumeData.fromServer ? resumeData.episodeNumber : 1;
+    // (le plus récent du local et du serveur, ou l'épisode suivant : resumeData).
+    let seasonToWatch = resumeData.hasProgress || resumeData.fromServer || resumeData.next ? resumeData.seasonNumber : defaultStartSeason;
+    let episodeToWatch = resumeData.hasProgress || resumeData.fromServer || resumeData.next ? resumeData.episodeNumber : 1;
 
     // Validation: si la saison demandée n'est pas disponible, prendre la première disponible
     // Cela gère le cas où la saison 1 n'existe pas dans la liste affichée.
@@ -2027,12 +2032,13 @@ const TVDetails: React.FC = () => {
     setSelectedEpisode(episodeToWatch);
 
     // Reprise venue du serveur : le lecteur ne lit que progress_tv_ local, on
-    // y recopie la position exacte de cet épisode (jamais un estimé).
+    // y recopie la position exacte de cet épisode (jamais un estimé) si la
+    // position locale manque ou est plus ancienne.
     if (id && resumeData.fromServer && seasonToWatch === resumeData.seasonNumber && episodeToWatch === resumeData.episodeNumber) {
       const progressKey = `progress_tv_${id}_s${seasonToWatch}_e${episodeToWatch}`;
-      const seed = seedProgress(resumeData, new Date().toISOString());
+      const seed = seedEpisodeProgress(resumeData, readLocalStorage(progressKey), new Date().toISOString());
       // Stockage plein ou refusé : writeLocalStorage rend false, le lecteur repartira du début.
-      if (seed && !readLocalStorage(progressKey)) writeLocalStorage(progressKey, seed);
+      if (seed) writeLocalStorage(progressKey, seed);
     }
 
     // Check if Cinema Mode is active

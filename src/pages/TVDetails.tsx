@@ -33,7 +33,7 @@ import type { TvEpisodeDate } from '@/types/tvAiring';
 import { useImageSlot } from '../hooks/useImageSlot';
 import { useTmdbImages } from '../hooks/useTmdbImages';
 import { readLocalStorage, writeLocalStorage } from '../utils/browserStorage';
-import { seedProgress } from '../utils/titleHistoryMerge';
+import { seedEpisodeProgress } from '../utils/titleHistoryMerge';
 import {
   DETAILS_FOCUS, DETAILS_GRID,
   DetailsActionButton, DetailsActionRow, DetailsAgeBlocked, DetailsBarIconButton, DetailsButton, DetailsConfirmDialog,
@@ -117,7 +117,7 @@ const TVDetails = (): JSX.Element => {
     alternativeTitles: details.tmdbAlternativeTitles,
   });
   const { animeMode, animeData } = anime;
-  const { resumeData, serverEpisodes, seriesMarked } = useTvResume(id, { animeMode, availableSeasons, defaultStartSeason });
+  const { resumeData, serverEpisodes, seriesMarked } = useTvResume(id, { animeMode, availableSeasons, availableEpisodes, defaultStartSeason });
   const media = useTvImagesAndTrailer(id);
   const { images, loadingImages } = media;
   const multiLang = useTvMultiLangVideos(id, details.autoMultiLangVideos);
@@ -177,7 +177,7 @@ const TVDetails = (): JSX.Element => {
 
   // Saison ouverte à l'arrivée : celle de l'épisode à reprendre, sinon la
   // première saison normale (les épisodes spéciaux, saison 0, passent après).
-  const resumeSeason = resumeData.hasProgress || resumeData.fromServer ? resumeData.seasonNumber : null;
+  const resumeSeason = resumeData.hasProgress || resumeData.fromServer || resumeData.next ? resumeData.seasonNumber : null;
   const autoSeason = seasonNumbers.length === 0 ? null
     : resumeSeason !== null && seasonNumbers.includes(resumeSeason) ? resumeSeason
       : seasonNumbers.find((season) => season > 0) ?? seasonNumbers[0];
@@ -229,10 +229,10 @@ const TVDetails = (): JSX.Element => {
     navigate(watchTvPath(season, episodeNumber));
   };
 
-  // Bouton principal : reprendre (local, à défaut serveur) ou commencer.
+  // Bouton principal : reprendre ou continuer à l'épisode suivant (voir useTvResume), sinon commencer.
   const handleContinueWatching = () => {
-    let seasonToWatch = resumeData.hasProgress || resumeData.fromServer ? resumeData.seasonNumber : defaultStartSeason;
-    let episodeToWatch = resumeData.hasProgress || resumeData.fromServer ? resumeData.episodeNumber : 1;
+    let seasonToWatch = resumeData.hasProgress || resumeData.fromServer || resumeData.next ? resumeData.seasonNumber : defaultStartSeason;
+    let episodeToWatch = resumeData.hasProgress || resumeData.fromServer || resumeData.next ? resumeData.episodeNumber : 1;
 
     // Saison absente de la liste affichée : la première disponible. En mode
     // anime on valide contre la numérotation d'Anime-Sama, qui peut compter
@@ -254,12 +254,13 @@ const TVDetails = (): JSX.Element => {
     setSelectedEpisode(episodeToWatch);
 
     // Reprise venue du serveur : le lecteur ne lit que progress_tv_ local, on
-    // y recopie la position exacte de cet épisode (jamais un estimé).
+    // y recopie la position exacte de cet épisode (jamais un estimé) si la
+    // position locale manque ou est plus ancienne.
     if (id && resumeData.fromServer && seasonToWatch === resumeData.seasonNumber && episodeToWatch === resumeData.episodeNumber) {
       const progressKey = `progress_tv_${id}_s${seasonToWatch}_e${episodeToWatch}`;
-      const seed = seedProgress(resumeData, new Date().toISOString());
+      const seed = seedEpisodeProgress(resumeData, readLocalStorage(progressKey), new Date().toISOString());
       // Stockage plein ou refusé : writeLocalStorage rend false, le lecteur repartira du début.
-      if (seed && !readLocalStorage(progressKey)) writeLocalStorage(progressKey, seed);
+      if (seed) writeLocalStorage(progressKey, seed);
     }
 
     if (!id) return;

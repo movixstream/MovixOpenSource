@@ -461,6 +461,9 @@ function titleDetails(overview, mediaType, tmdbId) {
     episode: title.episode,
     episodesWatched: title.episodesWatched,
     episodesTotal: title.episodesTotal,
+    // Date de ce qui donne l'épisode courant : dernière lecture, sinon
+    // dernière marque (voir dateOf et classifySeries).
+    lastWatchedAt: title.date > 0 ? new Date(title.date).toISOString() : null,
     episodes: source ? episodeList(source.progress, source.viewing, source.marks, source.watched, source.runtimeOf) : null,
   };
 }
