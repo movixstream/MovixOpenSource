@@ -35,8 +35,8 @@ function fakeStore() {
         stats: { watchedSeconds: 44820, trackedSeconds: 51000, moviesFinished: 0, episodesFinished: 0 },
       };
     },
-    async listContinue(owner, language) {
-      calls.listContinue.push({ owner, language });
+    async listContinue(owner, language, options) {
+      calls.listContinue.push({ owner, language, options });
       return [{ mediaType: 'movie', tmdbId: 550, title: 'Fight Club' }];
     },
     async listProgress(owner, mediaType, tmdbId) {
@@ -45,7 +45,7 @@ function fakeStore() {
     },
     async recordProgress(owner, entry) { calls.recordProgress.push({ owner, entry }); },
     async hide(owner, mediaType, tmdbId) { calls.hide.push({ owner, mediaType, tmdbId }); },
-    async hideAll(owner) { calls.hideAll.push({ owner }); return 3; },
+    async hideAll(owner, options) { calls.hideAll.push({ owner, options }); return 3; },
   };
 }
 
@@ -488,6 +488,20 @@ test('GET continue appelle ensureImported puis renvoie {items} du magasin', asyn
   assert.equal(f.store.calls.listContinue[0].language, 'en-US');
 });
 
+test('GET continue : réglage « Faire revenir les séries terminées » du profil transmis au magasin, désactivé par défaut', async () => {
+  for (const [profileData, returnFinishedSeries] of [
+    [{ settings_return_finished_series: 'true' }, true],
+    [{ settings_return_finished_series: 'false' }, false],
+    [{}, false],
+    [null, false],
+  ]) {
+    const f = await fixture({ profileData });
+    const response = await f.request('get', '/history/continue', { query: { profileId: 'profile-one' } });
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(plain(f.store.calls.listContinue[0].options), { returnFinishedSeries }, JSON.stringify(profileData));
+  }
+});
+
 test('GET continue : complete suit le statut de l’import, langue inconnue → fr-FR', async () => {
   for (const [status, complete] of [['already', true], ['imported', true], ['deferred', false], ['failed', false]]) {
     const f = await fixture({ importStatus: status });
@@ -568,6 +582,14 @@ test('DELETE continue sans type ni id : hideAll du profil en une fois, 204', asy
   assert.equal(f.store.calls.hideAll.length, 1);
   assert.deepEqual(plain(f.store.calls.hideAll[0].owner), OWNER);
   assert.equal(f.store.calls.hide.length, 0);
+});
+
+test('DELETE continue : seules les cartes affichées, selon le réglage « Faire revenir les séries terminées »', async () => {
+  for (const [profileData, returnFinishedSeries] of [[{ settings_return_finished_series: 'true' }, true], [{}, false]]) {
+    const f = await fixture({ profileData });
+    await f.request('delete', '/history/continue', { query: { profileId: 'profile-one' } });
+    assert.deepEqual(plain(f.store.calls.hideAll[0].options), { onlyCards: true, returnFinishedSeries });
+  }
 });
 
 test('DELETE continue : la route groupée et la route par titre ne se masquent pas', async () => {

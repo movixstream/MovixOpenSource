@@ -3173,6 +3173,8 @@
     "disableHistoryConfirmDesc": "Attention : cette action supprimera définitivement tout votre historique de visionnage actuel. Cette action est irréversible.",
     "disableHistoryConfirm": "Supprimer et désactiver",
     "disableHistoryCancel": "Annuler",
+    "returnFinishedSeries": "Faire revenir les séries terminées",
+    "returnFinishedSeriesDesc": "Quand un nouvel épisode d'une série vue jusqu'au bout est diffusé, la série revient dans « Votre historique » sur la page d'accueil.",
     "disableNotifications": "Désactiver la boîte de réception",
     "disableNotificationsDesc": "Ne plus recevoir de notifications dans votre boîte de réception Movix (likes, commentaires, réponses, signalements, etc.).",
     "hideCommentsSection": "Masquer la section commentaires",

@@ -139,14 +139,17 @@ async function mirrorContinueWatching(historyStore, owner, raw, previousRaw) {
 
   // Entrée retirée par rapport à l'ancienne valeur : l'utilisateur a retiré
   // le titre de « Reprendre ». Seulement si la nouvelle valeur est lisible,
-  // pour ne pas tout masquer sur une valeur abîmée.
+  // pour ne pas tout masquer sur une valeur abîmée. Titre fini laissé tel
+  // quel : la liste du navigateur garde les séries finies, qui ne sont des
+  // cartes que si elles reviennent, et le site retire une carte affichée par
+  // DELETE /history/continue.
   if (isContinueWatchingReadable(raw)) {
     const current = new Set(entries.map((entry) => titleKey(entry.mediaType, entry.tmdbId)));
     for (const title of previous.keys()) {
       if (current.has(title)) continue;
       const [mediaType, tmdbId] = title.split(':');
       try {
-        await historyStore.hide(owner, mediaType, Number(tmdbId));
+        await historyStore.hide(owner, mediaType, Number(tmdbId), { unfinishedOnly: true });
       } catch (error) {
         warn(`retrait de ${title} non recopié`, error);
       }

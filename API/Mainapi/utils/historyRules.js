@@ -442,6 +442,22 @@ function nextPointer({ mediaType, season, episode, finished, seasons }) {
   return { season, episode, finished: true };
 }
 
+/**
+ * Série finie qui revient dans « Reprendre » : épisode suivant le dernier vu
+ * (`nextPointer` avec les saisons à jour), s'il est déjà diffusé, donc pas
+ * après `lastAired` (dernier épisode régulier diffusé, voir mediaStore).
+ * Saisons sans saison 0 : jamais un épisode spécial. Saisons ou dernier
+ * épisode diffusé inconnus, suite pas encore diffusée → null.
+ */
+function returningEpisode({ season, episode, seasons, lastAired }) {
+  if (!Array.isArray(seasons) || !lastAired || season === null || episode === null) return null;
+  const next = nextPointer({ mediaType: 'tv', season, episode, finished: true, seasons });
+  if (next.finished) return null;
+  const aired = next.season < lastAired.season
+    || (next.season === lastAired.season && next.episode <= lastAired.episode);
+  return aired ? { season: next.season, episode: next.episode } : null;
+}
+
 module.exports = {
   FINISHED_RATIO,
   MAX_INT,
@@ -458,4 +474,5 @@ module.exports = {
   removeTitleFromProfile,
   isFinished,
   nextPointer,
+  returningEpisode,
 };

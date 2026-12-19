@@ -174,6 +174,11 @@ function importOptions() {
   return typeof resyncProfileMarks === 'function' ? { afterImport: resyncProfileMarks } : {};
 }
 
+// Réglage « Faire revenir les séries terminées » du profil, désactivé par défaut.
+function returnsFinishedSeries(profileData) {
+  return Boolean(profileData) && profileData.settings_return_finished_series === 'true';
+}
+
 // Enveloppe commune : SyncPolicyError → son statut, le reste → 500.
 function handle(label, handler) {
   return async (req, res) => {
@@ -206,7 +211,9 @@ router.get('/history/continue', historyRateLimit, handle('lecture de « Reprendr
 
   const historyStore = getHistoryStore();
   const status = await ensureImported(getPool(), historyStore, owner, readProfileImportData, importOptions());
-  const items = await historyStore.listContinue(owner, parseLanguage(req.query.language));
+  const items = await historyStore.listContinue(owner, parseLanguage(req.query.language), {
+    returnFinishedSeries: returnsFinishedSeries(profileData),
+  });
   return res.status(200).json({ items, complete: status === 'imported' || status === 'already' });
 }));
 
@@ -366,14 +373,17 @@ router.post('/history/progress', historyRateLimit, handle('écriture de la progr
   return res.status(204).end();
 }));
 
-// DELETE /history/continue : « Tout retirer », toutes les cartes du profil en
-// une seule requête (une par titre buterait sur la limite de débit). Pas de
-// conflit avec la route suivante : Express exige ici le chemin exact.
+// DELETE /history/continue : « Tout retirer », toutes les cartes affichées du
+// profil en une seule requête (une par titre buterait sur la limite de
+// débit). Pas de conflit avec la route suivante : Express exige ici le
+// chemin exact.
 router.delete('/history/continue', historyRateLimit, handle('vidage de « Reprendre »', async (req, res) => {
   const owner = await resolveOwner(req, res, req.query.profileId);
   if (!owner) return;
 
-  await getSyncModule().getHistoryStore().hideAll(owner);
+  const { getHistoryStore, readProfileData } = getSyncModule();
+  const profileData = await readProfileData(owner.userType, owner.userId, owner.profileId);
+  await getHistoryStore().hideAll(owner, { onlyCards: true, returnFinishedSeries: returnsFinishedSeries(profileData) });
   return res.status(204).end();
 }));
 
