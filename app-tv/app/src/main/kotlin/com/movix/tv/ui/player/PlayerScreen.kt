@@ -74,6 +74,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.tv.material3.Text
 import com.movix.tv.R
 import com.movix.tv.container
@@ -116,6 +118,13 @@ fun PlayerScreen(target: PlayTarget, onExit: () -> Unit) {
     var seekFlash by remember { mutableLongStateOf(0L) }
     val rootRequester = remember { FocusRequester() }
     val playRequester = remember { FocusRequester() }
+    // Appli quittée (Accueil, autre appli) : pause et position enregistrée ; au
+    // retour, la lecture attend en pause, contrôles affichés.
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { c.onForeground(); controls = true }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { c.onBackground() }
+    // Veille sans onStop ni onStart (appli restée au premier plan) : même chose.
+    LaunchedEffect(c) { container.sleeps.collect { c.onBackground() } }
+    LaunchedEffect(c) { container.wakeups.collect { if (container.inForeground) { c.onForeground(); controls = true } } }
 
     // Façon Netflix : bouton « Passer l'intro / le récap / le générique » sur
     // le passage en cours ; en fin d'épisode, carte « Épisode suivant » avec
@@ -347,8 +356,10 @@ private fun VideoSurface(c: PlayerController) {
     Layout(
         content = {
             AndroidView(
-                factory = { ctx -> SurfaceView(ctx).apply { keepScreenOn = true; c.player.setVideoSurfaceView(this) } },
+                factory = { ctx -> SurfaceView(ctx).apply { c.player.setVideoSurfaceView(this) } },
                 onRelease = { c.player.clearVideoSurfaceView(it) },
+                // Écran gardé allumé pendant la lecture seulement : en pause, la télé peut se mettre en veille.
+                update = { it.keepScreenOn = c.isPlaying },
             )
         },
         modifier = Modifier.fillMaxSize().clipToBounds(),

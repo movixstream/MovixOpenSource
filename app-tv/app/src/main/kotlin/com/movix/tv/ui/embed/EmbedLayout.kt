@@ -241,6 +241,20 @@ class EmbedLayout(context: Context, private val filter: EmbedFilter?) : FrameLay
         web.evaluateJavascript("window.postMessage({movix:'toggle'},'*')", null)
     }
 
+    /**
+     * Appli en fond ou télé en veille : vidéos de la page en pause, iframes
+     * comprises (script injecté), et page suspendue, seul repli des WebView sans
+     * ce script. [resumeWeb] la réveille sans relancer la vidéo.
+     */
+    fun pauseWeb() {
+        web.evaluateJavascript("window.postMessage({movix:'pause'},'*')", null)
+        web.onPause()
+    }
+
+    fun resumeWeb() {
+        web.onResume()
+    }
+
     // ---------- WebView ----------
 
     private fun setupWebView() {
@@ -460,10 +474,11 @@ class EmbedLayout(context: Context, private val filter: EmbedFilter?) : FrameLay
   }
   function addStyle(css){ if(!css) return; var s=document.createElement('style'); s.textContent=css; (document.head||document.documentElement).appendChild(s); }
   window.addEventListener('message', function(e){
-    if (!e.data || e.data.movix !== 'toggle') return;
+    var m = e.data && e.data.movix;
+    if (m !== 'toggle' && m !== 'pause') return;
     var vs = document.querySelectorAll('video');
-    for (var i=0;i<vs.length;i++){ var v=vs[i]; if (v.paused) { v.play && v.play().catch(function(){}); } else v.pause(); }
-    for (var j=0;j<window.frames.length;j++){ try { window.frames[j].postMessage({movix:'toggle'}, '*'); } catch(_){} }
+    for (var i=0;i<vs.length;i++){ var v=vs[i]; if (!v.paused) v.pause(); else if (m === 'toggle') { v.play && v.play().catch(function(){}); } }
+    for (var j=0;j<window.frames.length;j++){ try { window.frames[j].postMessage({movix:m}, '*'); } catch(_){} }
   });
   if (!B) return;
   var r = {};
