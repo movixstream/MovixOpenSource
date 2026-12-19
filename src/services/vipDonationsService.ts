@@ -132,7 +132,9 @@ export interface VipDonationSettings {
 
 // Ce que le serveur sait faire, indépendamment des réglages admin
 // (ex. CryptoGate sans clé API configurée).
-export type VipDonationAvailability = Record<VipDonationMethodId, boolean>;
+export interface VipDonationAvailability extends Record<VipDonationMethodId, boolean> {
+  cryptogateXmr?: { available: boolean; amountEur: number | null };
+}
 
 export interface VipDonationSettingsPayload {
   settings: VipDonationSettings;
@@ -268,6 +270,7 @@ export async function createVipInvoice(
   options: {
     payerEmail?: string;
     turnstileToken?: string;
+    product?: 'vip30_xmr';
   } = {}
 ): Promise<VipInvoice> {
   const token = getAuthToken();
@@ -282,6 +285,7 @@ export async function createVipInvoice(
       // Ancien nom du champ, gardé tant qu'un serveur sans montant libre peut répondre.
       pack_eur: amountEur,
       payment_method: paymentMethod,
+      product: options.product || null,
       coin: paymentMethod === 'btc' || paymentMethod === 'ltc' ? paymentMethod : null,
       recipient_mode: recipientMode,
       payer_email: options.payerEmail || null,
@@ -571,6 +575,7 @@ function normalizeVipDonationSettingsPayload(data: unknown): VipDonationSettings
   return {
     settings: normalizeVipDonationSettings(source.settings),
     availability,
+    cryptogateXmr: isPlainObject(rawAvailability.cryptogateXmr) ? { available: rawAvailability.cryptogateXmr.available === true, amountEur: typeof rawAvailability.cryptogateXmr.amountEur === 'number' ? rawAvailability.cryptogateXmr.amountEur : null } : { available: false, amountEur: null },
     updatedAt: typeof source.updatedAt === 'string' ? source.updatedAt : null,
     updatedBy: typeof source.updatedBy === 'string' ? source.updatedBy : null
   };
