@@ -1,7 +1,7 @@
-diff --git a/API/Mainapi/.env.example b/API/Mainapi/.env.example
+diff --git a/API/Mainapi/.env.example b/API/Mainapi/README.md
 index 75355d7..28b321f 100644
 --- a/API/Mainapi/.env.example
-+++ b/API/Mainapi/.env.example
++++ b/API/Mainapi/README.md
 @@ -133,7 +133,14 @@ TURNSTILE_IP_SALT=YOUR_RANDOM_TURNSTILE_IP_SALT # Sel prive pour anonymiser les
  # plusieurs valeurs séparées par des virgules). Voir utils/oauthProviderTokens.js.
  DISCORD_CLIENT_ID=YOUR_DISCORD_CLIENT_ID
@@ -17,11 +17,7 @@ index 75355d7..28b321f 100644
  VIP_INVOICE_EXPIRATION_MINUTES=YOUR_VIP_INVOICE_EXPIRATION_MINUTES # Exemple: 210
  VIP_BTC_XPUB=YOUR_VIP_BTC_XPUB # xpub BTC dedie a la reception, sans seed ni cle privee
  VIP_BTC_ADDRESS_TYPE=YOUR_VIP_BTC_ADDRESS_TYPE # Type d'adresse derivee: legacy | segwit | p2sh-segwit (optionnel, auto-detecte selon le prefixe si vide)
-diff --git a/API/Mainapi/README.md b/API/Mainapi/README.md
-index 7ea023b..7fc8454 100644
---- a/API/Mainapi/README.md
-+++ b/API/Mainapi/README.md
-@@ -157,3 +157,14 @@ Il lit une trentaine de fiches et fait une douzaine de demandes à `/api/lien.ph
+@@ -157,3 +157,17 @@ Il lit une trentaine de fiches et fait une douzaine de demandes à `/api/lien.ph
  - Plusieurs tables MySQL sont initialisées automatiquement au démarrage.
  - Une partie du comportement applicatif dépend de caches disque et de proxys externes ; un bug peut venir d'ailleurs que du code route lui-même.
  - Si une feature touche la lecture vidéo, regarde aussi `API/proxiesembed/` et parfois l'extension navigateur.
@@ -52,10 +48,10 @@ index 8b49882..926f243 100644
  const TV_SESSION_USER_AGENT = 'Movix TV';
  // Une session inutilisée pendant un an n'est plus acceptée : le JWT n'a pas
  // d'expiration propre, c'est la session qui en porte une.
-diff --git a/API/Mainapi/routes/authRoutes.js b/API/Mainapi/routes/authRoutes.js
+diff --git a/API/Mainapi/routes/authRoutes.js b/API/Mainapi/utils/__tests__/oauthProviderTokens.test.js
 index acbc461..de27173 100644
 --- a/API/Mainapi/routes/authRoutes.js
-+++ b/API/Mainapi/routes/authRoutes.js
++++ b/API/Mainapi/utils/__tests__/oauthProviderTokens.test.js
 @@ -17,7 +17,7 @@ const { getPool } = require('../mysqlPool');
  const { createRedisRateLimitStore } = require('../utils/redisRateLimitStore');
  const { verifyTurnstileFromRequest } = require('../utils/turnstile');
@@ -103,43 +99,6 @@ index acbc461..de27173 100644
  // GET /links
  router.get('/links', async (req, res) => {
    try {
-@@ -140,7 +140,7 @@ const giftUnsealRateLimit = rateLimit({
- });
- 
- router.get('/vip/donation-settings', setNoStore, async (req, res) => {
--  const availability = getVipDonationAvailability();
-+  const availability = await getVipDonationAvailability();
-   try {
-     const { settings, updatedAt } = await loadVipDonationSettings(getPool());
-     return res.json({
-@@ -180,7 +180,8 @@ router.post('/vip/invoices', setNoStore, createInvoiceRateLimit, async (req, res
-         paymentMethod: req.body?.payment_method,
-         coin: req.body?.coin,
-         recipientMode: req.body?.recipient_mode,
--        payerEmail: req.body?.payer_email
-+        payerEmail: req.body?.payer_email,
-+        product: req.body?.product
-       },
-       {
-         auth,
-@@ -512,7 +512,7 @@ router.get('/admin/vip-donation-settings', setNoStore, isAdmin, async (req, res) => {
-     return res.json({
-       success: true,
-       settings,
--      availability: getVipDonationAvailability(),
-+      availability: await getVipDonationAvailability(),
-       updatedAt,
-       updatedBy
-     });
-@@ -534,7 +534,7 @@ router.put('/admin/vip-donation-settings', setNoStore, isAdmin, async (req, res) => {
-     return res.json({
-       success: true,
-       settings: saved.settings,
--      availability: getVipDonationAvailability(),
-+      availability: await getVipDonationAvailability(),
-       updatedAt: saved.updatedAt,
-       updatedBy: saved.updatedBy
-     });
 @@ -5,6 +5,8 @@ const {
    getAllowedClientIds,
    verifyDiscordAccessToken,
@@ -148,4 +107,27 @@ index acbc461..de27173 100644
 +  _resetAppleJwksCache,
  } = require('../oauthProviderTokens');
  
- // Faux client HTTP : répond selon l'URL et garde the trace des appels.
+ // Faux client HTTP : répond selon l'URL et garde la trace des appels.
+@@ -94,3 +96,23 @@ test('Google : audience absente refusée', async () => {
+   );
+ });
++
++
++test('Apple ID token requires valid app audience, nonce, expiry and JWKS signature', async (t) => {
++  const crypto = require('node:crypto');
++  const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
++  const jwk = publicKey.export({ format: 'jwk' });
++  jwk.kid = 'test-key'; jwk.use = 'sig'; jwk.alg = 'RS256';
++  const nonce = 'single-use-session-nonce';
++  const b64 = (v) => Buffer.from(JSON.stringify(v)).toString('base64url');
++  const head = b64({ alg: 'RS256', kid: jwk.kid });
++  const body = b64({ iss: 'https://appleid.apple.com', aud: 'service.example', sub: 'apple-user', exp: Math.floor(Date.now()/1000)+300, iat: Math.floor(Date.now()/1000), nonce: crypto.createHash('sha256').update(nonce).digest('hex'), email: 'user@example.test', email_verified: true });
++  const input = `${head}.${body}`; const token = `${input}.${crypto.sign('RSA-SHA256', Buffer.from(input), privateKey).toString('base64url')}`;
++  const http = fakeHttp({ 'https://appleid.apple.com/auth/keys': { keys: [jwk] } });
++  _resetAppleJwksCache();
++  t.after(_resetAppleJwksCache);
++  const user = await verifyAppleIdentityToken(token, { http, env: { APPLE_CLIENT_ID: 'service.example' }, nonce });
++  assert.equal(user.sub, 'apple-user');
++  await assert.rejects(verifyAppleIdentityToken(token, { http, env: { APPLE_CLIENT_ID: 'service.example' }, nonce: 'wrong' }));
++  await assert.rejects(verifyAppleIdentityToken(token, { http, env: { APPLE_CLIENT_ID: 'attacker.example' }, nonce }));
++});
