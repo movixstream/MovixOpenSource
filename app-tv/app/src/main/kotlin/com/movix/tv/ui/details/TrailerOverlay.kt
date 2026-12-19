@@ -32,6 +32,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.tv.material3.Text
@@ -53,7 +56,10 @@ fun TrailerOverlay(clip: VideoClip, onClose: () -> Unit) {
     val player = remember { container.playerEngine.newPlayer() }
     var state by remember { mutableStateOf(TrailerState.LOADING) }
     var showTitle by remember { mutableStateOf(true) }
+    var playing by remember { mutableStateOf(false) }
+    var asleep by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
 
     BackHandler(onBack = onClose)
     DisposableEffect(player) {
@@ -62,6 +68,7 @@ fun TrailerOverlay(clip: VideoClip, onClose: () -> Unit) {
                 if (s == Player.STATE_READY) state = TrailerState.PLAYING
                 if (s == Player.STATE_ENDED) onClose()
             }
+            override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
             override fun onPlayerError(error: PlaybackException) { state = TrailerState.FAILED }
             // L'image arrive avant la fin du premier tampon (READY) : sans ça,
             // « Chargement de la vidéo… » restait écrit par-dessus la vidéo.
@@ -70,6 +77,10 @@ fun TrailerOverlay(clip: VideoClip, onClose: () -> Unit) {
         player.addListener(listener)
         onDispose { player.removeListener(listener); player.release() }
     }
+    // Appli quittée ou télé en veille : pause, sans reprise au retour.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { player.playWhenReady = false }
+    LaunchedEffect(player) { container.sleeps.collect { asleep = true; player.playWhenReady = false } }
+    LaunchedEffect(player) { container.wakeups.collect { asleep = false } }
     LaunchedEffect(clip.key) {
         val streams = container.youtube.streams(clip.key)
         if (streams == null) { state = TrailerState.FAILED; return@LaunchedEffect }
@@ -78,7 +89,8 @@ fun TrailerOverlay(clip: VideoClip, onClose: () -> Unit) {
             .setPreferredVideoMimeType(androidx.media3.common.MimeTypes.VIDEO_H264).build()
         player.setMediaSource(container.playerEngine.trailerSource(streams.videoUrl, streams.audioUrl, streams.hls, streams.userAgent))
         player.prepare()
-        player.playWhenReady = true
+        // Appli quittée ou télé en veille pendant le chargement : la bande-annonce attend en pause.
+        player.playWhenReady = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && !asleep
     }
     LaunchedEffect(Unit) { delay(32); runCatching { focus.requestFocus() } }
     LaunchedEffect(state, showTitle) { if (state == TrailerState.PLAYING && showTitle) { delay(3_000); showTitle = false } }
@@ -98,8 +110,10 @@ fun TrailerOverlay(clip: VideoClip, onClose: () -> Unit) {
             .focusable(),
     ) {
         AndroidView(
-            factory = { ctx -> SurfaceView(ctx).apply { keepScreenOn = true; player.setVideoSurfaceView(this) } },
+            factory = { ctx -> SurfaceView(ctx).apply { player.setVideoSurfaceView(this) } },
             onRelease = { player.clearVideoSurfaceView(it) },
+            // Écran gardé allumé pendant la lecture seulement : en pause, la télé peut se mettre en veille.
+            update = { it.keepScreenOn = playing },
             modifier = Modifier.fillMaxSize(),
         )
         when (state) {
