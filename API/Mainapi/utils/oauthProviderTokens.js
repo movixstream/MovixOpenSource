@@ -1,4 +1,4 @@
-/**
+/*
  * Vérification des jetons d'accès Discord et Google reçus à la connexion.
  *
  * Demander le profil avec le jeton ne suffit pas : n'importe quel site qui
@@ -9,6 +9,7 @@
  */
 
 const axios = require('axios');
+const crypto = require('crypto');
 
 const REQUEST_TIMEOUT_MS = 10000;
 
@@ -18,11 +19,13 @@ const REQUEST_TIMEOUT_MS = 10000;
 const DEFAULT_CLIENT_IDS = {
   discord: ['1517232036425895996'],
   google: ['803260771655-6uk6p477ec6im3th4qe9mh8emakes0ja.apps.googleusercontent.com'],
+  apple: [],
 };
 
 const CLIENT_ID_ENV = {
   discord: 'DISCORD_CLIENT_ID',
   google: 'GOOGLE_CLIENT_ID',
+  apple: 'APPLE_CLIENT_ID',
 };
 
 function getAllowedClientIds(provider, env = process.env) {
@@ -86,7 +89,32 @@ async function verifyGoogleAccessToken(accessToken, { http = axios, env = proces
   return user;
 }
 
+
+let appleKeysCache = { expiresAt: 0, keys: [] };
+async function verifyAppleIdToken(idToken, { http = axios, env = process.env, now = Date.now(), expectedNonce = null } = {}) {
+  if (typeof idToken !== 'string') throw new Error('Apple ID token invalide');
+  const parts = idToken.split('.');
+  if (parts.length !== 3) throw new Error('Apple ID token invalide');
+  let header, claims;
+  try { header = JSON.parse(Buffer.from(parts[0], 'base64url').toString()); claims = JSON.parse(Buffer.from(parts[1], 'base64url').toString()); }
+  catch { throw new Error('Apple ID token invalide'); }
+  if (header.alg !== 'RS256' || !header.kid) throw new Error('Apple ID token invalide');
+  if (appleKeysCache.expiresAt <= now) {
+    const response = await http.get('https://appleid.apple.com/auth/keys', { timeout: REQUEST_TIMEOUT_MS });
+    appleKeysCache = { keys: response.data?.keys || [], expiresAt: now + 3600000 };
+  }
+  const jwk = appleKeysCache.keys.find((key) => key.kid === header.kid && key.kty === 'RSA' && key.use === 'sig' && (!key.alg || key.alg === 'RS256'));
+  if (!jwk) throw new Error('Clé de signature Apple inconnue');
+  const key = crypto.createPublicKey({ key: jwk, format: 'jwk' });
+  const valid = crypto.verify('RSA-SHA256', Buffer.from(`${parts[0]}.${parts[1]}`), key, Buffer.from(parts[2], 'base64url'));
+  const audience = getAllowedClientIds('apple', env);
+  if (!valid || claims.iss !== 'https://appleid.apple.com' || !audience.includes(String(claims.aud)) || !claims.sub || !Number.isFinite(Number(claims.exp)) || Number(claims.exp) <= Math.floor(now / 1000)) throw new Error('Apple ID token invalide ou expiré');
+  if (expectedNonce) { const digest = crypto.createHash('sha256').update(String(expectedNonce)).digest('hex'); if (typeof claims.nonce !== 'string' || !crypto.timingSafeEqual(Buffer.from(claims.nonce), Buffer.from(digest))) throw new Error('Nonce Apple invalide'); }
+  return { sub: String(claims.sub), email: claims.email || null, email_verified: claims.email_verified };
+}
+
 module.exports = {
+  verifyAppleIdToken,
   getAllowedClientIds,
   verifyDiscordAccessToken,
   verifyGoogleAccessToken,

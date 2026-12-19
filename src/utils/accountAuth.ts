@@ -1,4 +1,4 @@
-export type AuthMethod = 'discord' | 'google' | 'bip39';
+export type AuthMethod = 'discord' | 'google' | 'apple' | 'bip39';
 export type ResolvedUserType = 'oauth' | 'bip39';
 
 interface StoredUserProfile extends Record<string, unknown> {
@@ -89,6 +89,7 @@ const AUTH_KEYS = [
   'discord_user',
   'discord_token',
   'google_auth',
+  'apple_auth',
   'google_user',
   'google_token',
   'bip39_auth',
@@ -100,7 +101,7 @@ const AUTH_KEYS = [
 ] as const;
 
 function isAuthMethod(value: string | null): value is AuthMethod {
-  return value === 'discord' || value === 'google' || value === 'bip39';
+  return value === 'discord' || value === 'google' || value === 'apple' || value === 'bip39';
 }
 
 function isResolvedUserType(value: string | null): value is ResolvedUserType {
@@ -263,6 +264,7 @@ export function getCurrentAuthMethod(): AuthMethod | null {
 
   if (localStorage.getItem('discord_auth') === 'true') return 'discord';
   if (localStorage.getItem('google_auth') === 'true') return 'google';
+  if (localStorage.getItem('apple_auth') === 'true') return 'apple';
   if (localStorage.getItem('bip39_auth') === 'true') return 'bip39';
   if (tokenPayload?.userType === 'bip39') return 'bip39';
   return null;
@@ -446,6 +448,12 @@ export function persistResolvedSession(
       linked: Boolean(payload.account?.linked),
     }));
     if (options.accessToken) localStorage.setItem('google_token', options.accessToken);
+  }
+
+  if (method === 'apple') {
+    const providerId = String(rawUser?.sub || rawUser?.id || resolvedUserId);
+    localStorage.setItem('apple_auth', 'true');
+    localStorage.setItem('apple_user', JSON.stringify({ id: resolvedUserId, providerId, email: rawUser?.email || '', name: rawUser?.name || payload.authData?.userProfile?.username || `Apple-${providerId}` }));
   }
 
   if (method === 'bip39') {
