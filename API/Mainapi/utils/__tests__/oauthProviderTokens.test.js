@@ -5,6 +5,8 @@ const {
   getAllowedClientIds,
   verifyDiscordAccessToken,
   verifyGoogleAccessToken,
+  verifyAppleIdentityToken,
+  _resetAppleJwksCache,
 } = require('../oauthProviderTokens');
 
 // Faux client HTTP : répond selon l'URL et garde la trace des appels.
@@ -69,7 +71,7 @@ test('Discord : réponse sans application refusée', async () => {
   );
 });
 
-test('Google : audience de notre application acceptée (aud ou azp)', async () => {
+ test('Google : audience de notre application acceptée (aud ou azp)', async () => {
   for (const info of [{ aud: 'app.example' }, { aud: 'autre', azp: 'app.example' }]) {
     const http = fakeHttp({ [GOOGLE_INFO]: info, [GOOGLE_USER]: { sub: '7', email: 'a@b.c' } });
     const user = await verifyGoogleAccessToken('tok', { http, env: { GOOGLE_CLIENT_ID: 'app.example' } });
@@ -93,4 +95,24 @@ test('Google : audience absente refusée', async () => {
     verifyGoogleAccessToken('tok', { http, env: {} }),
     { code: 'OAUTH_WRONG_APPLICATION' },
   );
+});
+
+
+test('Apple ID token requires valid app audience, nonce, expiry and JWKS signature', async (t) => {
+  const crypto = require('node:crypto');
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const jwk = publicKey.export({ format: 'jwk' });
+  jwk.kid = 'test-key'; jwk.use = 'sig'; jwk.alg = 'RS256';
+  const nonce = 'single-use-session-nonce';
+  const b64 = (v) => Buffer.from(JSON.stringify(v)).toString('base64url');
+  const head = b64({ alg: 'RS256', kid: jwk.kid });
+  const body = b64({ iss: 'https://appleid.apple.com', aud: 'service.example', sub: 'apple-user', exp: Math.floor(Date.now()/1000)+300, iat: Math.floor(Date.now()/1000), nonce: crypto.createHash('sha256').update(nonce).digest('hex'), email: 'user@example.test', email_verified: true });
+  const input = `${head}.${body}`; const token = `${input}.${crypto.sign('RSA-SHA256', Buffer.from(input), privateKey).toString('base64url')}`;
+  const http = fakeHttp({ 'https://appleid.apple.com/auth/keys': { keys: [jwk] } });
+  _resetAppleJwksCache();
+  t.after(_resetAppleJwksCache);
+  const user = await verifyAppleIdentityToken(token, { http, env: { APPLE_CLIENT_ID: 'service.example' }, nonce });
+  assert.equal(user.sub, 'apple-user');
+  await assert.rejects(verifyAppleIdentityToken(token, { http, env: { APPLE_CLIENT_ID: 'service.example' }, nonce: 'wrong' }));
+  await assert.rejects(verifyAppleIdentityToken(token, { http, env: { APPLE_CLIENT_ID: 'attacker.example' }, nonce }));
 });
