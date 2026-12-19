@@ -140,7 +140,7 @@ const giftUnsealRateLimit = rateLimit({
 });
 
 router.get('/vip/donation-settings', setNoStore, async (req, res) => {
-  const availability = getVipDonationAvailability();
+  const availability = await getVipDonationAvailability();
   try {
     const { settings, updatedAt } = await loadVipDonationSettings(getPool());
     return res.json({
@@ -180,7 +180,8 @@ router.post('/vip/invoices', setNoStore, createInvoiceRateLimit, async (req, res
         paymentMethod: req.body?.payment_method,
         coin: req.body?.coin,
         recipientMode: req.body?.recipient_mode,
-        payerEmail: req.body?.payer_email
+        payerEmail: req.body?.payer_email,
+        product: req.body?.product
       },
       {
         auth,
@@ -512,7 +513,7 @@ router.get('/admin/vip-donation-settings', setNoStore, isAdmin, async (req, res)
     return res.json({
       success: true,
       settings,
-      availability: getVipDonationAvailability(),
+      availability: await getVipDonationAvailability(),
       updatedAt,
       updatedBy
     });
@@ -534,7 +535,7 @@ router.put('/admin/vip-donation-settings', setNoStore, isAdmin, async (req, res)
     return res.json({
       success: true,
       settings: saved.settings,
-      availability: getVipDonationAvailability(),
+      availability: await getVipDonationAvailability(),
       updatedAt: saved.updatedAt,
       updatedBy: saved.updatedBy
     });
