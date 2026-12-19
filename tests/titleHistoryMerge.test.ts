@@ -27,6 +27,7 @@ function server(overrides: Record<string, unknown> = {}) {
     position: null as number | null, duration: null as number | null,
     season: null as number | null, episode: null as number | null,
     episodesWatched: null as number | null, episodesTotal: null as number | null,
+    lastWatchedAt: null as string | null,
     episodes: [] as Array<{ season: number; episode: number; position: number | null; duration: number | null; estimated: boolean; watched: boolean; marked: boolean }>,
     ...overrides,
   };
@@ -118,42 +119,115 @@ test('durée nulle ou négative = inconnue (cas 0/0 du serveur)', () => {
   assert.equal(merge.movieResume(null, server({ position: 1556, duration: 0 })), null);
   assert.deepEqual(merge.mergeEpisode({ percent: 0, hasProgress: false, watched: false }, episode(1, 1, { position: 0, duration: 0 })),
     { percent: 0, hasProgress: false, watched: false, serverWatched: null, estimated: false });
-  const result = merge.seriesResume(noLocalResume(), server({ mediaType: 'tv', season: 1, episode: 2, position: 0, duration: 0 }), { pageAnimeMode: false, availableSeasons: [], defaultStartSeason: 1 });
+  const result = merge.seriesResume(noLocalResume(), server({ mediaType: 'tv', season: 1, episode: 2, position: 0, duration: 0 }), { pageAnimeMode: false, availableSeasons: [], availableEpisodes: [], defaultStartSeason: 1 });
   assert.equal(result.hasProgress, false);
   assert.equal(result.episodeNumber, 2);
 });
 
 function noLocalResume() {
-  return { seasonNumber: 1, episodeNumber: 1, position: 0, duration: 0, hasProgress: false };
+  return { seasonNumber: 1, episodeNumber: 1, position: 0, duration: 0, hasProgress: false, updatedAt: 0 };
 }
 
 // --- Série : reprise -------------------------------------------------------------------------
 
-const noLocal = { seasonNumber: 1, episodeNumber: 1, position: 0, duration: 0, hasProgress: false };
-const context = { pageAnimeMode: false, availableSeasons: [1, 2, 7], defaultStartSeason: 1 };
+const noLocal = { seasonNumber: 1, episodeNumber: 1, position: 0, duration: 0, hasProgress: false, updatedAt: 0 };
+// Liste affichée : saisons 1 (10 épisodes), 2 (8) et 7 (33).
+const listed = (season: number, count: number) => Array.from({ length: count }, (_, index) => ({ sa: season, epi: index + 1 }));
+const context = {
+  pageAnimeMode: false, availableSeasons: [1, 2, 7], availableEpisodes: [...listed(1, 10), ...listed(2, 8), ...listed(7, 33)], defaultStartSeason: 1,
+};
+const at = (minutes: number) => new Date(Date.UTC(2026, 9, 16, 10, minutes)).toISOString();
 
-test('seriesResume : reprise locale d’abord', () => {
-  const local = { seasonNumber: 2, episodeNumber: 3, position: 100, duration: 2000, hasProgress: true };
-  const result = merge.seriesResume(local, server({ mediaType: 'tv', season: 7, episode: 5, position: 1556, duration: 2873 }), context);
-  assert.deepEqual(result, { ...local, estimated: false, fromServer: false });
+test('seriesResume : serveur plus ancien, de même date ou sans date (API plus ancienne) → reprise locale', () => {
+  const local = { seasonNumber: 2, episodeNumber: 3, position: 100, duration: 2000, hasProgress: true, updatedAt: Date.parse(at(60)) };
+  for (const lastWatchedAt of [at(0), at(60), null]) {
+    const result = merge.seriesResume(local, server({ mediaType: 'tv', season: 7, episode: 5, position: 1556, duration: 2873, lastWatchedAt }), context);
+    assert.deepEqual(result, { ...local, estimated: false, fromServer: false, next: false });
+  }
+});
+
+test('seriesResume : le serveur plus récent gagne (épisodes vus sur un autre appareil)', () => {
+  // Cet appareil s'est arrêté à S1E2 ; un autre a continué jusqu'à S1E5 depuis.
+  const local = { seasonNumber: 1, episodeNumber: 2, position: 600, duration: 2400, hasProgress: true, updatedAt: Date.parse(at(0)) };
+  const result = merge.seriesResume(local, server({ mediaType: 'tv', season: 1, episode: 5, position: 300, duration: 2400, lastWatchedAt: at(60) }), context);
+  assert.deepEqual(result, {
+    seasonNumber: 1, episodeNumber: 5, position: 300, duration: 2400, hasProgress: true, updatedAt: Date.parse(at(60)),
+    estimated: false, fromServer: true, next: false,
+  });
+});
+
+test('seriesResume : même épisode, la position exacte la plus récente ; un serveur sans position exacte garde celle du local', () => {
+  const local = { seasonNumber: 1, episodeNumber: 3, position: 300, duration: 2400, hasProgress: true, updatedAt: Date.parse(at(0)) };
+  assert.equal(merge.seriesResume(local, server({ mediaType: 'tv', season: 1, episode: 3, position: 1800, duration: 2400, lastWatchedAt: at(60) }), context).position, 1800);
+  // Marque, ou estimé d'un lecteur web : le lecteur reprendra à la position locale.
+  for (const overrides of [{}, { position: 1000, duration: 2400, estimated: true }]) {
+    assert.deepEqual(merge.seriesResume(local, server({ mediaType: 'tv', season: 1, episode: 3, lastWatchedAt: at(60), ...overrides }), context),
+      { ...local, estimated: false, fromServer: false, next: false });
+  }
 });
 
 test('seriesResume : sans reprise locale, l’épisode courant du serveur', () => {
   const result = merge.seriesResume(noLocal, server({ mediaType: 'tv', season: 7, episode: 5, position: 1556, duration: 2873, estimated: true }), context);
-  assert.deepEqual(result, { seasonNumber: 7, episodeNumber: 5, position: 1556, duration: 2873, hasProgress: true, estimated: true, fromServer: true });
+  assert.deepEqual(result, { seasonNumber: 7, episodeNumber: 5, position: 1556, duration: 2873, hasProgress: true, updatedAt: 0, estimated: true, fromServer: true, next: false });
   // Épisode connu sans position (marque) : « Continuer S7E6 » sans temps.
   const marked = merge.seriesResume(noLocal, server({ mediaType: 'tv', season: 7, episode: 6 }), context);
-  assert.deepEqual(marked, { seasonNumber: 7, episodeNumber: 6, position: 0, duration: 0, hasProgress: false, estimated: false, fromServer: true });
+  assert.deepEqual(marked, { seasonNumber: 7, episodeNumber: 6, position: 0, duration: 0, hasProgress: false, updatedAt: 0, estimated: false, fromServer: true, next: false });
 });
 
 test('seriesResume : saison absente de la fiche ou numérotation animé différente → local inchangé', () => {
   const remote = server({ mediaType: 'tv', season: 9, episode: 1, position: 100, duration: 2000 });
-  assert.deepEqual(merge.seriesResume(noLocal, remote, context), { ...noLocal, estimated: false, fromServer: false });
+  assert.deepEqual(merge.seriesResume(noLocal, remote, context), { ...noLocal, estimated: false, fromServer: false, next: false });
   const anime = server({ mediaType: 'tv', animeMode: true, season: 2, episode: 12, position: 100, duration: 1400 });
-  assert.deepEqual(merge.seriesResume(noLocal, anime, context), { ...noLocal, estimated: false, fromServer: false });
+  assert.deepEqual(merge.seriesResume(noLocal, anime, context), { ...noLocal, estimated: false, fromServer: false, next: false });
   // Fiche en mode animé et serveur en mode animé : la reprise animé est gardée (saisons TMDB non vérifiées).
   assert.deepEqual(merge.seriesResume(noLocal, anime, { ...context, pageAnimeMode: true }),
-    { seasonNumber: 2, episodeNumber: 12, position: 100, duration: 1400, hasProgress: true, estimated: false, fromServer: true });
+    { seasonNumber: 2, episodeNumber: 12, position: 100, duration: 1400, hasProgress: true, updatedAt: 0, estimated: false, fromServer: true, next: false });
+});
+
+test('seriesResume : épisode fini → le suivant de la liste affichée, ou l’épisode 1 de la saison affichée suivante ; dernier épisode : on y reste', () => {
+  const finished = (seasonNumber: number, episodeNumber: number) => ({ seasonNumber, episodeNumber, position: 2300, duration: 2400, hasProgress: true, updatedAt: 1 });
+  const next = (seasonNumber: number, episodeNumber: number) => (
+    { seasonNumber, episodeNumber, position: 0, duration: 0, hasProgress: false, updatedAt: 1, estimated: false, fromServer: false, next: true }
+  );
+  assert.deepEqual(merge.seriesResume(finished(1, 4), null, context), next(1, 5));
+  assert.deepEqual(merge.seriesResume(finished(1, 10), null, context), next(2, 1));
+  // Saisons 3 à 6 absentes de la liste.
+  assert.deepEqual(merge.seriesResume(finished(2, 8), null, context), next(7, 1));
+  assert.deepEqual(merge.seriesResume(finished(7, 33), null, context), { ...finished(7, 33), estimated: false, fromServer: false, next: false });
+  // Mode animé : la liste affichée (TMDB) n'a pas la numérotation de la reprise.
+  assert.equal(merge.seriesResume(finished(1, 4), null, { ...context, pageAnimeMode: true }).episodeNumber, 4);
+});
+
+test('seriesResume : fini = 95 % ou fin d’un épisode court ; côté serveur aussi estimé vu ou marque', () => {
+  const local = (position: number, duration: number) => ({ seasonNumber: 1, episodeNumber: 4, position, duration, hasProgress: true, updatedAt: 1 });
+  // 8 min : le lecteur n'enregistre rien dans les 30 dernières secondes, 94 % au plus.
+  assert.equal(merge.seriesResume(local(450, 480), null, context).episodeNumber, 5);
+  assert.equal(merge.seriesResume(local(2160, 2400), null, context).episodeNumber, 4);
+  const remote = (overrides: Record<string, unknown>) => server({ mediaType: 'tv', season: 1, episode: 4, ...overrides });
+  // Lecteur web : le serveur garde son épisode courant même vu.
+  const estimated = remote({ position: 2100, duration: 2400, estimated: true, episodes: [episode(1, 4, { position: 2100, duration: 2400, estimated: true, watched: true })] });
+  assert.equal(merge.seriesResume(noLocal, estimated, context).episodeNumber, 5);
+  assert.equal(merge.seriesResume(noLocal, remote({ episodes: [episode(1, 4, { watched: true, marked: true })] }), context).episodeNumber, 5);
+  // Exact à 90 % : vu pour l'onglet, mais encore à reprendre.
+  const exact = remote({ position: 2160, duration: 2400, episodes: [episode(1, 4, { position: 2160, duration: 2400, watched: true })] });
+  assert.equal(merge.seriesResume(noLocal, exact, context).episodeNumber, 4);
+});
+
+// --- Dernier épisode du stockage local -------------------------------------------------------
+
+function storage(values: Record<string, string>) {
+  const keys = Object.keys(values);
+  return { length: keys.length, key: (index: number) => keys[index] ?? null, getItem: (key: string) => values[key] ?? null };
+}
+
+test('latestLocalEpisode : l’entrée continueWatching est datée de sa dernière ouverture ou lecture, la plus récente', () => {
+  // S1E3 lu, puis S1E2 rouvert : sa progression est plus ancienne que S1E3.
+  const values = {
+    continueWatching: JSON.stringify({ tv: [{ id: 1399, currentEpisode: { season: 1, episode: 2 }, lastAccessed: at(60) }] }),
+    progress_tv_1399_s1_e2: JSON.stringify({ position: 600, duration: 2400, timestamp: at(0) }),
+    progress_tv_1399_s1_e3: JSON.stringify({ position: 900, duration: 2400, timestamp: at(30) }),
+  };
+  assert.deepEqual(merge.latestLocalEpisode('1399', storage(values)), { season: 1, episode: 2, timestamp: Date.parse(at(60)), position: 600, duration: 2400 });
 });
 
 // --- Écriture de la reprise du serveur dans le stockage local (le lecteur lit progress_*) -----
@@ -165,4 +239,17 @@ test('seedProgress : seulement une position exacte venue du serveur, au format d
   assert.equal(merge.seedProgress({ position: 1556, duration: 2873, estimated: true, fromServer: true }, now), null);
   assert.equal(merge.seedProgress({ position: 1556, duration: 2873, estimated: false, fromServer: false }, now), null);
   assert.equal(merge.seedProgress({ position: 0, duration: 2873, estimated: false, fromServer: true }, now), null);
+});
+
+test('seedEpisodeProgress : position du serveur datée du serveur, à la place d’une valeur locale absente ou plus ancienne', () => {
+  const resume = { position: 1556, duration: 2873, estimated: false, fromServer: true, updatedAt: Date.parse(at(60)) };
+  const now = at(120);
+  const stored = (timestamp: string) => JSON.stringify({ position: 300, timestamp, duration: 2873 });
+  const seeded = { position: 1556, timestamp: at(60), duration: 2873 };
+  assert.deepEqual(JSON.parse(merge.seedEpisodeProgress(resume, null, now)!), seeded);
+  assert.deepEqual(JSON.parse(merge.seedEpisodeProgress(resume, stored(at(0)), now)!), seeded);
+  assert.equal(merge.seedEpisodeProgress(resume, stored(at(60)), now), null);
+  // Sans date du serveur (API plus ancienne) : une clé absente seulement, datée de maintenant.
+  assert.deepEqual(JSON.parse(merge.seedEpisodeProgress({ ...resume, updatedAt: 0 }, null, now)!), { ...seeded, timestamp: now });
+  assert.equal(merge.seedEpisodeProgress({ ...resume, updatedAt: 0 }, stored(at(0)), now), null);
 });
