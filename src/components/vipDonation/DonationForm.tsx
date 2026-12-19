@@ -97,6 +97,8 @@ const DonationForm: React.FC<DonationFormProps> = ({ settings, availability }) =
   const giftCardList = useMemo(() => formatEnabledGiftCards(locale, settings), [locale, settings]);
 
   const [initialAmount] = useState(() => getInitialAmountState(settings, suggestions));
+  const [xmrOfferSelected, setXmrOfferSelected] = useState(false);
+  const xmrOffer = availability.cryptogateXmr?.available ? availability.cryptogateXmr : null;
   const [presetAmount, setPresetAmount] = useState<number | null>(initialAmount.preset);
   const [customAmount, setCustomAmount] = useState(initialAmount.custom);
   const [method, setMethod] = useState<VipDonationMethodId | null>(() => (
@@ -171,7 +173,7 @@ const DonationForm: React.FC<DonationFormProps> = ({ settings, availability }) =
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (submittingRef.current || amount === null || activeMethod === null || activeMethod === 'giftcard') {
+    if (submittingRef.current || (!xmrOfferSelected && (amount === null || activeMethod === null || activeMethod === 'giftcard')) || (xmrOfferSelected && !xmrOffer)) {
       return;
     }
 
@@ -189,9 +191,10 @@ const DonationForm: React.FC<DonationFormProps> = ({ settings, availability }) =
     submittingRef.current = true;
     setIsCreating(true);
     try {
-      const invoice = await createVipInvoice(amount, activeMethod, recipient, {
+      const invoice = await createVipInvoice(xmrOfferSelected ? xmrOffer!.amountEur! : amount!, xmrOfferSelected ? 'cryptogate' : activeMethod!, recipient, {
         payerEmail: needsEmail ? email.trim() : undefined,
-        turnstileToken: needsTurnstile ? turnstileToken : undefined
+        turnstileToken: needsTurnstile ? turnstileToken : undefined,
+        product: xmrOfferSelected ? 'vip30_xmr' : undefined
       });
       rememberVipInvoice(invoice.publicId);
       if (invoice.paymentMethod === 'cryptogate' && invoice.checkoutUrl) {
@@ -214,10 +217,17 @@ const DonationForm: React.FC<DonationFormProps> = ({ settings, availability }) =
       <h2 className="sr-only">{t('vipDonations.donate.cardTitle')}</h2>
 
       <div className="space-y-8">
+        {xmrOffer && (
+          <label className={cn('block rounded-xl border p-4', xmrOfferSelected ? 'border-yellow-400 bg-yellow-400/10' : 'border-white/15 bg-white/[0.03]')}>
+            <input type="checkbox" checked={xmrOfferSelected} onChange={(event) => setXmrOfferSelected(event.target.checked)} className="mr-2 accent-yellow-400" />
+            <span className="font-semibold text-white">30 jours de VIP — paiement en Monero (XMR)</span>
+            <span className="mt-1 block text-sm text-white/70">{formatDonationAmount(locale, xmrOffer.amountEur!)} · Facturation en EUR. Sur le checkout CryptoGate, sélectionne Monero (XMR).</span>
+          </label>
+        )}
         <fieldset>
           <legend className={sectionLabelClass}>{t('vipDonations.donate.amountTitle')}</legend>
 
-          {suggestions.length > 0 && (
+          {!xmrOfferSelected && suggestions.length > 0 && (
             <div className={cn('mt-3 grid gap-2', AMOUNT_GRID_COLUMNS[suggestions.length] ?? 'grid-cols-3')}>
               {suggestions.map((value) => {
                 const checked = presetAmount === value;
@@ -255,7 +265,7 @@ const DonationForm: React.FC<DonationFormProps> = ({ settings, availability }) =
             </div>
           )}
 
-          {settings.freeAmountEnabled && (
+          {!xmrOfferSelected && settings.freeAmountEnabled && (
             <div className="mt-4">
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                 <label htmlFor={ids.custom} className="text-xs font-medium text-white/70">
@@ -319,7 +329,7 @@ const DonationForm: React.FC<DonationFormProps> = ({ settings, availability }) =
           )}
         </fieldset>
 
-        {settings.giftOptionEnabled && (
+        {!xmrOfferSelected && settings.giftOptionEnabled && (
           <fieldset>
             <legend className={sectionLabelClass}>{t('vipDonations.donate.recipientTitle')}</legend>
             <div className="mt-3 grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-black/40 p-1">
@@ -375,7 +385,7 @@ const DonationForm: React.FC<DonationFormProps> = ({ settings, availability }) =
           </fieldset>
         )}
 
-        <fieldset>
+        {!xmrOfferSelected && <fieldset>
           <legend className={sectionLabelClass}>{t('vipDonations.donate.methodTitle')}</legend>
           {selectableMethods.length === 0 ? (
             <p className="mt-3 rounded-xl border border-white/10 bg-white/[0.03] p-4 text-sm leading-6 text-white/65">
@@ -443,9 +453,9 @@ const DonationForm: React.FC<DonationFormProps> = ({ settings, availability }) =
           {giftCardHiddenForGift && selectableMethods.length > 0 && (
             <p className="mt-2 text-xs leading-5 text-white/55">{t('vipDonations.donate.giftCardNotForGift')}</p>
           )}
-        </fieldset>
+        </fieldset>}
 
-        {activeMethod !== null && (
+        {(xmrOfferSelected || activeMethod !== null) && (
           <motion.div
             key={isGiftCard ? 'giftcard' : 'direct'}
             initial={{ opacity: 0, y: 6 }}
@@ -457,7 +467,7 @@ const DonationForm: React.FC<DonationFormProps> = ({ settings, availability }) =
               <GiftCardDonation settings={settings} exampleAmount={amount} />
             ) : (
               <>
-                {needsEmail && (
+                {(needsEmail || xmrOfferSelected) && (
                   <div>
                     <label htmlFor={ids.email} className={sectionLabelClass}>
                       {t('vipDonations.donate.emailLabel')}
