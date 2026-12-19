@@ -127,6 +127,15 @@ function createCryptoGateClient(options = {}) {
   const timeoutMs = Math.max(1000, Number(options.timeoutMs || 15000));
 
   return {
+    async getPaymentMethods({ amount, currency = 'EUR' } = {}) {
+      if (!apiKey) throw new CryptoGateProtocolError('Clé API CryptoGate manquante', 'CRYPTOGATE_API_KEY_MISSING', 503);
+      const params = new URLSearchParams();
+      if (amount !== undefined) { params.set('amount', String(amount)); params.set('currency', currency); }
+      let response;
+      try { response = await httpClient.get(`${baseUrl}/api/payment-methods${params.size ? `?${params}` : ''}`, { timeout: timeoutMs, headers: { Authorization: `Bearer ${apiKey}` } }); }
+      catch (error) { const mapped = new CryptoGateProtocolError('Service CryptoGate temporairement indisponible', 'CRYPTOGATE_METHODS_REQUEST_FAILED', 502); mapped.upstreamStatus = Number(error?.response?.status) || null; throw mapped; }
+      return response?.data;
+    },
     async createPayment(input) {
       if (!apiKey) {
         throw new CryptoGateProtocolError(
