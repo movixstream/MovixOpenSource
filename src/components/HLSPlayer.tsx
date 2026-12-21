@@ -5,7 +5,7 @@ import { getFrembedBase } from '../utils/frembedConfig';
 import React, { useEffect, useLayoutEffect, useRef, useState, useCallback, forwardRef, useImperativeHandle, memo, useMemo, useSyncExternalStore } from 'react';
 import type HlsType from 'hls.js';
 import { Play, Pause, Volume2, VolumeX, Maximize, Minimize, Settings, Rewind, FastForward, Volume1, ChevronRight, PictureInPicture, Users, Loader2, Repeat, Cast, Airplay, Info, X, Copy, Check, Lock, Gauge, Scissors, MoreHorizontal } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import SkipSegmentPrompt from './SkipSegmentPrompt';
 import SkipTransitionOverlay, { SKIP_FADE_IN_MS, SKIP_FADE_OUT_MS } from './SkipTransitionOverlay';
 import SegmentStudio, { type KnownRange } from './SegmentStudio';
@@ -106,6 +106,7 @@ import { observeNativeAudioTracks, selectNativeAudioTrack } from '../utils/nativ
 import { useAntiSpoilerSettings } from '../hooks/useAntiSpoilerSettings';
 import { useTranslation } from 'react-i18next';
 import { encodeId } from '../utils/idEncoder';
+import { completeMediaChange, mediaChangeRoomFor, returnToRoom } from '../utils/watchPartyMediaChange';
 import { PROXIES_EMBED_API } from '../config/runtime';
 import { getTmdbLanguage } from '../i18n';
 import { getCoflixPreferredUrl } from '../utils/coflix';
@@ -1341,6 +1342,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
 }, ref) => {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
 
   // Réglage « reprendre la lecture » désactivé : en navigation SPA le document
   // garde son activation utilisateur, donc la lecture repartirait toute seule.
@@ -3029,6 +3031,8 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       mediaId: movieId || tvShowId,
       seasonNumber,
       episodeNumber,
+      // Numérotation propre à la page anime : le salon n'en déduit pas d'épisode suivant.
+      isAnime,
       // Map darkinoSources to NightflixSourceInfo structure
       // Ensure that darkinoSources (which is of type any[] from props) is correctly processed
       // Assuming darkinoSources from props is an array of objects like: { m3u8: string, quality?: string, language?: string, label?: string }
@@ -3070,12 +3074,36 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       currentBravoSource: currentBravoSource
     };
 
+    // L'hôte d'une watch party est venu chercher ce contenu : il le rapporte au salon.
+    const changeRoomId = mediaChangeRoomFor({ movieId, tvShowId, seasonNumber, episodeNumber });
+    if (changeRoomId) {
+      completeMediaChange(mediaInfo);
+      // Quitte la page de lecture sans la laisser derrière le salon : « Retour »
+      // ne doit pas y relancer l'épisode en solo.
+      returnToRoom(navigate, changeRoomId, location.state);
+      return;
+    }
+
     // Save media info to sessionStorage
     sessionStorage.setItem('watchPartyMedia', JSON.stringify(mediaInfo));
 
     // Navigate to watchparty creation page
     navigate('/watchparty/create');
   };
+
+  // Watch party : dès que la source du contenu choisi se lit, l'hôte repart
+  // dans le salon avec elle, sans repasser par le bouton watch party.
+  const toggleWatchPartyRef = useRef(toggleWatchParty);
+  toggleWatchPartyRef.current = toggleWatchParty;
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !src || !mediaChangeRoomFor({ movieId, tvShowId, seasonNumber, episodeNumber })) return;
+    const bringMediaToRoom = () => {
+      if (mediaChangeRoomFor({ movieId, tvShowId, seasonNumber, episodeNumber })) toggleWatchPartyRef.current();
+    };
+    video.addEventListener('canplay', bringMediaToRoom, { once: true });
+    return () => video.removeEventListener('canplay', bringMediaToRoom);
+  }, [src, movieId, tvShowId, seasonNumber, episodeNumber]);
 
   // UseEffect pour calculer la largeur du menu des paramètres
   useEffect(() => {
@@ -7943,8 +7971,11 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     const key = getProgressKey();
     console.log(`[loadProgress] Called. Key: ${key}, Video readyState: ${video?.readyState}`);
 
-    if (!video || !key) {
-      console.log("[loadProgress] Aborted: No video or key.");
+    // Watch party (`isWatchPartyGuest` défini) : le salon place chacun. Sur un réseau
+    // lent, le premier `canplay` arrive après ce recalage et le ramènerait en
+    // arrière ; chez qui contrôle la lecture, ce retour serait diffusé à tous.
+    if (!video || !key || isWatchPartyGuest !== undefined) {
+      console.log("[loadProgress] Aborted: No video or key, or position owned by the watch party.");
       setHasLoadedProgress(true); // Ensure this is set even if aborting early
       return;
     }
@@ -7997,7 +8028,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       video.addEventListener('canplay', setVideoTime, { once: true });
     }
     setHasLoadedProgress(true); // Mark progress load attempt as done
-  }, [getProgressKey, initialTime]);
+  }, [getProgressKey, initialTime, isWatchPartyGuest]);
   // Initialiser la sauvegarde périodique
   useEffect(() => {
     console.log("[Effect saveProgress Interval] Setting up interval.");
@@ -12819,7 +12850,8 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
           aria-hidden={!showControls}
         >
           {/* Previous Episode Button - hide if at first episode of first season */}
-          {!(seasonNumber === 1 && episodeNumber === 1) && (
+          {/* Absents du salon de watch party, qui ne fournit que l'épisode suivant. */}
+          {onPreviousEpisode && !(seasonNumber === 1 && episodeNumber === 1) && (
             <motion.button
               onClick={(e) => {
                 e.stopPropagation();
@@ -12846,6 +12878,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
           )}
 
           {/* Episodes Button */}
+          {(onShowEpisodesMenu || (episodes && episodes.length > 0)) && (
           <motion.button
             onClick={(e) => {
               e.stopPropagation();
@@ -12881,6 +12914,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
             </svg>
             <span className="hidden sm:inline">{t('watch.episodes')}</span>
           </motion.button>
+          )}
 
           <motion.button
             onClick={(e) => {

@@ -178,6 +178,9 @@ const MAX_NICKNAME_LENGTH = 32;
 const MAX_SOURCES_PER_LIST = 30;
 const MAX_STRING_LENGTH = 2048;
 const MAX_PARTICIPANTS_CAP = 50;
+// Temps laissé à l'hôte, parti résoudre les sources du prochain contenu sur sa
+// page de lecture, avant que sa place passe à un invité.
+const HOST_AWAY_GRACE_MS = Number(process.env.WATCHPARTY_HOST_AWAY_GRACE_MS || 5 * 60 * 1000);
 const MAX_EMOJI_LENGTH = 16;
 
 // Adresse du client réel. La machine n'est pas joignable directement sur son
@@ -419,6 +422,7 @@ function sanitizeMedia(media) {
     mediaId: sanitizeOptionalString(media?.mediaId, 64),
     seasonNumber: sanitizeNumber(media?.seasonNumber),
     episodeNumber: sanitizeNumber(media?.episodeNumber),
+    isAnime: media?.isAnime === true,
     nightflixSources: sanitizeSourceList(media?.nightflixSources, ['src', 'quality', 'language', 'label']),
     nexusSources: sanitizeSourceList(media?.nexusSources, ['url', 'label', 'type']),
     bravoSources: sanitizeSourceList(media?.bravoSources, ['url', 'label', 'language', 'isVip']),
@@ -442,15 +446,23 @@ function pushMessage(room, message) {
   return message;
 }
 
-function systemMessage(room, text) {
-  return pushMessage(room, {
+function buildSystemMessage(text) {
+  return {
     id: uuidv4(),
     senderId: 'system',
     senderNickname: 'System',
     text,
     timestamp: Date.now(),
     type: 'system'
-  });
+  };
+}
+
+function systemMessage(room, text) {
+  return pushMessage(room, buildSystemMessage(text));
+}
+
+function emitSystemMessage(roomId, room, text) {
+  watchpartyIO.to(roomId).emit('room:chat', systemMessage(room, text));
 }
 
 // Rôle du porteur d'un token pour une room donnée : 'host', 'member' ou null.
@@ -502,6 +514,19 @@ function buildRoomInfo(roomId, room) {
   };
 }
 
+function tokenOf(participantId) {
+  return watchpartyIO.sockets.get(participantId)?.data.token || null;
+}
+
+// Tous les participants restants sont authentifiés (ils ont présenté un token
+// valide de cette room), la promotion du plus ancien reste donc confinée aux
+// membres légitimes.
+function promoteOldestParticipant(roomId, room) {
+  const newHost = room.participants.sort((a, b) => a.joinedAt - b.joinedAt)[0];
+  room.hostId = newHost.id; newHost.isHost = true;
+  emitSystemMessage(roomId, room, `${newHost.nickname} est maintenant l'hôte de la Watch Party.`);
+}
+
 function emitRoomInfo(roomId, room) {
   watchpartyIO.to(roomId).emit('room:info', buildRoomInfo(roomId, room));
 }
@@ -548,9 +573,19 @@ watchpartyIO.on('connection', (socket) => {
     return;
   }
 
+  // Place gardée pendant que l'hôte choisit le prochain contenu : elle revient au
+  // porteur du token qui l'a demandée, hôte d'origine comme invité promu.
+  const placeReserved = room.hostAwayUntil > Date.now();
+  const backFromChoosing = placeReserved && typeof room.hostAwayToken === 'string'
+    && safeCompare(token, room.hostAwayToken);
+  // La place gardée n'est libre que si son porteur est parti : encore connecté
+  // (autre onglet), il passe par la limite de places, sinon il la dépasserait à volonté.
+  const backToFreeSeat = backFromChoosing
+    && !room.participants.some((p) => tokenOf(p.id) === token);
+
   // La capacité n'était vérifiée que dans POST /join, donc contournable en se
   // connectant directement au socket.
-  if (role !== 'host' && room.participants.length >= room.maxParticipants) {
+  if (role !== 'host' && !backToFreeSeat && room.participants.length >= room.maxParticipants) {
     socket.emit('error', { message: 'This watch party is full.' });
     socket.disconnect();
     return;
@@ -562,8 +597,18 @@ watchpartyIO.on('connection', (socket) => {
 
   // L'hôte est celui qui détient le hostToken, plus « le premier socket arrivé » :
   // cette règle permettait de voler la room en se connectant avant son créateur.
-  const isHost = role === 'host';
-  if (isHost) room.hostId = socket.id;
+  // Exception : un salon que son hôte a quitté sans place gardée (tous partis en
+  // même temps) revient au premier arrivé, sinon plus personne ne le pilote.
+  const hostGone = room.hostId !== null && !placeReserved
+    && !room.participants.some((p) => p.id === room.hostId);
+  const isHost = role === 'host' || backFromChoosing || hostGone;
+  if (isHost) {
+    room.hostId = socket.id;
+    room.hostAwayUntil = 0;
+    room.hostAwayToken = null;
+    // L'invité promu pendant l'absence de l'hôte rend sa place.
+    room.participants.forEach((p) => { p.isHost = false; });
+  }
 
   const participant = {
     id: socket.id,
@@ -585,9 +630,10 @@ watchpartyIO.on('connection', (socket) => {
   });
   socket.emit('ready:state', room.readyState);
 
-  // System join message
-  const joinMessage = systemMessage(room, `${participant.nickname} a rejoint la Watch Party.`);
-  watchpartyIO.to(roomId).emit('room:chat', joinMessage);
+  // System join message. Hôte de retour avec le contenu choisi : sa place était
+  // gardée, le salon n'a rien vu partir.
+  if (!backFromChoosing) emitSystemMessage(roomId, room, `${participant.nickname} a rejoint la Watch Party.`);
+  if (hostGone && role !== 'host') emitSystemMessage(roomId, room, `${participant.nickname} est maintenant l'hôte de la Watch Party.`);
 
   // Send current playback state + chat history + pause timer
   socket.emit('room:playback', room.playbackState);
@@ -830,13 +876,31 @@ watchpartyIO.on('connection', (socket) => {
     emitRoomInfo(roomId, r);
   });
 
-  socket.on('media:change', (media) => {
-    if (!watchpartyRooms.has(roomId)) return;
+  // L'hôte part choisir le prochain contenu : les sources ne se résolvent que
+  // sur sa page de lecture. Sa place lui est gardée le temps qu'il revienne.
+  socket.on('media:preparing', (ack) => {
     const r = watchpartyRooms.get(roomId);
-    if (socket.id !== r.hostId) return;
+    if (!r || socket.id !== r.hostId) return;
+    // Annoncé une fois par départ : des appels répétés videraient l'historique du chat.
+    const alreadyAnnounced = r.hostAwayUntil > Date.now();
+    r.hostAwayUntil = Date.now() + HOST_AWAY_GRACE_MS;
+    r.hostAwayToken = socket.data.token;
+    if (!alreadyAnnounced) emitSystemMessage(roomId, r, 'L\'hôte choisit le prochain contenu…');
+    if (typeof ack === 'function') ack();
+  });
+
+  // `ack(true)` une fois le contenu diffusé, `ack(false)` s'il est refusé : l'hôte
+  // revenu de la page de lecture attend la réponse avant d'afficher le lecteur.
+  socket.on('media:change', (media, ack) => {
+    const reply = (accepted) => { if (typeof ack === 'function') ack(accepted); };
+    if (!watchpartyRooms.has(roomId)) return reply(false);
+    const r = watchpartyRooms.get(roomId);
+    if (socket.id !== r.hostId) return reply(false);
 
     const sanitized = sanitizeMedia(media);
-    if (!sanitized) return;
+    if (!sanitized) return reply(false);
+    r.hostAwayUntil = 0; // contenu reçu : l'hôte n'a plus de place à réserver
+    r.hostAwayToken = null;
     r.media = sanitized;
     r.playbackState = {
       isPlaying: false,
@@ -848,6 +912,7 @@ watchpartyIO.on('connection', (socket) => {
     watchpartyIO.to(roomId).emit('media:updated', r.media);
     watchpartyIO.to(roomId).emit('playback:state', r.playbackState);
     emitRoomInfo(roomId, r);
+    reply(true);
   });
 
   // Ready toggle
@@ -1109,16 +1174,27 @@ watchpartyIO.on('connection', (socket) => {
     const leaving = r.participants[idx];
     r.participants.splice(idx, 1);
 
-    const leaveMessage = systemMessage(r, `${leaving.nickname} a quitté la Watch Party.`);
+    // L'hôte parti choisir le prochain contenu garde sa place : pas d'annonce de départ.
+    const choosing = socket.id === r.hostId && r.hostAwayUntil > Date.now();
+    const leaveMessage = choosing ? null : systemMessage(r, `${leaving.nickname} a quitté la Watch Party.`);
 
-    // Reassign host if needed. Tous les participants restants sont authentifiés
-    // (ils ont présenté un token valide de cette room), la promotion du plus
-    // ancien reste donc confinée aux membres légitimes.
+    // Reassign host if needed — tout de suite, sauf si l'hôte est parti choisir
+    // le prochain contenu : on attend alors la fin du délai qu'il a demandé.
     if (socket.id === r.hostId && r.participants.length > 0) {
-      const newHost = r.participants.sort((a, b) => a.joinedAt - b.joinedAt)[0];
-      r.hostId = newHost.id; newHost.isHost = true;
-      const newHostMsg = systemMessage(r, `${newHost.nickname} est maintenant l'hôte de la Watch Party.`);
-      watchpartyIO.to(roomId).emit('room:chat', newHostMsg);
+      if (choosing) {
+        const deadline = r.hostAwayUntil;
+        setTimeout(() => {
+          const still = watchpartyRooms.get(roomId);
+          // Revenu, ou reparti avec un nouveau délai : rien à faire.
+          if (!still || still.hostAwayUntil !== deadline || still.participants.length === 0) return;
+          still.hostAwayUntil = 0;
+          promoteOldestParticipant(roomId, still);
+          watchpartyIO.to(roomId).emit('room:participants', still.participants);
+          emitRoomInfo(roomId, still);
+        }, deadline - Date.now());
+      } else {
+        promoteOldestParticipant(roomId, r);
+      }
     }
 
     // If empty, auto-clean after 5 min
@@ -1132,7 +1208,7 @@ watchpartyIO.on('connection', (socket) => {
       }, 5 * 60 * 1000);
     } else {
       watchpartyIO.to(roomId).emit('room:participants', r.participants);
-      watchpartyIO.to(roomId).emit('room:chat', leaveMessage);
+      if (leaveMessage) watchpartyIO.to(roomId).emit('room:chat', leaveMessage);
       emitRoomInfo(roomId, r);
     }
   });
