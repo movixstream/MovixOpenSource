@@ -3165,7 +3165,7 @@
     "disableHistoryConfirm": "Delete and disable",
     "disableHistoryCancel": "Cancel",
     "returnFinishedSeries": "Bring back finished shows",
-    "returnFinishedSeriesDesc": "When a new episode of a show you watched to the end airs, the show comes back to “Your History” on the home page.",
+    "returnFinishedSeriesDesc": "When a new episode of a show you watched to the end airs, the show comes back to “Your History” on the home page and is no longer marked as watched.",
     "disableNotifications": "Disable inbox",
     "disableNotificationsDesc": "Stop receiving notifications in your Movix inbox (likes, comments, replies, reports, etc.).",
     "hideCommentsSection": "Hide comments section",

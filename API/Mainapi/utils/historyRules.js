@@ -458,6 +458,19 @@ function returningEpisode({ season, episode, seasons, lastAired }) {
   return aired ? { season: next.season, episode: next.episode } : null;
 }
 
+/**
+ * Séries finies revenues dans « Reprendre » : leur « Vu » de série entière
+ * (`watched_tv`) est retiré des données du profil, modifiées en place. Les
+ * marques d'épisodes restent. Rien à retirer, valeur illisible → false.
+ */
+function unmarkSeries(data, tmdbIds) {
+  const ids = new Set(tmdbIds);
+  const next = withoutEntries(data && data.watched_tv, (item) => !ids.has(entryId(item)));
+  if (next === null) return false;
+  data.watched_tv = next;
+  return true;
+}
+
 module.exports = {
   FINISHED_RATIO,
   MAX_INT,
@@ -475,4 +488,5 @@ module.exports = {
   isFinished,
   nextPointer,
   returningEpisode,
+  unmarkSeries,
 };

@@ -345,6 +345,26 @@ test('deleteTitleFromProfile : fichier nettoyé et base effacée sous le verrou 
   assert.deepEqual(deleted, ['tv:1399', 'tv:1399']);
 });
 
+test('unmarkProfileSeries : « Vu » de la série retiré du fichier et de la base, épisodes gardés', async t => {
+  const store = markStateStore();
+  const f = await fixture(t, {
+    user_language: 'fr',
+    watched_tv: JSON.stringify([{ id: 1399, type: 'tv' }, { id: 42, type: 'tv' }]),
+    watched_episodes_tv_1399: JSON.stringify({ S1E1: true }),
+  }, { historyStore: store });
+  const owner = { userType: 'oauth', userId: 'user', profileId: 'profile-one' };
+  await f.router.resyncProfileMarks(owner);
+
+  await f.router.unmarkProfileSeries(owner, [1399]);
+
+  assert.deepEqual(JSON.parse((await f.read()).watched_tv), [{ id: 42, type: 'tv' }]);
+  assert.deepEqual([...store.marks].sort(), ['tv:1399:1:1', 'tv:42:0:0']);
+  // Déjà retirée : pas de réécriture.
+  const writesBefore = f.writes();
+  await f.router.unmarkProfileSeries(owner, [1399]);
+  assert.equal(f.writes(), writesBefore);
+});
+
 // Magasin à état pour la suppression : titres présents en base, écritures
 // de progression retenues par une barrière.
 function titleStateStore() {

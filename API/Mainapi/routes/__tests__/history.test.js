@@ -11,7 +11,7 @@ const plain = value => JSON.parse(JSON.stringify(value));
 const OWNER = { userType: 'oauth', userId: 'user', profileId: 'profile-one' };
 
 function fakeStore() {
-  const calls = { listContinue: [], listHistory: [], getTitle: [], getMovieTitles: [], listProgress: [], recordProgress: [], hide: [], hideAll: [] };
+  const calls = { listContinue: [], listHistory: [], getTitle: [], getMovieTitles: [], listProgress: [], recordProgress: [], hide: [], hideAll: [], returningSeries: [] };
   return {
     // Le film 404 est inconnu du profil : absent du résultat.
     async getMovieTitles(owner, tmdbIds) {
@@ -39,6 +39,7 @@ function fakeStore() {
       calls.listContinue.push({ owner, language, options });
       return [{ mediaType: 'movie', tmdbId: 550, title: 'Fight Club' }];
     },
+    async returningSeries(owner) { calls.returningSeries.push(owner); return [1399]; },
     async listProgress(owner, mediaType, tmdbId) {
       calls.listProgress.push({ owner, mediaType, tmdbId });
       return [{ season: 1, episode: 2, position: 30, duration: 100, updatedAt: '2026-10-16T10:00:00.000Z' }];
@@ -51,9 +52,10 @@ function fakeStore() {
 
 // Même chargement `vm` que syncPerformance.test.js : routes/history.js avec
 // une auth, un module de synchro et un import factices.
-async function fixture({ importStatus = 'already', profileData = { user_language: 'fr' }, marksVerified = true } = {}) {
+async function fixture({ importStatus = 'already', profileData = { user_language: 'fr' }, marksVerified = true, unmarkError = null } = {}) {
   const markChecks = [];
   const titleDeletes = [];
+  const unmarked = [];
   const ensureProfileMarks = async (owner) => { markChecks.push(owner); return marksVerified; };
   const store = fakeStore();
   const imports = [];
@@ -75,6 +77,10 @@ async function fixture({ importStatus = 'already', profileData = { user_language
       resyncProfileMarks,
       ensureProfileMarks,
       deleteTitleFromProfile: async (owner, mediaType, tmdbId) => { titleDeletes.push({ owner, mediaType, tmdbId }); },
+      unmarkProfileSeries: async (owner, tmdbIds) => {
+        if (unmarkError) throw unmarkError;
+        unmarked.push({ owner, tmdbIds });
+      },
     },
     '../mysqlPool': { getPool: () => ({ fake: true }) },
     '../utils/historyImport': {
@@ -123,7 +129,7 @@ async function fixture({ importStatus = 'already', profileData = { user_language
     return layer.route.stack.map(item => item.handle);
   }
 
-  return { request, store, imports, deleteRoutesMatching, handlersOf, resyncProfileMarks, markChecks, titleDeletes };
+  return { request, store, imports, deleteRoutesMatching, handlersOf, resyncProfileMarks, markChecks, titleDeletes, unmarked };
 }
 
 test('sans auth : 401 sur chaque route', async () => {
@@ -500,6 +506,35 @@ test('GET continue : réglage « Faire revenir les séries terminées » du prof
     assert.equal(response.statusCode, 200);
     assert.deepEqual(plain(f.store.calls.listContinue[0].options), { returnFinishedSeries }, JSON.stringify(profileData));
   }
+});
+
+test('GET continue : une série finie revenue perd son « Vu » ; série en cours, autre série ou réglage coupé : rien', async () => {
+  const watched = (ids) => JSON.stringify(ids.map((id) => ({ id, type: 'tv' })));
+  const cards = [{ mediaType: 'tv', tmdbId: 1399 }, { mediaType: 'tv', tmdbId: 42 }, { mediaType: 'movie', tmdbId: 550 }];
+  // réglage, séries « Vu » → séries à démarquer, magasin relu
+  for (const [setting, marked, expected, readsStore] of [
+    ['true', [1399, 42, 7], [1399], true], // 42 affichée mais en cours, 7 pas affichée
+    ['true', [42], [], true],
+    ['true', [7], [], false], // aucune série affichée n'est « Vu » : magasin pas relu
+    ['false', [1399], [], false],
+  ]) {
+    const f = await fixture({ profileData: { settings_return_finished_series: setting, watched_tv: watched(marked) } });
+    f.store.listContinue = async () => cards;
+    const response = await f.request('get', '/history/continue', { query: { profileId: 'profile-one' } });
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(response.body.items, cards);
+    assert.deepEqual(f.unmarked.map(({ tmdbIds }) => tmdbIds), expected.length ? [expected] : [], `${setting} ${marked}`);
+    assert.equal(f.store.calls.returningSeries.length, readsStore ? 1 : 0, `${setting} ${marked}`);
+  }
+
+  // Écriture en échec : la rangée est quand même servie.
+  const f = await fixture({
+    profileData: { settings_return_finished_series: 'true', watched_tv: watched([1399]) },
+    unmarkError: new Error('disque plein'),
+  });
+  f.store.listContinue = async () => cards;
+  const response = await f.request('get', '/history/continue', { query: { profileId: 'profile-one' } });
+  assert.deepEqual([response.statusCode, response.body.items], [200, cards]);
 });
 
 test('GET continue : complete suit le statut de l’import, langue inconnue → fr-FR', async () => {

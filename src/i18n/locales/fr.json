@@ -3174,7 +3174,7 @@
     "disableHistoryConfirm": "Supprimer et désactiver",
     "disableHistoryCancel": "Annuler",
     "returnFinishedSeries": "Faire revenir les séries terminées",
-    "returnFinishedSeriesDesc": "Quand un nouvel épisode d'une série vue jusqu'au bout est diffusé, la série revient dans « Votre historique » sur la page d'accueil.",
+    "returnFinishedSeriesDesc": "Quand un nouvel épisode d'une série vue jusqu'au bout est diffusé, la série revient dans « Votre historique » sur la page d'accueil et n'est plus marquée « Vu ».",
     "disableNotifications": "Désactiver la boîte de réception",
     "disableNotificationsDesc": "Ne plus recevoir de notifications dans votre boîte de réception Movix (likes, commentaires, réponses, signalements, etc.).",
     "hideCommentsSection": "Masquer la section commentaires",

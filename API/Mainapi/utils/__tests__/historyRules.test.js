@@ -10,6 +10,7 @@ const {
   isFinished,
   nextPointer,
   returningEpisode,
+  unmarkSeries,
 } = require('../historyRules');
 
 // Valeur `progress_*` du lecteur, horodatée `seconds` après 10 h 00.
@@ -215,6 +216,22 @@ test('returningEpisode : épisode suivant le dernier vu s\'il est déjà diffus�
   assert.equal(returningEpisode({ season: 2, episode: 8, seasons: SEASONS, lastAired: { season: 2, episode: 8 } }), null);
   assert.equal(returningEpisode({ season: 2, episode: 8, seasons: null, lastAired: { season: 3, episode: 2 } }), null);
   assert.equal(returningEpisode({ season: 2, episode: 8, seasons, lastAired: null }), null);
+});
+
+test('unmarkSeries : retire le « Vu » des séries données, garde les autres et les épisodes', () => {
+  const data = {
+    watched_tv: JSON.stringify([{ id: 1399, type: 'tv' }, { id: 42, type: 'tv' }, 7]),
+    watched_episodes_tv_1399: JSON.stringify({ S1E1: true }),
+  };
+  assert.equal(unmarkSeries(data, [1399, 7]), true);
+  assert.deepEqual(JSON.parse(data.watched_tv), [{ id: 42, type: 'tv' }]);
+  assert.equal(data.watched_episodes_tv_1399, JSON.stringify({ S1E1: true }));
+  // Rien à retirer, clé absente ou illisible : false, données intactes.
+  for (const other of [{ watched_tv: data.watched_tv }, {}, { watched_tv: '{' }]) {
+    const before = { ...other };
+    assert.equal(unmarkSeries(other, [1399]), false);
+    assert.deepEqual(other, before);
+  }
 });
 
 test('nextPointer : dernier épisode de la dernière saison → fini', () => {

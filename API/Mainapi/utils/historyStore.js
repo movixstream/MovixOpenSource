@@ -614,6 +614,11 @@ function createHistoryStore({ pool, mediaStore, now = () => Date.now() }) {
     }));
   }
 
+  /** Séries finies revenues dans « Reprendre » (réglage activé) : leurs id. */
+  async function returningSeries(owner) {
+    return (await continueEntries(owner, true)).filter((entry) => entry.finished).map((entry) => entry.tmdbId);
+  }
+
   /**
    * Retire le titre de la rangée « Reprendre » (il revient à la prochaine lecture).
    * `unfinishedOnly` : titre fini laissé tel quel, pour qu'une série finie
@@ -635,9 +640,7 @@ function createHistoryStore({ pool, mediaStore, now = () => Date.now() }) {
    * @returns {Promise<number>} nombre de lignes masquées
    */
   async function hideAll(owner, { onlyCards = false, returnFinishedSeries = false } = {}) {
-    const returning = onlyCards && returnFinishedSeries
-      ? (await continueEntries(owner, true)).filter((entry) => entry.finished).map((entry) => entry.tmdbId)
-      : [];
+    const returning = onlyCards && returnFinishedSeries ? await returningSeries(owner) : [];
     let cards = '';
     if (returning.length > 0) {
       cards = ` AND (finished = 0 OR (media_type = 'tv' AND tmdb_id IN (${returning.map(() => '?').join(', ')})))`;
@@ -770,6 +773,7 @@ function createHistoryStore({ pool, mediaStore, now = () => Date.now() }) {
     recordProgress: forgetting(recordProgress),
     touch: forgetting(touch),
     listContinue,
+    returningSeries,
     listHistory,
     getTitle,
     getMovieTitles,
