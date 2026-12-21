@@ -4098,6 +4098,8 @@
     "settings": "Settings",
     "changeMedia": "Change content",
     "changeMediaDesc": "Pick a different movie or episode",
+    "mediaChangeHint": "Watch party: as soon as a source starts in the Movix player, it is sent to the room.",
+    "backToRoom": "Back to the room",
     "controlModeLabel": "Control mode",
     "pauseDesc": "Pause for everyone",
     "mutedUsers": "Muted users",
@@ -4114,7 +4116,8 @@
     "noSearchResults": "No results found",
     "season": "Season",
     "episodes": "episodes",
-    "mediaChanged": "Content has been changed"
+    "mediaChanged": "Content has been changed",
+    "mediaChangeRefused": "The new content could not be sent to the room."
   },
   "emojiPicker": {
     "search": "Search",
