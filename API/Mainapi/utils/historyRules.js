@@ -412,6 +412,59 @@ function isFinished(position, duration) {
   return duration > 0 && position / duration >= FINISHED_RATIO;
 }
 
+function isFinishedValue(raw) {
+  const progress = parseProgressValue(raw);
+  return Boolean(progress) && isFinished(progress.position, progress.duration);
+}
+
+/**
+ * Fin de lecture : pose « Vu » dans les données du profil (modifiées en place)
+ * pour chaque progression de l'envoi qui passe le seuil (avant non finie,
+ * après finie). Une progression déjà finie ne remarque rien : un « Vu » retiré
+ * à la main ne revient qu'à la prochaine lecture finie.
+ * - film : entrée en tête de `watched_movie`, au format de la fiche film ;
+ * - épisode : `"S1E2": true` dans `watched_episodes_tv_<id>`.
+ * Rien si l'historique est désactivé, si la valeur de marques est illisible
+ * ou si l'envoi touche déjà cette clé (la valeur du client gagne).
+ * @param {object} data données du profil après l'envoi
+ * @param {Map<string, string|undefined>} previousValues clés de l'envoi → valeur d'avant
+ * @returns {{ previous: Map<string, string|undefined>, added: object[] }}
+ *   clés de marques modifiées → valeur d'avant, et marques ajoutées
+ */
+function markFinishedProgress(data, previousValues) {
+  const previous = new Map();
+  const added = [];
+  if (!data || data.settings_disable_history === 'true') return { previous, added };
+
+  for (const [key, before] of previousValues) {
+    const target = parseProgressKey(key);
+    if (!target || !isFinishedValue(data[key]) || isFinishedValue(before)) continue;
+    const isMovie = target.mediaType === 'movie';
+    const marksKey = isMovie ? 'watched_movie' : `watched_episodes_tv_${target.tmdbId}`;
+    if (previousValues.has(marksKey)) continue;
+    const raw = data[marksKey];
+    const marks = raw === undefined ? (isMovie ? [] : {}) : safeJsonParse(raw);
+
+    let next;
+    let mark;
+    if (isMovie) {
+      if (!Array.isArray(marks) || marks.some((item) => entryId(item) === target.tmdbId)) continue;
+      const addedAt = parseProgressValue(data[key]).updatedAt.toISOString();
+      next = [{ id: target.tmdbId, type: 'movie', title: '', poster_path: '', addedAt }, ...marks];
+      mark = { mediaType: 'movie', tmdbId: target.tmdbId, addedAt };
+    } else {
+      const name = `S${target.season}E${target.episode}`;
+      if (!isPlainRecord(marks) || Object.keys(marks).some((k) => k.toUpperCase() === name && marks[k] === true)) continue;
+      next = { ...marks, [name]: true };
+      mark = { mediaType: 'tv', tmdbId: target.tmdbId, season: target.season, episode: target.episode };
+    }
+    if (!previous.has(marksKey)) previous.set(marksKey, raw);
+    data[marksKey] = JSON.stringify(next);
+    added.push(mark);
+  }
+  return { previous, added };
+}
+
 /**
  * Pointeur de la carte « Reprendre » après une lecture.
  * - film : `finished` tel quel ;
@@ -457,5 +510,6 @@ module.exports = {
   parseMarks,
   removeTitleFromProfile,
   isFinished,
+  markFinishedProgress,
   nextPointer,
 };

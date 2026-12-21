@@ -97,8 +97,8 @@ export function seriesFullyMarked(server: TitleHistory | null): boolean {
   return Boolean(server && server.mediaType === 'tv' && server.markedWatched && !server.animeMode);
 }
 
-/** Seuil « épisode vu » de l'onglet pour une progression exacte. */
-const EPISODE_WATCHED_PERCENT = 85;
+/** Seuil « épisode vu » pour une progression exacte : le seuil « fini » du serveur. */
+const EPISODE_WATCHED_PERCENT = 95;
 
 /**
  * Barre et coche d'un épisode. Barre : progression locale d'abord, sinon

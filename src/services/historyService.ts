@@ -381,7 +381,7 @@ export interface TitleHistoryEpisode {
   position: number | null;
   duration: number | null;
   estimated: boolean;
-  /** Règle de l'onglet : exact > 85 %, marque, ou estimé ≥ 85 %. */
+  /** Règle de l'onglet : exact ou estimé ≥ 95 %, ou marque. */
   watched: boolean;
   marked: boolean;
 }

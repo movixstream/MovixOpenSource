@@ -315,3 +315,22 @@ test('revertOptimistic : épisodes et ligne restée dans « Terminés »', () =>
   const unfinished = marks.revertOptimistic(finished, 'finished', original, 0, { finished: true });
   assert.equal((unfinished.items[0] as { markedWatched: boolean }).markedWatched, false);
 });
+
+test('serverMarkWrites : marques posées par le serveur ajoutées au stockage, sans doublon ni retrait', () => {
+  const storage = memoryStorage({
+    watched_movie: JSON.stringify([{ id: 13, type: 'movie', title: 'Seven', poster_path: '', addedAt: NOW }]),
+    watched_episodes_tv_1399: JSON.stringify({ S1E1: true }),
+  });
+  const writes = marks.serverMarkWrites(storage.read, [
+    { mediaType: 'movie', tmdbId: 550, addedAt: NOW },
+    { mediaType: 'movie', tmdbId: 13, addedAt: NOW }, // déjà vu
+    { mediaType: 'tv', tmdbId: 1399, season: 1, episode: 2 },
+    { mediaType: 'tv', tmdbId: 1399, season: 1, episode: 1 }, // déjà vu
+    { mediaType: 'tv', tmdbId: 'x', season: 1, episode: 3 }, // illisible
+  ]);
+  assert.deepEqual(Object.keys(writes).sort(), ['watched_episodes_tv_1399', 'watched_movie']);
+  assert.deepEqual(JSON.parse(writes.watched_movie).map((entry: { id: number }) => entry.id), [550, 13]);
+  assert.deepEqual(JSON.parse(writes.watched_episodes_tv_1399), { S1E1: true, S1E2: true });
+  assert.deepEqual(marks.serverMarkWrites(storage.read, undefined), {});
+});
+

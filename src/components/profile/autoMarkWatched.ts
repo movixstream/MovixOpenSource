@@ -1,17 +1,19 @@
-// Marque automatiquement comme vu un épisode regardé à plus de 85 %, et un
-// film à 95 % ou plus (en dessous, il reste dans l'onglet « En cours »).
+// Marque automatiquement comme vu un film ou un épisode regardé à 95 % ou plus
+// (en dessous, il reste dans l'onglet « En cours »), et une série dont tous
+// les épisodes sont vus. Films et épisodes : invités seulement ; pour un
+// compte, le serveur pose « Vu » à la fin de la lecture.
 //
 // Repris de l'ancienne page profil, avec deux différences voulues : la passe
 // ne tourne qu'une fois par session de navigation (avant : à chaque montage,
 // et à chaque ouverture de l'éditeur de nom), et les appels TMDB passent par
 // fetchTmdb, mis en cache et lancés en parallèle.
 
+import { getResolvedAccountContext } from '../../utils/accountAuth';
 import { fetchTmdb, readJson, readStoredArray, readStoredRecord } from './storage';
 
 const DONE_FLAG = 'profile_auto_mark_done';
-const WATCHED_THRESHOLD = 85;
-// Même seuil que « Terminé » de l'historique serveur (film à 95 % ou plus).
-const MOVIE_WATCHED_THRESHOLD = 95;
+// Seuil « fini » du serveur et des lecteurs.
+const WATCHED_THRESHOLD = 95;
 
 interface ProgressData {
   position?: number;
@@ -46,14 +48,15 @@ export async function autoMarkWatched(unknown: UnknownTitles, force = false): Pr
   }
 
   let changed = false;
+  const isGuest = !['oauth', 'bip39'].includes(getResolvedAccountContext().userType ?? '');
   const watchedMovies = readStoredArray<StoredItem | null>('watched_movie');
   const continueWatching = readJson<{ movies?: unknown[] }>('continueWatching', {});
 
   // Films : continueWatching.movies contient des id (ancien format) ou des objets.
-  const movieIds = (Array.isArray(continueWatching.movies) ? continueWatching.movies : [])
+  const movieIds = (isGuest && Array.isArray(continueWatching.movies) ? continueWatching.movies : [])
     .map((entry) => (typeof entry === 'object' && entry ? (entry as { id?: unknown }).id : entry))
     .filter((id): id is number => typeof id === 'number')
-    .filter((id) => !watchedMovies.some((item) => item?.id === id) && percentOf(`progress_${id}`) >= MOVIE_WATCHED_THRESHOLD);
+    .filter((id) => !watchedMovies.some((item) => item?.id === id) && percentOf(`progress_${id}`) >= WATCHED_THRESHOLD);
 
   const movies = await Promise.all(movieIds.map(async (id) => ({ id, data: await fetchTmdb(`/movie/${id}`) })));
   movies.forEach(({ id, data }) => {
@@ -81,7 +84,7 @@ export async function autoMarkWatched(unknown: UnknownTitles, force = false): Pr
     if (progressMatch) {
       const showId = Number(progressMatch[1]);
       showsWithEpisodes.add(showId);
-      if (percentOf(key) > WATCHED_THRESHOLD) {
+      if (isGuest && percentOf(key) >= WATCHED_THRESHOLD) {
         const episodeKey = `S${Number(progressMatch[2])}E${Number(progressMatch[3])}`;
         const episodes = pendingEpisodes.get(showId) ?? readStoredRecord(`watched_episodes_tv_${showId}`);
         if (!episodes[episodeKey]) {

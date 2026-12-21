@@ -9,10 +9,10 @@
 // avec position > 0), sinon estimé avec le temps passé dans un lecteur web
 // (`wrapped_viewing_data`) rapporté à la durée TMDB.
 
-// Film vu à partir de 95 %, épisode vu au-delà de 85 % (exact) ou à 85 %
-// (estimé), titre démarré à partir de 5 %.
+// Film ou épisode vu à partir de 95 % (le seuil « fini » du serveur et des
+// lecteurs), titre démarré à partir de 5 %.
 const MOVIE_DONE_PERCENT = 95;
-const EPISODE_DONE_PERCENT = 85;
+const EPISODE_DONE_PERCENT = 95;
 const STARTED_PERCENT = 5;
 
 const { MAX_INT, MAX_SMALLINT, toBoundedInt, toDate } = require('./historyRules');
@@ -55,13 +55,9 @@ function mapOf(collection, key) {
   return map;
 }
 
-// Comparaisons de pourcentages en entiers (pas d'arrondi flottant à 85 % pile).
+// Comparaison de pourcentages en entiers (pas d'arrondi flottant à 95 % pile).
 function atLeast(part, whole, percent) {
   return whole > 0 && part * 100 >= percent * whole;
-}
-
-function above(part, whole, percent) {
-  return whole > 0 && part * 100 > percent * whole;
 }
 
 // Progression exacte : position ET durée enregistrées par un lecteur, > 0
@@ -363,7 +359,7 @@ function classifySeries(title, progress, viewing, info, runtimeOf, animeMode = f
 
   for (const [key, entry] of progress) {
     if (!isExact(entry)) continue;
-    if (above(entry.position, entry.duration, EPISODE_DONE_PERCENT)) watched.add(key);
+    if (atLeast(entry.position, entry.duration, EPISODE_DONE_PERCENT)) watched.add(key);
     if (atLeast(entry.position, entry.duration, STARTED_PERCENT)) started = true;
   }
   for (const key of title.episodeMarks) watched.add(key);

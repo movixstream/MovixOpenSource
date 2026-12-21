@@ -100,7 +100,7 @@ Démarrer ou redémarrer Main API après l’installation des fichiers. Sans ces
 
 ## Historique et progression
 
-L'historique, la progression et les marques « Déjà vu » sont stockés en MySQL (`db/schema/history.js`) : `watch_progress`, `watch_history`, `watch_marks`, plus un cache TMDB permanent (`tmdb_media`, `tmdb_episodes`). Les clients continuent d'écrire via `/api/sync` ; le serveur recopie ces clés dans les tables et importe une fois les anciennes données de chaque profil.
+L'historique, la progression et les marques « Déjà vu » sont stockés en MySQL (`db/schema/history.js`) : `watch_progress`, `watch_history`, `watch_marks`, plus un cache TMDB permanent (`tmdb_media`, `tmdb_episodes`). Les clients continuent d'écrire via `/api/sync` ; le serveur recopie ces clés dans les tables et importe une fois les anciennes données de chaque profil. Quand une progression reçue passe à « finie » (95 %), le serveur marque aussi le film ou l'épisode « Vu » ; la réponse de `/api/sync` liste ces marques (`marked`).
 
 Code : `routes/history.js`, `utils/historyStore.js` (rangée « Reprendre »), `utils/historyOverview.js` (onglet Historique du profil), `utils/historyImport.js`, `utils/mediaStore.js` (cache TMDB).
 

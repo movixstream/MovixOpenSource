@@ -34,6 +34,7 @@ const {
 const {
   isHistoryRowFresh,
   isProgressHeartbeat,
+  markFinishedProgress,
   parseMarksKey,
   parseProgressKey,
   removeTitleFromProfile,
@@ -346,6 +347,18 @@ async function deleteTitleFromProfile(owner, mediaType, tmdbId) {
       await getHistoryStore().deleteTitle(owner, mediaType, tmdbId);
     }
   });
+}
+
+// Données encore acceptées avec ces clés : ni 413, ni valeur retirée parce
+// que trop longue.
+function fitsProfileLimits(data, keys) {
+  try {
+    const { data: kept } = sanitizeProfileData(data);
+    return [...keys].every((key) => kept[key] === data[key]);
+  } catch (error) {
+    if (error instanceof SyncPolicyError) return false;
+    throw error;
+  }
 }
 
 /**
@@ -973,10 +986,25 @@ router.post('/sync', syncRateLimit, rejectOversizedSync, authorizeSyncWrite, ...
         startHistoryImport(owner, importSource);
       }
 
+      // Fin de lecture : le serveur pose « Vu », écrit ensuite par le même
+      // chemin que les marques des clients. Il ne fait jamais échouer l'envoi :
+      // au-delà des limites du profil, il n'est pas posé.
+      const finished = markFinishedProgress(serverData, previousValues);
+      let marked = finished.added;
+      if (marked.length > 0 && !fitsProfileLimits(serverData, finished.previous.keys())) {
+        for (const [key, value] of finished.previous) {
+          if (value === undefined) delete serverData[key];
+          else serverData[key] = value;
+        }
+        marked = [];
+        console.warn(`[HISTORY] « Vu » non posé (limites du profil) pour ${userType}:${finalUserId}:${profileId}`);
+      }
+      const markedPrevious = marked.length > 0 ? finished.previous : new Map();
+
       // Le stockage synchronisé ne contient que des chaînes : undefined
       // distingue donc une clé absente sans comparer/sérialiser tout le profil.
       const changed = prunedKeys.length > 0
-        || [...previousValues].some(([key, value]) => serverData[key] !== value);
+        || [...previousValues, ...markedPrevious].some(([key, value]) => serverData[key] !== value);
       // Avec `original`, le snapshot lu est élagué en mémoire : toujours revalider
       // les données complètes (413 si l'élagage n'a pas eu lieu).
       const nextSnapshot = changed || snapshot.original ? sanitizeProfileData(serverData) : snapshot;
@@ -994,7 +1022,11 @@ router.post('/sync', syncRateLimit, rejectOversizedSync, authorizeSyncWrite, ...
       // que deux envois s'appliquent dans l'ordre. Ne lève jamais.
       // Données finales complètes : un épisode retiré d'une clé reste marqué
       // s'il l'est encore par une autre (watched_tv_episodes / watched_episodes_tv_*).
-      if (touchesMarks(ops)) await applyMarkOps(lazyHistoryStore, owner, ops, serverData, previousValues);
+      if (touchesMarks(ops) || markedPrevious.size > 0) {
+        await applyMarkOps(lazyHistoryStore, owner,
+          [...ops, ...[...markedPrevious.keys()].map((key) => ({ op: 'set', key }))],
+          serverData, new Map([...previousValues, ...markedPrevious]));
+      }
 
       // Recopie dans l'historique sans faire attendre la réponse.
       startHistoryMirror(owner, ops, finalValues, previousValues,
@@ -1002,6 +1034,7 @@ router.post('/sync', syncRateLimit, rejectOversizedSync, authorizeSyncWrite, ...
 
       return {
         stats: nextSnapshot.stats,
+        marked,
         vipChange: touchesVipKeys(ops) ? {
           previousCode: importSource.access_code,
           values: Object.fromEntries(VIP_SYNC_KEYS.map(key => [key, serverData[key]]))
@@ -1023,7 +1056,9 @@ router.post('/sync', syncRateLimit, rejectOversizedSync, authorizeSyncWrite, ...
         profileBytes: syncResult.stats.bytes,
         profileKeyCount: syncResult.stats.keyCount,
         profileQuotaBytes: SYNC_LIMITS.maxProfileBytes
-      }
+      },
+      // Marques « Vu » posées par le serveur, à ajouter côté client.
+      ...(syncResult.marked.length > 0 ? { marked: syncResult.marked } : {})
     });
   } catch (error) {
     if (error instanceof SyncPolicyError) {

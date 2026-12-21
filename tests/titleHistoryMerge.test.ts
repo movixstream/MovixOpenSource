@@ -97,9 +97,11 @@ test('mergeEpisode : progression locale d’abord, sinon serveur ; coche = marqu
     { percent: 90, hasProgress: true, watched: false, serverWatched: 'estimated', estimated: true });
   assert.deepEqual(merge.mergeEpisode({ percent: 0, hasProgress: false, watched: true }, episode(1, 1, { watched: true })),
     { percent: 0, hasProgress: false, watched: true, serverWatched: null, estimated: false });
-  // Vu ici d'après la progression locale : pas d'indication « autre appareil ».
-  assert.deepEqual(merge.mergeEpisode({ percent: 92, hasProgress: true, watched: false }, episode(1, 1, { watched: true })),
-    { percent: 92, hasProgress: true, watched: false, serverWatched: null, estimated: false });
+  // Vu ici d'après la progression locale (95 %, seuil « fini ») : pas
+  // d'indication « autre appareil » ; juste en dessous, si.
+  assert.deepEqual(merge.mergeEpisode({ percent: 95, hasProgress: true, watched: false }, episode(1, 1, { watched: true })),
+    { percent: 95, hasProgress: true, watched: false, serverWatched: null, estimated: false });
+  assert.equal(merge.mergeEpisode({ percent: 94, hasProgress: true, watched: false }, episode(1, 1, { watched: true })).serverWatched, 'otherDevice');
   // Marque d'épisode sur le serveur (même avec un estimé) : autre appareil.
   assert.deepEqual(merge.mergeEpisode({ percent: 0, hasProgress: false, watched: false }, episode(1, 1, { watched: true, marked: true, estimated: true })).serverWatched, 'otherDevice');
 });

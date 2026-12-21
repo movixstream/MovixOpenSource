@@ -417,6 +417,27 @@ function decideHlsVideoFallback({
   return { action: 'switch-source' };
 }
 
+// Début du générique de fin : le plus tôt de la seconde moitié. TheIntroDB
+// marque aussi `credits` le générique d'ouverture (0 → 1 min).
+function creditsStartOf(starts: number[], duration: number): number | null {
+  if (!(duration > 0)) return null;
+  let start: number | null = null;
+  for (const s of starts) {
+    if (s >= duration / 2 && (start === null || s < start)) start = s;
+  }
+  return start;
+}
+
+// Position à enregistrer, ou null. Lecture finie (début du générique de fin
+// s'il est connu, ou fin de la vidéo) : la durée, comme l'appli TV, pour que
+// le serveur marque le titre « Vu ». Sinon rien au début ni dans les 30
+// dernières secondes.
+function positionToSave(currentTime: number, duration: number, ended: boolean, creditsStart: number | null): number | null {
+  if (!(duration > 0)) return null;
+  if (ended || (creditsStart !== null && currentTime >= creditsStart)) return duration;
+  if (currentTime < 30 || currentTime > duration - 30) return null;
+  return currentTime;
+}
 
 // Add TMDB API key
 const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
@@ -7918,14 +7939,15 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
 
     if (!video) return;
 
-    // Ne pas sauvegarder si on est tout au début ou à la fin
-    if (video.currentTime < 30 || video.currentTime > video.duration - 30) return;
+    const position = positionToSave(video.currentTime, video.duration, video.ended,
+      creditsStartOf(outroTriggerRef.current.starts, video.duration));
+    if (position === null) return;
 
     // Continue watching functionality removed
 
     if (!key) return;
     const progress: WatchProgress = {
-      position: video.currentTime,
+      position,
       timestamp: new Date().toISOString(),
       duration: video.duration
     };
@@ -8028,15 +8050,18 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     // Cleanup function is not needed here as loadProgress sets hasLoadedProgress
   }, [hasLoadedProgress, loadProgress]);
 
-  // Sauvegarder avant de quitter la page
+  // Sauvegarder avant de quitter la page, et à la fin de la vidéo (lecture finie).
   useEffect(() => {
+    const video = videoRef.current;
     const handleBeforeUnload = () => {
       saveProgress();
     };
 
     window.addEventListener('beforeunload', handleBeforeUnload);
+    video?.addEventListener('ended', saveProgress);
     return () => {
       window.removeEventListener('beforeunload', handleBeforeUnload);
+      video?.removeEventListener('ended', saveProgress);
     };
   }, [saveProgress]);
 
@@ -8063,13 +8088,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
 
     if (nextPrefs.trigger === 'segment') {
       const { starts, loading } = outroTriggerRef.current;
-      // Seul un générique de la seconde moitié annonce la fin : TheIntroDB
-      // marque aussi `credits` le générique d'ouverture (0 → 1 min), qui
-      // proposerait sinon la suite dès les premières secondes.
-      let start: number | null = null;
-      for (const s of starts) {
-        if (s >= duration / 2 && (start === null || s < start)) start = s;
-      }
+      const start = creditsStartOf(starts, duration);
       if (start !== null) return currentTime >= start;
       // Tant que les bases répondent, on ne déclenche pas le repli : sinon le
       // seuil passerait devant un générique qui arrive une seconde plus tard.
@@ -8084,11 +8103,9 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     const remaining = player.duration - player.currentTime;
     setTimeRemaining(remaining);
 
-    // Sauvegarder la progression si on est au-delà de 30 secondes
-    // et à plus de 30 secondes de la fin
-    if (player.currentTime > 30 && remaining > 30) {
-      saveProgress();
-    }
+    // Progression : saveProgress choisit quoi enregistrer (rien près des
+    // bords, la durée une fois dans le générique de fin).
+    saveProgress();
 
     // Afficher le film suivant ou l'épisode suivant selon le seuil configuré.
     // Le studio suspend la proposition : elle recouvre le panneau de relevé et

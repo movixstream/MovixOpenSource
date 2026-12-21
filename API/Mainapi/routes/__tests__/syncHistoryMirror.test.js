@@ -207,6 +207,43 @@ test('une marque « Déjà vu » synchronisée passe par le magasin (ops réelle
   assert.equal(store.calls.recordProgress.length + store.calls.touch.length, 0);
 });
 
+test('fin de lecture : le serveur pose « Vu » dans le fichier, en base et dans la réponse, une seule fois', async t => {
+  t.mock.method(console, 'warn', () => {});
+  const store = recordingStore();
+  const f = await fixture(t, { progress_550: progress(3000, 6000, '2026-10-19T10:00:00.000Z') }, { historyStore: store });
+
+  const response = await f.request([{ op: 'set', key: 'progress_550', value: progress(5760, 6000, '2026-10-19T11:00:00.000Z') }]);
+  await f.settle();
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response.body.marked, [{ mediaType: 'movie', tmdbId: 550, addedAt: '2026-10-19T11:00:00.000Z' }]);
+  assert.deepEqual(JSON.parse((await f.read()).watched_movie).map(entry => entry.id), [550]);
+  assert.deepEqual(store.calls.addMarks, ['movie:550:0:0']);
+
+  // Retiré à la main, puis progression renvoyée à 99 % : le « Vu » ne revient pas.
+  await f.request([{ op: 'arrayRemove', key: 'watched_movie', value: { id: 550, type: 'movie' } }]);
+  const again = await f.request([{ op: 'set', key: 'progress_550', value: progress(5940, 6000, '2026-10-19T11:01:00.000Z') }]);
+  await f.settle();
+  assert.equal(again.body.marked, undefined);
+  assert.deepEqual(JSON.parse((await f.read()).watched_movie), []);
+});
+
+test('fin de lecture : une marque qui dépasserait la taille d’une valeur n’est pas posée, la synchro répond 200', async t => {
+  t.mock.method(console, 'warn', () => {});
+  const store = recordingStore();
+  // Liste juste sous 256 Kio : une entrée de plus la ferait retirer du fichier.
+  const watched = JSON.stringify([{ id: 13, type: 'movie', title: 'x'.repeat(policy.SYNC_LIMITS.maxStringValueBytes - 100) }]);
+  const f = await fixture(t, { watched_movie: watched }, { historyStore: store });
+
+  const response = await f.request([{ op: 'set', key: 'progress_550', value: progress(6000, 6000, '2026-10-19T11:00:00.000Z') }]);
+  await f.settle();
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body.marked, undefined);
+  const saved = await f.read();
+  assert.equal(saved.watched_movie, watched);
+  assert.ok(saved.progress_550);
+  assert.deepEqual(store.calls.addMarks, []);
+});
+
 // Magasin à état pour les marques : ajout lent (le miroir hors verrou
 // arrivait après le retrait suivant), retrait et remplacement immédiats.
 function markStateStore() {

@@ -204,19 +204,23 @@ export function readMainList(type: MainListType): WatchItem[] {
   return unique.sort((a, b) => new Date(b.addedAt).getTime() - new Date(a.addedAt).getTime());
 }
 
-/** Complète titre et affiche des séries enregistrées sans métadonnées. */
+/**
+ * Complète titre et affiche des séries enregistrées sans métadonnées, et des
+ * films marqués « Vu » par le serveur (sans titre).
+ */
 export async function enrichMissingMetadata(items: WatchItem[]): Promise<WatchItem[]> {
-  const missing = items.filter((item) => isTvWatchItem(item) && (!item.title || !item.poster_path));
+  const missing = items.filter((item) => (isTvWatchItem(item) && (!item.title || !item.poster_path))
+    || (item.type === 'movie' && !item.title));
   if (missing.length === 0) return items;
   const fetched = await Promise.all(missing.map(async (item) => {
-    const data = await fetchTmdb<{ name?: string; poster_path?: string }>(`/tv/${item.id}`);
+    const data = await fetchTmdb<{ name?: string; title?: string; poster_path?: string }>(`/${item.type}/${item.id}`);
     return [getWatchItemKey(item), data] as const;
   }));
   const byKey = new Map(fetched);
   return items.map((item) => {
     const data = byKey.get(getWatchItemKey(item));
     if (!data) return item;
-    return { ...item, title: item.title || data.name || '', poster_path: item.poster_path || data.poster_path || '' };
+    return { ...item, title: item.title || data.name || data.title || '', poster_path: item.poster_path || data.poster_path || '' };
   });
 }
 
