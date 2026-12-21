@@ -418,6 +418,15 @@ function decideHlsVideoFallback({
 }
 
 
+// Média que hls.js rattache (nouveau décodeur) : vide et à 0 jusqu'au retour à
+// sa position. La position lue est alors celle où la lecture reprend, pour
+// qu'une watch party ne reçoive pas ce 0.
+function playheadPosition(video: HTMLVideoElement, internalSeekAt: number | null): number {
+  const reattaching = internalSeekAt !== null && video.currentTime === 0
+    && video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA;
+  return reattaching ? internalSeekAt : video.currentTime;
+}
+
 // Add TMDB API key
 const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
 
@@ -877,6 +886,7 @@ const handle429Error = (
     performFallback?: () => void,
     originatingSource?: string,
   ) => unknown,
+  internalSeekAtRef?: React.MutableRefObject<number | null>,
 ) => {
   const failedUrl = data.frag?.url || data.url || 'unknown';
 
@@ -941,11 +951,13 @@ const handle429Error = (
 
       // Repositionner la vidéo sur la position cible
       if (videoRef.current.readyState >= 1) {
+        if (internalSeekAtRef) internalSeekAtRef.current = targetTime;
         seekVideoSafely(videoRef.current, targetTime);
       } else {
         // Si la vidéo n'est pas prête, attendre qu'elle le soit
         const onLoadedMetadata = () => {
           if (videoRef.current) {
+            if (internalSeekAtRef) internalSeekAtRef.current = targetTime;
             seekVideoSafely(videoRef.current, targetTime);
             videoRef.current.removeEventListener('loadedmetadata', onLoadedMetadata);
           }
@@ -1677,6 +1689,14 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   // Image HDR (PQ ou HLG) annoncée par le manifeste du niveau en cours.
   const [isHdrStream, setIsHdrStream] = useState(false);
   const failedLevelsRef = useRef(new Set<number>());
+  // Position où le lecteur déplace lui-même la lecture (média rattaché par
+  // hls.js, poussée sur un blocage, trou franchi, recul après une erreur 429) :
+  // le `seeked` qui y arrive n'est pas un geste, et dans une watch party il ne
+  // part pas au salon.
+  const internalSeekAtRef = useRef<number | null>(null);
+  // Un saut attend encore son `seeked`. Si hls.js rattache le média entre-temps,
+  // il annule ce saut puis le termine lui-même : ce `seeked` vaut pour le geste.
+  const seekPendingRef = useRef(false);
   const fallbackLevelRef = useRef<number | null>(null);
   const [sourceStreamQualities, setSourceStreamQualities] = useState<Record<string, string>>(() => getInitialSourceQualityState());
   const [copiedSourceUrl, setCopiedSourceUrl] = useState<string | null>(null);
@@ -4443,7 +4463,17 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
         hls.recoverMediaError();
       });
 
+      // hls.js remet la position après tout rattachement du média : ceux demandés
+      // ici (recoverMediaError) comme celui qu'il décide seul.
+      hls.on(Hls.Events.MEDIA_ATTACHED, () => {
+        if (hls.startPosition > 0 && !seekPendingRef.current) internalSeekAtRef.current = hls.startPosition;
+      });
+
       hls.on(Hls.Events.ERROR, (_event, data) => {
+        // hls.js vient de pousser la lecture sur un blocage, ou de franchir un trou.
+        if (data.details === Hls.ErrorDetails.BUFFER_NUDGE_ON_STALL || data.details === Hls.ErrorDetails.BUFFER_SEEK_OVER_HOLE) {
+          internalSeekAtRef.current = video.currentTime;
+        }
         // A broken/unsupported subtitle must never kill video playback — drop
         // the subtitle track and continue instead of switching source.
         if (isSubtitleLoadError(data)) {
@@ -4566,7 +4596,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
         const is429Error = data.response && data.response.code === 429;
 
         if (is429Error) {
-          handle429Error(hls, videoRef, data, src, requestHlsFallback);
+          handle429Error(hls, videoRef, data, src, requestHlsFallback, internalSeekAtRef);
           return;
         }
 
@@ -4817,6 +4847,9 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
         clearStallWatchdog();
         stopFrameDropWatch();
         stopBufferBudget();
+        // La marque vaut pour ce média : une réparation jamais aboutie ne donne
+        // pas sa position à la source ou au contenu suivant.
+        internalSeekAtRef.current = null;
         // Nettoyer les tentatives de récupération
         if ((window as any).hlsRecoveryAttempts) {
           delete (window as any).hlsRecoveryAttempts;
@@ -5004,7 +5037,14 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     const video = videoRef.current;
     if (!video) return;
 
+    const handleSeeking = () => { seekPendingRef.current = true; };
     const handleSeeked = () => {
+      seekPendingRef.current = false;
+      // Le premier `seeked` consomme la marque, où qu'il arrive : un saut fait
+      // entre-temps remplace celui de hls.js, qui ne viendra plus.
+      const internalAt = internalSeekAtRef.current;
+      internalSeekAtRef.current = null;
+      if (internalAt !== null && Math.abs(video.currentTime - internalAt) < 1) return;
       // Call WatchPartyRoom callback if provided
       if (onPlayerSeeked) {
         console.log('[HLSPlayer] Seeked event - calling onPlayerSeeked');
@@ -5012,9 +5052,11 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       }
     };
 
+    video.addEventListener('seeking', handleSeeking);
     video.addEventListener('seeked', handleSeeked);
 
     return () => {
+      video.removeEventListener('seeking', handleSeeking);
       video.removeEventListener('seeked', handleSeeked);
     };
   }, [onPlayerSeeked]);
@@ -9750,11 +9792,18 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   }, [src, isCasting, isMp4SourceResolved, requestHlsFallback, t]);
 
   // Add event handler to restore position after source change
+  const initialTimeAppliedSrcRef = useRef<string | null>(null);
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
 
     const handleSourceLoaded = () => {
+      // Une fois par source : hls.js relance `loadedmetadata` sur la même
+      // source quand il rattache le média (recoverMediaError, nouveau
+      // décodeur) et y remet lui-même la position. La reprendre ici renverrait
+      // au départ, et dans un salon l'hôte entraînerait tout le monde.
+      if (initialTimeAppliedSrcRef.current === src) return;
+      initialTimeAppliedSrcRef.current = src;
       // When a new source loads, check if we need to restore position
       if (initialTime && initialTime > 0) {
         console.log(`Setting initial time on source change: ${initialTime}`);
@@ -11511,7 +11560,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       return videoRef.current ? videoRef.current.duration : 0;
     },
     getCurrentTime: () => {
-      return videoRef.current ? videoRef.current.currentTime : 0;
+      return videoRef.current ? playheadPosition(videoRef.current, internalSeekAtRef.current) : 0;
     },
     isPaused: () => {
       return videoRef.current ? videoRef.current.paused : true;
