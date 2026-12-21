@@ -2,48 +2,89 @@
 
 import { PlaybackState, ScheduledPlaybackEvent, SyncProbeResult, SyncMode } from '../utils/watchparty';
 import {
-  clampPlaybackRate,
+  CLOCK_SAMPLE_WINDOW,
+  DRIFT_REPORT_INTERVAL_MS,
+  DriftReportMessage,
+  FluidGapMessage,
   LocalPlayerSnapshot,
-  PAUSED_SYNC_THRESHOLD_SECONDS,
-  SYNC_PRO_HARD_THRESHOLD_SECONDS,
-  SYNC_PRO_SOFT_THRESHOLD_SECONDS,
+  LOSSLESS_COUNTDOWN_MIN_SECONDS,
+  LOSSLESS_JUMP_SECONDS,
+  LosslessHoldMessage,
+  MAX_SEEK_LOAD_SECONDS,
+  LosslessReportMessage,
+  PLACEMENT_SECONDS,
   SyncCommandMessage,
+  SyncDriftVerdict,
   SyncEngineMessage,
+  SYNCHRO_WAIT_SECONDS,
+  SyncPlacedMessage,
   SyncStatusMessage,
-  WatchPartySyncWorkerInput,
-  WatchPartySyncWorkerOutput
+  WatchPartySyncWorkerInput
 } from '../utils/watchpartySync';
+import { JsSyncEngine, SyncEngine, SyncEngineOutput } from '../utils/watchpartySyncEngine';
 
 declare const self: DedicatedWorkerGlobalScope;
 
+/*
+ * Le moteur (Rust/WASM, ou sa copie JavaScript) dit quelle règle s'applique à
+ * l'écart du moment ; ce worker l'exécute : ordres planifiés, placement,
+ * attentes et vitesse de lecture.
+ */
+
 interface WasmEngineModule {
   default: () => Promise<unknown>;
-  WatchPartySyncEngine: new () => WasmEngine;
+  WatchPartySyncEngine: new () => SyncEngine;
 }
 
-interface WasmEngine {
-  reset(): void;
-  set_mode(mode: string): unknown;
-  ingest_master_state(state: unknown): unknown;
-  ingest_schedule(event: unknown): unknown;
-  update_clock_offset(result: unknown): unknown;
-  tick(state: unknown): unknown;
-  get_status(): string;
-}
+/** Fluide : un lecteur qui charge mal n'est pas replacé indéfiniment, il rejoindra à la demande. */
+const FLUID_PLACEMENT_ATTEMPTS = 3;
+/** Fluide : à la pause, qui est en avance recule jusqu'à l'image de la pause (rien n'est perdu). */
+const FLUID_PAUSE_REWIND_MIN_SECONDS = 0.05;
+const FLUID_PAUSE_REWIND_MAX_SECONDS = 2;
+/** Un état du salon reçu si peu après un geste local répond à ce geste. */
+const REFUSED_GESTURE_WINDOW_MS = 2000;
 
 let mode: SyncMode = 'classic';
 let masterState: PlaybackState | null = null;
-let clockOffsetMs = 0;
+let engine: SyncEngine = new JsSyncEngine();
 let lastStatus: SyncStatusMessage['status'] = 'classic';
-let scheduledActionTimer: number | null = null;
+// Ordres planifiés pas encore exécutés. Deux ordres rapprochés (lecture puis
+// saut) s'exécutent tous les deux, dans l'ordre.
+const scheduledActionTimers = new Set<number>();
 let lastRateSent = 1;
 let lastHardSyncAt = 0;
 let lastPlayPauseAt = 0;
-const offsetSamples: number[] = [];
-let wasmEngine: WasmEngine | null = null;
+// Mesures d'horloge, rejouées sur le moteur WASM quand il finit de se charger.
+const probeResults: SyncProbeResult[] = [];
 
-const postStatus = (status: SyncStatusMessage['status']) => {
-  if (status === lastStatus) return;
+// `placed` : le lecteur a rejoint le salon une première fois (avant, il saute).
+let placed = false;
+let placementSeeks = 0;
+// Saut du salon annoncé mais pas encore exécuté : d'ici là, la position du
+// lecteur n'est pas un écart.
+let pendingSeeks = 0;
+let seekExpectedUntil = 0;
+// Le salon a sauté (état reçu) sans que l'ordre de saut soit encore arrivé.
+let jumpUnconfirmed = false;
+let lastSnapshot: LocalPlayerSnapshot | null = null;
+let lastLocalStateAt = 0;
+
+// Synchro.
+let waiting = false;
+let lastReportedPosition: number | null = null;
+let lastReportedReady: boolean | null = null;
+let holdTimer: number | null = null;
+let lastWaitingReportAt = 0;
+let lastDriftReportAt = 0;
+
+// Fluide : la personne a quitté le fil du salon (pause perso) jusqu'à « Rejoindre ».
+let detached = false;
+let lastGapKey = 'none';
+
+const clockOffsetMs = () => engine.clock_offset_ms();
+
+const postStatus = (status: SyncStatusMessage['status'], { force = false } = {}) => {
+  if (status === lastStatus && !force) return;
   lastStatus = status;
   self.postMessage({ type: 'status', status } satisfies SyncStatusMessage);
 };
@@ -52,29 +93,22 @@ const postCommand = (message: SyncCommandMessage) => {
   self.postMessage(message);
 };
 
-const forwardWorkerOutputs = (rawOutputs: unknown) => {
-  if (!Array.isArray(rawOutputs)) return;
-
-  rawOutputs.forEach((entry) => {
-    if (!entry || typeof entry !== 'object') return;
-
-    const typedEntry = entry as WatchPartySyncWorkerOutput;
-    if (typedEntry.type === 'status') {
-      postStatus(typedEntry.status);
-      return;
-    }
-
-    if (typedEntry.type === 'command') {
-      postCommand(typedEntry);
-    }
-  });
+/** Sorties du moteur : son statut et, s'il y en a un, son verdict sur l'écart. */
+const readEngineOutputs = (rawOutputs: unknown) => {
+  let status: SyncStatusMessage['status'] | null = null;
+  let verdict: SyncDriftVerdict | null = null;
+  if (!Array.isArray(rawOutputs)) return { status, verdict };
+  for (const entry of rawOutputs as SyncEngineOutput[]) {
+    if (entry?.type === 'status') status = entry.status;
+    if (entry?.type === 'drift') verdict = entry;
+  }
+  return { status, verdict };
 };
 
 const clearScheduledAction = () => {
-  if (scheduledActionTimer !== null) {
-    clearTimeout(scheduledActionTimer);
-    scheduledActionTimer = null;
-  }
+  scheduledActionTimers.forEach((timer) => clearTimeout(timer));
+  scheduledActionTimers.clear();
+  pendingSeeks = 0;
 };
 
 const tryLoadWasmBundle = async () => {
@@ -82,84 +116,424 @@ const tryLoadWasmBundle = async () => {
     const wasmEntryUrl = `${self.location.origin}/wasm/watchparty-sync/watchparty_sync.js`;
     const wasmModule = await import(/* @vite-ignore */ wasmEntryUrl) as WasmEngineModule;
     await wasmModule.default();
-    wasmEngine = new wasmModule.WatchPartySyncEngine();
-    forwardWorkerOutputs(wasmEngine.set_mode(mode));
-    if (masterState) {
-      forwardWorkerOutputs(wasmEngine.ingest_master_state(masterState));
-    }
+    const wasmEngine = new wasmModule.WatchPartySyncEngine();
+    // Rattrape ce que la copie JavaScript a reçu pendant le chargement.
+    wasmEngine.set_mode(mode);
+    if (masterState) wasmEngine.ingest_master_state(masterState);
+    for (const result of probeResults) wasmEngine.update_clock_offset(result);
+    engine = wasmEngine;
     self.postMessage({ type: 'engine', implementation: 'wasm' } satisfies SyncEngineMessage);
   } catch {
-    wasmEngine = null;
     self.postMessage({ type: 'engine', implementation: 'js' } satisfies SyncEngineMessage);
   }
 };
 
+const postHold = (until: number | null) => {
+  self.postMessage({ type: 'hold', until } satisfies LosslessHoldMessage);
+};
+
+const clearHold = () => {
+  if (holdTimer === null) return;
+  clearTimeout(holdTimer);
+  holdTimer = null;
+  postHold(null);
+};
+
+const postGap = (seconds: number | null) => {
+  const key = seconds === null ? 'none' : `${Math.round(seconds)}`;
+  if (key === lastGapKey) return;
+  lastGapKey = key;
+  self.postMessage({
+    type: 'gap',
+    seconds: seconds === null ? null : Math.round(seconds * 10) / 10
+  } satisfies FluidGapMessage);
+};
+
+const report = (position: number, ready: boolean) => {
+  lastReportedPosition = position;
+  lastReportedReady = ready;
+  self.postMessage({ type: 'lossless-report', waiting, position, ready } satisfies LosslessReportMessage);
+};
+
+/** À l'arrêt : position et vidéo prête ou non, redites seulement quand elles changent. */
+const reportStop = (position: number, ready: boolean) => {
+  if (lastReportedPosition === null || lastReportedReady !== ready || Math.abs(position - lastReportedPosition) >= 0.05) {
+    report(position, ready);
+  }
+};
+
+const markPlaced = () => {
+  placed = true;
+  self.postMessage({ type: 'placed' } satisfies SyncPlacedMessage);
+};
+
+/** Le prochain instantané replace le lecteur sur le salon. */
+const placeAgain = () => {
+  placed = false;
+  placementSeeks = 0;
+  lastHardSyncAt = 0;
+};
+
+/** Oublie tout ce qui suit le salon : nouveau mode, ou plus de mode. */
+const resetFollow = () => {
+  clearHold();
+  placed = false;
+  placementSeeks = 0;
+  waiting = false;
+  lastReportedPosition = null;
+  lastReportedReady = null;
+  lastDriftReportAt = 0;
+  detached = false;
+  jumpUnconfirmed = false;
+  postGap(null);
+};
+
 const resetEngine = () => {
   clearScheduledAction();
+  resetFollow();
+  lastSnapshot = null;
   masterState = null;
-  clockOffsetMs = 0;
-  offsetSamples.length = 0;
+  probeResults.length = 0;
   lastRateSent = 1;
   lastHardSyncAt = 0;
   lastPlayPauseAt = 0;
-  wasmEngine?.reset();
+  engine.reset();
+};
+
+const resetRate = () => {
+  if (lastRateSent === 1) return;
+  lastRateSent = 1;
+  postCommand({ type: 'command', action: 'resetPlaybackRate' });
+};
+
+const applyRate = (rate: number) => {
+  if (rate === 1) {
+    resetRate();
+    return;
+  }
+  if (Math.abs(rate - lastRateSent) < 0.005) return;
+  lastRateSent = rate;
+  postCommand({ type: 'command', action: 'setPlaybackRate', value: rate });
 };
 
 const setMode = (nextMode: SyncMode) => {
   mode = nextMode;
   clearScheduledAction();
-
-  if (wasmEngine) {
-    forwardWorkerOutputs(wasmEngine.set_mode(nextMode));
-    return;
-  }
-
-  if (mode === 'classic') {
+  resetFollow();
+  // Toujours envoyé : la page attend un statut pour savoir que le worker répond.
+  const { status } = readEngineOutputs(engine.set_mode(nextMode));
+  if (status) postStatus(status, { force: true });
+  if (nextMode === 'classic') {
     lastRateSent = 1;
     postCommand({ type: 'command', action: 'resetPlaybackRate' });
-    postStatus('classic');
     return;
   }
-
-  postStatus(offsetSamples.length >= 3 ? 'adjusting' : 'calibrating');
+  resetRate();
 };
 
 const updateClockOffset = (result: SyncProbeResult) => {
-  if (wasmEngine) {
-    forwardWorkerOutputs(wasmEngine.update_clock_offset(result));
+  if (typeof result.clientReceivedAt !== 'number') return;
+  probeResults.push(result);
+  if (probeResults.length > CLOCK_SAMPLE_WINDOW) probeResults.shift();
+  engine.update_clock_offset(result);
+};
+
+/** Temps (horloge locale) avant que la lecture du salon atteigne `position`. */
+const msUntilRoomReaches = (position: number, nowMs: number) => {
+  if (!masterState) return 0;
+  return masterState.updatedAt - clockOffsetMs() + (position - masterState.position) * 1000 - nowMs;
+};
+
+/** L'état du salon vaut déjà : un ordre planifié reçu d'avance n'est pas encore à suivre. */
+const roomStateReached = () => !!masterState && Date.now() + clockOffsetMs() >= masterState.updatedAt;
+
+/** Dernier état connu du lecteur, avancé jusqu'à maintenant s'il joue. */
+const currentSnapshot = (): LocalPlayerSnapshot | null => {
+  if (!lastSnapshot) return null;
+  const now = Date.now();
+  const elapsed = lastSnapshot.isPlaying ? ((now - lastSnapshot.now) / 1000) * lastSnapshot.playbackRate : 0;
+  return { ...lastSnapshot, now, currentTime: lastSnapshot.currentTime + elapsed };
+};
+
+/**
+ * Le saut de placement précédent charge encore : le relancer couperait ce
+ * chargement, et la page n'aurait pas mesuré le temps de reprise qui lui sert à
+ * viser plus loin.
+ */
+const placementLoading = (state: LocalPlayerSnapshot) =>
+  placementSeeks > 0 && state.ready === false && state.now - lastHardSyncAt < MAX_SEEK_LOAD_SECONDS * 1000;
+
+/** Lecteur à placer (arrivée, autre vidéo, « Rejoindre ») : il saute, une fois. */
+const place = (state: LocalPlayerSnapshot, expectedPosition: number) => {
+  if (!masterState) return;
+  clearHold();
+  resetRate();
+  if (state.now - lastHardSyncAt > 1200 && !placementLoading(state)) {
+    lastHardSyncAt = state.now;
+    placementSeeks += 1;
+    postCommand({ type: 'command', action: 'seek', value: expectedPosition });
+  }
+  if (masterState.isPlaying !== state.isPlaying && !state.ended && state.now - lastPlayPauseAt > 600) {
+    lastPlayPauseAt = state.now;
+    postCommand({ type: 'command', action: masterState.isPlaying ? 'play' : 'pause' });
+  }
+  postStatus('unstable');
+};
+
+// Synchro. Le salon joue et ce lecteur, arrêté, est à `state.currentTime` : il
+// repart quand la lecture du salon y arrive. Le plus en retard repart donc à
+// l'heure prévue, chacun des autres après exactement son avance, et tous se
+// retrouvent ensemble. Le compte à rebours n'est affiché que s'il y a vraiment
+// une avance à attendre.
+const startOrHold = (state: LocalPlayerSnapshot) => {
+  if (!masterState) return;
+  const now = Date.now();
+  const waitMs = msUntilRoomReaches(state.currentTime, now);
+  clearHold();
+  if (waitMs <= 20) {
+    lastPlayPauseAt = state.now;
+    postCommand({ type: 'command', action: 'play' });
+    return;
+  }
+  const roomStartsInMs = Math.max(0, masterState.updatedAt - clockOffsetMs() - now);
+  const showCountdown = waitMs - roomStartsInMs >= LOSSLESS_COUNTDOWN_MIN_SECONDS * 1000;
+  holdTimer = self.setTimeout(() => {
+    holdTimer = null;
+    postHold(null);
+    lastPlayPauseAt = Date.now();
+    postCommand({ type: 'command', action: 'play' });
+  }, waitMs);
+  postHold(showCountdown ? now + waitMs : null);
+  postStatus('adjusting');
+};
+
+const scheduleAt = (event: ScheduledPlaybackEvent, run: () => void) => {
+  const targetDelayMs = Math.max(0, event.scheduledAt - (Date.now() + clockOffsetMs()));
+  const timer = self.setTimeout(() => {
+    scheduledActionTimers.delete(timer);
+    run();
+  }, targetDelayMs);
+  scheduledActionTimers.add(timer);
+};
+
+/** Saut voulu par un participant : tout le salon le suit. Son auteur y est déjà. */
+const runScheduledSeek = (position: number) => {
+  pendingSeeks = Math.max(0, pendingSeeks - 1);
+  clearHold();
+  const snapshot = currentSnapshot();
+  if (snapshot && Math.abs(snapshot.currentTime - position) < PLACEMENT_SECONDS) return;
+  postCommand({ type: 'command', action: 'seek', value: position, force: true });
+};
+
+const handleSynchroSchedule = (event: ScheduledPlaybackEvent) => {
+  clearHold();
+  lastReportedPosition = null;
+  seekExpectedUntil = 0;
+
+  if (event.action === 'play') {
+    // Un saut encore à exécuter : le départ se calcule une fois le lecteur arrivé.
+    const snapshot = currentSnapshot();
+    if (placed && pendingSeeks === 0 && snapshot && !snapshot.isPlaying && !snapshot.ended) startOrHold(snapshot);
     return;
   }
 
-  if (typeof result.clientReceivedAt !== 'number') return;
-
-  const roundTripMs = result.clientReceivedAt - result.clientSentAt;
-  const estimatedOffsetMs = result.serverSentAt - (result.clientSentAt + roundTripMs / 2);
-
-  offsetSamples.push(estimatedOffsetMs);
-  if (offsetSamples.length > 5) {
-    offsetSamples.shift();
-  }
-
-  clockOffsetMs = offsetSamples.reduce((sum, sample) => sum + sample, 0) / offsetSamples.length;
-  postStatus(offsetSamples.length >= 3 ? 'perfect' : 'calibrating');
+  if (event.action === 'seek') pendingSeeks += 1;
+  scheduleAt(event, () => {
+    if (event.action === 'seek') {
+      runScheduledSeek(event.position);
+      return;
+    }
+    // Pause : chacun s'arrête là où il en est, sans saut. La reprise rattrapera les écarts.
+    clearHold();
+    postCommand({ type: 'command', action: 'pause' });
+  });
 };
 
-const getExpectedPosition = (nowMs: number) => {
-  if (!masterState) return null;
+const handleFluidSchedule = (event: ScheduledPlaybackEvent) => {
+  seekExpectedUntil = 0;
+  // Détaché : la personne regarde à son rythme, les gestes du salon ne la touchent pas.
+  if (detached) return;
+  if (event.action === 'seek') pendingSeeks += 1;
+  scheduleAt(event, () => {
+    if (event.action === 'seek') {
+      runScheduledSeek(event.position);
+      return;
+    }
+    const snapshot = currentSnapshot();
+    lastPlayPauseAt = Date.now();
+    // Lecture : chacun repart à l'heure prévue, d'où il est. Une vidéo finie
+    // repartirait de 0 : elle reste finie.
+    if (event.action === 'play') {
+      if (!snapshot?.ended) postCommand({ type: 'command', action: 'play' });
+      return;
+    }
+    // Pause : chacun s'arrête là où il est. En avance, il recule jusqu'à l'image
+    // de la pause : il reverra une fraction de seconde, sans rien perdre.
+    postCommand({ type: 'command', action: 'pause' });
+    const ahead = snapshot ? snapshot.currentTime - event.position : 0;
+    if (ahead > FLUID_PAUSE_REWIND_MIN_SECONDS && ahead < FLUID_PAUSE_REWIND_MAX_SECONDS) {
+      postCommand({ type: 'command', action: 'seek', value: event.position, force: true });
+    }
+  });
+};
 
-  const adjustedNow = nowMs + clockOffsetMs;
-  if (!masterState.isPlaying) {
-    return masterState.position;
+const handleSynchroState = (state: LocalPlayerSnapshot, verdict: SyncDriftVerdict, status: SyncStatusMessage['status']) => {
+  if (!masterState) return;
+  const driftSeconds = verdict.seconds;
+
+  // Écart donné au salon pour le tableau de l'hôte.
+  if (state.now - lastDriftReportAt >= DRIFT_REPORT_INTERVAL_MS) {
+    lastDriftReportAt = state.now;
+    self.postMessage({ type: 'drift-report', seconds: Math.round(driftSeconds * 100) / 100 } satisfies DriftReportMessage);
   }
 
-  return masterState.position + Math.max(0, adjustedNow - masterState.updatedAt) / 1000;
+  // Lecteur à placer (arrivée, autre vidéo, retour après une longue absence) :
+  // il saute une fois. Ce n'est pas un passage manqué.
+  if (Math.abs(driftSeconds) >= LOSSLESS_JUMP_SECONDS) placed = false;
+  if (!placed) {
+    if (Math.abs(driftSeconds) >= PLACEMENT_SECONDS) {
+      place(state, verdict.expected);
+      return;
+    }
+    markPlaced();
+  }
+
+  const ready = state.ready !== false;
+  // Le salon l'attend jusqu'à ce que la suite soit chargée. Tant qu'il joue sans
+  // l'avoir rejoint, le retard tient toujours : le salon va s'arrêter pour lui.
+  if (waiting && ready && (!masterState.isPlaying || driftSeconds < SYNCHRO_WAIT_SECONDS)) {
+    waiting = false;
+    report(state.currentTime, ready);
+  }
+  // À l'arrêt, sa position sert au salon pour caler la reprise, et le salon ne
+  // repart pas tant que sa vidéo n'est pas prête.
+  if (!state.isPlaying) reportStop(state.currentTime, ready);
+
+  if (!masterState.isPlaying) {
+    clearHold();
+    resetRate();
+    if (state.isPlaying && state.now - lastPlayPauseAt > 600) {
+      lastPlayPauseAt = state.now;
+      postCommand({ type: 'command', action: 'pause' });
+    }
+    postStatus(waiting ? 'unstable' : 'perfect');
+    return;
+  }
+
+  if (state.ended) {
+    clearHold();
+    return;
+  }
+
+  if (!state.isPlaying) {
+    if (holdTimer === null && (msUntilRoomReaches(state.currentTime, state.now) > 20 || state.now - lastPlayPauseAt > 600)) {
+      startOrHold(state);
+    }
+    return;
+  }
+
+  // Nettement en avance : il s'arrête et laisse le salon le rejoindre.
+  if (verdict.zone === 'ahead') {
+    resetRate();
+    postCommand({ type: 'command', action: 'pause' });
+    startOrHold({ ...state, isPlaying: false });
+    return;
+  }
+
+  // Il joue au rythme du salon : une attente en cours n'a plus lieu d'être.
+  clearHold();
+
+  // En retard : pas de saut, le salon s'arrête pour lui.
+  if (verdict.zone === 'behind') {
+    resetRate();
+    // Redit de temps en temps : un signalement perdu (reconnexion) laisserait
+    // ce participant en retard sans que le salon le sache.
+    if (!waiting || state.now - lastWaitingReportAt > 2000) {
+      waiting = true;
+      lastWaitingReportAt = state.now;
+      report(state.currentTime, ready);
+    }
+    postStatus('unstable');
+    return;
+  }
+
+  applyRate(verdict.rate);
+  postStatus(status);
+};
+
+const handleFluidState = (state: LocalPlayerSnapshot, verdict: SyncDriftVerdict, status: SyncStatusMessage['status']) => {
+  if (!masterState) return;
+
+  if (detached) {
+    resetRate();
+    postGap(verdict.seconds);
+    postStatus(status);
+    return;
+  }
+
+  if (!placed) {
+    const givenUp = placementSeeks >= FLUID_PLACEMENT_ATTEMPTS && !placementLoading(state);
+    if (Math.abs(verdict.seconds) >= PLACEMENT_SECONDS && !givenUp) {
+      place(state, verdict.expected);
+      return;
+    }
+    markPlaced();
+  }
+
+  // Filet de sécurité si un ordre s'est perdu : suivre la lecture ou la pause du
+  // salon, une fois son heure venue.
+  if (roomStateReached() && !state.ended && state.now - lastPlayPauseAt > 600 && masterState.isPlaying !== state.isPlaying) {
+    lastPlayPauseAt = state.now;
+    postCommand({ type: 'command', action: masterState.isPlaying ? 'play' : 'pause' });
+  }
+
+  // Trop loin pour corriger sans que ça se voie : la personne choisit de rejoindre.
+  if (verdict.zone === 'away') {
+    resetRate();
+    postGap(verdict.seconds);
+    postStatus(status);
+    return;
+  }
+
+  postGap(null);
+  applyRate(verdict.rate);
+  postStatus(status);
+};
+
+const handleLocalState = (state: LocalPlayerSnapshot) => {
+  if (state.ownSeek) {
+    // Synchro, à l'arrêt : le salon ne repart pas tant que ce saut charge. Sa
+    // position n'est un écart qu'une fois le saut fini (son `seeked` part au salon).
+    if (mode === 'lossless' && !state.isPlaying) reportStop(state.currentTime, false);
+    return;
+  }
+  lastSnapshot = state;
+  if (mode === 'classic') {
+    const { status } = readEngineOutputs(engine.tick(state));
+    if (status) postStatus(status);
+    return;
+  }
+  if (pendingSeeks > 0 || Date.now() < seekExpectedUntil) return;
+  if (jumpUnconfirmed) {
+    // L'ordre de saut n'est pas venu : la page l'a jeté pendant un geste de ce
+    // participant (lecture refusée, croisée avec le saut). Le lecteur se replace.
+    jumpUnconfirmed = false;
+    placeAgain();
+  }
+
+  const { status, verdict } = readEngineOutputs(engine.tick(state));
+  if (!verdict || !status) {
+    if (status) postStatus(status);
+    return;
+  }
+  if (mode === 'lossless') handleSynchroState(state, verdict, status);
+  else handleFluidState(state, verdict, status);
 };
 
 const handleSchedule = (event: ScheduledPlaybackEvent) => {
-  if (mode !== 'pro') return;
+  if (mode === 'classic') return;
 
-  clearScheduledAction();
-
+  // Un saut ne lance ni n'arrête la lecture du salon.
   masterState = {
     isPlaying: event.action === 'seek'
       ? masterState?.isPlaying ?? false
@@ -168,94 +542,11 @@ const handleSchedule = (event: ScheduledPlaybackEvent) => {
     updatedAt: event.scheduledAt,
     updatedBy: event.updatedBy
   };
+  engine.ingest_master_state(masterState);
+  if (event.action === 'seek') jumpUnconfirmed = false;
 
-  if (wasmEngine) {
-    forwardWorkerOutputs(wasmEngine.ingest_schedule(event));
-  }
-
-  const targetDelayMs = Math.max(0, event.scheduledAt - (Date.now() + clockOffsetMs));
-  scheduledActionTimer = self.setTimeout(() => {
-    scheduledActionTimer = null;
-    if (event.action === 'seek') {
-      // Saut de l'hôte, pas une dérive : le salon le suit même pendant un chargement.
-      postCommand({ type: 'command', action: 'seek', value: event.position, force: true });
-      return;
-    }
-
-    if (event.action === 'play') {
-      postCommand({ type: 'command', action: 'play' });
-      return;
-    }
-
-    postCommand({ type: 'command', action: 'pause' });
-  }, targetDelayMs);
-};
-
-const handleLocalState = (state: LocalPlayerSnapshot) => {
-  if (wasmEngine) {
-    forwardWorkerOutputs(wasmEngine.tick(state));
-    return;
-  }
-
-  if (mode !== 'pro') {
-    postStatus('classic');
-    return;
-  }
-
-  if (!masterState) {
-    postStatus(offsetSamples.length >= 3 ? 'adjusting' : 'calibrating');
-    return;
-  }
-
-  const expectedPosition = getExpectedPosition(state.now);
-  if (expectedPosition === null) return;
-
-  if (masterState.isPlaying && !state.isPlaying && state.now - lastPlayPauseAt > 600) {
-    lastPlayPauseAt = state.now;
-    postCommand({ type: 'command', action: 'play' });
-  } else if (!masterState.isPlaying && state.isPlaying && state.now - lastPlayPauseAt > 600) {
-    lastPlayPauseAt = state.now;
-    postCommand({ type: 'command', action: 'pause' });
-  }
-
-  const driftSeconds = expectedPosition - state.currentTime;
-  const absDrift = Math.abs(driftSeconds);
-
-  const hardThreshold = masterState.isPlaying ? SYNC_PRO_HARD_THRESHOLD_SECONDS : PAUSED_SYNC_THRESHOLD_SECONDS;
-  if (absDrift >= hardThreshold && state.now - lastHardSyncAt > 1200) {
-    lastHardSyncAt = state.now;
-    lastRateSent = 1;
-    postStatus('unstable');
-    postCommand({ type: 'command', action: 'seek', value: expectedPosition });
-    postCommand({ type: 'command', action: 'resetPlaybackRate' });
-    return;
-  }
-
-  if (!masterState.isPlaying || !state.isPlaying) {
-    if (lastRateSent !== 1) {
-      lastRateSent = 1;
-      postCommand({ type: 'command', action: 'resetPlaybackRate' });
-    }
-    postStatus(absDrift < SYNC_PRO_SOFT_THRESHOLD_SECONDS ? 'perfect' : 'adjusting');
-    return;
-  }
-
-  if (absDrift < 0.08) {
-    if (lastRateSent !== 1) {
-      lastRateSent = 1;
-      postCommand({ type: 'command', action: 'resetPlaybackRate' });
-    }
-    postStatus('perfect');
-    return;
-  }
-
-  const targetRate = clampPlaybackRate(1 + driftSeconds * 0.08);
-  if (Math.abs(targetRate - lastRateSent) >= 0.005) {
-    lastRateSent = targetRate;
-    postCommand({ type: 'command', action: 'setPlaybackRate', value: targetRate });
-  }
-
-  postStatus(absDrift < 0.6 ? 'adjusting' : 'unstable');
+  if (mode === 'lossless') handleSynchroSchedule(event);
+  else handleFluidSchedule(event);
 };
 
 self.addEventListener('message', (event: MessageEvent<WatchPartySyncWorkerInput>) => {
@@ -265,16 +556,51 @@ self.addEventListener('message', (event: MessageEvent<WatchPartySyncWorkerInput>
     case 'init':
       resetEngine();
       masterState = message.state || null;
+      if (masterState) engine.ingest_master_state(masterState);
       void tryLoadWasmBundle();
       setMode(message.mode);
       break;
     case 'set-mode':
       setMode(message.mode);
       break;
-    case 'master-state':
-      masterState = message.state;
-      if (wasmEngine) forwardWorkerOutputs(wasmEngine.ingest_master_state(message.state));
+    case 'master-state': {
+      // Action de ce participant, datée par son horloge : ramenée à celle du serveur.
+      // Elle remplace aussi un ordre planifié reçu avant elle et pas encore exécuté.
+      if (message.local) clearScheduledAction();
+      const previous = masterState;
+      masterState = message.local
+        ? { ...message.state, updatedAt: message.state.updatedAt + clockOffsetMs() }
+        : message.state;
+      if (message.local) lastLocalStateAt = Date.now();
+      if (mode !== 'classic' && !message.local && previous) {
+        const previousAt = previous.isPlaying
+          ? previous.position + Math.max(0, masterState.updatedAt - previous.updatedAt) / 1000
+          : previous.position;
+        if (Math.abs(masterState.position - previousAt) > PLACEMENT_SECONDS) {
+          if (Date.now() - lastLocalStateAt < REFUSED_GESTURE_WINDOW_MS) {
+            // Juste après un geste de ce participant, un état ailleurs est un refus
+            // (geste croisé avec celui d'un autre) : le lecteur revient au salon, au
+            // lieu de passer pour un retard que le salon attendrait.
+            placeAgain();
+          } else {
+            // Le salon a sauté ailleurs : l'ordre de saut suit de près cet état.
+            seekExpectedUntil = Date.now() + 1000;
+            // Un saut ne lance ni n'arrête la lecture. Une lecture ou une pause
+            // arrive avec l'image du clic, datée de l'heure prévue : elle semble
+            // reculer du délai des ordres, sans qu'aucun saut soit à suivre.
+            jumpUnconfirmed = masterState.isPlaying === previous.isPlaying;
+          }
+        }
+      }
+      engine.ingest_master_state(masterState);
+      if (mode === 'lossless') {
+        // Nouvel état du salon : l'attente calculée sur l'ancien ne vaut plus, et
+        // la position à l'arrêt est à redonner (le serveur ne garde que les récentes).
+        clearHold();
+        lastReportedPosition = null;
+      }
       break;
+    }
     case 'local-state':
       handleLocalState(message.state);
       break;
@@ -283,6 +609,20 @@ self.addEventListener('message', (event: MessageEvent<WatchPartySyncWorkerInput>
       break;
     case 'schedule':
       handleSchedule(message.event);
+      break;
+    case 'detach':
+      // Pause perso (Fluide) : plus aucun ordre ni correction jusqu'à « Rejoindre ».
+      if (mode !== 'pro') break;
+      detached = true;
+      clearScheduledAction();
+      clearHold();
+      resetRate();
+      break;
+    case 'rejoin':
+      detached = false;
+      placeAgain();
+      seekExpectedUntil = 0;
+      postGap(null);
       break;
     case 'reset':
       resetEngine();

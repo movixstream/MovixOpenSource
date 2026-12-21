@@ -1,5 +1,5 @@
 import React from 'react';
-import { Gauge, HelpCircle, Radio, ShieldAlert, Zap } from 'lucide-react';
+import { Gauge, HelpCircle, Pause, Radio, ShieldAlert, Users, Zap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import ReusableModal from './ui/reusable-modal';
 
@@ -19,25 +19,41 @@ const WatchPartySyncInfoModal: React.FC<WatchPartySyncInfoModalProps> = ({
       icon: Zap,
       title: t('watchParty.syncHelpWhatChangesTitle'),
       items: [
-        t('watchParty.syncHelpWhatChangesClassic'),
-        t('watchParty.syncHelpWhatChangesPro')
-      ]
-    },
-    {
-      icon: Radio,
-      title: t('watchParty.syncHelpWhenUseTitle'),
-      items: [
-        t('watchParty.syncHelpWhenUseClassic'),
-        t('watchParty.syncHelpWhenUsePro')
+        t('watchParty.syncHelpWhatChangesPro'),
+        t('watchParty.syncHelpWhatChangesLossless'),
+        t('watchParty.syncHelpWhatChangesClassic')
       ]
     },
     {
       icon: Gauge,
-      title: t('watchParty.syncHelpNumbersTitle'),
+      title: t('watchParty.syncHelpLagTitle'),
       items: [
-        t('watchParty.syncHelpNumbersTarget'),
-        t('watchParty.syncHelpNumbersSoft'),
-        t('watchParty.syncHelpNumbersHard')
+        t('watchParty.syncHelpLagPro'),
+        t('watchParty.syncHelpLagLossless')
+      ]
+    },
+    {
+      icon: Pause,
+      title: t('watchParty.syncHelpPersonalTitle'),
+      items: [
+        t('watchParty.syncHelpPersonalPro'),
+        t('watchParty.syncHelpPersonalLossless')
+      ]
+    },
+    {
+      icon: Users,
+      title: t('watchParty.syncHelpControlTitle'),
+      items: [
+        t('watchParty.syncHelpControlHostOnly'),
+        t('watchParty.syncHelpControlDemocratic')
+      ]
+    },
+    {
+      icon: Radio,
+      title: t('watchParty.syncHelpHostTitle'),
+      items: [
+        t('watchParty.syncHelpHostPanel'),
+        t('watchParty.syncHelpHostSkip')
       ]
     },
     {

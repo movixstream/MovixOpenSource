@@ -1,5 +1,9 @@
 /* @ts-self-types="./watchparty_sync.d.ts" */
 
+/**
+ * Moteur de décision : garde l'état du salon et l'horloge, et dit à chaque
+ * instantané du lecteur quelle règle s'applique. Le worker exécute.
+ */
 export class WatchPartySyncEngine {
     __destroy_into_raw() {
         const ptr = this.__wbg_ptr;
@@ -12,19 +16,11 @@ export class WatchPartySyncEngine {
         wasm.__wbg_watchpartysyncengine_free(ptr, 0);
     }
     /**
-     * @returns {string}
+     * @returns {number}
      */
-    get_status() {
-        let deferred1_0;
-        let deferred1_1;
-        try {
-            const ret = wasm.watchpartysyncengine_get_status(this.__wbg_ptr);
-            deferred1_0 = ret[0];
-            deferred1_1 = ret[1];
-            return getStringFromWasm0(ret[0], ret[1]);
-        } finally {
-            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
-        }
+    clock_offset_ms() {
+        const ret = wasm.watchpartysyncengine_clock_offset_ms(this.__wbg_ptr);
+        return ret;
     }
     /**
      * @param {any} state
@@ -32,17 +28,6 @@ export class WatchPartySyncEngine {
      */
     ingest_master_state(state) {
         const ret = wasm.watchpartysyncengine_ingest_master_state(this.__wbg_ptr, state);
-        if (ret[2]) {
-            throw takeFromExternrefTable0(ret[1]);
-        }
-        return takeFromExternrefTable0(ret[0]);
-    }
-    /**
-     * @param {any} event
-     * @returns {any}
-     */
-    ingest_schedule(event) {
-        const ret = wasm.watchpartysyncengine_ingest_schedule(this.__wbg_ptr, event);
         if (ret[2]) {
             throw takeFromExternrefTable0(ret[1]);
         }

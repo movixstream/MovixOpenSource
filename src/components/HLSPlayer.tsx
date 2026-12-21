@@ -1091,6 +1091,9 @@ interface HLSPlayerProps {
 
   // New prop to determine if the user is a guest in a watch party
   isWatchPartyGuest?: boolean;     // If true, user cannot use progress bar or forward/backward buttons
+  // Watch party : ce participant ne pilote pas le salon, même avec les boutons du
+  // lecteur (Fluide). Pas de saut d'intro ou de générique, automatique ou proposé.
+  disableSegmentSkips?: boolean;
 
   // New props for episodes menu integration
   episodes?: EpisodeInfo[];
@@ -1344,6 +1347,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   initialTime,
   isAnime = false,
   isWatchPartyGuest,
+  disableSegmentSkips = false,
   episodes = [],
   seasons = [],
   showTitle,
@@ -8313,7 +8317,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     playbackStarted,
     // Un invité de watch party ne pilote pas la lecture : lui proposer un saut
     // désynchroniserait la salle.
-    enabled: !isWatchPartyGuest,
+    enabled: !isWatchPartyGuest && !disableSegmentSkips,
   });
 
   // Courbe « moments les plus vus », demandée une fois la lecture lancée.

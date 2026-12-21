@@ -114,7 +114,9 @@ const WatchPartyCreate: React.FC = () => {
   const [nickname, setNickname] = useState('');
   const [maxParticipants, setMaxParticipants] = useState(10);
   const [isPublic, setIsPublic] = useState(false);
-  const [syncMode, setSyncMode] = useState<SyncMode>('classic');
+  // Fluide (`pro`) par défaut, ou Synchro (`lossless`). Le classique n'est qu'un
+  // repli automatique quand le worker ne démarre pas.
+  const [syncMode, setSyncMode] = useState<SyncMode>('pro');
   const [mediaInfo, setMediaInfo] = useState<MediaInfo | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState('');
@@ -499,17 +501,6 @@ const WatchPartyCreate: React.FC = () => {
                     <div className="grid gap-3 md:grid-cols-2">
                       <button
                         type="button"
-                        onClick={() => setSyncMode('classic')}
-                        className={`rounded-xl border p-4 text-left transition-all ${syncMode === 'classic'
-                          ? 'border-red-500/40 bg-red-500/10 shadow-lg shadow-red-500/10'
-                          : 'border-white/10 bg-white/[0.03] hover:bg-white/10'
-                          }`}
-                      >
-                        <p className="mb-1 text-sm font-semibold text-white">{t('watchParty.syncModeClassic')}</p>
-                        <p className="text-xs leading-5 text-white/60">{t('watchParty.syncModeClassicDesc')}</p>
-                      </button>
-                      <button
-                        type="button"
                         onClick={() => setSyncMode('pro')}
                         className={`rounded-xl border p-4 text-left transition-all ${syncMode === 'pro'
                           ? 'border-red-500/40 bg-red-500/10 shadow-lg shadow-red-500/10'
@@ -518,6 +509,17 @@ const WatchPartyCreate: React.FC = () => {
                       >
                         <p className="mb-1 text-sm font-semibold text-white">{t('watchParty.syncModePro')}</p>
                         <p className="text-xs leading-5 text-white/60">{t('watchParty.syncModeProDesc')}</p>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSyncMode('lossless')}
+                        className={`rounded-xl border p-4 text-left transition-all ${syncMode === 'lossless'
+                          ? 'border-red-500/40 bg-red-500/10 shadow-lg shadow-red-500/10'
+                          : 'border-white/10 bg-white/[0.03] hover:bg-white/10'
+                          }`}
+                      >
+                        <p className="mb-1 text-sm font-semibold text-white">{t('watchParty.syncModeLossless')}</p>
+                        <p className="text-xs leading-5 text-white/60">{t('watchParty.syncModeLosslessDesc')}</p>
                       </button>
                     </div>
                   </div>

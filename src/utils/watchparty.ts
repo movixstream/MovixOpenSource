@@ -99,7 +99,11 @@ export interface PlaybackState {
   updatedBy: string | null;
 }
 
-export type SyncMode = 'classic' | 'pro';
+/**
+ * `pro` : « Fluide », la lecture n'attend personne. `lossless` : « Synchro »,
+ * le salon attend qui prend du retard.
+ */
+export type SyncMode = 'classic' | 'pro' | 'lossless';
 
 export type SyncAction = 'play' | 'pause' | 'seek' | 'heartbeat' | 'ended';
 
