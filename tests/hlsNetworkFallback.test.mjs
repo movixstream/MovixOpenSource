@@ -33,7 +33,7 @@ function stalled(overrides = {}) {
   };
 }
 
-function playerFixture() {
+function playerFixture({ setTimeout = noop } = {}) {
   const video = Object.assign(new EventTarget(), {
     currentTime: 120, textTracks: [], paused: true, setAttribute: noop,
   });
@@ -80,7 +80,8 @@ function playerFixture() {
     subtitleTrack = 0;
     loadSource() {}
     attachMedia() {}
-    startLoad() { this.starts++; }
+    startPositions = [];
+    startLoad(position) { this.starts++; this.startPositions.push(position); }
     stopLoad() { this.stops++; }
     recoverMediaError() { this.recoveries++; }
     destroy() { this.removeAllListeners(); }
@@ -90,7 +91,7 @@ function playerFixture() {
     nativeAirPlay: false, playbackRestoreRef: { current: null }, autoPlay: false,
     postCastPlaybackSuppressedRef: { current: false }, getLocalPlaybackInitPolicy,
     bufferingTimeoutRef: { current: null }, sourceTimeoutRef: { current: null },
-    setTimeout: noop, clearTimeout: noop, setIsLoading: noop, setIsBuffering: noop,
+    setTimeout, clearTimeout: noop, setIsLoading: noop, setIsBuffering: noop,
     setInterval: callback => { const interval = { callback }; intervals.add(interval); return interval; },
     clearInterval: interval => intervals.delete(interval),
     setHasFatalPlaybackError: noop,
@@ -320,4 +321,16 @@ test('quitter la source arrête la surveillance d’un blocage en cours', () => 
   assert.equal(fixture.intervals.size, 1);
   fixture.cleanup();
   assert.equal(fixture.intervals.size, 0);
+});
+
+test('un morceau illisible en plein film ne renvoie pas au début pendant un rattachement', () => {
+  const fixture = playerFixture({ setTimeout: callback => callback() });
+  try {
+    fixture.video.currentTime = 0; // média en cours de rattachement
+    fixture.fail({
+      type: ErrorTypes.MEDIA_ERROR, details: ErrorDetails.FRAG_PARSING_ERROR, fatal: false,
+      frag: { type: 'main', sn: 612, start: 6134.6, duration: 11.7 },
+    });
+    assert.deepEqual(fixture.hls.startPositions, [6132.6]);
+  } finally { fixture.cleanup(); }
 });

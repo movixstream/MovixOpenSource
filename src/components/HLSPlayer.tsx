@@ -4588,7 +4588,10 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
             if (!video) return;
             const shouldResumeFragRecovery = !video.paused || playbackPolicy.shouldAutoplay;
             const currentTime = video.currentTime || 0;
-            const isEarlyError = currentTime < 30; // Dans les 30 premières secondes
+            // Position du morceau en erreur : pendant un rattachement du média,
+            // currentTime vaut 0, même au milieu du film.
+            const errorTime = data.frag?.start ?? currentTime;
+            const isEarlyError = errorTime < 30; // Dans les 30 premières secondes
             const failedFragSN = data.frag?.sn;
 
             // Utiliser un compteur global pour les erreurs au début (pas par fragment)
@@ -4652,7 +4655,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                 hls.stopLoad();
                 setTimeout(() => {
                   if (hlsRef.current) {
-                    hlsRef.current.startLoad(Math.max(0, currentTime - 2));
+                    hlsRef.current.startLoad(Math.max(0, errorTime - 2));
                   }
                 }, 300);
 
