@@ -506,12 +506,13 @@ async function voteSegment({ submissionId, value, voter, weight = 1 }) {
   // changement d'avis (pouce haut puis bas) fausserait tout increment naif.
   // `votes_up` et `votes_down` restent des comptes de PERSONNES — c'est ce
   // qu'on affiche. Le score, lui, est la somme ponderee : c'est lui qui decide
-  // de l'adoption et du rejet.
+  // de l'adoption et du rejet. `weight` est UNSIGNED : sans CAST, MySQL rend
+  // le produit non signe et un vote -1 echoue (erreur 1690, hors limites).
   await pool.execute(
     `UPDATE segment_submissions s
         SET votes_up = (SELECT COUNT(*) FROM segment_votes WHERE submission_id = s.id AND value = 1),
             votes_down = (SELECT COUNT(*) FROM segment_votes WHERE submission_id = s.id AND value = -1),
-            score = (SELECT COALESCE(SUM(value * weight), 0) FROM segment_votes WHERE submission_id = s.id)
+            score = (SELECT COALESCE(SUM(value * CAST(weight AS SIGNED)), 0) FROM segment_votes WHERE submission_id = s.id)
       WHERE s.id = ?`,
     [submissionId],
   );
