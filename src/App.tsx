@@ -47,6 +47,7 @@ import { startVipVerification } from './utils/vipUtils';
 import { readLocalStorage, readSessionStorage } from './utils/browserStorage';
 import { broadcastAuthChange, clearStoredAuthSession, getResolvedAccountContext } from './utils/accountAuth';
 import { isSyncableStorageKey, SYNC_OUTBOX_STORAGE_KEY } from './utils/syncStorage';
+import { serverMarkWrites } from './components/profile/watchMarks';
 import { isWrappedTestRoute } from './utils/wrappedExperiment';
 import i18n, { detectInitialLanguage } from './i18n';
 import { useTranslation } from 'react-i18next';
@@ -837,9 +838,18 @@ const PersistenceManager = () => {
           }
 
           debugAppLog(`Sending sync request (${batch.length} operations) - route: ${location.pathname}`);
-          await axios.post(`${API_URL}/api/sync`, syncPayload, {
+          const response = await axios.post(`${API_URL}/api/sync`, syncPayload, {
             headers: { Authorization: `Bearer ${authToken}` }
           });
+          // Fin de lecture : « Vu » posé par le serveur. Écrit avec la méthode
+          // native pour ne pas le renvoyer : le serveur l'a déjà. Ignoré si le
+          // profil a changé pendant l'envoi.
+          const sameProfile = storage.getItem('selected_profile_id') === userInfo.profileId;
+          const writes = sameProfile ? serverMarkWrites((key) => storage.getItem(key), response.data?.marked) : {};
+          for (const [key, value] of Object.entries(writes)) {
+            originalSetItem.call(storage, key, value);
+            prevValuesRefLocal.current.set(key, value);
+          }
         }
 
         // NOTE: don't clear SYNC_OUTBOX_STORAGE_KEY here. The outbox holds

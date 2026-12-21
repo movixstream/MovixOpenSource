@@ -444,7 +444,7 @@ test('listHistory : films — exact, estimé (lecteur web) ou marqué « Déjà 
   assert.deepEqual(media.calls.getMany[0].items.map((item) => item.tmdbId), [103, 104, 108, 109]);
 });
 
-test('listHistory : séries — épisode vu (exact > 85 %, marque, estimé ≥ 85 %), démarrée à 5 %, terminée', async () => {
+test('listHistory : séries — épisode vu (exact ou estimé ≥ 95 %, marque), démarrée à 5 %, terminée', async () => {
   const fake = overviewPool({
     history: [
       hist('tv', 201, { season: 1, episode: 3, at: T(1) }),
@@ -458,10 +458,10 @@ test('listHistory : séries — épisode vu (exact > 85 %, marque, estimé ≥ 8
       hist('tv', 211, { at: T(12) }),
     ],
     progress: [
-      prog('tv', 201, 1, 3, 2900, 3000), // 96,7 % > 85 % → vu
+      prog('tv', 201, 1, 3, 2900, 3000), // 96,7 % → vu
       prog('tv', 205, 1, 1, 90, 3000), // 3 % → pas démarrée
-      prog('tv', 208, 1, 1, 2580, 3000), // 86 % → vu
-      prog('tv', 208, 1, 2, 2550, 3000), // 85 % pile : pas vu (> 85 % exigé), mais démarrée
+      prog('tv', 208, 1, 1, 2850, 3000), // 95 % pile → vu
+      prog('tv', 208, 1, 2, 2849, 3000), // 94,97 % : pas vu, mais démarrée
     ],
     marks: [
       mark('tv', 201, 1, 1, T(40)),
@@ -472,9 +472,9 @@ test('listHistory : séries — épisode vu (exact > 85 %, marque, estimé ≥ 8
       mark('tv', 211, 1, 1, T(60)), mark('tv', 211, 1, 2, T(60)), mark('tv', 211, 1, 3, T(60)),
     ],
     viewing: [
-      view('tv', 201, 2160, 1, 2), // 90 % de 40 min (durée de l'épisode) → vu
+      view('tv', 201, 2280, 1, 2), // 95 % de 40 min (durée de l'épisode) → vu
       view('tv', 204, 1200, 1, 2), // 50 % de 40 min (durée type de la série) → démarrée, estimé
-      view('tv', 209, 2040, 1, 1), // 85 % pile → vu (estimé ≥ 85 %)
+      view('tv', 209, 2280, 1, 1), // 95 % pile → vu (estimé)
     ],
   });
   const show = (tmdbId, episodes, runtimeMinutes = null) => (
@@ -527,15 +527,15 @@ test('listHistory : séries — épisode vu (exact > 85 %, marque, estimé ≥ 8
   assert.equal(items.get(206).lastWatchedAt, T(6).toISOString());
   assert.deepEqual(series(206), { season: 1, episode: 2, position: 0, duration: 0, estimated: false, markedWatched: false, episodesWatched: 2, episodesTotal: 8 });
   assert.deepEqual(series(207), { season: 2, episode: 3, position: 0, duration: 0, estimated: false, markedWatched: false, episodesWatched: 0, episodesTotal: 8 });
-  assert.deepEqual(series(208), { season: 1, episode: 2, position: 2550, duration: 3000, estimated: false, markedWatched: false, episodesWatched: 1, episodesTotal: 10 });
-  assert.deepEqual(series(209), { season: 1, episode: 1, position: 2040, duration: 2400, estimated: true, markedWatched: false, episodesWatched: 1, episodesTotal: 10 });
+  assert.deepEqual(series(208), { season: 1, episode: 2, position: 2849, duration: 3000, estimated: false, markedWatched: false, episodesWatched: 1, episodesTotal: 10 });
+  assert.deepEqual(series(209), { season: 1, episode: 1, position: 2280, duration: 2400, estimated: true, markedWatched: false, episodesWatched: 1, episodesTotal: 10 });
   // Saison 0 hors compte ; vus au-delà du total : bornés au total.
   assert.equal(series(210).episodesWatched, 1);
   assert.deepEqual([series(211).episodesWatched, series(211).episodesTotal], [2, 2]);
 
-  // Exact : 2900 + 90 + 2580 + 2550 ; lecteur web sans exact : 2160 + 1200 + 2040.
+  // Exact : 2900 + 90 + 2850 + 2849 ; lecteur web sans exact : 2280 + 1200 + 2280.
   // Épisodes : 3 + 10 (série marquée) + 2 + 1 + 1 + 1 + 2.
-  assert.deepEqual(stats, { watchedSeconds: 13520, trackedSeconds: 5400, moviesFinished: 0, episodesFinished: 20 });
+  assert.deepEqual(stats, { watchedSeconds: 14449, trackedSeconds: 5760, moviesFinished: 0, episodesFinished: 20 });
 
   // Durées d'épisodes : une seule lecture groupée des saisons à estimer,
   // séries les plus récentes d'abord.
@@ -855,7 +855,7 @@ test('titleDetails (pur) : série — un épisode par progression exacte, estim�
     ],
     markRows: [mark('tv', 42009, 7, 1, T(5)), mark('tv', 42009, 7, 6, T(5))],
     viewingRows: [
-      view('tv', 42009, 2100, 7, 2), // estimé 87,5 % → vu
+      view('tv', 42009, 2280, 7, 2), // estimé 95 % → vu
       view('tv', 42009, 600, 7, 3), // estimé 25 %
       view('tv', 42009, 900, 6, 1), // durée inconnue (épisode et série) → absent
     ],
@@ -875,7 +875,7 @@ test('titleDetails (pur) : série — un épisode par progression exacte, estim�
   );
   assert.deepEqual(details.episodes, [
     { season: 7, episode: 1, position: null, duration: null, estimated: false, watched: true, marked: true },
-    { season: 7, episode: 2, position: 2100, duration: 2400, estimated: true, watched: true, marked: false },
+    { season: 7, episode: 2, position: 2280, duration: 2400, estimated: true, watched: true, marked: false },
     { season: 7, episode: 3, position: 600, duration: 2400, estimated: true, watched: false, marked: false },
     { season: 7, episode: 5, position: 1556, duration: 2873, estimated: false, watched: false, marked: false },
     { season: 7, episode: 6, position: 5147, duration: 5426, estimated: false, watched: true, marked: true },

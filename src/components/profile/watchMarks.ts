@@ -141,6 +141,40 @@ export function markEpisodes(read: ReadStorage, showId: number, episodes: Episod
   };
 }
 
+/** Marque « Vu » posée par le serveur à la fin d'une lecture (réponse de `/api/sync`). */
+export type ServerMark =
+  | { mediaType: 'movie'; tmdbId: number; addedAt: string }
+  | { mediaType: 'tv'; tmdbId: number; season: number; episode: number };
+
+const isCount = (value: unknown, min: number) => typeof value === 'number' && Number.isInteger(value) && value >= min;
+
+function isServerMark(value: unknown): value is ServerMark {
+  if (typeof value !== 'object' || value === null) return false;
+  const mark = value as Record<string, unknown>;
+  if (!isCount(mark.tmdbId, 1)) return false;
+  if (mark.mediaType === 'movie') return typeof mark.addedAt === 'string';
+  return mark.mediaType === 'tv' && isCount(mark.season, 0) && isCount(mark.episode, 1);
+}
+
+/**
+ * Écritures qui ajoutent au stockage les marques posées par le serveur : un
+ * film en tête de `watched_movie` (titre et affiche complétés à l'affichage),
+ * un épisode dans `watched_episodes_tv_<id>`. Union seulement : une marque
+ * présente n'est pas réécrite, aucune n'est retirée.
+ */
+export function serverMarkWrites(read: ReadStorage, serverMarks: unknown): Record<string, string> {
+  const writes: Record<string, string> = {};
+  const current: ReadStorage = (key) => writes[key] ?? read(key);
+  for (const mark of Array.isArray(serverMarks) ? serverMarks : []) {
+    if (!isServerMark(mark)) continue;
+    const change = mark.mediaType === 'movie'
+      ? markTitle(current, 'movie', { id: mark.tmdbId, title: '', posterPath: null }, mark.addedAt)
+      : markEpisodes(current, mark.tmdbId, [{ season: mark.season, episode: mark.episode }]).change;
+    if (change) Object.assign(writes, change.after);
+  }
+  return writes;
+}
+
 /** Épisodes d'une saison TMDB (`/tv/{id}/season/{n}`), triés, sans doublon. */
 export function seasonEpisodes(season: number, data: unknown): EpisodeRef[] {
   const episodes = typeof data === 'object' && data !== null ? (data as { episodes?: unknown }).episodes : null;

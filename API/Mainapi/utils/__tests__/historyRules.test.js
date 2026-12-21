@@ -8,6 +8,7 @@ const {
   isHistoryRowFresh,
   parseContinueWatching,
   isFinished,
+  markFinishedProgress,
   nextPointer,
 } = require('../historyRules');
 
@@ -202,3 +203,78 @@ test('nextPointer : sans infos TMDB, la carte reste sur l’épisode fini', () =
     { season: 1, episode: 3, finished: false },
   );
 });
+
+// « Vu » posé par le serveur à la fin d'une lecture : au passage du seuil
+// seulement, sans jamais revenir sur une valeur du client.
+test('markFinishedProgress : film marqué « Vu » quand sa progression passe 95 %', () => {
+  const at = '2026-10-19T10:00:00.000Z';
+  const value = (position, duration = 1000) => JSON.stringify({ position, duration, timestamp: at });
+  const run = (before, after, profile = {}) => {
+    const data = { ...profile };
+    if (after !== undefined) data.progress_550 = after;
+    const result = markFinishedProgress(data, new Map([['progress_550', before]]));
+    return { data, ...result };
+  };
+
+  // Table de décision : progression avant → après.
+  for (const [before, after, marked] of [
+    [value(949), value(950), true], // 94,9 % → 95 % pile
+    [undefined, value(1000), true], // absente → fin réelle
+    [value(950), value(990), false], // déjà finie : un « Vu » retiré à la main ne revient pas
+    [value(100), value(949), false], // pas encore
+    [value(100), value(0, 0), false], // durée inconnue
+    [value(990), undefined, false], // progression retirée
+  ]) {
+    assert.equal(run(before, after).data.watched_movie !== undefined, marked, `${before} → ${after}`);
+  }
+
+  // En tête de la liste, au format de la fiche film, à l'heure de la lecture.
+  const seven = { id: 13, type: 'movie', title: 'Seven', poster_path: '/p.jpg', addedAt: at };
+  const { data, previous, added } = run(value(100), value(960), { watched_movie: JSON.stringify([seven]) });
+  assert.deepEqual(JSON.parse(data.watched_movie), [{ id: 550, type: 'movie', title: '', poster_path: '', addedAt: at }, seven]);
+  assert.deepEqual([...previous], [['watched_movie', JSON.stringify([seven])]]);
+  assert.deepEqual(added, [{ mediaType: 'movie', tmdbId: 550, addedAt: at }]);
+
+  // Rien : déjà marqué, liste illisible, historique désactivé.
+  for (const profile of [
+    { watched_movie: JSON.stringify([{ id: 550, type: 'movie', title: 'Fight Club' }]) },
+    { watched_movie: '{abîmé' },
+    { settings_disable_history: 'true' },
+  ]) {
+    const result = run(value(100), value(960), profile);
+    assert.deepEqual(result.added, [], JSON.stringify(profile));
+    assert.equal(result.data.watched_movie, profile.watched_movie);
+  }
+});
+
+test('markFinishedProgress : épisode ajouté à ses marques, sauf si l’envoi les touche déjà', () => {
+  const at = '2026-10-19T10:00:00.000Z';
+  const finished = JSON.stringify({ position: 2400, duration: 2400, timestamp: at });
+  const data = {
+    watched_episodes_tv_1399: JSON.stringify({ S1E1: true }),
+    progress_tv_1399_s1_e2: finished,
+    progress_tv_1399_s1_e3: finished,
+  };
+  const { previous, added } = markFinishedProgress(data, new Map([
+    ['progress_tv_1399_s1_e2', undefined],
+    ['progress_tv_1399_s1_e3', undefined],
+  ]));
+  assert.deepEqual(JSON.parse(data.watched_episodes_tv_1399), { S1E1: true, S1E2: true, S1E3: true });
+  assert.deepEqual([...previous], [['watched_episodes_tv_1399', JSON.stringify({ S1E1: true })]]);
+  assert.deepEqual(added, [
+    { mediaType: 'tv', tmdbId: 1399, season: 1, episode: 2 },
+    { mediaType: 'tv', tmdbId: 1399, season: 1, episode: 3 },
+  ]);
+
+  // Clé de marques dans le même envoi (appli TV : progression et marque
+  // ensemble) : la valeur du client gagne.
+  const sent = { watched_episodes_tv_1399: JSON.stringify({}), progress_tv_1399_s2_e1: finished };
+  const fromClient = markFinishedProgress(sent, new Map([['progress_tv_1399_s2_e1', undefined], ['watched_episodes_tv_1399', undefined]]));
+  assert.deepEqual(fromClient.added, []);
+  assert.equal(sent.watched_episodes_tv_1399, '{}');
+
+  // Déjà marqué en minuscules (anciennes versions du site) : pas de doublon.
+  const lower = { watched_episodes_tv_1399: JSON.stringify({ s2e1: true }), progress_tv_1399_s2_e1: finished };
+  assert.deepEqual(markFinishedProgress(lower, new Map([['progress_tv_1399_s2_e1', undefined]])).added, []);
+});
+
