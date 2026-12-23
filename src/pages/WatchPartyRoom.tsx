@@ -20,6 +20,7 @@ import { CLASSIC_HOST_INTERVAL_MS, LocalPlayerSnapshot, SYNC_PRO_HOST_INTERVAL_M
 import { enterPlayerFullscreen, exitPlayerFullscreen, getFullscreenElement } from '../utils/playerFullscreenPersistence';
 import { copyText } from '../utils/clipboard';
 import { loadVodixSources, vodixCodeFromPartyRef, type VodixSource } from '../services/vodixService';
+import { FROM_ROOM_STATE_KEY, findNextEpisode, hasChosenMedia, startMediaChange, takeMediaChange, watchPathFor, type MediaChangeTarget, type NextEpisode } from '../utils/watchPartyMediaChange';
 
 const MAIN_API = WATCHPARTY_API;
 const SYNC_WORKER_STARTUP_TIMEOUT_MS = 5000;
@@ -51,6 +52,9 @@ const MemoizedHLSPlayer = memo(HLSPlayer, (prevProps, nextProps) => {
     // change sans que `src` bouge, le comparateur figerait l'ancienne valeur et
     // la source qui redirige repartirait en mode CORS.
     prevProps.disableCrossOrigin === nextProps.disableCrossOrigin &&
+    // Épisode suivant : connu après le montage, et réservé à l'hôte.
+    prevProps.nextEpisode === nextProps.nextEpisode &&
+    prevProps.onNextEpisode === nextProps.onNextEpisode &&
     (Math.abs((prevProps.initialTime || 0) - (nextProps.initialTime || 0)) < 1.0) // More precise for initialTime
   );
 });
@@ -256,6 +260,10 @@ const WatchPartyRoom: React.FC = () => {
     isPlaying: false,
     position: 0,
   });
+  // L'hôte revient de la page de lecture avec le contenu choisi : pas de lecteur
+  // tant que le salon ne l'a pas reçu. L'ancien contenu reprendrait sinon à sa
+  // dernière position, que l'hôte renverrait à tout le salon.
+  const [awaitingChosenMedia, setAwaitingChosenMedia] = useState(() => !!roomId && hasChosenMedia(roomId));
   const [userId, setUserId] = useState<string>('');
   const [isCurrentUserHost, setIsCurrentUserHost] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -303,6 +311,8 @@ const WatchPartyRoom: React.FC = () => {
   const initialFetchDoneRef = useRef(false);
   const continuousSyncIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const attemptReconnectRef = useRef<NodeJS.Timeout | null>(null);
+  // Connexion en cours : une connexion lancée avant un démontage ne doit plus s'ouvrir.
+  const connectAttemptRef = useRef(0);
   const lastKnownMainMediaIdentity = useRef<string | null>(null); // Ref to track main media identity
   const isSyncingRef = useRef(false); // Guard contre les boucles de feedback play/pause
   const syncWorkerRef = useRef<Worker | null>(null);
@@ -795,6 +805,7 @@ const WatchPartyRoom: React.FC = () => {
 
   const connectSocket = useCallback(async () => {
     if (!roomId) return;
+    const attempt = ++connectAttemptRef.current;
     const mounted = true;
     initialFetchDoneRef.current = false;
     setError(null); // Clear previous errors on new connection attempt
@@ -818,7 +829,7 @@ const WatchPartyRoom: React.FC = () => {
       const roomDetailsResponse = await axios.get(`${MAIN_API}/api/watchparty/room/${roomId}`, {
         headers: { 'x-watchparty-token': token }
       });
-      if (!mounted) return;
+      if (attempt !== connectAttemptRef.current) return;
       const fetchedRoomInfo = roomDetailsResponse.data.room as RoomInfo;
       setRoomInfo(fetchedRoomInfo);
       setChatEnabled(fetchedRoomInfo.chatEnabled ?? true);
@@ -921,6 +932,10 @@ const WatchPartyRoom: React.FC = () => {
         if (!mounted) return;
         console.log('[WatchPartyRoom] Media changed by host:', newMedia?.title);
         setRoomInfo(prev => prev ? { ...prev, media: newMedia } : prev);
+        // Un nouveau contenu part du début, comme le serveur l'annonce : le lecteur
+        // monté ensuite ne doit pas reprendre la position de l'ancien.
+        setLocalPlayerVisualState({ isPlaying: false, position: 0 });
+        setAwaitingChosenMedia(false);
         // Reset player to new source
         if (playerRef.current) {
           playerRef.current.seekTo(0);
@@ -1071,7 +1086,7 @@ const WatchPartyRoom: React.FC = () => {
       });
 
     } catch (err: unknown) {
-      if (!mounted) return;
+      if (attempt !== connectAttemptRef.current) return;
       console.error('Connection setup error:', err);
       // Token expiré ou révoqué (kick, redémarrage serveur) : on le jette pour
       // que l'utilisateur repasse par l'écran de code plutôt que de boucler.
@@ -1093,6 +1108,7 @@ const WatchPartyRoom: React.FC = () => {
   useEffect(() => {
     connectSocket(); // Initial connection attempt
     return () => {
+      connectAttemptRef.current += 1;
       if (socketRef.current) {
         socketRef.current.disconnect();
         socketRef.current = null;
@@ -1466,24 +1482,75 @@ const WatchPartyRoom: React.FC = () => {
     }
   };
 
-  // Change media (host only)
-  const handleChangeMedia = (media: { title: string; poster: string; mediaType: 'movie' | 'tv'; mediaId: string; seasonNumber?: number; episodeNumber?: number }) => {
-    if (!socketRef.current || !isCurrentUserHost || socketState !== SocketState.CONNECTED) return;
-    socketRef.current.emit('media:change', {
-      src: '',
-      title: media.title,
-      poster: media.poster,
-      mediaType: media.mediaType,
-      mediaId: media.mediaId,
-      seasonNumber: media.seasonNumber || 0,
-      episodeNumber: media.episodeNumber || 0,
-      nightflixSources: [],
-      nexusSources: [],
-      mp4Sources: [],
-      captions: [],
-    });
+  // Change media (host only). Le salon ne sait pas résoudre de sources : l'hôte
+  // passe par la page de lecture du contenu choisi, dont le lecteur le ramène
+  // ici avec les sources (voir utils/watchPartyMediaChange). Le serveur lui
+  // garde sa place pendant ce temps.
+  // Un seul départ par changement : un double clic ouvrirait deux pages de lecture.
+  const leavingToChooseRef = useRef(false);
+  const handleChangeMedia = useCallback((target: MediaChangeTarget) => {
+    const socket = socketRef.current;
+    if (!socket || !roomId || !isCurrentUserHost || socketState !== SocketState.CONNECTED) return;
+    if (leavingToChooseRef.current) return;
+    leavingToChooseRef.current = true;
     setShowChangeMediaModal(false);
-  };
+    startMediaChange(roomId, target);
+    // L'état marque l'entrée de la page de lecture : le lecteur saura y revenir
+    // en arrière plutôt que d'empiler le salon une deuxième fois.
+    socket.timeout(3000).emit('media:preparing', () => navigate(watchPathFor(target), { state: { [FROM_ROOM_STATE_KEY]: roomId } }));
+  }, [roomId, isCurrentUserHost, socketState, navigate]);
+
+  const handleNextEpisode = useCallback((seasonNumber: number, episodeNumber: number) => {
+    const mediaId = roomInfo?.media?.mediaId;
+    if (mediaId) handleChangeMedia({ mediaType: 'tv', mediaId, seasonNumber, episodeNumber });
+  }, [roomInfo?.media?.mediaId, handleChangeMedia]);
+
+  // Retour de la page de lecture : l'hôte envoie à tous le contenu choisi. Seul
+  // le serveur sait s'il est encore l'hôte (sa place a pu expirer) : s'il refuse,
+  // le salon garde son contenu et le lecteur s'affiche.
+  const mediaChangeInFlightRef = useRef(false);
+  useEffect(() => {
+    const socket = socketRef.current;
+    if (!roomId || !socket || socketState !== SocketState.CONNECTED) return;
+    const media = takeMediaChange(roomId);
+    if (!media) {
+      // Choix expiré entre le clic et le retour : le salon garde son contenu.
+      // Une reconnexion pendant l'envoi attend, elle, la réponse du serveur.
+      if (!mediaChangeInFlightRef.current) setAwaitingChosenMedia(false);
+      return;
+    }
+    mediaChangeInFlightRef.current = true;
+    // Sans réponse, le contenu est presque toujours perdu (connexion coupée) :
+    // l'hôte est prévenu comme pour un refus. Une réponse tardive enverrait
+    // quand même `media:updated`, qui affiche le nouveau contenu.
+    socket.timeout(10000).emit('media:change', media, (err: Error | null, accepted?: boolean) => {
+      mediaChangeInFlightRef.current = false;
+      if (!err && accepted) return;
+      setAwaitingChosenMedia(false);
+      setMessages(prev => [...prev, {
+        id: `media-change-refused-${Date.now()}`,
+        senderId: 'system',
+        senderNickname: 'System',
+        text: t('watchParty.mediaChangeRefused'),
+        timestamp: Date.now(),
+        type: 'system',
+      }]);
+    });
+  }, [roomId, socketState, t]);
+
+  // Épisode suivant proposé à l'hôte par le lecteur.
+  const [nextEpisode, setNextEpisode] = useState<NextEpisode | null>(null);
+  const currentMedia = roomInfo?.media;
+  useEffect(() => {
+    setNextEpisode(null);
+    if (!isCurrentUserHost || currentMedia?.mediaType !== 'tv' || currentMedia.isAnime || !currentMedia.mediaId
+      || currentMedia.seasonNumber == null || !currentMedia.episodeNumber) return;
+    let cancelled = false;
+    findNextEpisode(currentMedia.mediaId, currentMedia.seasonNumber, currentMedia.episodeNumber)
+      .then((episode) => { if (!cancelled) setNextEpisode(episode); })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [isCurrentUserHost, currentMedia?.mediaType, currentMedia?.isAnime, currentMedia?.mediaId, currentMedia?.seasonNumber, currentMedia?.episodeNumber]);
 
   // Start pause timer (host/co-host only)
   const handleStartPauseTimer = (duration: number) => {
@@ -1803,7 +1870,7 @@ const WatchPartyRoom: React.FC = () => {
         >
           <div className="absolute inset-0 p-1 sm:p-2 lg:p-4">
             <div className="h-full w-full relative rounded-lg overflow-hidden shadow-lg bg-black">
-              {playableMediaSrc && roomInfo && masterPlaybackState ? (
+              {playableMediaSrc && roomInfo && masterPlaybackState && !awaitingChosenMedia ? (
                 <MemoizedHLSPlayer
                   ref={playerRef}
                   videoRef={videoElementForEventRef}
@@ -1841,6 +1908,8 @@ const WatchPartyRoom: React.FC = () => {
                   seasonNumber={roomInfo.media?.seasonNumber}
                   episodeNumber={roomInfo.media?.episodeNumber}
                   title={roomInfo.media?.title}
+                  nextEpisode={nextEpisode}
+                  onNextEpisode={nextEpisode ? handleNextEpisode : undefined}
                 />
               ) : (
                 <div className="w-full h-full flex items-center justify-center text-gray-400">
