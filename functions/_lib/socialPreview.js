@@ -122,7 +122,8 @@ const COPY = {
     publicLabel: "Publique",
     privateLabel: "Privée",
     classicLabel: "Classic",
-    syncProLabel: "Sync Pro",
+    syncProLabel: "Fluide",
+    syncLosslessLabel: "Synchro",
     movieLabel: "Film",
     tvLabel: "Serie",
     sharedListTitle: "Liste partagée - Movix",
@@ -237,7 +238,8 @@ const COPY = {
     publicLabel: "Public",
     privateLabel: "Private",
     classicLabel: "Classic",
-    syncProLabel: "Sync Pro",
+    syncProLabel: "Smooth",
+    syncLosslessLabel: "In sync",
     movieLabel: "Movie",
     tvLabel: "TV Show",
     sharedListTitle: "Shared List - Movix",
@@ -821,7 +823,9 @@ function getWatchPartyMediaTypeLabel(mediaType, copy) {
 }
 
 function getWatchPartySyncLabel(syncMode, copy) {
-  return syncMode === "pro" ? copy.syncProLabel : copy.classicLabel;
+  if (syncMode === "pro") return copy.syncProLabel;
+  if (syncMode === "lossless") return copy.syncLosslessLabel;
+  return copy.classicLabel;
 }
 
 function buildWatchPartyMetadata(requestUrl, roomData, previewLanguage, mode) {

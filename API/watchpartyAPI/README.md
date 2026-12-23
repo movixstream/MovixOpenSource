@@ -8,7 +8,8 @@ Le service est volontairement concentré dans un seul fichier ESM, `watchparty.j
 
 - création de room avec code d'invitation
 - synchro lecture / pause / seek
-- deux modes de sync : `classic` et `pro`
+- changement de contenu par l'hôte (autre film, épisode suivant)
+- trois modes de sync : `classic`, Fluide (`pro`) et Synchro (`lossless`)
 - chat live, réactions et participants
 - contrôle par hôte, co-hosts ou mode démocratique
 - pause timer et vote de pause
@@ -42,6 +43,7 @@ Les variables exposées par `API/watchpartyAPI/.env.example` sont :
 - `WATCHPARTY_SOCKET_CORS_METHODS`
 - `WATCHPARTY_ADMIN_SECRET`
 - `WATCHPARTY_MAX_BODY`, `WATCHPARTY_MAX_ROOMS`, `WATCHPARTY_MAX_ROOMS_PER_IP`
+- `WATCHPARTY_HOST_AWAY_GRACE_MS` : place gardée à l'hôte parti choisir le prochain contenu
 
 L'IP client utilisée par le rate limiting est lue dans `CF-Connecting-IP`, avec
 `X-Forwarded-For` puis `req.ip` en repli — aucun réglage `trust proxy` à faire,
@@ -78,7 +80,9 @@ jetons, et il en faut un pour lire `GET /room/:roomId` (header
   désigne l'hôte : c'est son porteur qui devient `hostId` à la connexion, quel
   que soit son ordre d'arrivée.
 - **token d'accès** — renvoyé par `POST /join` contre un code d'invitation
-  valide. Donne le statut de membre, jamais celui d'hôte. Révoqué lors d'un kick.
+  valide. Donne le statut de membre ; un membre devient hôte si l'hôte part (le
+  plus ancien prend sa place, ou le premier arrivé dans un salon resté sans
+  hôte). Révoqué lors d'un kick.
 
 Côté front, ces jetons sont conservés en `sessionStorage`
 (`src/utils/watchparty.ts`) pour survivre à un rafraîchissement de page.
@@ -106,8 +110,9 @@ Les familles d'événements à connaître :
 - room : `room:info`, `room:participants`, `room:chat`, `room:chatToggled`
 - playback : `playback:update`, `playback:state`, `playback:schedule`, `playback:buffering`
 - contrôle : `control:request`, `control:approve`, `control:deny`, `control:revoke`, `control:setMode`
-- sync pro : `sync:setMode`, `sync:probe`, `sync:probeResult`
-- collaboration : `ready:toggle`, `reaction:send`, `media:change`
+- modes Fluide et Synchro : `sync:setMode`, `sync:probe`, `sync:probeResult`
+- attentes et écarts de Synchro : `lossless:report`, `lossless:skip`, `lossless:state`, `sync:drift`, `sync:panel`
+- collaboration : `ready:toggle`, `reaction:send`, `media:preparing`, `media:change`
 - moderation : `message:delete`, `participant:kick`
 - vote / pause : `pause:start`, `pause:cancel`, `vote:request`, `vote:cast`
 
