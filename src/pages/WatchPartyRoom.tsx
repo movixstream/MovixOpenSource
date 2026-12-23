@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef, useCallback, useMemo, memo } from 'react';
+import React, { useEffect, useLayoutEffect, useState, useRef, useCallback, useMemo, memo } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import axios from 'axios';
@@ -16,13 +16,15 @@ import { FloatingReactionsContainer, REACTION_EMOJIS, extractReactionEmojis } fr
 import { useWrappedTracker } from '../hooks/useWrappedTracker';
 import { WATCHPARTY_API } from '../config/runtime';
 import WatchPartySyncInfoModal from '../components/WatchPartySyncInfoModal';
-import { CLASSIC_HOST_INTERVAL_MS, LocalPlayerSnapshot, SYNC_PRO_HOST_INTERVAL_MS, WatchPartySyncWorkerInput, WatchPartySyncWorkerOutput } from '../utils/watchpartySync';
+import { CLASSIC_HOST_INTERVAL_MS, bufferedRangeStart, classicSyncThreshold, isOwnSeekInProgress, isTimelineJump, LocalPlayerSnapshot, measureSeekLoad, SYNC_PRO_HOST_INTERVAL_MS, WatchPartySyncWorkerInput, WatchPartySyncWorkerOutput } from '../utils/watchpartySync';
 import { enterPlayerFullscreen, exitPlayerFullscreen, getFullscreenElement } from '../utils/playerFullscreenPersistence';
 import { copyText } from '../utils/clipboard';
 import { loadVodixSources, vodixCodeFromPartyRef, type VodixSource } from '../services/vodixService';
 
 const MAIN_API = WATCHPARTY_API;
 const SYNC_WORKER_STARTUP_TIMEOUT_MS = 5000;
+// Au-delà, un geste sans réponse du serveur ne bloque plus les états du salon.
+const PLAYBACK_ACTION_ACK_TIMEOUT_MS = 3000;
 const getHostPositionUpdateInterval = (mode: SyncMode) =>
   mode === 'pro' ? SYNC_PRO_HOST_INTERVAL_MS : CLASSIC_HOST_INTERVAL_MS;
 
@@ -47,6 +49,8 @@ const MemoizedHLSPlayer = memo(HLSPlayer, (prevProps, nextProps) => {
     prevProps.src === nextProps.src &&
     prevProps.isPlaying === nextProps.isPlaying &&
     prevProps.controls === nextProps.controls &&
+    // Droits de l'utilisateur : ils changent avec le mode du salon, même en pause.
+    prevProps.isWatchPartyGuest === nextProps.isWatchPartyGuest &&
     // `crossOrigin` se pose au montage de l'élément vidéo : si ce drapeau
     // change sans que `src` bouge, le comparateur figerait l'ancienne valeur et
     // la source qui redirige repartirait en mode CORS.
@@ -305,12 +309,25 @@ const WatchPartyRoom: React.FC = () => {
   const attemptReconnectRef = useRef<NodeJS.Timeout | null>(null);
   const lastKnownMainMediaIdentity = useRef<string | null>(null); // Ref to track main media identity
   const isSyncingRef = useRef(false); // Guard contre les boucles de feedback play/pause
+  const syncSeekTargetRef = useRef<number | null>(null); // Position visée par le dernier recalage du salon
+  // Dernier temps de reprise mesuré et arrêt de la mesure en cours (voir `syncSeek`).
+  const syncSeekLoadSecondsRef = useRef(0);
+  const stopSyncSeekMeasureRef = useRef<(() => void) | null>(null);
   const syncWorkerRef = useRef<Worker | null>(null);
   const syncWorkerCleanupRef = useRef<(() => void) | null>(null);
   const syncWorkerUnavailableRef = useRef(false);
   const syncWorkerStartupTimerRef = useRef<number | null>(null);
   const syncModeRef = useRef<SyncMode>('classic');
   const masterPlaybackStateRef = useRef<PlaybackState | null>(null);
+  // Dernier état reçu du serveur : `masterPlaybackStateRef` reçoit aussi les
+  // actions locales, datées par l'horloge de cet appareil.
+  const lastServerPlaybackStateRef = useRef<PlaybackState | null>(null);
+  // Vrai dès que la vidéo de ce participant (hors hôte) est au même endroit que le
+  // salon. Jusque-là, son lecteur se met en route seul (lecture automatique,
+  // restauration de position) : ces événements ne sont pas des gestes à diffuser.
+  const playerPlacedRef = useRef(false);
+  // Gestes locaux envoyés au serveur et pas encore confirmés.
+  const pendingPlaybackActionsRef = useRef(0);
   const syncProbeSequenceRef = useRef(0);
   const syncProbeTimersRef = useRef<number[]>([]);
   const localSyncIntervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -401,6 +418,10 @@ const WatchPartyRoom: React.FC = () => {
       || media?.nexusSources?.[0]?.url
       || null;
   }, [currentMediaSrc, vodixReady, vodixState.sources, mp4Sources, bravoSources, roomInfo?.media]);
+
+  useEffect(() => {
+    playerPlacedRef.current = false;
+  }, [playableMediaSrc]);
   const vodixUnavailable = vodixCodeFromPartyRef(currentMediaSrc) !== null && vodixReady && !playableMediaSrc;
 
   const activeSourceFollowsRedirect = useMemo(
@@ -473,6 +494,52 @@ const WatchPartyRoom: React.FC = () => {
     return () => clearTimeout(id);
   }, [newMessage]);
 
+  // Recalage demandé par le salon. Pendant la lecture, corriger une dérive alors
+  // que la vidéo charge encore relancerait le téléchargement : sur un réseau lent,
+  // l'invité ne démarrerait jamais. Un vrai saut de l'hôte (`force`) se suit quand même.
+  const syncSeek = useCallback((position: number, { force = false } = {}) => {
+    const player = playerRef.current;
+    if (!player) return;
+    const video = player.getVideoElement();
+    // Son `seeked` décidera : le ramener maintenant perdrait son geste.
+    if (isOwnSeekInProgress(video, syncSeekTargetRef.current)) {
+      console.log(`[WatchPartyRoom] Sync seek to ${position.toFixed(2)} skipped: local seek in progress.`);
+      return;
+    }
+    const playing = !!video && !video.paused;
+    if (!force && playing && (video.seeking || video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA)) {
+      console.log(`[WatchPartyRoom] Sync seek to ${position.toFixed(2)} deferred: video still loading.`);
+      return;
+    }
+    let target = position;
+    // L'hôte avance pendant le rechargement : viser où il sera, d'après la reprise
+    // précédente, sinon l'invité reste en retard et se recale en boucle. Une cible
+    // compensée déjà chargée se rejoint au début de sa plage, sans attendre.
+    if (playing && bufferedRangeStart(video, position) === null) {
+      const compensated = position + syncSeekLoadSecondsRef.current;
+      const loadedFrom = bufferedRangeStart(video, compensated);
+      if (loadedFrom !== null) target = loadedFrom;
+      // Près de la fin, la cible compensée sortirait de la vidéo.
+      else if (Number.isNaN(video.duration) || compensated <= video.duration - 1) target = compensated;
+    }
+    const mustLoad = playing && bufferedRangeStart(video, target) === null;
+    // Le `seeked` de ce recalage, parfois tardif, n'est pas un geste de l'invité.
+    syncSeekTargetRef.current = target;
+    player.seek(target);
+    stopSyncSeekMeasureRef.current?.();
+    stopSyncSeekMeasureRef.current = mustLoad
+      ? measureSeekLoad(video, target, (seconds) => { syncSeekLoadSecondsRef.current = seconds; })
+      : null;
+  }, []);
+
+  // Le temps de reprise mesuré vaut pour cette source : une autre vidéo
+  // (autre serveur, autre débit) repart sans compensation.
+  useEffect(() => {
+    syncSeekLoadSecondsRef.current = 0;
+    stopSyncSeekMeasureRef.current?.();
+    stopSyncSeekMeasureRef.current = null;
+  }, [playableMediaSrc]);
+
   const applySyncCommand = useCallback((command: Extract<WatchPartySyncWorkerOutput, { type: 'command' }>) => {
     if (!playerRef.current) return;
 
@@ -493,13 +560,12 @@ const WatchPartyRoom: React.FC = () => {
       return;
     }
 
-    isSyncingRef.current = true;
-
     if (command.action === 'seek' && typeof command.value === 'number') {
-      playerRef.current.seek(command.value);
-      setTimeout(() => { isSyncingRef.current = false; }, 180);
+      syncSeek(command.value, { force: command.force === true });
       return;
     }
+
+    isSyncingRef.current = true;
 
     if (command.action === 'pause') {
       playerRef.current.pause();
@@ -512,7 +578,7 @@ const WatchPartyRoom: React.FC = () => {
       .finally(() => {
         setTimeout(() => { isSyncingRef.current = false; }, 120);
       });
-  }, [canControlPlayback]);
+  }, [canControlPlayback, syncSeek]);
 
   const handleSyncWorkerMessage = useCallback((payload: WatchPartySyncWorkerOutput) => {
     if (payload.type === 'status') {
@@ -753,9 +819,10 @@ const WatchPartyRoom: React.FC = () => {
 
   // Effect to manage host's continuous position broadcasting
   useEffect(() => {
-    // Only hosts need to continuously broadcast position
-    // In democratic mode, we disable continuous broadcasting to avoid overwriting guest actions with host's local state
-    if (!isCurrentUserHost || !socketRef.current || socketState !== SocketState.CONNECTED || controlMode === 'democratic') {
+    // L'hôte est la référence et donne sa position, mode démocratique compris :
+    // sans battement, un participant en retard ne serait jamais recalé. Le
+    // serveur écarte un battement qui contredirait l'action d'un autre participant.
+    if (!isCurrentUserHost || !socketRef.current || socketState !== SocketState.CONNECTED) {
       if (continuousSyncIntervalRef.current) {
         clearInterval(continuousSyncIntervalRef.current);
         continuousSyncIntervalRef.current = null;
@@ -773,8 +840,10 @@ const WatchPartyRoom: React.FC = () => {
           // Use the actual paused state from the video element
           const isPlaying = !playerRef.current.isPaused();
 
-          // Even if handleTimeUpdate is active, we want a guaranteed update frequency here
-          socketRef.current.emit('playback:update', {
+          // Even if handleTimeUpdate is active, we want a guaranteed update frequency here.
+          // Jamais mis en tampon : rejoués d'un bloc à la reconnexion, ces battements
+          // seraient tous datés de leur arrivée et feraient reculer le salon.
+          socketRef.current.volatile.emit('playback:update', {
             isPlaying: isPlaying,
             position: currentTime,
             reason: 'heartbeat'
@@ -791,7 +860,7 @@ const WatchPartyRoom: React.FC = () => {
         continuousSyncIntervalRef.current = null;
       }
     };
-  }, [isCurrentUserHost, socketState, controlMode, syncMode]);
+  }, [isCurrentUserHost, socketState, syncMode]);
 
   const connectSocket = useCallback(async () => {
     if (!roomId) return;
@@ -934,6 +1003,10 @@ const WatchPartyRoom: React.FC = () => {
 
       socket.on('playback:state', (newState: PlaybackState) => {
         if (!mounted) return;
+        if (pendingPlaybackActionsRef.current > 0) {
+          console.log('[WatchPartyRoom] playback:state ignored: own action not confirmed yet.');
+          return;
+        }
 
         console.log(`[WatchPartyRoom] Received 'playback:state' event. Data:`, JSON.stringify(newState)); // Enhanced log
 
@@ -945,6 +1018,8 @@ const WatchPartyRoom: React.FC = () => {
         // Store the actual player state BEFORE updating local state
         const wasActuallyPaused = playerRef.current ? playerRef.current.isPaused() : true;
         const currentVideoTime = playerRef.current ? playerRef.current.getCurrentTime() : 0;
+        const hostJumped = isTimelineJump(lastServerPlaybackStateRef.current, newState);
+        lastServerPlaybackStateRef.current = newState;
 
         setMasterPlaybackState(newState);
         masterPlaybackStateRef.current = newState;
@@ -955,6 +1030,15 @@ const WatchPartyRoom: React.FC = () => {
           position: newState.position,
         });
         console.log('[WatchPartyRoom] localPlayerVisualState has been set.'); // New log
+
+        const placedVideo = playerRef.current?.getVideoElement();
+        if (
+          !playerPlacedRef.current && placedVideo && !placedVideo.seeking
+          && placedVideo.readyState >= HTMLMediaElement.HAVE_METADATA
+          && Math.abs(currentVideoTime - newState.position) <= classicSyncThreshold(newState.isPlaying)
+        ) {
+          playerPlacedRef.current = true;
+        }
 
         if (syncModeRef.current === 'pro' && postSyncWorkerMessage({
           type: 'master-state',
@@ -967,34 +1051,37 @@ const WatchPartyRoom: React.FC = () => {
         // Si le worker vient d'échouer, appliquer immédiatement le même état
         // garantit le repli classique sans attendre le prochain heartbeat.
         if (playerRef.current) {
-          const F_THRESHOLD = 1.5; // Sync threshold in seconds
+          const F_THRESHOLD = classicSyncThreshold(newState.isPlaying);
 
           console.log(`[WatchPartyRoom] PlayerRef current time: ${currentVideoTime.toFixed(2)}, Server position: ${newState.position.toFixed(2)}, wasActuallyPaused: ${wasActuallyPaused}`); // New log
+
+          // Sync play/pause state based on actual player state, not React state
+          // isSyncingRef empêche les callbacks DOM de ré-émettre pendant la sync.
+          // La pause passe avant le recalage : une vidéo arrêtée se recale tout de
+          // suite, alors qu'en lecture le recalage attendrait la fin du chargement,
+          // et en mode démocratique, aucune autre position ne viendra le relancer.
+          if (!newState.isPlaying && !wasActuallyPaused) {
+            console.log('[WatchPartyRoom] Server wants to pause, local is playing. Calling pause().');
+            isSyncingRef.current = true;
+            playerRef.current.pause();
+            setTimeout(() => { isSyncingRef.current = false; }, 100);
+          }
 
           if (Math.abs(currentVideoTime - newState.position) > F_THRESHOLD) {
             if (isCurrentUserHost && Math.abs(lastSeekSourceTimeRef.current - newState.position) < 0.5 && newState.updatedBy === userId) {
               console.log('[WatchPartyRoom] Host: Ignoring self-initiated seek update to prevent loop.');
             } else {
               console.log(`[WatchPartyRoom] Syncing player position: local=${currentVideoTime.toFixed(2)}, server=${newState.position.toFixed(2)}`);
-              isSyncingRef.current = true;
-              playerRef.current.seek(newState.position);
-              setTimeout(() => { isSyncingRef.current = false; }, 200);
+              syncSeek(newState.position, { force: hostJumped });
             }
           }
 
-          // Sync play/pause state based on actual player state, not React state
-          // isSyncingRef empêche les callbacks DOM de ré-émettre pendant la sync
-          if (newState.isPlaying && wasActuallyPaused) {
+          if (newState.isPlaying && wasActuallyPaused && !playerRef.current.getVideoElement()?.ended) {
             console.log('[WatchPartyRoom] Server wants to play, local is paused. Calling play().');
             isSyncingRef.current = true;
             playerRef.current.play()
               .catch(e => console.error("[WatchPartyRoom] Error playing on sync:", e))
               .finally(() => { setTimeout(() => { isSyncingRef.current = false; }, 100); });
-          } else if (!newState.isPlaying && !wasActuallyPaused) {
-            console.log('[WatchPartyRoom] Server wants to pause, local is playing. Calling pause().');
-            isSyncingRef.current = true;
-            playerRef.current.pause();
-            setTimeout(() => { isSyncingRef.current = false; }, 100);
           }
         } else {
           console.warn('[WatchPartyRoom] playerRef.current is null when trying to sync playback state.');
@@ -1002,7 +1089,7 @@ const WatchPartyRoom: React.FC = () => {
       });
 
       socket.on('playback:schedule', (event: ScheduledPlaybackEvent) => {
-        if (!mounted || syncModeRef.current !== 'pro') return;
+        if (!mounted || syncModeRef.current !== 'pro' || pendingPlaybackActionsRef.current > 0) return;
 
         postSyncWorkerMessage({
           type: 'schedule',
@@ -1088,7 +1175,7 @@ const WatchPartyRoom: React.FC = () => {
       initialFetchDoneRef.current = true; // Mark fetch as done even if erroring to allow error display
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roomId, locationState.nickname, locationState.token, navigate, postSyncWorkerMessage]); // Removed userId and isCurrentUserHost to avoid re-triggering connection on their change
+  }, [roomId, locationState.nickname, locationState.token, navigate, postSyncWorkerMessage, syncSeek]); // Removed userId and isCurrentUserHost to avoid re-triggering connection on their change
 
   useEffect(() => {
     connectSocket(); // Initial connection attempt
@@ -1109,13 +1196,55 @@ const WatchPartyRoom: React.FC = () => {
     }
   }, [messages]);
 
+  // Geste local envoyé au salon. Jusqu'à la réponse du serveur, les états qu'il a
+  // relayés avant de traiter ce geste sont dépassés : ils le déferaient chez son auteur.
+  // Sans réponse, les états ne sont plus ignorés après le délai, mais le geste reste
+  // en attente d'envoi : hors ligne, il part à la reconnexion (`timeout()` le jetterait).
+  const emitPlaybackAction = useCallback((update: { isPlaying: boolean; position: number; reason: 'play' | 'pause' | 'seek' | 'ended' }) => {
+    const socket = socketRef.current;
+    if (!socket) return;
+    pendingPlaybackActionsRef.current += 1;
+    let settled = false;
+    const settle = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      pendingPlaybackActionsRef.current -= 1;
+    };
+    const timer = setTimeout(settle, PLAYBACK_ACTION_ACK_TIMEOUT_MS);
+    socket.emit('playback:update', update, settle);
+  }, []);
+
+  // Portée d'un événement du lecteur. `ignore` : il vient du chargement ou du
+  // lecteur lui-même. `room` : le gestionnaire le traite pour le salon.
+  const gestureScope = useCallback((): 'ignore' | 'room' => {
+    // Un participant qui agit n'agit qu'une fois son lecteur placé par le salon :
+    // jusque-là, ces événements viennent du chargement. Un participant sans
+    // contrôle est, lui, toujours remis à l'état du salon. En Sync Pro, le
+    // lecteur de qui a le contrôle ne suit pas le salon : rien ne le placerait.
+    if (syncModeRef.current !== 'pro' && canControlPlayback && !isCurrentUserHost && !playerPlacedRef.current) {
+      console.log('[WatchPartyRoom] Player event ignored (player not placed by the room yet)');
+      return 'ignore';
+    }
+    return 'room';
+  }, [canControlPlayback, isCurrentUserHost]);
+
   // Player event handlers (passed to HLSPlayer)
-  const handlePlayerPlay = useCallback(() => {
+  const handlePlayerPlay = useCallback((automatic = false) => {
     // Ignorer les événements déclenchés par la sync serveur (anti-boucle)
     if (isSyncingRef.current) {
       console.log('[WatchPartyRoom] PLAY event ignored (syncing from server)');
       return;
     }
+    // Lecture lancée par le lecteur lui-même (vidéo chargée après le placement) :
+    // pas un geste. Chez l'hôte, elle lance le salon à son arrivée ; chez un
+    // invité sans contrôle, elle est annulée plus bas si le salon est en pause.
+    if (automatic && canControlPlayback && !isCurrentUserHost) {
+      console.log('[WatchPartyRoom] PLAY event ignored (player autoplay)');
+      return;
+    }
+    const scope = gestureScope();
+    if (scope === 'ignore') return;
 
     console.log('Event: onPlayerPlay');
 
@@ -1140,7 +1269,7 @@ const WatchPartyRoom: React.FC = () => {
         updatedAt: now,
         updatedBy: userId || null
       });
-      socketRef.current.emit('playback:update', {
+      emitPlaybackAction({
         isPlaying: true,
         position: currentTime,
         reason: 'play'
@@ -1155,7 +1284,7 @@ const WatchPartyRoom: React.FC = () => {
     } else {
       setLocalPlayerVisualState(prev => ({ ...prev, isPlaying: true }));
     }
-  }, [commitLocalMasterPlaybackState, isCurrentUserHost, coHosts, userId, controlMode, masterPlaybackState]);
+  }, [canControlPlayback, commitLocalMasterPlaybackState, emitPlaybackAction, gestureScope, isCurrentUserHost, coHosts, userId, controlMode, masterPlaybackState]);
 
   const handlePlayerPause = useCallback(() => {
     // Ignorer les événements déclenchés par la sync serveur (anti-boucle)
@@ -1163,6 +1292,8 @@ const WatchPartyRoom: React.FC = () => {
       console.log('[WatchPartyRoom] PAUSE event ignored (syncing from server)');
       return;
     }
+    const scope = gestureScope();
+    if (scope === 'ignore') return;
 
     console.log('Event: onPlayerPause');
 
@@ -1187,14 +1318,16 @@ const WatchPartyRoom: React.FC = () => {
         updatedAt: now,
         updatedBy: userId || null
       });
-      socketRef.current.emit('playback:update', {
+      emitPlaybackAction({
         isPlaying: false,
         position: currentTime,
         reason: 'pause'
       });
       console.log(`[WatchPartyRoom] User broadcasting PAUSE at ${currentTime.toFixed(2)}`);
-    } else if (!userCanControl && masterPlaybackState && masterPlaybackState.isPlaying && playerRef.current) {
-      // Guest sans contrôle : réverter immédiatement à l'état serveur
+    } else if (!userCanControl && masterPlaybackState && masterPlaybackState.isPlaying && playerRef.current
+      && !playerRef.current.getVideoElement()?.ended) {
+      // Guest sans contrôle : réverter immédiatement à l'état serveur. Sauf à la fin
+      // de sa vidéo, arrivée avant celle de l'hôte : la relancer la ferait repartir de 0.
       console.log('[WatchPartyRoom] Guest sans contrôle a tenté pause. Réversion à l\'état serveur (play).');
       isSyncingRef.current = true;
       playerRef.current.play()
@@ -1203,7 +1336,7 @@ const WatchPartyRoom: React.FC = () => {
     } else {
       setLocalPlayerVisualState(prev => ({ ...prev, isPlaying: false }));
     }
-  }, [commitLocalMasterPlaybackState, isCurrentUserHost, coHosts, userId, controlMode, masterPlaybackState]);
+  }, [commitLocalMasterPlaybackState, emitPlaybackAction, gestureScope, isCurrentUserHost, coHosts, userId, controlMode, masterPlaybackState]);
 
   const handlePlayerTimeUpdate = useCallback((currentTime: number) => {
     // Mettre à jour la position locale sans forcer isPlaying (respecter l'état réel du player)
@@ -1214,27 +1347,35 @@ const WatchPartyRoom: React.FC = () => {
   }, []);
 
   const handlePlayerSeeked = useCallback(() => {
-    // Ignorer les événements déclenchés par la sync serveur (anti-boucle)
-    if (isSyncingRef.current) {
+    // Ignorer les événements déclenchés par la sync serveur (anti-boucle). Un
+    // recalage interrompu sans `seeked` ne doit pas masquer le déplacement suivant.
+    const syncTarget = syncSeekTargetRef.current;
+    syncSeekTargetRef.current = null;
+    const landedOnSyncTarget = syncTarget !== null && playerRef.current !== null
+      && Math.abs(playerRef.current.getCurrentTime() - syncTarget) < 1;
+    if (isSyncingRef.current || landedOnSyncTarget) {
       console.log('[WatchPartyRoom] SEEK event ignored (syncing from server)');
       return;
     }
+    if (!playerRef.current) return;
+    const scope = gestureScope();
+    if (scope === 'ignore') return;
 
     console.log('Event: onPlayerSeeked');
 
-    // Throttle events
+    const newPosition = playerRef.current.getCurrentTime();
+    const isPlaying = !playerRef.current.isPaused();
+
+    // Le même déplacement signalé deux fois n'est traité qu'une fois ; deux sauts
+    // rapides (« +10 s » deux fois) sont diffusés tous les deux.
     const now = Date.now();
-    if (now - lastPlaybackEventTimeRef.current < 500 && lastPlaybackEventTypeRef.current === 'seek') {
+    if (now - lastPlaybackEventTimeRef.current < 500 && lastPlaybackEventTypeRef.current === 'seek'
+      && Math.abs(newPosition - lastSeekSourceTimeRef.current) < 0.5) {
       console.log('[WatchPartyRoom] Throttling duplicate SEEK event');
       return;
     }
     lastPlaybackEventTimeRef.current = now;
     lastPlaybackEventTypeRef.current = 'seek';
-
-    if (!playerRef.current) return;
-
-    const newPosition = playerRef.current.getCurrentTime();
-    const isPlaying = !playerRef.current.isPaused();
 
     // Users with control (host, co-host, or democratic mode) can seek
     const userCanControl = isCurrentUserHost || coHosts.includes(userId) || controlMode === 'democratic';
@@ -1252,7 +1393,7 @@ const WatchPartyRoom: React.FC = () => {
         updatedBy: userId || null
       });
 
-      socketRef.current.emit('playback:update', {
+      emitPlaybackAction({
         isPlaying: isPlaying,
         position: newPosition,
         reason: 'seek'
@@ -1262,10 +1403,10 @@ const WatchPartyRoom: React.FC = () => {
       // Only revert for users who DON'T have control
       if (Math.abs(newPosition - masterPlaybackState.position) > 1.0) {
         console.log(`[WatchPartyRoom] Participant tried to seek. Reverting to ${masterPlaybackState.position.toFixed(2)}`);
-        playerRef.current.seek(masterPlaybackState.position);
+        syncSeek(masterPlaybackState.position);
       }
     }
-  }, [commitLocalMasterPlaybackState, isCurrentUserHost, coHosts, userId, controlMode, masterPlaybackState]);
+  }, [commitLocalMasterPlaybackState, emitPlaybackAction, gestureScope, isCurrentUserHost, coHosts, userId, controlMode, masterPlaybackState, syncSeek]);
 
   const handlePlayerEnded = useCallback(() => {
     console.log('Event: onPlayerEnded');
@@ -1279,14 +1420,27 @@ const WatchPartyRoom: React.FC = () => {
         updatedAt: Date.now(),
         updatedBy: userId || null
       });
-      socketRef.current.emit('playback:update', {
+      emitPlaybackAction({
         isPlaying: false,
         position: duration, // Send end position (duration)
         reason: 'ended'
       });
       console.log(`[WatchPartyRoom] Host broadcasting END at ${duration.toFixed(2)}`);
     }
-  }, [commitLocalMasterPlaybackState, isCurrentUserHost, userId]);
+  }, [commitLocalMasterPlaybackState, emitPlaybackAction, isCurrentUserHost, userId]);
+
+  // Le lecteur mémoïsé ne se redessine pas quand ces gestionnaires changent : il
+  // appelle toujours leur version courante. Sinon, passer en mode démocratique
+  // pendant une pause laisserait chaque participant sans contrôle.
+  const playerHandlersRef = useRef({ handlePlayerPlay, handlePlayerPause, handlePlayerTimeUpdate, handlePlayerSeeked, handlePlayerEnded });
+  useLayoutEffect(() => {
+    playerHandlersRef.current = { handlePlayerPlay, handlePlayerPause, handlePlayerTimeUpdate, handlePlayerSeeked, handlePlayerEnded };
+  });
+  const onPlayerPlay = useCallback((automatic?: boolean) => playerHandlersRef.current.handlePlayerPlay(automatic), []);
+  const onPlayerPause = useCallback(() => playerHandlersRef.current.handlePlayerPause(), []);
+  const onPlayerTimeUpdate = useCallback((currentTime: number) => playerHandlersRef.current.handlePlayerTimeUpdate(currentTime), []);
+  const onPlayerSeeked = useCallback(() => playerHandlersRef.current.handlePlayerSeeked(), []);
+  const onPlayerEnded = useCallback(() => playerHandlersRef.current.handlePlayerEnded(), []);
 
 
 
@@ -1831,11 +1985,11 @@ const WatchPartyRoom: React.FC = () => {
                   purstreamSources={bravoSources}
                   mp4Sources={mp4Sources}
                   disableCrossOrigin={activeSourceFollowsRedirect}
-                  onPlayerPlay={handlePlayerPlay}
-                  onPlayerPause={handlePlayerPause}
-                  onPlayerTimeUpdate={handlePlayerTimeUpdate}
-                  onPlayerSeeked={handlePlayerSeeked}
-                  onPlayerEnded={handlePlayerEnded}
+                  onPlayerPlay={onPlayerPlay}
+                  onPlayerPause={onPlayerPause}
+                  onPlayerTimeUpdate={onPlayerTimeUpdate}
+                  onPlayerSeeked={onPlayerSeeked}
+                  onPlayerEnded={onPlayerEnded}
                   movieId={roomInfo.media?.mediaType === 'movie' ? roomInfo.media?.mediaId : undefined}
                   tvShowId={roomInfo.media?.mediaType === 'tv' ? roomInfo.media?.mediaId : undefined}
                   seasonNumber={roomInfo.media?.seasonNumber}

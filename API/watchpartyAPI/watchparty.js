@@ -393,6 +393,33 @@ function clampPauseDuration(value) {
   return Math.max(5, Math.min(600, Math.round(parsed)));
 }
 
+// Position du salon à `now`, extrapolée depuis le dernier état reçu (battement
+// de l'hôte ou geste).
+function playbackPositionAt(state, now) {
+  return state.isPlaying
+    ? state.position + Math.max(0, now - state.updatedAt) / 1000
+    : state.position;
+}
+
+// L'état du salon tel qu'il est à `now`, pour un client qui doit s'y caler.
+function currentPlaybackState(state, now) {
+  return { ...state, position: playbackPositionAt(state, now), updatedAt: now };
+}
+
+// Une pause décidée par le serveur (minuteur, vote) arrête tout le monde là où
+// la lecture en est. La dernière position reçue peut avoir une seconde d'âge :
+// la reprendre telle quelle ferait reculer l'hôte et les invités.
+function pausePlayback(room, updatedBy) {
+  const now = Date.now();
+  const position = playbackPositionAt(room.playbackState, now);
+  room.playbackState = { isPlaying: false, position, updatedAt: now, updatedBy };
+}
+
+// Un battement de l'hôte envoyé avant qu'il reçoive l'action d'un autre
+// participant décrit une lecture déjà dépassée : on l'ignore ce temps-là.
+// C'est aussi l'intervalle minimal entre deux recalages d'un hôte décalé.
+const HEARTBEAT_AFTER_ACTION_GRACE_MS = 3000;
+
 // Chaque objet source est réduit à ses champs connus et borné en taille : sans ça,
 // un client pouvait stocker des mégaoctets arbitraires par room.
 function sanitizeSourceList(list, fields) {
@@ -442,15 +469,23 @@ function pushMessage(room, message) {
   return message;
 }
 
-function systemMessage(room, text) {
-  return pushMessage(room, {
+function buildSystemMessage(text) {
+  return {
     id: uuidv4(),
     senderId: 'system',
     senderNickname: 'System',
     text,
     timestamp: Date.now(),
     type: 'system'
-  });
+  };
+}
+
+function systemMessage(room, text) {
+  return pushMessage(room, buildSystemMessage(text));
+}
+
+function emitSystemMessage(roomId, room, text) {
+  watchpartyIO.to(roomId).emit('room:chat', systemMessage(room, text));
 }
 
 // Rôle du porteur d'un token pour une room donnée : 'host', 'member' ou null.
@@ -484,6 +519,37 @@ function extractRequestToken(req) {
 // --- Socket.IO namespace dédié watchparty ---
 const watchpartyIO = io.of('/watchparty');
 const SYNC_PRO_SCHEDULE_DELAY_MS = 250;
+
+// Gestes d'une personne sur la lecture du salon (les autres raisons sont des
+// battements ou la fin de la vidéo).
+const PLAYBACK_GESTURES = ['play', 'pause', 'seek'];
+// Un geste d'une autre personne arrivé si vite après le précédent s'est croisé
+// avec lui : l'accepter ferait faire au salon un aller-retour que personne n'a voulu.
+const CROSSED_GESTURE_MS = 1000;
+const GESTURE_EMOJIS = { play: '▶️', pause: '⏸️', seek: '⏩' };
+
+// 42:10, ou 1:02:05 au-delà d'une heure.
+function formatPlaybackTime(seconds) {
+  const total = Math.max(0, Math.floor(seconds));
+  const pad = (value) => String(value).padStart(2, '0');
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  return hours > 0 ? `${hours}:${pad(minutes)}:${pad(total % 60)}` : `${minutes}:${pad(total % 60)}`;
+}
+
+// « a mis en pause » pour le signer, « vient de mettre en pause » pour le rappeler.
+function gestureText(reason, position, done) {
+  if (reason === 'play') return done ? 'a relancé la lecture' : 'vient de relancer la lecture';
+  if (reason === 'pause') return done ? 'a mis en pause' : 'vient de mettre en pause';
+  return `${done ? 'a sauté' : 'vient de sauter'} à ${formatPlaybackTime(position)}`;
+}
+
+// Contraire : défaire ce que l'autre vient de faire, ou sauter ailleurs que lui.
+function isContraryGesture(previous, next) {
+  return (previous === 'pause' && next === 'play')
+    || (previous === 'play' && next === 'pause')
+    || (previous === 'seek' && next === 'seek');
+}
 
 function buildRoomInfo(roomId, room) {
   return {
@@ -523,6 +589,21 @@ function buildScheduledPlaybackEvent(playbackUpdate, action) {
     serverNow,
     updatedBy: playbackUpdate.updatedBy
   };
+}
+
+function nicknameOf(room, id) {
+  return room.participants.find((p) => p.id === id)?.nickname || 'un participant';
+}
+
+// Geste accepté : il sert de référence contre les gestes croisés et, en mode
+// démocratique où tout le monde commande, il est signé dans le chat, sauf si
+// l'hôte l'a coupé.
+function acceptGesture(roomId, room, participantId, reason, position) {
+  const nickname = nicknameOf(room, participantId);
+  room.lastGesture = { by: participantId, nickname, reason, position, at: Date.now() };
+  if (room.controlMode === 'democratic' && room.chatEnabled !== false) {
+    emitSystemMessage(roomId, room, `${GESTURE_EMOJIS[reason]} ${nickname} ${gestureText(reason, position, true)}`);
+  }
 }
 
 watchpartyIO.on('connection', (socket) => {
@@ -616,35 +697,80 @@ watchpartyIO.on('connection', (socket) => {
     watchpartyIO.to(roomId).emit('room:chat', msg);
   });
 
-  socket.on('playback:update', (data) => {
+  socket.on('playback:update', (data, ack) => {
     if (!watchpartyRooms.has(roomId)) return;
     const r = watchpartyRooms.get(roomId);
+    // L'auteur d'un geste attend cette réponse et ignore jusque-là les états
+    // relayés avant que son geste soit traité. Accepté, son lecteur est déjà dans
+    // l'état du salon ; refusé, il reçoit l'état à rejoindre.
+    const settle = () => {
+      if (typeof ack === 'function') ack();
+    };
     // Check if user can control: host, co-host, or democratic mode
     const canControl = socket.id === r.hostId ||
       r.coHosts.includes(socket.id) ||
       r.controlMode === 'democratic';
-
-    if (canControl) {
-      const position = sanitizeNumber(data?.position);
-      const playbackUpdate = {
-        isPlaying: data?.isPlaying === true,
-        position: position === null ? 0 : position,
-        updatedAt: Date.now(),
-        updatedBy: socket.id
-      };
-      const reason = ['play', 'pause', 'seek', 'heartbeat', 'ended'].includes(data?.reason)
-        ? data.reason
-        : 'heartbeat';
-      r.playbackState = playbackUpdate;
-      // Broadcast aux autres clients (exclure le sender pour éviter la boucle de feedback)
-      socket.to(roomId).emit('playback:state', playbackUpdate);
-      if (r.syncMode === 'pro' && reason !== 'heartbeat') {
-        socket.to(roomId).emit(
-          'playback:schedule',
-          buildScheduledPlaybackEvent(playbackUpdate, reason === 'ended' ? 'pause' : reason)
-        );
-      }
+    if (!canControl) {
+      settle();
+      socket.emit('playback:state', currentPlaybackState(r.playbackState, Date.now()));
+      return;
     }
+
+    const position = sanitizeNumber(data?.position);
+    const playbackUpdate = {
+      isPlaying: data?.isPlaying === true,
+      position: position === null ? 0 : position,
+      updatedAt: Date.now(),
+      updatedBy: socket.id
+    };
+    const reason = ['play', 'pause', 'seek', 'heartbeat', 'ended'].includes(data?.reason)
+      ? data.reason
+      : 'heartbeat';
+
+    // Gestes croisés : l'auteur n'avait pas encore reçu celui d'une autre personne.
+    // Il est remis dans l'état du salon et, s'il défaisait ce geste, on lui dit qui
+    // vient de faire quoi (à lui seul). L'hôte passe toujours : un participant qui
+    // enchaîne les gestes ne peut pas le bloquer.
+    const last = r.lastGesture;
+    if (PLAYBACK_GESTURES.includes(reason) && last && last.by !== socket.id && socket.id !== r.hostId
+      && playbackUpdate.updatedAt - last.at < CROSSED_GESTURE_MS) {
+      settle();
+      socket.emit('playback:state', currentPlaybackState(r.playbackState, playbackUpdate.updatedAt));
+      if (r.controlMode === 'democratic' && isContraryGesture(last.reason, reason)) {
+        socket.emit('room:chat', buildSystemMessage(`${last.nickname} ${gestureText(last.reason, last.position, false)}.`));
+      }
+      return;
+    }
+
+    if (reason === 'heartbeat') {
+      // Un battement donne la position de l'hôte sans rien décider : il ne lance
+      // ni n'arrête la lecture, et n'écrase pas une action qu'il n'a pas encore suivie.
+      if (socket.id !== r.hostId) return;
+      const action = r.lastPlaybackAction;
+      if (action && action.by !== socket.id && playbackUpdate.updatedAt - action.at < HEARTBEAT_AFTER_ACTION_GRACE_MS) return;
+      // L'hôte ne suit plus le salon (geste perdu, reconnexion) : on le recale
+      // au lieu de suivre son lecteur, sans le relancer à chaque battement. En
+      // Sync Pro, le lecteur de l'hôte ne suit pas le salon : il en reste la référence.
+      if (r.syncMode !== 'pro' && playbackUpdate.isPlaying !== r.playbackState.isPlaying) {
+        if (playbackUpdate.updatedAt - (r.lastHeartbeatResyncAt || 0) < HEARTBEAT_AFTER_ACTION_GRACE_MS) return;
+        r.lastHeartbeatResyncAt = playbackUpdate.updatedAt;
+        socket.emit('playback:state', currentPlaybackState(r.playbackState, playbackUpdate.updatedAt));
+        return;
+      }
+    } else {
+      r.lastPlaybackAction = { by: socket.id, at: playbackUpdate.updatedAt };
+    }
+    r.playbackState = playbackUpdate;
+    // Broadcast aux autres clients (exclure le sender pour éviter la boucle de feedback)
+    socket.to(roomId).emit('playback:state', playbackUpdate);
+    if (r.syncMode === 'pro' && reason !== 'heartbeat') {
+      socket.to(roomId).emit(
+        'playback:schedule',
+        buildScheduledPlaybackEvent(playbackUpdate, reason === 'ended' ? 'pause' : reason)
+      );
+    }
+    settle();
+    if (PLAYBACK_GESTURES.includes(reason)) acceptGesture(roomId, r, socket.id, reason, playbackUpdate.position);
   });
 
   // Control request from participant
@@ -890,10 +1016,7 @@ watchpartyIO.on('connection', (socket) => {
       startedBy: socket.id,
       duration: safeDuration
     };
-    // Pause playback
-    r.playbackState.isPlaying = false;
-    r.playbackState.updatedAt = Date.now();
-    r.playbackState.updatedBy = socket.id;
+    pausePlayback(r, socket.id);
     watchpartyIO.to(roomId).emit('playback:state', r.playbackState);
     if (r.syncMode === 'pro') {
       watchpartyIO.to(roomId).emit('playback:schedule', buildScheduledPlaybackEvent(r.playbackState, 'pause'));
@@ -1017,10 +1140,7 @@ watchpartyIO.on('connection', (socket) => {
         startedBy: r.pauseVote.requestedBy,
         duration: r.pauseVote.requestedDuration
       };
-      // Pause playback
-      r.playbackState.isPlaying = false;
-      r.playbackState.updatedAt = Date.now();
-      r.playbackState.updatedBy = 'vote';
+      pausePlayback(r, 'vote');
       watchpartyIO.to(roomId).emit('playback:state', r.playbackState);
       if (r.syncMode === 'pro') {
         watchpartyIO.to(roomId).emit('playback:schedule', buildScheduledPlaybackEvent(r.playbackState, 'pause'));
@@ -1097,7 +1217,8 @@ watchpartyIO.on('connection', (socket) => {
       };
     }
 
-    socket.emit('playback:state', r.playbackState);
+    // Demandé à chaque (re)connexion : la position du moment, pas la dernière reçue.
+    socket.emit('playback:state', currentPlaybackState(r.playbackState, Date.now()));
   });
 
   // Disconnect

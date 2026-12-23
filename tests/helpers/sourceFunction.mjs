@@ -39,6 +39,22 @@ export function sourceEffect(file, includes, bindings = {}) {
   return new Function(...Object.keys(bindings), `${js}\nreturn effect;`)(...Object.values(bindings));
 }
 
+export function sourceSocketHandler(file, event, bindings = {}) {
+  const source = ts.createSourceFile(file, readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let expression;
+  const visit = node => {
+    if (ts.isCallExpression(node) && node.expression.getText(source) === 'socket.on'
+      && node.arguments[0] && ts.isStringLiteral(node.arguments[0]) && node.arguments[0].text === event) {
+      expression = node.arguments[1].getText(source);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  if (!expression) throw new Error(`Gestionnaire socket introuvable dans ${file}: ${event}`);
+  const js = ts.transpile(`const handler = ${expression};`, { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None });
+  return new Function(...Object.keys(bindings), `${js}\nreturn handler;`)(...Object.values(bindings));
+}
+
 export function sourceJsxHandler(file, attribute, includes, bindings = {}) {
   const source = ts.createSourceFile(file, readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   let expression;
