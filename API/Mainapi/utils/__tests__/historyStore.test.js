@@ -261,6 +261,49 @@ test('listContinue : lecture wrapped en panne → « Reprendre » servi, animeMo
   assert.deepEqual(order, ['wrapped', 'history']);
 });
 
+test('listContinue avec returnFinishedSeries : série finie dont la suite est diffusée → revient sur cet épisode, sans écriture', async () => {
+  const older = new Date('2026-06-01T10:00:00.000Z');
+  const fake = createFakeHistoryPool((sql) => {
+    if (sql.includes('FROM wrapped_viewing_data')) {
+      return [{ content_type: 'anime', content_id: '37854', season_number: 1, episode_number: 1000, seconds: '900', last_at: older }];
+    }
+    if (sql.includes('FROM watch_history')) {
+      return [
+        { media_type: 'movie', tmdb_id: 550, season: null, episode: null, finished: 0, last_watched_at: AT },
+        { media_type: 'tv', tmdb_id: 1399, season: 2, episode: 8, finished: 1, last_watched_at: older },
+        { media_type: 'tv', tmdb_id: 94605, season: 2, episode: 9, finished: 1, last_watched_at: older },
+        { media_type: 'tv', tmdb_id: 37854, season: 1, episode: 1000, finished: 1, last_watched_at: older },
+      ];
+    }
+    if (sql.includes('FROM watch_progress')) return [];
+    return undefined;
+  });
+  const media = fakeMediaStore(
+    {
+      // Saison 3 commencée.
+      'tv:1399': { mediaType: 'tv', tmdbId: 1399, title: 'GoT', seasons: [{ season: 1, episodes: 10 }, { season: 2, episodes: 8 }, { season: 3, episodes: 10 }], lastAired: { season: 3, episode: 2 } },
+      // Saison 3 annoncée, pas encore diffusée.
+      'tv:94605': { mediaType: 'tv', tmdbId: 94605, title: 'Arcane', seasons: [{ season: 1, episodes: 9 }, { season: 2, episodes: 9 }, { season: 3, episodes: 9 }], lastAired: { season: 2, episode: 9 } },
+      'tv:37854': { mediaType: 'tv', tmdbId: 37854, title: 'One Piece', seasons: [{ season: 1, episodes: 1100 }, { season: 2, episodes: 20 }], lastAired: { season: 2, episode: 20 } },
+    },
+    { '1399:3': { 1: { episode: 1, name: 'Le retour', stillPath: '/s3e1.jpg' } } },
+  );
+  const store = createHistoryStore({ pool: fake.pool, mediaStore: media });
+
+  const items = await store.listContinue(OWNER, 'en-US', { returnFinishedSeries: true });
+
+  const select = fake.callsMatching('FROM watch_history')[0];
+  assert.match(select.sql, /SELECT media_type, tmdb_id, season, episode, finished, last_watched_at/);
+  assert.match(select.sql, /hidden = 0 AND \(finished = 0 OR media_type = 'tv'\)/);
+  // Saisons des séries finies lues en français (cache de recordProgress) ; mode anime exclu.
+  assert.deepEqual(media.calls.getMany[0], { items: [{ mediaType: 'tv', tmdbId: 1399 }, { mediaType: 'tv', tmdbId: 94605 }], language: 'fr-FR' });
+  assert.deepEqual(items.map((item) => [item.tmdbId, item.season, item.episode]), [[550, null, null], [1399, 3, 1]]);
+  assert.equal(items[1].episodeName, 'Le retour');
+  assert.equal(items[1].position, 0);
+  assert.equal(items[1].lastWatchedAt, older.toISOString());
+  assert.deepEqual(fake.calls.filter((call) => !call.sql.startsWith('SELECT')), []);
+});
+
 test('titre masqué : seule une écriture strictement plus récente le fait réapparaître', async () => {
   const fake = createFakeHistoryPool();
   const store = createHistoryStore({ pool: fake.pool, mediaStore: fakeMediaStore() });
@@ -300,6 +343,10 @@ test('touch, hide et listProgress : requêtes paramétrées par propriétaire', 
   await store.hide(OWNER, 'movie', 550);
   const hide = fake.callsMatching('UPDATE watch_history SET hidden = 1')[0];
   assert.deepEqual(hide.params, ['oauth', 'u-1', 'p-1', 'movie', 550]);
+  assert.match(hide.sql, /AND tmdb_id = \?$/);
+  // Retrait recopié de la liste du navigateur : un titre fini reste tel quel.
+  await store.hide(OWNER, 'tv', 1399, { unfinishedOnly: true });
+  assert.match(fake.callsMatching('UPDATE watch_history SET hidden = 1')[1].sql, /AND tmdb_id = \? AND finished = 0$/);
 
   const progress = await store.listProgress(OWNER, 'tv', 1399);
   assert.deepEqual(progress, [{ season: 1, episode: 2, position: 30, duration: 60, updatedAt: AT.toISOString() }]);
@@ -319,6 +366,38 @@ test('hideAll masque toutes les cartes visibles du profil en une seule requête'
     'UPDATE watch_history SET hidden = 1 WHERE user_type = ? AND user_id = ? AND profile_id = ? AND hidden = 0',
   );
   assert.deepEqual(call.params, ['oauth', 'u-1', 'p-1']);
+});
+
+test('hideAll onlyCards (« Tout retirer ») : seules les cartes affichées, une série finie pas encore revenue reste prête à revenir', async () => {
+  const handler = (sql) => {
+    if (sql.includes('FROM watch_history')) {
+      return [
+        { media_type: 'movie', tmdb_id: 550, season: null, episode: null, finished: 0, last_watched_at: AT },
+        { media_type: 'tv', tmdb_id: 1399, season: 2, episode: 8, finished: 1, last_watched_at: AT },
+        { media_type: 'tv', tmdb_id: 94605, season: 2, episode: 9, finished: 1, last_watched_at: AT },
+      ];
+    }
+    if (sql.startsWith('SELECT')) return [];
+    return undefined;
+  };
+  const media = fakeMediaStore({
+    // Saison 3 commencée : carte affichée.
+    'tv:1399': { mediaType: 'tv', tmdbId: 1399, seasons: [{ season: 1, episodes: 10 }, { season: 2, episodes: 8 }, { season: 3, episodes: 10 }], lastAired: { season: 3, episode: 2 } },
+    // Saison 3 pas encore diffusée : pas de carte.
+    'tv:94605': { mediaType: 'tv', tmdbId: 94605, seasons: [{ season: 1, episodes: 9 }, { season: 2, episodes: 9 }, { season: 3, episodes: 9 }], lastAired: { season: 2, episode: 9 } },
+  });
+  const prefix = 'UPDATE watch_history SET hidden = 1 WHERE user_type = ? AND user_id = ? AND profile_id = ? AND hidden = 0';
+
+  const on = createFakeHistoryPool(handler);
+  await createHistoryStore({ pool: on.pool, mediaStore: media }).hideAll(OWNER, { onlyCards: true, returnFinishedSeries: true });
+  const update = on.callsMatching('UPDATE watch_history')[0];
+  assert.equal(update.sql, `${prefix} AND (finished = 0 OR (media_type = 'tv' AND tmdb_id IN (?)))`);
+  assert.deepEqual(update.params, ['oauth', 'u-1', 'p-1', 1399]);
+
+  // Réglage désactivé : aucune série finie n'est une carte, rien à lire.
+  const off = createFakeHistoryPool(handler);
+  await createHistoryStore({ pool: off.pool, mediaStore: fakeMediaStore() }).hideAll(OWNER, { onlyCards: true });
+  assert.deepEqual(off.calls.map((call) => call.sql), [`${prefix} AND finished = 0`]);
 });
 
 // --- Onglet « Historique » (listHistory, contrat v2) ---

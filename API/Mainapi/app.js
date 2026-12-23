@@ -781,6 +781,10 @@ const appReady = (async () => {
 
       // Historique et progression serveur + cache TMDB permanent (idempotent).
       await ensureTableGroup(pool, 'history');
+      // Bases créées avant ces colonnes : dernier épisode diffusé d'une série,
+      // qui fait revenir une série finie dans « Reprendre ».
+      await ensureColumn('tmdb_media', 'last_aired_season', 'last_aired_season SMALLINT DEFAULT NULL');
+      await ensureColumn('tmdb_media', 'last_aired_episode', 'last_aired_episode SMALLINT DEFAULT NULL');
       console.log('History tables initialized successfully');
 
       // Routes de l'historique, montées une fois les tables créées.

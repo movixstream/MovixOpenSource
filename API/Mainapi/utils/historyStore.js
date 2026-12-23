@@ -3,7 +3,7 @@
 // Deux appareils peuvent écrire en même temps : l'écriture la plus récente
 // gagne toujours, une écriture plus ancienne ne recule jamais rien.
 
-const { isFinished, nextPointer } = require('./historyRules');
+const { isFinished, nextPointer, returningEpisode } = require('./historyRules');
 const { STATUS_KEYS, animeModeTitles, buildIndex, classify, lookupsFor, titleDetails } = require('./historyOverview');
 
 const MAX_TUPLES_PER_SELECT = 500;
@@ -40,6 +40,12 @@ function ownerParams(owner) {
 }
 
 const OWNER_WHERE = 'user_type = ? AND user_id = ? AND profile_id = ?';
+
+// Lignes de « Reprendre » : titres en cours ; réglage « Faire revenir les
+// séries terminées » activé : aussi les séries finies, filtrées ensuite par
+// `withReturningSeries`.
+const CONTINUE_WHERE = 'finished = 0 AND hidden = 0';
+const CONTINUE_WITH_FINISHED_SERIES_WHERE = "hidden = 0 AND (finished = 0 OR media_type = 'tv')";
 
 function ownerKeyOf(owner) {
   return `${owner.userType}:${owner.userId}:${owner.profileId}`;
@@ -235,7 +241,34 @@ function createHistoryStore({ pool, mediaStore, now = () => Date.now() }) {
     const isTv = mediaType === 'tv';
     const season = isTv ? intOrNull(row.season) : null;
     const episode = isTv && season !== null ? intOrNull(row.episode) : null;
-    return { mediaType, tmdbId: Number(row.tmdb_id), season, episode, lastWatchedAt: row.last_watched_at };
+    return { mediaType, tmdbId: Number(row.tmdb_id), season, episode, finished: Number(row.finished) === 1, lastWatchedAt: row.last_watched_at };
+  }
+
+  /**
+   * Séries finies de « Reprendre » : gardées seulement si l'épisode suivant
+   * est déjà diffusé (`returningEpisode`), pointées sur cet épisode, sans
+   * rien écrire. Saisons lues en français comme pour `recordProgress` (déjà
+   * en cache). Mode anime : numéros anime-sama, incomparables à ceux de
+   * TMDB, la série reste dehors.
+   */
+  async function withReturningSeries(entries) {
+    const series = entries.filter((entry) => entry.finished && !entry.animeMode);
+    let media = new Map();
+    if (series.length > 0) {
+      try {
+        media = await mediaStore.getMany(series.map(({ tmdbId }) => ({ mediaType: 'tv', tmdbId })), 'fr-FR');
+      } catch (error) {
+        logError('saisons des séries finies indisponibles', error);
+      }
+    }
+    return entries.flatMap((entry) => {
+      if (!entry.finished) return [entry];
+      const info = media.get(`tv:${entry.tmdbId}`);
+      const next = info
+        ? returningEpisode({ season: entry.season, episode: entry.episode, seasons: info.seasons, lastAired: info.lastAired })
+        : null;
+      return next ? [{ ...entry, ...next }] : [];
+    });
   }
 
   /**
@@ -298,17 +331,18 @@ function createHistoryStore({ pool, mediaStore, now = () => Date.now() }) {
   }
 
   /**
-   * Rangée « Reprendre » complète, la plus récente en premier, sans limite.
-   * Titre sans infos TMDB → gardé avec `title: null` (le client le cache).
+   * Cartes de « Reprendre » sans infos TMDB, la plus récente en premier.
+   * `returnFinishedSeries` : réglage « Faire revenir les séries terminées »
+   * du profil (voir `withReturningSeries`).
    */
-  async function listContinue(owner, language) {
+  async function continueEntries(owner, returnFinishedSeries) {
     // Mode anime : même lecture wrapped que l'onglet « Historique », lancée en
     // même temps (en panne → aucun titre en mode anime).
     const [[rows], viewingRows] = await Promise.all([
       pool.execute(
-        `SELECT media_type, tmdb_id, season, episode, last_watched_at
+        `SELECT media_type, tmdb_id, season, episode, finished, last_watched_at
         FROM watch_history
-        WHERE ${OWNER_WHERE} AND finished = 0 AND hidden = 0
+        WHERE ${OWNER_WHERE} AND ${returnFinishedSeries ? CONTINUE_WITH_FINISHED_SERIES_WHERE : CONTINUE_WHERE}
         ORDER BY last_watched_at DESC, media_type DESC, tmdb_id DESC`,
         ownerParams(owner),
       ),
@@ -316,9 +350,18 @@ function createHistoryStore({ pool, mediaStore, now = () => Date.now() }) {
     ]);
     if (rows.length === 0) return [];
     const animeTitles = animeModeTitles(viewingRows);
-    const entries = rows.map(entryFromRow).map((entry) => (
+    return withReturningSeries(rows.map(entryFromRow).map((entry) => (
       { ...entry, animeMode: entry.mediaType === 'tv' && animeTitles.has(entry.tmdbId) }
-    ));
+    )));
+  }
+
+  /**
+   * Rangée « Reprendre » complète, la plus récente en premier, sans limite.
+   * Titre sans infos TMDB → gardé avec `title: null` (le client le cache).
+   */
+  async function listContinue(owner, language, { returnFinishedSeries = false } = {}) {
+    const entries = await continueEntries(owner, returnFinishedSeries);
+    if (entries.length === 0) return [];
     const details = await loadDetails(entries, language, 'de la rangée « Reprendre »');
     const targets = [];
     for (const entry of entries) {
@@ -571,24 +614,43 @@ function createHistoryStore({ pool, mediaStore, now = () => Date.now() }) {
     }));
   }
 
-  /** Retire le titre de la rangée « Reprendre » (il revient à la prochaine lecture). */
-  async function hide(owner, mediaType, tmdbId) {
+  /** Séries finies revenues dans « Reprendre » (réglage activé) : leurs id. */
+  async function returningSeries(owner) {
+    return (await continueEntries(owner, true)).filter((entry) => entry.finished).map((entry) => entry.tmdbId);
+  }
+
+  /**
+   * Retire le titre de la rangée « Reprendre » (il revient à la prochaine lecture).
+   * `unfinishedOnly` : titre fini laissé tel quel, pour qu'une série finie
+   * puisse revenir à son prochain épisode.
+   */
+  async function hide(owner, mediaType, tmdbId, { unfinishedOnly = false } = {}) {
     await pool.execute(
-      `UPDATE watch_history SET hidden = 1 WHERE ${OWNER_WHERE} AND media_type = ? AND tmdb_id = ?`,
+      `UPDATE watch_history SET hidden = 1 WHERE ${OWNER_WHERE} AND media_type = ? AND tmdb_id = ?${unfinishedOnly ? ' AND finished = 0' : ''}`,
       [...ownerParams(owner), mediaType, tmdbId],
     );
   }
 
   /**
-   * Vide la rangée « Reprendre » du profil en une seule requête (« Tout
-   * retirer ») : une requête par titre buterait sur la limite de débit.
-   * @returns {Promise<number>} nombre de cartes masquées
+   * Vide la rangée « Reprendre » du profil en une seule requête : une
+   * requête par titre buterait sur la limite de débit. `onlyCards` (« Tout
+   * retirer ») : seules les cartes affichées selon `returnFinishedSeries`,
+   * une série finie pas encore revenue reste prête à revenir ; sinon
+   * (historique désactivé) toutes les lignes.
+   * @returns {Promise<number>} nombre de lignes masquées
    */
-  async function hideAll(owner) {
-    const [result] = await pool.execute(
-      `UPDATE watch_history SET hidden = 1 WHERE ${OWNER_WHERE} AND hidden = 0`,
-      ownerParams(owner),
-    );
+  async function hideAll(owner, { onlyCards = false, returnFinishedSeries = false } = {}) {
+    const returning = onlyCards && returnFinishedSeries ? await returningSeries(owner) : [];
+    let cards = '';
+    if (returning.length > 0) {
+      cards = ` AND (finished = 0 OR (media_type = 'tv' AND tmdb_id IN (${returning.map(() => '?').join(', ')})))`;
+    } else if (onlyCards) {
+      cards = ' AND finished = 0';
+    }
+    const sql = `UPDATE watch_history SET hidden = 1 WHERE ${OWNER_WHERE} AND hidden = 0${cards}`;
+    const params = [...ownerParams(owner), ...returning];
+    // Liste IN de longueur variable : `query`, comme `progressFor`.
+    const [result] = returning.length > 0 ? await pool.query(sql, params) : await pool.execute(sql, params);
     return Number(result && result.affectedRows) || 0;
   }
 
@@ -711,6 +773,7 @@ function createHistoryStore({ pool, mediaStore, now = () => Date.now() }) {
     recordProgress: forgetting(recordProgress),
     touch: forgetting(touch),
     listContinue,
+    returningSeries,
     listHistory,
     getTitle,
     getMovieTitles,

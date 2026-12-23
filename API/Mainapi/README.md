@@ -108,7 +108,7 @@ Routes sous `/api/history`, pour les comptes connectés (OAuth ou BIP39) :
 
 | Route | Rôle |
 | --- | --- |
-| `GET /continue` | rangée « Reprendre » |
+| `GET /continue` | rangée « Reprendre » ; avec le réglage « Faire revenir les séries terminées », aussi les séries finies dont l'épisode suivant est diffusé (leur « Vu » de série est alors retiré) |
 | `GET /list` | onglet Historique (filtre `status`, pagination) |
 | `GET /title` | avancement d'un film ou d'une série |
 | `GET /titles` | avancement de plusieurs films en un appel (`type=movie`, `ids=1,2,3`) |
