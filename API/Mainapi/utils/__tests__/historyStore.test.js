@@ -815,12 +815,14 @@ test('titleDetails (pur) : film exact, estimé, marqué ; titre absent → null'
 
   assert.deepEqual(titleDetails(overview, 'movie', 550), {
     mediaType: 'movie', tmdbId: 550, status: 'in_progress', markedWatched: false, animeMode: false, estimated: false,
-    position: 1556, duration: 7200, season: null, episode: null, episodesWatched: null, episodesTotal: null, episodes: null,
+    position: 1556, duration: 7200, season: null, episode: null, episodesWatched: null, episodesTotal: null, lastWatchedAt: T(1).toISOString(), episodes: null,
   });
   // 7000 s sur 120 min = 97 % → terminé, estimé.
   assert.deepEqual([titleDetails(overview, 'movie', 13).status, titleDetails(overview, 'movie', 13).estimated], ['finished', true]);
   const marked = titleDetails(overview, 'movie', 105);
   assert.deepEqual([marked.status, marked.markedWatched, marked.position, marked.duration], ['finished', true, null, null]);
+  // Sans lecture : date de la marque.
+  assert.equal(marked.lastWatchedAt, T(3).toISOString());
   assert.equal(titleDetails(overview, 'movie', 999), null);
   assert.equal(titleDetails(overview, 'tv', 550), null);
 });
@@ -870,7 +872,7 @@ test('titleDetails (pur) : série — un épisode par progression exacte, estim�
     { ...details, episodes: undefined },
     {
       mediaType: 'tv', tmdbId: 42009, status: 'in_progress', markedWatched: false, animeMode: false, estimated: false,
-      position: 1556, duration: 2873, season: 7, episode: 5, episodesWatched: 3, episodesTotal: 33, episodes: undefined,
+      position: 1556, duration: 2873, season: 7, episode: 5, episodesWatched: 3, episodesTotal: 33, lastWatchedAt: T(1).toISOString(), episodes: undefined,
     },
   );
   assert.deepEqual(details.episodes, [

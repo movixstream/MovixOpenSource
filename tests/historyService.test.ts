@@ -406,6 +406,7 @@ function titleResponse(overrides: Record<string, unknown> = {}) {
     title: {
       mediaType: 'tv', tmdbId: 42009, status: 'in_progress', markedWatched: false, animeMode: false, estimated: false,
       position: 1556, duration: 2873, season: 7, episode: 5, episodesWatched: 3, episodesTotal: 33,
+      lastWatchedAt: '2026-10-16T10:00:00.000Z',
       episodes: [
         { season: 7, episode: 5, position: 1556, duration: 2873, estimated: false, watched: false, marked: false },
         { season: 7, episode: 6, position: 5147, duration: 5426, estimated: false, watched: true, marked: false },
@@ -452,7 +453,7 @@ test('fetchTitleHistory : mêmes raisons d’échec que la liste (invité, 404, 
 
 test('fetchTitleHistory nettoie le titre : champs absents → false/null, épisodes invalides écartés', async () => {
   const data = titleResponse({
-    status: 'bizarre', markedWatched: 'oui', animeMode: undefined, position: 'x', season: 1.5,
+    status: 'bizarre', markedWatched: 'oui', animeMode: undefined, position: 'x', season: 1.5, lastWatchedAt: 'hier',
     episodes: [null, { season: 7, episode: 0 }, { season: 0, episode: 2, position: 60, duration: 'x', watched: 1 }, 'non'],
   });
   const result = await loadService(LOGGED_IN, { status: 200, data }).service.fetchTitleHistory(TITLE_QUERY);
@@ -463,6 +464,7 @@ test('fetchTitleHistory nettoie le titre : champs absents → false/null, épiso
   assert.equal(title.animeMode, false);
   assert.equal(title.position, null);
   assert.equal(title.season, null);
+  assert.equal(title.lastWatchedAt, null);
   assert.deepEqual(title.episodes, [{ season: 0, episode: 2, position: 60, duration: null, estimated: false, watched: false, marked: false }]);
   const notTitle = await loadService(LOGGED_IN, { status: 200, data: { complete: true, title: { mediaType: 'anime', tmdbId: 1 } } }).service.fetchTitleHistory(TITLE_QUERY);
   assert.deepEqual(notTitle, { ok: true, title: null });
@@ -475,7 +477,7 @@ const movieEntry = (tmdbId: number, overrides: Record<string, unknown> = {}) => 
   mediaType: 'movie', tmdbId, status: 'finished', markedWatched: true, estimated: false, position: null, duration: null, ...overrides,
 });
 const movieTitle = (tmdbId: number, overrides: Record<string, unknown> = {}) => ({
-  ...movieEntry(tmdbId, overrides), animeMode: false, season: null, episode: null, episodesWatched: null, episodesTotal: null, episodes: [],
+  ...movieEntry(tmdbId, overrides), animeMode: false, season: null, episode: null, episodesWatched: null, episodesTotal: null, lastWatchedAt: null, episodes: [],
 });
 
 // Faux serveur : répond à chaque paquet avec les films qu'il connaît.
