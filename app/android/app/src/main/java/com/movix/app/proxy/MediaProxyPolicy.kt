@@ -4,10 +4,12 @@ import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.URI
+import java.net.URLDecoder
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.util.Arrays
 import java.util.Locale
+import okio.ByteString.Companion.decodeBase64
 
 internal enum class MediaProxyMode {
     LOOPBACK,
@@ -333,6 +335,43 @@ object MediaProxyPolicy {
         )
     }
 
+    private val fctvHostPattern = Regex("^[a-z0-9-]+(?:\\.[a-z0-9-]+)+$", RegexOption.IGNORE_CASE)
+    private val fctvPathPattern = Regex("^/[^/\\s]\\S*$")
+
+    // Paramètre masqué : <8 caractères aléatoires> + rot13(base64(texte)).
+    private fun decodeFctvSegmentParam(rawValue: String): String? = runCatching {
+        // URLDecoder rendrait un « + » de base64 sous forme d'espace.
+        URLDecoder.decode(rawValue.replace("+", "%2B"), StandardCharsets.UTF_8.name())
+            .drop(8)
+            .map { char ->
+                when (char) {
+                    in 'a'..'z' -> 'a' + (char - 'a' + 13) % 26
+                    in 'A'..'Z' -> 'A' + (char - 'A' + 13) % 26
+                    else -> char
+                }
+            }
+            .joinToString("")
+            .decodeBase64()
+            ?.utf8()
+    }.getOrNull()
+
+    /**
+     * L'adresse visible d'un segment FCTV mène à un hôte de secours qui répond
+     * 484. La vraie est cachée dans ses paramètres : `_ctump` porte l'hôte,
+     * `_ctuph` le chemin signé. Même décodage que `src/utils/fctvPlaylistLoader.ts`,
+     * qui ne voit pas ces adresses ici : le relais les a déjà remplacées.
+     */
+    fun directFctvSegmentUrl(url: String): String? {
+        val params = url.substringAfter('?', "").split('&').associate {
+            it.substringBefore('=') to it.substringAfter('=', "")
+        }
+        val host = decodeFctvSegmentParam(params["_ctump"] ?: return null)?.substringAfterLast('@')
+        val pathAndQuery = decodeFctvSegmentParam(params["_ctuph"] ?: return null)
+        if (host == null || !fctvHostPattern.matches(host)) return null
+        if (pathAndQuery == null || !fctvPathPattern.matches(pathAndQuery)) return null
+        return "https://$host$pathAndQuery"
+    }
+
     fun rewritePlaylist(
         playlist: String,
         baseUrl: String,
@@ -356,7 +395,7 @@ object MediaProxyPolicy {
 
         fun rewrite(rawValue: String): String {
             val absolute = resolve(rawValue) ?: return rawValue
-            return localize(absolute)
+            return localize(directFctvSegmentUrl(absolute) ?: absolute)
         }
 
         fun wrapDirectSubtitle(rawValue: String): String? {

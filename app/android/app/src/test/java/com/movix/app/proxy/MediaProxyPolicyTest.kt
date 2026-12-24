@@ -34,6 +34,35 @@ class MediaProxyPolicyTest {
     }
 
     @Test
+    fun servesMaskedFctvSegmentsFromTheirRealAddress() {
+        // Segment réel du 2026-12-24 (adresse expirée).
+        val masked = "1798137134954.json?_ver=1798137141" +
+            "&_ctump=aXAc0z2NI1p6L2MNp3I6LJ5hMF40n2c3owqipzyanJ5uoUE5MQEyA2AioaAcp3DhrUy6" +
+            "&_ctuph=DnIQzHcKY2AzLJkfY3ZlZQNkY3LmLv9mZUV1pwEhAT5IEGOjHJWcJGACMxkYrTunE080pQASM1c2" +
+            "AGOiZ04yZ0DinTIxrF9mrS8kZQD3ZwN2YmR3BGtkZmpkZmD5AGDhnaOaC192MKV9ZGp5BQRmAmR0ZFMspmR9" +
+            "MTMzAmVlMJZ%3D&_ctutt=fWjpDFEwZv41&_s1=876b6f19"
+        val plain = "segment.json?_ver=1"
+        val broken = "segment.json?_ctump=12345678!!!&_ctuph=12345678abc"
+
+        val output = MediaProxyPolicy.rewritePlaylist(
+            listOf("#EXTM3U", masked, plain, broken).joinToString("\n"),
+            "https://cdn.example/token-one/index.m3u8",
+        ) { "LOCAL:$it" }
+
+        assertEquals(
+            listOf(
+                "#EXTM3U",
+                "LOCAL:https://suzanne.4kjwn7originaltyd4e7consist.xyz/cfall/s2001/v3b/" +
+                    "s0r5r4n4nUE0pQbiY3OfLKxhZGO4p3EgZv50o3N%3D/hedy/sx_1047206/" +
+                    "1798137134954.jpg?_ver=1798137141&_s1=dff722ec",
+                "LOCAL:https://cdn.example/token-one/$plain",
+                "LOCAL:https://cdn.example/token-one/$broken",
+            ),
+            output.lines(),
+        )
+    }
+
+    @Test
     fun wrapsDirectSubtitleFilesInAnInlinePlaylist() {
         val input = """
             #EXTM3U
