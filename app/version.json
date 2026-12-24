@@ -1,13 +1,13 @@
 {
-  "version": "2.6.18",
-  "buildNumber": 55,
+  "version": "2.6.18+1",
+  "buildNumber": 56,
   "apkUrl": "https://raw.githubusercontent.com/movixstream/MovixOpenSource/main/app/movix-android.apk",
   "apkSizeBytes": 79349463,
-  "apkSha256": "da0130d025cc5ac4ea74173053133d0543709edfd3aeb68cf1c555a6ea76ea07",
+  "apkSha256": "186f7609e84880df04315de5a1451377aba41ecbd3a52d70ba7c3f362b5ce973",
   "mandatory": false,
-  "releasedAt": "2026-12-07T17:26:34.000Z",
+  "releasedAt": "2026-12-24T18:47:54.000Z",
   "releaseNotes": {
-    "fr": "Le plein écran du lecteur cache enfin les barres de l'appli et du téléphone. Sur Android, le bouton retour sort du plein écran.",
-    "en": "Player fullscreen now hides the app and phone bars. On Android, the back button exits fullscreen."
+    "fr": "Sports en direct : correction de l'écran noir sur les matchs FCTV33.",
+    "en": "Live sports: fixed the black screen on FCTV33 matches."
   }
 }
