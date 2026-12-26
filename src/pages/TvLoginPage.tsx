@@ -104,15 +104,21 @@ const TvLoginPage = () => {
           if (result.status === 'approved') {
             try {
               persistTvLinkedSession(result);
-              broadcastAuthChange();
             } catch (error) {
               console.error('[Movix TV] session persist failed', error);
               setPhase('error');
               return;
             }
             setPhase('success');
+            // Ne pas diffuser l'événement d'auth avant la redirection : ProfileGate
+            // passerait par son écran de chargement, démonterait cette page et
+            // annulerait le minuteur. Le rechargement de `/` relira localStorage.
+            // Minuteur non suivi par le nettoyage de l'effet, exprès.
             // replace : la touche Retour ne doit pas ramener sur cet écran.
-            timer = window.setTimeout(() => window.location.replace('/'), REDIRECT_DELAY_MS);
+            window.setTimeout(() => {
+              broadcastAuthChange();
+              window.location.replace('/');
+            }, REDIRECT_DELAY_MS);
             return;
           }
           if (result.status === 'expired') {
