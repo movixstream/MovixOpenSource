@@ -68,6 +68,7 @@ interface DecodedJwtPayload {
   sub?: string;
   userType?: string;
   authMethod?: string;
+  sessionId?: string;
 }
 
 const DEFAULT_AVATAR = 'https://as2.ftcdn.net/v2/jpg/05/89/93/27/1000_F_589932782_vQAEAZhHnq1QCGu5ikwrYaQD0Mmurm0N.webp';
@@ -468,5 +469,84 @@ export function persistResolvedSession(
     localStorage.setItem('requires_username_change', '1');
   } else {
     localStorage.removeItem('requires_username_change');
+  }
+}
+
+export interface TvLinkedSessionPayload {
+  token: string;
+  userType?: 'oauth' | 'bip39';
+  userId?: string;
+  profileId?: string;
+  profile?: { id?: string; name?: string; avatar?: string | null } | null;
+  vip?: { active?: boolean; expiresAt?: string | number | null; accessKey?: string | null } | null;
+}
+
+/**
+ * Session ouverte par la liaison d'une TV (POST /api/tv/link/poll).
+ *
+ * Le jeton a `authMethod: 'tv'` : ce n'est aucun fournisseur (discord/google/
+ * bip39), donc on ne pose pas les drapeaux `*_auth` d'un fournisseur. Le
+ * marqueur `auth` + `auth_token` suffit aux composants qui testent `!!auth`,
+ * et App.tsx accepte aussi `auth_token`. Le profil et la clé VIP remis par
+ * /poll sont importés tels quels.
+ */
+export function persistTvLinkedSession(payload: TvLinkedSessionPayload): void {
+  const decoded = decodeJwtPayload(payload.token);
+  const userType: ResolvedUserType = payload.userType === 'bip39' || decoded?.userType === 'bip39' ? 'bip39' : 'oauth';
+  const userId = String(payload.userId || decoded?.sub || '');
+  if (!payload.token || !userId) {
+    throw new Error('Session TV incomplète');
+  }
+
+  const profile = payload.profile || null;
+  const profileName = typeof profile?.name === 'string' && profile.name.trim() ? profile.name.trim() : 'Movix TV';
+  const avatar = typeof profile?.avatar === 'string' && profile.avatar.trim() ? profile.avatar : DEFAULT_AVATAR;
+  const profileId = payload.profileId || (typeof profile?.id === 'string' ? profile.id : '');
+
+  clearStoredAuthSession();
+  localStorage.setItem('auth_token', payload.token);
+  if (decoded?.sessionId) localStorage.setItem('session_id', decoded.sessionId);
+  localStorage.setItem('resolved_user_type', userType);
+  localStorage.setItem('resolved_user_id', userId);
+  localStorage.setItem('user_id', userId);
+  localStorage.setItem('user_name', profileName);
+  localStorage.setItem('avatar_url', avatar);
+  localStorage.setItem('user_type', userType);
+
+  if (userType === 'bip39') {
+    localStorage.setItem('auth_method', 'bip39');
+    localStorage.setItem('bip39_auth', 'true');
+  }
+
+  localStorage.setItem('auth', JSON.stringify({
+    userProfile: {
+      id: userId,
+      username: profileName,
+      avatar,
+      provider: userType === 'bip39' ? 'bip39' : 'oauth',
+    },
+    provider: userType === 'bip39' ? 'bip39' : 'oauth',
+  }));
+
+  if (profileId) {
+    localStorage.setItem('selected_profile_id', profileId);
+  } else {
+    localStorage.removeItem('selected_profile_id');
+  }
+
+  const vip = payload.vip;
+  if (vip && vip.active === true && typeof vip.accessKey === 'string' && vip.accessKey) {
+    localStorage.setItem('access_code', vip.accessKey);
+    localStorage.setItem('is_vip', 'true');
+    if (vip.expiresAt) {
+      const expires = new Date(vip.expiresAt);
+      localStorage.setItem('access_code_expires', Number.isNaN(expires.getTime()) ? 'never' : expires.toISOString());
+    } else {
+      localStorage.setItem('access_code_expires', 'never');
+    }
+  } else {
+    localStorage.removeItem('is_vip');
+    localStorage.removeItem('access_code');
+    localStorage.removeItem('access_code_expires');
   }
 }

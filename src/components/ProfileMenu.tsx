@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { AnimatePresence } from 'framer-motion';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeftRight, Check, ChevronDown, Crown, KeyRound, List, LogOut, Settings, Shield, Star, User } from 'lucide-react';
+import { ArrowLeftRight, Check, ChevronDown, Crown, KeyRound, List, LogOut, Settings, Shield, Smartphone, Star, User } from 'lucide-react';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import { cn } from '@/lib/utils';
 import { isHiddenOnTv } from '@/routing/registry';
@@ -15,6 +15,7 @@ import { checkVipStatus } from '../utils/vipUtils';
 import { useProfile } from '../context/ProfileContext';
 import { broadcastAuthChange, clearStoredAuthSession } from '../utils/accountAuth';
 import { readLocalStorage } from '../utils/browserStorage';
+import { isTvPlatform } from '../utils/tvPlatform';
 import { getOverlayPortalRoot } from '../utils/overlayPortal';
 import { useIsDesktopNav } from '../hooks/useIsDesktopNav';
 import { HoverHighlight, HoverHighlightItem } from './ui/hover-highlight';
@@ -432,6 +433,14 @@ const ProfileMenu: React.FC = () => {
         {t('auth.loginPrompt')}
       </p>
       <div className="grid gap-2">
+        {/* Sur TV, la saisie OAuth ou la phrase BIP39 est pénible à la
+            télécommande : la liaison par QR / code passe en premier. */}
+        {isTvPlatform() && (
+          <LiquidButton data-sheet-item onClick={() => { setIsOpen(false); navigate('/tv-login'); }}>
+            <Smartphone className="h-[18px] w-[18px] shrink-0 text-white opacity-80" aria-hidden="true" />
+            <span>{t('tvLink.tv.loginButton')}</span>
+          </LiquidButton>
+        )}
         <LiquidButton data-sheet-item onClick={handleLogin}>
           <img src={DISCORD_LOGO} alt="" className="h-5 w-5 shrink-0 object-contain" />
           <span>{t('auth.loginWithDiscord')}</span>

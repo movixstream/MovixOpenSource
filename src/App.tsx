@@ -503,6 +503,9 @@ const PrivateRoute = ({ children }: { children: React.ReactNode }) => {
   const isGoogleAuth = readLocalStorage('google_auth') === 'true';
   const isBip39Auth = readLocalStorage('bip39_auth') === 'true';
   const isVipUser = readLocalStorage('is_vip') === 'true';
+  // Session TV liée (authMethod 'tv') : pas de drapeau fournisseur, le jeton
+  // et l'objet `auth` portent la session.
+  const hasTokenSession = Boolean(readLocalStorage('auth_token'));
 
   // Vérifier l'ancienne méthode d'authentification VIP (pour compatibilité)
   let isVipAuth = false;
@@ -516,7 +519,7 @@ const PrivateRoute = ({ children }: { children: React.ReactNode }) => {
     } catch { }
   }
 
-  const isAuthenticated = isDiscordAuth || isGoogleAuth || isBip39Auth || isVipAuth || isVipUser;
+  const isAuthenticated = isDiscordAuth || isGoogleAuth || isBip39Auth || isVipAuth || isVipUser || hasTokenSession;
   // Il n'existe pas de route /login : la connexion passe par /create-account.
   return isAuthenticated ? children : <Navigate to="/create-account" replace />;
 };
@@ -1691,6 +1694,8 @@ const ProfileGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const isGoogleAuth = readLocalStorage('google_auth') === 'true';
   const isBip39Auth = readLocalStorage('bip39_auth') === 'true';
   const isVipUser = readLocalStorage('is_vip') === 'true';
+  // Session TV liée (authMethod 'tv') : voir PrivateRoute.
+  const hasTokenSession = Boolean(readLocalStorage('auth_token'));
 
   // Vérifier l'ancienne méthode d'authentification VIP (pour compatibilité)
   let isVipAuth = false;
@@ -1704,7 +1709,7 @@ const ProfileGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     } catch { }
   }
 
-  const isAuthenticated = isDiscordAuth || isGoogleAuth || isBip39Auth || isVipAuth || isVipUser;
+  const isAuthenticated = isDiscordAuth || isGoogleAuth || isBip39Auth || isVipAuth || isVipUser || hasTokenSession;
 
   // Timeout mechanism: if loading takes more than 5 seconds, continue without profiles
   React.useEffect(() => {
