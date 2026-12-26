@@ -44,6 +44,21 @@ function formatCountdown(seconds: number): string {
   return `${minutes}:${rest.toString().padStart(2, '0')}`;
 }
 
+/** Lien à ouvrir sur le téléphone : celui du serveur, sinon l'origine courante. */
+function verificationUrlFor(pairing: TvLinkStart): string {
+  if (/^https?:\/\//i.test(pairing.verificationUrl)) return pairing.verificationUrl;
+  return `${window.location.origin}/tv?code=${encodeURIComponent(pairing.userCode)}`;
+}
+
+function verificationDisplay(url: string): string {
+  try {
+    const parsed = new URL(url);
+    return `${parsed.host}${parsed.pathname}`;
+  } catch {
+    return url;
+  }
+}
+
 const TvLoginPage = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -54,7 +69,8 @@ const TvLoginPage = () => {
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
   const renewals = useRef(0);
 
-  const verificationHost = `${window.location.host}/tv`;
+  const verificationUrl = pairing ? verificationUrlFor(pairing) : '';
+  const verificationHost = verificationUrl ? verificationDisplay(verificationUrl) : '';
 
   useEffect(() => {
     let cancelled = false;
@@ -142,7 +158,7 @@ const TvLoginPage = () => {
       try {
         // @ts-expect-error -- qrcode est publié sans types et @types/qrcode n'est pas installé.
         const { default: QRCode } = (await import('qrcode')) as QrCodeModule;
-        const url = await QRCode.toDataURL(`${window.location.origin}/tv?code=${pairing.userCode}`, {
+        const url = await QRCode.toDataURL(verificationUrlFor(pairing), {
           width: 360,
           margin: 1,
           errorCorrectionLevel: 'M',
