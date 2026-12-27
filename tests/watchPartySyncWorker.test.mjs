@@ -92,6 +92,16 @@ test(`Fluide : un arrivant est placé d'un saut, puis plus aucun saut automatiqu
   assert.deepEqual(outputs.filter((m) => m.action === 'seek'), []);
 });
 
+test(`Fluide : après un changement de source, le lecteur est placé de nouveau`, async () => {
+  const { send, outputs, now } = await placedFluid(100);
+  send({ type: 'source-changed' });
+  send(snapshot(now + 2000, 0, true));
+  assert.equal(outputs.filter((m) => m.action === 'seek').length, 1);
+  send(snapshot(now + 2300, 102.3, true));
+  // Sans ce message, la page ignorerait les gestes de la personne jusqu'au suivant.
+  assert.deepEqual(outputs.filter((m) => m.type === 'placed'), [{ type: 'placed' }]);
+});
+
 test(`Fluide : un lecteur qui n'arrive pas à se placer n'est pas relancé sans fin`, async () => {
   const { send, outputs } = await loadWorker();
   const now = Date.now();

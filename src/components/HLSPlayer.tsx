@@ -1279,6 +1279,8 @@ export interface HLSPlayerRef {
   setPlaybackRate: (rate: number) => void;
   getPlaybackRate: () => number;
   getVideoElement: () => HTMLVideoElement | null;
+  /** Secondes d'avance au-delà desquelles hls.js arrête de charger ; Infinity sans hls.js. */
+  getBufferTarget: () => number;
 }
 
 // Convert HLSPlayer to use forwardRef
@@ -11619,6 +11621,10 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       return videoRef.current ? videoRef.current.playbackRate : 1;
     },
     getVideoElement: () => videoRef.current,
+    getBufferTarget: () => {
+      const config = hlsRef.current?.config;
+      return config ? Math.min(config.maxBufferLength, config.maxMaxBufferLength) : Infinity;
+    },
   }));
 
 

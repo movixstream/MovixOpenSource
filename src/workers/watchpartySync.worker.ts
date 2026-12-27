@@ -624,6 +624,9 @@ self.addEventListener('message', (event: MessageEvent<WatchPartySyncWorkerInput>
       seekExpectedUntil = 0;
       postGap(null);
       break;
+    case 'source-changed':
+      placeAgain();
+      break;
     case 'reset':
       resetEngine();
       setMode('classic');

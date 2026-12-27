@@ -899,14 +899,14 @@ test('écart mesuré par le worker : envoyé pour le tableau de l\'hôte (Synchr
 });
 
 // Instantané du lecteur envoyé au worker, avec le vrai `isReadyToResume`.
-function snapshotOf({ mode = 'pro', isCurrentUserHost = false, readyBuffer = 3, buffered = [[50, 55]], seeking = false, syncTarget = null }) {
+function snapshotOf({ mode = 'pro', isCurrentUserHost = false, readyBuffer = 3, bufferTarget = Infinity, buffered = [[50, 55]], seeking = false, syncTarget = null }) {
   const posted = [];
   const video = fakeVideo({ currentTime: 50, paused: false, readyState: 4, buffered });
   video.seeking = seeking;
   const postLocalPlayerSnapshot = sourceFunction(ROOM, 'postLocalPlayerSnapshot', {
     useCallback: identity,
     syncWorkerRef: { current: {} },
-    playerRef: { current: { getVideoElement: () => video, getCurrentTime: () => 50, isPaused: () => false, getPlaybackRate: () => 1 } },
+    playerRef: { current: { getVideoElement: () => video, getCurrentTime: () => 50, isPaused: () => false, getPlaybackRate: () => 1, getBufferTarget: () => bufferTarget } },
     syncModeRef: { current: mode },
     syncSeekTargetRef: { current: syncTarget },
     isOwnSeekInProgress,
@@ -944,6 +944,8 @@ test('Synchro : un participant qui bloque souvent le salon doit avoir chargé pl
   // 5 s chargées : assez par défaut, pas quand le serveur en exige 12.
   assert.equal(snapshotOf({ mode: 'lossless' })[0].state.ready, true);
   assert.equal(snapshotOf({ mode: 'lossless', readyBuffer: 12 })[0].state.ready, false);
+  // Un lecteur qui ne charge jamais plus de 5 s ne bloque pas le salon pour toujours.
+  assert.equal(snapshotOf({ mode: 'lossless', readyBuffer: 24, bufferTarget: 5 })[0].state.ready, true);
 });
 
 test('sondes d\'horloge : chacune donne la médiane des derniers allers-retours', () => {

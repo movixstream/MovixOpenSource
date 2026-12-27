@@ -774,6 +774,12 @@ const WatchPartyRoom: React.FC = () => {
     }
   }, [armSyncWorkerStartupTimer, fallBackToClassicSync]);
 
+  // Autre source : la page attend un nouveau placement (`playerPlacedRef`), que le
+  // worker ne constate que s'il sait que le lecteur a changé.
+  useEffect(() => {
+    if (usesSyncEngine(syncModeRef.current)) postSyncWorkerMessage({ type: 'source-changed' });
+  }, [playableMediaSrc, postSyncWorkerMessage]);
+
   const commitLocalMasterPlaybackState = useCallback((nextState: PlaybackState) => {
     setMasterPlaybackState(nextState);
     masterPlaybackStateRef.current = nextState;
@@ -828,7 +834,8 @@ const WatchPartyRoom: React.FC = () => {
       currentTime: playerRef.current.getCurrentTime(),
       isPlaying: !playerRef.current.isPaused(),
       playbackRate: playerRef.current.getPlaybackRate(),
-      ready: video ? isReadyToResume(video, losslessReadyBufferRef.current) : false,
+      // Jamais plus que ce que ce lecteur sait charger : sinon il ne serait jamais prêt.
+      ready: video ? isReadyToResume(video, Math.min(losslessReadyBufferRef.current, playerRef.current.getBufferTarget())) : false,
       ended: video?.ended ?? false,
       // Pendant ce saut, sa position passerait pour un écart, et l'ordre de
       // replacement, arrivé juste après la fin du saut, l'annulerait.

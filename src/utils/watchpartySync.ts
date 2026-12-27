@@ -267,4 +267,6 @@ export type WatchPartySyncWorkerInput =
   | { type: 'detach' }
   /** Revenir au salon : le lecteur s'y replace (bouton « Rejoindre », geste annulé en Synchro). */
   | { type: 'rejoin' }
+  /** Autre source vidéo : le nouveau lecteur est à placer sur le salon. */
+  | { type: 'source-changed' }
   | { type: 'reset' };
