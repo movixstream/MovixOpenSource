@@ -1,6 +1,6 @@
 # Movix Apple TV : spécification
 
-Date : 2026-12-27. Statut : phases 0 et 1 faites, sans lecture vidéo.
+Date : 2026-12-27. Statut : phases 0, 1 et 4 faites (sans VIP), sans lecture vidéo.
 Modèle : la spécification Android TV, [../../app-tv/docs/spec.md](../../app-tv/docs/spec.md),
 et sa maquette [../../app-tv/maquette/](../../app-tv/maquette/). Ce document ne
 reprend que ce qui change sur Apple TV ; le reste (écrans, données, routes
@@ -92,7 +92,23 @@ complet.
 - Focus : un seul `@FocusState` à la racine (rail ou élément principal de
   l'écran). Sans lui, tvOS donne le focus au rail, en haut à gauche.
 
-## 7. Données locales
+## 7. Phase 4 : ce qui diffère d'Android TV
+
+- Adresse de l'API : même recherche qu'Android (rentry, `address.json`,
+  domaines de secours), avancée de la phase 3 bis. Les domaines sont sondés en
+  parallèle ; le premier de la liste qui répond est gardé.
+- Le compte (jeton compris) est dans le Trousseau ; les derniers profils
+  connus dans UserDefaults.
+- La file d'envoi de la synchro est rangée avec la bibliothèque : si tvOS vide
+  le cache, les deux disparaissent ensemble, et le tirage suivant rapatrie tout
+  du compte sans rien effacer sur le serveur. L'envoi au passage en
+  arrière-plan demande un délai au système.
+- « Qui regarde ? » permet de choisir un profil ; créer, modifier ou supprimer
+  un profil reste sur le site pour l'instant.
+- Absent, à reprendre avec la phase indiquée : clé VIP du profil et bouton
+  « Utiliser une clé VIP » de l'écran de liaison (phase 2).
+
+## 8. Données locales
 
 Même format que le site et l'appli Android, pour que la synchronisation soit
 une simple copie : `progress_*`, `watchlist_movie`, `watchlist_tv`,

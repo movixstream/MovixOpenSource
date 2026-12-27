@@ -6,6 +6,7 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
     @State private var router = Router()
     @FocusState private var focus: RootFocusTarget?
+    @State private var started = false
 
     var body: some View {
         @Bindable var router = router
@@ -38,12 +39,48 @@ struct RootView: View {
                 }
             }
         }
+        .fullScreenCover(item: $router.overlay) { overlay in
+            Group {
+                switch overlay {
+                case .link: LinkScreen { router.overlay = nil }
+                case .profiles: ProfilePickerScreen { router.overlay = nil }
+                }
+            }
+            .environment(model)
+            .environment(router)
+            .environment(\.locale, model.language.locale)
+        }
         .environment(router)
         .environment(\.locale, model.language.locale)
         .id(model.language)
+        .task { await start() }
+        // Autre restriction d'âge (profil changé, compte relié ou délié, réglage
+        // changé sur le site) : les écrans de titres se rechargent.
+        .onChange(of: model.accounts.ageLimit) { model.accountChanged() }
+    }
+
+    /// Lancement : écran de liaison proposé une fois, sinon « Qui regarde ? »
+    /// si le compte a plusieurs profils (réglable).
+    private func start() async {
+        guard !started else { return }
+        started = true
+        model.sync.onForeground()
         #if DEBUG
-        .onAppear(perform: openDebugRoute)
+        openDebugRoute()
+        if let raw = ProcessInfo.processInfo.environment["MOVIX_OVERLAY"] {
+            router.overlay = Overlay(rawValue: raw)
+            await model.accounts.refreshSiteHost()
+            return
+        }
         #endif
+        if model.accounts.takeLinkPrompt() {
+            router.overlay = .link
+        } else if model.accounts.account != nil {
+            if Settings.profilePrompt, model.accounts.profiles.count > 1 {
+                router.overlay = .profiles
+            }
+            await model.accounts.refreshSiteHost()
+        }
     }
 
     #if DEBUG

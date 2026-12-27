@@ -12,8 +12,16 @@ struct MovixTVApp: App {
                 .preferredColorScheme(.dark)
                 .tint(Theme.accent)
         }
-        .onChange(of: scenePhase) { _, phase in
-            if phase != .active { model.store.flush() }
+        .onChange(of: scenePhase) { old, phase in
+            switch phase {
+            case .active:
+                model.sync.onForeground()
+            case .background:
+                model.sync.onBackground()
+                model.store.flush()
+            default:
+                if old == .active { model.store.flush() }
+            }
         }
     }
 }

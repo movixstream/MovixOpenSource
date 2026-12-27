@@ -1,0 +1,183 @@
+import Foundation
+import Observation
+import UIKit
+
+/// Compte Movix relié à la télé : jeton et profil qui regarde (Trousseau),
+/// derniers profils connus (UserDefaults), domaine du site pour les avatars.
+/// Même rôle qu'`AccountManager.kt` d'Android TV, sans la gestion des profils.
+@Observable
+final class AccountManager {
+    let api: AccountApi
+
+    private(set) var account: Account?
+    /// Derniers profils connus : « Qui regarde ? » s'affiche sans attendre le réseau.
+    private(set) var profiles: [LinkedProfile]
+    /// Domaine actuel du site (`movix.dog`), qui sert les avatars `/avatars/…`.
+    private(set) var siteHost: String?
+
+    @ObservationIgnored private let vault: AccountVault
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private var profilesReadAt: Date?
+
+    static let profilesKey = "movix_tv_profiles"
+    static let clientIdKey = "movix_tv_client_id"
+    static let linkPromptedKey = "movix_tv_link_prompted"
+
+    init(api: AccountApi, vault: AccountVault = KeychainVault(), defaults: UserDefaults = .standard) {
+        self.api = api
+        self.vault = vault
+        self.defaults = defaults
+        let cached = defaults.data(forKey: Self.profilesKey).flatMap { try? JSONDecoder().decode([LinkedProfile].self, from: $0) } ?? []
+        var saved = vault.load()
+        // Compte sans restriction connue : celle des profils gardés, s'ils la donnent.
+        if var known = saved, known.ageRestriction == nil, let profile = cached.first(where: { $0.id == known.profileId }) {
+            known.ageRestriction = Self.limit(of: profile)
+            vault.save(known)
+            saved = known
+        }
+        account = saved
+        profiles = saved == nil ? [] : cached
+    }
+
+    /// Restriction d'âge du profil qui regarde : 0 = aucune ; `nil` = compte
+    /// relié dont la restriction n'est pas encore connue (rien ne doit s'afficher).
+    var ageLimit: Int? {
+        guard let account else { return 0 }
+        return account.ageRestriction.map { max($0, 0) }
+    }
+
+    /// Identifiant stable de la télé : une seule session par télé sur le site.
+    func clientId() -> String {
+        if let id = defaults.string(forKey: Self.clientIdKey) { return id }
+        let id = UUID().uuidString.lowercased()
+        defaults.set(id, forKey: Self.clientIdKey)
+        return id
+    }
+
+    /// Nom montré sur le site (« Connecter Apple TV salon ? »), 40 caractères au plus.
+    var deviceName: String {
+        let name = UIDevice.current.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return String((name.isEmpty ? "Apple TV" : name).prefix(40))
+    }
+
+    /// L'écran de liaison n'est proposé seul qu'une fois, au premier lancement.
+    func takeLinkPrompt() -> Bool {
+        guard account == nil, !defaults.bool(forKey: Self.linkPromptedKey) else { return false }
+        defaults.set(true, forKey: Self.linkPromptedKey)
+        return true
+    }
+
+    func refreshSiteHost() async {
+        let host = await api.hosts.current()
+        siteHost = ApiHostResolver.siteHost(ofApiHost: host)
+    }
+
+    /// Liaison confirmée sur le site : le compte est gardé. `nil` si la réponse est incomplète.
+    func onLinked(_ poll: LinkPoll) -> Account? {
+        guard let token = poll.token, let userType = poll.userType, let userId = poll.userId,
+              let profileId = poll.profileId ?? poll.profile?.id else { return nil }
+        let linked = Account(
+            token: token,
+            userType: userType,
+            userId: userId,
+            profileId: profileId,
+            profileName: poll.profile?.name ?? "",
+            avatar: poll.profile?.avatar,
+            sessionId: Account.sessionId(ofToken: token),
+            // Absente (serveur plus ancien) : inconnue, lue avec la liste des profils.
+            ageRestriction: poll.profile.flatMap { $0.ageRestriction.map { max($0, 0) } }
+        )
+        setProfiles([])
+        profilesReadAt = nil
+        save(linked)
+        return linked
+    }
+
+    /// Relit les profils du compte. Session supprimée depuis le site :
+    /// déconnexion et liste vide. Autre erreur : levée.
+    @discardableResult
+    func loadProfiles() async throws -> [LinkedProfile] {
+        guard let current = account else { return [] }
+        let list: [LinkedProfile]
+        do {
+            list = try await api.profiles(token: current.token)
+        } catch AccountError.sessionRevoked {
+            signOutLocally()
+            return []
+        }
+        // Déconnecté ou relié à un autre compte pendant l'appel : liste périmée.
+        guard account?.token == current.token else { return profiles }
+        setProfiles(list)
+        profilesReadAt = .now
+        // Profil courant modifié sur le site (nom, avatar, restriction) : le compte suit.
+        if var now = account, let profile = list.first(where: { $0.id == now.profileId }) {
+            now.profileName = profile.name
+            now.avatar = profile.avatar
+            now.ageRestriction = Self.limit(of: profile)
+            if now != account { save(now) }
+        }
+        return list
+    }
+
+    /// Relit les profils au plus toutes les `interval` : une restriction changée
+    /// par un parent sur le site s'applique sur la télé.
+    func refreshProfiles(every interval: Duration) async {
+        guard account != nil else { return }
+        if let at = profilesReadAt, Date.now.timeIntervalSince(at) < interval.seconds { return }
+        _ = try? await loadProfiles()
+    }
+
+    /// La télé passe sur `profile` (même jeton : le serveur vérifie le profil à
+    /// chaque appel). La bibliothèque est échangée par `SyncManager.switchProfile`.
+    func use(_ profile: LinkedProfile) {
+        guard var now = account else { return }
+        now.profileId = profile.id
+        now.profileName = profile.name
+        now.avatar = profile.avatar
+        now.ageRestriction = Self.limit(of: profile)
+        save(now)
+    }
+
+    /// « Se déconnecter » : supprime aussi la session sur le serveur. La
+    /// bibliothèque de la télé reste.
+    func logout() async {
+        guard let current = account else { return }
+        signOutLocally()
+        if let sessionId = current.sessionId {
+            await api.deleteSession(token: current.token, sessionId: sessionId)
+        }
+    }
+
+    /// Session morte (supprimée sur le site) : on oublie le compte.
+    func signOutLocally() {
+        save(nil)
+        setProfiles([])
+        profilesReadAt = nil
+    }
+
+    private func save(_ value: Account?) {
+        vault.save(value)
+        account = value
+    }
+
+    private func setProfiles(_ list: [LinkedProfile]) {
+        profiles = list
+        if list.isEmpty {
+            defaults.removeObject(forKey: Self.profilesKey)
+        } else if let data = try? JSONEncoder().encode(list) {
+            defaults.set(data, forKey: Self.profilesKey)
+        }
+    }
+
+    /// Profil de la liste du serveur : restriction absente = aucune (comme le site).
+    private static func limit(of profile: LinkedProfile) -> Int {
+        max(profile.ageRestriction ?? 0, 0)
+    }
+}
+
+private extension Duration {
+    nonisolated var seconds: Double {
+        let (s, atto) = components
+        return Double(s) + Double(atto) / 1e18
+    }
+}

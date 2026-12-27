@@ -46,10 +46,17 @@ enum Route: Hashable {
     case collection(RowSpec)
 }
 
+/// Écrans plein écran par-dessus tout le reste (rail compris).
+enum Overlay: String, Identifiable {
+    case link, profiles
+    var id: String { rawValue }
+}
+
 @Observable
 final class Router {
     var section: Section = .home
     var path: [Route] = []
+    var overlay: Overlay?
     /// Rail hors d'atteinte du focus : l'écran qui arrive garde la main (clavier de recherche).
     private(set) var railLocked = false
 

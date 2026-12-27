@@ -1,0 +1,202 @@
+import Foundation
+
+/// Domaine actuel de la Main API, trouvé comme l'appli Android TV
+/// (`ApiHost.kt`) : rentry.co/movix donne un miroir, son `address.json` la
+/// liste des domaines actifs, principal en tête.
+///
+/// Les FAI bloquent les anciens domaines par DNS : on garde le premier
+/// `api.<domaine>` qui répond vraiment en HTTPS. Une page de blocage n'a pas de
+/// certificat valide, elle est écartée.
+actor ApiHostResolver {
+    /// Hôte de repli quand rien ne répond.
+    static let canonical = "api.movix.men"
+
+    private static let defaultsKey = "movix_tv_api_host"
+    private static let resolverHosts = ["movix.online"]
+    // Si rentry et address.json sont injoignables : ordre de address.json au 2026-11-07.
+    private static let fallbackDomains = ["movix.miami", "movix.dog", "movix.luxe", "movix.college", "movix.men", "movix.fun", "movix.cash"]
+
+    private let defaults: UserDefaults
+    private let session: URLSession
+    private var host: String?
+    /// Recherche en cours : les appels concurrents attendent la même.
+    private var search: Task<String, Never>?
+
+    /// `session` nil : session éphémère aux délais courts, sans cache.
+    init(defaults: UserDefaults = .standard, session: URLSession? = nil) {
+        self.defaults = defaults
+        self.session = session ?? Self.makeProbeSession()
+        host = defaults.string(forKey: Self.defaultsKey)
+    }
+
+    static func makeProbeSession() -> URLSession {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 4
+        config.timeoutIntervalForResource = 8
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        config.urlCache = nil
+        return URLSession(configuration: config)
+    }
+
+    /// Hôte à utiliser : celui gardé, sinon une recherche (premier lancement).
+    func current() async -> String {
+        if let forced = Self.forcedHost { return forced }
+        if let host { return host }
+        return await resolve(excluding: nil)
+    }
+
+    /// `failed` ne répond plus : nouvelle recherche, une seule à la fois.
+    func refresh(failed: String) async -> String {
+        if let forced = Self.forcedHost { return forced }
+        if let host, host != failed { return host }
+        return await resolve(excluding: failed)
+    }
+
+    /// Développement : hôte imposé (faux compte ou variable `MOVIX_API_HOST`).
+    private static var forcedHost: String? {
+        #if DEBUG
+        if DebugFakeAccount.enabled { return DebugFakeAccount.host }
+        if let raw = ProcessInfo.processInfo.environment["MOVIX_API_HOST"], !raw.isEmpty { return raw }
+        #endif
+        return nil
+    }
+
+    private func resolve(excluding failed: String?) async -> String {
+        if let search { return await search.value }
+        let session = session
+        let task = Task { await Self.find(session: session, excluding: failed) }
+        search = task
+        let chosen = await task.value
+        search = nil
+        host = chosen
+        defaults.set(chosen, forKey: Self.defaultsKey)
+        return chosen
+    }
+
+    // MARK: Recherche
+
+    private static func find(session: URLSession, excluding failed: String?) async -> String {
+        var seen = Set<String>()
+        let candidates = (await activeDomains(session) + fallbackDomains)
+            .map { "api.\($0)" }
+            .filter { $0 != failed && seen.insert($0).inserted }
+        return await firstAnswering(candidates, session: session) ?? canonical
+    }
+
+    /// Sondes en parallèle ; on rend le premier de la liste qui répond, dès que
+    /// tous ceux qui le précèdent ont échoué.
+    private static func firstAnswering(_ candidates: [String], session: URLSession) async -> String? {
+        guard !candidates.isEmpty else { return nil }
+        return await withTaskGroup(of: (Int, Bool).self) { group in
+            for (index, candidate) in candidates.enumerated() {
+                group.addTask { (index, await answers(candidate, session: session)) }
+            }
+            var results = [Bool?](repeating: nil, count: candidates.count)
+            for await (index, ok) in group {
+                results[index] = ok
+                for (i, result) in results.enumerated() {
+                    guard let result else { break }
+                    if result {
+                        group.cancelAll()
+                        return candidates[i]
+                    }
+                }
+            }
+            return nil
+        }
+    }
+
+    /// N'importe quelle réponse HTTP compte : seule une erreur DNS, TLS ou réseau l'écarte.
+    private static func answers(_ apiHost: String, session: URLSession) async -> Bool {
+        guard let url = URL(string: "https://\(apiHost)/") else { return false }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+        request.httpMethod = "HEAD"
+        return (try? await session.data(for: request)) != nil
+    }
+
+    /// Domaines actifs d'après address.json, en passant par le miroir de rentry.
+    private static func activeDomains(_ session: URLSession) async -> [String] {
+        var mirrors: [String] = []
+        if let html = await fetch("https://rentry.co/movix", session: session).map({ String(decoding: $0, as: UTF8.self) }),
+           let mirror = rentryMirror(html: html) {
+            mirrors.append(mirror)
+        }
+        for host in resolverHosts where !mirrors.contains(host) { mirrors.append(host) }
+        for mirror in mirrors {
+            guard let data = await fetch("https://\(mirror)/address.json", session: session) else { continue }
+            let list = parseActiveDomains(data)
+            if !list.isEmpty { return list }
+        }
+        return []
+    }
+
+    private static func fetch(_ raw: String, session: URLSession) async -> Data? {
+        guard let url = URL(string: raw) else { return nil }
+        let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+        guard let (data, response) = try? await session.data(for: request),
+              let code = (response as? HTTPURLResponse)?.statusCode, (200..<300).contains(code) else { return nil }
+        return data
+    }
+
+    // MARK: Fonctions pures
+
+    /// `api.movix.dog` → `movix.dog` ; nil sans préfixe `api.` ou sans point après.
+    nonisolated static func siteHost(ofApiHost apiHost: String) -> String? {
+        guard apiHost.hasPrefix("api.") else { return nil }
+        let site = String(apiHost.dropFirst(4))
+        return site.contains(".") ? site : nil
+    }
+
+    /// Adresse du QR sur le domaine actuel du site (un domaine que le FAI ne
+    /// bloque pas) ; le chemin et le code restent ceux donnés par le serveur.
+    nonisolated static func verificationURL(_ start: LinkStart, apiHost: String) -> String {
+        guard let site = siteHost(ofApiHost: apiHost) else { return start.verificationUrl }
+        guard var components = URLComponents(string: start.verificationUrl), components.host != nil else {
+            var fallback = URLComponents()
+            fallback.scheme = "https"
+            fallback.host = site
+            fallback.path = "/tv"
+            fallback.queryItems = [URLQueryItem(name: "code", value: start.userCode)]
+            return fallback.string ?? start.verificationUrl
+        }
+        components.scheme = "https"
+        components.host = site
+        components.port = nil
+        return components.string ?? start.verificationUrl
+    }
+
+    /// `address.json` : `primary.url` puis `active[].url`, réduits à leur hôte sans `www.`.
+    nonisolated static func parseActiveDomains(_ data: Data) -> [String] {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [] }
+        var urls: [String] = []
+        if let primary = root["primary"] as? [String: Any], let url = primary["url"] as? String { urls.append(url) }
+        if let active = root["active"] as? [Any] {
+            for case let entry as [String: Any] in active {
+                if let url = entry["url"] as? String { urls.append(url) }
+            }
+        }
+        var seen = Set<String>()
+        return urls.compactMap { raw -> String? in
+            guard let host = URLComponents(string: raw)?.host?.lowercased(), !host.isEmpty else { return nil }
+            return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+        }.filter { seen.insert($0).inserted }
+    }
+
+    /// Premier lien de la page rentry (dans `<article>` s'il y en a un) qui ne
+    /// pointe pas vers rentry lui-même.
+    nonisolated static func rentryMirror(html: String) -> String? {
+        var scope = html
+        if let article = try? NSRegularExpression(pattern: "<article\\b[^>]*>([\\s\\S]*?)</article>", options: .caseInsensitive),
+           let match = article.firstMatch(in: html, range: NSRange(html.startIndex..., in: html)),
+           let range = Range(match.range(at: 1), in: html) {
+            scope = String(html[range])
+        }
+        guard let link = try? NSRegularExpression(pattern: "href=[\"']https?://([^/\"'\\s?#]+)", options: .caseInsensitive) else { return nil }
+        for match in link.matches(in: scope, range: NSRange(scope.startIndex..., in: scope)) {
+            guard let range = Range(match.range(at: 1), in: scope) else { continue }
+            let host = scope[range].lowercased()
+            if !host.hasSuffix("rentry.co") && host.contains(".") { return host }
+        }
+        return nil
+    }
+}

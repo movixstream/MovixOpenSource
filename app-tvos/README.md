@@ -5,7 +5,8 @@ construction ; la feuille de route est dans [docs/spec.md](docs/spec.md).
 
 - Catalogue TMDB : accueil, Films, Séries, Animés, fiche avec saisons et
   épisodes, recherche au clavier ou à la voix, « Voir tout ».
-- Ma liste et reprise en local, au format du site.
+- Ma liste et reprise au format du site, synchronisées avec le compte Movix.
+- Compte : liaison par code ou QR depuis le site, « Qui regarde ? ».
 - Français et anglais, réglables dans l'appli.
 - Pas encore de lecture vidéo.
 

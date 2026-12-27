@@ -29,6 +29,12 @@ nonisolated enum TmdbKeySource: Sendable {
 nonisolated enum Settings {
     static let tmdbKeyName = "movix_tv_tmdb_key"
     static let languageName = "movix_tv_language"
+    static let profilePromptName = "movix_tv_profile_prompt"
+
+    /// « Qui regarde ? » au lancement quand le compte a plusieurs profils (oui par défaut).
+    static var profilePrompt: Bool {
+        UserDefaults.standard.object(forKey: profilePromptName) as? Bool ?? true
+    }
 
     static var userTmdbKey: String? {
         UserDefaults.standard.string(forKey: tmdbKeyName).flatMap { $0.isEmpty ? nil : $0 }
@@ -69,6 +75,8 @@ final class AppModel {
     let registry: RowRegistry
     let api: TmdbClient
     let catalog: Catalog
+    let accounts: AccountManager
+    let sync: SyncManager
 
     /// Change à chaque nouvelle clé ou langue : les écrans s'en servent pour recharger.
     private(set) var catalogRevision = 0
@@ -80,6 +88,9 @@ final class AppModel {
         self.registry = registry
         api = TmdbClient(session: session, keyProvider: { Settings.tmdbKey }, languageProvider: { Settings.language.tmdbCode })
         catalog = Catalog(api: api, language: { Settings.language.tmdbCode })
+        accounts = AccountManager(api: AccountApi(session: session, hosts: ApiHostResolver()))
+        sync = SyncManager(store: store, accounts: accounts)
+        lastAgeLimit = accounts.ageLimit
     }
 
     /// Une seule session pour toute l'appli ; cache HTTP sur disque pour les réponses TMDB.
@@ -90,6 +101,7 @@ final class AppModel {
         config.httpAdditionalHeaders = ["Accept": "application/json"]
         #if DEBUG
         if DebugFakeTmdb.enabled { config.protocolClasses = [DebugFakeTmdb.self] + (config.protocolClasses ?? []) }
+        DebugFakeAccount.install(into: config)
         #endif
         return URLSession(configuration: config)
     }
@@ -98,6 +110,24 @@ final class AppModel {
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
         UserDefaults.standard.set(trimmed.isEmpty ? nil : trimmed, forKey: Settings.tmdbKeyName)
         tmdbKeySource = Settings.tmdbKeySource
+        catalogRevision += 1
+    }
+
+    private(set) var profilePrompt = Settings.profilePrompt
+
+    func setProfilePrompt(_ value: Bool) {
+        UserDefaults.standard.set(value, forKey: Settings.profilePromptName)
+        profilePrompt = value
+    }
+
+    @ObservationIgnored private var lastAgeLimit: Int?
+
+    /// Compte relié, délié ou autre profil : si la restriction d'âge change,
+    /// les écrans de titres se rechargent (rien de l'ancien profil ne reste).
+    func accountChanged() {
+        let limit = accounts.ageLimit
+        guard limit != lastAgeLimit else { return }
+        lastAgeLimit = limit
         catalogRevision += 1
     }
 

@@ -13,6 +13,8 @@ final class LocalStore {
 
     @ObservationIgnored private let fileURL: URL?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
+    /// Prévenu des clés écrites par l'appli (la synchro les met en file d'envoi).
+    @ObservationIgnored var onWrite: (([String]) -> Void)?
 
     /// `fileURL` nil : en mémoire seulement (tests).
     init(fileURL: URL?) {
@@ -37,12 +39,16 @@ final class LocalStore {
     func set(_ key: String, _ value: String?) {
         values[key] = value
         scheduleSave()
+        onWrite?([key])
     }
 
-    /// Écriture groupée : un seul enregistrement sur disque.
-    func setAll(_ changes: [String: String?]) {
+    /// Écriture groupée : un seul enregistrement sur disque. `notify` faux :
+    /// valeurs venues du serveur, qui ne repartent pas vers lui.
+    func setAll(_ changes: [String: String?], notify: Bool = true) {
+        guard !changes.isEmpty else { return }
         for (key, value) in changes { values[key] = value }
         scheduleSave()
+        if notify { onWrite?(Array(changes.keys)) }
     }
 
     /// Écrit tout de suite (passage en arrière-plan).
@@ -71,4 +77,8 @@ final class LocalStore {
 nonisolated enum TvKeys {
     /// Titre et images des cartes « Reprendre », par clé de progression.
     static let watchMeta = "movix_tv_watch_meta"
+    /// Clés synchronisées pas encore envoyées au compte (tableau JSON). Dans le
+    /// même fichier que la bibliothèque : si tvOS vide le cache, la file part
+    /// avec elle et n'efface rien sur le serveur.
+    static let syncOutbox = "movix_tv_sync_outbox"
 }

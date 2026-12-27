@@ -51,6 +51,16 @@
         }
       }
     },
+    "Annuler" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        }
+      }
+    },
     "Aucun résultat." : {
       "localizations" : {
         "en" : {
@@ -101,6 +111,26 @@
         }
       }
     },
+    "Changement de profil…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switching profile…"
+          }
+        }
+      }
+    },
+    "Changer de profil" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch profile"
+          }
+        }
+      }
+    },
     "Changer la clé" : {
       "localizations" : {
         "en" : {
@@ -141,6 +171,36 @@
         }
       }
     },
+    "Compte" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account"
+          }
+        }
+      }
+    },
+    "Connecte ta télé à ton compte Movix" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect your TV to your Movix account"
+          }
+        }
+      }
+    },
+    "Connecter mon compte" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect my account"
+          }
+        }
+      }
+    },
     "Crée une clé gratuite (API v3) sur themoviedb.org, dans les paramètres de ton compte, rubrique API." : {
       "localizations" : {
         "en" : {
@@ -167,6 +227,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "English"
+          }
+        }
+      }
+    },
+    "Entre ce code. La télé se connecte toute seule." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter this code. The TV connects on its own."
+          }
+        }
+      }
+    },
+    "Fermer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close"
           }
         }
       }
@@ -231,6 +311,16 @@
         }
       }
     },
+    "Impossible de charger les profils. Vérifie la connexion de la télé." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load the profiles. Check the TV's connection."
+          }
+        }
+      }
+    },
     "La clé de Movix est intégrée à l'appli. Tu peux la remplacer par la tienne." : {
       "localizations" : {
         "en" : {
@@ -261,6 +351,26 @@
         }
       }
     },
+    "La reprise et Ma liste restent sur cette Apple TV, mais ne suivent plus le site." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resume and My List stay on this Apple TV, but no longer follow the website."
+          }
+        }
+      }
+    },
+    "La télé n'est plus reliée à ton compte. Relie-la depuis les réglages." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This TV is no longer linked to your account. Link it again from Settings."
+          }
+        }
+      }
+    },
     "Langue" : {
       "localizations" : {
         "en" : {
@@ -277,6 +387,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The catalog comes from TMDB. Create a free key on themoviedb.org, then enter it in Settings."
+          }
+        }
+      }
+    },
+    "Le serveur Movix ne répond pas. Nouvel essai dans quelques secondes." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Movix server isn't responding. Trying again in a few seconds."
+          }
+        }
+      }
+    },
+    "Le serveur Movix ne répond pas. Réessaie dans un instant." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Movix server isn't responding. Try again in a moment."
           }
         }
       }
@@ -341,6 +471,16 @@
         }
       }
     },
+    "Nouveau code dans %lld min %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New code in %lld min %@"
+          }
+        }
+      }
+    },
     "OK" : {
       "localizations" : {
         "en" : {
@@ -357,6 +497,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open Settings"
+          }
+        }
+      }
+    },
+    "Plus tard" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Later"
+          }
+        }
+      }
+    },
+    "Profil %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile %@"
+          }
+        }
+      }
+    },
+    "Profil actuel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current profile"
+          }
+        }
+      }
+    },
+    "Profil limité aux %lld ans" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile limited to ages %lld and under"
+          }
+        }
+      }
+    },
+    "Préparation du code…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparing the code…"
+          }
+        }
+      }
+    },
+    "Qui regarde ?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Who's watching?"
           }
         }
       }
@@ -391,6 +591,16 @@
         }
       }
     },
+    "Relie la télé à ton compte : reprise, historique et Ma liste suivent sur le site." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link the TV to your account: resume, history and My List follow you on the website."
+          }
+        }
+      }
+    },
     "Reprendre" : {
       "localizations" : {
         "en" : {
@@ -417,6 +627,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Resume season %lld, episode %lld"
+          }
+        }
+      }
+    },
+    "Reprise, historique et Ma liste synchronisés avec le site." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resume, history and My List are synced with the website."
           }
         }
       }
@@ -491,12 +711,52 @@
         }
       }
     },
+    "Scanne avec l'appareil photo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan with your camera"
+          }
+        }
+      }
+    },
+    "Se déconnecter" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign out"
+          }
+        }
+      }
+    },
+    "Se déconnecter ?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign out?"
+          }
+        }
+      }
+    },
     "Supprimer la clé" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remove key"
+          }
+        }
+      }
+    },
+    "Sur ton téléphone, ouvre %@ ou scanne le code à droite." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On your phone, open %@ or scan the code on the right."
           }
         }
       }
@@ -617,6 +877,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "^[%lld season](inflect: true)"
+          }
+        }
+      }
+    },
+    "le site Movix" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the Movix website"
+          }
+        }
+      }
+    },
+    "« Qui regarde ? » au lancement : non" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Who's watching?” at launch: off"
+          }
+        }
+      }
+    },
+    "« Qui regarde ? » au lancement : oui" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Who's watching?” at launch: on"
           }
         }
       }

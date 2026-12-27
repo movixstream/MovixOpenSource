@@ -1,15 +1,21 @@
 import SwiftUI
 
-/// Réglages de l'appli : clé TMDB, langue, à propos.
+/// Réglages de l'appli : compte, clé TMDB, langue, à propos.
 struct SettingsScreen: View {
     @Environment(AppModel.self) private var model
+    @Environment(Router.self) private var router
     @Environment(\.rootFocus) private var rootFocus
     @State private var editingKey = false
+    @State private var confirmingLogout = false
 
     var body: some View {
         ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 56) {
                 ScreenTitle(text: Text("Réglages"))
+
+                SettingsSection(title: "Compte") {
+                    accountSection
+                }
 
                 SettingsSection(title: "Clé TMDB") {
                     Text(keyStatus)
@@ -20,7 +26,6 @@ struct SettingsScreen: View {
                         Label(keyAction, systemImage: "key")
                     }
                     .buttonStyle(PillButtonStyle())
-                    .prefersRootFocus(true, in: rootFocus)
                 }
 
                 SettingsSection(title: "Langue") {
@@ -51,6 +56,62 @@ struct SettingsScreen: View {
         .claimRootFocus(on: 0)
         .sheet(isPresented: $editingKey) {
             TmdbKeySheet()
+        }
+        .confirmationDialog("Se déconnecter ?", isPresented: $confirmingLogout, titleVisibility: .visible) {
+            Button("Se déconnecter", role: .destructive) {
+                Task { await model.sync.signOut() }
+            }
+            Button("Annuler", role: .cancel) {}
+        } message: {
+            Text("La reprise et Ma liste restent sur cette Apple TV, mais ne suivent plus le site.")
+        }
+    }
+
+    @ViewBuilder
+    private var accountSection: some View {
+        if let account = model.accounts.account {
+            HStack(spacing: 28) {
+                ProfileAvatar(profile: LinkedProfile(id: account.profileId, name: account.profileName,
+                                                     avatar: account.avatar, ageRestriction: account.ageRestriction),
+                              siteHost: model.accounts.siteHost, size: 96)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Profil \(account.profileName)")
+                        .font(Theme.body(30).weight(.semibold))
+                        .foregroundStyle(Theme.text)
+                    Text("Reprise, historique et Ma liste synchronisés avec le site.")
+                        .font(Theme.body(26))
+                        .foregroundStyle(Theme.textMuted)
+                }
+            }
+            HStack(spacing: 16) {
+                Button { router.overlay = .profiles } label: {
+                    Label("Changer de profil", systemImage: "person.2")
+                }
+                .buttonStyle(PillButtonStyle())
+                .prefersRootFocus(true, in: rootFocus)
+                Button { model.setProfilePrompt(!model.profilePrompt) } label: {
+                    if model.profilePrompt {
+                        Text("« Qui regarde ? » au lancement : oui")
+                    } else {
+                        Text("« Qui regarde ? » au lancement : non")
+                    }
+                }
+                .buttonStyle(PillButtonStyle(selected: model.profilePrompt))
+                Button { confirmingLogout = true } label: {
+                    Label("Se déconnecter", systemImage: "rectangle.portrait.and.arrow.right")
+                }
+                .buttonStyle(PillButtonStyle())
+            }
+        } else {
+            Text("Relie la télé à ton compte : reprise, historique et Ma liste suivent sur le site.")
+                .font(Theme.body(28))
+                .foregroundStyle(Theme.textMuted)
+                .frame(maxWidth: 1100, alignment: .leading)
+            Button { router.overlay = .link } label: {
+                Label("Connecter mon compte", systemImage: "link")
+            }
+            .buttonStyle(PillButtonStyle())
+            .prefersRootFocus(true, in: rootFocus)
         }
     }
 

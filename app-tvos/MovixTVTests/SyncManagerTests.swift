@@ -1,0 +1,233 @@
+import Foundation
+import Testing
+@testable import MovixTV
+
+/// Faux serveur Movix pour la synchro : réponses par chemin, requêtes gardées.
+nonisolated final class SyncStubServer: URLProtocol, @unchecked Sendable {
+    struct Reply: Sendable {
+        var status = 200
+        var body = #"{"success":true}"#
+    }
+
+    nonisolated(unsafe) static var replies: [String: Reply] = [:]
+    nonisolated(unsafe) static var received: [(path: String, body: [String: Any])] = []
+    static let lock = NSLock()
+
+    static func reset(_ replies: [String: Reply] = [:]) {
+        lock.withLock {
+            self.replies = replies
+            received = []
+        }
+    }
+
+    /// Opérations reçues par `/api/sync`, dans l'ordre.
+    static var syncOps: [[String: Any]] {
+        lock.withLock { received.filter { $0.path == "/api/sync" }.flatMap { $0.body["ops"] as? [[String: Any]] ?? [] } }
+    }
+
+    override class func canInit(with request: URLRequest) -> Bool { request.url?.host() == "api.sync.test" }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        let url = request.url!
+        let path = url.path()
+        var data = request.httpBody ?? Data()
+        if data.isEmpty, let stream = request.httpBodyStream {
+            stream.open()
+            var buffer = [UInt8](repeating: 0, count: 4096)
+            while stream.hasBytesAvailable {
+                let n = stream.read(&buffer, maxLength: buffer.count)
+                if n <= 0 { break }
+                data.append(buffer, count: n)
+            }
+            stream.close()
+        }
+        let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        let reply = Self.lock.withLock {
+            Self.received.append((path, body))
+            return Self.replies[path] ?? Reply()
+        }
+        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: reply.status, httpVersion: nil, headerFields: nil)!,
+                            cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(reply.body.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
+}
+
+@MainActor
+@Suite(.serialized)
+struct SyncManagerTests {
+    let store = LocalStore(fileURL: nil)
+    let defaults: UserDefaults
+    let vault: MemoryVault
+    let accounts: AccountManager
+    let sync: SyncManager
+
+    static let account = Account(token: "jeton", userType: "oauth", userId: "42", profileId: "p1",
+                                 profileName: "Camille", ageRestriction: 0)
+
+    init() {
+        SyncStubServer.reset()
+        let suite = "movix.tests.sync.\(UUID().uuidString)"
+        defaults = UserDefaults(suiteName: suite)!
+        defaults.set("api.sync.test", forKey: "movix_tv_api_host")
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [SyncStubServer.self]
+        let api = AccountApi(session: URLSession(configuration: config), hosts: ApiHostResolver(defaults: UserDefaults(suiteName: suite)!))
+        vault = MemoryVault(Self.account)
+        accounts = AccountManager(api: api, vault: vault, defaults: defaults)
+        sync = SyncManager(store: store, accounts: accounts)
+    }
+
+    @Test func localWritesQueueOnlySyncedKeys() {
+        store.set("watchlist_movie", "[]")
+        store.set(TvKeys.watchMeta, "{}")
+        store.set("movix_tv_language", "fr")
+        #expect(sync.pendingKeys == ["watchlist_movie"])
+        // La file est gardée avec la bibliothèque, sans se mettre elle-même en file.
+        #expect(store[TvKeys.syncOutbox] == #"["watchlist_movie"]"#)
+    }
+
+    @Test func nothingQueuedWithoutAccount() async {
+        accounts.signOutLocally()
+        store.set("watchlist_movie", "[]")
+        #expect(sync.pendingKeys.isEmpty)
+    }
+
+    @Test func flushSendsCurrentValuesAndEmptiesQueue() async {
+        store.set("progress_1", #"{"timestamp":"2026-12-01"}"#)
+        store.set("watchlist_tv", "[]")
+        store.set("watchlist_tv", nil)
+        await sync.flush()
+        let ops = SyncStubServer.syncOps
+        #expect(ops.count == 2)
+        #expect(ops.first { $0["key"] as? String == "progress_1" }?["op"] as? String == "set")
+        #expect(ops.first { $0["key"] as? String == "watchlist_tv" }?["op"] as? String == "remove")
+        #expect(sync.pendingKeys.isEmpty)
+        #expect(store[TvKeys.syncOutbox] == nil)
+    }
+
+    @Test func pullMergesRemoteAndPushesNewerLocal() async {
+        store.setAll(["progress_1": #"{"timestamp":"2026-12-10"}"#, "progress_2": #"{"timestamp":"2026-01-01"}"#], notify: false)
+        SyncStubServer.reset(["/api/profiles/p1/data": .init(body: """
+            {"data":{"progress_1":"{\\"timestamp\\":\\"2026-11-01\\"}","progress_2":"{\\"timestamp\\":\\"2026-12-20\\"}","watchlist_movie":"[]"}}
+            """)])
+        await sync.pull(force: true)
+        #expect(store["progress_2"] == #"{"timestamp":"2026-12-20"}"#)
+        #expect(store["watchlist_movie"] == "[]")
+        // La reprise plus récente de la télé repart au serveur.
+        #expect(SyncStubServer.syncOps.map { $0["key"] as? String } == ["progress_1"])
+        #expect(sync.pendingKeys.isEmpty)
+    }
+
+    @Test func revokedSessionSignsOut() async {
+        store.set("watchlist_movie", "[]")
+        SyncStubServer.reset(["/api/sync": .init(status: 401, body: "{}")])
+        await sync.flush()
+        #expect(accounts.account == nil)
+        #expect(vault.load() == nil)
+        #expect(sync.pendingKeys.isEmpty)
+    }
+
+    @Test func networkFailureKeepsQueue() async {
+        store.set("watchlist_movie", "[]")
+        SyncStubServer.reset(["/api/sync": .init(status: 503, body: "{}")])
+        await sync.flush()
+        #expect(sync.pendingKeys == ["watchlist_movie"])
+        #expect(accounts.account != nil)
+    }
+
+    @Test func switchProfileReplacesLibrary() async {
+        store.setAll(["watchlist_movie": #"[{"id":1}]"#, "progress_9": "{}", TvKeys.watchMeta: "{}"], notify: false)
+        SyncStubServer.reset(["/api/profiles/p2/data": .init(body: #"{"data":{"watchlist_tv":"[]","access_code":"x"}}"#)])
+        let ok = await sync.switchProfile(LinkedProfile(id: "p2", name: "Léa", ageRestriction: 12))
+        #expect(ok)
+        #expect(store["watchlist_movie"] == nil)
+        #expect(store["progress_9"] == nil)
+        #expect(store["watchlist_tv"] == "[]")
+        // Ni les clés propres à la télé ni celles hors bibliothèque ne bougent.
+        #expect(store[TvKeys.watchMeta] == "{}")
+        #expect(store["access_code"] == nil)
+        #expect(accounts.account?.profileId == "p2")
+        #expect(accounts.ageLimit == 12)
+        #expect(sync.pendingKeys.isEmpty)
+    }
+
+    @Test func switchProfileFailsWithoutChangingAnything() async {
+        store.setAll(["watchlist_movie": "[]"], notify: false)
+        SyncStubServer.reset(["/api/profiles/p2/data": .init(status: 500, body: "{}")])
+        let ok = await sync.switchProfile(LinkedProfile(id: "p2", name: "Léa"))
+        #expect(!ok)
+        #expect(store["watchlist_movie"] == "[]")
+        #expect(accounts.account?.profileId == "p1")
+    }
+
+    @Test func linkingQueuesWholeLocalLibrary() async {
+        store.setAll(["watchlist_movie": "[]", "progress_3": "{}", TvKeys.watchMeta: "{}"], notify: false)
+        SyncStubServer.reset(["/api/sync": .init(status: 503, body: "{}")])
+        let first = sync.onLinked()
+        #expect(sync.pendingKeys == ["progress_3", "watchlist_movie"])
+        await first.value
+        // Le profil distant est vide : toute la bibliothèque de la télé lui est proposée.
+        #expect(SyncStubServer.syncOps.count == 2)
+    }
+}
+
+@MainActor
+struct AccountManagerTests {
+    func make(_ account: Account? = nil, profiles: [LinkedProfile] = []) -> (AccountManager, MemoryVault, UserDefaults) {
+        let suite = "movix.tests.account.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.set("api.sync.test", forKey: "movix_tv_api_host")
+        if !profiles.isEmpty { defaults.set(try! JSONEncoder().encode(profiles), forKey: AccountManager.profilesKey) }
+        let vault = MemoryVault(account)
+        let api = AccountApi(session: .shared, hosts: ApiHostResolver(defaults: UserDefaults(suiteName: suite)!))
+        return (AccountManager(api: api, vault: vault, defaults: defaults), vault, defaults)
+    }
+
+    @Test func incompleteApprovalIsRefused() {
+        let (manager, _, _) = make()
+        #expect(manager.onLinked(LinkPoll(status: "approved", token: "t", userType: "oauth")) == nil)
+        #expect(manager.account == nil)
+        #expect(manager.ageLimit == 0)
+    }
+
+    @Test func approvalKeepsAccountInVault() {
+        let (manager, vault, _) = make()
+        let poll = LinkPoll(status: "approved", token: "a.b.c", userType: "oauth", userId: "42", profileId: nil,
+                            profile: LinkedProfile(id: "p1", name: "Léa", ageRestriction: 12))
+        let account = manager.onLinked(poll)
+        #expect(account?.profileId == "p1")
+        #expect(vault.load() == account)
+        #expect(manager.ageLimit == 12)
+    }
+
+    @Test func unknownRestrictionBlocksUntilKnown() {
+        var account = SyncManagerTests.account
+        account.ageRestriction = nil
+        let (manager, _, _) = make(account)
+        #expect(manager.ageLimit == nil)
+        // Profils gardés sur la télé : la restriction en vient au lancement.
+        let (restored, vault, _) = make(account, profiles: [LinkedProfile(id: "p1", name: "G", ageRestriction: 16)])
+        #expect(restored.ageLimit == 16)
+        #expect(vault.load()?.ageRestriction == 16)
+    }
+
+    @Test func linkPromptOnlyOnce() {
+        let (manager, _, _) = make()
+        #expect(manager.takeLinkPrompt())
+        #expect(!manager.takeLinkPrompt())
+        let (linked, _, _) = make(SyncManagerTests.account)
+        #expect(!linked.takeLinkPrompt())
+    }
+
+    @Test func clientIdIsStableLowercaseUUID() {
+        let (manager, _, _) = make()
+        let id = manager.clientId()
+        #expect(id == manager.clientId())
+        #expect(id == id.lowercased())
+        #expect(UUID(uuidString: id) != nil)
+    }
+}
