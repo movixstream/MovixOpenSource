@@ -107,11 +107,12 @@ struct SearchScreen: View {
             results = found.items
             known = found.known
             status = .done
-        } catch TmdbError.missingKey {
-            status = .missingKey
-        } catch is CancellationError {
         } catch {
-            if !Task.isCancelled { status = .failed }
+            guard !Task.isCancelled else { return }
+            // Les résultats du texte d'avant ne valent pas pour celui-ci.
+            results = []
+            known = []
+            if case TmdbError.missingKey = error { status = .missingKey } else { status = .failed }
         }
     }
 }
