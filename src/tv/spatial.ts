@@ -152,6 +152,8 @@ function isBackKey(event: KeyboardEvent): boolean {
 export function initSpatialNav(onBack: () => void): () => void {
   const handler = (event: KeyboardEvent) => {
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    // Le lecteur plein écran gère lui-même les touches (lecture, seek, Retour).
+    if (document.documentElement.classList.contains('tv-player-active')) return;
 
     if (isBackKey(event)) {
       event.preventDefault();

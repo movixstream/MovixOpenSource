@@ -745,3 +745,204 @@ button:focus, input:focus, a:focus {
   font-size: 20px;
   color: #9ca3af;
 }
+
+/* ─── Épisodes (fiche série) ───────────────────────────────────────────── */
+
+.tv-episodes {
+  position: relative;
+  z-index: 2;
+  padding: 0 48px 40px;
+}
+
+.tv-episodes-title {
+  margin: 0 0 12px;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.tv-seasons {
+  display: flex;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.tv-season-btn {
+  height: 44px;
+  padding: 0 16px;
+  margin: 0 10px 10px 0;
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tv-season-btn.is-selected {
+  border-color: #a855f7;
+  background: rgba(168, 85, 247, 0.18);
+}
+
+.tv-episode-list {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.tv-episode-btn {
+  display: flex;
+  align-items: center;
+  width: 360px;
+  min-height: 56px;
+  padding: 8px 14px;
+  margin: 0 12px 12px 0;
+  border: 2px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  text-align: left;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.tv-episode-num {
+  flex: none;
+  margin-right: 12px;
+  font-weight: 700;
+  color: #c4b5fd;
+}
+
+.tv-episode-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tv-loading-small {
+  padding: 16px 0;
+  text-align: left;
+  font-size: 16px;
+}
+
+/* ─── Lecteur plein écran ──────────────────────────────────────────────── */
+
+html.tv-player-active,
+html.tv-player-active body {
+  overflow: hidden;
+}
+
+html.tv-player-active .tv-header {
+  display: none;
+}
+
+html.tv-player-active .tv-view {
+  padding: 0;
+  min-height: 0;
+}
+
+.tv-player {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 100;
+  background: #000;
+}
+
+.tv-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #000;
+  object-fit: contain;
+}
+
+.tv-player-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  padding: 24px 40px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0) 100%);
+}
+
+.tv-player-back {
+  height: 44px;
+  padding: 0 18px;
+  margin: 0 20px 0 0;
+  font-size: 16px;
+}
+
+.tv-player-title {
+  font-size: 22px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.tv-player-status {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: none;
+  padding: 18px 28px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.78);
+  color: #fff;
+  font-size: 22px;
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
+.tv-player-status.is-visible {
+  display: block;
+}
+
+.tv-player-controls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 24px 40px 28px;
+  background: linear-gradient(0deg, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0) 100%);
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.tv-player-controls.is-visible {
+  opacity: 1;
+}
+
+.tv-progress {
+  height: 6px;
+  margin-bottom: 14px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.25);
+  overflow: hidden;
+}
+
+.tv-progress-fill {
+  width: 0;
+  height: 100%;
+  background: #a855f7;
+  border-radius: 3px;
+}
+
+.tv-controls-row {
+  display: flex;
+  align-items: center;
+  font-size: 17px;
+  color: #e5e7eb;
+}
+
+.tv-controls-row > span {
+  margin-right: 24px;
+}
+
+.tv-controls-help {
+  margin-left: auto;
+  color: #9ca3af;
+  font-size: 14px;
+}

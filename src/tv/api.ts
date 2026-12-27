@@ -29,6 +29,7 @@ export interface TmdbItem {
   number_of_seasons?: number;
   runtime?: number;
   genres?: Array<{ id: number; name: string }>;
+  seasons?: Array<{ season_number: number; name?: string; episode_count?: number }>;
 }
 
 export interface TmdbListResponse {
@@ -91,6 +92,96 @@ export function searchTmdb(query: string): Promise<TmdbListResponse> {
 
 export function getDetails(mediaType: MediaType, id: string | number): Promise<TmdbItem> {
   return tmdb<TmdbItem>(`/${mediaType}/${id}`);
+}
+
+export interface TmdbEpisode {
+  episode_number: number;
+  name?: string;
+  still_path?: string | null;
+  air_date?: string;
+}
+
+export interface TmdbSeason {
+  episodes?: TmdbEpisode[];
+}
+
+export function getSeason(tvId: string | number, season: number): Promise<TmdbSeason> {
+  return tmdb<TmdbSeason>(`/tv/${tvId}/season/${season}`);
+}
+
+export interface SwiftFluxFile {
+  url: string;
+  label?: string;
+  quality?: string;
+  language?: string;
+}
+
+/** Fichier MP4 SwiftFlux (route télé ouverte, sans captcha ni compte). */
+export async function resolveSwiftFlux(
+  mediaType: MediaType,
+  id: string | number,
+  season?: number,
+  episode?: number,
+  index = 0,
+): Promise<SwiftFluxFile | null> {
+  const body: Record<string, unknown> = { kind: mediaType, tmdbId: Number(id), index };
+  if (mediaType === 'tv') {
+    body.season = season || 1;
+    body.episode = episode || 1;
+  }
+  try {
+    const data = await mainApi<{ success?: boolean; url?: string; label?: string; quality?: string; language?: string }>(
+      '/swiftflow/tv/mp4/resolve',
+      { method: 'POST', body, token: null },
+    );
+    if (data && data.success !== false && typeof data.url === 'string' && data.url.indexOf('http') === 0) {
+      return { url: data.url, label: data.label, quality: data.quality, language: data.language };
+    }
+  } catch {
+    // Pas de fichier SwiftFlux pour ce titre.
+  }
+  return null;
+}
+
+/** Liens MP4 directs de la route `/api/links` (souvent présents pour les films). */
+export async function fetchDirectMp4Links(
+  mediaType: MediaType,
+  id: string | number,
+  season?: number,
+  episode?: number,
+): Promise<string[]> {
+  const path = mediaType === 'movie'
+    ? `/links/movie/${id}`
+    : `/links/tv/${id}?season=${season || 1}&episode=${episode || 1}`;
+  try {
+    const payload = await mainApi<{ data?: unknown }>(path, { token: null });
+    const found: string[] = [];
+    const visit = (node: unknown): void => {
+      if (typeof node === 'string') {
+        if (/^https?:\/\//i.test(node) && /\.mp4(\?|$)/i.test(node) && found.indexOf(node) === -1) found.push(node);
+        return;
+      }
+      if (Array.isArray(node)) {
+        node.forEach(visit);
+        return;
+      }
+      if (node && typeof node === 'object') {
+        const record = node as Record<string, unknown>;
+        if (typeof record.url === 'string') visit(record.url);
+        if (Array.isArray(record.links)) visit(record.links);
+      }
+    };
+    visit(payload.data);
+    return found.slice(0, 3);
+  } catch {
+    return [];
+  }
+}
+
+/** En local (MAIN_API vide), le CDN SwiftFlux exige un Referer Movix : on passe par le relais du serveur de test. */
+export function mediaPlaybackUrl(url: string): string {
+  if (MAIN_API) return url;
+  return `/media?url=${encodeURIComponent(url)}`;
 }
 
 export function getStoredToken(): string | null {
