@@ -3,7 +3,12 @@ import SwiftUI
 /// Recherche avec le clavier du système (dictée Siri comprise).
 struct SearchScreen: View {
     @Environment(AppModel.self) private var model
+    #if DEBUG
+    /// Développement : `MOVIX_QUERY=dune` remplit la recherche (tests à la télécommande).
+    @State private var query = ProcessInfo.processInfo.environment["MOVIX_QUERY"] ?? ""
+    #else
     @State private var query = ""
+    #endif
     @State private var results: [MediaItem] = []
     @State private var status: Status = .idle
     @Environment(Router.self) private var router
@@ -11,16 +16,21 @@ struct SearchScreen: View {
     private enum Status { case idle, searching, done, missingKey, failed }
 
     var body: some View {
-        PosterGrid(items: results) {
-            if status != .done || results.isEmpty {
-                Text(message)
-                    .font(Theme.body(30))
-                    .foregroundStyle(Theme.textMuted)
-                    .padding(.top, 40)
+        SystemSearch(text: $query, prompt: String(localized: "Films, séries, animés", bundle: L10n.bundle)) {
+            // Hébergés par UIKit : l'environnement ne traverse pas, on le redonne.
+            PosterGrid(items: results) {
+                if status != .done || results.isEmpty {
+                    Text(message)
+                        .font(Theme.body(30))
+                        .foregroundStyle(Theme.textMuted)
+                        .padding(.top, 40)
+                }
             }
+            .environment(model)
+            .environment(router)
+            .environment(\.locale, model.language.locale)
         }
-        .searchable(text: $query, prompt: Text("Films, séries, animés"))
-        .task { await router.lockRail(for: .milliseconds(600)) }
+        .ignoresSafeArea()
         // Autre profil (autre restriction d'âge) : la recherche est refaite pour lui.
         .task(id: "\(model.catalogRevision)|\(query)") { await search() }
     }

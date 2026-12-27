@@ -14,12 +14,20 @@
 			remoteGlobalIDString = 7A1C00000000000000000030;
 			remoteInfo = MovixTV;
 		};
+		7A1C00000000000000000063 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 7A1C00000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7A1C00000000000000000030;
+			remoteInfo = MovixTV;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		7A1C00000000000000000020 /* MovixTV.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MovixTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7A1C00000000000000000021 /* MovixTVTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MovixTVTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		7A1C00000000000000000022 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		7A1C00000000000000000023 /* MovixTVUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MovixTVUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -31,6 +39,11 @@
 		7A1C00000000000000000011 /* MovixTVTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = MovixTVTests;
+			sourceTree = "<group>";
+		};
+		7A1C00000000000000000012 /* MovixTVUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = MovixTVUITests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -50,6 +63,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		7A1C00000000000000000057 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -58,6 +78,7 @@
 			children = (
 				7A1C00000000000000000010 /* MovixTV */,
 				7A1C00000000000000000011 /* MovixTVTests */,
+				7A1C00000000000000000012 /* MovixTVUITests */,
 				7A1C00000000000000000004 /* Config */,
 				7A1C00000000000000000003 /* Products */,
 			);
@@ -68,6 +89,7 @@
 			children = (
 				7A1C00000000000000000020 /* MovixTV.app */,
 				7A1C00000000000000000021 /* MovixTVTests.xctest */,
+				7A1C00000000000000000023 /* MovixTVUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -129,6 +151,29 @@
 			productReference = 7A1C00000000000000000021 /* MovixTVTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		7A1C00000000000000000032 /* MovixTVUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7A1C00000000000000000043 /* Build configuration list for PBXNativeTarget "MovixTVUITests" */;
+			buildPhases = (
+				7A1C00000000000000000058 /* Sources */,
+				7A1C00000000000000000057 /* Frameworks */,
+				7A1C00000000000000000059 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7A1C00000000000000000062 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				7A1C00000000000000000012 /* MovixTVUITests */,
+			);
+			name = MovixTVUITests;
+			packageProductDependencies = (
+			);
+			productName = MovixTVUITests;
+			productReference = 7A1C00000000000000000023 /* MovixTVUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -143,6 +188,10 @@
 						CreatedOnToolsVersion = 27.0;
 					};
 					7A1C00000000000000000031 = {
+						CreatedOnToolsVersion = 27.0;
+						TestTargetID = 7A1C00000000000000000030;
+					};
+					7A1C00000000000000000032 = {
 						CreatedOnToolsVersion = 27.0;
 						TestTargetID = 7A1C00000000000000000030;
 					};
@@ -165,6 +214,7 @@
 			targets = (
 				7A1C00000000000000000030 /* MovixTV */,
 				7A1C00000000000000000031 /* MovixTVTests */,
+				7A1C00000000000000000032 /* MovixTVUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -178,6 +228,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		7A1C00000000000000000055 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7A1C00000000000000000059 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -225,6 +282,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		7A1C00000000000000000058 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -232,6 +296,11 @@
 			isa = PBXTargetDependency;
 			target = 7A1C00000000000000000030 /* MovixTV */;
 			targetProxy = 7A1C00000000000000000061 /* PBXContainerItemProxy */;
+		};
+		7A1C00000000000000000062 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7A1C00000000000000000030 /* MovixTV */;
+			targetProxy = 7A1C00000000000000000063 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -376,6 +445,36 @@
 			};
 			name = Release;
 		};
+		7A1C00000000000000000076 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.movix.tvos.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				TARGETED_DEVICE_FAMILY = 3;
+				TEST_TARGET_NAME = MovixTV;
+			};
+			name = Debug;
+		};
+		7A1C00000000000000000077 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.movix.tvos.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				TARGETED_DEVICE_FAMILY = 3;
+				TEST_TARGET_NAME = MovixTV;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -402,6 +501,15 @@
 			buildConfigurations = (
 				7A1C00000000000000000070 /* Debug */,
 				7A1C00000000000000000071 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7A1C00000000000000000043 /* Build configuration list for PBXNativeTarget "MovixTVUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7A1C00000000000000000076 /* Debug */,
+				7A1C00000000000000000077 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

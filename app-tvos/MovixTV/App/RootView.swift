@@ -25,8 +25,14 @@ struct RootView: View {
 
                 Rail(section: $router.section, focus: $focus) { section in
                     router.show(section)
+                    // Choisie dans le rail, la recherche y laisserait le focus.
+                    if section == .search { router.focusSearch() }
                 }
+                // Recherche choisie : le rail est recréé hors d'atteinte un instant, son
+                // entrée perd le focus et le système le donne au clavier (aucune API ne
+                // vise le clavier du système sur tvOS).
                 .disabled(router.railLocked)
+                .id(router.railResets)
             }
             .ignoresSafeArea()
             .environment(\.rootFocus, $focus)
@@ -117,6 +123,7 @@ struct RootView: View {
         let env = ProcessInfo.processInfo.environment
         if let raw = env["MOVIX_SECTION"], let section = Section(rawValue: raw) {
             router.section = section
+            if section == .search { router.focusSearch() }
         }
         if let raw = env["MOVIX_DETAILS"] {
             let parts = raw.split(separator: ":")

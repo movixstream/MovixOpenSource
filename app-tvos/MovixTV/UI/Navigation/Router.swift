@@ -86,18 +86,24 @@ final class Router {
     var section: Section = .home
     var path: [Route] = []
     var overlay: Overlay?
-    /// Rail hors d'atteinte du focus : l'écran qui arrive garde la main (clavier de recherche).
+    /// Chaque hausse recrée le rail (voir `focusSearch`).
+    private(set) var railResets = 0
+    /// Rail hors d'atteinte du focus, le temps que le clavier le prenne.
     private(set) var railLocked = false
 
     func open(_ item: MediaItem) {
         path.append(.details(item))
     }
 
-    /// Écarte le rail du focus le temps que le système choisisse l'élément de l'écran.
-    func lockRail(for duration: Duration) async {
+    /// Donne le focus au clavier de recherche, qui n'est ni à droite du rail ni
+    /// visable par une API : le rail est recréé et écarté un instant.
+    func focusSearch() {
+        railResets += 1
         railLocked = true
-        try? await Task.sleep(for: duration)
-        railLocked = false
+        Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            railLocked = false
+        }
     }
 
     func play(_ target: PlayTarget) {
