@@ -126,7 +126,10 @@ l'export est à jour.
   source, trois à la fois, et affiche la qualité réelle. La même mesure,
   bornée à 4 s, choisit la source lancée, comme Android.
 - Une source qui ne démarre pas en 45 s ou se coupe laisse la place à la
-  suivante, à la même position.
+  suivante, à la même position. L'attente reste affichée jusqu'à la
+  première image.
+- Après une veille ou un passage en arrière-plan, la même source repart à
+  la même position : ce qui casse pendant l'absence ne compte pas.
 - Sources anime-sama des titres d'animation (`AnimeSources`), avec la
   numérotation de TMDB ; le mode anime d'Android n'est pas repris.
 - Si rien n'est lisible, l'écran « Aucune source lisible » propose le site

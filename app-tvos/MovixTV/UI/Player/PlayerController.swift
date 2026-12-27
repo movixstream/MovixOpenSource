@@ -85,6 +85,10 @@ final class PlayerController {
     @ObservationIgnored private var renewedAt: Double?
     /// Lancement de la source en cours (journal : délai avant la première image).
     @ObservationIgnored private var launchedAt = Date.distantPast
+    /// Délai de démarrage de la source en cours (règle des 45 s).
+    @ObservationIgnored private var startWatch: Task<Void, Never>?
+    /// Appli en arrière-plan (veille, bouton TV) : position à reprendre au retour.
+    @ObservationIgnored private var suspendedAt: Double?
     @ObservationIgnored private var playTask: Task<Void, Never>?
     @ObservationIgnored private let extractions = DeviceExtractions()
     /// Préférences de lecture du profil, lues à chaque titre.
@@ -314,9 +318,10 @@ final class PlayerController {
         player.play()
         // 45 s sans démarrer : source suivante (même règle que le lecteur du site).
         // Prête mais sans image compte aussi : sur un réseau lent, AVPlayer attend sans fin.
-        Task { [weak self, weak item] in
+        startWatch?.cancel()
+        startWatch = Task { [weak self, weak item] in
             try? await Task.sleep(for: .seconds(45))
-            guard let self, let item, self.player.currentItem === item, !self.started else { return }
+            guard !Task.isCancelled, let self, let item, self.player.currentItem === item, !self.started else { return }
             await self.fail(source, item: item, reason: "pas démarrée en 45 s")
         }
     }
@@ -413,8 +418,38 @@ final class PlayerController {
             .store(in: &itemObservers)
     }
 
+    // MARK: Veille
+
+    /// Veille ou bouton TV : la position est gardée, et rien ne change de
+    /// source pendant l'absence (tvOS coupe les connexions de l'appli).
+    func enterBackground() {
+        guard suspendedAt == nil else { return }
+        saveProgress()
+        suspendedAt = reachedPosition
+        startWatch?.cancel()
+        player.pause()
+    }
+
+    /// Retour : le relais local et les connexions n'ont pas survécu à la
+    /// suspension. La même source repart de la même position, relais relancé.
+    func enterForeground() {
+        guard let at = suspendedAt else { return }
+        suspendedAt = nil
+        guard phase == .playing || phase == .loading, let source = current, player.currentItem != nil else { return }
+        log.info("retour au premier plan : \(source.provider.label, privacy: .public) reprise à \(Int(at)) s")
+        LocalProxy.shared.stop()
+        player.replaceCurrentItem(with: nil)
+        playTask?.cancel()
+        playTask = Task { await play(source, at: at) }
+    }
+
     /// Source cassée : la suivante, une seule fois chacune, depuis la même position.
     private func fail(_ source: PlaybackSource, item: AVPlayerItem? = nil, reason: String, renew: Bool = true) async {
+        // En arrière-plan, la panne vient de la suspension : la source repartira au retour.
+        guard suspendedAt == nil else {
+            log.info("\(source.provider.label, privacy: .public) interrompue en arrière-plan : \(reason, privacy: .public)")
+            return
+        }
         log.warning("\(source.provider.label, privacy: .public) en échec : \(reason, privacy: .public)")
         // Déjà remplacée (deux signaux pour la même panne).
         guard source.id == current?.id, !failedIds.contains(source.id), item == nil || player.currentItem === item else { return }
@@ -665,6 +700,7 @@ final class PlayerController {
     func stop() {
         saveProgress()
         playTask?.cancel()
+        startWatch?.cancel()
         deviceTask?.cancel()
         backgroundExtract?.cancel()
         qualityTask?.cancel()

@@ -9,6 +9,7 @@ struct PlayerScreen: View {
     let onClose: () -> Void
 
     @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
     @State private var controller: PlayerController?
 
     var body: some View {
@@ -24,6 +25,14 @@ struct PlayerScreen: View {
             }
         }
         .animation(.easeInOut(duration: 0.25), value: controller?.notice)
+        // Veille de l'Apple TV ou bouton TV : reprise au retour, sans changer de source.
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .background: controller?.enterBackground()
+            case .active: controller?.enterForeground()
+            default: break
+            }
+        }
         .task {
             let made = PlayerController(target: target, model: model, onFinish: close)
             controller = made
