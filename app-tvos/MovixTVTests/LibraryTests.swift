@@ -42,6 +42,24 @@ struct LibraryTests {
         #expect(Library.watchlist(values, .movie).map(\.id) == [2])
     }
 
+    @Test func serverContinueRowKeepsWhatTheTvDidSince() {
+        func entry(_ key: String, _ id: Int, _ type: MediaType, _ season: Int? = nil, _ episode: Int? = nil) -> ContinueEntry {
+            ContinueEntry(key: key, id: id, type: type, season: season, episode: episode,
+                          progress: Progress(position: 100, duration: 1000, timestamp: "2026-12-10T00:00:00.000Z"), meta: nil)
+        }
+        let server = [entry("progress_1", 1, .movie), entry("progress_2", 2, .movie), entry("progress_tv_3_s1_e1", 3, .tv, 1, 1)]
+        let old = "2026-12-01T00:00:00.000Z", new = "2026-12-12T00:00:00.000Z"
+        let values = [
+            "progress_9": #"{"position":50,"duration":1000,"timestamp":"\#(old)"}"#, // retiré du site
+            "progress_2": #"{"position":1000,"duration":1000,"timestamp":"\#(new)"}"#, // fini sur la télé
+            "progress_tv_3_s1_e1": #"{"position":1000,"duration":1000,"timestamp":"\#(new)"}"#,
+            "progress_tv_3_s1_e2": #"{"position":40,"duration":1000,"timestamp":"\#(old)"}"#,
+            "progress_4": #"{"position":60,"duration":1000,"timestamp":"\#(new)"}"#, // commencé sur la télé
+        ]
+        let row = Library.continueWatching(values, server: server, readAt: "2026-12-11T00:00:00.000Z")
+        #expect(row.map(\.key) == ["progress_4", "progress_1", "progress_tv_3_s1_e2"])
+    }
+
     @Test func incompleteWatchlistEntryDoesNotEmptyTheList() {
         // Entrées sans titre ni date, ou avec des champs que la télé ignore.
         let values = ["watchlist_movie": #"[{"id":1,"type":"movie"},{"id":"2","note":"x"}]"#]

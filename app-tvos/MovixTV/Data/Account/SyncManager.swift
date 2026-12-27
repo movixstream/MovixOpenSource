@@ -27,6 +27,8 @@ final class SyncManager {
     private var lastPullAt: Date?
     /// Clé VIP du profil (`access_code` brut) après chaque tirage ou changement de profil.
     var onProfileVip: ((String?) -> Void)?
+    /// Télé et serveur viennent de se parler : la rangée « Reprendre » du serveur a pu changer.
+    var onSynced: (() -> Void)?
     /// Dernière opération en cours : fusion, envoi et changement de profil passent un par un.
     private var tail: Task<Void, Never>?
 
@@ -130,6 +132,7 @@ final class SyncManager {
                 let done = Set(sent.filter { now[$0] == values[$0] })
                 for key in sent { base[key] = values[key] }
                 setOutbox(outbox.filter { !done.contains($0) })
+                onSynced?()
             } catch AccountError.sessionRevoked {
                 setOutbox([])
                 accounts.signOutLocally()
@@ -168,6 +171,7 @@ final class SyncManager {
         }
         onProfileVip?(remote["access_code"])
         await flush()
+        onSynced?()
     }
 
     /// « Qui regarde ? » : la télé passe sur `profile`. Les écritures en attente
@@ -202,7 +206,10 @@ final class SyncManager {
             log.info("profil changé : \(remote.keys.filter(SyncMerge.isSynced).count) clé(s) reçue(s)")
             return true
         }
-        if switched { onProfileVip?(remote["access_code"]) }
+        if switched {
+            onProfileVip?(remote["access_code"])
+            onSynced?()
+        }
         return switched
     }
 

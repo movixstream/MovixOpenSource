@@ -120,6 +120,7 @@ final class AppModel {
         voltaflux = VoltaFluxClient(api: movix)
         swiftflux = SwiftFluxClient(api: movix)
         self.session = session
+        sync.onSynced = { [weak self] in self?.refreshContinue() }
         sync.onProfileVip = { [weak self] raw in self?.syncProfileVip(raw) }
         vip.start()
     }
@@ -227,6 +228,8 @@ final class AppModel {
         UserDefaults.standard.set(value.rawValue, forKey: Settings.languageName)
         language = value
         catalogRevision += 1
+        serverContinue = nil
+        refreshContinue()
     }
 
     // MARK: Bibliothèque locale
@@ -239,10 +242,52 @@ final class AppModel {
         store.set(Library.watchlistKey(item.type), Library.toggleWatchlist(store.values, item))
     }
 
+    /// Rangée « Reprendre » lue sur le serveur pour un profil.
+    private struct ServerContinue {
+        var profileId: String
+        var readAt: String
+        var entries: [ContinueEntry]
+    }
+
+    private var serverContinue: ServerContinue?
+    @ObservationIgnored private var continueTask: Task<Void, Never>?
+    @ObservationIgnored private var continueRead: (profileId: String, at: Date)?
+    /// Écart minimal entre deux lectures : la télé synchronise souvent pendant un film.
+    private static let continueInterval: TimeInterval = 30
+
+    /// Relit la rangée « Reprendre » du serveur : elle a l'historique et les
+    /// retraits faits sur le site. En échec, la dernière bonne reste, sinon celle de la télé.
+    func refreshContinue() {
+        guard let account = accounts.account else { return }
+        let same = continueRead?.profileId == account.profileId
+        // Une lecture attend déjà pour ce profil : elle verra ce changement.
+        if same, continueTask != nil { return }
+        continueTask?.cancel()
+        let last = same ? continueRead?.at ?? .distantPast : .distantPast
+        let wait = max(0, Self.continueInterval - Date.now.timeIntervalSince(last))
+        continueRead = (account.profileId, Date.now.addingTimeInterval(wait))
+        continueTask = Task {
+            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+            guard !Task.isCancelled else { return }
+            let readAt = Library.now()
+            let entries = try? await accounts.api.continueWatching(token: account.token, profileId: account.profileId,
+                                                                   language: language.tmdbCode)
+            guard !Task.isCancelled else { return }
+            continueTask = nil
+            guard let entries, accounts.account?.profileId == account.profileId else { return }
+            serverContinue = ServerContinue(profileId: account.profileId, readAt: readAt, entries: entries)
+        }
+    }
+
     var continueWatching: [ContinueEntry] {
         _ = continueHiddenRevision
         let hidden = ContinueHidden.load(scope: PlaybackSettings.scope(accounts.account))
-        return Array(Library.continueWatching(store.values).lazy
+        let all = if let row = serverContinue, row.profileId == accounts.account?.profileId {
+            Library.continueWatching(store.values, server: row.entries, readAt: row.readAt)
+        } else {
+            Library.continueWatching(store.values)
+        }
+        return Array(all.lazy
             .filter { !ContinueHidden.isHidden($0, in: hidden) }
             .prefix(20))
     }

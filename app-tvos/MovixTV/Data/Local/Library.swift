@@ -270,6 +270,18 @@ nonisolated enum Library {
         return best.values.sorted { $0.recency > $1.recency }.map(\.entry)
     }
 
+    /// Rangée « Reprendre » du serveur, lue à `readAt`, avec ce que la télé a changé depuis.
+    static func continueWatching(_ values: [String: String], server: [ContinueEntry], readAt: String) -> [ContinueEntry] {
+        let local = continueWatching(values)
+        let newer = local.filter { $0.progress.timestamp > readAt }
+        let changed = Set(newer.map(\.mediaKey))
+        return newer + server.filter { !changed.contains($0.mediaKey) }.compactMap { entry in
+            guard let p = progress(values, entry.key), p.timestamp > readAt, isFinished(p) else { return entry }
+            // Fini depuis : l'épisode suivant, ou rien pour un film.
+            return local.first { $0.mediaKey == entry.mediaKey }
+        }
+    }
+
     /// Épisode à proposer sur la fiche : le plus récent commencé s'il n'est pas fini,
     /// le suivant s'il l'est, sinon nil (on propose le début).
     static func resumeEpisode(_ values: [String: String], tvId: Int) -> (season: Int, episode: Int)? {

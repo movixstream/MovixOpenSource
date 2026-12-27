@@ -52,6 +52,15 @@ nonisolated struct AccountApi: Sendable {
         _ = try await send("DELETE", "api/history/continue/\(type.path)/\(id)?profileId=\(Self.segment(profileId))", body: nil, token: token)
     }
 
+    /// Rangée « Reprendre » du profil, la plus récente d'abord. Lève une erreur
+    /// si elle est incomplète (`complete: false`) : la télé garde alors la sienne.
+    func continueWatching(token: String, profileId: String, language: String) async throws -> [ContinueEntry] {
+        let data = try await send("GET", "api/history/continue?profileId=\(Self.segment(profileId))&language=\(language)", body: nil, token: token)
+        let row = try decode(ServerContinueRow.self, data)
+        guard row.complete == true else { throw AccountError.badResponse }
+        return (row.items ?? []).compactMap { $0.value?.entry }
+    }
+
     /// Supprime le profil, son historique et ses données (`DELETE /api/profiles/{id}`).
     func deleteProfile(token: String, profileId: String) async throws {
         _ = try await send("DELETE", "api/profiles/\(Self.segment(profileId))", body: nil, token: token)
@@ -174,4 +183,42 @@ nonisolated private struct ProfilesResponse: Decodable {
 
 private nonisolated struct ProfileResponse: Decodable {
     let profile: LinkedProfile?
+}
+
+/// Réponse de `GET /api/history/continue`, fiche TMDB comprise (`HistoryApi.kt`).
+private nonisolated struct ServerContinueRow: Decodable {
+    var items: [Lenient<Item>]?
+    var complete: Bool?
+
+    nonisolated struct Item: Decodable, Sendable {
+        var mediaType: String
+        var tmdbId: Int
+        var season: Int?
+        var episode: Int?
+        var position: Double?
+        var duration: Double?
+        var lastWatchedAt: String?
+        var title: String?
+        var overview: String?
+        var posterPath: String?
+        var backdropPath: String?
+        var year: Int?
+        var rating: Double?
+        var episodeName: String?
+        var episodeOverview: String?
+
+        /// `nil` : type inconnu ou titre absent de TMDB.
+        var entry: ContinueEntry? {
+            guard let type = MediaType(rawValue: mediaType), let title, !title.isEmpty else { return nil }
+            let season = type == .tv ? season ?? 1 : nil
+            let episode = type == .tv ? episode ?? 1 : nil
+            let key = type == .tv ? Library.episodeProgressKey(tmdbId, season: season ?? 1, episode: episode ?? 1) : Library.movieProgressKey(tmdbId)
+            return ContinueEntry(
+                key: key, id: tmdbId, type: type, season: season, episode: episode,
+                progress: Progress(position: position ?? 0, duration: duration ?? 0, timestamp: lastWatchedAt ?? ""),
+                meta: WatchMeta(title: title, backdropPath: backdropPath ?? posterPath, episodeName: episodeName,
+                                overview: episodeOverview.flatMap { $0.isEmpty ? nil : $0 } ?? overview,
+                                rating: rating, year: year.map(String.init)))
+        }
+    }
 }
