@@ -82,6 +82,8 @@ nonisolated final class ExtractorRuntime: @unchecked Sendable {
     private var pending: [Int64: CheckedContinuation<Outcome, Never>] = [:]
     private var sandboxes: [Int64: JSContext] = [:]
     private var sandboxSeq: Int64 = 0
+    /// Bacs à sable abandonnés dont le script tourne encore.
+    private var stuckSandboxes: Set<Int64> = []
     private var active = 0
     private var idleWork: DispatchWorkItem?
 
@@ -407,8 +409,9 @@ nonisolated final class ExtractorRuntime: @unchecked Sendable {
 
     private func sandboxCreate() -> Int64 {
         sandboxSeq += 1
-        // Machine virtuelle à part : la limite de temps ne touche que le bac à sable.
-        if let sandbox = JSContext(virtualMachine: JSVirtualMachine()) {
+        // Un script abandonné occupe un cœur jusqu'à sa fin : jamais deux à la fois.
+        // Machine virtuelle à part : il ne bloque pas celle du userscript.
+        if stuckSandboxes.isEmpty, let sandbox = JSContext(virtualMachine: JSVirtualMachine()) {
             sandbox.exceptionHandler = { context, exception in context?.exception = exception }
             sandboxes[sandboxSeq] = sandbox
         }
@@ -417,17 +420,34 @@ nonisolated final class ExtractorRuntime: @unchecked Sendable {
 
     private func sandboxEval(_ id: Int64, code: String, filename: String, remainingMs: Double) -> String {
         guard let sandbox = sandboxes[id] else { return #"{"ok":false,"error":"closed"}"# }
-        let limit = remainingMs > 0 ? remainingMs / 1000 : 1.5
-        ExecutionLimit.set(sandbox, seconds: limit)
+        let run = SandboxRun(context: sandbox)
+        let done = DispatchSemaphore(value: 0)
+        // Aucune API publique n'interrompt un script : il tourne sur son propre fil, abandonné au bout du délai.
+        let thread = Thread { [self] in
+            let result = Self.sandboxResult(run.context, code: code, filename: filename)
+            run.result.withLock { $0 = result }
+            done.signal()
+            queue.async { self.stuckSandboxes.remove(id) }
+        }
+        thread.qualityOfService = .userInitiated
+        thread.start()
+        guard done.wait(timeout: .now() + (remainingMs > 0 ? remainingMs / 1000 : 1.5)) == .success else {
+            sandboxes[id] = nil
+            stuckSandboxes.insert(id)
+            return #"{"ok":false,"error":"interrupted"}"#
+        }
+        return run.result.withLock { $0 }
+    }
+
+    private static func sandboxResult(_ sandbox: JSContext, code: String, filename: String) -> String {
         let value = sandbox.evaluateScript(code, withSourceURL: URL(string: filename))
-        ExecutionLimit.clear(sandbox)
         if let error = sandbox.exception {
             sandbox.exception = nil
             let message = error.toString() ?? "error"
-            return Self.jsonText(["ok": false, "error": message.isEmpty ? "error" : message] as [String: Any]) ?? "{}"
+            return jsonText(["ok": false, "error": message.isEmpty ? "error" : message] as [String: Any]) ?? "{}"
         }
         let shown: Any = (value == nil || value!.isUndefined || value!.isNull) ? NSNull() : (value!.toString() ?? "")
-        return Self.jsonText(["ok": true, "value": shown] as [String: Any]) ?? "{}"
+        return jsonText(["ok": true, "value": shown] as [String: Any]) ?? "{}"
     }
 
     // MARK: Fonctions natives
@@ -672,29 +692,8 @@ nonisolated final class ExtractorRuntime: @unchecked Sendable {
     }
 }
 
-/// Limite de temps d'exécution d'un contexte JavaScriptCore : fonction
-/// interne de JavaScriptCore (`JSContextRefPrivate.h`), cherchée à
-/// l'exécution. Absente, le bac à sable tourne sans limite.
-nonisolated enum ExecutionLimit {
-    private typealias SetLimit = @convention(c) (JSContextGroupRef?, Double, OpaquePointer?, UnsafeMutableRawPointer?) -> Void
-    private typealias ClearLimit = @convention(c) (JSContextGroupRef?) -> Void
-
-    private static let setLimit: SetLimit? = symbol("JSContextGroupSetExecutionTimeLimit")
-    private static let clearLimit: ClearLimit? = symbol("JSContextGroupClearExecutionTimeLimit")
-
-    static var available: Bool { setLimit != nil && clearLimit != nil }
-
-    private static func symbol<T>(_ name: String) -> T? {
-        // RTLD_DEFAULT
-        guard let pointer = dlsym(UnsafeMutableRawPointer(bitPattern: -2), name) else { return nil }
-        return unsafeBitCast(pointer, to: T.self)
-    }
-
-    static func set(_ context: JSContext, seconds: Double) {
-        setLimit?(JSContextGetGroup(context.jsGlobalContextRef), seconds, nil, nil)
-    }
-
-    static func clear(_ context: JSContext) {
-        clearLimit?(JSContextGetGroup(context.jsGlobalContextRef))
-    }
+/// Exécution dans un bac à sable, partagée entre la file du JS et le fil du script.
+nonisolated private struct SandboxRun: @unchecked Sendable {
+    let context: JSContext
+    let result = OSAllocatedUnfairLock(initialState: "")
 }

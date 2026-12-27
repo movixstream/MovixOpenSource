@@ -99,8 +99,6 @@ private let fakeScript = #"""
     ctx.evalCode("var secret = 6 * 7;", "a.js");
     var res = ctx.evalCode("JSON.stringify([secret, typeof GM_xmlhttpRequest])", "b.js");
     check("sandbox", ctx.dump(res.value) === '[42,"undefined"]');
-    var loop = ctx.evalCode("while (true) {}", "boucle.js");
-    check("sandbox.interrupt", !!loop.error);
     ctx.dispose(); rt.dispose();
     Promise.reject(new Error("oubliée"));
     if (failures.length) return { success: false, error: failures.join(",") };
@@ -139,6 +137,43 @@ struct ExtractorRuntimeTests {
         let fast = await runtime.extract(embedUrl: "https://x.test/vite")
         #expect(fast.isHls == false)
         #expect(fast.url == "https://cdn.test/v.mp4")
+        await runtime.close()
+    }
+
+    @Test func aStuckSandboxIsAbandoned() async throws {
+        let script = """
+            globalThis.movixExtractM3u8 = async function (t, url) {
+              var QuickJS = await __movixNativeQJS.getQuickJS();
+              var run = function (code, ms) {
+                var rt = QuickJS.newRuntime();
+                rt.setInterruptHandler(__movixNativeQJS.shouldInterruptAfterDeadline(Date.now() + ms));
+                var ctx = rt.newContext();
+                var out = ctx.evalCode(code, "essai.js");
+                ctx.dispose(); rt.dispose();
+                return out.error ? "erreur" : ctx.dump(out.value);
+              };
+              var parts = [];
+              if (url.indexOf("boucle") >= 0) {
+                var start = Date.now();
+                parts.push(run("var fin = Date.now() + 3000; while (Date.now() < fin) {}", 200));
+                parts.push(Date.now() - start < 2000 ? "rendu" : "bloqué");
+              }
+              parts.push(run("6 * 7", 1000));
+              return { success: false, error: parts.join(",") };
+            };
+            """
+        let runtime = try runtime(script)
+        // Abandonné au bout du délai ; pas d'autre bac à sable tant que le script tourne.
+        #expect(await runtime.extract(embedUrl: "https://x.test/boucle").error == "erreur,rendu,erreur")
+        // Script fini : le bac à sable sert à nouveau.
+        let clock = ContinuousClock()
+        let deadline = clock.now + .seconds(20)
+        var last: String?
+        repeat {
+            try await Task.sleep(for: .milliseconds(200))
+            last = await runtime.extract(embedUrl: "https://x.test/simple").error
+        } while last != "42" && clock.now < deadline
+        #expect(last == "42")
         await runtime.close()
     }
 
