@@ -98,9 +98,22 @@ final class PlayerController {
             if target.title.isEmpty { target.title = details.item.title }
             if target.backdropPath == nil { target.backdropPath = details.item.backdropPath }
         }
-        let all = await model.sources.load(request, vipKey: model.vip.activeKey)
+        // SwiftFlux : route ouverte aux télés, sans compte.
+        let client = model.swiftflux
+        let season = request.isTv ? request.season ?? 1 : nil
+        let episode = request.isTv ? request.episode ?? 1 : nil
+        let all = await model.sources.load(request, vipKey: model.vip.activeKey) { index in
+            await client.resolve(tmdbId: request.tmdbId, season: season, episode: episode, index: index)
+                .map { (url: $0.url, quality: $0.quality) }
+        }
         guard !Task.isCancelled, request == target.request else { return }
         sources = SourceSelector.deferringUHD(SourceSelector.playable(all), hdr: AVPlayer.eligibleForHDRPlayback)
+        #if DEBUG
+        // Développement : `SIMCTL_CHILD_MOVIX_SOURCE=swiftflux` essaie d'abord ce fournisseur.
+        if let raw = ProcessInfo.processInfo.environment["MOVIX_SOURCE"], let wanted = Provider(rawValue: raw) {
+            sources = sources.filter { $0.provider == wanted } + sources.filter { $0.provider != wanted }
+        }
+        #endif
         log.info("\(all.count) source(s), \(self.sources.count) jouable(s)")
         guard let first = sources.first else {
             phase = .noSource(withEmbeds: all.contains { $0.embedUrl != nil })
@@ -113,6 +126,10 @@ final class PlayerController {
 
     /// Position enregistrée, sauf si le titre était fini.
     private func resumePosition() -> Double {
+        #if DEBUG
+        // Développement : `MOVIX_START=5000` démarre à cette position (secondes).
+        if let start = ProcessInfo.processInfo.environment["MOVIX_START"].flatMap(Double.init) { return start }
+        #endif
         guard let p = Library.progress(model.store.values, target.progressKey), !Library.isFinished(p) else { return 0 }
         return p.position
     }

@@ -553,3 +553,12 @@ nonisolated final class Counter: @unchecked Sendable {
     private var value = 0
     func next() -> Int { lock.withLock { value += 1; return value } }
 }
+
+struct SwiftFluxClientTests {
+    @Test func readsTheFileOrNothing() {
+        let file = SwiftFluxClient.file(["url": "https://cdn.test/a.mp4", "quality": "1080p", "language": "vf"])
+        #expect(file == SwiftFluxFile(url: "https://cdn.test/a.mp4", quality: "1080p", label: nil, language: "vf"))
+        #expect(SwiftFluxClient.file(["url": "ftp://x"]) == nil)
+        #expect(SwiftFluxClient.file(nil) == nil)
+    }
+}

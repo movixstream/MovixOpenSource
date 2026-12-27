@@ -81,6 +81,7 @@ final class AppModel {
     let vip: VipManager
     let sources: SourceRepository
     let voltaflux: VoltaFluxClient
+    let swiftflux: SwiftFluxClient
 
     /// Change à chaque nouvelle clé ou langue : les écrans s'en servent pour recharger.
     private(set) var catalogRevision = 0
@@ -108,6 +109,7 @@ final class AppModel {
         let vodix = VodixSources(api: movix, session: session)
         sources = SourceRepository(api: movix, vodix: { await vodix.load($0) })
         voltaflux = VoltaFluxClient(api: movix)
+        swiftflux = SwiftFluxClient(api: movix)
         sync.onProfileVip = { [weak self] raw in self?.syncProfileVip(raw) }
         vip.start()
     }

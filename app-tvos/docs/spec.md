@@ -1,6 +1,6 @@
 # Movix Apple TV : spécification
 
-Date : 2026-12-27. Statut : phases 0, 1, 2 et 4 faites.
+Date : 2026-12-27. Statut : phases 0, 1, 2, 4 et 5 faites.
 Modèle : la spécification Android TV, [../../app-tv/docs/spec.md](../../app-tv/docs/spec.md),
 et sa maquette [../../app-tv/maquette/](../../app-tv/maquette/). Ce document ne
 reprend que ce qui change sur Apple TV ; le reste (écrans, données, routes
@@ -116,7 +116,7 @@ complet.
   audio et sous-titres intégrés au flux, Siri Remote. Le menu « Source » et
   les boutons « Passer l'intro » et « Épisode suivant » y sont ajoutés.
 - Sources lues sans extraction : MiamMiam (VoltaFlux), Vodix (par le relais
-  local), et avec une clé VIP celles que le serveur relaie (Bravo, Purstream,
+  local), SwiftFlux (phase 5, MP4 par le relais pour son Referer), et avec une clé VIP celles que le serveur relaie (Bravo, Purstream,
   KissKH). Les lecteurs embed attendent la phase 3 : en leur absence, l'écran
   « Aucune source lisible » propose le site par QR code.
 - Relais HTTP local (`MovixTV/Player/`) pour les en-têtes par hôte et le
