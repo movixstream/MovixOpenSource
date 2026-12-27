@@ -162,6 +162,9 @@ l'export est à jour.
 - La file garde la dernière valeur connue du serveur pour chaque clé : seuls
   les ajouts et les retraits partent, et les listes fusionnent sans perdre ce
   que le site a changé entre-temps.
+- La bibliothèque reste sur la télé après une déconnexion. Reliée ensuite à un
+  autre compte ou profil, la télé la remplace par la sienne ; jamais reliée,
+  elle la réunit à celle du compte.
 - « Reprendre » vient de `GET /api/history/continue`, complétée par ce que la
   télé a lu depuis ; sans réponse complète, elle est calculée sur la télé.
 - Restriction d'âge : mêmes règles qu'Android (`AgeRules`, `KidCatalog`,
