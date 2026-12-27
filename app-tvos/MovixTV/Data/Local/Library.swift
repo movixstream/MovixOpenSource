@@ -9,12 +9,12 @@ nonisolated struct Progress: Codable, Sendable, Equatable {
     var timestamp: String
 }
 
-nonisolated struct WatchlistEntry: Codable, Sendable, Equatable {
+nonisolated struct WatchlistEntry: Sendable, Equatable {
     var id: Int
     var type: String
-    var title: String = ""
+    var title: String
     var poster_path: String?
-    var addedAt: String = ""
+    var addedAt: String
 }
 
 nonisolated struct WatchMeta: Codable, Sendable, Equatable {
@@ -91,8 +91,34 @@ nonisolated enum Library {
 
     // MARK: Ma liste
 
+    /// Entrées affichables ; un champ manquant n'écarte ni l'entrée ni les autres.
     static func watchlist(_ values: [String: String], _ type: MediaType) -> [WatchlistEntry] {
-        decode([WatchlistEntry].self, values[watchlistKey(type)]) ?? []
+        rawWatchlist(values, type).compactMap { element in
+            guard let id = idOf(element) else { return nil }
+            let entry = element as? [String: Any] ?? [:]
+            return WatchlistEntry(id: id, type: type.path, title: entry["title"] as? String ?? entry["name"] as? String ?? "",
+                                  poster_path: entry["poster_path"] as? String, addedAt: entry["addedAt"] as? String ?? "")
+        }
+    }
+
+    private static func rawWatchlist(_ values: [String: String], _ type: MediaType) -> [Any] {
+        json(values[watchlistKey(type)]) as? [Any] ?? []
+    }
+
+    private static func json(_ raw: String?) -> Any? {
+        raw.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) }
+    }
+
+    /// Texte JSON d'une valeur du site modifiée sur place : ce que la télé ne connaît pas reste tel quel.
+    private static func text(_ value: Any) -> String {
+        let data = try? JSONSerialization.data(withJSONObject: value, options: [.sortedKeys, .withoutEscapingSlashes])
+        return String(decoding: data ?? Data("null".utf8), as: UTF8.self)
+    }
+
+    /// Identifiant TMDB d'un élément du site : objet avec `id`, ou `id` seul ; nombre ou texte.
+    private static func idOf(_ element: Any) -> Int? {
+        let raw = (element as? [String: Any])?["id"] ?? element
+        return (raw as? NSNumber)?.intValue ?? (raw as? String).flatMap { Int($0) }
     }
 
     static func isInWatchlist(_ values: [String: String], _ item: MediaItem) -> Bool {
@@ -101,26 +127,28 @@ nonisolated enum Library {
 
     /// Nouvelle valeur de `watchlist_<type>` après ajout (en tête) ou retrait de `item`.
     static func toggleWatchlist(_ values: [String: String], _ item: MediaItem, now: String = now()) -> String {
-        var current = watchlist(values, item.type)
-        if current.contains(where: { $0.id == item.id }) {
-            current.removeAll { $0.id == item.id }
+        var current = rawWatchlist(values, item.type)
+        if current.contains(where: { idOf($0) == item.id }) {
+            current.removeAll { idOf($0) == item.id }
         } else {
-            current.insert(WatchlistEntry(id: item.id, type: item.type.path, title: item.title, poster_path: item.posterPath, addedAt: now), at: 0)
+            var entry: [String: Any] = ["id": item.id, "type": item.type.path, "title": item.title, "addedAt": now]
+            entry["poster_path"] = item.posterPath
+            current.insert(entry, at: 0)
         }
-        return encode(current)
+        return text(current)
     }
 
     // MARK: Épisodes vus
 
     static func watchedEpisodes(_ values: [String: String], _ tvId: Int) -> Set<String> {
-        let map = decode([String: Bool].self, values[watchedEpisodesKey(tvId)]) ?? [:]
-        return Set(map.filter(\.value).keys)
+        let map = json(values[watchedEpisodesKey(tvId)]) as? [String: Any] ?? [:]
+        return Set(map.filter { $0.value as? Bool != false }.keys)
     }
 
     static func markWatched(_ values: [String: String], tvId: Int, season: Int, episode: Int) -> String {
-        var map = decode([String: Bool].self, values[watchedEpisodesKey(tvId)]) ?? [:]
+        var map = json(values[watchedEpisodesKey(tvId)]) as? [String: Any] ?? [:]
         map["S\(season)E\(episode)"] = true
-        return encode(map)
+        return text(map)
     }
 
     // MARK: Reprendre
@@ -152,10 +180,6 @@ nonisolated enum Library {
                               now: String = now()) -> String {
         var root = values[continueKey].flatMap { $0.data(using: .utf8) }
             .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
-        func idOf(_ e: Any) -> Int? {
-            if let o = e as? [String: Any] { return (o["id"] as? NSNumber)?.intValue ?? (o["id"] as? String).flatMap { Int($0) } }
-            return (e as? NSNumber)?.intValue ?? (e as? String).flatMap { Int($0) }
-        }
         let field = type == .tv ? "tv" : "movies"
         let other = type == .tv ? "movies" : "tv"
         let rest = (root[field] as? [Any] ?? []).filter { idOf($0) != id }

@@ -42,6 +42,21 @@ struct LibraryTests {
         #expect(Library.watchlist(values, .movie).map(\.id) == [2])
     }
 
+    @Test func incompleteWatchlistEntryDoesNotEmptyTheList() {
+        // Entrées sans titre ni date, ou avec des champs que la télé ignore.
+        let values = ["watchlist_movie": #"[{"id":1,"type":"movie"},{"id":"2","note":"x"}]"#]
+        #expect(Library.watchlist(values, .movie).map(\.id) == [1, 2])
+        let c = MediaItem(id: 3, type: .movie, title: "C", posterPath: nil, backdropPath: nil, overview: "", rating: nil, year: nil)
+        #expect(Library.toggleWatchlist(values, c, now: "t")
+                == #"[{"addedAt":"t","id":3,"title":"C","type":"movie"},{"id":1,"type":"movie"},{"id":"2","note":"x"}]"#)
+    }
+
+    @Test func unknownWatchedValuesAreKept() {
+        let values = ["watched_episodes_tv_9": #"{"S1E1":{"at":"2026-12-01"},"S1E2":false}"#]
+        #expect(Library.watchedEpisodes(values, 9) == ["S1E1"])
+        #expect(Library.markWatched(values, tvId: 9, season: 1, episode: 3) == #"{"S1E1":{"at":"2026-12-01"},"S1E2":false,"S1E3":true}"#)
+    }
+
     @Test func continueWatchingOneEntryPerShowMostRecentFirst() {
         let values = [
             "progress_10": progress(600, 6000, "2026-12-20T10:00:00Z"),
