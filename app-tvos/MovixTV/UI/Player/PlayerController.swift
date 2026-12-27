@@ -83,6 +83,8 @@ final class PlayerController {
     @ObservationIgnored private var pendingStart: Double = 0
     /// Position où une URL à usage unique (`onDemand`) a été redemandée.
     @ObservationIgnored private var renewedAt: Double?
+    /// Lancement de la source en cours (journal : délai avant la première image).
+    @ObservationIgnored private var launchedAt = Date.distantPast
     @ObservationIgnored private var playTask: Task<Void, Never>?
     @ObservationIgnored private let extractions = DeviceExtractions()
     /// Préférences de lecture du profil, lues à chaque titre.
@@ -306,6 +308,7 @@ final class PlayerController {
         let item = AVPlayerItem(asset: AVURLAsset(url: url))
         item.externalMetadata = metadata()
         started = false
+        launchedAt = .now
         observe(item, source: source, start: start)
         player.replaceCurrentItem(with: item)
         player.play()
@@ -348,8 +351,18 @@ final class PlayerController {
         player.publisher(for: \.timeControlStatus)
             .receive(on: DispatchQueue.main)
             .sink { [weak self, weak item] status in
-                guard let self, let item, self.player.currentItem === item, status == .playing else { return }
-                self.started = true
+                guard let self, let item, self.player.currentItem === item else { return }
+                switch status {
+                case .playing where !self.started:
+                    self.started = true
+                    let delay = Date.now.timeIntervalSince(self.launchedAt)
+                    self.log.info("\(source.provider.label, privacy: .public) démarrée en \(delay, format: .fixed(precision: 1)) s")
+                case .waitingToPlayAtSpecifiedRate where self.started:
+                    let reason = self.player.reasonForWaitingToPlay?.rawValue ?? "?"
+                    self.log.info("lecture en attente : \(reason, privacy: .public)")
+                default:
+                    break
+                }
             }
             .store(in: &itemObservers)
         item.publisher(for: \.status)
