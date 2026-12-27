@@ -545,6 +545,22 @@ button:focus, input:focus, a:focus {
   flex-wrap: wrap;
 }
 
+.tv-vip-form {
+  display: flex;
+  align-items: center;
+}
+
+.tv-vip-input {
+  width: 420px;
+}
+
+.tv-vip-msg {
+  min-height: 24px;
+  margin: 10px 0 0;
+  font-size: 16px;
+  color: #fca5a5;
+}
+
 .tv-profile-btn {
   display: flex;
   align-items: center;

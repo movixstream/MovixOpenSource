@@ -12,17 +12,21 @@ import {
   deleteCurrentSession,
   fetchDirectMp4Links,
   fetchProfiles,
+  fetchResolvedEmbedSources,
   getDetails,
   getPopular,
   getSeason,
   getStoredToken,
   getTrending,
+  getVipKey,
   mediaPlaybackUrl,
   resolveSwiftFlux,
   searchTmdb,
   tmdbImage,
+  verifyVipKey,
   type MediaType,
   type Profile,
+  type ResolvedSource,
   type TmdbItem,
 } from './api';
 import { focusFirst, initSpatialNav } from './spatial';
@@ -364,10 +368,76 @@ function renderSettings(seq: number): void {
       + `<div class="tv-actions"><button type="button" class="tv-btn" data-autofocus data-back>Retour</button>`
       + `<button type="button" class="tv-btn tv-btn-danger" id="tv-logout">Se déconnecter</button></div></div>`;
   }
+  if (isVip) {
+    html += `<div class="tv-panel"><h2 class="tv-panel-title">Clé VIP</h2>`
+      + `<p class="tv-panel-text">VIP actif : les sources embed sont résolues par le serveur Movix.</p>`
+      + `<div class="tv-actions"><button type="button" class="tv-btn tv-btn-danger" id="tv-vip-remove">Retirer la clé VIP</button></div></div>`;
+  } else {
+    html += `<div class="tv-panel"><h2 class="tv-panel-title">Clé VIP</h2>`
+      + `<p class="tv-panel-text">Entre une clé VIP pour débloquer les sources embed (résolues par le serveur Movix).</p>`
+      + `<div class="tv-vip-form"><input id="tv-vip-input" class="tv-search-input tv-vip-input" type="text" placeholder="VIP-…" autocomplete="off" spellcheck="false">`
+      + `<button type="button" class="tv-btn tv-btn-primary" id="tv-vip-activate">Activer</button></div>`
+      + `<p id="tv-vip-msg" class="tv-vip-msg"></p></div>`;
+  }
   html += `<div class="tv-panel"><h2 class="tv-panel-title">Application</h2>`
     + `<p class="tv-panel-text">Movix TV pour webOS — interface allégée (accueil, catalogues, fiches, recherche, compte).</p></div></section>`;
   if (!setView(seq, html)) return;
   focusView();
+
+  const vipInput = document.getElementById('tv-vip-input') as HTMLInputElement | null;
+  const vipMsg = document.getElementById('tv-vip-msg');
+  const activateVip = (): void => {
+    if (!vipInput) return;
+    const key = vipInput.value.trim();
+    if (!key) {
+      if (vipMsg) vipMsg.textContent = 'Entre une clé VIP.';
+      return;
+    }
+    if (vipMsg) vipMsg.textContent = 'Vérification…';
+    void verifyVipKey(key).then((result) => {
+      if (seq !== renderSeq) return;
+      if (result && result.vip === true) {
+        try {
+          localStorage.setItem('access_code', key);
+          localStorage.setItem('is_vip', 'true');
+          if (result.expiresAt) {
+            const expires = new Date(result.expiresAt);
+            localStorage.setItem('access_code_expires', isNaN(expires.getTime()) ? 'never' : expires.toISOString());
+          } else {
+            localStorage.setItem('access_code_expires', 'never');
+          }
+        } catch {
+          // Stockage indisponible : la clé reste valable pour la session ?
+        }
+        render();
+      } else if (vipMsg) {
+        vipMsg.textContent = 'Clé VIP invalide ou expirée.';
+      }
+    });
+  };
+  const vipActivate = document.getElementById('tv-vip-activate');
+  if (vipActivate) vipActivate.addEventListener('click', activateVip);
+  if (vipInput) {
+    vipInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        activateVip();
+      }
+    });
+  }
+  const vipRemove = document.getElementById('tv-vip-remove');
+  if (vipRemove) {
+    vipRemove.addEventListener('click', () => {
+      try {
+        localStorage.removeItem('is_vip');
+        localStorage.removeItem('access_code');
+        localStorage.removeItem('access_code_expires');
+      } catch {
+        // ignore
+      }
+      render();
+    });
+  }
 
   const logout = document.getElementById('tv-logout');
   if (logout) {
@@ -584,6 +654,38 @@ function formatClock(seconds: number): string {
   return minutes + ':' + tail;
 }
 
+interface PlaySource {
+  label: string;
+  url: string;
+  kind: 'file' | 'hls';
+}
+
+function progressKey(mediaType: MediaType, id: string, season: number, episode: number): string {
+  return 'tvapp_progress_' + mediaType + '_' + id + (mediaType === 'tv' ? '_' + season + '_' + episode : '');
+}
+
+function readProgress(key: string): { t: number; d?: number } | null {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { t?: unknown; d?: unknown };
+    const t = typeof parsed.t === 'number' && isFinite(parsed.t) ? parsed.t : 0;
+    if (t <= 0) return null;
+    return { t, d: typeof parsed.d === 'number' ? parsed.d : undefined };
+  } catch {
+    return null;
+  }
+}
+
+function writeProgress(key: string, value: { t: number; d?: number } | null): void {
+  try {
+    if (value) localStorage.setItem(key, JSON.stringify(value));
+    else localStorage.removeItem(key);
+  } catch {
+    // Stockage indisponible : la lecture continue sans reprise.
+  }
+}
+
 async function renderWatch(seq: number, mediaType: MediaType, id: string, season: number, episode: number): Promise<void> {
   document.documentElement.classList.add('tv-player-active');
   document.body.classList.add('tv-player-active');
@@ -603,14 +705,15 @@ async function renderWatch(seq: number, mediaType: MediaType, id: string, season
     + `</div></section>`;
   if (!setView(seq, html)) return;
 
-  const video = document.getElementById('tv-video') as HTMLVideoElement | null;
+  const videoEl = document.getElementById('tv-video') as HTMLVideoElement | null;
   const statusEl = document.getElementById('tv-player-status');
   const titleEl = document.getElementById('tv-player-title');
   const timeEl = document.getElementById('tv-time');
   const sourceLabel = document.getElementById('tv-source-label');
   const progressFill = document.getElementById('tv-progress-fill');
   const controlsEl = document.getElementById('tv-player-controls');
-  if (!video) return;
+  if (!videoEl) return;
+  const video: HTMLVideoElement = videoEl;
 
   const showStatus = (text: string | null): void => {
     if (!statusEl) return;
@@ -630,27 +733,72 @@ async function renderWatch(seq: number, mediaType: MediaType, id: string, season
     titleEl.textContent = itemTitle(item) + suffix;
   }).catch(() => { /* titre facultatif */ });
 
+  const vipKey = getVipKey();
+  let embedsLoaded = false;
+  const sources: PlaySource[] = [];
+  const addSource = (source: PlaySource): void => {
+    if (sources.some((existing) => existing.url === source.url)) return;
+    sources.push(source);
+  };
+
+  // Les sources embed (VIP) sont longues à résoudre : on ne les attend que si
+  // aucune source rapide n'est disponible.
+  const embedsPromise: Promise<void> = vipKey
+    ? fetchResolvedEmbedSources(
+        mediaType,
+        id,
+        mediaType === 'tv' ? season : undefined,
+        mediaType === 'tv' ? episode : undefined,
+        vipKey,
+      )
+        .then((list) => {
+          if (seq !== renderSeq) return;
+          list.forEach((source: ResolvedSource) => addSource(source));
+        })
+        .catch(() => { /* ignore */ })
+        .then(() => { embedsLoaded = true; })
+    : Promise.resolve().then(() => { embedsLoaded = true; });
+
   const [swift, direct] = await Promise.all([
     resolveSwiftFlux(mediaType, id, season, episode, 0),
     fetchDirectMp4Links(mediaType, id, season, episode),
   ]);
   if (seq !== renderSeq) return;
 
-  const sources: Array<{ label: string; url: string }> = [];
   if (swift) {
     const parts = ['SwiftFlux', swift.language || '', swift.label || swift.quality || ''].filter(Boolean);
-    sources.push({ label: parts.join(' · '), url: swift.url });
+    addSource({ label: parts.join(' · '), url: swift.url, kind: 'file' });
   }
-  direct.forEach((url, index) => {
-    if (!sources.some((source) => source.url === url)) sources.push({ label: 'MP4 direct ' + (index + 1), url });
-  });
-  if (!sources.length) {
-    showStatus('Aucune source disponible pour ce titre.');
+  direct.forEach((url, index) => addSource({ label: 'MP4 direct ' + (index + 1), url, kind: 'file' }));
+
+  if (sources.length === 0 && vipKey) {
+    showStatus('Recherche des sources embed (VIP)…');
+    await embedsPromise;
+    if (seq !== renderSeq) return;
+  }
+  void embedsPromise;
+
+  if (sources.length === 0) {
+    showStatus(vipKey
+      ? 'Aucune source disponible pour ce titre.'
+      : 'Aucune source disponible (active une clé VIP pour les sources embed).');
     return;
   }
 
+  const pKey = progressKey(mediaType, id, season, episode);
   let sourceIndex = 0;
+  let activeSource: PlaySource | null = null;
   let hideTimer: number | undefined;
+  let hlsInstance: { destroy: () => void } | null = null;
+  let lastSavedAt = 0;
+
+  const destroyHls = (): void => {
+    if (hlsInstance) {
+      try { hlsInstance.destroy(); } catch { /* ignore */ }
+      hlsInstance = null;
+    }
+  };
+
   const showControls = (): void => {
     if (controlsEl) controlsEl.classList.add('is-visible');
     if (hideTimer !== undefined) window.clearTimeout(hideTimer);
@@ -665,13 +813,14 @@ async function renderWatch(seq: number, mediaType: MediaType, id: string, season
       progressFill.style.width = pct + '%';
     }
   };
-  const startPlayback = (): void => {
-    const source = sources[sourceIndex];
-    if (!source) return;
-    if (sourceLabel) sourceLabel.textContent = source.label;
-    showStatus('Chargement de la source…');
-    video.src = mediaPlaybackUrl(source.url);
-    video.load();
+  const saveProgress = (force = false): void => {
+    if (!video.duration || !isFinite(video.duration) || video.currentTime < 5) return;
+    const now = Date.now();
+    if (!force && now - lastSavedAt < 5000) return;
+    lastSavedAt = now;
+    writeProgress(pKey, { t: video.currentTime, d: video.duration });
+  };
+  const playVideo = (): void => {
     const promise = video.play();
     if (promise && typeof promise.catch === 'function') {
       promise.catch(() => {
@@ -680,31 +829,149 @@ async function renderWatch(seq: number, mediaType: MediaType, id: string, season
     }
   };
 
-  video.addEventListener('loadedmetadata', () => {
+  function handleSourceError(): void {
     if (seq !== renderSeq) return;
-    showStatus(null);
-    updateTime();
-    showControls();
-  });
-  video.addEventListener('canplay', () => showStatus(null));
-  video.addEventListener('waiting', () => showStatus('Mise en mémoire tampon…'));
-  video.addEventListener('playing', () => {
-    showStatus(null);
-    showControls();
-  });
-  video.addEventListener('timeupdate', updateTime);
-  video.addEventListener('error', () => {
-    if (seq !== renderSeq) return;
+    if (sourceIndex >= sources.length || sources[sourceIndex] !== activeSource) return;
+    destroyHls();
     sourceIndex += 1;
+    if (sourceIndex >= sources.length && !embedsLoaded && vipKey) {
+      showStatus('Recherche des sources embed (VIP)…');
+      void embedsPromise.then(() => {
+        if (seq !== renderSeq) return;
+        if (sourceIndex < sources.length) startPlayback();
+        else showStatus('Lecture impossible : aucune source ne répond.');
+      });
+      return;
+    }
     if (sourceIndex < sources.length) {
       startPlayback();
       return;
     }
     showStatus('Lecture impossible : aucune source ne répond.');
+  }
+
+  function startPlayback(): void {
+    const source = sources[sourceIndex];
+    if (!source) return;
+    activeSource = source;
+    if (sourceLabel) sourceLabel.textContent = source.label;
+    showStatus('Chargement de la source…');
+    destroyHls();
+
+    if (source.kind === 'hls') {
+      void import('hls.js').then((mod) => {
+        if (seq !== renderSeq || activeSource !== source) return;
+        const HlsClass = mod.default;
+        if (HlsClass && typeof HlsClass.isSupported === 'function' && HlsClass.isSupported()) {
+          const hls = new HlsClass({ enableWorker: true });
+          hlsInstance = hls;
+          hls.on(HlsClass.Events.ERROR, (_event, data) => {
+            if (data && data.fatal) {
+              try { hls.destroy(); } catch { /* ignore */ }
+              if (hlsInstance === hls) hlsInstance = null;
+              handleSourceError();
+            }
+          });
+          hls.on(HlsClass.Events.MANIFEST_PARSED, () => {
+            if (seq === renderSeq && activeSource === source) playVideo();
+          });
+          hls.loadSource(source.url);
+          hls.attachMedia(video);
+          return;
+        }
+        video.src = source.url;
+        video.load();
+        playVideo();
+      }).catch(() => {
+        if (seq !== renderSeq || activeSource !== source) return;
+        video.src = source.url;
+        video.load();
+        playVideo();
+      });
+      return;
+    }
+
+    video.src = mediaPlaybackUrl(source.url);
+    video.load();
+    playVideo();
+  }
+
+  let resumeTarget: number | null = null;
+  const tryResume = (): void => {
+    if (resumeTarget === null || seq !== renderSeq) return;
+    if (video.readyState < 3 || video.seekable.length === 0) return;
+    const target = resumeTarget;
+    let reachable = false;
+    for (let i = 0; i < video.seekable.length; i++) {
+      if (target >= video.seekable.start(i) && target <= video.seekable.end(i)) {
+        reachable = true;
+        break;
+      }
+    }
+    if (!reachable) return;
+    resumeTarget = null;
+    if (target > 0 && target < (video.duration || Infinity) - 5) {
+      video.currentTime = target;
+      showStatus('Reprise à ' + formatClock(target));
+      const resumeTimer = window.setTimeout(() => {
+        if (seq === renderSeq) showStatus(null);
+      }, 2200);
+      cleanupFns.push(() => window.clearTimeout(resumeTimer));
+    }
+  };
+  video.addEventListener('loadedmetadata', () => {
+    if (seq !== renderSeq) return;
+    showStatus(null);
+    const saved = readProgress(pKey);
+    const duration = video.duration || 0;
+    if (saved && saved.t > 15 && duration > 0 && saved.t < duration - 30) {
+      resumeTarget = saved.t;
+    }
+    updateTime();
+    showControls();
   });
+  video.addEventListener('canplay', () => showStatus(null));
+  video.addEventListener('canplaythrough', tryResume);
+  video.addEventListener('waiting', () => showStatus('Mise en mémoire tampon…'));
+  video.addEventListener('playing', () => {
+    showStatus(null);
+    showControls();
+    tryResume();
+  });
+  video.addEventListener('timeupdate', () => {
+    updateTime();
+    saveProgress();
+  });
+  video.addEventListener('pause', () => saveProgress(true));
+  video.addEventListener('error', () => handleSourceError());
   video.addEventListener('ended', () => {
-    showStatus('Lecture terminée.');
-    if (controlsEl) controlsEl.classList.add('is-visible');
+    if (seq !== renderSeq) return;
+    writeProgress(pKey, null);
+    if (mediaType !== 'tv') {
+      showStatus('Lecture terminée.');
+      if (controlsEl) controlsEl.classList.add('is-visible');
+      return;
+    }
+    showStatus('Épisode terminé. Passage à l’épisode suivant…');
+    void getSeason(id, season).then((data) => {
+      if (seq !== renderSeq) return;
+      const numbers = (data.episodes || [])
+        .map((item) => item.episode_number)
+        .filter((num): num is number => typeof num === 'number')
+        .sort((a, b) => a - b);
+      const next = numbers.find((num) => num > episode);
+      if (!next) {
+        showStatus('Dernier épisode de la saison.');
+        if (controlsEl) controlsEl.classList.add('is-visible');
+        return;
+      }
+      const nextTimer = window.setTimeout(() => {
+        if (seq === renderSeq) window.location.hash = '#/watch/tv/' + id + '/' + season + '/' + next;
+      }, 2500);
+      cleanupFns.push(() => window.clearTimeout(nextTimer));
+    }).catch(() => {
+      if (seq === renderSeq) showStatus('Lecture terminée.');
+    });
   });
 
   const onKey = (event: KeyboardEvent): void => {
@@ -764,7 +1031,9 @@ async function renderWatch(seq: number, mediaType: MediaType, id: string, season
   document.addEventListener('keydown', onKey, true);
   cleanupFns.push(() => document.removeEventListener('keydown', onKey, true));
   cleanupFns.push(() => {
+    saveProgress(true);
     if (hideTimer !== undefined) window.clearTimeout(hideTimer);
+    destroyHls();
     video.pause();
     video.removeAttribute('src');
     video.load();

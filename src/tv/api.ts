@@ -184,6 +184,133 @@ export function mediaPlaybackUrl(url: string): string {
   return `/media?url=${encodeURIComponent(url)}`;
 }
 
+export function getVipKey(): string | null {
+  try {
+    const key = localStorage.getItem('access_code');
+    return key && key.trim() ? key.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface VipCheckResult {
+  vip?: boolean;
+  expiresAt?: string | number | null;
+  reason?: string;
+}
+
+export async function verifyVipKey(key: string): Promise<VipCheckResult | null> {
+  try {
+    return await mainApi<VipCheckResult>('/check-vip', { token: null, headers: { 'x-access-key': key } });
+  } catch {
+    return null;
+  }
+}
+
+export interface ResolvedSource {
+  label: string;
+  url: string;
+  kind: 'hls' | 'file';
+}
+
+/**
+ * Sources embed résolues par le serveur Movix (`?resolve=1`).
+ * Réservé aux clés VIP : sans clé valide, les routes rendent les liens embed
+ * sans `m3u8Url` et cette fonction ne trouve rien.
+ */
+export async function fetchResolvedEmbedSources(
+  mediaType: MediaType,
+  id: string | number,
+  season: number | undefined,
+  episode: number | undefined,
+  vipKey: string,
+): Promise<ResolvedSource[]> {
+  if (!vipKey) return [];
+  const s = season || 1;
+  const e = episode || 1;
+  const routes: Array<{ name: string; path: string }> = mediaType === 'movie'
+    ? [
+        { name: 'FStream', path: `/fstream/movie/${id}?resolve=1` },
+        { name: 'Wiflix', path: `/wiflix/movie/${id}?resolve=1` },
+        { name: 'SwiftFlow', path: `/swiftflow/movie/${id}?resolve=1` },
+        { name: 'Multi', path: `/tmdb/movie/${id}?resolve=1` },
+        { name: 'Viper', path: `/cpasmal/movie/${id}?resolve=1` },
+        { name: 'Bravo', path: `/purstream/movie/${id}/stream` },
+      ]
+    : [
+        { name: 'FStream', path: `/fstream/tv/${id}/season/${s}?episode=${e}&resolve=1` },
+        { name: 'Wiflix', path: `/wiflix/tv/${id}/${s}?episode=${e}&resolve=1` },
+        { name: 'SwiftFlow', path: `/swiftflow/tv/${id}/season/${s}?episode=${e}&resolve=1` },
+        { name: 'Multi', path: `/tmdb/tv/${id}?season=${s}&episode=${e}&resolve=1` },
+        { name: 'Viper', path: `/cpasmal/tv/${id}/${s}/${e}?episode=${e}&resolve=1` },
+        { name: 'Bravo', path: `/purstream/tv/${id}/stream?season=${s}&episode=${e}` },
+      ];
+
+  const groups = await Promise.all(routes.map(async (route) => {
+    const found: ResolvedSource[] = [];
+    try {
+      const data = await mainApi<unknown>(route.path, { token: null, headers: { 'x-access-key': vipKey } });
+      const visit = (node: unknown, depth: number): void => {
+        if (!node || depth > 8) return;
+        if (Array.isArray(node)) {
+          for (let i = 0; i < node.length; i++) visit(node[i], depth + 1);
+          return;
+        }
+        if (typeof node !== 'object') return;
+        const record = node as Record<string, unknown>;
+        const m3u8 = typeof record.m3u8Url === 'string' ? record.m3u8Url : '';
+        if (m3u8 && /^https?:\/\//i.test(m3u8)) {
+          const language = typeof record.language === 'string' ? record.language : '';
+          const qualityRaw = typeof record.quality === 'string' ? record.quality.split('/')[0].trim() : '';
+          const checker = typeof record.player === 'string'
+            ? record.player
+            : (typeof record.name === 'string' ? record.name : '');
+          found.push({
+            label: [route.name, checker || qualityRaw || language].filter(Boolean).join(' · '),
+            url: m3u8,
+            kind: 'hls',
+          });
+        } else if (typeof record.url === 'string' && /^https?:\/\//i.test(record.url) && /\.m3u8(\?|$)/i.test(record.url)) {
+          const name = typeof record.name === 'string' ? record.name : '';
+          found.push({ label: [route.name, name].filter(Boolean).join(' · '), url: record.url, kind: 'hls' });
+        } else if (typeof record.url === 'string' && record.url.indexOf('/cinep-proxy') !== -1) {
+          const name = typeof record.name === 'string' ? record.name : '';
+          const format = typeof record.format === 'string' ? record.format.toLowerCase() : '';
+          found.push({
+            label: [route.name, name].filter(Boolean).join(' · '),
+            url: record.url,
+            kind: format.indexOf('mp4') >= 0 ? 'file' : 'hls',
+          });
+        }
+        const keys = Object.keys(record);
+        for (let i = 0; i < keys.length; i++) {
+          const key = keys[i];
+          if (key === 'm3u8Url' || key === 'url') continue;
+          visit(record[key], depth + 1);
+        }
+      };
+      visit(data, 0);
+    } catch {
+      // Route en erreur : on garde les sources des autres.
+    }
+    return found;
+  }));
+
+  const merged: ResolvedSource[] = [];
+  const seen: Record<string, boolean> = {};
+  for (let i = 0; i < groups.length; i++) {
+    const list = groups[i];
+    for (let j = 0; j < list.length; j++) {
+      const source = list[j];
+      if (seen[source.url]) continue;
+      seen[source.url] = true;
+      merged.push(source);
+      if (merged.length >= 12) return merged;
+    }
+  }
+  return merged;
+}
+
 export function getStoredToken(): string | null {
   try {
     return localStorage.getItem('auth_token');
@@ -194,9 +321,9 @@ export function getStoredToken(): string | null {
 
 export async function mainApi<T>(
   path: string,
-  options: { method?: string; body?: unknown; token?: string | null } = {},
+  options: { method?: string; body?: unknown; token?: string | null; headers?: Record<string, string> } = {},
 ): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  const headers: Record<string, string> = { Accept: 'application/json', ...(options.headers || {}) };
   const token = options.token === undefined ? getStoredToken() : options.token;
   if (token) headers.Authorization = `Bearer ${token}`;
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
