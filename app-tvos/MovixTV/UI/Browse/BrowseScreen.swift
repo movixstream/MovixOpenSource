@@ -188,7 +188,8 @@ struct BrowseScreen: View {
             // Première vague : les rangées du premier écran, puis toutes (déjà en cache pour les premières).
             let first = specs.filter { $0.tier == 1 }
             if !first.isEmpty, first.count < specs.count {
-                let rows = try await model.catalog.load(first)
+                // En échec, la seconde vague décide du message.
+                let rows = (try? await model.catalog.load(first)) ?? []
                 guard !Task.isCancelled else { return }
                 if !rows.isEmpty { state = .loaded(rows) }
             }

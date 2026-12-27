@@ -234,6 +234,15 @@ struct CatalogLoadTests {
         #expect(await catalog.allowedOnly([1, 2, 3, 4]) { TitleRef(type: .movie, id: $0) } == [2, 4])
     }
 
+    @Test func failureIsNotAnEmptyProfile() async {
+        StubTmdb.handler = { _ in (500, "{}") }
+        let catalog = Catalog(api: TmdbClient(session: StubTmdb.session(), keyProvider: { "k" }),
+                              ages: ContentAges(fetch: { _, _ in 0 }, fileURL: nil), ageLimit: { 12 })
+        await #expect(throws: TmdbError.http(500)) {
+            try await catalog.load([RowSpec(id: "pop", title: "pop", path: "/movie/popular", type: .movie)])
+        }
+    }
+
     @Test func missingKeyIsSurfaced() async {
         StubTmdb.handler = { _ in (200, "{}") }
         let catalog = Catalog(api: TmdbClient(session: StubTmdb.session(), keyProvider: { nil }))

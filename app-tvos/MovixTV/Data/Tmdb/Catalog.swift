@@ -92,6 +92,7 @@ actor Catalog {
 
     /// Rangées chargées en parallèle. Une rangée en erreur vaut `failure`, les autres continuent.
     /// `missingKey` et `AgeLimitUnknown` remontent tels quels : l'écran affiche alors un message.
+    /// Aucune rangée à cause d'une panne : l'erreur remonte aussi, pour ne pas dire « rien pour ce profil ».
     func load(_ specs: [RowSpec]) async throws -> [CatalogRow] {
         let api = self.api
         let ages = self.ages
@@ -135,7 +136,11 @@ actor Catalog {
         if fetched.values.contains(where: { if case .failure(TmdbError.missingKey) = $0 { true } else { false } }) {
             throw TmdbError.missingKey
         }
-        return Catalog.assemble(specs, fetched)
+        let rows = Catalog.assemble(specs, fetched)
+        if rows.isEmpty {
+            for case .failure(let error) in fetched.values { throw error }
+        }
+        return rows
     }
 
     /// Titres d'une rangée. Sans restriction : sa première page, telle quelle.
