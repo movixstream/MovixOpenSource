@@ -21,7 +21,11 @@ struct RootView: View {
                 content
                     // Largeur fixe : un contenu trop large ne doit pas décaler le rail.
                     .frame(width: 1920 - Theme.Layout.railWidth)
-                    .clipped()
+                    // L'image de la bannière, elle, continue sous le rail.
+                    .mask {
+                        Rectangle()
+                            .padding(.leading, router.section.browsePage == nil ? 0 : -Theme.Layout.railWidth)
+                    }
                     .padding(.leading, Theme.Layout.railWidth)
                     .focusSection()
                     // Menu depuis le contenu : d'abord le rail, puis (depuis le rail) l'écran d'accueil de la télé.

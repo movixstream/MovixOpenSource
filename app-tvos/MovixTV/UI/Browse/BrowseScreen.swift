@@ -116,6 +116,8 @@ struct BrowseScreen: View {
         ZStack(alignment: .topLeading) {
             HeroBackdrop(path: heroItem?.item.backdropPath ?? heroDetails?.item.backdropPath,
                          video: bannerVideo)
+                // Déborde sous le rail, sans élargir la page.
+                .frame(width: 1920 - Theme.Layout.railWidth, alignment: .trailing)
 
             VStack(alignment: .leading, spacing: 0) {
                 HeroInfo(item: heroItem?.item, details: heroDetails, resume: heroItem?.resume)
@@ -149,6 +151,8 @@ struct BrowseScreen: View {
                     .padding(.bottom, -400)
                 }
             }
+            // Les cartes, elles, s'arrêtent au rail.
+            .clipped()
         }
     }
 
@@ -236,8 +240,6 @@ struct HeroBackdrop: View {
     let path: String?
     /// Bande-annonce YouTube muette par-dessus l'image (accueil seulement).
     var video: String? = nil
-    /// Largeur de la zone : l'écran moins le rail, ou tout l'écran (fiche).
-    var width: CGFloat = 1920 - Theme.Layout.railWidth
 
     var body: some View {
         ZStack {
@@ -262,7 +264,7 @@ struct HeroBackdrop: View {
                 .init(color: Theme.background, location: 0.72),
             ], startPoint: .top, endPoint: .bottom)
         }
-        .frame(width: width, height: 1080, alignment: .topLeading)
+        .frame(width: 1920, height: 1080, alignment: .topLeading)
         .clipped()
         .animation(.easeOut(duration: 0.25), value: path)
         .ignoresSafeArea()

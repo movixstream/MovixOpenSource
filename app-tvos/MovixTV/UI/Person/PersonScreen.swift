@@ -16,7 +16,7 @@ struct PersonScreen: View {
         ZStack(alignment: .topLeading) {
             Theme.background.ignoresSafeArea()
             // Image du titre le plus connu derrière l'en-tête, comme sur la fiche.
-            HeroBackdrop(path: backdrop, width: 1920)
+            HeroBackdrop(path: backdrop)
 
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 48) {

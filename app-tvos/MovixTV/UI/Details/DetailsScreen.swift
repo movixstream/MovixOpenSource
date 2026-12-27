@@ -24,7 +24,7 @@ struct DetailsScreen: View {
         ZStack(alignment: .topLeading) {
             Theme.background.ignoresSafeArea()
             if blocked == nil {
-                HeroBackdrop(path: details?.item.backdropPath ?? item.backdropPath, width: 1920)
+                HeroBackdrop(path: details?.item.backdropPath ?? item.backdropPath)
             }
 
             if case .blocked(let age, let limit)? = blocked {
