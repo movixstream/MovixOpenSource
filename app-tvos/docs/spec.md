@@ -1,6 +1,6 @@
 # Movix Apple TV : spécification
 
-Date : 2026-12-27. Statut : phases 0, 1, 2, 3 bis, 4 et 5 faites.
+Date : 2026-12-27. Statut : phases 0 à 5 faites.
 Modèle : la spécification Android TV, [../../app-tv/docs/spec.md](../../app-tv/docs/spec.md),
 et sa maquette [../../app-tv/maquette/](../../app-tv/maquette/). Ce document ne
 reprend que ce qui change sur Apple TV ; le reste (écrans, données, routes
@@ -89,6 +89,9 @@ complet.
     lecteur (phase 2).
 - Focus : un seul `@FocusState` à la racine (rail ou élément principal de
   l'écran). Sans lui, tvOS donne le focus au rail, en haut à gauche.
+- Recherche : écran de recherche du système (`UISearchContainerViewController`)
+  plutôt que `.searchable`, dont le clavier restait hors de portée du rail.
+  Les parcours à la télécommande sont vérifiés par `MovixTVUITests`.
 
 ## 7. Phase 4 : ce qui diffère d'Android TV
 
@@ -115,8 +118,9 @@ complet.
   audio et sous-titres intégrés au flux, Siri Remote. Le menu « Source » et
   les boutons « Passer l'intro » et « Épisode suivant » y sont ajoutés.
 - Sources lues sans extraction : MiamMiam (VoltaFlux), Vodix (par le relais
-  local), SwiftFlux (phase 5, MP4 par le relais pour son Referer), et avec une clé VIP celles que le serveur relaie (Bravo, Purstream,
-  KissKH). Les lecteurs embed attendent la phase 3 : en leur absence, l'écran
+  local), SwiftFlux (phase 5, MP4 par le relais pour son Referer), et avec une
+  clé VIP celles que le serveur relaie (Bravo, Purstream, KissKH). Les
+  lecteurs embed passent par la phase 3 ; si rien ne marche, l'écran
   « Aucune source lisible » propose le site par QR code.
 - Relais HTTP local (`MovixTV/Player/`) pour les en-têtes par hôte et le
   déballage des segments. Sans écran HDR, les flux 2160p passent après les
@@ -128,7 +132,18 @@ complet.
   sur Android.
 - L'écran de liaison propose aussi « Utiliser une clé VIP », sans compte.
 
-## 9. Phase 3 bis : ce qui diffère d'Android TV
+## 9. Phase 3 : ce qui diffère d'Android TV
+
+- `movix.user.js`, `host.js` et `polyfills.js` sont ceux d'Android TV,
+  recopiés par `scripts/sync-extract.sh`, et tournent dans JavaScriptCore
+  (sans JIT sur l'Apple TV) au lieu de QuickJS. Même ordre qu'Android : seuls
+  les lecteurs que le userscript reconnaît sont gardés ; sans source serveur
+  lisible, ils sont extraits trois à la fois, le premier qui marche est lancé ;
+  les autres s'extraient pendant la lecture et rejoignent le menu « Source ».
+- Les flux extraits passent par le relais local pour leurs en-têtes.
+- Limites connues : pas de zstd, AES-GCM avec étiquette de 128 bits seulement.
+
+## 10. Phase 3 bis : ce qui diffère d'Android TV
 
 - `app-tvos/version.json`, lu sur la branche principale du dépôt : au
   lancement puis une fois par jour, un avis signale une nouvelle version avec
@@ -136,7 +151,7 @@ complet.
 - Rangées du catalogue d'anime-sama sur la page Animés, filtrées comme les
   autres pour un profil limité.
 
-## 10. Données locales
+## 11. Données locales
 
 Même format que le site et l'appli Android, pour que la synchronisation soit
 une simple copie : `progress_*`, `watchlist_movie`, `watchlist_tv`,

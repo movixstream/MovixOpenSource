@@ -39,12 +39,12 @@ struct PlayerScreen: View {
         case .playing:
             EmptyView()
         case .loading:
-            PlayerWaiting(target: controller.target, source: controller.current, onClose: close)
+            PlayerWaiting(target: controller.target, source: controller.current, extracting: controller.extracting, onClose: close)
         case .noSource(let withEmbeds):
             PlayerMessage(
                 title: "Aucune source lisible sur Apple TV",
                 message: withEmbeds
-                    ? "Les lecteurs trouvés pour ce titre doivent être extraits sur la télé : ça arrive dans une prochaine version. Tu peux le regarder sur le site en attendant."
+                    ? "Aucun des lecteurs trouvés pour ce titre n'a pu être extrait sur la télé. Réessaie plus tard, ou regarde-le sur le site."
                     : "Aucune source n'est disponible pour ce titre pour l'instant. Réessaie plus tard, ou regarde-le sur le site.",
                 siteURL: siteURL(controller.target.request),
                 onClose: close
@@ -101,6 +101,7 @@ private struct SystemPlayer: UIViewControllerRepresentable {
 private struct PlayerWaiting: View {
     let target: PlayTarget
     let source: PlaybackSource?
+    let extracting: Bool
     let onClose: () -> Void
 
     var body: some View {
@@ -115,7 +116,11 @@ private struct PlayerWaiting: View {
                 Text(verbatim: target.title)
                     .font(Theme.display(64))
                     .foregroundStyle(Theme.text)
-                if let source {
+                if extracting {
+                    Text("Extraction des lecteurs sur la télé…")
+                        .font(Theme.body(28))
+                        .foregroundStyle(Theme.textMuted)
+                } else if let source {
                     Text("Lancement de \(PlayerController.label(of: source))…")
                         .font(Theme.body(28))
                         .foregroundStyle(Theme.textMuted)

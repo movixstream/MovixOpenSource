@@ -61,6 +61,16 @@
         }
       }
     },
+    "Aucun des lecteurs trouvés pour ce titre n'a pu être extrait sur la télé. Réessaie plus tard, ou regarde-le sur le site." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None of the players found for this title could be extracted on the TV. Try again later, or watch it on the website."
+          }
+        }
+      }
+    },
     "Aucun résultat." : {
       "localizations" : {
         "en" : {
@@ -391,6 +401,16 @@
         }
       }
     },
+    "Extraction des lecteurs sur la télé…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extracting players on the TV…"
+          }
+        }
+      }
+    },
     "Fermer" : {
       "localizations" : {
         "en" : {
@@ -637,16 +657,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Can't play"
-          }
-        }
-      }
-    },
-    "Les lecteurs trouvés pour ce titre doivent être extraits sur la télé : ça arrive dans une prochaine version. Tu peux le regarder sur le site en attendant." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The players found for this title need to be extracted on the TV, which is coming in a future version. You can watch it on the website in the meantime."
           }
         }
       }

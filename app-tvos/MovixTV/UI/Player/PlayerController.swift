@@ -28,7 +28,7 @@ final class PlayerController {
     enum Phase: Equatable {
         case loading
         case playing
-        /// Aucune source lisible sur l'Apple TV (`withEmbeds` : il en existe à extraire, phase 3).
+        /// Aucune source lisible sur l'Apple TV (`withEmbeds` : des lecteurs existaient, mais aucun ne s'est extrait).
         case noSource(withEmbeds: Bool)
         /// Toutes les sources ont échoué.
         case failed
@@ -46,6 +46,10 @@ final class PlayerController {
     private(set) var position: Double = 0
     private(set) var duration: Double = 0
     private(set) var next: (season: Int, episode: Int)?
+    /// Lecteurs embed à extraire sur la télé, hébergeur reconnu par le userscript.
+    private(set) var deviceSources: [PlaybackSource] = []
+    /// Extraction sur la télé en cours pour démarrer (écran d'attente).
+    private(set) var extracting = false
 
     @ObservationIgnored private let model: AppModel
     @ObservationIgnored private let onFinish: () -> Void
@@ -61,6 +65,9 @@ final class PlayerController {
     @ObservationIgnored private var segmentsRequested = false
     @ObservationIgnored private var pendingStart: Double = 0
     @ObservationIgnored private var playTask: Task<Void, Never>?
+    @ObservationIgnored private let extractions = DeviceExtractions()
+    @ObservationIgnored private var deviceTask: Task<Void, Never>?
+    @ObservationIgnored private var backgroundExtract: Task<Void, Never>?
     @ObservationIgnored private let log = Logger(subsystem: "com.movix.tvos", category: "player")
 
     init(target: PlayTarget, model: AppModel, onFinish: @escaping () -> Void) {
@@ -94,6 +101,12 @@ final class PlayerController {
         segmentsRequested = false
         metaWritten = false
         next = nil
+        deviceSources = []
+        backgroundExtract?.cancel()
+        deviceTask?.cancel()
+        extractions.reset()
+        // Le moteur démarre pendant que les routes répondent.
+        extractions.warmUp()
         let request = target.request
         subtitles.reset()
         subtitleSearch?.cancel()
@@ -125,19 +138,40 @@ final class PlayerController {
         }
         guard !Task.isCancelled, request == target.request else { return }
         sources = SourceSelector.deferringUHD(SourceSelector.playable(all), hdr: AVPlayer.eligibleForHDRPlayback)
+        // Seuls les liens que le userscript sait extraire sont gardés, sous
+        // l'hébergeur qu'il reconnaît ; sans moteur, la liste telle quelle.
+        let device = SourceSelector.deviceOnly(all)
+        let types = await extractions.embedTypes(device.compactMap(\.embedUrl)) ?? [:]
+        guard !Task.isCancelled, request == target.request else { return }
+        deviceSources = types.isEmpty ? device : device.compactMap { s in
+            guard let embed = s.embedUrl, let type = types[embed] else { return nil }
+            var known = s
+            known.host = type
+            known.label = SourceParsers.extractedLabel(host: type, lang: s.language, tag: s.langTag)
+            return known
+        }
         #if DEBUG
-        // Développement : `SIMCTL_CHILD_MOVIX_SOURCE=swiftflux` essaie d'abord ce fournisseur.
-        if let raw = ProcessInfo.processInfo.environment["MOVIX_SOURCE"], let wanted = Provider(rawValue: raw) {
-            sources = sources.filter { $0.provider == wanted } + sources.filter { $0.provider != wanted }
+        // Développement : `MOVIX_SOURCE=swiftflux` essaie d'abord ce fournisseur ;
+        // `MOVIX_SOURCE=device` ignore les flux du serveur (extraction sur la télé).
+        if let raw = ProcessInfo.processInfo.environment["MOVIX_SOURCE"] {
+            if raw == "device" {
+                sources = []
+            } else if let wanted = Provider(rawValue: raw) {
+                sources = sources.filter { $0.provider == wanted } + sources.filter { $0.provider != wanted }
+            }
         }
         #endif
-        log.info("\(all.count) source(s), \(self.sources.count) jouable(s)")
-        guard let first = sources.first else {
+        log.info("\(all.count) source(s), \(self.sources.count) jouable(s), \(self.deviceSources.count) à extraire")
+        let start = resumePosition()
+        if let first = sources.first {
+            await play(first, at: start)
+        } else if !(await playFromDevice(at: start)) {
+            guard request == target.request else { return }
             phase = .noSource(withEmbeds: all.contains { $0.embedUrl != nil })
             refreshControls()
             return
         }
-        await play(first, at: resumePosition())
+        extractAllInBackground()
         await findNext()
     }
 
@@ -250,13 +284,101 @@ final class PlayerController {
         log.warning("\(source.provider.label, privacy: .public) en échec : \(reason, privacy: .public)")
         failedIds.insert(source.id)
         let at = phase == .playing ? player.currentTime().seconds : pendingStart
-        guard let next = sources.first(where: { !failedIds.contains($0.id) }) else {
-            player.replaceCurrentItem(with: nil)
-            phase = .failed
-            refreshControls()
+        let position = at.isFinite ? at : 0
+        if let next = sources.first(where: { !failedIds.contains($0.id) }) {
+            await play(next, at: position)
             return
         }
-        await play(next, at: at.isFinite ? at : 0)
+        // Sources du serveur épuisées : les lecteurs à extraire sur la télé.
+        guard deviceTask == nil else { return }
+        player.replaceCurrentItem(with: nil)
+        phase = .loading
+        let request = target.request
+        deviceTask = Task {
+            defer { deviceTask = nil }
+            guard !(await playFromDevice(at: position)), request == target.request, !Task.isCancelled else { return }
+            phase = .failed
+            refreshControls()
+        }
+    }
+
+    // MARK: Extraction sur la télé
+
+    /// Extrait les lecteurs trois à la fois, dans l'ordre de
+    /// `SourceSelector.deviceCandidates`, et lance le premier qui marche.
+    /// Une série a 3 s pour donner un flux avant que la suivante parte ; ses
+    /// lecteurs lents continuent et comptent dès qu'ils finissent. Après la
+    /// dernière série, on attend ceux qui restent. `false` si aucun n'a donné
+    /// de flux. Repris de `playFromDevice` d'Android TV.
+    private func playFromDevice(at start: Double) async -> Bool {
+        let candidates = SourceSelector.deviceCandidates(deviceSources).filter { !failedIds.contains($0.id) }
+        guard !candidates.isEmpty else { return false }
+        let request = target.request
+        extracting = true
+        defer { extracting = false }
+        let batches = stride(from: 0, to: candidates.count, by: 3).map { Array(candidates[$0..<min($0 + 3, candidates.count)]) }
+        var tried: [PlaybackSource] = []
+        var entries: [ExtractionRace.Entry<Extraction>] = []
+        for (n, batch) in batches.enumerated() {
+            let from = entries.count
+            for s in batch {
+                tried.append(s)
+                entries.append(extractions.entry(s))
+            }
+            let wait: Duration? = n == batches.count - 1 ? nil : .seconds(3)
+            let index = await ExtractionRace.firstGood(entries, ok: { $0.ok }, wait: wait, graceFrom: from)
+            // Autre épisode ou écran fermé : celui d'après s'en occupe.
+            guard !Task.isCancelled, request == target.request else { return true }
+            for (i, s) in tried.enumerated() where entries[i].done?.ok == false { failedIds.insert(s.id) }
+            if let index, let e = entries[index].done {
+                let playable = DeviceExtractions.playable(tried[index], e)
+                sources = sources.filter { $0.id != playable.id } + [playable]
+                // Les autres extractions continuent : leur résultat servira aux bascules.
+                await play(playable, at: start)
+                return true
+            }
+        }
+        return false
+    }
+
+    /// Extrait pendant la lecture les lecteurs pas encore essayés, deux à la
+    /// fois, 3 s chacun avant de laisser partir les suivants : ceux qui
+    /// marchent rejoignent le menu « Source ».
+    private func extractAllInBackground() {
+        backgroundExtract?.cancel()
+        let todo = SourceSelector.deviceCandidates(deviceSources).filter { s in !sources.contains { $0.id == s.id } }
+        guard !todo.isEmpty else { return }
+        let request = target.request
+        backgroundExtract = Task { [weak self] in
+            for pairStart in stride(from: 0, to: todo.count, by: 2) {
+                guard let self, !Task.isCancelled, request == self.target.request else { return }
+                let pair = Array(todo[pairStart..<min(pairStart + 2, todo.count)])
+                let entries = pair.map { self.extractions.entry($0) }
+                for (s, entry) in zip(pair, entries) {
+                    Task { [weak self] in
+                        guard let e = await entry.value() else { return }
+                        self?.adopt(s, e, for: request)
+                    }
+                }
+                let clock = ContinuousClock()
+                let deadline = clock.now + .seconds(3)
+                while !entries.allSatisfy(\.isFinished), clock.now < deadline {
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+            }
+        }
+    }
+
+    /// Extraction de fond finie : la source rejoint la liste si elle a marché.
+    private func adopt(_ source: PlaybackSource, _ e: Extraction, for request: PlayRequest) {
+        guard request == target.request else { return }
+        guard e.ok else {
+            failedIds.insert(source.id)
+            return
+        }
+        guard !sources.contains(where: { $0.id == source.id }) else { return }
+        sources.append(DeviceExtractions.playable(source, e))
+        refreshControls()
     }
 
     // MARK: Boucle : position, passages, sauvegarde
@@ -357,6 +479,9 @@ final class PlayerController {
     func stop() {
         saveProgress()
         playTask?.cancel()
+        deviceTask?.cancel()
+        backgroundExtract?.cancel()
+        extractions.reset()
         subtitleSearch?.cancel()
         player.pause()
         player.replaceCurrentItem(with: nil)
@@ -409,7 +534,9 @@ final class PlayerController {
     }
 
     static func label(of source: PlaybackSource) -> String {
-        [source.provider.label, source.langLabel, source.quality].compactMap { $0 }.joined(separator: " · ")
+        // Lecteur extrait : son hébergeur et sa version, puis le fournisseur qui l'a trouvé.
+        if source.extracted { return [source.label, source.provider.label, source.quality].compactMap { $0 }.joined(separator: " · ") }
+        return [source.provider.label, source.langLabel, source.quality].compactMap { $0 }.joined(separator: " · ")
     }
 
     private static func skipLabel(_ kind: SegmentKind) -> String {
