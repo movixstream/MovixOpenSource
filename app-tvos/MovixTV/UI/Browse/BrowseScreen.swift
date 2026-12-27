@@ -13,15 +13,23 @@ struct BrowseScreen: View {
     }
 
     @State private var state: LoadState = .loading
+    /// `catalogRevision` pour laquelle `state` a été chargé.
+    @State private var loadedRevision: Int?
     @State private var heroKey: String?
     @State private var heroDetails: Details?
     /// « Reprendre » filtré pour un profil limité.
     @State private var allowedContinue: [ContinueEntry] = []
+    @State private var allowedRevision: Int?
     @FocusState private var focusedCard: String?
+
+    /// Autre profil, clé ou langue : rien de l'ancien chargement ne se montre en attendant le nouveau.
+    private var visibleState: LoadState {
+        loadedRevision == model.catalogRevision ? state : .loading
+    }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            switch state {
+            switch visibleState {
             case .loading:
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             case .missingKey:
@@ -54,7 +62,11 @@ struct BrowseScreen: View {
         .task(id: LoadKey(revision: model.catalogRevision, homeRows: page == .home ? model.homeRows : nil)) { await load() }
         .task(id: ContinueFilterKey(entries: model.continueWatching, revision: model.catalogRevision)) {
             guard page == .home, model.accounts.ageLimit != 0 else { return }
-            allowedContinue = await model.catalog.allowedOnly(model.continueWatching) { TitleRef(type: $0.type, id: $0.id) }
+            let revision = model.catalogRevision
+            let allowed = await model.catalog.allowedOnly(model.continueWatching) { TitleRef(type: $0.type, id: $0.id) }
+            guard !Task.isCancelled else { return }
+            allowedContinue = allowed
+            allowedRevision = revision
         }
         .claimRootFocus(on: stateTag)
         .onChange(of: focusedCard) { _, key in
@@ -74,7 +86,7 @@ struct BrowseScreen: View {
 
     /// Change quand l'écran passe d'un état à l'autre : le focus est alors redonné au contenu.
     private var stateTag: String {
-        switch state {
+        switch visibleState {
         case .loading: "loading"
         case .missingKey: "missingKey"
         case .failed: "failed"
@@ -96,7 +108,8 @@ struct BrowseScreen: View {
     private var continueEntries: [ContinueEntry] {
         guard page == .home else { return [] }
         // Sans restriction : la liste telle quelle, sans attendre.
-        return model.accounts.ageLimit == 0 ? model.continueWatching : allowedContinue
+        if model.accounts.ageLimit == 0 { return model.continueWatching }
+        return allowedRevision == model.catalogRevision ? allowedContinue : []
     }
 
     private func loaded(_ rows: [CatalogRow]) -> some View {
@@ -148,7 +161,7 @@ struct BrowseScreen: View {
 
     /// Titre de la carte qui a le focus, sinon le premier de la page.
     private var heroItem: HeroItem? {
-        guard case .loaded(let rows) = state else { return nil }
+        guard case .loaded(let rows) = visibleState else { return nil }
         if let key = heroKey {
             let parts = key.split(separator: "|", maxSplits: 1).map(String.init)
             if parts.count == 2 {
@@ -167,7 +180,8 @@ struct BrowseScreen: View {
     // MARK: Chargement
 
     private func load() async {
-        if case .loaded = state {} else { state = .loading }
+        if case .loaded = visibleState {} else { state = .loading }
+        loadedRevision = model.catalogRevision
         // Accueil : rangées choisies dans les réglages.
         let specs = page == .home ? model.registry.homeRows(model.homeRows) : model.registry.rows(for: page)
         do {
@@ -175,20 +189,23 @@ struct BrowseScreen: View {
             let first = specs.filter { $0.tier == 1 }
             if !first.isEmpty, first.count < specs.count {
                 let rows = try await model.catalog.load(first)
+                guard !Task.isCancelled else { return }
                 if !rows.isEmpty { state = .loaded(rows) }
             }
             let rows = try await model.catalog.load(specs)
+            guard !Task.isCancelled else { return }
             if rows.isEmpty {
                 state = (model.accounts.ageLimit ?? 0) > 0 ? .emptyForProfile : .failed
             } else {
                 state = .loaded(rows)
             }
-        } catch TmdbError.missingKey {
-            state = .missingKey
-        } catch is AgeLimitUnknown {
-            state = .ageUnknown
         } catch {
-            state = .failed
+            guard !Task.isCancelled else { return }
+            switch error {
+            case TmdbError.missingKey: state = .missingKey
+            case is AgeLimitUnknown: state = .ageUnknown
+            default: state = .failed
+            }
         }
     }
 }

@@ -38,6 +38,10 @@ struct SearchScreen: View {
         .ignoresSafeArea()
         // Autre profil (autre restriction d'âge) : la recherche est refaite pour lui.
         .task(id: "\(model.catalogRevision)|\(query)") { await search() }
+        .onChange(of: model.catalogRevision) {
+            results = []
+            known = []
+        }
         .task(id: scope) { recent = SearchHistory.recent(scope: scope) }
         // Un résultat ouvert : la recherche rejoint l'historique.
         .onChange(of: router.path.count) { old, new in
@@ -117,12 +121,17 @@ struct WatchlistScreen: View {
     @Environment(AppModel.self) private var model
     /// Titres de la liste visibles pour un profil limité.
     @State private var allowed: [MediaItem]?
+    @State private var allowedRevision: Int?
 
     var body: some View {
         content
             .task(id: "\(model.catalogRevision)|\(all.map(\.key))") {
                 guard model.accounts.ageLimit != 0 else { return }
-                allowed = await model.catalog.allowedOnly(all) { TitleRef(type: $0.type, id: $0.id) }
+                let revision = model.catalogRevision
+                let found = await model.catalog.allowedOnly(all) { TitleRef(type: $0.type, id: $0.id) }
+                guard !Task.isCancelled else { return }
+                allowed = found
+                allowedRevision = revision
             }
     }
 
@@ -136,8 +145,9 @@ struct WatchlistScreen: View {
     @ViewBuilder
     private var content: some View {
         // Sans restriction : la liste telle quelle, sans attendre.
-        let items = model.accounts.ageLimit == 0 ? all : (allowed ?? [])
-        if model.accounts.ageLimit != 0 && allowed == nil {
+        let checked = allowedRevision == model.catalogRevision ? allowed : nil
+        let items = model.accounts.ageLimit == 0 ? all : (checked ?? [])
+        if model.accounts.ageLimit != 0 && checked == nil {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if items.isEmpty {
             MessageView(title: "Ma liste est vide",
