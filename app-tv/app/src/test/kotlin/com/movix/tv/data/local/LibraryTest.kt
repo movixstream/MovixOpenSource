@@ -117,6 +117,21 @@ class LibraryTest {
     }
 
     @Test
+    fun incompleteEntryKeepsTheRestOfTheLibrary() {
+        val item = MediaItem(3, MediaType.MOVIE, "Trois", null, null, "", null, null)
+        val values = mapOf(
+            "watchlist_movie" to """[{"id":1,"type":"movie","title":null,"vote_average":7.5},{"title":"sans id"},{"id":2,"title":"Deux"}]""",
+            "watched_episodes_tv_9" to """{"S1E1":true,"S1E2":{"at":1}}""",
+        )
+        assertEquals(listOf(1, 2), Library.watchlist(values, MediaType.MOVIE).map { it.id })
+        val added = Library.toggleWatchlist(values, item)
+        assertEquals(listOf(3, 1, 2), Library.watchlist(mapOf("watchlist_movie" to added), MediaType.MOVIE).map { it.id })
+        assertTrue(added.contains("vote_average") && added.contains("sans id"))
+        val watched = mapOf("watched_episodes_tv_9" to Library.markWatched(values, 9, 1, 3))
+        assertEquals(setOf("S1E1", "S1E2", "S1E3"), Library.watchedEpisodes(watched, 9))
+    }
+
+    @Test
     fun resumeEpisodeMovesToNextWhenFinished() {
         val finished = mapOf("progress_tv_5_s1_e4" to p(3900, 4000, "2026-10-15T10:00:00Z"))
         assertEquals(1 to 5, Library.resumeEpisode(finished, 5))
