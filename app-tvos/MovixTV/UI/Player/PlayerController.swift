@@ -174,7 +174,14 @@ final class PlayerController {
         let client = model.swiftflux
         let season = request.isTv ? request.season ?? 1 : nil
         let episode = request.isTv ? request.episode ?? 1 : nil
-        let all = await model.sources.load(request, vipKey: model.vip.activeKey) { index in
+        // Omega ne se demande que par identifiant IMDb. `request` reste intact : il sert à reconnaître le titre en cours.
+        var lookup = request
+        if !request.isTv, request.imdbId == nil {
+            lookup.imdbId = await SourceRepository.withTimeout(.seconds(4)) { [catalog = model.catalog] in
+                try? await catalog.details(type: request.type, id: request.tmdbId).imdbId
+            } ?? nil
+        }
+        let all = await model.sources.load(lookup, vipKey: model.vip.activeKey) { index in
             await client.resolve(tmdbId: request.tmdbId, season: season, episode: episode, index: index)
                 .map { (url: $0.url, quality: $0.quality) }
         }
