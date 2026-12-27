@@ -91,7 +91,12 @@ export function useTvWatchStatus(id: string | null, tvShow: { name: string; post
   const [watchStatus, setWatchStatus] = useState<TvWatchStatus>(EMPTY_STATUS);
 
   useEffect(() => {
-    if (id) setWatchStatus(readTvWatchStatus(id));
+    if (!id) return;
+    const readStored = () => setWatchStatus(readTvWatchStatus(id));
+    readStored();
+    // « Vu » posé par le serveur après l'ouverture de la fiche.
+    window.addEventListener('sync_storage_updated', readStored);
+    return () => window.removeEventListener('sync_storage_updated', readStored);
   }, [id]);
 
   const toggleSeries = (type: SeriesStatus) => {

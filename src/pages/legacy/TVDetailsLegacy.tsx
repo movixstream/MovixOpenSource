@@ -70,6 +70,7 @@ import { readLocalStorage, writeLocalStorage } from '@/utils/browserStorage';
 import { useTitleHistory } from '@/hooks/useTitleHistory';
 import { mergeEpisode, seedProgress, serverEpisodeMap, seriesFullyMarked, seriesResume } from '@/utils/titleHistoryMerge';
 import { genreSearchHref } from '@/utils/genreSearchLink';
+import { readStoredRecord } from '@/components/profile/storage';
 
 const MAIN_API = import.meta.env.VITE_MAIN_API;
 const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
@@ -1602,6 +1603,16 @@ const TVDetails: React.FC = () => {
     return () => {
     };
   }, [id, fetchTVShowDetails, checkAvailability]);
+
+  // Épisode « Vu » posé par le serveur après l'ouverture de la fiche.
+  useEffect(() => {
+    const readWatchedEpisodes = () => {
+      const watched = Object.entries(readStoredRecord(`watched_episodes_tv_${id}`) as Record<string, boolean>);
+      setWatchStatus(prev => ({ ...prev, episodeWatched: Object.fromEntries(watched.map(([key, value]) => [key.toLowerCase(), value])) }));
+    };
+    window.addEventListener('sync_storage_updated', readWatchedEpisodes);
+    return () => window.removeEventListener('sync_storage_updated', readWatchedEpisodes);
+  }, [id]);
 
   const availableSeasons = useMemo(() => {
     return [...new Set(availableEpisodes.map((ep) => Number(ep.sa)))].sort((a, b) => a - b);

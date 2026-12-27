@@ -36,9 +36,15 @@ export function useMovieWatchState(id: string | null, movie: { title?: string; p
   const titleHistory = useTitleHistory('movie', id);
 
   useEffect(() => {
-    const has = (key: string) => (readStoredMediaList(key) ?? []).some((item) => item?.id === Number(id));
-    setWatchStatus({ watchlist: has('watchlist_movie'), favorite: has('favorite_movie'), watched: has('watched_movie') });
-    setLocalResume(id ? readLocalResume(id) : null);
+    const readStored = () => {
+      const has = (key: string) => (readStoredMediaList(key) ?? []).some((item) => item?.id === Number(id));
+      setWatchStatus({ watchlist: has('watchlist_movie'), favorite: has('favorite_movie'), watched: has('watched_movie') });
+      setLocalResume(id ? readLocalResume(id) : null);
+    };
+    readStored();
+    // « Vu » posé par le serveur après l'ouverture de la fiche.
+    window.addEventListener('sync_storage_updated', readStored);
+    return () => window.removeEventListener('sync_storage_updated', readStored);
   }, [id]);
 
   const toggleWatchStatus = (type: keyof MovieWatchStatus) => {

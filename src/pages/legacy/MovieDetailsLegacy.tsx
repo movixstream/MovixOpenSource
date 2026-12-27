@@ -1427,6 +1427,9 @@ const MovieDetails = (): JSX.Element => {
     };
 
     loadWatchStatus();
+    // « Vu » posé par le serveur après l'ouverture de la fiche.
+    window.addEventListener('sync_storage_updated', loadWatchStatus);
+    return () => window.removeEventListener('sync_storage_updated', loadWatchStatus);
   }, [id]);
 
   const updateWatchStatus = (type: keyof WatchStatus, value: boolean) => {
