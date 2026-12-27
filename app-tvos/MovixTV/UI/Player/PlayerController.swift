@@ -34,6 +34,8 @@ final class PlayerController {
         case failed
         /// Titre hors de la restriction d'âge du profil.
         case blocked
+        /// Restriction d'âge invérifiable (réseau coupé) : rien n'est lancé.
+        case unchecked
     }
 
     let player = AVPlayer()
@@ -163,8 +165,9 @@ final class PlayerController {
             await subtitles.search(request, imdbId: imdb, language: L10n.language == .en ? "en" : "fr")
         }
         // Même vérification que la fiche : une reprise lancée de l'accueil n'y passe pas.
-        guard (try? await model.catalog.access(type: request.type, id: request.tmdbId)) == .allowed else {
-            if request == target.request { phase = .blocked }
+        let access = try? await model.catalog.access(type: request.type, id: request.tmdbId)
+        guard access == .allowed else {
+            if request == target.request, !Task.isCancelled { phase = access == nil ? .unchecked : .blocked }
             return
         }
         // Reprise lancée de l'accueil : saisons et titre viennent de la fiche.
