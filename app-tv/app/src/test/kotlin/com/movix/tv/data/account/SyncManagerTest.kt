@@ -27,6 +27,7 @@ import mockwebserver3.RecordedRequest
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import java.nio.file.Files
@@ -134,6 +135,32 @@ class SyncManagerTest {
         store.set(LIST, list(5))
         logout()
         assertEquals(setOf(5), ids(p1[LIST]))
+    }
+
+    @Test
+    fun `la bibliothèque d'un compte n'est pas donnée au suivant`() = runBlocking {
+        p1[LIST] = list(1)
+        p1[PROGRESS] = progress(1)
+        link("p1")
+        offline = true
+        store.set(LIST, list(9, 1))
+        logout()
+        offline = false
+        profiles.getValue("p2")[LIST] = list(7)
+        link("p2")
+        assertEquals(mapOf(LIST to list(7)), profiles.getValue("p2"))
+        assertEquals(setOf(7), ids(store.read(LIST)))
+        assertNull(store.read(PROGRESS))
+    }
+
+    @Test
+    fun `la bibliothèque d'une télé jamais reliée rejoint le compte`() = runBlocking {
+        store.set(LIST, list(1))
+        store.set(PROGRESS, progress(1))
+        p1[LIST] = list(2)
+        link("p1")
+        assertEquals(setOf(1, 2), ids(p1[LIST]))
+        assertEquals(progress(1), p1[PROGRESS])
     }
 
     private companion object {

@@ -49,17 +49,38 @@ class SyncManager(
                 ?: runCatching { json.decodeFromString(ListSerializer(String.serializer()), raw) }.getOrNull()?.associateWith { null }
             synchronized(outbox) { outbox += saved.orEmpty() }
         }
+        mutex.withLock { claimLibrary() }
         store.onWrite = { key, before -> if (accounts.current != null && SyncMerge.isSynced(key)) markDirty(key, before) }
     }
 
-    /** Première synchro après la liaison : la bibliothèque de la télé est réunie à celle du profil. */
+    /**
+     * Première synchro après la liaison : la bibliothèque de la télé est réunie
+     * à celle du profil, sauf si elle vient d'un autre compte ou profil.
+     */
     fun onLinked() {
         scope.launch {
-            val local = store.snapshot().keys.filter(SyncMerge::isSynced)
-            enqueue(local.associateWith { null })
-            persistOutbox()
+            mutex.withLock {
+                claimLibrary()
+                enqueue(store.snapshot().keys.filter(SyncMerge::isSynced).associateWith { null })
+                persistOutbox()
+            }
             pull(force = true)
         }
+    }
+
+    private val Account.libraryOwner get() = "$userType/$userId/$profileId"
+
+    /** La bibliothèque de la télé passe au compte relié ; celle d'un autre compte ou profil est d'abord vidée. */
+    private suspend fun claimLibrary() {
+        val owner = accounts.current?.libraryOwner ?: return
+        val values = store.snapshot()
+        val previous = values[TvKeys.LIBRARY_OWNER]
+        if (previous == owner) return
+        if (previous != null) {
+            synchronized(outbox) { outbox.clear() }
+            store.writeAll(values.keys.filter(SyncMerge::isSynced).associateWith { null } + (TvKeys.SYNC_OUTBOX to null))
+        }
+        store.writeAll(mapOf(TvKeys.LIBRARY_OWNER to owner))
     }
 
     fun onForeground() {
@@ -110,6 +131,8 @@ class SyncManager(
         val pending = synchronized(outbox) { outbox.toMap() }
         if (pending.isEmpty()) return@withLock
         val sent = store.snapshot()
+        // Compte tout juste relié : la bibliothèque est encore celle du précédent ([onLinked]).
+        if (sent[TvKeys.LIBRARY_OWNER] != account.libraryOwner) return@withLock
         try {
             pending.flatMap { (key, base) -> SyncMerge.ops(key, sent[key], base) }.chunked(100).forEach { ops ->
                 api.sync(account.token, account.userType, account.userId, account.profileId, ops)
@@ -153,7 +176,7 @@ class SyncManager(
         mutex.withLock {
             val local = store.snapshot()
             val cleared = local.keys.filter(SyncMerge::isSynced).associateWith<String, String?> { null }
-            store.writeAll(cleared + remote.filterKeys(SyncMerge::isSynced))
+            store.writeAll(cleared + remote.filterKeys(SyncMerge::isSynced) + (TvKeys.LIBRARY_OWNER to account.copy(profileId = profile.id).libraryOwner))
             synchronized(outbox) { outbox.clear() }
             persistOutbox()
             accounts.useProfile(profile)
@@ -182,8 +205,10 @@ class SyncManager(
         mutex.withLock {
             // Profil changé pendant le tirage : ces données sont celles de l'ancien.
             if (accounts.current?.profileId != account.profileId) return
+            val local = store.snapshot()
+            if (local[TvKeys.LIBRARY_OWNER] != account.libraryOwner) return
             val pending = synchronized(outbox) { outbox.toMap() }
-            val result = SyncMerge.merge(store.snapshot(), remote, pending)
+            val result = SyncMerge.merge(local, remote, pending)
             store.writeAll(result.applyLocal)
             synchronized(outbox) { (outbox.keys + result.push).toList().forEach { outbox[it] = remote[it] } }
             persistOutbox()
