@@ -137,6 +137,8 @@ nonisolated struct TmdbRating: Decodable, Sendable {
 
 nonisolated struct TmdbReleaseDate: Decodable, Sendable {
     var certification: String?
+    /// Type de sortie TMDB : 2 et 3 = en salle (préférées pour l'âge).
+    var type: Int?
 }
 
 nonisolated struct TmdbReleaseCountry: Decodable, Sendable {
@@ -232,8 +234,20 @@ nonisolated struct TmdbDetails: Decodable, Sendable {
             certification: certification.flatMap { $0.isEmpty ? nil : $0 },
             trailerKey: trailer,
             similar: Array(similarItems.prefix(20)),
-            cast: Array(cast)
+            cast: Array(cast),
+            age: age(type: type)
         )
+    }
+}
+
+extension TmdbDetails {
+    /// Âge du titre pour les profils enfant, lu dans toutes ses classifications
+    /// (pas seulement la française affichée) ; `nil` : aucune que l'on sache lire.
+    nonisolated func age(type: MediaType) -> Int? {
+        switch type {
+        case .movie: AgeRules.movieAge(releaseDates?.results ?? [])
+        case .tv: AgeRules.tvAge(contentRatings?.results ?? [])
+        }
     }
 }
 
@@ -303,6 +317,8 @@ nonisolated struct Details: Sendable {
     var trailerKey: String?
     var similar: [MediaItem]
     var cast: [CastMember]
+    /// Âge du titre (profils enfant) ; `nil` : sans classification lisible.
+    var age: Int? = nil
 }
 
 /// Tailles d'image TMDB : jamais `original` dans une liste (mémoire de la télé).

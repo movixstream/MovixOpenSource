@@ -67,6 +67,11 @@ struct RootView: View {
         model.sync.onForeground()
         #if DEBUG
         openDebugRoute()
+        // `SIMCTL_CHILD_MOVIX_PROFILE=p2` : bascule sur ce profil du compte au lancement.
+        if let id = ProcessInfo.processInfo.environment["MOVIX_PROFILE"],
+           let profile = (try? await model.accounts.loadProfiles())?.first(where: { $0.id == id }) {
+            _ = await model.sync.switchProfile(profile)
+        }
         if let raw = ProcessInfo.processInfo.environment["MOVIX_OVERLAY"] {
             router.overlay = Overlay(rawValue: raw)
             await model.accounts.refreshSiteHost()

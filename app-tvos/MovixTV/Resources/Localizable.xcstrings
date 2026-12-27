@@ -71,6 +71,16 @@
         }
       }
     },
+    "Aucun titre de cette page n'est classé pour l'âge de ce profil." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No title on this page is rated for this profile's age."
+          }
+        }
+      }
+    },
     "Aucune clé : le catalogue ne peut pas se charger." : {
       "localizations" : {
         "en" : {
@@ -97,6 +107,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This product uses the TMDB API but is not endorsed or certified by TMDB."
+          }
+        }
+      }
+    },
+    "Ce titre est classé %lld+ : au-delà de la limite de ce profil (%lld ans)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This title is rated %lld+, above this profile's limit (%lld)."
+          }
+        }
+      }
+    },
+    "Ce titre n'a pas de classification vérifiée : il est masqué pour les profils limités aux %lld ans." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This title has no verified rating, so it is hidden for profiles limited to %lld."
           }
         }
       }
@@ -391,6 +421,16 @@
         }
       }
     },
+    "Le serveur Movix ne répond pas : la restriction d'âge de ce profil ne peut pas être vérifiée, rien n'est affiché." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Movix server isn't responding: this profile's age limit can't be checked, so nothing is shown."
+          }
+        }
+      }
+    },
     "Le serveur Movix ne répond pas. Nouvel essai dans quelques secondes." : {
       "localizations" : {
         "en" : {
@@ -501,6 +541,16 @@
         }
       }
     },
+    "Pas pour ce profil" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not for this profile"
+          }
+        }
+      }
+    },
     "Plus tard" : {
       "localizations" : {
         "en" : {
@@ -537,6 +587,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Profile limited to ages %lld and under"
+          }
+        }
+      }
+    },
+    "Profil limité aux %lld ans : les autres titres sont masqués." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile limited to ages %lld and under: other titles are hidden."
           }
         }
       }
@@ -641,12 +701,52 @@
         }
       }
     },
+    "Restriction d'âge du profil pas encore connue : rien n'est affiché en attendant." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This profile's age limit isn't known yet: nothing is shown until it is."
+          }
+        }
+      }
+    },
+    "Restriction d'âge inconnue" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown age limit"
+          }
+        }
+      }
+    },
+    "Retour" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back"
+          }
+        }
+      }
+    },
     "Revenir à la clé de Movix" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Go back to Movix's key"
+          }
+        }
+      }
+    },
+    "Rien pour ce profil ici" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing here for this profile"
           }
         }
       }

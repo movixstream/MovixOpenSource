@@ -9,12 +9,14 @@ struct BrowseScreen: View {
     @Environment(\.rootFocus) private var rootFocus
 
     private enum LoadState {
-        case loading, loaded([CatalogRow]), missingKey, failed
+        case loading, loaded([CatalogRow]), missingKey, failed, ageUnknown, emptyForProfile
     }
 
     @State private var state: LoadState = .loading
     @State private var heroKey: String?
     @State private var heroDetails: Details?
+    /// « Reprendre » filtré pour un profil limité.
+    @State private var allowedContinue: [ContinueEntry] = []
     @FocusState private var focusedCard: String?
 
     var body: some View {
@@ -34,11 +36,26 @@ struct BrowseScreen: View {
                     message: "Vérifie la connexion de l'Apple TV, puis réessaie.",
                     action: "Réessayer"
                 ) { Task { await load() } }
+            case .ageUnknown:
+                MessageView(
+                    title: "Restriction d'âge inconnue",
+                    message: "Le serveur Movix ne répond pas : la restriction d'âge de ce profil ne peut pas être vérifiée, rien n'est affiché.",
+                    action: "Réessayer"
+                ) { Task { await load() } }
+            case .emptyForProfile:
+                MessageView(
+                    title: "Rien pour ce profil ici",
+                    message: "Aucun titre de cette page n'est classé pour l'âge de ce profil."
+                )
             case .loaded(let rows):
                 loaded(rows)
             }
         }
         .task(id: model.catalogRevision) { await load() }
+        .task(id: ContinueFilterKey(entries: model.continueWatching, revision: model.catalogRevision)) {
+            guard page == .home, model.accounts.ageLimit != 0 else { return }
+            allowedContinue = await model.catalog.allowedOnly(model.continueWatching) { TitleRef(type: $0.type, id: $0.id) }
+        }
         .claimRootFocus(on: stateTag)
         .onChange(of: focusedCard) { _, key in
             guard let key else { return }
@@ -61,6 +78,8 @@ struct BrowseScreen: View {
         case .loading: "loading"
         case .missingKey: "missingKey"
         case .failed: "failed"
+        case .ageUnknown: "ageUnknown"
+        case .emptyForProfile: "emptyForProfile"
         case .loaded(let rows): "loaded:\(rows.count)"
         }
     }
@@ -68,7 +87,9 @@ struct BrowseScreen: View {
     // MARK: Contenu
 
     private var continueEntries: [ContinueEntry] {
-        page == .home ? model.continueWatching : []
+        guard page == .home else { return [] }
+        // Sans restriction : la liste telle quelle, sans attendre.
+        return model.accounts.ageLimit == 0 ? model.continueWatching : allowedContinue
     }
 
     private func loaded(_ rows: [CatalogRow]) -> some View {
@@ -136,13 +157,25 @@ struct BrowseScreen: View {
                 if !rows.isEmpty { state = .loaded(rows) }
             }
             let rows = try await model.catalog.load(specs)
-            state = rows.isEmpty ? .failed : .loaded(rows)
+            if rows.isEmpty {
+                state = (model.accounts.ageLimit ?? 0) > 0 ? .emptyForProfile : .failed
+            } else {
+                state = .loaded(rows)
+            }
         } catch TmdbError.missingKey {
             state = .missingKey
+        } catch is AgeLimitUnknown {
+            state = .ageUnknown
         } catch {
             state = .failed
         }
     }
+}
+
+/// Ce qui relance le filtrage de « Reprendre » : la liste ou le profil.
+private struct ContinueFilterKey: Equatable {
+    var entries: [ContinueEntry]
+    var revision: Int
 }
 
 extension ContinueEntry {

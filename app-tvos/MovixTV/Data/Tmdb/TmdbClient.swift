@@ -52,6 +52,19 @@ nonisolated final class TmdbClient: Sendable {
         return page.results.filter { $0.mediaType == "movie" || $0.mediaType == "tv" }
     }
 
+    /// Âge d'un titre pour les profils enfant (`release_dates` ou
+    /// `content_ratings`) ; `nil` : aucune classification lisible.
+    func age(type: MediaType, id: Int) async throws -> Int? {
+        switch type {
+        case .movie:
+            let found: TmdbResults<TmdbReleaseCountry> = try await get("/movie/\(id)/release_dates", [:])
+            return AgeRules.movieAge(found.results ?? [])
+        case .tv:
+            let found: TmdbResults<TmdbRating> = try await get("/tv/\(id)/content_ratings", [:])
+            return AgeRules.tvAge(found.results ?? [])
+        }
+    }
+
     /// `true` si TMDB accepte la clé (HTTP 200 sur /configuration).
     func validate(key: String) async -> Bool {
         guard let url = makeURL("configuration", ["api_key": key]) else { return false }

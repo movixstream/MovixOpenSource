@@ -21,7 +21,8 @@ struct SearchScreen: View {
         }
         .searchable(text: $query, prompt: Text("Films, séries, animés"))
         .task { await router.lockRail(for: .milliseconds(600)) }
-        .task(id: query) { await search() }
+        // Autre profil (autre restriction d'âge) : la recherche est refaite pour lui.
+        .task(id: "\(model.catalogRevision)|\(query)") { await search() }
     }
 
     private var message: LocalizedStringKey {
@@ -62,13 +63,31 @@ struct SearchScreen: View {
 /// Ma liste : films et séries ajoutés, le plus récent d'abord.
 struct WatchlistScreen: View {
     @Environment(AppModel.self) private var model
+    /// Titres de la liste visibles pour un profil limité.
+    @State private var allowed: [MediaItem]?
 
     var body: some View {
-        let items = model.watchlist.map {
+        content
+            .task(id: "\(model.catalogRevision)|\(all.map(\.key))") {
+                guard model.accounts.ageLimit != 0 else { return }
+                allowed = await model.catalog.allowedOnly(all) { TitleRef(type: $0.type, id: $0.id) }
+            }
+    }
+
+    private var all: [MediaItem] {
+        model.watchlist.map {
             MediaItem(id: $0.id, type: MediaType(rawValue: $0.type) ?? .movie, title: $0.title,
                       posterPath: $0.poster_path, backdropPath: nil, overview: "", rating: nil, year: nil)
         }
-        if items.isEmpty {
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        // Sans restriction : la liste telle quelle, sans attendre.
+        let items = model.accounts.ageLimit == 0 ? all : (allowed ?? [])
+        if model.accounts.ageLimit != 0 && allowed == nil {
+            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if items.isEmpty {
             MessageView(title: "Ma liste est vide",
                         message: "Ajoute un film ou une série depuis sa fiche avec le bouton « Ma liste ».")
         } else {

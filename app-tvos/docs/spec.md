@@ -84,7 +84,6 @@ complet.
   l'export est à jour.
 - Absent pour l'instant, à reprendre avec la phase indiquée :
   - rangées du catalogue d'anime-sama (adresse de l'API, phase 3 bis) ;
-  - restriction d'âge des profils (phase 4) ;
   - suggestions IMDb de la recherche, ordre personnalisé des rangées de
     l'accueil, écran d'un acteur ;
   - bande-annonce : pas de lecteur YouTube sans WebView, à revoir avec le
@@ -103,10 +102,14 @@ complet.
   le cache, les deux disparaissent ensemble, et le tirage suivant rapatrie tout
   du compte sans rien effacer sur le serveur. L'envoi au passage en
   arrière-plan demande un délai au système.
+- Restriction d'âge des profils : mêmes règles qu'Android (`AgeRules`,
+  `KidCatalog`, cache des âges), appliquées par le catalogue à chaque liste,
+  à la recherche, à « Reprendre », à Ma liste et à la fiche.
 - « Qui regarde ? » permet de choisir un profil ; créer, modifier ou supprimer
   un profil reste sur le site pour l'instant.
 - Absent, à reprendre avec la phase indiquée : clé VIP du profil et bouton
-  « Utiliser une clé VIP » de l'écran de liaison (phase 2).
+  « Utiliser une clé VIP » de l'écran de liaison (phase 2) ; mode enfant
+  réglé sur la télé sans compte relié (phase 7).
 
 ## 8. Données locales
 

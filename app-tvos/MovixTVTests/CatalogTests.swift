@@ -209,6 +209,31 @@ struct CatalogLoadTests {
         #expect(rows.map(\.id) == ["pop"])
     }
 
+    @Test func unknownAgeLimitShowsNothing() async {
+        StubTmdb.handler = { _ in (200, #"{"page":1,"total_pages":1,"results":[]}"#) }
+        let catalog = Catalog(api: TmdbClient(session: StubTmdb.session(), keyProvider: { "k" }), ageLimit: { nil })
+        await #expect(throws: AgeLimitUnknown.self) {
+            try await catalog.load([RowSpec(id: "pop", title: "pop", path: "/movie/popular", type: .movie)])
+        }
+        let hidden = await catalog.allowedOnly([1, 2]) { TitleRef(type: .movie, id: $0) }
+        #expect(hidden.isEmpty)
+    }
+
+    @Test func limitedProfileKeepsOnlyAllowedTitles() async throws {
+        let all = page(1...30)
+        StubTmdb.handler = { _ in (200, all) }
+        // Titres pairs : tous publics ; impairs : 16 ans.
+        let ages = ContentAges(fetch: { _, id in id % 2 == 0 ? 0 : 16 }, fileURL: nil)
+        let catalog = Catalog(api: TmdbClient(session: StubTmdb.session(), keyProvider: { "k" }), ages: ages, ageLimit: { 12 })
+        let rows = try await catalog.load([RowSpec(id: "pop", title: "pop", path: "/movie/popular", type: .movie)])
+        let ids = rows.first?.items.map(\.id) ?? []
+        #expect(!ids.isEmpty)
+        #expect(ids.allSatisfy { $0 % 2 == 0 })
+        let found = try await catalog.page(RowSpec(id: "pop", title: "pop", path: "/movie/popular", type: .movie), page: 1)
+        #expect(found.items.allSatisfy { $0.id % 2 == 0 })
+        #expect(await catalog.allowedOnly([1, 2, 3, 4]) { TitleRef(type: .movie, id: $0) } == [2, 4])
+    }
+
     @Test func missingKeyIsSurfaced() async {
         StubTmdb.handler = { _ in (200, "{}") }
         let catalog = Catalog(api: TmdbClient(session: StubTmdb.session(), keyProvider: { nil }))

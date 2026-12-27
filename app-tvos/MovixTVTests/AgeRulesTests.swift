@@ -82,7 +82,7 @@ struct AgeRulesTests {
     }
 
     @Test func movieWithoutKnownRating() {
-        #expect(AgeRules.movieAge([]) == nil)
+        #expect(AgeRules.movieAge([AgeRules.ReleaseCountry]()) == nil)
         #expect(AgeRules.movieAge([country("FR", ("", 3)), country("US", ("NR", 3)), country("XX", ("?", 1))]) == nil)
     }
 

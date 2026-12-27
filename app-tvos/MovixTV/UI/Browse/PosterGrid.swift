@@ -104,11 +104,20 @@ struct CollectionScreen: View {
         loading = true
         defer { loading = false }
         do {
-            let next = try await model.catalog.page(spec, page: page + 1)
-            let known = Set(items.map(\.key))
-            items += next.items.filter { !known.contains($0.key) }
-            page += 1
-            hasMore = next.hasMore && page < 50
+            // Profil limité : une page peut ne rien garder ; on va chercher la
+            // suivante (quelques-unes au plus), sinon la grille ne bougerait plus.
+            var added = 0
+            var tries = 0
+            repeat {
+                let next = try await model.catalog.page(spec, page: page + 1)
+                let known = Set(items.map(\.key))
+                let fresh = next.items.filter { !known.contains($0.key) }
+                items += fresh
+                added += fresh.count
+                page += 1
+                tries += 1
+                hasMore = next.hasMore && page < 50
+            } while added == 0 && hasMore && tries < 5
             failed = false
         } catch {
             failed = true

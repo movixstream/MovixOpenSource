@@ -9,6 +9,8 @@ struct DetailsScreen: View {
 
     @State private var details: Details?
     @State private var failed = false
+    /// Titre hors de la restriction d'âge du profil : la fiche n'est pas montrée.
+    @State private var blocked: Access?
     @State private var season: Int?
     @State private var episodes: [Episode] = []
     @State private var showPlaybackNotice = false
@@ -17,9 +19,16 @@ struct DetailsScreen: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             Theme.background.ignoresSafeArea()
-            HeroBackdrop(path: details?.item.backdropPath ?? item.backdropPath, width: 1920)
+            if blocked == nil {
+                HeroBackdrop(path: details?.item.backdropPath ?? item.backdropPath, width: 1920)
+            }
 
-            if let details {
+            if case .blocked(let age, let limit)? = blocked {
+                MessageView(title: "Pas pour ce profil", message: blockedMessage(age: age, limit: limit), action: "Retour") {
+                    if !router.path.isEmpty { router.path.removeLast() }
+                }
+                .padding(.leading, 120)
+            } else if let details {
                 content(details)
             } else if failed {
                 MessageView(title: "Fiche injoignable", message: "Vérifie la connexion de l'Apple TV, puis réessaie.",
@@ -31,7 +40,8 @@ struct DetailsScreen: View {
         }
         .ignoresSafeArea()
         .toolbar(.hidden, for: .navigationBar)
-        .task { await load() }
+        // Autre profil pendant que la fiche est ouverte : la restriction est revérifiée.
+        .task(id: model.catalogRevision) { await load() }
         .task(id: season) { await loadEpisodes() }
         .alert("Lecture bientôt disponible", isPresented: $showPlaybackNotice) {
             Button("OK", role: .cancel) {}
@@ -184,9 +194,20 @@ struct DetailsScreen: View {
 
     // MARK: Chargement
 
+    private func blockedMessage(age: Int?, limit: Int) -> LocalizedStringKey {
+        if let age {
+            "Ce titre est classé \(age)+ : au-delà de la limite de ce profil (\(limit) ans)."
+        } else {
+            "Ce titre n'a pas de classification vérifiée : il est masqué pour les profils limités aux \(limit) ans."
+        }
+    }
+
     private func load() async {
         failed = false
         do {
+            let access = try await model.catalog.access(type: item.type, id: item.id)
+            blocked = access == .allowed ? nil : access
+            guard blocked == nil else { return }
             let loaded = try await model.catalog.details(type: item.type, id: item.id)
             details = loaded
             if item.type == .tv, season == nil {

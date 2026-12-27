@@ -54,6 +54,13 @@ nonisolated enum AgeRules {
 
     /// Film : premier pays dont la classification se lit, France d'abord. Dans
     /// un pays, la sortie en salle (types 2 et 3) passe avant les autres sorties classées.
+    /// Film, depuis la réponse TMDB (`release_dates`).
+    static func movieAge(_ countries: [TmdbReleaseCountry]) -> Int? {
+        movieAge(countries.map { c in
+            ReleaseCountry(country: c.country, dates: (c.dates ?? []).map { ReleaseDate(certification: $0.certification, type: $0.type) })
+        })
+    }
+
     static func movieAge(_ countries: [ReleaseCountry]) -> Int? {
         for country in ordered(countries, movieCountries, country: \.country) {
             let classified = country.dates.filter { !($0.certification ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }

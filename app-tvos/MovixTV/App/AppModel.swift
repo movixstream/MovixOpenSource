@@ -87,8 +87,15 @@ final class AppModel {
         self.store = store
         self.registry = registry
         api = TmdbClient(session: session, keyProvider: { Settings.tmdbKey }, languageProvider: { Settings.language.tmdbCode })
-        catalog = Catalog(api: api, language: { Settings.language.tmdbCode })
-        accounts = AccountManager(api: AccountApi(session: session, hosts: ApiHostResolver()))
+        let accounts = AccountManager(api: AccountApi(session: session, hosts: ApiHostResolver()))
+        self.accounts = accounts
+        let tmdb = api
+        catalog = Catalog(
+            api: api,
+            ages: ContentAges.onDisk { type, id in try await tmdb.age(type: type, id: id) },
+            language: { Settings.language.tmdbCode },
+            ageLimit: { await accounts.resolveAgeLimit() }
+        )
         sync = SyncManager(store: store, accounts: accounts)
         lastAgeLimit = accounts.ageLimit
     }

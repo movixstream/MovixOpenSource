@@ -46,6 +46,21 @@ final class AccountManager {
         return account.ageRestriction.map { max($0, 0) }
     }
 
+    @ObservationIgnored private var resolving: Task<Void, Never>?
+
+    /// Restriction à appliquer ; inconnue (compte relié par une version qui ne
+    /// la gardait pas), elle est demandée au serveur, une fois à la fois.
+    /// `nil` : toujours illisible (hors ligne).
+    func resolveAgeLimit() async -> Int? {
+        if let limit = ageLimit { return limit }
+        if resolving == nil {
+            resolving = Task { _ = try? await self.loadProfiles() }
+        }
+        await resolving?.value
+        resolving = nil
+        return ageLimit
+    }
+
     /// Identifiant stable de la télé : une seule session par télé sur le site.
     func clientId() -> String {
         if let id = defaults.string(forKey: Self.clientIdKey) { return id }

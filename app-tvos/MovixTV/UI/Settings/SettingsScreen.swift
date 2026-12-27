@@ -81,6 +81,17 @@ struct SettingsScreen: View {
                     Text("Reprise, historique et Ma liste synchronisés avec le site.")
                         .font(Theme.body(26))
                         .foregroundStyle(Theme.textMuted)
+                    if let limit = model.accounts.ageLimit {
+                        if limit > 0 {
+                            Text("Profil limité aux \(limit) ans : les autres titres sont masqués.")
+                                .font(Theme.body(26))
+                                .foregroundStyle(Theme.textMuted)
+                        }
+                    } else {
+                        Text("Restriction d'âge du profil pas encore connue : rien n'est affiché en attendant.")
+                            .font(Theme.body(26))
+                            .foregroundStyle(Theme.accent)
+                    }
                 }
             }
             HStack(spacing: 16) {
