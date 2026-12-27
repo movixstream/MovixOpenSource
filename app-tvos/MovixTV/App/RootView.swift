@@ -82,6 +82,17 @@ struct RootView: View {
         }
         // Nouvelle version : l'avis attend qu'aucun autre écran plein ne soit ouvert.
         .onChange(of: model.updates.prompt?.versionCode) { showUpdateIfNeeded() }
+        // « Qui regarde ? », liaison, avis de version fermés : le focus va au contenu
+        // (tvOS le donnerait au rail, l'écran l'ayant demandé quand il était caché).
+        // Pas après le lecteur : le système rend le focus à la carte d'où il est parti.
+        .onChange(of: router.overlay) { old, new in
+            guard new == nil, let old, !old.isPlayer else { return }
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(450))
+                guard router.overlay == nil, router.path.isEmpty else { return }
+                if router.section == .search { router.focusSearch() } else { focus = .content }
+            }
+        }
         .onChange(of: router.overlay == nil) {
             if router.overlay == nil, let link = pendingLink {
                 pendingLink = nil

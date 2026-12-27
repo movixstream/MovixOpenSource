@@ -167,6 +167,7 @@ private struct CreditRow: View {
                     ForEach(credits, id: \.item.key) { credit in
                         Button { router.open(credit.item) } label: { PosterCard(item: credit.item) }
                             .buttonStyle(CardButtonStyle())
+                            .titleMenu(credit.item)
                             .focused($focused, equals: credit.item.key)
                     }
                 }

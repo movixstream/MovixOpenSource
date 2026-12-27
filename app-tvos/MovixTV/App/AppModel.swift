@@ -179,6 +179,9 @@ final class AppModel {
 
     // MARK: Accueil, rail, apparence
 
+    /// Change à chaque retrait de « Reprendre » (relit la liste des retraits).
+    private var continueHiddenRevision = 0
+
     /// Rangées de l'accueil choisies dans les réglages.
     private(set) var homeRows = HomePrefs.rows()
     /// Entrées du rail cachées (jamais toutes, jamais Réglages).
@@ -235,7 +238,24 @@ final class AppModel {
     }
 
     var continueWatching: [ContinueEntry] {
-        Array(Library.continueWatching(store.values).prefix(20))
+        _ = continueHiddenRevision
+        let hidden = ContinueHidden.load(scope: PlaybackSettings.scope(accounts.account))
+        return Array(Library.continueWatching(store.values).lazy
+            .filter { !ContinueHidden.isHidden($0, in: hidden) }
+            .prefix(20))
+    }
+
+    /// Retire le titre de « Reprendre » sur la télé, et sur le site pour un compte relié.
+    func hideFromContinue(_ entry: ContinueEntry) {
+        let account = accounts.account
+        ContinueHidden.hide(entry.mediaKey, scope: PlaybackSettings.scope(account))
+        continueHiddenRevision += 1
+        Task {
+            await publishTopShelf()
+            guard let account else { return }
+            try? await accounts.api.hideContinue(token: account.token, profileId: account.profileId,
+                                                 type: entry.type, id: entry.id)
+        }
     }
 
     var watchlist: [WatchlistEntry] {

@@ -27,6 +27,7 @@ struct PosterGrid<Header: View>: View {
                             }
                         }
                         .buttonStyle(CardButtonStyle())
+                        .titleMenu(item)
                         .prefersRootFocus(index == 0, in: rootFocus)
                         .onAppear {
                             if index >= items.count - 8 { onReachEnd?() }

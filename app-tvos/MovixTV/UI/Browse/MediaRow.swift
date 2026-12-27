@@ -35,6 +35,7 @@ struct MediaRow: View {
                             }
                         }
                         .buttonStyle(CardButtonStyle())
+                        .titleMenu(item)
                         .focused(focus, equals: "\(row.id)|\(item.key)")
                         .prefersRootFocus(firstFocus && index == 0, in: rootFocus)
                     }
@@ -106,6 +107,9 @@ private struct ContinueItem: View {
                          backdropPath: entry.meta?.backdropPath ?? details?.item.backdropPath)
         }
         .buttonStyle(CardButtonStyle())
+        .continueMenu(entry, item: details?.item ?? MediaItem(
+            id: entry.id, type: entry.type, title: entry.meta?.title ?? "", posterPath: nil,
+            backdropPath: entry.meta?.backdropPath, overview: "", rating: nil, year: nil))
         .task(id: entry.mediaKey) {
             guard entry.meta?.title == nil || entry.meta?.backdropPath == nil else { return }
             details = try? await model.catalog.details(type: entry.type, id: entry.id)

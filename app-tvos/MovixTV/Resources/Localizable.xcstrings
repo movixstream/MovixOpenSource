@@ -51,6 +51,16 @@
         }
       }
     },
+    "Ajouter à ma liste" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add to My List"
+          }
+        }
+      }
+    },
     "Animés" : {
       "localizations" : {
         "en" : {
@@ -2031,6 +2041,26 @@
         }
       }
     },
+    "Retirer de ma liste" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove from My List"
+          }
+        }
+      }
+    },
+    "Retirer de « Reprendre »" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove from Continue Watching"
+          }
+        }
+      }
+    },
     "Retirer la clé" : {
       "localizations" : {
         "en" : {
@@ -2587,6 +2617,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purple"
+          }
+        }
+      }
+    },
+    "Voir la fiche" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View details"
           }
         }
       }

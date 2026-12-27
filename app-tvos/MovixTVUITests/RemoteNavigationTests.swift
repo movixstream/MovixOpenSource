@@ -49,6 +49,23 @@ final class RemoteNavigationTests: XCTestCase {
         XCTAssertFalse(railHasFocus(app), "→ depuis le rail ne mène pas au clavier")
     }
 
+    /// « Qui regarde ? » fermé (faux compte à trois profils) : le focus va au
+    /// contenu de l'accueil, pas au rail.
+    func testProfilePickerHandsFocusToContent() {
+        let app = XCUIApplication()
+        app.launchEnvironment["MOVIX_FAKE_ACCOUNT"] = "1"
+        app.launch()
+        Thread.sleep(forTimeInterval: 8)
+        press(.select)
+        Thread.sleep(forTimeInterval: 3)
+        snapshot("apres-profil")
+        // Ici les cartes de l'accueil sont aussi des boutons : on vise les entrées du rail.
+        let rail = ["Recherche", "Accueil", "Films", "Séries", "Animés", "Ma liste", "Réglages"]
+        let focused = app.buttons.matching(NSPredicate(format: "hasFocus == true")).firstMatch
+        XCTAssertTrue(focused.waitForExistence(timeout: 5), "aucun focus après « Qui regarde ? »")
+        XCTAssertFalse(rail.contains(focused.label), "après « Qui regarde ? », le focus est sur le rail (\(focused.label))")
+    }
+
     /// Ouverte directement, la recherche donne le focus au clavier, ↓ mène aux
     /// résultats (sous la rangée de suggestions), et une fiche ouverte de là ramène à la recherche.
     func testSearchResultsAreReachableFromTheKeyboard() {

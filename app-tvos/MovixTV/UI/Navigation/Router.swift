@@ -67,6 +67,11 @@ enum Overlay: Identifiable, Hashable {
         }
     }
 
+    var isPlayer: Bool {
+        if case .player = self { return true }
+        return false
+    }
+
     /// Développement : `MOVIX_OVERLAY=link`, `profiles`, `play:movie:693134` ou `play:tv:94997:1:2`.
     init?(debugName: String) {
         switch debugName {

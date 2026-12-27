@@ -47,6 +47,11 @@ nonisolated struct AccountApi: Sendable {
         return try savedProfile(data)
     }
 
+    /// Retire un titre de « Reprendre » du profil (`DELETE /api/history/continue/:type/:id`).
+    func hideContinue(token: String, profileId: String, type: MediaType, id: Int) async throws {
+        _ = try await send("DELETE", "api/history/continue/\(type.path)/\(id)?profileId=\(Self.segment(profileId))", body: nil, token: token)
+    }
+
     /// Supprime le profil, son historique et ses données (`DELETE /api/profiles/{id}`).
     func deleteProfile(token: String, profileId: String) async throws {
         _ = try await send("DELETE", "api/profiles/\(Self.segment(profileId))", body: nil, token: token)

@@ -81,6 +81,7 @@ struct DetailsScreen: View {
                                 ForEach(details.similar, id: \.key) { similar in
                                     Button { router.open(similar) } label: { PosterCard(item: similar) }
                                         .buttonStyle(CardButtonStyle())
+                                        .titleMenu(similar)
                                 }
                             }
                             .padding(.vertical, 20)
