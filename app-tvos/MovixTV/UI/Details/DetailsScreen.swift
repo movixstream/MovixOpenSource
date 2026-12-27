@@ -13,6 +13,8 @@ struct DetailsScreen: View {
     @State private var blocked: Access?
     @State private var season: Int?
     @State private var episodes: [Episode] = []
+    /// Saison d'où viennent `episodes`.
+    @State private var episodesSeason: Int?
     /// Vidéos YouTube de la fiche (TMDB), bande-annonce d'abord.
     @State private var clips: [VideoClip] = []
     @State private var trailer: VideoClip?
@@ -265,6 +267,10 @@ struct DetailsScreen: View {
 
     private func loadEpisodes() async {
         guard item.type == .tv, let season else { return }
-        episodes = (try? await model.catalog.episodes(tvId: item.id, season: season)) ?? []
+        // Jamais les épisodes d'une autre saison sous le numéro choisi : ils lanceraient le mauvais.
+        if episodesSeason != season { episodes = [] }
+        guard let found = try? await model.catalog.episodes(tvId: item.id, season: season), !Task.isCancelled else { return }
+        episodes = found
+        episodesSeason = season
     }
 }
