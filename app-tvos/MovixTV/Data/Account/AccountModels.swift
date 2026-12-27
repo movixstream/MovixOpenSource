@@ -145,10 +145,42 @@ nonisolated struct Account: Codable, Sendable, Equatable {
     }
 }
 
-/// Opération de `/api/sync` : `set` d'une valeur (chaîne) ou `remove` (`value` nil).
+/// Opération de `/api/sync` (`applySyncOperation` du serveur).
 nonisolated struct SyncOp: Sendable, Equatable {
+    enum Change: Sendable, Equatable {
+        /// Valeur entière (chaîne).
+        case set(String)
+        case remove
+        /// Élément ou delta en JSON : seul le changement part.
+        case arrayAdd(String), arrayRemove(String), objPatch(String)
+    }
+
     let key: String
-    let value: String?
+    let change: Change
+
+    init(key: String, change: Change) {
+        self.key = key
+        self.change = change
+    }
+
+    /// `set` d'une valeur, ou `remove` (`value` nil).
+    init(key: String, value: String?) {
+        self.init(key: key, change: value.map(Change.set) ?? .remove)
+    }
+
+    /// Corps JSON attendu par le serveur.
+    var body: [String: Any] {
+        func json(_ raw: String) -> Any {
+            (try? JSONSerialization.jsonObject(with: Data(raw.utf8), options: .fragmentsAllowed)) ?? NSNull()
+        }
+        return switch change {
+        case .set(let value): ["op": "set", "key": key, "value": value]
+        case .remove: ["op": "remove", "key": key]
+        case .arrayAdd(let item): ["op": "arrayAdd", "key": key, "value": json(item)]
+        case .arrayRemove(let item): ["op": "arrayRemove", "key": key, "value": json(item)]
+        case .objPatch(let delta): ["op": "objPatch", "key": key, "delta": json(delta)]
+        }
+    }
 }
 
 /// Chaîne, ou nombre rendu en chaîne (identifiants parfois numériques).

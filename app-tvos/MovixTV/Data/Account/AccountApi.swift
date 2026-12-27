@@ -72,16 +72,11 @@ nonisolated struct AccountApi: Sendable {
 
     func sync(token: String, userType: String, userId: String, profileId: String, ops: [SyncOp]) async throws {
         guard !ops.isEmpty else { return }
-        let list: [[String: Any]] = ops.map { op in
-            var entry: [String: Any] = ["op": op.value == nil ? "remove" : "set", "key": op.key]
-            if let value = op.value { entry["value"] = value }
-            return entry
-        }
         _ = try await send("POST", "api/sync", body: [
             "userType": userType,
             "userId": userId,
             "profileId": profileId,
-            "ops": list,
+            "ops": ops.map(\.body),
         ], token: token)
     }
 

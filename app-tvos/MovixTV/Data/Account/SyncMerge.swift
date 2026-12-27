@@ -6,8 +6,8 @@ import Foundation
 /// - `progress_*` : le `timestamp` le plus récent gagne, dans les deux sens.
 /// - Autres clés : le serveur gagne (comme le site), sauf si la télé a une
 ///   écriture en attente sur la clé (`pending`) : on fusionne alors les deux
-///   (listes réunies par identifiant, objets réunis, la télé prioritaire) et on
-///   renvoie le résultat au serveur.
+///   (listes réunies par identifiant, objets réunis, les changements de la télé
+///   prioritaires) et on renvoie ces changements au serveur.
 nonisolated enum SyncMerge {
     /// `applyLocal` : valeurs à écrire sur la télé (`nil` = supprimer).
     /// `push` : clés dont la valeur (après `applyLocal`) doit partir au serveur.
@@ -36,7 +36,8 @@ nonisolated enum SyncMerge {
 
     private static func isProgress(_ key: String) -> Bool { key.hasPrefix("progress_") }
 
-    static func merge(local: [String: String], remote: [String: String], pending: Set<String>) -> Result {
+    /// `base` : pour les clés en attente, la valeur du serveur dont est partie la télé.
+    static func merge(local: [String: String], remote: [String: String], pending: Set<String>, base: [String: String] = [:]) -> Result {
         var apply: [String: String?] = [:]
         var push = Set<String>()
         let keys = Set(local.keys).union(remote.keys).filter(isSynced).sorted()
@@ -58,7 +59,7 @@ nonisolated enum SyncMerge {
                 continue
             }
             if pending.contains(key) {
-                let merged: String? = if let l, let r { union(l, r) } else { l }
+                let merged: String? = if let l, let r { union(l, r, base: base[key]) } else { l }
                 if merged != l { apply.updateValue(merged, forKey: key) }
                 push.insert(key)
             } else {
@@ -76,23 +77,102 @@ nonisolated enum SyncMerge {
         return primitiveText(object["timestamp"]) ?? ""
     }
 
-    /// Réunit deux valeurs JSON : tableaux réunis par identité (`id` + `type`,
-    /// puis `season`/`episode`), la version de la télé prioritaire ; objets
-    /// réunis clé par clé. Autre forme ou JSON illisible : la valeur de la télé.
-    static func union(_ localRaw: String, _ remoteRaw: String) -> String {
+    /// Réunit deux valeurs JSON : tableaux par identité (`id` + `type`, puis
+    /// `season`/`episode`), objets clé par clé, y compris les listes qu'ils
+    /// contiennent (`continueWatching`). Seul ce que la télé a changé depuis
+    /// `base` l'emporte sur le serveur ; sans `base`, tout ce qu'elle a. Autre
+    /// forme ou JSON illisible : la valeur de la télé.
+    static func union(_ localRaw: String, _ remoteRaw: String, base baseRaw: String? = nil) -> String {
         guard let l = parse(localRaw), let r = parse(remoteRaw) else { return localRaw }
+        let b = baseRaw.flatMap(parse)
         if let la = l as? [Any], let ra = r as? [Any] {
-            var seen = Set<String>()
-            var out: [Any] = []
-            for element in la + ra where seen.insert(identity(element)).inserted {
-                out.append(element)
+            return serialize(unionLists(la, ra, base: b as? [Any] ?? [])) ?? localRaw
+        }
+        if let lo = l as? [String: Any], let ro = r as? [String: Any] {
+            let bo = b as? [String: Any] ?? [:]
+            var out: [String: Any] = [:]
+            for key in Set(lo.keys).union(ro.keys) {
+                if let la = lo[key] as? [Any], let ra = ro[key] as? [Any] {
+                    out[key] = unionLists(la, ra, base: bo[key] as? [Any] ?? [])
+                } else if let value = pick(lo[key], ro[key], base: bo[key]) {
+                    out[key] = value
+                }
             }
             return serialize(out) ?? localRaw
         }
-        if let lo = l as? [String: Any], let ro = r as? [String: Any] {
-            return serialize(ro.merging(lo) { _, local in local }) ?? localRaw
-        }
         return localRaw
+    }
+
+    private static func unionLists(_ local: [Any], _ remote: [Any], base: [Any]) -> [Any] {
+        let l = byIdentity(local), r = byIdentity(remote), b = byIdentity(base)
+        var seen = Set<String>()
+        return (local + remote).compactMap { element in
+            let id = identity(element)
+            guard seen.insert(id).inserted else { return nil }
+            return pick(l[id], r[id], base: b[id])
+        }
+    }
+
+    /// Valeur gardée ; `nil` : supprimée d'un côté et inchangée de l'autre, ou supprimée sur la télé.
+    private static func pick(_ local: Any?, _ remote: Any?, base: Any?) -> Any? {
+        if same(local, base) { return remote }
+        // Titre ouvert des deux côtés : la dernière ouverture gagne.
+        if let l = lastAccessed(local), let r = lastAccessed(remote), r > l { return remote }
+        return local
+    }
+
+    private static func lastAccessed(_ value: Any?) -> String? { (value as? [String: Any])?["lastAccessed"] as? String }
+
+    private static func byIdentity(_ list: [Any]) -> [String: Any] {
+        Dictionary(list.map { (identity($0), $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    private static func same(_ a: Any?, _ b: Any?) -> Bool { a.flatMap(serialize) == b.flatMap(serialize) }
+
+    // MARK: Envoi
+
+    /// Au plus autant de changements par opération : le serveur en refuse plus de 200.
+    static let maxChanges = 100
+
+    /// Opérations qui portent au serveur ce que la télé a changé depuis
+    /// `base`, comme le site : envoyer la valeur entière effacerait ce qu'un
+    /// autre appareil vient d'y ajouter. Vide si rien n'a changé.
+    static func ops(key: String, value: String?, base baseRaw: String?) -> [SyncOp] {
+        guard let value else { return [SyncOp(key: key, value: nil)] }
+        guard !isProgress(key), let new = parse(value) else { return [SyncOp(key: key, value: value)] }
+        let base = baseRaw.flatMap(parse)
+        if let list = new as? [Any] {
+            let (added, removed) = changes(list, base: base as? [Any] ?? [])
+            // `arrayAdd` ne remplace pas un élément déjà là : il est d'abord retiré.
+            return (removed.compactMap(serialize).map { SyncOp(key: key, change: .arrayRemove($0)) })
+                + (added.compactMap(serialize).map { SyncOp(key: key, change: .arrayAdd($0)) })
+        }
+        guard let object = new as? [String: Any] else { return [SyncOp(key: key, value: value)] }
+        let old = base as? [String: Any] ?? [:]
+        var patches: [[String: Any]] = []
+        var set: [(String, Any)] = []
+        for (name, value) in object.sorted(by: { $0.key < $1.key }) where !same(value, old[name]) {
+            guard let list = value as? [Any] else { set.append((name, value)); continue }
+            let (added, removed) = changes(list, base: old[name] as? [Any] ?? [])
+            // Les ajouts remplacent ici l'élément de même identité : seuls les disparus sont à retirer.
+            let kept = Set(list.map(identity))
+            let gone = removed.filter { !kept.contains(identity($0)) }
+            for part in chunks(added) { patches.append(["set": [name: ["__arrayPatch": ["add": part]]]]) }
+            for part in chunks(gone) { patches.append(["set": [name: ["__arrayPatch": ["remove": part]]]]) }
+        }
+        for part in chunks(set) { patches.append(["set": Dictionary(uniqueKeysWithValues: part)]) }
+        for part in chunks(old.keys.filter { object[$0] == nil }.sorted()) { patches.append(["remove": part]) }
+        return patches.compactMap(serialize).map { SyncOp(key: key, change: .objPatch($0)) }
+    }
+
+    /// Éléments nouveaux ou modifiés de `list`, et anciennes versions à retirer.
+    private static func changes(_ list: [Any], base: [Any]) -> (added: [Any], removed: [Any]) {
+        let new = byIdentity(list), old = byIdentity(base)
+        return (list.filter { !same($0, old[identity($0)]) }, base.filter { !same($0, new[identity($0)]) })
+    }
+
+    private static func chunks<T>(_ list: [T]) -> [[T]] {
+        stride(from: 0, to: list.count, by: maxChanges).map { Array(list[$0..<min($0 + maxChanges, list.count)]) }
     }
 
     private static func identity(_ element: Any) -> String {

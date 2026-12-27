@@ -98,6 +98,55 @@ struct SyncMergeTests {
         #expect(SyncMerge.union(#"{"a":1}"#, #"{"a":2,"b":3}"#) == #"{"a":1,"b":3}"#)
     }
 
+    @Test func continueWatchingKeepsTitlesOfBothSides() {
+        // Télé utilisée sans compte puis reliée : les titres du compte restent.
+        let tv = #"{"movies":[{"id":1,"lastAccessed":"2026-12-02"}],"tv":[]}"#
+        let server = #"{"movies":[{"id":2,"lastAccessed":"2026-12-01"},{"id":1,"lastAccessed":"2026-12-03"}],"tv":[{"id":9,"lastAccessed":"2026-12-01"}]}"#
+        #expect(SyncMerge.union(tv, server)
+            == #"{"movies":[{"id":1,"lastAccessed":"2026-12-03"},{"id":2,"lastAccessed":"2026-12-01"}],"tv":[{"id":9,"lastAccessed":"2026-12-01"}]}"#)
+    }
+
+    @Test func onlyTvChangesWinOverTheServer() {
+        let base = #"[{"id":1},{"id":2},{"id":3,"n":0}]"#
+        // Télé : 1 retiré, 4 ajouté. Serveur : 2 retiré, 3 modifié, 5 ajouté.
+        #expect(SyncMerge.union(#"[{"id":4},{"id":2},{"id":3,"n":0}]"#, #"[{"id":1},{"id":3,"n":1},{"id":5}]"#, base: base)
+            == #"[{"id":4},{"id":3,"n":1},{"id":5}]"#)
+    }
+
+    // MARK: Envoi
+
+    @Test func listChangesBecomeDeltas() {
+        #expect(SyncMerge.ops(key: "watchlist_tv", value: #"[{"id":3},{"id":2,"n":1}]"#, base: #"[{"id":1},{"id":2}]"#) == [
+            SyncOp(key: "watchlist_tv", change: .arrayRemove(#"{"id":1}"#)),
+            SyncOp(key: "watchlist_tv", change: .arrayRemove(#"{"id":2}"#)),
+            SyncOp(key: "watchlist_tv", change: .arrayAdd(#"{"id":3}"#)),
+            SyncOp(key: "watchlist_tv", change: .arrayAdd(#"{"id":2,"n":1}"#)),
+        ])
+        #expect(SyncMerge.ops(key: "watchlist_tv", value: "[]", base: nil).isEmpty)
+    }
+
+    @Test func objectChangesBecomeAPatch() {
+        #expect(SyncMerge.ops(key: "watched_episodes_tv_1", value: #"{"S1E1":true,"S1E2":true}"#, base: #"{"S1E1":true,"S1E9":true}"#) == [
+            SyncOp(key: "watched_episodes_tv_1", change: .objPatch(#"{"set":{"S1E2":true}}"#)),
+            SyncOp(key: "watched_episodes_tv_1", change: .objPatch(#"{"remove":["S1E9"]}"#)),
+        ])
+        #expect(SyncMerge.ops(key: "continueWatching", value: #"{"movies":[{"id":1,"lastAccessed":"b"}],"tv":[]}"#,
+                              base: #"{"movies":[{"id":1,"lastAccessed":"a"},{"id":2}],"tv":[]}"#) == [
+            SyncOp(key: "continueWatching", change: .objPatch(#"{"set":{"movies":{"__arrayPatch":{"add":[{"id":1,"lastAccessed":"b"}]}}}}"#)),
+            SyncOp(key: "continueWatching", change: .objPatch(#"{"set":{"movies":{"__arrayPatch":{"remove":[{"id":2}]}}}}"#)),
+        ])
+    }
+
+    @Test func longPatchesStayUnderTheServerLimit() {
+        let watched = (1...250).map { "\"S1E\($0)\":true" }.joined(separator: ",")
+        #expect(SyncMerge.ops(key: "watched_episodes_tv_1", value: "{\(watched)}", base: nil).count == 3)
+    }
+
+    @Test func progressAndRemovalsStayWhole() {
+        #expect(SyncMerge.ops(key: "progress_1", value: p(9, "t"), base: p(1, "s")) == [SyncOp(key: "progress_1", value: p(9, "t"))])
+        #expect(SyncMerge.ops(key: "watchlist_tv", value: nil, base: "[]") == [SyncOp(key: "watchlist_tv", value: nil)])
+    }
+
     @Test func booleansStayBooleans() {
         // Un booléen de Foundation est un NSNumber : il ne doit devenir ni 1 ni 0.
         #expect(SyncMerge.union(#"{"x":false}"#, #"{"y":true}"#) == #"{"x":false,"y":true}"#)

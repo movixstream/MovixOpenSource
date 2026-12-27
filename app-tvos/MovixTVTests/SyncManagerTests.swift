@@ -123,7 +123,7 @@ struct SyncManagerTests {
     }
 
     @Test func revokedSessionSignsOut() async {
-        store.set("watchlist_movie", "[]")
+        store.set("watchlist_movie", #"[{"id":1,"type":"movie"}]"#)
         SyncStubServer.reset(["/api/sync": .init(status: 401, body: "{}")])
         await sync.flush()
         #expect(accounts.account == nil)
@@ -132,7 +132,7 @@ struct SyncManagerTests {
     }
 
     @Test func networkFailureKeepsQueue() async {
-        store.set("watchlist_movie", "[]")
+        store.set("watchlist_movie", #"[{"id":1,"type":"movie"}]"#)
         SyncStubServer.reset(["/api/sync": .init(status: 503, body: "{}")])
         await sync.flush()
         #expect(sync.pendingKeys == ["watchlist_movie"])
@@ -164,8 +164,37 @@ struct SyncManagerTests {
         #expect(accounts.account?.profileId == "p1")
     }
 
+    @Test func onlyTheChangeIsSentNotTheWholeList() async throws {
+        // Un autre appareil a pu ajouter un titre que la télé ne connaît pas encore.
+        store.setAll(["watchlist_movie": #"[{"id":1,"type":"movie"}]"#], notify: false)
+        store.set("watchlist_movie", #"[{"id":2,"type":"movie"},{"id":1,"type":"movie"}]"#)
+        await sync.flush()
+        let ops = SyncStubServer.syncOps
+        #expect(ops.map { $0["op"] as? String } == ["arrayAdd"])
+        #expect((ops.first?["value"] as? [String: Any])?["id"] as? Int == 2)
+        #expect(sync.pendingKeys.isEmpty)
+        #expect(store[TvKeys.syncBase] == nil)
+    }
+
+    @Test func removalSurvivesAFailedSendAndAPull() async {
+        store.setAll(["watchlist_movie": #"[{"id":1,"type":"movie"},{"id":2,"type":"movie"}]"#], notify: false)
+        SyncStubServer.reset(["/api/sync": .init(status: 503, body: "{}")])
+        store.set("watchlist_movie", #"[{"id":2,"type":"movie"}]"#)
+        await sync.flush()
+        // Entre-temps, le téléphone a ajouté le titre 3.
+        SyncStubServer.reset(["/api/profiles/p1/data": .init(body: """
+            {"data":{"watchlist_movie":"[{\\"id\\":1,\\"type\\":\\"movie\\"},{\\"id\\":2,\\"type\\":\\"movie\\"},{\\"id\\":3,\\"type\\":\\"movie\\"}]"}}
+            """)])
+        await sync.pull(force: true)
+        #expect(store["watchlist_movie"] == #"[{"id":2,"type":"movie"},{"id":3,"type":"movie"}]"#)
+        let ops = SyncStubServer.syncOps
+        #expect(ops.map { $0["op"] as? String } == ["arrayRemove"])
+        #expect((ops.first?["value"] as? [String: Any])?["id"] as? Int == 1)
+        #expect(sync.pendingKeys.isEmpty)
+    }
+
     @Test func linkingQueuesWholeLocalLibrary() async {
-        store.setAll(["watchlist_movie": "[]", "progress_3": "{}", TvKeys.watchMeta: "{}"], notify: false)
+        store.setAll(["watchlist_movie": #"[{"id":1,"type":"movie"}]"#, "progress_3": "{}", TvKeys.watchMeta: "{}"], notify: false)
         SyncStubServer.reset(["/api/sync": .init(status: 503, body: "{}")])
         let first = sync.onLinked()
         #expect(sync.pendingKeys == ["progress_3", "watchlist_movie"])

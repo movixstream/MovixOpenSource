@@ -20,6 +20,8 @@ final class SyncManager {
     private let log = Logger(subsystem: "com.movix.tvos", category: "sync")
 
     private var outbox: [String]
+    /// Dernière valeur connue du serveur pour chaque clé de `outbox` (absente : aucune).
+    private var base: [String: String]
     private var flushTask: Task<Void, Never>?
     private var periodicTask: Task<Void, Never>?
     private var lastPullAt: Date?
@@ -37,7 +39,8 @@ final class SyncManager {
         self.store = store
         self.accounts = accounts
         outbox = Self.decodeOutbox(store[TvKeys.syncOutbox])
-        store.onWrite = { [weak self] keys in self?.markDirty(keys) }
+        base = store[TvKeys.syncBase].flatMap { try? JSONDecoder().decode([String: String].self, from: Data($0.utf8)) } ?? [:]
+        store.onWrite = { [weak self] before in self?.markDirty(before) }
     }
 
     /// Clés en attente d'envoi (tests).
@@ -93,10 +96,12 @@ final class SyncManager {
 
     // MARK: Envoi
 
-    private func markDirty(_ keys: [String]) {
+    private func markDirty(_ before: [String: String?]) {
         guard accounts.account != nil else { return }
-        let synced = keys.filter(SyncMerge.isSynced)
+        let synced = before.keys.filter(SyncMerge.isSynced).sorted()
         guard !synced.isEmpty else { return }
+        // Clé pas encore en attente : la télé et le serveur étaient d'accord sur sa valeur d'avant.
+        for key in synced where !outbox.contains(key) { base[key] = before[key] ?? nil }
         enqueue(synced)
         flushTask?.cancel()
         flushTask = Task { [weak self] in
@@ -106,21 +111,23 @@ final class SyncManager {
         }
     }
 
-    /// Envoie la file : la valeur actuelle de chaque clé (`nil` = supprimée).
+    /// Envoie la file : ce qui a changé dans chaque clé depuis la dernière valeur connue du serveur.
     func flush() async {
         await exclusive { [self] in
             guard let account = accounts.account, !outbox.isEmpty else { return }
             let values = store.values
-            let sent = outbox.map { SyncOp(key: $0, value: values[$0]) }
+            let sent = outbox
+            let ops = sent.flatMap { SyncMerge.ops(key: $0, value: values[$0], base: base[$0]) }
             do {
-                for start in stride(from: 0, to: sent.count, by: 100) {
-                    let chunk = Array(sent[start..<min(start + 100, sent.count)])
+                for start in stride(from: 0, to: ops.count, by: 100) {
+                    let chunk = Array(ops[start..<min(start + 100, ops.count)])
                     try await accounts.api.sync(token: account.token, userType: account.userType, userId: account.userId,
                                                 profileId: account.profileId, ops: chunk)
                 }
                 // Une clé réécrite pendant l'envoi reste dans la file.
                 let now = store.values
-                let done = Set(sent.filter { now[$0.key] == $0.value }.map(\.key))
+                let done = Set(sent.filter { now[$0] == values[$0] })
+                for key in sent { base[key] = values[key] }
                 setOutbox(outbox.filter { !done.contains($0) })
             } catch AccountError.sessionRevoked {
                 setOutbox([])
@@ -152,8 +159,9 @@ final class SyncManager {
         await exclusive { [self] in
             // Profil changé pendant le tirage : ces données sont celles de l'ancien.
             guard accounts.account?.profileId == account.profileId else { return }
-            let result = SyncMerge.merge(local: store.values, remote: remote, pending: Set(outbox))
+            let result = SyncMerge.merge(local: store.values, remote: remote, pending: Set(outbox), base: base)
             store.setAll(result.applyLocal, notify: false)
+            for key in result.push.union(outbox) { base[key] = remote[key] }
             enqueue(result.push.sorted())
             log.info("profil fusionné : \(result.applyLocal.count) reçue(s), \(result.push.count) à envoyer")
         }
@@ -200,15 +208,18 @@ final class SyncManager {
     // MARK: File
 
     private func enqueue(_ keys: [String]) {
-        var next = outbox
-        for key in keys where !next.contains(key) { next.append(key) }
-        if next != outbox { setOutbox(next) }
+        setOutbox(outbox + keys.filter { !outbox.contains($0) })
     }
 
     private func setOutbox(_ keys: [String]) {
         outbox = keys
-        let raw = keys.isEmpty ? nil : (try? JSONEncoder().encode(keys)).flatMap { String(data: $0, encoding: .utf8) }
-        store.setAll([TvKeys.syncOutbox: raw], notify: false)
+        base = base.filter { keys.contains($0.key) }
+        store.setAll([TvKeys.syncOutbox: keys.isEmpty ? nil : Self.json(keys),
+                      TvKeys.syncBase: base.isEmpty ? nil : Self.json(base)], notify: false)
+    }
+
+    private static func json(_ value: some Encodable) -> String? {
+        (try? JSONEncoder().encode(value)).map { String(decoding: $0, as: UTF8.self) }
     }
 
     private static func decodeOutbox(_ raw: String?) -> [String] {
