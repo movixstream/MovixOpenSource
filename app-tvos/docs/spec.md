@@ -34,8 +34,9 @@ Hors périmètre : iPhone, iPad, Mac, App Store.
   catalogue `Localizable.xcstrings`.
 - Une seule `URLSession` pour toute l'appli. Aucun `Origin` ni `Referer` vers
   la Main API.
-- Aucun secret dans l'appli : clé TMDB saisie ou venue du compte, comme sur
-  Android.
+- Clé TMDB : celle du site (déjà publique dans son JavaScript), intégrée au
+  build par `scripts/embed-tmdb-key.sh` comme sur Android, jamais écrite dans
+  le dépôt. Une clé saisie dans les réglages passe devant.
 - Projet Xcode à dossiers synchronisés : un fichier ajouté à `MovixTV/` ou
   `MovixTVTests/` est compilé sans toucher au projet.
 - Identité visuelle de la maquette : fond `#0A0A0A`, texte `#F4F4F0`, rouge

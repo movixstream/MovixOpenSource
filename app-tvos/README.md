@@ -20,9 +20,11 @@ xcodebuild test -project MovixTV.xcodeproj -scheme MovixTV \
   CODE_SIGNING_ALLOWED=NO
 ```
 
-Le catalogue demande une clé TMDB (API v3), saisie dans les réglages de
-l'appli. En développement, la variable `MOVIX_TMDB_KEY` passée au lancement
-la remplace.
+Le catalogue vient de TMDB. Comme pour l'appli Android TV, la clé du site
+est intégrée au build : `MOVIX_TMDB_KEY` si elle est définie, sinon
+`VITE_TMDB_API_KEY` du `.env` à la racine du dépôt. Elle n'est jamais
+écrite dans le dépôt. Une archive sans clé est refusée ; chaque utilisateur
+peut aussi mettre sa propre clé dans les réglages.
 
 Pour installer sur une vraie Apple TV, ouvrir `MovixTV.xcodeproj`, choisir
 son équipe dans *Signing & Capabilities*, puis lancer sur l'appareil.
@@ -36,6 +38,7 @@ son équipe dans *Signing & Capabilities*, puis lancer sur l'appareil.
 | `Config/Info.plist` | Clés ajoutées à l'Info.plist généré (polices) |
 | `scripts/build-fonts.py` | Copie les polices d'`app-tv/` avec des noms utilisables sur tvOS |
 | `scripts/export-rows.py` | Exporte le registre des rangées d'`app-tv/` vers `MovixTV/Resources/rows.json` |
+| `scripts/embed-tmdb-key.sh` | Étape de build : intègre la clé TMDB du site à l'appli compilée |
 | `scripts/check-strings.py` | Vérifie que chaque texte a sa traduction anglaise (après un build) |
 
 ## Polices

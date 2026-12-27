@@ -16,16 +16,42 @@ nonisolated enum AppLanguage: String, CaseIterable, Sendable {
     var locale: Locale { Locale(identifier: resolved == .en ? "en" : "fr") }
 }
 
+/// D'où vient la clé TMDB utilisée.
+nonisolated enum TmdbKeySource: Sendable {
+    /// Saisie dans les réglages : prioritaire.
+    case user
+    /// Clé du site, intégrée au build (`scripts/embed-tmdb-key.sh`), comme sur Android TV.
+    case embedded
+    case none
+}
+
 /// Réglages courts, dans UserDefaults : plus durables que le cache, et petits.
 nonisolated enum Settings {
     static let tmdbKeyName = "movix_tv_tmdb_key"
     static let languageName = "movix_tv_language"
 
+    static var userTmdbKey: String? {
+        UserDefaults.standard.string(forKey: tmdbKeyName).flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    /// Clé du site intégrée au build, absente si le build n'en avait pas.
+    static var embeddedTmdbKey: String? {
+        (Bundle.main.object(forInfoDictionaryKey: "MovixTMDBKey") as? String).flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    static var tmdbKeySource: TmdbKeySource {
+        if userTmdbKey != nil { return .user }
+        return tmdbKey != nil ? .embedded : .none
+    }
+
     static var tmdbKey: String? {
-        if let key = UserDefaults.standard.string(forKey: tmdbKeyName), !key.isEmpty { return key }
+        if let key = userTmdbKey { return key }
         #if DEBUG
         // Développement : `SIMCTL_CHILD_MOVIX_TMDB_KEY=… xcrun simctl launch …`, jamais dans le dépôt.
         if let key = ProcessInfo.processInfo.environment["MOVIX_TMDB_KEY"], !key.isEmpty { return key }
+        #endif
+        if let key = embeddedTmdbKey { return key }
+        #if DEBUG
         if DebugFakeTmdb.enabled { return "fake" }
         #endif
         return nil
@@ -47,7 +73,7 @@ final class AppModel {
     /// Change à chaque nouvelle clé ou langue : les écrans s'en servent pour recharger.
     private(set) var catalogRevision = 0
     private(set) var language: AppLanguage = Settings.language
-    private(set) var hasTmdbKey: Bool = Settings.tmdbKey != nil
+    private(set) var tmdbKeySource: TmdbKeySource = Settings.tmdbKeySource
 
     init(store: LocalStore = .onDisk(), registry: RowRegistry = .bundled, session: URLSession = AppModel.makeSession()) {
         self.store = store
@@ -71,7 +97,7 @@ final class AppModel {
     func saveTmdbKey(_ key: String) {
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
         UserDefaults.standard.set(trimmed.isEmpty ? nil : trimmed, forKey: Settings.tmdbKeyName)
-        hasTmdbKey = Settings.tmdbKey != nil
+        tmdbKeySource = Settings.tmdbKeySource
         catalogRevision += 1
     }
 

@@ -12,11 +12,12 @@ struct SettingsScreen: View {
                 ScreenTitle(text: Text("Réglages"))
 
                 SettingsSection(title: "Clé TMDB") {
-                    Text(model.hasTmdbKey ? "Une clé est enregistrée." : "Aucune clé : le catalogue ne peut pas se charger.")
+                    Text(keyStatus)
                         .font(Theme.body(28))
                         .foregroundStyle(Theme.textMuted)
+                        .frame(maxWidth: 1100, alignment: .leading)
                     Button { editingKey = true } label: {
-                        Label(model.hasTmdbKey ? "Changer la clé" : "Saisir la clé", systemImage: "key")
+                        Label(keyAction, systemImage: "key")
                     }
                     .buttonStyle(PillButtonStyle())
                     .prefersRootFocus(true, in: rootFocus)
@@ -50,6 +51,22 @@ struct SettingsScreen: View {
         .claimRootFocus(on: 0)
         .sheet(isPresented: $editingKey) {
             TmdbKeySheet()
+        }
+    }
+
+    private var keyStatus: LocalizedStringKey {
+        switch model.tmdbKeySource {
+        case .user: "Ta clé personnelle est utilisée."
+        case .embedded: "La clé de Movix est intégrée à l'appli. Tu peux la remplacer par la tienne."
+        case .none: "Aucune clé : le catalogue ne peut pas se charger."
+        }
+    }
+
+    private var keyAction: LocalizedStringKey {
+        switch model.tmdbKeySource {
+        case .user: "Changer la clé"
+        case .embedded: "Utiliser ma clé"
+        case .none: "Saisir la clé"
         }
     }
 
@@ -116,8 +133,8 @@ private struct TmdbKeySheet: View {
                 }
                 .buttonStyle(PillButtonStyle())
                 .disabled(key.trimmingCharacters(in: .whitespaces).isEmpty || checking)
-                if model.hasTmdbKey {
-                    Button("Supprimer la clé") {
+                if model.tmdbKeySource == .user {
+                    Button(removeLabel) {
                         model.saveTmdbKey("")
                         dismiss()
                     }
@@ -128,6 +145,11 @@ private struct TmdbKeySheet: View {
         .padding(80)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.background)
+    }
+
+    private var removeLabel: LocalizedStringKey {
+        if Settings.embeddedTmdbKey != nil { return "Revenir à la clé de Movix" }
+        return "Supprimer la clé"
     }
 
     private func save() async {

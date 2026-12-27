@@ -231,6 +231,16 @@
         }
       }
     },
+    "La clé de Movix est intégrée à l'appli. Tu peux la remplacer par la tienne." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Movix's key is built into the app. You can replace it with your own."
+          }
+        }
+      }
+    },
     "La langue de l'appli et celle des titres et résumés." : {
       "localizations" : {
         "en" : {
@@ -411,6 +421,16 @@
         }
       }
     },
+    "Revenir à la clé de Movix" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go back to Movix's key"
+          }
+        }
+      }
+    },
     "Réessayer" : {
       "localizations" : {
         "en" : {
@@ -511,6 +531,16 @@
         }
       }
     },
+    "Ta clé personnelle est utilisée." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your own key is in use."
+          }
+        }
+      }
+    },
     "Tape ou dicte un titre." : {
       "localizations" : {
         "en" : {
@@ -531,12 +561,12 @@
         }
       }
     },
-    "Une clé est enregistrée." : {
+    "Utiliser ma clé" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A key is saved."
+            "value" : "Use my key"
           }
         }
       }
