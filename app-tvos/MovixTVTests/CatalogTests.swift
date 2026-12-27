@@ -243,6 +243,14 @@ struct CatalogLoadTests {
         }
     }
 
+    @Test func refusedKeyIsNotAnOutage() async throws {
+        let client = TmdbClient(session: StubTmdb.session(), keyProvider: { nil })
+        StubTmdb.handler = { _ in (401, "{}") }
+        #expect(try await client.validate(key: "k") == false)
+        StubTmdb.handler = { _ in (503, "{}") }
+        await #expect(throws: TmdbError.http(503)) { try await client.validate(key: "k") }
+    }
+
     @Test func missingKeyIsSurfaced() async {
         StubTmdb.handler = { _ in (200, "{}") }
         let catalog = Catalog(api: TmdbClient(session: StubTmdb.session(), keyProvider: { nil }))

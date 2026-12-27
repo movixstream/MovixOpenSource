@@ -76,11 +76,14 @@ nonisolated final class TmdbClient: Sendable {
         }
     }
 
-    /// `true` si TMDB accepte la clé (HTTP 200 sur /configuration).
-    func validate(key: String) async -> Bool {
+    /// `true` si TMDB accepte la clé (HTTP 200 sur /configuration), `false`
+    /// s'il la refuse ; lève une erreur s'il ne répond pas.
+    func validate(key: String) async throws -> Bool {
         guard let url = makeURL("configuration", ["api_key": key]) else { return false }
-        guard let (_, response) = try? await session.data(from: url) else { return false }
-        return (response as? HTTPURLResponse)?.statusCode == 200
+        let (_, response) = try await session.data(from: url)
+        let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if code >= 500 { throw TmdbError.http(code) }
+        return code == 200
     }
 
     /// URL d'un appel, clé et langue comprises (exposée pour les tests).

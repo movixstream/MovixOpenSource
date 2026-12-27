@@ -323,6 +323,7 @@ private struct TmdbKeySheet: View {
     @State private var key = ""
     @State private var checking = false
     @State private var refused = false
+    @State private var unreachable = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 32) {
@@ -335,8 +336,8 @@ private struct TmdbKeySheet: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .frame(maxWidth: 1000)
-            if refused {
-                Text("TMDB refuse cette clé. Vérifie-la puis réessaie.")
+            if refused || unreachable {
+                Text(refused ? "TMDB refuse cette clé. Vérifie-la puis réessaie." : "Vérifie la connexion de l'Apple TV, puis réessaie.")
                     .font(Theme.body(26))
                     .foregroundStyle(Theme.accent)
             }
@@ -370,14 +371,18 @@ private struct TmdbKeySheet: View {
     private func save() async {
         checking = true
         refused = false
+        unreachable = false
+        defer { checking = false }
         let candidate = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        let ok = await model.api.validate(key: candidate)
-        checking = false
-        if ok {
-            model.saveTmdbKey(candidate)
-            dismiss()
-        } else {
-            refused = true
+        do {
+            if try await model.api.validate(key: candidate) {
+                model.saveTmdbKey(candidate)
+                dismiss()
+            } else {
+                refused = true
+            }
+        } catch {
+            unreachable = true
         }
     }
 }
