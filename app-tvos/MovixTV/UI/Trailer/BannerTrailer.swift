@@ -47,14 +47,17 @@ struct BannerTrailerToggle: View {
 ///
 /// La vidéo part quand le même titre reste en avant `delay`, apparaît en fondu
 /// à la première image, joue 30 s au plus puis rend la place à l'image. Tout
-/// échec est silencieux : l'image reste. Jamais de son.
+/// échec est silencieux : l'image reste. Jamais de son, ni de vidéo avec
+/// « Réduire les animations ».
 struct BannerTrailerVideo: View {
     let videoKey: String?
     var delay: Duration = BannerPlayback.startDelay
 
     @State private var playback = BannerPlayback()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let videoKey = reduceMotion ? nil : videoKey
         PlayerLayerView(player: playback.player)
             .opacity(playback.shownKey != nil && playback.shownKey == videoKey ? 1 : 0)
             .animation(.easeInOut(duration: BannerPlayback.fade.seconds), value: playback.shownKey)
