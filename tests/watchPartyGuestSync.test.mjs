@@ -1079,3 +1079,21 @@ test('repli sans worker dans un salon à 1,5× : le lecteur prend la vitesse du 
   classic.onState(state(11.5, true, 1000));
   assert.deepEqual(classic.actions, []);
 });
+
+test('coupure réseau : le salon reste affiché pendant la reconnexion, l\'erreur ne vaut qu\'à l\'arrivée', () => {
+  const screens = (joined) => {
+    const shown = [];
+    sourceSocketHandler(ROOM, 'connect_error', {
+      mounted: true,
+      joined,
+      console: { error: () => {} },
+      setError: () => {},
+      t: identity,
+      SocketState: { ERROR: 'error' },
+      setSocketState: (state) => shown.push(state),
+    })(new Error('timeout'));
+    return shown;
+  };
+  assert.deepEqual(screens(true), []);
+  assert.deepEqual(screens(false), ['error']);
+});

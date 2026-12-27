@@ -1116,14 +1116,15 @@ const WatchPartyRoom: React.FC = () => {
 
       const socket = io(`${MAIN_API}/watchparty`, {
         query: { roomId, nickname, token },
-        reconnectionAttempts: 3,
         reconnectionDelay: 1000,
         timeout: 5000,
       });
       socketRef.current = socket;
+      let joined = false;
 
       socket.on('connect', () => {
         if (!mounted) return;
+        joined = true;
         if (attemptReconnectRef.current) {
           clearTimeout(attemptReconnectRef.current);
           attemptReconnectRef.current = null;
@@ -1142,6 +1143,8 @@ const WatchPartyRoom: React.FC = () => {
       socket.on('connect_error', (err) => {
         if (!mounted) return;
         console.error('Socket connection error:', err);
+        // Coupure réseau : l'écran d'erreur retirerait la vidéo et ce qu'elle a déjà chargé.
+        if (joined) return;
         setError(t('watchParty.connectionError', { message: err.message }));
         setSocketState(SocketState.ERROR);
         // Automatic reconnection by socket.io will be attempted based on options.
@@ -1897,6 +1900,7 @@ const WatchPartyRoom: React.FC = () => {
   const showFluidBanner = fluidDetached || showFluidGap;
   const showLosslessBanner = syncMode === 'lossless'
     && (losslessWaitingFor.length > 0 || losslessCountdown > 0 || losslessSkipped);
+  const connectionLost = socketState === SocketState.DISCONNECTED;
   const canSeeSyncPanel = syncMode === 'lossless' && (isCurrentUserHost || coHosts.includes(userId));
 
   const syncStatusLabel =
@@ -2420,8 +2424,13 @@ const WatchPartyRoom: React.FC = () => {
                 </div>
               )}
 
-              {(showLosslessBanner || showFluidBanner) && (
+              {(showLosslessBanner || showFluidBanner || connectionLost) && (
                 <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[9980] flex max-w-[90%] flex-col items-center gap-2 pointer-events-none">
+                  {connectionLost && (
+                    <p role="status" className="rounded-xl bg-black/80 px-4 py-2 text-center text-sm text-white shadow-lg backdrop-blur">
+                      {t('watchParty.connectionLost')}
+                    </p>
+                  )}
                   {showFluidBanner && (
                     <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-xl bg-black/80 px-4 py-2 text-center text-sm text-white shadow-lg backdrop-blur">
                       <p>{fluidBannerText}</p>
