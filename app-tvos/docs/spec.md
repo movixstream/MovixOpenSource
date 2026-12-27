@@ -68,7 +68,8 @@ Ce que tvOS change par rapport à Android TV :
 7. **Connexion** : code à 5 caractères + QR, bouton « Utiliser une clé VIP ».
 8. **Qui regarde ?** : choix du profil ; « Gérer les profils » pour créer,
    modifier (avatar, nom, limite d'âge) ou supprimer.
-9. **Réglages** : compte, mode enfant, lecture, sous-titres, couleur
+9. **Réglages** : les sections à gauche, le contenu de celle qui a le focus à
+   droite ; compte, mode enfant, lecture, sous-titres, couleur
    d'accent, rangées de l'accueil, menu de gauche, VIP, clé TMDB, langue,
    mise à jour, à propos.
 10. **Bande-annonce** : vidéo YouTube plein écran dans le lecteur du système.

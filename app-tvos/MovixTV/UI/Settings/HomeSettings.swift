@@ -9,7 +9,7 @@ struct AccentSettingsView: View {
             Text("Crochets du focus, progression de lecture et repères du menu.")
                 .font(Theme.body(24))
                 .foregroundStyle(Theme.textMuted)
-            HStack(spacing: 16) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 16, alignment: .leading)], alignment: .leading, spacing: 16) {
                 ForEach(AccentColor.allCases, id: \.self) { accent in
                     Button { model.setAccent(accent) } label: {
                         HStack(spacing: 14) {
@@ -47,7 +47,8 @@ struct HomeRowsSettingsView: View {
         let order = order
         let visible = visible
         let titles = Dictionary(registry.homeChoices.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
-        VStack(alignment: .leading, spacing: 12) {
+        // Paresseuse : dessinées d'un coup, les rangées figent l'écran et ↓ saute une section.
+        LazyVStack(alignment: .leading, spacing: 12) {
             Text("OK affiche ou cache une rangée ; les flèches changent sa place.")
                 .font(Theme.body(24))
                 .foregroundStyle(Theme.textMuted)
@@ -124,7 +125,7 @@ struct RailSettingsView: View {
             Text("Cache les entrées dont tu ne te sers pas. Réglages reste toujours là.")
                 .font(Theme.body(24))
                 .foregroundStyle(Theme.textMuted)
-            HStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 12) {
                 ForEach(Section.hideable, id: \.self) { section in
                     let shown = !model.railHidden.contains(section)
                     Button {

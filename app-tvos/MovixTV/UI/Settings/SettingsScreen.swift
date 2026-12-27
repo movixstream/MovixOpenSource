@@ -1,10 +1,34 @@
 import SwiftUI
 
-/// Réglages de l'appli : compte, mode enfant, lecture, VIP, clé TMDB, langue, à propos.
+/// Sections des réglages, dans l'ordre de la colonne de gauche.
+private enum SettingsPane: CaseIterable {
+    case account, kids, playback, subtitles, accent, home, rail, vip, tmdb, language, update, about
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .account: "Compte"
+        case .kids: "Mode enfant"
+        case .playback: "Lecture"
+        case .subtitles: "Sous-titres"
+        case .accent: "Couleur d'accent"
+        case .home: "Rangées de l'accueil"
+        case .rail: "Menu de gauche"
+        case .vip: "VIP"
+        case .tmdb: "Clé TMDB"
+        case .language: "Langue"
+        case .update: "Mise à jour"
+        case .about: "À propos"
+        }
+    }
+}
+
+/// Réglages de l'appli : les sections à gauche, le contenu de celle qui a le focus à droite.
 struct SettingsScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
     @Environment(\.rootFocus) private var rootFocus
+    @State private var pane = SettingsPane.account
+    @FocusState private var focusedPane: SettingsPane?
     @State private var editingKey = false
     @State private var confirmingLogout = false
     @State private var editingVip = false
@@ -12,86 +36,38 @@ struct SettingsScreen: View {
     @State private var kidResult: AccountManager.ProfileChange?
 
     var body: some View {
-        ScrollView(.vertical) {
-            VStack(alignment: .leading, spacing: 56) {
-                ScreenTitle(text: Text("Réglages"))
-
-                SettingsSection(title: "Compte") {
-                    accountSection
+        HStack(alignment: .top, spacing: 16) {
+            ScrollView(.vertical) {
+                VStack(alignment: .leading, spacing: 8) {
+                    ScreenTitle(text: Text("Réglages"))
+                        .padding(.bottom, 24)
+                    ForEach(SettingsPane.allCases, id: \.self, content: paneButton)
                 }
-
-                SettingsSection(title: "Mode enfant") {
-                    kidsSection
-                }
-
-                SettingsSection(title: "Lecture") {
-                    PlaybackSettingsView()
-                }
-
-                SettingsSection(title: "Sous-titres") {
-                    SubtitleStyleSettingsView()
-                }
-
-                SettingsSection(title: "Couleur d'accent") {
-                    AccentSettingsView()
-                }
-
-                SettingsSection(title: "Rangées de l'accueil") {
-                    HomeRowsSettingsView()
-                    BannerTrailerToggle()
-                }
-
-                SettingsSection(title: "Menu de gauche") {
-                    RailSettingsView()
-                }
-
-                SettingsSection(title: "VIP") {
-                    vipSection
-                }
-
-                SettingsSection(title: "Clé TMDB") {
-                    Text(keyStatus)
-                        .font(Theme.body(28))
-                        .foregroundStyle(Theme.textMuted)
-                        .frame(maxWidth: 1100, alignment: .leading)
-                    Button { editingKey = true } label: {
-                        Label(keyAction, systemImage: "key")
-                    }
-                    .buttonStyle(PillButtonStyle())
-                }
-
-                SettingsSection(title: "Langue") {
-                    HStack(spacing: 16) {
-                        ForEach(AppLanguage.allCases, id: \.self) { language in
-                            Button { model.setLanguage(language) } label: { Text(language.label) }
-                                .buttonStyle(PillButtonStyle(selected: model.language == language))
-                        }
-                    }
-                    Text("La langue de l'appli et celle des titres et résumés.")
-                        .font(Theme.body(24))
-                        .foregroundStyle(Theme.textMuted)
-                }
-
-                SettingsSection(title: "Mise à jour") {
-                    UpdateSettingsRow(checker: model.updates) { manifest in
-                        model.updateShown = manifest
-                        router.overlay = .update
-                    }
-                }
-
-                SettingsSection(title: "À propos") {
-                    Text("Movix pour Apple TV, version \(Self.version).")
-                    Text("Ce produit utilise l'API de TMDB sans être approuvé ni certifié par TMDB.")
-                    Text("Code ouvert sous licence CC BY-NC 4.0.")
-                }
-                .font(Theme.body(26))
-                .foregroundStyle(Theme.textMuted)
+                .padding(.leading, Theme.Layout.contentLeading)
+                .padding(.trailing, 24)
+                .padding(.top, 72)
+                .padding(.bottom, 60)
             }
-            .padding(.leading, Theme.Layout.contentLeading)
-            .padding(.top, 72)
-            .padding(.bottom, 120)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(width: 460)
+            .focusSection()
+
+            ScrollView(.vertical) {
+                VStack(alignment: .leading, spacing: 20) {
+                    Text(pane.title)
+                        .font(Theme.display(36))
+                        .foregroundStyle(Theme.text)
+                    content
+                }
+                .padding(.horizontal, 24)
+                .padding(.top, 72)
+                .padding(.bottom, 120)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            // Autre section : la lecture reprend en haut.
+            .id(pane)
+            .focusSection()
         }
+        .onChange(of: focusedPane) { if let focusedPane { pane = focusedPane } }
         .claimRootFocus(on: 0)
         .sheet(isPresented: $editingKey) {
             TmdbKeySheet()
@@ -106,6 +82,67 @@ struct SettingsScreen: View {
             Button("Annuler", role: .cancel) {}
         } message: {
             Text("La reprise et Ma liste restent sur cette Apple TV, mais ne suivent plus le site.")
+        }
+    }
+
+    private func paneButton(_ entry: SettingsPane) -> some View {
+        Button {} label: {
+            Text(entry.title)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .buttonStyle(PillButtonStyle(selected: entry == pane))
+        .focused($focusedPane, equals: entry)
+        // Focus à droite : ← ne peut revenir que sur la section ouverte.
+        .disabled(focusedPane == nil && entry != pane)
+        .prefersRootFocus(entry == .account, in: rootFocus)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch pane {
+        case .account: accountSection
+        case .kids: kidsSection
+        case .playback: PlaybackSettingsView()
+        case .subtitles: SubtitleStyleSettingsView()
+        case .accent: AccentSettingsView()
+        case .home:
+            HomeRowsSettingsView()
+            BannerTrailerToggle()
+        case .rail: RailSettingsView()
+        case .vip: vipSection
+        case .tmdb:
+            Text(keyStatus)
+                .font(Theme.body(28))
+                .foregroundStyle(Theme.textMuted)
+            Button { editingKey = true } label: {
+                Label(keyAction, systemImage: "key")
+            }
+            .buttonStyle(PillButtonStyle())
+        case .language:
+            HStack(spacing: 16) {
+                ForEach(AppLanguage.allCases, id: \.self) { language in
+                    Button { model.setLanguage(language) } label: { Text(language.label) }
+                        .buttonStyle(PillButtonStyle(selected: model.language == language))
+                }
+            }
+            Text("La langue de l'appli et celle des titres et résumés.")
+                .font(Theme.body(24))
+                .foregroundStyle(Theme.textMuted)
+        case .update:
+            UpdateSettingsRow(checker: model.updates) { manifest in
+                model.updateShown = manifest
+                router.overlay = .update
+            }
+        case .about:
+            Group {
+                Text("Movix pour Apple TV, version \(Self.version).")
+                Text("Ce produit utilise l'API de TMDB sans être approuvé ni certifié par TMDB.")
+                Text("Code ouvert sous licence CC BY-NC 4.0.")
+            }
+            .font(Theme.body(26))
+            .foregroundStyle(Theme.textMuted)
         }
     }
 
@@ -178,24 +215,23 @@ struct SettingsScreen: View {
                     Label("Changer de profil", systemImage: "person.2")
                 }
                 .buttonStyle(PillButtonStyle())
-                .prefersRootFocus(true, in: rootFocus)
                 Button { router.overlay = .manageProfiles } label: {
                     Label("Gérer les profils", systemImage: "pencil")
                 }
                 .buttonStyle(PillButtonStyle())
-                Button { model.setProfilePrompt(!model.profilePrompt) } label: {
-                    if model.profilePrompt {
-                        Text("« Qui regarde ? » au lancement : oui")
-                    } else {
-                        Text("« Qui regarde ? » au lancement : non")
-                    }
-                }
-                .buttonStyle(PillButtonStyle(selected: model.profilePrompt))
-                Button { confirmingLogout = true } label: {
-                    Label("Se déconnecter", systemImage: "rectangle.portrait.and.arrow.right")
-                }
-                .buttonStyle(PillButtonStyle())
             }
+            Button { model.setProfilePrompt(!model.profilePrompt) } label: {
+                if model.profilePrompt {
+                    Text("« Qui regarde ? » au lancement : oui")
+                } else {
+                    Text("« Qui regarde ? » au lancement : non")
+                }
+            }
+            .buttonStyle(PillButtonStyle(selected: model.profilePrompt))
+            Button { confirmingLogout = true } label: {
+                Label("Se déconnecter", systemImage: "rectangle.portrait.and.arrow.right")
+            }
+            .buttonStyle(PillButtonStyle())
         } else {
             Text("Relie la télé à ton compte : reprise, historique et Ma liste suivent sur le site.")
                 .font(Theme.body(28))
@@ -205,7 +241,6 @@ struct SettingsScreen: View {
                 Label("Connecter mon compte", systemImage: "link")
             }
             .buttonStyle(PillButtonStyle())
-            .prefersRootFocus(true, in: rootFocus)
         }
     }
 
@@ -298,21 +333,6 @@ extension AppLanguage {
         case .fr: "Français"
         case .en: "English"
         }
-    }
-}
-
-private struct SettingsSection<Content: View>: View {
-    let title: LocalizedStringKey
-    @ViewBuilder var content: () -> Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Text(title)
-                .font(Theme.display(36))
-                .foregroundStyle(Theme.text)
-            content()
-        }
-        .focusSection()
     }
 }
 
