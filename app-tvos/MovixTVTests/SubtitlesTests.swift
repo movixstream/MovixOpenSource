@@ -41,11 +41,11 @@ struct SubtitlesTests {
         let forced = SubtitleTrack(url: "https://s/ff", label: "Forcés", lang: "fr", format: "vtt", forced: true)
         var vostfr = PlaybackSource(provider: .vodix, label: "V", language: .vostfr, streamUrl: "https://v", kind: .hls)
         vostfr.subtitles = [forced, fr]
-        #expect(SubtitleController.automatic(source: vostfr, searched: []) == fr)
+        #expect(SubtitleAuto.pick(pref: nil, source: vostfr, searched: [], audioLang: nil) == .track(fr))
         vostfr.subtitles = []
         let online = SubtitleTrack(url: "https://o", label: "x", lang: "fr", format: "srt", source: "Shegu")
-        #expect(SubtitleController.automatic(source: vostfr, searched: [online]) == online)
+        #expect(SubtitleAuto.pick(pref: nil, source: vostfr, searched: [online], audioLang: nil) == .track(online))
         let vf = PlaybackSource(provider: .vodix, label: "V", language: .vf, streamUrl: "https://v", kind: .hls)
-        #expect(SubtitleController.automatic(source: vf, searched: [online]) == nil)
+        #expect(SubtitleAuto.pick(pref: nil, source: vf, searched: [online], audioLang: nil) == .off)
     }
 }

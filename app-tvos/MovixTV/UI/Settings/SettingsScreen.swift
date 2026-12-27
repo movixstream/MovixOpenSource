@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Réglages de l'appli : compte, clé TMDB, langue, à propos.
+/// Réglages de l'appli : compte, mode enfant, lecture, VIP, clé TMDB, langue, à propos.
 struct SettingsScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
@@ -22,6 +22,10 @@ struct SettingsScreen: View {
 
                 SettingsSection(title: "Mode enfant") {
                     kidsSection
+                }
+
+                SettingsSection(title: "Lecture") {
+                    PlaybackSettingsView()
                 }
 
                 SettingsSection(title: "VIP") {

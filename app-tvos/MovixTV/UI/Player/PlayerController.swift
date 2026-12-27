@@ -66,6 +66,10 @@ final class PlayerController {
     @ObservationIgnored private var pendingStart: Double = 0
     @ObservationIgnored private var playTask: Task<Void, Never>?
     @ObservationIgnored private let extractions = DeviceExtractions()
+    /// Préférences de lecture du profil, lues à chaque titre.
+    @ObservationIgnored private var prefs = PlaybackPrefs()
+    /// Langue audio en place : une autre choisie dans le menu du système devient la préférée.
+    @ObservationIgnored private var audioLanguage: String?
     @ObservationIgnored private var deviceTask: Task<Void, Never>?
     @ObservationIgnored private var backgroundExtract: Task<Void, Never>?
     @ObservationIgnored private let log = Logger(subsystem: "com.movix.tvos", category: "player")
@@ -84,6 +88,9 @@ final class PlayerController {
             MainActor.assumeIsolated { self?.subtitles.update(position: time.seconds) }
         }
         subtitles.onChange = { [weak self] in self?.refreshControls() }
+        subtitles.onRemember = { [weak self] version, lang in
+            self?.remember { $0.withSubtitles(version, lang) }
+        }
     }
 
     func attach(_ controller: AVPlayerViewController) {
@@ -108,7 +115,15 @@ final class PlayerController {
         // Le moteur démarre pendant que les routes répondent.
         extractions.warmUp()
         let request = target.request
+        // Nouvel épisode : les préférences décident à nouveau (un choix manuel ne vaut que pour l'épisode).
+        prefs = PlaybackSettings.prefs(scope: PlaybackSettings.scope(model.accounts.account))
+        audioLanguage = nil
+        player.setMediaSelectionCriteria(
+            AVPlayerMediaSelectionCriteria(preferredLanguages: PlaybackPrefs.audioLanguages(prefs.audio), preferredMediaCharacteristics: nil),
+            forMediaCharacteristic: .audible)
+        let prefer = prefs.preferredVersion
         subtitles.reset()
+        subtitles.prefs = prefs
         subtitleSearch?.cancel()
         subtitleSearch = Task { [model, subtitles] in
             // Numéros d'anime-sama : les sous-titres de l'épisode TMDB seraient ceux d'un autre.
@@ -137,10 +152,10 @@ final class PlayerController {
                 .map { (url: $0.url, quality: $0.quality) }
         }
         guard !Task.isCancelled, request == target.request else { return }
-        sources = SourceSelector.deferringUHD(SourceSelector.playable(all), hdr: AVPlayer.eligibleForHDRPlayback)
+        sources = SourceSelector.deferringUHD(SourceSelector.playable(all, prefer: prefer), hdr: AVPlayer.eligibleForHDRPlayback)
         // Seuls les liens que le userscript sait extraire sont gardés, sous
         // l'hébergeur qu'il reconnaît ; sans moteur, la liste telle quelle.
-        let device = SourceSelector.deviceOnly(all)
+        let device = SourceSelector.deviceOnly(all, prefer: prefer)
         let types = await extractions.embedTypes(device.compactMap(\.embedUrl)) ?? [:]
         guard !Task.isCancelled, request == target.request else { return }
         deviceSources = types.isEmpty ? device : device.compactMap { s in
@@ -163,7 +178,13 @@ final class PlayerController {
         #endif
         log.info("\(all.count) source(s), \(self.sources.count) jouable(s), \(self.deviceSources.count) à extraire")
         let start = resumePosition()
-        if let first = sources.first {
+        // Version préférée (VOSTFR, VO) absente du serveur mais à extraire sur la
+        // télé : une série d'extractions d'abord, sans attendre les lentes, sinon le serveur.
+        if let first = sources.first, prefer != .vf, first.language != prefer,
+           SourceSelector.deviceCandidates(deviceSources, prefer: prefer).contains(where: { $0.language == prefer }),
+           await playFromDevice(at: start, only: prefer, maxBatches: 1, waitSlow: false) {
+            // Lancée depuis la télé.
+        } else if let first = sources.first {
             await play(first, at: start)
         } else if !(await playFromDevice(at: start)) {
             guard request == target.request else { return }
@@ -201,6 +222,8 @@ final class PlayerController {
 
     func select(_ source: PlaybackSource) {
         guard source.id != current?.id else { return }
+        // Choisie à la main : sa version devient la préférée pour la suite.
+        if source.language != .unknown { remember { $0.with(version: source.language) } }
         failedIds.remove(source.id)
         let at = phase == .playing ? player.currentTime().seconds : pendingStart
         playTask?.cancel()
@@ -260,6 +283,7 @@ final class PlayerController {
                     if start > 1 { item.seek(to: CMTime(seconds: start, preferredTimescale: 600), completionHandler: nil) }
                     self.phase = .playing
                     self.refreshControls()
+                    Task { await self.audioSelectionChanged(item, byUser: false) }
                 case .failed:
                     // Le journal d'AVPlayer dit souvent mieux que l'erreur ce qui a cassé.
                     let event = item.errorLog()?.events.last
@@ -271,6 +295,14 @@ final class PlayerController {
                 default:
                     break
                 }
+            }
+            .store(in: &itemObservers)
+        // Piste audio changée dans le menu du système.
+        NotificationCenter.default.publisher(for: AVPlayerItem.mediaSelectionDidChangeNotification, object: item)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self, weak item] _ in
+                guard let self, let item, self.player.currentItem === item, self.phase == .playing else { return }
+                Task { await self.audioSelectionChanged(item, byUser: true) }
             }
             .store(in: &itemObservers)
         NotificationCenter.default.publisher(for: AVPlayerItem.didPlayToEndTimeNotification, object: item)
@@ -310,13 +342,15 @@ final class PlayerController {
     /// lecteurs lents continuent et comptent dès qu'ils finissent. Après la
     /// dernière série, on attend ceux qui restent. `false` si aucun n'a donné
     /// de flux. Repris de `playFromDevice` d'Android TV.
-    private func playFromDevice(at start: Double) async -> Bool {
-        let candidates = SourceSelector.deviceCandidates(deviceSources).filter { !failedIds.contains($0.id) }
+    private func playFromDevice(at start: Double, only: Lang? = nil, maxBatches: Int = .max, waitSlow: Bool = true) async -> Bool {
+        let candidates = SourceSelector.deviceCandidates(deviceSources, prefer: prefs.preferredVersion)
+            .filter { !failedIds.contains($0.id) && (only == nil || $0.language == only) }
         guard !candidates.isEmpty else { return false }
         let request = target.request
         extracting = true
         defer { extracting = false }
         let batches = stride(from: 0, to: candidates.count, by: 3).map { Array(candidates[$0..<min($0 + 3, candidates.count)]) }
+            .prefix(maxBatches)
         var tried: [PlaybackSource] = []
         var entries: [ExtractionRace.Entry<Extraction>] = []
         for (n, batch) in batches.enumerated() {
@@ -325,7 +359,7 @@ final class PlayerController {
                 tried.append(s)
                 entries.append(extractions.entry(s))
             }
-            let wait: Duration? = n == batches.count - 1 ? nil : .seconds(3)
+            let wait: Duration? = waitSlow && n == batches.count - 1 ? nil : .seconds(3)
             let index = await ExtractionRace.firstGood(entries, ok: { $0.ok }, wait: wait, graceFrom: from)
             // Autre épisode ou écran fermé : celui d'après s'en occupe.
             guard !Task.isCancelled, request == target.request else { return true }
@@ -346,7 +380,8 @@ final class PlayerController {
     /// marchent rejoignent le menu « Source ».
     private func extractAllInBackground() {
         backgroundExtract?.cancel()
-        let todo = SourceSelector.deviceCandidates(deviceSources).filter { s in !sources.contains { $0.id == s.id } }
+        let todo = SourceSelector.deviceCandidates(deviceSources, prefer: prefs.preferredVersion)
+            .filter { s in !sources.contains { $0.id == s.id } }
         guard !todo.isEmpty else { return }
         let request = target.request
         backgroundExtract = Task { [weak self] in
@@ -445,7 +480,33 @@ final class PlayerController {
 
     private func didReachEnd() {
         saveProgress(ended: true)
-        if next != nil { playNext() } else { onFinish() }
+        if next != nil, PlaybackSettings.autoplayNext() { playNext() } else { onFinish() }
+    }
+
+    // MARK: Préférences de lecture
+
+    /// Langue du son lu : donnée aux sous-titres (leur préférence dépend de la
+    /// version), et retenue si l'utilisateur l'a changée.
+    private func audioSelectionChanged(_ item: AVPlayerItem, byUser: Bool) async {
+        guard let group = try? await item.asset.loadMediaSelectionGroup(for: .audible),
+              player.currentItem === item else { return }
+        let option = item.currentMediaSelection.selectedMediaOption(in: group)
+        let lang = SubtitleAuto.langOf(option?.extendedLanguageTag ?? option?.locale?.language.languageCode?.identifier)
+        guard lang != audioLanguage else { return }
+        let known = audioLanguage
+        audioLanguage = lang
+        subtitles.audioChanged(lang)
+        if byUser, known != nil, let lang { remember { $0.with(audio: lang) } }
+    }
+
+    /// Retient un choix fait pendant la lecture, si « Retenir mes derniers choix » est ouvert.
+    private func remember(_ update: (PlaybackPrefs) -> PlaybackPrefs) {
+        guard prefs.remember else { return }
+        let next = update(prefs)
+        guard next != prefs else { return }
+        prefs = next
+        subtitles.prefs = next
+        PlaybackSettings.save(next, scope: PlaybackSettings.scope(model.accounts.account))
     }
 
     func playNext() {

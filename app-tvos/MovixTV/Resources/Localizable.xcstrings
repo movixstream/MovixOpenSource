@@ -121,6 +121,16 @@
         }
       }
     },
+    "Auto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto"
+          }
+        }
+      }
+    },
     "Avec une clé VIP, plus de sources passent par le relais Movix." : {
       "localizations" : {
         "en" : {
@@ -361,12 +371,52 @@
         }
       }
     },
+    "En VF" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In VF (French dub)"
+          }
+        }
+      }
+    },
+    "En VO" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In original version"
+          }
+        }
+      }
+    },
+    "En VOSTFR" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In VOSTFR"
+          }
+        }
+      }
+    },
     "En ligne" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Online"
+          }
+        }
+      }
+    },
+    "Enchaîner l'épisode suivant" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play the next episode"
           }
         }
       }
@@ -581,6 +631,16 @@
         }
       }
     },
+    "Langue audio" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio language"
+          }
+        }
+      }
+    },
     "Le catalogue vient de TMDB. Crée une clé gratuite sur themoviedb.org, puis saisis-la dans les réglages." : {
       "localizations" : {
         "en" : {
@@ -637,6 +697,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The server doesn't recognize this key."
+          }
+        }
+      }
+    },
+    "Lecture" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playback"
           }
         }
       }
@@ -761,6 +831,16 @@
         }
       }
     },
+    "Non" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No"
+          }
+        }
+      }
+    },
     "Nouveau code dans %lld min %@" : {
       "localizations" : {
         "en" : {
@@ -787,6 +867,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OK"
+          }
+        }
+      }
+    },
+    "Oui" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yes"
           }
         }
       }
@@ -861,12 +951,32 @@
         }
       }
     },
+    "Piste choisie d'office quand la source en propose plusieurs." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Track picked automatically when the source offers several."
+          }
+        }
+      }
+    },
     "Plus tard" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Later"
+          }
+        }
+      }
+    },
+    "Pour choisir la source au lancement d'un film ou d'un épisode." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Used to pick the source when a movie or episode starts."
           }
         }
       }
@@ -917,6 +1027,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Profile limited to ages %lld and under: other titles are hidden."
+          }
+        }
+      }
+    },
+    "Préférences ci-dessous propres au profil %@ sur cette télé." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The preferences below belong to the %@ profile on this TV."
+          }
+        }
+      }
+    },
+    "Préférences ci-dessous propres à cette télé." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The preferences below belong to this TV."
           }
         }
       }
@@ -1091,6 +1221,16 @@
         }
       }
     },
+    "Retenir mes derniers choix" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remember my last choices"
+          }
+        }
+      }
+    },
     "Retirer la clé" : {
       "localizations" : {
         "en" : {
@@ -1157,6 +1297,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Settings"
+          }
+        }
+      }
+    },
+    "Rétablir les préférences par défaut" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore the default preferences"
           }
         }
       }
@@ -1241,6 +1391,16 @@
         }
       }
     },
+    "Selon la version : Auto ouvre le français pour une VOSTFR ou une VO." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per version: Auto turns on French for a VOSTFR or an original version."
+          }
+        }
+      }
+    },
     "Seuls les titres jusqu'à %lld ans sont proposés." : {
       "localizations" : {
         "en" : {
@@ -1267,6 +1427,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Subtitles"
+          }
+        }
+      }
+    },
+    "Sous-titres, langue audio et version choisis pendant la lecture deviennent les préférences." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subtitles, audio language and version picked during playback become the preferences."
           }
         }
       }
@@ -1411,6 +1581,16 @@
         }
       }
     },
+    "Version préférée" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preferred version"
+          }
+        }
+      }
+    },
     "Voir la nouvelle version" : {
       "localizations" : {
         "en" : {
@@ -1497,6 +1677,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“Who's watching?” at launch: on"
+          }
+        }
+      }
+    },
+    "À la fin d'un épisode, le suivant démarre tout seul." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When an episode ends, the next one starts by itself."
           }
         }
       }

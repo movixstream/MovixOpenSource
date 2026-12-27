@@ -16,6 +16,12 @@ final class SubtitleController {
 
     /// Appelé quand le menu doit être reconstruit (pistes ou choix changés).
     @ObservationIgnored var onChange: (() -> Void)?
+    /// Préférences du profil : sous-titres voulus pour chaque version.
+    @ObservationIgnored var prefs = PlaybackPrefs()
+    /// Langue du son lu (« fr », « en »…), `nil` si inconnue.
+    @ObservationIgnored private(set) var audioLanguage: String?
+    /// Choix fait dans le menu, à retenir pour la version lue (code de langue ou `off`).
+    @ObservationIgnored var onRemember: ((Lang, String) -> Void)?
     @ObservationIgnored private var cues: [SubtitleCue] = []
     @ObservationIgnored private var source: PlaybackSource?
     /// Choix fait dans le menu : il passe avant la règle automatique.
@@ -37,8 +43,20 @@ final class SubtitleController {
         searched = []
         source = nil
         userChoice = nil
+        audioLanguage = nil
         apply(nil)
     }
+
+    /// Piste audio changée : la préférence de sous-titres de sa version s'applique, sauf choix manuel.
+    func audioChanged(_ language: String?) {
+        guard language != audioLanguage else { return }
+        audioLanguage = language
+        autoPick()
+        onChange?()
+    }
+
+    /// Version (VF, VOSTFR, VO) qui sert de clé aux préférences : le son lu, sinon la source.
+    var version: Lang { SubtitleAuto.version(source: source?.language, audioLang: audioLanguage) }
 
     /// Shegu et OpenSubtitles ; une piste dans la langue voulue peut arriver après le début.
     func search(_ request: PlayRequest, imdbId: String?, language: String) async {
@@ -69,6 +87,9 @@ final class SubtitleController {
     func choose(_ track: SubtitleTrack?) {
         userChoice = .some(track)
         apply(track)
+        if let lang = track == nil ? PlaybackPrefs.off : SubtitleAuto.langOf(track?.lang) {
+            onRemember?(version, lang)
+        }
         onChange?()
     }
 
@@ -86,18 +107,12 @@ final class SubtitleController {
             if tracks.contains(wanted) { return apply(wanted) }
             return apply(Self.pick(language: wanted.lang, source: source, searched: searched) ?? selected)
         }
-        apply(Self.automatic(source: source, searched: searched))
-    }
-
-    /// Règle du site : français d'office pour une VOSTFR (sans les « forcés »),
-    /// sinon la piste par défaut de la source ; rien pour une VF.
-    static func automatic(source: PlaybackSource?, searched: [SubtitleTrack]) -> SubtitleTrack? {
-        guard let source else { return nil }
-        let own = source.subtitles.filter { !$0.forced }
-        if source.language == .vostfr || source.language == .vo {
-            return own.first { $0.lang.hasPrefix("fr") } ?? searched.first { $0.lang == "fr" }
+        switch SubtitleAuto.pick(pref: prefs.subtitles(for: version), source: source, searched: searched, audioLang: audioLanguage) {
+        case .track(let track): apply(track)
+        case .off: apply(nil)
+        // Langue voulue pas encore trouvée : une piste d'une autre source ne reste pas.
+        case .wait: if let selected, !tracks.contains(selected) { apply(nil) }
         }
-        return own.first(where: \.isDefault)
     }
 
     static func pick(language: String, source: PlaybackSource?, searched: [SubtitleTrack]) -> SubtitleTrack? {
