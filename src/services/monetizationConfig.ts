@@ -16,6 +16,7 @@ import i18n from 'i18next';
 import { isAdultAdsEnabled } from '../utils/adAdultMode';
 import { isMobileOrTabletDevice } from '../utils/deviceDetection';
 import { isMovixAppWebView } from '../utils/wrappedShareFile';
+import { isTvPlatform } from '../utils/tvPlatform';
 
 export type MonetizationPlacementId = 'player' | 'download' | 'livetv' | 'swiftflux';
 
@@ -237,12 +238,14 @@ export const getAdWindowCount = (
 
 /**
  * Vrai s'il y a au moins une pub à ouvrir ici pour ce visiteur. Jamais dans
- * les applications mobiles (Android et iOS, WebView React Native) : notre
- * popup pub n'y est pas affichée, le lecteur et les liens se débloquent
- * directement.
+ * les applications mobiles (Android et iOS, WebView React Native) ni sur TV :
+ * notre popup pub n'y est pas affichée, le lecteur et les liens se débloquent
+ * directement (même expérience que l'appli Android TV native).
  */
 export const hasAdToOpen = (placement: MonetizationPlacementId): boolean =>
-  !isMovixAppWebView() && getAdWindowCount(placement, isAdultAdsEnabled()) > 0;
+  !isMovixAppWebView()
+  && !isTvPlatform()
+  && getAdWindowCount(placement, isAdultAdsEnabled()) > 0;
 
 const createGestureId = (): string => {
   const bytes = new Uint8Array(GESTURE_LENGTH);
