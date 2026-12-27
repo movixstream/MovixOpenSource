@@ -69,6 +69,8 @@ const bufferedAhead = (video: HTMLMediaElement, time: number) => {
  * du navigateur, qui s'est déjà montré trop optimiste pour ce participant.
  */
 export const isReadyToResume = (video: HTMLMediaElement, requiredSeconds = LOSSLESS_READY_BUFFER_SECONDS) => {
+  // Vidéo finie : plus rien à charger, le salon n'a pas à l'attendre.
+  if (video.ended) return true;
   if (video.readyState < HAVE_FUTURE_DATA) return false;
   if (video.readyState >= HAVE_ENOUGH_DATA && requiredSeconds <= LOSSLESS_READY_BUFFER_SECONDS) return true;
   const remaining = Number.isFinite(video.duration) ? video.duration - video.currentTime : Infinity;
@@ -163,10 +165,10 @@ export interface LocalPlayerSnapshot {
   /** Modes Fluide et Synchro : assez chargé pour repartir (voir `isReadyToResume`). */
   ready?: boolean;
   ended?: boolean;
-  /** Saut que le salon n'a pas ordonné, en cours (`isOwnSeekInProgress`) : sa position n'est pas un écart. */
-  ownSeek?: boolean;
   /** Durée de la vidéo : le salon ne va pas plus loin (voir `stopRoomAtEnd`). */
   duration?: number;
+  /** Saut que le salon n'a pas ordonné, en cours (`isOwnSeekInProgress`) : sa position n'est pas un écart. */
+  ownSeek?: boolean;
 }
 
 export interface SyncStatusMessage {

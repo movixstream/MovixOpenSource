@@ -834,11 +834,12 @@ const WatchPartyRoom: React.FC = () => {
       currentTime: playerRef.current.getCurrentTime(),
       isPlaying: !playerRef.current.isPaused(),
       playbackRate: playerRef.current.getPlaybackRate(),
-      // Jamais plus que ce que ce lecteur sait charger : sinon il ne serait jamais prêt.
-      ready: video ? isReadyToResume(video, Math.min(losslessReadyBufferRef.current, playerRef.current.getBufferTarget())) : false,
+      // Jamais plus que ce que ce lecteur sait charger, l'exigence de base s'il ne le
+      // sait pas (MP4, Safari) : sinon il ne serait jamais prêt.
+      ready: video ? isReadyToResume(video, Math.min(losslessReadyBufferRef.current, playerRef.current.getBufferTarget() ?? LOSSLESS_READY_BUFFER_SECONDS)) : false,
       ended: video?.ended ?? false,
-      // Pendant ce saut, sa position passerait pour un écart, et l'ordre de
       duration: video?.duration,
+      // Pendant ce saut, sa position passerait pour un écart, et l'ordre de
       // replacement, arrivé juste après la fin du saut, l'annulerait.
       ownSeek: isOwnSeekInProgress(video, syncSeekTargetRef.current)
     };

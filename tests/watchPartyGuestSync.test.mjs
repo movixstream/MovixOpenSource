@@ -899,10 +899,10 @@ test('écart mesuré par le worker : envoyé pour le tableau de l\'hôte (Synchr
 });
 
 // Instantané du lecteur envoyé au worker, avec le vrai `isReadyToResume`.
-function snapshotOf({ mode = 'pro', isCurrentUserHost = false, readyBuffer = 3, bufferTarget = Infinity, buffered = [[50, 55]], seeking = false, syncTarget = null }) {
+function snapshotOf({ mode = 'pro', isCurrentUserHost = false, readyBuffer = 3, bufferTarget = 30, buffered = [[50, 55]], seeking = false, syncTarget = null, ended = false }) {
   const posted = [];
   const video = fakeVideo({ currentTime: 50, paused: false, readyState: 4, buffered });
-  video.seeking = seeking;
+  Object.assign(video, { seeking, ended, readyState: ended ? 2 : 4 });
   const postLocalPlayerSnapshot = sourceFunction(ROOM, 'postLocalPlayerSnapshot', {
     useCallback: identity,
     syncWorkerRef: { current: {} },
@@ -919,6 +919,7 @@ function snapshotOf({ mode = 'pro', isCurrentUserHost = false, readyBuffer = 3, 
       bufferedAhead: sourceFunction(SYNC, 'bufferedAhead'),
     }),
     losslessReadyBufferRef: { current: readyBuffer },
+    LOSSLESS_READY_BUFFER_SECONDS: 3,
     postSyncWorkerMessage: (message) => posted.push(message),
   });
   postLocalPlayerSnapshot();
@@ -946,6 +947,10 @@ test('Synchro : un participant qui bloque souvent le salon doit avoir chargé pl
   assert.equal(snapshotOf({ mode: 'lossless', readyBuffer: 12 })[0].state.ready, false);
   // Un lecteur qui ne charge jamais plus de 5 s ne bloque pas le salon pour toujours.
   assert.equal(snapshotOf({ mode: 'lossless', readyBuffer: 24, bufferTarget: 5 })[0].state.ready, true);
+  // Sans hls.js (MP4, Safari), personne ne sait combien le navigateur charge : son avis suffit.
+  assert.equal(snapshotOf({ mode: 'lossless', readyBuffer: 24, bufferTarget: null })[0].state.ready, true);
+  // Vidéo finie : plus rien à charger.
+  assert.equal(snapshotOf({ mode: 'lossless', buffered: [], ended: true })[0].state.ready, true);
 });
 
 test('sondes d\'horloge : chacune donne la médiane des derniers allers-retours', () => {
