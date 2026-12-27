@@ -5,6 +5,7 @@ import SwiftUI
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @State private var router = Router()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focus: RootFocusTarget?
     @State private var started = false
     /// Lien du Top Shelf arrivé pendant un écran plein (liaison, profils) : ouvert après.
@@ -74,9 +75,12 @@ struct RootView: View {
             .environment(model)
             .environment(router)
             .environment(\.locale, model.language.locale)
+            .transaction { if reduceMotion { $0.disablesAnimations = true } }
         }
         .environment(router)
         .environment(\.locale, model.language.locale)
+        // « Réduire les animations » de l'Apple TV.
+        .transaction { if reduceMotion { $0.disablesAnimations = true } }
         .id(model.language)
         .task { await start() }
         // Autre restriction d'âge (profil changé, compte relié ou délié, réglage
