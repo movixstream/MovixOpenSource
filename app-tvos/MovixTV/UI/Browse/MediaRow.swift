@@ -68,7 +68,7 @@ struct ContinueRow: View {
         VStack(alignment: .leading, spacing: 24) {
             RowTitle(text: Text("Reprendre"))
             ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: Theme.Layout.rowSpacing) {
+                LazyHStack(alignment: .top, spacing: 48) {
                     ForEach(Array(entries.enumerated()), id: \.element.mediaKey) { index, entry in
                         ContinueItem(entry: entry)
                             .focused(focus, equals: "\(Self.rowID)|\(entry.mediaKey)")

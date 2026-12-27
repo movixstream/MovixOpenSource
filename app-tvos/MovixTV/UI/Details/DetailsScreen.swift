@@ -113,7 +113,8 @@ struct DetailsScreen: View {
                 }
             }
             Text(verbatim: details.item.title)
-                .font(Theme.display(84))
+                .font(Theme.display(84, extraBold: true))
+                .tracking(-84 * 0.02)
                 .foregroundStyle(Theme.text)
                 .lineLimit(2)
                 .minimumScaleFactor(0.6)

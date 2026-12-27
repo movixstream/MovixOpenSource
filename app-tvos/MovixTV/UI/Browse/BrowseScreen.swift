@@ -292,7 +292,8 @@ struct HeroInfo: View {
                     }
                 }
                 Text(verbatim: details?.item.title ?? item.title)
-                    .font(Theme.display(84))
+                    .font(Theme.display(84, extraBold: true))
+                    .tracking(-84 * 0.02)
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)

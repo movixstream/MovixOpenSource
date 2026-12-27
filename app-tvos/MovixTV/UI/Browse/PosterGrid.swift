@@ -79,7 +79,8 @@ struct ScreenTitle: View {
 
     var body: some View {
         text
-            .font(Theme.display(64))
+            .font(Theme.display(80, extraBold: true))
+            .tracking(-80 * 0.02)
             .foregroundStyle(Theme.text)
     }
 }
