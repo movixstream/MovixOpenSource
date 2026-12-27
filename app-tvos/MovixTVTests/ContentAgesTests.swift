@@ -287,6 +287,10 @@ struct DetailsAgeTests {
         #expect(mapped.certification == "16")
     }
 
+    @Test func adultFlagMeansEighteen() throws {
+        #expect(try decode(#"{"id":6,"title":"Film","adult":true}"#).toDetails(type: .movie).age == 18)
+    }
+
     @Test func noClassificationMeansNil() throws {
         #expect(try decode(#"{"id":4,"title":"Film"}"#).toDetails(type: .movie).age == nil)
         #expect(try decode(#"{"id":5,"name":"S","content_ratings":{"results":[{"iso_3166_1":"FR","rating":"??"}]}}"#)

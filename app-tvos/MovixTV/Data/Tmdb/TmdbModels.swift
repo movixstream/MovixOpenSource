@@ -250,7 +250,9 @@ extension TmdbDetails {
     /// Âge du titre pour les profils enfant, lu dans toutes ses classifications
     /// (pas seulement la française affichée) ; `nil` : aucune que l'on sache lire.
     nonisolated func age(type: MediaType) -> Int? {
-        switch type {
+        // Drapeau de TMDB : 18 ans d'office, comme dans les listes (`ContentAges`).
+        if adult == true { return 18 }
+        return switch type {
         case .movie: AgeRules.movieAge(releaseDates?.results ?? [])
         case .tv: AgeRules.tvAge(contentRatings?.results ?? [])
         }
