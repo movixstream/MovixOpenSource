@@ -28,6 +28,9 @@ struct SourceSelectorTests {
         }
         let list = [vodix("2160p"), vodix("1080p"), src(.voltaflux)]
         #expect(SourceSelector.deferringUHD(list, hdr: false).map(\.quality) == ["1080p", nil, "2160p"])
+        // La VF 4K reste devant la VOSTFR.
+        let mixed = SourceSelector.deferringUHD([vodix("2160p"), src(.fstream, .vostfr)], hdr: false)
+        #expect(mixed.map(\.language) == [.vf, .vostfr])
         #expect(SourceSelector.deferringUHD(list, hdr: true).map(\.quality) == ["2160p", "1080p", nil])
     }
 

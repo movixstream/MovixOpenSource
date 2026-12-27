@@ -201,7 +201,7 @@ final class PlayerController {
             .compactMapValues { SourceSelector.rate($0, supports: CodecSupport.supports) }
         guard !Task.isCancelled, request == target.request else { return }
         sources = SourceSelector.deferringUHD(SourceSelector.byQuality(ranked, ratings: ratings, prefer: prefer),
-                                              hdr: AVPlayer.eligibleForHDRPlayback)
+                                              hdr: AVPlayer.eligibleForHDRPlayback, prefer: prefer)
         // Seuls les liens que le userscript sait extraire sont gardés, sous
         // l'hébergeur qu'il reconnaît ; sans moteur, la liste telle quelle.
         let device = SourceSelector.deviceOnly(all, prefer: prefer)

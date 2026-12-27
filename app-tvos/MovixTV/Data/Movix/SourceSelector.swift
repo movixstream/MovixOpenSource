@@ -91,12 +91,12 @@ nonisolated enum SourceSelector {
     }
 
     /// Sans écran HDR (Apple TV HD, téléviseur SDR, simulateur), les flux 2160p
-    /// (HEVC 10 bits HDR) ne s'ouvrent pas : ils passent après les autres,
-    /// gardés en dernier recours.
-    static func deferringUHD(_ sources: [PlaybackSource], hdr: Bool) -> [PlaybackSource] {
+    /// (HEVC 10 bits HDR) peuvent ne pas s'ouvrir : ils passent après les autres
+    /// de la même langue, qui reste le premier critère.
+    static func deferringUHD(_ sources: [PlaybackSource], hdr: Bool, prefer: Lang = .vf) -> [PlaybackSource] {
         guard !hdr else { return sources }
-        let uhd = sources.filter { VodixSources.heightOf($0.quality) >= 2160 }
-        return sources.filter { VodixSources.heightOf($0.quality) < 2160 } + uhd
+        let langs = langRank(prefer)
+        return stableSorted(sources) { [langs[$0.language] ?? 9, VodixSources.heightOf($0.quality) >= 2160 ? 1 : 0] }
     }
 
     /// Hébergeurs que le userscript sait extraire (`EMBED_PATTERNS`).
