@@ -82,6 +82,14 @@ private struct SystemPlayer: UIViewControllerRepresentable {
         let vc = AVPlayerViewController()
         vc.player = controller.player
         vc.appliesPreferredDisplayCriteriaAutomatically = true
+        // Sous-titres externes : sous les commandes du lecteur, au-dessus de l'image.
+        let overlay = UIHostingController(rootView: SubtitleOverlay(controller: controller.subtitles))
+        overlay.view.backgroundColor = .clear
+        overlay.view.frame = vc.contentOverlayView?.bounds ?? .zero
+        overlay.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        vc.addChild(overlay)
+        vc.contentOverlayView?.addSubview(overlay.view)
+        overlay.didMove(toParent: vc)
         controller.attach(vc)
         return vc
     }

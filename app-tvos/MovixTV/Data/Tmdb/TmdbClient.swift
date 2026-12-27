@@ -38,7 +38,7 @@ nonisolated final class TmdbClient: Sendable {
     func details(type: MediaType, id: Int) async throws -> TmdbDetails {
         let extra = type == .tv ? "content_ratings" : "release_dates"
         return try await get("/\(type.path)/\(id)", [
-            "append_to_response": "videos,credits,recommendations,similar,\(extra)",
+            "append_to_response": "videos,credits,recommendations,similar,external_ids,\(extra)",
             "include_video_language": "fr,en,null",
         ])
     }

@@ -331,6 +331,26 @@
         }
       }
     },
+    "Désactivés" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off"
+          }
+        }
+      }
+    },
+    "En ligne" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Online"
+          }
+        }
+      }
+    },
     "English" : {
       "localizations" : {
         "en" : {
@@ -631,6 +651,46 @@
         }
       }
     },
+    "Mise à jour" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update"
+          }
+        }
+      }
+    },
+    "Movix %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Movix %@"
+          }
+        }
+      }
+    },
+    "Movix %@ est disponible." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Movix %@ is available."
+          }
+        }
+      }
+    },
+    "Movix est à jour." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Movix is up to date."
+          }
+        }
+      }
+    },
     "Movix pour Apple TV, version %@." : {
       "localizations" : {
         "en" : {
@@ -651,6 +711,16 @@
         }
       }
     },
+    "Nouvelle version" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New version"
+          }
+        }
+      }
+    },
     "OK" : {
       "localizations" : {
         "en" : {
@@ -667,6 +737,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open Settings"
+          }
+        }
+      }
+    },
+    "Page d'installation" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Install page"
           }
         }
       }
@@ -727,6 +807,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Later"
+          }
+        }
+      }
+    },
+    "Pour l'installer, ouvre la page du projet sur ton téléphone ou ton ordinateur et suis les mêmes étapes que la première fois." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To install it, open the project page on your phone or computer and follow the same steps as the first time."
           }
         }
       }
@@ -811,12 +901,32 @@
         }
       }
     },
+    "Recherche en cours…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking…"
+          }
+        }
+      }
+    },
     "Recherche impossible. Vérifie la connexion." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Search failed. Check the connection."
+          }
+        }
+      }
+    },
+    "Rechercher une mise à jour" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check for updates"
           }
         }
       }
@@ -1061,6 +1171,16 @@
         }
       }
     },
+    "Sous-titres" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subtitles"
+          }
+        }
+      }
+    },
     "Supprimer la clé" : {
       "localizations" : {
         "en" : {
@@ -1167,6 +1287,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "VIP"
+          }
+        }
+      }
+    },
+    "Version %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version %@"
+          }
+        }
+      }
+    },
+    "Voir la nouvelle version" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See the new version"
           }
         }
       }

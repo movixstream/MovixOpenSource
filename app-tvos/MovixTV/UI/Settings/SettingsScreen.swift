@@ -45,6 +45,13 @@ struct SettingsScreen: View {
                         .foregroundStyle(Theme.textMuted)
                 }
 
+                SettingsSection(title: "Mise à jour") {
+                    UpdateSettingsRow(checker: model.updates) { manifest in
+                        model.updateShown = manifest
+                        router.overlay = .update
+                    }
+                }
+
                 SettingsSection(title: "À propos") {
                     Text("Movix pour Apple TV, version \(Self.version).")
                     Text("Ce produit utilise l'API de TMDB sans être approuvé ni certifié par TMDB.")

@@ -9,7 +9,8 @@ construction ; la feuille de route est dans [docs/spec.md](docs/spec.md).
 - Compte : liaison par code ou QR depuis le site, « Qui regarde ? »,
   restriction d'âge des profils.
 - Lecture avec le lecteur de l'Apple TV : sources du serveur Movix, clé VIP,
-  passage de l'intro, épisode suivant.
+  sous-titres, passage de l'intro, épisode suivant.
+- Avis quand une nouvelle version est publiée (`version.json`).
 - Français et anglais, réglables dans l'appli.
 
 ## Construire

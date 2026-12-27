@@ -1,0 +1,96 @@
+import SwiftUI
+
+/// Avis plein écran d'une nouvelle version : notes, page d'installation en QR
+/// code, « Plus tard ». tvOS n'installe rien depuis l'appli.
+struct UpdateNotice: View {
+    let manifest: TvUpdateManifest
+    let onLater: () -> Void
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 120) {
+            VStack(alignment: .leading, spacing: 28) {
+                Text("Nouvelle version")
+                    .font(Theme.body(28, weight: .semibold))
+                    .foregroundStyle(Theme.accent)
+                Text("Movix \(manifest.versionName)")
+                    .font(Theme.display(64))
+                    .foregroundStyle(Theme.text)
+                Text(verbatim: manifest.notes(english: L10n.language == .en))
+                    .font(Theme.body(30))
+                    .foregroundStyle(Theme.text)
+                    .frame(maxWidth: 900, alignment: .leading)
+                Text("Pour l'installer, ouvre la page du projet sur ton téléphone ou ton ordinateur et suis les mêmes étapes que la première fois.")
+                    .font(Theme.body(26))
+                    .foregroundStyle(Theme.textMuted)
+                    .frame(maxWidth: 900, alignment: .leading)
+                Button(action: onLater) { Text("Plus tard") }
+                    .buttonStyle(PillButtonStyle())
+                    .focused($focused)
+                    .padding(.top, 12)
+            }
+            VStack(spacing: 24) {
+                QRCodeView(text: manifest.installUrl)
+                    .padding(28)
+                    .frame(width: 380, height: 380)
+                    .background(Theme.text, in: RoundedRectangle(cornerRadius: 28))
+                Text("Page d'installation")
+                    .font(Theme.body(26))
+                    .foregroundStyle(Theme.textMuted)
+            }
+        }
+        .padding(120)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.background)
+        .ignoresSafeArea()
+        .onExitCommand(perform: onLater)
+        .task {
+            await Task.yield()
+            focused = true
+        }
+    }
+}
+
+/// Ligne des réglages : version installée, dernière version connue, bouton
+/// « Rechercher une mise à jour ».
+struct UpdateSettingsRow: View {
+    let checker: UpdateChecker
+    /// Montre l'avis (même après « Plus tard »).
+    let onShow: (TvUpdateManifest) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Version \(Self.installedVersion)")
+                .font(Theme.body(28))
+                .foregroundStyle(Theme.text)
+            if let available = checker.available {
+                Text("Movix \(available.versionName) est disponible.")
+                    .font(Theme.body(26))
+                    .foregroundStyle(Theme.accent)
+                Button { onShow(available) } label: { Text("Voir la nouvelle version") }
+                    .buttonStyle(PillButtonStyle())
+            } else {
+                if checker.upToDate {
+                    Text("Movix est à jour.")
+                        .font(Theme.body(26))
+                        .foregroundStyle(Theme.textMuted)
+                }
+                Button {
+                    Task { await checker.check() }
+                } label: {
+                    if checker.checking {
+                        Text("Recherche en cours…")
+                    } else {
+                        Text("Rechercher une mise à jour")
+                    }
+                }
+                .buttonStyle(PillButtonStyle())
+                .disabled(checker.checking)
+            }
+        }
+    }
+
+    static var installedVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+    }
+}

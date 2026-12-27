@@ -178,9 +178,14 @@ nonisolated struct TmdbDetails: Decodable, Sendable {
     var credits: TmdbCreditsList?
     var recommendations: TmdbPage?
     var similar: TmdbPage?
+    /// Film : `imdb_id` direct ; série : dans `external_ids`.
+    var imdbId: String?
+    var externalIds: TmdbExternalIds?
 
     enum CodingKeys: String, CodingKey {
         case id, title, name, overview, adult, runtime, genres, networks, seasons, videos, credits, recommendations, similar
+        case imdbId = "imdb_id"
+        case externalIds = "external_ids"
         case posterPath = "poster_path"
         case backdropPath = "backdrop_path"
         case voteAverage = "vote_average"
@@ -235,7 +240,8 @@ nonisolated struct TmdbDetails: Decodable, Sendable {
             trailerKey: trailer,
             similar: Array(similarItems.prefix(20)),
             cast: Array(cast),
-            age: age(type: type)
+            age: age(type: type),
+            imdbId: [imdbId, externalIds?.imdbId].compactMap { $0 }.first { !$0.isEmpty }
         )
     }
 }
@@ -319,6 +325,16 @@ nonisolated struct Details: Sendable {
     var cast: [CastMember]
     /// Âge du titre (profils enfant) ; `nil` : sans classification lisible.
     var age: Int? = nil
+    /// Identifiant IMDb (« tt… »), pour les sous-titres d'OpenSubtitles.
+    var imdbId: String? = nil
+}
+
+nonisolated struct TmdbExternalIds: Decodable, Sendable {
+    var imdbId: String?
+
+    enum CodingKeys: String, CodingKey {
+        case imdbId = "imdb_id"
+    }
 }
 
 /// Tailles d'image TMDB : jamais `original` dans une liste (mémoire de la télé).

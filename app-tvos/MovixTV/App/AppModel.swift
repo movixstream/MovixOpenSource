@@ -82,6 +82,11 @@ final class AppModel {
     let sources: SourceRepository
     let voltaflux: VoltaFluxClient
     let swiftflux: SwiftFluxClient
+    /// Session réseau de l'appli (sous-titres, extraction).
+    let session: URLSession
+    let updates = UpdateChecker()
+    /// Version montrée par l'avis (`Overlay.update`).
+    var updateShown: TvUpdateManifest?
 
     /// Change à chaque nouvelle clé ou langue : les écrans s'en servent pour recharger.
     private(set) var catalogRevision = 0
@@ -95,21 +100,23 @@ final class AppModel {
         let accounts = AccountManager(api: AccountApi(session: session, hosts: ApiHostResolver()))
         self.accounts = accounts
         let tmdb = api
+        let movix = MovixApi(session: session, hosts: accounts.api.hosts)
+        self.movix = movix
         catalog = Catalog(
             api: api,
             ages: ContentAges.onDisk { type, id in try await tmdb.age(type: type, id: id) },
+            anime: AnimeCatalogue(api: movix),
             language: { Settings.language.tmdbCode },
             ageLimit: { await accounts.resolveAgeLimit() }
         )
         sync = SyncManager(store: store, accounts: accounts)
         lastAgeLimit = accounts.ageLimit
-        let movix = MovixApi(session: session, hosts: accounts.api.hosts)
-        self.movix = movix
         vip = VipManager(api: movix)
         let vodix = VodixSources(api: movix, session: session)
         sources = SourceRepository(api: movix, vodix: { await vodix.load($0) })
         voltaflux = VoltaFluxClient(api: movix)
         swiftflux = SwiftFluxClient(api: movix)
+        self.session = session
         sync.onProfileVip = { [weak self] raw in self?.syncProfileVip(raw) }
         vip.start()
     }

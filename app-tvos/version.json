@@ -1,0 +1,10 @@
+{
+  "versionCode": 1,
+  "versionName": "0.1.0",
+  "installUrl": "https://github.com/movixstream/MovixOpenSource/tree/main/app-tvos",
+  "minTvOS": "17.0",
+  "notes": {
+    "fr": "Première version de l'appli Apple TV.",
+    "en": "First version of the Apple TV app."
+  }
+}

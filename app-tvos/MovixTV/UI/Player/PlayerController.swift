@@ -53,6 +53,9 @@ final class PlayerController {
     @ObservationIgnored private var failedIds: Set<String> = []
     @ObservationIgnored private var itemObservers: Set<AnyCancellable> = []
     @ObservationIgnored private var timeObserver: Any?
+    @ObservationIgnored private var subtitleObserver: Any?
+    @ObservationIgnored private var subtitleSearch: Task<Void, Never>?
+    let subtitles: SubtitleController
     @ObservationIgnored private var ticks = 0
     @ObservationIgnored private var metaWritten = false
     @ObservationIgnored private var segmentsRequested = false
@@ -64,10 +67,16 @@ final class PlayerController {
         self.target = target
         self.model = model
         self.onFinish = onFinish
+        subtitles = SubtitleController(session: model.session)
         player.allowsExternalPlayback = false
         timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 1), queue: .main) { [weak self] time in
             MainActor.assumeIsolated { self?.tick(time) }
         }
+        // Les répliques demandent plus fin que la seconde.
+        subtitleObserver = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 5), queue: .main) { [weak self] time in
+            MainActor.assumeIsolated { self?.subtitles.update(position: time.seconds) }
+        }
+        subtitles.onChange = { [weak self] in self?.refreshControls() }
     }
 
     func attach(_ controller: AVPlayerViewController) {
@@ -86,6 +95,14 @@ final class PlayerController {
         metaWritten = false
         next = nil
         let request = target.request
+        subtitles.reset()
+        subtitleSearch?.cancel()
+        subtitleSearch = Task { [model, subtitles] in
+            // Numéros d'anime-sama : les sous-titres de l'épisode TMDB seraient ceux d'un autre.
+            guard !request.isAnimeMode else { return }
+            let imdb = try? await model.catalog.details(type: request.type, id: request.tmdbId).imdbId
+            await subtitles.search(request, imdbId: imdb, language: L10n.language == .en ? "en" : "fr")
+        }
         // Même vérification que la fiche : une reprise lancée de l'accueil n'y passe pas.
         guard (try? await model.catalog.access(type: request.type, id: request.tmdbId)) == .allowed else {
             if request == target.request { phase = .blocked }
@@ -159,6 +176,7 @@ final class PlayerController {
     private func play(_ source: PlaybackSource, at start: Double) async {
         current = source
         pendingStart = start
+        subtitles.sourceChanged(source)
         refreshControls()
         guard let url = await streamURL(for: source), !Task.isCancelled else {
             if !Task.isCancelled { await fail(source, reason: "pas d'adresse") }
@@ -339,11 +357,14 @@ final class PlayerController {
     func stop() {
         saveProgress()
         playTask?.cancel()
+        subtitleSearch?.cancel()
         player.pause()
         player.replaceCurrentItem(with: nil)
         itemObservers = []
         if let timeObserver { player.removeTimeObserver(timeObserver) }
+        if let subtitleObserver { player.removeTimeObserver(subtitleObserver) }
         timeObserver = nil
+        subtitleObserver = nil
         model.store.flush()
     }
 
@@ -358,9 +379,12 @@ final class PlayerController {
                 self?.select(source)
             }
         }
-        vc.transportBarCustomMenuItems = actions.count > 1
-            ? [UIMenu(title: String(localized: "Source", bundle: L10n.bundle), image: UIImage(systemName: "server.rack"), children: actions)]
-            : []
+        var menus: [UIMenuElement] = []
+        if let subtitleMenu = subtitles.menu() { menus.append(subtitleMenu) }
+        if actions.count > 1 {
+            menus.append(UIMenu(title: String(localized: "Source", bundle: L10n.bundle), image: UIImage(systemName: "server.rack"), children: actions))
+        }
+        vc.transportBarCustomMenuItems = menus
         refreshContextualActions()
     }
 

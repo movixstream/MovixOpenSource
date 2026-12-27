@@ -16,6 +16,7 @@ struct MovixTVApp: App {
             switch phase {
             case .active:
                 model.sync.onForeground()
+                Task { await model.updates.checkIfDue() }
             case .background:
                 model.sync.onBackground()
                 model.store.flush()

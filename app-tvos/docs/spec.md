@@ -1,6 +1,6 @@
 # Movix Apple TV : spécification
 
-Date : 2026-12-27. Statut : phases 0, 1, 2, 4 et 5 faites.
+Date : 2026-12-27. Statut : phases 0, 1, 2, 3 bis, 4 et 5 faites.
 Modèle : la spécification Android TV, [../../app-tv/docs/spec.md](../../app-tv/docs/spec.md),
 et sa maquette [../../app-tv/maquette/](../../app-tv/maquette/). Ce document ne
 reprend que ce qui change sur Apple TV ; le reste (écrans, données, routes
@@ -83,7 +83,6 @@ complet.
   `scripts/export-rows.py`. Android reste la référence ; la CI vérifie que
   l'export est à jour.
 - Absent pour l'instant, à reprendre avec la phase indiquée :
-  - rangées du catalogue d'anime-sama (adresse de l'API, phase 3 bis) ;
   - suggestions IMDb de la recherche, ordre personnalisé des rangées de
     l'accueil, écran d'un acteur ;
   - bande-annonce : pas de lecteur YouTube sans WebView, à revoir avec le
@@ -122,13 +121,23 @@ complet.
 - Relais HTTP local (`MovixTV/Player/`) pour les en-têtes par hôte et le
   déballage des segments. Sans écran HDR, les flux 2160p passent après les
   autres.
+- Sous-titres externes (ceux de la source, Shegu, OpenSubtitles) : lus par
+  l'appli et dessinés au-dessus de l'image, choisis dans le menu
+  « Sous-titres » ; français d'office pour une VOSTFR.
 - Clé VIP : saisie dans les réglages, partagée avec le profil du compte comme
   sur Android.
-- Absent, à reprendre avec la phase indiquée : sous-titres externes (hors du
-  flux HLS) et bouton « Utiliser une clé VIP » de l'écran de liaison
-  (phase 7).
+- Absent, à reprendre avec la phase indiquée : bouton « Utiliser une clé VIP »
+  de l'écran de liaison (phase 7).
 
-## 9. Données locales
+## 9. Phase 3 bis : ce qui diffère d'Android TV
+
+- `app-tvos/version.json`, lu sur la branche principale du dépôt : au
+  lancement puis une fois par jour, un avis signale une nouvelle version avec
+  un QR code vers la page d'installation. Rien ne s'installe depuis l'appli.
+- Rangées du catalogue d'anime-sama sur la page Animés, filtrées comme les
+  autres pour un profil limité.
+
+## 10. Données locales
 
 Même format que le site et l'appli Android, pour que la synchronisation soit
 une simple copie : `progress_*`, `watchlist_movie`, `watchlist_tv`,

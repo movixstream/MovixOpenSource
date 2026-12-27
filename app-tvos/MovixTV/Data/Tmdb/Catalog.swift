@@ -26,6 +26,8 @@ actor Catalog {
 
     private let api: TmdbClient
     private let ages: ContentAges?
+    /// Rangées d'anime-sama (Main API) ; sans lui, elles restent vides.
+    private let anime: AnimeCatalogue?
     private let language: @Sendable () -> String
     /// Restriction du profil (0 : aucune ; `nil` : illisible, même après l'avoir demandée).
     private let ageLimit: @Sendable () async -> Int?
@@ -36,11 +38,12 @@ actor Catalog {
     private var rowCache: [String: (at: Date, items: [MediaItem])] = [:]
     static let rowTTL: TimeInterval = 10 * 60
 
-    init(api: TmdbClient, ages: ContentAges? = nil,
+    init(api: TmdbClient, ages: ContentAges? = nil, anime: AnimeCatalogue? = nil,
          language: @escaping @Sendable () -> String = { "fr-FR" },
          ageLimit: @escaping @Sendable () async -> Int? = { 0 }) {
         self.api = api
         self.ages = ages
+        self.anime = anime
         self.language = language
         self.ageLimit = ageLimit
     }
@@ -91,6 +94,18 @@ actor Catalog {
                     }
                 }
             }
+            if let anime {
+                for spec in specs where spec.source == .animeCatalogue && cached[spec.id] == nil {
+                    group.addTask {
+                        do {
+                            let items = try await anime.row(spec, limit: limit) { await Catalog.allowed($0, limit: limit, ages: ages) }
+                            return (spec.id, .success(items))
+                        } catch {
+                            return (spec.id, .failure(error))
+                        }
+                    }
+                }
+            }
             var out = cached
             for await (id, result) in group { out[id] = result }
             return out
@@ -137,6 +152,11 @@ actor Catalog {
     /// même page de chaque liste triée par classification, réunies puis filtrées.
     func page(_ spec: RowSpec, page: Int) async throws -> (items: [MediaItem], hasMore: Bool) {
         let limit = try await limitNow()
+        if spec.source == .animeCatalogue {
+            guard let anime else { return ([], false) }
+            let found = try await anime.page(spec, page: page)
+            return (await Catalog.allowed(found.items, limit: limit, ages: ages), found.hasMore)
+        }
         let api = self.api
         let queries = KidCatalog.queries(path: spec.path, params: spec.resolvedParams(), limit: limit)
         let pages = try await withThrowingTaskGroup(of: (Int, [MediaItem], Bool).self) { group in

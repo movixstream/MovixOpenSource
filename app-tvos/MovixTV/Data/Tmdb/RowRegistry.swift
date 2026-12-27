@@ -7,7 +7,7 @@ nonisolated enum RowLayout: String, Decodable, Sendable {
 nonisolated enum RowSource: String, Decodable, Sendable {
     /// Liste TMDB (`path` + `params`).
     case tmdb
-    /// Catalogue d'anime-sama de la Main API : branché avec l'adresse de l'API (phase 3 bis).
+    /// Catalogue d'anime-sama de la Main API (`AnimeCatalogue`).
     case animeCatalogue
 }
 

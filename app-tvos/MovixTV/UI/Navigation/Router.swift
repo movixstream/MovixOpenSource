@@ -50,12 +50,15 @@ enum Route: Hashable {
 enum Overlay: Identifiable, Hashable {
     case link, profiles
     case player(PlayTarget)
+    /// Avis de nouvelle version (`AppModel.updateShown`).
+    case update
 
     var id: String {
         switch self {
         case .link: "link"
         case .profiles: "profiles"
         case .player(let t): "player:\(t.progressKey)"
+        case .update: "update"
         }
     }
 
@@ -64,6 +67,7 @@ enum Overlay: Identifiable, Hashable {
         switch debugName {
         case "link": self = .link
         case "profiles": self = .profiles
+        case "update": self = .update
         default:
             let parts = debugName.split(separator: ":").map(String.init)
             guard parts.count >= 3, parts[0] == "play", let type = MediaType(rawValue: parts[1]),

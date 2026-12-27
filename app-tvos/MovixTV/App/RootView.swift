@@ -45,6 +45,13 @@ struct RootView: View {
                 case .link: LinkScreen { router.overlay = nil }
                 case .profiles: ProfilePickerScreen { router.overlay = nil }
                 case .player(let target): PlayerScreen(target: target) { router.overlay = nil }
+                case .update:
+                    if let manifest = model.updateShown {
+                        UpdateNotice(manifest: manifest) {
+                            model.updates.later()
+                            router.overlay = nil
+                        }
+                    }
                 }
             }
             .environment(model)
@@ -58,20 +65,34 @@ struct RootView: View {
         // Autre restriction d'âge (profil changé, compte relié ou délié, réglage
         // changé sur le site) : les écrans de titres se rechargent.
         .onChange(of: model.accounts.ageLimit) { model.accountChanged() }
+        // Nouvelle version : l'avis attend qu'aucun autre écran plein ne soit ouvert.
+        .onChange(of: model.updates.prompt?.versionCode) { showUpdateIfNeeded() }
+        .onChange(of: router.overlay == nil) { showUpdateIfNeeded() }
     }
 
     /// Lancement : écran de liaison proposé une fois, sinon « Qui regarde ? »
     /// si le compte a plusieurs profils (réglable).
+    private func showUpdateIfNeeded() {
+        guard router.overlay == nil, let manifest = model.updates.prompt else { return }
+        model.updateShown = manifest
+        router.overlay = .update
+    }
+
     private func start() async {
         guard !started else { return }
         started = true
         model.sync.onForeground()
+        Task { await model.updates.checkIfDue() }
         #if DEBUG
         openDebugRoute()
         // `SIMCTL_CHILD_MOVIX_PROFILE=p2` : bascule sur ce profil du compte au lancement.
         if let id = ProcessInfo.processInfo.environment["MOVIX_PROFILE"],
            let profile = (try? await model.accounts.loadProfiles())?.first(where: { $0.id == id }) {
             _ = await model.sync.switchProfile(profile)
+        }
+        if ProcessInfo.processInfo.environment["MOVIX_OVERLAY"] == "update" {
+            // Avis d'une fausse version 99, pour voir l'écran.
+            model.updateShown = UpdateRules.parse(Data(#"{"versionCode":99,"versionName":"9.9.0","installUrl":"https://github.com/movixstream/MovixOpenSource/tree/main/app-tvos","minTvOS":"17.0","notes":{"fr":"Nouveautés de test.","en":"Test notes."}}"#.utf8))
         }
         if let raw = ProcessInfo.processInfo.environment["MOVIX_OVERLAY"] {
             router.overlay = Overlay(debugName: raw)
