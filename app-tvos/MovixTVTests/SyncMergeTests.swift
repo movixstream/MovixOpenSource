@@ -35,10 +35,27 @@ struct SyncMergeTests {
         #expect(r.push == ["progress_2"])
     }
 
-    @Test func progressMissingOnOneSideIsCopied() {
-        let r = SyncMerge.merge(local: ["progress_1": p(1, "a")], remote: ["progress_2": p(2, "b")], pending: [])
+    @Test func pendingOrNewProgressIsCopied() {
+        let r = SyncMerge.merge(local: ["progress_1": p(1, "a")], remote: ["progress_2": p(2, "b")], pending: ["progress_1"])
         #expect(r.push == ["progress_1"])
         #expect(r.applyLocal == ["progress_2": p(2, "b")])
+    }
+
+    @Test func progressRemovedOnTheSiteIsRemovedHere() {
+        let r = SyncMerge.merge(local: ["progress_1": p(1, "a")], remote: [:], pending: [])
+        #expect(r.push.isEmpty)
+        #expect(r.applyLocal == ["progress_1": nil])
+    }
+
+    @Test func progressRemovedHereStaysRemoved() {
+        let old = p(1, "a")
+        let r = SyncMerge.merge(local: [:], remote: ["progress_1": old], pending: ["progress_1"], base: ["progress_1": old])
+        #expect(r.push == ["progress_1"])
+        #expect(r.applyLocal.isEmpty)
+        // Reprise entre-temps sur un autre appareil : elle revient.
+        let resumed = SyncMerge.merge(local: [:], remote: ["progress_1": p(2, "b")], pending: ["progress_1"], base: ["progress_1": old])
+        #expect(resumed.push.isEmpty)
+        #expect(resumed.applyLocal == ["progress_1": p(2, "b")])
     }
 
     @Test func progressTieOrUnreadableStaysOnTheTv() {

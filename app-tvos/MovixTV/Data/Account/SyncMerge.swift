@@ -3,7 +3,8 @@ import Foundation
 /// Fusion entre la bibliothèque de la télé et le profil du serveur, reprise de
 /// `SyncMerge.kt` d'Android TV. Fonctions pures.
 ///
-/// - `progress_*` : le `timestamp` le plus récent gagne, dans les deux sens.
+/// - `progress_*` : le `timestamp` le plus récent gagne, dans les deux sens ;
+///   une suppression est suivie, sauf écriture en attente de l'autre côté.
 /// - Autres clés : le serveur gagne (comme le site), sauf si la télé a une
 ///   écriture en attente sur la clé (`pending`) : on fusionne alors les deux
 ///   (listes réunies par identifiant, objets réunis, les changements de la télé
@@ -47,10 +48,10 @@ nonisolated enum SyncMerge {
             if l == r { continue }
             // `updateValue` : une affectation de `nil` par l'indice retirerait la clé au lieu d'y ranger « supprimer ».
             if isProgress(key) {
-                if r == nil {
-                    push.insert(key)
-                } else if l == nil {
-                    apply.updateValue(r, forKey: key)
+                if l == nil || r == nil {
+                    // Absente d'un côté : écrite ou supprimée sur la télé et pas encore envoyée, elle part ;
+                    // sinon c'est le serveur qui l'a ajoutée ou supprimée.
+                    if pending.contains(key), l != nil || r == base[key] { push.insert(key) } else { apply.updateValue(r, forKey: key) }
                 } else if timestamp(of: r!) > timestamp(of: l!) {
                     apply.updateValue(r, forKey: key)
                 } else {

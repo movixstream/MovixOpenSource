@@ -122,6 +122,13 @@ struct SyncManagerTests {
         #expect(sync.pendingKeys.isEmpty)
     }
 
+    @Test func answerWithoutDataErasesNothing() async {
+        store.setAll(["progress_1": "{}", "watchlist_movie": "[]"], notify: false)
+        await sync.pull(force: true)
+        #expect(store["progress_1"] == "{}")
+        #expect(store["watchlist_movie"] == "[]")
+    }
+
     @Test func revokedSessionSignsOut() async {
         store.set("watchlist_movie", #"[{"id":1,"type":"movie"}]"#)
         SyncStubServer.reset(["/api/sync": .init(status: 401, body: "{}")])
@@ -203,7 +210,7 @@ struct SyncManagerTests {
 
     @Test func linkingQueuesWholeLocalLibrary() async {
         store.setAll(["watchlist_movie": #"[{"id":1,"type":"movie"}]"#, "progress_3": "{}", TvKeys.watchMeta: "{}"], notify: false)
-        SyncStubServer.reset(["/api/sync": .init(status: 503, body: "{}")])
+        SyncStubServer.reset(["/api/sync": .init(status: 503, body: "{}"), "/api/profiles/p1/data": .init(body: #"{"data":{}}"#)])
         let first = sync.onLinked()
         #expect(sync.pendingKeys == ["progress_3", "watchlist_movie"])
         await first.value

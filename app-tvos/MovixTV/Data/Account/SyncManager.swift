@@ -25,6 +25,8 @@ final class SyncManager {
     private var flushTask: Task<Void, Never>?
     private var periodicTask: Task<Void, Never>?
     private var lastPullAt: Date?
+    /// Envois réussis : un tirage commencé avant l'un d'eux est à refaire.
+    private var flushCount = 0
     /// Clé VIP du profil (`access_code` brut) après chaque tirage ou changement de profil.
     var onProfileVip: ((String?) -> Void)?
     /// Télé et serveur viennent de se parler : la rangée « Reprendre » du serveur a pu changer.
@@ -127,6 +129,7 @@ final class SyncManager {
                     try await accounts.api.sync(token: account.token, userType: account.userType, userId: account.userId,
                                                 profileId: account.profileId, ops: chunk)
                 }
+                flushCount += 1
                 // Une clé réécrite pendant l'envoi reste dans la file.
                 let now = store.values
                 let done = Set(sent.filter { now[$0] == values[$0] })
@@ -149,6 +152,7 @@ final class SyncManager {
         guard let account = accounts.account else { return }
         if !force, let at = lastPullAt, Date.now.timeIntervalSince(at) < Self.pullThrottle { return }
         lastPullAt = .now
+        let sentBefore = flushCount
         let remote: [String: String]
         do {
             remote = try await accounts.api.profileData(token: account.token, profileId: account.profileId)
@@ -160,15 +164,19 @@ final class SyncManager {
             log.warning("tirage reporté : \(error.localizedDescription, privacy: .public)")
             return
         }
-        await exclusive { [self] in
+        let stale = await exclusive { [self] in
+            // Envoi passé pendant le tirage : ces données ne le contiennent peut-être pas.
+            guard flushCount == sentBefore else { return true }
             // Profil changé pendant le tirage : ces données sont celles de l'ancien.
-            guard accounts.account?.profileId == account.profileId else { return }
+            guard accounts.account?.profileId == account.profileId else { return false }
             let result = SyncMerge.merge(local: store.values, remote: remote, pending: Set(outbox), base: base)
             store.setAll(result.applyLocal, notify: false)
             for key in result.push.union(outbox) { base[key] = remote[key] }
             enqueue(result.push.sorted())
             log.info("profil fusionné : \(result.applyLocal.count) reçue(s), \(result.push.count) à envoyer")
+            return false
         }
+        if stale { return await pull(force: true) }
         onProfileVip?(remote["access_code"])
         await flush()
         onSynced?()

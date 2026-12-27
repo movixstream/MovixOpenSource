@@ -75,7 +75,8 @@ nonisolated struct AccountApi: Sendable {
     func profileData(token: String, profileId: String) async throws -> [String: String] {
         let data = try await send("GET", "api/profiles/\(Self.segment(profileId))/data", body: nil, token: token)
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw AccountError.badResponse }
-        guard let values = root["data"] as? [String: Any] else { return [:] }
+        // Une réponse sans données n'est pas un profil vide : la télé effacerait sa bibliothèque.
+        guard let values = root["data"] as? [String: Any] else { throw AccountError.badResponse }
         return values.compactMapValues(Self.storedString)
     }
 
