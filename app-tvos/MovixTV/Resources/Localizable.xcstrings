@@ -1,0 +1,16 @@
+{
+  "sourceLanguage" : "fr",
+  "strings" : {
+    "Bientôt sur Apple TV" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coming soon to Apple TV"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

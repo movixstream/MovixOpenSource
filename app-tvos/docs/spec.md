@@ -1,0 +1,83 @@
+# Movix Apple TV : spécification
+
+Date : 2026-12-27. Statut : brouillon, phase 0.
+Modèle : la spécification Android TV, [../../app-tv/docs/spec.md](../../app-tv/docs/spec.md),
+et sa maquette [../../app-tv/maquette/](../../app-tv/maquette/). Ce document ne
+reprend que ce qui change sur Apple TV ; le reste (écrans, données, routes
+serveur) est identique.
+
+## 1. But
+
+Une appli tvOS **100 % native**, sœur de `app-tv/` : mêmes écrans, mêmes
+sources, même compte Movix. Elle se pilote à la télécommande Siri et lit les
+vidéos dans le lecteur du système.
+
+Hors périmètre : iPhone, iPad, Mac, App Store.
+
+## 2. Contraintes propres à tvOS
+
+| Sujet | Android TV | Apple TV | Conséquence |
+| --- | --- | --- | --- |
+| Page web | WebView | **aucune WebView sur tvOS** | Pas de mode embed (phase 6 supprimée) |
+| Lecteur | Media3 ExoPlayer | AVPlayer : HLS, MP4, AAC, AC-3, E-AC-3 | MKV et DTS : lecteur de secours ou message clair |
+| JavaScript | QuickJS | JavaScriptCore | Même userscript, autre hôte |
+| Réseau | OkHttp, curl-impersonate | URLSession | Empreinte TLS de Safari ; certains hébergeurs à revoir |
+| Secrets | Android Keystore | Trousseau (Keychain) | |
+| Stockage | DataStore | Fichier JSON dans Caches ou Application Support | tvOS peut vider le cache : la synchro du compte est essentielle |
+| Installation | APK et mise à jour dans l'appli | Xcode ou TestFlight | L'appli **signale** une nouvelle version, sans l'installer |
+
+## 3. Choix techniques
+
+- Swift 6, SwiftUI, isolation `MainActor` par défaut. tvOS 17 minimum
+  (Apple TV HD et toutes les Apple TV 4K).
+- Paquet `com.movix.tvos`. Langues : français (par défaut) et anglais, dans un
+  catalogue `Localizable.xcstrings`.
+- Une seule `URLSession` pour toute l'appli. Aucun `Origin` ni `Referer` vers
+  la Main API.
+- Aucun secret dans l'appli : clé TMDB saisie ou venue du compte, comme sur
+  Android.
+- Projet Xcode à dossiers synchronisés : un fichier ajouté à `MovixTV/` ou
+  `MovixTVTests/` est compilé sans toucher au projet.
+- Identité visuelle de la maquette : fond `#0A0A0A`, texte `#F4F4F0`, rouge
+  `#DC2626`, Bricolage Grotesque et Instrument Sans, logo [M]. Le focus d'une
+  carte garde les crochets rouges et le léger zoom ; l'effet de survol de tvOS
+  peut s'y ajouter.
+
+## 4. Écrans
+
+Ceux de la spécification Android, avec ces différences :
+
+| Écran | Changement sur Apple TV |
+| --- | --- |
+| Recherche | Clavier et dictée du système |
+| Lecteur | Glisser ou cliquer à gauche/droite = ±10 s, clic central = pause ; infos « À l'écran » du système |
+| Réglages du lecteur | Pas de choix « Format » propre au lecteur web |
+| Embed avec souris | Supprimé ; remplacé par l'écran « Aucune source lisible sur Apple TV » avec un QR vers le site |
+| Mise à jour | Fenêtre « Nouvelle version » avec les notes et la marche à suivre, sans téléchargement |
+
+## 5. Phases
+
+Ordre conseillé : 0 → 1 → 4 → 2 → 5 → 3 → 3 bis → 7. Le compte passe avant le
+lecteur, car le stockage local peut disparaître.
+
+| Phase | Contenu | Différence avec Android TV |
+| --- | --- | --- |
+| 0 | Projet Xcode, thème, polices, logo, CI | — |
+| 1 | Socle et catalogue : rail, accueil, Films/Séries/Animés, fiche, recherche, Ma liste, progression, réglages | Icônes en couches et image du haut d'écran |
+| 2 | Lecteur et sources serveur (VIP) | Proxy HTTP local dans l'appli pour les en-têtes par hôte, le déballage PNG+TS et les sous-titres externes |
+| 3 | Extraction sur la télé : `movix.user.js` sans modification | JavaScriptCore au lieu de QuickJS ; empreinte réseau de Safari |
+| 3 bis | Adresse Movix et avis de mise à jour | `app-tvos/version.json`, sans installation dans l'appli |
+| 4 | Compte : code de liaison, profils, VIP, synchro `/api/sync` | Aucune route nouvelle ; `deviceName` du type « Apple TV salon » |
+| 5 | SwiftFlux : `POST /api/swiftflow/tv/mp4/resolve`, MP4 lu directement | — |
+| 6 | Embed | Supprimée |
+| 7 | Finition et diffusion : performance, Top Shelf, traductions, publication | TestFlight ou Xcode |
+
+Chaque phase commence par un petit prototype quand elle touche au lecteur ou à
+l'extraction : une source de chaque type lue de bout en bout avant l'écran
+complet.
+
+## 6. Données locales
+
+Même format que le site et l'appli Android, pour que la synchronisation soit
+une simple copie : `progress_*`, `watchlist_movie`, `watchlist_tv`,
+`watched_episodes_tv_*` (voir la section 5 de la spécification Android).
