@@ -4,8 +4,23 @@ import SwiftUI
 nonisolated enum Theme {
     static let background = Color(hex: 0x0A0A0A)
     static let text = Color(hex: 0xF4F4F0)
-    static let textMuted = Color(hex: 0xF4F4F0, opacity: 0.6)
+    static let textMuted = Color(hex: 0xA1A1A1)
     static let accent = Color(hex: 0xDC2626)
+    /// Fond des cartes avant leur image, des pastilles et des boutons au repos.
+    static let surface = Color(hex: 0x1C1C1C)
+    static let chip = Color(hex: 0xF4F4F0, opacity: 0.12)
+
+    /// Mise en page de la maquette, en points tvOS (maquette dessinée en 1920 × 1080).
+    enum Layout {
+        static let railWidth: CGFloat = 120
+        /// Bord gauche du contenu (titres, première carte).
+        static let contentLeading: CGFloat = 48
+        static let rowSpacing: CGFloat = 28
+        static let poster = CGSize(width: 184, height: 276)
+        static let landscape = CGSize(width: 376, height: 204)
+        static let still = CGSize(width: 392, height: 220)
+        static let cornerRadius: CGFloat = 12
+    }
 
     /// Noms PostScript des polices embarquées (voir `scripts/build-fonts.py`).
     enum FontName {

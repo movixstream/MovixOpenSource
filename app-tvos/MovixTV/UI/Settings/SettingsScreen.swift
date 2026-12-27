@@ -1,0 +1,146 @@
+import SwiftUI
+
+/// Réglages de l'appli : clé TMDB, langue, à propos.
+struct SettingsScreen: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.rootFocus) private var rootFocus
+    @State private var editingKey = false
+
+    var body: some View {
+        ScrollView(.vertical) {
+            VStack(alignment: .leading, spacing: 56) {
+                ScreenTitle(text: Text("Réglages"))
+
+                SettingsSection(title: "Clé TMDB") {
+                    Text(model.hasTmdbKey ? "Une clé est enregistrée." : "Aucune clé : le catalogue ne peut pas se charger.")
+                        .font(Theme.body(28))
+                        .foregroundStyle(Theme.textMuted)
+                    Button { editingKey = true } label: {
+                        Label(model.hasTmdbKey ? "Changer la clé" : "Saisir la clé", systemImage: "key")
+                    }
+                    .buttonStyle(PillButtonStyle())
+                    .prefersRootFocus(true, in: rootFocus)
+                }
+
+                SettingsSection(title: "Langue") {
+                    HStack(spacing: 16) {
+                        ForEach(AppLanguage.allCases, id: \.self) { language in
+                            Button { model.setLanguage(language) } label: { Text(language.label) }
+                                .buttonStyle(PillButtonStyle(selected: model.language == language))
+                        }
+                    }
+                    Text("La langue de l'appli et celle des titres et résumés.")
+                        .font(Theme.body(24))
+                        .foregroundStyle(Theme.textMuted)
+                }
+
+                SettingsSection(title: "À propos") {
+                    Text("Movix pour Apple TV, version \(Self.version).")
+                    Text("Ce produit utilise l'API de TMDB sans être approuvé ni certifié par TMDB.")
+                    Text("Code ouvert sous licence CC BY-NC 4.0.")
+                }
+                .font(Theme.body(26))
+                .foregroundStyle(Theme.textMuted)
+            }
+            .padding(.leading, Theme.Layout.contentLeading)
+            .padding(.top, 72)
+            .padding(.bottom, 120)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .claimRootFocus(on: 0)
+        .sheet(isPresented: $editingKey) {
+            TmdbKeySheet()
+        }
+    }
+
+    static var version: String {
+        let info = Bundle.main.infoDictionary
+        return "\(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?"))"
+    }
+}
+
+extension AppLanguage {
+    var label: LocalizedStringKey {
+        switch self {
+        case .system: "Celle de l'Apple TV"
+        case .fr: "Français"
+        case .en: "English"
+        }
+    }
+}
+
+private struct SettingsSection<Content: View>: View {
+    let title: LocalizedStringKey
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            Text(title)
+                .font(Theme.display(36))
+                .foregroundStyle(Theme.text)
+            content()
+        }
+        .focusSection()
+    }
+}
+
+/// Saisie de la clé TMDB, vérifiée auprès de TMDB avant d'être gardée.
+private struct TmdbKeySheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var key = ""
+    @State private var checking = false
+    @State private var refused = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 32) {
+            Text("Clé TMDB")
+                .font(Theme.display(56))
+            Text("Crée une clé gratuite (API v3) sur themoviedb.org, dans les paramètres de ton compte, rubrique API.")
+                .font(Theme.body(28))
+                .foregroundStyle(Theme.textMuted)
+            TextField("Clé API v3", text: $key)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .frame(maxWidth: 1000)
+            if refused {
+                Text("TMDB refuse cette clé. Vérifie-la puis réessaie.")
+                    .font(Theme.body(26))
+                    .foregroundStyle(Theme.accent)
+            }
+            HStack(spacing: 24) {
+                Button {
+                    Task { await save() }
+                } label: {
+                    if checking { ProgressView() } else { Text("Vérifier et enregistrer") }
+                }
+                .buttonStyle(PillButtonStyle())
+                .disabled(key.trimmingCharacters(in: .whitespaces).isEmpty || checking)
+                if model.hasTmdbKey {
+                    Button("Supprimer la clé") {
+                        model.saveTmdbKey("")
+                        dismiss()
+                    }
+                    .buttonStyle(PillButtonStyle())
+                }
+            }
+        }
+        .padding(80)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Theme.background)
+    }
+
+    private func save() async {
+        checking = true
+        refused = false
+        let candidate = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        let ok = await model.api.validate(key: candidate)
+        checking = false
+        if ok {
+            model.saveTmdbKey(candidate)
+            dismiss()
+        } else {
+            refused = true
+        }
+    }
+}

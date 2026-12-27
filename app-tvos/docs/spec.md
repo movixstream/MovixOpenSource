@@ -1,6 +1,6 @@
 # Movix Apple TV : spécification
 
-Date : 2026-12-27. Statut : brouillon, phase 0.
+Date : 2026-12-27. Statut : phases 0 et 1 faites, sans lecture vidéo.
 Modèle : la spécification Android TV, [../../app-tv/docs/spec.md](../../app-tv/docs/spec.md),
 et sa maquette [../../app-tv/maquette/](../../app-tv/maquette/). Ce document ne
 reprend que ce qui change sur Apple TV ; le reste (écrans, données, routes
@@ -23,7 +23,7 @@ Hors périmètre : iPhone, iPad, Mac, App Store.
 | JavaScript | QuickJS | JavaScriptCore | Même userscript, autre hôte |
 | Réseau | OkHttp, curl-impersonate | URLSession | Empreinte TLS de Safari ; certains hébergeurs à revoir |
 | Secrets | Android Keystore | Trousseau (Keychain) | |
-| Stockage | DataStore | Fichier JSON dans Caches ou Application Support | tvOS peut vider le cache : la synchro du compte est essentielle |
+| Stockage | DataStore | Bibliothèque en JSON dans Caches, réglages dans UserDefaults | tvOS peut vider le cache : la synchro du compte est essentielle |
 | Installation | APK et mise à jour dans l'appli | Xcode ou TestFlight | L'appli **signale** une nouvelle version, sans l'installer |
 
 ## 3. Choix techniques
@@ -76,7 +76,22 @@ Chaque phase commence par un petit prototype quand elle touche au lecteur ou à
 l'extraction : une source de chaque type lue de bout en bout avant l'écran
 complet.
 
-## 6. Données locales
+## 6. Phase 1 : ce qui diffère d'Android TV
+
+- Rangées : `MovixTV/Resources/rows.json`, exporté du registre Kotlin par
+  `scripts/export-rows.py`. Android reste la référence ; la CI vérifie que
+  l'export est à jour.
+- Absent pour l'instant, à reprendre avec la phase indiquée :
+  - rangées du catalogue d'anime-sama (adresse de l'API, phase 3 bis) ;
+  - restriction d'âge des profils (phase 4) ;
+  - suggestions IMDb de la recherche, ordre personnalisé des rangées de
+    l'accueil, écran d'un acteur ;
+  - bande-annonce : pas de lecteur YouTube sans WebView, à revoir avec le
+    lecteur (phase 2).
+- Focus : un seul `@FocusState` à la racine (rail ou élément principal de
+  l'écran). Sans lui, tvOS donne le focus au rail, en haut à gauche.
+
+## 7. Données locales
 
 Même format que le site et l'appli Android, pour que la synchronisation soit
 une simple copie : `progress_*`, `watchlist_movie`, `watchlist_tv`,

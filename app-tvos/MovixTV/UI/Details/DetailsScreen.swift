@@ -1,0 +1,206 @@
+import SwiftUI
+
+/// Fiche d'un film ou d'une série (maquette 2).
+struct DetailsScreen: View {
+    let item: MediaItem
+
+    @Environment(AppModel.self) private var model
+    @Environment(Router.self) private var router
+
+    @State private var details: Details?
+    @State private var failed = false
+    @State private var season: Int?
+    @State private var episodes: [Episode] = []
+    @State private var showPlaybackNotice = false
+    @FocusState private var focusedPlay: Bool
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Theme.background.ignoresSafeArea()
+            HeroBackdrop(path: details?.item.backdropPath ?? item.backdropPath, width: 1920)
+
+            if let details {
+                content(details)
+            } else if failed {
+                MessageView(title: "Fiche injoignable", message: "Vérifie la connexion de l'Apple TV, puis réessaie.",
+                            action: "Réessayer") { Task { await load() } }
+                    .padding(.leading, 120)
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .ignoresSafeArea()
+        .toolbar(.hidden, for: .navigationBar)
+        .task { await load() }
+        .task(id: season) { await loadEpisodes() }
+        .alert("Lecture bientôt disponible", isPresented: $showPlaybackNotice) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("La lecture arrive dans une prochaine version de Movix pour Apple TV.")
+        }
+    }
+
+    private func content(_ details: Details) -> some View {
+        ScrollView(.vertical) {
+            VStack(alignment: .leading, spacing: 40) {
+                header(details)
+                    .padding(.top, 100)
+                buttons(details)
+                if item.type == .tv, details.seasonNumbers.count > 0 {
+                    seasonPicker(details)
+                    episodeRow
+                }
+                if !details.similar.isEmpty {
+                    VStack(alignment: .leading, spacing: 24) {
+                        RowTitle(text: Text("Titres similaires"))
+                            .padding(.leading, -Theme.Layout.contentLeading)
+                        ScrollView(.horizontal) {
+                            LazyHStack(spacing: Theme.Layout.rowSpacing) {
+                                ForEach(details.similar, id: \.key) { similar in
+                                    Button { router.open(similar) } label: { PosterCard(item: similar) }
+                                        .buttonStyle(CardButtonStyle())
+                                }
+                            }
+                            .padding(.vertical, 20)
+                        }
+                        .scrollClipDisabled()
+                    }
+                    .focusSection()
+                }
+            }
+            .padding(.leading, 168)
+            .padding(.trailing, 80)
+            .padding(.bottom, 100)
+        }
+        .scrollClipDisabled()
+    }
+
+    // MARK: En-tête
+
+    private func header(_ details: Details) -> some View {
+        VStack(alignment: .leading, spacing: 22) {
+            HStack(spacing: 20) {
+                Badge(text: item.type == .tv ? "Série" : "Film")
+                if let studio = details.studio {
+                    Text(verbatim: studio)
+                        .font(Theme.body(27, weight: .medium))
+                        .foregroundStyle(Theme.textMuted)
+                }
+            }
+            Text(verbatim: details.item.title)
+                .font(Theme.display(84))
+                .foregroundStyle(Theme.text)
+                .lineLimit(2)
+                .minimumScaleFactor(0.6)
+                .frame(maxWidth: 1300, alignment: .leading)
+            MetaLine(item: details.item, details: details, showCertification: true)
+            if !details.item.overview.isEmpty {
+                Text(verbatim: details.item.overview)
+                    .font(Theme.body(27))
+                    .foregroundStyle(Theme.text.opacity(0.85))
+                    .lineLimit(3)
+                    .frame(maxWidth: 900, alignment: .leading)
+            }
+        }
+    }
+
+    // MARK: Boutons
+
+    private var resume: (season: Int, episode: Int)? {
+        item.type == .tv ? Library.resumeEpisode(model.store.values, tvId: item.id) : nil
+    }
+
+    private var movieProgress: Progress? {
+        item.type == .movie ? Library.progress(model.store.values, Library.movieProgressKey(item.id)) : nil
+    }
+
+    private func buttons(_ details: Details) -> some View {
+        let inList = model.isInWatchlist(details.item)
+        return HStack(spacing: 24) {
+            Button { showPlaybackNotice = true } label: {
+                Label { playLabel } icon: { Image(systemName: "play.fill") }
+            }
+            .buttonStyle(PillButtonStyle())
+            .focused($focusedPlay)
+
+            Button { model.toggleWatchlist(details.item) } label: {
+                Label(inList ? "Dans ma liste" : "Ma liste", systemImage: inList ? "checkmark" : "plus")
+            }
+            .buttonStyle(PillButtonStyle())
+        }
+        .focusSection()
+        .defaultFocus($focusedPlay, true)
+    }
+
+    private var playLabel: Text {
+        if let resume {
+            return Text("Reprendre S\(resume.season) É\(resume.episode)")
+        }
+        if let p = movieProgress, p.position > 0, !Library.isFinished(p) {
+            return Text("Reprendre")
+        }
+        return Text("Lire")
+    }
+
+    // MARK: Saisons et épisodes
+
+    private func seasonPicker(_ details: Details) -> some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 16) {
+                ForEach(details.seasonNumbers, id: \.self) { number in
+                    Button { season = number } label: { Text("Saison \(number)") }
+                        .buttonStyle(PillButtonStyle(selected: number == season))
+                }
+            }
+            .padding(.vertical, 12)
+        }
+        .scrollClipDisabled()
+        .focusSection()
+    }
+
+    private var episodeRow: some View {
+        let watched = Library.watchedEpisodes(model.store.values, item.id)
+        return ScrollView(.horizontal) {
+            LazyHStack(alignment: .top, spacing: 36) {
+                ForEach(episodes) { episode in
+                    let s = season ?? 1
+                    let progress = Library.progress(model.store.values, Library.episodeProgressKey(item.id, season: s, episode: episode.number))
+                    Button { showPlaybackNotice = true } label: {
+                        EpisodeCard(
+                            episode: episode,
+                            watched: watched.contains("S\(s)E\(episode.number)") || progress.map(Library.isFinished) == true,
+                            ratio: progress.map { $0.duration > 0 ? $0.position / $0.duration : 0 }
+                        )
+                    }
+                    .buttonStyle(CardButtonStyle())
+                }
+            }
+            .padding(.vertical, 20)
+        }
+        .scrollClipDisabled()
+        .frame(minHeight: Theme.Layout.still.height + 150, alignment: .top)
+        .focusSection()
+    }
+
+    // MARK: Chargement
+
+    private func load() async {
+        failed = false
+        do {
+            let loaded = try await model.catalog.details(type: item.type, id: item.id)
+            details = loaded
+            if item.type == .tv, season == nil {
+                // Saison de l'épisode à reprendre, sinon la première saison réelle (la 0 est masquée).
+                let wanted = resume?.season
+                season = loaded.seasonNumbers.contains(wanted ?? -1) ? wanted : loaded.seasonNumbers.first
+            }
+        } catch {
+            failed = details == nil
+        }
+    }
+
+    private func loadEpisodes() async {
+        guard item.type == .tv, let season else { return }
+        episodes = (try? await model.catalog.episodes(tvId: item.id, season: season)) ?? []
+    }
+}
