@@ -28,7 +28,7 @@ nonisolated struct SourceRepository: Sendable {
     static let pendingRetryDelay: Duration = .milliseconds(2_500)
 
     let api: MovixApi
-    /// Sources anime-sama des titres d'animation (pas encore sur Apple TV).
+    /// Sources anime-sama des titres d'animation (`AnimeSources.load`).
     let anime: (@Sendable (PlayRequest) async -> [PlaybackSource])?
     /// Nos vidéos hébergées sur Vodix (`VodixSources.load`).
     let vodix: (@Sendable (PlayRequest) async -> [PlaybackSource])?

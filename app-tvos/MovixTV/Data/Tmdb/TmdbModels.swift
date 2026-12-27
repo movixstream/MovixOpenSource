@@ -241,7 +241,9 @@ nonisolated struct TmdbDetails: Decodable, Sendable {
             similar: Array(similarItems.prefix(20)),
             cast: Array(cast),
             age: age(type: type),
-            imdbId: [imdbId, externalIds?.imdbId].compactMap { $0 }.first { !$0.isEmpty }
+            imdbId: [imdbId, externalIds?.imdbId].compactMap { $0 }.first { !$0.isEmpty },
+            animation: (genres ?? []).contains { $0.id == 16 },
+            episodeCounts: Dictionary((seasons ?? []).map { ($0.seasonNumber, $0.episodeCount ?? 0) }, uniquingKeysWith: { first, _ in first })
         )
     }
 }
@@ -329,6 +331,10 @@ nonisolated struct Details: Sendable {
     var age: Int? = nil
     /// Identifiant IMDb (« tt… »), pour les sous-titres d'OpenSubtitles.
     var imdbId: String? = nil
+    /// Genre « Animation » : seuls ces titres sont cherchés sur anime-sama.
+    var animation = false
+    /// Épisodes de chaque saison TMDB, pour retrouver l'épisode d'anime-sama.
+    var episodeCounts: [Int: Int] = [:]
 }
 
 nonisolated struct TmdbExternalIds: Decodable, Sendable {

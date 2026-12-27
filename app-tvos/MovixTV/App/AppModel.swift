@@ -102,7 +102,7 @@ final class AppModel {
         let tmdb = api
         let movix = MovixApi(session: session, hosts: accounts.api.hosts)
         self.movix = movix
-        catalog = Catalog(
+        let catalog = Catalog(
             api: api,
             ages: ContentAges.onDisk { type, id in try await tmdb.age(type: type, id: id) },
             anime: AnimeCatalogue(api: movix),
@@ -110,11 +110,13 @@ final class AppModel {
             language: { Settings.language.tmdbCode },
             ageLimit: { await accounts.resolveAgeLimit() }
         )
+        self.catalog = catalog
         sync = SyncManager(store: store, accounts: accounts)
         lastAgeLimit = accounts.ageLimit
         vip = VipManager(api: movix)
         let vodix = VodixSources(api: movix, session: session)
-        sources = SourceRepository(api: movix, vodix: { await vodix.load($0) })
+        let anime = AnimeSources(api: movix) { try await catalog.details(type: $0, id: $1) }
+        sources = SourceRepository(api: movix, vodix: { await vodix.load($0) }, anime: { await anime.load($0) })
         voltaflux = VoltaFluxClient(api: movix)
         swiftflux = SwiftFluxClient(api: movix)
         self.session = session
