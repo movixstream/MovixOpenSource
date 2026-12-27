@@ -77,6 +77,10 @@ final class AppModel {
     let catalog: Catalog
     let accounts: AccountManager
     let sync: SyncManager
+    let movix: MovixApi
+    let vip: VipManager
+    let sources: SourceRepository
+    let voltaflux: VoltaFluxClient
 
     /// Change à chaque nouvelle clé ou langue : les écrans s'en servent pour recharger.
     private(set) var catalogRevision = 0
@@ -98,6 +102,42 @@ final class AppModel {
         )
         sync = SyncManager(store: store, accounts: accounts)
         lastAgeLimit = accounts.ageLimit
+        let movix = MovixApi(session: session, hosts: accounts.api.hosts)
+        self.movix = movix
+        vip = VipManager(api: movix)
+        let vodix = VodixSources(api: movix, session: session)
+        sources = SourceRepository(api: movix, vodix: { await vodix.load($0) })
+        voltaflux = VoltaFluxClient(api: movix)
+        sync.onProfileVip = { [weak self] raw in self?.syncProfileVip(raw) }
+        vip.start()
+    }
+
+    // MARK: VIP
+
+    /// Clé tapée dans les réglages : vérifiée, puis rangée dans le profil pour tout le compte.
+    func submitVip(_ raw: String) async -> VipSubmitResult {
+        let result = await vip.submit(raw)
+        if result == .ok { await shareVip() }
+        return result
+    }
+
+    /// Clé VIP du profil (`access_code`), lue à chaque tirage ou changement de profil.
+    private func syncProfileVip(_ raw: String?) {
+        let key = VipProfileRule.profileKey(raw)
+        switch VipProfileRule.action(tv: vip.state, profileKey: key) {
+        case .importKey: Task { _ = await vip.submit(key ?? "") }
+        case .share: Task { await shareVip() }
+        case .none: break
+        }
+    }
+
+    /// Range la clé de la télé dans le profil qui regarde ; le serveur la recopie dans les autres.
+    private func shareVip() async {
+        guard let account = accounts.account else { return }
+        let ops = VipProfileRule.shareOps(vip.state)
+        guard !ops.isEmpty else { return }
+        try? await accounts.api.sync(token: account.token, userType: account.userType, userId: account.userId,
+                                     profileId: account.profileId, ops: ops)
     }
 
     /// Une seule session pour toute l'appli ; cache HTTP sur disque pour les réponses TMDB.

@@ -1,6 +1,6 @@
 # Movix Apple TV : spécification
 
-Date : 2026-12-27. Statut : phases 0, 1 et 4 faites (sans VIP), sans lecture vidéo.
+Date : 2026-12-27. Statut : phases 0, 1, 2 et 4 faites.
 Modèle : la spécification Android TV, [../../app-tv/docs/spec.md](../../app-tv/docs/spec.md),
 et sa maquette [../../app-tv/maquette/](../../app-tv/maquette/). Ce document ne
 reprend que ce qui change sur Apple TV ; le reste (écrans, données, routes
@@ -107,11 +107,28 @@ complet.
   à la recherche, à « Reprendre », à Ma liste et à la fiche.
 - « Qui regarde ? » permet de choisir un profil ; créer, modifier ou supprimer
   un profil reste sur le site pour l'instant.
-- Absent, à reprendre avec la phase indiquée : clé VIP du profil et bouton
-  « Utiliser une clé VIP » de l'écran de liaison (phase 2) ; mode enfant
-  réglé sur la télé sans compte relié (phase 7).
+- Absent, à reprendre avec la phase indiquée : mode enfant réglé sur la télé
+  sans compte relié (phase 7).
 
-## 8. Données locales
+## 8. Phase 2 : ce qui diffère d'Android TV
+
+- Lecteur du système (`AVPlayerViewController`) : barre de lecture, pistes
+  audio et sous-titres intégrés au flux, Siri Remote. Le menu « Source » et
+  les boutons « Passer l'intro » et « Épisode suivant » y sont ajoutés.
+- Sources lues sans extraction : MiamMiam (VoltaFlux), Vodix (par le relais
+  local), et avec une clé VIP celles que le serveur relaie (Bravo, Purstream,
+  KissKH). Les lecteurs embed attendent la phase 3 : en leur absence, l'écran
+  « Aucune source lisible » propose le site par QR code.
+- Relais HTTP local (`MovixTV/Player/`) pour les en-têtes par hôte et le
+  déballage des segments. Sans écran HDR, les flux 2160p passent après les
+  autres.
+- Clé VIP : saisie dans les réglages, partagée avec le profil du compte comme
+  sur Android.
+- Absent, à reprendre avec la phase indiquée : sous-titres externes (hors du
+  flux HLS) et bouton « Utiliser une clé VIP » de l'écran de liaison
+  (phase 7).
+
+## 9. Données locales
 
 Même format que le site et l'appli Android, pour que la synchronisation soit
 une simple copie : `progress_*`, `watchlist_movie`, `watchlist_tv`,

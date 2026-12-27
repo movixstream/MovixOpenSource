@@ -6,9 +6,11 @@ construction ; la feuille de route est dans [docs/spec.md](docs/spec.md).
 - Catalogue TMDB : accueil, Films, Séries, Animés, fiche avec saisons et
   épisodes, recherche au clavier ou à la voix, « Voir tout ».
 - Ma liste et reprise au format du site, synchronisées avec le compte Movix.
-- Compte : liaison par code ou QR depuis le site, « Qui regarde ? ».
+- Compte : liaison par code ou QR depuis le site, « Qui regarde ? »,
+  restriction d'âge des profils.
+- Lecture avec le lecteur de l'Apple TV : sources du serveur Movix, clé VIP,
+  passage de l'intro, épisode suivant.
 - Français et anglais, réglables dans l'appli.
-- Pas encore de lecture vidéo.
 
 ## Construire
 
@@ -35,6 +37,7 @@ son équipe dans *Signing & Capabilities*, puis lancer sur l'appareil.
 | Dossier | Contenu |
 | --- | --- |
 | `MovixTV/` | Code de l'appli, polices, images, traductions |
+| `MovixTV/Player/` | Relais HTTP local du lecteur (en-têtes, segments) |
 | `MovixTVTests/` | Tests unitaires (Swift Testing) |
 | `Config/Info.plist` | Clés ajoutées à l'Info.plist généré (polices) |
 | `scripts/build-fonts.py` | Copie les polices d'`app-tv/` avec des noms utilisables sur tvOS |

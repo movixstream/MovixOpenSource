@@ -129,6 +129,44 @@ nonisolated enum Library {
         decode([String: WatchMeta].self, values[TvKeys.watchMeta]) ?? [:]
     }
 
+    static let watchMetaMax = 400
+
+    /// Range les infos de la carte « Reprendre » de `key`. Au-delà de
+    /// `watchMetaMax`, les infos sans progression partent d'abord.
+    static func putWatchMeta(_ values: [String: String], key: String, meta: WatchMeta) -> String {
+        var current = watchMeta(values)
+        current[key] = meta
+        if current.count > watchMetaMax {
+            let orphans = current.keys.filter { $0 != key && values[$0] == nil }.sorted()
+            for victim in orphans.prefix(current.count - watchMetaMax) { current[victim] = nil }
+            for victim in current.keys.filter({ $0 != key }).sorted().prefix(max(0, current.count - watchMetaMax)) {
+                current[victim] = nil
+            }
+        }
+        return encode(current)
+    }
+
+    /// Met le titre ouvert sur la télé en tête de la liste « Reprendre » du
+    /// site (`{movies:[{id,lastAccessed}], tv:[{id,currentEpisode,lastAccessed}]}`).
+    static func touchContinue(_ values: [String: String], type: MediaType, id: Int, season: Int?, episode: Int?,
+                              now: String = now()) -> String {
+        var root = values[continueKey].flatMap { $0.data(using: .utf8) }
+            .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+        func idOf(_ e: Any) -> Int? {
+            if let o = e as? [String: Any] { return (o["id"] as? NSNumber)?.intValue ?? (o["id"] as? String).flatMap { Int($0) } }
+            return (e as? NSNumber)?.intValue ?? (e as? String).flatMap { Int($0) }
+        }
+        let field = type == .tv ? "tv" : "movies"
+        let other = type == .tv ? "movies" : "tv"
+        let rest = (root[field] as? [Any] ?? []).filter { idOf($0) != id }
+        var entry: [String: Any] = ["id": id, "lastAccessed": now]
+        if type == .tv { entry["currentEpisode"] = ["season": season ?? 1, "episode": episode ?? 1] }
+        root[field] = [entry] + rest
+        if root[other] == nil { root[other] = [Any]() }
+        let data = (try? JSONSerialization.data(withJSONObject: root, options: [.sortedKeys, .withoutEscapingSlashes])) ?? Data("{}".utf8)
+        return String(decoding: data, as: UTF8.self)
+    }
+
     private static var tvKeyPattern: Regex<(Substring, Substring, Substring, Substring)> { /^progress_tv_(\d+)_s(\d+)_e(\d+)$/ }
     private static var movieKeyPattern: Regex<(Substring, Substring)> { /^progress_(\d+)$/ }
 

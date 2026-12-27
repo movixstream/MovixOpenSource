@@ -44,6 +44,7 @@ struct RootView: View {
                 switch overlay {
                 case .link: LinkScreen { router.overlay = nil }
                 case .profiles: ProfilePickerScreen { router.overlay = nil }
+                case .player(let target): PlayerScreen(target: target) { router.overlay = nil }
                 }
             }
             .environment(model)
@@ -73,7 +74,7 @@ struct RootView: View {
             _ = await model.sync.switchProfile(profile)
         }
         if let raw = ProcessInfo.processInfo.environment["MOVIX_OVERLAY"] {
-            router.overlay = Overlay(rawValue: raw)
+            router.overlay = Overlay(debugName: raw)
             await model.accounts.refreshSiteHost()
             return
         }

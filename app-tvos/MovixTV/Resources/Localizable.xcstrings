@@ -91,6 +91,36 @@
         }
       }
     },
+    "Aucune source lisible sur Apple TV" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No playable source on Apple TV"
+          }
+        }
+      }
+    },
+    "Aucune source n'est disponible pour ce titre pour l'instant. Réessaie plus tard, ou regarde-le sur le site." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No source is available for this title yet. Try again later, or watch it on the website."
+          }
+        }
+      }
+    },
+    "Avec une clé VIP, plus de sources passent par le relais Movix." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With a VIP key, more sources go through the Movix relay."
+          }
+        }
+      }
+    },
     "Catalogue injoignable" : {
       "localizations" : {
         "en" : {
@@ -107,6 +137,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This product uses the TMDB API but is not endorsed or certified by TMDB."
+          }
+        }
+      }
+    },
+    "Ce titre est au-delà de la restriction d'âge du profil qui regarde." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This title is above the age limit of the current profile."
           }
         }
       }
@@ -151,6 +191,16 @@
         }
       }
     },
+    "Changer de clé" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change key"
+          }
+        }
+      }
+    },
     "Changer de profil" : {
       "localizations" : {
         "en" : {
@@ -187,6 +237,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "TMDB key"
+          }
+        }
+      }
+    },
+    "Clé VIP" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VIP key"
+          }
+        }
+      }
+    },
+    "Clé VIP active jusqu'au %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VIP key active until %@."
+          }
+        }
+      }
+    },
+    "Clé VIP active." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VIP key active."
           }
         }
       }
@@ -351,6 +431,16 @@
         }
       }
     },
+    "La clé VIP de ton compte Movix, telle qu'elle apparaît sur le site." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The VIP key of your Movix account, as shown on the website."
+          }
+        }
+      }
+    },
     "La clé de Movix est intégrée à l'appli. Tu peux la remplacer par la tienne." : {
       "localizations" : {
         "en" : {
@@ -397,6 +487,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This TV is no longer linked to your account. Link it again from Settings."
+          }
+        }
+      }
+    },
+    "Lancement de %@…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starting %@…"
           }
         }
       }
@@ -451,12 +551,42 @@
         }
       }
     },
+    "Le serveur ne reconnaît pas cette clé." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server doesn't recognize this key."
+          }
+        }
+      }
+    },
     "Lecture bientôt disponible" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Playback coming soon"
+          }
+        }
+      }
+    },
+    "Lecture impossible" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't play"
+          }
+        }
+      }
+    },
+    "Les lecteurs trouvés pour ce titre doivent être extraits sur la télé : ça arrive dans une prochaine version. Tu peux le regarder sur le site en attendant." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The players found for this title need to be extracted on the TV, which is coming in a future version. You can watch it on the website in the meantime."
           }
         }
       }
@@ -551,6 +681,46 @@
         }
       }
     },
+    "Passer l'aperçu" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skip preview"
+          }
+        }
+      }
+    },
+    "Passer l'intro" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skip intro"
+          }
+        }
+      }
+    },
+    "Passer le générique" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skip credits"
+          }
+        }
+      }
+    },
+    "Passer le récap" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skip recap"
+          }
+        }
+      }
+    },
     "Plus tard" : {
       "localizations" : {
         "en" : {
@@ -631,6 +801,16 @@
         }
       }
     },
+    "Recherche des sources…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Looking for sources…"
+          }
+        }
+      }
+    },
     "Recherche impossible. Vérifie la connexion." : {
       "localizations" : {
         "en" : {
@@ -647,6 +827,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Searching…"
+          }
+        }
+      }
+    },
+    "Regarder sur le site" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch on the website"
           }
         }
       }
@@ -717,6 +907,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unknown age limit"
+          }
+        }
+      }
+    },
+    "Retirer la clé" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove key"
           }
         }
       }
@@ -801,6 +1001,16 @@
         }
       }
     },
+    "Saisir une clé VIP" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a VIP key"
+          }
+        }
+      }
+    },
     "Saison %lld" : {
       "localizations" : {
         "en" : {
@@ -837,6 +1047,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sign out?"
+          }
+        }
+      }
+    },
+    "Source" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Source"
           }
         }
       }
@@ -921,12 +1141,32 @@
         }
       }
     },
+    "Toutes les sources ont échoué sur l'Apple TV. Réessaie plus tard, ou regarde ce titre sur le site." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every source failed on Apple TV. Try again later, or watch this title on the website."
+          }
+        }
+      }
+    },
     "Utiliser ma clé" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Use my key"
+          }
+        }
+      }
+    },
+    "VIP" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VIP"
           }
         }
       }
@@ -1037,6 +1277,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Episode %lld"
+          }
+        }
+      }
+    },
+    "Épisode suivant" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next episode"
           }
         }
       }

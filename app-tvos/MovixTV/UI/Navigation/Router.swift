@@ -47,9 +47,34 @@ enum Route: Hashable {
 }
 
 /// Écrans plein écran par-dessus tout le reste (rail compris).
-enum Overlay: String, Identifiable {
+enum Overlay: Identifiable, Hashable {
     case link, profiles
-    var id: String { rawValue }
+    case player(PlayTarget)
+
+    var id: String {
+        switch self {
+        case .link: "link"
+        case .profiles: "profiles"
+        case .player(let t): "player:\(t.progressKey)"
+        }
+    }
+
+    /// Développement : `MOVIX_OVERLAY=link`, `profiles`, `play:movie:693134` ou `play:tv:94997:1:2`.
+    init?(debugName: String) {
+        switch debugName {
+        case "link": self = .link
+        case "profiles": self = .profiles
+        default:
+            let parts = debugName.split(separator: ":").map(String.init)
+            guard parts.count >= 3, parts[0] == "play", let type = MediaType(rawValue: parts[1]),
+                  let id = Int(parts[2]) else { return nil }
+            let tv = type == .tv
+            let request = PlayRequest(type: type, tmdbId: id,
+                                      season: tv ? (parts.count > 3 ? Int(parts[3]) : nil) ?? 1 : nil,
+                                      episode: tv ? (parts.count > 4 ? Int(parts[4]) : nil) ?? 1 : nil)
+            self = .player(PlayTarget(request: request, title: ""))
+        }
+    }
 }
 
 @Observable
@@ -69,6 +94,10 @@ final class Router {
         railLocked = true
         try? await Task.sleep(for: duration)
         railLocked = false
+    }
+
+    func play(_ target: PlayTarget) {
+        overlay = .player(target)
     }
 
     func show(_ section: Section) {

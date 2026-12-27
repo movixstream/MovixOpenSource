@@ -7,6 +7,7 @@ struct SettingsScreen: View {
     @Environment(\.rootFocus) private var rootFocus
     @State private var editingKey = false
     @State private var confirmingLogout = false
+    @State private var editingVip = false
 
     var body: some View {
         ScrollView(.vertical) {
@@ -15,6 +16,10 @@ struct SettingsScreen: View {
 
                 SettingsSection(title: "Compte") {
                     accountSection
+                }
+
+                SettingsSection(title: "VIP") {
+                    vipSection
                 }
 
                 SettingsSection(title: "Clé TMDB") {
@@ -57,6 +62,9 @@ struct SettingsScreen: View {
         .sheet(isPresented: $editingKey) {
             TmdbKeySheet()
         }
+        .sheet(isPresented: $editingVip) {
+            VipKeySheet()
+        }
         .confirmationDialog("Se déconnecter ?", isPresented: $confirmingLogout, titleVisibility: .visible) {
             Button("Se déconnecter", role: .destructive) {
                 Task { await model.sync.signOut() }
@@ -65,6 +73,43 @@ struct SettingsScreen: View {
         } message: {
             Text("La reprise et Ma liste restent sur cette Apple TV, mais ne suivent plus le site.")
         }
+    }
+
+    @ViewBuilder
+    private var vipSection: some View {
+        let state = model.vip.state
+        if state.vip {
+            if let end = state.expiresAt.flatMap(Self.parseDate) {
+                Text("Clé VIP active jusqu'au \(end.formatted(date: .long, time: .omitted)).")
+                    .font(Theme.body(28))
+                    .foregroundStyle(Theme.textMuted)
+            } else {
+                Text("Clé VIP active.")
+                    .font(Theme.body(28))
+                    .foregroundStyle(Theme.textMuted)
+            }
+            HStack(spacing: 16) {
+                Button { editingVip = true } label: { Label("Changer de clé", systemImage: "crown") }
+                    .buttonStyle(PillButtonStyle())
+                Button { model.vip.clear() } label: { Text("Retirer la clé") }
+                    .buttonStyle(PillButtonStyle())
+            }
+        } else {
+            Text("Avec une clé VIP, plus de sources passent par le relais Movix.")
+                .font(Theme.body(28))
+                .foregroundStyle(Theme.textMuted)
+                .frame(maxWidth: 1100, alignment: .leading)
+            Button { editingVip = true } label: { Label("Saisir une clé VIP", systemImage: "crown") }
+                .buttonStyle(PillButtonStyle())
+        }
+    }
+
+    private static func parseDate(_ raw: String) -> Date? {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let d = f.date(from: raw) { return d }
+        f.formatOptions = [.withInternetDateTime]
+        return f.date(from: raw)
     }
 
     @ViewBuilder
@@ -236,5 +281,56 @@ private struct TmdbKeySheet: View {
         } else {
             refused = true
         }
+    }
+}
+
+/// Saisie de la clé VIP, vérifiée par le serveur avant d'être gardée.
+private struct VipKeySheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var key = ""
+    @State private var checking = false
+    @State private var result: VipSubmitResult?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 32) {
+            Text("Clé VIP")
+                .font(Theme.display(56))
+            Text("La clé VIP de ton compte Movix, telle qu'elle apparaît sur le site.")
+                .font(Theme.body(28))
+                .foregroundStyle(Theme.textMuted)
+            TextField("Clé VIP", text: $key)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .frame(maxWidth: 1000)
+            switch result {
+            case .invalid?:
+                Text("Le serveur ne reconnaît pas cette clé.")
+                    .font(Theme.body(26))
+                    .foregroundStyle(Theme.accent)
+            case .network?:
+                Text("Le serveur Movix ne répond pas. Réessaie dans un instant.")
+                    .font(Theme.body(26))
+                    .foregroundStyle(Theme.accent)
+            default:
+                EmptyView()
+            }
+            Button {
+                Task { await submit() }
+            } label: {
+                if checking { ProgressView() } else { Text("Vérifier et enregistrer") }
+            }
+            .buttonStyle(PillButtonStyle())
+            .disabled(key.trimmingCharacters(in: .whitespaces).isEmpty || checking)
+        }
+        .padding(80)
+    }
+
+    private func submit() async {
+        checking = true
+        defer { checking = false }
+        let outcome = await model.submitVip(key)
+        result = outcome
+        if outcome == .ok { dismiss() }
     }
 }

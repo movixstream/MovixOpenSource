@@ -13,7 +13,6 @@ struct DetailsScreen: View {
     @State private var blocked: Access?
     @State private var season: Int?
     @State private var episodes: [Episode] = []
-    @State private var showPlaybackNotice = false
     @FocusState private var focusedPlay: Bool
 
     var body: some View {
@@ -43,11 +42,6 @@ struct DetailsScreen: View {
         // Autre profil pendant que la fiche est ouverte : la restriction est revérifiée.
         .task(id: model.catalogRevision) { await load() }
         .task(id: season) { await loadEpisodes() }
-        .alert("Lecture bientôt disponible", isPresented: $showPlaybackNotice) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("La lecture arrive dans une prochaine version de Movix pour Apple TV.")
-        }
     }
 
     private func content(_ details: Details) -> some View {
@@ -58,7 +52,7 @@ struct DetailsScreen: View {
                 buttons(details)
                 if item.type == .tv, details.seasonNumbers.count > 0 {
                     seasonPicker(details)
-                    episodeRow
+                    episodeRow(details)
                 }
                 if !details.similar.isEmpty {
                     VStack(alignment: .leading, spacing: 24) {
@@ -127,7 +121,7 @@ struct DetailsScreen: View {
     private func buttons(_ details: Details) -> some View {
         let inList = model.isInWatchlist(details.item)
         return HStack(spacing: 24) {
-            Button { showPlaybackNotice = true } label: {
+            Button { playMain(details) } label: {
                 Label { playLabel } icon: { Image(systemName: "play.fill") }
             }
             .buttonStyle(PillButtonStyle())
@@ -140,6 +134,29 @@ struct DetailsScreen: View {
         }
         .focusSection()
         .defaultFocus($focusedPlay, true)
+    }
+
+    /// Lire : l'épisode à reprendre, sinon le premier de la première saison ; le film sinon.
+    private func playMain(_ details: Details) {
+        guard item.type == .tv else {
+            router.play(PlayTarget(request: PlayRequest(type: .movie, tmdbId: item.id), title: details.item.title,
+                                   backdropPath: details.item.backdropPath))
+            return
+        }
+        let season = resume?.season ?? details.seasonNumbers.first ?? 1
+        let episode = resume?.episode ?? 1
+        router.play(target(details, season: season, episode: episode,
+                           title: season == self.season ? episodes.first { $0.number == episode }?.title : nil))
+    }
+
+    private func play(_ details: Details, season: Int, episode: Episode) {
+        router.play(target(details, season: season, episode: episode.number, title: episode.title))
+    }
+
+    private func target(_ details: Details, season: Int, episode: Int, title: String?) -> PlayTarget {
+        PlayTarget(request: PlayRequest(type: .tv, tmdbId: item.id, season: season, episode: episode),
+                   title: details.item.title, backdropPath: details.item.backdropPath,
+                   episodeTitle: title?.isEmpty == false ? title : nil, seasons: details.seasonNumbers)
     }
 
     private var playLabel: Text {
@@ -168,14 +185,14 @@ struct DetailsScreen: View {
         .focusSection()
     }
 
-    private var episodeRow: some View {
+    private func episodeRow(_ details: Details) -> some View {
         let watched = Library.watchedEpisodes(model.store.values, item.id)
         return ScrollView(.horizontal) {
             LazyHStack(alignment: .top, spacing: 36) {
                 ForEach(episodes) { episode in
                     let s = season ?? 1
                     let progress = Library.progress(model.store.values, Library.episodeProgressKey(item.id, season: s, episode: episode.number))
-                    Button { showPlaybackNotice = true } label: {
+                    Button { play(details, season: s, episode: episode) } label: {
                         EpisodeCard(
                             episode: episode,
                             watched: watched.contains("S\(s)E\(episode.number)") || progress.map(Library.isFinished) == true,

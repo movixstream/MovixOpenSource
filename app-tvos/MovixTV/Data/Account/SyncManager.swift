@@ -23,6 +23,8 @@ final class SyncManager {
     private var flushTask: Task<Void, Never>?
     private var periodicTask: Task<Void, Never>?
     private var lastPullAt: Date?
+    /// Clé VIP du profil (`access_code` brut) après chaque tirage ou changement de profil.
+    var onProfileVip: ((String?) -> Void)?
     /// Dernière opération en cours : fusion, envoi et changement de profil passent un par un.
     private var tail: Task<Void, Never>?
 
@@ -155,6 +157,7 @@ final class SyncManager {
             enqueue(result.push.sorted())
             log.info("profil fusionné : \(result.applyLocal.count) reçue(s), \(result.push.count) à envoyer")
         }
+        onProfileVip?(remote["access_code"])
         await flush()
     }
 
@@ -179,7 +182,7 @@ final class SyncManager {
             log.warning("changement de profil impossible : \(error.localizedDescription, privacy: .public)")
             return false
         }
-        return await exclusive { [self] in
+        let switched = await exclusive { [self] in
             guard accounts.account?.token == account.token, outbox.isEmpty else { return false }
             var changes: [String: String?] = [:]
             for key in store.values.keys where SyncMerge.isSynced(key) { changes[key] = .some(nil) }
@@ -190,6 +193,8 @@ final class SyncManager {
             log.info("profil changé : \(remote.keys.filter(SyncMerge.isSynced).count) clé(s) reçue(s)")
             return true
         }
+        if switched { onProfileVip?(remote["access_code"]) }
+        return switched
     }
 
     // MARK: File
