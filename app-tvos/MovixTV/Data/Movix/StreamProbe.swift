@@ -115,6 +115,8 @@ nonisolated enum Mp4Header {
     private static let containers: Set<String> = ["moov", "trak", "mdia", "minf", "stbl"]
     static let page = 64 * 1024
     static let maxReads = 8
+    /// Aucun fichier vidéo n'approche cette taille (1 Po).
+    private static let maxSize = 1 << 50
 
     /// `read` rend jusqu'à `length` octets à partir de `offset` (moins en fin
     /// de fichier), ou `nil`. `nil` si le fichier n'est pas un MP4 lisible.
@@ -192,11 +194,11 @@ nonisolated enum Mp4Header {
             var header = 8
             if size == 1 {
                 guard let large = await bytes(offset + 8, 8) else { return nil }
-                size = Int(u32(large, 0) << 32 | u32(large, 4))
+                size = Int(exactly: u32(large, 0) << 32 | u32(large, 4)) ?? 0
                 header = 16
             }
-            // Taille 0 (« jusqu'à la fin ») ou corrompue.
-            guard size >= header else { return nil }
+            // Taille 0 (« jusqu'à la fin ») ou corrompue ; au-delà de `maxSize`, les calculs de position déborderaient.
+            guard size >= header, size <= maxSize else { return nil }
             return Box(type: type, content: (offset + header) ..< (offset + size), end: offset + size)
         }
 

@@ -16,7 +16,7 @@ nonisolated enum HlsMaster {
         return text.split(whereSeparator: \.isNewline)
             .filter { $0.hasPrefix("#EXT-X-STREAM-INF:") }
             .map { line in
-                let height = line.firstMatch(of: /RESOLUTION=(\d+)x(\d+)/).flatMap { m -> Int? in
+                let height = line.firstMatch(of: /RESOLUTION=(\d{1,5})x(\d{1,5})/).flatMap { m -> Int? in
                     guard let w = Int(m.1), let h = Int(m.2) else { return nil }
                     return equivalentHeight(width: w, height: h)
                 }

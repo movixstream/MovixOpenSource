@@ -159,6 +159,16 @@ struct StreamProbeTests {
         #expect(outcome == .found([Variant(height: 720, codecs: ["hvc1"])]))
     }
 
+    @Test func absurdSizesAreRejectedNotCrashing() async {
+        // Boîte de 64 bits : tailles au-delà d'un entier signé, puis juste en dessous.
+        for high: UInt32 in [0xFFFF_FFFF, 0x7FFF_FFFF] {
+            let file = box("ftyp", Data(count: 8)) + u32(1) + Data("moov".utf8) + u32(high) + u32(0xFFFF_FFFF)
+            #expect(await classify(file, kind: .file) == .unknown)
+        }
+        let playlist = "#EXTM3U\n#EXT-X-STREAM-INF:RESOLUTION=9000000000000000000x720\na.m3u8\n"
+        #expect(await classify(Data(playlist.utf8)) == .found([Variant(height: nil)]))
+    }
+
     @Test func playerCodecsAreSupported() {
         #expect(CodecSupport.supports("video/avc"))
         #expect(CodecSupport.supports("audio/eac3"))
