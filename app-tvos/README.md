@@ -40,6 +40,7 @@ son équipe dans *Signing & Capabilities*, puis lancer sur l'appareil.
 | `MovixTV/Player/` | Relais HTTP local du lecteur (en-têtes, segments) |
 | `MovixTVTests/` | Tests unitaires (Swift Testing) |
 | `Config/Info.plist` | Clés ajoutées à l'Info.plist généré (polices) |
+| `scripts/build-icons.swift` | Génère l'icône en couches et l'image Top Shelf à partir du logo d'`app-tv/` |
 | `scripts/build-fonts.py` | Copie les polices d'`app-tv/` avec des noms utilisables sur tvOS |
 | `scripts/export-rows.py` | Exporte le registre des rangées d'`app-tv/` vers `MovixTV/Resources/rows.json` |
 | `scripts/embed-tmdb-key.sh` | Étape de build : intègre la clé TMDB du site à l'appli compilée |
