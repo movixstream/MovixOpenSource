@@ -62,6 +62,9 @@ struct SystemSearch<Results: View>: UIViewControllerRepresentable {
             self.text = text
         }
 
+        // Sans lui, Xcode 26.3 plante en optimisant le `deinit` implicite.
+        deinit {}
+
         /// Met la liste à jour, seulement si elle a changé ou si le système l'a
         /// retirée (il la vide à chaque frappe) : la redonner à l'identique
         /// ferait sauter le focus sous le clavier.

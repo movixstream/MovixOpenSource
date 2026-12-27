@@ -108,7 +108,8 @@ final class UpdateChecker {
     private static let ignoredKey = "movix.update.ignoredVersion"
 
     init(
-        fetch: @escaping @Sendable () async throws -> Data = UpdateChecker.download,
+        // Fermeture, et non `UpdateChecker.download` : cette forme fait planter le compilateur Swift 6.2.4 (Xcode 26.3).
+        fetch: @escaping @Sendable () async throws -> Data = { try await UpdateChecker.download() },
         defaults: UserDefaults = .standard,
         currentBuild: Int = UpdateChecker.bundleBuild,
         system: OperatingSystemVersion = ProcessInfo.processInfo.operatingSystemVersion,
