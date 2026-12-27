@@ -4,6 +4,8 @@ import SwiftUI
 struct PosterGrid<Header: View>: View {
     let items: [MediaItem]
     var onReachEnd: (() -> Void)?
+    /// Suite en échec : bouton « Réessayer » sous la grille.
+    var onRetry: (() -> Void)?
     @ViewBuilder var header: () -> Header
 
     @Environment(Router.self) private var router
@@ -35,6 +37,17 @@ struct PosterGrid<Header: View>: View {
                     }
                 }
                 .focusSection()
+                if let onRetry {
+                    HStack(spacing: 28) {
+                        Text("Liste injoignable")
+                            .font(Theme.body(30))
+                            .foregroundStyle(Theme.textMuted)
+                        Button(action: onRetry) { Text("Réessayer") }
+                            .buttonStyle(PillButtonStyle())
+                    }
+                    .frame(maxWidth: .infinity)
+                    .focusSection()
+                }
             }
             .padding(.horizontal, Theme.Layout.contentLeading)
             .padding(.top, 72)
@@ -89,7 +102,8 @@ struct CollectionScreen: View {
                 MessageView(title: "Liste injoignable", message: "Vérifie la connexion de l'Apple TV, puis réessaie.",
                             action: "Réessayer") { Task { await loadMore() } }
             } else {
-                PosterGrid(items: items, onReachEnd: { Task { await loadMore() } }) {
+                PosterGrid(items: items, onReachEnd: { Task { await loadMore() } },
+                           onRetry: failed ? { Task { await loadMore() } } : nil) {
                     ScreenTitle(text: Text(verbatim: spec.title))
                 }
                 .padding(.leading, 72)
