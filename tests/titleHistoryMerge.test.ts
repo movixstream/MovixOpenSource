@@ -213,6 +213,9 @@ test('seriesResume : fini = 95 % ou fin d’un épisode court ; côté serveur a
   const estimated = remote({ position: 2100, duration: 2400, estimated: true, episodes: [episode(1, 4, { position: 2100, duration: 2400, estimated: true, watched: true })] });
   assert.equal(merge.seriesResume(noLocal, estimated, context).episodeNumber, 5);
   assert.equal(merge.seriesResume(noLocal, remote({ episodes: [episode(1, 4, { watched: true, marked: true })] }), context).episodeNumber, 5);
+  // Marqué « Vu » puis revu à 20 % sur un autre appareil : à reprendre là, pas l'épisode suivant.
+  const rewatched = remote({ position: 480, duration: 2400, episodes: [episode(1, 4, { position: 480, duration: 2400, watched: true, marked: true })] });
+  assert.deepEqual([merge.seriesResume(noLocal, rewatched, context).episodeNumber, merge.seriesResume(noLocal, rewatched, context).position], [4, 480]);
   // Exact à 90 % : vu pour l'onglet, mais encore à reprendre.
   const exact = remote({ position: 2160, duration: 2400, episodes: [episode(1, 4, { position: 2160, duration: 2400, watched: true })] });
   assert.equal(merge.seriesResume(noLocal, exact, context).episodeNumber, 4);

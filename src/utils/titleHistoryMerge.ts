@@ -154,15 +154,19 @@ type SourcedResume = SeriesResume & { estimated: boolean; fromServer: boolean };
  */
 const END_SECONDS = 35;
 
-/** Épisode à reprendre déjà fini : position exacte à la fin, ou épisode du serveur marqué ou estimé vu. */
+/**
+ * Épisode à reprendre déjà fini. Une position exacte décide seule : un épisode
+ * marqué « Vu » puis revu en partie se reprend. Sinon, épisode du serveur
+ * marqué ou estimé vu.
+ */
 function episodeFinished(resume: SourcedResume, server: TitleHistory | null): boolean {
+  if (!resume.estimated && positive(resume.position) && positive(resume.duration)) {
+    return (resume.position / resume.duration) * 100 >= RESUME_MAX_PERCENT || resume.duration - resume.position <= END_SECONDS;
+  }
   const entry = resume.fromServer
     ? server?.episodes.find((item) => item.season === resume.seasonNumber && item.episode === resume.episodeNumber)
     : undefined;
-  if (entry?.marked) return true;
-  if (resume.estimated) return Boolean(entry?.watched);
-  return positive(resume.position) && positive(resume.duration)
-    && ((resume.position / resume.duration) * 100 >= RESUME_MAX_PERCENT || resume.duration - resume.position <= END_SECONDS);
+  return Boolean(entry?.watched);
 }
 
 /** Le plus récent du stockage local et de l'épisode courant du serveur (voir seriesResume). */
