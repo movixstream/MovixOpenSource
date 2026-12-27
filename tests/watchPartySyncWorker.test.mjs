@@ -13,6 +13,8 @@ const repo = fileURLToPath(new URL('..', import.meta.url));
 // Les scénarios passent par le repli : les deux moteurs suivent déjà la même
 // table (watchPartySyncPolicy.test.mjs).
 let instances = 0;
+// Vitesse du faux lecteur : il suit les ordres du worker.
+let playerRate = 1;
 // `beforeEngine` reçoit `send` pendant que le moteur se charge encore.
 async function loadWorker(engine = 'js', beforeEngine = () => {}) {
   const dir = mkdtempSync(join(tmpdir(), 'wp-sync-worker-'));
@@ -29,12 +31,17 @@ async function loadWorker(engine = 'js', beforeEngine = () => {}) {
 
   const listeners = [];
   const outputs = [];
+  playerRate = 1;
   globalThis.workerSelves ??= [];
   globalThis.workerSelves[id] = {
     // Sans WASM dans le dossier temporaire, le worker passe à son repli JavaScript.
     location: { origin: pathToFileURL(engine === 'wasm' ? join(repo, 'public') : dir).href },
     addEventListener: (_type, listener) => listeners.push(listener),
-    postMessage: (message) => outputs.push(message),
+    postMessage: (message) => {
+      outputs.push(message);
+      if (message.action === 'setPlaybackRate') playerRate = message.value;
+      if (message.action === 'resetPlaybackRate') playerRate = 1;
+    },
     setTimeout,
     clearTimeout,
   };
@@ -61,7 +68,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const snapshot = (now, currentTime, isPlaying, extra = {}) => ({
   type: 'local-state',
-  state: { now, currentTime, isPlaying, playbackRate: 1, ready: true, ...extra },
+  state: { now, currentTime, isPlaying, playbackRate: playerRate, ready: true, ...extra },
 });
 
 const commands = (outputs) => outputs.filter((m) => m.type === 'command');
@@ -524,4 +531,74 @@ test(`Fluide et Synchro : après la fin de la vidéo, un lecteur fini n'est ni e
     assert.deepEqual(outputs.filter((m) => m.type === 'gap' && m.seconds !== null), []);
     assert.ok(outputs.filter((m) => m.type === 'drift-report').every((m) => m.seconds === 0), JSON.stringify(outputs));
   }
+});
+
+// ——— Vitesse commune du salon ———
+
+const rateCommands = (outputs) => commands(outputs).filter((m) => m.action === 'setPlaybackRate').map((m) => m.value);
+
+test('Fluide et Synchro : une nouvelle vitesse du salon s\'applique à l\'heure prévue, sans saut ni retard annoncé', async () => {
+  for (const mode of ['pro', 'lossless']) {
+    const { send, outputs } = await loadWorker();
+    send({ type: 'set-mode', mode });
+    const now = Date.now();
+    const room = { isPlaying: true, position: 100, updatedAt: now, updatedBy: 'hote', playbackRate: 1 };
+    send({ type: 'master-state', state: room });
+    send(snapshot(now, 100, true));
+    outputs.length = 0;
+
+    // Le serveur date la vitesse de l'ordre, et la position de cette heure-là.
+    send({ type: 'master-state', state: { ...room, position: 101.5, updatedAt: now + 150 + 1350, playbackRate: 2 } });
+    send(snapshot(now, 100, true));
+    assert.deepEqual(outputs.filter((m) => m.type === 'command' || m.type === 'lossless-report'), [], `${mode} : rien avant l'heure`);
+
+    await sleep(now + 1550 - Date.now());
+    const later = Date.now();
+    send(snapshot(later, 101.5 + 2 * (later - now - 1500) / 1000, true));
+    assert.deepEqual(commands(outputs), [{ type: 'command', action: 'setPlaybackRate', value: 2 }], mode);
+  }
+});
+
+test('Fluide et Synchro : un arrivant prend la vitesse du salon, un lecteur rechargé la retrouve', async () => {
+  for (const mode of ['pro', 'lossless']) {
+    const { send, outputs } = await loadWorker();
+    send({ type: 'set-mode', mode });
+    const now = Date.now();
+    send({ type: 'master-state', state: { isPlaying: false, position: 20, updatedAt: now, updatedBy: 'hote', playbackRate: 1.5 } });
+    send(snapshot(now, 20, false));
+    assert.deepEqual(rateCommands(outputs), [1.5], mode);
+    outputs.length = 0;
+    send(snapshot(now + 250, 20, false));
+    assert.deepEqual(rateCommands(outputs), [], mode);
+    // Autre source : le navigateur remet la vidéo à 1×.
+    send(snapshot(now + 500, 20, false, { playbackRate: 1 }));
+    assert.deepEqual(rateCommands(outputs), [1.5], mode);
+  }
+});
+
+test('Un geste reçu avant l\'heure d\'une nouvelle vitesse la remplace, avec la sienne', async () => {
+  const { send, outputs, now } = await placedFluid(100);
+  const change = { isPlaying: true, position: 100.2, updatedAt: now + 200, updatedBy: 'hote', playbackRate: 2 };
+  send({ type: 'master-state', state: change });
+  send({ type: 'master-state', state: { ...change, isPlaying: false, updatedAt: now + 250 } });
+  send({ type: 'schedule', event: { action: 'pause', position: 100.2, scheduledAt: now + 250, serverNow: now, updatedBy: 'hote' } });
+  await sleep(now + 300 - Date.now());
+  send(snapshot(Date.now(), 100.2, false));
+  assert.deepEqual(commands(outputs).filter((m) => m.action !== 'seek'), [
+    { type: 'command', action: 'pause' },
+    { type: 'command', action: 'setPlaybackRate', value: 2 },
+  ]);
+});
+
+test('Synchro à 2× : un lecteur en avance attend la moitié du temps', async () => {
+  const { send, outputs } = await loadWorker();
+  send({ type: 'set-mode', mode: 'lossless' });
+  const now = Date.now();
+  send({ type: 'master-state', state: { isPlaying: true, position: 50, updatedAt: now, updatedBy: 'hote', playbackRate: 2 } });
+  send(snapshot(now, 50, true, { playbackRate: 2 }));
+  outputs.length = 0;
+  send(snapshot(now, 54, true, { playbackRate: 2 }));
+  const { until } = outputs.find((m) => m.type === 'hold' && m.until !== null);
+  assert.ok(Math.abs(until - now - 2000) < 50, `${until - now} ms`);
+  send({ type: 'reset' });
 });

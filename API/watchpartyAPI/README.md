@@ -7,7 +7,7 @@ Le service est volontairement concentré dans un seul fichier ESM, `watchparty.j
 ## Ce que la WatchParty gère
 
 - création de room avec code d'invitation
-- synchro lecture / pause / seek
+- synchro lecture / pause / seek, et vitesse commune en Fluide et Synchro
 - changement de contenu par l'hôte (autre film, épisode suivant)
 - trois modes de sync : `classic`, Fluide (`pro`) et Synchro (`lossless`)
 - chat live, réactions et participants

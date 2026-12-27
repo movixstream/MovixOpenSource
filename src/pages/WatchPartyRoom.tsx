@@ -91,6 +91,8 @@ const MemoizedHLSPlayer = memo(HLSPlayer, (prevProps, nextProps) => {
     // Droits de l'utilisateur : ils changent avec le mode du salon, même en pause.
     prevProps.isWatchPartyGuest === nextProps.isWatchPartyGuest &&
     prevProps.disableSegmentSkips === nextProps.disableSegmentSkips &&
+    prevProps.roomPlaybackRate === nextProps.roomPlaybackRate &&
+    prevProps.onRoomPlaybackRateChange === nextProps.onRoomPlaybackRateChange &&
     // `crossOrigin` se pose au montage de l'élément vidéo : si ce drapeau
     // change sans que `src` bouge, le comparateur figerait l'ancienne valeur et
     // la source qui redirige repartirait en mode CORS.
@@ -608,7 +610,7 @@ const WatchPartyRoom: React.FC = () => {
     // précédente, sinon l'invité reste en retard et se recale en boucle. Une cible
     // compensée déjà chargée se rejoint au début de sa plage, sans attendre.
     if (playing && !exact && bufferedRangeStart(video, position) === null) {
-      const compensated = position + syncSeekLoadSecondsRef.current;
+      const compensated = position + syncSeekLoadSecondsRef.current * (masterPlaybackStateRef.current?.playbackRate ?? 1);
       const loadedFrom = bufferedRangeStart(video, compensated);
       if (loadedFrom !== null) target = loadedFrom;
       // Près de la fin, la cible compensée sortirait de la vidéo.
@@ -780,7 +782,9 @@ const WatchPartyRoom: React.FC = () => {
     if (usesSyncEngine(syncModeRef.current)) postSyncWorkerMessage({ type: 'source-changed' });
   }, [playableMediaSrc, postSyncWorkerMessage]);
 
-  const commitLocalMasterPlaybackState = useCallback((nextState: PlaybackState) => {
+  const commitLocalMasterPlaybackState = useCallback((action: PlaybackState) => {
+    // Un geste ne change pas la vitesse du salon.
+    const nextState = { ...action, playbackRate: masterPlaybackStateRef.current?.playbackRate };
     setMasterPlaybackState(nextState);
     masterPlaybackStateRef.current = nextState;
 
@@ -829,6 +833,8 @@ const WatchPartyRoom: React.FC = () => {
     }
 
     const video = playerRef.current.getVideoElement();
+    // Au-delà de 1×, l'avance chargée se consomme plus vite : il en faut plus.
+    const readyBufferSeconds = losslessReadyBufferRef.current * Math.max(1, masterPlaybackStateRef.current?.playbackRate ?? 1);
     const snapshot: LocalPlayerSnapshot = {
       now: Date.now(),
       currentTime: playerRef.current.getCurrentTime(),
@@ -836,7 +842,7 @@ const WatchPartyRoom: React.FC = () => {
       playbackRate: playerRef.current.getPlaybackRate(),
       // Jamais plus que ce que ce lecteur sait charger, l'exigence de base s'il ne le
       // sait pas (MP4, Safari) : sinon il ne serait jamais prêt.
-      ready: video ? isReadyToResume(video, Math.min(losslessReadyBufferRef.current, playerRef.current.getBufferTarget() ?? LOSSLESS_READY_BUFFER_SECONDS)) : false,
+      ready: video ? isReadyToResume(video, Math.min(readyBufferSeconds, playerRef.current.getBufferTarget() ?? LOSSLESS_READY_BUFFER_SECONDS)) : false,
       ended: video?.ended ?? false,
       duration: video?.duration,
       // Pendant ce saut, sa position passerait pour un écart, et l'ordre de
@@ -1261,6 +1267,8 @@ const WatchPartyRoom: React.FC = () => {
         // Si le worker vient d'échouer, appliquer immédiatement le même état
         // garantit le repli classique sans attendre le prochain heartbeat.
         if (playerRef.current) {
+          // Repli dans un salon Fluide ou Synchro : même vitesse que les autres.
+          if (newState.playbackRate !== undefined) playerRef.current.setPlaybackRate(newState.playbackRate);
           const F_THRESHOLD = classicSyncThreshold(newState.isPlaying);
 
           console.log(`[WatchPartyRoom] PlayerRef current time: ${currentVideoTime.toFixed(2)}, Server position: ${newState.position.toFixed(2)}, wasActuallyPaused: ${wasActuallyPaused}`); // New log
@@ -1453,6 +1461,11 @@ const WatchPartyRoom: React.FC = () => {
     };
     const timer = setTimeout(settle, PLAYBACK_ACTION_ACK_TIMEOUT_MS);
     socket.emit('playback:update', update, settle);
+  }, []);
+
+  // Vitesse commune (Fluide et Synchro) : le lecteur la prend quand le salon la donne.
+  const handleRoomPlaybackRateChange = useCallback((rate: number) => {
+    socketRef.current?.emit('playback:setRate', { rate });
   }, []);
 
   // Portée d'un événement du lecteur. `ignore` : il vient du chargement ou du
@@ -2366,6 +2379,8 @@ const WatchPartyRoom: React.FC = () => {
                   isWatchPartyGuest={(!canControlPlayback && syncMode !== 'pro') || pauseCountdown > 0}
                   // Saut d'intro automatique : un participant sans contrôle se détacherait du salon.
                   disableSegmentSkips={!canControlPlayback}
+                  roomPlaybackRate={usesSyncEngine(roomInfo.syncMode) ? masterPlaybackState.playbackRate : undefined}
+                  onRoomPlaybackRateChange={canControlPlayback && !fluidDetached ? handleRoomPlaybackRateChange : undefined}
                   darkinoSources={roomInfo.media?.nightflixSources?.map(nfSource => ({
                     m3u8: nfSource.src,
                     quality: nfSource.quality,

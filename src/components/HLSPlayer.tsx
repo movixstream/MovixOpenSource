@@ -1094,6 +1094,10 @@ interface HLSPlayerProps {
   // Watch party : ce participant ne pilote pas le salon, même avec les boutons du
   // lecteur (Fluide). Pas de saut d'intro ou de générique, automatique ou proposé.
   disableSegmentSkips?: boolean;
+  // Watch party à vitesse commune : elle remplace la vitesse personnelle, et le
+  // salon l'applique au lecteur. Sans gestionnaire, ce participant ne la choisit pas.
+  roomPlaybackRate?: number;
+  onRoomPlaybackRateChange?: (rate: number) => void;
 
   // New props for episodes menu integration
   episodes?: EpisodeInfo[];
@@ -1350,6 +1354,8 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   isAnime = false,
   isWatchPartyGuest,
   disableSegmentSkips = false,
+  roomPlaybackRate,
+  onRoomPlaybackRateChange,
   episodes = [],
   seasons = [],
   showTitle,
@@ -2215,10 +2221,12 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   const [videoAspectRatio, setVideoAspectRatio] = useState<'cover' | 'contain' | '16:9' | '4:3' | 'original'>('contain');
   const [, setIsLandscape] = useState(window.innerWidth > window.innerHeight);
   // Ajout d'un nouveau state pour la vitesse de lecture
-  const [playbackSpeed, setPlaybackSpeed] = useState<number>(() => {
+  const [ownPlaybackSpeed, setPlaybackSpeed] = useState<number>(() => {
     const savedSpeed = readLocalStorage('playerPlaybackSpeed');
     return savedSpeed ? parseFloat(savedSpeed) : 1;
   });
+  const hasRoomPlaybackRate = roomPlaybackRate !== undefined;
+  const playbackSpeed = roomPlaybackRate ?? ownPlaybackSpeed;
 
   // Nouvel état pour les groupes de sources - maintenant géré par useMemo
   const [showDarkinoMenu, setShowDarkinoMenu] = useState(false);
@@ -7839,6 +7847,10 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   };
 
   const handlePlaybackSpeedChange = (speed: number) => {
+    if (roomPlaybackRate !== undefined) {
+      onRoomPlaybackRateChange?.(speed);
+      return;
+    }
     if (videoRef.current) {
       videoRef.current.playbackRate = speed;
       setPlaybackSpeed(speed);
@@ -9160,39 +9172,19 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       switch (key) {
         case '>': // Shift+> = Accélérer
           e.preventDefault();
-          {
-            const fasterSpeed = Math.min(3, playbackSpeed + 0.25);
-            video.playbackRate = fasterSpeed;
-            setPlaybackSpeed(fasterSpeed);
-            writeLocalStorage('playerPlaybackSpeed', fasterSpeed.toString());
-          }
+          handlePlaybackSpeedChange(Math.min(3, playbackSpeed + 0.25));
           return;
         case '<': // Shift+< = Ralentir
           e.preventDefault();
-          {
-            const slowerSpeed = Math.max(0.25, playbackSpeed - 0.25);
-            video.playbackRate = slowerSpeed;
-            setPlaybackSpeed(slowerSpeed);
-            writeLocalStorage('playerPlaybackSpeed', slowerSpeed.toString());
-          }
+          handlePlaybackSpeedChange(Math.max(0.25, playbackSpeed - 0.25));
           return;
         case '+': // Accélérer
           e.preventDefault();
-          {
-            const fasterSpeed = Math.min(3, playbackSpeed + 0.25);
-            video.playbackRate = fasterSpeed;
-            setPlaybackSpeed(fasterSpeed);
-            writeLocalStorage('playerPlaybackSpeed', fasterSpeed.toString());
-          }
+          handlePlaybackSpeedChange(Math.min(3, playbackSpeed + 0.25));
           return;
         case '-': // Ralentir
           e.preventDefault();
-          {
-            const slowerSpeed = Math.max(0.25, playbackSpeed - 0.25);
-            video.playbackRate = slowerSpeed;
-            setPlaybackSpeed(slowerSpeed);
-            writeLocalStorage('playerPlaybackSpeed', slowerSpeed.toString());
-          }
+          handlePlaybackSpeedChange(Math.max(0.25, playbackSpeed - 0.25));
           return;
         case '.': // Image suivante (en pause)
           if (video.paused && Number.isFinite(video.duration) && video.duration > 0) {
@@ -9208,9 +9200,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
           return;
         case '0': // Vitesse normale
           e.preventDefault();
-          video.playbackRate = 1;
-          setPlaybackSpeed(1);
-          writeLocalStorage('playerPlaybackSpeed', '1');
+          handlePlaybackSpeedChange(1);
           return;
         case '1': case '2': case '3':
         case '4': case '5': case '6':
@@ -10500,11 +10490,11 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
 
   // Update playback speed when it changes
   useEffect(() => {
-    if (videoRef.current) {
-      videoRef.current.playbackRate = playbackSpeed;
-      writeLocalStorage('playerPlaybackSpeed', playbackSpeed.toString());
+    if (videoRef.current && !hasRoomPlaybackRate) {
+      videoRef.current.playbackRate = ownPlaybackSpeed;
+      writeLocalStorage('playerPlaybackSpeed', ownPlaybackSpeed.toString());
     }
-  }, [playbackSpeed, videoRef]);
+  }, [ownPlaybackSpeed, hasRoomPlaybackRate, videoRef]);
 
   // Function to reset progress for the current item
   const resetCurrentProgress = () => {
@@ -11614,7 +11604,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     },
     setPlaybackRate: (rate: number) => {
       if (videoRef.current) {
-        videoRef.current.playbackRate = Math.max(0.95, Math.min(1.05, rate));
+        videoRef.current.playbackRate = rate;
       }
     },
     getPlaybackRate: () => {
@@ -13925,6 +13915,8 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
             resetSubtitleAppearance,
             playbackSpeed,
             handlePlaybackSpeedChange,
+            hasRoomPlaybackRate,
+            canChangePlaybackSpeed: !hasRoomPlaybackRate || !!onRoomPlaybackRateChange,
             pauseGrayscaleEnabled,
             handlePauseGrayscaleChange,
             saveProgressEnabled,

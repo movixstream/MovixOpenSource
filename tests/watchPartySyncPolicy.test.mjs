@@ -41,7 +41,7 @@ const verdictThroughEngine = (engine, c) => {
     engine.ingest_master_state({ isPlaying: true, position: 0, updatedAt: now, updatedBy: null });
     engine.tick({ now, currentTime: -1, isPlaying: true, playbackRate: 1 });
   }
-  engine.ingest_master_state({ isPlaying: c.roomPlaying, position: 0, updatedAt: now, updatedBy: null });
+  engine.ingest_master_state({ isPlaying: c.roomPlaying, position: 0, updatedAt: now, updatedBy: null, playbackRate: c.roomRate });
   const outputs = engine.tick({ now, currentTime: -c.drift, isPlaying: c.localPlaying, playbackRate: 1 });
   return outputs.find((output) => output.type === 'drift');
 };
@@ -62,6 +62,15 @@ for (const [name, create] of Object.entries(engines)) {
         assert.equal(next.zone, c.correctingAfter ? 'rate' : 'sync', `${c.name} : tour suivant`);
       }
     }
+  });
+
+  test(`Moteur ${name} : la position du salon avance à sa vitesse`, () => {
+    const engine = create();
+    engine.set_mode('lossless');
+    engine.ingest_master_state({ isPlaying: true, position: 100, updatedAt: 0, updatedBy: null, playbackRate: 1.5 });
+    const verdict = engine.tick({ now: 2000, currentTime: 103, isPlaying: true, playbackRate: 1.5 })
+      .find((output) => output.type === 'drift');
+    assert.deepEqual([verdict.expected, verdict.zone, verdict.rate], [103, 'sync', 1.5]);
   });
 
   test(`Moteur ${name} : même horloge, par ses mesures`, () => {

@@ -20,6 +20,9 @@ export const usesSyncEngine = (mode: SyncMode) => mode !== 'classic';
  * (`SYNCHRO_HOLD_SECONDS`), il attend le salon sur place. Au-delà de
  * `LOSSLESS_JUMP_SECONDS`, ce n'est plus un retard mais un lecteur à placer
  * (arrivée, autre vidéo) : il saute, une fois.
+ *
+ * Quand le salon a une autre vitesse que 1×, ces seuils comptent en temps réel
+ * (écart divisé par la vitesse) et la correction s'applique autour d'elle.
  */
 export const FLUID_DEAD_ZONE_SECONDS = 0.5;
 export const FLUID_SETTLE_SECONDS = 0.1;
@@ -96,7 +99,7 @@ export const classicSyncThreshold = (hostIsPlaying: boolean) => (hostIsPlaying ?
  */
 export const isTimelineJump = (previous: PlaybackState | null, next: PlaybackState) => {
   if (!previous) return true;
-  const elapsed = previous.isPlaying ? (next.updatedAt - previous.updatedAt) / 1000 : 0;
+  const elapsed = previous.isPlaying ? ((next.updatedAt - previous.updatedAt) / 1000) * (previous.playbackRate ?? 1) : 0;
   return Math.abs(next.position - (previous.position + elapsed)) > 1;
 };
 
@@ -148,7 +151,7 @@ export const measureSeekLoad = (
     const replayed = video.currentTime - target;
     if (video.seeking || replayed <= 0) return;
     stop();
-    const seconds = (performance.now() - startedAt) / 1000 - replayed;
+    const seconds = (performance.now() - startedAt) / 1000 - replayed / (video.playbackRate || 1);
     onMeasured(Math.min(MAX_SEEK_LOAD_SECONDS, Math.max(0, seconds)));
   };
   video.addEventListener('timeupdate', onTimeUpdate);

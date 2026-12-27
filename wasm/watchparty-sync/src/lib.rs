@@ -32,6 +32,8 @@ struct PlaybackState {
     is_playing: bool,
     position: f64,
     updated_at: f64,
+    /// Vitesse commune du salon ; absente d'un ancien serveur.
+    playback_rate: Option<f64>,
 }
 
 #[derive(Deserialize)]
@@ -72,7 +74,7 @@ struct Verdict {
     correcting: bool,
 }
 
-/// Règle d'un mode pour un écart donné. `correcting` : une correction était en
+/// Règle d'un mode pour un écart donné en temps réel, vitesse rendue autour de 1. `correcting` : une correction était en
 /// cours au tour précédent (Fluide ne s'arrête qu'une fois l'écart vraiment résorbé).
 fn decide(mode: &str, drift: f64, room_playing: bool, local_playing: bool, correcting: bool) -> Verdict {
     let abs_drift = drift.abs();
@@ -257,17 +259,18 @@ impl WatchPartySyncEngine {
             return to_js(vec![status(self.waiting_status())]);
         };
 
+        let room_rate = master.playback_rate.unwrap_or(1.0);
         let expected = if master.is_playing {
-            master.position + (local.now + self.clock_offset_ms - master.updated_at).max(0.0) / 1000.0
+            master.position + (local.now + self.clock_offset_ms - master.updated_at).max(0.0) / 1000.0 * room_rate
         } else {
             master.position
         };
         let drift = expected - local.current_time;
-        let verdict = decide(&self.mode, drift, master.is_playing, local.is_playing, self.correcting);
+        let verdict = decide(&self.mode, drift / room_rate, master.is_playing, local.is_playing, self.correcting);
         self.correcting = verdict.correcting;
         to_js(vec![
             status(status_for(verdict.zone)),
-            Output::Drift { kind: "drift", seconds: drift, expected, zone: verdict.zone, rate: verdict.rate },
+            Output::Drift { kind: "drift", seconds: drift, expected, zone: verdict.zone, rate: room_rate * verdict.rate },
         ])
     }
 }

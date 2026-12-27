@@ -45,7 +45,8 @@ const WatchPartySyncInfoModal: React.FC<WatchPartySyncInfoModalProps> = ({
       title: t('watchParty.syncHelpControlTitle'),
       items: [
         t('watchParty.syncHelpControlHostOnly'),
-        t('watchParty.syncHelpControlDemocratic')
+        t('watchParty.syncHelpControlDemocratic'),
+        t('watchParty.syncHelpControlSpeed')
       ]
     },
     {

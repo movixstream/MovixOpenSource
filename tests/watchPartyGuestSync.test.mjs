@@ -61,7 +61,7 @@ test('premier chargement : l\'invité reste où le salon l\'a placé, hors watch
 });
 
 // Vrai `syncSeek` du salon, branché sur un faux lecteur.
-function realSyncSeek(playerRef, syncSeekTargetRef, { mode = 'classic', loadSeconds = 0 } = {}) {
+function realSyncSeek(playerRef, syncSeekTargetRef, { mode = 'classic', loadSeconds = 0, roomRate } = {}) {
   return sourceFunction(ROOM, 'syncSeek', {
     useCallback: identity,
     playerRef,
@@ -71,6 +71,7 @@ function realSyncSeek(playerRef, syncSeekTargetRef, { mode = 'classic', loadSeco
     measureSeekLoad,
     bufferedRangeStart,
     isOwnSeekInProgress,
+    masterPlaybackStateRef: { current: { playbackRate: roomRate } },
     syncModeRef: { current: mode },
     losslessExcludedRef: { current: false },
     HTMLMediaElement: { HAVE_FUTURE_DATA: 3 },
@@ -264,6 +265,7 @@ function classicGuest(video, { previous = null, local = null, pending = 0, playe
       seek: (time) => { video.currentTime = time; actions.push(['seek', +time.toFixed(2)]); },
       pause: () => { video.paused = true; actions.push(['pause']); },
       play: async () => { video.paused = false; actions.push(['play']); },
+      setPlaybackRate: (rate) => { actions.push(['rate', rate]); },
     },
   };
   const syncSeek = realSyncSeek(playerRef, { current: null });
@@ -465,10 +467,12 @@ test('le lecteur du salon se redessine quand les droits du participant changent'
   // Passage en mode démocratique pendant une pause : rien d'autre ne bouge.
   assert.equal(same(props, { ...props, isWatchPartyGuest: false }), false);
   assert.equal(same(props, { ...props, disableSegmentSkips: true }), false);
+  assert.equal(same(props, { ...props, roomPlaybackRate: 1.5 }), false);
+  assert.equal(same(props, { ...props, onRoomPlaybackRateChange: () => {} }), false);
 });
 
 // `applySyncCommand` du salon, avec un lecteur qui note ce qu'on lui demande.
-function engineRoom({ currentTime = 30, mode = 'pro', loadSeconds = 0 } = {}) {
+function engineRoom({ currentTime = 30, mode = 'pro', loadSeconds = 0, roomRate } = {}) {
   const video = fakeVideo({ currentTime, paused: false, readyState: 4 });
   const actions = [];
   const playerRef = {
@@ -489,7 +493,7 @@ function engineRoom({ currentTime = 30, mode = 'pro', loadSeconds = 0 } = {}) {
     isSyncingRef,
     syncSeekTargetRef,
     isOwnSeekInProgress,
-    syncSeek: realSyncSeek(playerRef, syncSeekTargetRef, { mode, loadSeconds }),
+    syncSeek: realSyncSeek(playerRef, syncSeekTargetRef, { mode, loadSeconds, roomRate }),
     setTimeout: () => 0,
   });
   return { actions, apply, video, isSyncingRef };
@@ -899,7 +903,7 @@ test('écart mesuré par le worker : envoyé pour le tableau de l\'hôte (Synchr
 });
 
 // Instantané du lecteur envoyé au worker, avec le vrai `isReadyToResume`.
-function snapshotOf({ mode = 'pro', isCurrentUserHost = false, readyBuffer = 3, bufferTarget = 30, buffered = [[50, 55]], seeking = false, syncTarget = null, ended = false }) {
+function snapshotOf({ mode = 'pro', isCurrentUserHost = false, readyBuffer = 3, bufferTarget = 30, buffered = [[50, 55]], seeking = false, syncTarget = null, ended = false, roomRate }) {
   const posted = [];
   const video = fakeVideo({ currentTime: 50, paused: false, readyState: 4, buffered });
   Object.assign(video, { seeking, ended, readyState: ended ? 2 : 4 });
@@ -919,6 +923,7 @@ function snapshotOf({ mode = 'pro', isCurrentUserHost = false, readyBuffer = 3, 
       bufferedAhead: sourceFunction(SYNC, 'bufferedAhead'),
     }),
     losslessReadyBufferRef: { current: readyBuffer },
+    masterPlaybackStateRef: { current: { playbackRate: roomRate } },
     LOSSLESS_READY_BUFFER_SECONDS: 3,
     postSyncWorkerMessage: (message) => posted.push(message),
   });
@@ -951,6 +956,12 @@ test('Synchro : un participant qui bloque souvent le salon doit avoir chargé pl
   assert.equal(snapshotOf({ mode: 'lossless', readyBuffer: 24, bufferTarget: null })[0].state.ready, true);
   // Vidéo finie : plus rien à charger.
   assert.equal(snapshotOf({ mode: 'lossless', buffered: [], ended: true })[0].state.ready, true);
+});
+
+test('Synchro à 2× : l\'avance chargée exigée double, elle se consomme deux fois plus vite', () => {
+  assert.equal(snapshotOf({ mode: 'lossless', roomRate: 2 })[0].state.ready, false);
+  assert.equal(snapshotOf({ mode: 'lossless', roomRate: 2, buffered: [[50, 57]] })[0].state.ready, true);
+  assert.equal(snapshotOf({ mode: 'lossless', roomRate: 0.5 })[0].state.ready, true);
 });
 
 test('sondes d\'horloge : chacune donne la médiane des derniers allers-retours', () => {
@@ -1003,4 +1014,68 @@ test('modes à moteur : deux sondes d\'horloge à intervalle régulier, en plus 
   intervals[0].fn();
   assert.equal(calibrations, 1);
   assert.deepEqual(probes, [2]);
+});
+
+// ——— Vitesse commune du salon ———
+
+const PLAYER = 'src/components/HLSPlayer.tsx';
+
+test('salon à 2× : un saut non chargé vise deux fois plus loin pour le même temps de reprise', () => {
+  const { actions, apply } = engineRoom({ mode: 'pro', loadSeconds: 3, roomRate: 2 });
+  apply({ type: 'command', action: 'seek', value: 60 });
+  assert.deepEqual(actions, [['seek', 66]]);
+});
+
+test('vitesse : dans un salon, elle part au salon et ne touche ni le lecteur ni le réglage mémorisé', () => {
+  const change = (bindings) => {
+    const calls = [];
+    const video = { playbackRate: 1 };
+    sourceFunction(PLAYER, 'handlePlaybackSpeedChange', {
+      videoRef: { current: video },
+      setPlaybackSpeed: (speed) => calls.push(['perso', speed]),
+      writeLocalStorage: (key, value) => calls.push([key, value]),
+      roomPlaybackRate: undefined,
+      onRoomPlaybackRateChange: undefined,
+      ...bindings(calls),
+    })(1.5);
+    return [video.playbackRate, calls];
+  };
+  assert.deepEqual(change((calls) => ({ roomPlaybackRate: 1, onRoomPlaybackRateChange: (rate) => calls.push(['salon', rate]) })), [1, [['salon', 1.5]]]);
+  assert.deepEqual(change(() => ({ roomPlaybackRate: 1 })), [1, []], 'sans contrôle : rien');
+  assert.deepEqual(change(() => ({})), [1.5, [['perso', 1.5], ['playerPlaybackSpeed', '1.5']]], 'hors salon');
+});
+
+test('vitesse mémorisée : appliquée hors salon, jamais dans un salon qui a la sienne', () => {
+  const rateAfter = (inRoom) => {
+    const video = { playbackRate: 1 };
+    sourceEffect(PLAYER, "writeLocalStorage('playerPlaybackSpeed'", {
+      videoRef: { current: video }, ownPlaybackSpeed: 1.75, hasRoomPlaybackRate: inRoom, writeLocalStorage: () => {},
+    })();
+    return video.playbackRate;
+  };
+  assert.deepEqual([rateAfter(false), rateAfter(true)], [1.75, 1]);
+});
+
+test('geste local : la vitesse du salon est gardée, chez l\'auteur et son worker', () => {
+  const posted = [];
+  const masterPlaybackStateRef = { current: { isPlaying: true, position: 1, updatedAt: 0, updatedBy: null, playbackRate: 1.5 } };
+  sourceFunction(ROOM, 'commitLocalMasterPlaybackState', {
+    useCallback: identity,
+    setMasterPlaybackState: () => {},
+    masterPlaybackStateRef,
+    postSyncWorkerMessage: (message) => posted.push(message),
+  })({ isPlaying: false, position: 9, updatedAt: 1, updatedBy: 'moi' });
+  assert.equal(masterPlaybackStateRef.current.playbackRate, 1.5);
+  assert.equal(posted[0].state.playbackRate, 1.5);
+});
+
+test('repli sans worker dans un salon à 1,5× : le lecteur prend la vitesse du salon', () => {
+  const video = fakeVideo({ currentTime: 11.5, paused: false, readyState: 4 });
+  const guest = classicGuest(video, { previous: { ...state(10, true, 0), playbackRate: 1.5 } });
+  guest.onState({ ...state(11.5, true, 1000), playbackRate: 1.5 });
+  assert.deepEqual(guest.actions, [['rate', 1.5]]);
+  // Salon classique : aucune vitesse commune, le lecteur garde la sienne.
+  const classic = classicGuest(video, { previous: state(10.5, true, 0) });
+  classic.onState(state(11.5, true, 1000));
+  assert.deepEqual(classic.actions, []);
 });

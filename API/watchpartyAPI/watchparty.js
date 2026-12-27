@@ -402,7 +402,7 @@ function clampPauseDuration(value) {
 // n'avance pas.
 function playbackPositionAt(state, now) {
   return state.isPlaying
-    ? state.position + Math.max(0, now - state.updatedAt) / 1000
+    ? state.position + (Math.max(0, now - state.updatedAt) / 1000) * (state.playbackRate || 1)
     : state.position;
 }
 
@@ -639,6 +639,8 @@ const SYNC_MODES = ['classic', 'pro', 'lossless'];
 // horloge calibrée, ordres planifiés. La référence du salon y est le serveur,
 // qui extrapole la lecture depuis le dernier geste, et non le lecteur de l'hôte.
 const usesSyncEngine = (mode) => mode === 'pro' || mode === 'lossless';
+// Vitesses que propose le lecteur : de 0,25× à 3×, par pas de 0,25.
+const isPlayerRate = (rate) => typeof rate === 'number' && rate >= 0.25 && rate <= 3 && Number.isInteger(rate * 4);
 
 // Fluide laisse chacun jusqu'à 5 s du salon : une lecture ou une pause part de
 // la position du salon, pas de celle de son auteur, sinon un auteur en retard
@@ -659,7 +661,7 @@ function fluidGesturePosition(room, socket, authorPosition, receivedAt) {
 function scheduleForRoom(roomId, room, action, { isPlaying, position }, updatedBy) {
   const now = Date.now();
   const scheduledAt = nextScheduledAt(room, now);
-  room.playbackState = { isPlaying, position, updatedAt: scheduledAt, updatedBy };
+  room.playbackState = { isPlaying, position, updatedAt: scheduledAt, updatedBy, playbackRate: room.playbackState.playbackRate || 1 };
   // Relu en classique si l'hôte y repasse dans la foulée.
   room.lastPlaybackAction = { by: updatedBy, at: now };
   watchpartyIO.to(roomId).emit('playback:state', room.playbackState);
@@ -890,7 +892,7 @@ function resumeLossless(roomId, room, actorId, actorPosition) {
   state.resumeWhenReady = false;
   clearLosslessResume(roomId);
   scheduleForRoom(roomId, room, 'play', { isPlaying: true, position: start }, actorId);
-  return stops.map((stop) => ({ nickname: stop.nickname, delay: stop.position - start }));
+  return stops.map((stop) => ({ nickname: stop.nickname, delay: (stop.position - start) / room.playbackState.playbackRate }));
 }
 
 // « Paul tout de suite, Marie dans 2 s, Léo dans 4,5 s. », ou rien sans attente.
@@ -1089,6 +1091,32 @@ watchpartyIO.on('connection', (socket) => {
     watchpartyIO.to(roomId).emit('room:chat', msg);
   });
 
+  // Host, co-host, or democratic mode
+  const canControlPlayback = (r) => socket.id === r.hostId
+    || r.coHosts.includes(socket.id)
+    || r.controlMode === 'democratic';
+
+  // Vitesse commune des modes à moteur. L'état part daté d'avance, comme un ordre
+  // planifié : d'ici là, chacun garde l'ancienne vitesse.
+  socket.on('playback:setRate', (payload) => {
+    const r = watchpartyRooms.get(roomId);
+    if (!r || !usesSyncEngine(r.syncMode) || !canControlPlayback(r)) return;
+    const rate = payload?.rate;
+    if (!isPlayerRate(rate) || rate === r.playbackState.playbackRate) return;
+    const scheduledAt = nextScheduledAt(r, Date.now());
+    r.playbackState = {
+      ...r.playbackState,
+      position: playbackPositionAt(r.playbackState, scheduledAt),
+      updatedAt: scheduledAt,
+      updatedBy: socket.id,
+      playbackRate: rate
+    };
+    watchpartyIO.to(roomId).emit('playback:state', r.playbackState);
+    if (r.controlMode === 'democratic' && r.chatEnabled !== false) {
+      emitSystemMessage(roomId, r, `⏩ ${nicknameOf(r, socket.id)} a mis la vitesse à ${String(rate).replace('.', ',')}×`);
+    }
+  });
+
   socket.on('playback:update', (data, ack) => {
     if (!watchpartyRooms.has(roomId)) return;
     const r = watchpartyRooms.get(roomId);
@@ -1098,11 +1126,7 @@ watchpartyIO.on('connection', (socket) => {
     const settle = () => {
       if (typeof ack === 'function') ack();
     };
-    // Check if user can control: host, co-host, or democratic mode
-    const canControl = socket.id === r.hostId ||
-      r.coHosts.includes(socket.id) ||
-      r.controlMode === 'democratic';
-    if (!canControl) {
+    if (!canControlPlayback(r)) {
       settle();
       socket.emit('playback:state', currentPlaybackState(r.playbackState, Date.now()));
       return;
@@ -1149,7 +1173,7 @@ watchpartyIO.on('connection', (socket) => {
         noteLosslessPause(roomId, r, { auto: false });
         // Relu en classique si l'hôte y repasse dans la foulée.
         r.lastPlaybackAction = { by: socket.id, at: playbackUpdate.updatedAt };
-        r.playbackState = playbackUpdate;
+        r.playbackState = { ...playbackUpdate, playbackRate: r.playbackState.playbackRate };
         return;
       }
       if (reason === 'play') {
@@ -1364,10 +1388,13 @@ watchpartyIO.on('connection', (socket) => {
         ? 'Mode « Synchro » activé par l’hôte : le salon attend toujours la personne la plus en retard.'
         : 'Le mode de synchronisation classique a été réactivé par l’hôte.');
     resetLossless(roomId, r);
-    // Sans battement dans les modes à moteur : chacun part de la lecture du salon telle qu'elle est.
-    if (usesSyncEngine(mode)) {
-      watchpartyIO.to(roomId).emit('playback:state', currentPlaybackState(r.playbackState, Date.now()));
-    }
+    // Sans battement dans les modes à moteur : chacun part de la lecture du salon telle
+    // qu'elle est. Sa vitesse passe d'un mode à moteur à l'autre ; le classique n'en a pas.
+    r.playbackState = {
+      ...currentPlaybackState(r.playbackState, Date.now()),
+      playbackRate: usesSyncEngine(mode) ? r.playbackState.playbackRate || 1 : undefined
+    };
+    watchpartyIO.to(roomId).emit('playback:state', r.playbackState);
     watchpartyIO.to(roomId).emit('sync:modeChanged', {
       mode,
       changedBy: socket.id
@@ -1507,7 +1534,8 @@ watchpartyIO.on('connection', (socket) => {
       isPlaying: false,
       position: 0,
       updatedAt: Date.now(),
-      updatedBy: socket.id
+      updatedBy: socket.id,
+      playbackRate: r.playbackState.playbackRate
     };
     if (r.lossless) resetLossless(roomId, r);
 
@@ -1880,7 +1908,8 @@ app.post(
           isPlaying: false,
           position: position === null ? 0 : position,
           updatedAt: Date.now(),
-          updatedBy: 'system'
+          updatedBy: 'system',
+          playbackRate: usesSyncEngine(syncMode) ? 1 : undefined
         },
         createdAt: Date.now()
       };

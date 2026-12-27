@@ -16,7 +16,6 @@ import {
   SyncCommandMessage,
   SyncDriftVerdict,
   SyncEngineMessage,
-  SYNCHRO_WAIT_SECONDS,
   SyncPlacedMessage,
   SyncStatusMessage,
   WatchPartySyncWorkerInput
@@ -51,7 +50,11 @@ let lastStatus: SyncStatusMessage['status'] = 'classic';
 // Ordres planifiés pas encore exécutés. Deux ordres rapprochés (lecture puis
 // saut) s'exécutent tous les deux, dans l'ordre.
 const scheduledActionTimers = new Set<number>();
-let lastRateSent = 1;
+// Vitesse du lecteur : la dernière envoyée, puis celle de son dernier instantané
+// (une nouvelle source le remet à 1×).
+let playerRate = 1;
+// Nouvelle vitesse du salon annoncée, à appliquer à son heure.
+let rateChangeTimer: number | null = null;
 let lastHardSyncAt = 0;
 let lastPlayPauseAt = 0;
 // Mesures d'horloge, rejouées sur le moteur WASM quand il finit de se charger.
@@ -103,6 +106,13 @@ const readEngineOutputs = (rawOutputs: unknown) => {
     if (entry?.type === 'drift') verdict = entry;
   }
   return { status, verdict };
+};
+
+const roomRate = () => masterState?.playbackRate ?? 1;
+
+const clearRateChange = () => {
+  if (rateChangeTimer !== null) clearTimeout(rateChangeTimer);
+  rateChangeTimer = null;
 };
 
 const clearScheduledAction = () => {
@@ -190,31 +200,27 @@ const resetFollow = () => {
 
 const resetEngine = () => {
   clearScheduledAction();
+  clearRateChange();
   resetFollow();
   lastSnapshot = null;
   masterState = null;
   probeResults.length = 0;
-  lastRateSent = 1;
+  playerRate = 1;
   lastHardSyncAt = 0;
   lastPlayPauseAt = 0;
   engine.reset();
 };
 
-const resetRate = () => {
-  if (lastRateSent === 1) return;
-  lastRateSent = 1;
-  postCommand({ type: 'command', action: 'resetPlaybackRate' });
+const applyRate = (rate: number) => {
+  if (rate === playerRate || (rate !== roomRate() && Math.abs(rate - playerRate) < 0.005)) return;
+  playerRate = rate;
+  postCommand(rate === 1
+    ? { type: 'command', action: 'resetPlaybackRate' }
+    : { type: 'command', action: 'setPlaybackRate', value: rate });
 };
 
-const applyRate = (rate: number) => {
-  if (rate === 1) {
-    resetRate();
-    return;
-  }
-  if (Math.abs(rate - lastRateSent) < 0.005) return;
-  lastRateSent = rate;
-  postCommand({ type: 'command', action: 'setPlaybackRate', value: rate });
-};
+/** Plus de correction : le lecteur revient à la vitesse du salon. */
+const resetRate = () => applyRate(roomRate());
 
 const setMode = (nextMode: SyncMode) => {
   mode = nextMode;
@@ -224,7 +230,7 @@ const setMode = (nextMode: SyncMode) => {
   const { status } = readEngineOutputs(engine.set_mode(nextMode));
   if (status) postStatus(status, { force: true });
   if (nextMode === 'classic') {
-    lastRateSent = 1;
+    playerRate = 1;
     postCommand({ type: 'command', action: 'resetPlaybackRate' });
     return;
   }
@@ -241,7 +247,7 @@ const updateClockOffset = (result: SyncProbeResult) => {
 /** Temps (horloge locale) avant que la lecture du salon atteigne `position`. */
 const msUntilRoomReaches = (position: number, nowMs: number) => {
   if (!masterState) return 0;
-  return masterState.updatedAt - clockOffsetMs() + (position - masterState.position) * 1000 - nowMs;
+  return masterState.updatedAt - clockOffsetMs() + ((position - masterState.position) * 1000) / roomRate() - nowMs;
 };
 
 /** L'état du salon vaut déjà : un ordre planifié reçu d'avance n'est pas encore à suivre. */
@@ -254,7 +260,7 @@ const roomStateReached = () => !!masterState && Date.now() + clockOffsetMs() >= 
  */
 const stopRoomAtEnd = ({ now, duration = Infinity }: LocalPlayerSnapshot) => {
   const serverNow = now + clockOffsetMs();
-  if (!masterState?.isPlaying || !(masterState.position + (serverNow - masterState.updatedAt) / 1000 > duration)) return;
+  if (!masterState?.isPlaying || !(masterState.position + ((serverNow - masterState.updatedAt) / 1000) * roomRate() > duration)) return;
   masterState = { ...masterState, position: duration, updatedAt: serverNow };
   engine.ingest_master_state(masterState);
 };
@@ -413,7 +419,7 @@ const handleSynchroState = (state: LocalPlayerSnapshot, verdict: SyncDriftVerdic
   const ready = state.ready !== false;
   // Le salon l'attend jusqu'à ce que la suite soit chargée. Tant qu'il joue sans
   // l'avoir rejoint, le retard tient toujours : le salon va s'arrêter pour lui.
-  if (waiting && ready && (!masterState.isPlaying || driftSeconds < SYNCHRO_WAIT_SECONDS)) {
+  if (waiting && ready && (!masterState.isPlaying || verdict.zone !== 'behind')) {
     waiting = false;
     report(state.currentTime, ready);
   }
@@ -520,6 +526,7 @@ const handleLocalState = (state: LocalPlayerSnapshot) => {
     return;
   }
   lastSnapshot = state;
+  playerRate = state.playbackRate;
   if (mode === 'classic') {
     const { status } = readEngineOutputs(engine.tick(state));
     if (status) postStatus(status);
@@ -553,13 +560,52 @@ const handleSchedule = (event: ScheduledPlaybackEvent) => {
       : event.action !== 'pause',
     position: event.position,
     updatedAt: event.scheduledAt,
-    updatedBy: event.updatedBy
+    updatedBy: event.updatedBy,
+    playbackRate: masterState?.playbackRate
   };
   engine.ingest_master_state(masterState);
   if (event.action === 'seek') jumpUnconfirmed = false;
 
   if (mode === 'lossless') handleSynchroSchedule(event);
   else handleFluidSchedule(event);
+};
+
+const handleMasterState = (state: PlaybackState, local = false) => {
+  // Action de ce participant, datée par son horloge : ramenée à celle du serveur.
+  // Elle remplace aussi un ordre planifié reçu avant elle et pas encore exécuté.
+  if (local) clearScheduledAction();
+  const previous = masterState;
+  masterState = local
+    ? { ...state, updatedAt: state.updatedAt + clockOffsetMs() }
+    : state;
+  if (local) lastLocalStateAt = Date.now();
+  if (mode !== 'classic' && !local && previous) {
+    const previousAt = previous.isPlaying
+      ? previous.position + (Math.max(0, masterState.updatedAt - previous.updatedAt) / 1000) * (previous.playbackRate ?? 1)
+      : previous.position;
+    if (Math.abs(masterState.position - previousAt) > PLACEMENT_SECONDS) {
+      if (Date.now() - lastLocalStateAt < REFUSED_GESTURE_WINDOW_MS) {
+        // Juste après un geste de ce participant, un état ailleurs est un refus
+        // (geste croisé avec celui d'un autre) : le lecteur revient au salon, au
+        // lieu de passer pour un retard que le salon attendrait.
+        placeAgain();
+      } else {
+        // Le salon a sauté ailleurs : l'ordre de saut suit de près cet état.
+        seekExpectedUntil = Date.now() + 1000;
+        // Un saut ne lance ni n'arrête la lecture. Une lecture ou une pause
+        // arrive avec l'image du clic, datée de l'heure prévue : elle semble
+        // reculer du délai des ordres, sans qu'aucun saut soit à suivre.
+        jumpUnconfirmed = masterState.isPlaying === previous.isPlaying;
+      }
+    }
+  }
+  engine.ingest_master_state(masterState);
+  if (mode === 'lossless') {
+    // Nouvel état du salon : l'attente calculée sur l'ancien ne vaut plus, et
+    // la position à l'arrêt est à redonner (le serveur ne garde que les récentes).
+    clearHold();
+    lastReportedPosition = null;
+  }
 };
 
 self.addEventListener('message', (event: MessageEvent<WatchPartySyncWorkerInput>) => {
@@ -577,41 +623,19 @@ self.addEventListener('message', (event: MessageEvent<WatchPartySyncWorkerInput>
       setMode(message.mode);
       break;
     case 'master-state': {
-      // Action de ce participant, datée par son horloge : ramenée à celle du serveur.
-      // Elle remplace aussi un ordre planifié reçu avant elle et pas encore exécuté.
-      if (message.local) clearScheduledAction();
-      const previous = masterState;
-      masterState = message.local
-        ? { ...message.state, updatedAt: message.state.updatedAt + clockOffsetMs() }
-        : message.state;
-      if (message.local) lastLocalStateAt = Date.now();
-      if (mode !== 'classic' && !message.local && previous) {
-        const previousAt = previous.isPlaying
-          ? previous.position + Math.max(0, masterState.updatedAt - previous.updatedAt) / 1000
-          : previous.position;
-        if (Math.abs(masterState.position - previousAt) > PLACEMENT_SECONDS) {
-          if (Date.now() - lastLocalStateAt < REFUSED_GESTURE_WINDOW_MS) {
-            // Juste après un geste de ce participant, un état ailleurs est un refus
-            // (geste croisé avec celui d'un autre) : le lecteur revient au salon, au
-            // lieu de passer pour un retard que le salon attendrait.
-            placeAgain();
-          } else {
-            // Le salon a sauté ailleurs : l'ordre de saut suit de près cet état.
-            seekExpectedUntil = Date.now() + 1000;
-            // Un saut ne lance ni n'arrête la lecture. Une lecture ou une pause
-            // arrive avec l'image du clic, datée de l'heure prévue : elle semble
-            // reculer du délai des ordres, sans qu'aucun saut soit à suivre.
-            jumpUnconfirmed = masterState.isPlaying === previous.isPlaying;
-          }
-        }
+      clearRateChange();
+      const { state, local } = message;
+      const delayMs = state.updatedAt - clockOffsetMs() - Date.now();
+      // Nouvelle vitesse en pleine lecture : l'état vaut à partir de son heure.
+      if (!local && mode !== 'classic' && delayMs > 0 && masterState?.isPlaying && state.isPlaying
+        && (state.playbackRate ?? 1) !== roomRate()) {
+        rateChangeTimer = self.setTimeout(() => {
+          rateChangeTimer = null;
+          handleMasterState(state);
+        }, delayMs);
+        break;
       }
-      engine.ingest_master_state(masterState);
-      if (mode === 'lossless') {
-        // Nouvel état du salon : l'attente calculée sur l'ancien ne vaut plus, et
-        // la position à l'arrêt est à redonner (le serveur ne garde que les récentes).
-        clearHold();
-        lastReportedPosition = null;
-      }
+      handleMasterState(state, local);
       break;
     }
     case 'local-state':

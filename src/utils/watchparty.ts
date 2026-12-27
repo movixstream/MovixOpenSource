@@ -97,6 +97,8 @@ export interface PlaybackState {
   position: number;
   updatedAt: number;
   updatedBy: string | null;
+  /** Vitesse commune du salon (Fluide et Synchro). Absente en classique ou d'un ancien serveur. */
+  playbackRate?: number;
 }
 
 /**

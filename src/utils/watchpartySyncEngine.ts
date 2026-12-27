@@ -33,7 +33,7 @@ interface SyncVerdict {
 
 const clampRate = (rate: number, maxDelta: number) => Math.max(1 - maxDelta, Math.min(1 + maxDelta, rate));
 
-/** Règle d'un mode pour un écart donné (positif : en retard). */
+/** Règle d'un mode pour un écart donné en temps réel (positif : en retard) ; vitesse rendue autour de 1. */
 const decideDrift = (
   mode: SyncMode,
   drift: number,
@@ -145,15 +145,16 @@ export class JsSyncEngine implements SyncEngine {
     const master = this.masterState;
     if (!master) return [{ type: 'status', status: this.waitingStatus() }];
 
+    const roomRate = master.playbackRate ?? 1;
     const expected = master.isPlaying
-      ? master.position + Math.max(0, snapshot.now + this.clockOffsetMs - master.updatedAt) / 1000
+      ? master.position + (Math.max(0, snapshot.now + this.clockOffsetMs - master.updatedAt) / 1000) * roomRate
       : master.position;
     const drift = expected - snapshot.currentTime;
-    const verdict = decideDrift(this.mode, drift, master.isPlaying, snapshot.isPlaying, this.correcting);
+    const verdict = decideDrift(this.mode, drift / roomRate, master.isPlaying, snapshot.isPlaying, this.correcting);
     this.correcting = verdict.correcting;
     return [
       { type: 'status', status: statusFor(verdict.zone) },
-      { type: 'drift', seconds: drift, expected, zone: verdict.zone, rate: verdict.rate }
+      { type: 'drift', seconds: drift, expected, zone: verdict.zone, rate: roomRate * verdict.rate }
     ];
   }
 }
