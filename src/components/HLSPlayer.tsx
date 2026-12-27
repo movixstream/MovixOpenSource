@@ -5089,9 +5089,19 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     const video = videoRef.current;
     if (!video) return;
 
-    const handleSeeking = () => { seekPendingRef.current = true; };
+    let seekTarget = 0;
+    const handleSeeking = () => {
+      seekPendingRef.current = true;
+      seekTarget = video.currentTime;
+    };
     const handleSeeked = () => {
       seekPendingRef.current = false;
+      // Mis en pause pendant que hls.js replace un média rattaché, Chrome donne la
+      // position 0 jusqu'à la reprise : un salon Synchro y ramènerait tout le monde.
+      if (internalSeekAtRef.current !== null && video.paused && video.currentTime === 0 && seekTarget > 0) {
+        seekVideoSafely(video, seekTarget);
+        return;
+      }
       // Le premier `seeked` consomme la marque, où qu'il arrive : un saut fait
       // entre-temps remplace celui de hls.js, qui ne viendra plus.
       const internalAt = internalSeekAtRef.current;

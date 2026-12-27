@@ -424,6 +424,35 @@ test('la position remise par hls.js (média rattaché, blocage) n’est pas un s
   assert.equal(reported, 3, 'le saut, puis un retour au même endroit, partent au salon');
 });
 
+test('pause pendant que hls.js replace le média rattaché : la position 0 de Chrome est corrigée', () => {
+  const video = Object.assign(new EventTarget(), { currentTime: 40, paused: true });
+  const internalSeekAtRef = { current: 40 };
+  let reported = 0;
+  sourceEffect('src/components/HLSPlayer.tsx', 'Seeked event - calling onPlayerSeeked', {
+    videoRef: { current: video },
+    internalSeekAtRef,
+    seekPendingRef: { current: false },
+    seekVideoSafely: (target, time) => { target.currentTime = time; },
+    onPlayerSeeked: () => { reported += 1; },
+    console: silentConsole,
+  })();
+  const land = (target, landed) => {
+    video.currentTime = target;
+    video.dispatchEvent(new Event('seeking'));
+    video.currentTime = landed;
+    video.dispatchEvent(new Event('seeked'));
+  };
+
+  land(40, 0);
+  assert.equal(video.currentTime, 40);
+  land(40, 40);
+  assert.equal(reported, 0, 'la correction n’est pas un saut pour le salon');
+
+  internalSeekAtRef.current = 40;
+  land(0, 0);
+  assert.equal(video.currentTime, 0, 'un vrai retour au début reste au début');
+});
+
 test('pendant que hls.js rattache le média, le lecteur donne la position où il reprend', () => {
   const playheadPosition = sourceFunction('src/components/HLSPlayer.tsx', 'playheadPosition', {
     HTMLMediaElement: { HAVE_CURRENT_DATA: 2 },
