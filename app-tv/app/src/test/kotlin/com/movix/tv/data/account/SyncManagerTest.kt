@@ -64,9 +64,13 @@ class SyncManagerTest {
             }
         }
         server.start()
-        val http = OkHttpClient()
         store = LocalStore(context, scope)
         store.writeAll(store.snapshot().mapValues { null })
+        startApp()
+    }
+
+    private suspend fun startApp() {
+        val http = OkHttpClient()
         val api = AccountApi(http, json, server.url("/"))
         accounts = AccountManager(context, store, api, VipManager(MovixApi(http, json, server.url("/")), scope, { null }, {}), json)
         sync = SyncManager(scope, store, api, accounts, json)
@@ -135,6 +139,19 @@ class SyncManagerTest {
         store.set(LIST, list(5))
         logout()
         assertEquals(setOf(5), ids(p1[LIST]))
+    }
+
+    @Test
+    fun `un retrait fait avant une déconnexion hors ligne part au retour sur le même compte`() = runBlocking {
+        p1[LIST] = list(1, 2)
+        link("p1")
+        offline = true
+        store.set(LIST, list(2))
+        logout()
+        startApp()
+        offline = false
+        link("p1")
+        assertEquals(setOf(2), ids(p1[LIST]))
     }
 
     @Test
