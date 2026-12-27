@@ -106,8 +106,8 @@ complet.
   à la recherche, à « Reprendre », à Ma liste et à la fiche.
 - « Qui regarde ? » permet de choisir un profil ; créer, modifier ou supprimer
   un profil reste sur le site pour l'instant.
-- Absent, à reprendre avec la phase indiquée : mode enfant réglé sur la télé
-  sans compte relié (phase 7).
+- Mode enfant dans les réglages : restriction du profil relié (enregistrée sur
+  le serveur), ou réglage gardé sur la télé sans compte.
 
 ## 8. Phase 2 : ce qui diffère d'Android TV
 

@@ -331,6 +331,16 @@
         }
       }
     },
+    "Désactivé" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off"
+          }
+        }
+      }
+    },
     "Désactivés" : {
       "localizations" : {
         "en" : {
@@ -357,6 +367,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "English"
+          }
+        }
+      }
+    },
+    "Enregistrement…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving…"
           }
         }
       }
@@ -501,6 +521,16 @@
         }
       }
     },
+    "La télé n'est plus reliée au compte : la session a été supprimée sur le site." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The TV is no longer linked: its session was removed on the website."
+          }
+        }
+      }
+    },
     "La télé n'est plus reliée à ton compte. Relie-la depuis les réglages." : {
       "localizations" : {
         "en" : {
@@ -567,6 +597,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The Movix server isn't responding. Try again in a moment."
+          }
+        }
+      }
+    },
+    "Le serveur a refusé ce réglage." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server refused this setting."
           }
         }
       }
@@ -657,6 +697,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Update"
+          }
+        }
+      }
+    },
+    "Mode enfant" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kids mode"
           }
         }
       }
@@ -1021,6 +1071,16 @@
         }
       }
     },
+    "Restriction du profil %@, la même que sur le site." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limit of the %@ profile, the same as on the website."
+          }
+        }
+      }
+    },
     "Retirer la clé" : {
       "localizations" : {
         "en" : {
@@ -1067,6 +1127,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Try again"
+          }
+        }
+      }
+    },
+    "Réglage gardé sur cette télé." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved on this TV."
           }
         }
       }
@@ -1157,6 +1227,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sign out?"
+          }
+        }
+      }
+    },
+    "Seuls les titres jusqu'à %lld ans sont proposés." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only titles rated up to %lld are shown."
           }
         }
       }
@@ -1257,6 +1337,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "More like this"
+          }
+        }
+      }
+    },
+    "Tous les titres sont proposés." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All titles are shown."
           }
         }
       }

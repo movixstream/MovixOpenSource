@@ -18,15 +18,23 @@ final class AccountManager {
     @ObservationIgnored private let vault: AccountVault
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var profilesReadAt: Date?
+    /// Mode enfant réglé sur la télé, sans compte relié (0 : désactivé).
+    private(set) var localLimit: Int
 
     static let profilesKey = "movix_tv_profiles"
     static let clientIdKey = "movix_tv_client_id"
     static let linkPromptedKey = "movix_tv_link_prompted"
+    /// Dans UserDefaults, pas avec la bibliothèque : tvOS peut vider le cache,
+    /// et le mode enfant ne doit pas disparaître avec lui.
+    static let kidLimitKey = "movix_tv_kid_limit"
+
+    enum ProfileChange: Equatable { case ok, refused, network, signedOut }
 
     init(api: AccountApi, vault: AccountVault = KeychainVault(), defaults: UserDefaults = .standard) {
         self.api = api
         self.vault = vault
         self.defaults = defaults
+        localLimit = AgeRules.storedLimit(defaults.string(forKey: Self.kidLimitKey))
         let cached = defaults.data(forKey: Self.profilesKey).flatMap { try? JSONDecoder().decode([LinkedProfile].self, from: $0) } ?? []
         var saved = vault.load()
         // Compte sans restriction connue : celle des profils gardés, s'ils la donnent.
@@ -42,7 +50,7 @@ final class AccountManager {
     /// Restriction d'âge du profil qui regarde : 0 = aucune ; `nil` = compte
     /// relié dont la restriction n'est pas encore connue (rien ne doit s'afficher).
     var ageLimit: Int? {
-        guard let account else { return 0 }
+        guard let account else { return localLimit }
         return account.ageRestriction.map { max($0, 0) }
     }
 
@@ -151,6 +159,34 @@ final class AccountManager {
         now.avatar = profile.avatar
         now.ageRestriction = Self.limit(of: profile)
         save(now)
+    }
+
+    /// Mode enfant : `limit` (0 = désactivé) devient la limite de ce qui est
+    /// proposé. Compte relié : la restriction du profil qui regarde, gardée par
+    /// le serveur (la même que sur le site) ; rien ne change tant qu'il n'a pas
+    /// répondu. Sans compte : le réglage reste sur la télé.
+    func setAgeLimit(_ limit: Int) async -> ProfileChange {
+        let value = AgeRules.profileLimit(limit)
+        guard let current = account else {
+            if value > 0 { defaults.set(String(value), forKey: Self.kidLimitKey) } else { defaults.removeObject(forKey: Self.kidLimitKey) }
+            localLimit = value
+            return .ok
+        }
+        do {
+            let saved = try await api.updateProfileAge(token: current.token, profileId: current.profileId, age: value)
+            guard var now = account, now.profileId == current.profileId else { return .ok }
+            now.ageRestriction = Self.limit(of: saved)
+            save(now)
+            setProfiles(profiles.map { $0.id == saved.id ? saved : $0 })
+            return .ok
+        } catch AccountError.sessionRevoked {
+            signOutLocally()
+            return .signedOut
+        } catch AccountError.http(let code) where (400..<500).contains(code) && code != 429 {
+            return .refused
+        } catch {
+            return .network
+        }
     }
 
     /// « Se déconnecter » : supprime aussi la session sur le serveur. La

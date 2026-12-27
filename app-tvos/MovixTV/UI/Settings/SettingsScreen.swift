@@ -8,6 +8,8 @@ struct SettingsScreen: View {
     @State private var editingKey = false
     @State private var confirmingLogout = false
     @State private var editingVip = false
+    @State private var kidBusy = false
+    @State private var kidResult: AccountManager.ProfileChange?
 
     var body: some View {
         ScrollView(.vertical) {
@@ -16,6 +18,10 @@ struct SettingsScreen: View {
 
                 SettingsSection(title: "Compte") {
                     accountSection
+                }
+
+                SettingsSection(title: "Mode enfant") {
+                    kidsSection
                 }
 
                 SettingsSection(title: "VIP") {
@@ -175,6 +181,66 @@ struct SettingsScreen: View {
             }
             .buttonStyle(PillButtonStyle())
             .prefersRootFocus(true, in: rootFocus)
+        }
+    }
+
+    /// Limite d'âge de ce que la télé propose : celle du profil relié (gardée
+    /// par le serveur), sinon un réglage de la télé. Comme `KidsPane.kt`.
+    @ViewBuilder
+    private var kidsSection: some View {
+        let limit = model.accounts.ageLimit
+        HStack(spacing: 16) {
+            ForEach(AgeRules.choicesFor(limit), id: \.self) { value in
+                Button { chooseLimit(value) } label: {
+                    if value == 0 { Text("Désactivé") } else { Text(verbatim: "\(value)+") }
+                }
+                .buttonStyle(PillButtonStyle(selected: value == limit))
+                .disabled(kidBusy)
+            }
+        }
+        Group {
+            if kidBusy {
+                Text("Enregistrement…")
+            } else if kidResult == .refused {
+                Text("Le serveur a refusé ce réglage.")
+            } else if kidResult == .network {
+                Text("Le serveur Movix ne répond pas. Réessaie dans un instant.")
+            } else if kidResult == .signedOut {
+                Text("La télé n'est plus reliée au compte : la session a été supprimée sur le site.")
+            } else if let limit {
+                if limit <= 0 {
+                    Text("Tous les titres sont proposés.")
+                } else {
+                    Text("Seuls les titres jusqu'à \(limit) ans sont proposés.")
+                }
+            } else {
+                Text("Restriction d'âge du profil pas encore connue : rien n'est affiché en attendant.")
+            }
+        }
+        .font(Theme.body(28))
+        .foregroundStyle(kidResult.map { $0 != .ok } == true && !kidBusy ? Theme.accent : Theme.text)
+        if let account = model.accounts.account {
+            Text("Restriction du profil \(account.profileName), la même que sur le site.")
+                .font(Theme.body(26))
+                .foregroundStyle(Theme.textMuted)
+        } else {
+            Text("Réglage gardé sur cette télé.")
+                .font(Theme.body(26))
+                .foregroundStyle(Theme.textMuted)
+        }
+    }
+
+    private func chooseLimit(_ value: Int) {
+        guard !kidBusy, value != model.accounts.ageLimit else { return }
+        kidBusy = true
+        kidResult = nil
+        // Tâche libre : menée au bout même si on quitte la page, sinon le
+        // serveur aurait le réglage et la télé l'ancien.
+        let accounts = model.accounts
+        Task {
+            let result = await accounts.setAgeLimit(value)
+            kidResult = result
+            kidBusy = false
         }
     }
 

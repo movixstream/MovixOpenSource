@@ -28,6 +28,13 @@ nonisolated struct AccountApi: Sendable {
         return try decode(ProfilesResponse.self, data).profiles.filter { !$0.id.isEmpty }
     }
 
+    /// Restriction d'âge d'un profil (mode enfant) ; rend le profil tel que le serveur l'a gardé.
+    func updateProfileAge(token: String, profileId: String, age: Int) async throws -> LinkedProfile {
+        let data = try await send("PUT", "api/profiles/\(Self.segment(profileId))", body: ["ageRestriction": age], token: token)
+        guard let profile = try decode(ProfileResponse.self, data).profile, !profile.id.isEmpty else { throw AccountError.badResponse }
+        return profile
+    }
+
     /// Données du profil : clés du site → valeurs en chaîne.
     func profileData(token: String, profileId: String) async throws -> [String: String] {
         let data = try await send("GET", "api/profiles/\(Self.segment(profileId))/data", body: nil, token: token)
@@ -141,4 +148,8 @@ nonisolated private struct ProfilesResponse: Decodable {
     }
 
     private enum CodingKeys: String, CodingKey { case profiles }
+}
+
+private nonisolated struct ProfileResponse: Decodable {
+    let profile: LinkedProfile?
 }
