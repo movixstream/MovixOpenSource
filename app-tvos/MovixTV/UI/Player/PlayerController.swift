@@ -186,7 +186,14 @@ final class PlayerController {
                 .map { (url: $0.url, quality: $0.quality) }
         }
         guard !Task.isCancelled, request == target.request else { return }
-        sources = SourceSelector.deferringUHD(SourceSelector.playable(all, prefer: prefer), hdr: AVPlayer.eligibleForHDRPlayback)
+        // Le serveur n'annonce souvent que « HD » : les playlists disent la vraie
+        // qualité et les codecs. L'ordre obtenu sert aussi aux bascules en cas de panne.
+        let ranked = SourceSelector.playable(all, prefer: prefer)
+        let ratings = await probe.variants(SourceSelector.probeCandidates(ranked, isTv: request.isTv))
+            .compactMapValues { SourceSelector.rate($0, supports: CodecSupport.supports) }
+        guard !Task.isCancelled, request == target.request else { return }
+        sources = SourceSelector.deferringUHD(SourceSelector.byQuality(ranked, ratings: ratings, prefer: prefer),
+                                              hdr: AVPlayer.eligibleForHDRPlayback)
         // Seuls les liens que le userscript sait extraire sont gardés, sous
         // l'hébergeur qu'il reconnaît ; sans moteur, la liste telle quelle.
         let device = SourceSelector.deviceOnly(all, prefer: prefer)
@@ -211,14 +218,15 @@ final class PlayerController {
         }
         #endif
         log.info("\(all.count) source(s), \(self.sources.count) jouable(s), \(self.deviceSources.count) à extraire")
+        let first = SourceSelector.pick(sources, isTv: request.isTv)
         let start = resumePosition()
         // Version préférée (VOSTFR, VO) absente du serveur mais à extraire sur la
         // télé : une série d'extractions d'abord, sans attendre les lentes, sinon le serveur.
-        if let first = sources.first, prefer != .vf, first.language != prefer,
+        if let first, prefer != .vf, first.language != prefer,
            SourceSelector.deviceCandidates(deviceSources, prefer: prefer).contains(where: { $0.language == prefer }),
            await playFromDevice(at: start, only: prefer, maxBatches: 1, waitSlow: false) {
             // Lancée depuis la télé.
-        } else if let first = sources.first {
+        } else if let first {
             await play(first, at: start)
         } else if !(await playFromDevice(at: start)) {
             guard request == target.request else { return }

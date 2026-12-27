@@ -53,6 +53,20 @@ nonisolated struct StreamProbe: Sendable {
         }
     }
 
+    /// Variantes des sources qui ont répondu avant `total`, par `PlaybackSource.id` ;
+    /// lues avant de lancer, sans faire attendre davantage.
+    @concurrent
+    func variants(_ sources: [PlaybackSource], total: Duration = .seconds(4)) async -> [String: [Variant]] {
+        await withTaskGroup(of: (String, ProbeOutcome).self) { group in
+            for source in sources { group.addTask { (source.id, await probe(source, total: total)) } }
+            var out: [String: [Variant]] = [:]
+            for await (id, outcome) in group {
+                if case .found(let variants) = outcome { out[id] = variants }
+            }
+            return out
+        }
+    }
+
     private func probeOnce(_ url: URL, headers: [String: String], kind: StreamKind) async -> ProbeOutcome {
         // Premier morceau : la playlist entière (64 Ko) ou la première page d'un MP4, de même taille.
         guard let head = await fetch(url, headers: headers, offset: 0, length: Self.maxPlaylist, ranged: kind == .file) else {
