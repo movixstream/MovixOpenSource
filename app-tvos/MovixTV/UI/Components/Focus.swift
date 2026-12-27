@@ -115,9 +115,11 @@ extension View {
     }
 }
 
-/// Bouton « pastille » de la maquette : blanc et texte noir au focus, gris au repos.
+/// Bouton « pastille » de la maquette : blanc et texte noir au focus, gris au
+/// repos. Dans une liste de choix (`selected` donné), seul le choix en cours
+/// garde le fond gris.
 struct PillButtonStyle: ButtonStyle {
-    var selected = false
+    var selected: Bool?
 
     func makeBody(configuration: Configuration) -> some View {
         PillBody(configuration: configuration, selected: selected)
@@ -125,18 +127,19 @@ struct PillButtonStyle: ButtonStyle {
 
     private struct PillBody: View {
         let configuration: ButtonStyleConfiguration
-        let selected: Bool
+        let selected: Bool?
         @Environment(\.isFocused) private var focused
 
         var body: some View {
             configuration.label
                 .font(Theme.body(28, weight: .semibold))
-                .foregroundStyle(focused ? Color.black : Theme.text)
+                .foregroundStyle(focused ? Color.black : (selected == false ? Theme.textMuted : Theme.text))
                 .padding(.horizontal, 36)
                 .frame(minHeight: 72)
                 .background(
-                    Capsule().fill(focused ? Theme.text : (selected ? Theme.chip.opacity(2) : Theme.chip))
+                    Capsule().fill(focused ? Theme.text : (selected == false ? .clear : Theme.chip))
                 )
+                .accessibilityAddTraits(selected == true ? .isSelected : [])
                 .scaleEffect(configuration.isPressed ? 0.95 : (focused ? 1.04 : 1))
                 .animation(.spring(response: 0.25, dampingFraction: 0.7), value: focused)
                 .animation(.spring(response: 0.2, dampingFraction: 0.6), value: configuration.isPressed)

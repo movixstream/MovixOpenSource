@@ -97,6 +97,7 @@ private struct RailLabel: View {
         .animation(.easeOut(duration: 0.15), value: state)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(entry.label))
+        .accessibilityAddTraits(current ? .isSelected : [])
     }
 }
 
