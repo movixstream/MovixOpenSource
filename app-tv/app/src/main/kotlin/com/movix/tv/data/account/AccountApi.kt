@@ -214,8 +214,9 @@ class AccountApi(private val client: OkHttpClient, private val json: Json, priva
         client.newCall(req).execute().use { res ->
             if (res.code == 401) throw SessionRevokedException()
             if (!res.isSuccessful) throw IOException("profile data ${res.code}")
-            val root = json.parseToJsonElement(res.body.string()) as? JsonObject ?: return@use emptyMap()
-            val data = root["data"] as? JsonObject ?: return@use emptyMap()
+            val root = json.parseToJsonElement(res.body.string()) as? JsonObject
+            // Une réponse sans données n'est pas un profil vide : la télé effacerait sa bibliothèque.
+            val data = root?.get("data") as? JsonObject ?: throw IOException("profile data sans données")
             data.mapNotNull { (k, v) -> v.asStoredString()?.let { k to it } }.toMap()
         }
     }

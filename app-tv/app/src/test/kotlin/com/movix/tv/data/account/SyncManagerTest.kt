@@ -27,6 +27,7 @@ import mockwebserver3.RecordedRequest
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
@@ -41,6 +42,9 @@ class SyncManagerTest {
     /** Données de chaque profil sur le serveur. */
     private val profiles = mutableMapOf("p1" to mutableMapOf<String, String>(), "p2" to mutableMapOf())
     @Volatile private var offline = false
+    @Volatile private var dataBody: String? = null
+    /** Appelé pendant un tirage, une fois les données lues et avant la réponse. */
+    @Volatile private var duringPull: (() -> Unit)? = null
 
     private lateinit var store: LocalStore
     private lateinit var accounts: AccountManager
@@ -59,7 +63,8 @@ class SyncManagerTest {
                     return MockResponse(body = "{}")
                 }
                 val data = profiles.getValue(path.split('/')[3])
-                val body = buildJsonObject { put("data", JsonObject(data.mapValues { JsonPrimitive(it.value) })) }.toString()
+                val body = dataBody ?: buildJsonObject { put("data", JsonObject(data.mapValues { JsonPrimitive(it.value) })) }.toString()
+                duringPull?.also { duringPull = null }?.invoke()
                 return MockResponse(body = body)
             }
         }
@@ -178,6 +183,38 @@ class SyncManagerTest {
         link("p1")
         assertEquals(setOf(1, 2), ids(p1[LIST]))
         assertEquals(progress(1), p1[PROGRESS])
+    }
+
+    @Test
+    fun `une reprise supprimée sur le site ne revient pas`() = runBlocking {
+        p1["user_language"] = "fr"
+        p1[PROGRESS] = progress(1)
+        link("p1")
+        p1.remove(PROGRESS)
+        sync.pull(force = true)
+        assertNull(p1[PROGRESS])
+        assertNull(store.read(PROGRESS))
+    }
+
+    @Test
+    fun `une reprise envoyée pendant un tirage est gardée`() = runBlocking {
+        link("p1")
+        store.set(PROGRESS, progress(1))
+        duringPull = { runBlocking { sync.flush() } }
+        sync.pull(force = true)
+        assertEquals(progress(1), p1[PROGRESS])
+        assertEquals(progress(1), store.read(PROGRESS))
+    }
+
+    @Test
+    fun `une réponse sans données ne vide pas la télé`() = runBlocking {
+        p1[LIST] = list(1)
+        p1[PROGRESS] = progress(1)
+        link("p1")
+        dataBody = """{"success":false}"""
+        sync.pull(force = true)
+        assertNotNull(store.read(LIST))
+        assertNotNull(store.read(PROGRESS))
     }
 
     private companion object {

@@ -12,7 +12,8 @@ import kotlinx.serialization.json.jsonObject
  * Fusion entre la bibliothèque de la télé et le profil du serveur. Fonctions
  * pures (testées sans Android).
  *
- * - `progress_*` : le `timestamp` le plus récent gagne, dans les deux sens.
+ * - `progress_*` : le `timestamp` le plus récent gagne, dans les deux sens ;
+ *   absente du serveur et rien en attente : supprimée ailleurs, elle l'est ici.
  * - Autres clés : le serveur gagne (comme le site), sauf si la télé a une
  *   écriture en attente sur la clé : on fusionne alors les deux ([union]) et
  *   les changements de la télé repartent au serveur ([ops]).
@@ -50,7 +51,8 @@ object SyncMerge {
             if (l == r) continue
             if (isProgress(key)) {
                 when {
-                    r == null -> push += key
+                    // Profil entièrement vide : le serveur répond ainsi quand il n'a pas pu lire son fichier.
+                    r == null -> if (key in pending || remote.isEmpty()) push += key else apply[key] = null
                     l == null -> apply[key] = r
                     timestampOf(r) > timestampOf(l) -> apply[key] = r
                     else -> push += key

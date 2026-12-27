@@ -29,10 +29,12 @@ class SyncMergeTest {
     }
 
     @Test
-    fun progressMissingOnOneSideIsCopied() {
-        val r = SyncMerge.merge(mapOf("progress_1" to p(1, "a")), mapOf("progress_2" to p(2, "b")), emptyMap())
+    fun progressMissingOnOneSideIsCopiedOrRemoved() {
+        val local = mapOf("progress_1" to p(1, "a"), "progress_3" to p(3, "c"))
+        val r = SyncMerge.merge(local, mapOf("progress_2" to p(2, "b")), mapOf("progress_1" to null))
         assertEquals(setOf("progress_1"), r.push)
-        assertEquals(p(2, "b"), r.applyLocal["progress_2"])
+        assertEquals(mapOf("progress_2" to p(2, "b"), "progress_3" to null), r.applyLocal)
+        assertEquals(local.keys, SyncMerge.merge(local, emptyMap(), emptyMap()).push)
     }
 
     @Test

@@ -40,6 +40,8 @@ class SyncManager(
     private var flushJob: Job? = null
     private var periodicJob: Job? = null
     private var lastPullAt = 0L
+    /** Envois réussis : un tirage commencé avant l'un d'eux est à refaire. */
+    @Volatile private var flushCount = 0
     private val outboxSerializer = MapSerializer(String.serializer(), String.serializer().nullable)
 
     suspend fun start() {
@@ -137,6 +139,7 @@ class SyncManager(
             pending.flatMap { (key, base) -> SyncMerge.ops(key, sent[key], base) }.chunked(100).forEach { ops ->
                 api.sync(account.token, account.userType, account.userId, account.profileId, ops)
             }
+            flushCount++
             // Une clé réécrite pendant l'envoi reste dans la file.
             val now = store.snapshot()
             synchronized(outbox) { pending.keys.forEach { k -> if (now[k] == sent[k]) outbox.remove(k) else outbox[k] = sent[k] } }
@@ -193,6 +196,7 @@ class SyncManager(
         val now = System.currentTimeMillis()
         if (!force && now - lastPullAt < 30_000) return
         lastPullAt = now
+        val sentBefore = flushCount
         val remote = try {
             api.profileData(account.token, account.profileId)
         } catch (e: SessionRevokedException) {
@@ -202,18 +206,22 @@ class SyncManager(
             Log.w("MovixSync", "tirage reporté : ${e.message}")
             return
         }
-        mutex.withLock {
+        val stale = mutex.withLock {
             // Profil changé pendant le tirage : ces données sont celles de l'ancien.
             if (accounts.current?.profileId != account.profileId) return
             val local = store.snapshot()
             if (local[TvKeys.LIBRARY_OWNER] != account.libraryOwner) return
+            // Envoi passé pendant le tirage : ces données ne le contiennent peut-être pas.
+            if (flushCount != sentBefore) return@withLock true
             val pending = synchronized(outbox) { outbox.toMap() }
             val result = SyncMerge.merge(local, remote, pending)
             store.writeAll(result.applyLocal)
             synchronized(outbox) { (outbox.keys + result.push).toList().forEach { outbox[it] = remote[it] } }
             persistOutbox()
             Log.i("MovixSync", "profil fusionné : ${result.applyLocal.size} reçue(s), ${result.push.size} à envoyer")
+            false
         }
+        if (stale) return pull(force = true)
         // Clé VIP posée sur le site après la liaison (ou profil sans clé) : voir VipProfileRule.
         accounts.syncProfileVip(remote["access_code"])
         flush()
