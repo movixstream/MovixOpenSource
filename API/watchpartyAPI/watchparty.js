@@ -641,6 +641,12 @@ watchpartyIO.on('connection', (socket) => {
   socket.data.token = token;
   socket.join(roomId);
 
+  // Personne ne regardait : la lecture reprend là où le dernier parti l'a laissée.
+  if (room.emptySince) {
+    room.playbackState = { ...room.playbackState, updatedAt: room.playbackState.updatedAt + Date.now() - room.emptySince };
+    room.emptySince = null;
+  }
+
   // L'hôte est celui qui détient le hostToken, plus « le premier socket arrivé » :
   // cette règle permettait de voler la room en se connectant avant son créateur.
   const isHost = role === 'host';
@@ -1244,6 +1250,7 @@ watchpartyIO.on('connection', (socket) => {
 
     // If empty, auto-clean after 5 min
     if (r.participants.length === 0) {
+      r.emptySince = Date.now();
       setTimeout(() => {
         const still = watchpartyRooms.get(roomId);
         if (still && still.participants.length === 0) {

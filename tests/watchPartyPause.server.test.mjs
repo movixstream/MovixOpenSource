@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FILM, connect, post, skip, startServer, waitFor } from './helpers/watchpartyServer.mjs';
+import { FILM, connect, openRoom, post, skip, sleep, startServer, waitFor } from './helpers/watchpartyServer.mjs';
 
 // Hôte et invité dans une room où l'hôte joue le film à partir de 100 s, puis
 // une seconde s'écoule sans nouvelle position (le battement n'est pas encore parti).
@@ -41,4 +41,19 @@ test('pause minutée sur une lecture déjà en pause : la position ne bouge pas'
   const again = pausedState(guest);
   host.emit('pause:start', { duration: 60 });
   assert.equal((await again).position, 42);
+});
+
+test('salon vide : la lecture n’avance pas, l’hôte la retrouve où il l’a laissée', { skip }, async (t) => {
+  const { base, roomId, hostToken, host } = await openRoom(t, { guests: [] });
+  host.emit('playback:update', { isPlaying: true, position: 600, reason: 'play' });
+  await sleep(200);
+  host.disconnect();
+  await sleep(2000);
+
+  const back = await connect(t, base, roomId, hostToken, 'Hôte');
+  const state = waitFor(back, 'playback:state');
+  back.emit('playback:getState');
+  const { position, isPlaying } = await state;
+  assert.equal(isPlaying, true);
+  assert.ok(position >= 600 && position < 601, `position attendue vers 600 s, reçue à ${position} s`);
 });
