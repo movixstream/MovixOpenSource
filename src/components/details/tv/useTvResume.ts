@@ -56,7 +56,6 @@ export function useTvResume(
   const seriesMarked = seriesFullyMarked(titleHistory);
   const resumeData = seriesResume(local, titleHistory, {
     pageAnimeMode: animeMode,
-    availableSeasons,
     availableEpisodes,
     defaultStartSeason,
   });

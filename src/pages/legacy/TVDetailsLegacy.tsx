@@ -1997,7 +1997,6 @@ const TVDetails: React.FC = () => {
   const seriesMarked = seriesFullyMarked(titleHistory);
   const resumeData = seriesResume(continueWatchingData, titleHistory, {
     pageAnimeMode: animeMode,
-    availableSeasons,
     availableEpisodes,
     defaultStartSeason,
   });

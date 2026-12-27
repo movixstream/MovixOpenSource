@@ -140,8 +140,7 @@ export interface SeriesResume {
 
 interface SeriesResumeContext {
   pageAnimeMode: boolean;
-  availableSeasons: number[];
-  /** Épisodes affichés, triés par saison (`sa`) puis numéro (`epi`). */
+  /** Épisodes affichés et déjà diffusés, triés par saison (`sa`) puis numéro (`epi`). */
   availableEpisodes: ReadonlyArray<{ sa: number; epi: number }>;
   defaultStartSeason: number;
 }
@@ -173,7 +172,8 @@ function latestResume(local: SeriesResume, server: TitleHistory | null, context:
   const { season, episode } = server;
   if (season === null || episode === null || season < 0 || episode < 1) return keepLocal;
   if (server.animeMode !== context.pageAnimeMode) return keepLocal;
-  if (!context.pageAnimeMode && context.availableSeasons.length > 0 && !context.availableSeasons.includes(season)) return keepLocal;
+  if (!context.pageAnimeMode && context.availableEpisodes.length > 0
+    && !context.availableEpisodes.some(({ sa, epi }) => sa === season && epi === episode)) return keepLocal;
   const hasPosition = positive(server.position) && positive(server.duration);
   const updatedAt = Date.parse(server.lastWatchedAt ?? '') || 0;
   if (local.hasProgress) {
@@ -196,7 +196,7 @@ function latestResume(local: SeriesResume, server: TitleHistory | null, context:
 /**
  * Épisode à reprendre : le plus récent du stockage local et de l'épisode
  * courant du serveur, celui-ci seulement si sa numérotation est celle de la
- * fiche (même mode animé) et, hors animé, si la saison est affichée. À
+ * fiche (même mode animé) et, hors animé, s'il est affiché et diffusé. À
  * égalité ou sans date du serveur, le local. Épisode fini (hors animé) : le
  * suivant de la liste affichée (`next`) ; au dernier, on y reste.
  */
