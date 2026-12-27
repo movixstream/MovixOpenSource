@@ -274,9 +274,15 @@ final class PlayerController {
         // Choisie à la main : sa version devient la préférée pour la suite.
         if source.language != .unknown { remember { $0.with(version: source.language) } }
         failedIds.remove(source.id)
-        let at = phase == .playing ? player.currentTime().seconds : pendingStart
+        let at = reachedPosition
         playTask?.cancel()
-        playTask = Task { await play(source, at: at.isFinite ? at : 0) }
+        playTask = Task { await play(source, at: at) }
+    }
+
+    /// Position de la vidéo, ou celle demandée tant que la source n'a rien lu.
+    private var reachedPosition: Double {
+        let at = player.currentTime().seconds
+        return at.isFinite && at > 0 ? at : pendingStart
     }
 
     private func play(_ source: PlaybackSource, at start: Double) async {
@@ -293,6 +299,12 @@ final class PlayerController {
         observe(item, source: source, start: start)
         player.replaceCurrentItem(with: item)
         player.play()
+        // 45 s sans démarrer : source suivante (même règle que le lecteur du site).
+        Task { [weak self, weak item] in
+            try? await Task.sleep(for: .seconds(45))
+            guard let self, let item, self.player.currentItem === item, item.status == .unknown else { return }
+            await self.fail(source, reason: "pas démarrée en 45 s")
+        }
     }
 
     /// Adresse à donner à AVPlayer : le flux tel quel, ou par le relais local
@@ -358,14 +370,25 @@ final class PlayerController {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.didReachEnd() }
             .store(in: &itemObservers)
+        // Flux coupé en pleine lecture : `status` reste à `readyToPlay`.
+        NotificationCenter.default.publisher(for: AVPlayerItem.failedToPlayToEndTimeNotification, object: item)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self, weak item] note in
+                guard let self, let item, self.player.currentItem === item else { return }
+                let error = note.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? NSError
+                let reason = error?.localizedDescription ?? "lecture interrompue"
+                Task { await self.fail(source, reason: reason) }
+            }
+            .store(in: &itemObservers)
     }
 
     /// Source cassée : la suivante, une seule fois chacune, depuis la même position.
     private func fail(_ source: PlaybackSource, reason: String) async {
         log.warning("\(source.provider.label, privacy: .public) en échec : \(reason, privacy: .public)")
+        // Déjà remplacée (deux signaux pour la même panne).
+        guard source.id == current?.id, !failedIds.contains(source.id) else { return }
         failedIds.insert(source.id)
-        let at = phase == .playing ? player.currentTime().seconds : pendingStart
-        let position = at.isFinite ? at : 0
+        let position = reachedPosition
         if let next = sources.first(where: { !failedIds.contains($0.id) }) {
             await play(next, at: position)
             return
