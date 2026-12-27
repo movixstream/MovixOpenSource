@@ -1,25 +1,30 @@
 # Movix Apple TV
 
-Appli tvOS native de Movix : Swift, SwiftUI et AVPlayer. En cours de
-construction ; la feuille de route est dans [docs/spec.md](docs/spec.md).
+Appli Apple TV native de Movix (tvOS 17 ou plus) : Swift, SwiftUI et le
+lecteur de l'Apple TV. Elle reprend l'[appli Android TV](../app-tv/README.md),
+sans le lecteur web : tvOS n'a pas de WebView.
 
-- Catalogue TMDB : accueil, Films, Séries, Animés, fiche avec saisons,
-  épisodes et distribution, fiche d'un acteur, recherche au clavier ou à la
-  voix avec suggestions et recherches récentes, « Voir tout ».
-- Bandes-annonces YouTube lues par le lecteur de l'Apple TV, en plein écran
-  ou muettes dans le bandeau de l'accueil.
-- Ma liste et reprise au format du site, synchronisées avec le compte Movix.
-- Compte : liaison par code ou QR depuis le site, « Qui regarde ? »,
-  création, modification et suppression des profils, restriction d'âge.
-- Lecture avec le lecteur de l'Apple TV : sources du serveur Movix, clé VIP,
-  lecteurs extraits sur la télé par le userscript Movix, vérification de la
-  qualité, vitesse, liste des épisodes, sous-titres, passage de l'intro,
-  épisode suivant.
-- Réglages : préférences de lecture, style des sous-titres, couleur
-  d'accent, rangées de l'accueil, entrées du menu.
-- Rangée « Reprendre » dans le Top Shelf de l'écran d'accueil.
-- Avis quand une nouvelle version est publiée (`version.json`).
+- Catalogue TMDB : accueil, Films, Séries, Animés, « Voir tout », fiches avec
+  saisons, épisodes et distribution, filmographie des acteurs.
+- Recherche au clavier ou à la voix, avec suggestions et recherches récentes.
+- Lecteur natif avec les sources du serveur Movix et la clé VIP ; lecteurs
+  embed extraits directement sur la télé par le userscript Movix, sans WebView.
+- Qualité réelle des sources mesurée à la demande, vitesse, liste des
+  épisodes, passage de l'intro, épisode suivant ; langue audio, version et
+  sous-titres retenus par profil.
+- Bandes-annonces YouTube en plein écran depuis la fiche, ou muettes dans le
+  bandeau de l'accueil.
+- Liaison au compte Movix par un code ou un QR affiché sur la télé ; Ma liste,
+  reprise et « Déjà vu » synchronisés avec le site.
+- Profils gérés depuis « Qui regarde ? » : création, avatar, nom, limite
+  d'âge, suppression. Mode enfant réglable sur la télé, avec ou sans compte.
+- Réglages : style des sous-titres (dont OpenDyslexic), couleur d'accent,
+  rangées de l'accueil, entrées du menu.
+- Rangée « Reprendre » dans le Top Shelf de l'écran d'accueil ; appui long
+  sur une carte pour lire, l'ajouter à Ma liste ou la retirer de « Reprendre ».
 - Français et anglais, réglables dans l'appli.
+
+Choix techniques et écarts avec Android TV : [docs/spec.md](docs/spec.md).
 
 ## Construire
 
@@ -55,6 +60,16 @@ avec Xcode, comme l'appli iPhone.
    (celui de l'extension commence par celui de l'appli).
 3. Lancer sur l'Apple TV. Avec une équipe gratuite, l'appli est à réinstaller
    tous les 7 jours.
+
+## Mises à jour
+
+L'appli lit [`version.json`](version.json) dans ce dépôt et prévient quand le
+`versionCode` est plus grand que le sien. Elle ne s'installe pas toute seule :
+tvOS ne le permet pas hors App Store, il faut la relancer depuis Xcode.
+
+Pour publier : augmenter `CURRENT_PROJECT_VERSION` et `MARKETING_VERSION` des
+cibles `MovixTV` et `MovixTVTopShelf`, puis reporter les mêmes valeurs et les
+notes en français et en anglais dans `version.json`.
 
 ## Organisation
 
