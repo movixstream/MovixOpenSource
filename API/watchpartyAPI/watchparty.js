@@ -1355,6 +1355,8 @@ watchpartyIO.on('connection', (socket) => {
     if (!SYNC_MODES.includes(mode)) return;
     if (r.syncMode === mode) return;
 
+    // Hors de Synchro, plus personne n'est attendu : la lecture arrêtée pour une attente repart.
+    const { autoPaused, resumeWhenReady } = losslessState(r);
     r.syncMode = mode;
     emitSystemMessage(roomId, r, mode === 'pro'
       ? 'Mode « Fluide » activé par l’hôte : la lecture n’est jamais coupée, chacun rattrape le salon en douceur.'
@@ -1370,6 +1372,10 @@ watchpartyIO.on('connection', (socket) => {
       mode,
       changedBy: socket.id
     });
+    if (autoPaused || resumeWhenReady) {
+      scheduleForRoom(roomId, r, 'play', { isPlaying: true, position: playbackPositionAt(r.playbackState, Date.now()) }, null);
+      emitSystemMessage(roomId, r, '▶️ Reprise : le salon n’attend plus personne.');
+    }
     emitRoomInfo(roomId, r);
   });
 

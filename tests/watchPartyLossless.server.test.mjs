@@ -377,3 +377,30 @@ test('Synchro : un arrivant pendant une attente est attendu, sans ramener le sal
   marie.emit('lossless:report', { waiting: false, position: 0, ready: true });
   assert.equal((await play).position, 29);
 });
+
+for (const mode of ['pro', 'classic']) {
+  test(`Synchro vers ${mode} pendant une attente : la lecture repart, et c’est annoncé`, { skip }, async (t) => {
+    const { host, guests: [paul] } = await openRoom(t, { guests: ['Paul'], syncMode: 'lossless' });
+    await startPlaying(host, paul);
+    await sleep(400);
+    await waitForPaul(host, paul);
+    const playing = waitFor(paul, 'playback:state', (state) => state.isPlaying);
+    const message = announced(paul, 'Reprise');
+    host.emit('sync:setMode', { mode });
+    const { position } = await playing;
+    assert.ok(position < 1, `reprise là où le salon s’est arrêté, reçue à ${position} s`);
+    await message;
+  });
+}
+
+test('Synchro vers Fluide : une pause voulue reste une pause', { skip }, async (t) => {
+  const { host, guests: [paul] } = await openRoom(t, { guests: ['Paul'], syncMode: 'lossless' });
+  await startPlaying(host, paul);
+  const paused = scheduled(paul, 'pause');
+  host.emit('playback:update', { isPlaying: false, position: 1, reason: 'pause' }, ack);
+  await paused;
+  const changed = waitFor(paul, 'sync:modeChanged');
+  host.emit('sync:setMode', { mode: 'pro' });
+  await changed;
+  await assert.rejects(waitFor(paul, 'playback:state', (state) => state.isPlaying, 400));
+});
