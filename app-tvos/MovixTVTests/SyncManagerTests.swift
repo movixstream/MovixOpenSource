@@ -226,7 +226,33 @@ struct SyncManagerTests {
         #expect(sync.pendingKeys.isEmpty)
     }
 
+    /// Déconnexion, puis liaison à `userId`/`profileId` ; le profil du serveur contient un seul titre.
+    private func relink(userId: String, profileId: String) async {
+        await sync.signOut()
+        SyncStubServer.reset(["/api/profiles/\(profileId)/data": .init(body: #"{"data":{"progress_7":"{}"}}"#)])
+        _ = accounts.onLinked(LinkPoll(status: "approved", token: "a.b.c", userType: "oauth", userId: userId, profileId: profileId))
+        await sync.onLinked().value
+    }
+
+    @Test func anotherAccountDoesNotReceiveTheLibrary() async {
+        store.set("watchlist_movie", #"[{"id":1,"type":"movie"}]"#)
+        await relink(userId: "99", profileId: "p9")
+        #expect(SyncStubServer.syncOps.isEmpty)
+        #expect(store["watchlist_movie"] == nil)
+        #expect(store["progress_7"] == "{}")
+    }
+
+    @Test func theSameAccountKeepsItsLibrary() async {
+        store.set("watchlist_movie", #"[{"id":1,"type":"movie"}]"#)
+        await relink(userId: "42", profileId: "p1")
+        #expect(SyncStubServer.syncOps.map { $0["key"] as? String } == ["watchlist_movie"])
+        #expect(store["watchlist_movie"] != nil)
+        #expect(store["progress_7"] == "{}")
+    }
+
     @Test func linkingQueuesWholeLocalLibrary() async {
+        // Télé jamais reliée : la bibliothèque n'est à personne.
+        store.setAll([TvKeys.libraryOwner: nil], notify: false)
         store.setAll(["watchlist_movie": #"[{"id":1,"type":"movie"}]"#, "progress_3": "{}", TvKeys.watchMeta: "{}"], notify: false)
         SyncStubServer.reset(["/api/sync": .init(status: 503, body: "{}"), "/api/profiles/p1/data": .init(body: #"{"data":{}}"#)])
         let first = sync.onLinked()

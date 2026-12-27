@@ -45,6 +45,8 @@ final class SyncManager {
         outbox = Self.decodeOutbox(store[TvKeys.syncOutbox])
         base = store[TvKeys.syncBase].flatMap { try? JSONDecoder().decode([String: String].self, from: Data($0.utf8)) } ?? [:]
         store.onWrite = { [weak self] before in self?.markDirty(before) }
+        // Télé reliée avant que le propriétaire ne soit gardé, ou cache vidé par tvOS.
+        if accounts.account != nil { claimLibrary() }
     }
 
     /// Clés en attente d'envoi (tests).
@@ -52,11 +54,18 @@ final class SyncManager {
 
     // MARK: Cycle de vie
 
-    /// Première synchro après la liaison : la bibliothèque de la télé est réunie à celle du profil.
+    /// Première synchro après la liaison : la bibliothèque de la télé est réunie
+    /// à celle du profil, sauf si elle vient d'un autre compte ou profil.
     @discardableResult
     func onLinked() -> Task<Void, Never> {
         let local = store.values.keys.filter(SyncMerge.isSynced).sorted()
-        enqueue(local)
+        if let owner = store[TvKeys.libraryOwner], owner != accounts.account.map(Self.owner) {
+            setOutbox([])
+            store.setAll(Dictionary(uniqueKeysWithValues: local.map { ($0, nil) }), notify: false)
+        } else {
+            enqueue(local)
+        }
+        claimLibrary()
         return Task { await pull(force: true) }
     }
 
@@ -212,6 +221,7 @@ final class SyncManager {
             for (key, value) in remote where SyncMerge.isSynced(key) { changes[key] = value }
             store.setAll(changes, notify: false)
             accounts.use(profile)
+            claimLibrary()
             lastPullAt = .now
             log.info("profil changé : \(remote.keys.filter(SyncMerge.isSynced).count) clé(s) reçue(s)")
             return true
@@ -221,6 +231,16 @@ final class SyncManager {
             onSynced?()
         }
         return switched
+    }
+
+    // MARK: Propriétaire
+
+    private static func owner(_ account: Account) -> String {
+        [account.userType, account.userId, account.profileId].joined(separator: "/")
+    }
+
+    private func claimLibrary() {
+        store.setAll([TvKeys.libraryOwner: accounts.account.map(Self.owner)], notify: false)
     }
 
     // MARK: File

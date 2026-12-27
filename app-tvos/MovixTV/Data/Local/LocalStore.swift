@@ -85,4 +85,6 @@ nonisolated enum TvKeys {
     static let syncOutbox = "movix_tv_sync_outbox"
     /// Valeur du serveur dont est partie chaque clé en attente (objet JSON).
     static let syncBase = "movix_tv_sync_base"
+    /// Compte et profil à qui appartient la bibliothèque ; absent : télé jamais reliée.
+    static let libraryOwner = "movix_tv_library_owner"
 }
