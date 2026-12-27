@@ -44,6 +44,9 @@ final class PlayerController {
     /// Sources jouables, dans l'ordre des essais.
     private(set) var sources: [PlaybackSource] = []
     private(set) var current: PlaybackSource?
+    /// La source en cours a commencé à défiler : jusque-là, AVPlayer prêt
+    /// ne montre qu'un écran noir et l'attente reste affichée.
+    private(set) var started = false
     private(set) var segments: [MediaSegment] = []
     private(set) var position: Double = 0
     private(set) var duration: Double = 0
@@ -302,13 +305,15 @@ final class PlayerController {
         }
         let item = AVPlayerItem(asset: AVURLAsset(url: url))
         item.externalMetadata = metadata()
+        started = false
         observe(item, source: source, start: start)
         player.replaceCurrentItem(with: item)
         player.play()
         // 45 s sans démarrer : source suivante (même règle que le lecteur du site).
+        // Prête mais sans image compte aussi : sur un réseau lent, AVPlayer attend sans fin.
         Task { [weak self, weak item] in
             try? await Task.sleep(for: .seconds(45))
-            guard let self, let item, self.player.currentItem === item, item.status == .unknown else { return }
+            guard let self, let item, self.player.currentItem === item, !self.started else { return }
             await self.fail(source, item: item, reason: "pas démarrée en 45 s")
         }
     }
@@ -340,6 +345,13 @@ final class PlayerController {
 
     private func observe(_ item: AVPlayerItem, source: PlaybackSource, start: Double) {
         itemObservers = []
+        player.publisher(for: \.timeControlStatus)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self, weak item] status in
+                guard let self, let item, self.player.currentItem === item, status == .playing else { return }
+                self.started = true
+            }
+            .store(in: &itemObservers)
         item.publisher(for: \.status)
             .receive(on: DispatchQueue.main)
             .sink { [weak self, weak item] status in

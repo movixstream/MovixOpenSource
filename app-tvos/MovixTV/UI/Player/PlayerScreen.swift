@@ -40,6 +40,9 @@ struct PlayerScreen: View {
     @ViewBuilder
     private func overlay(_ controller: PlayerController) -> some View {
         switch controller.phase {
+        case .playing where !controller.started:
+            // Prête, mais encore sans image : l'attente plutôt qu'un écran noir.
+            PlayerWaiting(target: controller.target, source: controller.current, extracting: false, onClose: close)
         case .playing:
             EmptyView()
         case .loading:
