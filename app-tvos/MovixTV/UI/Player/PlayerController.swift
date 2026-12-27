@@ -72,6 +72,8 @@ final class PlayerController {
     let subtitles: SubtitleController
     @ObservationIgnored private var ticks = 0
     @ObservationIgnored private var metaWritten = false
+    /// Titre enregistré comme fini (générique sauté) : la fermeture ou la suite n'y remet pas la position réelle.
+    @ObservationIgnored private var finished = false
     @ObservationIgnored private var segmentsRequested = false
     @ObservationIgnored private var pendingStart: Double = 0
     @ObservationIgnored private var playTask: Task<Void, Never>?
@@ -496,7 +498,8 @@ final class PlayerController {
 
     /// Progression au format du site ; titre fini : épisode marqué vu.
     func saveProgress(ended: Bool = false) {
-        guard phase == .playing, duration > 0 else { return }
+        guard phase == .playing, duration > 0, ended || !finished else { return }
+        finished = ended
         let pos = ended ? duration : player.currentTime().seconds
         guard pos.isFinite else { return }
         let store = model.store
@@ -574,6 +577,9 @@ final class PlayerController {
         target.request = request
         target.episodeTitle = seasonEpisodes[season]?.first { $0.number == episode }?.title
         player.replaceCurrentItem(with: nil)
+        // Plus rien à enregistrer tant que le nouvel épisode n'est pas lancé.
+        phase = .loading
+        finished = false
         playTask?.cancel()
         playTask = Task {
             if target.episodeTitle == nil {
