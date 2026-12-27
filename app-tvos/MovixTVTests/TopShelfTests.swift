@@ -46,7 +46,7 @@ struct TopShelfFeedTests {
             default: nil
             }
         }
-        #expect(feed.items.map(\.title) == ["House of the Dragon · S1 É2", "Dune"])
+        #expect(feed.items.map(\.title) == ["House of the Dragon · " + String(localized: "S\(1) É\(2)", bundle: L10n.bundle), "Dune"])
         #expect(feed.items[0].playURL == "movix://play/tv/94997/1/2")
         #expect(feed.items[0].displayURL == "movix://title/tv/94997")
         #expect(feed.items[0].imageURL == "https://image.tmdb.org/t/p/w780/hd.jpg")
