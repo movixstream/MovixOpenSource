@@ -131,6 +131,14 @@ struct SyncManagerTests {
         #expect(sync.pendingKeys.isEmpty)
     }
 
+    @Test func signOutSendsPendingChangesFirst() async {
+        store.set("watchlist_movie", #"[{"id":1,"type":"movie"}]"#)
+        await sync.signOut()
+        #expect(SyncStubServer.syncOps.count == 1)
+        #expect(accounts.account == nil)
+        #expect(sync.pendingKeys.isEmpty)
+    }
+
     @Test func networkFailureKeepsQueue() async {
         store.set("watchlist_movie", #"[{"id":1,"type":"movie"}]"#)
         SyncStubServer.reset(["/api/sync": .init(status: 503, body: "{}")])

@@ -85,11 +85,12 @@ final class SyncManager {
         }
     }
 
-    /// « Se déconnecter » : la session est supprimée sur le serveur, la file
-    /// est vidée ; la bibliothèque reste sur la télé.
+    /// « Se déconnecter » : les derniers changements partent, la session est
+    /// supprimée sur le serveur, la file est vidée ; la bibliothèque reste sur la télé.
     func signOut() async {
         flushTask?.cancel()
         periodicTask?.cancel()
+        await flush()
         setOutbox([])
         await accounts.logout()
     }
