@@ -21,6 +21,8 @@ test('position enregistrée : la durée dès le générique ou à la fin, sinon 
     [2990, 3000, false, 2650, 3000], // dans le générique, dernières secondes
     [2990, 3000, false, null, null], // dernières 30 s sans générique : rien, comme avant
     [300, 300, true, null, 300], // contenu court fini : la fin réelle compte
+    [59, 59, true, null, null], // vidéo « fichier supprimé » : rien, comme avant
+    [60, 60, true, null, 60], // une minute : vrai contenu court
     [29, 3000, false, null, null], // tout début
     [100, Number.NaN, false, null, null], // durée inconnue
   ]) {

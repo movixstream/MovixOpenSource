@@ -223,6 +223,8 @@ test('markFinishedProgress : film marqué « Vu » quand sa progression passe 95
     [value(950), value(990), false], // déjà finie : un « Vu » retiré à la main ne revient pas
     [value(100), value(949), false], // pas encore
     [value(100), value(0, 0), false], // durée inconnue
+    [undefined, value(59, 59), false], // vidéo « fichier supprimé »
+    [undefined, value(60, 60), true], // une minute : vrai contenu court
     [value(990), undefined, false], // progression retirée
   ]) {
     assert.equal(run(before, after).data.watched_movie !== undefined, marked, `${before} → ${after}`);

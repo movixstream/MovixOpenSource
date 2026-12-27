@@ -412,9 +412,14 @@ function isFinished(position, duration) {
   return duration > 0 && position / duration >= FINISHED_RATIO;
 }
 
+// Plus courte, la vidéo est un message d'erreur filmé (« fichier supprimé ») :
+// elle ne marque pas le titre « Vu ».
+const MIN_MARKED_DURATION_SECONDS = 60;
+
 function isFinishedValue(raw) {
   const progress = parseProgressValue(raw);
-  return Boolean(progress) && isFinished(progress.position, progress.duration);
+  return Boolean(progress) && progress.duration >= MIN_MARKED_DURATION_SECONDS
+    && isFinished(progress.position, progress.duration);
 }
 
 /**
