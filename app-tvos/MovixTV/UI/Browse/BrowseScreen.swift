@@ -114,7 +114,19 @@ struct BrowseScreen: View {
                     .padding(.top, 36)
                     .padding(.bottom, 120)
                 }
+                // Sur les côtés, la carte qui a le focus déborde librement ; en
+                // haut, les rangées passées s'effacent sous la bannière au lieu
+                // de recouvrir son titre et son résumé.
                 .scrollClipDisabled()
+                .mask {
+                    VStack(spacing: 0) {
+                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                            .frame(height: 36)
+                        Color.black
+                    }
+                    .padding(.horizontal, -400)
+                    .padding(.bottom, -400)
+                }
             }
         }
     }
@@ -161,6 +173,18 @@ struct BrowseScreen: View {
                 state = (model.accounts.ageLimit ?? 0) > 0 ? .emptyForProfile : .failed
             } else {
                 state = .loaded(rows)
+                #if DEBUG
+                // Développement : `MOVIX_FOCUS_ROW=3` met le focus sur la 4e rangée (défilement).
+                if let n = ProcessInfo.processInfo.environment["MOVIX_FOCUS_ROW"].flatMap(Int.init), n < rows.count,
+                   let item = rows[n].items.first {
+                    // Une rangée à la fois : la pile paresseuse ne crée que les rangées proches.
+                    for step in 0...n {
+                        try? await Task.sleep(for: .seconds(1.5))
+                        if let first = rows[step].items.first { focusedCard = "\(rows[step].id)|\(first.key)" }
+                    }
+                    _ = item
+                }
+                #endif
             }
         } catch TmdbError.missingKey {
             state = .missingKey
