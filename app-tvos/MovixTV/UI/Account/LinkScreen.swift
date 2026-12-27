@@ -23,7 +23,11 @@ struct LinkScreen: View {
             background
 
             VStack(alignment: .leading, spacing: 0) {
-                Wordmark()
+                Image("MovixWordmark")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 300)
+                    .accessibilityLabel(Text(verbatim: "Movix"))
                     .padding(.bottom, 64)
 
                 Text("Connecte ta télé à ton compte Movix")
@@ -192,19 +196,6 @@ struct LinkScreen: View {
         }
         guard !Task.isCancelled else { return }
         generation += 1
-    }
-}
-
-/// Logo « [Movix] » : le mot entre les crochets de la marque.
-private struct Wordmark: View {
-    var body: some View {
-        Text(verbatim: "Movix")
-            .font(Theme.display(76, extraBold: true))
-            .foregroundStyle(Theme.text)
-            .padding(.horizontal, 6)
-            .focusBrackets(true)
-            .padding(.leading, BracketShape.gap + BracketShape.thickness)
-            .accessibilityLabel(Text(verbatim: "Movix"))
     }
 }
 
