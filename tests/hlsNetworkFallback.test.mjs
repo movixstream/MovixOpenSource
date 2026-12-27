@@ -96,6 +96,7 @@ function playerFixture({ setTimeout = noop } = {}) {
     clearInterval: interval => intervals.delete(interval),
     setHasFatalPlaybackError: noop,
     requestHlsFallback, src, normalizeUqloadEmbedUrl: url => url,
+    seekVideoSafely: (target, time) => { target.currentTime = time; },
     kisskhSources: [], isMP4Source: () => false, contentTypeMp4Urls: new Set(),
     createHlsConfig: () => ({}), attachBufferBudget: () => () => {}, createEditListFragmentLoader: loader => loader, noteHlsCreation: noop,
     subtitleUrl: undefined, playbackRevision: 0, restoreLocalPlayback: noop,
@@ -332,5 +333,19 @@ test('un morceau illisible en plein film ne renvoie pas au début pendant un rat
       frag: { type: 'main', sn: 612, start: 6134.6, duration: 11.7 },
     });
     assert.deepEqual(fixture.hls.startPositions, [6132.6]);
+  } finally { fixture.cleanup(); }
+});
+
+test('un morceau illisible trois fois de suite est sauté depuis sa position, pas depuis 0', () => {
+  const fixture = playerFixture({ setTimeout: callback => callback() });
+  try {
+    Object.assign(fixture.video, { currentTime: 0, duration: 7200, buffered: { length: 0 } }); // média en cours de rattachement
+    for (let i = 0; i < 3; i++) {
+      fixture.fail({
+        type: ErrorTypes.MEDIA_ERROR, details: ErrorDetails.FRAG_PARSING_ERROR, fatal: false,
+        frag: { type: 'main', sn: 613, start: 6134.5, duration: 11.5 },
+      });
+    }
+    assert.equal(fixture.video.currentTime, 6146);
   } finally { fixture.cleanup(); }
 });

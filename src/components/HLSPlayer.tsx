@@ -4688,7 +4688,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                     // Calculer la position du prochain fragment valide
                     // Au lieu de sauter 10s fixe, calculer la durée du fragment problématique
                     const fragmentDuration = data.frag?.duration || 10; // Durée par défaut de 10s
-                    const skipTime = currentTime + fragmentDuration;
+                    const skipTime = errorTime + fragmentDuration;
 
                     // Vérifier que le saut ne dépasse pas la durée totale
                     if (video.duration && skipTime < video.duration) {
