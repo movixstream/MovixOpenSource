@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 @main
 struct MovixTVApp: App {
@@ -20,6 +21,12 @@ struct MovixTVApp: App {
             case .background:
                 model.sync.onBackground()
                 model.store.flush()
+                // Top Shelf : « Reprendre » du profil en cours, le temps que le système accorde.
+                let task = UIApplication.shared.beginBackgroundTask(withName: "topshelf")
+                Task {
+                    await model.publishTopShelf()
+                    UIApplication.shared.endBackgroundTask(task)
+                }
             default:
                 if old == .active { model.store.flush() }
             }

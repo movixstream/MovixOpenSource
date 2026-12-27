@@ -1,6 +1,6 @@
 # Movix Apple TV : spécification
 
-Date : 2026-12-27. Statut : phases 0 à 5 faites.
+Date : 2026-12-27. Statut : phases 0 à 5 et 7 faites.
 Modèle : la spécification Android TV, [../../app-tv/docs/spec.md](../../app-tv/docs/spec.md),
 et sa maquette [../../app-tv/maquette/](../../app-tv/maquette/). Ce document ne
 reprend que ce qui change sur Apple TV ; le reste (écrans, données, routes
@@ -24,7 +24,7 @@ Hors périmètre : iPhone, iPad, Mac, App Store.
 | Réseau | OkHttp, curl-impersonate | URLSession | Empreinte TLS de Safari ; certains hébergeurs à revoir |
 | Secrets | Android Keystore | Trousseau (Keychain) | |
 | Stockage | DataStore | Bibliothèque en JSON dans Caches, réglages dans UserDefaults | tvOS peut vider le cache : la synchro du compte est essentielle |
-| Installation | APK et mise à jour dans l'appli | Xcode ou TestFlight | L'appli **signale** une nouvelle version, sans l'installer |
+| Installation | APK et mise à jour dans l'appli | Xcode | L'appli **signale** une nouvelle version, sans l'installer |
 
 ## 3. Choix techniques
 
@@ -71,7 +71,7 @@ lecteur, car le stockage local peut disparaître.
 | 4 | Compte : code de liaison, profils, VIP, synchro `/api/sync` | Aucune route nouvelle ; `deviceName` du type « Apple TV salon » |
 | 5 | SwiftFlux : `POST /api/swiftflow/tv/mp4/resolve`, MP4 lu directement | — |
 | 6 | Embed | Supprimée |
-| 7 | Finition et diffusion : performance, Top Shelf, traductions, publication | TestFlight ou Xcode |
+| 7 | Finition : Top Shelf « Reprendre », liens `movix://`, traductions | Pas de publication : installation par Xcode, comme l'appli iPhone |
 
 Chaque phase commence par un petit prototype quand elle touche au lecteur ou à
 l'extraction : une source de chaque type lue de bout en bout avant l'écran
@@ -151,7 +151,19 @@ complet.
 - Rangées du catalogue d'anime-sama sur la page Animés, filtrées comme les
   autres pour un profil limité.
 
-## 11. Données locales
+## 11. Phase 7 : finition
+
+- Top Shelf : extension `MovixTVTopShelf`, rangée « Reprendre » du profil en
+  cours (restriction d'âge comprise), écrite par l'appli quand elle passe en
+  arrière-plan. Elle passe par un groupe de trousseau partagé : les équipes de
+  développement gratuites n'ont pas droit aux App Groups. Sans liste, l'image
+  fixe de l'appli.
+- Liens `movix://title/<movie|tv>/<id>` (fiche) et
+  `movix://play/<movie|tv>/<id>[/<saison>/<épisode>]` (lecture).
+- Pas de publication (App Store, TestFlight) : chacun installe l'appli avec
+  Xcode et sa propre équipe.
+
+## 12. Données locales
 
 Même format que le site et l'appli Android, pour que la synchronisation soit
 une simple copie : `progress_*`, `watchlist_movie`, `watchlist_tv`,

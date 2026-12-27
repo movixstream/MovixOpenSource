@@ -173,18 +173,6 @@ struct BrowseScreen: View {
                 state = (model.accounts.ageLimit ?? 0) > 0 ? .emptyForProfile : .failed
             } else {
                 state = .loaded(rows)
-                #if DEBUG
-                // Développement : `MOVIX_FOCUS_ROW=3` met le focus sur la 4e rangée (défilement).
-                if let n = ProcessInfo.processInfo.environment["MOVIX_FOCUS_ROW"].flatMap(Int.init), n < rows.count,
-                   let item = rows[n].items.first {
-                    // Une rangée à la fois : la pile paresseuse ne crée que les rangées proches.
-                    for step in 0...n {
-                        try? await Task.sleep(for: .seconds(1.5))
-                        if let first = rows[step].items.first { focusedCard = "\(rows[step].id)|\(first.key)" }
-                    }
-                    _ = item
-                }
-                #endif
             }
         } catch TmdbError.missingKey {
             state = .missingKey
@@ -347,14 +335,15 @@ struct MessageView: View {
     @Environment(\.rootFocus) private var rootFocus
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 28) {
+        // Centré : sans bouton, le focus reste sur le rail, qui s'élargit sur la gauche du contenu.
+        VStack(spacing: 28) {
             Text(title)
                 .font(Theme.display(56))
                 .foregroundStyle(Theme.text)
             Text(message)
                 .font(Theme.body(30))
                 .foregroundStyle(Theme.textMuted)
-                .frame(maxWidth: 1000, alignment: .leading)
+                .frame(maxWidth: 1000)
             if let action {
                 Button(action: perform) { Text(action) }
                     .buttonStyle(PillButtonStyle())
@@ -362,7 +351,7 @@ struct MessageView: View {
                     .padding(.top, 12)
             }
         }
-        .padding(.leading, Theme.Layout.contentLeading)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

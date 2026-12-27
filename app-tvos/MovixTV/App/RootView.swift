@@ -7,6 +7,8 @@ struct RootView: View {
     @State private var router = Router()
     @FocusState private var focus: RootFocusTarget?
     @State private var started = false
+    /// Lien du Top Shelf arrivé pendant un écran plein (liaison, profils) : ouvert après.
+    @State private var pendingLink: DeepLink?
 
     var body: some View {
         @Bindable var router = router
@@ -73,7 +75,22 @@ struct RootView: View {
         .onChange(of: model.accounts.ageLimit) { model.accountChanged() }
         // Nouvelle version : l'avis attend qu'aucun autre écran plein ne soit ouvert.
         .onChange(of: model.updates.prompt?.versionCode) { showUpdateIfNeeded() }
-        .onChange(of: router.overlay == nil) { showUpdateIfNeeded() }
+        .onChange(of: router.overlay == nil) {
+            if router.overlay == nil, let link = pendingLink {
+                pendingLink = nil
+                open(link)
+            }
+            showUpdateIfNeeded()
+        }
+        .onOpenURL { url in
+            guard let link = DeepLink(url: url) else { return }
+            switch router.overlay {
+            case .link, .profiles, .update:
+                pendingLink = link
+            default:
+                open(link)
+            }
+        }
     }
 
     /// Lancement : écran de liaison proposé une fois, sinon « Qui regarde ? »
@@ -82,6 +99,18 @@ struct RootView: View {
         guard router.overlay == nil, let manifest = model.updates.prompt else { return }
         model.updateShown = manifest
         router.overlay = .update
+    }
+
+    /// Fiche ou lecture demandée par le Top Shelf, par-dessus l'écran d'accueil.
+    private func open(_ link: DeepLink) {
+        router.overlay = nil
+        router.show(.home)
+        switch link {
+        case .title(let type, let id):
+            router.open(MediaItem(id: id, type: type, title: "", posterPath: nil, backdropPath: nil, overview: "", rating: nil, year: nil))
+        case .play(let request):
+            router.play(PlayTarget(request: request, title: ""))
+        }
     }
 
     private func start() async {
@@ -106,10 +135,13 @@ struct RootView: View {
             return
         }
         #endif
-        if model.accounts.takeLinkPrompt() {
+        // Lancée par le Top Shelf : la fiche ou la lecture d'abord, sans écran de
+        // liaison ni « Qui regarde ? » (la liste est celle du profil en cours).
+        let openedByLink = router.overlay != nil || !router.path.isEmpty
+        if !openedByLink, model.accounts.takeLinkPrompt() {
             router.overlay = .link
         } else if model.accounts.account != nil {
-            if Settings.profilePrompt, model.accounts.profiles.count > 1 {
+            if !openedByLink, Settings.profilePrompt, model.accounts.profiles.count > 1 {
                 router.overlay = .profiles
             }
             await model.accounts.refreshSiteHost()

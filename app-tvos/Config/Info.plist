@@ -11,6 +11,19 @@
 		<string>InstrumentSans-SemiBold.ttf</string>
 		<string>InstrumentSans-Bold.ttf</string>
 	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.movix.tvos</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>movix</string>
+			</array>
+		</dict>
+	</array>
+	<key>MovixSharedKeychainGroup</key>
+	<string>$(AppIdentifierPrefix)com.movix.tvos.shared</string>
 	<key>UIUserInterfaceStyle</key>
 	<string>Dark</string>
 </dict>
