@@ -43,13 +43,21 @@ nonisolated enum TopShelfStore {
         ]
     }
 
-    static func read() -> TopShelfFeed? {
-        guard var q = query() else { return nil }
+    static func read() -> TopShelfFeed? { lookup().feed }
+
+    /// La liste, et sinon pourquoi elle manque (pour les journaux).
+    static func lookup() -> (feed: TopShelfFeed?, problem: String?) {
+        guard var q = query() else { return (nil, "groupe de trousseau absent") }
         q[kSecReturnData as String] = true
         q[kSecMatchLimit as String] = kSecMatchLimitOne
         var out: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
-        return try? JSONDecoder().decode(TopShelfFeed.self, from: data)
+        let status = SecItemCopyMatching(q as CFDictionary, &out)
+        guard status == errSecSuccess, let data = out as? Data else { return (nil, "trousseau : \(status)") }
+        do {
+            return (try JSONDecoder().decode(TopShelfFeed.self, from: data), nil)
+        } catch {
+            return (nil, "décodage : \(error)")
+        }
     }
 
     /// `false` si le trousseau refuse (simulateur sans signature, groupe absent).

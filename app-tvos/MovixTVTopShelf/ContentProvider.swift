@@ -1,10 +1,16 @@
+import os
 import TVServices
 
 /// Rangée « Reprendre » du haut de l'écran d'accueil de l'Apple TV. Sans
 /// liste (rien en cours, trousseau indisponible), l'image fixe de l'appli.
 final class ContentProvider: TVTopShelfContentProvider {
+    private let log = Logger(subsystem: "com.movix.tvos", category: "topshelf")
+
     override func loadTopShelfContent(completionHandler: @escaping ((any TVTopShelfContent)?) -> Void) {
-        guard let feed = TopShelfStore.read(), !feed.items.isEmpty else {
+        let (feed, problem) = TopShelfStore.lookup()
+        let outcome = problem ?? "\(feed?.items.count ?? 0) titre(s)"
+        log.notice("Top Shelf demandé : \(outcome, privacy: .public)")
+        guard let feed, !feed.items.isEmpty else {
             completionHandler(nil)
             return
         }
