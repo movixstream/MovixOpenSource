@@ -170,6 +170,24 @@ struct SyncManagerTests {
         #expect(sync.pendingKeys.isEmpty)
     }
 
+    @Test func deletedProfileDoesNotBlockTheSwitch() async {
+        store.set("watchlist_movie", #"[{"id":1,"type":"movie"}]"#)
+        let refused = SyncStubServer.Reply(status: 404, body: #"{"code":"PROFILE_NOT_FOUND"}"#)
+        let data = SyncStubServer.Reply(body: #"{"data":{"watchlist_tv":"[]"}}"#)
+        // Le profil existe toujours : ses changements attendent, la télé ne bouge pas.
+        SyncStubServer.reset(["/api/sync": refused, "/api/profiles/p2/data": data,
+                              "/api/profiles": .init(body: #"{"profiles":[{"id":"p1","name":"Camille"},{"id":"p2","name":"Léa"}]}"#)])
+        #expect(await !sync.switchProfile(LinkedProfile(id: "p2", name: "Léa")))
+        #expect(sync.pendingKeys == ["watchlist_movie"])
+        SyncStubServer.reset(["/api/sync": refused, "/api/profiles/p2/data": data,
+                              "/api/profiles": .init(body: #"{"profiles":[{"id":"p2","name":"Léa"}]}"#)])
+        #expect(await sync.switchProfile(LinkedProfile(id: "p2", name: "Léa")))
+        #expect(accounts.account?.profileId == "p2")
+        #expect(store["watchlist_movie"] == nil)
+        #expect(store["watchlist_tv"] == "[]")
+        #expect(sync.pendingKeys.isEmpty)
+    }
+
     @Test func switchProfileFailsWithoutChangingAnything() async {
         store.setAll(["watchlist_movie": "[]"], notify: false)
         SyncStubServer.reset(["/api/profiles/p2/data": .init(status: 500, body: "{}")])

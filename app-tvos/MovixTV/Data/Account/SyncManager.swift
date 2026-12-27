@@ -191,6 +191,8 @@ final class SyncManager {
         guard let account = accounts.account else { return false }
         if account.profileId == profile.id { return true }
         await flush()
+        // Profil courant supprimé sur le site : le serveur refuse ses derniers changements, qui n'ont plus d'objet.
+        if !outbox.isEmpty, (try? await accounts.loadProfiles()) != nil, accounts.currentProfileGone { setOutbox([]) }
         guard accounts.account != nil, outbox.isEmpty else { return false }
         let remote: [String: String]
         do {
