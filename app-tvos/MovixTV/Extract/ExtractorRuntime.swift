@@ -80,7 +80,7 @@ nonisolated final class ExtractorRuntime: @unchecked Sendable {
     private var requests: [Int64: Task<Void, Never>] = [:]
     private var responses: [Int64: Result<BridgeResponse, Error>] = [:]
     private var pending: [Int64: CheckedContinuation<Outcome, Never>] = [:]
-    private var sandboxes: [Int64: JSContext] = [:]
+    private var sandboxes: [Int64: ScriptSandbox] = [:]
     private var sandboxSeq: Int64 = 0
     private var active = 0
     private var idleWork: DispatchWorkItem?
@@ -405,29 +405,19 @@ nonisolated final class ExtractorRuntime: @unchecked Sendable {
 
     // MARK: Bac à sable (Fsvid / Vidzy)
 
-    private func sandboxCreate() -> Int64 {
+    private func sandboxCreate(memory: Int, stack: Int) -> Int64 {
         sandboxSeq += 1
-        // Machine virtuelle à part : la limite de temps ne touche que le bac à sable.
-        if let sandbox = JSContext(virtualMachine: JSVirtualMachine()) {
-            sandbox.exceptionHandler = { context, exception in context?.exception = exception }
-            sandboxes[sandboxSeq] = sandbox
-        }
+        sandboxes[sandboxSeq] = ScriptSandbox(memoryLimit: memory, stackLimit: stack)
         return sandboxSeq
     }
 
     private func sandboxEval(_ id: Int64, code: String, filename: String, remainingMs: Double) -> String {
         guard let sandbox = sandboxes[id] else { return #"{"ok":false,"error":"closed"}"# }
-        let limit = remainingMs > 0 ? remainingMs / 1000 : 1.5
-        ExecutionLimit.set(sandbox, seconds: limit)
-        let value = sandbox.evaluateScript(code, withSourceURL: URL(string: filename))
-        ExecutionLimit.clear(sandbox)
-        if let error = sandbox.exception {
-            sandbox.exception = nil
-            let message = error.toString() ?? "error"
-            return Self.jsonText(["ok": false, "error": message.isEmpty ? "error" : message] as [String: Any]) ?? "{}"
+        let result: [String: Any] = switch sandbox.evaluate(code, filename: filename, milliseconds: remainingMs > 0 ? remainingMs : 1_500) {
+        case .value(let text): ["ok": true, "value": text ?? NSNull()]
+        case .failure(let message): ["ok": false, "error": message]
         }
-        let shown: Any = (value == nil || value!.isUndefined || value!.isNull) ? NSNull() : (value!.toString() ?? "")
-        return Self.jsonText(["ok": true, "value": shown] as [String: Any]) ?? "{}"
+        return Self.jsonText(result) ?? "{}"
     }
 
     // MARK: Fonctions natives
@@ -508,7 +498,9 @@ nonisolated final class ExtractorRuntime: @unchecked Sendable {
         }
 
         // Bac à sable
-        define(ctx, "__n_sandboxCreate") { [weak self] _, _ in self?.sandboxCreate() }
+        define(ctx, "__n_sandboxCreate") { [weak self] a, _ in
+            self?.sandboxCreate(memory: Int(Self.int(a, 0)), stack: Int(Self.int(a, 1)))
+        }
         define(ctx, "__n_sandboxEval") { [weak self] a, _ in
             self?.sandboxEval(Self.int(a, 0), code: Self.string(a, 1) ?? "", filename: Self.string(a, 2) ?? "eval.js",
                               remainingMs: Self.number(a, 3) ?? 0) ?? #"{"ok":false,"error":"closed"}"#
@@ -669,32 +661,5 @@ nonisolated final class ExtractorRuntime: @unchecked Sendable {
         case let s as String: !s.isEmpty
         default: true
         }
-    }
-}
-
-/// Limite de temps d'exécution d'un contexte JavaScriptCore : fonction
-/// interne de JavaScriptCore (`JSContextRefPrivate.h`), cherchée à
-/// l'exécution. Absente, le bac à sable tourne sans limite.
-nonisolated enum ExecutionLimit {
-    private typealias SetLimit = @convention(c) (JSContextGroupRef?, Double, OpaquePointer?, UnsafeMutableRawPointer?) -> Void
-    private typealias ClearLimit = @convention(c) (JSContextGroupRef?) -> Void
-
-    private static let setLimit: SetLimit? = symbol("JSContextGroupSetExecutionTimeLimit")
-    private static let clearLimit: ClearLimit? = symbol("JSContextGroupClearExecutionTimeLimit")
-
-    static var available: Bool { setLimit != nil && clearLimit != nil }
-
-    private static func symbol<T>(_ name: String) -> T? {
-        // RTLD_DEFAULT
-        guard let pointer = dlsym(UnsafeMutableRawPointer(bitPattern: -2), name) else { return nil }
-        return unsafeBitCast(pointer, to: T.self)
-    }
-
-    static func set(_ context: JSContext, seconds: Double) {
-        setLimit?(JSContextGetGroup(context.jsGlobalContextRef), seconds, nil, nil)
-    }
-
-    static func clear(_ context: JSContext) {
-        clearLimit?(JSContextGetGroup(context.jsGlobalContextRef))
     }
 }

@@ -42,7 +42,7 @@ Ce que tvOS change par rapport à Android TV :
 | --- | --- | --- | --- |
 | Page web | WebView | **aucune WebView** | Pas de mode embed (phase 6 supprimée) ; bandes-annonces par le HLS de YouTube |
 | Lecteur | Media3 ExoPlayer | AVPlayer : HLS, MP4, AAC, AC-3, E-AC-3 | MKV et DTS : source marquée illisible |
-| JavaScript | QuickJS | JavaScriptCore, sans JIT | Même userscript, autre hôte |
+| JavaScript | QuickJS | JavaScriptCore, sans JIT ; QuickJS pour le bac à sable | Même userscript, autre hôte |
 | Réseau | OkHttp, curl-impersonate | URLSession | Empreinte TLS de Safari ; certains hébergeurs refusent |
 | Secrets | Android Keystore | Trousseau | Partagé avec le Top Shelf par un groupe de trousseau |
 | Stockage | DataStore | Bibliothèque en JSON dans Caches, réglages dans UserDefaults | tvOS peut vider le cache : la synchro du compte est essentielle |
@@ -140,6 +140,8 @@ l'export est à jour.
   recopiés par `scripts/sync-extract.sh`, et tournent dans JavaScriptCore au
   lieu de QuickJS. Les retouches faites au chargement sont celles
   d'Android (`UserscriptPatcher`).
+- Les scripts des pages d'hébergeurs (Fsvid, Vidzy) tournent à part, dans un
+  QuickJS embarqué (`ScriptSandbox`), bornés en temps, en mémoire et en pile.
 - Même ordre qu'Android : seuls les lecteurs que le userscript reconnaît sont
   gardés ; sans source serveur lisible, ils sont extraits trois à la fois et
   le premier qui marche est lancé ; les autres s'extraient pendant la lecture

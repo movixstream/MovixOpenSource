@@ -37,6 +37,11 @@ choix qui en découlent. Le contrat du backend est celui d'Android TV :
 
 - JavaScriptCore remplace QuickJS. Sur l'Apple TV il tourne **sans JIT** :
   assez rapide pour le userscript, pas pour du WebAssembly lourd.
+- Le bac à sable des scripts de pages d'hébergeurs utilise, lui, un QuickJS
+  compilé dans l'appli. JavaScriptCore n'a aucune API publique pour arrêter un
+  script ni borner sa mémoire : la limite de temps est une fonction privée, et
+  un fil abandonné occupe un cœur sans fin. QuickJS fait les deux, et c'est
+  l'API que le userscript attend.
 - Les fichiers `movix.user.js`, `host.js` et `polyfills.js` sont ceux
   d'Android, recopiés tels quels ; les retouches au chargement sont les mêmes
   (`UserscriptPatcher`).
@@ -93,7 +98,7 @@ choix qui en découlent. Le contrat du backend est celui d'Android TV :
 | --- | --- |
 | Interface | SwiftUI, quelques vues UIKit (recherche, lecteur) |
 | Lecteur | AVKit `AVPlayerViewController` + relais HTTP local |
-| JavaScript | JavaScriptCore |
+| JavaScript | JavaScriptCore ; QuickJS embarqué pour le bac à sable |
 | Réseau | Une seule `URLSession` |
 | Tests | Swift Testing (unitaires), XCUITest (télécommande) |
-| Dépendances | Aucune |
+| Dépendances | Aucune à installer ; quickjs-ng inclus dans le dépôt |

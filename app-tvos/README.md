@@ -78,6 +78,7 @@ notes en français et en anglais dans `version.json`.
 | `MovixTV/` | Code de l'appli, polices, images, traductions |
 | `MovixTV/Player/` | Relais HTTP local du lecteur (en-têtes, segments) |
 | `MovixTV/Extract/` | Extraction des lecteurs embed (userscript dans JavaScriptCore) |
+| `QuickJS/` | Moteur QuickJS embarqué : bac à sable des scripts de pages d'hébergeurs |
 | `MovixTVTests/` | Tests unitaires (Swift Testing) |
 | `MovixTVUITests/` | Parcours à la télécommande dans le simulateur (XCUITest) |
 | `MovixTVTopShelf/` | Extension Top Shelf (« Reprendre » sur l'écran d'accueil) |
@@ -96,3 +97,8 @@ Bricolage Grotesque et Instrument Sans, sous licence SIL Open Font License
 1.1, reprises d'`app-tv/` et renommées par `scripts/build-fonts.py`
 (fontTools requis). Atkinson Hyperlegible, Lexend et OpenDyslexic (sous-titres),
 sous la même licence, sont copiées sans modification.
+
+## Code tiers
+
+[quickjs-ng](https://github.com/quickjs-ng/quickjs), sous licence MIT, est
+inclus sans modification dans [`QuickJS/`](QuickJS/README.md).

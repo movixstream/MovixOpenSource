@@ -56,6 +56,21 @@
 		7A1C00000000000000000024 /* MovixTVTopShelf.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MovixTVTopShelf.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		7A1C00000000000000000090 /* Exceptions for "QuickJS" folder in "MovixTV" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			additionalCompilerFlagsByRelativePath = {
+				"quickjs-amalgam.c" = "-O2 -w";
+			};
+			membershipExceptions = (
+				LICENSE,
+				module.modulemap,
+				README.md,
+			);
+			target = 7A1C00000000000000000030 /* MovixTV */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		7A1C00000000000000000010 /* MovixTV */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
@@ -80,6 +95,14 @@
 		7A1C00000000000000000014 /* MovixTVTopShelf */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = MovixTVTopShelf;
+			sourceTree = "<group>";
+		};
+		7A1C00000000000000000015 /* QuickJS */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				7A1C00000000000000000090 /* Exceptions for "QuickJS" folder in "MovixTV" target */,
+			);
+			path = QuickJS;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -122,6 +145,7 @@
 				7A1C00000000000000000010 /* MovixTV */,
 				7A1C00000000000000000011 /* MovixTVTests */,
 				7A1C00000000000000000012 /* MovixTVUITests */,
+				7A1C00000000000000000015 /* QuickJS */,
 				7A1C00000000000000000013 /* Shared */,
 				7A1C00000000000000000014 /* MovixTVTopShelf */,
 				7A1C00000000000000000004 /* Config */,
@@ -168,6 +192,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				7A1C00000000000000000010 /* MovixTV */,
+				7A1C00000000000000000015 /* QuickJS */,
 				7A1C00000000000000000013 /* Shared */,
 			);
 			name = MovixTV;
@@ -423,6 +448,7 @@
 				SDKROOT = appletvos;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/QuickJS";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 6.0;
 				TVOS_DEPLOYMENT_TARGET = 17.0;
@@ -446,6 +472,7 @@
 				SDKROOT = appletvos;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/QuickJS";
 				SWIFT_VERSION = 6.0;
 				TVOS_DEPLOYMENT_TARGET = 17.0;
 				VALIDATE_PRODUCT = YES;

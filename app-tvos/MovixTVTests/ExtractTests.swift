@@ -27,6 +27,18 @@ nonisolated private final class FakeBridge: HttpBridge, @unchecked Sendable {
     }
 }
 
+/// Faux Vidzy : une page dont `script` est le lecteur, et la « porte » qui donne la clé du CDN.
+nonisolated private struct VidzyBridge: HttpBridge {
+    let script: String
+
+    func execute(_ request: BridgeRequest) async throws -> BridgeResponse {
+        let (type, body) = request.url.contains("gate.php")
+            ? ("application/json", #"{"ok":1,"gk":"cle-de-test-0123456789"}"#)
+            : ("text/html", "<html><body><div id=\"v\"></div><script>\(script)</script></body></html>")
+        return BridgeResponse(status: 200, statusText: "OK", headers: [("Content-Type", type)], finalUrl: request.url, body: Data(body.utf8))
+    }
+}
+
 private func runtime(_ userscript: String, http: HttpBridge = FakeBridge()) throws -> ExtractorRuntime {
     let base = try #require(realScripts(), "scripts de l'extraction introuvables")
     let scripts = ExtractScripts(polyfills: base.polyfills, host: base.host, userscript: userscript)
@@ -139,6 +151,34 @@ struct ExtractorRuntimeTests {
         let fast = await runtime.extract(embedUrl: "https://x.test/vite")
         #expect(fast.isHls == false)
         #expect(fast.url == "https://cdn.test/v.mp4")
+        await runtime.close()
+    }
+
+    /// Le vrai userscript : l'adresse n'existe qu'une fois le script de la page exécuté dans le bac à sable.
+    @Test func vidzyAddressComputedByThePageIsFound() async throws {
+        let codes = "https://cdn.vidzy.test/hls/master.m3u8".utf8.map { String($0 + 3) }.joined(separator: ",")
+        let page = """
+            var file = [\(codes)].map(function (n) { return String.fromCharCode(n - 3); }).join("");
+            jwplayer("v").setup({ sources: [{ file: file }] });
+            """
+        let real = try #require(realScripts()).userscript
+        let runtime = try runtime(real, http: VidzyBridge(script: page))
+        let r = await runtime.extract(embedUrl: "https://vidzy.org/embed-abc123.html")
+        #expect(r.error == nil, "\(r.error ?? "")")
+        #expect(r.url?.hasPrefix("https://cdn.vidzy.test/hls/master.m3u8") == true, "\(r.url ?? "aucune adresse")")
+        await runtime.close()
+    }
+
+    @Test func endlessPageScriptFailsWithoutBlocking() async throws {
+        let real = try #require(realScripts()).userscript
+        let runtime = try runtime(real, http: VidzyBridge(script: "jwplayer; while (true) {}"))
+        let clock = ContinuousClock()
+        let start = clock.now
+        // Deux fois : le premier script arrêté ne gêne pas le suivant.
+        for id in ["abc123", "def456"] {
+            #expect(await !runtime.extract(embedUrl: "https://vidzy.org/embed-\(id).html").ok)
+        }
+        #expect(clock.now - start < .seconds(15))
         await runtime.close()
     }
 
