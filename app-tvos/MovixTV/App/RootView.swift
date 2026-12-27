@@ -9,6 +9,8 @@ struct RootView: View {
     @State private var started = false
     /// Lien du Top Shelf arrivé pendant un écran plein (liaison, profils) : ouvert après.
     @State private var pendingLink: DeepLink?
+    /// Profil supprimé pendant un écran plein (lecture…) : le choix est proposé après.
+    @State private var profileChoicePending = false
 
     var body: some View {
         @Bindable var router = router
@@ -78,7 +80,8 @@ struct RootView: View {
         .onChange(of: model.accounts.ageLimit) { model.accountChanged() }
         // Profil en cours supprimé sur le site : choisir un autre profil.
         .onChange(of: model.accounts.currentProfileGone) {
-            if model.accounts.currentProfileGone, router.overlay == nil { router.overlay = .profiles }
+            guard model.accounts.currentProfileGone else { return profileChoicePending = false }
+            if router.overlay == nil { router.overlay = .profiles } else { profileChoicePending = true }
         }
         // Nouvelle version : l'avis attend qu'aucun autre écran plein ne soit ouvert.
         .onChange(of: model.updates.prompt?.versionCode) { showUpdateIfNeeded() }
@@ -94,6 +97,10 @@ struct RootView: View {
             }
         }
         .onChange(of: router.overlay == nil) {
+            if router.overlay == nil, profileChoicePending {
+                profileChoicePending = false
+                router.overlay = .profiles
+            }
             if router.overlay == nil, let link = pendingLink {
                 pendingLink = nil
                 open(link)
