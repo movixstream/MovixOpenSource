@@ -350,17 +350,18 @@ async function deleteTitleFromProfile(owner, mediaType, tmdbId) {
 }
 
 /**
- * Séries finies revenues dans « Reprendre » : leur « Vu » de série entière
- * est retiré du fichier sous le verrou, puis de `watch_marks` par le même
- * chemin que les marques d'un POST. Déjà retiré → rien d'écrit. Une erreur
- * d'écriture ou un 413 (SyncPolicyError) est propagé.
+ * Séries finies revenues dans « Reprendre » (id → jour de diffusion, voir
+ * `unmarkSeries`) : leur « Vu » de série entière est retiré du fichier sous
+ * le verrou, puis de `watch_marks` par le même chemin que les marques d'un
+ * POST. Déjà retiré → rien d'écrit. Une erreur d'écriture ou un 413
+ * (SyncPolicyError) est propagé.
  */
-async function unmarkProfileSeries(owner, tmdbIds) {
+async function unmarkProfileSeries(owner, airedOn) {
   return withProfileSyncLock(owner.userType, owner.userId, owner.profileId, async () => {
     const snapshot = await readProfileSnapshot(owner.userType, owner.userId, owner.profileId);
     const previous = snapshot.original || snapshot.data;
     const data = { ...previous };
-    if (!unmarkSeries(data, tmdbIds)) return;
+    if (!unmarkSeries(data, airedOn)) return;
     if (!(await writeLockedProfileSnapshot(owner.userType, owner.userId, owner.profileId, sanitizeProfileData(data)))) {
       throw new Error('Écriture du profil impossible');
     }

@@ -218,19 +218,30 @@ test('returningEpisode : épisode suivant le dernier vu s\'il est déjà diffus�
   assert.equal(returningEpisode({ season: 2, episode: 8, seasons, lastAired: null }), null);
 });
 
-test('unmarkSeries : retire le « Vu » des séries données, garde les autres et les épisodes', () => {
+test('unmarkSeries : retire le « Vu » des séries données posé avant la diffusion, garde les autres et les épisodes', () => {
   const data = {
     watched_tv: JSON.stringify([{ id: 1399, type: 'tv' }, { id: 42, type: 'tv' }, 7]),
     watched_episodes_tv_1399: JSON.stringify({ S1E1: true }),
   };
-  assert.equal(unmarkSeries(data, [1399, 7]), true);
+  assert.equal(unmarkSeries(data, new Map([[1399, '2026-10-16'], [7, '2026-10-16']])), true);
   assert.deepEqual(JSON.parse(data.watched_tv), [{ id: 42, type: 'tv' }]);
   assert.equal(data.watched_episodes_tv_1399, JSON.stringify({ S1E1: true }));
   // Rien à retirer, clé absente ou illisible : false, données intactes.
   for (const other of [{ watched_tv: data.watched_tv }, {}, { watched_tv: '{' }]) {
     const before = { ...other };
-    assert.equal(unmarkSeries(other, [1399]), false);
+    assert.equal(unmarkSeries(other, new Map([[1399, '2026-10-16']])), false);
     assert.deepEqual(other, before);
+  }
+  // Date de la marque, jour de diffusion → retirée ?
+  for (const [addedAt, day, removed] of [
+    ['2026-10-15T23:59:59.000Z', '2026-10-16', true],
+    ['2026-10-16T00:00:00.000Z', '2026-10-16', false], // posée le jour même ou après : l'épisode est couvert
+    ['2026-11-01T10:00:00.000Z', '2026-10-16', false],
+    ['2026-01-01T10:00:00.000Z', null, false], // jour inconnu
+    [undefined, '2026-10-16', true], // ancienne marque sans date
+  ]) {
+    const marked = { watched_tv: JSON.stringify([{ id: 1399, type: 'tv', addedAt }]) };
+    assert.equal(unmarkSeries(marked, new Map([[1399, day]])), removed, `${addedAt} ${day}`);
   }
 });
 

@@ -24,7 +24,7 @@ const { getAuthIfValid } = require('../middleware/auth');
 const { getPool } = require('../mysqlPool');
 const { createRedisRateLimitStore } = require('../utils/redisRateLimitStore');
 const { ensureImported } = require('../utils/historyImport');
-const { unmarkSeries } = require('../utils/historyRules');
+const { parseMarks, unmarkSeries } = require('../utils/historyRules');
 const {
   ALLOWED_SYNC_USER_TYPES,
   SyncPolicyError,
@@ -181,19 +181,18 @@ function returnsFinishedSeries(profileData) {
 }
 
 // Série finie revenue (son épisode suivant est sorti) encore marquée « Vu »
-// en entier : la marque est retirée. Testé d'abord sur le fichier déjà lu,
-// pour ne relire les séries finies que dans ce cas. Ne fait jamais échouer
-// la lecture de la rangée.
-async function unmarkReturnedSeries(owner, profileData, items) {
-  const marked = items
-    .filter((item) => item.mediaType === 'tv' && unmarkSeries({ watched_tv: profileData.watched_tv }, [item.tmdbId]))
-    .map((item) => item.tmdbId);
-  if (marked.length === 0) return;
+// en entier depuis avant cette sortie : la marque est retirée. Testé d'abord
+// sur le fichier déjà lu, pour ne relire les séries finies et ne prendre le
+// verrou de synchro que s'il le faut. Ne fait jamais échouer la lecture de la
+// rangée.
+async function unmarkReturnedSeries(owner, { watched_tv }, items) {
+  const shown = new Set(items.filter((item) => item.mediaType === 'tv').map((item) => item.tmdbId));
+  const marks = [...(parseMarks('watched_tv', watched_tv)?.values() ?? [])];
+  if (!marks.some((mark) => shown.has(mark.tmdbId))) return;
   try {
     const { getHistoryStore, unmarkProfileSeries } = getSyncModule();
-    const returning = new Set(await getHistoryStore().returningSeries(owner));
-    const ids = marked.filter((tmdbId) => returning.has(tmdbId));
-    if (ids.length > 0) await unmarkProfileSeries(owner, ids);
+    const airedOn = await getHistoryStore().returningSeries(owner);
+    if (unmarkSeries({ watched_tv }, airedOn)) await unmarkProfileSeries(owner, airedOn);
   } catch (error) {
     console.warn('[HISTORY] « Vu » des séries revenues non retiré:', error && error.message ? error.message : error);
   }

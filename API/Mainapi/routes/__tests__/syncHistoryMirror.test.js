@@ -355,13 +355,13 @@ test('unmarkProfileSeries : « Vu » de la série retiré du fichier et de la ba
   const owner = { userType: 'oauth', userId: 'user', profileId: 'profile-one' };
   await f.router.resyncProfileMarks(owner);
 
-  await f.router.unmarkProfileSeries(owner, [1399]);
+  await f.router.unmarkProfileSeries(owner, new Map([[1399, '2026-10-16']]));
 
   assert.deepEqual(JSON.parse((await f.read()).watched_tv), [{ id: 42, type: 'tv' }]);
   assert.deepEqual([...store.marks].sort(), ['tv:1399:1:1', 'tv:42:0:0']);
   // Déjà retirée : pas de réécriture.
   const writesBefore = f.writes();
-  await f.router.unmarkProfileSeries(owner, [1399]);
+  await f.router.unmarkProfileSeries(owner, new Map([[1399, '2026-10-16']]));
   assert.equal(f.writes(), writesBefore);
 });
 

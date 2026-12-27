@@ -267,7 +267,7 @@ function createHistoryStore({ pool, mediaStore, now = () => Date.now() }) {
       const next = info
         ? returningEpisode({ season: entry.season, episode: entry.episode, seasons: info.seasons, lastAired: info.lastAired })
         : null;
-      return next ? [{ ...entry, ...next }] : [];
+      return next ? [{ ...entry, ...next, airedOn: info.lastAired.on }] : [];
     });
   }
 
@@ -614,9 +614,9 @@ function createHistoryStore({ pool, mediaStore, now = () => Date.now() }) {
     }));
   }
 
-  /** Séries finies revenues dans « Reprendre » (réglage activé) : leurs id. */
+  /** Séries finies revenues dans « Reprendre » (réglage activé) : id → jour du dernier épisode diffusé. */
   async function returningSeries(owner) {
-    return (await continueEntries(owner, true)).filter((entry) => entry.finished).map((entry) => entry.tmdbId);
+    return new Map((await continueEntries(owner, true)).filter((entry) => entry.finished).map((entry) => [entry.tmdbId, entry.airedOn]));
   }
 
   /**
@@ -640,7 +640,7 @@ function createHistoryStore({ pool, mediaStore, now = () => Date.now() }) {
    * @returns {Promise<number>} nombre de lignes masquées
    */
   async function hideAll(owner, { onlyCards = false, returnFinishedSeries = false } = {}) {
-    const returning = onlyCards && returnFinishedSeries ? await returningSeries(owner) : [];
+    const returning = onlyCards && returnFinishedSeries ? [...(await returningSeries(owner)).keys()] : [];
     let cards = '';
     if (returning.length > 0) {
       cards = ` AND (finished = 0 OR (media_type = 'tv' AND tmdb_id IN (${returning.map(() => '?').join(', ')})))`;

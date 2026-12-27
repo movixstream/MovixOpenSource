@@ -281,7 +281,7 @@ test('listContinue avec returnFinishedSeries : série finie dont la suite est di
   const media = fakeMediaStore(
     {
       // Saison 3 commencée.
-      'tv:1399': { mediaType: 'tv', tmdbId: 1399, title: 'GoT', seasons: [{ season: 1, episodes: 10 }, { season: 2, episodes: 8 }, { season: 3, episodes: 10 }], lastAired: { season: 3, episode: 2 } },
+      'tv:1399': { mediaType: 'tv', tmdbId: 1399, title: 'GoT', seasons: [{ season: 1, episodes: 10 }, { season: 2, episodes: 8 }, { season: 3, episodes: 10 }], lastAired: { season: 3, episode: 2, on: '2026-06-08' } },
       // Saison 3 annoncée, pas encore diffusée.
       'tv:94605': { mediaType: 'tv', tmdbId: 94605, title: 'Arcane', seasons: [{ season: 1, episodes: 9 }, { season: 2, episodes: 9 }, { season: 3, episodes: 9 }], lastAired: { season: 2, episode: 9 } },
       'tv:37854': { mediaType: 'tv', tmdbId: 37854, title: 'One Piece', seasons: [{ season: 1, episodes: 1100 }, { season: 2, episodes: 20 }], lastAired: { season: 2, episode: 20 } },
@@ -301,6 +301,7 @@ test('listContinue avec returnFinishedSeries : série finie dont la suite est di
   assert.equal(items[1].episodeName, 'Le retour');
   assert.equal(items[1].position, 0);
   assert.equal(items[1].lastWatchedAt, older.toISOString());
+  assert.deepEqual([...await store.returningSeries(OWNER)], [[1399, '2026-06-08']]);
   assert.deepEqual(fake.calls.filter((call) => !call.sql.startsWith('SELECT')), []);
 });
 

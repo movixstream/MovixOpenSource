@@ -39,7 +39,7 @@ function fakeStore() {
       calls.listContinue.push({ owner, language, options });
       return [{ mediaType: 'movie', tmdbId: 550, title: 'Fight Club' }];
     },
-    async returningSeries(owner) { calls.returningSeries.push(owner); return [1399]; },
+    async returningSeries(owner) { calls.returningSeries.push(owner); return new Map([[1399, '2026-10-16']]); },
     async listProgress(owner, mediaType, tmdbId) {
       calls.listProgress.push({ owner, mediaType, tmdbId });
       return [{ season: 1, episode: 2, position: 30, duration: 100, updatedAt: '2026-10-16T10:00:00.000Z' }];
@@ -77,9 +77,9 @@ async function fixture({ importStatus = 'already', profileData = { user_language
       resyncProfileMarks,
       ensureProfileMarks,
       deleteTitleFromProfile: async (owner, mediaType, tmdbId) => { titleDeletes.push({ owner, mediaType, tmdbId }); },
-      unmarkProfileSeries: async (owner, tmdbIds) => {
+      unmarkProfileSeries: async (owner, airedOn) => {
         if (unmarkError) throw unmarkError;
-        unmarked.push({ owner, tmdbIds });
+        unmarked.push({ owner, tmdbIds: [...airedOn.keys()] });
       },
     },
     '../mysqlPool': { getPool: () => ({ fake: true }) },
@@ -526,6 +526,14 @@ test('GET continue : une série finie revenue perd son « Vu » ; série en cour
     assert.deepEqual(f.unmarked.map(({ tmdbIds }) => tmdbIds), expected.length ? [expected] : [], `${setting} ${marked}`);
     assert.equal(f.store.calls.returningSeries.length, readsStore ? 1 : 0, `${setting} ${marked}`);
   }
+
+  // « Vu » posé après la diffusion : gardé, sans prendre le verrou du profil.
+  const kept = await fixture({
+    profileData: { settings_return_finished_series: 'true', watched_tv: JSON.stringify([{ id: 1399, type: 'tv', addedAt: '2026-10-17T10:00:00.000Z' }]) },
+  });
+  kept.store.listContinue = async () => cards;
+  await kept.request('get', '/history/continue', { query: { profileId: 'profile-one' } });
+  assert.deepEqual(kept.unmarked, []);
 
   // Écriture en échec : la rangée est quand même servie.
   const f = await fixture({

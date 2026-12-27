@@ -132,23 +132,23 @@ test('getMany : dernier épisode diffusé d\'une série gardé en base et relu ;
   });
 
   const fetched = await store.getMany([{ mediaType: 'tv', tmdbId: 94605 }], 'fr-FR');
-  assert.deepEqual(fetched.get('tv:94605').lastAired, { season: 2, episode: 9 });
+  assert.deepEqual(fetched.get('tv:94605').lastAired, { season: 2, episode: 9, on: '2024-11-23' });
   const insert = fake.callsMatching('INSERT INTO tmdb_media')[0];
   assert.match(insert.sql, /last_aired_season = VALUES\(last_aired_season\), last_aired_episode = VALUES\(last_aired_episode\)/);
-  assert.deepEqual(insert.params.slice(-2), [2, 9]);
+  assert.deepEqual(insert.params.slice(-3), [2, 9, '2024-11-23']);
 
   const recent = new Date(NOW.getTime() - 60 * 1000);
   const row = { media_type: 'tv', tmdb_id: 94605, title: 'Arcane', overview: null, poster_path: null, backdrop_path: null, release_year: 2021, vote_average: null, status: 'Ended', seasons_json: null, fetched_at: recent };
   const cached = createMediaStore({
     pool: createFakeHistoryPool((sql) => (sql.includes('FROM tmdb_media')
-      ? [{ ...row, last_aired_season: 2, last_aired_episode: 9 }, { ...row, tmdb_id: 1399, last_aired_season: null, last_aired_episode: null }]
+      ? [{ ...row, last_aired_season: 2, last_aired_episode: 9, last_aired_on: '2024-11-23' }, { ...row, tmdb_id: 1399, last_aired_season: null, last_aired_episode: null }]
       : undefined)).pool,
     fetchDetails: async () => assert.fail('ligne récente : pas de TMDB'),
     fetchSeason: async () => null,
     now: () => NOW,
   });
   const read = await cached.getMany([{ mediaType: 'tv', tmdbId: 94605 }, { mediaType: 'tv', tmdbId: 1399 }], 'fr-FR');
-  assert.deepEqual(read.get('tv:94605').lastAired, { season: 2, episode: 9 });
+  assert.deepEqual(read.get('tv:94605').lastAired, { season: 2, episode: 9, on: '2024-11-23' });
   assert.equal(read.get('tv:1399').lastAired, null);
 });
 
@@ -171,7 +171,7 @@ test('getMany : épisode spécial (saison 0) diffusé en dernier → épisode 1 
   });
 
   const fetched = await store.getMany([{ mediaType: 'tv', tmdbId: 94605 }], 'fr-FR');
-  assert.deepEqual(fetched.get('tv:94605').lastAired, { season: 3, episode: 1 });
+  assert.deepEqual(fetched.get('tv:94605').lastAired, { season: 3, episode: 1, on: '2026-10-16' });
 });
 
 test('getMany : ligne en base récente → aucun appel TMDB ; ligne de plus de 7 jours → renvoyée puis rafraîchie', async () => {
@@ -319,7 +319,7 @@ test('getMany : durée en minutes (film : runtime, série : durée d\'épisode),
   assert.equal(result.get('movie:14').runtimeMinutes, null);
   assert.equal(result.get('movie:550').runtimeMinutes, 139);
   assert.equal(result.get('tv:94605').runtimeMinutes, 40);
-  assert.match(fake.callsMatching('FROM tmdb_media')[0].sql, /vote_average, runtime_minutes, status, seasons_json, fetched_at, last_aired_season, last_aired_episode FROM tmdb_media/);
+  assert.match(fake.callsMatching('FROM tmdb_media')[0].sql, /vote_average, runtime_minutes, status, seasons_json, fetched_at, last_aired_season, last_aired_episode, last_aired_on FROM tmdb_media/);
 });
 
 test('MAX_TMDB_FETCHES_PER_CALL est exporté (budget TMDB réutilisé par l\'historique)', () => {

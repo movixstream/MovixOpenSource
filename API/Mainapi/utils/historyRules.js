@@ -460,12 +460,18 @@ function returningEpisode({ season, episode, seasons, lastAired }) {
 
 /**
  * Séries finies revenues dans « Reprendre » : leur « Vu » de série entière
- * (`watched_tv`) est retiré des données du profil, modifiées en place. Les
- * marques d'épisodes restent. Rien à retirer, valeur illisible → false.
+ * (`watched_tv`) est retiré des données du profil, modifiées en place, s'il
+ * date d'avant le jour du dernier épisode diffusé. Posé ce jour-là ou après,
+ * il couvre cet épisode et reste ; jour inconnu : il reste aussi. Les marques
+ * d'épisodes restent. Rien à retirer, valeur illisible → false.
+ * @param {Map<number, string|null>} airedOn série → jour (AAAA-MM-JJ)
  */
-function unmarkSeries(data, tmdbIds) {
-  const ids = new Set(tmdbIds);
-  const next = withoutEntries(data && data.watched_tv, (item) => !ids.has(entryId(item)));
+function unmarkSeries(data, airedOn) {
+  const next = withoutEntries(data && data.watched_tv, (item) => {
+    const day = airedOn.get(entryId(item));
+    const markedAt = toDate(item?.addedAt);
+    return !day || (markedAt !== null && markedAt >= new Date(day));
+  });
   if (next === null) return false;
   data.watched_tv = next;
   return true;
