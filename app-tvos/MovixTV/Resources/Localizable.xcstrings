@@ -1281,6 +1281,16 @@
         }
       }
     },
+    "Utiliser une clé VIP" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use a VIP key"
+          }
+        }
+      }
+    },
     "VIP" : {
       "localizations" : {
         "en" : {

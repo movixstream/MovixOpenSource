@@ -126,8 +126,7 @@ complet.
   « Sous-titres » ; français d'office pour une VOSTFR.
 - Clé VIP : saisie dans les réglages, partagée avec le profil du compte comme
   sur Android.
-- Absent, à reprendre avec la phase indiquée : bouton « Utiliser une clé VIP »
-  de l'écran de liaison (phase 7).
+- L'écran de liaison propose aussi « Utiliser une clé VIP », sans compte.
 
 ## 9. Phase 3 bis : ce qui diffère d'Android TV
 

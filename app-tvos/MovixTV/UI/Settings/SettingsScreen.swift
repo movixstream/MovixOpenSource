@@ -292,7 +292,7 @@ private struct TmdbKeySheet: View {
 }
 
 /// Saisie de la clé VIP, vérifiée par le serveur avant d'être gardée.
-private struct VipKeySheet: View {
+struct VipKeySheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var key = ""

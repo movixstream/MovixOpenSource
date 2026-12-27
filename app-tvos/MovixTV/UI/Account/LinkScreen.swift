@@ -16,6 +16,7 @@ struct LinkScreen: View {
     /// Chaque nouvelle valeur demande un nouveau code (expiration, échec).
     @State private var generation = 0
     @FocusState private var laterFocused: Bool
+    @State private var enteringVip = false
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -65,14 +66,26 @@ struct LinkScreen: View {
                     .foregroundStyle(Theme.textMuted)
                     .padding(.bottom, 60)
 
-                Button(action: onDone) { Text("Plus tard") }
-                    .buttonStyle(PillButtonStyle())
-                    .focused($laterFocused)
+                HStack(spacing: 20) {
+                    // Comme sur Android : une clé VIP sans relier de compte.
+                    Button { enteringVip = true } label: { Text("Utiliser une clé VIP") }
+                        .buttonStyle(PillButtonStyle())
+                    Button(action: onDone) { Text("Plus tard") }
+                        .buttonStyle(PillButtonStyle())
+                        .focused($laterFocused)
+                }
+                .fixedSize()
+                .focusSection()
             }
             .frame(width: 500)
             .padding(.top, 240)
             .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(.trailing, 240)
+            .sheet(isPresented: $enteringVip, onDismiss: {
+                if model.vip.activeKey != nil { onDone() }
+            }) {
+                VipKeySheet()
+            }
         }
         .ignoresSafeArea()
         .onExitCommand(perform: onDone)
