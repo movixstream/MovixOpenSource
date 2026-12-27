@@ -122,7 +122,12 @@ l'export est à jour.
 - Préférences par profil relié, au format d'Android : langue audio, version
   préférée, sous-titres selon la version, épisode suivant automatique.
 - « Vérifier la qualité » : sonde la playlist ou l'en-tête MP4 de chaque
-  source, trois à la fois, et affiche la qualité réelle.
+  source, trois à la fois, et affiche la qualité réelle. La même mesure,
+  bornée à 4 s, choisit la source lancée, comme Android.
+- Une source qui ne démarre pas en 45 s ou se coupe laisse la place à la
+  suivante, à la même position.
+- Sources anime-sama des titres d'animation (`AnimeSources`), avec la
+  numérotation de TMDB ; le mode anime d'Android n'est pas repris.
 - Si rien n'est lisible, l'écran « Aucune source lisible » propose le site
   par QR code.
 
@@ -153,6 +158,11 @@ l'export est à jour.
   vide le cache, les deux disparaissent ensemble, et le tirage suivant
   rapatrie tout du compte sans rien effacer sur le serveur. L'envoi au passage
   en arrière-plan demande un délai au système.
+- La file garde la dernière valeur connue du serveur pour chaque clé : seuls
+  les ajouts et les retraits partent, et les listes fusionnent sans perdre ce
+  que le site a changé entre-temps.
+- « Reprendre » vient de `GET /api/history/continue`, complétée par ce que la
+  télé a lu depuis ; sans réponse complète, elle est calculée sur la télé.
 - Restriction d'âge : mêmes règles qu'Android (`AgeRules`, `KidCatalog`,
   cache des âges), appliquées à chaque liste, à la recherche, à « Reprendre »,
   à Ma liste, à la fiche, à la filmographie et au Top Shelf.
