@@ -838,6 +838,7 @@ const WatchPartyRoom: React.FC = () => {
       ready: video ? isReadyToResume(video, Math.min(losslessReadyBufferRef.current, playerRef.current.getBufferTarget())) : false,
       ended: video?.ended ?? false,
       // Pendant ce saut, sa position passerait pour un écart, et l'ordre de
+      duration: video?.duration,
       // replacement, arrivé juste après la fin du saut, l'annulerait.
       ownSeek: isOwnSeekInProgress(video, syncSeekTargetRef.current)
     };

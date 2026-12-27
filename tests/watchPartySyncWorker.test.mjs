@@ -509,3 +509,19 @@ test('Synchro (wasm) : choisi avant la fin du chargement, le moteur WASM se char
   send({ type: 'set-mode', mode: 'pro' });
   assert.deepEqual(outputs.map((m) => m.type), ['status'], 'un statut pour la page, pas de nouveau moteur');
 });
+
+// La fin chez l'hôte n'arrête pas les autres : personne ne dit au worker que le
+// salon est à la fin, et sa position continuerait d'avancer.
+test(`Fluide et Synchro : après la fin de la vidéo, un lecteur fini n'est ni en retard ni replacé`, async () => {
+  for (const load of [placedFluid, losslessWorker]) {
+    const { send, outputs } = await load();
+    const now = Date.now();
+    send({ type: 'master-state', state: { isPlaying: true, position: 95, updatedAt: now, updatedBy: 'hote' } });
+    send(snapshot(now, 95, true, { duration: 100 }));
+    outputs.length = 0;
+    for (const seconds of [6, 12, 60]) send(snapshot(now + seconds * 1000, 100, false, { duration: 100, ended: true }));
+    assert.deepEqual(commands(outputs), []);
+    assert.deepEqual(outputs.filter((m) => m.type === 'gap' && m.seconds !== null), []);
+    assert.ok(outputs.filter((m) => m.type === 'drift-report').every((m) => m.seconds === 0), JSON.stringify(outputs));
+  }
+});

@@ -165,6 +165,8 @@ export interface LocalPlayerSnapshot {
   ended?: boolean;
   /** Saut que le salon n'a pas ordonné, en cours (`isOwnSeekInProgress`) : sa position n'est pas un écart. */
   ownSeek?: boolean;
+  /** Durée de la vidéo : le salon ne va pas plus loin (voir `stopRoomAtEnd`). */
+  duration?: number;
 }
 
 export interface SyncStatusMessage {

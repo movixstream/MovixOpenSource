@@ -247,6 +247,18 @@ const msUntilRoomReaches = (position: number, nowMs: number) => {
 /** L'état du salon vaut déjà : un ordre planifié reçu d'avance n'est pas encore à suivre. */
 const roomStateReached = () => !!masterState && Date.now() + clockOffsetMs() >= masterState.updatedAt;
 
+/**
+ * La fin chez l'hôte n'arrête pas les autres, qui vont au bout de leur vidéo :
+ * la lecture du salon s'arrête d'elle-même à cette fin. Sinon elle avancerait
+ * toujours, et un lecteur fini passerait pour de plus en plus en retard.
+ */
+const stopRoomAtEnd = ({ now, duration = Infinity }: LocalPlayerSnapshot) => {
+  const serverNow = now + clockOffsetMs();
+  if (!masterState?.isPlaying || !(masterState.position + (serverNow - masterState.updatedAt) / 1000 > duration)) return;
+  masterState = { ...masterState, position: duration, updatedAt: serverNow };
+  engine.ingest_master_state(masterState);
+};
+
 /** Dernier état connu du lecteur, avancé jusqu'à maintenant s'il joue. */
 const currentSnapshot = (): LocalPlayerSnapshot | null => {
   if (!lastSnapshot) return null;
@@ -521,6 +533,7 @@ const handleLocalState = (state: LocalPlayerSnapshot) => {
     placeAgain();
   }
 
+  stopRoomAtEnd(state);
   const { status, verdict } = readEngineOutputs(engine.tick(state));
   if (!verdict || !status) {
     if (status) postStatus(status);
