@@ -14,9 +14,8 @@ import kotlinx.serialization.json.jsonObject
  *
  * - `progress_*` : le `timestamp` le plus récent gagne, dans les deux sens.
  * - Autres clés : le serveur gagne (comme le site), sauf si la télé a une
- *   écriture en attente sur la clé ([pending]) : on fusionne alors les deux
- *   (listes réunies par identifiant, objets réunis, la télé prioritaire) et on
- *   renvoie le résultat au serveur.
+ *   écriture en attente sur la clé : on fusionne alors les deux ([union]) et
+ *   les changements de la télé repartent au serveur ([ops]).
  */
 object SyncMerge {
     private val SYNCED = listOf(
@@ -40,7 +39,8 @@ object SyncMerge {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun merge(local: Map<String, String>, remote: Map<String, String>, pending: Set<String>): Result {
+    /** [pending] : clés en attente d'envoi, avec la valeur du serveur dont la télé est partie. */
+    fun merge(local: Map<String, String>, remote: Map<String, String>, pending: Map<String, String?>): Result {
         val apply = LinkedHashMap<String, String?>()
         val push = LinkedHashSet<String>()
         val keys = (local.keys + remote.keys).filter(::isSynced).toSortedSet()
@@ -58,7 +58,7 @@ object SyncMerge {
                 continue
             }
             if (key in pending) {
-                val merged = if (l != null && r != null) union(l, r) else l
+                val merged = if (l != null && r != null) union(l, r, pending[key]) else l
                 if (merged != l) apply[key] = merged
                 push += key
             } else {
@@ -72,28 +72,111 @@ object SyncMerge {
         runCatching { (json.parseToJsonElement(raw).jsonObject["timestamp"] as? JsonPrimitive)?.contentOrNull }.getOrNull() ?: ""
 
     /**
-     * Réunit deux valeurs JSON : tableaux réunis par identité (`id` + `type`,
-     * puis `season`/`episode`), la version de la télé prioritaire ; objets
-     * réunis clé par clé. Autre forme : la valeur de la télé.
+     * Réunit deux valeurs JSON : tableaux par identité, objets clé par clé, y
+     * compris les listes qu'ils contiennent (`continueWatching`). Ce que la télé
+     * a changé depuis [baseRaw] l'emporte sur le serveur ; sans [baseRaw], tout
+     * ce qu'elle a. Autre forme : la valeur de la télé.
      */
-    fun union(localRaw: String, remoteRaw: String): String {
-        val l = runCatching { json.parseToJsonElement(localRaw) }.getOrNull() ?: return localRaw
-        val r = runCatching { json.parseToJsonElement(remoteRaw) }.getOrNull() ?: return localRaw
+    fun union(localRaw: String, remoteRaw: String, baseRaw: String? = null): String {
+        val l = parse(localRaw) ?: return localRaw
+        val r = parse(remoteRaw) ?: return localRaw
+        val b = baseRaw?.let(::parse)
         return when {
-            l is JsonArray && r is JsonArray -> {
-                val seen = HashSet<String>()
-                val out = ArrayList<JsonElement>()
-                (l + r).forEach { e -> if (seen.add(identity(e))) out += e }
-                JsonArray(out).toString()
+            l is JsonArray && r is JsonArray -> unionLists(l, r, b as? JsonArray).toString()
+            l is JsonObject && r is JsonObject -> {
+                val base = b as? JsonObject
+                JsonObject((r.keys + l.keys).mapNotNull { name ->
+                    val lv = l[name]
+                    val rv = r[name]
+                    val value = if (lv is JsonArray && rv is JsonArray) unionLists(lv, rv, base?.get(name) as? JsonArray) else pick(lv, rv, base?.get(name))
+                    value?.let { name to it }
+                }.toMap()).toString()
             }
-            l is JsonObject && r is JsonObject -> JsonObject(r + l).toString()
             else -> localRaw
         }
     }
 
-    private fun identity(e: JsonElement): String {
-        val o = e as? JsonObject ?: return e.toString()
-        fun f(name: String) = (o[name] as? JsonPrimitive)?.contentOrNull ?: ""
-        return listOf(f("id"), f("type"), f("season"), f("episode")).joinToString("|").takeIf { it != "|||" } ?: e.toString()
+    private fun unionLists(local: JsonArray, remote: JsonArray, base: JsonArray?): JsonArray {
+        val l = local.associateBy(::identity)
+        val r = remote.associateBy(::identity)
+        val b = base.orEmpty().associateBy(::identity)
+        return JsonArray((l.keys + r.keys).mapNotNull { pick(l[it], r[it], b[it]) })
+    }
+
+    /** Valeur gardée ; `null` : retirée. */
+    private fun pick(local: JsonElement?, remote: JsonElement?, base: JsonElement?): JsonElement? {
+        if (local == base) return remote
+        // Titre ouvert des deux côtés : la dernière ouverture gagne.
+        val localAt = local?.let { text(it, "lastAccessed") }
+        val remoteAt = remote?.let { text(it, "lastAccessed") }
+        return if (localAt != null && remoteAt != null && remoteAt > localAt) remote else local
+    }
+
+    /** Au plus autant de changements par opération : le serveur en refuse plus de 200. */
+    private const val MAX_CHANGES = 100
+
+    /**
+     * Opérations qui portent au serveur ce que la télé a changé dans [key]
+     * depuis [baseRaw], comme le site : la valeur entière effacerait ce qu'un
+     * autre appareil vient d'y ajouter. Vide si rien n'a changé.
+     */
+    fun ops(key: String, value: String?, baseRaw: String?): List<SyncOp> {
+        if (value == null) return listOf(SyncOp(key, null))
+        if (value == baseRaw) return emptyList()
+        val new = if (isProgress(key)) null else parse(value)
+        val base = baseRaw?.let(::parse)
+        return when (new) {
+            is JsonArray -> {
+                val (added, removed) = changes(new, base as? JsonArray)
+                // `arrayAdd` ne remplace pas un élément déjà là : l'ancien est d'abord retiré.
+                removed.map { SyncOp(key, it.toString(), "arrayRemove") } + added.map { SyncOp(key, it.toString(), "arrayAdd") }
+            }
+            is JsonObject -> patches(new, base as? JsonObject ?: JsonObject(emptyMap())).map { SyncOp(key, it.toString(), "objPatch") }
+            else -> listOf(SyncOp(key, value))
+        }
+    }
+
+    private fun patches(new: JsonObject, base: JsonObject): List<JsonObject> {
+        val lists = ArrayList<Pair<String, JsonObject>>()
+        val values = ArrayList<Pair<String, JsonElement>>()
+        for ((name, value) in new) {
+            if (value == base[name]) continue
+            // Le serveur perdrait les éléments sans identifiant (anciens films, un simple nombre) : liste entière.
+            if (value !is JsonArray || value.any { serverIdentity(it) == null }) {
+                values += name to value
+                continue
+            }
+            val (added, removed) = changes(value, base[name] as? JsonArray)
+            // Ici un ajout remplace l'élément de même identité : ne retirer que les disparus.
+            val kept = value.map(::identity).toSet()
+            fun patch(kind: String, items: List<JsonElement>) = items.chunked(MAX_CHANGES).forEach {
+                lists += name to JsonObject(mapOf("__arrayPatch" to JsonObject(mapOf(kind to JsonArray(it)))))
+            }
+            patch("add", added)
+            patch("remove", removed.filter { identity(it) !in kept })
+        }
+        val gone = (base.keys - new.keys).map(::JsonPrimitive)
+        return (lists.map { listOf(it) } + values.chunked(MAX_CHANGES)).map { JsonObject(mapOf("set" to JsonObject(it.toMap()))) } +
+            gone.chunked(MAX_CHANGES).map { JsonObject(mapOf("remove" to JsonArray(it))) }
+    }
+
+    /** Éléments nouveaux ou modifiés de [new], et anciennes versions à retirer. */
+    private fun changes(new: JsonArray, base: JsonArray?): Pair<List<JsonElement>, List<JsonElement>> {
+        val before = base.orEmpty().associateBy(::identity)
+        val after = new.associateBy(::identity)
+        return after.filter { (id, e) -> before[id] != e }.values.toList() to before.filter { (id, e) -> after[id] != e }.values.toList()
+    }
+
+    private fun parse(raw: String): JsonElement? = runCatching { json.parseToJsonElement(raw) }.getOrNull()
+
+    private fun text(e: JsonElement?, name: String): String? = ((e as? JsonObject)?.get(name) as? JsonPrimitive)?.contentOrNull
+
+    private fun identity(e: JsonElement): String = serverIdentity(e) ?: e.toString()
+
+    /** Même règle que le serveur (`getArrayItemIdentity`) : ses `arrayAdd` et `arrayRemove` s'y fient. */
+    private fun serverIdentity(e: JsonElement): String? {
+        val episode = (e as? JsonObject)?.get("episodeInfo")
+        val parts = listOf(text(e, "type"), text(e, "id"), text(episode, "season"), text(episode, "episode"))
+        return parts.joinToString("|") { it.orEmpty() }.takeIf { it != "|||" }
     }
 }

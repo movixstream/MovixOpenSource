@@ -11,6 +11,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
@@ -19,7 +21,8 @@ import kotlinx.serialization.json.Json
  *
  * - Chaque écriture locale d'une clé synchronisée entre dans une file
  *   persistante, envoyée par lots 5 s après la dernière écriture, et tout de
- *   suite quand l'appli passe en arrière-plan.
+ *   suite quand l'appli passe en arrière-plan. Seul ce qui a changé part
+ *   ([SyncMerge.ops]).
  * - Tirage du profil au démarrage, au retour au premier plan (au plus toutes
  *   les 30 s) et toutes les 5 min : fusion par [SyncMerge].
  * - Un 401 du serveur = session supprimée depuis le site : déconnexion.
@@ -32,24 +35,28 @@ class SyncManager(
     private val json: Json,
 ) {
     private val mutex = Mutex()
-    private val outbox = LinkedHashSet<String>()
+    /** Clés à envoyer et, pour chacune, la valeur du serveur dont la télé est partie (`null` : aucune). */
+    private val outbox = LinkedHashMap<String, String?>()
     private var flushJob: Job? = null
     private var periodicJob: Job? = null
     private var lastPullAt = 0L
-    private val listSerializer = ListSerializer(String.serializer())
+    private val outboxSerializer = MapSerializer(String.serializer(), String.serializer().nullable)
 
     suspend fun start() {
         store.read(TvKeys.SYNC_OUTBOX)?.let { raw ->
-            runCatching { json.decodeFromString(listSerializer, raw) }.getOrNull()?.let { synchronized(outbox) { outbox += it } }
+            val saved = runCatching { json.decodeFromString(outboxSerializer, raw) }.getOrNull()
+                // File d'une version qui ne gardait que les clés.
+                ?: runCatching { json.decodeFromString(ListSerializer(String.serializer()), raw) }.getOrNull()?.associateWith { null }
+            synchronized(outbox) { outbox += saved.orEmpty() }
         }
-        store.onWrite = { key -> if (accounts.current != null && SyncMerge.isSynced(key)) markDirty(key) }
+        store.onWrite = { key, before -> if (accounts.current != null && SyncMerge.isSynced(key)) markDirty(key, before) }
     }
 
     /** Première synchro après la liaison : la bibliothèque de la télé est réunie à celle du profil. */
     fun onLinked() {
         scope.launch {
             val local = store.snapshot().keys.filter(SyncMerge::isSynced)
-            synchronized(outbox) { outbox += local }
+            enqueue(local.associateWith { null })
             persistOutbox()
             pull(force = true)
         }
@@ -76,9 +83,15 @@ class SyncManager(
         scope.launch { flush() }
     }
 
-    private fun markDirty(key: String) {
-        val added = synchronized(outbox) { outbox.add(key) }
-        if (added) scope.launch { persistOutbox() }
+    /** Ajoute des clés à la file ; celles qui y sont déjà gardent leur valeur de départ. */
+    private fun enqueue(bases: Map<String, String?>): Boolean = synchronized(outbox) {
+        val new = bases - outbox.keys
+        outbox += new
+        new.isNotEmpty()
+    }
+
+    private fun markDirty(key: String, before: String?) {
+        if (enqueue(mapOf(key to before))) scope.launch { persistOutbox() }
         flushJob?.cancel()
         flushJob = scope.launch {
             delay(5_000)
@@ -87,24 +100,23 @@ class SyncManager(
     }
 
     private suspend fun persistOutbox() {
-        val snapshot = synchronized(outbox) { outbox.toList() }
-        store.writeAll(mapOf(TvKeys.SYNC_OUTBOX to if (snapshot.isEmpty()) null else json.encodeToString(listSerializer, snapshot)))
+        val snapshot = synchronized(outbox) { outbox.toMap() }
+        store.writeAll(mapOf(TvKeys.SYNC_OUTBOX to if (snapshot.isEmpty()) null else json.encodeToString(outboxSerializer, snapshot)))
     }
 
-    /** Envoie la file : la valeur actuelle de chaque clé (`null` = supprimée). */
+    /** Envoie la file : ce que la télé a changé dans chaque clé. */
     suspend fun flush() = mutex.withLock {
         val account = accounts.current ?: return@withLock
-        val keys = synchronized(outbox) { outbox.toList() }
-        if (keys.isEmpty()) return@withLock
-        val values = store.snapshot()
-        val sent = keys.associateWith { values[it] }
+        val pending = synchronized(outbox) { outbox.toMap() }
+        if (pending.isEmpty()) return@withLock
+        val sent = store.snapshot()
         try {
-            sent.entries.chunked(100).forEach { chunk ->
-                api.sync(account.token, account.userType, account.userId, account.profileId, chunk.map { SyncOp(it.key, it.value) })
+            pending.flatMap { (key, base) -> SyncMerge.ops(key, sent[key], base) }.chunked(100).forEach { ops ->
+                api.sync(account.token, account.userType, account.userId, account.profileId, ops)
             }
             // Une clé réécrite pendant l'envoi reste dans la file.
             val now = store.snapshot()
-            synchronized(outbox) { sent.forEach { (k, v) -> if (now[k] == v) outbox.remove(k) } }
+            synchronized(outbox) { pending.keys.forEach { k -> if (now[k] == sent[k]) outbox.remove(k) else outbox[k] = sent[k] } }
             persistOutbox()
         } catch (e: SessionRevokedException) {
             accounts.logout(remote = false)
@@ -170,10 +182,10 @@ class SyncManager(
         mutex.withLock {
             // Profil changé pendant le tirage : ces données sont celles de l'ancien.
             if (accounts.current?.profileId != account.profileId) return
-            val pending = synchronized(outbox) { outbox.toSet() }
+            val pending = synchronized(outbox) { outbox.toMap() }
             val result = SyncMerge.merge(store.snapshot(), remote, pending)
             store.writeAll(result.applyLocal)
-            synchronized(outbox) { outbox += result.push }
+            synchronized(outbox) { (outbox.keys + result.push).toList().forEach { outbox[it] = remote[it] } }
             persistOutbox()
             Log.i("MovixSync", "profil fusionné : ${result.applyLocal.size} reçue(s), ${result.push.size} à envoyer")
         }
