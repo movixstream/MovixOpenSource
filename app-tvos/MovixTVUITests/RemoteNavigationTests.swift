@@ -50,7 +50,7 @@ final class RemoteNavigationTests: XCTestCase {
     }
 
     /// Ouverte directement, la recherche donne le focus au clavier, ↓ mène aux
-    /// résultats, et une fiche ouverte de là ramène à la recherche.
+    /// résultats (sous la rangée de suggestions), et une fiche ouverte de là ramène à la recherche.
     func testSearchResultsAreReachableFromTheKeyboard() {
         let app = XCUIApplication()
         app.launchEnvironment["MOVIX_SECTION"] = "search"
@@ -60,7 +60,8 @@ final class RemoteNavigationTests: XCTestCase {
         // Le temps que TMDB réponde.
         Thread.sleep(forTimeInterval: 6)
         XCTAssertFalse(railHasFocus(app))
-        press(.down, times: 2)
+        // Clavier, puis suggestions, puis résultats.
+        press(.down, times: 3)
         snapshot("resultats")
         XCTAssertFalse(railHasFocus(app), "↓ depuis le clavier ne mène pas aux résultats")
         press(.select)

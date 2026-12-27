@@ -44,11 +44,15 @@ enum Section: String, CaseIterable, Hashable {
 enum Route: Hashable {
     case details(MediaItem)
     case collection(RowSpec)
+    /// Acteur ouvert depuis la distribution : nom et photo s'affichent pendant le chargement.
+    case person(CastMember)
 }
 
 /// Écrans plein écran par-dessus tout le reste (rail compris).
 enum Overlay: Identifiable, Hashable {
     case link, profiles
+    /// « Qui regarde ? » ouvert directement en mode « Gérer les profils ».
+    case manageProfiles
     case player(PlayTarget)
     /// Avis de nouvelle version (`AppModel.updateShown`).
     case update
@@ -57,6 +61,7 @@ enum Overlay: Identifiable, Hashable {
         switch self {
         case .link: "link"
         case .profiles: "profiles"
+        case .manageProfiles: "manageProfiles"
         case .player(let t): "player:\(t.progressKey)"
         case .update: "update"
         }
@@ -67,6 +72,7 @@ enum Overlay: Identifiable, Hashable {
         switch debugName {
         case "link": self = .link
         case "profiles": self = .profiles
+        case "manageProfiles": self = .manageProfiles
         case "update": self = .update
         default:
             let parts = debugName.split(separator: ":").map(String.init)
@@ -93,6 +99,10 @@ final class Router {
 
     func open(_ item: MediaItem) {
         path.append(.details(item))
+    }
+
+    func open(_ person: CastMember) {
+        path.append(.person(person))
     }
 
     /// Donne le focus au clavier de recherche, qui n'est ni à droite du rail ni

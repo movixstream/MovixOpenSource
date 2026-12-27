@@ -1,11 +1,13 @@
 import SwiftUI
 
 /// Rail d'icônes à gauche. Il s'élargit et montre les libellés quand il a le
-/// focus ; la section courante est marquée d'un trait rouge.
+/// focus ; la section courante est marquée d'un trait de la couleur d'accent.
 struct Rail: View {
     @Binding var section: Section
     var focus: FocusState<RootFocusTarget?>.Binding
     var onSelect: (Section) -> Void
+
+    @Environment(AppModel.self) private var model
 
     private var expanded: Bool {
         if case .rail = focus.wrappedValue { true } else { false }
@@ -24,7 +26,8 @@ struct Rail: View {
             Spacer(minLength: 40)
 
             VStack(alignment: .leading, spacing: 12) {
-                ForEach(Section.allCases.filter { $0 != .settings }, id: \.self) { entry in
+                // Entrées cachées dans les réglages : Réglages reste toujours.
+                ForEach(Section.hideable.filter { !model.railHidden.contains($0) }, id: \.self) { entry in
                     item(entry)
                 }
             }

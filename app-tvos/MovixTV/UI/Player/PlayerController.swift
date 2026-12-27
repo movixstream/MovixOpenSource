@@ -50,6 +50,16 @@ final class PlayerController {
     private(set) var deviceSources: [PlaybackSource] = []
     /// Extraction sur la télé en cours pour démarrer (écran d'attente).
     private(set) var extracting = false
+    /// Lecteur extrait à la demande depuis le menu Source.
+    private(set) var extractingId: String?
+    /// Épisodes de la série par saison, pour le menu Épisodes (gardés d'un épisode à l'autre).
+    private(set) var seasonEpisodes: [Int: [Episode]] = [:]
+    /// « Vérifier la qualité » : résultat par source (`PlaybackSource.id`), gardé jusqu'au changement d'épisode.
+    private(set) var quality: [String: QualityResult] = [:]
+    /// Avancement de la vérification, `nil` tant qu'elle n'a pas été lancée sur cet épisode.
+    private(set) var qualityProgress: QualityProgress?
+    /// Message bref par-dessus la vidéo (extraction ratée).
+    private(set) var notice: String?
 
     @ObservationIgnored private let model: AppModel
     @ObservationIgnored private let onFinish: () -> Void
@@ -72,6 +82,12 @@ final class PlayerController {
     @ObservationIgnored private var audioLanguage: String?
     @ObservationIgnored private var deviceTask: Task<Void, Never>?
     @ObservationIgnored private var backgroundExtract: Task<Void, Never>?
+    @ObservationIgnored private var qualityTask: Task<Void, Never>?
+    @ObservationIgnored private var episodesTask: Task<Void, Never>?
+    @ObservationIgnored private var noticeTask: Task<Void, Never>?
+    @ObservationIgnored private let probe = StreamProbe()
+    /// Contenu des menus en place : un menu ouvert n'est reconstruit que s'il change.
+    @ObservationIgnored private var menuSignature: String?
     @ObservationIgnored private let log = Logger(subsystem: "com.movix.tvos", category: "player")
 
     init(target: PlayTarget, model: AppModel, onFinish: @escaping () -> Void) {
@@ -95,6 +111,11 @@ final class PlayerController {
 
     func attach(_ controller: AVPlayerViewController) {
         viewController = controller
+        // Vitesse : réglage du système, gardé d'une source et d'un épisode à l'autre (`defaultRate`).
+        controller.speeds = PlayerMenuRules.speeds.map {
+            AVPlaybackSpeed(rate: $0, localizedName: PlayerMenuRules.speedLabel($0, locale: L10n.locale))
+        }
+        menuSignature = nil
         refreshControls()
     }
 
@@ -111,6 +132,11 @@ final class PlayerController {
         deviceSources = []
         backgroundExtract?.cancel()
         deviceTask?.cancel()
+        qualityTask?.cancel()
+        qualityTask = nil
+        quality = [:]
+        qualityProgress = nil
+        extractingId = nil
         extractions.reset()
         // Le moteur démarre pendant que les routes répondent.
         extractions.warmUp()
@@ -143,6 +169,7 @@ final class PlayerController {
             if target.title.isEmpty { target.title = details.item.title }
             if target.backdropPath == nil { target.backdropPath = details.item.backdropPath }
         }
+        loadEpisodes()
         // SwiftFlux : route ouverte aux télés, sans compte.
         let client = model.swiftflux
         let season = request.isTv ? request.season ?? 1 : nil
@@ -222,6 +249,11 @@ final class PlayerController {
 
     func select(_ source: PlaybackSource) {
         guard source.id != current?.id else { return }
+        // Lecteur encore à extraire : la vidéo en cours continue tant qu'il n'a pas abouti.
+        guard source.playable else {
+            extractAndPlay(source)
+            return
+        }
         // Choisie à la main : sa version devient la préférée pour la suite.
         if source.language != .unknown { remember { $0.with(version: source.language) } }
         failedIds.remove(source.id)
@@ -364,6 +396,7 @@ final class PlayerController {
             // Autre épisode ou écran fermé : celui d'après s'en occupe.
             guard !Task.isCancelled, request == target.request else { return true }
             for (i, s) in tried.enumerated() where entries[i].done?.ok == false { failedIds.insert(s.id) }
+            refreshControls()
             if let index, let e = entries[index].done {
                 let playable = DeviceExtractions.playable(tried[index], e)
                 sources = sources.filter { $0.id != playable.id } + [playable]
@@ -389,6 +422,7 @@ final class PlayerController {
                 guard let self, !Task.isCancelled, request == self.target.request else { return }
                 let pair = Array(todo[pairStart..<min(pairStart + 2, todo.count)])
                 let entries = pair.map { self.extractions.entry($0) }
+                self.refreshControls()
                 for (s, entry) in zip(pair, entries) {
                     Task { [weak self] in
                         guard let e = await entry.value() else { return }
@@ -409,6 +443,7 @@ final class PlayerController {
         guard request == target.request else { return }
         guard e.ok else {
             failedIds.insert(source.id)
+            refreshControls()
             return
         }
         guard !sources.contains(where: { $0.id == source.id }) else { return }
@@ -510,18 +545,26 @@ final class PlayerController {
     }
 
     func playNext() {
-        guard let next, target.request.isTv else { return }
+        guard let next else { return }
+        playEpisode(season: next.season, episode: next.episode)
+    }
+
+    /// Lance un autre épisode de la série (suite, ou choix du menu Épisodes).
+    func playEpisode(season: Int, episode: Int) {
+        guard target.request.isTv, season != target.request.season || episode != target.request.episode else { return }
         saveProgress()
         var request = target.request
-        request.season = next.season
-        request.episode = next.episode
+        request.season = season
+        request.episode = episode
         target.request = request
-        target.episodeTitle = nil
+        target.episodeTitle = seasonEpisodes[season]?.first { $0.number == episode }?.title
         player.replaceCurrentItem(with: nil)
         playTask?.cancel()
         playTask = Task {
-            let episodes = (try? await model.catalog.episodes(tvId: request.tmdbId, season: next.season)) ?? []
-            if target.request == request { target.episodeTitle = episodes.first { $0.number == next.episode }?.title }
+            if target.episodeTitle == nil {
+                let episodes = (try? await model.catalog.episodes(tvId: request.tmdbId, season: season)) ?? []
+                if target.request == request { target.episodeTitle = episodes.first { $0.number == episode }?.title }
+            }
             await start()
         }
     }
@@ -542,6 +585,9 @@ final class PlayerController {
         playTask?.cancel()
         deviceTask?.cancel()
         backgroundExtract?.cancel()
+        qualityTask?.cancel()
+        episodesTask?.cancel()
+        noticeTask?.cancel()
         extractions.reset()
         subtitleSearch?.cancel()
         player.pause()
@@ -556,22 +602,244 @@ final class PlayerController {
 
     // MARK: Interface du lecteur du système
 
-    /// Menu « Source » de la barre de lecture.
+    /// Menus de la barre de lecture : Épisodes, Sous-titres, Source.
     private func refreshControls() {
         guard let vc = viewController else { return }
-        let actions = sources.map { source in
-            UIAction(title: Self.label(of: source),
-                     state: source.id == current?.id ? .on : .off) { [weak self] _ in
-                self?.select(source)
+        var menus: [UIMenuElement] = []
+        if let episodes = episodesMenu() { menus.append(episodes) }
+        if let subtitleMenu = subtitles.menu() { menus.append(subtitleMenu) }
+        if let source = sourceMenu() { menus.append(source) }
+        // Même contenu : un menu ouvert n'est pas refait sous le focus.
+        let signature = Self.signature(menus)
+        if signature != menuSignature {
+            menuSignature = signature
+            vc.transportBarCustomMenuItems = menus
+        }
+        refreshContextualActions()
+    }
+
+    /// Menu Source : « Vérifier la qualité », sources du serveur, puis
+    /// lecteurs à extraire sur la télé (ceux qui ne répondent pas restent,
+    /// marqués ; les choisir refait un essai).
+    private func sourceMenu() -> UIMenu? {
+        let server = sources.filter { !$0.extracted }
+        let device = deviceRows()
+        guard server.count + device.count > 0 else { return nil }
+        let best = QualityCheck.best(quality)
+        let bestBadge = String(localized: "Meilleure qualité", bundle: L10n.bundle)
+        let check = PlayerMenuRules.checkRow(progress: qualityProgress, results: quality)
+        var children: [UIMenuElement] = [
+            UIAction(title: check.title, subtitle: check.subtitle, image: UIImage(systemName: "sparkle.magnifyingglass")) { [weak self] _ in
+                self?.checkQuality()
+            },
+        ]
+        func row(_ s: PlaybackSource, device: Bool) -> UIAction {
+            let extraction: ExtractionState? = extractingId == s.id ? .running : device ? extractions.state(s) : nil
+            // Pendant une extraction, la mesure d'avant ne vaut plus.
+            let result = extraction == .running && !s.playable ? nil : quality[s.id]
+            let note = PlayerMenuRules.note(result: result, extraction: extraction, playable: s.playable)
+            let isBest = best.contains(s.id)
+            let subtitle = [device ? s.provider.label : nil, isBest ? bestBadge : nil].compactMap { $0 }.joined(separator: ", ")
+            return UIAction(title: PlayerMenuRules.title(s, device: device, result: result, note: note),
+                            subtitle: subtitle.isEmpty ? nil : subtitle,
+                            image: isBest ? UIImage(systemName: "star.fill") : nil,
+                            state: s.id == current?.id ? .on : .off) { [weak self] _ in
+                self?.select(s)
             }
         }
-        var menus: [UIMenuElement] = []
-        if let subtitleMenu = subtitles.menu() { menus.append(subtitleMenu) }
-        if actions.count > 1 {
-            menus.append(UIMenu(title: String(localized: "Source", bundle: L10n.bundle), image: UIImage(systemName: "server.rack"), children: actions))
+        if !server.isEmpty {
+            children.append(UIMenu(title: String(localized: "Serveur Movix", bundle: L10n.bundle), options: .displayInline,
+                                   children: server.map { row($0, device: false) }))
         }
-        vc.transportBarCustomMenuItems = menus
-        refreshContextualActions()
+        if !device.isEmpty {
+            children.append(UIMenu(title: String(localized: "Extraction sur la télé", bundle: L10n.bundle), options: .displayInline,
+                                   children: device.map { row($0, device: true) }))
+        }
+        return UIMenu(title: String(localized: "Source", bundle: L10n.bundle), image: UIImage(systemName: "server.rack"), children: children)
+    }
+
+    /// Menu Épisodes : la saison en cours, puis les autres en sous-menus.
+    private func episodesMenu() -> UIMenu? {
+        let r = target.request
+        guard r.isTv, !r.isAnimeMode, let season = r.season, let current = seasonEpisodes[season], !current.isEmpty else { return nil }
+        let watched = Library.watchedEpisodes(model.store.values, r.tmdbId)
+        let seen = String(localized: "Vu", bundle: L10n.bundle)
+        func actions(_ s: Int) -> [UIMenuElement] {
+            (seasonEpisodes[s] ?? []).map { e in
+                UIAction(title: PlayerMenuRules.episodeTitle(e),
+                         subtitle: watched.contains("S\(s)E\(e.number)") ? seen : nil,
+                         state: s == season && e.number == r.episode ? .on : .off) { [weak self] _ in
+                    self?.playEpisode(season: s, episode: e.number)
+                }
+            }
+        }
+        var children: [UIMenuElement] = [
+            UIMenu(title: String(localized: "Saison \(season)", bundle: L10n.bundle), options: .displayInline, children: actions(season)),
+        ]
+        let others = target.seasons.filter { $0 != season && seasonEpisodes[$0]?.isEmpty == false }
+        if !others.isEmpty {
+            children.append(UIMenu(options: .displayInline, children: others.map {
+                UIMenu(title: String(localized: "Saison \($0)", bundle: L10n.bundle), children: actions($0))
+            }))
+        }
+        return UIMenu(title: String(localized: "Épisodes", bundle: L10n.bundle), image: UIImage(systemName: "list.bullet.rectangle"), children: children)
+    }
+
+    /// Texte de menus déjà construits : titres, sous-titres, coches, images.
+    private static func signature(_ elements: [UIMenuElement]) -> String {
+        elements.map { element in
+            if let menu = element as? UIMenu { return "[\(menu.title)|\(signature(menu.children))]" }
+            let action = element as? UIAction
+            return "\(element.title)|\(element.subtitle ?? "")|\(action?.state.rawValue ?? -1)|\(element.image == nil ? 0 : 1)"
+        }.joined(separator: ";")
+    }
+
+    /// Lignes « Extraction sur la télé » du menu Source.
+    func deviceRows() -> [PlaybackSource] {
+        PlayerMenuRules.deviceRows(device: deviceSources, sources: sources)
+    }
+
+    // MARK: Menu Épisodes
+
+    /// Épisodes de la saison en cours d'abord, puis des autres saisons. Une
+    /// fois par série : la liste sert aussi aux épisodes suivants.
+    private func loadEpisodes() {
+        let r = target.request
+        guard r.isTv, !r.isAnimeMode, episodesTask == nil else { return }
+        let first = r.season ?? 1
+        let order = [first] + target.seasons.filter { $0 != first }
+        let catalog = model.catalog
+        episodesTask = Task { [weak self] in
+            for s in order {
+                let list = (try? await catalog.episodes(tvId: r.tmdbId, season: s)) ?? []
+                guard let self, !Task.isCancelled else { return }
+                guard !list.isEmpty else { continue }
+                self.seasonEpisodes[s] = list
+                self.refreshControls()
+            }
+        }
+    }
+
+    // MARK: Lecteurs à extraire, à la demande
+
+    /// Lecteur choisi dans le menu Source sans flux : extrait (un nouvel essai
+    /// s'il avait échoué), puis lancé à la même position. Échec : la ligne
+    /// reste, marquée, et un message le dit.
+    private func extractAndPlay(_ source: PlaybackSource) {
+        guard extractingId == nil, source.embedUrl != nil else { return }
+        extractingId = source.id
+        failedIds.remove(source.id)
+        let entry = extractions.retry(source)
+        let request = target.request
+        refreshControls()
+        Task { [weak self] in
+            let e = await entry.value()
+            guard let self, request == self.target.request else { return }
+            self.extractingId = nil
+            guard let e, e.ok else {
+                self.failedIds.insert(source.id)
+                self.show(String(localized: "Ce lecteur n'a pas pu être extrait. Choisis-en un autre.", bundle: L10n.bundle))
+                self.refreshControls()
+                return
+            }
+            let playable = DeviceExtractions.playable(source, e)
+            if !self.sources.contains(where: { $0.id == playable.id }) { self.sources.append(playable) }
+            self.select(playable)
+        }
+    }
+
+    private func show(_ text: String) {
+        notice = text
+        noticeTask?.cancel()
+        noticeTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled else { return }
+            self?.notice = nil
+        }
+    }
+
+    // MARK: Vérifier la qualité
+
+    /// Sondes à la fois, et attente d'une extraction avant de la compter « ne répond pas ».
+    private static let qualityProbes = 3
+    private static let qualityExtractWait: Duration = .seconds(15)
+
+    /// Mesure la qualité d'image réelle de toutes les sources du menu :
+    /// celles du serveur, celles extraites sur la télé et celles à extraire
+    /// (extraites d'abord). Rien n'est lancé ni coupé : playlist maîtresse ou
+    /// en-tête MP4 seulement. Chaque résultat s'affiche dès qu'il arrive ;
+    /// tous restent jusqu'au changement d'épisode. Sans effet si une
+    /// vérification tourne déjà. Repris de `checkQuality` d'Android TV.
+    func checkQuality() {
+        guard qualityTask == nil else { return }
+        let targets = PlayerMenuRules.qualityTargets(sources: sources, deviceRows: deviceRows())
+        quality = [:]
+        for s in targets { quality[s.id] = .checking }
+        qualityProgress = QualityProgress(done: 0, total: targets.count)
+        refreshControls()
+        guard !targets.isEmpty else { return }
+        let request = target.request
+        qualityTask = Task { [weak self] in
+            guard let self else { return }
+            await withTaskGroup(of: (String, QualityResult).self) { group in
+                var pending = targets[...]
+                func launchNext() {
+                    guard let s = pending.popFirst() else { return }
+                    group.addTask { await (s.id, self.measure(s)) }
+                }
+                for _ in 0..<Self.qualityProbes { launchNext() }
+                while let (id, result) = await group.next() {
+                    guard !Task.isCancelled, request == self.target.request else {
+                        group.cancelAll()
+                        return
+                    }
+                    self.quality[id] = result
+                    self.qualityProgress?.done += 1
+                    self.refreshControls()
+                    launchNext()
+                }
+            }
+            guard !Task.isCancelled, request == self.target.request else { return }
+            self.qualityTask = nil
+            self.log.info("vérification de la qualité finie : \(self.quality.count) source(s)")
+        }
+    }
+
+    /// Qualité d'une source : extraite d'abord si besoin, puis sondée.
+    private func measure(_ s: PlaybackSource) async -> QualityResult {
+        // À la demande (VoltaFlux) : rien à sonder sans brûler son URL à usage unique.
+        if s.onDemand { return .unknown }
+        let request = target.request
+        var stream = s
+        if !s.playable {
+            let entry = extractions.entry(s)
+            refreshControls()
+            let e = await Self.value(of: entry, within: Self.qualityExtractWait)
+            guard request == target.request else { return .unavailable }
+            refreshControls()
+            guard let e, e.ok else { return .unavailable }
+            // Extraite : lançable tout de suite, à sa place dans le menu.
+            stream = DeviceExtractions.playable(s, e)
+            if !sources.contains(where: { $0.id == stream.id }) { sources.append(stream) }
+        }
+        switch await probe.probe(stream) {
+        case .unreachable:
+            return .unavailable
+        case .unknown:
+            return .unknown
+        case .found(let variants):
+            return SourceSelector.rate(variants, supports: CodecSupport.supports).map { .measured($0) } ?? .unknown
+        }
+    }
+
+    /// Résultat d'une extraction attendue au plus `limit` (elle continue au-delà).
+    private static func value(of entry: ExtractionRace.Entry<Extraction>, within limit: Duration) async -> Extraction? {
+        let clock = ContinuousClock()
+        let deadline = clock.now + limit
+        while !entry.isFinished, clock.now < deadline, !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return entry.done
     }
 
     @ObservationIgnored private var shownAction: String?

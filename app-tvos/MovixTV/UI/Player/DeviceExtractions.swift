@@ -1,6 +1,13 @@
 import Foundation
 import os
 
+/// Où en est l'extraction d'un lecteur, pour le menu Source.
+nonisolated enum ExtractionState: Equatable, Sendable {
+    case running
+    case ok
+    case failed
+}
+
 /// Extractions des lecteurs embed d'un titre sur la télé : une seule par lien,
 /// gardée pour les bascules suivantes. Repris d'`extractAsync` de
 /// `PlayerController.kt` d'Android TV.
@@ -47,6 +54,21 @@ final class DeviceExtractions {
         }
         entries[embed] = entry
         return entry
+    }
+
+    /// Où en est l'extraction d'un lecteur ; `nil` tant qu'elle n'a pas été lancée.
+    func state(_ source: PlaybackSource) -> ExtractionState? {
+        guard let embed = source.embedUrl, let entry = entries[embed] else { return nil }
+        guard entry.isFinished else { return .running }
+        return entry.done?.ok == true ? .ok : .failed
+    }
+
+    /// Nouvel essai demandé : l'échec d'avant est oublié, l'extraction repart.
+    func retry(_ source: PlaybackSource) -> ExtractionRace.Entry<Extraction> {
+        if let embed = source.embedUrl, let known = entries[embed], known.isFinished, known.done?.ok != true {
+            entries[embed] = nil
+        }
+        return entry(source)
     }
 
     /// Source lisible tirée d'une extraction réussie.

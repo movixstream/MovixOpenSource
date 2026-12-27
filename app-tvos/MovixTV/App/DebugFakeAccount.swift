@@ -3,8 +3,10 @@ import Foundation
 
 /// Développement seulement : `SIMCTL_CHILD_MOVIX_FAKE_ACCOUNT=1` remplace la
 /// Main API par un faux compte à trois profils, pour voir la liaison, « Qui
-/// regarde ? » et la synchro sans toucher au vrai serveur. La liaison est
-/// acceptée au troisième appel de `/poll`.
+/// regarde ? », la gestion des profils et la synchro sans toucher au vrai
+/// serveur. La liaison est acceptée au troisième appel de `/poll`. Les profils
+/// créés, modifiés ou supprimés le restent jusqu'à la fin du lancement ; un nom
+/// « refus » est refusé (400), pour voir l'erreur.
 nonisolated final class DebugFakeAccount: URLProtocol, @unchecked Sendable {
     static let host = "api.movix.fake"
 
@@ -27,7 +29,7 @@ nonisolated final class DebugFakeAccount: URLProtocol, @unchecked Sendable {
 
     override func startLoading() {
         let url = request.url!
-        let (code, body) = Self.response(method: request.httpMethod ?? "GET", path: url.path())
+        let (code, body) = Self.response(method: request.httpMethod ?? "GET", path: url.path(), body: Self.body(of: request))
         client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: code, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!,
                             cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(body.utf8))
@@ -36,11 +38,81 @@ nonisolated final class DebugFakeAccount: URLProtocol, @unchecked Sendable {
 
     override func stopLoading() {}
 
-    private static let profiles = """
-    [{"id":"p1","name":"Camille","avatar":"/avatars/pixar/pixar_avatar_1.png"},
-     {"id":"p2","name":"Léa","avatar":"/avatars/mickey/mickey_avatar_1.png","ageRestriction":12},
-     {"id":"p3","name":"Invité","avatar":"/avatars/pixar/pixar_avatar_2.png","ageRestriction":7}]
-    """
+    /// Profils du faux compte, modifiables.
+    nonisolated(unsafe) private static var profiles: [[String: Any]] = [
+        ["id": "p1", "name": "Camille", "avatar": "/avatars/pixar/pixar_avatar_1.png"],
+        ["id": "p2", "name": "Léa", "avatar": "/avatars/mickey/mickey_avatar_1.png", "ageRestriction": 12],
+        ["id": "p3", "name": "Invité", "avatar": "/avatars/pixar/pixar_avatar_2.png", "ageRestriction": 7],
+    ]
+    nonisolated(unsafe) private static var created = 0
+
+    private static func json(_ value: Any) -> String {
+        String(decoding: (try? JSONSerialization.data(withJSONObject: value)) ?? Data("{}".utf8), as: UTF8.self)
+    }
+
+    /// URLSession remet souvent le corps en flux au protocole.
+    private static func body(of request: URLRequest) -> [String: Any] {
+        var data = request.httpBody ?? Data()
+        if data.isEmpty, let stream = request.httpBodyStream {
+            stream.open()
+            defer { stream.close() }
+            var buffer = [UInt8](repeating: 0, count: 4096)
+            while stream.hasBytesAvailable {
+                let read = stream.read(&buffer, maxLength: buffer.count)
+                guard read > 0 else { break }
+                data.append(buffer, count: read)
+            }
+        }
+        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+    }
+
+    /// Création, modification et suppression, aux règles du serveur
+    /// (`routes/profiles.js`) : nom de 1 à 32 caractères, avatar `/avatars/…`,
+    /// cinq profils au plus, âges 0, 7, 12, 16 et 18.
+    private static func profileRoute(method: String, id: String?, body: [String: Any]) -> (Int, String) {
+        lock.withLock {
+            func age(_ raw: Any?) -> Int {
+                let value = (raw as? NSNumber)?.intValue ?? 0
+                return [0, 7, 12, 16, 18].contains(value) ? value : 0
+            }
+            func validName(_ raw: Any?) -> String? {
+                guard let name = (raw as? String)?.trimmingCharacters(in: .whitespaces),
+                      (1...32).contains(name.utf16.count), name != "refus" else { return nil }
+                return name
+            }
+            switch (method, id) {
+            case ("GET", nil):
+                return (200, json(["success": true, "profiles": profiles]))
+            case ("POST", nil):
+                guard let name = validName(body["name"]), let avatar = body["avatar"] as? String, avatar.hasPrefix("/avatars/") else {
+                    return (400, #"{"error":"Invalid profile"}"#)
+                }
+                guard profiles.count < 5 else { return (400, #"{"error":"Maximum 5 profiles allowed"}"#) }
+                created += 1
+                let profile: [String: Any] = ["id": "new\(created)", "name": name, "avatar": avatar, "ageRestriction": age(body["ageRestriction"])]
+                profiles.append(profile)
+                return (200, json(["success": true, "profile": profile]))
+            case ("PUT", let id?):
+                guard let index = profiles.firstIndex(where: { $0["id"] as? String == id }) else { return (404, #"{"error":"Profile not found"}"#) }
+                if body["name"] != nil {
+                    guard let name = validName(body["name"]) else { return (400, #"{"error":"Invalid name"}"#) }
+                    profiles[index]["name"] = name
+                }
+                if let avatar = body["avatar"] as? String {
+                    guard avatar.hasPrefix("/avatars/") else { return (400, #"{"error":"Invalid avatar URL"}"#) }
+                    profiles[index]["avatar"] = avatar
+                }
+                if body.keys.contains("ageRestriction") { profiles[index]["ageRestriction"] = age(body["ageRestriction"]) }
+                return (200, json(["success": true, "profile": profiles[index]]))
+            case ("DELETE", let id?):
+                guard profiles.contains(where: { $0["id"] as? String == id }) else { return (404, #"{"error":"Profile not found"}"#) }
+                profiles.removeAll { $0["id"] as? String == id }
+                return (200, #"{"success":true,"newDefaultProfile":null}"#)
+            default:
+                return (404, #"{"error":"not_found"}"#)
+            }
+        }
+    }
 
     /// Faux JWT : seule la charge utile (avec `sessionId`) compte pour l'appli.
     private static var token: String {
@@ -49,7 +121,7 @@ nonisolated final class DebugFakeAccount: URLProtocol, @unchecked Sendable {
         return "eyJhbGciOiJIUzI1NiJ9.\(payload).signature"
     }
 
-    private static func response(method: String, path: String) -> (Int, String) {
+    private static func response(method: String, path: String, body: [String: Any]) -> (Int, String) {
         switch path {
         case "/api/tv/link/start":
             lock.withLock { polls = 0 }
@@ -59,7 +131,7 @@ nonisolated final class DebugFakeAccount: URLProtocol, @unchecked Sendable {
             guard count > 2 else { return (200, #"{"status":"pending"}"#) }
             return (200, #"{"status":"approved","token":"\#(token)","userType":"oauth","userId":"42","profileId":"p1","profile":{"id":"p1","name":"Camille","avatar":"/avatars/pixar/pixar_avatar_1.png"}}"#)
         case "/api/profiles":
-            return (200, #"{"success":true,"profiles":\#(profiles)}"#)
+            return profileRoute(method: method, id: nil, body: body)
         case "/api/sync", "/api/sessions/delete":
             return (200, #"{"success":true}"#)
         default:
@@ -68,6 +140,10 @@ nonisolated final class DebugFakeAccount: URLProtocol, @unchecked Sendable {
                 let watchlist = #"[{"addedAt":"2026-12-20T10:00:00.000Z","id":693134,"poster_path":"/1pdfLvkbY9ohJlCjQH2CZjjYVvJ.jpg","title":"Dune : Deuxième partie","type":"movie"},{"addedAt":"2026-12-18T21:30:00.000Z","id":872585,"poster_path":"/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg","title":"Oppenheimer","type":"movie"}]"#
                 let escaped = watchlist.replacingOccurrences(of: "\"", with: "\\\"")
                 return (200, #"{"success":true,"data":{"watchlist_movie":"\#(escaped)"}}"#)
+            }
+            if path.hasPrefix("/api/profiles/") {
+                let id = String(path.dropFirst("/api/profiles/".count))
+                if !id.isEmpty, !id.contains("/") { return profileRoute(method: method, id: id.removingPercentEncoding ?? id, body: body) }
             }
             return (404, #"{"error":"not_found"}"#)
         }

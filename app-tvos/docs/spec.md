@@ -1,6 +1,6 @@
 # Movix Apple TV : spécification
 
-Date : 2026-12-27. Statut : phases 0 à 5 et 7 faites.
+Date : 2026-12-27. Statut : phases 0 à 5 et 7 faites, parité avec Android TV hors écran de veille.
 Modèle : la spécification Android TV, [../../app-tv/docs/spec.md](../../app-tv/docs/spec.md),
 et sa maquette [../../app-tv/maquette/](../../app-tv/maquette/). Ce document ne
 reprend que ce qui change sur Apple TV ; le reste (écrans, données, routes
@@ -18,7 +18,7 @@ Hors périmètre : iPhone, iPad, Mac, App Store.
 
 | Sujet | Android TV | Apple TV | Conséquence |
 | --- | --- | --- | --- |
-| Page web | WebView | **aucune WebView sur tvOS** | Pas de mode embed (phase 6 supprimée) |
+| Page web | WebView | **aucune WebView sur tvOS** | Pas de mode embed (phase 6 supprimée) ; bandes-annonces par le HLS de YouTube |
 | Lecteur | Media3 ExoPlayer | AVPlayer : HLS, MP4, AAC, AC-3, E-AC-3 | MKV et DTS : lecteur de secours ou message clair |
 | JavaScript | QuickJS | JavaScriptCore | Même userscript, autre hôte |
 | Réseau | OkHttp, curl-impersonate | URLSession | Empreinte TLS de Safari ; certains hébergeurs à revoir |
@@ -162,6 +162,20 @@ complet.
   `movix://play/<movie|tv>/<id>[/<saison>/<épisode>]` (lecture).
 - Pas de publication (App Store, TestFlight) : chacun installe l'appli avec
   Xcode et sa propre équipe.
+- L'extension est du type `app-extension` (point d'entrée `_NSExtensionMain`),
+  comme le modèle de Xcode ; l'ancien type `tv-app-extension` quitte aussitôt.
+
+Repris ensuite d'Android TV, avec les mêmes clés UserDefaults :
+
+| Sujet | Apple TV |
+| --- | --- |
+| Préférences de lecture | Langue audio, version, sous-titres selon la version, par profil relié |
+| Style des sous-titres | Taille, couleur, police (dont OpenDyslexic), fond, contour, position |
+| Lecteur | Vitesse (`speeds` d'AVPlayerViewController), menu « Épisodes », « Vérifier la qualité », état de chaque lecteur extrait dans « Source » |
+| Accueil et menu | Ordre et masquage des rangées, entrées du rail cachées, couleur d'accent |
+| Écrans | Fiche d'un acteur, rangée « Distribution », recherches récentes et suggestions IMDb dans les suggestions natives du clavier |
+| Profils | Création, modification, suppression avec les règles de `routes/profiles.js` ; avatars du site (`avatars.json`) |
+| Bandes-annonces | API « player » de YouTube avec l'identité VISIONOS : manifeste HLS lu par AVPlayer, sans WebView ; plein écran depuis la fiche, muette dans le bandeau |
 
 ## 12. Données locales
 

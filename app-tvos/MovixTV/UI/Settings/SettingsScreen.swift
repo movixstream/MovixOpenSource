@@ -28,6 +28,23 @@ struct SettingsScreen: View {
                     PlaybackSettingsView()
                 }
 
+                SettingsSection(title: "Sous-titres") {
+                    SubtitleStyleSettingsView()
+                }
+
+                SettingsSection(title: "Couleur d'accent") {
+                    AccentSettingsView()
+                }
+
+                SettingsSection(title: "Rangées de l'accueil") {
+                    HomeRowsSettingsView()
+                    BannerTrailerToggle()
+                }
+
+                SettingsSection(title: "Menu de gauche") {
+                    RailSettingsView()
+                }
+
                 SettingsSection(title: "VIP") {
                     vipSection
                 }
@@ -162,6 +179,10 @@ struct SettingsScreen: View {
                 }
                 .buttonStyle(PillButtonStyle())
                 .prefersRootFocus(true, in: rootFocus)
+                Button { router.overlay = .manageProfiles } label: {
+                    Label("Gérer les profils", systemImage: "pencil")
+                }
+                .buttonStyle(PillButtonStyle())
                 Button { model.setProfilePrompt(!model.profilePrompt) } label: {
                     if model.profilePrompt {
                         Text("« Qui regarde ? » au lancement : oui")

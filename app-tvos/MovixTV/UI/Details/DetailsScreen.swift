@@ -13,6 +13,9 @@ struct DetailsScreen: View {
     @State private var blocked: Access?
     @State private var season: Int?
     @State private var episodes: [Episode] = []
+    /// Vidéos YouTube de la fiche (TMDB), bande-annonce d'abord.
+    @State private var clips: [VideoClip] = []
+    @State private var trailer: VideoClip?
     @FocusState private var focusedPlay: Bool
 
     var body: some View {
@@ -42,6 +45,18 @@ struct DetailsScreen: View {
         // Autre profil pendant que la fiche est ouverte : la restriction est revérifiée.
         .task(id: model.catalogRevision) { await load() }
         .task(id: season) { await loadEpisodes() }
+        .task(id: item.key) {
+            clips = (try? await model.api.videos(type: item.type, id: item.id, language: Settings.language.tmdbCode)) ?? []
+        }
+        .fullScreenCover(item: $trailer) { clip in
+            TrailerScreen(clip: clip, title: details?.item.title ?? item.title) { trailer = nil }
+                .environment(\.locale, model.language.locale)
+        }
+    }
+
+    /// Bande-annonce de la langue de l'appli si TMDB en a une, sinon celle de la fiche.
+    private func trailerClip(_ details: Details) -> VideoClip? {
+        VideoClips.trailer(in: clips) ?? details.trailerKey.map { VideoClip(key: $0, name: "", type: "Trailer") }
     }
 
     private func content(_ details: Details) -> some View {
@@ -53,6 +68,9 @@ struct DetailsScreen: View {
                 if item.type == .tv, details.seasonNumbers.count > 0 {
                     seasonPicker(details)
                     episodeRow(details)
+                }
+                if !details.cast.isEmpty {
+                    CastRow(cast: details.cast)
                 }
                 if !details.similar.isEmpty {
                     VStack(alignment: .leading, spacing: 24) {
@@ -131,6 +149,13 @@ struct DetailsScreen: View {
                 Label(inList ? "Dans ma liste" : "Ma liste", systemImage: inList ? "checkmark" : "plus")
             }
             .buttonStyle(PillButtonStyle())
+
+            if let clip = trailerClip(details) {
+                Button { trailer = clip } label: {
+                    Label("Bande-annonce", systemImage: "film")
+                }
+                .buttonStyle(PillButtonStyle())
+            }
         }
         .focusSection()
         .defaultFocus($focusedPlay, true)

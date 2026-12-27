@@ -16,8 +16,14 @@ nonisolated enum Access: Sendable, Equatable {
     case blocked(age: Int?, limit: Int)
 }
 
-/// Point de passage des titres affichés. Port de `CatalogRepository.kt`, sans
-/// les suggestions IMDb. Avec un profil limité, chaque liste rendue ici est
+/// Résultats d'une recherche : la grille, et les titres « connus » d'où sont
+/// tirées les suggestions sous le clavier.
+nonisolated struct SearchResults: Sendable, Equatable {
+    var items: [MediaItem]
+    var known: [MediaItem]
+}
+
+/// Point de passage des titres affichés. Port de `CatalogRepository.kt`. Avec un profil limité, chaque liste rendue ici est
 /// déjà filtrée selon les règles du site (`AgeRules`) : un écran ne peut pas
 /// l'oublier. Sans restriction, rien ne change (aucune requête de plus).
 actor Catalog {
@@ -28,6 +34,8 @@ actor Catalog {
     private let ages: ContentAges?
     /// Rangées d'anime-sama (Main API) ; sans lui, elles restent vides.
     private let anime: AnimeCatalogue?
+    /// Suggestions d'IMDb pour la recherche ; sans elles, TMDB seul.
+    private let imdb: ImdbSuggestions?
     private let language: @Sendable () -> String
     /// Restriction du profil (0 : aucune ; `nil` : illisible, même après l'avoir demandée).
     private let ageLimit: @Sendable () async -> Int?
@@ -37,13 +45,24 @@ actor Catalog {
     /// l'accueil et le retour sur une page ne redemandent rien pendant `rowTTL`.
     private var rowCache: [String: (at: Date, items: [MediaItem])] = [:]
     static let rowTTL: TimeInterval = 10 * 60
+    private var personCache: [String: PersonPage] = [:]
+    private var personOrder: [String] = []
+    /// IMDb → TMDB déjà convertis (un titre absent de TMDB vaut `nil`) : la
+    /// saisie lettre par lettre redemande souvent les mêmes titres.
+    private var imdbCache: [String: TmdbItem?] = [:]
+    private var imdbOrder: [String] = []
+    /// IMDb en panne ou bloqué : après deux échecs de suite, la recherche s'en
+    /// passe `imdbPause` au lieu d'attendre son délai à chaque fois.
+    private var imdbMisses = 0
+    private var imdbPausedUntil = Date.distantPast
 
-    init(api: TmdbClient, ages: ContentAges? = nil, anime: AnimeCatalogue? = nil,
+    init(api: TmdbClient, ages: ContentAges? = nil, anime: AnimeCatalogue? = nil, imdb: ImdbSuggestions? = nil,
          language: @escaping @Sendable () -> String = { "fr-FR" },
          ageLimit: @escaping @Sendable () async -> Int? = { 0 }) {
         self.api = api
         self.ages = ages
         self.anime = anime
+        self.imdb = imdb
         self.language = language
         self.ageLimit = ageLimit
     }
@@ -226,32 +245,147 @@ actor Catalog {
     }
 
     func search(_ query: String) async throws -> [MediaItem] {
+        try await searchResults(query).items
+    }
+
+    /// TMDB ne cherche que des mots entiers : « Inter » sort d'abord
+    /// « inter-medium » (0 vote) et laisse Interstellar en page 2. On y ajoute
+    /// les titres proposés par IMDb, convertis en titres TMDB ; les plus connus
+    /// passent devant. IMDb lent ou en panne : TMDB seul. Profil limité : les
+    /// titres qu'il ne peut pas voir sont retirés des deux listes.
+    func searchResults(_ query: String) async throws -> SearchResults {
         let limit = try await limitNow()
-        let found = Catalog.rankSearch(query: query, found: try await api.search(query))
-        return await Catalog.allowed(found, limit: limit, ages: ages)
+        async let popular = popularOrEmpty(query)
+        let found = try await api.search(query)
+        let merged = Catalog.merge(query: query, popular: await popular, found: found)
+        guard limit > 0 else { return merged }
+        let items = await Catalog.allowed(merged.items, limit: limit, ages: ages)
+        let kept = Set(items.map(\.key))
+        return SearchResults(items: items, known: merged.known.filter { kept.contains($0.key) })
+    }
+
+    /// Délai au-delà duquel la grille n'attend plus IMDb (IMDb puis /find : plus
+    /// d'une seconde sur un réseau lent).
+    static let imdbTimeout: Duration = .seconds(3)
+    static let imdbPause: TimeInterval = 10 * 60
+
+    /// Titres d'IMDb ; rien s'il échoue ou dépasse `imdbTimeout`.
+    private func popularOrEmpty(_ query: String) async -> [TmdbItem] {
+        guard imdb != nil, Date() >= imdbPausedUntil else { return [] }
+        let items: [TmdbItem]? = await withTaskGroup(of: [TmdbItem]?.self) { group in
+            group.addTask { try? await self.popular(query) }
+            group.addTask {
+                try? await Task.sleep(for: Catalog.imdbTimeout)
+                return nil
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
+        guard !Task.isCancelled else { return items ?? [] }
+        if let items {
+            imdbMisses = 0
+            return items
+        }
+        imdbMisses += 1
+        if imdbMisses >= 2 {
+            imdbMisses = 0
+            imdbPausedUntil = Date().addingTimeInterval(Catalog.imdbPause)
+        }
+        return []
+    }
+
+    private func popular(_ query: String) async throws -> [TmdbItem] {
+        guard let imdb else { return [] }
+        let ids = try await imdb.titles(query)
+        return await withTaskGroup(of: (Int, TmdbItem?).self) { group in
+            for (index, id) in ids.enumerated() {
+                group.addTask { (index, try? await self.fromImdb(id)) }
+            }
+            var found: [(Int, TmdbItem)] = []
+            for await (index, item) in group {
+                if let item { found.append((index, item)) }
+            }
+            return found.sorted { $0.0 < $1.0 }.map(\.1)
+        }
+    }
+
+    private func fromImdb(_ imdbId: String) async throws -> TmdbItem? {
+        if let hit = imdbCache[imdbId] { return hit }
+        let item = try await api.find(imdbId: imdbId).firstTitle
+        if imdbCache.updateValue(item, forKey: imdbId) == nil {
+            imdbOrder.append(imdbId)
+            if imdbOrder.count > 300 { imdbCache[imdbOrder.removeFirst()] = nil }
+        }
+        return item
+    }
+
+    // MARK: - Personnes
+
+    /// Rôles vérifiés par rangée (films, séries) pour un profil limité : un
+    /// acteur prolifique en a des centaines, un âge à vérifier chacun.
+    static let personChecked = 40
+
+    /// Écran d'une personne ; profil limité : ses rôles les plus connus qu'il peut voir.
+    func person(id: Int) async throws -> PersonPage {
+        let limit = try await limitNow()
+        let page = try await rawPerson(id: id)
+        guard limit > 0 else { return page }
+        let movies = Array(page.movies.prefix(Catalog.personChecked))
+        let series = Array(page.series.prefix(Catalog.personChecked))
+        let kept = Set(await Catalog.allowed((movies + series).map(\.item), limit: limit, ages: ages).map(\.key))
+        var filtered = page
+        filtered.movies = movies.filter { kept.contains($0.item.key) }
+        filtered.series = series.filter { kept.contains($0.item.key) }
+        return filtered
+    }
+
+    /// Filmographie telle que TMDB la donne, gardée en mémoire (20 au plus).
+    private func rawPerson(id: Int) async throws -> PersonPage {
+        let key = "\(language())|\(id)"
+        if let cached = personCache[key] { return cached }
+        let page = try await api.person(id: id).toPersonPage()
+        personCache[key] = page
+        personOrder.append(key)
+        if personOrder.count > 20 { personCache[personOrder.removeFirst()] = nil }
+        return page
     }
 
     // MARK: - Règles pures (testées)
 
-    /// Votes à partir desquels un résultat de recherche est « connu » et passe devant.
+    /// Votes TMDB à partir desquels un résultat de recherche est « connu » et passe devant.
     static let knownVotes = 50
+    /// Même seuil pour les titres d'IMDb, qui les a déjà triés : quelques votes
+    /// écartent ses inconnus sans perdre les séries françaises, peu notées sur TMDB.
+    static let imdbKnownVotes = 10
 
-    /// Résultats avec affiche : le titre exact d'abord s'il est connu, puis les connus, puis le reste.
+    /// Résultats TMDB seuls (voir `merge`).
     static func rankSearch(query: String, found: [TmdbItem]) -> [MediaItem] {
+        merge(query: query, popular: [], found: found).items
+    }
+
+    /// Grille : le titre exact d'abord s'il est connu, puis les titres connus
+    /// (ceux d'IMDb dans son ordre, puis ceux de TMDB), puis le reste ; titres
+    /// avec affiche seulement. `known` : les connus, jamais un inconnu qui a
+    /// juste le mot tapé dans son titre.
+    static func merge(query: String, popular: [TmdbItem], found: [TmdbItem]) -> SearchResults {
         var seen = Set<String>()
-        let rated: [(MediaItem, Bool)] = found.compactMap { raw in
-            guard let item = raw.toMediaItem(fallback: .movie), item.posterPath != nil,
-                  seen.insert(item.key).inserted else { return nil }
-            return (item, (raw.voteCount ?? 0) >= knownVotes)
+        func rated(_ list: [TmdbItem], minVotes: Int) -> [(MediaItem, Bool)] {
+            list.compactMap { raw in
+                guard let item = raw.toMediaItem(fallback: .movie), item.posterPath != nil,
+                      seen.insert(item.key).inserted else { return nil }
+                return (item, (raw.voteCount ?? 0) >= minVotes)
+            }
         }
-        let known = rated.filter(\.1).map(\.0)
+        let all = rated(popular, minVotes: imdbKnownVotes) + rated(found, minVotes: knownVotes)
+        let known = all.filter(\.1).map(\.0)
         let exact = fold(query)
         var out: [MediaItem] = []
         var added = Set<String>()
-        for item in known.filter({ fold($0.title) == exact }) + known + rated.map(\.0) where added.insert(item.key).inserted {
+        for item in known.filter({ fold($0.title) == exact }) + known + all.map(\.0) where added.insert(item.key).inserted {
             out.append(item)
         }
-        return out
+        return SearchResults(items: out, known: known)
     }
 
     /// « Spider-Man » et « spider man », « L'Été » et « l'ete » : même forme.

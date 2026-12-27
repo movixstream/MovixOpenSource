@@ -184,22 +184,17 @@ final class SubtitleController {
 /// Réplique en bas de l'image, au-dessus de la vidéo et sous les commandes.
 struct SubtitleOverlay: View {
     let controller: SubtitleController
+    /// Style choisi dans les réglages (`SubtitleStyle`), suivi en direct.
+    @AppStorage(SubtitleStyle.key) private var stored: String?
 
     var body: some View {
+        let style = SubtitleStyle.decode(stored)
         VStack {
             Spacer()
             if let text = controller.text {
-                Text(verbatim: text)
-                    .font(.system(size: 46, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                    .shadow(color: .black, radius: 2)
-                    .shadow(color: .black.opacity(0.8), radius: 6)
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 8)
-                    .background(.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 8))
+                SubtitleLine(text: text, style: style)
                     .padding(.horizontal, 160)
-                    .padding(.bottom, 70)
+                    .padding(.bottom, style.raised ? 250 : 70)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

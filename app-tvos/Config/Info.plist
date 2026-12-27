@@ -10,6 +10,9 @@
 		<string>InstrumentSans-Medium.ttf</string>
 		<string>InstrumentSans-SemiBold.ttf</string>
 		<string>InstrumentSans-Bold.ttf</string>
+		<string>AtkinsonHyperlegible-Bold.ttf</string>
+		<string>Lexend-SemiBold.ttf</string>
+		<string>OpenDyslexic-Bold.otf</string>
 	</array>
 	<key>CFBundleURLTypes</key>
 	<array>

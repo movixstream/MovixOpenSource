@@ -52,6 +52,17 @@ nonisolated final class TmdbClient: Sendable {
         return page.results.filter { $0.mediaType == "movie" || $0.mediaType == "tv" }
     }
 
+    /// Personne (acteur…) et tous ses rôles en une requête. Les traductions
+    /// donnent la biographie anglaise quand TMDB n'en a pas en français.
+    func person(id: Int) async throws -> TmdbPerson {
+        try await get("/person/\(id)", ["append_to_response": "combined_credits,translations"])
+    }
+
+    /// Titre TMDB d'un identifiant IMDb (« tt… »).
+    func find(imdbId: String) async throws -> TmdbFind {
+        try await get("/find/\(imdbId)", ["external_source": "imdb_id"])
+    }
+
     /// Âge d'un titre pour les profils enfant (`release_dates` ou
     /// `content_ratings`) ; `nil` : aucune classification lisible.
     func age(type: MediaType, id: Int) async throws -> Int? {
@@ -84,7 +95,7 @@ nonisolated final class TmdbClient: Sendable {
         return url
     }
 
-    private func get<T: Decodable>(_ path: String, _ params: [String: String]) async throws -> T {
+    func get<T: Decodable>(_ path: String, _ params: [String: String]) async throws -> T {
         let url = try requestURL(path, params)
         let (data, response) = try await session.data(from: url)
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0

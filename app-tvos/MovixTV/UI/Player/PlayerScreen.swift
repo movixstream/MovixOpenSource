@@ -18,8 +18,12 @@ struct PlayerScreen: View {
                 SystemPlayer(controller: controller)
                     .ignoresSafeArea()
                 overlay(controller)
+                if controller.phase == .playing, let notice = controller.notice {
+                    PlayerNotice(text: notice)
+                }
             }
         }
+        .animation(.easeInOut(duration: 0.25), value: controller?.notice)
         .task {
             let made = PlayerController(target: target, model: model, onFinish: close)
             controller = made
@@ -95,6 +99,24 @@ private struct SystemPlayer: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ vc: AVPlayerViewController, context: Context) {}
+}
+
+/// Message bref en haut de la vidéo (lecteur qui n'a pas pu être extrait).
+private struct PlayerNotice: View {
+    let text: String
+
+    var body: some View {
+        Text(verbatim: text)
+            .font(Theme.body(26))
+            .foregroundStyle(Theme.text)
+            .padding(.horizontal, 32)
+            .padding(.vertical, 18)
+            .background(.black.opacity(0.75), in: Capsule())
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .padding(.top, 60)
+            .allowsHitTesting(false)
+            .transition(.opacity)
+    }
 }
 
 /// Attente des sources : image du titre, nom, source essayée.

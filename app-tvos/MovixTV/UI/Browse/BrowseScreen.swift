@@ -51,7 +51,7 @@ struct BrowseScreen: View {
                 loaded(rows)
             }
         }
-        .task(id: model.catalogRevision) { await load() }
+        .task(id: LoadKey(revision: model.catalogRevision, homeRows: page == .home ? model.homeRows : nil)) { await load() }
         .task(id: ContinueFilterKey(entries: model.continueWatching, revision: model.catalogRevision)) {
             guard page == .home, model.accounts.ageLimit != 0 else { return }
             allowedContinue = await model.catalog.allowedOnly(model.continueWatching) { TitleRef(type: $0.type, id: $0.id) }
@@ -84,6 +84,13 @@ struct BrowseScreen: View {
         }
     }
 
+    /// Bande-annonce du titre mis en avant : coupée dès qu'une fiche ou un lecteur
+    /// passe par-dessus, ou si le réglage est désactivé.
+    private var bannerVideo: String? {
+        guard BannerTrailerSetting.enabled(), router.overlay == nil, router.path.isEmpty else { return nil }
+        return heroDetails?.trailerKey
+    }
+
     // MARK: Contenu
 
     private var continueEntries: [ContinueEntry] {
@@ -94,7 +101,8 @@ struct BrowseScreen: View {
 
     private func loaded(_ rows: [CatalogRow]) -> some View {
         ZStack(alignment: .topLeading) {
-            HeroBackdrop(path: heroItem?.item.backdropPath ?? heroDetails?.item.backdropPath)
+            HeroBackdrop(path: heroItem?.item.backdropPath ?? heroDetails?.item.backdropPath,
+                         video: bannerVideo)
 
             VStack(alignment: .leading, spacing: 0) {
                 HeroInfo(item: heroItem?.item, details: heroDetails, resume: heroItem?.resume)
@@ -160,7 +168,8 @@ struct BrowseScreen: View {
 
     private func load() async {
         if case .loaded = state {} else { state = .loading }
-        let specs = model.registry.rows(for: page)
+        // Accueil : rangées choisies dans les réglages.
+        let specs = page == .home ? model.registry.homeRows(model.homeRows) : model.registry.rows(for: page)
         do {
             // Première vague : les rangées du premier écran, puis toutes (déjà en cache pour les premières).
             let first = specs.filter { $0.tier == 1 }
@@ -184,6 +193,12 @@ struct BrowseScreen: View {
     }
 }
 
+/// Ce qui recharge la page : nouvelle clé, langue ou profil, ou autres rangées d'accueil.
+private struct LoadKey: Equatable {
+    var revision: Int
+    var homeRows: HomeRows?
+}
+
 /// Ce qui relance le filtrage de « Reprendre » : la liste ou le profil.
 private struct ContinueFilterKey: Equatable {
     var entries: [ContinueEntry]
@@ -201,6 +216,8 @@ extension ContinueEntry {
 /// Image de fond de la bannière, fondue vers la gauche et vers le bas.
 struct HeroBackdrop: View {
     let path: String?
+    /// Bande-annonce YouTube muette par-dessus l'image (accueil seulement).
+    var video: String? = nil
     /// Largeur de la zone : l'écran moins le rail, ou tout l'écran (fiche).
     var width: CGFloat = 1920 - Theme.Layout.railWidth
 
@@ -211,6 +228,10 @@ struct HeroBackdrop: View {
                     .frame(width: 1920, height: 1080)
                     .id(path)
                     .transition(.opacity)
+            }
+            if video != nil {
+                BannerTrailerVideo(videoKey: video)
+                    .frame(width: 1920, height: 1080)
             }
             LinearGradient(stops: [
                 .init(color: Theme.background, location: 0),

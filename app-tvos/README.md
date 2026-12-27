@@ -3,14 +3,20 @@
 Appli tvOS native de Movix : Swift, SwiftUI et AVPlayer. En cours de
 construction ; la feuille de route est dans [docs/spec.md](docs/spec.md).
 
-- Catalogue TMDB : accueil, Films, Séries, Animés, fiche avec saisons et
-  épisodes, recherche au clavier ou à la voix, « Voir tout ».
+- Catalogue TMDB : accueil, Films, Séries, Animés, fiche avec saisons,
+  épisodes et distribution, fiche d'un acteur, recherche au clavier ou à la
+  voix avec suggestions et recherches récentes, « Voir tout ».
+- Bandes-annonces YouTube lues par le lecteur de l'Apple TV, en plein écran
+  ou muettes dans le bandeau de l'accueil.
 - Ma liste et reprise au format du site, synchronisées avec le compte Movix.
 - Compte : liaison par code ou QR depuis le site, « Qui regarde ? »,
-  restriction d'âge des profils.
+  création, modification et suppression des profils, restriction d'âge.
 - Lecture avec le lecteur de l'Apple TV : sources du serveur Movix, clé VIP,
-  lecteurs extraits sur la télé par le userscript Movix, sous-titres, passage
-  de l'intro, épisode suivant.
+  lecteurs extraits sur la télé par le userscript Movix, vérification de la
+  qualité, vitesse, liste des épisodes, sous-titres, passage de l'intro,
+  épisode suivant.
+- Réglages : préférences de lecture, style des sous-titres, couleur
+  d'accent, rangées de l'accueil, entrées du menu.
 - Rangée « Reprendre » dans le Top Shelf de l'écran d'accueil.
 - Avis quand une nouvelle version est publiée (`version.json`).
 - Français et anglais, réglables dans l'appli.
@@ -73,4 +79,5 @@ avec Xcode, comme l'appli iPhone.
 
 Bricolage Grotesque et Instrument Sans, sous licence SIL Open Font License
 1.1, reprises d'`app-tv/` et renommées par `scripts/build-fonts.py`
-(fontTools requis).
+(fontTools requis). Atkinson Hyperlegible, Lexend et OpenDyslexic (sous-titres),
+sous la même licence, sont copiées sans modification.

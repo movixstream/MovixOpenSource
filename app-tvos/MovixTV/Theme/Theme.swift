@@ -5,7 +5,8 @@ nonisolated enum Theme {
     static let background = Color(hex: 0x0A0A0A)
     static let text = Color(hex: 0xF4F4F0)
     static let textMuted = Color(hex: 0xA1A1A1)
-    static let accent = Color(hex: 0xDC2626)
+    /// Couleur d'accent choisie dans les réglages (rouge Movix par défaut).
+    @MainActor static var accent: Color { Appearance.shared.accent.color }
     /// Fond des cartes avant leur image, des pastilles et des boutons au repos.
     static let surface = Color(hex: 0x1C1C1C)
     static let chip = Color(hex: 0xF4F4F0, opacity: 0.12)

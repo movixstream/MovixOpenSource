@@ -10,13 +10,18 @@ struct SearchScreen: View {
     @State private var query = ""
     #endif
     @State private var results: [MediaItem] = []
+    /// Titres connus des derniers résultats, d'où viennent les titres proposés.
+    @State private var known: [MediaItem] = []
+    /// Recherches récentes du profil qui regarde, la plus récente d'abord.
+    @State private var recent: [String] = []
     @State private var status: Status = .idle
     @Environment(Router.self) private var router
 
     private enum Status { case idle, searching, done, missingKey, failed }
 
     var body: some View {
-        SystemSearch(text: $query, prompt: String(localized: "Films, séries, animés", bundle: L10n.bundle)) {
+        SystemSearch(text: $query, prompt: String(localized: "Films, séries, animés", bundle: L10n.bundle),
+                     suggestions: suggestions, onSuggestion: pick) {
             // Hébergés par UIKit : l'environnement ne traverse pas, on le redonne.
             PosterGrid(items: results) {
                 if status != .done || results.isEmpty {
@@ -33,6 +38,41 @@ struct SearchScreen: View {
         .ignoresSafeArea()
         // Autre profil (autre restriction d'âge) : la recherche est refaite pour lui.
         .task(id: "\(model.catalogRevision)|\(query)") { await search() }
+        .task(id: scope) { recent = SearchHistory.recent(scope: scope) }
+        // Un résultat ouvert : la recherche rejoint l'historique.
+        .onChange(of: router.path.count) { old, new in
+            guard new > old, router.section == .search, SearchHistory.searchable(query) != nil else { return }
+            recent = SearchHistory.push(recent, query)
+            SearchHistory.save(recent, scope: scope)
+        }
+    }
+
+    /// Historique propre au profil relié (comme les préférences de lecture).
+    private var scope: String? { PlaybackSettings.scope(model.accounts.account) }
+
+    /// Sous le clavier : les recherches récentes tant que rien n'est tapé, puis
+    /// les titres connus qui complètent le texte.
+    private var suggestions: [SearchSuggestion] {
+        guard SearchHistory.searchable(query) != nil else {
+            guard !recent.isEmpty else { return [] }
+            return recent.map { SearchSuggestion(id: "recent:\($0)", title: $0, icon: "clock.arrow.circlepath") }
+                + [SearchSuggestion(id: Self.clearHistory, title: String(localized: "Effacer l'historique", bundle: L10n.bundle),
+                                    icon: "trash")]
+        }
+        guard status == .done else { return [] }
+        return SearchHistory.suggestions(query, titles: known.map(\.title))
+            .map { SearchSuggestion(id: "title:\($0)", title: $0, icon: "magnifyingglass") }
+    }
+
+    private static let clearHistory = "clear"
+
+    private func pick(_ suggestion: SearchSuggestion) {
+        if suggestion.id == Self.clearHistory {
+            recent = []
+            SearchHistory.save([], scope: scope)
+        } else {
+            query = suggestion.title
+        }
     }
 
     private var message: LocalizedStringKey {
@@ -49,6 +89,7 @@ struct SearchScreen: View {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard text.count >= 2 else {
             results = []
+            known = []
             status = .idle
             return
         }
@@ -57,9 +98,10 @@ struct SearchScreen: View {
         guard !Task.isCancelled else { return }
         status = .searching
         do {
-            let found = try await model.catalog.search(text)
+            let found = try await model.catalog.searchResults(text)
             guard !Task.isCancelled else { return }
-            results = found
+            results = found.items
+            known = found.known
             status = .done
         } catch TmdbError.missingKey {
             status = .missingKey

@@ -1,0 +1,271 @@
+import SwiftUI
+
+/// Formulaire d'un profil, gardé par « Qui regarde ? » pendant le choix de
+/// l'avatar. `original` : le profil modifié, `nil` pour un nouveau profil.
+struct ProfileDraft: Equatable {
+    let original: LinkedProfile?
+    var name: String
+    var avatar: String
+    var limit: Int
+
+    /// Limites proposées : aucune, 7+, 12+, 16+, et celle du profil si elle a été posée ailleurs (18+).
+    var choices: [Int] {
+        AgeRules.choicesFor(original.map { AgeRules.profileLimit($0.ageRestriction) })
+    }
+
+    /// Profil montré par l'avatar de l'éditeur (couleur des initiales : celle du profil).
+    var preview: LinkedProfile {
+        LinkedProfile(id: original?.id ?? "new", name: name, avatar: avatar.isEmpty ? nil : avatar, ageRestriction: limit)
+    }
+
+    static func editing(_ profile: LinkedProfile) -> ProfileDraft {
+        ProfileDraft(original: profile, name: profile.name, avatar: profile.avatar ?? "",
+                     limit: AgeRules.profileLimit(profile.ageRestriction))
+    }
+
+    /// Nouveau profil : un avatar que les autres n'ont pas, limite 7+ (on peut tout changer).
+    static func new(name: String, others: [LinkedProfile]) -> ProfileDraft {
+        ProfileDraft(original: nil, name: name, avatar: ProfileRules.newProfileAvatar(taken: others.map(\.avatar)),
+                     limit: ProfileRules.newProfileLimit)
+    }
+}
+
+/// Élément de l'éditeur qui prend le focus quand il s'affiche.
+enum EditorEntry {
+    /// Ouverture : « Créer le profil » pour un nouveau profil (un appui suffit), l'avatar sinon.
+    case open
+    /// Retour du choix de l'avatar.
+    case avatar
+    /// Retour de la confirmation de suppression.
+    case delete
+}
+
+/// Envoi au serveur en cours, dit sous le formulaire.
+enum ProfileBusy {
+    case creating, saving, deleting
+
+    var text: LocalizedStringKey {
+        switch self {
+        case .creating: "Création du profil…"
+        case .saving: "Enregistrement…"
+        case .deleting: "Suppression du profil…"
+        }
+    }
+}
+
+/// Dernier échec d'un réglage de profil.
+enum ProfileFailure {
+    case nameEmpty, createRefused, editRefused, deleteRefused, network
+
+    var text: LocalizedStringKey {
+        switch self {
+        case .nameEmpty: "Donne un nom au profil."
+        case .createRefused: "Le serveur a refusé ce profil : nom non accepté, ou cinq profils déjà."
+        case .editRefused: "Le serveur a refusé ces changements : nom non accepté, ou profil supprimé entre-temps. Rien n'a changé."
+        case .deleteRefused: "Le serveur a refusé la suppression. Rien n'a changé."
+        case .network: "Le serveur Movix ne répond pas. Rien n'a changé : réessaie dans un instant."
+        }
+    }
+}
+
+/// Éditeur d'un profil : avatar (OK ouvre le choix), nom (clavier du
+/// système), limite d'âge, puis Créer ou Enregistrer, Annuler et, pour un
+/// profil existant, Supprimer. Le focus n'arrive jamais seul sur le nom.
+struct ProfileEditorView: View {
+    @Binding var draft: ProfileDraft
+    let siteHost: String?
+    let busy: ProfileBusy?
+    let failure: ProfileFailure?
+    /// Pourquoi la suppression n'est pas proposée ; `nil` si elle l'est.
+    let deleteBlock: ProfileRules.DeleteBlock?
+    let entry: EditorEntry
+    let onPickAvatar: () -> Void
+    let onSave: () -> Void
+    let onCancel: () -> Void
+    let onDelete: () -> Void
+
+    @FocusState private var focus: Field?
+
+    private enum Field: Hashable { case avatar, name, limit(Int), primary, cancel, delete }
+
+    private var creating: Bool { draft.original == nil }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 80) {
+            Button(action: onPickAvatar) {
+                EditorAvatar(profile: draft.preview, siteHost: siteHost)
+            }
+            .buttonStyle(CardButtonStyle())
+            .focused($focus, equals: .avatar)
+            .disabled(busy != nil)
+
+            VStack(alignment: .leading, spacing: 20) {
+                label("Nom")
+                TextField(String(localized: "Nom du profil", bundle: L10n.bundle), text: $draft.name)
+                    .frame(width: 720)
+                    .focused($focus, equals: .name)
+                    .disabled(busy != nil)
+                    .onChange(of: draft.name) { _, now in
+                        let clipped = ProfileRules.clip(now)
+                        if clipped != now { draft.name = clipped }
+                    }
+
+                label("Limite d'âge")
+                    .padding(.top, 12)
+                HStack(spacing: 16) {
+                    ForEach(draft.choices, id: \.self) { value in
+                        Button { draft.limit = value } label: {
+                            if value == 0 { Text("Aucune") } else { Text(verbatim: "\(value)+") }
+                        }
+                        .buttonStyle(PillButtonStyle(selected: value == draft.limit))
+                        .focused($focus, equals: .limit(value))
+                        .disabled(busy != nil)
+                    }
+                }
+                Group {
+                    if draft.limit <= 0 || draft.limit >= 18 {
+                        Text("Tous les titres sont proposés.")
+                    } else {
+                        Text("Seuls les titres jusqu'à \(draft.limit) ans sont proposés.")
+                    }
+                }
+                .font(Theme.body(26))
+                .foregroundStyle(Theme.textMuted)
+
+                HStack(spacing: 16) {
+                    Button(action: onSave) {
+                        if creating { Text("Créer le profil") } else { Text("Enregistrer") }
+                    }
+                    .buttonStyle(PillButtonStyle())
+                    .focused($focus, equals: .primary)
+                    Button(action: onCancel) { Text("Annuler") }
+                        .buttonStyle(PillButtonStyle())
+                        .focused($focus, equals: .cancel)
+                    if !creating && deleteBlock == nil {
+                        Button(action: onDelete) {
+                            Label("Supprimer le profil", systemImage: "trash")
+                        }
+                        .buttonStyle(PillButtonStyle())
+                        .focused($focus, equals: .delete)
+                    }
+                }
+                .disabled(busy != nil)
+                .padding(.top, 20)
+
+                if !creating, let deleteBlock {
+                    Group {
+                        switch deleteBlock {
+                        case .current:
+                            Text("Le profil qui regarde ne peut pas être supprimé : passe d'abord sur un autre profil.")
+                        case .last:
+                            Text("Le dernier profil du compte ne peut pas être supprimé.")
+                        }
+                    }
+                    .font(Theme.body(24))
+                    .foregroundStyle(Theme.textMuted)
+                }
+
+                ProfileStatusLine(busy: busy, failure: failure)
+            }
+            .frame(width: 900, alignment: .leading)
+            .focusSection()
+        }
+        .onAppear {
+            let target: Field = switch entry {
+            case .open: creating ? .primary : .avatar
+            case .avatar: .avatar
+            case .delete: deleteBlock == nil && !creating ? .delete : .primary
+            }
+            // Un tour de boucle : l'élément visé doit déjà être dans la hiérarchie.
+            Task { @MainActor in focus = target }
+        }
+    }
+
+    private func label(_ text: LocalizedStringKey) -> some View {
+        Text(text)
+            .font(Theme.body(24, weight: .semibold))
+            .foregroundStyle(Theme.textMuted)
+            .textCase(.uppercase)
+    }
+}
+
+/// Avatar de l'éditeur : crochets et zoom au focus, « Changer l'avatar » dessous.
+private struct EditorAvatar: View {
+    let profile: LinkedProfile
+    let siteHost: String?
+    @Environment(\.cardState) private var state
+
+    var body: some View {
+        VStack(spacing: 24) {
+            ProfileAvatar(profile: profile, siteHost: siteHost, size: 260)
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: "pencil")
+                        .font(.system(size: 30, weight: .bold))
+                        .foregroundStyle(Theme.text)
+                        .frame(width: 64, height: 64)
+                        .background(Circle().fill(Theme.surface))
+                        .overlay(Circle().stroke(Theme.background, lineWidth: 6))
+                }
+                .cardFocusEffect(state)
+            Text("Changer l'avatar")
+                .font(Theme.body(26, weight: .semibold))
+                .foregroundStyle(state.focused ? Theme.text : Theme.textMuted)
+        }
+    }
+}
+
+/// Texte d'attente pendant un envoi, sinon le dernier échec. Hauteur fixe : rien ne saute.
+struct ProfileStatusLine: View {
+    let busy: ProfileBusy?
+    let failure: ProfileFailure?
+
+    var body: some View {
+        Group {
+            if let busy {
+                Text(busy.text).foregroundStyle(Theme.textMuted)
+            } else if let failure {
+                Text(failure.text).foregroundStyle(Theme.accent)
+            }
+        }
+        .font(Theme.body(26))
+        .lineLimit(2)
+        .frame(height: 76, alignment: .topLeading)
+    }
+}
+
+/// Confirmation de la suppression : « Garder le profil » a le focus.
+struct ProfileDeleteConfirm: View {
+    let profile: LinkedProfile
+    let siteHost: String?
+    let busy: ProfileBusy?
+    let failure: ProfileFailure?
+    let onKeep: () -> Void
+    let onConfirm: () -> Void
+
+    @FocusState private var focus: Choice?
+
+    private enum Choice: Hashable { case keep, delete }
+
+    var body: some View {
+        VStack(spacing: 40) {
+            ProfileAvatar(profile: profile, siteHost: siteHost, size: 200)
+            Text("Son historique, sa reprise et Ma liste seront effacés pour de bon, sur la télé comme sur le site. Ça ne pourra pas être annulé.")
+                .font(Theme.body(30))
+                .foregroundStyle(Theme.textMuted)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 1100)
+            HStack(spacing: 16) {
+                Button(action: onKeep) { Text("Garder le profil") }
+                    .buttonStyle(PillButtonStyle())
+                    .focused($focus, equals: .keep)
+                Button(action: onConfirm) { Label("Supprimer définitivement", systemImage: "trash") }
+                    .buttonStyle(PillButtonStyle())
+                    .focused($focus, equals: .delete)
+            }
+            .disabled(busy != nil)
+            ProfileStatusLine(busy: busy, failure: failure)
+                .multilineTextAlignment(.center)
+        }
+        .onAppear { Task { @MainActor in focus = .keep } }
+    }
+}

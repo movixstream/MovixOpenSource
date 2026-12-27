@@ -44,6 +44,8 @@ struct RootView: View {
                     DetailsScreen(item: item)
                 case .collection(let spec):
                     CollectionScreen(spec: spec)
+                case .person(let person):
+                    PersonScreen(person: person)
                 }
             }
         }
@@ -52,6 +54,7 @@ struct RootView: View {
                 switch overlay {
                 case .link: LinkScreen { router.overlay = nil }
                 case .profiles: ProfilePickerScreen { router.overlay = nil }
+                case .manageProfiles: ProfilePickerScreen(startManaging: true) { router.overlay = nil }
                 case .player(let target): PlayerScreen(target: target) { router.overlay = nil }
                 case .update:
                     if let manifest = model.updateShown {
@@ -73,6 +76,10 @@ struct RootView: View {
         // Autre restriction d'âge (profil changé, compte relié ou délié, réglage
         // changé sur le site) : les écrans de titres se rechargent.
         .onChange(of: model.accounts.ageLimit) { model.accountChanged() }
+        // Profil en cours supprimé sur le site : choisir un autre profil.
+        .onChange(of: model.accounts.currentProfileGone) {
+            if model.accounts.currentProfileGone, router.overlay == nil { router.overlay = .profiles }
+        }
         // Nouvelle version : l'avis attend qu'aucun autre écran plein ne soit ouvert.
         .onChange(of: model.updates.prompt?.versionCode) { showUpdateIfNeeded() }
         .onChange(of: router.overlay == nil) {
@@ -85,7 +92,7 @@ struct RootView: View {
         .onOpenURL { url in
             guard let link = DeepLink(url: url) else { return }
             switch router.overlay {
-            case .link, .profiles, .update:
+            case .link, .profiles, .manageProfiles, .update:
                 pendingLink = link
             default:
                 open(link)
@@ -116,6 +123,10 @@ struct RootView: View {
     private func start() async {
         guard !started else { return }
         started = true
+        // Accueil caché dans les réglages : la première entrée visible du rail.
+        if model.railHidden.contains(router.section) {
+            router.section = Section.firstVisible(hidden: model.railHidden)
+        }
         model.sync.onForeground()
         Task { await model.updates.checkIfDue() }
         #if DEBUG
@@ -150,7 +161,8 @@ struct RootView: View {
 
     #if DEBUG
     /// Développement : `SIMCTL_CHILD_MOVIX_SECTION=settings` ou
-    /// `SIMCTL_CHILD_MOVIX_DETAILS=tv:94997` ouvre l'écran voulu au lancement.
+    /// `SIMCTL_CHILD_MOVIX_DETAILS=tv:94997` ou `SIMCTL_CHILD_MOVIX_PERSON=1190668`
+    /// ouvre l'écran voulu au lancement.
     private func openDebugRoute() {
         let env = ProcessInfo.processInfo.environment
         if let raw = env["MOVIX_SECTION"], let section = Section(rawValue: raw) {
@@ -162,6 +174,9 @@ struct RootView: View {
             if parts.count == 2, let type = MediaType(rawValue: String(parts[0])), let id = Int(parts[1]) {
                 router.open(MediaItem(id: id, type: type, title: "", posterPath: nil, backdropPath: nil, overview: "", rating: nil, year: nil))
             }
+        }
+        if let id = env["MOVIX_PERSON"].flatMap({ Int($0) }) {
+            router.open(CastMember(id: id, name: "", character: nil, profilePath: nil))
         }
     }
     #endif

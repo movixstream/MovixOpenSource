@@ -346,6 +346,8 @@ nonisolated enum TmdbImage {
     static func backdrop(_ path: String?) -> URL? { url("w1280", path) }
     static func still(_ path: String?) -> URL? { url("w500", path) }
     static func profile(_ path: String?) -> URL? { url("w185", path) }
+    /// Photo d'une personne en grand (en-tête de sa filmographie).
+    static func portrait(_ path: String?) -> URL? { url("h632", path) }
 
     private static func url(_ size: String, _ path: String?) -> URL? {
         guard let path, path.hasPrefix("/") else { return nil }

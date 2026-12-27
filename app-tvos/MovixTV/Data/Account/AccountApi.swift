@@ -1,8 +1,9 @@
 import Foundation
 
-/// Liaison de la télé au compte (code à 5 caractères) et synchronisation, comme
-/// `AccountApi.kt` d'Android TV. Contrat serveur : `API/Mainapi/routes/tvLink.js`
-/// et `/api/sync`. Jamais d'`Origin` ni de `Referer` vers la Main API.
+/// Liaison de la télé au compte (code à 5 caractères), profils et
+/// synchronisation, comme `AccountApi.kt` d'Android TV. Contrat serveur :
+/// `API/Mainapi/routes/tvLink.js`, `routes/profiles.js` et `/api/sync`.
+/// Jamais d'`Origin` ni de `Referer` vers la Main API.
 nonisolated struct AccountApi: Sendable {
     let hosts: ApiHostResolver
     private let session: URLSession
@@ -30,7 +31,28 @@ nonisolated struct AccountApi: Sendable {
 
     /// Restriction d'âge d'un profil (mode enfant) ; rend le profil tel que le serveur l'a gardé.
     func updateProfileAge(token: String, profileId: String, age: Int) async throws -> LinkedProfile {
-        let data = try await send("PUT", "api/profiles/\(Self.segment(profileId))", body: ["ageRestriction": age], token: token)
+        try await updateProfile(token: token, profileId: profileId, edit: ProfileEdit(ageRestriction: age))
+    }
+
+    /// Nouveau profil (`POST /api/profiles`) ; 400 si le nom est refusé ou s'il y a déjà cinq profils.
+    func createProfile(token: String, name: String, avatar: String, age: Int) async throws -> LinkedProfile {
+        let data = try await send("POST", "api/profiles", body: ["name": name, "avatar": avatar, "ageRestriction": age], token: token)
+        return try savedProfile(data)
+    }
+
+    /// Modifie les champs de `edit` (`PUT /api/profiles/{id}`) ; 404 si le profil n'existe plus.
+    func updateProfile(token: String, profileId: String, edit: ProfileEdit) async throws -> LinkedProfile {
+        guard !edit.isEmpty else { throw AccountError.http(400) }
+        let data = try await send("PUT", "api/profiles/\(Self.segment(profileId))", body: edit.body, token: token)
+        return try savedProfile(data)
+    }
+
+    /// Supprime le profil, son historique et ses données (`DELETE /api/profiles/{id}`).
+    func deleteProfile(token: String, profileId: String) async throws {
+        _ = try await send("DELETE", "api/profiles/\(Self.segment(profileId))", body: nil, token: token)
+    }
+
+    private func savedProfile(_ data: Data) throws -> LinkedProfile {
         guard let profile = try decode(ProfileResponse.self, data).profile, !profile.id.isEmpty else { throw AccountError.badResponse }
         return profile
     }

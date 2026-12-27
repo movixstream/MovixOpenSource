@@ -106,6 +106,7 @@ final class AppModel {
             api: api,
             ages: ContentAges.onDisk { type, id in try await tmdb.age(type: type, id: id) },
             anime: AnimeCatalogue(api: movix),
+            imdb: ImdbSuggestions(session: session),
             language: { Settings.language.tmdbCode },
             ageLimit: { await accounts.resolveAgeLimit() }
         )
@@ -174,6 +175,36 @@ final class AppModel {
     func setProfilePrompt(_ value: Bool) {
         UserDefaults.standard.set(value, forKey: Settings.profilePromptName)
         profilePrompt = value
+    }
+
+    // MARK: Accueil, rail, apparence
+
+    /// Rangées de l'accueil choisies dans les réglages.
+    private(set) var homeRows = HomePrefs.rows()
+    /// Entrées du rail cachées (jamais toutes, jamais Réglages).
+    private(set) var railHidden = Section.railHidden()
+
+    /// `nil` : disposition par défaut.
+    func setHomeRows(_ rows: HomeRows?) {
+        HomePrefs.saveRows(rows)
+        homeRows = HomePrefs.rows()
+    }
+
+    /// Refusé (`false`) s'il ne resterait que Réglages.
+    @discardableResult
+    func setRailHidden(_ hidden: Set<Section>) -> Bool {
+        let hideable = Set(Section.hideable)
+        let next = hidden.intersection(hideable)
+        guard next.count < hideable.count else { return false }
+        HomePrefs.saveRailHidden(Set(next.map(\.prefName)))
+        railHidden = next
+        return true
+    }
+
+    var accent: AccentColor { Appearance.shared.accent }
+
+    func setAccent(_ value: AccentColor) {
+        Appearance.shared.setAccent(value)
     }
 
     @ObservationIgnored private var lastAgeLimit: Int?

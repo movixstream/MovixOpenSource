@@ -7,6 +7,10 @@ même nom PostScript. Android s'en moque, mais iOS et tvOS n'enregistrent qu'une
 police par nom PostScript. Ce script réécrit les noms (famille, style, nom
 complet, PostScript) pour que chaque graisse soit adressable.
 
+Les polices de lisibilité des sous-titres (Atkinson Hyperlegible, Lexend,
+OpenDyslexic) ont déjà des noms distincts : elles sont copiées telles quelles,
+ce qui respecte aussi le nom réservé d'OpenDyslexic (OFL).
+
 Usage : python3 app-tvos/scripts/build-fonts.py   (fontTools requis)
 """
 from pathlib import Path
@@ -25,6 +29,13 @@ FONTS = {
     "instrument_500.ttf": ("Instrument Sans", "Medium", "InstrumentSans-Medium"),
     "instrument_600.ttf": ("Instrument Sans", "SemiBold", "InstrumentSans-SemiBold"),
     "instrument_700.ttf": ("Instrument Sans", "Bold", "InstrumentSans-Bold"),
+}
+
+# fichier Android -> nom de la copie, sans modification (sous-titres)
+COPIED = {
+    "atkinson_700.ttf": "AtkinsonHyperlegible-Bold.ttf",
+    "lexend_600.ttf": "Lexend-SemiBold.ttf",
+    "opendyslexic_700.otf": "OpenDyslexic-Bold.otf",
 }
 
 
@@ -58,6 +69,10 @@ def main() -> None:
         rename(font, family, style, postscript)
         out = DST / f"{postscript}.ttf"
         font.save(out)
+        print(f"{filename} -> {out.relative_to(ROOT)}")
+    for filename, target in COPIED.items():
+        out = DST / target
+        out.write_bytes((SRC / filename).read_bytes())
         print(f"{filename} -> {out.relative_to(ROOT)}")
 
 
