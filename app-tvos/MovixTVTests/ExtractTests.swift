@@ -170,8 +170,13 @@ struct ExtractorRuntimeTests {
     }
 
     @Test func endlessPageScriptFailsWithoutBlocking() async throws {
+        // Délai du bac à sable raccourci : c'est l'arrêt du script qui est vérifié, pas sa durée.
         let real = try #require(realScripts()).userscript
-        let runtime = try runtime(real, http: VidzyBridge(script: "jwplayer; while (true) {}"))
+        let quick = real.replacing("FSVID_VIDZY_QUICKJS_TIMEOUT_MS = 1500;", with: "FSVID_VIDZY_QUICKJS_TIMEOUT_MS = 200;")
+        try #require(quick != real, "délai du bac à sable introuvable dans le userscript")
+        let runtime = try runtime(quick, http: VidzyBridge(script: "jwplayer; while (true) {}"))
+        // Chargement hors chrono : il prend plusieurs secondes quand toute la suite tourne en parallèle.
+        await runtime.warmUp()
         let clock = ContinuousClock()
         let start = clock.now
         // Deux fois : le premier script arrêté ne gêne pas le suivant.
