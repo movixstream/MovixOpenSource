@@ -12,6 +12,7 @@ import { ChevronDown, Eye, ListVideo, Trash2, X } from 'lucide-react';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import type { WatchItem } from './types';
 import { fetchTmdb, readStoredArray, readStoredRecord } from './storage';
+import { applyValues, unmarkEpisode } from './watchMarks';
 import { IconButton, buttonClass } from './ui';
 
 type EpisodeListType = 'watched' | 'watchlist';
@@ -99,6 +100,10 @@ function isInWholeSeriesList(showId: number, listType: EpisodeListType): boolean
 /** Retire un épisode des deux formats de stockage, quelle que soit la casse de la clé. */
 function removeEpisodeFromStorage(showId: number, listType: EpisodeListType, key: string) {
   const target = parseKey(key);
+  if (listType === 'watched' && target) {
+    applyValues(localStorage, unmarkEpisode((name) => localStorage.getItem(name), showId, target));
+    return;
+  }
   const recordKey = `${listType}_episodes_tv_${showId}`;
   const record = readStoredRecord(recordKey);
   const kept: Record<string, boolean> = {};

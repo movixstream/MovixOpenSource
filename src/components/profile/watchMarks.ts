@@ -2,8 +2,8 @@
 // même forme que la fiche film (MovieDetails), la fiche série (TVDetails) et
 // le panneau des épisodes (TvEpisodePanel) :
 // - `watched_movie` / `watched_tv` : tableaux de { id, type, title,
-//   poster_path, addedAt } ; une série dans `watched_tv` = série entière vue
-//   (la fiche série n'y ajoute aucun épisode) ;
+//   poster_path, addedAt } ; une série dans `watched_tv` = tous ses épisodes
+//   diffusés sont vus, et ils sont aussi marqués un par un ;
 // - `watched_episodes_tv_<id>` : objet { "S1E3": true, … }.
 // Ces clés partent sur /api/sync et le serveur les recopie dans watch_marks.
 //
@@ -17,7 +17,7 @@ export type ReadStorage = (key: string) => string | null;
 
 /** Écritures d'une marque et son annulation (null = retirer la clé). */
 export interface StorageChange {
-  after: Record<string, string>;
+  after: Record<string, string | null>;
   undo: (read: ReadStorage) => Record<string, string | null>;
 }
 
@@ -74,14 +74,19 @@ export function markTitle(read: ReadStorage, type: 'movie' | 'tv', item: MarkedT
   };
 }
 
-/** Retire un film ou une série entière de « Vu ». @returns null s'il n'y était pas. */
+/**
+ * Retire un film, ou une série avec ses épisodes, de « Vu ».
+ * @returns null s'il n'y était pas.
+ */
 export function unmarkTitle(read: ReadStorage, type: 'movie' | 'tv', id: number): StorageChange | null {
   const key = listKey(type);
   const list = parseArray(read(key));
   const removed = list.map((entry, index) => ({ entry, index })).filter(({ entry }) => hasId(entry, id));
   if (removed.length === 0) return null;
+  const episodes = type === 'tv' ? episodeCleanup(read, id) : {};
+  const episodesBefore = Object.fromEntries(Object.keys(episodes).map((name) => [name, read(name)]));
   return {
-    after: { [key]: JSON.stringify(list.filter((entry) => !hasId(entry, id))) },
+    after: { [key]: JSON.stringify(list.filter((entry) => !hasId(entry, id))), ...episodes },
     // Annuler : remettre l'entrée à son ancienne place, sauf si le titre est
     // déjà revenu (remarqué ailleurs entre-temps).
     undo: (current) => {
@@ -89,9 +94,19 @@ export function unmarkTitle(read: ReadStorage, type: 'movie' | 'tv', id: number)
       if (now.some((entry) => hasId(entry, id))) return { [key]: JSON.stringify(now) };
       const restored = [...now];
       for (const { entry, index } of removed) restored.splice(Math.min(index, restored.length), 0, entry);
-      return { [key]: JSON.stringify(restored) };
+      return { [key]: JSON.stringify(restored), ...episodesBefore };
     },
   };
+}
+
+// Écritures qui effacent les épisodes vus d'une série, dans les deux formats.
+function episodeCleanup(read: ReadStorage, showId: number): Record<string, string | null> {
+  const writes: Record<string, string | null> = {};
+  if (read(episodesKey(showId)) !== null) writes[episodesKey(showId)] = null;
+  const legacy = parseArray(read('watched_tv_episodes'));
+  const kept = legacy.filter((entry) => !hasId(entry, showId));
+  if (kept.length !== legacy.length) writes.watched_tv_episodes = JSON.stringify(kept);
+  return writes;
 }
 
 // Épisodes de l'ancien format `watched_tv_episodes` (tableau d'éléments avec
@@ -141,38 +156,161 @@ export function markEpisodes(read: ReadStorage, showId: number, episodes: Episod
   };
 }
 
-/** Marque « Vu » posée par le serveur à la fin d'une lecture (réponse de `/api/sync`). */
+/** Retire un épisode de « Vu » : la série n'est plus vue en entier non plus. */
+export function unmarkEpisode(read: ReadStorage, showId: number, { season, episode }: EpisodeRef): Record<string, string> {
+  const writes: Record<string, string> = {};
+  const name = `S${season}E${episode}`;
+  const record = parseRecord(read(episodesKey(showId)));
+  const kept = Object.entries(record).filter(([key]) => key.toUpperCase() !== name);
+  if (kept.length !== Object.keys(record).length) writes[episodesKey(showId)] = JSON.stringify(Object.fromEntries(kept));
+  const legacy = parseArray(read('watched_tv_episodes'));
+  const keptLegacy = legacy.filter((entry) => {
+    const info = (entry as { episodeInfo?: { season?: unknown; episode?: unknown } } | null)?.episodeInfo;
+    return !(hasId(entry, showId) && info?.season === season && info?.episode === episode);
+  });
+  if (keptLegacy.length !== legacy.length) writes.watched_tv_episodes = JSON.stringify(keptLegacy);
+  const series = parseArray(read('watched_tv'));
+  if (series.some((entry) => hasId(entry, showId))) {
+    writes.watched_tv = JSON.stringify(series.filter((entry) => !hasId(entry, showId)));
+  }
+  return writes;
+}
+
+// --- Série vue = tous ses épisodes diffusés vus (mêmes règles que le serveur) --------
+
+export interface AiredEpisode extends EpisodeRef {
+  /** Jour de diffusion ; null : date inconnue d'une série terminée. */
+  airedOn: string | null;
+}
+
+/** Épisodes déjà diffusés d'une série, saison 0 exclue. @param seasons réponses TMDB `/tv/{id}/season/{n}` */
+export function airedEpisodes(seasons: unknown[], ended: boolean, now: string): AiredEpisode[] {
+  const today = now.slice(0, 10);
+  return seasons.flatMap((data) => {
+    const { season_number: season, episodes } = (data ?? {}) as { season_number?: number; episodes?: unknown };
+    if (!isCount(season, 1)) return [];
+    const dates = new Map((Array.isArray(episodes) ? episodes : []).map((entry) => [entry?.episode_number, entry?.air_date || null]));
+    return seasonEpisodes(season, data)
+      .map((episode) => ({ ...episode, airedOn: dates.get(episode.episode) as string | null }))
+      .filter(({ airedOn }) => (airedOn === null ? ended : airedOn <= today));
+  });
+}
+
+/**
+ * Remet d'accord une série et ses épisodes. Sa marque couvre les épisodes
+ * diffusés jusqu'à sa date : ils deviennent vus ; un épisode plus récent la
+ * retire. Sans marque, une série dont tout est vu la reçoit.
+ */
+export function settleSeries(read: ReadStorage, item: MarkedTitle, aired: AiredEpisode[], now: string): Record<string, string> {
+  if (aired.length === 0) return {};
+  const list = parseArray(read('watched_tv'));
+  const mark = list.find((entry) => hasId(entry, item.id)) as { addedAt?: unknown } | undefined;
+  if (!mark) {
+    if (markEpisodes(read, item.id, aired).added > 0) return {};
+    return markTitle(read, 'tv', item, now)?.after as Record<string, string>;
+  }
+  const day = typeof mark.addedAt === 'string' ? mark.addedAt.slice(0, 10) : null;
+  const covered = aired.filter(({ airedOn }) => !airedOn || !day || airedOn <= day);
+  const writes = { ...markEpisodes(read, item.id, covered).change?.after } as Record<string, string>;
+  const current: ReadStorage = (key) => writes[key] ?? read(key);
+  if (markEpisodes(current, item.id, aired).added > 0) {
+    writes.watched_tv = JSON.stringify(list.filter((entry) => !hasId(entry, item.id)));
+  }
+  return writes;
+}
+
+/**
+ * Série cochée : tous ses épisodes diffusés aussi. « Annuler » rend ceux qui
+ * étaient vus avant. @returns null si la série est déjà marquée.
+ */
+export function markSeries(read: ReadStorage, item: MarkedTitle, aired: AiredEpisode[], now: string): StorageChange | null {
+  const series = markTitle(read, 'tv', item, now);
+  if (!series) return null;
+  const key = episodesKey(item.id);
+  const before = read(key);
+  const episodes = markEpisodes(read, item.id, aired).change;
+  return {
+    after: { ...series.after, ...episodes?.after },
+    undo: (current) => ({ ...series.undo(current), [key]: before }),
+  };
+}
+
+// --- Marques venues du serveur --------------------------------------------------------
+
+/** Marque « Vu » posée ou retirée par le serveur (réponse de `/api/sync`) ; série sans épisode = série entière. */
 export type ServerMark =
-  | { mediaType: 'movie'; tmdbId: number; addedAt: string }
+  | { mediaType: 'movie'; tmdbId: number; addedAt?: string }
+  | { mediaType: 'tv'; tmdbId: number; season?: undefined; episode?: undefined; addedAt?: string }
   | { mediaType: 'tv'; tmdbId: number; season: number; episode: number };
 
-const isCount = (value: unknown, min: number) => typeof value === 'number' && Number.isInteger(value) && value >= min;
+const isCount = (value: unknown, min: number): value is number => typeof value === 'number' && Number.isInteger(value) && value >= min;
 
 function isServerMark(value: unknown): value is ServerMark {
   if (typeof value !== 'object' || value === null) return false;
   const mark = value as Record<string, unknown>;
   if (!isCount(mark.tmdbId, 1)) return false;
-  if (mark.mediaType === 'movie') return typeof mark.addedAt === 'string';
-  return mark.mediaType === 'tv' && isCount(mark.season, 0) && isCount(mark.episode, 1);
+  if (mark.mediaType === 'movie') return true;
+  if (mark.mediaType !== 'tv') return false;
+  return (mark.season === undefined && mark.episode === undefined) || (isCount(mark.season, 0) && isCount(mark.episode, 1));
 }
 
 /**
- * Écritures qui ajoutent au stockage les marques posées par le serveur : un
- * film en tête de `watched_movie` (titre et affiche complétés à l'affichage),
- * un épisode dans `watched_episodes_tv_<id>`. Union seulement : une marque
- * présente n'est pas réécrite, aucune n'est retirée.
+ * Écritures qui appliquent au stockage les marques posées (`marked`) puis
+ * retirées (`unmarked`) par le serveur. Titre et affiche sont complétés à
+ * l'affichage ; une marque déjà présente n'est pas réécrite.
  */
-export function serverMarkWrites(read: ReadStorage, serverMarks: unknown): Record<string, string> {
+export function serverMarkWrites(read: ReadStorage, answer: { marked?: unknown; unmarked?: unknown } | null | undefined): Record<string, string> {
   const writes: Record<string, string> = {};
   const current: ReadStorage = (key) => writes[key] ?? read(key);
-  for (const mark of Array.isArray(serverMarks) ? serverMarks : []) {
-    if (!isServerMark(mark)) continue;
-    const change = mark.mediaType === 'movie'
-      ? markTitle(current, 'movie', { id: mark.tmdbId, title: '', posterPath: null }, mark.addedAt)
-      : markEpisodes(current, mark.tmdbId, [{ season: mark.season, episode: mark.episode }]).change;
+  const valid = (list: unknown) => (Array.isArray(list) ? list.filter(isServerMark) : []);
+  for (const mark of valid(answer?.marked)) {
+    const change = mark.mediaType === 'tv' && mark.season !== undefined
+      ? markEpisodes(current, mark.tmdbId, [mark]).change
+      : markTitle(current, mark.mediaType, { id: mark.tmdbId, title: '', posterPath: null }, mark.addedAt ?? new Date().toISOString());
     if (change) Object.assign(writes, change.after);
   }
+  for (const mark of valid(answer?.unmarked)) {
+    if (mark.mediaType === 'tv' && mark.season !== undefined) {
+      Object.assign(writes, unmarkEpisode(current, mark.tmdbId, mark));
+      continue;
+    }
+    // La série seule : le serveur donne aussi les épisodes à retirer, s'il y en a.
+    const key = listKey(mark.mediaType);
+    const list = parseArray(current(key));
+    const kept = list.filter((entry) => !hasId(entry, mark.tmdbId));
+    if (kept.length !== list.length) writes[key] = JSON.stringify(kept);
+  }
   return writes;
+}
+
+/**
+ * Écritures qui remplacent les listes « Vu » d'ici par celles du profil sur le
+ * serveur (marques changées sur un autre appareil). Un profil sans aucune
+ * marque ne vide rien : réponse douteuse, comme au chargement du profil.
+ */
+export function serverStorageWrites(keys: string[], read: ReadStorage, data: unknown): Record<string, string | null> {
+  const isMarkKey = (key: string) => key.startsWith('watched_');
+  const server = Object.fromEntries(Object.entries((data ?? {}) as Record<string, unknown>)
+    .filter((entry): entry is [string, string] => isMarkKey(entry[0]) && typeof entry[1] === 'string'));
+  if (Object.keys(server).length === 0) return {};
+  const writes: Record<string, string | null> = {};
+  for (const key of new Set([...keys.filter(isMarkKey), ...Object.keys(server)])) {
+    const value = server[key] ?? null;
+    if (value !== read(key)) writes[key] = value;
+  }
+  return writes;
+}
+
+/** Vrai si l'historique du serveur et le stockage d'ici ne donnent pas les mêmes « Vu » pour ce titre. */
+export function marksDiffer(read: ReadStorage, server: {
+  mediaType: 'movie' | 'tv'; tmdbId: number; markedWatched: boolean; animeMode: boolean;
+  episodes: Array<EpisodeRef & { marked: boolean }>;
+}): boolean {
+  // Épisodes numérotés autrement (anime-sama).
+  if (server.animeMode) return false;
+  const marked = parseArray(read(listKey(server.mediaType))).some((entry) => hasId(entry, server.tmdbId));
+  if (marked !== server.markedWatched) return true;
+  return markEpisodes(read, server.tmdbId, server.episodes.filter((episode) => episode.marked)).added > 0;
 }
 
 /** Épisodes d'une saison TMDB (`/tv/{id}/season/{n}`), triés, sans doublon. */
@@ -211,10 +349,7 @@ export function titleCleanup(keys: string[], read: ReadStorage, type: 'movie' | 
   } else {
     const pattern = new RegExp(`^progress_tv_${id}_s\\d+_e\\d+$`);
     for (const key of keys) if (pattern.test(key)) writes[key] = null;
-    if (keys.includes(episodesKey(id))) writes[episodesKey(id)] = null;
-    const legacy = parseArray(read('watched_tv_episodes'));
-    const keptLegacy = legacy.filter((entry) => !hasId(entry, id));
-    if (keptLegacy.length !== legacy.length) writes.watched_tv_episodes = JSON.stringify(keptLegacy);
+    Object.assign(writes, episodeCleanup(read, id));
   }
 
   const list = parseArray(read(listKey(type)));
@@ -307,7 +442,7 @@ const COUNT_FIELD: Record<ListStatus, 'inProgress' | 'finished' | 'notStarted'> 
 /**
  * Applique tout de suite l'effet d'une marque à la page affichée, en
  * attendant la relecture du serveur. Titre terminé : il quitte « En cours »
- * ou « Non démarrés » (compteurs mis à jour) ; déjà dans « Terminés », il
+ * ou « Non démarrés » (compteurs mis à jour) ; déjà dans « Vus », il
  * reste, marqué. Épisodes : leur nombre augmente, borné au total connu.
  */
 export function optimisticUpdate<T extends ListItemShape, L extends ListShape<T>>(

@@ -1,8 +1,9 @@
 // Fusion de l'historique serveur d'un titre (GET /api/history/title) avec le
 // stockage local, pour les fiches film et série. Règle du contrat : le local
 // est toujours le plus frais et gagne ; le serveur comble seulement ce qui
-// manque (positions exactes d'un autre appareil, estimés des lecteurs web,
-// marques « Déjà vu »). En mode animé, les numéros du serveur (anime-sama) ne
+// manque (positions exactes d'un autre appareil, estimés des lecteurs web).
+// Les « Vu » ne se fusionnent pas : le stockage local les a tous (App.tsx). En
+// mode animé, les numéros du serveur (anime-sama) ne
 // s'appliquent pas aux épisodes TMDB de la fiche.
 // Module pur (imports de types seulement), testé par node --test.
 
@@ -17,13 +18,6 @@ const positive = (value: number | null | undefined): value is number =>
 
 // --- Film -------------------------------------------------------------------------
 
-/**
- * « Vu » connu seulement du serveur, montré À CÔTÉ du bouton ou de la coche
- * (qui ne posent et ne retirent que la marque locale) : `estimated` = un
- * lecteur web le dit, `otherDevice` = marque ou lecture d'un autre appareil.
- */
-export type ServerWatched = 'estimated' | 'otherDevice' | null;
-
 /** progress_ local fini (95 % ou plus), comme le seuil de reprise de la fiche. */
 export function localProgressFinished(raw: string | null): boolean {
   try {
@@ -32,21 +26,6 @@ export function localProgressFinished(raw: string | null): boolean {
   } catch {
     return false;
   }
-}
-
-/**
- * Bouton « Vu » d'un film : allumé par la marque locale seule. Si seul le
- * serveur dit le film vu (et pas une position finie de cet appareil), une
- * indication à part : « Vu (estimé) » ou « Vu sur un autre appareil ».
- */
-export function movieWatchedState(
-  localWatched: boolean,
-  localFinished: boolean,
-  server: TitleHistory | null,
-): { toggleOn: boolean; serverWatched: ServerWatched } {
-  if (localWatched) return { toggleOn: true, serverWatched: null };
-  if (localFinished || server?.status !== 'finished') return { toggleOn: false, serverWatched: null };
-  return { toggleOn: false, serverWatched: !server.markedWatched && server.estimated ? 'estimated' : 'otherDevice' };
 }
 
 export interface ResumePoint {
@@ -89,40 +68,16 @@ export function serverEpisodeMap(server: TitleHistory | null): Map<string, Title
   return map;
 }
 
-/**
- * Série marquée « Déjà vu » en entier : le serveur ne détaille pas ses
- * épisodes, chacun compte comme vu. Hors mode animé (numérotation différente).
- */
-export function seriesFullyMarked(server: TitleHistory | null): boolean {
-  return Boolean(server && server.mediaType === 'tv' && server.markedWatched && !server.animeMode);
-}
-
-/** Seuil « épisode vu » pour une progression exacte : le seuil « fini » du serveur. */
-const EPISODE_WATCHED_PERCENT = 95;
-
-/**
- * Barre et coche d'un épisode. Barre : progression locale d'abord, sinon
- * serveur. Coche (`watched`) : la marque locale seule. `serverWatched` :
- * indication à part quand seul le serveur dit l'épisode vu (estimé, marque
- * ou lecture d'un autre appareil, série entière marquée), sauf si la
- * progression locale le montre déjà. Durée ≤ 0 = inconnue.
- */
+/** Barre d'un épisode : progression locale d'abord, sinon serveur. Durée ≤ 0 = inconnue. */
 export function mergeEpisode(
-  local: { percent: number; hasProgress: boolean; watched: boolean },
+  local: { percent: number; hasProgress: boolean },
   server: TitleHistoryEpisode | undefined,
-  seriesMarked = false,
-): { percent: number; hasProgress: boolean; watched: boolean; serverWatched: ServerWatched; estimated: boolean } {
-  const localSeen = local.watched || (local.hasProgress && local.percent >= EPISODE_WATCHED_PERCENT);
-  let serverWatched: ServerWatched = null;
-  if (!localSeen) {
-    if (seriesMarked) serverWatched = 'otherDevice';
-    else if (server?.watched) serverWatched = server.estimated && !server.marked ? 'estimated' : 'otherDevice';
-  }
+): { percent: number; hasProgress: boolean; estimated: boolean } {
   if (local.hasProgress || !server || !positive(server.position) || !positive(server.duration)) {
-    return { percent: local.percent, hasProgress: local.hasProgress, watched: local.watched, serverWatched, estimated: false };
+    return { percent: local.percent, hasProgress: local.hasProgress, estimated: false };
   }
   const percent = Math.min(100, Math.round((server.position / server.duration) * 100));
-  return { percent, hasProgress: percent > 0, watched: local.watched, serverWatched, estimated: server.estimated };
+  return { percent, hasProgress: percent > 0, estimated: server.estimated };
 }
 
 // --- Série : reprise ---------------------------------------------------------------------

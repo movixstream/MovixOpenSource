@@ -96,7 +96,7 @@ test('seasonEpisodes : épisodes d’une saison TMDB, triés, sans doublon ni va
 
 // --- Annuler : l'opération inverse, appliquée au stockage du moment -------------------
 
-const apply = (store: ReturnType<typeof memoryStorage>, change: { after: Record<string, string> }) => marks.applyValues(store, change.after);
+const apply = (store: ReturnType<typeof memoryStorage>, change: { after: Record<string, string | null> }) => marks.applyValues(store, change.after);
 const undo = (store: ReturnType<typeof memoryStorage>, change: { undo: (read: (key: string) => string | null) => Record<string, string | null> }) =>
   marks.applyValues(store, change.undo(store.read));
 
@@ -316,21 +316,120 @@ test('revertOptimistic : épisodes et ligne restée dans « Terminés »', () =>
   assert.equal((unfinished.items[0] as { markedWatched: boolean }).markedWatched, false);
 });
 
-test('serverMarkWrites : marques posées par le serveur ajoutées au stockage, sans doublon ni retrait', () => {
+test('serverMarkWrites : marques posées et retirées par le serveur appliquées au stockage, sans doublon', () => {
   const storage = memoryStorage({
     watched_movie: JSON.stringify([{ id: 13, type: 'movie', title: 'Seven', poster_path: '', addedAt: NOW }]),
+    watched_tv: JSON.stringify([{ id: 7 }, { id: 8 }]),
     watched_episodes_tv_1399: JSON.stringify({ S1E1: true }),
+    watched_episodes_tv_9: JSON.stringify({ s1e1: true, S1E2: true }),
   });
-  const writes = marks.serverMarkWrites(storage.read, [
-    { mediaType: 'movie', tmdbId: 550, addedAt: NOW },
-    { mediaType: 'movie', tmdbId: 13, addedAt: NOW }, // déjà vu
-    { mediaType: 'tv', tmdbId: 1399, season: 1, episode: 2 },
-    { mediaType: 'tv', tmdbId: 1399, season: 1, episode: 1 }, // déjà vu
-    { mediaType: 'tv', tmdbId: 'x', season: 1, episode: 3 }, // illisible
-  ]);
-  assert.deepEqual(Object.keys(writes).sort(), ['watched_episodes_tv_1399', 'watched_movie']);
-  assert.deepEqual(JSON.parse(writes.watched_movie).map((entry: { id: number }) => entry.id), [550, 13]);
+  const writes = marks.serverMarkWrites(storage.read, {
+    marked: [
+      { mediaType: 'movie', tmdbId: 550, addedAt: NOW },
+      { mediaType: 'movie', tmdbId: 13, addedAt: NOW }, // déjà vu
+      { mediaType: 'tv', tmdbId: 1399, addedAt: NOW }, // série entière
+      { mediaType: 'tv', tmdbId: 1399, season: 1, episode: 2 },
+      { mediaType: 'tv', tmdbId: 1399, season: 1, episode: 1 }, // déjà vu
+      { mediaType: 'tv', tmdbId: 'x', season: 1, episode: 3 }, // illisible
+    ],
+    unmarked: [{ mediaType: 'tv', tmdbId: 7 }, { mediaType: 'tv', tmdbId: 9, season: 1, episode: 1 }, { mediaType: 'tv', tmdbId: 6 }],
+  });
+  assert.deepEqual(Object.keys(writes).sort(), ['watched_episodes_tv_1399', 'watched_episodes_tv_9', 'watched_movie', 'watched_tv']);
+  assert.deepEqual(ids(writes.watched_movie), [550, 13]);
+  assert.deepEqual(ids(writes.watched_tv), [8, 1399]);
   assert.deepEqual(JSON.parse(writes.watched_episodes_tv_1399), { S1E1: true, S1E2: true });
+  assert.deepEqual(JSON.parse(writes.watched_episodes_tv_9), { S1E2: true });
   assert.deepEqual(marks.serverMarkWrites(storage.read, undefined), {});
 });
 
+// --- Série vue = tous ses épisodes diffusés vus ---------------------------------------
+
+const ids = (raw: string | null) => JSON.parse(raw ?? '[]').map((entry: { id: number }) => entry.id);
+const seen = (raw: string | null) => Object.keys(JSON.parse(raw ?? '{}'));
+const SHOW = { id: 1399, title: 'Série', posterPath: null };
+const season = (number: number, dates: Array<string | null>) => ({
+  season_number: number, episodes: dates.map((air_date, index) => ({ episode_number: index + 1, air_date })),
+});
+
+test('airedEpisodes : épisodes déjà diffusés, sans la saison 0 ; sans date seulement si la série est finie', () => {
+  const seasons = [season(0, ['2020-01-01']), season(1, ['2026-10-01', '2026-10-16', '2026-10-17', null])];
+  assert.deepEqual(marks.airedEpisodes(seasons, false, NOW), [
+    { season: 1, episode: 1, airedOn: '2026-10-01' }, { season: 1, episode: 2, airedOn: '2026-10-16' },
+  ]);
+  assert.deepEqual(marks.airedEpisodes(seasons, true, NOW).at(-1), { season: 1, episode: 4, airedOn: null });
+});
+
+test('cocher une série coche ses épisodes diffusés ; « Annuler » rend exactement ceux vus avant', () => {
+  const before = JSON.stringify({ S1E1: true });
+  const storage = memoryStorage({ watched_episodes_tv_1399: before });
+  const aired = marks.airedEpisodes([season(1, ['2026-10-01', '2026-10-02', '2026-12-01'])], false, NOW);
+  const change = marks.markSeries(storage.read, SHOW, aired, NOW)!;
+  apply(storage, change);
+  assert.deepEqual(ids(storage.read('watched_tv')), [1399]);
+  assert.deepEqual(seen(storage.read('watched_episodes_tv_1399')), ['S1E1', 'S1E2']);
+  undo(storage, change);
+  assert.deepEqual(ids(storage.read('watched_tv')), []);
+  assert.equal(storage.read('watched_episodes_tv_1399'), before);
+});
+
+test('décocher une série décoche ses épisodes, ancien format compris ; « Annuler » les rend', () => {
+  const initial = {
+    watched_tv: JSON.stringify([{ id: 1399 }]),
+    watched_episodes_tv_1399: JSON.stringify({ S1E1: true }),
+    watched_tv_episodes: JSON.stringify([{ id: 1399, episodeInfo: { season: 1, episode: 2 } }, { id: 7 }]),
+  };
+  const storage = memoryStorage(initial);
+  const change = marks.unmarkTitle(storage.read, 'tv', 1399)!;
+  apply(storage, change);
+  assert.deepEqual(ids(storage.read('watched_tv')), []);
+  assert.equal(storage.read('watched_episodes_tv_1399'), null);
+  assert.deepEqual(ids(storage.read('watched_tv_episodes')), [7]);
+  undo(storage, change);
+  assert.deepEqual(Object.fromEntries(storage.data), initial);
+});
+
+test('unmarkEpisode : la série n’est plus vue, ses autres épisodes le restent', () => {
+  const storage = memoryStorage({ watched_tv: JSON.stringify([{ id: 1399 }, { id: 7 }]), watched_episodes_tv_1399: JSON.stringify({ s1e1: true, S1E2: true }) });
+  marks.applyValues(storage, marks.unmarkEpisode(storage.read, 1399, { season: 1, episode: 1 }));
+  assert.deepEqual(seen(storage.read('watched_episodes_tv_1399')), ['S1E2']);
+  assert.deepEqual(ids(storage.read('watched_tv')), [7]);
+});
+
+test('settleSeries : complète les épisodes couverts par la marque, la retire pour un plus récent, la pose quand tout est vu', () => {
+  const aired = marks.airedEpisodes([season(1, ['2026-10-01', '2026-10-10'])], false, NOW);
+  const marked = (addedAt: string) => ({ watched_tv: JSON.stringify([{ id: 1399, addedAt }]) });
+
+  const complete = marks.settleSeries(memoryStorage(marked('2026-10-12T00:00:00.000Z')).read, SHOW, aired, NOW);
+  assert.deepEqual(Object.keys(complete), ['watched_episodes_tv_1399']);
+  assert.deepEqual(seen(complete.watched_episodes_tv_1399), ['S1E1', 'S1E2']);
+
+  const reopened = marks.settleSeries(memoryStorage(marked('2026-10-05T00:00:00.000Z')).read, SHOW, aired, NOW);
+  assert.deepEqual(seen(reopened.watched_episodes_tv_1399), ['S1E1']);
+  assert.deepEqual(ids(reopened.watched_tv), []);
+
+  const all = marks.settleSeries(memoryStorage({ watched_episodes_tv_1399: '{"S1E1":true,"S1E2":true}' }).read, SHOW, aired, NOW);
+  assert.deepEqual(ids(all.watched_tv), [1399]);
+  assert.deepEqual(marks.settleSeries(memoryStorage({ watched_episodes_tv_1399: '{"S1E1":true}' }).read, SHOW, aired, NOW), {});
+  assert.deepEqual(marks.settleSeries(memoryStorage().read, SHOW, [], NOW), {});
+});
+
+// --- Marques changées sur un autre appareil ---------------------------------------------
+
+test('serverStorageWrites : les listes « Vu » du serveur remplacent celles d’ici ; profil sans marque → rien', () => {
+  const storage = memoryStorage({ watched_movie: '[{"id":1}]', watched_episodes_tv_9: '{"S1E1":true}', watched_tv: '[]', progress_1: '{}' });
+  const writes = marks.serverStorageWrites([...storage.data.keys()], storage.read, { watched_movie: '[{"id":2}]', watched_tv: '[]', progress_1: '{"a":1}' });
+  assert.deepEqual(writes, { watched_movie: '[{"id":2}]', watched_episodes_tv_9: null });
+  assert.deepEqual(marks.serverStorageWrites([...storage.data.keys()], storage.read, {}), {});
+});
+
+test('marksDiffer : le serveur et cet appareil ne disent pas la même chose', () => {
+  const storage = memoryStorage({ watched_movie: '[{"id":550}]', watched_episodes_tv_9: '{"S1E1":true}' });
+  const film = (tmdbId: number, markedWatched: boolean) => ({ mediaType: 'movie' as const, tmdbId, markedWatched, animeMode: false, episodes: [] });
+  assert.equal(marks.marksDiffer(storage.read, film(550, true)), false);
+  assert.equal(marks.marksDiffer(storage.read, film(550, false)), true);
+  assert.equal(marks.marksDiffer(storage.read, film(551, true)), true);
+  const show = (episode: number, animeMode = false) => ({ mediaType: 'tv' as const, tmdbId: 9, markedWatched: false, animeMode, episodes: [{ season: 1, episode, marked: true }] });
+  assert.equal(marks.marksDiffer(storage.read, show(1)), false);
+  assert.equal(marks.marksDiffer(storage.read, show(2)), true);
+  assert.equal(marks.marksDiffer(storage.read, show(2, true)), false);
+});

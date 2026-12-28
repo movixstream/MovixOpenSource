@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { serverStorageWrites } from '../src/components/profile/watchMarks.ts';
+import { splitObjectDelta } from '../src/utils/syncStorage.ts';
 import { sourceEffect } from './helpers/sourceFunction.mjs';
 
 // Reproduit le contrôle de marque des méthodes natives de Storage : appelées
@@ -68,4 +70,83 @@ test('le patch de synchronisation écrit dans le vrai Storage quand une extensio
   } finally {
     delete (globalThis as { localStorage?: unknown }).localStorage;
   }
+});
+
+// Onglet rouvert : les « Vu » changés sur un autre appareil arrivent, sans être
+// renvoyés au serveur, et jamais par-dessus un changement d'ici pas encore parti.
+test('retour sur l’onglet : les « Vu » du serveur remplacent ceux d’ici, sauf changement en attente', async (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 0 });
+  const FakeStorage = createStorageClass();
+  const storage = new FakeStorage();
+  for (const [key, value] of Object.entries({ selected_profile_id: 'p1', auth_token: 't', watched_movie: '[{"id":1}]', watched_tv: '[]' })) storage.setItem(key, value);
+  const listeners = new Map<string, () => void>();
+  const posts: unknown[] = [];
+  let gets = 0;
+  const noop = () => {};
+  const document = { visibilityState: 'visible', addEventListener: (name: string, run: () => void) => listeners.set(name, run), removeEventListener: noop };
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage });
+  const cleanup = sourceEffect('src/App.tsx', 'syncDiag.removeItemIntercepted', {
+    window: { localStorage: storage, addEventListener: noop, removeEventListener: noop, dispatchEvent: noop },
+    document,
+    navigator: { userAgent: 'Chrome' },
+    Storage: FakeStorage,
+    BroadcastChannel: undefined,
+    setInterval: () => 0,
+    clearInterval: noop,
+    isProfileDataLoadingRef: { current: false },
+    suppressSyncRef: { current: false },
+    generalOpsRef: { current: [] as unknown[] },
+    progressOpsMapRef: { current: new Map() },
+    isSyncableStorageKey: (key: string) => key.startsWith('watched_'),
+    isProgressKey: () => false,
+    SYNC_OUTBOX_STORAGE_KEY: 'outbox',
+    MAX_SYNC_OPS_PER_REQUEST: 200,
+    API_URL: '',
+    location: { pathname: '/' },
+    getUserInfo: () => ({ type: 'bip39', id: 'u', profileId: 'p1' }),
+    readLocalStorage: (key: string) => storage.getItem(key),
+    replayOutboxIfAny: async () => {},
+    serverStorageWrites: (_keys: string[], read: (key: string) => string | null, data: unknown) => serverStorageWrites([...storage.data.keys()], read, data),
+    serverMarkWrites: () => ({}),
+    splitObjectDelta,
+    axios: {
+      get: async () => { gets++; return { data: { data: { watched_movie: '[{"id":2}]' } } }; },
+      post: async (_url: string, body: unknown) => { posts.push(body); return { data: {} }; },
+    },
+    debugAppLog: noop,
+  })();
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  const back = async () => { listeners.get('visibilitychange')?.(); await settle(); };
+  try {
+    await back(); // moins d'une minute : rien
+    assert.equal(gets, 0);
+
+    t.mock.timers.setTime(61_000);
+    storage.setItem('watched_movie', '[{"id":1},{"id":3}]'); // pas encore envoyé
+    await back();
+    assert.equal(gets, 0);
+    t.mock.timers.tick(1_000);
+    await settle();
+    assert.equal(posts.length, 1);
+
+    t.mock.timers.setTime(200_000);
+    await back();
+    assert.equal(gets, 1);
+    assert.equal(storage.getItem('watched_movie'), '[{"id":2}]');
+    assert.equal(storage.getItem('watched_tv'), null);
+    t.mock.timers.tick(2_000);
+    await settle();
+    assert.equal(posts.length, 1);
+  } finally {
+    cleanup();
+    delete (globalThis as { localStorage?: unknown }).localStorage;
+  }
+});
+
+test('splitObjectDelta : au plus 200 changements par envoi, aucun perdu', () => {
+  const set = Object.fromEntries(Array.from({ length: 250 }, (_, index) => [`S1E${index}`, true]));
+  const parts = splitObjectDelta({ set, remove: ['S2E1'] });
+  assert.deepEqual(parts.map((part) => Object.keys(part.set).length + part.remove.length), [200, 51]);
+  assert.deepEqual(Object.assign({}, ...parts.map((part) => part.set)), set);
+  assert.deepEqual(parts.flatMap((part) => part.remove), ['S2E1']);
 });

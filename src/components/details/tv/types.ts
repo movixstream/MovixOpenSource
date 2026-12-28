@@ -45,10 +45,8 @@ export interface TvEpisodeItem {
   status?: 'seen' | 'current' | null;
   /** Épisode sélectionné (URL, dernier clic) : même contour que l'épisode en cours. */
   selected?: boolean;
-  /** Coche « vu » allumée : la marque de cet appareil. */
+  /** Coche « vu » allumée. */
   watched?: boolean;
-  /** Vu d'après le serveur seulement : pastille à côté de la coche. */
-  serverWatched?: 'estimated' | 'otherDevice' | null;
   /** Dans la liste « à voir » des épisodes. */
   inWatchlist?: boolean;
   /** Cloche d'alerte d'un épisode à venir (`AlertButton`). */

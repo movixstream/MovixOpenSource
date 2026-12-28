@@ -190,7 +190,7 @@ export const SagaFilms: React.FC<SagaFilmsProps> = ({ films, viewMode, wide, pro
   const statusOf = (id: number) => {
     const status = progress.get(id)?.status;
     const isNext = id === nextId;
-    return { watched: !isNext && (status === 'watched' || status === 'estimated'), isNext };
+    return { watched: !isNext && status === 'watched', isNext };
   };
 
   if (viewMode === 'list' && !wide) {

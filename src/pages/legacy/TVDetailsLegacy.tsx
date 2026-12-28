@@ -68,9 +68,11 @@ import { useImageSlot } from '@/hooks/useImageSlot';
 import { getCoverImageWidth, getTmdbImageProps, getTmdbImageUrl } from '@/utils/tmdbImages';
 import { readLocalStorage, writeLocalStorage } from '@/utils/browserStorage';
 import { useTitleHistory } from '@/hooks/useTitleHistory';
-import { mergeEpisode, seedProgress, serverEpisodeMap, seriesFullyMarked, seriesResume } from '@/utils/titleHistoryMerge';
+import { mergeEpisode, seedProgress, serverEpisodeMap, seriesResume } from '@/utils/titleHistoryMerge';
+import { settleStoredSeries } from '@/components/profile/seriesMarks';
+import { applyValues, unmarkEpisode, unmarkTitle } from '@/components/profile/watchMarks';
 import { genreSearchHref } from '@/utils/genreSearchLink';
-import { readStoredRecord } from '@/components/profile/storage';
+import { readStoredArray, readStoredRecord } from '@/components/profile/storage';
 
 const MAIN_API = import.meta.env.VITE_MAIN_API;
 const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
@@ -1604,11 +1606,18 @@ const TVDetails: React.FC = () => {
     };
   }, [id, fetchTVShowDetails, checkAvailability]);
 
-  // Épisode « Vu » posé par le serveur après l'ouverture de la fiche.
+  // Une série et ses épisodes restent d'accord, dans les deux sens.
+  const settleSeries = async () => {
+    const changed = await settleStoredSeries({ id: Number(id), title: tvShow?.name ?? '', posterPath: tvShow?.poster_path ?? null });
+    if (changed) window.dispatchEvent(new CustomEvent('sync_storage_updated'));
+  };
+
+  // « Vu » posé par le serveur après l'ouverture de la fiche.
   useEffect(() => {
     const readWatchedEpisodes = () => {
       const watched = Object.entries(readStoredRecord(`watched_episodes_tv_${id}`) as Record<string, boolean>);
-      setWatchStatus(prev => ({ ...prev, episodeWatched: Object.fromEntries(watched.map(([key, value]) => [key.toLowerCase(), value])) }));
+      const series = readStoredArray<{ id?: unknown } | null>('watched_tv').some(item => item?.id === Number(id));
+      setWatchStatus(prev => ({ ...prev, watched: series, episodeWatched: Object.fromEntries(watched.map(([key, value]) => [key.toLowerCase(), value])) }));
     };
     window.addEventListener('sync_storage_updated', readWatchedEpisodes);
     return () => window.removeEventListener('sync_storage_updated', readWatchedEpisodes);
@@ -1718,31 +1727,15 @@ const TVDetails: React.FC = () => {
           const episodeData = JSON.parse(localStorage.getItem(storageKey) || '{}');
           if (value) {
             episodeData[storageEpisodeKey] = true;
-
-            // On vérifie si la série elle-même est déjà dans la liste principale
-            // Si non, on n'ajoute pas la série entière automatiquement, uniquement
-            // l'épisode individuel. L'objectif est d'avoir une distinction claire
-            // entre "série entière marquée" et "quelques épisodes marqués"
-            const seriesListKey = `${itemType}_tv`;
-            let seriesList = JSON.parse(localStorage.getItem(seriesListKey) || '[]');
-
-            // On s'assure que seriesList est bien un array
-            if (!Array.isArray(seriesList)) seriesList = [];
-
-            // Vérifie si cette série est déjà présente dans la liste principale
-            seriesList.some((media: any) => media.id === Number(showId));
-
-            // On ne l'ajoute PAS automatiquement à la liste principale
-            // car l'utilisateur veut marquer les épisodes individuellement
-
-            // Si on voulait l'ajouter automatiquement après un certain seuil,
-            // on pourrait implémenter cette logique ici
+          } else if (itemType === 'watched') {
+            applyValues(localStorage, unmarkEpisode(key => localStorage.getItem(key), Number(showId), { season: seasonNum, episode: episodeNum }));
+            newStatus.watched = false;
           } else {
             delete episodeData[storageEpisodeKey];
             // Optional: Check if this was the last episode and remove series from main list if so
             // This might be complex if series can be in list for other reasons (e.g. manually added)
           }
-          localStorage.setItem(storageKey, JSON.stringify(episodeData));
+          if (value || itemType !== 'watched') localStorage.setItem(storageKey, JSON.stringify(episodeData));
         } catch (error) {
           persisted = false;
           console.error(`Error updating ${itemType} episodes in localStorage:`, error);
@@ -1779,6 +1772,9 @@ const TVDetails: React.FC = () => {
                 });
                 localStorage.setItem(storageKey, JSON.stringify(currentList));
               }
+            } else if (type === 'watched') {
+              applyValues(localStorage, unmarkTitle(key => localStorage.getItem(key), 'tv', Number(showId))?.after ?? {});
+              newStatus.episodeWatched = {};
             } else {
               // Remove from list
               const updatedList = currentList.filter((media: any) => media.id !== Number(showId));
@@ -1820,6 +1816,8 @@ const TVDetails: React.FC = () => {
       }
       return persisted ? newStatus as WatchStatus : prev;
     });
+    // Après le rendu : les marques viennent d'être écrites dans la mise à jour d'état.
+    if (type === 'watched' || type === 'episodeWatched') setTimeout(() => void settleSeries());
   };
 
   // Continue watching data functionality removed
@@ -1997,11 +1995,10 @@ const TVDetails: React.FC = () => {
     }
   }, [id, animeMode, availableSeasons, defaultStartSeason]);
 
-  // Historique serveur de la série (autre appareil, lecteurs web, « Déjà vu ») :
+  // Historique serveur de la série (autre appareil, lecteurs web) :
   // le stockage local gagne toujours, le serveur comble ce qui manque.
   const titleHistory = useTitleHistory('tv', id);
   const serverEpisodes = useMemo(() => serverEpisodeMap(titleHistory), [titleHistory]);
-  const seriesMarked = seriesFullyMarked(titleHistory);
   const resumeData = seriesResume(continueWatchingData, titleHistory, {
     pageAnimeMode: animeMode,
     availableSeasons,
@@ -2932,21 +2929,17 @@ const TVDetails: React.FC = () => {
                   } catch (err) {
                     // ignore localStorage/parsing errors
                   }
-                  // Serveur (autre appareil, lecteur web, série marquée en entier) :
+                  // Serveur (autre appareil, lecteur web) :
                   // comble seulement ce que le stockage local n'a pas.
                   const mergedEpisode = mergeEpisode(
-                    { percent: progressPercentage, hasProgress, watched: Boolean(watchStatus?.episodeWatched?.[episodeKey]) },
+                    { percent: progressPercentage, hasProgress },
                     serverEpisodes.get(`${selectedSeason}:${ep.episode_number}`),
-                    seriesMarked,
                   );
                   progressPercentage = mergedEpisode.percent;
                   hasProgress = mergedEpisode.hasProgress;
-                  // Coche : la marque locale seule. Vu d'après le serveur seulement :
-                  // indication à part (seenOnServer), la coche n'est pas allumée.
-                  const isEpisodeWatched = mergedEpisode.watched;
-                  const seenOnServer = mergedEpisode.serverWatched;
+                  const isEpisodeWatched = Boolean(watchStatus?.episodeWatched?.[episodeKey]);
                   // If watched, show a full green bar; otherwise show actual progress
-                  const displayProgress = isEpisodeWatched || seenOnServer ? 100 : progressPercentage;
+                  const displayProgress = isEpisodeWatched ? 100 : progressPercentage;
 
                   return (
                     <motion.div
@@ -3027,14 +3020,14 @@ const TVDetails: React.FC = () => {
                             )}
 
                             {/* Progress badges */}
-                            {((isEpisodeWatched) || (hasProgress && displayProgress >= 95)) ? (
+                            {isEpisodeWatched ? (
                               <span className="px-3 py-1.5 absolute top-2 right-2 rounded-lg whitespace-nowrap text-xs font-medium flex gap-1 items-center bg-green-500 text-green-900">
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={3} stroke="currentColor" aria-hidden="true" className="w-3.5 h-3.5">
                                   <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
                                 </svg>
                                 {t('details.alreadyWatched')}
                               </span>
-                            ) : (hasProgress && displayProgress > 0 && displayProgress < 95 && (
+                            ) : (hasProgress && displayProgress > 0 && (
                               <span className="px-3 py-1.5 absolute top-2 right-2 rounded-lg whitespace-nowrap text-xs font-medium flex gap-1 items-center bg-yellow-500 text-yellow-900">
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={3} stroke="currentColor" aria-hidden="true" className="w-3.5 h-3.5">
                                   <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
@@ -3055,7 +3048,7 @@ const TVDetails: React.FC = () => {
                             {displayProgress > 0 && (
                               <div className="absolute bottom-0 left-0 right-0 h-1 bg-gray-700">
                                 <div
-                                  className={`h-full ${displayProgress >= 95 ? 'bg-green-500' : 'bg-red-600'} transition-all`}
+                                  className={`h-full ${isEpisodeWatched ? 'bg-green-500' : 'bg-red-600'} transition-all`}
                                   style={{ width: `${displayProgress}%` }}
                                 />
                               </div>
@@ -3118,18 +3111,6 @@ const TVDetails: React.FC = () => {
                               >
                                 <Check className="w-4 h-4" />
                               </button>
-                              {seenOnServer && (
-                                // Indication, pas un bouton : cocher reste le geste qui marque pour de vrai.
-                                <span
-                                  role="img"
-                                  aria-label={seenOnServer === 'estimated' ? t('details.watchedEstimatedBtn', 'Vu (estimé)') : t('details.watchedOtherDevice', 'Vu sur un autre appareil')}
-                                  title={seenOnServer === 'estimated' ? t('details.watchedEstimatedBtn', 'Vu (estimé)') : t('details.watchedOtherDevice', 'Vu sur un autre appareil')}
-                                  className="inline-flex h-8 items-center gap-1 self-center rounded border border-dashed border-white/25 px-1.5 text-[11px] text-white/60"
-                                >
-                                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                                  {seenOnServer === 'estimated' ? t('details.estimatedShort', 'estimé') : t('details.otherDeviceShort', 'autre appareil')}
-                                </span>
-                              )}
                               {(() => {
                                 const reminderAt = airing.timestamp ?? (airing.date ? Date.parse(`${airing.date}T00:00:00Z`) : NaN);
                                 // Ne pas proposer un rappel dont l'instant est déjà passé.

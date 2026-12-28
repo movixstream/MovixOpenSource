@@ -37,8 +37,7 @@ import { useImageSlot } from '@/hooks/useImageSlot';
 import { getCoverImageWidth, getTmdbImageProps, getTmdbImageUrl } from '@/utils/tmdbImages';
 import { readLocalStorage, writeLocalStorage } from '@/utils/browserStorage';
 import { useTitleHistory } from '@/hooks/useTitleHistory';
-import { localProgressFinished, movieResume, movieWatchedState, seedProgress } from '@/utils/titleHistoryMerge';
-import { EstimateInfoDialog } from '@/components/profile/EstimateInfo';
+import { movieResume, seedProgress } from '@/utils/titleHistoryMerge';
 import { genreSearchHref } from '@/utils/genreSearchLink';
 
 const MAIN_API = import.meta.env.VITE_MAIN_API;
@@ -1019,10 +1018,9 @@ const MovieDetails = (): JSX.Element => {
     favorite: false,
     watched: false
   });
-  // Historique serveur du film (autre appareil, lecteurs web, « Déjà vu ») :
+  // Historique serveur du film (autre appareil, lecteurs web) :
   // le stockage local gagne toujours, le serveur comble ce qui manque.
   const titleHistory = useTitleHistory('movie', id);
-  const [estimateInfoOpen, setEstimateInfoOpen] = useState(false);
 
   const [showAddToList, setShowAddToList] = useState(false);
 
@@ -1455,13 +1453,8 @@ const MovieDetails = (): JSX.Element => {
     });
   };
 
-  // Vu et reprise fusionnés avec le serveur. Une clé progress_ locale, même
-  // finie, gagne : le serveur ne sert que s'il n'y en a pas.
-  const watchedView = movieWatchedState(
-    watchStatus.watched,
-    id ? localProgressFinished(readLocalStorage(`progress_${id}`)) : false,
-    titleHistory,
-  );
+  // Une clé progress_ locale, même finie, gagne : le serveur ne sert que s'il
+  // n'y en a pas.
   const serverResume = id && !hasProgress && !readLocalStorage(`progress_${id}`) ? movieResume(null, titleHistory) : null;
 
   // Convert WatchButtons to a regular function to access parent scope variables
@@ -1617,13 +1610,13 @@ const MovieDetails = (): JSX.Element => {
             whileTap={{ scale: 0.95 }}
             transition={{ type: "spring", stiffness: 400, damping: 17 }}
             onClick={() => updateWatchStatus('watched', !watchStatus.watched)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg ${watchedView.toggleOn
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg ${watchStatus.watched
               ? 'bg-red-600 text-white'
               : 'bg-gray-800 hover:bg-gray-700'
               }`}
           >
             <motion.div
-              animate={watchedView.toggleOn ?
+              animate={watchStatus.watched ?
                 { scale: [1, 1.3, 1], rotate: [0, 0, 360] } :
                 {}
               }
@@ -1633,26 +1626,6 @@ const MovieDetails = (): JSX.Element => {
             </motion.div>
             {t('details.watchedBtn')}
           </motion.button>
-          {/* « Vu » connu du serveur seulement : indication à côté, le bouton
-              ne pose et ne retire que la marque locale. */}
-          {watchedView.serverWatched === 'estimated' && (
-            <button
-              type="button"
-              onClick={() => setEstimateInfoOpen(true)}
-              aria-haspopup="dialog"
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-dashed border-white/25 px-3 text-sm text-white/75 underline decoration-dotted underline-offset-4 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
-            >
-              {t('details.watchedEstimatedBtn', 'Vu (estimé)')}
-              <Info className="w-4 h-4 text-white opacity-60" aria-hidden="true" />
-            </button>
-          )}
-          {watchedView.serverWatched === 'otherDevice' && (
-            <span className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-dashed border-white/25 px-3 text-sm text-white/75">
-              <Check className="w-4 h-4 text-white opacity-60" aria-hidden="true" />
-              {t('details.watchedOtherDevice', 'Vu sur un autre appareil')}
-            </span>
-          )}
-
 
           <AddToListButton
             mediaId={Number(id)}
@@ -2201,7 +2174,6 @@ const MovieDetails = (): JSX.Element => {
             {/* Boutons d'action en-dessous du poster */}
             <div className="mt-6">
               <WatchButtons />
-              <EstimateInfoDialog open={estimateInfoOpen} onOpenChange={setEstimateInfoOpen} />
             </div>
           </motion.div>
 

@@ -34,18 +34,6 @@ function server(overrides: Record<string, unknown> = {}) {
 
 // --- Film : « Vu » ---------------------------------------------------------------------
 
-test('movieWatchedState : le bouton ne suit que la marque locale ; le serveur seul donne une indication à part', () => {
-  assert.deepEqual(merge.movieWatchedState(true, false, null), { toggleOn: true, serverWatched: null });
-  assert.deepEqual(merge.movieWatchedState(true, false, server({ status: 'finished', estimated: true })), { toggleOn: true, serverWatched: null });
-  assert.deepEqual(merge.movieWatchedState(false, false, server({ status: 'finished', estimated: true })), { toggleOn: false, serverWatched: 'estimated' });
-  assert.deepEqual(merge.movieWatchedState(false, false, server({ status: 'finished', markedWatched: true, estimated: true })), { toggleOn: false, serverWatched: 'otherDevice' });
-  assert.deepEqual(merge.movieWatchedState(false, false, server({ status: 'finished' })), { toggleOn: false, serverWatched: 'otherDevice' });
-  // Fini ici d'après la position locale : rien à signaler en plus.
-  assert.deepEqual(merge.movieWatchedState(false, true, server({ status: 'finished' })), { toggleOn: false, serverWatched: null });
-  assert.deepEqual(merge.movieWatchedState(false, false, server({ status: 'in_progress' })), { toggleOn: false, serverWatched: null });
-  assert.deepEqual(merge.movieWatchedState(false, false, null), { toggleOn: false, serverWatched: null });
-});
-
 test('localProgressFinished : progress_ local à 95 % ou plus', () => {
   assert.equal(merge.localProgressFinished(JSON.stringify({ position: 5800, duration: 6000 })), true);
   assert.equal(merge.localProgressFinished(JSON.stringify({ position: 1200, duration: 6000 })), false);
@@ -88,38 +76,20 @@ test('serverEpisodeMap : épisodes du serveur par « saison:épisode », rien en
   assert.equal(merge.serverEpisodeMap(null).size, 0);
 });
 
-test('mergeEpisode : progression locale d’abord, sinon serveur ; coche = marque locale seule', () => {
-  assert.deepEqual(merge.mergeEpisode({ percent: 40, hasProgress: true, watched: false }, episode(1, 1, { position: 900, duration: 1000, watched: true })),
-    { percent: 40, hasProgress: true, watched: false, serverWatched: 'otherDevice', estimated: false });
-  assert.deepEqual(merge.mergeEpisode({ percent: 0, hasProgress: false, watched: false }, episode(1, 1, { position: 540, duration: 1000 })),
-    { percent: 54, hasProgress: true, watched: false, serverWatched: null, estimated: false });
-  assert.deepEqual(merge.mergeEpisode({ percent: 0, hasProgress: false, watched: false }, episode(1, 1, { position: 900, duration: 1000, estimated: true, watched: true })),
-    { percent: 90, hasProgress: true, watched: false, serverWatched: 'estimated', estimated: true });
-  assert.deepEqual(merge.mergeEpisode({ percent: 0, hasProgress: false, watched: true }, episode(1, 1, { watched: true })),
-    { percent: 0, hasProgress: false, watched: true, serverWatched: null, estimated: false });
-  // Vu ici d'après la progression locale (95 %, seuil « fini ») : pas
-  // d'indication « autre appareil » ; juste en dessous, si.
-  assert.deepEqual(merge.mergeEpisode({ percent: 95, hasProgress: true, watched: false }, episode(1, 1, { watched: true })),
-    { percent: 95, hasProgress: true, watched: false, serverWatched: null, estimated: false });
-  assert.equal(merge.mergeEpisode({ percent: 94, hasProgress: true, watched: false }, episode(1, 1, { watched: true })).serverWatched, 'otherDevice');
-  // Marque d'épisode sur le serveur (même avec un estimé) : autre appareil.
-  assert.deepEqual(merge.mergeEpisode({ percent: 0, hasProgress: false, watched: false }, episode(1, 1, { watched: true, marked: true, estimated: true })).serverWatched, 'otherDevice');
-});
-
-test('série marquée « Déjà vu » en entier : chaque épisode affiché compte comme vu (hors animé)', () => {
-  assert.equal(merge.seriesFullyMarked(server({ mediaType: 'tv', markedWatched: true })), true);
-  assert.equal(merge.seriesFullyMarked(server({ mediaType: 'tv', markedWatched: true, animeMode: true })), false);
-  assert.equal(merge.seriesFullyMarked(server({ mediaType: 'tv' })), false);
-  assert.equal(merge.seriesFullyMarked(null), false);
-  // Indication à part, la coche reste celle du stockage local.
-  assert.deepEqual(merge.mergeEpisode({ percent: 20, hasProgress: true, watched: false }, undefined, true),
-    { percent: 20, hasProgress: true, watched: false, serverWatched: 'otherDevice', estimated: false });
+test('mergeEpisode : progression locale d’abord, sinon celle du serveur', () => {
+  assert.deepEqual(merge.mergeEpisode({ percent: 40, hasProgress: true }, episode(1, 1, { position: 900, duration: 1000 })),
+    { percent: 40, hasProgress: true, estimated: false });
+  assert.deepEqual(merge.mergeEpisode({ percent: 0, hasProgress: false }, episode(1, 1, { position: 540, duration: 1000 })),
+    { percent: 54, hasProgress: true, estimated: false });
+  assert.deepEqual(merge.mergeEpisode({ percent: 0, hasProgress: false }, episode(1, 1, { position: 900, duration: 1000, estimated: true })),
+    { percent: 90, hasProgress: true, estimated: true });
+  assert.deepEqual(merge.mergeEpisode({ percent: 0, hasProgress: false }, undefined), { percent: 0, hasProgress: false, estimated: false });
 });
 
 test('durée nulle ou négative = inconnue (cas 0/0 du serveur)', () => {
   assert.equal(merge.movieResume(null, server({ position: 1556, duration: 0 })), null);
-  assert.deepEqual(merge.mergeEpisode({ percent: 0, hasProgress: false, watched: false }, episode(1, 1, { position: 0, duration: 0 })),
-    { percent: 0, hasProgress: false, watched: false, serverWatched: null, estimated: false });
+  assert.deepEqual(merge.mergeEpisode({ percent: 0, hasProgress: false }, episode(1, 1, { position: 0, duration: 0 })),
+    { percent: 0, hasProgress: false, estimated: false });
   const result = merge.seriesResume(noLocalResume(), server({ mediaType: 'tv', season: 1, episode: 2, position: 0, duration: 0 }), { pageAnimeMode: false, availableSeasons: [], defaultStartSeason: 1 });
   assert.equal(result.hasProgress, false);
   assert.equal(result.episodeNumber, 2);

@@ -5,6 +5,8 @@
 
 import { useEffect, useState } from 'react';
 import { getTmdbLanguage } from '@/i18n';
+import { marksDiffer } from '@/components/profile/watchMarks';
+import { readLocalStorage } from '@/utils/browserStorage';
 import { fetchTitleHistory, type TitleHistory } from '@/services/historyService';
 
 const SYNC_REFRESH_MS = 30_000;
@@ -21,7 +23,10 @@ export function useTitleHistory(type: 'movie' | 'tv', id: string | number | null
     const load = () => {
       lastFetch = Date.now();
       void fetchTitleHistory({ type, id: tmdbId, language: getTmdbLanguage() }).then((result) => {
-        if (!cancelled) setState({ key, title: result.ok ? result.title : null });
+        if (cancelled) return;
+        setState({ key, title: result.ok ? result.title : null });
+        // « Vu » changé ailleurs : App relit les marques du profil.
+        if (result.ok && result.title && marksDiffer(readLocalStorage, result.title)) window.dispatchEvent(new CustomEvent('watch_marks_stale'));
       });
     };
     const onSync = () => {

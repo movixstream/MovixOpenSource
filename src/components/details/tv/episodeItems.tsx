@@ -23,8 +23,8 @@ export const tvRuntimeText = (minutes: number, t: TFunction) => (minutes >= 60
   : t('details.runtimeMinutes', { minutes }));
 
 /**
- * Progression d'un épisode : stockage local d'abord, serveur (autre appareil,
- * lecteur web, série marquée en entier) pour ce que le local n'a pas.
+ * État d'un épisode. « Vu » : sa marque. Progression : stockage local d'abord,
+ * serveur (autre appareil, lecteur web) pour ce que le local n'a pas.
  */
 export function tvEpisodeWatchState(
   id: string | null,
@@ -32,7 +32,6 @@ export function tvEpisodeWatchState(
   episodeNumber: number,
   watchStatus: TvWatchStatus,
   serverEpisodes: ReturnType<typeof serverEpisodeMap>,
-  seriesMarked: boolean,
 ) {
   const key = `s${season}e${episodeNumber}`;
   let percent = 0;
@@ -52,14 +51,8 @@ export function tvEpisodeWatchState(
   } catch {
     // stockage ou JSON illisible : pas de progression locale
   }
-  const merged = mergeEpisode(
-    { percent, hasProgress, watched: Boolean(watchStatus.episodeWatched[key]) },
-    serverEpisodes.get(`${season}:${episodeNumber}`),
-    seriesMarked,
-  );
-  // Coche : la marque locale seule. Vu d'après le serveur seulement :
-  // indication à part (serverWatched), la coche n'est pas allumée.
-  const seen = merged.watched || merged.serverWatched !== null || (merged.hasProgress && merged.percent >= 95);
+  const merged = mergeEpisode({ percent, hasProgress }, serverEpisodes.get(`${season}:${episodeNumber}`));
+  const seen = Boolean(watchStatus.episodeWatched[key]);
   return { key, merged, seen, current: !seen && merged.hasProgress && merged.percent > 0 };
 }
 
@@ -120,8 +113,7 @@ export function toTvEpisodeItem(episode: TvEpisode, context: EpisodeItemContext)
     progress: state.merged.percent,
     status: state.seen ? 'seen' : state.current ? 'current' : null,
     selected: selectedEpisode === episode.episode_number,
-    watched: state.merged.watched,
-    serverWatched: state.merged.serverWatched,
+    watched: state.seen,
     inWatchlist: Boolean(watchStatus.episodeWatchlist[state.key]),
     // Ne pas proposer un rappel dont l'instant est déjà passé.
     alert: reminderAt > airingNow && airing.date && id && showName ? (

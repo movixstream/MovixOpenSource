@@ -117,7 +117,7 @@ const TVDetails = (): JSX.Element => {
     alternativeTitles: details.tmdbAlternativeTitles,
   });
   const { animeMode, animeData } = anime;
-  const { resumeData, serverEpisodes, seriesMarked } = useTvResume(id, { animeMode, availableSeasons, defaultStartSeason });
+  const { resumeData, serverEpisodes } = useTvResume(id, { animeMode, availableSeasons, defaultStartSeason });
   const media = useTvImagesAndTrailer(id);
   const { images, loadingImages } = media;
   const multiLang = useTvMultiLangVideos(id, details.autoMultiLangVideos);
@@ -433,7 +433,7 @@ const TVDetails = (): JSX.Element => {
 
   const watchStates = new Map(standardEpisodes.map((episode) => [
     episode.episode_number,
-    tvEpisodeWatchState(id, selectedSeason, episode.episode_number, watchStatus, serverEpisodes, seriesMarked),
+    tvEpisodeWatchState(id, selectedSeason, episode.episode_number, watchStatus, serverEpisodes),
   ]));
   const seenCount = Array.from(watchStates.values()).filter((state) => state.seen).length;
 

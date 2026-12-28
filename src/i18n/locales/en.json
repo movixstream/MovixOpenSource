@@ -1397,10 +1397,6 @@
     "watchlistBtn": "Watchlist",
     "favoritesBtn": "Favorites",
     "watchedBtn": "Watched",
-    "watchedEstimatedBtn": "Watched (estimated)",
-    "watchedOtherDevice": "Watched on another device",
-    "estimatedShort": "estimated",
-    "otherDeviceShort": "other device",
     "addToAList": "Add to a list",
     "antiSpoilConfig": "Configure anti-spoiler settings",
     "antiSpoil": "Anti-Spoiler",
@@ -7144,8 +7140,8 @@
     "history": {
       "stats": {
         "inProgress": "In progress",
-        "finished": "Finished",
-        "watched": "Watched",
+        "finished": "Watched",
+        "watched": "Watch time",
         "movies": "Movies seen",
         "episodes": "Episodes seen",
         "fromPositions": "{{time}} based on where you stopped"
@@ -7160,7 +7156,7 @@
       "statusLabel": "Status",
       "status": {
         "inProgress": "In progress",
-        "finished": "Finished",
+        "finished": "Watched",
         "notStarted": "Not started"
       },
       "untitled": "Unknown title",
@@ -7178,6 +7174,7 @@
         "notMarked": "This title wasn't in Watched.",
         "seasonError": "Couldn't load this season's episodes. Try again later.",
         "loadingSeason": "Loading the season's episodes…",
+        "loadingSeries": "Loading the episodes of the series…",
         "delete": "Delete from history"
       },
       "delete": {

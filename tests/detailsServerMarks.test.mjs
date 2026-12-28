@@ -8,8 +8,8 @@ const film = [{ id: 550 }];
 for (const [file, includes, bindings] of [
   ['src/components/details/movie/useMovieWatchState.ts', "has('watched_movie')", stored => ({ readStoredMediaList: () => stored.film, setLocalResume() {}, readLocalResume: () => null })],
   ['src/pages/legacy/MovieDetailsLegacy.tsx', 'loadWatchStatus', stored => ({ readStoredMediaList: () => stored.film })],
-  ['src/components/details/tv/useTvWatchStatus.ts', 'readTvWatchStatus', stored => ({ readTvWatchStatus: () => ({ watched: stored.film.length > 0 }) })],
-  ['src/pages/legacy/TVDetailsLegacy.tsx', 'readWatchedEpisodes', stored => ({ readStoredRecord: () => (stored.film.length > 0 ? { S1E2: true } : {}) })],
+  ['src/components/details/tv/useTvWatchStatus.ts', 'readTvWatchStatus', stored => ({ readTvWatchStatus: () => ({ watched: stored.film.length > 0 }), settle() {} })],
+  ['src/pages/legacy/TVDetailsLegacy.tsx', 'readWatchedEpisodes', stored => ({ readStoredArray: () => [], readStoredRecord: () => (stored.film.length > 0 ? { S1E2: true } : {}) })],
 ]) {
   test(`${file} : « Vu » du serveur affiché sans rouvrir la fiche`, () => {
     const stored = { film: [] };

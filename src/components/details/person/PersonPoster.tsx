@@ -25,7 +25,7 @@ export function PersonPoster({ credit, sizes, progress, variant, className }: Pe
   const image = credit.posterPath
     ? getTmdbImageProps(credit.posterPath, { kind: 'poster', quality: effectiveImageQuality, sizes })
     : null;
-  const watched = progress?.status === 'watched' || progress?.status === 'estimated';
+  const watched = progress?.status === 'watched';
   const ratio = progress?.status === 'in_progress' && progress.ratio !== null ? Math.min(1, Math.max(0, progress.ratio)) : null;
   const Placeholder = credit.media_type === 'tv' ? Tv : Film;
 

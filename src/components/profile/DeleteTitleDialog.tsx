@@ -56,7 +56,7 @@ export default function DeleteTitleDialog({ open, title, busy, onCancel, onConfi
             </span>
           </DialogTitle>
           <DialogDescription className="pt-2 text-[15px] leading-relaxed text-white/70">
-            {t('profilePage.history.delete.message', 'Sa progression, ses épisodes vus et ses marques « Déjà vu » seront effacés. Ça impactera aussi tes statistiques (temps visionné). Cette action est définitive.')}
+            {t('profilePage.history.delete.message', 'Sa progression, ses épisodes vus et ses marques « Vu » seront effacés. Ça impactera aussi tes statistiques (temps visionné). Cette action est définitive.')}
           </DialogDescription>
         </DialogHeader>
         <div className="flex justify-end gap-2">

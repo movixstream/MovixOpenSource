@@ -28,6 +28,9 @@ const stubs = {
         { id: OTHER_PROFILE_ID, name: 'Enfant' },
       ],
     }),
+    startOperation() {},
+    endOperation() {},
+    readProfileData: async () => ({ watched_movie: '[{"id":550}]', progress_550: '{}' }),
     writeUserData: async () => { state.userWrites++; return true; },
     deleteProfileHistory: async (userType, userId, profileId) => {
       state.historyDeletes.push({ userType, userId, profileId });
@@ -70,4 +73,10 @@ test('supprimer un profil efface aussi son historique', async () => {
   assert.equal(response.status, 200);
   assert.equal(state.userWrites, 1);
   assert.deepEqual(state.historyDeletes, [{ userType: 'bip39', userId: 'user-bob', profileId: OTHER_PROFILE_ID }]);
+});
+
+test('GET data : tout le profil, ou les seules clés du préfixe demandé', async () => {
+  const read = async (query) => (await (await fetch(`${baseUrl}/${PROFILE_ID}/data${query}`)).json()).data;
+  assert.deepEqual(Object.keys(await read('')), ['watched_movie', 'progress_550']);
+  assert.deepEqual(await read('?prefix=watched_'), { watched_movie: '[{"id":550}]' });
 });

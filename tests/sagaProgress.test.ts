@@ -43,7 +43,6 @@ function localOf(ids: number[], storage: Record<string, string> = {}) {
 }
 
 const WATCHED = { status: 'watched', ratio: null };
-const ESTIMATED = { status: 'estimated', ratio: null };
 const NOT_STARTED = { status: 'not_started', ratio: null };
 
 const SAGA = [11, 1891, 1892, 1893, 1894, 1895, 140607, 181808];
@@ -70,11 +69,11 @@ test('local seul : coché « Vu », fini dans le lecteur, en cours avec son avan
   assert.deepEqual([...result.films.keys()], SAGA);
 });
 
-test('serveur seul : vu sur un autre appareil, coché ailleurs, vu (estimé), en cours exact ou estimé', () => {
+test('serveur seul : lecture finie ou coché ailleurs, vu dans un lecteur web, en cours exact ou estimé', () => {
   const remote = titles(
     server(11, { status: 'finished', position: 7100, duration: 7200 }), // lecture finie sur un autre appareil
     server(1891, { status: 'finished', markedWatched: true }), // coché « Vu » ailleurs
-    server(1892, { status: 'finished', estimated: true, position: 6912, duration: 7200 }), // vu (estimé)
+    server(1892, { status: 'finished', estimated: true, position: 6912, duration: 7200 }), // vu dans un lecteur web
     server(1893, { status: 'in_progress', position: 3600, duration: 7200 }),
     server(1894, { status: 'in_progress', estimated: true, position: 1800, duration: 7200 }),
     server(1895, { status: 'not_started', position: 20, duration: 7200 }),
@@ -83,24 +82,23 @@ test('serveur seul : vu sur un autre appareil, coché ailleurs, vu (estimé), en
 
   assert.deepEqual(result.films.get(11), WATCHED);
   assert.deepEqual(result.films.get(1891), WATCHED);
-  assert.deepEqual(result.films.get(1892), ESTIMATED);
+  assert.deepEqual(result.films.get(1892), WATCHED);
   assert.deepEqual(result.films.get(1893), { status: 'in_progress', ratio: 0.5 });
   assert.deepEqual(result.films.get(1894), { status: 'in_progress', ratio: 0.25 });
   assert.deepEqual(result.films.get(1895), NOT_STARTED);
   // Film inconnu du serveur (absent de la réponse) : pas commencé.
   assert.deepEqual(result.films.get(140607), NOT_STARTED);
-  // L'estimé compte comme vu.
   assert.equal(result.watchedCount, 3);
   assert.equal(result.nextId, 1893);
 });
 
-test('estimé : coché ou fini ici → « watched » ; marque du serveur avec un estimé → « watched »', () => {
+test('vu dans un lecteur web : « Vu », comme les autres', () => {
   const estimated = server(11, { status: 'finished', estimated: true, position: 7000, duration: 7200 });
-  assert.deepEqual(saga.sagaFilmProgress({ watched: false, progress: null }, estimated), ESTIMATED);
+  assert.deepEqual(saga.sagaFilmProgress({ watched: false, progress: null }, estimated), WATCHED);
   assert.deepEqual(saga.sagaFilmProgress({ watched: true, progress: null }, estimated), WATCHED);
   assert.deepEqual(saga.sagaFilmProgress({ watched: false, progress: progress(7000, 7200) }, estimated), WATCHED);
   assert.deepEqual(saga.sagaFilmProgress({ watched: false, progress: null }, { ...estimated, markedWatched: true }), WATCHED);
-  // Estimé pas fini : en cours, jamais « vu (estimé) ».
+  // Pas fini : en cours.
   assert.deepEqual(saga.sagaFilmProgress({ watched: false, progress: null }, { ...estimated, status: 'in_progress', position: 3600 }), { status: 'in_progress', ratio: 0.5 });
 });
 
@@ -111,16 +109,15 @@ test('local et serveur se contredisent : le local gagne', () => {
   // Coché ici, le serveur ne le sait pas encore.
   assert.deepEqual(film({ watched: true }, server(11, { status: 'not_started' })), WATCHED);
   assert.deepEqual(film({ watched: true }, server(11, { status: 'in_progress', position: 600, duration: 7200 })), WATCHED);
-  // Fini ici, encore « en cours » sur le serveur.
-  assert.deepEqual(film({ progress: progress(7000, 7200) }, server(11, { status: 'in_progress', position: 3600, duration: 7200 })), WATCHED);
+  // Fini ici mais plus marqué (« Vu » retiré) : le serveur, qui pose la marque, fait foi.
+  assert.deepEqual(film({ progress: progress(7000, 7200) }, server(11, { status: 'not_started', position: 7000, duration: 7200 })), NOT_STARTED);
   // Deux positions : celle de cet appareil.
   assert.deepEqual(film({ progress: progress(1800, 7200) }, server(11, { status: 'in_progress', position: 5400, duration: 7200 })), { status: 'in_progress', ratio: 0.25 });
   // Une clé locale trop courte ou illisible écarte quand même la position du
   // serveur, comme sur la fiche (bouton « Regarder », sans reprise).
   assert.deepEqual(film({ progress: progress(10, 7200) }, server(11, { status: 'in_progress', position: 3600, duration: 7200 })), NOT_STARTED);
   assert.deepEqual(film({ progress: '{abîmé' }, server(11, { status: 'in_progress', position: 3600, duration: 7200 })), NOT_STARTED);
-  // En cours ici, terminé ailleurs : la fiche affiche « Vu sur un autre
-  // appareil » à côté de la reprise ; la saga compte le film comme vu.
+  // Relancé ici, déjà « Vu » : il le reste.
   assert.deepEqual(film({ progress: progress(1800, 7200) }, server(11, { status: 'finished', markedWatched: true })), WATCHED);
 });
 
@@ -140,7 +137,7 @@ test('en cours : seuils de la fiche film (plus de 30 s, moins de 95 %), ratio bo
   assert.deepEqual(saga.sagaFilmProgress(undefined, server(11, { status: 'finished' })), WATCHED);
 });
 
-test('nextId : premier film ni vu ni vu (estimé), dans l’ordre reçu ; null si tout est vu', () => {
+test('nextId : premier film pas vu, dans l’ordre reçu ; null si tout est vu', () => {
   const order = [3, 1, 2];
   const local = localOf(order, { watched_movie: marked(3) });
   const remote = titles(server(1, { status: 'finished', estimated: true }), server(2, { status: 'in_progress', position: 600, duration: 7200 }));

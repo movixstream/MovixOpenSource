@@ -7,7 +7,7 @@
 
 import type { SagaFilmProgress, SagaProgress } from '../hooks/useSagaProgress';
 import type { TitleHistory } from '../services/historyService';
-import { localProgressFinished, movieResume, movieWatchedState } from './titleHistoryMerge';
+import { localProgressFinished, movieResume } from './titleHistoryMerge';
 
 /** Ce que cet appareil sait d'un film : la marque « Vu » et la valeur brute de `progress_<id>`. */
 export interface SagaLocalFilm {
@@ -66,19 +66,15 @@ function localPosition(raw: string): { position: number; duration: number } | nu
 }
 
 /**
- * État d'un film. Vu : coché « Vu » ou fini dans le lecteur sur cet appareil,
- * sinon terminé d'après le serveur (`estimated` si seul le temps passé dans un
- * lecteur web le dit, `watched` pour une marque ou une lecture d'un autre
- * appareil). En cours : la reprise que proposerait la fiche (plus de 30 s,
- * moins de 95 %) ; une clé `progress_<id>` locale, même illisible ou trop
- * courte, écarte la position du serveur.
+ * État d'un film. Vu : marqué « Vu » ici ou d'après le serveur ; sans réponse
+ * du serveur (invité), fini dans le lecteur suffit. En cours : la reprise que
+ * proposerait la fiche (plus de 30 s, moins de 95 %) ; une clé `progress_<id>`
+ * locale, même illisible ou trop courte, écarte la position du serveur.
  */
 export function sagaFilmProgress(local: SagaLocalFilm | undefined, server: TitleHistory | null): SagaFilmProgress {
   const progress = local?.progress ?? null;
-  const finishedHere = localProgressFinished(progress);
-  const { toggleOn, serverWatched } = movieWatchedState(local?.watched === true, finishedHere, server);
-  if (toggleOn || finishedHere || serverWatched === 'otherDevice') return { status: 'watched', ratio: null };
-  if (serverWatched === 'estimated') return { status: 'estimated', ratio: null };
+  const watched = local?.watched === true || (server ? server.status === 'finished' : localProgressFinished(progress));
+  if (watched) return { status: 'watched', ratio: null };
 
   const resume = progress ? movieResume(localPosition(progress), null) : movieResume(null, server);
   if (!resume) return { status: 'not_started', ratio: null };
@@ -103,7 +99,7 @@ export function computeSagaProgress(
   for (const id of uniqueMovieIds(movieIds)) {
     const film = sagaFilmProgress(local.get(id), server?.get(id) ?? null);
     films.set(id, film);
-    if (film.status === 'watched' || film.status === 'estimated') watchedCount++;
+    if (film.status === 'watched') watchedCount++;
     else if (nextId === null) nextId = id;
   }
   return { films, watchedCount, total: films.size, nextId, loading };

@@ -204,6 +204,9 @@ test('movieMeta : marqué « Déjà vu » sans progression → « Vu »', () => 
 test('movieMeta : progression exacte → « 27:52 / 3h17 », même marqué', () => {
   assert.deepEqual(format.movieMeta(movie({ position: 1672, duration: 11820 })), { kind: 'progress', text: '27:52 / 3h17' });
   assert.deepEqual(format.movieMeta(movie({ position: 1672, duration: 11820, markedWatched: true })), { kind: 'progress', text: '27:52 / 3h17' });
+  // Fini et « Vu » : « Vu », qu'il vienne d'un lecteur exact ou web.
+  assert.deepEqual(format.movieMeta(movie({ position: 6500, duration: 6540, markedWatched: true })), { kind: 'watched' });
+  assert.deepEqual(format.movieMeta(movie({ position: 6500, duration: 6540, markedWatched: true, estimated: true })), { kind: 'watched' });
   // Ouvert sans lecture : la durée seule reste utile (comme en v1).
   assert.deepEqual(format.movieMeta(movie({ position: 0, duration: 6540 })), { kind: 'progress', text: '0:00 / 1h49' });
   assert.deepEqual(format.movieMeta(movie({ position: 1672, duration: 11820 }), 'en-US'), { kind: 'progress', text: '27:52 / 3h 17m' });

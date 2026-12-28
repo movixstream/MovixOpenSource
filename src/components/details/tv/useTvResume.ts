@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTitleHistory } from '@/hooks/useTitleHistory';
-import { serverEpisodeMap, seriesFullyMarked, seriesResume } from '@/utils/titleHistoryMerge';
+import { serverEpisodeMap, seriesResume } from '@/utils/titleHistoryMerge';
 
 interface LocalResume {
   seasonNumber: number;
@@ -90,7 +90,7 @@ function findLatestLocalEpisode(id: string): ResumeCandidate | null {
 
 /**
  * Épisode à reprendre. Le stockage local gagne toujours ; l'historique serveur
- * (autre appareil, lecteurs web, « Déjà vu ») comble ce qui manque. Une saison
+ * (autre appareil, lecteurs web) comble ce qui manque. Une saison
  * absente de la liste affichée ramène à la saison de départ.
  */
 export function useTvResume(
@@ -124,12 +124,11 @@ export function useTvResume(
 
   const titleHistory = useTitleHistory('tv', id);
   const serverEpisodes = useMemo(() => serverEpisodeMap(titleHistory), [titleHistory]);
-  const seriesMarked = seriesFullyMarked(titleHistory);
   const resumeData = seriesResume(local, titleHistory, {
     pageAnimeMode: animeMode,
     availableSeasons,
     defaultStartSeason,
   });
 
-  return { resumeData, serverEpisodes, seriesMarked };
+  return { resumeData, serverEpisodes };
 }

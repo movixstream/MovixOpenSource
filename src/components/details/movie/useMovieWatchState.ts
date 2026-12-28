@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTitleHistory } from '@/hooks/useTitleHistory';
 import { readLocalStorage, writeLocalStorage } from '@/utils/browserStorage';
-import { localProgressFinished, movieResume, movieWatchedState, seedProgress } from '@/utils/titleHistoryMerge';
+import { movieResume, seedProgress } from '@/utils/titleHistoryMerge';
 import { readStoredMediaList, updateStoredMediaList } from '../storedLists';
 
 export interface MovieWatchStatus {
@@ -27,8 +27,8 @@ function readLocalResume(id: string): { position: number; duration: number } | n
 
 /**
  * Listes locales (à voir, favoris, vus) et reprise du film. L'historique
- * serveur (autre appareil, lecteurs web, « Déjà vu ») comble ce que le
- * stockage local n'a pas ; le local gagne toujours.
+ * serveur (autre appareil, lecteurs web) comble la reprise que le stockage
+ * local n'a pas ; le local gagne toujours.
  */
 export function useMovieWatchState(id: string | null, movie: { title?: string; poster_path?: string } | null) {
   const [watchStatus, setWatchStatus] = useState<MovieWatchStatus>({ watchlist: false, favorite: false, watched: false });
@@ -66,13 +66,8 @@ export function useMovieWatchState(id: string | null, movie: { title?: string; p
     });
   };
 
-  // Vu et reprise fusionnés avec le serveur. Une clé progress_ locale, même
-  // finie, gagne : le serveur ne sert que s'il n'y en a pas.
-  const watchedView = movieWatchedState(
-    watchStatus.watched,
-    id ? localProgressFinished(readLocalStorage(`progress_${id}`)) : false,
-    titleHistory,
-  );
+  // Une clé progress_ locale, même finie, gagne : le serveur ne sert que s'il
+  // n'y en a pas.
   const serverResume = id && !localResume && !readLocalStorage(`progress_${id}`) ? movieResume(null, titleHistory) : null;
 
   /**
@@ -88,5 +83,5 @@ export function useMovieWatchState(id: string | null, movie: { title?: string; p
     if (seed) writeLocalStorage(`progress_${id}`, seed);
   };
 
-  return { watchStatus, toggleWatchStatus, localResume, serverResume, watchedView, seedServerResume };
+  return { watchStatus, toggleWatchStatus, localResume, serverResume, seedServerResume };
 }

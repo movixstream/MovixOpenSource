@@ -1,7 +1,6 @@
-// Marque automatiquement comme vu un film ou un épisode regardé à 95 % ou plus
-// (en dessous, il reste dans l'onglet « En cours »), et une série dont tous
-// les épisodes sont vus. Films et épisodes : invités seulement ; pour un
-// compte, le serveur pose « Vu » à la fin de la lecture.
+// Invités seulement (pour un compte, le serveur pose « Vu ») : marque un film
+// ou un épisode regardé à 95 % ou plus (en dessous, il reste dans l'onglet
+// « En cours »), et garde d'accord chaque série et ses épisodes.
 //
 // Repris de l'ancienne page profil, avec deux différences voulues : la passe
 // ne tourne qu'une fois par session de navigation (avant : à chaque montage,
@@ -9,6 +8,7 @@
 // fetchTmdb, mis en cache et lancés en parallèle.
 
 import { getResolvedAccountContext } from '../../utils/accountAuth';
+import { settleStoredSeries } from './seriesMarks';
 import { fetchTmdb, readJson, readStoredArray, readStoredRecord } from './storage';
 
 const DONE_FLAG = 'profile_auto_mark_done';
@@ -40,6 +40,7 @@ interface UnknownTitles {
 }
 
 export async function autoMarkWatched(unknown: UnknownTitles, force = false): Promise<boolean> {
+  if (['oauth', 'bip39'].includes(getResolvedAccountContext().userType ?? '')) return false;
   try {
     if (!force && sessionStorage.getItem(DONE_FLAG) === '1') return false;
     sessionStorage.setItem(DONE_FLAG, '1');
@@ -48,12 +49,11 @@ export async function autoMarkWatched(unknown: UnknownTitles, force = false): Pr
   }
 
   let changed = false;
-  const isGuest = !['oauth', 'bip39'].includes(getResolvedAccountContext().userType ?? '');
   const watchedMovies = readStoredArray<StoredItem | null>('watched_movie');
   const continueWatching = readJson<{ movies?: unknown[] }>('continueWatching', {});
 
   // Films : continueWatching.movies contient des id (ancien format) ou des objets.
-  const movieIds = (isGuest && Array.isArray(continueWatching.movies) ? continueWatching.movies : [])
+  const movieIds = (Array.isArray(continueWatching.movies) ? continueWatching.movies : [])
     .map((entry) => (typeof entry === 'object' && entry ? (entry as { id?: unknown }).id : entry))
     .filter((id): id is number => typeof id === 'number')
     .filter((id) => !watchedMovies.some((item) => item?.id === id) && percentOf(`progress_${id}`) >= WATCHED_THRESHOLD);
@@ -84,7 +84,7 @@ export async function autoMarkWatched(unknown: UnknownTitles, force = false): Pr
     if (progressMatch) {
       const showId = Number(progressMatch[1]);
       showsWithEpisodes.add(showId);
-      if (isGuest && percentOf(key) >= WATCHED_THRESHOLD) {
+      if (percentOf(key) >= WATCHED_THRESHOLD) {
         const episodeKey = `S${Number(progressMatch[2])}E${Number(progressMatch[3])}`;
         const episodes = pendingEpisodes.get(showId) ?? readStoredRecord(`watched_episodes_tv_${showId}`);
         if (!episodes[episodeKey]) {
@@ -102,28 +102,22 @@ export async function autoMarkWatched(unknown: UnknownTitles, force = false): Pr
     changed = true;
   });
 
-  // Séries entières : tous les épisodes vus → ajout à watched_tv.
+  // Séries. Une fiche TMDB par série suffit à savoir s'il y a quelque chose à
+  // changer ; ses épisodes ne sont lus que dans ce cas.
   const watchedTv = readStoredArray<StoredItem | null>('watched_tv');
-  const candidates = [...showsWithEpisodes].filter((id) => !watchedTv.some((item) => item?.id === id));
-  const shows = await Promise.all(candidates.map(async (id) => ({ id, data: await fetchTmdb(`/tv/${id}`) })));
-  let tvChanged = false;
-  shows.forEach(({ id, data }) => {
-    const total = data?.number_of_episodes || 0;
+  const markedAt = new Map(watchedTv.map((item) => [item?.id, item?.addedAt?.slice(0, 10) ?? '']));
+  const candidates = [...new Set([...showsWithEpisodes, ...markedAt.keys()])].filter((id): id is number => typeof id === 'number');
+  const settled = await Promise.all(candidates.map(async (id) => {
+    const data = await fetchTmdb<{ name?: string; poster_path?: string; number_of_episodes?: number; last_episode_to_air?: { air_date?: string } | null }>(`/tv/${id}`);
     const seen = Object.keys(readStoredRecord(`watched_episodes_tv_${id}`)).length;
-    if (!data || total <= 0 || seen < total) return;
-    watchedTv.unshift({
-      id,
-      type: 'tv',
-      title: data.name || unknown.series,
-      poster_path: data.poster_path || '',
-      addedAt: new Date().toISOString(),
-    });
-    tvChanged = true;
-  });
-  if (tvChanged) {
-    localStorage.setItem('watched_tv', JSON.stringify(watchedTv));
-    changed = true;
-  }
+    const total = data?.number_of_episodes || 0;
+    const day = markedAt.get(id);
+    const outdated = day === undefined
+      ? total > 0 && seen >= total
+      : seen === 0 || (data?.last_episode_to_air?.air_date ?? '') > day;
+    if (!data || !outdated) return false;
+    return settleStoredSeries({ id, title: data.name || unknown.series, posterPath: data.poster_path ?? null });
+  }));
 
-  return changed;
+  return changed || settled.includes(true);
 }

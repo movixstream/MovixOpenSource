@@ -494,7 +494,7 @@ const CollectionDetails: React.FC = () => {
         total: progress.total,
         watched: displayedMovies.map((movie) => {
           const status = progress.films.get(movie.id)?.status;
-          return status === 'watched' || status === 'estimated';
+          return status === 'watched';
         }),
       }
     : null;

@@ -42,7 +42,7 @@ export default function HistoryStats({ data }: { data: HistoryListResponse | nul
   const watched = data ? watchedFigures(data.stats, i18n.language) : null;
   const stats = [
     { key: 'inProgress', label: t('profilePage.history.stats.inProgress', 'En cours'), value: data ? String(data.counts.inProgress) : null, accent: true },
-    { key: 'finished', label: t('profilePage.history.stats.finished', 'Terminés'), value: data ? String(data.counts.finished) : null },
+    { key: 'finished', label: t('profilePage.history.stats.finished', 'Vus'), value: data ? String(data.counts.finished) : null },
     { key: 'watched', label: t('profilePage.history.stats.watched', 'Visionné'), value: watched?.main ?? null },
     { key: 'movies', label: t('profilePage.history.stats.movies', 'Films vus'), value: data ? String(data.stats.moviesFinished) : null },
     { key: 'episodes', label: t('profilePage.history.stats.episodes', 'Épisodes vus'), value: data ? String(data.stats.episodesFinished) : null },
