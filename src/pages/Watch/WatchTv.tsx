@@ -15,6 +15,7 @@ import { safeEmbedUrl } from '../../utils/safeEmbedUrl';
 import { extractM3u8FromEmbed, extractUqloadFile, extractVidzyM3u8, extractFsvidM3u8, registerServerResolvedSources, type M3u8Result } from '../../utils/extractM3u8';
 import type { SeekStreamingHlsSource } from '../../utils/seekStreamingCandidates';
 import { runExtractionPass, type ExtractionPassResult } from '../../utils/runExtractionPass';
+import { sortByQuality, sortSourcesByQuality } from '../../utils/sourceQualitySort';
 import { pickAutoSelectedSource, sortHostersByPriority, hosterKeyOf, type SourceAvailability } from '../../utils/sourceAutoSelect';
 import {
   isEmbedOriginUrl, EMBED_SOURCE_IDS, isRememberedPick, hasRememberedPlayer, pickCustomLink,
@@ -1835,7 +1836,7 @@ const WatchTv: React.FC = () => {
         // ========== TRAITEMENT DES RÉSULTATS DES LIENS CUSTOMS ==========
         setCustomSources(customLinksResult.customLinks || []);
 
-        const fetchedMp4Sources: { url: string; label?: string; language?: string; isVip?: boolean }[] = customLinksResult.mp4Links || [];
+        let fetchedMp4Sources: { url: string; label?: string; language?: string; isVip?: boolean }[] = customLinksResult.mp4Links || [];
         setMp4Sources(fetchedMp4Sources);
 
         // ========== TRAITEMENT DES RÉSULTATS DE FREMBED ==========
@@ -2629,7 +2630,7 @@ const WatchTv: React.FC = () => {
                 })),
                 { category: 'moviesTv', topLevel: 'bravo' },
               );
-              const allUnknownBv = sortedBravo.every((s: any) => s.type === 'unknown');
+              const allUnknownBv = qualitySort === 'manual' && sortedBravo.every((s: any) => s.type === 'unknown');
               const bestBravo = allUnknownBv
                 ? localBravoSources[localBravoSources.length - 1]
                 : sortedBravo[0];
@@ -2902,6 +2903,13 @@ const WatchTv: React.FC = () => {
           }
         };
 
+        const { qualitySort } = getSourcePriorityPrefs().categories.moviesTv;
+        const measuring = qualitySort === 'manual' ? null : sortSourcesByQuality({
+          nexus_hls: finalHlsSources,
+          bravo: canUseBravo ? localBravoSources : [],
+          mp4: fetchedMp4Sources,
+        });
+
         // Promotion Uqload : si un lien Uqload custom existe ET nexus_hls n'est pas
         // dispo, il est promu #2 (juste après nexus_hls), avant le picker.
         // Exceptions :
@@ -2916,6 +2924,19 @@ const WatchTv: React.FC = () => {
           vodixPromiseRef.current,
           new Promise<VodixSource[]>((resolve) => { window.setTimeout(() => resolve(vodixSourcesRef.current), 4000); }),
         ]);
+        if (measuring) {
+          const sorted = await measuring;
+          finalHlsSources = sorted.nexus_hls;
+          setNexusHlsSources(finalHlsSources);
+          if (canUseBravo) {
+            localBravoSources = sorted.bravo;
+            setPurstreamSources(localBravoSources);
+          }
+          fetchedMp4Sources = sorted.mp4;
+          setMp4Sources(fetchedMp4Sources);
+          vodixSourcesRef.current = sortByQuality(vodixSourcesRef.current, 'vodix');
+          setVodixSources(vodixSourcesRef.current);
+        }
         const vodixAvailable = vodixReady.length > 0 && vodixSourcesRef.current.length > 0;
 
         let uqloadPromoted = false;
@@ -2929,7 +2950,8 @@ const WatchTv: React.FC = () => {
           const prefs = getSourcePriorityPrefs();
           const userOrderIds = prefs.categories.moviesTv.sourceOrder.map((s) => s.id);
           const defaultOrderIds = buildDefaults().categories.moviesTv.sourceOrder.map((s) => s.id);
-          const hasUserCustomized = prefs.categories.moviesTv.pinnedSource !== null
+          const hasUserCustomized = qualitySort !== 'manual'
+            || prefs.categories.moviesTv.pinnedSource !== null
             || userOrderIds.length !== defaultOrderIds.length
             || userOrderIds.some((id, i) => id !== defaultOrderIds[i]);
           if (!hasUserCustomized) {
@@ -2941,19 +2963,19 @@ const WatchTv: React.FC = () => {
         if (!uqloadPromoted) {
           // Priority-driven auto-select. Availability construite à partir des sources locales.
           const availability: SourceAvailability[] = [
-            { id: 'vodix', hasData: vodixAvailable },
-            { id: 'nexus_hls', hasData: finalHlsSources.length > 0 },
+            { id: 'vodix', hasData: vodixAvailable, items: vodixSourcesRef.current },
+            { id: 'nexus_hls', hasData: finalHlsSources.length > 0, items: finalHlsSources },
             { id: 'nexus_file', hasData: finalFileSources.length > 0 },
-            { id: 'bravo', hasData: localBravoSources.length > 0 && canUseBravo },
-            { id: 'mp4', hasData: fetchedMp4Sources.length > 0 },
+            { id: 'bravo', hasData: localBravoSources.length > 0 && canUseBravo, items: localBravoSources },
+            { id: 'mp4', hasData: fetchedMp4Sources.length > 0, items: fetchedMp4Sources },
             { id: 'darkino', hasData: !!(darkinoResult && darkinoResult.available && darkinoResult.sources.length > 0) },
-            { id: 'fstream', hasData: fstreamProcessedSources.length > 0 },
+            { id: 'fstream', hasData: fstreamProcessedSources.length > 0, items: fstreamProcessedSources },
             { id: 'omega', hasData: !!(isOmegaAvailable && rawOmegaData) },
-            { id: 'wiflix', hasData: wiflixProcessedSources.length > 0 },
-            { id: 'j1f', hasData: j1fProcessedSources.length > 0 },
-            { id: 'swiftflow', hasData: swiftflowProcessedSources.length > 0 },
-            { id: 'swiftflux', hasData: swiftfluxResult.available },
-            { id: 'viper', hasData: viperProcessedSources.length > 0 },
+            { id: 'wiflix', hasData: wiflixProcessedSources.length > 0, items: wiflixProcessedSources },
+            { id: 'j1f', hasData: j1fProcessedSources.length > 0, items: j1fProcessedSources },
+            { id: 'swiftflow', hasData: swiftflowProcessedSources.length > 0, items: swiftflowProcessedSources },
+            { id: 'swiftflux', hasData: swiftfluxResult.available, items: swiftfluxResult.entries.slice(0, 1) },
+            { id: 'viper', hasData: viperProcessedSources.length > 0, items: viperProcessedSources },
             { id: 'coflix', hasData: !!(coflixResult && (coflixResult.current_episode?.player_links?.length || coflixResult.player_links?.length)) },
             { id: 'custom', hasData: !!(customLinksResult.customLinks && customLinksResult.customLinks.length) },
             { id: 'frembed', hasData: !!frembedAvailabilityResult },

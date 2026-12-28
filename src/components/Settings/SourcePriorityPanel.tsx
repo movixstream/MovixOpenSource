@@ -21,7 +21,7 @@ import { toast } from 'sonner';
 import { Button } from '../ui/button';
 import ReusableModal from '../ui/reusable-modal';
 import { SortableList } from '../ui/SortableList';
-import { SourceCard, SOURCE_LABELS } from './SourceCard';
+import { SourceCard, SourceToggleCard, SOURCE_LABELS } from './SourceCard';
 import { HosterCard } from './HosterCard';
 import { LanguageCard, LANGUAGE_FLAGS } from './LanguageCard';
 import { OverrideModal } from './OverrideModal';
@@ -44,6 +44,7 @@ import type {
   SourcePriorityPrefs, TopLevelSourceId, LanguageId, HosterId,
   MoviesTvPrefs, AnimePrefs,
 } from '../../types/sourcePriority';
+import { QUALITY_SORTS } from '../../types/sourcePriority';
 
 // ─── Reset + undo helpers (M8) ─────────────────────────────────────────────
 // Union discriminée : chaque variant porte son type de snapshot spécifique
@@ -248,6 +249,10 @@ export const SourcePriorityPanel: React.FC = () => {
 
   const moviesTv = prefs.categories.moviesTv;
   const anime = prefs.categories.anime;
+  const toggleSource = (id: TopLevelSourceId, enabled: boolean) => updateCategory('moviesTv', (cat) => ({
+    ...cat,
+    sourceOrder: cat.sourceOrder.map((e) => (e.id === id ? { ...e, enabled } : e)),
+  }));
 
   // M8 : AlertDialog Radix (via Dialog stylé) pour le reset global — remplace
   // le `confirm()` natif du stub M5. Même pattern qu'en M7 pour la suppression
@@ -327,47 +332,92 @@ export const SourcePriorityPanel: React.FC = () => {
                 <RotateCcw size={12} className="mr-1 text-white opacity-60 group-hover/icon:opacity-100 transition-[color,opacity] duration-200" /> {t('settings.sourcePriority.resetSectionShort')}
               </Button>
             </div>
-            <SortableList
-              items={moviesTv.sourceOrder.map((e) => e.id)}
-              onReorder={(newOrder) => {
-                clearPinOnDrag('moviesTv', 'source');
-                updateCategory('moviesTv', (cat) => ({
-                  ...cat,
-                  sourceOrder: newOrder.map((id) => {
-                    const existing = cat.sourceOrder.find((e) => e.id === id);
-                    return existing ?? { id: id as TopLevelSourceId, enabled: true };
-                  }),
-                }));
-              }}
-              renderItem={(id) => {
-                const entry = moviesTv.sourceOrder.find((e) => e.id === id);
-                if (!entry) return null;
-                const pinnedId = moviesTv.pinnedSource?.id;
-                const isFirst = moviesTv.sourceOrder[0]?.id === id;
+            <div
+              role="group"
+              aria-label={t('settings.sourcePriority.qualitySortLabel')}
+              className="flex w-full sm:w-fit items-stretch gap-1 rounded-lg bg-white/5 p-1"
+            >
+              {QUALITY_SORTS.map((sort) => {
+                const isActive = moviesTv.qualitySort === sort;
                 return (
-                  <SourceCard
-                    id={entry.id}
-                    enabled={entry.enabled}
-                    isPinned={pinnedId === entry.id}
-                    isFirst={isFirst}
-                    onToggle={(v) => updateCategory('moviesTv', (cat) => ({
-                      ...cat,
-                      sourceOrder: cat.sourceOrder.map((e) =>
-                        e.id === entry.id ? { ...e, enabled: v } : e,
-                      ),
-                    }))}
-                    onTogglePin={() =>
-                      pinnedId === entry.id ? unpinSource() : pinSource(entry.id)
-                    }
-                    onOpenOverride={() => setOverrideTarget({
-                      category: 'moviesTv',
-                      id: entry.id,
-                      label: SOURCE_LABELS[entry.id] ?? entry.id,
-                    })}
-                  />
+                  <button
+                    key={sort}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => updateCategory('moviesTv', (cat) => ({ ...cat, qualitySort: sort }))}
+                    className={`relative flex-1 sm:flex-none px-2 sm:px-4 py-1.5 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 ${
+                      isActive ? 'text-white' : 'text-gray-300 hover:text-white'
+                    }`}
+                  >
+                    {isActive && (
+                      <motion.div
+                        layoutId="quality-sort-indicator"
+                        className="absolute inset-0 bg-indigo-500 rounded-md shadow"
+                        transition={{ type: 'spring', bounce: 0.15, duration: 0.45 }}
+                      />
+                    )}
+                    <span className="relative z-10">{t(`settings.sourcePriority.qualitySort.${sort}`)}</span>
+                  </button>
                 );
-              }}
-            />
+              })}
+            </div>
+            <p className="text-xs text-white/50 mt-2 mb-3">
+              {t(`settings.sourcePriority.qualitySortHint.${moviesTv.qualitySort}`)}
+            </p>
+            {moviesTv.qualitySort === 'manual' ? (
+              <SortableList
+                items={moviesTv.sourceOrder.map((e) => e.id)}
+                onReorder={(newOrder) => {
+                  clearPinOnDrag('moviesTv', 'source');
+                  updateCategory('moviesTv', (cat) => ({
+                    ...cat,
+                    sourceOrder: newOrder.map((id) => {
+                      const existing = cat.sourceOrder.find((e) => e.id === id);
+                      return existing ?? { id: id as TopLevelSourceId, enabled: true };
+                    }),
+                  }));
+                }}
+                renderItem={(id) => {
+                  const entry = moviesTv.sourceOrder.find((e) => e.id === id);
+                  if (!entry) return null;
+                  const pinnedId = moviesTv.pinnedSource?.id;
+                  const isFirst = moviesTv.sourceOrder[0]?.id === id;
+                  return (
+                    <SourceCard
+                      id={entry.id}
+                      enabled={entry.enabled}
+                      isPinned={pinnedId === entry.id}
+                      isFirst={isFirst}
+                      onToggle={(v) => toggleSource(entry.id, v)}
+                      onTogglePin={() =>
+                        pinnedId === entry.id ? unpinSource() : pinSource(entry.id)
+                      }
+                      onOpenOverride={() => setOverrideTarget({
+                        category: 'moviesTv',
+                        id: entry.id,
+                        label: SOURCE_LABELS[entry.id] ?? entry.id,
+                      })}
+                    />
+                  );
+                }}
+              />
+            ) : (
+              <>
+                <h5 className="text-sm font-medium text-white mb-2">
+                  {t('settings.sourcePriority.qualitySortSources')}
+                </h5>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {moviesTv.sourceOrder.map(({ id, enabled }) => (
+                    <SourceToggleCard
+                      key={id}
+                      id={id}
+                      enabled={enabled}
+                      onToggle={(v) => toggleSource(id, v)}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
           </section>
 
           {/* ─── Langue préférée (Films/Séries) ────────────────────────────
@@ -431,61 +481,63 @@ export const SourcePriorityPanel: React.FC = () => {
             />
           </section>
 
-          <section>
-            <div className="flex items-center justify-between mb-2">
-              <h4 className="font-medium text-white">{t('settings.sourcePriority.sectionHosters')}</h4>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-xs text-white/60 hover:text-white group/icon"
-                onClick={() => doResetWithUndo(
-                  t('settings.sourcePriority.resetMoviesTvHostersLabel'),
-                  t('settings.sourcePriority.undoToastAction'),
-                  t('settings.sourcePriority.resetSectionToast', {
-                    section: t('settings.sourcePriority.resetMoviesTvHostersLabel'),
-                  }),
-                  { type: 'moviesTv', fn: resetMoviesTvHosters, restore: restoreMoviesTv },
-                )}
-                title={t('settings.sourcePriority.resetHostersTitle')}
-              >
-                <RotateCcw size={12} className="mr-1 text-white opacity-60 group-hover/icon:opacity-100 transition-[color,opacity] duration-200" /> {t('settings.sourcePriority.resetSectionShort')}
-              </Button>
-            </div>
-            <p className="text-xs text-gray-500 mb-2">
-              {t('settings.sourcePriority.hosterToggleHint')}
-            </p>
-            <SortableList
-              items={moviesTv.hosterOrder}
-              disabledIds={moviesTv.hosterOrder.filter((id) => hosterIsDisabledInExtractors(id))}
-              onReorder={(newOrder) => {
-                clearPinOnDrag('moviesTv', 'hoster');
-                updateCategory('moviesTv', (cat) => ({
-                  ...cat,
-                  hosterOrder: newOrder as HosterId[],
-                }));
-              }}
-              renderItem={(id) => {
-                const pinnedId = moviesTv.pinnedHoster?.id;
-                const isFirst = moviesTv.hosterOrder[0] === id;
-                const custom = prefs.customHosters.find((c) => c.id === id);
-                return (
-                  <HosterCard
-                    id={id as HosterId}
-                    customLabel={custom?.name}
-                    isPinned={pinnedId === id}
-                    isFirst={isFirst}
-                    isDisabledInExtractors={hosterIsDisabledInExtractors(id as HosterId)}
-                    onTogglePin={() =>
-                      pinnedId === id
-                        ? unpinHoster('moviesTv')
-                        : pinHoster('moviesTv', id as HosterId)
-                    }
-                    onGoToExtractors={scrollToExtractors}
-                  />
-                );
-              }}
-            />
-          </section>
+          {moviesTv.qualitySort === 'manual' && (
+            <section>
+              <div className="flex items-center justify-between mb-2">
+                <h4 className="font-medium text-white">{t('settings.sourcePriority.sectionHosters')}</h4>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-xs text-white/60 hover:text-white group/icon"
+                  onClick={() => doResetWithUndo(
+                    t('settings.sourcePriority.resetMoviesTvHostersLabel'),
+                    t('settings.sourcePriority.undoToastAction'),
+                    t('settings.sourcePriority.resetSectionToast', {
+                      section: t('settings.sourcePriority.resetMoviesTvHostersLabel'),
+                    }),
+                    { type: 'moviesTv', fn: resetMoviesTvHosters, restore: restoreMoviesTv },
+                  )}
+                  title={t('settings.sourcePriority.resetHostersTitle')}
+                >
+                  <RotateCcw size={12} className="mr-1 text-white opacity-60 group-hover/icon:opacity-100 transition-[color,opacity] duration-200" /> {t('settings.sourcePriority.resetSectionShort')}
+                </Button>
+              </div>
+              <p className="text-xs text-gray-500 mb-2">
+                {t('settings.sourcePriority.hosterToggleHint')}
+              </p>
+              <SortableList
+                items={moviesTv.hosterOrder}
+                disabledIds={moviesTv.hosterOrder.filter((id) => hosterIsDisabledInExtractors(id))}
+                onReorder={(newOrder) => {
+                  clearPinOnDrag('moviesTv', 'hoster');
+                  updateCategory('moviesTv', (cat) => ({
+                    ...cat,
+                    hosterOrder: newOrder as HosterId[],
+                  }));
+                }}
+                renderItem={(id) => {
+                  const pinnedId = moviesTv.pinnedHoster?.id;
+                  const isFirst = moviesTv.hosterOrder[0] === id;
+                  const custom = prefs.customHosters.find((c) => c.id === id);
+                  return (
+                    <HosterCard
+                      id={id as HosterId}
+                      customLabel={custom?.name}
+                      isPinned={pinnedId === id}
+                      isFirst={isFirst}
+                      isDisabledInExtractors={hosterIsDisabledInExtractors(id as HosterId)}
+                      onTogglePin={() =>
+                        pinnedId === id
+                          ? unpinHoster('moviesTv')
+                          : pinHoster('moviesTv', id as HosterId)
+                      }
+                      onGoToExtractors={scrollToExtractors}
+                    />
+                  );
+                }}
+              />
+            </section>
+          )}
         </TabsContent>
 
         {/* ─── ANIMES ─── */}

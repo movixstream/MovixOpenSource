@@ -123,4 +123,22 @@ export const SourceCard: React.FC<SourceCardProps> = ({
   );
 };
 
+/** Carte sans rang ni épingle, pour le tri par qualité : l'ordre n'y compte plus. */
+export const SourceToggleCard: React.FC<Pick<SourceCardProps, 'id' | 'enabled' | 'onToggle'>> = ({
+  id, enabled, onToggle,
+}) => {
+  const { t } = useTranslation();
+  const label = SOURCE_LABELS[id];
+  return (
+    <div className="flex items-center justify-between gap-2 rounded-md border border-neutral-800 bg-neutral-900/50 px-3 py-2">
+      <span className={`font-medium truncate ${enabled ? 'text-white' : 'text-white/40'}`}>{label}</span>
+      <Switch
+        checked={enabled}
+        onCheckedChange={onToggle}
+        ariaLabel={t('settings.sourcePriority.toggleSourceAria', { label })}
+      />
+    </div>
+  );
+};
+
 export default SourceCard;

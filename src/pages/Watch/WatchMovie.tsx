@@ -14,6 +14,7 @@ import AdWaitingScreen from '@/components/AdWaitingScreen';
 import { extractM3u8FromEmbed, extractUqloadFile, extractVidzyM3u8, extractFsvidM3u8, extractDoodStreamFile, isDoodStreamExtractionEnabled, registerServerResolvedSources, type M3u8Result } from '../../utils/extractM3u8';
 import type { SeekStreamingHlsSource } from '../../utils/seekStreamingCandidates';
 import { runExtractionPass, type ExtractionPassResult } from '../../utils/runExtractionPass';
+import { sortByQuality, sortSourcesByQuality } from '../../utils/sourceQualitySort';
 import { pickAutoSelectedSource, sortHostersByPriority, hosterKeyOf, type SourceAvailability } from '../../utils/sourceAutoSelect';
 import {
   isEmbedOriginUrl, EMBED_SOURCE_IDS, isRememberedPick, hasRememberedPlayer, pickCustomLink,
@@ -1335,7 +1336,7 @@ const WatchMovie: React.FC = () => {
       const customLinks = availabilityResult.customLinks || [];
       const uqloadLink: string | undefined = customLinks.find((link: string) => link.toLowerCase().includes('uqload.'));
       const embedOriginLink: string | undefined = customLinks.find(isEmbedOriginUrl);
-      const fetchedMp4Sources: { url: string; label?: string; language?: string; isVip?: boolean }[] = availabilityResult.mp4Links || [];
+      let fetchedMp4Sources: { url: string; label?: string; language?: string; isVip?: boolean }[] = availabilityResult.mp4Links || [];
       // Le lecteur Frembed est construit avec l'ID du film parent : il lirait
       // la version cinéma.
       const isFrembedAvailable = movieVersion ? false : availabilityResult.frembedAvailable;
@@ -2137,7 +2138,7 @@ const WatchMovie: React.FC = () => {
               })),
               { category: 'moviesTv', topLevel: 'bravo' },
             );
-            const allUnknownBv = sortedBravo.every((s: any) => s.type === 'unknown');
+            const allUnknownBv = qualitySort === 'manual' && sortedBravo.every((s: any) => s.type === 'unknown');
             const bestBravo = allUnknownBv
               ? localBravoSources[localBravoSources.length - 1]
               : sortedBravo[0];
@@ -2362,6 +2363,13 @@ const WatchMovie: React.FC = () => {
         }
       };
 
+      const { qualitySort } = getSourcePriorityPrefs().categories.moviesTv;
+      const measuring = qualitySort === 'manual' ? null : sortSourcesByQuality({
+        nexus_hls: finalHlsSources,
+        bravo: canUseBravo ? localBravoSources : [],
+        mp4: fetchedMp4Sources,
+      });
+
       // Lien Uqload uploadé en custom : il passe en tête quand aucun lecteur
       // direct (HLS / Viblix) n'existe et que l'user n'a pas réglé sa priorité.
       // Nos vidéos Vodix sont en tête de l'ordre par défaut : on attend leur
@@ -2371,6 +2379,19 @@ const WatchMovie: React.FC = () => {
         vodixPromiseRef.current,
         new Promise<VodixSource[]>((resolve) => { window.setTimeout(() => resolve(vodixSourcesRef.current), 4000); }),
       ]);
+      if (measuring) {
+        const sorted = await measuring;
+        finalHlsSources = sorted.nexus_hls;
+        setNexusHlsSources(finalHlsSources);
+        if (canUseBravo) {
+          localBravoSources = sorted.bravo;
+          setPurstreamSources(localBravoSources);
+        }
+        fetchedMp4Sources = sorted.mp4;
+        setMp4Sources(fetchedMp4Sources);
+        vodixSourcesRef.current = sortByQuality(vodixSourcesRef.current, 'vodix');
+        setVodixSources(vodixSourcesRef.current);
+      }
       const vodixAvailable = vodixReady.length > 0 && vodixSourcesRef.current.length > 0;
 
       let uqloadPromoted = false;
@@ -2384,7 +2405,8 @@ const WatchMovie: React.FC = () => {
         const prefs = getSourcePriorityPrefs();
         const userOrderIds = prefs.categories.moviesTv.sourceOrder.map((s) => s.id);
         const defaultOrderIds = buildDefaults().categories.moviesTv.sourceOrder.map((s) => s.id);
-        const hasUserCustomized = prefs.categories.moviesTv.pinnedSource !== null
+        const hasUserCustomized = qualitySort !== 'manual'
+          || prefs.categories.moviesTv.pinnedSource !== null
           || userOrderIds.length !== defaultOrderIds.length
           || userOrderIds.some((sid, i) => sid !== defaultOrderIds[i]);
         if (!hasUserCustomized) {
@@ -2404,20 +2426,20 @@ const WatchMovie: React.FC = () => {
         // 'vostfr' reste marqué hasData:false car il n'a pas de fetch dédié côté
         // film (vostfr = fallback final géré plus bas).
         const availability: SourceAvailability[] = [
-          { id: 'vodix', hasData: vodixAvailable },
-          { id: 'nexus_hls', hasData: finalHlsSources.length > 0 },
+          { id: 'vodix', hasData: vodixAvailable, items: vodixSourcesRef.current },
+          { id: 'nexus_hls', hasData: finalHlsSources.length > 0, items: finalHlsSources },
           { id: 'nexus_file', hasData: finalFileSources.length > 0 },
-          { id: 'bravo', hasData: localBravoSources.length > 0 && canUseBravo },
-          { id: 'mp4', hasData: fetchedMp4Sources.length > 0 },
+          { id: 'bravo', hasData: localBravoSources.length > 0 && canUseBravo, items: localBravoSources },
+          { id: 'mp4', hasData: fetchedMp4Sources.length > 0, items: fetchedMp4Sources },
           { id: 'darkino', hasData: !!(darkinoResult && typeof darkinoResult === 'object' && 'available' in darkinoResult && darkinoResult.available && darkinoResult.sources.length > 0) },
-          { id: 'fstream', hasData: fstreamProcessedSources.length > 0 },
+          { id: 'fstream', hasData: fstreamProcessedSources.length > 0, items: fstreamProcessedSources },
           { id: 'omega', hasData: !!(omegaResult && getSupervideoFromOmega(omegaResult)) },
-          { id: 'wiflix', hasData: wiflixProcessedSources.length > 0 },
-          { id: 'j1f', hasData: j1fProcessedSources.length > 0 },
-          { id: 'swiftflow', hasData: swiftflowProcessedSources.length > 0 },
-          { id: 'swiftflux', hasData: swiftfluxResult.available },
+          { id: 'wiflix', hasData: wiflixProcessedSources.length > 0, items: wiflixProcessedSources },
+          { id: 'j1f', hasData: j1fProcessedSources.length > 0, items: j1fProcessedSources },
+          { id: 'swiftflow', hasData: swiftflowProcessedSources.length > 0, items: swiftflowProcessedSources },
+          { id: 'swiftflux', hasData: swiftfluxResult.available, items: swiftfluxResult.entries.slice(0, 1) },
           { id: 'coflix', hasData: !!(coflixResult && getMultiFromCoflix(coflixResult)) },
-          { id: 'viper', hasData: viperProcessedSources.length > 0 },
+          { id: 'viper', hasData: viperProcessedSources.length > 0, items: viperProcessedSources },
           { id: 'custom', hasData: customLinks.length > 0 },
           { id: 'frembed', hasData: isFrembedAvailable },
           // Sources sans fetch dédié côté film — placées après, désactivées via hasData: false

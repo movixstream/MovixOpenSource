@@ -1,4 +1,5 @@
 import { MAIN_API } from '../config/runtime';
+import { heightOf } from '../utils/sourceQuality';
 import { registerEmbeddedSubtitles, type EmbeddedSubtitle } from '../utils/embeddedSubtitles';
 import { registerSeekSprites } from './seekThumbnails/spriteSheet';
 
@@ -340,13 +341,6 @@ const LANGUAGE_RANK = ['MULTI', 'VFF', 'TRUEFRENCH', 'VF', 'FRENCH', 'VFQ', 'VOS
 function rankOf(value: string | undefined, list: string[]): number {
   const index = list.indexOf(String(value || '').toUpperCase());
   return index < 0 ? list.length : index;
-}
-
-function heightOf(quality: string | undefined): number {
-  const text = String(quality || '').toLowerCase();
-  if (/2160|4k|uhd/.test(text)) return 2160;
-  const match = /(\d{3,4})p/.exec(text);
-  return match ? Number(match[1]) : 0;
 }
 
 // 4K avant 1080p avant 720p ; à définition égale, MULTi avant VF, puis VFQ, VOSTFR.

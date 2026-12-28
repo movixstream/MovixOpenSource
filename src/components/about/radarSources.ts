@@ -17,6 +17,7 @@ import { readSwiftflux } from '@/services/swiftfluxService';
 import { radarLanguage } from '@/components/watch/loading/sourceRadar';
 import { isUserVip, getVipHeaders } from '@/utils/authUtils';
 import { isExtensionAvailable } from '@/utils/extensionProxy';
+import { heightOf } from '@/utils/sourceQuality';
 
 export type AboutRadarSiteId = 'vodix' | 'fstream' | 'coflix' | 'wiflix' | 'swiftflow' | 'frembed' | 'purstream' | 'ibdov';
 
@@ -51,13 +52,6 @@ type RawPlayer = { url?: unknown; player?: unknown };
 const TIMEOUT_MS = 20_000;
 
 const LANGUAGE_ORDER = ['MULTI', 'VF', 'VFQ', 'VOSTFR', 'VO'];
-
-function heightOf(quality: unknown): number {
-  const text = String(quality ?? '').toLowerCase();
-  if (/2160|4k|uhd/.test(text)) return 2160;
-  const match = /(\d{3,4})p/.exec(text);
-  return match ? Number(match[1]) : 0;
-}
 
 function qualityLabel(height: number): string | null {
   if (height >= 2160) return '4K';
