@@ -1,13 +1,13 @@
 {
-  "version": "2.6.18+1",
-  "buildNumber": 56,
+  "version": "2.6.19",
+  "buildNumber": 57,
   "apkUrl": "https://raw.githubusercontent.com/movixstream/MovixOpenSource/main/app/movix-android.apk",
-  "apkSizeBytes": 79349463,
-  "apkSha256": "186f7609e84880df04315de5a1451377aba41ecbd3a52d70ba7c3f362b5ce973",
+  "apkSizeBytes": 79366307,
+  "apkSha256": "a6184f5a07723dae2dceb4546536b30214175ee879e0b46c515966b917434b6b",
   "mandatory": false,
-  "releasedAt": "2026-12-24T18:47:54.000Z",
+  "releasedAt": "2026-12-28T21:14:31.000Z",
   "releaseNotes": {
-    "fr": "Sports en direct : correction de l'écran noir sur les matchs FCTV33.",
-    "en": "Live sports: fixed the black screen on FCTV33 matches."
+    "fr": "Vidzy : les vidéos se lisent à nouveau.",
+    "en": "Vidzy: videos play again."
   }
 }
