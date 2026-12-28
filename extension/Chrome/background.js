@@ -1381,6 +1381,14 @@ function buildBackendApiHeaders(accessKey, extraHeaders = {}) {
   return headers;
 }
 
+/**
+ * Une réponse qui redirige est refusée quand la clé VIP part : le navigateur la
+ * recopierait vers l'autre domaine (il ne retire que `Authorization`).
+ */
+function backendApiRedirect(accessKey) {
+  return accessKey ? "error" : "follow";
+}
+
 async function getManifest() {
   const manifest = {
     id: "org.stremio.merged",
@@ -1403,6 +1411,7 @@ async function getCatalog(type, catalogId, accessKey = null) {
     `${API_BASE_URL}/api/livetv/catalog/tv/${catalogId}`,
     {
       headers: buildBackendApiHeaders(accessKey),
+      redirect: backendApiRedirect(accessKey),
     },
   );
   if (!response.ok) throw new Error(`Backend API error: ${response.status}`);
@@ -1416,6 +1425,7 @@ async function getStream(type, channelId, accessKey = null, options = {}) {
     `${API_BASE_URL}/api/livetv/stream/tv/${channelId}`,
     {
       headers: buildBackendApiHeaders(accessKey),
+      redirect: backendApiRedirect(accessKey),
     },
   );
   if (!response.ok) throw new Error(`Backend API error: ${response.status}`);

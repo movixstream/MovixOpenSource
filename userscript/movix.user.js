@@ -1105,6 +1105,9 @@
           // `anonymous` : sans les cookies du navigateur. Demandé par
           // PROXY_HTTP, que la page appelle avec l'URL de son choix.
           ...(init.anonymous === true ? { anonymous: true } : {}),
+          // Une redirection emporterait la clé VIP vers l'autre domaine (le
+          // navigateur ne retire que `Authorization`) : elle est refusée.
+          ...(headers["x-access-key"] ? { redirect: "error" } : {}),
           data: body,
           responseType: "arraybuffer",
           timeout: init.timeout ?? 30000,
