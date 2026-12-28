@@ -265,3 +265,14 @@ actor ApiHostResolver {
         return nil
     }
 }
+
+/// Une redirection vers un autre domaine n'est pas suivie : URLSession retire le
+/// jeton, mais y enverrait la clé VIP (`x-access-key`).
+nonisolated final class SameHostRedirects: NSObject, URLSessionTaskDelegate {
+    // Pas la forme `async` : Swift 6.4.4 (Xcode 27.3) plante en la compilant.
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+        let from = response.url
+        completionHandler(request.url?.scheme == from?.scheme && request.url?.host() == from?.host() ? request : nil)
+    }
+}

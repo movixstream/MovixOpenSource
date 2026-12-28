@@ -133,7 +133,7 @@ nonisolated struct MovixApi: Sendable {
             request.httpBody = body
             request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
         }
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await session.data(for: request, delegate: SameHostRedirects())
         return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
     }
 }

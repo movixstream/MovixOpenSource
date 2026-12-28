@@ -120,7 +120,7 @@ nonisolated struct AccountApi: Sendable {
             request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
         }
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await session.data(for: request, delegate: SameHostRedirects())
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         if code == 401 && token != nil { throw AccountError.sessionRevoked }
         guard (200..<300).contains(code) else { throw AccountError.http(code) }
