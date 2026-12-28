@@ -1502,7 +1502,6 @@ async function withProfileMutation(tokenRecord, profileId, fn) {
     const profileData = await readProfileImportData(tokenRecord.userType, tokenRecord.userId, profileId);
     const previousData = { ...profileData };
     const result = await fn(profileData);
-    settleSeriesMarks(previousData, profileData);
     const success = await writeProfileData(tokenRecord.userType, tokenRecord.userId, profileId, profileData);
     if (!success) {
       throw createOAuthStorageError('Écriture profile data échouée', 500, 'server_error');
@@ -1905,9 +1904,7 @@ router.post('/history', async (req, res) => {
     const profileId = await resolveLibraryProfileId(tokenRecord, req.body?.profileId);
     const result = await withProfileMutation(tokenRecord, profileId, (profileData) => {
       const key = HISTORY_KEYS[mediaType];
-      const current = parseJsonArray(profileData[key]).filter(isValidFavoriteItem);
-
-      const filtered = current.filter((it) => it.id !== tmdbId);
+      const filtered = parseJsonArray(profileData[key]).filter((it) => Number(it?.id) !== tmdbId);
       const newItem = {
         id: tmdbId,
         type: mediaType,
@@ -1948,10 +1945,12 @@ router.delete('/history/:mediaType/:tmdbId', async (req, res) => {
     const profileId = await resolveLibraryProfileId(tokenRecord, req.query?.profileId);
     const result = await withProfileMutation(tokenRecord, profileId, (profileData) => {
       const key = HISTORY_KEYS[mediaType];
-      const current = parseJsonArray(profileData[key]).filter(isValidFavoriteItem);
-      const next = current.filter((it) => it.id !== tmdbId);
+      const previousData = { ...profileData };
+      const current = parseJsonArray(profileData[key]);
+      const next = current.filter((it) => Number(it?.id) !== tmdbId);
       // Idempotent : réécrit même si item absent.
       profileData[key] = JSON.stringify(next);
+      settleSeriesMarks(previousData, profileData);
       return { removed: next.length < current.length, count: next.length };
     });
 

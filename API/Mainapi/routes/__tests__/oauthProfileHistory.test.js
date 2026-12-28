@@ -156,6 +156,26 @@ test('retirer une série de « vu » par OAuth : ses épisodes ne sont plus vus 
   }
 });
 
+test('ajouter ou retirer un titre par OAuth ne touche ni aux entrées d’un ancien format ni à leurs épisodes', async () => {
+  const previousFull = state.full;
+  const old = { id: '1399' };
+  state.full = { watched_tv: JSON.stringify([old, { id: 7, type: 'tv', title: 'Autre' }]), watched_episodes_tv_1399: '{"S1E1":true}' };
+  try {
+    for (const [method, route, body] of [
+      ['POST', '/history', { tmdb_id: 8, media_type: 'tv', title: 'Ajout', profileId: PROFILE_ID }],
+      ['DELETE', `/history/tv/7?profileId=${PROFILE_ID}`],
+    ]) {
+      state.markChanges.length = 0;
+      assert.equal((await call(method, route, body)).status, 200, method);
+      const { nextData } = state.markChanges[0];
+      assert.ok(JSON.parse(nextData.watched_tv).some((item) => item.id === '1399'), method);
+      assert.equal(nextData.watched_episodes_tv_1399, '{"S1E1":true}', method);
+    }
+  } finally {
+    state.full = previousFull;
+  }
+});
+
 test('suppression OAuth d’un profil : son historique est effacé aussi', async () => {
   state.historyDeletes.length = 0;
   const response = await call('DELETE', `/profiles/${OTHER_PROFILE_ID}`);

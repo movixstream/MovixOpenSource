@@ -475,13 +475,19 @@ function marksKeyOf({ mediaType, tmdbId, episode }) {
   return episode === 0 ? 'watched_tv' : `watched_episodes_tv_${tmdbId}`;
 }
 
-// Épisodes marqués d'une série, par ses deux clés ; null si illisibles.
-function episodeMarksOf(data, tmdbId) {
-  const marks = parseMarks(`watched_episodes_tv_${tmdbId}`, data[`watched_episodes_tv_${tmdbId}`] ?? '{}');
-  if (!marks) return null;
-  const legacy = parseMarks(LEGACY_EPISODE_LIST_KEY, data[LEGACY_EPISODE_LIST_KEY] ?? '[]') || [];
-  for (const [id, mark] of legacy) if (mark.tmdbId === tmdbId) marks.set(id, mark);
-  return marks;
+// Lecteur des épisodes marqués d'une série, par ses deux clés (null si
+// illisibles). L'ancienne liste, commune à toutes les séries, est lue une fois.
+function episodeMarksReader(data) {
+  const legacy = new Map();
+  for (const [id, mark] of parseMarks(LEGACY_EPISODE_LIST_KEY, data[LEGACY_EPISODE_LIST_KEY] ?? '[]') || []) {
+    if (!legacy.has(mark.tmdbId)) legacy.set(mark.tmdbId, []);
+    legacy.get(mark.tmdbId).push([id, mark]);
+  }
+  return (tmdbId) => {
+    const marks = parseMarks(`watched_episodes_tv_${tmdbId}`, data[`watched_episodes_tv_${tmdbId}`] ?? '{}');
+    for (const [id, mark] of (marks && legacy.get(tmdbId)) || []) marks.set(id, mark);
+    return marks;
+  };
 }
 
 const seriesMarksOf = (data) => parseMarks('watched_tv', data.watched_tv ?? '[]');
@@ -523,21 +529,24 @@ function settleSeriesMarks(before, after) {
     after.watched_tv = withoutEntries(after.watched_tv, (item) => !reopened.has(entryId(item)));
     unmarked.push(...[...reopened].map((tmdbId) => ({ mediaType: 'tv', tmdbId })));
   }
+  const episodeMarksOf = episodeMarksReader(after);
+  const cleared = new Set();
   for (const [id, { tmdbId }] of seriesBefore) {
     const key = `watched_episodes_tv_${tmdbId}`;
     if (seriesAfter.has(id) || before[key] !== after[key]) continue;
-    const episodes = episodeMarksOf(after, tmdbId);
+    const episodes = episodeMarksOf(tmdbId);
     if (!episodes || episodes.size === 0) continue;
     if (after[key] !== undefined) {
       previous.set(key, after[key]);
       delete after[key];
     }
-    const legacy = withoutEntries(after[LEGACY_EPISODE_LIST_KEY], (item) => entryId(item) !== tmdbId);
-    if (legacy !== null) {
-      if (!previous.has(LEGACY_EPISODE_LIST_KEY)) previous.set(LEGACY_EPISODE_LIST_KEY, after[LEGACY_EPISODE_LIST_KEY]);
-      after[LEGACY_EPISODE_LIST_KEY] = legacy;
-    }
-    unmarked.push(...[...episodes.values()].map(({ season, episode }) => ({ mediaType: 'tv', tmdbId, season, episode })));
+    cleared.add(tmdbId);
+    for (const { season, episode } of episodes.values()) unmarked.push({ mediaType: 'tv', tmdbId, season, episode });
+  }
+  const legacy = cleared.size > 0 ? withoutEntries(after[LEGACY_EPISODE_LIST_KEY], (item) => !cleared.has(entryId(item))) : null;
+  if (legacy !== null) {
+    previous.set(LEGACY_EPISODE_LIST_KEY, after[LEGACY_EPISODE_LIST_KEY]);
+    after[LEGACY_EPISODE_LIST_KEY] = legacy;
   }
   return result();
 }
@@ -556,8 +565,9 @@ function reconcileSeries(data, airedBySeries, now) {
   const series = seriesMarksOf(data);
   const additions = [];
   const reopened = new Set();
+  const episodeMarksOf = episodeMarksReader(data);
   for (const [tmdbId, aired] of series ? airedBySeries : []) {
-    const seen = episodeMarksOf(data, tmdbId);
+    const seen = episodeMarksOf(tmdbId);
     if (!seen || aired.length === 0) continue;
     const missing = aired.filter(({ season, episode }) => !seen.has(markId('tv', tmdbId, season, episode)));
     const mark = series.get(seriesMarkId(tmdbId));

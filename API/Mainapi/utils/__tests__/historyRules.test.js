@@ -313,6 +313,26 @@ test('épisode décoché : la série n\'est plus vue, ses autres épisodes le re
   assert.deepEqual(result.unmarked, [{ mediaType: 'tv', tmdbId: 9 }]);
 });
 
+test('beaucoup de séries décochées ou vérifiées : l\'ancienne liste d\'épisodes n\'est lue qu\'une fois', () => {
+  const ids = Array.from({ length: 1000 }, (_, index) => index + 1);
+  const legacy = JSON.stringify(ids.map((id) => ({ id, type: 'tv', episodeInfo: { season: 1, episode: 1 } })));
+  const parse = JSON.parse;
+  let reads = 0;
+  JSON.parse = (raw, ...rest) => { if (raw === legacy) reads++; return parse(raw, ...rest); };
+  try {
+    const before = { watched_tv: JSON.stringify(ids.map((id) => seriesMark(id))), watched_tv_episodes: legacy };
+    const result = settled(before, { ...before, watched_tv: '[]' });
+    assert.equal(result.unmarked.length, 1000);
+    assert.equal(result.data.watched_tv_episodes, '[]');
+    assert.ok(reads <= 5, `${reads} lectures en décochant`);
+    reads = 0;
+    reconcileSeries({ ...before }, new Map(ids.map((id) => [id, [{ season: 1, episode: 1, airedOn: null }]])), NOW);
+    assert.ok(reads <= 5, `${reads} lectures en vérifiant`);
+  } finally {
+    JSON.parse = parse;
+  }
+});
+
 test('settleSeriesMarks : séries à compléter = série cochée ou épisode ajouté', () => {
   assert.deepEqual(settled({}, { watched_tv: JSON.stringify([seriesMark(9)]) }).toCheck, [9]);
   assert.deepEqual(settled({}, { watched_episodes_tv_10: '{"S1E1":true}' }).toCheck, [10]);
