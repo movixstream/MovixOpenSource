@@ -8,8 +8,11 @@ on:
       - 'app-tv/app/src/main/kotlin/com/movix/tv/data/tmdb/RowRegistry.kt'
       - '.github/workflows/tvos.yml'
   push:
+    # Les branches de travail aussi : une PR venue d'un fork attend l'approbation
+    # d'un mainteneur, un push sur le fork lance les tests tout de suite.
     branches:
       - main
+      - 'feat/**'
     paths:
       - 'app-tvos/**'
       - 'app-tv/app/src/main/kotlin/com/movix/tv/data/tmdb/RowRegistry.kt'
