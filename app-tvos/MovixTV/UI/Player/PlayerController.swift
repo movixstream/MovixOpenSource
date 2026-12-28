@@ -68,6 +68,8 @@ final class PlayerController {
     @ObservationIgnored private var startWatch: Task<Void, Never>?
     /// Appli en arrière-plan (veille, bouton TV) : position à reprendre au retour.
     @ObservationIgnored private var suspendedAt: Double?
+    /// Adresse de la source perdue pendant la veille : à redemander au retour.
+    @ObservationIgnored private var lostInBackground = false
     @ObservationIgnored private var playTask: Task<Void, Never>?
     @ObservationIgnored let extractions = DeviceExtractions()
     /// Préférences de lecture du profil, lues à chaque titre.
@@ -406,6 +408,7 @@ final class PlayerController {
         guard suspendedAt == nil else { return }
         saveProgress()
         suspendedAt = reachedPosition
+        lostInBackground = false
         startWatch?.cancel()
         player.pause()
     }
@@ -415,7 +418,7 @@ final class PlayerController {
     func enterForeground() {
         guard let at = suspendedAt else { return }
         suspendedAt = nil
-        guard phase == .playing || phase == .loading, let source = current, player.currentItem != nil else { return }
+        guard phase == .playing || phase == .loading, let source = current, player.currentItem != nil || lostInBackground else { return }
         log.info("retour au premier plan : \(source.provider.label, privacy: .public) reprise à \(Int(at)) s")
         LocalProxy.shared.stop()
         player.replaceCurrentItem(with: nil)
@@ -427,6 +430,7 @@ final class PlayerController {
     private func fail(_ source: PlaybackSource, item: AVPlayerItem? = nil, reason: String, renew: Bool = true) async {
         // En arrière-plan, la panne vient de la suspension : la source repartira au retour.
         guard suspendedAt == nil else {
+            lostInBackground = source.id == current?.id
             log.info("\(source.provider.label, privacy: .public) interrompue en arrière-plan : \(reason, privacy: .public)")
             return
         }

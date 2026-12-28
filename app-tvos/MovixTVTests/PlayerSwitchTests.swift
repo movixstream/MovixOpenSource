@@ -59,6 +59,17 @@ struct PlayerSwitchTests {
         #expect(c.player.timeControlStatus != .playing)
         #expect(!c.started, "source muette comptée comme démarrée")
     }
+
+    /// L'adresse n'arrive pas pendant la veille : au retour, l'attente doit finir.
+    @Test func anAddressLostDuringSleepDoesNotWaitForever() async throws {
+        let c = controller()
+        defer { c.stop() }
+        c.select(PlaybackSource(provider: .links, label: "sans adresse", language: .unknown, streamUrl: ""))
+        c.enterBackground()
+        try await Task.sleep(for: .seconds(1))
+        c.enterForeground()
+        #expect(try await wait(10) { c.phase != .loading }, "attente sans fin")
+    }
 }
 
 /// Film noir de 30 s, 64 × 36.
