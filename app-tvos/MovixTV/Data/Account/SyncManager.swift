@@ -186,6 +186,8 @@ final class SyncManager {
             return false
         }
         if stale { return await pull(force: true) }
+        // Télé déconnectée ou passée sur un autre profil : cette clé n'est plus la sienne.
+        guard accounts.account?.token == account.token, accounts.account?.profileId == account.profileId else { return }
         onProfileVip?(remote["access_code"])
         await flush()
         onSynced?()

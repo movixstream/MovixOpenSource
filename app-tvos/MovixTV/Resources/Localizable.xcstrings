@@ -1051,12 +1051,12 @@
         }
       }
     },
-    "La reprise et Ma liste restent sur cette Apple TV, mais ne suivent plus le site." : {
+    "La reprise et Ma liste restent sur cette Apple TV, mais ne suivent plus le site. La clé VIP est retirée de la télé." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Resume and My List stay on this Apple TV, but no longer follow the website."
+            "value" : "Resume and My List stay on this Apple TV, but no longer follow the website. The VIP key is removed from the TV."
           }
         }
       }

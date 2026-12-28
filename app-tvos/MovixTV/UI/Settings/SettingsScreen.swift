@@ -81,7 +81,7 @@ struct SettingsScreen: View {
             }
             Button("Annuler", role: .cancel) {}
         } message: {
-            Text("La reprise et Ma liste restent sur cette Apple TV, mais ne suivent plus le site.")
+            Text("La reprise et Ma liste restent sur cette Apple TV, mais ne suivent plus le site. La clé VIP est retirée de la télé.")
         }
     }
 

@@ -275,6 +275,16 @@ struct AccountManagerTests {
         return (AccountManager(api: api, vault: vault, defaults: defaults), vault, defaults)
     }
 
+    @Test func signingOutTellsOnceSoTheVipKeyCanGo() {
+        let linked = Account(token: "t", userType: "oauth", userId: "1", profileId: "p1", profileName: "A", ageRestriction: 0)
+        let (manager, _, _) = make(linked)
+        var calls = 0
+        manager.onSignedOut = { calls += 1 }
+        manager.signOutLocally()
+        manager.signOutLocally()
+        #expect(calls == 1)
+    }
+
     @Test func incompleteApprovalIsRefused() {
         let (manager, _, _) = make()
         #expect(manager.onLinked(LinkPoll(status: "approved", token: "t", userType: "oauth")) == nil)

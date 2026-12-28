@@ -174,6 +174,9 @@ l'export est à jour.
 - La bibliothèque reste sur la télé après une déconnexion. Reliée ensuite à un
   autre compte ou profil, la télé la remplace par la sienne ; jamais reliée,
   elle la réunit à celle du compte.
+- Écart avec Android : la clé VIP est retirée de la télé avec le compte
+  (déconnexion ou session supprimée sur le site). Elle reste dans le compte et
+  revient quand la télé y est reliée.
 - « Reprendre » vient de `GET /api/history/continue`, complétée par ce que la
   télé a lu depuis ; sans réponse complète, elle est calculée sur la télé.
 - Restriction d'âge : mêmes règles qu'Android (`AgeRules`, `KidCatalog`,

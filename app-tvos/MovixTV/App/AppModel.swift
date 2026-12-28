@@ -122,6 +122,8 @@ final class AppModel {
         self.session = session
         sync.onSynced = { [weak self] in self?.refreshContinue() }
         sync.onProfileVip = { [weak self] raw in self?.syncProfileVip(raw) }
+        // La clé VIP appartient au compte : gardée, elle serait recopiée dans le suivant.
+        accounts.onSignedOut = { [weak self] in self?.vip.clear() }
         vip.start()
         let proposals = accounts.api.hosts.proposals
         Task { [weak self] in
@@ -165,7 +167,12 @@ final class AppModel {
     private func syncProfileVip(_ raw: String?) {
         let key = VipProfileRule.profileKey(raw)
         switch VipProfileRule.action(tv: vip.state, profileKey: key) {
-        case .importKey: Task { _ = await vip.submit(key ?? "") }
+        case .importKey:
+            let token = accounts.account?.token
+            Task {
+                guard token != nil, accounts.account?.token == token else { return }
+                _ = await vip.submit(key ?? "")
+            }
         case .share: Task { await shareVip() }
         case .none: break
         }

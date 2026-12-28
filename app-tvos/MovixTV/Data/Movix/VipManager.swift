@@ -72,6 +72,8 @@ final class VipManager {
     @ObservationIgnored private let store: VipKeyStore
     @ObservationIgnored private let period: Duration
     @ObservationIgnored private var loop: Task<Void, Never>?
+    /// Avance à chaque retrait : une vérification partie avant ne ramène pas la clé.
+    @ObservationIgnored private var removals = 0
 
     init(api: MovixApi, store: VipKeyStore = KeychainVipStore(), period: Duration = .seconds(600)) {
         self.api = api
@@ -109,10 +111,11 @@ final class VipManager {
 
     func refresh() async {
         guard let key = state.key else { return }
-        guard let check = try? await api.checkVip(key: key) else { return }
+        let started = removals
+        guard let check = try? await api.checkVip(key: key), started == removals, state.key == key else { return }
         if check.vip {
             state = VipState(key: key, vip: true, expiresAt: check.expiresAt, checked: true)
-        } else if state.key == key {
+        } else {
             store.save(nil)
             state = VipState()
         }
@@ -121,14 +124,19 @@ final class VipManager {
     func submit(_ raw: String) async -> VipSubmitResult {
         let key = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty else { return .invalid }
+        let started = removals
         guard let check = try? await api.checkVip(key: key) else { return .network }
         guard check.vip else { return .invalid }
+        // Télé déconnectée entre-temps : cette clé était celle du compte quitté.
+        guard started == removals else { return .invalid }
         store.save(key)
         state = VipState(key: key, vip: true, expiresAt: check.expiresAt, checked: true)
         return .ok
     }
 
+    /// « Retirer la clé », ou compte délié (elle ne doit pas passer au suivant).
     func clear() {
+        removals += 1
         store.save(nil)
         state = VipState()
     }

@@ -16,6 +16,9 @@ final class AccountManager {
     /// Domaine actuel du site (`movix.dog`), qui sert les avatars `/avatars/…`.
     private(set) var siteHost: String?
 
+    /// Compte oublié : « Se déconnecter », ou session supprimée sur le site.
+    @ObservationIgnored var onSignedOut: (() -> Void)?
+
     @ObservationIgnored private let vault: AccountVault
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var profilesReadAt: Date?
@@ -299,9 +302,11 @@ final class AccountManager {
 
     /// Session morte (supprimée sur le site) : on oublie le compte.
     func signOutLocally() {
+        let wasLinked = account != nil
         save(nil)
         setProfiles([])
         profilesReadAt = nil
+        if wasLinked { onSignedOut?() }
     }
 
     private func save(_ value: Account?) {

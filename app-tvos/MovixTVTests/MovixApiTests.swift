@@ -214,6 +214,22 @@ struct MovixSourcesTests {
             #expect(!vip.state.checked)
         }
 
+        @Test func checkStartedBeforeRemovalDoesNotBringTheKeyBack() async {
+            SourcesStubServer.reset { _ in (200, #"{"vip":true,"expiresAt":null}"#) }
+            let store = MemoryVipStore("VIP-old")
+            let vip = VipManager(api: SourcesStubServer.api(), store: store)
+            vip.restore()
+            let refresh = Task { await vip.refresh() }
+            let submit = Task { await vip.submit("VIP-compte") }
+            // Les deux vérifications sont parties ; le retrait passe avant leurs réponses.
+            await Task.yield()
+            vip.clear()
+            await refresh.value
+            #expect(await submit.value == .invalid)
+            #expect(vip.state == VipState())
+            #expect(store.load() == nil)
+        }
+
         @Test func keyIsConfirmedOnlyAfterTheServerSaysVip() async {
             SourcesStubServer.reset { _ in (200, #"{"vip":true,"expiresAt":null}"#) }
             let vip = VipManager(api: SourcesStubServer.api(), store: MemoryVipStore("VIP-old"))
