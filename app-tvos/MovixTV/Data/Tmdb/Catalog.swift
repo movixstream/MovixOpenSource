@@ -108,7 +108,10 @@ actor Catalog {
             for spec in specs where spec.source == .tmdb && cached[spec.id] == nil {
                 group.addTask {
                     do {
-                        return (spec.id, .success(try await Catalog.rowItems(spec, limit: limit, api: api, ages: ages)))
+                        // `let` obligatoire : avec `try await` dans le tuple, Swift 6.4.4 (Xcode 27.3) optimisé
+                        // n'écrit pas `spec.id` en cas de succès. Le groupe se croit alors fini et l'appli plante.
+                        let items = try await Catalog.rowItems(spec, limit: limit, api: api, ages: ages)
+                        return (spec.id, .success(items))
                     } catch {
                         return (spec.id, .failure(error))
                     }

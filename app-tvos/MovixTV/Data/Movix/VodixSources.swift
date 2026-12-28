@@ -70,7 +70,9 @@ nonisolated struct VodixSources: Sendable {
             for (index, item) in kept.enumerated() {
                 group.addTask {
                     do {
-                        return (index, try await openWithRetry(base, item))
+                        // `let` obligatoire : voir `Catalog.load` (`index` ne serait pas écrit en Release).
+                        let source = try await openWithRetry(base, item)
+                        return (index, source)
                     } catch {
                         log.warning("Vodix \(item.code, privacy: .public) ignorée : \(String(describing: error), privacy: .public)")
                         return (index, nil)
