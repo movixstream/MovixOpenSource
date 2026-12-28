@@ -25,6 +25,10 @@ struct PlayerScreen: View {
             }
         }
         .animation(.easeInOut(duration: 0.25), value: controller?.notice)
+        // `scenePhase` arrive trop tard pour distinguer la pause de l'utilisateur de celle de tvOS.
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
+            controller?.resignActive()
+        }
         // Veille de l'Apple TV ou bouton TV : reprise au retour, sans changer de source.
         .onChange(of: scenePhase) { _, phase in
             switch phase {

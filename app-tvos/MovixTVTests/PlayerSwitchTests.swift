@@ -70,6 +70,40 @@ struct PlayerSwitchTests {
         c.enterForeground()
         #expect(try await wait(10) { c.phase != .loading }, "attente sans fin")
     }
+
+    /// Mis en pause par l'utilisateur, le film l'est encore au retour, sans écran d'attente.
+    @Test func aPausedFilmStaysPausedAfterSleep() async throws {
+        let c = controller()
+        defer { c.stop() }
+        c.select(try film("pause"))
+        #expect(try await wait { c.started && c.player.currentTime().seconds > 0.5 })
+        let before = c.player.currentItem
+        c.player.pause()
+        try await Task.sleep(for: .seconds(1))
+        c.resignActive()
+        c.enterBackground()
+        c.enterForeground()
+        #expect(try await wait { c.player.currentItem != nil && c.player.currentItem !== before && c.started })
+        try await Task.sleep(for: .seconds(1))
+        #expect(c.player.timeControlStatus == .paused, "film relancé tout seul")
+        #expect(c.phase == .playing)
+        #expect(c.started)
+    }
+
+    /// Mis en pause par tvOS au moment de quitter l'appli, le film repart.
+    @Test func aFilmPausedByTheSystemResumesAfterSleep() async throws {
+        let c = controller()
+        defer { c.stop() }
+        c.select(try film("lecture"))
+        #expect(try await wait { c.started && c.player.currentTime().seconds > 0.5 })
+        let before = c.player.currentItem
+        c.player.pause()
+        c.resignActive()
+        c.enterBackground()
+        try await Task.sleep(for: .seconds(1))
+        c.enterForeground()
+        #expect(try await wait { c.player.currentItem !== before && c.player.timeControlStatus == .playing }, "film resté en pause")
+    }
 }
 
 /// Film noir de 30 s, 64 × 36.

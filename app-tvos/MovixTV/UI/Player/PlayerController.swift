@@ -70,6 +70,13 @@ final class PlayerController {
     @ObservationIgnored private var suspendedAt: Double?
     /// Adresse de la source perdue pendant la veille : à redemander au retour.
     @ObservationIgnored private var lostInBackground = false
+    /// Début de la pause en cours ; `nil` en lecture.
+    @ObservationIgnored private var pausedSince: Date?
+    @ObservationIgnored private var rateObserver: AnyCancellable?
+    /// Film déjà en pause quand l'appli a perdu la main.
+    @ObservationIgnored private var pausedByUser = false
+    /// Au retour, la source se recharge sans se lancer : le film était en pause.
+    @ObservationIgnored private var staysPaused = false
     @ObservationIgnored private var playTask: Task<Void, Never>?
     @ObservationIgnored let extractions = DeviceExtractions()
     /// Préférences de lecture du profil, lues à chaque titre.
@@ -98,6 +105,13 @@ final class PlayerController {
         subtitleObserver = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 5), queue: .main) { [weak self] time in
             MainActor.assumeIsolated { self?.subtitles.update(position: time.seconds) }
         }
+        rateObserver = player.publisher(for: \.rate)
+            .map { (rate: $0, at: Date.now) }
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] change in
+                guard let self else { return }
+                self.pausedSince = change.rate == 0 ? self.pausedSince ?? change.at : nil
+            }
         subtitles.onChange = { [weak self] in self?.refreshControls() }
         subtitles.onRemember = { [weak self] version, lang in
             self?.remember { $0.withSubtitles(version, lang) }
@@ -269,6 +283,7 @@ final class PlayerController {
         // Choisie à la main : sa version devient la préférée pour la suite.
         if source.language != .unknown { remember { $0.with(version: source.language) } }
         failedIds.remove(source.id)
+        staysPaused = false
         let at = reachedPosition
         playTask?.cancel()
         playTask = Task { await play(source, at: at) }
@@ -297,7 +312,7 @@ final class PlayerController {
         player.pause()
         observe(item, source: source, start: start)
         player.replaceCurrentItem(with: item)
-        player.play()
+        if !staysPaused { player.play() }
         // 45 s sans démarrer : source suivante (même règle que le lecteur du site).
         // Prête mais sans image compte aussi : sur un réseau lent, AVPlayer attend sans fin.
         startWatch?.cancel()
@@ -342,6 +357,7 @@ final class PlayerController {
                 switch status {
                 case .playing where !self.started:
                     self.started = true
+                    self.staysPaused = false
                     let delay = Date.now.timeIntervalSince(self.launchedAt)
                     self.log.info("\(source.provider.label, privacy: .public) démarrée en \(delay, format: .fixed(precision: 1)) s")
                 case .waitingToPlayAtSpecifiedRate where self.started:
@@ -361,6 +377,11 @@ final class PlayerController {
                     guard self.phase != .playing || self.current?.id == source.id else { return }
                     if start > 1 { item.seek(to: CMTime(seconds: start, preferredTimescale: 600), completionHandler: nil) }
                     self.phase = .playing
+                    // En pause, rien ne défilera : prête suffit pour retirer l'attente.
+                    if self.staysPaused {
+                        self.staysPaused = false
+                        self.started = true
+                    }
                     self.refreshControls()
                     Task { await self.audioSelectionChanged(item, byUser: false) }
                 case .failed:
@@ -402,6 +423,13 @@ final class PlayerController {
 
     // MARK: Veille
 
+    /// L'appli perd la main (bouton TV, veille, centre de contrôle). tvOS met
+    /// la vidéo en pause juste avant : seule une pause plus ancienne vient de
+    /// l'utilisateur.
+    func resignActive() {
+        pausedByUser = pausedSince.map { Date.now.timeIntervalSince($0) > 0.5 } ?? false
+    }
+
     /// Veille ou bouton TV : la position est gardée, et rien ne change de
     /// source pendant l'absence (tvOS coupe les connexions de l'appli).
     func enterBackground() {
@@ -419,7 +447,9 @@ final class PlayerController {
         guard let at = suspendedAt else { return }
         suspendedAt = nil
         guard phase == .playing || phase == .loading, let source = current, player.currentItem != nil || lostInBackground else { return }
-        log.info("retour au premier plan : \(source.provider.label, privacy: .public) reprise à \(Int(at)) s")
+        // Le lecteur du système relance de lui-même un film qu'il avait mis en pause.
+        if started { staysPaused = pausedByUser && player.rate == 0 }
+        log.info("retour au premier plan : \(source.provider.label, privacy: .public) reprise à \(Int(at)) s\(self.staysPaused ? ", en pause" : "", privacy: .public)")
         LocalProxy.shared.stop()
         player.replaceCurrentItem(with: nil)
         playTask?.cancel()
@@ -539,6 +569,7 @@ final class PlayerController {
     func playEpisode(season: Int, episode: Int) {
         guard target.request.isTv, season != target.request.season || episode != target.request.episode else { return }
         saveProgress()
+        staysPaused = false
         var request = target.request
         request.season = season
         request.episode = episode

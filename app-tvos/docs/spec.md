@@ -129,7 +129,8 @@ l'export est à jour.
   suivante, à la même position. L'attente reste affichée jusqu'à la
   première image.
 - Après une veille ou un passage en arrière-plan, la même source repart à
-  la même position : ce qui casse pendant l'absence ne compte pas.
+  la même position : ce qui casse pendant l'absence ne compte pas. Un film
+  mis en pause avant de partir reste en pause au retour.
 - Sources anime-sama des titres d'animation (`AnimeSources`), avec la
   numérotation de TMDB ; le mode anime d'Android n'est pas repris.
 - Si rien n'est lisible, l'écran « Aucune source lisible » propose le site
