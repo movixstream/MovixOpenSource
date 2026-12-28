@@ -43,6 +43,8 @@ def load_proxy_headers():
         '_fetch_embed_page_via_socks', '_fsvid_vidzy_master_is_fake', '_extract_fsvid_vidzy_m3u8',
         '_is_retryable_egress_failure', '_service_proxy_via_random_socks',
         '_random_socks5_session_key', '_fsvid_vidzy_gate_key_age', '_retry_fsvid_vidzy_with_fresh_key',
+        '_resolve_fsvid_vidzy_m3u8', '_is_fsvid_vidzy_cached_result', '_rewrite_m3u8_for_service',
+        '_session_key_of', '_prepare_stream_headers',
     }
     proxy_class.body = [
         node for node in proxy_class.body
@@ -54,12 +56,16 @@ def load_proxy_headers():
     constants = [
         node for node in tree.body if isinstance(node, ast.Assign) and any(
             isinstance(target, ast.Name)
-            and target.id.startswith(('FSVID_VIDZY_', '_FSVID_VIDZY_', 'PROVIDER_MEDIA_', 'EMBED_SOCKS_', 'SOCKS_EGRESS_'))
+            and target.id.startswith((
+                'FSVID_VIDZY_', '_FSVID_VIDZY_', 'VIDZY_HLS_', 'PROVIDER_MEDIA_', 'EMBED_SOCKS_', 'SOCKS_EGRESS_',
+            ))
             for target in node.targets
         )
     ] + [
         node for node in tree.body
-        if isinstance(node, ast.FunctionDef) and node.name.startswith('is_fsvid_vidzy_')
+        if isinstance(node, ast.FunctionDef) and (
+            node.name.startswith('is_fsvid_vidzy_') or 'vidzy_hls_' in node.name
+        )
     ]
     module = ast.Module(body=[
         ast.ImportFrom(module='__future__', names=[ast.alias(name='annotations')], level=0),
@@ -76,6 +82,7 @@ def load_proxy_headers():
         'asyncio': asyncio, 'aiohttp': aiohttp, 'ClientTimeout': ClientTimeout,
         'web': web, 'hashlib': hashlib, 'urllib': urllib, 'time': time,
         '_signed_service_url': lambda route, url: url,
+        'append_signature': lambda url, route, target: url,
         'logger': logging.getLogger(__name__),
         'redact_url_for_log': lambda url: url,
         'CORS_HEADERS': {}, 'SELF_VALIDATED_PROXY_ROUTES': frozenset(),
@@ -391,6 +398,83 @@ class FsvidVidzyGateKeyTests(unittest.IsolatedAsyncioTestCase):
                     self.assertTrue(any(call.startswith(gate) for call in egress.calls[1:]))
 
 
+class VidzySignedHlsTests(unittest.IsolatedAsyncioTestCase):
+    """Lecteur Vidzy du 2026-12-28 : master en clair, jeton `s`/`e` à recopier."""
+
+    EMBED = 'https://vidzy.org/embed-e77dd1f8d451.html'
+    BASE = 'https://u14.vidzy.org/hls/e77dd1f8d451'
+
+    def setUp(self):
+        self.token = f's=LdjikcKNICzSIxWaUoK79w&e={int(time.time()) + 5 * 3600}'
+        self.master = f'{self.BASE}/master.m3u8?{self.token}'
+        escaped = self.master.replace('/', r'\/')
+        self.page = f'<script>var TOK="x",EXP="1",SRC="{escaped}";function sign(u){{return u;}}</script>'
+        self.proxy = load_proxy_headers()
+
+    async def test_extraction_reads_the_plain_link_without_the_dead_gate(self):
+        # FakeGateSession lève KeyError pour toute autre URL : ni porte, ni master.
+        egress = FakeGateSession({self.EMBED: (200, self.page)})
+        proxy = self.proxy
+        proxy.sessions = {'normal': FakeGateSession({}), 'proxy_1': egress}
+        proxy._require_internal = lambda request: None
+        proxy._check_vip = AsyncMock(return_value=True)
+        proxy.vidzy_cache = MagicMock()
+        proxy.vidzy_cache.get.return_value = None
+        response = await proxy.vidzy_extract_handler(SimpleNamespace(query={'url': self.EMBED}))
+        self.assertEqual(response.status, 200)
+        self.assertIn(self.master, response.text)
+        self.assertEqual(egress.calls, [self.EMBED])
+        self.assertTrue(proxy.vidzy_cache.set.called)
+
+    def test_cached_link_is_dropped_before_it_expires(self):
+        def cached(seconds):
+            url = f'{self.BASE}/master.m3u8?s=x&e={int(time.time()) + seconds}'
+            return {'m3u8Url': f'/vidzy-proxy?url={urllib.parse.quote(url, safe="")}'}
+        self.assertTrue(self.proxy._is_fsvid_vidzy_cached_result(cached(5 * 3600), 'vidzy'))
+        self.assertFalse(self.proxy._is_fsvid_vidzy_cached_result(cached(2 * 3600), 'vidzy'))
+
+    def test_every_child_of_a_playlist_carries_the_token(self):
+        def targets(playlist, base):
+            rewritten = self.proxy._rewrite_m3u8_for_service(playlist, base, '/vidzy-proxy')
+            return [urllib.parse.unquote(url) for url in re.findall(r'/vidzy-proxy\?url=([^"\s]+)', rewritten)]
+        master = (
+            '#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="VF",URI="a0/index.m3u8"\n'
+            '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="FR",URI="s0/index.m3u8"\n'
+            '#EXT-X-STREAM-INF:BANDWIDTH=900000\nv_sd/index.m3u8'
+        )
+        self.assertEqual(targets(master, self.master), [
+            f'{self.BASE}/{path}/index.m3u8?{self.token}' for path in ('a0', 's0', 'v_sd')
+        ])
+        self.assertEqual(
+            targets('#EXTM3U\n#EXTINF:6,\nseg0000.ts', f'{self.BASE}/v_sd/index.m3u8?{self.token}'),
+            [f'{self.BASE}/v_sd/seg0000.ts?{self.token}'],
+        )
+        self.assertEqual(
+            targets('#EXTM3U\n#EXTINF:9495,\nsub.vtt', f'{self.BASE}/s0/index.m3u8?{self.token}'),
+            [f'{self.BASE}/s0/sub.vtt?{self.token}'],
+        )
+        # Le jeton ne sort jamais de Vidzy.
+        self.assertEqual(
+            targets('#EXTM3U\nhttps://example.com/hls/a/seg.vtt', self.master),
+            ['https://example.com/hls/a/seg.vtt'],
+        )
+
+    def test_lowercase_upstream_headers_do_not_double_ours(self):
+        # curl_cffi rend des noms en minuscules : deux `Content-Length` sinon.
+        headers = self.proxy._prepare_stream_headers({'content-length': '812', 'content-type': 'video/mp2t'})
+        headers.update({'Content-Length': '1814', 'Content-Type': 'application/vnd.apple.mpegurl'})
+        self.assertEqual(len(headers), len({name.lower() for name in headers}))
+        self.assertEqual(headers['Content-Length'], '1814')
+
+    def test_unsigned_variants_are_not_a_decoy(self):
+        fake = load_decoy_helpers()['is_fsvid_vidzy_fake_master']
+        master = '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=900000\nv_sd/index.m3u8\n'
+        self.assertFalse(fake(master, self.master, self.master))
+        # Une variante qui répond par un master ferait tourner le lecteur en rond.
+        variant = f'{self.BASE}/v_sd/index.m3u8?{self.token}'
+        self.assertTrue(fake(master, variant, variant))
+
+
 class SocksRelayRetryTests(unittest.IsolatedAsyncioTestCase):
     """Relais Uqload/Fsvid/Vidzy : une sortie refusée est remplacée puis évitée."""
 
@@ -437,6 +521,7 @@ def load_decoy_helpers():
     names = {
         'is_fsvid_vidzy_decoy_url', 'is_fsvid_vidzy_decoy_playlist', '_FSVID_VIDZY_DECOY_PATH',
         'is_fsvid_vidzy_fake_master', '_FSVID_VIDZY_VIDEO_CODE',
+        'VIDZY_HLS_HOSTS', '_vidzy_hls_parts', 'vidzy_hls_token',
     }
     body = [
         node for node in tree.body
@@ -445,8 +530,9 @@ def load_decoy_helpers():
             isinstance(target, ast.Name) and target.id in names for target in node.targets
         )
     ]
+    body.insert(0, ast.ImportFrom(module='__future__', names=[ast.alias(name='annotations')], level=0))
     namespace = {'re': re, 'urlparse': urlparse, 'urljoin': urljoin}
-    exec(compile(ast.Module(body=body, type_ignores=[]), 'server.py', 'exec'), namespace)
+    exec(compile(ast.fix_missing_locations(ast.Module(body=body, type_ignores=[])), 'server.py', 'exec'), namespace)
     return namespace
 
 

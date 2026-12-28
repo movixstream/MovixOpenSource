@@ -1039,6 +1039,54 @@ def is_fsvid_vidzy_decoy_playlist(text: str, base_url: str) -> bool:
     return bool(uris) and all(is_fsvid_vidzy_decoy_url(uri) for uri in uris)
 
 
+# Lecteur Vidzy depuis le 2026-12-28 : l'adresse du master est écrite en clair
+# dans la page (`/hls/<code>/master.m3u8?s=<signature>&e=<échéance>`). Ses
+# playlists donnent des adresses relatives sans jeton, que le CDN refuse (403) :
+# le lecteur de Vidzy recopie `s` et `e` sur chaque requête (`sign()`), et nous
+# aussi. Plus de clé `gk` ni de leurre sur ces liens ; le jeton ne dépend pas de
+# l'IP. Même règle dans src/utils/vidzyHls.ts, MediaProxyPolicy.kt,
+# MediaProxyPolicy.swift et VidzyHls.kt (app TV).
+VIDZY_HLS_HOSTS = ('vidzy.org', 'vidzy.cc')
+# Un lien (4 h de vie) sort du cache quand il lui reste moins que ça : de quoi
+# finir un film.
+VIDZY_HLS_MIN_LIFETIME = 3 * 3600
+
+
+def _vidzy_hls_parts(url: str) -> Optional[urllib.parse.ParseResult]:
+    """L'URL analysée si c'est un média `/hls/…` de Vidzy, sinon None."""
+    try:
+        parsed = urlparse(str(url or ''))
+        hostname = (parsed.hostname or '').lower().rstrip('.')
+    except ValueError:
+        return None
+    if parsed.scheme != 'https' or not parsed.path.startswith('/hls/'):
+        return None
+    if not any(hostname == host or hostname.endswith(f'.{host}') for host in VIDZY_HLS_HOSTS):
+        return None
+    return parsed
+
+
+def vidzy_hls_token(url: str) -> Optional[Tuple[str, int]]:
+    """(`s=…&e=…`, échéance Unix) d'un lien Vidzy signé, sinon None."""
+    parsed = _vidzy_hls_parts(url)
+    if parsed is None:
+        return None
+    params = dict(part.partition('=')[::2] for part in parsed.query.split('&'))
+    signature, expires = params.get('s'), params.get('e', '')
+    if not signature or not re.fullmatch(r'[0-9]{1,12}', expires):
+        return None
+    return f's={signature}&e={expires}', int(expires)
+
+
+def sign_vidzy_hls_url(url: str, playlist_url: str) -> str:
+    """Recopie le jeton de `playlist_url` sur une adresse Vidzy qui n'en a pas."""
+    token = vidzy_hls_token(playlist_url)
+    parsed = _vidzy_hls_parts(url) if token else None
+    if parsed is None or re.search(r'(?:^|&)s=', parsed.query):
+        return url
+    return parsed._replace(query='&'.join(filter(None, (parsed.query, token[0])))).geturl()
+
+
 # Code vidéo Fsvid/Vidzy dans le chemin : `/<code>_o/`, `/,<code>_n,…`.
 _FSVID_VIDZY_VIDEO_CODE = re.compile(r'([a-z0-9]{12})_[a-z]+', re.IGNORECASE)
 
@@ -1062,6 +1110,9 @@ def is_fsvid_vidzy_fake_master(text: str, target_url: str, response_url: str) ->
         return False
     if not target_path.lower().endswith('/master.m3u8'):
         return True
+    # Variantes `v_src/index.m3u8` sans jeton : normal sur les liens signés.
+    if vidzy_hls_token(target_url):
+        return False
     codes = {code.lower() for code in _FSVID_VIDZY_VIDEO_CODE.findall(target_path)}
     for line in text.splitlines():
         line = line.strip()
@@ -1812,7 +1863,15 @@ class ProxyServer:
         # Drop any upstream CORS headers too â€” we set our own below, and a
         # case-mismatched upstream 'access-control-allow-origin' would survive
         # the dict.update() and emit a duplicate '*, *' the browser rejects.
-        headers = {k: v for k, v in upstream_headers.items()
+        #
+        # Même piège pour les en-têtes que nous remplaçons ensuite : curl_cffi
+        # rend leurs noms en minuscules, et un `content-length` partait en double
+        # avec le nôtre, réponse que les navigateurs refusent (Vidzy depuis le
+        # 2026-12-28). Ils reprennent donc ici leur casse usuelle.
+        canonical = {name.lower(): name for name in (
+            'Content-Type', 'Content-Length', 'Content-Range', 'Cache-Control', 'Accept-Ranges', 'ETag',
+        )}
+        headers = {canonical.get(k.lower(), k): v for k, v in upstream_headers.items()
                    if k.lower() not in excluded and not k.lower().startswith('access-control-')}
         headers.update(CORS_HEADERS)
 
@@ -3923,9 +3982,11 @@ class ProxyServer:
         use_proxy_suffix = f'use_proxy={use_proxy}' if use_proxy is not None else None
         
         def to_absolute(url: str) -> str:
-            if not url or url.startswith(('http://', 'https://')):
+            if not url:
                 return url
-            return urljoin(base_url_dir, url)
+            if not url.startswith(('http://', 'https://')):
+                url = urljoin(base_url_dir, url)
+            return sign_vidzy_hls_url(url, base_url)
         
         def proxify_url(url: str) -> str:
             abs_url = to_absolute(url)
@@ -4807,6 +4868,9 @@ class ProxyServer:
             ).get('url', [])
             if len(targets) != 1:
                 return False
+            token = vidzy_hls_token(targets[0])
+            if token and token[1] - time.time() < VIDZY_HLS_MIN_LIFETIME:
+                return False
             return ProxyServer._is_fsvid_vidzy_media_candidate(
                 targets[0],
                 provider,
@@ -5050,6 +5114,11 @@ class ProxyServer:
                 )
                 return None, web.json_response({'error': 'M3U8 not found'}, status=404)
 
+            # Lien signé du lecteur Vidzy actuel : jouable tel quel. La porte de
+            # la clé `gk` ne répond plus et mangeait tout le temps d'extraction.
+            if vidzy_hls_token(m3u8_url):
+                return m3u8_url, None
+
             bare_url = m3u8_url
             m3u8_url = await self._with_fsvid_vidzy_gate_key(bare_url, html, provider, page_session)
             fake = await self._fsvid_vidzy_master_is_fake(m3u8_url, provider, page_session, ssl=ssl)
@@ -5131,7 +5200,7 @@ class ProxyServer:
                 'source': 'vidzy'
             }
 
-            if _FSVID_VIDZY_HAS_GATE_KEY.search(m3u8_url):
+            if _FSVID_VIDZY_HAS_GATE_KEY.search(m3u8_url) or vidzy_hls_token(m3u8_url):
                 self.vidzy_cache.set(cache_key, result)
             resp = web.json_response(result)
             resp.headers['X-Cache'] = 'MISS'
@@ -6059,9 +6128,11 @@ class ProxyServer:
         base_query = parsed_base.query
         
         def to_absolute(url: str) -> str:
-            if not url or url.startswith(('http://', 'https://')):
+            if not url:
                 return url
-            return urljoin(base_url_dir, url)
+            if not url.startswith(('http://', 'https://')):
+                url = urljoin(base_url_dir, url)
+            return sign_vidzy_hls_url(url, base_url)
         
         def proxify(url: str) -> str:
             abs_url = to_absolute(url)
