@@ -14,7 +14,7 @@ const measuredHeights = new Map<string, number>();
 
 export const isHeightMeasured = (url: string): boolean => measuredHeights.has(url);
 
-/** `0` = lien illisible ici : son libellé ne compte plus. */
+/** `0` = lien illisible ou muet : son libellé ne compte plus. */
 export const rememberHeight = (url: string, height: number): void => {
   measuredHeights.set(url, height);
 };

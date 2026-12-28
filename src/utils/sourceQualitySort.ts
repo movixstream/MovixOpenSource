@@ -7,13 +7,12 @@ import { isHevcPlayable } from './videoCodecSupport';
 import type { TopLevelSourceId } from '../types/sourcePriority';
 
 const TIMEOUT_MS = 5000;
-const CONCURRENCY = 8;
 
 /** Un film en 1920×800 est un 1080p dont on a retiré les bandes noires. */
 const equivalentHeight = (width = 0, height = 0): number =>
   Math.max(height, Math.round((width * 9) / 16));
 
-/** Les deux sondes rendent 0 si le lien est illisible, null si rien ne permet de conclure. */
+/** Les deux sondes rendent 0 si le lien est illisible ou muet, null si rien ne permet de conclure. */
 async function probeHls(url: string, signal: AbortSignal): Promise<number | null> {
   const { default: Hls } = await loadHlsModule();
   if (!Hls.isSupported() || signal.aborted) return null;
@@ -24,7 +23,7 @@ async function probeHls(url: string, signal: AbortSignal): Promise<number | null
       hls.destroy();
       resolve(height);
     };
-    const onAbort = () => finish(null);
+    const onAbort = () => finish(0);
     signal.addEventListener('abort', onAbort);
     hls.on(Hls.Events.MANIFEST_PARSED, (_event, { levels }) => {
       const playable = isHevcPlayable()
@@ -49,7 +48,7 @@ function probeFile(url: string, signal: AbortSignal): Promise<number | null> {
       video.load();
       resolve(height);
     };
-    const onAbort = () => finish(null);
+    const onAbort = () => finish(0);
     signal.addEventListener('abort', onAbort);
     video.preload = 'metadata';
     video.muted = true;
@@ -66,16 +65,19 @@ async function measureHeights(probes: Probe[]): Promise<void> {
   if (queue.length === 0) return;
   const controller = new AbortController();
   const { signal } = controller;
-  const expired = new Promise<void>((resolve) => { signal.addEventListener('abort', () => resolve()); });
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  const worker = async () => {
-    for (let next = queue.shift(); next && !signal.aborted; next = queue.shift()) {
-      const { url, isFile } = next;
-      const height = await (isFile ? probeFile : probeHls)(url, signal).catch(() => null);
-      if (height !== null && !signal.aborted) rememberHeight(url, height);
-    }
-  };
-  await Promise.race([Promise.all(Array.from({ length: CONCURRENCY }, worker)), expired]);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<void>((resolve) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      // Laisse les sondes interrompues noter leur résultat avant le tri.
+      setTimeout(resolve);
+    }, TIMEOUT_MS);
+  });
+  const measured = Promise.all(queue.map(async ({ url, isFile }) => {
+    const height = await (isFile ? probeFile : probeHls)(url, signal).catch(() => null);
+    if (height !== null) rememberHeight(url, height);
+  }));
+  await Promise.race([measured, expired]);
   clearTimeout(timer);
 }
 
