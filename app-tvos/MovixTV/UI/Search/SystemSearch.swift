@@ -24,7 +24,7 @@ struct SystemSearch<Results: View>: UIViewControllerRepresentable {
         Coordinator(text: $text)
     }
 
-    func makeUIViewController(context: Context) -> UISearchContainerViewController {
+    func makeUIViewController(context: Context) -> UIViewController {
         let host = UIHostingController(rootView: AnyView(results()))
         host.view.backgroundColor = .clear
         let search = UISearchController(searchResultsController: host)
@@ -38,16 +38,24 @@ struct SystemSearch<Results: View>: UIViewControllerRepresentable {
         context.coordinator.search = search
         context.coordinator.show(suggestions)
         context.coordinator.onSuggestion = onSuggestion
-        return container
+        // tvOS présente le clavier et les résultats à côté de la vue du conteneur.
+        // Avant tvOS 27, SwiftUI ne montre au moteur de focus que la vue rendue
+        // ici : sans ce parent, le focus reste bloqué sur la première touche.
+        let parent = UIViewController()
+        parent.addChild(container)
+        container.view.frame = parent.view.bounds
+        container.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        parent.view.addSubview(container.view)
+        container.didMove(toParent: parent)
+        return parent
     }
 
-    func updateUIViewController(_ container: UISearchContainerViewController, context: Context) {
+    func updateUIViewController(_ parent: UIViewController, context: Context) {
         context.coordinator.text = $text
         context.coordinator.onSuggestion = onSuggestion
         context.coordinator.host?.rootView = AnyView(results())
         // Texte changé par l'écran (suggestion choisie) : le champ le reprend.
-        let bar = container.searchController.searchBar
-        if (bar.text ?? "") != text { bar.text = text }
+        if let bar = context.coordinator.search?.searchBar, (bar.text ?? "") != text { bar.text = text }
         context.coordinator.show(suggestions)
     }
 

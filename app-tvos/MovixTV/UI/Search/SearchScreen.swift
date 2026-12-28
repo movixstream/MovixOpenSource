@@ -33,6 +33,8 @@ struct SearchScreen: View {
             }
             .environment(model)
             .environment(router)
+            // Une demande de focus restée en attente irait à la première affiche : le clavier le garde.
+            .environment(\.rootFocus, nil)
             .environment(\.locale, model.language.locale)
         }
         .ignoresSafeArea()

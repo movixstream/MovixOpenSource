@@ -88,9 +88,11 @@ choix qui en découlent. Le contrat du backend est celui d'Android TV :
   permet de viser le clavier du système (`searchFocused` n'existe pas sur
   tvOS). La recherche utilise `UISearchContainerViewController` ; choisie dans
   le rail, l'entrée est recréée hors d'atteinte un instant pour que le système
-  donne le focus au clavier.
+  donne le focus au clavier. Avant tvOS 27, ce contrôleur doit être l'enfant
+  d'un contrôleur ordinaire : rendu tel quel à SwiftUI, son clavier et ses
+  résultats sont invisibles du moteur de focus.
 - Les tests de parcours à la télécommande (`XCUIRemote`) ne voient pas le
-  clavier du système ni ses résultats : ils vérifient où le focus *n'est pas*.
+  clavier du système : ils vérifient où le focus *n'est pas*.
 
 ## Pile retenue
 

@@ -6,10 +6,12 @@ import XCTest
 final class RemoteNavigationTests: XCTestCase {
     private var remote: XCUIRemote { .shared }
 
-    /// Seuls les boutons du rail sont visibles des tests : le clavier et les
-    /// résultats de la recherche (UIKit) n'apparaissent pas dans l'arbre.
+    private let rail = ["Recherche", "Accueil", "Films", "Séries", "Animés", "Ma liste", "Réglages"]
+
+    /// Les affiches sont aussi des boutons : on vise les entrées du rail. Le
+    /// clavier du système, lui, n'apparaît pas dans l'arbre.
     private func railHasFocus(_ app: XCUIApplication) -> Bool {
-        app.buttons.matching(NSPredicate(format: "hasFocus == true")).firstMatch.exists
+        app.buttons.matching(NSPredicate(format: "hasFocus == true AND label IN %@", rail)).firstMatch.exists
     }
 
     private func press(_ button: XCUIRemote.Button, times: Int = 1) {
@@ -59,8 +61,6 @@ final class RemoteNavigationTests: XCTestCase {
         press(.select)
         Thread.sleep(forTimeInterval: 3)
         snapshot("apres-profil")
-        // Ici les cartes de l'accueil sont aussi des boutons : on vise les entrées du rail.
-        let rail = ["Recherche", "Accueil", "Films", "Séries", "Animés", "Ma liste", "Réglages"]
         let focused = app.buttons.matching(NSPredicate(format: "hasFocus == true")).firstMatch
         XCTAssertTrue(focused.waitForExistence(timeout: 5), "aucun focus après « Qui regarde ? »")
         XCTAssertFalse(rail.contains(focused.label), "après « Qui regarde ? », le focus est sur le rail (\(focused.label))")
@@ -72,6 +72,7 @@ final class RemoteNavigationTests: XCTestCase {
         let app = XCUIApplication()
         app.launchEnvironment["MOVIX_SECTION"] = "search"
         app.launchEnvironment["MOVIX_QUERY"] = "dune"
+        app.launchEnvironment["MOVIX_FAKE_TMDB"] = "1"
         app.launch()
         XCTAssertTrue(app.buttons["Recherche"].waitForExistence(timeout: 20))
         // Le temps que TMDB réponde.

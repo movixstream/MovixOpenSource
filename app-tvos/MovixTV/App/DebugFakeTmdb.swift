@@ -52,7 +52,7 @@ nonisolated final class DebugFakeTmdb: URLProtocol, @unchecked Sendable {
     }
 
     private static func item(_ id: Int) -> String {
-        #"{"id":\#(id),"title":"\#(titles[id % titles.count])","poster_path":"/fakep\#(id).jpg","backdrop_path":"/fakeb\#(id).jpg","overview":"Un résumé de démonstration.","vote_average":7.\#(id % 10),"release_date":"20\#(10 + id % 15)-01-01","vote_count":100}"#
+        #"{"id":\#(id),"media_type":"movie","title":"\#(titles[id % titles.count])","poster_path":"/fakep\#(id).jpg","backdrop_path":"/fakeb\#(id).jpg","overview":"Un résumé de démonstration.","vote_average":7.\#(id % 10),"release_date":"20\#(10 + id % 15)-01-01","vote_count":100}"#
     }
 }
 #endif
