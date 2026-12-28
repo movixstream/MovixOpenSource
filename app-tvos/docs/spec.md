@@ -190,6 +190,11 @@ l'export est à jour.
   jusqu'à la prochaine lecture du titre.
 - Mode enfant dans les réglages : restriction du profil relié (enregistrée sur
   le serveur), ou réglage gardé sur la télé sans compte.
+- Écart avec Android et le site : un code parental à 4 chiffres, facultatif et
+  gardé sur la télé. Sous une limite d'âge, il est demandé pour la lever,
+  passer sur un profil moins limité, gérer les profils, relier ou délier un
+  compte. Un compte délié laisse sa limite sur la télé. Code oublié :
+  réinstaller l'appli.
 
 ### Phase 5 : SwiftFlux sur la télé
 `POST /api/swiftflow/tv/mp4/resolve`, comme Android ; le MP4 passe par le

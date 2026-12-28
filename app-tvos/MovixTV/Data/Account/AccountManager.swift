@@ -9,6 +9,8 @@ import UIKit
 @Observable
 final class AccountManager {
     let api: AccountApi
+    /// Code parental de la télé.
+    let parental: ParentalLock
 
     private(set) var account: Account?
     /// Derniers profils connus : « Qui regarde ? » s'affiche sans attendre le réseau.
@@ -47,6 +49,7 @@ final class AccountManager {
         self.api = api
         self.vault = vault
         self.defaults = defaults
+        parental = ParentalLock(defaults: defaults)
         localLimit = AgeRules.storedLimit(defaults.string(forKey: Self.kidLimitKey))
         let cached = defaults.data(forKey: Self.profilesKey).flatMap { try? JSONDecoder().decode([LinkedProfile].self, from: $0) } ?? []
         var saved = vault.load()
@@ -181,8 +184,7 @@ final class AccountManager {
     func setAgeLimit(_ limit: Int) async -> ProfileChange {
         let value = AgeRules.profileLimit(limit)
         guard let current = account else {
-            if value > 0 { defaults.set(String(value), forKey: Self.kidLimitKey) } else { defaults.removeObject(forKey: Self.kidLimitKey) }
-            localLimit = value
+            saveLocalLimit(value)
             return .ok
         }
         do {
@@ -195,6 +197,11 @@ final class AccountManager {
         } catch {
             return change(after: error)
         }
+    }
+
+    private func saveLocalLimit(_ value: Int) {
+        if value > 0 { defaults.set(String(value), forKey: Self.kidLimitKey) } else { defaults.removeObject(forKey: Self.kidLimitKey) }
+        localLimit = value
     }
 
     // MARK: Gérer les profils
@@ -300,9 +307,13 @@ final class AccountManager {
         }
     }
 
-    /// Session morte (supprimée sur le site) : on oublie le compte.
+    /// Session morte (supprimée sur le site) : on oublie le compte. Avec un code
+    /// parental, la limite du profil reste sur la télé : perdre le compte ne la lève pas.
     func signOutLocally() {
         let wasLinked = account != nil
+        if parental.hasCode, let account {
+            saveLocalLimit(ParentalRules.limitAfterSignOut(profile: account.ageRestriction, local: localLimit))
+        }
         save(nil)
         setProfiles([])
         profilesReadAt = nil

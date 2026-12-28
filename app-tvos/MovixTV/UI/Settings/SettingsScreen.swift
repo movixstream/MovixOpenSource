@@ -34,6 +34,8 @@ struct SettingsScreen: View {
     @State private var editingVip = false
     @State private var kidBusy = false
     @State private var kidResult: AccountManager.ProfileChange?
+    @State private var parentalRequest: ParentalRequest?
+    @FocusState private var codeButtonFocused: Bool
 
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
@@ -75,6 +77,7 @@ struct SettingsScreen: View {
         .sheet(isPresented: $editingVip) {
             VipKeySheet()
         }
+        .parentalGate($parentalRequest)
         .confirmationDialog("Se déconnecter ?", isPresented: $confirmingLogout, titleVisibility: .visible) {
             Button("Se déconnecter", role: .destructive) {
                 Task { await model.sync.signOut() }
@@ -211,11 +214,12 @@ struct SettingsScreen: View {
                 }
             }
             HStack(spacing: 16) {
+                // Le choix du profil demande le code lui-même, selon le profil choisi.
                 Button { router.overlay = .profiles } label: {
                     Label("Changer de profil", systemImage: "person.2")
                 }
                 .buttonStyle(PillButtonStyle())
-                Button { router.overlay = .manageProfiles } label: {
+                Button { ifUnlocked { router.overlay = .manageProfiles } } label: {
                     Label("Gérer les profils", systemImage: "pencil")
                 }
                 .buttonStyle(PillButtonStyle())
@@ -228,7 +232,7 @@ struct SettingsScreen: View {
                 }
             }
             .buttonStyle(PillButtonStyle(selected: model.profilePrompt))
-            Button { confirmingLogout = true } label: {
+            Button { ifUnlocked { confirmingLogout = true } } label: {
                 Label("Se déconnecter", systemImage: "rectangle.portrait.and.arrow.right")
             }
             .buttonStyle(PillButtonStyle())
@@ -237,7 +241,7 @@ struct SettingsScreen: View {
                 .font(Theme.body(28))
                 .foregroundStyle(Theme.textMuted)
                 .frame(maxWidth: 1100, alignment: .leading)
-            Button { router.overlay = .link } label: {
+            Button { ifUnlocked { router.overlay = .link } } label: {
                 Label("Connecter mon compte", systemImage: "link")
             }
             .buttonStyle(PillButtonStyle())
@@ -254,8 +258,8 @@ struct SettingsScreen: View {
                 Button { chooseLimit(value) } label: {
                     if value == 0 { Text("Désactivé") } else { Text(verbatim: "\(value)+") }
                 }
+                // Pas désactivé pendant l'envoi (`chooseLimit` l'ignore) : le focus partirait dans le rail.
                 .buttonStyle(PillButtonStyle(selected: value == limit))
-                .disabled(kidBusy)
             }
         }
         Group {
@@ -288,10 +292,77 @@ struct SettingsScreen: View {
                 .font(Theme.body(26))
                 .foregroundStyle(Theme.textMuted)
         }
+        parentalSection
+    }
+
+    @ViewBuilder
+    private var parentalSection: some View {
+        let parental = model.accounts.parental
+        Text("Code parental")
+            .font(Theme.body(30).weight(.semibold))
+            .foregroundStyle(Theme.text)
+            .padding(.top, 24)
+        HStack(spacing: 16) {
+            // Un seul bouton pour créer et changer : remplacé, il perdrait le focus au profit du rail.
+            Button { parental.hasCode ? withCode(createCode) : createCode() } label: {
+                Label(parental.hasCode ? "Changer le code" : "Créer un code", systemImage: "lock")
+            }
+            .buttonStyle(PillButtonStyle())
+            .focused($codeButtonFocused)
+            if parental.hasCode {
+                Button { withCode(removeCode) } label: { Text("Retirer le code") }
+                    .buttonStyle(PillButtonStyle())
+            }
+        }
+        Group {
+            if parental.hasCode {
+                Text("Sous une limite d'âge, le code est demandé pour la lever, passer sur un profil moins limité, gérer les profils, relier un compte ou se déconnecter. Code oublié : réinstalle l'appli.")
+            } else {
+                Text("Sans code, un enfant peut lever la limite ou changer de profil.")
+            }
+        }
+        .font(Theme.body(26))
+        .foregroundStyle(Theme.textMuted)
+        .frame(maxWidth: 1100, alignment: .leading)
+    }
+
+    // MARK: Code parental
+
+    private func withCode(_ action: @escaping () -> Void) {
+        parentalRequest = ParentalRequest(kind: .verify, action: action)
+    }
+
+    private func createCode() {
+        parentalRequest = ParentalRequest(kind: .create) {}
+    }
+
+    /// « Retirer le code » disparaît avec le code : le focus passe d'abord sur le
+    /// bouton voisin, une fois rendu par la feuille, sinon il part dans le rail.
+    private func removeCode() {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(400))
+            codeButtonFocused = true
+            try? await Task.sleep(for: .milliseconds(100))
+            model.accounts.parental.remove()
+        }
+    }
+
+    /// Exécute `action`, après le code si le profil en cours est limité.
+    private func ifUnlocked(_ action: @escaping () -> Void) {
+        if model.accounts.parental.locks(limit: model.accounts.ageLimit) { withCode(action) } else { action() }
     }
 
     private func chooseLimit(_ value: Int) {
         guard !kidBusy, value != model.accounts.ageLimit else { return }
+        if model.accounts.parental.guards(from: model.accounts.ageLimit, to: value) {
+            withCode { applyLimit(value) }
+        } else {
+            applyLimit(value)
+        }
+    }
+
+    private func applyLimit(_ value: Int) {
+        guard !kidBusy else { return }
         kidBusy = true
         kidResult = nil
         // Tâche libre : menée au bout même si on quitte la page, sinon le

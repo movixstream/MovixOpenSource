@@ -97,6 +97,14 @@ final class AppModel {
         self.store = store
         self.registry = registry
         api = TmdbClient(session: session, keyProvider: { Settings.tmdbKey }, languageProvider: { Settings.language.tmdbCode })
+        #if DEBUG
+        // Tests d'interface : part d'une télé sans code parental ni limite.
+        if ProcessInfo.processInfo.environment["MOVIX_PARENTAL_RESET"] == "1" {
+            for key in [ParentalLock.codeKey, ParentalLock.failuresKey, ParentalLock.blockedKey, AccountManager.kidLimitKey] {
+                UserDefaults.standard.removeObject(forKey: key)
+            }
+        }
+        #endif
         let accounts = AccountManager(api: AccountApi(session: session, hosts: ApiHostResolver()))
         self.accounts = accounts
         let tmdb = api

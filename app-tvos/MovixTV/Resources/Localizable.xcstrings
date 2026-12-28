@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "fr",
   "strings" : {
+    "%lld chiffres sur %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %2$lld digits"
+          }
+        }
+      }
+    },
     "Accueil" : {
       "localizations" : {
         "en" : {
@@ -311,6 +321,16 @@
         }
       }
     },
+    "Ce n'est pas le bon code." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That's not the right code."
+          }
+        }
+      }
+    },
     "Ce produit utilise l'API de TMDB sans être approuvé ni certifié par TMDB." : {
       "localizations" : {
         "en" : {
@@ -421,6 +441,16 @@
         }
       }
     },
+    "Changer le code" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change code"
+          }
+        }
+      }
+    },
     "Chargement de la filmographie…" : {
       "localizations" : {
         "en" : {
@@ -477,6 +507,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choose an avatar"
+          }
+        }
+      }
+    },
+    "Choisis un code à 4 chiffres" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a 4-digit code"
           }
         }
       }
@@ -551,12 +591,32 @@
         }
       }
     },
+    "Code parental" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parental code"
+          }
+        }
+      }
+    },
     "Compte" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Account"
+          }
+        }
+      }
+    },
+    "Confirme le code" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm the code"
           }
         }
       }
@@ -651,6 +711,16 @@
         }
       }
     },
+    "Créer un code" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create a code"
+          }
+        }
+      }
+    },
     "Cyan" : {
       "localizations" : {
         "en" : {
@@ -717,6 +787,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Off"
+          }
+        }
+      }
+    },
+    "Effacer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete"
           }
         }
       }
@@ -1267,6 +1347,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Changes also apply on the site and your other devices."
+          }
+        }
+      }
+    },
+    "Les deux codes sont différents. Recommence." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The two codes don't match. Start again."
           }
         }
       }
@@ -2051,6 +2141,16 @@
         }
       }
     },
+    "Retirer le code" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove code"
+          }
+        }
+      }
+    },
     "Retour" : {
       "localizations" : {
         "en" : {
@@ -2221,6 +2321,16 @@
         }
       }
     },
+    "Sans code, un enfant peut lever la limite ou changer de profil." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without a code, a child can lift the limit or switch profiles."
+          }
+        }
+      }
+    },
     "Scanne avec l'appareil photo" : {
       "localizations" : {
         "en" : {
@@ -2307,6 +2417,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Source"
+          }
+        }
+      }
+    },
+    "Sous une limite d'âge, le code est demandé pour la lever, passer sur un profil moins limité, gérer les profils, relier un compte ou se déconnecter. Code oublié : réinstalle l'appli." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Under an age limit, the code is required to lift it, switch to a less restricted profile, manage profiles, link an account or sign out. Forgot the code? Reinstall the app."
           }
         }
       }
@@ -2527,6 +2647,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Every source failed on Apple TV. Try again later, or watch this title on the website."
+          }
+        }
+      }
+    },
+    "Trop d'essais : attends une minute." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many attempts: wait one minute."
           }
         }
       }

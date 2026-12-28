@@ -33,6 +33,7 @@ struct ProfilePickerScreen: View {
     @State private var editorEntry = EditorEntry.open
     @State private var busy: ProfileBusy?
     @State private var failure: ProfileFailure?
+    @State private var parentalRequest: ParentalRequest?
 
     init(startManaging: Bool = false, onDone: @escaping () -> Void) {
         self.startManaging = startManaging
@@ -92,6 +93,7 @@ struct ProfilePickerScreen: View {
         }
         .ignoresSafeArea()
         .onExitCommand(perform: back)
+        .parentalGate($parentalRequest)
         .task(id: attempt) { await load() }
         .onChange(of: signedOut) { _, now in
             if now { setFocus(.close) }
@@ -221,7 +223,7 @@ struct ProfilePickerScreen: View {
                     }
                     // Le serveur garde cinq profils au plus.
                     if profiles.count < ProfileRules.maxProfiles {
-                        Button(action: openNew) { AddProfileTile() }
+                        Button { ifUnlocked(openNew) } label: { AddProfileTile() }
                             .buttonStyle(CardButtonStyle())
                             .focused($focus, equals: .add)
                     }
@@ -231,7 +233,7 @@ struct ProfilePickerScreen: View {
                 switchStatus
                     .frame(height: 40)
 
-                Button { setManaging(!managing) } label: {
+                Button { managing ? setManaging(false) : ifUnlocked { setManaging(true) } } label: {
                     if managing {
                         Label("Terminé", systemImage: "checkmark")
                     } else {
@@ -241,6 +243,9 @@ struct ProfilePickerScreen: View {
                 .buttonStyle(PillButtonStyle())
                 .focused($focus, equals: .manage)
                 .disabled(switchingTo != nil)
+                // Toute la largeur : ↓ y mène depuis n'importe quel profil.
+                .frame(maxWidth: .infinity)
+                .focusSection()
             }
         }
     }
@@ -329,6 +334,26 @@ struct ProfilePickerScreen: View {
             onDone()
             return
         }
+        let limit = AgeRules.profileLimit(profile.ageRestriction)
+        if model.accounts.parental.guards(from: model.accounts.ageLimit, to: limit) {
+            parentalRequest = ParentalRequest(kind: .verify) { switchTo(profile) }
+        } else {
+            switchTo(profile)
+        }
+    }
+
+    /// Profil en cours limité : gérer les profils ou en créer un demande le
+    /// code. Déjà en gestion, il a été donné à l'ouverture.
+    private func ifUnlocked(_ action: @escaping () -> Void) {
+        if !managing, model.accounts.parental.locks(limit: model.accounts.ageLimit) {
+            parentalRequest = ParentalRequest(kind: .verify, action: action)
+        } else {
+            action()
+        }
+    }
+
+    private func switchTo(_ profile: LinkedProfile) {
+        guard switchingTo == nil else { return }
         switchingTo = profile.id
         switchFailed = false
         Task { @MainActor in
