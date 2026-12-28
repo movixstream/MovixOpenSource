@@ -9,8 +9,10 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -36,10 +38,12 @@ data class VipCheck(
  * pose aucun de lui-même ; ne pas en ajouter.
  */
 class MovixApi(
-    private val client: OkHttpClient,
+    http: OkHttpClient,
     private val json: Json,
     val baseUrl: HttpUrl = "https://api.movix.men/".toHttpUrl(),
 ) {
+    private val client = http.newBuilder().addNetworkInterceptor(::keepVipKeyOnHost).build()
+
     // Une route de sources peut chercher son catalogue pendant de longues
     // secondes. Le client partagé lit en 20 s.
     private val slowClient: OkHttpClient by lazy {
@@ -93,4 +97,18 @@ class MovixApi(
         }
 
     private fun url(path: String): HttpUrl = baseUrl.newBuilder().addPathSegments(path.trimStart('/')).build()
+
+    /**
+     * Une redirection vers un autre domaine (ou de https vers http) n'est pas
+     * suivie : OkHttp retire le jeton, mais y enverrait la clé VIP. Sans
+     * `Location`, l'appelant reçoit la réponse 3xx telle quelle.
+     */
+    private fun keepVipKeyOnHost(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        val response = chain.proceed(request)
+        if (request.header("x-access-key") == null) return response
+        val target = response.header("Location")?.let(request.url::resolve) ?: return response
+        val sameHost = target.host == request.url.host && (target.isHttps || !request.url.isHttps)
+        return if (sameHost) response else response.newBuilder().removeHeader("Location").build()
+    }
 }
