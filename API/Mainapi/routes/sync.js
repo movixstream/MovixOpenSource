@@ -32,6 +32,7 @@ const {
   touchesMarks,
 } = require('../utils/historyImport');
 const {
+  addMarksToProfile,
   isHistoryRowFresh,
   isProgressHeartbeat,
   markFinishedProgress,
@@ -268,22 +269,91 @@ function rememberVerifiedMarks(key) {
 }
 
 /**
+ * Écrit des marques « Vu » dans le fichier du profil. À appeler sous le verrou
+ * de synchro, puis recopier en base. `prune` : profil déjà importé, les plus
+ * vieilles progress_* peuvent laisser la place.
+ * @returns {Promise<{ before: object, after: object } | null>} null si les
+ *   marques dépasseraient les limites du profil (rien n'est écrit)
+ */
+async function writeMarksToProfile(owner, marks, { prune = false } = {}) {
+  const before = await readProfileImportData(owner.userType, owner.userId, owner.profileId);
+  const after = { ...before };
+  const { previous } = addMarksToProfile(after, marks);
+  if (previous.size === 0) return { before, after };
+  if (prune) pruneProgressKeys(after, SYNC_LIMITS.maxKeysPerProfile);
+  if (!fitsProfileLimits(after, previous.keys())) {
+    console.warn(`[HISTORY] « Vu » non posé (limites du profil) pour ${markOwnerKey(owner)}`);
+    return null;
+  }
+  if (!(await writeLockedProfileSnapshot(owner.userType, owner.userId, owner.profileId, sanitizeProfileData(after)))) {
+    throw new Error('Écriture du profil impossible');
+  }
+  return { before, after };
+}
+
+/**
+ * Convertit une seule fois les anciens titres finis du profil en « Vu ».
+ * @returns {Promise<boolean>} faux si le profil n'a pas la place
+ */
+async function convertFinishedTitles(owner) {
+  const store = getHistoryStore();
+  if (await store.isFinishedConverted(owner)) return true;
+  // Lu hors du verrou : ce calcul peut attendre TMDB.
+  const marks = await store.listFinishedWithoutMark(owner);
+  return withProfileSyncLock(owner.userType, owner.userId, owner.profileId, async () => {
+    // Un autre worker a pu convertir entre-temps, et un « Vu » être retiré depuis.
+    if (await store.isFinishedConverted(owner)) return true;
+    if (!(await writeMarksToProfile(owner, marks, { prune: true }))) return false;
+    await store.setFinishedConverted(owner);
+    return true;
+  });
+}
+
+/**
+ * Lecteur web : pose « Vu » quand le temps passé vient d'atteindre 95 % de la
+ * durée (même règle qu'une position exacte dans POST /sync).
+ * @param {object} viewing - voir `normalizeViewing` (wrappedTrackInput.js)
+ * @param {number} addedSeconds - temps que cet envoi vient d'ajouter
+ */
+async function markFinishedViewing(owner, viewing, addedSeconds) {
+  if (!(await getHistoryStore().viewingJustFinished(owner, viewing, addedSeconds))) return;
+  const isMovie = viewing.contentType === 'movie';
+  const mark = {
+    mediaType: isMovie ? 'movie' : 'tv',
+    tmdbId: Number(viewing.contentId),
+    season: isMovie ? 0 : viewing.seasonNumber,
+    episode: isMovie ? 0 : viewing.episodeNumber,
+    markedAt: new Date(),
+  };
+  await withProfileSyncLock(owner.userType, owner.userId, owner.profileId, async () => {
+    const data = await readProfileImportData(owner.userType, owner.userId, owner.profileId);
+    if (data.settings_disable_history === 'true') return;
+    const written = await writeMarksToProfile(owner, [mark]);
+    if (written) await applyProfileMarkChanges(owner, written.before, written.after);
+  });
+}
+
+/**
  * Recale les marques « Déjà vu » du profil sur son fichier, relu SOUS le
  * verrou de synchro : aucun POST ne peut écrire de marque pendant ce temps,
  * donc un retrait fait avant ou après n'est jamais défait. Clé de marques
- * illisible : ajouts seulement. Ne lève jamais.
- * @returns {Promise<boolean>} vrai si le recalage a réussi (profil retenu
- *   comme vérifié dans ce worker)
+ * illisible : ajouts seulement. Convertit d'abord, une seule fois, les anciens
+ * titres finis en « Vu ». Ne lève jamais.
+ * @returns {Promise<boolean>} vrai si conversion et recalage ont réussi
+ *   (profil retenu comme vérifié dans ce worker)
  */
 async function resyncProfileMarks(owner) {
   try {
+    const converted = await convertFinishedTitles(owner);
     await withProfileSyncLock(owner.userType, owner.userId, owner.profileId, async () => {
       const { marks, complete } = marksOfProfile(await readProfileImportData(owner.userType, owner.userId, owner.profileId));
       if (complete) await lazyHistoryStore.replaceMarks(owner, marks);
       else if (marks.length > 0) await lazyHistoryStore.addMarks(owner, marks);
     });
-    rememberVerifiedMarks(markOwnerKey(owner));
-    return true;
+    // shortcut: profil sans place pour la conversion → retentée à chaque lecture
+    // de l'historique ; à espacer si des profils atteignent vraiment la limite.
+    if (converted) rememberVerifiedMarks(markOwnerKey(owner));
+    return converted;
   } catch (error) {
     console.warn('[HISTORY] Marques « Déjà vu » du profil non recalées:', error && error.message ? error.message : error);
     return false;
@@ -1207,6 +1277,7 @@ module.exports.getHistoryStore = getHistoryStore;
 module.exports.resyncProfileMarks = resyncProfileMarks;
 module.exports.ensureProfileMarks = ensureProfileMarks;
 module.exports.applyProfileMarkChanges = applyProfileMarkChanges;
+module.exports.markFinishedViewing = markFinishedViewing;
 module.exports.deleteTitleFromProfile = deleteTitleFromProfile;
 module.exports.deleteProfileHistory = deleteProfileHistory;
 module.exports.writeProfileData = writeProfileData;

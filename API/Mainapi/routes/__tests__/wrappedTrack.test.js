@@ -70,6 +70,7 @@ async function fixture({ profiles = [{ id: 'profile-one' }], realBudget = false,
   const module = { exports: {} };
   const accountReads = [];
   const referralCredits = [];
+  const finishedChecks = [];
   const budgetModule = localRequire('./utils/wrappedTimeBudget');
   budgetModule.resetWrappedTimeBudgetMemory();
   const stubs = {
@@ -94,6 +95,10 @@ async function fixture({ profiles = [{ id: 'profile-one' }], realBudget = false,
       async readAccountProfiles(userType, userId) {
         accountReads.push(`${userType}:${userId}`);
         return profiles;
+      },
+      async markFinishedViewing(owner, viewing, seconds) {
+        finishedChecks.push(JSON.parse(JSON.stringify([owner, viewing.contentId, seconds])));
+        throw new Error('base en panne');
       },
     },
   };
@@ -124,7 +129,7 @@ async function fixture({ profiles = [{ id: 'profile-one' }], realBudget = false,
     }
     return res;
   }
-  return { pool, track, accountReads, referralCredits };
+  return { pool, track, accountReads, referralCredits, finishedChecks };
 }
 
 test('wrapped/track : une seule requête SQL par envoi une fois la ligne créée, durées cumulées', async () => {
@@ -347,4 +352,15 @@ test('wrapped/track : sans temps crédité, pas de tranches ; une panne de leur 
   assert.equal(res.statusCode, 200);
   assert.equal(res.body.success, true);
   assert.deepEqual([...g.pool.rows.values()], [30]);
+});
+
+test('wrapped/track : chaque envoi de lecture vérifie la fin de lecture du profil, sans jamais faire échouer la réponse', async () => {
+  const { track, finishedChecks } = await fixture();
+  const res = await track({ type: 'viewing', contentType: 'movie', contentId: '550', duration: 30 });
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(finishedChecks, [[{ userType: 'oauth', userId: 'user', profileId: 'profile-one' }, '550', 30]]);
+
+  // Sans profil, pas de marque possible.
+  await track({ type: 'viewing', contentType: 'movie', contentId: '550', duration: 30, profileId: null });
+  assert.equal(finishedChecks.length, 1);
 });

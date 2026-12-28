@@ -423,51 +423,77 @@ function isFinishedValue(raw) {
 }
 
 /**
- * Fin de lecture : pose « Vu » dans les données du profil (modifiées en place)
- * pour chaque progression de l'envoi qui passe le seuil (avant non finie,
- * après finie). Une progression déjà finie ne remarque rien : un « Vu » retiré
- * à la main ne revient qu'à la prochaine lecture finie.
+ * Ajoute des marques « Vu » aux données du profil (modifiées en place) :
  * - film : entrée en tête de `watched_movie`, au format de la fiche film ;
  * - épisode : `"S1E2": true` dans `watched_episodes_tv_<id>`.
- * Rien si l'historique est désactivé, si la valeur de marques est illisible
- * ou si l'envoi touche déjà cette clé (la valeur du client gagne).
- * @param {object} data données du profil après l'envoi
- * @param {Map<string, string|undefined>} previousValues clés de l'envoi → valeur d'avant
+ * Marque déjà présente ou valeur de marques illisible → rien.
+ * @param {{ mediaType: string, tmdbId: number, season: number, episode: number, markedAt: Date|null }[]} marks
  * @returns {{ previous: Map<string, string|undefined>, added: object[] }}
  *   clés de marques modifiées → valeur d'avant, et marques ajoutées
  */
-function markFinishedProgress(data, previousValues) {
+function addMarksToProfile(data, marks) {
   const previous = new Map();
   const added = [];
-  if (!data || data.settings_disable_history === 'true') return { previous, added };
+  const byKey = new Map();
+  for (const mark of marks) {
+    const key = marksKeyOf(mark);
+    byKey.set(key, [...(byKey.get(key) || []), mark]);
+  }
 
-  for (const [key, before] of previousValues) {
-    const target = parseProgressKey(key);
-    if (!target || !isFinishedValue(data[key]) || isFinishedValue(before)) continue;
-    const isMovie = target.mediaType === 'movie';
-    const marksKey = isMovie ? 'watched_movie' : `watched_episodes_tv_${target.tmdbId}`;
-    if (previousValues.has(marksKey)) continue;
-    const raw = data[marksKey];
-    const marks = raw === undefined ? (isMovie ? [] : {}) : safeJsonParse(raw);
+  for (const [key, list] of byKey) {
+    const isMovie = key === 'watched_movie';
+    const raw = data[key];
+    const current = raw === undefined ? (isMovie ? [] : {}) : safeJsonParse(raw);
+    if (isMovie ? !Array.isArray(current) : !isPlainRecord(current)) continue;
+    const known = new Set(isMovie
+      ? current.map(entryId)
+      : Object.keys(current).filter((name) => current[name] === true).map((name) => name.toUpperCase()));
+    const fresh = list.filter((mark) => {
+      const id = isMovie ? mark.tmdbId : `S${mark.season}E${mark.episode}`;
+      return !known.has(id) && known.add(id);
+    });
+    if (fresh.length === 0) continue;
 
-    let next;
-    let mark;
+    previous.set(key, raw);
     if (isMovie) {
-      if (!Array.isArray(marks) || marks.some((item) => entryId(item) === target.tmdbId)) continue;
-      const addedAt = parseProgressValue(data[key]).updatedAt.toISOString();
-      next = [{ id: target.tmdbId, type: 'movie', title: '', poster_path: '', addedAt }, ...marks];
-      mark = { mediaType: 'movie', tmdbId: target.tmdbId, addedAt };
+      const entries = fresh.map(({ tmdbId, markedAt }) => (
+        { id: tmdbId, type: 'movie', title: '', poster_path: '', addedAt: markedAt.toISOString() }
+      ));
+      data[key] = JSON.stringify([...entries, ...current]);
+      added.push(...entries.map(({ id, addedAt }) => ({ mediaType: 'movie', tmdbId: id, addedAt })));
     } else {
-      const name = `S${target.season}E${target.episode}`;
-      if (!isPlainRecord(marks) || Object.keys(marks).some((k) => k.toUpperCase() === name && marks[k] === true)) continue;
-      next = { ...marks, [name]: true };
-      mark = { mediaType: 'tv', tmdbId: target.tmdbId, season: target.season, episode: target.episode };
+      data[key] = JSON.stringify({ ...current, ...Object.fromEntries(fresh.map((mark) => [`S${mark.season}E${mark.episode}`, true])) });
+      added.push(...fresh.map(({ tmdbId, season, episode }) => ({ mediaType: 'tv', tmdbId, season, episode })));
     }
-    if (!previous.has(marksKey)) previous.set(marksKey, raw);
-    data[marksKey] = JSON.stringify(next);
-    added.push(mark);
   }
   return { previous, added };
+}
+
+function marksKeyOf({ mediaType, tmdbId }) {
+  return mediaType === 'movie' ? 'watched_movie' : `watched_episodes_tv_${tmdbId}`;
+}
+
+/**
+ * Fin de lecture : pose « Vu » pour chaque progression de l'envoi qui passe le
+ * seuil (avant non finie, après finie). Une progression déjà finie ne remarque
+ * rien : un « Vu » retiré à la main ne revient qu'à la prochaine lecture finie.
+ * Rien si l'historique est désactivé ou si l'envoi touche déjà cette clé de
+ * marques (la valeur du client gagne).
+ * @param {object} data données du profil après l'envoi
+ * @param {Map<string, string|undefined>} previousValues clés de l'envoi → valeur d'avant
+ * @returns {ReturnType<typeof addMarksToProfile>}
+ */
+function markFinishedProgress(data, previousValues) {
+  const marks = [];
+  if (data && data.settings_disable_history !== 'true') {
+    for (const [key, before] of previousValues) {
+      const target = parseProgressKey(key);
+      if (!target || !isFinishedValue(data[key]) || isFinishedValue(before)) continue;
+      if (previousValues.has(marksKeyOf(target))) continue;
+      marks.push({ ...target, markedAt: parseProgressValue(data[key]).updatedAt });
+    }
+  }
+  return addMarksToProfile(data, marks);
 }
 
 /**
@@ -515,6 +541,8 @@ module.exports = {
   parseMarks,
   removeTitleFromProfile,
   isFinished,
+  MIN_MARKED_DURATION_SECONDS,
+  addMarksToProfile,
   markFinishedProgress,
   nextPointer,
 };

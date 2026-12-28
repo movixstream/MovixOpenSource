@@ -781,6 +781,8 @@ const appReady = (async () => {
 
       // Historique et progression serveur + cache TMDB permanent (idempotent).
       await ensureTableGroup(pool, 'history');
+      // Anciens titres finis convertis en « Vu », une fois par profil.
+      await ensureColumn('watch_history_imports', 'finished_converted_at', 'finished_converted_at DATETIME DEFAULT NULL');
       console.log('History tables initialized successfully');
 
       // Routes de l'historique, montées une fois les tables créées.
