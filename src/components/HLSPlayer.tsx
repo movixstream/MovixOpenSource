@@ -4154,6 +4154,9 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       // Compteurs propres à cette source et à chaque piste : un fragment audio
       // reçu ne répare pas un segment vidéo inaccessible (et inversement).
       const noResponseFailures = new Map<string, number>();
+      // Morceaux illisibles sautés sans que la lecture ait repris entre-temps.
+      let skipsInARow = 0;
+      let lastSkipTime = -1;
       const restoreHlsPosition = () => {
         const resumeTime = playbackRestore?.time ?? lastKnownTimeRef.current;
         if (playbackPolicy.shouldRestorePosition && resumeTime > 0.5) {
@@ -4676,8 +4679,9 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                     const start = buffered.start(i);
                     const end = buffered.end(i);
 
-                    // Si le temps actuel est dans une plage bufférée, ne pas sauter
-                    if (currentTime >= start && currentTime <= end) {
+                    // S'il reste du film à lire avant le morceau, ne pas sauter. La lecture
+                    // se fige un peu avant la fin de la plage, jamais exactement dessus.
+                    if (currentTime >= start && currentTime < end - 0.5) {
                       console.log(`📺 Fragment already buffered from ${start}s to ${end}s, no need to skip`);
                       shouldSkip = false;
                       break;
@@ -4685,6 +4689,15 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                   }
 
                   if (shouldSkip) {
+                    skipsInARow = Math.abs(currentTime - lastSkipTime) < 0.5 ? skipsInARow + 1 : 1;
+                    if (skipsInARow > 10) {
+                      // Source illisible : la suite du film défilerait sans rien montrer.
+                      console.error('❌ Trop de morceaux illisibles à la suite : changement de source');
+                      hls.stopLoad();
+                      requestHlsFallback();
+                      return;
+                    }
+
                     // Calculer la position du prochain fragment valide
                     // Au lieu de sauter 10s fixe, calculer la durée du fragment problématique
                     const fragmentDuration = data.frag?.duration || 10; // Durée par défaut de 10s
@@ -4692,6 +4705,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
 
                     // Vérifier que le saut ne dépasse pas la durée totale
                     if (video.duration && skipTime < video.duration) {
+                      lastSkipTime = skipTime;
                       seekVideoSafely(video, skipTime);
                       console.log(`🎯 Jumped to ${skipTime}s to skip corrupted fragment (duration: ${fragmentDuration}s)`);
                     } else {

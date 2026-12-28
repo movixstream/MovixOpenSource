@@ -349,3 +349,35 @@ test('un morceau illisible trois fois de suite est sauté depuis sa position, pa
     assert.equal(fixture.video.currentTime, 6146);
   } finally { fixture.cleanup(); }
 });
+
+test('un morceau illisible est sauté quand il ne reste rien à lire avant lui, pas avant', () => {
+  for (const [currentTime, attendu] of [[6131.88, 6136], [6120, 6120]]) {
+    const fixture = playerFixture({ setTimeout: callback => callback() });
+    try {
+      Object.assign(fixture.video, { currentTime, duration: 7200, buffered: { length: 1, start: () => 6100, end: () => 6132 } });
+      for (let i = 0; i < 3; i++) {
+        fixture.fail({
+          type: ErrorTypes.MEDIA_ERROR, details: ErrorDetails.FRAG_PARSING_ERROR, fatal: false,
+          frag: { type: 'main', sn: 1533, start: 6132, duration: 4 },
+        });
+      }
+      assert.equal(fixture.video.currentTime, attendu);
+    } finally { fixture.cleanup(); }
+  }
+});
+
+test('une source illisible jusqu’au bout change de serveur au lieu de faire défiler le film', () => {
+  const fixture = playerFixture({ setTimeout: callback => callback() });
+  try {
+    Object.assign(fixture.video, { currentTime: 6132, duration: 7200, buffered: { length: 0 } });
+    for (let i = 0; i < 33; i++) {
+      const sn = 1533 + Math.floor(i / 3);
+      fixture.fail({
+        type: ErrorTypes.MEDIA_ERROR, details: ErrorDetails.FRAG_PARSING_ERROR, fatal: false,
+        frag: { type: 'main', sn, start: sn * 4, duration: 4 },
+      });
+    }
+    assert.equal(fixture.video.currentTime, 6172, 'dix sauts au plus');
+    assert.equal(fixture.changes.length, 1);
+  } finally { fixture.cleanup(); }
+});
