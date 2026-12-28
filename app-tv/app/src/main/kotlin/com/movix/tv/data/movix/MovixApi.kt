@@ -7,6 +7,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import okhttp3.CacheControl
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
@@ -52,7 +53,7 @@ class MovixApi(
 
     /** Lève une exception sur erreur réseau ou HTTP ≥ 500 : l'appelant garde alors l'état connu. */
     suspend fun checkVip(key: String): VipCheck = withContext(Dispatchers.IO) {
-        val req = Request.Builder().url(url("api/check-vip")).header("x-access-key", key).build()
+        val req = Request.Builder().url(url("api/check-vip")).vipKey(key).build()
         client.newCall(req).execute().use { res ->
             if (!res.isSuccessful) throw MovixHttpException(res.code, "check-vip ${res.code}")
             json.decodeFromString(VipCheck.serializer(), res.body.string())
@@ -72,7 +73,7 @@ class MovixApi(
     suspend fun getSource(path: String, query: Map<String, String>, vipKey: String? = null): SourceBody? =
         withContext(Dispatchers.IO) {
             val u = url(path).newBuilder().apply { query.forEach { (k, v) -> addQueryParameter(k, v) } }.build()
-            val req = Request.Builder().url(u).apply { if (vipKey != null) header("x-access-key", vipKey) }.build()
+            val req = Request.Builder().url(u).apply { if (vipKey != null) vipKey(vipKey) }.build()
             slowClient.newCall(req).execute().use { res ->
                 when {
                     res.code == 404 || res.code == 502 || res.code == 204 -> null
@@ -97,6 +98,9 @@ class MovixApi(
         }
 
     private fun url(path: String): HttpUrl = baseUrl.newBuilder().addPathSegments(path.trimStart('/')).build()
+
+    /** Sans cache : une redirection relue du cache échapperait à [keepVipKeyOnHost]. */
+    private fun Request.Builder.vipKey(key: String) = header("x-access-key", key).cacheControl(CacheControl.FORCE_NETWORK)
 
     /**
      * Une redirection vers un autre domaine (ou de https vers http) n'est pas
