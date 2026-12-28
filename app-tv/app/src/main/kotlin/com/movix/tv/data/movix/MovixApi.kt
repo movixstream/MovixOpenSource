@@ -15,6 +15,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
+import java.net.ConnectException
 import java.util.concurrent.TimeUnit
 
 class SourceBody(val body: String, val pending: Boolean)
@@ -104,8 +105,8 @@ class MovixApi(
 
     /**
      * Une redirection vers un autre domaine (ou de https vers http) n'est pas
-     * suivie : OkHttp retire le jeton, mais y enverrait la clé VIP. Sans
-     * `Location`, l'appelant reçoit la réponse 3xx telle quelle.
+     * suivie : OkHttp retire le jeton, mais y enverrait la clé VIP. Elle compte
+     * comme une panne, pour que `ApiHostInterceptor` essaie un autre domaine.
      */
     private fun keepVipKeyOnHost(chain: Interceptor.Chain): Response {
         val request = chain.request()
@@ -113,6 +114,8 @@ class MovixApi(
         if (request.header("x-access-key") == null) return response
         val target = response.header("Location")?.let(request.url::resolve) ?: return response
         val sameHost = target.host == request.url.host && (target.isHttps || !request.url.isHttps)
-        return if (sameHost) response else response.newBuilder().removeHeader("Location").build()
+        if (sameHost) return response
+        response.close()
+        throw ConnectException("redirection vers un autre domaine")
     }
 }

@@ -13,6 +13,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.net.ConnectException
 
 /** La clé VIP ne suit pas une redirection vers un autre domaine. */
 class VipKeyRedirectTest {
@@ -45,8 +46,8 @@ class VipKeyRedirectTest {
             redirectTo(away())
             other.enqueue(MockResponse.Builder().body("""{"vip":true}""").build())
         }
-        assertThrows(MovixHttpException::class.java) { runBlocking { api.checkVip("VIP-essai") } }
-        assertThrows(MovixHttpException::class.java) { runBlocking { api.getSource("api/kisskh/movie/1", emptyMap(), "VIP-essai") } }
+        assertThrows(ConnectException::class.java) { runBlocking { api.checkVip("VIP-essai") } }
+        assertThrows(ConnectException::class.java) { runBlocking { api.getSource("api/kisskh/movie/1", emptyMap(), "VIP-essai") } }
         assertEquals(0, other.requestCount)
     }
 
@@ -59,7 +60,7 @@ class VipKeyRedirectTest {
             other.enqueue(MockResponse.Builder().body("{}").build())
         }
         runBlocking { cached.getSource("api/kisskh/movie/1", emptyMap()) }
-        assertThrows(MovixHttpException::class.java) { runBlocking { cached.getSource("api/kisskh/movie/1", emptyMap(), "VIP-essai") } }
+        assertThrows(ConnectException::class.java) { runBlocking { cached.getSource("api/kisskh/movie/1", emptyMap(), "VIP-essai") } }
         assertEquals(1, other.requestCount)
     }
 
