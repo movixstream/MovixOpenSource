@@ -1,12 +1,12 @@
 {
-  "versionCode": 18,
-  "versionName": "0.3.9",
+  "versionCode": 19,
+  "versionName": "0.3.10",
   "apkUrl": "https://raw.githubusercontent.com/movixstream/MovixOpenSource/main/app-tv/movix-tv.apk",
-  "apkSize": 20941279,
-  "apkSha256": "85e1b30f32837de30cb9d467b2cd229e45bf76170dc82b8a19f6e294a56608ac",
+  "apkSize": 20941467,
+  "apkSha256": "25b417a02cd76c97ff1906e66d99c17baf52203a03121624e7181f4799dc232f",
   "minSdk": 25,
   "notes": {
-    "fr": "Vodix : les vidéos envoyées avec le nouveau format se lisent sur la télé.",
-    "en": "Vodix: videos sent with the new format now play on the TV."
+    "fr": "Vidzy : les vidéos se lisent à nouveau. Fiches : le haut de la page reste visible à l'ouverture, et « Tous publics » remplace « U ».",
+    "en": "Vidzy: videos play again. Title pages: the top stays visible when opening, and \"All ages\" replaces \"U\"."
   }
 }
