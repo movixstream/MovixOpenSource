@@ -120,8 +120,7 @@ nonisolated struct AccountApi: Sendable {
             request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
         }
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-        let (data, response) = try await session.data(for: request, delegate: SameHostRedirects())
-        let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+        let (data, code) = try await SameHostRedirects.data(for: request, session: session)
         if code == 401 && token != nil { throw AccountError.sessionRevoked }
         guard (200..<300).contains(code) else { throw AccountError.http(code) }
         return data
@@ -135,12 +134,13 @@ nonisolated struct AccountApi: Sendable {
         }
     }
 
-    /// Erreurs qui disent que le domaine ne répond plus (DNS, connexion, TLS).
+    /// Erreurs qui disent que le domaine ne répond plus (DNS, connexion, TLS) ou renvoie ailleurs.
     static func isUnreachable(_ error: URLError) -> Bool {
         switch error.code {
         case .cannotFindHost, .dnsLookupFailed, .cannotConnectToHost, .secureConnectionFailed,
              .serverCertificateUntrusted, .serverCertificateHasBadDate, .serverCertificateNotYetValid,
-             .serverCertificateHasUnknownRoot, .clientCertificateRejected, .clientCertificateRequired:
+             .serverCertificateHasUnknownRoot, .clientCertificateRejected, .clientCertificateRequired,
+             .redirectToNonExistentLocation:
             return true
         default:
             return false

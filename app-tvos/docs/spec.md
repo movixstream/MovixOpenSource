@@ -152,7 +152,8 @@ l'export est à jour.
 ### Phase 3 bis : adresse Movix et avis de mise à jour
 - Adresse de l'API : même recherche qu'Android (rentry, `address.json`,
   domaines de secours) ; les domaines sont sondés en parallèle et le premier
-  de la liste qui répond est gardé.
+  de la liste qui répond est gardé. Un domaine qui redirige vers un autre
+  compte comme une panne : la redirection n'est pas suivie.
 - Écart avec Android : ces pages ne sont pas signées, donc elles ne font
   qu'ordonner les domaines connus de l'appli (`ApiHostResolver.officialDomains`).
   Un autre domaine n'est utilisé, avec le jeton et la clé VIP, qu'une fois

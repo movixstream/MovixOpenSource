@@ -158,12 +158,13 @@ actor ApiHostResolver {
         }
     }
 
-    /// N'importe quelle réponse HTTP compte : seule une erreur DNS, TLS ou réseau l'écarte.
+    /// N'importe quelle réponse HTTP compte : seule une erreur DNS, TLS ou
+    /// réseau l'écarte, ou une redirection vers un autre domaine.
     private static func answers(_ apiHost: String, session: URLSession) async -> Bool {
         guard let url = URL(string: "https://\(apiHost)/") else { return false }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
         request.httpMethod = "HEAD"
-        return (try? await session.data(for: request)) != nil
+        return (try? await SameHostRedirects.data(for: request, session: session)) != nil
     }
 
     /// Domaines actifs d'après address.json, en passant par le miroir de rentry.
@@ -269,6 +270,15 @@ actor ApiHostResolver {
 /// Une redirection vers un autre domaine n'est pas suivie : URLSession retire le
 /// jeton, mais y enverrait la clé VIP (`x-access-key`).
 nonisolated final class SameHostRedirects: NSObject, URLSessionTaskDelegate {
+    /// Corps et code HTTP. Un domaine qui renvoie ailleurs ne sert plus l'API :
+    /// l'erreur compte comme une panne (`AccountApi.isUnreachable`), pour en essayer un autre.
+    static func data(for request: URLRequest, session: URLSession) async throws -> (Data, Int) {
+        let (data, response) = try await session.data(for: request, delegate: SameHostRedirects())
+        let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard !(300..<400).contains(code) else { throw URLError(.redirectToNonExistentLocation) }
+        return (data, code)
+    }
+
     // Pas la forme `async` : Swift 6.4.4 (Xcode 27.3) plante en la compilant.
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {

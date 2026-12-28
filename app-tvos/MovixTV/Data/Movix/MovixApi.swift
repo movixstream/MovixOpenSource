@@ -96,7 +96,7 @@ nonisolated struct MovixApi: Sendable {
     // MARK: Transport
 
     /// Appel de la Main API sur le domaine actuel ; rejoué une fois sur un autre
-    /// domaine si celui-ci ne répond plus (DNS, connexion, TLS). Rend le corps
+    /// domaine si celui-ci ne répond plus (DNS, connexion, TLS) ou renvoie ailleurs. Rend le corps
     /// et le code HTTP, quel qu'il soit.
     func request(
         _ method: String,
@@ -133,7 +133,6 @@ nonisolated struct MovixApi: Sendable {
             request.httpBody = body
             request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
         }
-        let (data, response) = try await session.data(for: request, delegate: SameHostRedirects())
-        return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
+        return try await SameHostRedirects.data(for: request, session: session)
     }
 }
