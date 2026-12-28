@@ -165,6 +165,33 @@ enum MediaProxyPolicy {
     return "vz_pe=\(token); fsv_pe=\(token)"
   }
 
+  // Paramètres d'un média `/hls/…` de Vidzy (vides s'il n'en a pas), sinon nil.
+  private static func vidzyHLSParameters(of url: URL) -> [Substring]? {
+    guard let components = URLComponents(url: url, resolvingAgainstBaseURL: true),
+      components.scheme?.lowercased() == "https",
+      let host = components.host?.lowercased(),
+      ["vidzy.org", "vidzy.cc"].contains(where: { host == $0 || host.hasSuffix(".\($0)") }),
+      components.percentEncodedPath.hasPrefix("/hls/")
+    else { return nil }
+    return (components.percentEncodedQuery ?? "").split(separator: "&")
+  }
+
+  /// Depuis le 2026-12-28, le master Vidzy porte son jeton (`?s=…&e=…`) mais ses
+  /// playlists donnent des adresses qui ne l'ont pas, refusées en 403 : on le
+  /// recopie, comme leur lecteur. Même règle dans MediaProxyPolicy.kt
+  /// (`resolvePlaylistUrl`) et server.py (`sign_vidzy_hls_url`).
+  static func signVidzyHLSURL(_ url: URL, playlistURL: URL) -> URL {
+    guard let playlistParameters = vidzyHLSParameters(of: playlistURL),
+      let signature = playlistParameters.first(where: { $0.hasPrefix("s=") }),
+      let expires = playlistParameters.first(where: { $0.hasPrefix("e=") }),
+      let parameters = vidzyHLSParameters(of: url),
+      !parameters.contains(where: { $0.hasPrefix("s=") }),
+      var components = URLComponents(url: url, resolvingAgainstBaseURL: true)
+    else { return url }
+    components.percentEncodedQuery = (parameters + [signature, expires]).joined(separator: "&")
+    return components.url ?? url
+  }
+
   static func playbackAcceptEncoding(for url: URL) -> String {
     guard let host = url.host?.lowercased() else { return "identity" }
     let normalizedHost = host.hasSuffix(".") ? String(host.dropLast()) : host

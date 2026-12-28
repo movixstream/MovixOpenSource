@@ -140,7 +140,9 @@ enum HLSPlaylistRewriter {
   private static func resolvedURL(from rawValue: String, baseURL: URL) -> URL? {
     let value = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !value.isEmpty, !value.lowercased().hasPrefix("data:"), !value.lowercased().hasPrefix("blob:") else { return nil }
-    return URL(string: value, relativeTo: baseURL)?.absoluteURL
+    return URL(string: value, relativeTo: baseURL).map {
+      MediaProxyPolicy.signVidzyHLSURL($0.absoluteURL, playlistURL: baseURL)
+    }
   }
 
   private static func directSubtitleWrapper(for url: URL, localize: (URL) throws -> String) throws -> String {

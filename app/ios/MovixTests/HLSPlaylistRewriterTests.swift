@@ -125,6 +125,21 @@ final class HLSPlaylistRewriterTests: XCTestCase {
     XCTAssertEqual(try rewrite(source), "\(localized("https://origin.example/path/one.ts"))\n\(localized("https://media.example/two.ts"))\n\(localized("https://cdn.example/library/three.ts"))")
   }
 
+  func testCopiesVidzyTokenToEveryChildURL() throws {
+    // Lecteur Vidzy du 2026-12-28 : sans `s`/`e`, le CDN répond 403.
+    let base = "https://u14.vidzy.org/hls/e77dd1f8d451"
+    let token = "s=LdjikcKNICzSIxWaUoK79w&e=1798505523"
+    let output = try HLSPlaylistRewriter.rewrite(
+      "#EXT-X-MEDIA:TYPE=AUDIO,URI=\"a0/index.m3u8\"\nv_sd/index.m3u8\nhttps://cdn.example/hls/a.ts",
+      baseURL: URL(string: "\(base)/master.m3u8?\(token)")!,
+      wrapDirectSubtitles: true
+    ) { $0.absoluteString }
+    XCTAssertEqual(
+      output,
+      "#EXT-X-MEDIA:TYPE=AUDIO,URI=\"\(base)/a0/index.m3u8?\(token)\"\n\(base)/v_sd/index.m3u8?\(token)\nhttps://cdn.example/hls/a.ts"
+    )
+  }
+
   private func rewrite(_ source: String) throws -> String {
     try HLSPlaylistRewriter.rewrite(source, baseURL: baseURL, wrapDirectSubtitles: true, localize: localize)
   }

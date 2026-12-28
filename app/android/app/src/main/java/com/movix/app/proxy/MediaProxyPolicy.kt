@@ -372,13 +372,41 @@ object MediaProxyPolicy {
         return "https://$host$pathAndQuery"
     }
 
+    private val vidzyHostPattern = Regex("(?:^|\\.)vidzy\\.(?:org|cc)$", RegexOption.IGNORE_CASE)
+
+    // Paramètres d'un média `/hls/…` de Vidzy (vides s'il n'en a pas), sinon null.
+    private fun vidzyHlsParams(rawUrl: String): List<String>? {
+        val uri = runCatching { URI(rawUrl) }.getOrNull() ?: return null
+        val host = uri.host ?: return null
+        if (!uri.scheme.equals("https", ignoreCase = true) || !vidzyHostPattern.containsMatchIn(host)) return null
+        if (uri.rawPath?.startsWith("/hls/") != true) return null
+        return uri.rawQuery.orEmpty().split('&').filter(String::isNotEmpty)
+    }
+
+    /**
+     * Adresse d'une playlist, résolue contre [playlistUrl]. Depuis le
+     * 2026-12-28, le master Vidzy porte son jeton (`?s=…&e=…`) mais ses
+     * playlists donnent des adresses qui ne l'ont pas, refusées en 403 : on le
+     * recopie, comme leur lecteur. Même règle dans server.py
+     * (`sign_vidzy_hls_url`) et `src/utils/vidzyHls.ts`.
+     */
+    fun resolvePlaylistUrl(playlistUrl: String, reference: String): String {
+        val url = URI(playlistUrl).resolve(reference).toString()
+        val playlistParams = vidzyHlsParams(playlistUrl) ?: return url
+        val signature = playlistParams.firstOrNull { it.startsWith("s=") } ?: return url
+        val expires = playlistParams.firstOrNull { it.startsWith("e=") } ?: return url
+        val params = vidzyHlsParams(url) ?: return url
+        if (params.any { it.startsWith("s=") }) return url
+        return "$url${if (params.isEmpty()) "?" else "&"}$signature&$expires"
+    }
+
     fun rewritePlaylist(
         playlist: String,
         baseUrl: String,
         wrapDirectSubtitles: Boolean = true,
         localize: (String) -> String,
     ): String {
-        val baseUri = runCatching { URI(baseUrl) }
+        runCatching { URI(baseUrl) }
             .getOrElse { throw IllegalArgumentException("Invalid playlist base URL") }
 
         fun resolve(rawValue: String): String? {
@@ -390,7 +418,7 @@ object MediaProxyPolicy {
             ) {
                 return null
             }
-            return runCatching { baseUri.resolve(value).toString() }.getOrNull()
+            return runCatching { resolvePlaylistUrl(baseUrl, value) }.getOrNull()
         }
 
         fun rewrite(rawValue: String): String {

@@ -63,6 +63,31 @@ class MediaProxyPolicyTest {
     }
 
     @Test
+    fun copiesTheVidzyTokenToEveryChildUrl() {
+        // Lecteur Vidzy du 2026-12-28 : sans `s`/`e`, le CDN répond 403.
+        val base = "https://u14.vidzy.org/hls/e77dd1f8d451"
+        val token = "s=LdjikcKNICzSIxWaUoK79w&e=1798505523"
+        fun rewrite(playlistUrl: String, vararg lines: String) =
+            MediaProxyPolicy.rewritePlaylist(lines.joinToString("\n"), playlistUrl) { it }.lines()
+
+        assertEquals(
+            listOf(
+                "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"aud\",URI=\"$base/a0/index.m3u8?$token\"",
+                "$base/v_sd/index.m3u8?$token",
+            ),
+            rewrite(
+                "$base/master.m3u8?$token",
+                "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"aud\",URI=\"a0/index.m3u8\"",
+                "v_sd/index.m3u8",
+            ),
+        )
+        assertEquals(
+            listOf("$base/v_sd/seg0000.ts?$token", "https://cdn.example/hls/a/seg.ts"),
+            rewrite("$base/v_sd/index.m3u8?$token", "seg0000.ts", "https://cdn.example/hls/a/seg.ts"),
+        )
+    }
+
+    @Test
     fun wrapsDirectSubtitleFilesInAnInlinePlaylist() {
         val input = """
             #EXTM3U

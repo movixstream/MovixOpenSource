@@ -505,7 +505,7 @@ internal class CastMediaPreparer(
                 .firstOrNull { it.isNotBlank() && !it.trimStart().startsWith("#") }
                 ?.trim()
                 ?: continue
-            return validateUrl(URI(baseUrl).resolve(candidate).toString()).toString()
+            return validateUrl(MediaProxyPolicy.resolvePlaylistUrl(baseUrl, candidate)).toString()
         }
         return null
     }
@@ -519,7 +519,7 @@ internal class CastMediaPreparer(
                 continue
             }
             if (expectsSegment && line.isNotEmpty() && !line.startsWith("#")) {
-                return validateUrl(URI(baseUrl).resolve(line).toString()).toString()
+                return validateUrl(MediaProxyPolicy.resolvePlaylistUrl(baseUrl, line)).toString()
             }
         }
         return null
@@ -661,7 +661,7 @@ internal class CastMediaPreparer(
             }
             if (!expectsVariant || line.isEmpty() || line.startsWith('#')) continue
             val resolved = runCatching {
-                validateUrl(URI(masterUrl).resolve(line).toString()).toString()
+                validateUrl(MediaProxyPolicy.resolvePlaylistUrl(masterUrl, line)).toString()
             }.getOrNull()
             if (resolved in normalizedMediaUrls) return true
             expectsVariant = false
@@ -750,7 +750,7 @@ internal class CastMediaPreparer(
             it.trimStart().startsWith("#EXT-X-MAP:", ignoreCase = true)
         } ?: return null
         val rawUri = HLS_URI_ATTRIBUTE.find(mapLine)?.groupValues?.get(1) ?: return null
-        return validateUrl(URI(baseUrl).resolve(rawUri).toString()).toString()
+        return validateUrl(MediaProxyPolicy.resolvePlaylistUrl(baseUrl, rawUri)).toString()
     }
 
     private fun readPrefix(

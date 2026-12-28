@@ -463,7 +463,9 @@ final class CastMediaInspector: CastMediaInspecting, @unchecked Sendable {
       throw CastRelayError.unsupportedContentType
     }
     do {
-      return try MediaProxyPolicy.validatePublicHTTPSURLSyntax(resolved.absoluteString)
+      return try MediaProxyPolicy.validatePublicHTTPSURLSyntax(
+        MediaProxyPolicy.signVidzyHLSURL(resolved, playlistURL: baseURL).absoluteString
+      )
     } catch {
       throw CastRelayError.unsupportedContentType
     }
