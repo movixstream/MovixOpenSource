@@ -72,11 +72,13 @@ struct RootView: View {
                     }
                 }
             }
+            .newAddressPrompt()
             .environment(model)
             .environment(router)
             .environment(\.locale, model.language.locale)
             .transaction { if reduceMotion { $0.disablesAnimations = true } }
         }
+        .newAddressPrompt(active: router.overlay == nil)
         .environment(router)
         .environment(\.locale, model.language.locale)
         // « Réduire les animations » de l'Apple TV.

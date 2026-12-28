@@ -75,7 +75,7 @@ struct SyncManagerTests {
         defaults.set("api.sync.test", forKey: "movix_tv_api_host")
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [SyncStubServer.self]
-        let api = AccountApi(session: URLSession(configuration: config), hosts: ApiHostResolver(defaults: UserDefaults(suiteName: suite)!))
+        let api = AccountApi(session: URLSession(configuration: config), hosts: ApiHostResolver(defaults: UserDefaults(suiteName: suite)!, official: ["sync.test"]))
         vault = MemoryVault(Self.account)
         accounts = AccountManager(api: api, vault: vault, defaults: defaults)
         sync = SyncManager(store: store, accounts: accounts)
@@ -271,7 +271,7 @@ struct AccountManagerTests {
         defaults.set("api.sync.test", forKey: "movix_tv_api_host")
         if !profiles.isEmpty { defaults.set(try! JSONEncoder().encode(profiles), forKey: AccountManager.profilesKey) }
         let vault = MemoryVault(account)
-        let api = AccountApi(session: .shared, hosts: ApiHostResolver(defaults: UserDefaults(suiteName: suite)!))
+        let api = AccountApi(session: .shared, hosts: ApiHostResolver(defaults: UserDefaults(suiteName: suite)!, official: ["sync.test"]))
         return (AccountManager(api: api, vault: vault, defaults: defaults), vault, defaults)
     }
 

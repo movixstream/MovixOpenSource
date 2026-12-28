@@ -55,7 +55,49 @@ nonisolated final class StubMainApi: URLProtocol, @unchecked Sendable {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [StubMainApi.self]
         let session = URLSession(configuration: config)
-        return AccountApi(session: session, hosts: ApiHostResolver(defaults: defaults, session: session))
+        return AccountApi(session: session, hosts: ApiHostResolver(defaults: defaults, session: session,
+                                                                          official: [String(host.dropFirst("api.".count))]))
+    }
+}
+
+/// Réseau de `ApiHostTests`, séparé par test (en-tête) : ils tournent en parallèle.
+nonisolated final class HostStubProtocol: URLProtocol, @unchecked Sendable {
+    static let header = "X-Host-Stub"
+    private struct Net { var directory: [String]; var up: Set<String>; var seen: [(host: String, method: String)] = [] }
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var nets: [String: Net] = [:]
+
+    static func add(_ id: String, directory: [String], up: Set<String>) {
+        lock.withLock { nets[id] = Net(directory: directory, up: up) }
+    }
+    static func seen(_ id: String) -> [(host: String, method: String)] { lock.withLock { nets[id]?.seen ?? [] } }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    override func startLoading() {
+        let url = request.url!
+        let host = url.host() ?? ""
+        let method = request.httpMethod ?? "GET"
+        let id = request.value(forHTTPHeaderField: Self.header) ?? ""
+        let body: String? = Self.lock.withLock {
+            guard var net = Self.nets[id] else { return nil }
+            defer { Self.nets[id] = net }
+            if host == "movix.online" {
+                let active = net.directory.map { #"{"url":"https://\#($0)"}"# }.joined(separator: ",")
+                return #"{"active":[\#(active)]}"#
+            }
+            net.seen.append((host, method))
+            return net.up.contains(String(host.dropFirst("api.".count))) ? "" : nil
+        }
+        guard let body else {
+            client?.urlProtocol(self, didFailWithError: URLError(.cannotFindHost))
+            return
+        }
+        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(body.utf8))
+        client?.urlProtocolDidFinishLoading(self)
     }
 }
 
@@ -96,6 +138,77 @@ struct ApiHostTests {
         #expect(await resolver.current() == "api.movix.dog")
         // Un autre hôte a échoué : celui gardé reste.
         #expect(await resolver.refresh(failed: "api.movix.men") == "api.movix.dog")
+    }
+
+    // MARK: Domaines de confiance
+
+    @Test func directoryOrdersTrustedDomainsButAddsNone() {
+        let list = ApiHostResolver.candidates(active: ["movix.evil", "movix.dog", "movix.men"], trusted: ["movix.men", "movix.fun", "movix.dog"])
+        #expect(list == ["movix.dog", "movix.men", "movix.fun"])
+        #expect(ApiHostResolver.candidates(active: [], trusted: ["movix.men"]) == ["movix.men"])
+    }
+
+    @Test func lookalikeDomainsAreNotPlain() {
+        #expect(ApiHostResolver.isPlainDomain("movix.dog"))
+        #expect(!ApiHostResolver.isPlainDomain("mоvix.dog"))
+        #expect(!ApiHostResolver.isPlainDomain("xn--mvix-55d.dog"))
+        #expect(!ApiHostResolver.isPlainDomain("localhost"))
+    }
+
+    @Test func storedUnknownHostIsForgotten() async {
+        let net = HostStub(directory: ["movix.good"], up: ["movix.good"])
+        net.defaults.set("api.movix.evil", forKey: "movix_tv_api_host")
+        #expect(await net.resolver(official: ["movix.good"]).current() == "api.movix.good")
+    }
+
+    @Test func unknownDomainIsNeverUsedAloneOnlyProposed() async {
+        let net = HostStub(directory: ["movix.evil"], up: ["movix.evil"])
+        let resolver = net.resolver(official: ["movix.good"])
+        // Aucun domaine connu ne répond : l'adresse de repli, jamais l'inconnue.
+        #expect(await resolver.current() == ApiHostResolver.canonical)
+        var proposals = resolver.proposals.makeAsyncIterator()
+        #expect(await proposals.next() == "movix.evil")
+        // Seule la sonde, sans jeton, lui a parlé.
+        #expect(net.methods(of: "api.movix.evil") == ["HEAD"])
+    }
+
+    @Test func acceptedDomainIsUsedAndKept() async {
+        let net = HostStub(directory: ["movix.new"], up: ["movix.new"])
+        let resolver = net.resolver(official: ["movix.good"])
+        // Jamais proposé : refusé.
+        await resolver.trust("movix.other")
+        #expect(await resolver.current() == ApiHostResolver.canonical)
+        await resolver.trust("movix.new")
+        #expect(await resolver.current() == "api.movix.new")
+        #expect(await net.resolver(official: ["movix.good"]).current() == "api.movix.new")
+    }
+
+    @Test func nothingIsProposedWhileAnAnnouncedDomainWorks() async {
+        let net = HostStub(directory: ["movix.new", "movix.good"], up: ["movix.new", "movix.good"])
+        let resolver = net.resolver(official: ["movix.good"])
+        #expect(await resolver.current() == "api.movix.good")
+        #expect(!net.apiHosts.contains("api.movix.new"))
+    }
+
+    /// Une session dont le réseau est faux : page rentry, `address.json` et domaines joignables.
+    private struct HostStub {
+        let id = UUID().uuidString
+        /// Une instance par appel (mêmes valeurs) : elle passe à l'acteur.
+        var defaults: UserDefaults { UserDefaults(suiteName: "movix-tests-\(id)")! }
+
+        init(directory: [String], up: Set<String>) {
+            HostStubProtocol.add(id, directory: directory, up: up)
+        }
+
+        func resolver(official: [String]) -> ApiHostResolver {
+            let config = URLSessionConfiguration.ephemeral
+            config.protocolClasses = [HostStubProtocol.self]
+            config.httpAdditionalHeaders = [HostStubProtocol.header: id]
+            return ApiHostResolver(defaults: UserDefaults(suiteName: "movix-tests-\(id)")!, session: URLSession(configuration: config), official: official)
+        }
+
+        var apiHosts: [String] { HostStubProtocol.seen(id).map(\.host) }
+        func methods(of host: String) -> [String] { HostStubProtocol.seen(id).filter { $0.host == host }.map(\.method) }
     }
 }
 

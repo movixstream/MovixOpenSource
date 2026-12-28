@@ -7,26 +7,48 @@ import Foundation
 /// Les FAI bloquent les anciens domaines par DNS : on garde le premier
 /// `api.<domaine>` qui répond vraiment en HTTPS. Une page de blocage n'a pas de
 /// certificat valide, elle est écartée.
+///
+/// Ni rentry ni `address.json` ne sont signés, et le jeton du compte comme la
+/// clé VIP partent vers l'hôte choisi : ces pages ne font qu'ordonner les
+/// domaines de confiance (`officialDomains`, plus ceux acceptés sur la télé).
+/// Un domaine inconnu n'est jamais utilisé seul : il est proposé
+/// (`proposals`), et ne sert qu'une fois accepté (`trust`).
 actor ApiHostResolver {
     /// Hôte de repli quand rien ne répond.
     static let canonical = "api.movix.men"
 
     private static let defaultsKey = "movix_tv_api_host"
     private static let resolverHosts = ["movix.online"]
-    // Si rentry et address.json sont injoignables : ordre de address.json au 2026-11-07.
-    private static let fallbackDomains = ["movix.miami", "movix.dog", "movix.luxe", "movix.college", "movix.men", "movix.fun", "movix.cash"]
+    private static let trustedKey = "movix_tv_trusted_domains"
+    /// Domaines du projet, dans l'ordre d'`address.json` au 2026-12-23. Un
+    /// domaine abandonné doit en sortir : un tiers pourrait le racheter.
+    static let officialDomains = ["movix.ninja", "movix.tokyo", "movix.miami", "movix.dog", "movix.luxe", "movix.men", "movix.fun",
+                                  "movix.show", "movix.date", "movix.chat", "movix.golf", "movix.cloud", "movix.cash"]
+
+    /// Domaine inconnu annoncé quand aucun domaine de confiance ne convient :
+    /// à montrer à l'utilisateur, qui l'accepte ou non.
+    nonisolated let proposals: AsyncStream<String>
+    private let propose: AsyncStream<String>.Continuation
+    private var proposed: Set<String> = []
 
     private let defaults: UserDefaults
     private let session: URLSession
     private var host: String?
     /// Recherche en cours : les appels concurrents attendent la même.
-    private var search: Task<String, Never>?
+    private var search: Task<Found, Never>?
+    private var trusted: [String]
 
     /// `session` nil : session éphémère aux délais courts, sans cache.
-    init(defaults: UserDefaults = .standard, session: URLSession? = nil) {
+    init(defaults: UserDefaults = .standard, session: URLSession? = nil, official: [String] = ApiHostResolver.officialDomains) {
         self.defaults = defaults
         self.session = session ?? Self.makeProbeSession()
-        host = defaults.string(forKey: Self.defaultsKey)
+        (proposals, propose) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
+        let trusted = official + (defaults.stringArray(forKey: Self.trustedKey) ?? []).filter { !official.contains($0) }
+        self.trusted = trusted
+        // Hôte gardé par une version qui ne vérifiait rien : oublié s'il est inconnu.
+        host = defaults.string(forKey: Self.defaultsKey).flatMap { kept in
+            Self.siteHost(ofApiHost: kept).map(trusted.contains) == true ? kept : nil
+        }
     }
 
     static func makeProbeSession() -> URLSession {
@@ -52,6 +74,16 @@ actor ApiHostResolver {
         return await resolve(excluding: failed)
     }
 
+    /// Domaine proposé, accepté par l'utilisateur : il devient l'hôte et le reste.
+    func trust(_ domain: String) {
+        guard proposed.contains(domain) else { return }
+        if !trusted.contains(domain) {
+            trusted.append(domain)
+            defaults.set((defaults.stringArray(forKey: Self.trustedKey) ?? []) + [domain], forKey: Self.trustedKey)
+        }
+        keep("api.\(domain)")
+    }
+
     /// Développement : hôte imposé (faux compte ou variable `MOVIX_API_HOST`).
     private static var forcedHost: String? {
         #if DEBUG
@@ -62,25 +94,45 @@ actor ApiHostResolver {
     }
 
     private func resolve(excluding failed: String?) async -> String {
-        if let search { return await search.value }
-        let session = session
-        let task = Task { await Self.find(session: session, excluding: failed) }
+        // Une recherche tourne déjà : son résultat vaut aussi pour cet appel.
+        if let search { return await search.value.host ?? Self.canonical }
+        let (session, trusted) = (session, trusted)
+        let task = Task { await Self.find(session: session, trusted: trusted, excluding: failed) }
         search = task
-        let chosen = await task.value
+        let found = await task.value
         search = nil
+        if let unknown = found.unknown {
+            proposed.insert(unknown)
+            propose.yield(unknown)
+        }
+        let chosen = found.host ?? Self.canonical
+        keep(chosen)
+        return chosen
+    }
+
+    private func keep(_ chosen: String) {
         host = chosen
         defaults.set(chosen, forKey: Self.defaultsKey)
-        return chosen
     }
 
     // MARK: Recherche
 
-    private static func find(session: URLSession, excluding failed: String?) async -> String {
-        var seen = Set<String>()
-        let candidates = (await activeDomains(session) + fallbackDomains)
-            .map { "api.\($0)" }
-            .filter { $0 != failed && seen.insert($0).inserted }
-        return await firstAnswering(candidates, session: session) ?? canonical
+    private struct Found {
+        /// Hôte de confiance qui répond.
+        var host: String?
+        /// Domaine inconnu à proposer.
+        var unknown: String?
+    }
+
+    private static func find(session: URLSession, trusted: [String], excluding failed: String?) async -> Found {
+        let active = await activeDomains(session)
+        let known = candidates(active: active, trusted: trusted).filter { "api.\($0)" != failed }
+        let host = await firstAnswering(known.map { "api.\($0)" }, session: session)
+        // Une adresse encore annoncée répond : rien à demander.
+        if host != nil, active.isEmpty || active.contains(where: trusted.contains) { return Found(host: host) }
+        let unknown = active.filter { !trusted.contains($0) && isPlainDomain($0) }
+        let answering = await firstAnswering(unknown.map { "api.\($0)" }, session: session)
+        return Found(host: host, unknown: answering.flatMap(siteHost(ofApiHost:)))
     }
 
     /// Sondes en parallèle ; on rend le premier de la liste qui répond, dès que
@@ -139,6 +191,19 @@ actor ApiHostResolver {
     }
 
     // MARK: Fonctions pures
+
+    /// Domaines à essayer : ceux de confiance, les annoncés d'abord.
+    nonisolated static func candidates(active: [String], trusted: [String]) -> [String] {
+        let announced = active.filter(trusted.contains)
+        return announced + trusted.filter { !announced.contains($0) }
+    }
+
+    /// Nom écrit en ASCII simple : montré tel quel, il ne peut pas en imiter un
+    /// autre avec des lettres qui se ressemblent.
+    nonisolated static func isPlainDomain(_ domain: String) -> Bool {
+        domain.contains(".") && !domain.contains("xn--")
+            && domain.allSatisfy { ("a"..."z").contains($0) || ("0"..."9").contains($0) || $0 == "." || $0 == "-" }
+    }
 
     /// `api.movix.dog` → `movix.dog` ; nil sans préfixe `api.` ou sans point après.
     nonisolated static func siteHost(ofApiHost apiHost: String) -> String? {

@@ -152,6 +152,10 @@ l'export est à jour.
 - Adresse de l'API : même recherche qu'Android (rentry, `address.json`,
   domaines de secours) ; les domaines sont sondés en parallèle et le premier
   de la liste qui répond est gardé.
+- Écart avec Android : ces pages ne sont pas signées, donc elles ne font
+  qu'ordonner les domaines connus de l'appli (`ApiHostResolver.officialDomains`).
+  Un autre domaine n'est utilisé, avec le jeton et la clé VIP, qu'une fois
+  accepté à l'écran.
 - `app-tvos/version.json`, lu sur la branche principale : au lancement puis
   une fois par jour, un avis signale une version plus récente. Rien ne
   s'installe depuis l'appli.
