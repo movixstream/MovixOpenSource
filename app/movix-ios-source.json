@@ -21,20 +21,20 @@
       },
       "versions": [
         {
-          "version": "2.6.18",
-          "buildVersion": "55",
-          "date": "2026-12-07",
-          "localizedDescription": "Version 2.6.18 (build 55). Notes de version : https://github.com/movixstream/MovixOpenSource/releases/tag/ios-v2.6.18",
+          "version": "2.6.19",
+          "buildVersion": "57",
+          "date": "2026-12-28",
+          "localizedDescription": "Version 2.6.19 (build 57). Notes de version : https://github.com/movixstream/MovixOpenSource/releases/tag/ios-v2.6.19",
           "downloadURL": "https://raw.githubusercontent.com/movixstream/MovixOpenSource/main/app/movix-ios-unsigner.ipa",
-          "size": 7402371,
+          "size": 7405109,
           "minOSVersion": "15.6"
         }
       ],
-      "version": "2.6.18",
-      "versionDate": "2026-12-07",
-      "versionDescription": "Version 2.6.18 (build 55). Notes de version : https://github.com/movixstream/MovixOpenSource/releases/tag/ios-v2.6.18",
+      "version": "2.6.19",
+      "versionDate": "2026-12-28",
+      "versionDescription": "Version 2.6.19 (build 57). Notes de version : https://github.com/movixstream/MovixOpenSource/releases/tag/ios-v2.6.19",
       "downloadURL": "https://raw.githubusercontent.com/movixstream/MovixOpenSource/main/app/movix-ios-unsigner.ipa",
-      "size": 7402371,
+      "size": 7405109,
       "beta": false
     }
   ],
