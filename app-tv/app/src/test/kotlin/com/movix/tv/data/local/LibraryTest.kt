@@ -138,6 +138,26 @@ class LibraryTest {
     }
 
     @Test
+    fun episodeIsMarkedOnlyWhenPlaybackCrosses95Percent() {
+        val halfway = mapOf("progress_tv_9_s1_e2" to p(1800, 3600, "2026-10-15T10:00:00Z"))
+        assertNull(Library.markOnFinish(halfway, 9, 1, 2, 3400.0, 3600.0))
+        assertEquals(setOf("S1E2"), Library.watchedEpisodes(mapOf("watched_episodes_tv_9" to Library.markOnFinish(halfway, 9, 1, 2, 3420.0, 3600.0)!!), 9))
+        // Déjà fini, puis « Vu » retiré ailleurs : les sauvegardes suivantes ne le remettent pas.
+        val finished = mapOf("progress_tv_9_s1_e2" to p(3600, 3600, "2026-10-15T10:00:00Z"))
+        assertNull(Library.markOnFinish(finished, 9, 1, 2, 3500.0, 3600.0))
+        // Vidéo d'erreur de quelques secondes.
+        assertNull(Library.markOnFinish(emptyMap(), 9, 1, 2, 20.0, 20.0))
+    }
+
+    @Test
+    fun titleIsWatchedOnlyWhenMarkedForItsType() {
+        val values = mapOf("watched_movie" to """[{"id":550,"type":"movie"},{"id":"13"},680]""", "watched_tv" to "illisible")
+        assertTrue(listOf(550, 13, 680).all { Library.isWatched(values, MediaType.MOVIE, it) })
+        assertFalse(Library.isWatched(values, MediaType.MOVIE, 1))
+        assertFalse(Library.isWatched(values, MediaType.TV, 550))
+    }
+
+    @Test
     fun markWatchedKeepsExistingEpisodes() {
         val first = Library.markWatched(emptyMap(), 9, 1, 1)
         val second = Library.markWatched(mapOf("watched_episodes_tv_9" to first), 9, 1, 2)

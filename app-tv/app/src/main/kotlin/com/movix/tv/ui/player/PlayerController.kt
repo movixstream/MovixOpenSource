@@ -921,8 +921,9 @@ class PlayerController(
         container.appScope.launch {
             val values = container.store.values.value
             Library.progressOnStop(pos, dur)?.let { container.store.set(key, it) }
-            if (req.isTv && pos / dur >= Library.FINISHED_RATIO) {
-                container.store.set(Library.watchedEpisodesKey(req.tmdbId), Library.markWatched(values, req.tmdbId, req.season ?: 1, req.episode ?: 1))
+            if (req.isTv) {
+                Library.markOnFinish(values, req.tmdbId, req.season ?: 1, req.episode ?: 1, pos, dur)
+                    ?.let { container.store.set(Library.watchedEpisodesKey(req.tmdbId), it) }
             }
         }
     }

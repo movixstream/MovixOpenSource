@@ -23,6 +23,7 @@
     <string name="resume_kicker">Reprendre saison %1$d, épisode %2$d</string>
     <string name="action_play">Lecture</string>
     <string name="action_resume">Reprendre</string>
+    <string name="watched">Vu</string>
     <string name="action_watchlist_add">Ma liste</string>
     <string name="action_watchlist_remove">Retirer de ma liste</string>
     <string name="action_trailer">Bande-annonce</string>
