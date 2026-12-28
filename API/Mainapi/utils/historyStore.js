@@ -445,6 +445,12 @@ function createHistoryStore({ pool, mediaStore, now = () => Date.now() }) {
     return finishedWithoutMark(index, lookups);
   }
 
+  /** Épisodes déjà diffusés de ces séries, hors mode anime (numéros anime-sama). */
+  async function airedEpisodes(owner, tmdbIds) {
+    const anime = animeModeTitles(await viewingRowsOf(owner));
+    return mediaStore.getAiredEpisodes(tmdbIds.filter((tmdbId) => !anime.has(tmdbId)));
+  }
+
   /** Vrai si les anciennes lectures finies du profil ont déjà été converties en « Vu ». */
   async function isFinishedConverted(owner) {
     const [rows] = await pool.execute(
@@ -816,6 +822,7 @@ function createHistoryStore({ pool, mediaStore, now = () => Date.now() }) {
     getTitle,
     getMovieTitles,
     listFinishedWithoutMark,
+    airedEpisodes,
     isFinishedConverted,
     setFinishedConverted,
     viewingJustFinished,

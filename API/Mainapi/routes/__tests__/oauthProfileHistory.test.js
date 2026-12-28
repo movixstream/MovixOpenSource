@@ -12,7 +12,7 @@ const PROFILE_ID = '11111111-2222-4333-8444-555555555555';
 const OTHER_PROFILE_ID = '99999999-2222-4333-8444-555555555555';
 const TOKEN_RECORD = {
   clientId: 'client-test', userType: 'oauth', userId: 'user-alice',
-  scopes: ['lists.create', 'profile.manage', 'history.add'],
+  scopes: ['lists.create', 'profile.manage', 'history.add', 'history.remove'],
 };
 
 function bigProfile(count) {
@@ -69,7 +69,7 @@ const stubs = {
       state.historyDeletes.push({ userType, userId, profileId });
     },
     applyProfileMarkChanges: async (owner, previousData, nextData) => {
-      state.markChanges.push({ owner, before: previousData.watched_movie, after: nextData.watched_movie });
+      state.markChanges.push({ owner, before: previousData.watched_movie, after: nextData.watched_movie, nextData });
     },
   },
 };
@@ -138,6 +138,19 @@ test('marquer « vu » par OAuth : les marques sont recopiées sous le verrou (a
     assert.deepEqual(change.owner, { userType: 'oauth', userId: 'user-alice', profileId: PROFILE_ID });
     assert.equal(change.before, '[]');
     assert.equal(JSON.parse(change.after)[0].id, 550);
+  } finally {
+    state.full = previousFull;
+  }
+});
+
+test('retirer une série de « vu » par OAuth : ses épisodes ne sont plus vus non plus', async () => {
+  const previousFull = state.full;
+  state.full = { watched_tv: '[{"id":1399,"type":"tv","title":"GoT"}]', watched_episodes_tv_1399: '{"S1E1":true}' };
+  state.markChanges.length = 0;
+  try {
+    const response = await call('DELETE', `/history/tv/1399?profileId=${PROFILE_ID}`);
+    assert.equal(response.status, 200);
+    assert.deepEqual(state.markChanges[0].nextData, { watched_tv: '[]' });
   } finally {
     state.full = previousFull;
   }

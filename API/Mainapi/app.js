@@ -783,6 +783,8 @@ const appReady = (async () => {
       await ensureTableGroup(pool, 'history');
       // Anciens titres finis convertis en « Vu », une fois par profil.
       await ensureColumn('watch_history_imports', 'finished_converted_at', 'finished_converted_at DATETIME DEFAULT NULL');
+      // Une série est « Vu » quand tous ses épisodes diffusés le sont.
+      await ensureColumn('tmdb_episodes', 'air_date', 'air_date VARCHAR(10) DEFAULT NULL');
       console.log('History tables initialized successfully');
 
       // Routes de l'historique, montées une fois les tables créées.

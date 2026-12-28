@@ -10,6 +10,8 @@ const {
   isFinished,
   markFinishedProgress,
   nextPointer,
+  reconcileSeries,
+  settleSeriesMarks,
 } = require('../historyRules');
 
 // Valeur `progress_*` du lecteur, horodatée `seconds` après 10 h 00.
@@ -280,3 +282,70 @@ test('markFinishedProgress : épisode ajouté à ses marques, sauf si l’envoi 
   assert.deepEqual(markFinishedProgress(lower, new Map([['progress_tv_1399_s2_e1', undefined]])).added, []);
 });
 
+
+// --- « Vu » d'une série = tous ses épisodes diffusés ---
+
+const seriesMark = (id, addedAt) => ({ id, type: 'tv', title: 'Série', poster_path: '/s.jpg', ...(addedAt ? { addedAt } : {}) });
+const aired = (...dates) => new Map([[9, dates.map((airedOn, index) => ({ season: 1, episode: index + 1, airedOn }))]]);
+const NOW = new Date('2026-12-28T10:00:00.000Z');
+const settled = (before, after) => { const data = { ...after }; return { data, ...settleSeriesMarks(before, data) }; };
+
+test('série décochée : ses épisodes ne sont plus vus, sauf si l\'envoi les a changés lui-même', () => {
+  const before = { watched_tv: JSON.stringify([seriesMark(9), seriesMark(10)]), watched_episodes_tv_9: '{"S1E1":true,"S1E2":true}' };
+  const after = { ...before, watched_tv: JSON.stringify([seriesMark(10)]) };
+  const result = settled(before, after);
+  assert.equal(result.data.watched_episodes_tv_9, undefined);
+  assert.deepEqual([...result.previous.keys()], ['watched_episodes_tv_9']);
+  assert.deepEqual(result.unmarked, [
+    { mediaType: 'tv', tmdbId: 9, season: 1, episode: 1 }, { mediaType: 'tv', tmdbId: 9, season: 1, episode: 2 },
+  ]);
+  assert.deepEqual(result.toCheck, []);
+
+  const undone = settled(before, { ...after, watched_episodes_tv_9: '{"S1E1":true}' });
+  assert.equal(undone.data.watched_episodes_tv_9, '{"S1E1":true}');
+});
+
+test('épisode décoché : la série n\'est plus vue, ses autres épisodes le restent', () => {
+  const before = { watched_tv: JSON.stringify([seriesMark(9)]), watched_episodes_tv_9: '{"S1E1":true,"S1E2":true}' };
+  const result = settled(before, { ...before, watched_episodes_tv_9: '{"S1E1":true}' });
+  assert.deepEqual(JSON.parse(result.data.watched_tv), []);
+  assert.equal(result.data.watched_episodes_tv_9, '{"S1E1":true}');
+  assert.deepEqual(result.unmarked, [{ mediaType: 'tv', tmdbId: 9 }]);
+});
+
+test('settleSeriesMarks : séries à compléter = série cochée ou épisode ajouté', () => {
+  assert.deepEqual(settled({}, { watched_tv: JSON.stringify([seriesMark(9)]) }).toCheck, [9]);
+  assert.deepEqual(settled({}, { watched_episodes_tv_10: '{"S1E1":true}' }).toCheck, [10]);
+  assert.deepEqual(settled({}, { watched_movie: '[{"id":1}]', progress_550: '{}' }).toCheck, []);
+});
+
+test('reconcileSeries : série cochée → épisodes diffusés à cette date vus ; épisode plus récent → série plus vue', () => {
+  const data = { watched_tv: JSON.stringify([seriesMark(9, '2026-12-10T20:00:00.000Z')]), watched_episodes_tv_9: '{"s1e1":true}' };
+  const first = reconcileSeries(data, aired('2026-12-01', '2026-12-10', null), NOW);
+  assert.deepEqual(first.marked, [{ mediaType: 'tv', tmdbId: 9, season: 1, episode: 2 }, { mediaType: 'tv', tmdbId: 9, season: 1, episode: 3 }]);
+  assert.deepEqual(first.unmarked, []);
+  assert.deepEqual(JSON.parse(data.watched_episodes_tv_9), { s1e1: true, S1E2: true, S1E3: true });
+  assert.equal(JSON.parse(data.watched_tv).length, 1);
+  // Rien à refaire.
+  assert.equal(reconcileSeries(data, aired('2026-12-01', '2026-12-10', null), NOW).previous.size, 0);
+
+  const next = reconcileSeries(data, aired('2026-12-01', '2026-12-10', null, '2026-12-17'), NOW);
+  assert.deepEqual([next.marked, next.unmarked], [[], [{ mediaType: 'tv', tmdbId: 9 }]]);
+  assert.deepEqual(JSON.parse(data.watched_tv), []);
+  assert.deepEqual(Object.keys(JSON.parse(data.watched_episodes_tv_9)).length, 3);
+});
+
+test('reconcileSeries : dernier épisode vu → série vue ; ancienne clé comptée ; rien de connu ou valeur illisible → rien', () => {
+  const data = {
+    watched_episodes_tv_9: '{"S1E1":true}',
+    watched_tv_episodes: JSON.stringify([{ id: 9, episodeInfo: { season: 1, episode: 2 } }]),
+  };
+  const result = reconcileSeries(data, aired('2026-12-01', '2026-12-10'), NOW);
+  assert.deepEqual(result.marked, [{ mediaType: 'tv', tmdbId: 9, addedAt: NOW.toISOString() }]);
+  assert.deepEqual(JSON.parse(data.watched_tv).map((entry) => [entry.id, entry.type]), [[9, 'tv']]);
+
+  assert.equal(reconcileSeries({ watched_episodes_tv_9: '{"S1E1":true}' }, aired('2026-12-01', '2026-12-10'), NOW).previous.size, 0);
+  assert.equal(reconcileSeries({}, new Map([[9, []]]), NOW).previous.size, 0);
+  assert.equal(reconcileSeries({ watched_tv: 'abîmé', watched_episodes_tv_9: '{"S1E1":true}' }, aired('2026-12-01'), NOW).previous.size, 0);
+  assert.equal(reconcileSeries({ watched_episodes_tv_9: 'abîmé' }, aired('2026-12-01'), NOW).previous.size, 0);
+});

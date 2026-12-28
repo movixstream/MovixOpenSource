@@ -1354,3 +1354,11 @@ test('viewingJustFinished : vrai seulement à l\'envoi qui passe 95 % de la dur�
   assert.equal(await check(2280, { viewing: { contentType: 'tv', contentId: '9', seasonNumber: null, episodeNumber: null } }), false);
   assert.equal(await check(5700, { viewing: { contentType: 'live-tv', contentId: '2', seasonNumber: null, episodeNumber: null } }), false);
 });
+
+test('airedEpisodes : séries en mode anime écartées (numéros anime-sama)', async () => {
+  const fake = overviewPool({ viewing: [view('anime', 9, 60, 1, 1, T(1))] });
+  const asked = [];
+  const media = { ...fakeMediaStore(), async getAiredEpisodes(ids) { asked.push(...ids); return new Map(ids.map((id) => [id, []])); } };
+  await createHistoryStore({ pool: fake.pool, mediaStore: media }).airedEpisodes(OWNER, [9, 10]);
+  assert.deepEqual(asked, [10]);
+});

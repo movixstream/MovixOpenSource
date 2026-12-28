@@ -36,6 +36,7 @@ const {
 } = require('./sync');
 const { recordEvent: recordOAuthAppEvent, grantVip: grantVipFromAppBalance } = require('../utils/oauthClientsDb');
 const { verifyAccessKey } = require('../checkVip');
+const { settleSeriesMarks } = require('../utils/historyRules');
 const { ensureSafeProfileId, getProfileFilePath, validateProfileName, SyncPolicyError } = require('../utils/syncPolicy');
 const { v4: uuidv4 } = require('uuid');
 const {
@@ -1501,6 +1502,7 @@ async function withProfileMutation(tokenRecord, profileId, fn) {
     const profileData = await readProfileImportData(tokenRecord.userType, tokenRecord.userId, profileId);
     const previousData = { ...profileData };
     const result = await fn(profileData);
+    settleSeriesMarks(previousData, profileData);
     const success = await writeProfileData(tokenRecord.userType, tokenRecord.userId, profileId, profileData);
     if (!success) {
       throw createOAuthStorageError('Écriture profile data échouée', 500, 'server_error');

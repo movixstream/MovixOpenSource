@@ -424,7 +424,8 @@ function isFinishedValue(raw) {
 
 /**
  * Ajoute des marques « Vu » aux données du profil (modifiées en place) :
- * - film : entrée en tête de `watched_movie`, au format de la fiche film ;
+ * - film ou série entière (saison et épisode 0) : entrée en tête de
+ *   `watched_movie` ou `watched_tv`, au format des fiches ;
  * - épisode : `"S1E2": true` dans `watched_episodes_tv_<id>`.
  * Marque déjà présente ou valeur de marques illisible → rien.
  * @param {{ mediaType: string, tmdbId: number, season: number, episode: number, markedAt: Date|null }[]} marks
@@ -441,26 +442,26 @@ function addMarksToProfile(data, marks) {
   }
 
   for (const [key, list] of byKey) {
-    const isMovie = key === 'watched_movie';
+    const titleType = MARK_LIST_KEYS[key];
     const raw = data[key];
-    const current = raw === undefined ? (isMovie ? [] : {}) : safeJsonParse(raw);
-    if (isMovie ? !Array.isArray(current) : !isPlainRecord(current)) continue;
-    const known = new Set(isMovie
+    const current = raw === undefined ? (titleType ? [] : {}) : safeJsonParse(raw);
+    if (titleType ? !Array.isArray(current) : !isPlainRecord(current)) continue;
+    const known = new Set(titleType
       ? current.map(entryId)
       : Object.keys(current).filter((name) => current[name] === true).map((name) => name.toUpperCase()));
     const fresh = list.filter((mark) => {
-      const id = isMovie ? mark.tmdbId : `S${mark.season}E${mark.episode}`;
+      const id = titleType ? mark.tmdbId : `S${mark.season}E${mark.episode}`;
       return !known.has(id) && known.add(id);
     });
     if (fresh.length === 0) continue;
 
     previous.set(key, raw);
-    if (isMovie) {
+    if (titleType) {
       const entries = fresh.map(({ tmdbId, markedAt }) => (
-        { id: tmdbId, type: 'movie', title: '', poster_path: '', addedAt: markedAt.toISOString() }
+        { id: tmdbId, type: titleType, title: '', poster_path: '', addedAt: markedAt.toISOString() }
       ));
       data[key] = JSON.stringify([...entries, ...current]);
-      added.push(...entries.map(({ id, addedAt }) => ({ mediaType: 'movie', tmdbId: id, addedAt })));
+      added.push(...entries.map(({ id, addedAt }) => ({ mediaType: titleType, tmdbId: id, addedAt })));
     } else {
       data[key] = JSON.stringify({ ...current, ...Object.fromEntries(fresh.map((mark) => [`S${mark.season}E${mark.episode}`, true])) });
       added.push(...fresh.map(({ tmdbId, season, episode }) => ({ mediaType: 'tv', tmdbId, season, episode })));
@@ -469,8 +470,113 @@ function addMarksToProfile(data, marks) {
   return { previous, added };
 }
 
-function marksKeyOf({ mediaType, tmdbId }) {
-  return mediaType === 'movie' ? 'watched_movie' : `watched_episodes_tv_${tmdbId}`;
+function marksKeyOf({ mediaType, tmdbId, episode }) {
+  if (mediaType === 'movie') return 'watched_movie';
+  return episode === 0 ? 'watched_tv' : `watched_episodes_tv_${tmdbId}`;
+}
+
+// Épisodes marqués d'une série, par ses deux clés ; null si illisibles.
+function episodeMarksOf(data, tmdbId) {
+  const marks = parseMarks(`watched_episodes_tv_${tmdbId}`, data[`watched_episodes_tv_${tmdbId}`] ?? '{}');
+  if (!marks) return null;
+  const legacy = parseMarks(LEGACY_EPISODE_LIST_KEY, data[LEGACY_EPISODE_LIST_KEY] ?? '[]') || [];
+  for (const [id, mark] of legacy) if (mark.tmdbId === tmdbId) marks.set(id, mark);
+  return marks;
+}
+
+const seriesMarksOf = (data) => parseMarks('watched_tv', data.watched_tv ?? '[]');
+const seriesMarkId = (tmdbId) => markId('tv', tmdbId, 0, 0);
+
+/**
+ * Garde d'accord « série vue » et épisodes vus après une modification du
+ * profil (`after` modifié en place) : série décochée → ses épisodes aussi,
+ * sauf si la modification les a changés elle-même ; épisode décoché → la
+ * série n'est plus vue.
+ * @returns {{ previous: Map<string, string|undefined>, unmarked: object[], toCheck: number[] }}
+ *   clés modifiées → valeur d'avant, marques retirées, et séries à passer à
+ *   `reconcileSeries` (série cochée ou épisode ajouté)
+ */
+function settleSeriesMarks(before, after) {
+  const previous = new Map();
+  const unmarked = [];
+  const toCheck = new Set();
+  const result = () => ({ previous, unmarked, toCheck: [...toCheck] });
+  const seriesBefore = seriesMarksOf(before);
+  const seriesAfter = seriesMarksOf(after);
+  if (!seriesBefore || !seriesAfter) return result();
+
+  const reopened = new Set();
+  for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    const target = parseMarksKey(key);
+    if (!target || target.kind !== 'episodes' || before[key] === after[key]) continue;
+    const was = parseMarks(key, before[key]) || new Map();
+    const now = parseMarks(key, after[key] ?? '{}');
+    if (!now) continue;
+    if ([...now.keys()].some((id) => !was.has(id))) toCheck.add(target.tmdbId);
+    const id = seriesMarkId(target.tmdbId);
+    if (seriesBefore.has(id) && seriesAfter.has(id) && [...was.keys()].some((mark) => !now.has(mark))) reopened.add(target.tmdbId);
+  }
+  for (const [id, { tmdbId }] of seriesAfter) if (!seriesBefore.has(id)) toCheck.add(tmdbId);
+
+  if (reopened.size > 0) {
+    previous.set('watched_tv', after.watched_tv);
+    after.watched_tv = withoutEntries(after.watched_tv, (item) => !reopened.has(entryId(item)));
+    unmarked.push(...[...reopened].map((tmdbId) => ({ mediaType: 'tv', tmdbId })));
+  }
+  for (const [id, { tmdbId }] of seriesBefore) {
+    const key = `watched_episodes_tv_${tmdbId}`;
+    if (seriesAfter.has(id) || before[key] !== after[key]) continue;
+    const episodes = episodeMarksOf(after, tmdbId);
+    if (!episodes || episodes.size === 0) continue;
+    if (after[key] !== undefined) {
+      previous.set(key, after[key]);
+      delete after[key];
+    }
+    const legacy = withoutEntries(after[LEGACY_EPISODE_LIST_KEY], (item) => entryId(item) !== tmdbId);
+    if (legacy !== null) {
+      if (!previous.has(LEGACY_EPISODE_LIST_KEY)) previous.set(LEGACY_EPISODE_LIST_KEY, after[LEGACY_EPISODE_LIST_KEY]);
+      after[LEGACY_EPISODE_LIST_KEY] = legacy;
+    }
+    unmarked.push(...[...episodes.values()].map(({ season, episode }) => ({ mediaType: 'tv', tmdbId, season, episode })));
+  }
+  return result();
+}
+
+/**
+ * Une série est « Vu » quand tous ses épisodes diffusés le sont (`data`
+ * modifié en place). Sa marque couvre les épisodes diffusés jusqu'à sa date :
+ * ils deviennent vus ; un épisode plus récent la fait partir. Sans marque,
+ * une série dont tout est vu la reçoit.
+ * @param {Map<number, { season: number, episode: number, airedOn: string|null }[]>} airedBySeries
+ *   épisodes déjà diffusés (voir `getAiredEpisodes` de mediaStore)
+ * @param {Date} now
+ * @returns {{ previous: Map<string, string|undefined>, marked: object[], unmarked: object[] }}
+ */
+function reconcileSeries(data, airedBySeries, now) {
+  const series = seriesMarksOf(data);
+  const additions = [];
+  const reopened = new Set();
+  for (const [tmdbId, aired] of series ? airedBySeries : []) {
+    const seen = episodeMarksOf(data, tmdbId);
+    if (!seen || aired.length === 0) continue;
+    const missing = aired.filter(({ season, episode }) => !seen.has(markId('tv', tmdbId, season, episode)));
+    const mark = series.get(seriesMarkId(tmdbId));
+    if (!mark) {
+      if (missing.length === 0) additions.push({ mediaType: 'tv', tmdbId, season: 0, episode: 0, markedAt: now });
+      continue;
+    }
+    const day = mark.markedAt && mark.markedAt.toISOString().slice(0, 10);
+    const covered = missing.filter(({ airedOn }) => !airedOn || !day || airedOn <= day);
+    additions.push(...covered.map(({ season, episode }) => ({ mediaType: 'tv', tmdbId, season, episode, markedAt: null })));
+    if (covered.length < missing.length) reopened.add(tmdbId);
+  }
+
+  const { previous, added } = addMarksToProfile(data, additions);
+  if (reopened.size > 0) {
+    if (!previous.has('watched_tv')) previous.set('watched_tv', data.watched_tv);
+    data.watched_tv = withoutEntries(data.watched_tv, (item) => !reopened.has(entryId(item)));
+  }
+  return { previous, marked: added, unmarked: [...reopened].map((tmdbId) => ({ mediaType: 'tv', tmdbId })) };
 }
 
 /**
@@ -543,6 +649,8 @@ module.exports = {
   isFinished,
   MIN_MARKED_DURATION_SECONDS,
   addMarksToProfile,
+  settleSeriesMarks,
+  reconcileSeries,
   markFinishedProgress,
   nextPointer,
 };
