@@ -12,6 +12,7 @@
     <string name="badge_tv">TV show</string>
     <string name="row_continue">Continue watching</string>
     <string name="seasons_count">%d seasons</string>
+    <string name="rating_all_ages">All ages</string>
     <string name="season_one">1 season</string>
     <string name="season_n">Season %d</string>
     <string name="episode_short">E%d</string>

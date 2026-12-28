@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
+import com.movix.tv.data.age.AgeRules
 import com.movix.tv.data.tmdb.CastMember
 import com.movix.tv.data.tmdb.VideoClip
 import com.movix.tv.data.youtube.YouTubeClient
@@ -262,8 +263,16 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
                     )
                 }
                 if (item.type == MediaType.MOVIE) d.runtime?.let { Text(formatDuration(context, it), style = MovixType.Meta) }
-                d.certification?.let { Text(if (it.all(Char::isDigit)) "$it+" else it, style = MovixType.Meta) }
-                if (d.genres.isNotEmpty()) Text(d.genres.take(2).joinToString(", "), style = MovixType.Meta, maxLines = 1)
+                d.certification?.let {
+                    // « U » ou « TP » ne parlent à personne : on écrit « Tous publics ».
+                    val label = when {
+                        AgeRules.certificationAge(it) == 0 -> stringResource(R.string.rating_all_ages)
+                        it.all(Char::isDigit) -> "$it+"
+                        else -> it
+                    }
+                    Text(label, style = MovixType.Meta, maxLines = 1)
+                }
+                if (d.genres.isNotEmpty()) Text(d.genres.take(2).joinToString(", "), style = MovixType.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (item.overview.isNotBlank()) {
                 Spacer(Modifier.height(10.dp))

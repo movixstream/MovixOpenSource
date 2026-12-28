@@ -14,6 +14,7 @@
     <string name="badge_tv">Série</string>
     <string name="row_continue">Reprendre</string>
     <string name="seasons_count">%d saisons</string>
+    <string name="rating_all_ages">Tous publics</string>
     <string name="season_one">1 saison</string>
     <string name="season_n">Saison %d</string>
     <string name="episode_short">É%d</string>
