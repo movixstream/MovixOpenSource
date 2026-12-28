@@ -10,6 +10,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import com.movix.tv.data.tmdb.CastMember
@@ -37,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -45,6 +48,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -72,6 +76,7 @@ import com.movix.tv.data.tmdb.MediaItem
 import com.movix.tv.data.tmdb.MediaType
 import com.movix.tv.data.tmdb.TmdbImage
 import com.movix.tv.ui.components.Badge
+import com.movix.tv.ui.components.HeaderBringIntoViewSpec
 import com.movix.tv.ui.components.LandscapeCard
 import com.movix.tv.ui.components.MovixIcons
 import com.movix.tv.ui.components.PillButton
@@ -92,6 +97,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 
 private val Start = 84.dp
+
+/** Marge au-dessus de la fiche. */
+private val Top = 52.dp
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -206,8 +214,22 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
         }
     }
 
+    val scroll = rememberScrollState()
+    val pageDensity = LocalDensity.current
+    var headerHeight by remember { mutableIntStateOf(0) }
+    val defaultSpec = LocalBringIntoViewSpec.current
+    val pageSpec = remember(defaultSpec, scroll, pageDensity) {
+        val top = with(pageDensity) { Top.roundToPx() }
+        HeaderBringIntoViewSpec(
+            rows = defaultSpec,
+            scroll = { Snapshot.withoutReadObservation { scroll.value } },
+            headerBottom = { Snapshot.withoutReadObservation { top + headerHeight } },
+        )
+    }
+
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.align(Alignment.TopEnd).width(640.dp).height(400.dp)) {
+        // L'image monte avec la page : fixe, elle restait derrière les rangées du bas.
+        Box(Modifier.align(Alignment.TopEnd).width(640.dp).height(400.dp).graphicsLayer { translationY = -scroll.value.toFloat() }) {
             TmdbImage(TmdbImage.backdrop(item.backdropPath), 640.dp, 400.dp, Modifier.fillMaxSize())
             Box(
                 Modifier.fillMaxSize().background(
@@ -218,8 +240,11 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
         }
 
         // La fiche défile : les rangées du bas (vidéos, similaires, distribution) dépassent l'écran.
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 52.dp, bottom = 48.dp)) {
-        Column(Modifier.padding(start = Start).width(460.dp)) {
+        CompositionLocalProvider(LocalBringIntoViewSpec provides pageSpec) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(top = Top, bottom = 48.dp)) {
+        // Les rangées horizontales gardent leur propre réglage.
+        CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
+        Column(Modifier.onSizeChanged { headerHeight = it.height }.padding(start = Start).width(460.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Badge(stringResource(if (item.type == MediaType.TV) R.string.badge_tv else R.string.badge_movie))
                 d.studio?.let { Text(it, style = MovixType.Kicker) }
@@ -339,6 +364,8 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
                 }
             },
         )
+        }
+        }
         }
 
         video?.let { clip -> TrailerOverlay(clip, onClose = { video = null }) }

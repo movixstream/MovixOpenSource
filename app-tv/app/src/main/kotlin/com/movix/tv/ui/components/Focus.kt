@@ -146,3 +146,26 @@ fun Modifier.pressScale(progress: State<Float>, min: Float = 0.93f): Modifier = 
 class PivotBringIntoViewSpec(private val startPx: Float) : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = offset - startPx
 }
+
+/**
+ * Défilement vertical d'une page qui s'ouvre sur un en-tête (fiche). Sur une
+ * télé, Compose place par défaut l'élément choisi à 30 % de la hauteur : le
+ * bouton « Lecture » faisait descendre la page dès l'ouverture et coupait le
+ * titre. Tant que le focus est dans l'en-tête, la page reste donc tout en haut ;
+ * plus bas, [rows] reprend la main.
+ */
+@Stable
+class HeaderBringIntoViewSpec(
+    private val rows: BringIntoViewSpec,
+    /** Défilement actuel de la page, en pixels. */
+    private val scroll: () -> Int,
+    /** Bas de l'en-tête dans le contenu de la page, en pixels. */
+    private val headerBottom: () -> Int,
+) : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        val scrolled = scroll().toFloat()
+        val top = offset + scrolled
+        val inHeader = top < headerBottom() && top + size <= containerSize
+        return if (inHeader) -scrolled else rows.calculateScrollDistance(offset, size, containerSize)
+    }
+}
