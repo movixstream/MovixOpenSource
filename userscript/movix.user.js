@@ -1062,6 +1062,12 @@
       "xmlhttprequest",
     );
     const body = serializeBody(init.body);
+    // Une redirection emporterait la clé VIP vers l'autre domaine. Le `fetch` de
+    // la page sait la refuser ; Violentmonkey et l'app mobile la suivent. L'API
+    // autorise la clé depuis le site, qui fait lui-même ces appels.
+    if (headers["x-access-key"]) {
+      return nativeWindowFetch(requestUrl, { method, headers, body, redirect: "error" });
+    }
     const request = getGMRequest();
     // Un gestionnaire peut taire l'en-tête Cookie posé à la main ; Tampermonkey
     // et Violentmonkey prennent aussi l'option `cookie`, qu'ils ajoutent aux
@@ -1105,9 +1111,6 @@
           // `anonymous` : sans les cookies du navigateur. Demandé par
           // PROXY_HTTP, que la page appelle avec l'URL de son choix.
           ...(init.anonymous === true ? { anonymous: true } : {}),
-          // Une redirection emporterait la clé VIP vers l'autre domaine (le
-          // navigateur ne retire que `Authorization`) : elle est refusée.
-          ...(headers["x-access-key"] ? { redirect: "error" } : {}),
           data: body,
           responseType: "arraybuffer",
           timeout: init.timeout ?? 30000,
