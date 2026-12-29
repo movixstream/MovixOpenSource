@@ -11,4 +11,6 @@ Les logos de ce dossier (fichiers `.svg` et `.png` à la racine de `brand/`) son
 
 Auteur : MysticSaba.
 
+Cette licence permet de partager et d'adapter les images. Elle ne permet pas de se faire passer pour Movix, Loadix, Vodix ou le groupe ix : un fork public utilise sa propre marque, voir les [règles pour les forks](../README.md#forks-et-redistribution).
+
 Cette licence ne concerne que ces logos. Le reste du dépôt, y compris `brand/promo/` et `brand/render_logos.py`, reste sous la licence du dépôt ([LICENSE](../LICENSE)).

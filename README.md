@@ -135,7 +135,7 @@ movix-main/
 ## Démarrage rapide
 
 <p align="center">
-  <strong>⚠️ L'utilisation de ce code implique le maintien des crédits et l'interdiction stricte de le monétiser (Zéro pub et abonnements). Voir la License complète </strong>
+  <strong>⚠️ L'utilisation de ce code implique le maintien des crédits et l'interdiction stricte de le monétiser (zéro pub, zéro abonnement). Voir les <a href="#forks-et-redistribution">règles pour les forks</a> et la <a href="./LICENSE">licence complète</a>.</strong>
 </p>
 
 ### Prérequis
@@ -302,6 +302,15 @@ le [guide de déploiement Docker](docs/deployment-docker.md).
 - [Appli Apple TV native](app-tvos/README.md) — tvOS 17 ou plus ; installation avec Xcode, sans App Store
 - [WatchParty Sync WASM](wasm/watchparty-sync/README.md)
 - [Cloudflare Proxy](cloudflareproxy/README.md)
+
+## Forks et redistribution
+
+Tu publies un fork, une version modifiée ou un projet basé sur le code de Movix ? Voici les règles :
+
+- **Utilise ta propre marque.** Remplace le nom Movix, les logos et les icônes partout où ton projet est public : site, applis, extension, paquets et fiches de magasins d'applications.
+- **Dis clairement que ton projet n'est pas officiel.** Personne ne doit pouvoir croire qu'il vient de Movix ou du groupe ix, ni qu'ils y sont liés ou le soutiennent.
+- **Retire tout le système VIP et toutes les pubs**, dans le site, l'API et les applis. Pas d'abonnement, pas de clé payante, pas d'accès vendu, pas de régie publicitaire.
+- **Garde les crédits.** Laisse un lien vers ce dépôt et vers sa licence, et indique que tu as modifié le code.
 
 ## Licence
 
