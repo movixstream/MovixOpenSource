@@ -647,6 +647,9 @@ const SettingsPage: React.FC = () => {
   const [historyDisabled, setHistoryDisabled] = useState(() => {
     return localStorage.getItem('settings_disable_history') === 'true';
   });
+  const [returnFinishedSeries, setReturnFinishedSeries] = useState(() => {
+    return localStorage.getItem('settings_return_finished_series') === 'true';
+  });
   const [commentsSectionHidden, setCommentsSectionHidden] = useState(() => {
     return localStorage.getItem('settings_hide_comments_section') === 'true';
   });
@@ -1140,6 +1143,12 @@ const SettingsPage: React.FC = () => {
       setHistoryDisabled(false);
       localStorage.setItem('settings_disable_history', 'false');
     }
+  };
+
+  const handleReturnFinishedSeriesToggle = () => {
+    const newValue = !returnFinishedSeries;
+    setReturnFinishedSeries(newValue);
+    localStorage.setItem('settings_return_finished_series', String(newValue));
   };
 
   const handleCommentsSectionToggle = () => {
@@ -3118,6 +3127,20 @@ const SettingsPage: React.FC = () => {
                     </p>
                   </div>
                   {renderToggle(historyDisabled, handleHistoryToggle, 'blue')}
+                </div>
+
+                {/* Lu par GET /api/history/continue : sans effet tant que l'historique est désactivé. */}
+                <div className={`flex items-center justify-between p-4 bg-gray-800/30 rounded-xl border border-gray-700/40 transition-colors ${historyDisabled ? 'opacity-50 pointer-events-none' : 'hover:border-gray-600/50'}`}>
+                  <div className="flex-1 mr-4">
+                    <div className="flex items-center gap-2 mb-0.5">
+                      <Tv className="w-3.5 h-3.5 text-blue-400" />
+                      <h4 className="font-medium text-white text-sm">{t('settings.returnFinishedSeries')}</h4>
+                    </div>
+                    <p className="text-xs text-gray-500 leading-relaxed">
+                      {t('settings.returnFinishedSeriesDesc')}
+                    </p>
+                  </div>
+                  {renderToggle(returnFinishedSeries, handleReturnFinishedSeriesToggle, 'blue')}
                 </div>
 
                 {isAuthenticated && (

@@ -9,6 +9,8 @@ const {
   parseContinueWatching,
   isFinished,
   nextPointer,
+  returningEpisode,
+  unmarkSeries,
 } = require('../historyRules');
 
 // Valeur `progress_*` du lecteur, horodatée `seconds` après 10 h 00.
@@ -187,6 +189,60 @@ test('nextPointer : saute une saison absente', () => {
     nextPointer({ mediaType: 'tv', season: 1, episode: 10, finished: true, seasons: [{ season: 3, episodes: 6 }, { season: 1, episodes: 10 }] }),
     { season: 3, episode: 1, finished: false },
   );
+});
+
+test('returningEpisode : épisode suivant le dernier vu s\'il est déjà diffusé, sinon null', () => {
+  const seasons = [...SEASONS, { season: 3, episodes: 6 }];
+  // Nouvelle saison commencée → épisode 1.
+  assert.deepEqual(returningEpisode({ season: 2, episode: 8, seasons, lastAired: { season: 3, episode: 2 } }), { season: 3, episode: 1 });
+  // Plusieurs saisons diffusées depuis → épisode 1 de la première.
+  assert.deepEqual(
+    returningEpisode({ season: 2, episode: 8, seasons: [...seasons, { season: 4, episodes: 8 }], lastAired: { season: 4, episode: 1 } }),
+    { season: 3, episode: 1 },
+  );
+  // Saison prolongée → épisode suivant de la même saison.
+  assert.deepEqual(
+    returningEpisode({ season: 2, episode: 8, seasons: [{ season: 1, episodes: 10 }, { season: 2, episodes: 10 }], lastAired: { season: 2, episode: 9 } }),
+    { season: 2, episode: 9 },
+  );
+  // Épisode suivant annoncé dans la même saison, pas encore diffusé.
+  assert.equal(
+    returningEpisode({ season: 2, episode: 8, seasons: [{ season: 1, episodes: 10 }, { season: 2, episodes: 10 }], lastAired: { season: 2, episode: 8 } }),
+    null,
+  );
+  // Saison annoncée mais pas encore diffusée.
+  assert.equal(returningEpisode({ season: 2, episode: 8, seasons, lastAired: { season: 2, episode: 8 } }), null);
+  // Pas de suite connue, ou TMDB sans saisons / sans dernier épisode diffusé.
+  assert.equal(returningEpisode({ season: 2, episode: 8, seasons: SEASONS, lastAired: { season: 2, episode: 8 } }), null);
+  assert.equal(returningEpisode({ season: 2, episode: 8, seasons: null, lastAired: { season: 3, episode: 2 } }), null);
+  assert.equal(returningEpisode({ season: 2, episode: 8, seasons, lastAired: null }), null);
+});
+
+test('unmarkSeries : retire le « Vu » des séries données posé avant la diffusion, garde les autres et les épisodes', () => {
+  const data = {
+    watched_tv: JSON.stringify([{ id: 1399, type: 'tv' }, { id: 42, type: 'tv' }, 7]),
+    watched_episodes_tv_1399: JSON.stringify({ S1E1: true }),
+  };
+  assert.equal(unmarkSeries(data, new Map([[1399, '2026-10-16'], [7, '2026-10-16']])), true);
+  assert.deepEqual(JSON.parse(data.watched_tv), [{ id: 42, type: 'tv' }]);
+  assert.equal(data.watched_episodes_tv_1399, JSON.stringify({ S1E1: true }));
+  // Rien à retirer, clé absente ou illisible : false, données intactes.
+  for (const other of [{ watched_tv: data.watched_tv }, {}, { watched_tv: '{' }]) {
+    const before = { ...other };
+    assert.equal(unmarkSeries(other, new Map([[1399, '2026-10-16']])), false);
+    assert.deepEqual(other, before);
+  }
+  // Date de la marque, jour de diffusion → retirée ?
+  for (const [addedAt, day, removed] of [
+    ['2026-10-15T23:59:59.000Z', '2026-10-16', true],
+    ['2026-10-16T00:00:00.000Z', '2026-10-16', false], // posée le jour même ou après : l'épisode est couvert
+    ['2026-11-01T10:00:00.000Z', '2026-10-16', false],
+    ['2026-01-01T10:00:00.000Z', null, false], // jour inconnu
+    [undefined, '2026-10-16', true], // ancienne marque sans date
+  ]) {
+    const marked = { watched_tv: JSON.stringify([{ id: 1399, type: 'tv', addedAt }]) };
+    assert.equal(unmarkSeries(marked, new Map([[1399, day]])), removed, `${addedAt} ${day}`);
+  }
 });
 
 test('nextPointer : dernier épisode de la dernière saison → fini', () => {

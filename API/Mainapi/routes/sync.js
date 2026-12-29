@@ -37,6 +37,7 @@ const {
   parseMarksKey,
   parseProgressKey,
   removeTitleFromProfile,
+  unmarkSeries,
 } = require('../utils/historyRules');
 const { createHistoryStore } = require('../utils/historyStore');
 const { createDefaultMediaStore } = require('../utils/mediaStore');
@@ -345,6 +346,26 @@ async function deleteTitleFromProfile(owner, mediaType, tmdbId) {
       await waitHistoryWork(owner);
       await getHistoryStore().deleteTitle(owner, mediaType, tmdbId);
     }
+  });
+}
+
+/**
+ * Séries finies revenues dans « Reprendre » (id → jour de diffusion, voir
+ * `unmarkSeries`) : leur « Vu » de série entière est retiré du fichier sous
+ * le verrou, puis de `watch_marks` par le même chemin que les marques d'un
+ * POST. Déjà retiré → rien d'écrit. Une erreur d'écriture ou un 413
+ * (SyncPolicyError) est propagé.
+ */
+async function unmarkProfileSeries(owner, airedOn) {
+  return withProfileSyncLock(owner.userType, owner.userId, owner.profileId, async () => {
+    const snapshot = await readProfileSnapshot(owner.userType, owner.userId, owner.profileId);
+    const previous = snapshot.original || snapshot.data;
+    const data = { ...previous };
+    if (!unmarkSeries(data, airedOn)) return;
+    if (!(await writeLockedProfileSnapshot(owner.userType, owner.userId, owner.profileId, sanitizeProfileData(data)))) {
+      throw new Error('Écriture du profil impossible');
+    }
+    await applyProfileMarkChanges(owner, previous, data);
   });
 }
 
@@ -1173,6 +1194,7 @@ module.exports.resyncProfileMarks = resyncProfileMarks;
 module.exports.ensureProfileMarks = ensureProfileMarks;
 module.exports.applyProfileMarkChanges = applyProfileMarkChanges;
 module.exports.deleteTitleFromProfile = deleteTitleFromProfile;
+module.exports.unmarkProfileSeries = unmarkProfileSeries;
 module.exports.deleteProfileHistory = deleteProfileHistory;
 module.exports.writeProfileData = writeProfileData;
 module.exports.withProfileSyncLock = withProfileSyncLock;

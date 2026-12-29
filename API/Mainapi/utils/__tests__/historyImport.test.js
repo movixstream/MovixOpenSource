@@ -48,9 +48,9 @@ function fakeStore({ failWith = null } = {}) {
       calls.touch.push({ who, entry });
       calls.order.push(`touch:${entry.mediaType}:${entry.tmdbId}`);
     },
-    async hide(who, mediaType, tmdbId) {
+    async hide(who, mediaType, tmdbId, options = {}) {
       if (failWith) throw failWith;
-      calls.hide.push(`${mediaType}:${tmdbId}`);
+      calls.hide.push(`${mediaType}:${tmdbId}${options.unfinishedOnly ? ' si non fini' : ''}`);
       calls.order.push(`hide:${mediaType}:${tmdbId}`);
     },
     async hideAll() {
@@ -464,7 +464,7 @@ test('mirrorSyncOps : recopie les progress_* modifiées et les ouvertures plus r
   assert.deepEqual(store.calls.touch.map(({ entry }) => entry.tmdbId), [550]);
 });
 
-test('mirrorSyncOps : une entrée retirée de continueWatching masque le titre', async (t) => {
+test('mirrorSyncOps : une entrée retirée de continueWatching masque le titre s\'il n\'est pas fini', async (t) => {
   quietWarnings(t);
   const store = fakeStore();
   const before = JSON.stringify({ movies: [{ id: 550 }, { id: 13 }], tv: [{ id: 1, currentEpisode: { season: 1, episode: 2 } }] });
@@ -472,7 +472,8 @@ test('mirrorSyncOps : une entrée retirée de continueWatching masque le titre',
   const op = [{ op: 'set', key: 'continueWatching', value: after }];
 
   await mirrorSyncOps(store, owner, op, { continueWatching: after }, new Map([['continueWatching', before]]));
-  assert.deepEqual([...store.calls.hide].sort(), ['movie:550', 'tv:1']);
+  // Série finie gardée prête à revenir à son prochain épisode.
+  assert.deepEqual([...store.calls.hide].sort(), ['movie:550 si non fini', 'tv:1 si non fini']);
 
   // Nouvelle valeur illisible : rien n'est masqué.
   const broken = fakeStore();
