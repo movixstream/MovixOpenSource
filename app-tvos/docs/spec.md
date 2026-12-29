@@ -64,7 +64,7 @@ Ce que tvOS change par rapport à Android TV :
 5. **Recherche** : écran de recherche du système (clavier et dictée),
    suggestions et recherches récentes sous le clavier, grille de résultats.
 6. **Lecteur** : celui du système (barre de lecture, ±10 s, pistes audio,
-   vitesse), avec les menus Sous-titres, Source et Épisodes et les boutons
+   vitesse), avec les menus Sous-titres, Qualité d'image, Source et Épisodes et les boutons
    « Passer l'intro » et « Épisode suivant ».
 7. **Connexion** : code à 5 caractères + QR, bouton « Utiliser une clé VIP ».
 8. **Qui regarde ?** : choix du profil ; « Gérer les profils » pour créer,
@@ -136,6 +136,13 @@ l'export est à jour.
   les flux 2160p passent après les autres.
 - Sous-titres externes (source, Shegu, OpenSubtitles) lus par l'appli et
   dessinés au-dessus de l'image, au style choisi dans les réglages.
+- Sous-titres externes : décalage de −10 à +10 s, choisi d'un geste (le menu
+  du lecteur se ferme après chaque choix), et traduction par les mêmes
+  services que le site, en commençant par les répliques à venir.
+- « Qualité d'image » : définition à ne pas dépasser, quand le flux en a
+  plusieurs. L'amélioration du son et de l'image du site n'est pas reprise :
+  AVPlayer n'y donne pas accès sur un flux HLS. tvOS a ses propres réglages
+  de dialogues dans le menu audio.
 - Préférences par profil relié, au format d'Android : langue audio, version
   préférée, sous-titres selon la version, épisode suivant automatique.
 - « Vérifier la qualité » : sonde la playlist ou l'en-tête MP4 de chaque

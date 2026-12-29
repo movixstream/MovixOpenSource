@@ -20,12 +20,13 @@ final class PlayerMenus {
         refresh()
     }
 
-    /// Menus de la barre de lecture : Épisodes, Sous-titres, Source.
+    /// Menus de la barre de lecture : Épisodes, Sous-titres, Qualité d'image, Source.
     func refresh() {
         guard let vc = viewController, let controller else { return }
         var menus: [UIMenuElement] = []
         if let episodes = episodesMenu(controller) { menus.append(episodes) }
         if let subtitleMenu = controller.subtitles.menu() { menus.append(subtitleMenu) }
+        if let image = imageMenu(controller) { menus.append(image) }
         if let source = sourceMenu(controller) { menus.append(source) }
         // Même contenu : un menu ouvert n'est pas refait sous le focus.
         let signature = Self.signature(menus)
@@ -34,6 +35,19 @@ final class PlayerMenus {
             vc.transportBarCustomMenuItems = menus
         }
         refreshContextualActions()
+    }
+
+    /// Menu Qualité d'image : automatique, ou une définition à ne pas dépasser.
+    private func imageMenu(_ controller: PlayerController) -> UIMenu? {
+        guard !controller.imageLevels.isEmpty else { return nil }
+        let chosen = controller.imageLevel
+        let auto = UIAction(title: String(localized: "Automatique", bundle: L10n.bundle), state: chosen == nil ? .on : .off) { [weak controller] _ in
+            controller?.chooseImage(nil)
+        }
+        return UIMenu(title: String(localized: "Qualité d'image", bundle: L10n.bundle), image: UIImage(systemName: "rectangle.badge.checkmark"),
+                      children: [auto] + controller.imageLevels.map { level in
+                          UIAction(title: level.label, state: level == chosen ? .on : .off) { [weak controller] _ in controller?.chooseImage(level) }
+                      })
     }
 
     /// Menu Source : « Vérifier la qualité », sources du serveur, puis

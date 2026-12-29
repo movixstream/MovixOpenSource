@@ -17,6 +17,8 @@ sans le lecteur web : tvOS n'a pas de WebView.
 - Qualité réelle des sources mesurée à la demande, vitesse, liste des
   épisodes, passage de l'intro, épisode suivant ; langue audio, version et
   sous-titres retenus par profil.
+- Qualité d'image au choix quand le flux en propose plusieurs ; sous-titres
+  décalables et traduisibles pendant la lecture.
 - Bandes-annonces YouTube en plein écran depuis la fiche, ou muettes dans le
   bandeau de l'accueil.
 - Liaison au compte Movix par un code ou un QR affiché sur la télé ; listes,

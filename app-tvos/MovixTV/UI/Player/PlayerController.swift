@@ -43,6 +43,9 @@ final class PlayerController {
     var extractingId: String?
     /// Épisodes de la série par saison, pour le menu Épisodes (gardés d'un épisode à l'autre).
     private(set) var seasonEpisodes: [Int: [Episode]] = [:]
+    /// Définitions du flux lu ; vide quand il n'y en a qu'une.
+    var imageLevels: [ImageLevel] = []
+    @ObservationIgnored var imageLimit: Int?
     /// Message bref par-dessus la vidéo (extraction ratée).
     private(set) var notice: String?
 
@@ -88,7 +91,7 @@ final class PlayerController {
     @ObservationIgnored private var episodesTask: Task<Void, Never>?
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
     @ObservationIgnored let probe = StreamProbe()
-    @ObservationIgnored private let log = Logger(subsystem: "com.movix.tvos", category: "player")
+    @ObservationIgnored let log = Logger(subsystem: "com.movix.tvos", category: "player")
 
     init(target: PlayTarget, model: AppModel, onFinish: @escaping () -> Void) {
         self.target = target
@@ -113,6 +116,7 @@ final class PlayerController {
                 self.pausedSince = change.rate == 0 ? self.pausedSince ?? change.at : nil
             }
         subtitles.onChange = { [weak self] in self?.refreshControls() }
+        subtitles.onNotice = { [weak self] in self?.show($0) }
         subtitles.onRemember = { [weak self] version, lang in
             self?.remember { $0.withSubtitles(version, lang) }
         }
@@ -306,6 +310,7 @@ final class PlayerController {
         }
         let item = AVPlayerItem(asset: AVURLAsset(url: url))
         item.externalMetadata = target.metadata
+        imageLevels = []
         started = false
         launchedAt = .now
         // Sinon la lecture de l'ancienne source ferait croire que celle-ci a démarré.
@@ -384,6 +389,7 @@ final class PlayerController {
                     }
                     self.refreshControls()
                     Task { await self.audioSelectionChanged(item, byUser: false) }
+                    Task { await self.loadImageLevels(item) }
                 case .failed:
                     // Le journal d'AVPlayer dit souvent mieux que l'erreur ce qui a cassé.
                     let event = item.errorLog()?.events.last
