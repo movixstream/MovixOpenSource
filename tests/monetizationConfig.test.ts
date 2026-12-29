@@ -24,6 +24,7 @@ interface LoadOptions {
   adult?: boolean;
   mobile?: boolean;
   inApp?: boolean;
+  tv?: boolean;
   language?: string;
   fetchImpl?: (url: string) => Promise<FakeResponse>;
 }
@@ -87,6 +88,7 @@ function loadService(options: LoadOptions = {}) {
     '../utils/adAdultMode': { isAdultAdsEnabled: () => adult.value },
     '../utils/deviceDetection': { isMobileOrTabletDevice: () => options.mobile ?? false },
     '../utils/wrappedShareFile': { isMovixAppWebView: () => options.inApp ?? false },
+    '../utils/tvPlatform': { isTvPlatform: () => options.tv ?? false },
     i18next: { language: options.language ?? 'fr-FR' },
   };
 
@@ -163,6 +165,14 @@ test('hasAdToOpen suit le choix +18 du visiteur : seulement des pubs adult et +1
 test('hasAdToOpen : jamais de popup pub dans les applications mobiles', () => {
   const stored = JSON.stringify(config(true, placement(true, 2, 2, 1)));
   const { service } = loadService({ stored, inApp: true });
+  for (const id of service.MONETIZATION_PLACEMENT_IDS) {
+    assert.equal(service.hasAdToOpen(id), false, id);
+  }
+});
+
+test('hasAdToOpen : jamais de popup pub sur TV', () => {
+  const stored = JSON.stringify(config(true, placement(true, 2, 2, 1)));
+  const { service } = loadService({ stored, tv: true });
   for (const id of service.MONETIZATION_PLACEMENT_IDS) {
     assert.equal(service.hasAdToOpen(id), false, id);
   }
