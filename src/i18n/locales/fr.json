@@ -3468,6 +3468,18 @@
       "tabMoviesTv": "Films & Séries",
       "tabAnime": "Animes",
       "sectionSources": "Sources",
+      "qualitySortLabel": "Choix de la source au lancement",
+      "qualitySort": {
+        "manual": "Mon ordre",
+        "best": "Meilleure qualité",
+        "lowest": "Plus basse qualité"
+      },
+      "qualitySortHint": {
+        "manual": "Le site lance la première source disponible de la liste ci-dessous.",
+        "best": "Le site mesure les sources allumées et lance la meilleure. L'ordre ne compte plus.",
+        "lowest": "Le site mesure les sources allumées et lance la plus légère. L'ordre ne compte plus."
+      },
+      "qualitySortSources": "Sources que le site peut lancer",
       "sources": {
         "kisskh": "KissKH"
       },

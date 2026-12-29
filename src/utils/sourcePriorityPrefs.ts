@@ -1,6 +1,6 @@
 // src/utils/sourcePriorityPrefs.ts
 import {
-  TOP_LEVEL_SOURCE_IDS, BUILTIN_HOSTER_IDS, LANGUAGE_IDS,
+  TOP_LEVEL_SOURCE_IDS, BUILTIN_HOSTER_IDS, LANGUAGE_IDS, QUALITY_SORTS,
   DEPRECATED_SOURCE_IDS, DEPRECATED_HOSTER_IDS,
   type TopLevelSourceId, type HosterId, type LanguageId,
   type SourcePriorityPrefs, type PriorityCategory,
@@ -103,6 +103,7 @@ export function buildDefaults(): SourcePriorityPrefs {
   const sourceOrderIds: TopLevelSourceId[] = [...DEFAULT_MOVIES_TV_ORDER, ...extras];
 
   const moviesTv: MoviesTvPrefs = {
+    qualitySort: 'manual',
     sourceOrder: sourceOrderIds.map((id) => ({ id, enabled: true })),
     hosterOrder: [...BUILTIN_HOSTER_IDS],
     // Même liste que Anime mais appliquée aux sources films/séries qui ont
@@ -359,6 +360,10 @@ function mergeWithDefaults(parsed: PersistedSourcePriorityPrefs): SourcePriority
     version: SCHEMA_VERSION,
     categories: {
       moviesTv: {
+        // Absent des réglages enregistrés avant ce choix.
+        qualitySort: QUALITY_SORTS.includes(parsed.categories.moviesTv.qualitySort)
+          ? parsed.categories.moviesTv.qualitySort
+          : 'manual',
         sourceOrder: mergeOrderedToggle(
           parsed.categories.moviesTv.sourceOrder,
           defaults.categories.moviesTv.sourceOrder,
@@ -663,12 +668,13 @@ function rebuildHosterOrderPreservingCustoms(current: HosterId[]): HosterId[] {
   return [...defaultBuiltins, ...currentCustoms];
 }
 
-/** Reset des sources Films/Séries (sourceOrder + pinnedSource). Retourne le snapshot. */
+/** Reset des sources Films/Séries (qualitySort + sourceOrder + pinnedSource). Retourne le snapshot. */
 export function resetMoviesTvSources(): MoviesTvPrefs {
   const snapshot = getSourcePriorityPrefs().categories.moviesTv;
   const def = buildDefaults().categories.moviesTv;
   updateCategory('moviesTv', () => ({
     ...snapshot,
+    qualitySort: def.qualitySort,
     sourceOrder: def.sourceOrder,
     pinnedSource: null,
   }));

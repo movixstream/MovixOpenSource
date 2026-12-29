@@ -2,6 +2,7 @@
 import { getSourcePriorityPrefs } from './sourcePriorityPrefs';
 import { getRememberLastPlayer, getLastPlayer, getLastHoster } from './lastPlayerPref';
 import { detectHoster } from './hosterRegistry';
+import { compareHeights, compareLanguages, type QualityItem } from './sourceQuality';
 import type {
   TopLevelSourceId, HosterId, LanguageId, PriorityCategory,
 } from '../types/sourcePriority';
@@ -9,7 +10,12 @@ import type {
 export interface SourceAvailability {
   id: TopLevelSourceId;
   hasData: boolean;
+  /** Liens de la source, pour la classer par qualité (langue et hauteur du meilleur). */
+  items?: QualityItem[];
 }
+
+const enabledIds = (order: Array<{ id: string; enabled: boolean }>): string[] =>
+  order.filter((e) => e.enabled).map((e) => e.id.toLowerCase());
 
 /**
  * Retourne la première source top-level activée et disponible selon l'ordre utilisateur.
@@ -18,6 +24,8 @@ export interface SourceAvailability {
  * Priorité (M11) : si l'option "se souvenir du dernier lecteur" est activée
  * ET qu'un dernier lecteur est sauvé ET qu'il est disponible dans la liste,
  * il l'emporte sur le tri user. Fallback sur l'ordre user sinon.
+ *
+ * Tri par qualité : langue préférée, puis hauteur ; l'ordre user départage.
  */
 export function pickAutoSelectedSource(
   availability: SourceAvailability[],
@@ -30,7 +38,20 @@ export function pickAutoSelectedSource(
     if (last && availMap.get(last)) return last;
   }
 
-  const { sourceOrder } = getSourcePriorityPrefs().categories.moviesTv;
+  const { sourceOrder, qualitySort, languageOrder } = getSourcePriorityPrefs().categories.moviesTv;
+  if (qualitySort !== 'manual') {
+    const languages = enabledIds(languageOrder);
+    const compare = (a: QualityItem, b: QualityItem) =>
+      compareLanguages(a, b, languages) || compareHeights(a, b, qualitySort);
+    const [first] = sourceOrder
+      .filter(({ id, enabled }) => enabled && availMap.get(id))
+      .map(({ id }) => {
+        const items = availability.find((a) => a.id === id)?.items ?? [];
+        return { id, top: [...items].sort(compare)[0] ?? {} };
+      })
+      .sort((a, b) => compare(a.top, b.top));
+    return first?.id ?? null;
+  }
   for (const { id, enabled } of sourceOrder) {
     if (!enabled) continue;
     if (availMap.get(id)) return id;
@@ -100,6 +121,8 @@ export function pickAutoSelectedLanguage(
  *   2. **Hoster** — ordre défini par `overrides[topLevel]` si présent, sinon
  *      `hosterOrder` global.
  *
+ * Si Films/Séries sont triés par qualité, la hauteur passe entre les deux.
+ *
  * Les items sans champ langue (ou dont la valeur ne match aucune langue
  * activée) sont classés après ceux avec une langue activée. C'est ce qui
  * permet à un user "VF > VOSTFR" de voir ses items VF en premier, puis
@@ -129,9 +152,7 @@ export function sortHostersByPriority<
 
   // Langue rank — uniquement pour items qui exposent `language` ou `category`.
   // Les langues désactivées sont shiftées à la fin (MAX_SAFE_INTEGER).
-  const langOrderEnabled = cat.languageOrder
-    .filter((e) => e.enabled)
-    .map((e) => String(e.id).toLowerCase());
+  const langOrderEnabled = enabledIds(cat.languageOrder);
   // Fstream renvoie les catégories françaises sous forme `VFF` (Vraie VF) et
   // `VFQ` (VF Québécoise) — variantes de `vf`. Sans normalisation, ces items
   // tombent à MAX_SAFE_INTEGER et VOSTFR gagne par défaut.
@@ -158,11 +179,17 @@ export function sortHostersByPriority<
       }))
     : items.map((item) => ({ item, isRemembered: false }));
 
+  const qualitySort = 'qualitySort' in cat ? cat.qualitySort : 'manual';
+
   return keyed
     .sort((a, b) => {
-      const langDiff = langRank(a.item) - langRank(b.item);
+      const langDiff = qualitySort === 'manual'
+        ? langRank(a.item) - langRank(b.item)
+        : compareLanguages(a.item, b.item, langOrderEnabled);
       if (langDiff !== 0) return langDiff;
       if (a.isRemembered !== b.isRemembered) return a.isRemembered ? -1 : 1;
+      const heightDiff = qualitySort === 'manual' ? 0 : compareHeights(a.item, b.item, qualitySort);
+      if (heightDiff !== 0) return heightDiff;
       return hosterRank(a.item.type) - hosterRank(b.item.type);
     })
     .map(({ item }) => item);
