@@ -69,6 +69,7 @@ function playerFixture({ hlsSupported = true, autoPlay = false } = {}) {
     safePlay: media => media.play(), autoPlayVideo: media => Promise.resolve(media.play()), autoPlayingRef: { current: false },
     postCastPlaybackSuppressedRef: { current: false }, getLocalPlaybackInitPolicy,
     bufferingTimeoutRef: { current: null }, sourceTimeoutRef: { current: null },
+    internalSeekAtRef: { current: null }, seekPendingRef: { current: false },
     setTimeout: (callback, delay) => {
       const id = ++nextTimer;
       timers.set(id, { callback, delay });
