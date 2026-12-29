@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		7A1C00000000000000000082 /* movix.user.js in Resources */ = {isa = PBXBuildFile; fileRef = 7A1C00000000000000000025 /* movix.user.js */; };
 		7A1C00000000000000000080 /* MovixTVTopShelf.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 7A1C00000000000000000024 /* MovixTVTopShelf.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -49,6 +50,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		7A1C00000000000000000025 /* movix.user.js */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.javascript; name = movix.user.js; path = ../userscript/movix.user.js; sourceTree = SOURCE_ROOT; };
 		7A1C00000000000000000020 /* MovixTV.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MovixTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7A1C00000000000000000021 /* MovixTVTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MovixTVTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		7A1C00000000000000000022 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -149,6 +151,7 @@
 				7A1C00000000000000000013 /* Shared */,
 				7A1C00000000000000000014 /* MovixTVTopShelf */,
 				7A1C00000000000000000004 /* Config */,
+				7A1C00000000000000000025 /* movix.user.js */,
 				7A1C00000000000000000003 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -325,6 +328,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				7A1C00000000000000000082 /* movix.user.js in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

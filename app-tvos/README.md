@@ -89,7 +89,7 @@ notes en français et en anglais dans `version.json`.
 | `scripts/build-fonts.py` | Copie les polices d'`app-tv/` avec des noms utilisables sur tvOS |
 | `scripts/export-rows.py` | Exporte le registre des rangées d'`app-tv/` vers `MovixTV/Resources/rows.json` |
 | `scripts/embed-tmdb-key.sh` | Étape de build : intègre la clé TMDB du site à l'appli compilée |
-| `scripts/sync-extract.sh` | Recopie le userscript et l'hôte JavaScript de l'extraction depuis `app-tv/` |
+| `scripts/sync-extract.sh` | Recopie l'hôte JavaScript de l'extraction depuis `app-tv/` (le userscript vient directement de `userscript/`) |
 | `scripts/check-strings.py` | Vérifie que chaque texte a sa traduction anglaise (après un build) |
 
 ## Polices

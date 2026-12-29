@@ -137,10 +137,12 @@ l'export est à jour.
   par QR code.
 
 ### Phase 3 : extraction sur la télé (userscript)
-- `movix.user.js`, `host.js` et `polyfills.js` sont ceux d'Android TV,
-  recopiés par `scripts/sync-extract.sh`, et tournent dans JavaScriptCore au
-  lieu de QuickJS. Les retouches faites au chargement sont celles
-  d'Android (`UserscriptPatcher`).
+- Le userscript est celui du dépôt (`userscript/movix.user.js`), embarqué par
+  le projet Xcode sans copie ; `host.js` et `polyfills.js` sont ceux d'Android
+  TV, recopiés par `scripts/sync-extract.sh`. Le tout tourne dans
+  JavaScriptCore au lieu de QuickJS. `UserscriptPatcher` retouche le script au
+  chargement : QuickJS natif, pas de contrôle du domaine de la page, pas de
+  limite de 3 s par lien.
 - Les scripts des pages d'hébergeurs (Fsvid, Vidzy) tournent à part, dans un
   QuickJS embarqué (`ScriptSandbox`), bornés en temps, en mémoire et en pile.
 - Même ordre qu'Android : seuls les lecteurs que le userscript reconnaît sont

@@ -1,9 +1,9 @@
 import Foundation
 
-/// Seules retouches du userscript amont, faites au chargement (le fichier
-/// reste celui de MovixOpenSource). Une retouche qui ne trouve plus sa cible
-/// est signalée et ignorée : l'extraction concernée échoue proprement.
-/// Port de `UserscriptPatcher.kt` d'Android TV.
+/// Seules retouches du userscript commun (`userscript/movix.user.js`, embarqué
+/// tel quel par le projet Xcode), faites au chargement. Une retouche qui ne
+/// trouve plus sa cible est signalée et ignorée ; un test vérifie qu'elles
+/// s'appliquent toutes au script actuel.
 nonisolated enum UserscriptPatcher {
     struct Patch: Sendable {
         var name: String
@@ -17,6 +17,24 @@ nonisolated enum UserscriptPatcher {
             name: "quickjs-natif",
             find: "quickJsApi = await loadFsvidVidzyQuickJsFromCdn();",
             replace: "quickJsApi = globalThis.__movixNativeQJS || await loadFsvidVidzyQuickJsFromCdn();"
+        ),
+        // Le script s'arrête hors des domaines du site ; ici il n'y a pas de page, l'hôte est fictif.
+        Patch(
+            name: "domaine-du-site",
+            find: "if (typeof GM_info !== \"undefined\" && !isSiteHost(siteDomainsHostname)) {",
+            replace: "if (false) {"
+        ),
+        // Liste des domaines du site relue toutes les heures : sans objet sur la télé.
+        Patch(
+            name: "liste-des-domaines",
+            find: "  refreshSiteDomainsWhenDue();\n  if (typeof setInterval === \"function\") {",
+            replace: "  if (false) {"
+        ),
+        // 3 s suffisent à un navigateur, pas à JavaScriptCore sans JIT : le délai de `ExtractorRuntime` décide.
+        Patch(
+            name: "delai-d-extraction",
+            find: "const EXTRACT_TIMEOUT_MS = 3000;",
+            replace: "const EXTRACT_TIMEOUT_MS = 60000;"
         ),
     ]
 

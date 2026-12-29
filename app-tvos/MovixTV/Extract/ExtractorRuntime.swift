@@ -10,7 +10,8 @@ nonisolated struct ExtractScripts: Sendable {
     var userscript: String
 
     /// Scripts embarqués dans l'appli (`Resources/Extract`, recopiés par
-    /// `scripts/sync-extract.sh`) ; `nil` s'il en manque un.
+    /// `scripts/sync-extract.sh`, et `userscript/movix.user.js` du dépôt) ;
+    /// `nil` s'il en manque un.
     static func bundled(_ bundle: Bundle = .main) -> ExtractScripts? {
         // À la racine du paquet de l'appli (dossier synchronisé aplati), ou dans `Extract/`.
         func read(_ name: String) -> String? {

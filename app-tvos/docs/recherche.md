@@ -42,8 +42,8 @@ choix qui en découlent. Le contrat du backend est celui d'Android TV :
   script ni borner sa mémoire : la limite de temps est une fonction privée, et
   un fil abandonné occupe un cœur sans fin. QuickJS fait les deux, et c'est
   l'API que le userscript attend.
-- Les fichiers `movix.user.js`, `host.js` et `polyfills.js` sont ceux
-  d'Android, recopiés tels quels ; les retouches au chargement sont les mêmes
+- `host.js` et `polyfills.js` sont ceux d'Android, recopiés tels quels. Le
+  userscript est directement celui du dépôt, retouché au chargement
   (`UserscriptPatcher`).
 - Réseau : `URLSession` présente l'empreinte TLS de Safari, sans équivalent à
   curl-impersonate. Certains hébergeurs refusent ; ils sont marqués « ne

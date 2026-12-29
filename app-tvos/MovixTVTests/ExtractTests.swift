@@ -256,10 +256,26 @@ struct ExtractPartsTests {
     }
 
     @Test func patcherReportsMissingTarget() {
-        #expect(UserscriptPatcher.apply("rien à voir").missing == ["quickjs-natif"])
+        #expect(UserscriptPatcher.apply("rien à voir").missing == UserscriptPatcher.patches.map(\.name))
         let patched = UserscriptPatcher.apply("x; quickJsApi = await loadFsvidVidzyQuickJsFromCdn(); y")
-        #expect(patched.missing.isEmpty)
+        #expect(!patched.missing.contains("quickjs-natif"))
         #expect(patched.source.contains("__movixNativeQJS"))
+    }
+
+    /// Le script commun change sans l'appli : une retouche perdue doit se voir ici, pas sur la télé.
+    @Test func everyPatchAppliesToTheSharedUserscript() throws {
+        #expect(UserscriptPatcher.apply(try #require(realScripts()).userscript).missing == [])
+    }
+
+    /// Lien signé (`?s=…&e=…`) écrit dans la page : rendu tel quel, sans passer par la porte.
+    @Test func signedVidzyLinkIsReturnedAsIs() async throws {
+        let signed = "https://u14.vidzy.org/hls/e77dd1f8d451/master.m3u8?s=LdjikcKNICzSIxWaUoK79w&e=\(Int(Date().timeIntervalSince1970) + 14_400)"
+        let runtime = try runtime(try #require(realScripts()).userscript,
+                                  http: VidzyBridge(script: "jwplayer(\"v\").setup({ sources: [{ file: \"\(signed)\" }] });"))
+        let r = await runtime.extract(embedUrl: "https://vidzy.org/embed-signe1.html")
+        #expect(r.error == nil, "\(r.error ?? "")")
+        #expect(r.url == signed)
+        await runtime.close()
     }
 
     @Test func base64AndCharsets() {
