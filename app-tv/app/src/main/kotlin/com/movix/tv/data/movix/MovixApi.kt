@@ -7,11 +7,15 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import okhttp3.CacheControl
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import java.io.IOException
+import java.net.ConnectException
 import java.util.concurrent.TimeUnit
 
 class SourceBody(val body: String, val pending: Boolean)
@@ -36,10 +40,12 @@ data class VipCheck(
  * pose aucun de lui-même ; ne pas en ajouter.
  */
 class MovixApi(
-    private val client: OkHttpClient,
+    http: OkHttpClient,
     private val json: Json,
     val baseUrl: HttpUrl = "https://api.movix.men/".toHttpUrl(),
 ) {
+    private val client = http.newBuilder().addNetworkInterceptor(::keepVipKeyOnHost).build()
+
     // Une route de sources peut chercher son catalogue pendant de longues
     // secondes. Le client partagé lit en 20 s.
     private val slowClient: OkHttpClient by lazy {
@@ -48,7 +54,7 @@ class MovixApi(
 
     /** Lève une exception sur erreur réseau ou HTTP ≥ 500 : l'appelant garde alors l'état connu. */
     suspend fun checkVip(key: String): VipCheck = withContext(Dispatchers.IO) {
-        val req = Request.Builder().url(url("api/check-vip")).header("x-access-key", key).build()
+        val req = Request.Builder().url(url("api/check-vip")).vipKey(key).build()
         client.newCall(req).execute().use { res ->
             if (!res.isSuccessful) throw MovixHttpException(res.code, "check-vip ${res.code}")
             json.decodeFromString(VipCheck.serializer(), res.body.string())
@@ -68,7 +74,7 @@ class MovixApi(
     suspend fun getSource(path: String, query: Map<String, String>, vipKey: String? = null): SourceBody? =
         withContext(Dispatchers.IO) {
             val u = url(path).newBuilder().apply { query.forEach { (k, v) -> addQueryParameter(k, v) } }.build()
-            val req = Request.Builder().url(u).apply { if (vipKey != null) header("x-access-key", vipKey) }.build()
+            val req = Request.Builder().url(u).apply { if (vipKey != null) vipKey(vipKey) }.build()
             slowClient.newCall(req).execute().use { res ->
                 when {
                     res.code == 404 || res.code == 502 || res.code == 204 -> null
@@ -93,4 +99,23 @@ class MovixApi(
         }
 
     private fun url(path: String): HttpUrl = baseUrl.newBuilder().addPathSegments(path.trimStart('/')).build()
+
+    /** Sans cache : une redirection relue du cache échapperait à [keepVipKeyOnHost]. */
+    private fun Request.Builder.vipKey(key: String) = header("x-access-key", key).cacheControl(CacheControl.FORCE_NETWORK)
+
+    /**
+     * Une redirection vers un autre domaine (ou de https vers http) n'est pas
+     * suivie : OkHttp retire le jeton, mais y enverrait la clé VIP. Elle compte
+     * comme une panne, pour que `ApiHostInterceptor` essaie un autre domaine.
+     */
+    private fun keepVipKeyOnHost(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        val response = chain.proceed(request)
+        if (request.header("x-access-key") == null) return response
+        val target = response.header("Location")?.let(request.url::resolve) ?: return response
+        val sameHost = target.host == request.url.host && (target.isHttps || !request.url.isHttps)
+        if (sameHost) return response
+        response.close()
+        throw ConnectException("redirection vers un autre domaine")
+    }
 }

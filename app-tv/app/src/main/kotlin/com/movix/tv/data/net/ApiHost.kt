@@ -28,6 +28,8 @@ import javax.net.ssl.SSLException
  * Les FAI bloquent les anciens domaines par DNS (Bouygues : tous sauf le
  * principal) : on garde le premier `api.<domaine>` qui répond vraiment en
  * HTTPS. Une page de blocage n'a pas de certificat valide, elle est écartée.
+ * Un domaine qui redirige vers un autre ne sert qu'en dernier recours : la clé
+ * VIP ne suit pas la redirection.
  */
 class ApiHostResolver(context: Context, base: OkHttpClient, private val json: Json) {
     private val prefs = context.getSharedPreferences("movix_api_host", Context.MODE_PRIVATE)
@@ -50,11 +52,16 @@ class ApiHostResolver(context: Context, base: OkHttpClient, private val json: Js
 
     private fun resolve(exclude: String?): String {
         val domains = (activeDomains() + FALLBACK_DOMAINS).distinct()
+        var redirecting: String? = null
         val chosen = domains.asSequence()
             .map { "api.$it" }
             .filter { it != exclude }
-            .firstOrNull(::answers)
-            ?: CANONICAL
+            .firstOrNull { api ->
+                val answering = answeringHost(api)
+                if (answering != null && answering != api && redirecting == null) redirecting = api
+                answering == api
+            }
+            ?: redirecting ?: exclude ?: CANONICAL
         Log.i(TAG, "API : $chosen")
         host = chosen
         prefs.edit().putString(KEY, chosen).apply()
@@ -87,10 +94,11 @@ class ApiHostResolver(context: Context, base: OkHttpClient, private val json: Js
             .firstOrNull { !it.endsWith("rentry.co") && it.contains('.') }
     }
 
-    private fun answers(apiHost: String): Boolean = runCatching {
+    /** Hôte qui répond pour [apiHost], redirections suivies ; `null` si rien ne répond. */
+    private fun answeringHost(apiHost: String): String? = runCatching {
         probe.newCall(Request.Builder().url("https://$apiHost/").head().cacheControl(CacheControl.FORCE_NETWORK).build())
-            .execute().use { true }
-    }.getOrDefault(false)
+            .execute().use { it.request.url.host }
+    }.getOrNull()
 
     private fun fetch(url: String): String? = runCatching {
         probe.newCall(Request.Builder().url(url).cacheControl(CacheControl.FORCE_NETWORK).build()).execute().use {
@@ -112,7 +120,8 @@ class ApiHostResolver(context: Context, base: OkHttpClient, private val json: Js
 /**
  * Envoie les appels à `*.movix.men` (code de l'appli et userscript
  * d'extraction : api, proxiesembed) vers le domaine actuel ; un essai de plus
- * sur un autre domaine s'il ne répond plus.
+ * sur un autre domaine s'il ne répond plus, ou s'il redirige un appel qui
+ * porte la clé VIP (`MovixApi.keepVipKeyOnHost`).
  */
 class ApiHostInterceptor(private val resolver: ApiHostResolver) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
