@@ -3,19 +3,21 @@
 // mêmes seuils que la page profil du site (`useInProgressShows.ts`,
 // `autoMarkWatched.ts`). Module pur : aucune base, aucune entrée/sortie.
 //
+// « Vu » (film, épisode, série) = la marque, jamais la position : une lecture
+// finie pose sa marque au passage du seuil (voir `markFinishedProgress`).
+//
 // Titres = lignes `watch_history` (masquées comprises) ∪ titres marqués
 // « Déjà vu » ∪ séries avec au moins un épisode marqué.
 // Avancement d'un film ou d'un épisode : position exacte (`watch_progress`
 // avec position > 0), sinon estimé avec le temps passé dans un lecteur web
 // (`wrapped_viewing_data`) rapporté à la durée TMDB.
 
-// Film vu à partir de 95 %, épisode vu au-delà de 85 % (exact) ou à 85 %
-// (estimé), titre démarré à partir de 5 %.
-const MOVIE_DONE_PERCENT = 95;
-const EPISODE_DONE_PERCENT = 85;
+// Lecture finie à partir de 95 % (le seuil « fini » du serveur et des
+// lecteurs), titre démarré à partir de 5 %.
+const DONE_PERCENT = 95;
 const STARTED_PERCENT = 5;
 
-const { MAX_INT, MAX_SMALLINT, toBoundedInt, toDate } = require('./historyRules');
+const { MAX_INT, MAX_SMALLINT, MIN_MARKED_DURATION_SECONDS, toBoundedInt, toDate } = require('./historyRules');
 
 /** Statut demandé → clé de `counts`. */
 const STATUS_KEYS = { in_progress: 'inProgress', finished: 'finished', not_started: 'notStarted' };
@@ -55,13 +57,9 @@ function mapOf(collection, key) {
   return map;
 }
 
-// Comparaisons de pourcentages en entiers (pas d'arrondi flottant à 85 % pile).
+// Comparaison de pourcentages en entiers (pas d'arrondi flottant à 95 % pile).
 function atLeast(part, whole, percent) {
   return whole > 0 && part * 100 >= percent * whole;
-}
-
-function above(part, whole, percent) {
-  return whole > 0 && part * 100 > percent * whole;
 }
 
 // Progression exacte : position ET durée enregistrées par un lecteur, > 0
@@ -266,13 +264,11 @@ function classifyMovie(title, progress, viewing, info) {
   let position = null;
   let duration = null;
   let estimated = false;
-  let done = false;
   let started = false;
 
   if (isExact(exact)) {
     position = exact.position;
     duration = exact.duration;
-    done = atLeast(exact.position, exact.duration, MOVIE_DONE_PERCENT);
     started = atLeast(exact.position, exact.duration, STARTED_PERCENT);
   } else {
     const seconds = viewing.get(MOVIE_EPISODE) || 0;
@@ -281,15 +277,13 @@ function classifyMovie(title, progress, viewing, info) {
       duration = minutes * 60;
       position = Math.min(seconds, duration);
       estimated = true;
-      done = atLeast(seconds, duration, MOVIE_DONE_PERCENT);
       started = atLeast(seconds, duration, STARTED_PERCENT);
     }
   }
 
   const markedWatched = title.titleMarked;
-  const finished = markedWatched || Boolean(title.history && title.history.finished) || done;
   let status = 'not_started';
-  if (finished) status = 'finished';
+  if (markedWatched) status = 'finished';
   else if (started) status = 'in_progress';
 
   // Position connue (exacte ou estimée) : la fiche renvoie null sinon.
@@ -309,10 +303,9 @@ function classifyMovie(title, progress, viewing, info) {
 /**
  * Épisodes connus d'une série pour sa fiche : un par progression exacte,
  * estimé (temps de lecteur web avec durée connue) ou marque, triés par
- * saison puis épisode. `watched` = la règle de l'onglet (ensemble `watched`
- * déjà calculé). Numéros tels qu'enregistrés (anime-sama en mode anime).
+ * saison puis épisode. Vu = marqué. Numéros tels qu'enregistrés (anime-sama en mode anime).
  */
-function episodeList(progress, viewing, marks, watched, runtimeOf) {
+function episodeList(progress, viewing, marks, runtimeOf) {
   const keys = new Set();
   for (const [key, entry] of progress) if (isExact(entry)) keys.add(key);
   for (const key of marks) keys.add(key);
@@ -336,7 +329,7 @@ function episodeList(progress, viewing, marks, watched, runtimeOf) {
       position = Math.min(seconds, duration);
       estimated = true;
     }
-    return { season, episode, position, duration, estimated, watched: watched.has(key), marked: marks.has(key) };
+    return { season, episode, position, duration, estimated, watched: marks.has(key), marked: marks.has(key) };
   }).sort((a, b) => (a.season - b.season) || (a.episode - b.episode));
 }
 
@@ -358,30 +351,24 @@ function lastEpisodeOf(keys) {
 // (`episodesTotal` null, jamais « terminée » par le compte d'épisodes) ;
 // `episodesWatched` compte les épisodes vus sans plafond.
 function classifySeries(title, progress, viewing, info, runtimeOf, animeMode = false) {
-  const watched = new Set();
-  let started = false;
+  const watched = title.episodeMarks;
+  let started = watched.size > 0;
 
-  for (const [key, entry] of progress) {
-    if (!isExact(entry)) continue;
-    if (above(entry.position, entry.duration, EPISODE_DONE_PERCENT)) watched.add(key);
-    if (atLeast(entry.position, entry.duration, STARTED_PERCENT)) started = true;
+  for (const entry of progress.values()) {
+    if (isExact(entry) && atLeast(entry.position, entry.duration, STARTED_PERCENT)) started = true;
   }
-  for (const key of title.episodeMarks) watched.add(key);
   for (const [key, seconds] of viewing) {
     if (isExact(progress.get(key))) continue;
     const minutes = runtimeOf(key);
     if (!(minutes > 0)) continue;
-    if (atLeast(seconds, minutes * 60, EPISODE_DONE_PERCENT)) watched.add(key);
     if (atLeast(seconds, minutes * 60, STARTED_PERCENT)) started = true;
   }
-  if (watched.size > 0) started = true;
 
   let watchedCount = 0;
   for (const key of watched) if (parseEpisodeKey(key).season > 0) watchedCount++;
   const episodesTotal = animeMode ? null : episodesTotalOf(info && info.seasons);
   const markedWatched = title.titleMarked;
   const finished = markedWatched
-    || Boolean(title.history && title.history.finished)
     || (episodesTotal !== null && episodesTotal > 0 && watchedCount >= episodesTotal);
   let status = 'not_started';
   if (finished) status = 'finished';
@@ -432,7 +419,7 @@ function classifySeries(title, progress, viewing, info, runtimeOf, animeMode = f
     // internes (episodeSource, positionKnown) ne doivent pas sortir : les
     // lignes de l'onglet (pageItems) listent leurs champs un par un, jamais
     // par un « ...title ».
-    episodeSource: { progress, viewing, marks: title.episodeMarks, watched, runtimeOf },
+    episodeSource: { progress, viewing, marks: watched, runtimeOf },
   };
 }
 
@@ -464,8 +451,63 @@ function titleDetails(overview, mediaType, tmdbId) {
     // Date de ce qui donne l'épisode courant : dernière lecture, sinon
     // dernière marque (voir dateOf et classifySeries).
     lastWatchedAt: title.date > 0 ? new Date(title.date).toISOString() : null,
-    episodes: source ? episodeList(source.progress, source.viewing, source.marks, source.watched, source.runtimeOf) : null,
+    episodes: source ? episodeList(source.progress, source.viewing, source.marks, source.runtimeOf) : null,
   };
+}
+
+// Durée d'un épisode : celle de l'épisode si connue, sinon l'épisode type
+// de la série.
+function runtimeFor(tmdbId, info, episodeRuntimes) {
+  return (key) => {
+    const { season, episode } = parseEpisodeKey(key);
+    const runtimes = episodeRuntimes.get(`${tmdbId}:${season}`);
+    const minutes = runtimes ? runtimes.get(episode) : null;
+    return minutes || (info && info.runtimeMinutes) || null;
+  };
+}
+
+/** Temps du lecteur web qui vaut une lecture finie. */
+function isViewingFinished(seconds, minutes) {
+  return minutes > 0 && atLeast(seconds, minutes * 60, DONE_PERCENT);
+}
+
+/**
+ * Lectures finies (position exacte, sinon temps du lecteur web) sans marque :
+ * les anciens « Terminé », à convertir une fois en « Vu ». Plus récents d'abord.
+ * @returns {{ mediaType: string, tmdbId: number, season: number, episode: number, markedAt: Date|null }[]}
+ */
+function finishedWithoutMark(index, { media = new Map(), episodeRuntimes = new Map() } = {}) {
+  const marks = [];
+  for (const { title, date } of sortedTitles(index)) {
+    if (title.titleMarked) continue;
+    const isMovie = title.mediaType === 'movie';
+    const info = media.get(title.key) || null;
+    const progress = index.progress.get(title.key) || EMPTY;
+    const viewing = index.viewing.get(title.key) || EMPTY;
+    const runtimeOf = isMovie ? () => info && info.runtimeMinutes : runtimeFor(title.tmdbId, info, episodeRuntimes);
+    const done = [];
+    for (const [key, entry] of progress) {
+      if (entry.duration >= MIN_MARKED_DURATION_SECONDS && atLeast(entry.position, entry.duration, DONE_PERCENT)) done.push(key);
+    }
+    for (const [key, seconds] of viewing) {
+      if (!isExact(progress.get(key)) && isViewingFinished(seconds, runtimeOf(key))) done.push(key);
+    }
+    for (const key of done) {
+      if (title.episodeMarks.has(key)) continue;
+      // Les marques d'épisodes n'ont pas de date dans le profil.
+      marks.push({ mediaType: title.mediaType, tmdbId: title.tmdbId, ...parseEpisodeKey(key), markedAt: isMovie ? new Date(date) : null });
+    }
+  }
+  return marks;
+}
+
+/** Compte des marques dans l'index sans les enregistrer (profil pas encore converti). */
+function assumeMarks(index, marks) {
+  for (const { mediaType, tmdbId, season, episode } of marks) {
+    const title = index.titles.get(titleKey(mediaType, tmdbId));
+    if (mediaType === 'movie') title.titleMarked = true;
+    else title.episodeMarks.add(episodeKey(season, episode));
+  }
 }
 
 /**
@@ -482,22 +524,13 @@ function classify(index, { media = new Map(), episodeRuntimes = new Map() } = {}
   let moviesFinished = 0;
   let episodesFinished = 0;
 
-  // Durée d'un épisode : celle de l'épisode si connue, sinon l'épisode type
-  // de la série.
-  const runtimeFor = (tmdbId, info) => (key) => {
-    const { season, episode } = parseEpisodeKey(key);
-    const runtimes = episodeRuntimes.get(`${tmdbId}:${season}`);
-    const minutes = runtimes ? runtimes.get(episode) : null;
-    return minutes || (info && info.runtimeMinutes) || null;
-  };
-
   const titles = sortedTitles(index).map(({ title, date }) => {
     const info = media.get(title.key) || null;
     const progress = index.progress.get(title.key) || EMPTY;
     const viewing = index.viewing.get(title.key) || EMPTY;
     const result = title.mediaType === 'movie'
       ? classifyMovie(title, progress, viewing, info)
-      : classifySeries(title, progress, viewing, info, runtimeFor(title.tmdbId, info),
+      : classifySeries(title, progress, viewing, info, runtimeFor(title.tmdbId, info, episodeRuntimes),
         Boolean(index.animeTitles && index.animeTitles.has(title.tmdbId)));
     counts[STATUS_KEYS[result.status]]++;
     if (title.mediaType === 'movie' && result.status === 'finished') moviesFinished++;
@@ -515,7 +548,7 @@ function classify(index, { media = new Map(), episodeRuntimes = new Map() } = {}
     const [mediaType, id] = key.split(':');
     const info = media.get(key) || null;
     const progress = index.progress.get(key) || EMPTY;
-    const runtimeOf = mediaType === 'tv' ? runtimeFor(Number(id), info) : () => (info && info.runtimeMinutes) || null;
+    const runtimeOf = mediaType === 'tv' ? runtimeFor(Number(id), info, episodeRuntimes) : () => (info && info.runtimeMinutes) || null;
     for (const [episode, seconds] of episodes) {
       if (isExact(progress.get(episode))) continue;
       const minutes = runtimeOf(episode);
@@ -537,9 +570,12 @@ function classify(index, { media = new Map(), episodeRuntimes = new Map() } = {}
 
 module.exports = {
   STATUS_KEYS,
+  assumeMarks,
   buildIndex,
   classify,
   episodesTotalOf,
+  finishedWithoutMark,
+  isViewingFinished,
   animeModeTitles,
   lookupsFor,
   titleDetails,

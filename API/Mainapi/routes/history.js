@@ -294,8 +294,8 @@ router.get('/history/titles', historyRateLimit, handle('lecture de plusieurs fic
   }
 
   const historyStore = getHistoryStore();
-  const { complete } = await prepareOverview(historyStore, owner, readProfileImportData);
-  const titles = await historyStore.getMovieTitles(owner, tmdbIds);
+  const { complete, cache } = await prepareOverview(historyStore, owner, readProfileImportData);
+  const titles = await historyStore.getMovieTitles(owner, tmdbIds, { cache });
   return res.status(200).json({ complete, titles });
 }));
 

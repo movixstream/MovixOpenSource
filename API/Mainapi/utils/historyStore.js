@@ -4,7 +4,9 @@
 // gagne toujours, une écriture plus ancienne ne recule jamais rien.
 
 const { isFinished, nextPointer, returningEpisode } = require('./historyRules');
-const { STATUS_KEYS, animeModeTitles, buildIndex, classify, lookupsFor, titleDetails } = require('./historyOverview');
+const {
+  STATUS_KEYS, animeModeTitles, assumeMarks, buildIndex, classify, finishedWithoutMark, isViewingFinished, lookupsFor, titleDetails,
+} = require('./historyOverview');
 
 const MAX_TUPLES_PER_SELECT = 500;
 
@@ -267,7 +269,7 @@ function createHistoryStore({ pool, mediaStore, now = () => Date.now() }) {
       const next = info
         ? returningEpisode({ season: entry.season, episode: entry.episode, seasons: info.seasons, lastAired: info.lastAired })
         : null;
-      return next ? [{ ...entry, ...next, airedOn: info.lastAired.on }] : [];
+      return next ? [{ ...entry, ...next, airedOn: info.lastAired.on, lastAired: info.lastAired }] : [];
     });
   }
 
@@ -330,15 +332,42 @@ function createHistoryStore({ pool, mediaStore, now = () => Date.now() }) {
     };
   }
 
+  // Carte « Reprendre » d'après les marques « Vu » ; null si le titre en sort.
+  // Un titre relancé après sa marque garde sa carte. Une série revenue aussi,
+  // si elle a été marquée avant la sortie du nouvel épisode, et jamais au-delà
+  // du dernier épisode diffusé.
+  async function nextUnseen(entry, marks) {
+    const markOf = (season, episode) => marks.get(`${entry.mediaType}:${entry.tmdbId}:${season}:${episode}`);
+    const markedSinceWatched = (mark) => Boolean(mark) && mark >= toDate(entry.lastWatchedAt);
+    const titleMark = markOf(0, 0);
+    const markedBeforeAiring = Boolean(entry.airedOn && titleMark) && titleMark < new Date(entry.airedOn);
+    if (markedSinceWatched(titleMark) && !markedBeforeAiring) return null;
+    // Mode anime : numéros anime-sama, l'épisode suivant n'est pas celui de TMDB.
+    if (entry.mediaType !== 'tv' || entry.animeMode || !markedSinceWatched(markOf(entry.season, entry.episode))) return entry;
+
+    const seasons = await seasonsOf(entry.tmdbId);
+    if (!seasons) return entry;
+    let { season, episode } = entry;
+    while (markOf(season, episode)) {
+      const next = nextPointer({ mediaType: 'tv', season, episode, finished: true, seasons });
+      if (next.finished) return null;
+      if (entry.lastAired && !returningEpisode({ season, episode, seasons, lastAired: entry.lastAired })) return null;
+      ({ season, episode } = next);
+    }
+    return { ...entry, season, episode };
+  }
+
   /**
    * Cartes de « Reprendre » sans infos TMDB, la plus récente en premier.
    * `returnFinishedSeries` : réglage « Faire revenir les séries terminées »
    * du profil (voir `withReturningSeries`).
+   * Un film ou une série marqué « Vu » depuis sa dernière lecture n'y est
+   * plus ; un épisode marqué laisse la place au prochain non vu.
    */
   async function continueEntries(owner, returnFinishedSeries) {
     // Mode anime : même lecture wrapped que l'onglet « Historique », lancée en
     // même temps (en panne → aucun titre en mode anime).
-    const [[rows], viewingRows] = await Promise.all([
+    const [[rows], [markRows], viewingRows] = await Promise.all([
       pool.execute(
         `SELECT media_type, tmdb_id, season, episode, finished, last_watched_at
         FROM watch_history
@@ -346,13 +375,21 @@ function createHistoryStore({ pool, mediaStore, now = () => Date.now() }) {
         ORDER BY last_watched_at DESC, media_type DESC, tmdb_id DESC`,
         ownerParams(owner),
       ),
+      pool.execute(
+        `SELECT media_type, tmdb_id, season, episode, marked_at FROM watch_marks WHERE ${OWNER_WHERE}`,
+        ownerParams(owner),
+      ),
       viewingRowsOf(owner),
     ]);
     if (rows.length === 0) return [];
     const animeTitles = animeModeTitles(viewingRows);
-    return withReturningSeries(rows.map(entryFromRow).map((entry) => (
+    const marks = new Map(markRows.map((row) => (
+      [`${row.media_type}:${Number(row.tmdb_id)}:${Number(row.season)}:${Number(row.episode)}`, toDate(row.marked_at)]
+    )));
+    const entries = await withReturningSeries(rows.map(entryFromRow).map((entry) => (
       { ...entry, animeMode: entry.mediaType === 'tv' && animeTitles.has(entry.tmdbId) }
     )));
+    return (await Promise.all(entries.map((entry) => nextUnseen(entry, marks)))).filter(Boolean);
   }
 
   /**
@@ -406,8 +443,8 @@ function createHistoryStore({ pool, mediaStore, now = () => Date.now() }) {
   // Classement complet du profil : 4 lectures indexées (préfixe de la clé
   // primaire pour les tables de l'historique ; `wrapped_viewing_data` par un
   // index qui commence par `user_id, profile_id`, `idx_viewing_lookup`),
-  // infos TMDB des titres qui en ont besoin, puis classement en mémoire.
-  async function computeOverview(owner, language) {
+  // infos TMDB des titres qui en ont besoin.
+  async function loadIndex(owner, language) {
     const [[historyRows], [progressRows], [markRows], viewingRows] = await Promise.all([
       pool.execute(
         `SELECT media_type, tmdb_id, season, episode, finished, last_watched_at FROM watch_history WHERE ${OWNER_WHERE}`,
@@ -437,7 +474,82 @@ function createHistoryStore({ pool, mediaStore, now = () => Date.now() }) {
     // Séries récentes d'abord : le budget TMDB de 300 saisons par appel
     // (getEpisodeRuntimes) va aux plus récentes.
     const episodeRuntimes = await seasonRuntimes(seasons, language);
-    return classify(index, { media, episodeRuntimes });
+    return { index, lookups: { media, episodeRuntimes } };
+  }
+
+  // `converted` faux : les anciennes lectures finies n'ont pas encore leur
+  // marque, elles comptent quand même comme « Vu ».
+  function classifyIndex({ index, lookups }, converted) {
+    if (!converted) assumeMarks(index, finishedWithoutMark(index, lookups));
+    return classify(index, lookups);
+  }
+
+  async function computeOverview(owner, language, converted) {
+    return classifyIndex(await loadIndex(owner, language), converted);
+  }
+
+  /** Anciennes lectures finies du profil sans marque « Vu » (voir `finishedWithoutMark`). */
+  async function listFinishedWithoutMark(owner) {
+    const { index, lookups } = await loadIndex(owner, 'fr-FR');
+    return finishedWithoutMark(index, lookups);
+  }
+
+  /** Épisodes déjà diffusés de ces séries, hors mode anime (numéros anime-sama). */
+  async function airedEpisodes(owner, tmdbIds) {
+    const anime = animeModeTitles(await viewingRowsOf(owner));
+    return mediaStore.getAiredEpisodes(tmdbIds.filter((tmdbId) => !anime.has(tmdbId)));
+  }
+
+  /** Vrai si les anciennes lectures finies du profil ont déjà été converties en « Vu ». */
+  async function isFinishedConverted(owner) {
+    const [rows] = await pool.execute(
+      `SELECT 1 AS found FROM watch_history_imports WHERE ${OWNER_WHERE} AND finished_converted_at IS NOT NULL LIMIT 1`,
+      ownerParams(owner),
+    );
+    return rows.length > 0;
+  }
+
+  async function setFinishedConverted(owner) {
+    await pool.execute(
+      `UPDATE watch_history_imports SET finished_converted_at = ? WHERE ${OWNER_WHERE}`,
+      [new Date(now()), ...ownerParams(owner)],
+    );
+  }
+
+  /**
+   * Vrai si `addedSeconds`, déjà ajoutées au temps du lecteur web, font passer
+   * le film ou l'épisode au-delà de 95 % de sa durée. Jamais si un lecteur a
+   * enregistré une position exacte : elle décide seule.
+   * @param {object} viewing - voir `normalizeViewing` (wrappedTrackInput.js)
+   */
+  async function viewingJustFinished(owner, { contentType, contentId, seasonNumber, episodeNumber }, addedSeconds) {
+    const isMovie = contentType === 'movie';
+    if (!isMovie && contentType !== 'tv' && contentType !== 'anime') return false;
+    if (!isMovie && (seasonNumber === null || episodeNumber === null)) return false;
+    const mediaType = isMovie ? 'movie' : 'tv';
+    const tmdbId = Number(contentId);
+    const [[sums], [exact]] = await Promise.all([
+      pool.execute(
+        `SELECT SUM(watch_duration) AS seconds FROM wrapped_viewing_data
+        WHERE user_id = ? AND profile_id <=> ? AND content_type = ? AND content_id = ?${isMovie ? '' : ' AND season_number = ? AND episode_number = ?'}`,
+        [owner.userId, owner.profileId, contentType, contentId, ...(isMovie ? [] : [seasonNumber, episodeNumber])],
+      ),
+      pool.execute(
+        `SELECT 1 AS found FROM watch_progress
+        WHERE ${OWNER_WHERE} AND media_type = ? AND tmdb_id = ? AND season = ? AND episode = ? AND position_sec > 0 AND duration_sec > 0`,
+        [...ownerParams(owner), mediaType, tmdbId, isMovie ? 0 : seasonNumber, isMovie ? 0 : episodeNumber],
+      ),
+    ]);
+    if (exact.length > 0) return false;
+
+    const runtimes = contentType === 'tv' ? await seasonRuntimes([{ tmdbId, season: seasonNumber }], 'fr-FR') : new Map();
+    let minutes = (runtimes.get(`${tmdbId}:${seasonNumber}`) || new Map()).get(episodeNumber);
+    if (!minutes) {
+      const info = (await mediaStore.getMany([{ mediaType, tmdbId }], 'fr-FR')).get(`${mediaType}:${tmdbId}`);
+      minutes = info && info.runtimeMinutes;
+    }
+    const seconds = Number(sums[0] && sums[0].seconds) || 0;
+    return isViewingFinished(seconds, minutes) && !isViewingFinished(seconds - addedSeconds, minutes);
   }
 
   function overviewOf(owner, language) {
@@ -451,7 +563,7 @@ function createHistoryStore({ pool, mediaStore, now = () => Date.now() }) {
       byLanguage = new Map();
       overviews.set(key, byLanguage);
     }
-    const entry = { expiresAt: time + OVERVIEW_TTL_MS, promise: computeOverview(owner, language) };
+    const entry = { expiresAt: time + OVERVIEW_TTL_MS, promise: computeOverview(owner, language, true) };
     byLanguage.set(language, entry);
     // Échec : rien n'est gardé, le prochain appel recommence.
     entry.promise.catch(() => {
@@ -482,14 +594,15 @@ function createHistoryStore({ pool, mediaStore, now = () => Date.now() }) {
    * compteurs des trois statuts et les chiffres (voir `historyOverview.js`
    * pour les règles). Titres masqués compris : « masqué » ne concerne que
    * « Reprendre ».
-   * `cache: false` (import pas encore fait) : classement calculé sans être
-   * gardé ni repris de la mémoire, la liste étant peut-être partielle.
+   * `cache: false` (import ou conversion en « Vu » pas encore faits) :
+   * classement calculé sans être gardé ni repris de la mémoire, la liste étant
+   * peut-être partielle ; les anciennes lectures finies y comptent comme « Vu ».
    * @param {{ status: 'in_progress'|'finished'|'not_started', language: string, page: number, pageSize: number, cache?: boolean }} options
    * @returns {Promise<{ items: object[], total: number, counts: object, stats: object }>}
    */
   async function listHistory(owner, { status, language, page, pageSize, cache = true }) {
     if (!STATUS_KEYS[status]) throw new Error(`Statut d'historique inconnu : ${status}`);
-    const overview = cache ? await overviewOf(owner, language) : await computeOverview(owner, language);
+    const overview = cache ? await overviewOf(owner, language) : await computeOverview(owner, language, false);
     const matching = overview.titles.filter((title) => title.status === status);
     const offset = (page - 1) * pageSize;
     const slice = matching.slice(offset, offset + pageSize);
@@ -507,7 +620,7 @@ function createHistoryStore({ pool, mediaStore, now = () => Date.now() }) {
    * `listHistory`), sans lecture TMDB de plus. Titre absent → null.
    */
   async function getTitle(owner, { mediaType, tmdbId, language, cache = true }) {
-    const overview = cache ? await overviewOf(owner, language) : await computeOverview(owner, language);
+    const overview = cache ? await overviewOf(owner, language) : await computeOverview(owner, language, false);
     return titleDetails(overview, mediaType, tmdbId);
   }
 
@@ -564,7 +677,7 @@ function createHistoryStore({ pool, mediaStore, now = () => Date.now() }) {
    * @returns {Promise<{ mediaType: 'movie', tmdbId: number, status: string, markedWatched: boolean,
    *   estimated: boolean, position: number|null, duration: number|null }[]>} dans l'ordre demandé
    */
-  async function getMovieTitles(owner, tmdbIds) {
+  async function getMovieTitles(owner, tmdbIds, { cache = true } = {}) {
     if (!Array.isArray(tmdbIds) || tmdbIds.length === 0) return [];
     const where = `${OWNER_WHERE} AND media_type = 'movie' AND tmdb_id IN (${placeholders(tmdbIds)})`;
     const params = [...ownerParams(owner), ...tmdbIds];
@@ -577,7 +690,7 @@ function createHistoryStore({ pool, mediaStore, now = () => Date.now() }) {
     const index = buildIndex({ historyRows, progressRows, markRows, viewingRows });
     // Films à estimer seulement : temps de lecteur web sans position exacte.
     const media = await cachedMovieRuntimes(lookupsFor(index).mediaItems.map((item) => item.tmdbId));
-    const overview = classify(index, { media });
+    const overview = classifyIndex({ index, lookups: { media } }, cache);
 
     const titles = [];
     for (const tmdbId of tmdbIds) {
@@ -777,6 +890,11 @@ function createHistoryStore({ pool, mediaStore, now = () => Date.now() }) {
     listHistory,
     getTitle,
     getMovieTitles,
+    listFinishedWithoutMark,
+    airedEpisodes,
+    isFinishedConverted,
+    setFinishedConverted,
+    viewingJustFinished,
     listProgress,
     hide: forgetting(hide),
     hideAll: forgetting(hideAll),

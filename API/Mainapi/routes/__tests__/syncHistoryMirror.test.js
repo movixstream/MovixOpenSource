@@ -55,7 +55,7 @@ async function fixture(t, profile, { historyStore, ensureImported } = {}) {
     'write-file-atomic': async (target, data) => { writes++; await fs.writeFile(target, data); },
     '../utils/discord': { logSyncErrorToDiscord: async () => {} },
     '../utils/redisRateLimitStore': { createRedisRateLimitStore: () => ({}) },
-    '../utils/historyStore': { createHistoryStore: () => historyStore },
+    '../utils/historyStore': { createHistoryStore: () => ({ isFinishedConverted: async () => true, airedEpisodes: async () => new Map(), ...historyStore }) },
     '../utils/mediaStore': { createDefaultMediaStore: () => ({}) },
     '../utils/historyImport': {
       ...historyImport,
@@ -93,7 +93,9 @@ async function fixture(t, profile, { historyStore, ensureImported } = {}) {
     return res;
   }
   async function settle() {
-    for (let i = 0; i < 5; i++) await new Promise(resolve => setImmediate(resolve));
+    // Le travail lancé en arrière-plan lit le disque : un délai, pas seulement
+    // quelques tours de boucle.
+    for (let i = 0; i < 5; i++) await new Promise(resolve => setTimeout(resolve, 10));
     await Promise.all(locks.values());
   }
   t.after(async () => {
@@ -205,6 +207,43 @@ test('une marque « Déjà vu » synchronisée passe par le magasin (ops réelle
   assert.deepEqual(store.calls.addMarks.sort(), ['movie:550:0:0', 'tv:1399:1:2']);
   assert.deepEqual(store.calls.removeMarks.sort(), ['movie:13:0:0', 'tv:1399:1:1']);
   assert.equal(store.calls.recordProgress.length + store.calls.touch.length, 0);
+});
+
+test('fin de lecture : le serveur pose « Vu » dans le fichier, en base et dans la réponse, une seule fois', async t => {
+  t.mock.method(console, 'warn', () => {});
+  const store = recordingStore();
+  const f = await fixture(t, { progress_550: progress(3000, 6000, '2026-10-19T10:00:00.000Z') }, { historyStore: store });
+
+  const response = await f.request([{ op: 'set', key: 'progress_550', value: progress(5760, 6000, '2026-10-19T11:00:00.000Z') }]);
+  await f.settle();
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response.body.marked, [{ mediaType: 'movie', tmdbId: 550, addedAt: '2026-10-19T11:00:00.000Z' }]);
+  assert.deepEqual(JSON.parse((await f.read()).watched_movie).map(entry => entry.id), [550]);
+  assert.deepEqual(store.calls.addMarks, ['movie:550:0:0']);
+
+  // Retiré à la main, puis progression renvoyée à 99 % : le « Vu » ne revient pas.
+  await f.request([{ op: 'arrayRemove', key: 'watched_movie', value: { id: 550, type: 'movie' } }]);
+  const again = await f.request([{ op: 'set', key: 'progress_550', value: progress(5940, 6000, '2026-10-19T11:01:00.000Z') }]);
+  await f.settle();
+  assert.equal(again.body.marked, undefined);
+  assert.deepEqual(JSON.parse((await f.read()).watched_movie), []);
+});
+
+test('fin de lecture : une marque qui dépasserait la taille d’une valeur n’est pas posée, la synchro répond 200', async t => {
+  t.mock.method(console, 'warn', () => {});
+  const store = recordingStore();
+  // Liste juste sous 256 Kio : une entrée de plus la ferait retirer du fichier.
+  const watched = JSON.stringify([{ id: 13, type: 'movie', title: 'x'.repeat(policy.SYNC_LIMITS.maxStringValueBytes - 100) }]);
+  const f = await fixture(t, { watched_movie: watched }, { historyStore: store });
+
+  const response = await f.request([{ op: 'set', key: 'progress_550', value: progress(6000, 6000, '2026-10-19T11:00:00.000Z') }]);
+  await f.settle();
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body.marked, undefined);
+  const saved = await f.read();
+  assert.equal(saved.watched_movie, watched);
+  assert.ok(saved.progress_550);
+  assert.deepEqual(store.calls.addMarks, []);
 });
 
 // Magasin à état pour les marques : ajout lent (le miroir hors verrou
@@ -629,4 +668,140 @@ test('import remis à plus tard (aucune place) : pas d’élagage non plus', asy
   assert.equal(response.statusCode, 413);
   assert.equal(f.writes(), 0);
   assert.equal(Object.keys(await f.read()).length, 620);
+});
+
+// Magasin d'un profil jamais converti : film 550 et épisode S1E2 finis autrefois.
+function convertibleStore() {
+  const state = { converted: false, marks: [] };
+  return {
+    state,
+    ...recordingStore(),
+    async isFinishedConverted() { return state.converted; },
+    async setFinishedConverted() { state.converted = true; },
+    async listFinishedWithoutMark() {
+      return [
+        { mediaType: 'movie', tmdbId: 550, season: 0, episode: 0, markedAt: new Date('2026-10-01T10:00:00.000Z') },
+        { mediaType: 'tv', tmdbId: 1399, season: 1, episode: 2, markedAt: null },
+      ];
+    },
+    async replaceMarks(_owner, marks) { state.marks = marks.map(mark => `${mark.mediaType}:${mark.tmdbId}:${mark.season}:${mark.episode}`).sort(); },
+  };
+}
+
+const markOwner = { userType: 'oauth', userId: 'user', profileId: 'profile-one' };
+
+test('anciens titres finis : convertis en « Vu » une seule fois, un « Vu » retiré ensuite ne revient pas', async t => {
+  t.mock.method(console, 'warn', () => {});
+  const store = convertibleStore();
+  const f = await fixture(t, { user_language: 'fr' }, { historyStore: store });
+
+  assert.equal(await f.router.ensureProfileMarks(markOwner), true);
+  let file = await f.read();
+  assert.deepEqual(JSON.parse(file.watched_movie).map(entry => [entry.id, entry.addedAt]), [[550, '2026-10-01T10:00:00.000Z']]);
+  assert.deepEqual(JSON.parse(file.watched_episodes_tv_1399), { S1E2: true });
+  assert.deepEqual(store.state.marks, ['movie:550:0:0', 'tv:1399:1:2']);
+
+  await f.request([{ op: 'arrayRemove', key: 'watched_movie', value: { id: 550, type: 'movie' } }]);
+  await f.router.resyncProfileMarks(markOwner);
+  file = await f.read();
+  assert.deepEqual(JSON.parse(file.watched_movie), []);
+});
+
+test('conversion au-delà des limites du profil : fichier intact, retentée plus tard', async t => {
+  t.mock.method(console, 'warn', () => {});
+  const store = convertibleStore();
+  const watched = JSON.stringify([{ id: 13, type: 'movie', title: 'x'.repeat(policy.SYNC_LIMITS.maxStringValueBytes - 100) }]);
+  const f = await fixture(t, { watched_movie: watched }, { historyStore: store });
+
+  assert.equal(await f.router.ensureProfileMarks(markOwner), false);
+  assert.equal(store.state.converted, false);
+  assert.equal(f.writes(), 0);
+  assert.deepEqual(store.state.marks, ['movie:13:0:0']);
+});
+
+test('conversion d’un profil plein de clés : les plus vieilles progress_* laissent la place', async t => {
+  t.mock.method(console, 'warn', () => {});
+  const store = convertibleStore();
+  const profile = Object.fromEntries(Array.from({ length: 600 }, (_, i) => [`progress_${i + 1}`, progress(1, 100, new Date(1e12 + i).toISOString())]));
+  const f = await fixture(t, profile, { historyStore: store });
+
+  assert.equal(await f.router.ensureProfileMarks(markOwner), true);
+  const file = await f.read();
+  assert.ok(file.watched_movie && file.watched_episodes_tv_1399);
+  assert.equal(file.progress_1, undefined);
+  assert.ok(file.progress_600);
+});
+
+test('lecteur web : « Vu » posé dans le fichier et en base au passage de 95 %, jamais si l’historique est désactivé', async t => {
+  t.mock.method(console, 'warn', () => {});
+  const viewing = { contentType: 'anime', contentId: '1399', seasonNumber: 1, episodeNumber: 2 };
+  const store = { ...recordingStore(), viewingJustFinished: async () => true };
+  const f = await fixture(t, { user_language: 'fr' }, { historyStore: store });
+  await f.router.markFinishedViewing(markOwner, viewing, 30);
+  assert.deepEqual(JSON.parse((await f.read()).watched_episodes_tv_1399), { S1E2: true });
+  assert.deepEqual(store.calls.addMarks, ['tv:1399:1:2']);
+
+  const before = await fixture(t, { user_language: 'fr' }, { historyStore: { ...recordingStore(), viewingJustFinished: async () => false } });
+  await before.router.markFinishedViewing(markOwner, viewing, 30);
+  assert.equal(before.writes(), 0);
+
+  const off = await fixture(t, { settings_disable_history: 'true' }, { historyStore: { ...recordingStore(), viewingJustFinished: async () => true } });
+  await off.router.markFinishedViewing(markOwner, viewing, 30);
+  assert.equal(off.writes(), 0);
+});
+
+const ep = (episode, airedOn) => ({ season: 1, episode, airedOn });
+
+test('série cochée puis décochée : ses épisodes suivent, dans le fichier, en base et dans la réponse', async t => {
+  t.mock.method(console, 'warn', () => {});
+  const store = { ...recordingStore(), airedEpisodes: async (_owner, ids) => new Map(ids.map(id => [id, [ep(1, '2026-10-01'), ep(2, '2026-10-08')]])) };
+  const f = await fixture(t, { user_language: 'fr' }, { historyStore: store });
+  const entry = { id: 1399, type: 'tv', title: 'GoT', poster_path: '', addedAt: '2026-10-16T08:00:00.000Z' };
+
+  const ticked = await f.request([{ op: 'arrayAdd', key: 'watched_tv', value: entry }]);
+  assert.deepEqual(ticked.body.marked, [1, 2].map(episode => ({ mediaType: 'tv', tmdbId: 1399, season: 1, episode })));
+  assert.deepEqual(JSON.parse((await f.read()).watched_episodes_tv_1399), { S1E1: true, S1E2: true });
+  assert.deepEqual(store.calls.addMarks, ['tv:1399:0:0', 'tv:1399:1:1', 'tv:1399:1:2']);
+
+  const unticked = await f.request([{ op: 'arrayRemove', key: 'watched_tv', value: entry }]);
+  assert.deepEqual(unticked.body.unmarked, [1, 2].map(episode => ({ mediaType: 'tv', tmdbId: 1399, season: 1, episode })));
+  assert.equal((await f.read()).watched_episodes_tv_1399, undefined);
+  assert.deepEqual(store.calls.removeMarks.sort(), ['tv:1399:0:0', 'tv:1399:1:1', 'tv:1399:1:2']);
+});
+
+test('dernier épisode regardé : la série devient « Vu » ; TMDB en panne : la synchro répond quand même', async t => {
+  t.mock.method(console, 'warn', () => {});
+  let down = true;
+  const store = { ...recordingStore(), async airedEpisodes(_owner, ids) {
+    if (down) throw new Error('TMDB en panne');
+    return new Map(ids.map(id => [id, [ep(1, '2026-10-01'), ep(2, '2026-10-08')]]));
+  } };
+  const f = await fixture(t, { user_language: 'fr' }, { historyStore: store });
+  const first = await f.request([{ op: 'set', key: 'progress_tv_1399_s1_e1', value: progress(2900, 3000, '2026-10-19T10:00:00.000Z') }]);
+  assert.equal(first.statusCode, 200);
+  assert.equal(first.body.marked.length, 1);
+  down = false;
+  const last = await f.request([{ op: 'set', key: 'progress_tv_1399_s1_e2', value: progress(2900, 3000, '2026-10-19T11:00:00.000Z') }]);
+  assert.deepEqual(last.body.marked.map(mark => [mark.tmdbId, mark.episode ?? 'série']), [[1399, 2], [1399, 'série']]);
+  assert.deepEqual(JSON.parse((await f.read()).watched_tv).map(entry => entry.id), [1399]);
+});
+
+test('nouvel épisode sorti : la lecture de l’historique retire le « Vu » de la série, une vérification par heure', async t => {
+  t.mock.method(console, 'warn', () => {});
+  const asked = [];
+  const store = { ...markStateStore(), async airedEpisodes(_owner, ids) {
+    asked.push([...ids]);
+    return new Map(ids.map(id => [id, [ep(1, '2026-10-01'), ep(2, '2026-12-01')]]));
+  } };
+  const f = await fixture(t, {
+    watched_tv: JSON.stringify([{ id: 1399, type: 'tv', addedAt: '2026-10-16T08:00:00.000Z' }]),
+    watched_episodes_tv_1399: '{"S1E1":true}', watched_episodes_tv_10: '{"S1E1":true}',
+  }, { historyStore: store });
+  await f.router.ensureProfileMarks(markOwner);
+  await f.router.ensureProfileMarks(markOwner);
+  await f.settle();
+  assert.deepEqual(asked, [[1399, 10]]);
+  const file = await f.read();
+  assert.deepEqual(JSON.parse(file.watched_tv), []);
+  assert.equal(file.watched_episodes_tv_1399, '{"S1E1":true}');
 });

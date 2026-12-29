@@ -59,6 +59,8 @@ data class ContinueEntry(
 object Library {
     const val MIN_SECONDS = 30.0
     const val FINISHED_RATIO = 0.95
+    /** Plus court : pas un film ni un épisode (vidéo d'erreur d'une source). Même seuil que le serveur. */
+    private const val MIN_MARKED_SECONDS = 60.0
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val tvKey = Regex("""^progress_tv_(\d+)_s(\d+)_e(\d+)$""")
@@ -68,6 +70,7 @@ object Library {
     fun episodeProgressKey(id: Int, season: Int, episode: Int) = "progress_tv_${id}_s${season}_e$episode"
     fun watchlistKey(type: MediaType) = "watchlist_${type.path}"
     fun watchedEpisodesKey(tvId: Int) = "watched_episodes_tv_$tvId"
+    private fun watchedKey(type: MediaType) = "watched_${type.path}"
 
     fun progress(values: Map<String, String>, key: String): Progress? =
         values[key]?.let { runCatching { json.decodeFromString<Progress>(it) }.getOrNull() }
@@ -98,6 +101,26 @@ object Library {
     /** Nouvelle valeur de `watched_episodes_tv_<id>` avec l'épisode marqué vu. */
     fun markWatched(values: Map<String, String>, tvId: Int, season: Int, episode: Int): String {
         return JsonObject(rawWatched(values, tvId) + ("S${season}E$episode" to JsonPrimitive(true))).toString()
+    }
+
+    /**
+     * Comme [markWatched], mais seulement quand la lecture passe 95 % : `null`
+     * si [values] la disait déjà finie, sinon chaque sauvegarde du générique
+     * remettrait un « Vu » retiré entre-temps sur un autre appareil.
+     */
+    fun markOnFinish(values: Map<String, String>, tvId: Int, season: Int, episode: Int, position: Double, duration: Double): String? {
+        if (duration < MIN_MARKED_SECONDS || position / duration < FINISHED_RATIO) return null
+        if (progress(values, episodeProgressKey(tvId, season, episode))?.let(::isFinished) == true) return null
+        return markWatched(values, tvId, season, episode)
+    }
+
+    /** Film ou série marqué « Vu » (`watched_movie`, `watched_tv`, tenus à jour par le site et le serveur). */
+    fun isWatched(values: Map<String, String>, type: MediaType, id: Int): Boolean {
+        val list = values[watchedKey(type)]?.let { runCatching { json.parseToJsonElement(it) }.getOrNull() } as? kotlinx.serialization.json.JsonArray
+        return list.orEmpty().any { e ->
+            val raw = if (e is kotlinx.serialization.json.JsonObject) e["id"] else e
+            (raw as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNullSafe()?.toIntOrNull() == id
+        }
     }
 
     /** Assez pour une rangée « Reprendre » locale sans limite. */

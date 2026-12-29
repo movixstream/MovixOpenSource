@@ -1,7 +1,7 @@
 // Avancement d'une saga : pour chaque film, ce que l'utilisateur en a vu.
 // Le stockage local gagne toujours (bouton « Vu », reprise du lecteur) ;
-// l'historique du serveur comble ce qui manque (autre appareil, « vu
-// (estimé) » calculé sur le temps passé sur la fiche).
+// l'historique du serveur comble ce qui manque (autre appareil, lecteurs
+// web).
 //
 // L'état local est là dès le premier rendu, puis vient le serveur : un appel
 // pour toute la saga à l'arrivée, ensuite au plus un toutes les 30 s au
@@ -15,7 +15,7 @@ import { fetchTitlesHistory, serverHistoryProfile, type TitleHistory } from '@/s
 import { readLocalStorage } from '@/utils/browserStorage';
 import { computeSagaProgress, readSagaLocal, uniqueMovieIds, type SagaLocalFilm } from '@/utils/sagaProgress';
 
-export type SagaFilmStatus = 'watched' | 'estimated' | 'in_progress' | 'not_started';
+export type SagaFilmStatus = 'watched' | 'in_progress' | 'not_started';
 
 export interface SagaFilmProgress {
   status: SagaFilmStatus;
@@ -26,7 +26,7 @@ export interface SagaFilmProgress {
 export interface SagaProgress {
   /** État par identifiant TMDB ; un film absent vaut « not_started ». */
   films: ReadonlyMap<number, SagaFilmProgress>;
-  /** Films vus : cochés « Vu », finis, vus sur un autre appareil ou vus (estimé). */
+  /** Films « Vu ». */
   watchedCount: number;
   total: number;
   /** Premier film pas encore vu, dans l'ordre reçu ; null si tout est vu ou si la liste est vide. */

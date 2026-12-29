@@ -263,7 +263,7 @@ test('getEpisodes : table vide → fetchSeason puis insertion de toute la saison
   const insert = fake.callsMatching('INSERT INTO tmdb_episodes')[0];
   assert.match(insert.sql, /ON DUPLICATE KEY UPDATE/);
   assert.equal(insert.method, 'query');
-  assert.equal(insert.params.length, 2 * 9);
+  assert.equal(insert.params.length, 2 * 10);
 });
 
 test('getEpisodes : saison en base → pas de fetchSeason', async () => {
@@ -547,4 +547,54 @@ test('getMany : au plus 300 demandes TMDB par appel, le reste au prochain appel'
   const second = await store.getMany(items, 'fr-FR');
   assert.equal(fetched.length, 310);
   assert.equal(second.size, 310);
+});
+
+test('getAiredEpisodes : épisodes déjà diffusés, saisons relues quand leur suite a pu sortir, série inconnue absente', async () => {
+  const today = NOW;
+  const old = new Date(NOW.getTime() - 8 * 24 * 60 * 60 * 1000);
+  const details = {
+    1: { ...TV_DETAILS, id: 1, status: 'Returning Series', seasons: [{ season_number: 0, episode_count: 1 }, { season_number: 1, episode_count: 3 }, { season_number: 2, episode_count: 0 }] },
+    2: { ...TV_DETAILS, id: 2, status: 'Ended', seasons: [{ season_number: 1, episode_count: 2 }] },
+    3: { ...TV_DETAILS, id: 3, status: 'Returning Series', seasons: [{ season_number: 1, episode_count: 1 }] },
+  };
+  const row = (id, episode, air_date, fetched_at) => ({ tmdb_id: id, season: 1, episode, air_date, fetched_at });
+  // 1 : lue il y a 8 jours avec un épisode à venir ; 2 : terminée, sans date ; 3 : ligne d'avant la colonne.
+  const table = [row(1, 1, '2026-10-01', old), row(1, 2, '2026-10-15', old), row(2, 1, '1990-01-01', old), row(2, 2, '', old), row(3, 1, null, old)];
+  const fake = createFakeHistoryPool((sql, params) => {
+    if (sql.includes('FROM tmdb_episodes')) {
+      const pairs = params.slice(1);
+      return table.filter((entry) => pairs.some((id, index) => index % 2 === 0 && id === entry.tmdb_id && pairs[index + 1] === entry.season));
+    }
+    if (sql.startsWith('INSERT INTO tmdb_episodes')) {
+      const width = 10;
+      for (let i = 0; i < params.length; i += width) {
+        const [tmdb_id, season, episode] = params.slice(i, i + 3);
+        const index = table.findIndex((entry) => entry.tmdb_id === tmdb_id && entry.season === season && entry.episode === episode);
+        const next = { tmdb_id, season, episode, air_date: params[i + 8], fetched_at: params[i + 9] };
+        if (index < 0) table.push(next); else table[index] = next;
+      }
+    }
+    return undefined;
+  });
+  const seasons = [];
+  const store = createMediaStore({
+    pool: fake.pool,
+    fetchDetails: async (_type, id) => details[id] || null,
+    fetchSeason: async (id, season) => {
+      seasons.push(`${id}:${season}`);
+      if (id === 3) throw new Error('TMDB en panne');
+      return { episodes: ['2026-10-01', '2026-10-16', '2026-10-17'].map((air_date, index) => ({ episode_number: index + 1, air_date })) };
+    },
+    now: () => today,
+  });
+
+  const result = await store.getAiredEpisodes([1, 2, 3, 4]);
+
+  assert.deepEqual(seasons, ['1:1', '3:1']);
+  assert.deepEqual(result.get(1), [{ season: 1, episode: 1, airedOn: '2026-10-01' }, { season: 1, episode: 2, airedOn: '2026-10-16' }]);
+  assert.deepEqual(result.get(2), [{ season: 1, episode: 1, airedOn: '1990-01-01' }, { season: 1, episode: 2, airedOn: null }]);
+  assert.deepEqual([...result.keys()], [1, 2]);
+  // Saison relue à l'instant : rien à redemander.
+  await store.getAiredEpisodes([1]);
+  assert.equal(seasons.length, 2);
 });

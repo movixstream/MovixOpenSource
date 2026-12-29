@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate, Navigate } from 'react-router-dom';
-import { Bookmark, Check, Download, Film, Heart, Info, ListPlus, Play, Share, Star, Video } from 'lucide-react';
+import { Bookmark, Check, Download, Film, Heart, ListPlus, Play, Share, Star, Video } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { MotionConfig } from 'framer-motion';
 import AddToListMenu from '../components/AddToListMenu';
@@ -29,10 +29,9 @@ import { useMovieReleaseWarnings } from '@/hooks/useMovieReleaseWarnings';
 import { useNearViewport } from '@/hooks/useNearViewport';
 import { useTmdbImages } from '../hooks/useTmdbImages';
 import { readLocalStorage } from '../utils/browserStorage';
-import { EstimateInfoDialog } from '../components/profile/EstimateInfo';
 import {
-  DETAILS_FOCUS, DETAILS_GRID, DETAILS_PRESS,
-  DetailsActionButton, DetailsActionNote, DetailsActionRow, DetailsAgeBlocked, DetailsBarIconButton, DetailsButton, DetailsConfirmDialog,
+  DETAILS_GRID,
+  DetailsActionButton, DetailsActionRow, DetailsAgeBlocked, DetailsBarIconButton, DetailsButton, DetailsConfirmDialog,
   DetailsFacts, DetailsHero, DetailsImagesGallery, DetailsInlineLinks, DetailsKeyFigures, DetailsMediaPreview,
   DetailsMetaLine, DetailsMovixRatingValue, DETAILS_CAROUSEL_ALIGN, DetailsCarouselTitle,
   DetailsPeopleList, DetailsPeopleRow, DetailsPill, DetailsSection, DetailsSectionHeader, DetailsSectionNav,
@@ -91,7 +90,7 @@ const MovieDetails = (): JSX.Element => {
     movie, loading, error, cast, crew, alternateTitles, keywords, movieReleases, certifications,
     bestBackdrop, recommendations, characters, charactersLoading, hasCharactersTab,
   } = useMovieDetails(id);
-  const { watchStatus, toggleWatchStatus, localResume, serverResume, watchedView, seedServerResume } = useMovieWatchState(id, movie);
+  const { watchStatus, toggleWatchStatus, localResume, serverResume, seedServerResume } = useMovieWatchState(id, movie);
   const videoState = useMovieVideos(id);
   const { videos, loadingVideos, trailerVideoId } = videoState;
   const { images, loadingImages, loadImages } = useMovieImages(id);
@@ -104,7 +103,6 @@ const MovieDetails = (): JSX.Element => {
   const [movixVoteStats, setMovixVoteStats] = useState<LikeDislikeStats>({ likes: 0, dislikes: 0 });
   const [showMovixRatingInfo, setShowMovixRatingInfo] = useState(false);
   const [financialStatsMode, setFinancialStatsMode] = useState<'simple' | 'advanced'>('simple');
-  const [estimateInfoOpen, setEstimateInfoOpen] = useState(false);
   const [showAddToList, setShowAddToList] = useState(false);
   // Fenêtre « date de sortie indicative » ; garde la version demandée au clic.
   const [releaseWarning, setReleaseWarning] = useState<{ open: boolean; versionKey?: string }>({ open: false });
@@ -408,33 +406,10 @@ const MovieDetails = (): JSX.Element => {
               <DetailsActionButton
                 icon={Check}
                 label={t('details.watchedBtn')}
-                active={watchedView.toggleOn}
-                aria-pressed={watchedView.toggleOn}
+                active={watchStatus.watched}
+                aria-pressed={watchStatus.watched}
                 onClick={() => toggleWatchStatus('watched')}
               />
-              {/* « Vu » connu du serveur seulement : indication à côté, le bouton
-                  ne pose et ne retire que la marque locale. */}
-              {watchedView.serverWatched === 'estimated' && (
-                <DetailsActionNote>
-                  <button
-                    type="button"
-                    onClick={() => setEstimateInfoOpen(true)}
-                    aria-haspopup="dialog"
-                    className={`inline-flex min-h-11 items-center gap-1.5 rounded-[10px] px-3 text-sm text-white hover:bg-white/10 ${DETAILS_PRESS} ${DETAILS_FOCUS}`}
-                  >
-                    <span className="text-white/75 underline decoration-dotted underline-offset-4">{t('details.watchedEstimatedBtn', 'Vu (estimé)')}</span>
-                    <Info className="h-4 w-4 text-white opacity-60" aria-hidden="true" />
-                  </button>
-                </DetailsActionNote>
-              )}
-              {watchedView.serverWatched === 'otherDevice' && (
-                <DetailsActionNote>
-                  <span className="inline-flex min-h-11 items-center gap-1.5 px-3 text-sm text-white">
-                    <Check className="h-4 w-4 text-white opacity-60" aria-hidden="true" />
-                    <span className="text-white/75">{t('details.watchedOtherDevice', 'Vu sur un autre appareil')}</span>
-                  </span>
-                </DetailsActionNote>
-              )}
               <DetailsActionButton
                 icon={ListPlus}
                 label={t('lists.addToList')}
@@ -791,7 +766,6 @@ const MovieDetails = (): JSX.Element => {
           />
         )}
 
-        <EstimateInfoDialog open={estimateInfoOpen} onOpenChange={setEstimateInfoOpen} />
 
         {/* Film pas encore sorti hors cinéma : confirmation avant de lancer le lecteur. */}
         <DetailsConfirmDialog

@@ -578,6 +578,13 @@ router.post('/track', verifyToken, trackRateLimit, async (req, res) => {
                 );
             }
 
+            // « Vu » au passage de 95 % de la durée, sans attendre ni faire
+            // échouer l'envoi.
+            if (profileId) {
+                getSyncModule().markFinishedViewing({ userType: req.user.userType || 'oauth', userId, profileId }, viewing, creditedDuration)
+                    .catch((error) => console.warn('[Wrapped] Fin de lecture non vérifiée :', error?.message || error));
+            }
+
             // Parrainage : ce même temps compte pour un filleul en cours. Sans
             // attendre (la réponse ne dépend pas du parrainage), erreurs tues.
             // Le plafond ci-dessus est par profil ; le parrainage, lui, est par

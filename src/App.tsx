@@ -11,7 +11,7 @@ import { SearchProvider } from './context/SearchContext';
 import { AuthProvider } from './context/AuthContext';
 import { AdWarningProvider } from './context/AdWarningContext';
 import { VipModalProvider } from './context/VipModalContext';
-import { ProfileProvider, useProfile } from './context/ProfileContext';
+import { ProfileProvider, replayOutboxIfAny, useProfile } from './context/ProfileContext';
 import { TurnstileProvider } from './context/TurnstileContext';
 import { LightModeProvider, useLightMode } from './context/LightModeContext';
 
@@ -46,7 +46,8 @@ import { useIdleTimer } from './hooks/useIdleTimer';
 import { startVipVerification } from './utils/vipUtils';
 import { readLocalStorage, readSessionStorage } from './utils/browserStorage';
 import { broadcastAuthChange, clearStoredAuthSession, getResolvedAccountContext } from './utils/accountAuth';
-import { isSyncableStorageKey, SYNC_OUTBOX_STORAGE_KEY } from './utils/syncStorage';
+import { isSyncableStorageKey, splitObjectDelta, SYNC_OUTBOX_STORAGE_KEY } from './utils/syncStorage';
+import { serverMarkWrites, serverStorageWrites } from './components/profile/watchMarks';
 import { isWrappedTestRoute } from './utils/wrappedExperiment';
 import i18n, { detectInitialLanguage } from './i18n';
 import { useTranslation } from 'react-i18next';
@@ -792,6 +793,50 @@ const PersistenceManager = () => {
       }, 1000); // coalesce <1s into one POST
     };
 
+    // Méthodes natives : ce que le serveur vient de donner ne lui est pas renvoyé.
+    const writeFromServer = (writes: Record<string, string | null>) => {
+      for (const [key, value] of Object.entries(writes)) {
+        if (value === null) {
+          originalRemoveItem.call(storage, key);
+          prevValuesRefLocal.current.delete(key);
+        } else {
+          originalSetItem.call(storage, key, value);
+          prevValuesRefLocal.current.set(key, value);
+        }
+      }
+    };
+
+    // Marques « Vu » changées ailleurs (autre appareil, lecteur web) : relues au
+    // retour sur l'onglet, ou quand une fiche voit que le serveur en a d'autres.
+    // Abandon si un changement d'ici n'est pas encore arrivé au serveur.
+    let sendsInFlight = 0;
+    let marksCheckedAt = Date.now();
+    const refreshMarks = async (minIntervalMs: number) => {
+      const { type, profileId } = getUserInfo();
+      const authToken = readLocalStorage('auth_token');
+      if (!type || !profileId || !authToken || Date.now() - marksCheckedAt < minIntervalMs) return;
+      marksCheckedAt = Date.now();
+      const isBusy = () => isProfileDataLoadingRef.current || sendsInFlight > 0 || pendingDiffs.length > 0
+        || generalOpsRef.current.length > 0 || storage.getItem(SYNC_OUTBOX_STORAGE_KEY) !== null;
+      try {
+        await replayOutboxIfAny();
+        if (isBusy()) return;
+        const changesBefore = syncDiag.diffsQueued;
+        const response = await axios.get(`${API_URL}/api/profiles/${profileId}/data`, {
+          params: { prefix: 'watched_' },
+          headers: { Authorization: `Bearer ${authToken}` }
+        });
+        if (isBusy() || syncDiag.diffsQueued !== changesBefore || storage.getItem('selected_profile_id') !== profileId) return;
+        const writes = serverStorageWrites(Object.keys(storage), (key) => storage.getItem(key), response.data?.data);
+        if (Object.keys(writes).length === 0) return;
+        writeFromServer(writes);
+        window.dispatchEvent(new CustomEvent('sync_storage_updated'));
+      } catch (error) {
+        debugAppLog('Relecture des « Vu » impossible', error);
+      }
+    };
+    const handleStaleMarks = () => void refreshMarks(5_000);
+
     const sendOps = async (ops: any[]) => {
       if (!ops.length) { syncDiag.sendOpsEmpty++; return; }
       syncDiag.sendOpsCalled++;
@@ -825,6 +870,7 @@ const PersistenceManager = () => {
         return;
       }
       syncDiag.sendOpsAttempted++;
+      sendsInFlight++;
 
       try {
         for (let index = 0; index < ops.length; index += MAX_SYNC_OPS_PER_REQUEST) {
@@ -840,9 +886,14 @@ const PersistenceManager = () => {
           }
 
           debugAppLog(`Sending sync request (${batch.length} operations) - route: ${location.pathname}`);
-          await axios.post(`${API_URL}/api/sync`, syncPayload, {
+          const response = await axios.post(`${API_URL}/api/sync`, syncPayload, {
             headers: { Authorization: `Bearer ${authToken}` }
           });
+          // « Vu » posé ou retiré par le serveur (fin de lecture, série et ses
+          // épisodes). Ignoré si le profil a changé pendant l'envoi.
+          if (storage.getItem('selected_profile_id') === userInfo.profileId) {
+            writeFromServer(serverMarkWrites((key) => storage.getItem(key), response.data));
+          }
         }
 
         // NOTE: don't clear SYNC_OUTBOX_STORAGE_KEY here. The outbox holds
@@ -861,6 +912,8 @@ const PersistenceManager = () => {
         syncDiag.sendOpsError++;
         syncDiag.lastError = (e instanceof Error ? e.message : String(e)).slice(0, 200);
         console.error('Delta sync failed', e);
+      } finally {
+        sendsInFlight--;
       }
     };
 
@@ -1110,7 +1163,7 @@ const PersistenceManager = () => {
       // Try object patch with generic nested array support
       const delta = computeObjectPatch(oldVal, newVal);
       if (delta) {
-        enqueueGeneralOp({ op: 'objPatch', key, delta });
+        for (const part of splitObjectDelta(delta)) enqueueGeneralOp({ op: 'objPatch', key, delta: part });
       } else {
         enqueueGeneralOp({ op: 'set', key, value: newVal });
       }
@@ -1427,6 +1480,8 @@ const PersistenceManager = () => {
         return typeof candidateKey === 'string' && isSyncableStorageKey(candidateKey);
       };
 
+      // Contenu écrit ici, s'il ne reste rien d'une visite précédente.
+      let ownOutbox: string | null = null;
       try {
         const MAX_OUTBOX_OPS = 10000;
         let mergedOps: Array<Record<string, unknown>> = pending;
@@ -1470,13 +1525,16 @@ const PersistenceManager = () => {
           ops: mergedOps,
           ts: Date.now()
         };
-        localStorage.setItem(SYNC_OUTBOX_STORAGE_KEY, JSON.stringify(outboxPayload));
+        const serialized = JSON.stringify(outboxPayload);
+        localStorage.setItem(SYNC_OUTBOX_STORAGE_KEY, serialized);
+        if (mergedOps.length <= pending.length) ownOutbox = serialized;
       } catch (outboxErr) {
         // Quota exceeded or other write error — proceed with keepalive anyway.
         console.warn('[outbox] failed to persist outbox at unload:', outboxErr);
       }
 
       try {
+        const requests: Array<Promise<boolean>> = [];
         for (let index = 0; index < pending.length; index += MAX_SYNC_OPS_PER_REQUEST) {
           const batch = pending.slice(index, index + MAX_SYNC_OPS_PER_REQUEST);
           const syncPayload: Record<string, unknown> = {
@@ -1486,7 +1544,7 @@ const PersistenceManager = () => {
           };
           if (userInfo.id) syncPayload.userId = userInfo.id;
 
-          fetch(`${API_URL}/api/sync`, {
+          requests.push(fetch(`${API_URL}/api/sync`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -1495,8 +1553,15 @@ const PersistenceManager = () => {
             body: JSON.stringify(syncPayload),
             keepalive: true,
             credentials: 'omit'
-          }).catch(() => undefined);
+          }).then((response) => response.ok, () => false));
         }
+        // Onglet seulement caché : tout est arrivé, rien à renvoyer plus tard
+        // (un renvoi annulerait ce qu'un autre appareil a changé depuis).
+        void Promise.all(requests).then((sent) => {
+          if (ownOutbox !== null && sent.every(Boolean) && readLocalStorage(SYNC_OUTBOX_STORAGE_KEY) === ownOutbox) {
+            localStorage.removeItem(SYNC_OUTBOX_STORAGE_KEY);
+          }
+        });
       } catch {
         // fire and forget on unload
         void 0;
@@ -1506,13 +1571,16 @@ const PersistenceManager = () => {
     const handlePageHide = () => flushPendingOpsSync();
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') flushPendingOpsSync();
+      else void refreshMarks(60_000);
     };
+    window.addEventListener('watch_marks_stale', handleStaleMarks);
     window.addEventListener('pagehide', handlePageHide);
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
       window.removeEventListener('storage', storageListener);
       window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('watch_marks_stale', handleStaleMarks);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       if (generalFlushTimeoutRef.current) clearTimeout(generalFlushTimeoutRef.current);
       clearInterval(progressInterval);

@@ -162,16 +162,15 @@ fun EpisodesPanel(c: PlayerController, onClose: () -> Unit) {
             ) {
                 itemsIndexed(episodes, key = { _, ep -> "$season:${ep.number}" }) { i, ep ->
                     val p = Library.progress(values, Library.episodeProgressKey(tvId, season, ep.number))
-                    val finished = p != null && Library.isFinished(p)
                     val isCurrent = season == currentSeason && ep.number == currentEpisode
                     // Épisode en cours : la position de lecture réelle, pas la dernière sauvegarde.
                     val ratio = if (isCurrent && c.durationMs > 0) c.positionMs.toFloat() / c.durationMs
-                        else p?.takeIf { !finished && it.duration > 0 }?.let { (it.position / it.duration).toFloat() }
+                        else p?.takeIf { !Library.isFinished(it) && it.duration > 0 }?.let { (it.position / it.duration).toFloat() }
                     EpisodeCard(
                         ep,
                         imageUrl = TmdbImage.still(ep.stillPath) ?: TmdbImage.landscape(c.target.backdropPath),
                         ratio = ratio,
-                        watched = !isCurrent && ("S${season}E${ep.number}" in watched || finished),
+                        watched = !isCurrent && "S${season}E${ep.number}" in watched,
                         current = isCurrent,
                         anime = c.isAnimeMode,
                         onFocused = { lastFocused = ep.number },

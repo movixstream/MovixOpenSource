@@ -1406,10 +1406,6 @@
     "watchlistBtn": "Watchlist",
     "favoritesBtn": "Favoris",
     "watchedBtn": "Vu",
-    "watchedEstimatedBtn": "Vu (estimé)",
-    "watchedOtherDevice": "Vu sur un autre appareil",
-    "estimatedShort": "estimé",
-    "otherDeviceShort": "autre appareil",
     "addToAList": "Ajouter à une liste",
     "antiSpoilConfig": "Configurer les paramètres anti-spoil",
     "antiSpoil": "Anti-Spoil",
@@ -7167,7 +7163,7 @@
     "history": {
       "stats": {
         "inProgress": "En cours",
-        "finished": "Terminés",
+        "finished": "Vus",
         "watched": "Visionné",
         "movies": "Films vus",
         "episodes": "Épisodes vus",
@@ -7183,7 +7179,7 @@
       "statusLabel": "Statut",
       "status": {
         "inProgress": "En cours",
-        "finished": "Terminés",
+        "finished": "Vus",
         "notStarted": "Non démarrés"
       },
       "untitled": "Titre inconnu",
@@ -7201,11 +7197,12 @@
         "notMarked": "Ce titre n’était pas dans « Vu ».",
         "seasonError": "Impossible de charger les épisodes de cette saison. Réessaie plus tard.",
         "loadingSeason": "Chargement des épisodes de la saison…",
+        "loadingSeries": "Chargement des épisodes de la série…",
         "delete": "Supprimer de l’historique"
       },
       "delete": {
         "title": "Supprimer « {{title}} » de l’historique ?",
-        "message": "Sa progression, ses épisodes vus et ses marques « Déjà vu » seront effacés. Ça impactera aussi tes statistiques (temps visionné). Cette action est définitive.",
+        "message": "Sa progression, ses épisodes vus et ses marques « Vu » seront effacés. Ça impactera aussi tes statistiques (temps visionné). Cette action est définitive.",
         "cancel": "Annuler",
         "confirm": "Supprimer",
         "done": "Supprimé de l’historique",
@@ -7247,8 +7244,8 @@
       "empty": {
         "inProgressTitle": "Rien en cours",
         "inProgressDesc": "Lance un film ou un épisode : il apparaîtra ici tant que tu ne l’as pas fini.",
-        "finishedTitle": "Aucun titre terminé",
-        "finishedDesc": "Les films et séries que tu finis ou marques « Déjà vu » arrivent ici.",
+        "finishedTitle": "Aucun titre vu",
+        "finishedDesc": "Les films et séries que tu finis ou marques « Vu » arrivent ici.",
         "notStartedTitle": "Aucun titre en attente",
         "notStartedDesc": "Les titres ouverts mais à peine commencés arrivent ici."
       },

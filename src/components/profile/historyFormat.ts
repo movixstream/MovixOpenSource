@@ -69,13 +69,14 @@ interface MovieProgress {
 }
 
 /**
- * Lecteur web → « ≈ 47 % · estimé » (jamais sans durée connue) ; marqué
- * « Déjà vu » sans aucune progression → « Vu » ; sinon le temps
+ * Marqué et sans lecture en cours (rien, ou 95 % et plus) → « Vu » ; lecteur
+ * web → « ≈ 47 % · estimé » (jamais sans durée connue) ; sinon le temps
  * « 27:52 / 3h17 » (la durée seule pour un film ouvert jamais lancé).
  */
 export function movieMeta(item: MovieProgress, language = 'fr'): MovieMeta {
   const position = safeSeconds(item.position ?? 0);
   const duration = safeSeconds(item.duration ?? 0);
+  if (item.markedWatched && (position === 0 || (duration > 0 && position / duration >= 0.95))) return { kind: 'watched' };
   if (item.estimated) {
     // Le temps passé dans un lecteur web n'est pas une position : sans durée
     // pour en faire un pourcentage, on ne l'affiche pas comme « 47:12 ».
@@ -84,7 +85,6 @@ export function movieMeta(item: MovieProgress, language = 'fr'): MovieMeta {
     }
     return item.markedWatched ? { kind: 'watched' } : { kind: 'none' };
   }
-  if (item.markedWatched && position === 0) return { kind: 'watched' };
   if (position > 0 || duration > 0) return { kind: 'progress', text: formatProgress(position, duration, language) };
   return { kind: 'none' };
 }

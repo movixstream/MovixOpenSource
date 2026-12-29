@@ -247,7 +247,12 @@ router.get('/:profileId/data', async (req, res) => {
       getOwnedProfile(userData, profileId);
 
       const profileData = await sync.readProfileData(auth.userType, auth.userId, profileId);
-      res.status(200).json({ success: true, data: profileData });
+      // `prefix` : seulement les clés qui commencent ainsi (les « Vu » : `watched_`).
+      const { prefix } = req.query;
+      const data = typeof prefix === 'string' && prefix
+        ? Object.fromEntries(Object.entries(profileData).filter(([key]) => key.startsWith(prefix)))
+        : profileData;
+      res.status(200).json({ success: true, data });
     } finally {
       sync.endOperation();
     }

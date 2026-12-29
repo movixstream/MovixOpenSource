@@ -51,7 +51,7 @@ function isSyncOutboxPayload(value: unknown): value is SyncOutboxPayload {
   );
 }
 
-async function replayOutboxIfAny(): Promise<void> {
+export async function replayOutboxIfAny(): Promise<void> {
   let raw: string | null = null;
   try { raw = localStorage.getItem(SYNC_OUTBOX_STORAGE_KEY); } catch { return; }
   if (!raw) return;

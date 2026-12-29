@@ -1,4 +1,4 @@
-// Sélecteur de statut de l'historique (En cours / Terminés / Non démarrés).
+// Sélecteur de statut de l'historique (En cours / Vus / Non démarrés).
 // Sur téléphone, trois segments de même largeur qui tiennent dans 343 px
 // (375 moins les marges) : libellé au-dessus, compteur en dessous, libellé
 // qui passe à la ligne plutôt que d'être coupé. Dès `sm`, pilules en ligne.
@@ -29,7 +29,7 @@ export default function HistoryStatusSwitch({ active, counts, onChange, panelId,
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
   const labels: Record<HistoryStatus, string> = {
     in_progress: t('profilePage.history.status.inProgress', 'En cours'),
-    finished: t('profilePage.history.status.finished', 'Terminés'),
+    finished: t('profilePage.history.status.finished', 'Vus'),
     not_started: t('profilePage.history.status.notStarted', 'Non démarrés'),
   };
   const countOf: Record<HistoryStatus, number | undefined> = {

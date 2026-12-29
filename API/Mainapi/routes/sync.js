@@ -32,11 +32,15 @@ const {
   touchesMarks,
 } = require('../utils/historyImport');
 const {
+  addMarksToProfile,
   isHistoryRowFresh,
   isProgressHeartbeat,
+  markFinishedProgress,
   parseMarksKey,
   parseProgressKey,
+  reconcileSeries,
   removeTitleFromProfile,
+  settleSeriesMarks,
   unmarkSeries,
 } = require('../utils/historyRules');
 const { createHistoryStore } = require('../utils/historyStore');
@@ -268,22 +272,147 @@ function rememberVerifiedMarks(key) {
 }
 
 /**
+ * Change des marques « Vu » dans le fichier du profil. À appeler sous le
+ * verrou de synchro, puis recopier en base. `prune` : profil déjà importé, les
+ * plus vieilles progress_* peuvent laisser la place.
+ * @param {(data: object) => { previous: Map<string, string|undefined> }} change
+ *   modifie les données en place et rend les clés touchées
+ * @returns {Promise<{ before: object, after: object, change: object } | null>}
+ *   null si les marques dépasseraient les limites du profil (rien n'est écrit)
+ */
+async function changeProfileMarks(owner, change, { prune = false } = {}) {
+  const before = await readProfileImportData(owner.userType, owner.userId, owner.profileId);
+  const after = { ...before };
+  const result = change(after);
+  const { previous } = result;
+  if (previous.size === 0) return { before, after, change: result };
+  if (prune) pruneProgressKeys(after, SYNC_LIMITS.maxKeysPerProfile);
+  if (!fitsProfileLimits(after, previous.keys())) {
+    console.warn(`[HISTORY] « Vu » non posé (limites du profil) pour ${markOwnerKey(owner)}`);
+    return null;
+  }
+  if (!(await writeLockedProfileSnapshot(owner.userType, owner.userId, owner.profileId, sanitizeProfileData(after)))) {
+    throw new Error('Écriture du profil impossible');
+  }
+  return { before, after, change: result };
+}
+
+/**
+ * Convertit une seule fois les anciens titres finis du profil en « Vu ».
+ * @returns {Promise<boolean>} faux si le profil n'a pas la place
+ */
+async function convertFinishedTitles(owner) {
+  const store = getHistoryStore();
+  if (await store.isFinishedConverted(owner)) return true;
+  // Lu hors du verrou : ce calcul peut attendre TMDB.
+  const marks = await store.listFinishedWithoutMark(owner);
+  return withProfileSyncLock(owner.userType, owner.userId, owner.profileId, async () => {
+    // Un autre worker a pu convertir entre-temps, et un « Vu » être retiré depuis.
+    if (await store.isFinishedConverted(owner)) return true;
+    if (!(await changeProfileMarks(owner, (data) => addMarksToProfile(data, marks), { prune: true }))) return false;
+    await store.setFinishedConverted(owner);
+    return true;
+  });
+}
+
+/**
+ * Lecteur web : pose « Vu » quand le temps passé vient d'atteindre 95 % de la
+ * durée (même règle qu'une position exacte dans POST /sync).
+ * @param {object} viewing - voir `normalizeViewing` (wrappedTrackInput.js)
+ * @param {number} addedSeconds - temps que cet envoi vient d'ajouter
+ */
+async function markFinishedViewing(owner, viewing, addedSeconds) {
+  if (!(await getHistoryStore().viewingJustFinished(owner, viewing, addedSeconds))) return;
+  const isMovie = viewing.contentType === 'movie';
+  const mark = {
+    mediaType: isMovie ? 'movie' : 'tv',
+    tmdbId: Number(viewing.contentId),
+    season: isMovie ? 0 : viewing.seasonNumber,
+    episode: isMovie ? 0 : viewing.episodeNumber,
+    markedAt: new Date(),
+  };
+  await withProfileSyncLock(owner.userType, owner.userId, owner.profileId, async () => {
+    const data = await readProfileImportData(owner.userType, owner.userId, owner.profileId);
+    if (data.settings_disable_history === 'true') return;
+    const written = await changeProfileMarks(owner, (profile) => addMarksToProfile(profile, [mark]));
+    if (written) await applyProfileMarkChanges(owner, written.before, written.after);
+  });
+  if (!isMovie) await reconcileProfileSeries(owner, [mark.tmdbId]);
+}
+
+/**
+ * Met d'accord « série vue » et épisodes diffusés (voir `reconcileSeries`).
+ * TMDB est lu hors du verrou de synchro.
+ * @returns {Promise<{ marked: object[], unmarked: object[] }>}
+ */
+async function reconcileProfileSeries(owner, tmdbIds) {
+  const aired = await getHistoryStore().airedEpisodes(owner, tmdbIds);
+  if (aired.size === 0) return { marked: [], unmarked: [] };
+  return withProfileSyncLock(owner.userType, owner.userId, owner.profileId, async () => {
+    const written = await changeProfileMarks(owner, (data) => reconcileSeries(data, aired, new Date()));
+    if (!written) return { marked: [], unmarked: [] };
+    await applyProfileMarkChanges(owner, written.before, written.after);
+    return written.change;
+  });
+}
+
+// Réponse de POST /sync : au-delà, la vérification finit en tâche de fond et
+// le client reçoit le résultat à sa prochaine lecture du profil.
+const SERIES_CHECK_WAIT_MS = 3000;
+
+async function reconcileSeriesForResponse(owner, tmdbIds) {
+  const nothing = { marked: [], unmarked: [] };
+  if (tmdbIds.length === 0) return nothing;
+  let timer;
+  const expired = new Promise((resolve) => { timer = setTimeout(() => resolve(nothing), SERIES_CHECK_WAIT_MS); });
+  const work = reconcileProfileSeries(owner, tmdbIds).catch((error) => {
+    console.warn('[HISTORY] Séries non vérifiées:', error && error.message ? error.message : error);
+    return nothing;
+  });
+  const result = await Promise.race([work, expired]);
+  clearTimeout(timer);
+  return result;
+}
+
+// Un nouvel épisode peut sortir à tout moment : toutes les séries marquées du
+// profil sont revues au plus une fois par heure et par worker, à la lecture de
+// l'historique, sans la faire attendre.
+const SERIES_CHECK_INTERVAL_MS = 60 * 60 * 1000;
+const seriesCheckedAt = new Map();
+
+function startSeriesCheck(owner) {
+  const key = markOwnerKey(owner);
+  if (Date.now() - (seriesCheckedAt.get(key) ?? 0) < SERIES_CHECK_INTERVAL_MS) return;
+  if (seriesCheckedAt.size >= MAX_VERIFIED_MARK_OWNERS) seriesCheckedAt.clear();
+  seriesCheckedAt.set(key, Date.now());
+  (async () => {
+    const { marks } = marksOfProfile(await readProfileImportData(owner.userType, owner.userId, owner.profileId));
+    const tmdbIds = [...new Set(marks.filter((mark) => mark.mediaType === 'tv').map((mark) => mark.tmdbId))];
+    if (tmdbIds.length > 0) await reconcileProfileSeries(owner, tmdbIds);
+  })().catch((error) => console.warn('[HISTORY] Séries non vérifiées:', error && error.message ? error.message : error));
+}
+
+/**
  * Recale les marques « Déjà vu » du profil sur son fichier, relu SOUS le
  * verrou de synchro : aucun POST ne peut écrire de marque pendant ce temps,
  * donc un retrait fait avant ou après n'est jamais défait. Clé de marques
- * illisible : ajouts seulement. Ne lève jamais.
- * @returns {Promise<boolean>} vrai si le recalage a réussi (profil retenu
- *   comme vérifié dans ce worker)
+ * illisible : ajouts seulement. Convertit d'abord, une seule fois, les anciens
+ * titres finis en « Vu ». Ne lève jamais.
+ * @returns {Promise<boolean>} vrai si conversion et recalage ont réussi
+ *   (profil retenu comme vérifié dans ce worker)
  */
 async function resyncProfileMarks(owner) {
   try {
+    const converted = await convertFinishedTitles(owner);
     await withProfileSyncLock(owner.userType, owner.userId, owner.profileId, async () => {
       const { marks, complete } = marksOfProfile(await readProfileImportData(owner.userType, owner.userId, owner.profileId));
       if (complete) await lazyHistoryStore.replaceMarks(owner, marks);
       else if (marks.length > 0) await lazyHistoryStore.addMarks(owner, marks);
     });
-    rememberVerifiedMarks(markOwnerKey(owner));
-    return true;
+    // shortcut: profil sans place pour la conversion → retentée à chaque lecture
+    // de l'historique ; à espacer si des profils atteignent vraiment la limite.
+    if (converted) rememberVerifiedMarks(markOwnerKey(owner));
+    return converted;
   } catch (error) {
     console.warn('[HISTORY] Marques « Déjà vu » du profil non recalées:', error && error.message ? error.message : error);
     return false;
@@ -298,11 +427,11 @@ async function resyncProfileMarks(owner) {
  */
 async function ensureProfileMarks(owner) {
   const key = markOwnerKey(owner);
-  if (verifiedMarkOwners.has(key)) {
-    rememberVerifiedMarks(key);
-    return true;
-  }
-  return resyncProfileMarks(owner);
+  const verified = verifiedMarkOwners.has(key);
+  if (verified) rememberVerifiedMarks(key);
+  else if (!(await resyncProfileMarks(owner))) return false;
+  startSeriesCheck(owner);
+  return true;
 }
 
 /**
@@ -347,6 +476,18 @@ async function deleteTitleFromProfile(owner, mediaType, tmdbId) {
       await getHistoryStore().deleteTitle(owner, mediaType, tmdbId);
     }
   });
+}
+
+// Données encore acceptées avec ces clés : ni 413, ni valeur retirée parce
+// que trop longue.
+function fitsProfileLimits(data, keys) {
+  try {
+    const { data: kept } = sanitizeProfileData(data);
+    return [...keys].every((key) => kept[key] === data[key]);
+  } catch (error) {
+    if (error instanceof SyncPolicyError) return false;
+    throw error;
+  }
 }
 
 /**
@@ -994,10 +1135,29 @@ router.post('/sync', syncRateLimit, rejectOversizedSync, authorizeSyncWrite, ...
         startHistoryImport(owner, importSource);
       }
 
+      // Série ou épisode décoché : l'autre suit. `importSource` = données d'avant.
+      const settled = touchesMarks(ops) ? settleSeriesMarks(importSource, serverData) : { previous: new Map(), unmarked: [], toCheck: [] };
+
+      // Fin de lecture : le serveur pose « Vu », écrit ensuite par le même
+      // chemin que les marques des clients. Il ne fait jamais échouer l'envoi :
+      // au-delà des limites du profil, il n'est pas posé.
+      const finished = markFinishedProgress(serverData, previousValues);
+      let marked = finished.added;
+      if (marked.length > 0 && !fitsProfileLimits(serverData, finished.previous.keys())) {
+        for (const [key, value] of finished.previous) {
+          if (value === undefined) delete serverData[key];
+          else serverData[key] = value;
+        }
+        marked = [];
+        console.warn(`[HISTORY] « Vu » non posé (limites du profil) pour ${userType}:${finalUserId}:${profileId}`);
+      }
+      const markedPrevious = new Map([...(marked.length > 0 ? finished.previous : []), ...settled.previous]);
+      const allPrevious = new Map([...markedPrevious, ...previousValues]);
+
       // Le stockage synchronisé ne contient que des chaînes : undefined
       // distingue donc une clé absente sans comparer/sérialiser tout le profil.
       const changed = prunedKeys.length > 0
-        || [...previousValues].some(([key, value]) => serverData[key] !== value);
+        || [...allPrevious].some(([key, value]) => serverData[key] !== value);
       // Avec `original`, le snapshot lu est élagué en mémoire : toujours revalider
       // les données complètes (413 si l'élagage n'a pas eu lieu).
       const nextSnapshot = changed || snapshot.original ? sanitizeProfileData(serverData) : snapshot;
@@ -1015,7 +1175,11 @@ router.post('/sync', syncRateLimit, rejectOversizedSync, authorizeSyncWrite, ...
       // que deux envois s'appliquent dans l'ordre. Ne lève jamais.
       // Données finales complètes : un épisode retiré d'une clé reste marqué
       // s'il l'est encore par une autre (watched_tv_episodes / watched_episodes_tv_*).
-      if (touchesMarks(ops)) await applyMarkOps(lazyHistoryStore, owner, ops, serverData, previousValues);
+      if (touchesMarks(ops) || markedPrevious.size > 0) {
+        await applyMarkOps(lazyHistoryStore, owner,
+          [...ops, ...[...markedPrevious.keys()].map((key) => ({ op: 'set', key }))],
+          serverData, allPrevious);
+      }
 
       // Recopie dans l'historique sans faire attendre la réponse.
       startHistoryMirror(owner, ops, finalValues, previousValues,
@@ -1023,6 +1187,10 @@ router.post('/sync', syncRateLimit, rejectOversizedSync, authorizeSyncWrite, ...
 
       return {
         stats: nextSnapshot.stats,
+        owner,
+        marked,
+        unmarked: settled.unmarked,
+        seriesToCheck: [...new Set([...settled.toCheck, ...marked.filter(mark => mark.mediaType === 'tv').map(mark => mark.tmdbId)])],
         vipChange: touchesVipKeys(ops) ? {
           previousCode: importSource.access_code,
           values: Object.fromEntries(VIP_SYNC_KEYS.map(key => [key, serverData[key]]))
@@ -1038,13 +1206,20 @@ router.post('/sync', syncRateLimit, rejectOversizedSync, authorizeSyncWrite, ...
       });
     }
 
+    const series = await reconcileSeriesForResponse(syncResult.owner, syncResult.seriesToCheck);
+    const marked = [...syncResult.marked, ...series.marked];
+    const unmarked = [...syncResult.unmarked, ...series.unmarked];
+
     return res.status(200).json({
       success: true,
       stats: {
         profileBytes: syncResult.stats.bytes,
         profileKeyCount: syncResult.stats.keyCount,
         profileQuotaBytes: SYNC_LIMITS.maxProfileBytes
-      }
+      },
+      // Marques « Vu » posées ou retirées par le serveur, à reporter côté client.
+      ...(marked.length > 0 ? { marked } : {}),
+      ...(unmarked.length > 0 ? { unmarked } : {})
     });
   } catch (error) {
     if (error instanceof SyncPolicyError) {
@@ -1193,6 +1368,7 @@ module.exports.getHistoryStore = getHistoryStore;
 module.exports.resyncProfileMarks = resyncProfileMarks;
 module.exports.ensureProfileMarks = ensureProfileMarks;
 module.exports.applyProfileMarkChanges = applyProfileMarkChanges;
+module.exports.markFinishedViewing = markFinishedViewing;
 module.exports.deleteTitleFromProfile = deleteTitleFromProfile;
 module.exports.unmarkProfileSeries = unmarkProfileSeries;
 module.exports.deleteProfileHistory = deleteProfileHistory;

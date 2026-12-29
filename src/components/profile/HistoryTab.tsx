@@ -1,6 +1,6 @@
 // Onglet « Historique » : tout ce que le profil a ouvert ou marqué « Déjà vu »,
 // lu sur le serveur (GET /api/history/list). En haut les chiffres, puis trois
-// statuts (en cours, terminés, non démarrés), une ligne par titre et la
+// statuts (en cours, vus, non démarrés), une ligne par titre et la
 // pagination. Un clic sur une ligne relance le lecteur, comme le panneau
 // « Reprendre ». Un film vu dans un lecteur web affiche « ≈ 47 % · estimé ».
 //
@@ -31,12 +31,14 @@ import HistoryRow, { HistoryRowsSkeleton } from './HistoryRow';
 import HistoryStats from './HistoryStats';
 import HistoryStatusSwitch from './HistoryStatusSwitch';
 import { historyRowKey, pageCount } from './historyFormat';
+import { fetchAiredEpisodes } from './seriesMarks';
 import { fetchTmdb } from './storage';
 import RequestFailureDetail from '@/components/RequestFailureDetail';
 import { Button, EmptyState } from './ui';
 import {
   applyValues,
   markEpisodes,
+  markSeries,
   markTitle,
   optimisticUpdate,
   revertOptimistic,
@@ -252,8 +254,13 @@ export default function HistoryTab() {
     let effect: MarkEffect | null = null;
     let toastId: string | number | undefined;
 
-    if (action === 'markMovie' || action === 'markSeries') {
-      change = markTitle(readLocal, item.mediaType, title, now);
+    if (action === 'markMovie') {
+      change = markTitle(readLocal, 'movie', title, now);
+      effect = { finished: true };
+    } else if (action === 'markSeries') {
+      toastId = toast.loading(t('profilePage.history.actions.loadingSeries', 'Chargement des épisodes de la série…'));
+      // Sans réponse de TMDB, la série est marquée quand même : le serveur complète ses épisodes.
+      change = markSeries(readLocal, title, await fetchAiredEpisodes(item.tmdbId) ?? [], now);
       effect = { finished: true };
     } else if (action === 'unmark') {
       change = unmarkTitle(readLocal, item.mediaType, item.tmdbId);
@@ -484,8 +491,8 @@ export default function HistoryTab() {
       description: t('profilePage.history.empty.inProgressDesc', 'Lance un film ou un épisode : il apparaîtra ici tant que tu ne l’as pas fini.'),
     },
     finished: {
-      title: t('profilePage.history.empty.finishedTitle', 'Aucun titre terminé'),
-      description: t('profilePage.history.empty.finishedDesc', 'Les films et séries que tu finis ou marques « Déjà vu » arrivent ici.'),
+      title: t('profilePage.history.empty.finishedTitle', 'Aucun titre vu'),
+      description: t('profilePage.history.empty.finishedDesc', 'Les films et séries que tu finis ou marques « Vu » arrivent ici.'),
     },
     not_started: {
       title: t('profilePage.history.empty.notStartedTitle', 'Aucun titre en attente'),

@@ -254,6 +254,7 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
             Text(item.title, style = MovixType.Title, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                if (Library.isWatched(values, item.type, item.id)) Text("✓ " + stringResource(R.string.watched), style = MovixType.MetaStrong)
                 item.rating?.let { Text("★ " + String.format(Locale.FRANCE, "%.1f", it), style = MovixType.MetaStrong) }
                 item.year?.let { Text(it, style = MovixType.Meta) }
                 if (item.type == MediaType.TV && seasonNumbers.isNotEmpty()) {
@@ -282,7 +283,7 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 val playLabel = when {
                     resume != null -> stringResource(R.string.resume_episode, resume.first, resume.second)
-                    item.type == MediaType.MOVIE && Library.progress(values, Library.movieProgressKey(item.id)) != null -> stringResource(R.string.action_resume)
+                    item.type == MediaType.MOVIE && Library.progress(values, Library.movieProgressKey(item.id))?.let { !Library.isFinished(it) } == true -> stringResource(R.string.action_resume)
                     else -> stringResource(R.string.action_play)
                 }
                 PillButton(playLabel, playMain, Modifier.focusRequester(playRequester), icon = MovixIcons.Play)
@@ -350,7 +351,7 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
                                 height = 110.dp,
                                 // Le nom d'anime-sama (« Episode 62 ») suffit : pas de rang en plus.
                                 badge = if (animeMode) null else context.getString(R.string.episode_short, ep.number),
-                                watched = "S${season}E${ep.number}" in watched || (p != null && Library.isFinished(p)),
+                                watched = "S${season}E${ep.number}" in watched,
                             )
                         }
                     }

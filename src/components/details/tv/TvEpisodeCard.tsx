@@ -201,7 +201,7 @@ function Title({ episode, onPlay, clamp = false, className }: {
   );
 }
 
-/** Coche « vu » : allumée par la marque de cet appareil. */
+/** Coche « vu ». */
 function WatchedButton({ episode, onToggle }: { episode: TvEpisodeItem; onToggle: () => void }) {
   const { t } = useTranslation();
   return (
@@ -224,26 +224,11 @@ function WatchedButton({ episode, onToggle }: { episode: TvEpisodeItem; onToggle
   );
 }
 
-/** Actions secondaires : à voir, indication « vu ailleurs », cloche d'alerte. */
+/** Actions secondaires : à voir, cloche d'alerte. */
 function ExtraActions({ episode, onToggleWatchlist }: { episode: TvEpisodeItem; onToggleWatchlist: () => void }) {
   const { t } = useTranslation();
-  const serverLabel = episode.serverWatched === 'estimated'
-    ? t('details.watchedEstimatedBtn', 'Vu (estimé)')
-    : t('details.watchedOtherDevice', 'Vu sur un autre appareil');
   return (
     <>
-      {episode.serverWatched && (
-        // Indication, pas un bouton : cocher reste le geste qui marque pour de vrai.
-        <span
-          role="img"
-          aria-label={serverLabel}
-          title={serverLabel}
-          className="mx-1 inline-flex h-7 flex-none items-center gap-1 rounded-full border border-dashed border-white/25 px-2 text-[11px] text-white/70"
-        >
-          <Check aria-hidden="true" className="size-3.5 text-white opacity-60" />
-          {episode.serverWatched === 'estimated' ? t('details.estimatedShort', 'estimé') : t('details.otherDeviceShort', 'autre appareil')}
-        </span>
-      )}
       <button
         type="button"
         aria-pressed={Boolean(episode.inWatchlist)}
@@ -506,7 +491,7 @@ export function TvEpisodeRow({ episode, expanded, onExpandedChange, onPlay, onTo
   // Sous 768 px, le chevron ne sert que s'il y a plus qu'un marque-page à
   // montrer : sans résumé, alerte ni pastille « vu ailleurs », le marque-page
   // se range directement sous la coche.
-  const phoneCollapsible = Boolean(episode.overview || episode.alert || episode.serverWatched);
+  const phoneCollapsible = Boolean(episode.overview || episode.alert);
   const phoneExpanded = phoneCollapsible && (expanded ?? episode.status === 'current');
   return (
     <li className={cn(EPISODE_HOVER_HOST, 'grid grid-cols-[132px_minmax(0,1fr)_44px] items-center gap-x-3 border-b border-white/[.08] py-[11px] md:grid-cols-[220px_minmax(0,1fr)_auto] md:gap-x-5 md:py-4')}>

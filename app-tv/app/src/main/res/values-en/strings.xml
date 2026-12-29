@@ -22,6 +22,7 @@
     <string name="resume_kicker">Resume season %1$d, episode %2$d</string>
     <string name="action_play">Play</string>
     <string name="action_resume">Resume</string>
+    <string name="watched">Watched</string>
     <string name="action_watchlist_add">My list</string>
     <string name="action_watchlist_remove">Remove from my list</string>
     <string name="action_trailer">Trailer</string>

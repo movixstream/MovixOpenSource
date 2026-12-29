@@ -412,6 +412,206 @@ function isFinished(position, duration) {
   return duration > 0 && position / duration >= FINISHED_RATIO;
 }
 
+// Plus courte, la vidéo est un message d'erreur filmé (« fichier supprimé ») :
+// elle ne marque pas le titre « Vu ».
+const MIN_MARKED_DURATION_SECONDS = 60;
+
+function isFinishedValue(raw) {
+  const progress = parseProgressValue(raw);
+  return Boolean(progress) && progress.duration >= MIN_MARKED_DURATION_SECONDS
+    && isFinished(progress.position, progress.duration);
+}
+
+/**
+ * Ajoute des marques « Vu » aux données du profil (modifiées en place) :
+ * - film ou série entière (saison et épisode 0) : entrée en tête de
+ *   `watched_movie` ou `watched_tv`, au format des fiches ;
+ * - épisode : `"S1E2": true` dans `watched_episodes_tv_<id>`.
+ * Marque déjà présente ou valeur de marques illisible → rien.
+ * @param {{ mediaType: string, tmdbId: number, season: number, episode: number, markedAt: Date|null }[]} marks
+ * @returns {{ previous: Map<string, string|undefined>, added: object[] }}
+ *   clés de marques modifiées → valeur d'avant, et marques ajoutées
+ */
+function addMarksToProfile(data, marks) {
+  const previous = new Map();
+  const added = [];
+  const byKey = new Map();
+  for (const mark of marks) {
+    const key = marksKeyOf(mark);
+    byKey.set(key, [...(byKey.get(key) || []), mark]);
+  }
+
+  for (const [key, list] of byKey) {
+    const titleType = MARK_LIST_KEYS[key];
+    const raw = data[key];
+    const current = raw === undefined ? (titleType ? [] : {}) : safeJsonParse(raw);
+    if (titleType ? !Array.isArray(current) : !isPlainRecord(current)) continue;
+    const known = new Set(titleType
+      ? current.map(entryId)
+      : Object.keys(current).filter((name) => current[name] === true).map((name) => name.toUpperCase()));
+    const fresh = list.filter((mark) => {
+      const id = titleType ? mark.tmdbId : `S${mark.season}E${mark.episode}`;
+      return !known.has(id) && known.add(id);
+    });
+    if (fresh.length === 0) continue;
+
+    previous.set(key, raw);
+    if (titleType) {
+      const entries = fresh.map(({ tmdbId, markedAt }) => (
+        { id: tmdbId, type: titleType, title: '', poster_path: '', addedAt: markedAt.toISOString() }
+      ));
+      data[key] = JSON.stringify([...entries, ...current]);
+      added.push(...entries.map(({ id, addedAt }) => ({ mediaType: titleType, tmdbId: id, addedAt })));
+    } else {
+      data[key] = JSON.stringify({ ...current, ...Object.fromEntries(fresh.map((mark) => [`S${mark.season}E${mark.episode}`, true])) });
+      added.push(...fresh.map(({ tmdbId, season, episode }) => ({ mediaType: 'tv', tmdbId, season, episode })));
+    }
+  }
+  return { previous, added };
+}
+
+function marksKeyOf({ mediaType, tmdbId, episode }) {
+  if (mediaType === 'movie') return 'watched_movie';
+  return episode === 0 ? 'watched_tv' : `watched_episodes_tv_${tmdbId}`;
+}
+
+// Lecteur des épisodes marqués d'une série, par ses deux clés (null si
+// illisibles). L'ancienne liste, commune à toutes les séries, est lue une fois.
+function episodeMarksReader(data) {
+  const legacy = new Map();
+  for (const [id, mark] of parseMarks(LEGACY_EPISODE_LIST_KEY, data[LEGACY_EPISODE_LIST_KEY] ?? '[]') || []) {
+    if (!legacy.has(mark.tmdbId)) legacy.set(mark.tmdbId, []);
+    legacy.get(mark.tmdbId).push([id, mark]);
+  }
+  return (tmdbId) => {
+    const marks = parseMarks(`watched_episodes_tv_${tmdbId}`, data[`watched_episodes_tv_${tmdbId}`] ?? '{}');
+    for (const [id, mark] of (marks && legacy.get(tmdbId)) || []) marks.set(id, mark);
+    return marks;
+  };
+}
+
+const seriesMarksOf = (data) => parseMarks('watched_tv', data.watched_tv ?? '[]');
+const seriesMarkId = (tmdbId) => markId('tv', tmdbId, 0, 0);
+
+/**
+ * Garde d'accord « série vue » et épisodes vus après une modification du
+ * profil (`after` modifié en place) : série décochée → ses épisodes aussi,
+ * sauf si la modification les a changés elle-même ; épisode décoché → la
+ * série n'est plus vue.
+ * @returns {{ previous: Map<string, string|undefined>, unmarked: object[], toCheck: number[] }}
+ *   clés modifiées → valeur d'avant, marques retirées, et séries à passer à
+ *   `reconcileSeries` (série cochée ou épisode ajouté)
+ */
+function settleSeriesMarks(before, after) {
+  const previous = new Map();
+  const unmarked = [];
+  const toCheck = new Set();
+  const result = () => ({ previous, unmarked, toCheck: [...toCheck] });
+  const seriesBefore = seriesMarksOf(before);
+  const seriesAfter = seriesMarksOf(after);
+  if (!seriesBefore || !seriesAfter) return result();
+
+  const reopened = new Set();
+  for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    const target = parseMarksKey(key);
+    if (!target || target.kind !== 'episodes' || before[key] === after[key]) continue;
+    const was = parseMarks(key, before[key]) || new Map();
+    const now = parseMarks(key, after[key] ?? '{}');
+    if (!now) continue;
+    if ([...now.keys()].some((id) => !was.has(id))) toCheck.add(target.tmdbId);
+    const id = seriesMarkId(target.tmdbId);
+    if (seriesBefore.has(id) && seriesAfter.has(id) && [...was.keys()].some((mark) => !now.has(mark))) reopened.add(target.tmdbId);
+  }
+  for (const [id, { tmdbId }] of seriesAfter) if (!seriesBefore.has(id)) toCheck.add(tmdbId);
+
+  if (reopened.size > 0) {
+    previous.set('watched_tv', after.watched_tv);
+    after.watched_tv = withoutEntries(after.watched_tv, (item) => !reopened.has(entryId(item)));
+    unmarked.push(...[...reopened].map((tmdbId) => ({ mediaType: 'tv', tmdbId })));
+  }
+  const episodeMarksOf = episodeMarksReader(after);
+  const cleared = new Set();
+  for (const [id, { tmdbId }] of seriesBefore) {
+    const key = `watched_episodes_tv_${tmdbId}`;
+    if (seriesAfter.has(id) || before[key] !== after[key]) continue;
+    const episodes = episodeMarksOf(tmdbId);
+    if (!episodes || episodes.size === 0) continue;
+    if (after[key] !== undefined) {
+      previous.set(key, after[key]);
+      delete after[key];
+    }
+    cleared.add(tmdbId);
+    for (const { season, episode } of episodes.values()) unmarked.push({ mediaType: 'tv', tmdbId, season, episode });
+  }
+  const legacy = cleared.size > 0 ? withoutEntries(after[LEGACY_EPISODE_LIST_KEY], (item) => !cleared.has(entryId(item))) : null;
+  if (legacy !== null) {
+    previous.set(LEGACY_EPISODE_LIST_KEY, after[LEGACY_EPISODE_LIST_KEY]);
+    after[LEGACY_EPISODE_LIST_KEY] = legacy;
+  }
+  return result();
+}
+
+/**
+ * Une série est « Vu » quand tous ses épisodes diffusés le sont (`data`
+ * modifié en place). Sa marque couvre les épisodes diffusés jusqu'à sa date :
+ * ils deviennent vus ; un épisode plus récent la fait partir. Sans marque,
+ * une série dont tout est vu la reçoit.
+ * @param {Map<number, { season: number, episode: number, airedOn: string|null }[]>} airedBySeries
+ *   épisodes déjà diffusés (voir `getAiredEpisodes` de mediaStore)
+ * @param {Date} now
+ * @returns {{ previous: Map<string, string|undefined>, marked: object[], unmarked: object[] }}
+ */
+function reconcileSeries(data, airedBySeries, now) {
+  const series = seriesMarksOf(data);
+  const additions = [];
+  const reopened = new Set();
+  const episodeMarksOf = episodeMarksReader(data);
+  for (const [tmdbId, aired] of series ? airedBySeries : []) {
+    const seen = episodeMarksOf(tmdbId);
+    if (!seen || aired.length === 0) continue;
+    const missing = aired.filter(({ season, episode }) => !seen.has(markId('tv', tmdbId, season, episode)));
+    const mark = series.get(seriesMarkId(tmdbId));
+    if (!mark) {
+      if (missing.length === 0) additions.push({ mediaType: 'tv', tmdbId, season: 0, episode: 0, markedAt: now });
+      continue;
+    }
+    const day = mark.markedAt && mark.markedAt.toISOString().slice(0, 10);
+    const covered = missing.filter(({ airedOn }) => !airedOn || !day || airedOn <= day);
+    additions.push(...covered.map(({ season, episode }) => ({ mediaType: 'tv', tmdbId, season, episode, markedAt: null })));
+    if (covered.length < missing.length) reopened.add(tmdbId);
+  }
+
+  const { previous, added } = addMarksToProfile(data, additions);
+  if (reopened.size > 0) {
+    if (!previous.has('watched_tv')) previous.set('watched_tv', data.watched_tv);
+    data.watched_tv = withoutEntries(data.watched_tv, (item) => !reopened.has(entryId(item)));
+  }
+  return { previous, marked: added, unmarked: [...reopened].map((tmdbId) => ({ mediaType: 'tv', tmdbId })) };
+}
+
+/**
+ * Fin de lecture : pose « Vu » pour chaque progression de l'envoi qui passe le
+ * seuil (avant non finie, après finie). Une progression déjà finie ne remarque
+ * rien : un « Vu » retiré à la main ne revient qu'à la prochaine lecture finie.
+ * Rien si l'historique est désactivé ou si l'envoi touche déjà cette clé de
+ * marques (la valeur du client gagne).
+ * @param {object} data données du profil après l'envoi
+ * @param {Map<string, string|undefined>} previousValues clés de l'envoi → valeur d'avant
+ * @returns {ReturnType<typeof addMarksToProfile>}
+ */
+function markFinishedProgress(data, previousValues) {
+  const marks = [];
+  if (data && data.settings_disable_history !== 'true') {
+    for (const [key, before] of previousValues) {
+      const target = parseProgressKey(key);
+      if (!target || !isFinishedValue(data[key]) || isFinishedValue(before)) continue;
+      if (previousValues.has(marksKeyOf(target))) continue;
+      marks.push({ ...target, markedAt: parseProgressValue(data[key]).updatedAt });
+    }
+  }
+  return addMarksToProfile(data, marks);
+}
+
 /**
  * Pointeur de la carte « Reprendre » après une lecture.
  * - film : `finished` tel quel ;
@@ -492,6 +692,11 @@ module.exports = {
   parseMarks,
   removeTitleFromProfile,
   isFinished,
+  MIN_MARKED_DURATION_SECONDS,
+  addMarksToProfile,
+  settleSeriesMarks,
+  reconcileSeries,
+  markFinishedProgress,
   nextPointer,
   returningEpisode,
   unmarkSeries,
