@@ -97,6 +97,7 @@ Les annonces des projets passent par l’espace Matrix [#groupe-ix:matrix.org](<
 | `app/` | App mobile React Native (Android OK, iOS non testé) | [App mobile](app/README.md) |
 | `app-tv/` | Appli Android TV native (Kotlin, Compose for TV, Media3), APK publiée dans `app-tv/movix-tv.apk` | [Appli TV](app-tv/README.md) |
 | `app-tvos/` | Appli Apple TV native (Swift, SwiftUI, AVPlayer), installée avec Xcode | [Appli Apple TV](app-tvos/README.md) |
+| `app-webos/` | Appli LG webOS native (Preact, service Node), pour télé root ou en mode développeur, paquet publié dans `app-webos/movix-webos.ipk` | [Appli LG](app-webos/README.md) |
 | `wasm/watchparty-sync/` | Moteur Rust/WASM de synchro WatchParty (Fluide, Synchro) | [WatchParty Sync WASM](wasm/watchparty-sync/README.md) |
 | `cloudflareproxy/` | Worker Cloudflare CORS/proxy | [Cloudflare Proxy](cloudflareproxy/README.md) |
 
@@ -124,6 +125,7 @@ movix-main/
 |-- app/                        # App mobile React Native (Android/iOS)
 |-- app-tv/                     # Appli Android TV native (Kotlin/Compose)
 |-- app-tvos/                   # Appli Apple TV native (Swift/SwiftUI)
+|-- app-webos/                  # Appli LG webOS (Preact, service Node)
 |-- wasm/watchparty-sync/       # Moteur de synchro WatchParty en Rust/WASM
 |-- cloudflareproxy/            # Worker Cloudflare
 |-- functions/                  # Handlers serverless annexes

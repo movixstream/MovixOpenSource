@@ -1,0 +1,282 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { MediaType } from '../../shared/types';
+import { allows, certificationAge, limit } from '../lib/age';
+import * as anime from '../lib/anime';
+import { KEY, onKeys } from '../lib/focus';
+import { duration, t } from '../lib/i18n';
+import * as library from '../lib/library';
+import * as nav from '../lib/nav';
+import { trailerUrl } from '../lib/service';
+import { useStore } from '../lib/store';
+import { Credit, Details, details, episodes, image, Item, keyOf, person } from '../lib/tmdb';
+import { bgImage, Button, CastCard, Chip, EpisodeCard, Landscape, Message, Poster, Strip, useLoad } from '../ui/parts';
+import { Badge, openItem, stars } from './browse';
+
+const VIDEO_TYPES: { [type: string]: string } = {
+  Trailer: 'video_trailer', Teaser: 'video_teaser', Clip: 'video_clip', Featurette: 'video_featurette', 'Behind the Scenes': 'video_behind', Bloopers: 'video_behind',
+};
+/** Titre refusé par la limite d'âge du profil. */
+export const Blocked = ({ age }: { age: number | null }) => (
+  <Message
+    title={t('age_blocked_title')}
+    body={age === null ? t('age_blocked_unrated', limit()) : t('age_blocked_rated', age, limit())}
+    action={t('age_blocked_back')}
+    onOk={() => nav.close()}
+  />
+);
+const certification = (raw: string) => (certificationAge(raw) === 0 ? t('rating_all_ages') : /^\d+$/.test(raw) ? `${raw}+` : raw);
+/** Fiche provisoire, le temps que la vraie arrive. */
+const stub = (i: Item): Details => ({ ...i, runtime: 0, genres: [], animation: false, imdb: null, seasons: [], cast: [], videos: [], similar: [], age: null, studio: '', rated: '' });
+
+export function DetailsScreen({ type, id, preview }: { type: MediaType; id: number; preview?: Item }) {
+  useStore();
+  const l = useLoad(() => details(type, id), [type, id]);
+  const full = l.value;
+  const tv = type === 'tv';
+  /** `undefined` : œuvre encore demandée à anime-sama. */
+  const [work, setWork] = useState<anime.AnimeWork | null | undefined>(undefined);
+  const [mode, setMode] = useState(false);
+  const [season, setSeason] = useState(0);
+
+  useEffect(() => {
+    if (!full || !tv) return;
+    const at = library.resume(id);
+    setSeason(at ? at.season : full.seasons[0] ? full.seasons[0].number : 1);
+    if (!full.animation) return setWork(null);
+    let alive = true;
+    anime.series(id).then(
+      (w) => {
+        if (!alive) return;
+        setWork(w);
+        if (w && anime.onByDefault(id) && (!at || anime.modeEpisode(w, at.season, at.episode))) {
+          setMode(true);
+          if (!at) setSeason(1);
+        }
+      },
+      () => alive && setWork(null),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [full]);
+
+  const inMode = mode && work ? work : null;
+  const seasons = !full || work === undefined
+    ? []
+    : inMode
+      ? inMode.seasons.map((s, i) => ({ number: i + 1, name: s.name || t('season_n', i + 1) }))
+      : full.seasons.map((s) => ({ number: s.number, name: t('season_n', s.number) }));
+  const eps = useLoad(async () => {
+    if (!seasons.length || !season) return [];
+    if (inMode) return inMode.seasons[season - 1] ? anime.modeEpisodes(inMode.seasons[season - 1]) : [];
+    return episodes(id, season);
+  }, [full, season, inMode, seasons.length > 0]);
+
+  // Sous une limite d'âge, rien n'est montré avant de connaître celle du titre.
+  const d = full || (preview && !limit() ? stub(preview) : null);
+  if (l.error && !d) return <Message title={t('error_title')} body={t('error_body')} action={t('action_retry')} onOk={l.retry} />;
+  if (!d) return null;
+  if (full && !allows(limit(), full.age)) return <Blocked age={full.age} />;
+
+  const at = tv ? library.resume(id) : null;
+  const play = (s?: number, e?: number) =>
+    nav.open('player', { target: { type, id, title: d.title, backdrop: d.backdrop, season: s, episode: e, animeMode: tv ? mode : undefined } });
+  const saved = tv ? null : library.progress(library.progressKey('movie', id));
+  const from = at || { season: seasons[0] ? seasons[0].number : 1, episode: 1 };
+  const listed = library.inWatchlist(d);
+  const video = d.videos[0];
+  return (
+    <div class="scroll" data-sy="row" data-off="216">
+      <div class="dbg" style={bgImage(image(d.backdrop, 'w1280'))} />
+      <div class="det" data-block>
+        <div class="line">
+          <Badge type={type} />
+          {d.studio && <span class="kick">{d.studio}</span>}
+        </div>
+        <h1 class="tt clamp two">{d.title}</h1>
+        <div class="meta">
+          {d.rating > 0 && <span class="mts">{stars(d.rating)}</span>}
+          {d.year && <span class="mt">{d.year}</span>}
+          {seasons.length > 0 && <span class="mt">{seasons.length === 1 ? t('season_one') : t('seasons_count', seasons.length)}</span>}
+          {!tv && d.runtime > 0 && <span class="mt">{duration(d.runtime)}</span>}
+          {d.rated && <span class="mt">{certification(d.rated)}</span>}
+          {d.genres.length > 0 && <span class="mt cut">{d.genres.slice(0, 2).join(', ')}</span>}
+        </div>
+        {d.overview && <p class="body clamp three">{d.overview}</p>}
+        <div class="btns" data-row>
+          <Button
+            auto
+            icon="play"
+            label={at ? t('resume_episode', at.season, at.episode) : t(saved ? 'action_resume' : 'action_play')}
+            onOk={() => (tv ? play(from.season, from.episode) : play())}
+          />
+          <Button icon={listed ? 'check' : 'plus'} label={t(listed ? 'action_watchlist_remove' : 'action_watchlist_add')} onOk={() => library.toggleWatchlist(d)} />
+          {video && <Button icon="film" label={t('action_trailer')} onOk={() => nav.open('trailer', { video: video.key, name: video.name })} />}
+          {work && (
+            <Button
+              icon={mode ? 'check' : 'spark'}
+              label={t('action_anime_mode')}
+              onOk={() => {
+                setSeason(mode && d.seasons[0] ? d.seasons[0].number : 1);
+                setMode(!mode);
+              }}
+            />
+          )}
+        </div>
+      </div>
+      {seasons.length > 0 && (
+        <div class="seasons">
+          <div class="chips" data-row data-sx="168" data-block data-off="324">
+            {seasons.map((s) => (
+              <Chip key={s.number} label={s.name} on={s.number === season} onFocus={() => setSeason(s.number)} onOk={() => setSeason(s.number)} />
+            ))}
+          </div>
+          <div class="strip" data-row data-pin data-sx="168" data-block data-off="284" key={`${mode}${season}`} style={{ marginTop: 0 }}>
+            {(eps.value || []).map((e) => (
+              <EpisodeCard key={e.number} ep={e} tvId={id} season={season} fallback={d.backdrop} badge={!inMode} onOk={() => play(season, e.number)} />
+            ))}
+          </div>
+        </div>
+      )}
+      {d.videos.length > 0 && (
+        <Strip title={t('details_videos')} kind="extra" pad={168}>
+          {d.videos.map((v) => (
+            <Landscape
+              key={v.key}
+              kind="vid"
+              src={`https://i.ytimg.com/vi/${v.key}/mqdefault.jpg`}
+              title={v.name}
+              sub={t(VIDEO_TYPES[v.type] || 'video_other')}
+              onOk={() => nav.open('trailer', { video: v.key, name: v.name })}
+            />
+          ))}
+        </Strip>
+      )}
+      {d.similar.length > 0 && (
+        <Strip title={t('details_similar')} kind="extra" pad={168}>
+          {d.similar.map((i) => (
+            <Poster key={keyOf(i)} item={i} onOk={() => openItem(i)} />
+          ))}
+        </Strip>
+      )}
+      {d.cast.length > 0 && (
+        <Strip title={t('details_cast')} kind="extra" pad={168}>
+          {d.cast.map((c) => (
+            <CastCard key={c.name + c.role} person={c} onOk={() => nav.open('person', { id: c.id, name: c.name, photo: c.photo })} />
+          ))}
+        </Strip>
+      )}
+      <div style={{ height: '96px' }} />
+    </div>
+  );
+}
+
+/** Bande-annonce ou bonus YouTube, dans une page servie par le service local. */
+export function Trailer({ video, name }: { video: string; name: string }) {
+  const l = useLoad(() => trailerUrl(video), [video]);
+  const [state, setState] = useState<'loading' | 'playing' | 'failed'>('loading');
+  const [title, setTitle] = useState(true);
+  const frame = useRef<HTMLIFrameElement>(null);
+  useEffect(() => {
+    const late = setTimeout(() => setState((s) => (s === 'loading' ? 'failed' : s)), 20000);
+    const said = (e: MessageEvent) => {
+      if (e.data === 'movix:playing') setState('playing');
+      else if (e.data === 'movix:failed') setState('failed');
+      else if (e.data === 'movix:ended') nav.close();
+    };
+    window.addEventListener('message', said);
+    const off = onKeys((code) => {
+      const say = (what: any) => {
+        if (frame.current && frame.current.contentWindow) frame.current.contentWindow.postMessage(what, '*');
+        setTitle(true);
+        return true;
+      };
+      if (code === KEY.ok || code === KEY.play || code === KEY.pause || code === KEY.toggle) return say('toggle');
+      if (code === KEY.left || code === KEY.rewind) return say({ seek: -10 });
+      if (code === KEY.right || code === KEY.forward) return say({ seek: 10 });
+      return code === KEY.up || code === KEY.down;
+    });
+    return () => {
+      clearTimeout(late);
+      window.removeEventListener('message', said);
+      off();
+    };
+  }, []);
+  useEffect(() => {
+    if (state !== 'playing' || !title) return;
+    const timer = setTimeout(() => setTitle(false), 3000);
+    return () => clearTimeout(timer);
+  }, [state, title]);
+  const failed = state === 'failed' || l.error;
+  return (
+    <div class="scroll trailer">
+      {l.value && !failed && <iframe ref={frame} src={l.value} allow="autoplay; encrypted-media" tabIndex={-1} />}
+      {state === 'loading' && !failed && <div class="center body">{t('trailer_loading')}</div>}
+      {failed && (
+        <div class="center">
+          <div>
+            <p class="body">{t('trailer_failed')}</p>
+            <p class="mt" style={{ marginTop: '12px' }}>
+              {t('trailer_back')}
+            </p>
+          </div>
+        </div>
+      )}
+      {state === 'playing' && title && <div class="pill">{name}</div>}
+    </div>
+  );
+}
+
+/** Rangée de films ou de séries ; le titre choisi s'écrit à côté du sien. */
+const Credits = ({ title, list, auto }: { title: string; list: Credit[]; auto: boolean }) => {
+  const [at, setAt] = useState<Credit | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  return (
+    <div ref={root} onBlur={(e) => !(e.relatedTarget && root.current!.contains(e.relatedTarget as Node)) && setAt(null)}>
+      <Strip title={title} note={at ? [at.title, at.year, at.role ? t('person_as', at.role) : ''].filter(Boolean).join(' · ') : ''} pad={168}>
+        {list.map((i, n) => (
+          <Poster key={keyOf(i)} item={i} auto={auto && n === 0} onFocus={() => setAt(i)} onOk={() => openItem(i)} />
+        ))}
+      </Strip>
+    </div>
+  );
+};
+
+export function PersonScreen({ id, name, photo }: { id: number; name: string; photo: string | null }) {
+  const l = useLoad(() => person(id), [id, limit()]);
+  const p = l.value;
+  const known = p && (p.movies[0] || p.series[0]);
+  const life = p && p.born ? (p.died ? t('person_lifespan', p.born, p.died) : t('person_born', p.born)) : '';
+  const meta = [life, p && p.place].filter(Boolean).join(' · ');
+  const face = (p && p.photo) || photo;
+  const who = (p && p.name) || name;
+  const say = (text: string, action: string, onOk: () => void) => (
+    <div class="say2">
+      <p class="body">{text}</p>
+      <Button auto label={action} onOk={onOk} />
+    </div>
+  );
+  return (
+    <div class="scroll" data-sy="row" data-off="528">
+      {known && known.backdrop && <div class="dbg who" style={bgImage(image(known.backdrop, 'w1280'))} />}
+      <div class="who1">
+        <div class="ph" style={bgImage(image(face, 'w185'))}>
+          {!face && who.split(' ').map((w) => w.charAt(0).toUpperCase()).slice(0, 2).join('')}
+        </div>
+        <div class="in">
+          <h1 class="tt clamp two">{who}</h1>
+          {meta && <div class="mt cut">{meta}</div>}
+          {p && p.bio && <p class="body clamp three">{p.bio}</p>}
+        </div>
+      </div>
+      {!p && !l.error && (
+        <div class="say2 mt">{t('person_loading')}</div>
+      )}
+      {l.error && say(t('person_error'), t('action_retry'), l.retry)}
+      {p && !known && say(t('person_empty', who), t('person_back'), () => nav.close())}
+      {p && p.movies.length > 0 && <Credits title={t('person_movies', p.movies.length)} list={p.movies} auto />}
+      {p && p.series.length > 0 && <Credits title={t('person_series', p.series.length)} list={p.series} auto={!p.movies.length} />}
+      <div style={{ height: '96px' }} />
+    </div>
+  );
+}

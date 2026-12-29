@@ -1,0 +1,288 @@
+import { ComponentChildren } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { KEY, onKeys } from '../lib/focus';
+import { t } from '../lib/i18n';
+import * as library from '../lib/library';
+import { Episode, image, Item } from '../lib/tmdb';
+
+/** Mêmes tracés que `Icons.kt`, `PlayerIcons.kt` et `ProfileIcons`. */
+const ICONS: { [name: string]: string } = {
+  search: 'M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0zM20 20l-3.5-3.5',
+  home: 'M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z',
+  film: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM7 3v18M17 3v18M3 8h4M3 16h4M17 8h4M17 16h4',
+  tv: 'M4 6h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM8 2l4 4 4-4',
+  spark: 'M12 3l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4z',
+  plus: 'M12 5v14M5 12h14',
+  gear: 'M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
+  play: 'M7 4.5v15l12.5-7.5z',
+  pause: 'M8 5v14M16 5v14',
+  chevron: 'm9 6 6 6-6 6',
+  up: 'm6 15 6-6 6 6',
+  down: 'm6 9 6 6 6-6',
+  back: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5',
+  fwd: 'M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5',
+  next: 'M5 5v14l10-7zM19 5v14',
+  cc: 'M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM10 10.5a2 2 0 1 0 0 3M17 10.5a2 2 0 1 0 0 3',
+  audio: 'M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14',
+  check: 'M5 12.5 10 17l9-10',
+  history: 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M12 7v5l4 2',
+  delete: 'M21 5H8l-6 7 6 7h13a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1zM17 9l-6 6M11 9l6 6',
+  eps: 'M3 10h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1zM5.500 6.500h12a1 1 0 0 1 1 1v9M8 3h13a1 1 0 0 1 1 1v9',
+  pencil: 'M17 3a2.850 2.850 0 1 1 4 4L7.500 20.500 2 22l1.500-5.500ZM15 5l4 4',
+  trash: 'M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2',
+};
+export const Icon = ({ name }: { name: string }) => (
+  <svg class={name === 'play' ? 'i fill' : 'i'} viewBox="0 0 24 24">
+    <path d={ICONS[name]} />
+  </svg>
+);
+
+export interface FocusProps {
+  class?: string;
+  onOk?: () => void;
+  onFocus?: () => void;
+  /** Choisi d'office à l'ouverture. */
+  auto?: boolean;
+  current?: boolean;
+  children?: ComponentChildren;
+  style?: any;
+}
+/** Tout ce que la télécommande peut choisir. */
+export const F = ({ onOk, onFocus, auto, current, children, ...rest }: FocusProps) => (
+  <div {...rest} data-f tabIndex={-1} data-auto={auto || undefined} data-current={current || undefined} onClick={onOk} onFocus={onFocus}>
+    {children}
+  </div>
+);
+/** `PillButton` ; [on] : choix actif. */
+export const Button = ({ icon, label, on, class: extra, ...p }: FocusProps & { icon?: string; label: string; on?: boolean }) => (
+  <F {...p} class={`btn ${on ? 'on' : ''} ${extra || ''}`}>
+    {icon && <Icon name={icon} />}
+    <span class="cut">{label}</span>
+  </F>
+);
+/** `TabPill` : genre, saison, choix d'un réglage. */
+export const Chip = ({ label, on, ...p }: FocusProps & { label: string; on: boolean }) => (
+  <F {...p} class={on ? 'chip on' : 'chip'} current={on}>
+    {label}
+  </F>
+);
+
+interface FieldProps {
+  value: string;
+  hint?: string;
+  max?: number;
+  auto?: boolean;
+  onInput: (value: string) => void;
+}
+/** Champ de texte : OK ouvre le clavier de la télé, OK ou Retour le referme. */
+export const Field = ({ value, hint, max, auto, onInput }: FieldProps) => {
+  const [editing, setEditing] = useState(false);
+  const el = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!editing || !el.current) return;
+    // La télé n'ouvre son clavier qu'à l'arrivée du focus.
+    el.current.blur();
+    el.current.focus();
+    return onKeys((code) => {
+      if (code !== KEY.back && code !== KEY.ok) return false;
+      setEditing(false);
+      return true;
+    });
+  }, [editing]);
+  return (
+    <input
+      ref={el}
+      class="field"
+      data-f
+      data-auto={auto || undefined}
+      tabIndex={-1}
+      readOnly={!editing}
+      value={value}
+      placeholder={hint}
+      maxLength={max || 200}
+      onClick={() => setEditing(true)}
+      onBlur={(e) => e.relatedTarget && setEditing(false)}
+      onInput={(e) => onInput((e.target as HTMLInputElement).value)}
+    />
+  );
+};
+
+export const bgImage = (src: string) => (src ? { backgroundImage: `url("${src}")` } : {});
+/** Crochets perforés du focus, dessinés autour de leur parent. */
+export const Brackets = () => [<i class="bk" key="l" />, <i class="bk r" key="r" />];
+const Picture = ({ src, children }: { src: string; children?: ComponentChildren }) => (
+  <div class="fw">
+    <div class="im" style={bgImage(src)}>
+      {children}
+    </div>
+    <Brackets />
+  </div>
+);
+export const Bar = ({ ratio }: { ratio: number }) => (
+  <div class="bar">
+    <i style={{ width: `${ratio * 100}%` }} />
+  </div>
+);
+
+export const Poster = ({ item, rank, ...p }: FocusProps & { item: { poster: string | null }; rank?: number }) => (
+  <F {...p} class={rank ? 'card post rank' : 'card post'}>
+    {rank && <span class="no">{rank}</span>}
+    <Picture src={image(item.poster, 'w342')} />
+  </F>
+);
+/** Dernière carte d'une rangée : ouvre la liste entière. */
+export const SeeAll = (p: FocusProps) => (
+  <F {...p} class="card post more">
+    <div class="fw">
+      <div class="im">
+        <span class="go">
+          <Icon name="chevron" />
+        </span>
+        <span class="ct">{t('see_all')}</span>
+      </div>
+      <Brackets />
+    </div>
+  </F>
+);
+
+interface LandscapeProps extends FocusProps {
+  src: string;
+  title: string;
+  sub: string;
+  ratio?: number | null;
+  kind: 'resume' | 'ep' | 'vid';
+  badge?: string | null;
+  watched?: boolean;
+}
+export const Landscape = ({ src, title, sub, ratio, kind, badge, watched, ...p }: LandscapeProps) => (
+  <F {...p} class={`card land ${kind}`}>
+    <Picture src={src}>
+      {badge && <span class="n">{badge}</span>}
+      {watched && (
+        <span class="seen">
+          <Icon name="check" />
+        </span>
+      )}
+      {!!ratio && <Bar ratio={ratio} />}
+    </Picture>
+    <div class="ct cut">{title}</div>
+    <div class={kind === 'resume' ? 'cs cut' : 'cs clamp two'}>{sub}</div>
+  </F>
+);
+
+/** Titres d'épisode bouche-trous de TMDB (« Épisode 3 »). */
+export const placeholder = (name?: string | null) => !name || /^[ÉéEe]pisode\s*\d+$/.test(name.trim());
+export const ContinueCard = ({ entry, item, ...p }: FocusProps & { entry: library.Continue; item: Item | null }) => {
+  const left = Math.max(1, Math.floor((entry.progress.duration - entry.progress.position) / 60));
+  const known = entry.progress.duration > 0;
+  const rest = left < 60 ? t('minutes_left', left) : t('hours_minutes_left', Math.floor(left / 60), left % 60);
+  const ep = entry.type === 'tv' ? `S${entry.season} ${t('episode_short', entry.episode!)}` : '';
+  const name = entry.meta && entry.meta.episodeName;
+  const sub = ep ? (known ? `${ep}, ${rest}` : [ep, placeholder(name) ? '' : name].filter(Boolean).join(' · ')) : known ? rest.charAt(0).toUpperCase() + rest.slice(1) : '';
+  return (
+    <Landscape
+      {...p}
+      kind="resume"
+      src={image((entry.meta && entry.meta.backdrop) || (item && item.backdrop), 'w500')}
+      title={(item && item.title) || (entry.meta && entry.meta.title) || ''}
+      sub={sub}
+      ratio={library.ratio(entry.progress)}
+    />
+  );
+};
+
+export const EpisodeCard = ({ ep, tvId, season, fallback, badge, ...p }: FocusProps & { ep: Episode; tvId: number; season: number; fallback: string | null; badge: boolean }) => {
+  const seen = library.progress(library.progressKey('tv', tvId, season, ep.number));
+  const done = library.watched(tvId, season, ep.number) || library.finished(seen);
+  return (
+    <Landscape
+      {...p}
+      kind="ep"
+      src={image(ep.still || fallback, 'w500')}
+      title={ep.title || t('episode_short', ep.number)}
+      sub={[ep.runtime ? t('duration_min', ep.runtime) : '', ep.overview].filter(Boolean).join('. ')}
+      ratio={done ? null : library.ratio(seen)}
+      badge={badge ? t('episode_short', ep.number) : null}
+      watched={done}
+    />
+  );
+};
+
+const initials = (name: string) => name.split(' ').map((w) => w.charAt(0).toUpperCase()).filter(Boolean).slice(0, 2).join('');
+export const CastCard = ({ person, ...p }: FocusProps & { person: { name: string; role: string; photo: string | null } }) => (
+  <F {...p} class="cast">
+    <div class="ph" style={bgImage(image(person.photo, 'w185'))}>
+      {!person.photo && initials(person.name)}
+    </div>
+    <div class="nm cut">{person.name}</div>
+    <div class="ro cut">{person.role}</div>
+  </F>
+);
+
+export const Age = ({ n }: { n: number }) => <span class="agebadge">{t('age_badge', n)}</span>;
+
+/** Rangée horizontale avec son titre ; la carte choisie reste calée à gauche. */
+export const Strip = ({ title, note, kind = '', pad = 30, children }: { title: ComponentChildren; note?: string; kind?: string; pad?: number; children: ComponentChildren }) => (
+  <div class={`row ${kind}`} data-block>
+    <div class="rh">
+      <h2>{title}</h2>
+      {note && <span class="mt cut">{note}</span>}
+    </div>
+    <div class="strip" data-row data-pin data-sx={pad}>
+      {children}
+    </div>
+  </div>
+);
+
+export const Spinner = () => (
+  <div class="center">
+    <div class="spin" />
+  </div>
+);
+/** Écran d'erreur ou page vide, aligné à gauche. */
+export const Message = ({ title, body, action, onOk }: { title: string; body?: string; action?: string; onOk?: () => void }) => (
+  <div class="msg">
+    <h1 class="tt">{title}</h1>
+    {body && <p class="body">{body}</p>}
+    {action && <Button label={action} onOk={onOk} auto />}
+  </div>
+);
+/** Question au-dessus de l'écran ; le premier bouton est choisi d'office. */
+export const Dialog = ({ title, body, extra, actions }: { title: string; body?: string; extra?: string; actions: Array<{ label: string; onOk: () => void }> }) => (
+  <div class="veil" data-layer>
+    <div class="ask">
+      <h1 class="tt">{title}</h1>
+      {body && <p class="body">{body}</p>}
+      {extra && <p class="mts">{extra}</p>}
+      <div class="btns" data-row>
+        {actions.map((a) => (
+          <Button key={a.label} label={a.label} onOk={a.onOk} />
+        ))}
+      </div>
+    </div>
+  </div>
+);
+
+export interface Loaded<T> {
+  value: T | null;
+  error: boolean;
+  retry: () => void;
+}
+/** Charge une valeur, et de nouveau quand [deps] change ; une réponse dépassée est ignorée. */
+export function useLoad<T>(load: () => Promise<T>, deps: any[]): Loaded<T> {
+  const [state, set] = useState<{ value: T | null; error: boolean }>({ value: null, error: false });
+  const [again, setAgain] = useState(0);
+  const run = useRef(0);
+  useEffect(() => {
+    const mine = ++run.current;
+    set({ value: null, error: false });
+    load().then(
+      (value) => mine === run.current && set({ value, error: false }),
+      () => mine === run.current && set({ value: null, error: true }),
+    );
+    return () => {
+      run.current++;
+    };
+  }, deps.concat(again));
+  return { ...state, retry: () => setAgain((n) => n + 1) };
+}

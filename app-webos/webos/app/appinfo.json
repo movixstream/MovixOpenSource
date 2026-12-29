@@ -1,0 +1,16 @@
+{
+  "id": "com.movix.tv",
+  "version": "0.0.0",
+  "vendor": "Movix",
+  "type": "web",
+  "main": "index.html",
+  "title": "Movix",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "splashBackground": "splash.png",
+  "bgColor": "#0A0A0A",
+  "iconColor": "#0A0A0A",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true,
+  "requiredACG": []
+}

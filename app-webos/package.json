@@ -1,0 +1,27 @@
+{
+  "name": "movix-webos",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Movix pour les télés LG (webOS TV 5 et plus)",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "package": "node scripts/build.mjs --release && node scripts/package.mjs",
+    "dev": "node scripts/build.mjs --watch",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node scripts/test.mjs"
+  },
+  "dependencies": {
+    "@jitl/quickjs-asmjs-mjs-release-sync": "^0.32.0",
+    "hls.js": "^1.7.5",
+    "preact": "^11.3.0",
+    "qrcode-generator": "^2.0.4",
+    "quickjs-emscripten-core": "^0.32.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@webos-tools/cli": "^3.2.6",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  }
+}
