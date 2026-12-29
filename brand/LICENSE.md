@@ -6,6 +6,7 @@ Les logos de ce dossier (fichiers `.svg` et `.png` à la racine de `brand/`) son
 | --- | --- |
 | `movix.svg`, `movix.png`, `movix-rond.png`, `movix-horizontal.*`, `movix-inverse.*` | Movix |
 | `loadix.svg`, `loadix.png`, `loadix-rond.png` | Loadix |
+| `vodix.svg`, `vodix.png`, `vodix-rond.png` | Vodix |
 | `groupe-ix.svg`, `groupe-ix.png`, `groupe-ix-rond.png` | groupe ix |
 
 Auteur : MysticSaba.
