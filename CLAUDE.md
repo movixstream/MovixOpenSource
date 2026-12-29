@@ -12,6 +12,7 @@ Commencer par l’index du [README principal](README.md), puis les sections pert
 - [Proxy Python](API/proxiesembed/README.md) : extraction et DRM.
 - [Extension](extension/README.md), [userscript](userscript/README.md) et [app mobile](app/README.md) : intégrations navigateur et WebView.
 - [Appli TV native](app-tv/README.md) : Kotlin, Compose for TV, Media3, extraction QuickJS et publication de l’APK.
+- [Appli Apple TV](app-tvos/README.md) : Swift, SwiftUI, AVPlayer, extraction JavaScriptCore, Top Shelf ; choix et écarts avec Android TV dans `app-tvos/docs/spec.md`.
 
 ## README : vitrine du dépôt open source
 

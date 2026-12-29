@@ -1,0 +1,1136 @@
+{
+ "source": "app-tv/app/src/main/kotlin/com/movix/tv/data/tmdb/RowRegistry.kt",
+ "defaultVisibleRows": 6,
+ "pages": {
+  "home": [
+   "tendances",
+   "films-recents",
+   "series-recentes",
+   "films",
+   "series",
+   "top-films",
+   "top-series",
+   "action",
+   "comedies",
+   "animes"
+  ],
+  "movies": [
+   "films-selection",
+   "films-top10",
+   "films-recents",
+   "action",
+   "comedies",
+   "thrillers",
+   "horreur",
+   "science-fiction",
+   "romance",
+   "top-films",
+   "films",
+   "aventure",
+   "animation",
+   "drames",
+   "films-policier",
+   "films-fantastique",
+   "films-famille",
+   "films-guerre",
+   "documentaires",
+   "films-francais"
+  ],
+  "series": [
+   "series-selection",
+   "series-top10",
+   "series-recentes",
+   "series-action",
+   "series-policier",
+   "series-comedies",
+   "series-drames",
+   "series-sf-fantastique",
+   "top-series",
+   "series-documentaires",
+   "series",
+   "series-en-cours",
+   "series-animees",
+   "series-mystere",
+   "series-familiales",
+   "series-jeunesse",
+   "series-mini",
+   "series-telerealite",
+   "series-guerre-politique",
+   "series-francaises"
+  ],
+  "anime": [
+   "animes-en-cours",
+   "animes-vf",
+   "animes-top10",
+   "animes-nouveaux",
+   "animes-films",
+   "animes-catalogue",
+   "animes-action",
+   "animes-comedies",
+   "animes-sf-fantastique",
+   "animes-drames",
+   "animes-classiques",
+   "animes-mystere",
+   "animes-populaires",
+   "animes-mieux-notes",
+   "animes-jeunesse",
+   "animes-policier",
+   "animes-annees-2010",
+   "animes-termines",
+   "animes-films-recents",
+   "animes-films-cultes"
+  ],
+  "homeExtras": [
+   "films-top10",
+   "series-top10",
+   "k-series",
+   "nollywood",
+   "action-inde",
+   "action-asie",
+   "thrillers",
+   "horreur",
+   "science-fiction",
+   "romance",
+   "documentaires",
+   "films-francais",
+   "series-francaises",
+   "ghibli"
+  ]
+ },
+ "rows": [
+  {
+   "id": "tendances",
+   "title": "Tendances du jour",
+   "path": "/trending/all/day",
+   "type": "movie",
+   "tier": 1,
+   "params": {}
+  },
+  {
+   "id": "nollywood",
+   "title": "Nollywood, le meilleur du Nigéria",
+   "path": "/discover/movie",
+   "type": "movie",
+   "tier": 1,
+   "params": {
+    "with_origin_country": "NG",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "3"
+   },
+   "collection": true
+  },
+  {
+   "id": "k-series",
+   "title": "Séoul à l’écran",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 1,
+   "params": {
+    "with_original_language": "ko",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "20"
+   },
+   "collection": true
+  },
+  {
+   "id": "animes",
+   "title": "Animés",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 1,
+   "params": {
+    "with_genres": "16",
+    "with_original_language": "ja",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "20"
+   },
+   "collection": true
+  },
+  {
+   "id": "action-inde",
+   "title": "Films d’action indiens",
+   "path": "/discover/movie",
+   "type": "movie",
+   "tier": 2,
+   "params": {
+    "with_origin_country": "IN",
+    "with_genres": "28",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "15"
+   },
+   "collection": true
+  },
+  {
+   "id": "action-asie",
+   "title": "Action asiatique",
+   "path": "/discover/movie",
+   "type": "movie",
+   "tier": 2,
+   "params": {
+    "with_origin_country": "KR|JP|CN|HK|TW|TH|ID|VN",
+    "with_genres": "28",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "15"
+   },
+   "collection": true
+  },
+  {
+   "id": "films-recents",
+   "title": "Films récents",
+   "path": "/discover/movie",
+   "type": "movie",
+   "tier": 2,
+   "params": {
+    "primary_release_date.gte": "@daysAgo:120",
+    "primary_release_date.lte": "@today",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "20"
+   },
+   "collection": true
+  },
+  {
+   "id": "series-recentes",
+   "title": "Séries récentes",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "first_air_date.gte": "@daysAgo:180",
+    "first_air_date.lte": "@today",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "10"
+   },
+   "collection": true
+  },
+  {
+   "id": "films",
+   "title": "Films populaires",
+   "path": "/movie/popular",
+   "type": "movie",
+   "tier": 2,
+   "params": {}
+  },
+  {
+   "id": "series",
+   "title": "Séries populaires",
+   "path": "/tv/popular",
+   "type": "tv",
+   "tier": 2,
+   "params": {}
+  },
+  {
+   "id": "top-films",
+   "title": "Films les mieux notés",
+   "path": "/movie/top_rated",
+   "type": "movie",
+   "tier": 2,
+   "params": {}
+  },
+  {
+   "id": "films-selection",
+   "title": "Notre sélection du jour",
+   "path": "/trending/movie/week",
+   "type": "movie",
+   "tier": 1,
+   "params": {}
+  },
+  {
+   "id": "films-top10",
+   "title": "Top 10 des films aujourd’hui",
+   "path": "/trending/movie/day",
+   "type": "movie",
+   "tier": 1,
+   "params": {},
+   "layout": "rank",
+   "limit": 10,
+   "dedupe": false
+  },
+  {
+   "id": "action-coree",
+   "title": "Films d’action coréens",
+   "path": "/discover/movie",
+   "type": "movie",
+   "tier": 1,
+   "params": {
+    "with_origin_country": "KR",
+    "with_genres": "28",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "15"
+   },
+   "collection": true
+  },
+  {
+   "id": "action-nigeria",
+   "title": "Films d’action nigérians",
+   "path": "/discover/movie",
+   "type": "movie",
+   "tier": 1,
+   "params": {
+    "with_origin_country": "NG",
+    "with_genres": "28|12|53",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "3"
+   },
+   "collection": true
+  },
+  {
+   "id": "action-afrique",
+   "title": "Films d’action africains",
+   "path": "/discover/movie",
+   "type": "movie",
+   "tier": 2,
+   "params": {
+    "with_origin_country": "NG|ZA|GH|KE|EG|MA|DZ|TN|SN|CI|CM|ET|UG|TZ|RW|CD",
+    "with_genres": "28|12|53",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "3"
+   },
+   "collection": true
+  },
+  {
+   "id": "comedies",
+   "title": "Comédies",
+   "path": "/discover/movie",
+   "type": "movie",
+   "tier": 2,
+   "params": {
+    "with_genres": "35",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "50"
+   },
+   "collection": true
+  },
+  {
+   "id": "thrillers",
+   "title": "Thrillers",
+   "path": "/discover/movie",
+   "type": "movie",
+   "tier": 2,
+   "params": {
+    "with_genres": "53",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "50"
+   },
+   "collection": true
+  },
+  {
+   "id": "science-fiction",
+   "title": "Science-fiction",
+   "path": "/discover/movie",
+   "type": "movie",
+   "tier": 2,
+   "params": {
+    "with_genres": "878",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "50"
+   },
+   "collection": true
+  },
+  {
+   "id": "animation",
+   "title": "Animation",
+   "path": "/discover/movie",
+   "type": "movie",
+   "tier": 2,
+   "params": {
+    "with_genres": "16",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "50"
+   },
+   "collection": true
+  },
+  {
+   "id": "horreur",
+   "title": "Horreur",
+   "path": "/discover/movie",
+   "type": "movie",
+   "tier": 2,
+   "params": {
+    "with_genres": "27",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "50"
+   },
+   "collection": true
+  },
+  {
+   "id": "drames",
+   "title": "Drames",
+   "path": "/discover/movie",
+   "type": "movie",
+   "tier": 2,
+   "params": {
+    "with_genres": "18",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "50"
+   },
+   "collection": true
+  },
+  {
+   "id": "documentaires",
+   "title": "Documentaires",
+   "path": "/discover/movie",
+   "type": "movie",
+   "tier": 2,
+   "params": {
+    "with_genres": "99",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "20"
+   },
+   "collection": true
+  },
+  {
+   "id": "films-francais",
+   "title": "Films français",
+   "path": "/discover/movie",
+   "type": "movie",
+   "tier": 2,
+   "params": {
+    "with_origin_country": "FR",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "20"
+   },
+   "collection": true
+  },
+  {
+   "id": "action",
+   "title": "Films d’action",
+   "path": "/discover/movie",
+   "type": "movie",
+   "tier": 1,
+   "params": {
+    "with_genres": "28",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "100"
+   },
+   "collection": true
+  },
+  {
+   "id": "romance",
+   "title": "Romance",
+   "path": "/discover/movie",
+   "type": "movie",
+   "tier": 2,
+   "params": {
+    "with_genres": "10749",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "50"
+   },
+   "collection": true
+  },
+  {
+   "id": "aventure",
+   "title": "Aventure",
+   "path": "/discover/movie",
+   "type": "movie",
+   "tier": 2,
+   "params": {
+    "with_genres": "12",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "50"
+   },
+   "collection": true
+  },
+  {
+   "id": "films-policier",
+   "title": "Policier",
+   "path": "/discover/movie",
+   "type": "movie",
+   "tier": 2,
+   "params": {
+    "with_genres": "80",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "50"
+   },
+   "collection": true
+  },
+  {
+   "id": "films-fantastique",
+   "title": "Fantastique",
+   "path": "/discover/movie",
+   "type": "movie",
+   "tier": 2,
+   "params": {
+    "with_genres": "14",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "50"
+   },
+   "collection": true
+  },
+  {
+   "id": "films-famille",
+   "title": "En famille",
+   "path": "/discover/movie",
+   "type": "movie",
+   "tier": 2,
+   "params": {
+    "with_genres": "10751",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "50"
+   },
+   "collection": true
+  },
+  {
+   "id": "films-guerre",
+   "title": "Guerre",
+   "path": "/discover/movie",
+   "type": "movie",
+   "tier": 2,
+   "params": {
+    "with_genres": "10752",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "50"
+   },
+   "collection": true
+  },
+  {
+   "id": "catalogue-films",
+   "title": "Tout le catalogue",
+   "path": "/discover/movie",
+   "type": "movie",
+   "tier": 2,
+   "params": {
+    "sort_by": "popularity.desc"
+   },
+   "collection": true
+  },
+  {
+   "id": "series-selection",
+   "title": "Notre sélection du jour",
+   "path": "/trending/tv/week",
+   "type": "tv",
+   "tier": 1,
+   "params": {}
+  },
+  {
+   "id": "series-top10",
+   "title": "Top 10 des séries aujourd’hui",
+   "path": "/trending/tv/day",
+   "type": "tv",
+   "tier": 1,
+   "params": {},
+   "layout": "rank",
+   "limit": 10,
+   "dedupe": false
+  },
+  {
+   "id": "series-nigeria",
+   "title": "Séries nigérianes",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 1,
+   "params": {
+    "with_origin_country": "NG",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "3"
+   },
+   "collection": true
+  },
+  {
+   "id": "series-inde",
+   "title": "Séries indiennes",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "with_origin_country": "IN",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "10"
+   },
+   "collection": true
+  },
+  {
+   "id": "series-afrique",
+   "title": "Séries africaines",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "with_origin_country": "NG|ZA|GH|KE|EG|MA|DZ|TN|SN|CI|CM|ET|UG|TZ|RW|CD",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "3"
+   },
+   "collection": true
+  },
+  {
+   "id": "top-series",
+   "title": "Séries les mieux notées",
+   "path": "/tv/top_rated",
+   "type": "tv",
+   "tier": 2,
+   "params": {}
+  },
+  {
+   "id": "series-action",
+   "title": "Action et aventure",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "with_genres": "10759",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "50"
+   },
+   "collection": true
+  },
+  {
+   "id": "series-policier",
+   "title": "Policier",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "with_genres": "80",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "50"
+   },
+   "collection": true
+  },
+  {
+   "id": "series-sf-fantastique",
+   "title": "Science-fiction et fantastique",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "with_genres": "10765",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "50"
+   },
+   "collection": true
+  },
+  {
+   "id": "series-comedies",
+   "title": "Comédies",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "with_genres": "35",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "50"
+   },
+   "collection": true
+  },
+  {
+   "id": "series-drames",
+   "title": "Drames",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "with_genres": "18",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "50"
+   },
+   "collection": true
+  },
+  {
+   "id": "series-documentaires",
+   "title": "Documentaires",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "with_genres": "99",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "20"
+   },
+   "collection": true
+  },
+  {
+   "id": "series-francaises",
+   "title": "Séries françaises",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "with_origin_country": "FR",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "20"
+   },
+   "collection": true
+  },
+  {
+   "id": "series-en-cours",
+   "title": "En cours de diffusion",
+   "path": "/tv/on_the_air",
+   "type": "tv",
+   "tier": 2,
+   "params": {}
+  },
+  {
+   "id": "series-animees",
+   "title": "Séries animées",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "with_genres": "16",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "50"
+   },
+   "collection": true
+  },
+  {
+   "id": "series-mystere",
+   "title": "Mystère",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "with_genres": "9648",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "50"
+   },
+   "collection": true
+  },
+  {
+   "id": "series-familiales",
+   "title": "En famille",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "with_genres": "10751",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "30"
+   },
+   "collection": true
+  },
+  {
+   "id": "series-jeunesse",
+   "title": "Jeunesse",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "with_genres": "10762",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "20"
+   },
+   "collection": true
+  },
+  {
+   "id": "series-mini",
+   "title": "Mini-séries",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "with_type": "2",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "50"
+   },
+   "collection": true
+  },
+  {
+   "id": "series-telerealite",
+   "title": "Téléréalité",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "with_genres": "10764",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "10"
+   },
+   "collection": true
+  },
+  {
+   "id": "series-guerre-politique",
+   "title": "Guerre et politique",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "with_genres": "10768",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "20"
+   },
+   "collection": true
+  },
+  {
+   "id": "catalogue-series",
+   "title": "Tout le catalogue",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "sort_by": "popularity.desc"
+   },
+   "collection": true
+  },
+  {
+   "id": "animes-en-cours",
+   "title": "Diffusion en cours",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 1,
+   "params": {
+    "with_genres": "16",
+    "with_original_language": "ja",
+    "air_date.gte": "@daysAgo:30",
+    "air_date.lte": "@today",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "5"
+   },
+   "collection": true
+  },
+  {
+   "id": "animes-top10",
+   "title": "Top 10 des animés les mieux notés",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 1,
+   "params": {
+    "with_genres": "16",
+    "with_original_language": "ja",
+    "sort_by": "vote_average.desc",
+    "vote_count.gte": "500"
+   },
+   "layout": "rank",
+   "limit": 10,
+   "dedupe": false
+  },
+  {
+   "id": "animes-nouveaux",
+   "title": "Nouveaux animés",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 1,
+   "params": {
+    "with_genres": "16",
+    "with_original_language": "ja",
+    "first_air_date.gte": "@daysAgo:365",
+    "first_air_date.lte": "@today",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "5"
+   },
+   "collection": true
+  },
+  {
+   "id": "animes-films",
+   "title": "Films d’animation japonais",
+   "path": "/discover/movie",
+   "type": "movie",
+   "tier": 1,
+   "params": {
+    "with_genres": "16",
+    "with_original_language": "ja",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "50"
+   },
+   "collection": true
+  },
+  {
+   "id": "donghua",
+   "title": "Donghua, l’animation chinoise",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "with_genres": "16",
+    "with_original_language": "zh",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "5"
+   },
+   "collection": true
+  },
+  {
+   "id": "animation-coreenne",
+   "title": "L’animation coréenne",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "with_genres": "16",
+    "with_original_language": "ko",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "5"
+   },
+   "collection": true
+  },
+  {
+   "id": "animes-classiques",
+   "title": "Les classiques",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "with_genres": "16",
+    "with_original_language": "ja",
+    "first_air_date.lte": "2009-12-31",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "100"
+   },
+   "collection": true
+  },
+  {
+   "id": "animes-action",
+   "title": "Action et aventure",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "with_genres": "16,10759",
+    "with_original_language": "ja",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "20"
+   },
+   "collection": true
+  },
+  {
+   "id": "animes-sf-fantastique",
+   "title": "Science-fiction et fantastique",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "with_genres": "16,10765",
+    "with_original_language": "ja",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "20"
+   },
+   "collection": true
+  },
+  {
+   "id": "ghibli",
+   "title": "Studio Ghibli",
+   "path": "/discover/movie",
+   "type": "movie",
+   "tier": 2,
+   "params": {
+    "with_companies": "10342",
+    "sort_by": "popularity.desc"
+   },
+   "collection": true
+  },
+  {
+   "id": "hentai",
+   "title": "Hentai",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "with_keywords": "198385",
+    "with_genres": "16",
+    "with_original_language": "ja",
+    "include_adult": "true",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "1"
+   },
+   "collection": true
+  },
+  {
+   "id": "animes-comedies",
+   "title": "Comédies",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "with_genres": "16,35",
+    "with_original_language": "ja",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "20"
+   },
+   "collection": true
+  },
+  {
+   "id": "animes-drames",
+   "title": "Drames",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "with_genres": "16,18",
+    "with_original_language": "ja",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "20"
+   },
+   "collection": true
+  },
+  {
+   "id": "animes-mystere",
+   "title": "Mystère",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "with_genres": "16,9648",
+    "with_original_language": "ja",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "20"
+   },
+   "collection": true
+  },
+  {
+   "id": "animes-jeunesse",
+   "title": "Jeunesse",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "with_genres": "16,10762",
+    "with_original_language": "ja",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "20"
+   },
+   "collection": true
+  },
+  {
+   "id": "animes-populaires",
+   "title": "Les plus populaires",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "with_genres": "16",
+    "with_original_language": "ja",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "50"
+   },
+   "collection": true
+  },
+  {
+   "id": "animes-policier",
+   "title": "Policier",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "with_genres": "16,80",
+    "with_original_language": "ja",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "20"
+   },
+   "collection": true
+  },
+  {
+   "id": "animes-familial",
+   "title": "En famille",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "with_genres": "16,10751",
+    "with_original_language": "ja",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "10"
+   },
+   "collection": true
+  },
+  {
+   "id": "animes-mieux-notes",
+   "title": "Les mieux notés",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "with_genres": "16",
+    "with_original_language": "ja",
+    "sort_by": "vote_average.desc",
+    "vote_count.gte": "200"
+   },
+   "collection": true
+  },
+  {
+   "id": "animes-annees-2010",
+   "title": "Les années 2010",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "with_genres": "16",
+    "with_original_language": "ja",
+    "first_air_date.gte": "2010-01-01",
+    "first_air_date.lte": "2019-12-31",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "50"
+   },
+   "collection": true
+  },
+  {
+   "id": "animes-termines",
+   "title": "Séries terminées",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "with_genres": "16",
+    "with_original_language": "ja",
+    "with_status": "3",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "50"
+   },
+   "collection": true
+  },
+  {
+   "id": "animes-films-recents",
+   "title": "Films d’animation récents",
+   "path": "/discover/movie",
+   "type": "movie",
+   "tier": 2,
+   "params": {
+    "with_genres": "16",
+    "with_original_language": "ja",
+    "primary_release_date.gte": "@daysAgo:730",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "10"
+   },
+   "collection": true
+  },
+  {
+   "id": "animes-films-cultes",
+   "title": "Films d’animation cultes",
+   "path": "/discover/movie",
+   "type": "movie",
+   "tier": 2,
+   "params": {
+    "with_genres": "16",
+    "with_original_language": "ja",
+    "sort_by": "vote_average.desc",
+    "vote_count.gte": "300"
+   },
+   "collection": true
+  },
+  {
+   "id": "animes-vf",
+   "title": "Disponibles en VF",
+   "path": "/anime/catalogue",
+   "type": "tv",
+   "tier": 1,
+   "params": {
+    "lang": "vf",
+    "sort": "recent"
+   },
+   "collection": true,
+   "source": "animeCatalogue"
+  },
+  {
+   "id": "animes-catalogue",
+   "title": "Tout le catalogue anime",
+   "path": "/anime/catalogue",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "sort": "recent"
+   },
+   "collection": true,
+   "source": "animeCatalogue"
+  },
+  {
+   "id": "catalogue-animes",
+   "title": "Tout le catalogue",
+   "path": "/discover/tv",
+   "type": "tv",
+   "tier": 2,
+   "params": {
+    "with_genres": "16",
+    "with_original_language": "ja",
+    "sort_by": "popularity.desc",
+    "vote_count.gte": "20"
+   },
+   "collection": true
+  }
+ ]
+}
