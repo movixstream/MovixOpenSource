@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import {
   ArrowLeft,
@@ -22,6 +23,9 @@ import AnimatedBorderCard from '../components/ui/animated-border-card';
 
 const APK_URL = 'https://github.com/movixstream/MovixOpenSource/raw/refs/heads/main/app/movix-android.apk';
 const IPA_URL = 'https://github.com/movixstream/MovixOpenSource/raw/refs/heads/main/app/movix-ios-unsigner.ipa';
+// Version notarisée par Apple, publiée par mtx26 pour l'Union européenne.
+const ALTSTORE_PAL_URL = 'https://altstore.io/source/raw.githubusercontent.com/mtx26/MovixOpenSource/main/app/movix-ios-pal-source.json';
+const ALTSTORE_DOWNLOAD_URL = 'https://altstore.io/download';
 
 const features = [
   {
@@ -74,6 +78,7 @@ const androidSteps = [
 ];
 
 const AppDownloadPage: React.FC = () => {
+  const { t } = useTranslation();
   const containerVariants = {
     hidden: { opacity: 0 },
     visible: { opacity: 1, transition: { staggerChildren: 0.1 } },
@@ -228,6 +233,17 @@ const AppDownloadPage: React.FC = () => {
                 <Download className="w-5 h-5 flex-shrink-0" />
                 Télécharger l'IPA iOS
               </a>
+              <div className="mt-5 border-t border-white/10 pt-5 text-sm leading-relaxed text-white/55">
+                <p>{t('appDownload.altstore.text')}</p>
+                <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 font-semibold text-white">
+                  <a href={ALTSTORE_PAL_URL} target="_blank" rel="noopener noreferrer" className="underline decoration-white/30 underline-offset-4 transition-colors hover:decoration-white">
+                    {t('appDownload.altstore.add')}
+                  </a>
+                  <a href={ALTSTORE_DOWNLOAD_URL} target="_blank" rel="noopener noreferrer" className="underline decoration-white/30 underline-offset-4 transition-colors hover:decoration-white">
+                    {t('appDownload.altstore.install')}
+                  </a>
+                </div>
+              </div>
             </AnimatedBorderCard>
           </motion.div>
         </motion.div>

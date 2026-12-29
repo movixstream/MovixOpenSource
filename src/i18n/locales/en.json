@@ -8743,6 +8743,13 @@
       "unknown": "Something went wrong. Try again in a moment."
     }
   },
+  "appDownload": {
+    "altstore": {
+      "text": "In the European Union, you can also install it with AltStore PAL, with no computer and no re-signing. This version is notarized by Apple and published by mtx26, a Movix contributor.",
+      "add": "Add Movix to AltStore PAL",
+      "install": "Install AltStore PAL"
+    }
+  },
   "tvApp": {
     "footerLink": "TV app",
     "meta": {

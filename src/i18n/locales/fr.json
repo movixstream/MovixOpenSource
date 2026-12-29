@@ -8755,6 +8755,13 @@
       "unknown": "Un problème est survenu. Réessaie dans un instant."
     }
   },
+  "appDownload": {
+    "altstore": {
+      "text": "Dans l'Union européenne, tu peux aussi l'installer avec AltStore PAL, sans ordinateur ni signature à refaire. Cette version est notarisée par Apple et publiée par mtx26, contributeur de Movix.",
+      "add": "Ajouter Movix à AltStore PAL",
+      "install": "Installer AltStore PAL"
+    }
+  },
   "tvApp": {
     "footerLink": "Appli TV",
     "meta": {
