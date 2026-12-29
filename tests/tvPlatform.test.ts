@@ -77,3 +77,18 @@ test('une valeur inattendue en localStorage est ignorée', async () => {
   assert.equal(getTvPlatform(), null);
 });
 
+
+test('isTvDevice ne croit que le navigateur, jamais ?platform=tv ni la mémoire', async () => {
+  installDom({
+    userAgent: DESKTOP_UA,
+    search: '?platform=tv',
+    store: new Map([['movix_tv_platform', 'webos']]),
+  });
+  const desktop = await freshModule();
+  assert.equal(desktop.isTvPlatform(), true);
+  assert.equal(desktop.isTvDevice(), false);
+
+  installDom({ userAgent: WEBOS_UA });
+  const tv = await freshModule();
+  assert.equal(tv.isTvDevice(), true);
+});

@@ -16,7 +16,7 @@ import i18n from 'i18next';
 import { isAdultAdsEnabled } from '../utils/adAdultMode';
 import { isMobileOrTabletDevice } from '../utils/deviceDetection';
 import { isMovixAppWebView } from '../utils/wrappedShareFile';
-import { isTvPlatform } from '../utils/tvPlatform';
+import { isTvDevice } from '../utils/tvPlatform';
 
 export type MonetizationPlacementId = 'player' | 'download' | 'livetv' | 'swiftflux';
 
@@ -244,7 +244,7 @@ export const getAdWindowCount = (
  */
 export const hasAdToOpen = (placement: MonetizationPlacementId): boolean =>
   !isMovixAppWebView()
-  && !isTvPlatform()
+  && !isTvDevice()
   && getAdWindowCount(placement, isAdultAdsEnabled()) > 0;
 
 const createGestureId = (): string => {

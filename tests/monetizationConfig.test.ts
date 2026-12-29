@@ -88,7 +88,7 @@ function loadService(options: LoadOptions = {}) {
     '../utils/adAdultMode': { isAdultAdsEnabled: () => adult.value },
     '../utils/deviceDetection': { isMobileOrTabletDevice: () => options.mobile ?? false },
     '../utils/wrappedShareFile': { isMovixAppWebView: () => options.inApp ?? false },
-    '../utils/tvPlatform': { isTvPlatform: () => options.tv ?? false },
+    '../utils/tvPlatform': { isTvDevice: () => options.tv ?? false },
     i18next: { language: options.language ?? 'fr-FR' },
   };
 

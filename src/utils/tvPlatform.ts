@@ -110,6 +110,15 @@ export function isTvPlatform(): boolean {
   return getTvPlatform() !== null;
 }
 
+/**
+ * Vraie télé, d'après son navigateur seulement. À utiliser pour ce qui donne un
+ * avantage (pas de pub) : `?platform=tv` se tape dans n'importe quel navigateur
+ * et reste mémorisé.
+ */
+export function isTvDevice(): boolean {
+  return typeof navigator !== 'undefined' && platformFromUserAgent(navigator.userAgent || '') !== null;
+}
+
 /** Tests uniquement : vide le cache mémoire entre deux scénarios. */
 export function __resetTvPlatformCache(): void {
   cached = undefined;
