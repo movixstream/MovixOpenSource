@@ -174,7 +174,11 @@ nonisolated final class LocalProxy: Sendable {
                 guard (200..<300).contains(response.statusCode) else {
                     return await client.respond(status: response.statusCode, headers: [:], body: Data(), headOnly: headOnly)
                 }
-                let rewritten = rewrite(data, base: response.url ?? route.link.url, token: route.token, port: port)
+                let rewritten = if Self.sniffContentType(data, upstream: nil) == "text/vtt" {
+                    wrapSubtitles(data, route: route, port: port)
+                } else {
+                    rewrite(data, base: response.url ?? route.link.url, token: route.token, port: port)
+                }
                 await serveBuffered(rewritten, contentType: "application/vnd.apple.mpegurl", request: request, client: client)
             case .segment:
                 let (data, response) = try await fetch(route.link.url, headers: headers, range: route.link.range)
@@ -273,6 +277,14 @@ nonisolated final class LocalProxy: Sendable {
             Self.localURL(port: port, token: token, link: link, name: Self.name(for: link)).absoluteString
         }
         return Data(out.utf8)
+    }
+
+    /// Piste de sous-titres donnée sans playlist (Bravo) : AVPlayer refuserait tout le flux.
+    private func wrapSubtitles(_ data: Data, route: Route, port: UInt16) -> Data {
+        let link = ProxyLink(url: route.link.url, kind: .segment, range: nil, fallbackExtension: "vtt")
+        let file = Self.localURL(port: port, token: route.token, link: link, name: Self.name(for: link)).absoluteString
+        let end = Subtitles.parse(Subtitles.decode(data)).map(\.end).max() ?? 1
+        return Data(HlsRewriter.playlist(duration: end, file: file).utf8)
     }
 
     /// Sert une ressource chargée en entier, avec la plage demandée par AVPlayer.

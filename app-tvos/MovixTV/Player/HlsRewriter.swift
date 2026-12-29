@@ -50,6 +50,22 @@ nonisolated enum HlsRewriter {
         return url.pathExtension.lowercased() == "m3u8" && prefix == nil
     }
 
+    /// Playlist d'un seul fichier, long de `duration` secondes.
+    static func playlist(duration: Double, file: String) -> String {
+        let length = max(1, duration)
+        return """
+            #EXTM3U
+            #EXT-X-VERSION:6
+            #EXT-X-TARGETDURATION:\(Int(length.rounded(.up)))
+            #EXT-X-MEDIA-SEQUENCE:0
+            #EXT-X-PLAYLIST-TYPE:VOD
+            #EXTINF:\(String(format: "%.3f", locale: Locale(identifier: "en_US_POSIX"), length)),
+            \(file)
+            #EXT-X-ENDLIST
+
+            """
+    }
+
     static func startsWithExtM3U(_ data: Data) -> Bool {
         var bytes = data.prefix(16)
         if bytes.starts(with: [0xef, 0xbb, 0xbf]) { bytes = bytes.dropFirst(3) }

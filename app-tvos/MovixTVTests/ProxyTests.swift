@@ -488,6 +488,25 @@ struct LocalProxyEndToEndTests {
         #expect(sent["User-Agent"] == ProxyHeaders.signedUserAgent)
     }
 
+    /// Bravo annonce le fichier de sous-titres là où AVPlayer attend une playlist.
+    @Test func bareSubtitleFileBecomesAPlaylist() async throws {
+        defer { proxy.stop() }
+        let file = "WEBVTT\n\n00:00:01.000 --> 00:01:30.500\nBonjour\n"
+        serve("https://e2e5.test/m.m3u8", .init(body: Data("""
+            #EXTM3U
+            #EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="s",NAME="Français",URI="fr.vtt"
+            #EXT-X-STREAM-INF:BANDWIDTH=1,SUBTITLES="s"
+            a.m3u8
+            """.utf8)))
+        serve("https://e2e5.test/fr.vtt", .init(headers: ["Content-Type": "text/vtt"], body: Data(file.utf8)))
+        let master = String(decoding: try await get(proxy.url(for: URL(string: "https://e2e5.test/m.m3u8")!, headers: [:])).0, as: UTF8.self)
+        let track = try #require(master.firstMatch(of: #/URI="([^"]*)"/#).flatMap { URL(string: String($0.1)) })
+        let playlist = String(decoding: try await get(track).0, as: UTF8.self)
+        #expect(playlist.hasPrefix("#EXTM3U") && playlist.contains("#EXTINF:90.500,"))
+        let segment = try #require(playlist.components(separatedBy: "\n").first { $0.hasPrefix("http://") }.flatMap(URL.init(string:)))
+        #expect(String(decoding: try await get(segment).0, as: UTF8.self) == file)
+    }
+
     @Test func unknownTokenAndUpstreamErrors() async throws {
         defer { proxy.stop() }
         serve("https://e2e4.test/gone.m3u8", .init(status: 404, body: Data()))
