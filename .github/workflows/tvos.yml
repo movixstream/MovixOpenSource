@@ -7,6 +7,9 @@ on:
       - 'app-tvos/**'
       - 'app-tv/app/src/main/kotlin/com/movix/tv/data/tmdb/RowRegistry.kt'
       - '.github/workflows/tvos.yml'
+  push:
+    tags:
+      - 'tvos-v*'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -20,6 +23,8 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
+    outputs:
+      version: ${{ steps.package.outputs.version }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
@@ -66,13 +71,126 @@ jobs:
           python3 app-tvos/scripts/export-rows.py
           git diff --exit-code -- app-tvos/MovixTV/Resources/rows.json
 
+      # La clé TMDB est celle du site, déjà publique dans PreMid/ : sans elle,
+      # l'appli s'ouvrirait sur un catalogue vide.
       - name: Build the release configuration for a device
         working-directory: app-tvos
         run: |
           set -o pipefail
+          MOVIX_TMDB_KEY="$(sed -nE "s/^export const TMDB_API_KEY = '([0-9a-f]{32})'.*/\1/p" ../PreMid/core/constants.ts)"
+          if [ -z "$MOVIX_TMDB_KEY" ]; then
+            echo "Clé TMDB introuvable dans PreMid/core/constants.ts" >&2
+            exit 1
+          fi
+          export MOVIX_TMDB_KEY
           xcodebuild build \
             -project MovixTV.xcodeproj \
             -scheme MovixTV \
             -configuration Release \
             -destination 'generic/platform=tvOS' \
+            -derivedDataPath build/DerivedData \
             CODE_SIGNING_ALLOWED=NO
+
+      - name: Package the unsigned IPA
+        id: package
+        working-directory: app-tvos/build
+        run: |
+          APP=DerivedData/Build/Products/Release-appletvos/MovixTV.app
+          read_plist() { /usr/libexec/PlistBuddy -c "Print :$1" "$2/Info.plist"; }
+          VERSION="$(read_plist CFBundleShortVersionString "$APP")"
+          BUILD="$(read_plist CFBundleVersion "$APP")"
+          # L'appli compare son numéro à version.json : un écart afficherait une mise à jour en boucle.
+          test "$VERSION" = "$(python3 -c 'import json; print(json.load(open("../version.json"))["versionName"])')"
+          test "$BUILD" = "$(python3 -c 'import json; print(json.load(open("../version.json"))["versionCode"])')"
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            test "$GITHUB_REF_NAME" = "tvos-v$VERSION"
+          fi
+          read_plist MovixTMDBKey "$APP" > /dev/null
+          test "$(read_plist CFBundleVersion "$APP/PlugIns/MovixTVTopShelf.appex")" = "$BUILD"
+          lipo -archs "$APP/MovixTV" | tr ' ' '\n' | grep -qx arm64
+          test -z "$(find "$APP" -name embedded.mobileprovision)"
+
+          rm -rf ipa
+          mkdir -p ipa/Payload
+          ditto "$APP" ipa/Payload/MovixTV.app
+          cd ipa
+          zip -X -q -y -r movix-tvos.ipa Payload
+          unzip -tq movix-tvos.ipa
+          shasum -a 256 movix-tvos.ipa > movix-tvos.ipa.sha256
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the unsigned IPA
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: movix-tvos-${{ steps.package.outputs.version }}-${{ github.run_number }}
+          path: |
+            app-tvos/build/ipa/movix-tvos.ipa
+            app-tvos/build/ipa/movix-tvos.ipa.sha256
+          if-no-files-found: error
+
+  # Seul ce job écrit dans le dépôt : rien de ce qui est compilé ne tourne
+  # avec un jeton en écriture.
+  release:
+    name: Publish the tagged unsigned IPA
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/tvos-v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.test.outputs.version }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      # Avant le téléchargement : checkout nettoie le dossier de travail.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: movix-tvos-${{ needs.test.outputs.version }}-${{ github.run_number }}
+          path: dist
+
+      - name: Verify the checksum before publishing
+        working-directory: dist
+        run: shasum -a 256 -c movix-tvos.ipa.sha256
+
+      - name: Commit the IPA next to the Apple TV sources
+        run: |
+          install -m 644 dist/movix-tvos.ipa app-tvos/movix-tvos.ipa
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- app-tvos/movix-tvos.ipa
+          if git diff --cached --quiet; then
+            echo "IPA identique à celle déjà publiée, rien à committer."
+            exit 0
+          fi
+          git commit -F - <<EOF
+          build(tvos): publier l'IPA non signée $VERSION
+
+          Générée par le workflow tvos depuis le tag ${GITHUB_REF_NAME}, et
+          vérifiée par son empreinte SHA-256 avant d'être indexée.
+
+          Co-Authored-By: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
+          EOF
+          for attempt in 1 2 3; do
+            if git push origin "HEAD:${DEFAULT_BRANCH}"; then
+              exit 0
+            fi
+            git pull --rebase origin "${DEFAULT_BRANCH}"
+          done
+          echo "Impossible de pousser l'IPA sur ${DEFAULT_BRANCH}" >&2
+          exit 1
+
+      - name: Create the release
+        working-directory: dist
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            movix-tvos.ipa \
+            movix-tvos.ipa.sha256 \
+            --latest=false \
+            --title "Movix $VERSION (Apple TV, non signée)" \
+            --notes "IPA non signée pour tvOS 17 ou plus : à signer avec son propre compte Apple avant de l'installer. Marche à suivre : https://github.com/${{ github.repository }}/blob/${DEFAULT_BRANCH}/app-tvos/README.md"

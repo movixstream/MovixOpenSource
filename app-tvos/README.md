@@ -49,8 +49,13 @@ peut aussi mettre sa propre clé dans les réglages.
 
 ## Installer sur une Apple TV
 
-L'appli n'est publiée ni sur l'App Store ni sur TestFlight : on l'installe
-avec Xcode, comme l'appli iPhone.
+L'appli n'est publiée ni sur l'App Store ni sur TestFlight. Deux façons de
+l'installer :
+
+- **IPA** : [`movix-tvos.ipa`](movix-tvos.ipa) n'est pas signée. Il faut la
+  signer avec son propre compte Apple, dans un outil qui gère l'Apple TV. Selon
+  la signature, la rangée « Reprendre » de l'écran d'accueil peut rester vide.
+- **Xcode**, sur un Mac :
 
 1. Jumeler l'Apple TV avec le Mac (*Réglages > Télécommandes et appareils >
    App Remote et appareils* sur la télé, puis *Window > Devices and
@@ -66,11 +71,12 @@ avec Xcode, comme l'appli iPhone.
 
 L'appli lit [`version.json`](version.json) dans ce dépôt et prévient quand le
 `versionCode` est plus grand que le sien. Elle ne s'installe pas toute seule :
-tvOS ne le permet pas hors App Store, il faut la relancer depuis Xcode.
+tvOS ne le permet pas hors App Store, il faut la réinstaller.
 
 Pour publier : augmenter `CURRENT_PROJECT_VERSION` et `MARKETING_VERSION` des
 cibles `MovixTV` et `MovixTVTopShelf`, puis reporter les mêmes valeurs et les
-notes en français et en anglais dans `version.json`.
+notes en français et en anglais dans `version.json`. Pousser ensuite un tag
+`tvos-v<version>` : GitHub compile l'IPA, la dépose ici et crée la release.
 
 ## Organisation
 
