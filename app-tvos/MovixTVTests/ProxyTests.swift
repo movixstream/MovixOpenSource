@@ -209,6 +209,43 @@ struct HlsRewriterTests {
         #expect(out[5] == "L[s|1720+500|https://cdn.exemple.test/hls/v1/video.mp4]")
     }
 
+    /// Des nombres géants dans un manifeste piégé faisaient planter l'appli.
+    @Test func absurdByteRangesAreIgnored() {
+        let max = Int.max
+        let out = rewrite("""
+            #EXTM3U
+            #EXT-X-MAP:URI="init.mp4",BYTERANGE="\(max)@\(max)"
+            #EXTINF:4,
+            #EXT-X-BYTERANGE:\(max)@1
+            video.mp4
+            #EXTINF:4,
+            #EXT-X-BYTERANGE:500@\(max)
+            video.mp4
+            #EXTINF:4,
+            #EXT-X-BYTERANGE:500
+            video.mp4
+            """)
+        #expect(out[3] == "L[s|-|https://cdn.exemple.test/hls/v1/video.mp4]")
+        #expect(out[5] == "L[s|-|https://cdn.exemple.test/hls/v1/video.mp4]")
+        #expect(out[7] == "L[s|0+500|https://cdn.exemple.test/hls/v1/video.mp4]")
+        #expect(ByteRange.checked(offset: ByteRange.limit, length: 1) == nil)
+        let encoded = LocalProxy.base64url(Data("https://cdn.exemple.test/v.mp4".utf8))
+        #expect(LocalProxy.parse(path: "/jeton/s/0-10/\(encoded)/seg.ts") != nil)
+        #expect(LocalProxy.parse(path: "/jeton/s/\(max)-\(max)/\(encoded)/seg.ts") == nil)
+    }
+
+    @Test func homeNetworkIsNeverRelayed() throws {
+        for host in ["127.0.0.1", "127.1", "2130706433", "0x7f000001", "10.0.0.1", "172.16.4.2", "192.168.1.1", "169.254.1.1", "100.64.0.1",
+                     "0.0.0.0", "[::1]", "[fe80::1]", "[fd00::1]", "[::ffff:192.168.1.1]", "localhost", "LOCALHOST.", "nas.local"] {
+            #expect(LocalNetwork.contains(try #require(URL(string: "http://\(host)/x"))), "\(host)")
+            let encoded = LocalProxy.base64url(Data("http://\(host)/x".utf8))
+            #expect(LocalProxy.parse(path: "/jeton/s/-/\(encoded)/seg.ts") == nil, "\(host)")
+        }
+        for host in ["cdn.exemple.test", "8.8.8.8", "172.32.0.1", "192.169.1.1", "[2606:4700:4700::1111]", "local.exemple.test"] {
+            #expect(!LocalNetwork.contains(try #require(URL(string: "https://\(host)/x"))), "\(host)")
+        }
+    }
+
     @Test func mapRangeAsFirstAttributeLeavesNoStrayComma() {
         let out = rewrite("#EXTM3U\n#EXT-X-MAP:BYTERANGE=\"100\",URI=\"init.mp4\"")
         #expect(out[1] == #"#EXT-X-MAP:URI="L[s|0+100|https://cdn.exemple.test/hls/v1/init.mp4]""#)

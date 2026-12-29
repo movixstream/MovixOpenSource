@@ -71,6 +71,9 @@ nonisolated enum Subtitles {
         return String(data: data, encoding: .windowsCP1252) ?? ""
     }
 
+    /// Un sous-titre pèse quelques centaines de Ko : plus gros, c'est un piège.
+    private static let maxUnzipped = 16 << 20
+
     /// Contenu d'un fichier gzip, ou `nil` s'il n'en est pas un.
     static func gunzip(_ data: Data) -> Data? {
         let bytes = [UInt8](data)
@@ -90,6 +93,7 @@ nonisolated enum Subtitles {
         // Taille d'origine (modulo 2^32) dans les 4 derniers octets.
         let tail = bytes.count - 4
         let size = Int(bytes[tail]) | Int(bytes[tail + 1]) << 8 | Int(bytes[tail + 2]) << 16 | Int(bytes[tail + 3]) << 24
+        guard size <= maxUnzipped else { return nil }
         let capacity = max(size, 1) + 64
         let deflated = Array(bytes[offset..<(bytes.count - 8)])
         var out = [UInt8](repeating: 0, count: capacity)

@@ -23,6 +23,13 @@ struct SubtitlesTests {
         #expect(Subtitles.decode(Data([0xFF, 0xFE, 0x41, 0x00])) == "A")
     }
 
+    /// Taille annoncée de 4 Go : refusée avant de réserver la mémoire.
+    @Test func gzipAnnouncingAHugeSizeIsRefused() {
+        let bomb = Data([0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0x3b, 0xdc, 0x59, 0x72, 0x78, 0x25, 0x00,
+                         0xea, 0xc3, 0xe3, 0xe4, 0xff, 0xff, 0xff, 0xff])
+        #expect(Subtitles.gunzip(bomb) == nil)
+    }
+
     @Test func onlineResultsPutTheAppLanguageFirst() {
         let shegu = ExternalSubtitles.shegu(["subtitles": [
             ["url": "https://s/en", "language": "EN", "type": "srt", "display": "English"],

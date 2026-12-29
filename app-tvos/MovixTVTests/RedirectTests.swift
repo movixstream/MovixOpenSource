@@ -55,10 +55,10 @@ struct RedirectTests {
     }
 
     /// `kept` : domaine gardé d'un lancement précédent.
-    private func hosts(_ official: [String], kept: String? = "api.redirect.test") -> ApiHostResolver {
+    private func hosts(_ fallback: [String], kept: String? = "api.redirect.test") -> ApiHostResolver {
         let defaults = UserDefaults(suiteName: "movix.tests.redirect.\(id)")!
         if let kept { defaults.set(kept, forKey: "movix_tv_api_host") }
-        return ApiHostResolver(defaults: defaults, session: session, official: official)
+        return ApiHostResolver(defaults: defaults, session: session, fallback: fallback)
     }
 
     @Test func redirectToAnotherDomainDoesNotCarryTheVipKey() async {

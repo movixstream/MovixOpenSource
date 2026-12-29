@@ -72,7 +72,7 @@ nonisolated final class URLSessionBridge: HttpBridge {
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
         config.timeoutIntervalForRequest = 30
         config.httpMaximumConnectionsPerHost = 6
-        return URLSession(configuration: config)
+        return URLSession(configuration: config, delegate: PublicRedirects(), delegateQueue: nil)
     }
 
     /// En-têtes de l'appli : identité Chrome signée et règles par hôte du lecteur.
@@ -85,7 +85,8 @@ nonisolated final class URLSessionBridge: HttpBridge {
     }
 
     func execute(_ request: BridgeRequest) async throws -> BridgeResponse {
-        guard let url = URL(string: request.url), let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
+        guard let url = URL(string: request.url), let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+              !LocalNetwork.contains(url) else {
             throw URLError(.badURL)
         }
         var req = URLRequest(url: url)

@@ -133,33 +133,6 @@ final class AppModel {
         // La clé VIP appartient au compte : gardée, elle serait recopiée dans le suivant.
         accounts.onSignedOut = { [weak self] in self?.vip.clear() }
         vip.start()
-        let proposals = accounts.api.hosts.proposals
-        Task { [weak self] in
-            for await domain in proposals {
-                guard let self else { return }
-                if !self.refusedDomains.contains(domain) { self.proposedDomain = domain }
-            }
-        }
-    }
-
-    // MARK: Adresse de Movix
-
-    /// Adresse inconnue annoncée par la liste publique, à accepter ou non (`NewAddressPrompt`).
-    private(set) var proposedDomain: String?
-    /// Refusées jusqu'au prochain lancement : chaque appel en échec relance la recherche.
-    @ObservationIgnored private var refusedDomains: Set<String> = []
-
-    func refuseDomain() {
-        if let proposedDomain { refusedDomains.insert(proposedDomain) }
-        proposedDomain = nil
-    }
-
-    func acceptDomain(_ domain: String) async {
-        proposedDomain = nil
-        await accounts.api.hosts.trust(domain)
-        await accounts.refreshSiteHost()
-        sync.onForeground()
-        await vip.refresh()
     }
 
     // MARK: VIP

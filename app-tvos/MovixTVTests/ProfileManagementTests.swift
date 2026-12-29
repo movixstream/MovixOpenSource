@@ -62,7 +62,7 @@ nonisolated final class ProfileStubServer: URLProtocol, @unchecked Sendable {
         config.protocolClasses = [ProfileStubServer.self]
         let session = URLSession(configuration: config)
         return AccountApi(session: session, hosts: ApiHostResolver(defaults: defaults, session: session,
-                                                                          official: [String(host.dropFirst("api.".count))]))
+                                                                          fallback: [String(host.dropFirst("api.".count))]))
     }
 }
 

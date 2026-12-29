@@ -47,7 +47,7 @@ nonisolated final class SourcesStubServer: URLProtocol, @unchecked Sendable {
     static func api(session: URLSession = session()) -> MovixApi {
         let defaults = UserDefaults(suiteName: "movix.tests.sources.\(UUID().uuidString)")!
         defaults.set("api.sources.test", forKey: "movix_tv_api_host")
-        return MovixApi(session: session, hosts: ApiHostResolver(defaults: defaults, official: ["sources.test"]))
+        return MovixApi(session: session, hosts: ApiHostResolver(defaults: defaults, fallback: ["sources.test"]))
     }
 
     override class func canInit(with request: URLRequest) -> Bool {

@@ -6,6 +6,16 @@ nonisolated struct ByteRange: Hashable, Sendable {
     var length: Int
 
     var lastByte: Int { offset + length - 1 }
+
+    /// Aucun fichier n'approche 1 Pio : au-delà, le manifeste ment, et les
+    /// additions finiraient par déborder.
+    static let limit = 1 << 50
+
+    /// `nil` si la plage est vide, négative ou absurde.
+    static func checked(offset: Int, length: Int) -> ByteRange? {
+        guard offset >= 0, length > 0, offset <= limit, length <= limit - offset else { return nil }
+        return ByteRange(offset: offset, length: length)
+    }
 }
 
 /// Ce que le relais sert pour une adresse locale.
@@ -89,8 +99,8 @@ nonisolated enum HlsRewriter {
             var range: ByteRange?
             if let pending = pendingRange {
                 let offset = pending.offset ?? lastEnd[url] ?? 0
-                range = ByteRange(offset: offset, length: pending.length)
-                lastEnd[url] = offset + pending.length
+                range = ByteRange.checked(offset: offset, length: pending.length)
+                lastEnd[url] = range.map { $0.lastByte + 1 }
                 pendingRange = nil
             }
             out.append(link(ProxyLink(url: url, kind: isMaster ? .playlist : .segment, range: range, fallbackExtension: fallback)))
@@ -146,9 +156,10 @@ nonisolated enum HlsRewriter {
         if kind == .segment, let rangeMatch = line.firstMatch(of: byteRangePattern),
            let parsed = parseRange(String(rangeMatch.1)) {
             // Sans offset (EXT-X-PART), la plage dépend de la précédente : laissée telle quelle.
-            if let offset = parsed.offset ?? (tag == "#EXT-X-MAP" ? 0 : nil) {
-                range = ByteRange(offset: offset, length: parsed.length)
-                lastEnd[url] = offset + parsed.length
+            if let offset = parsed.offset ?? (tag == "#EXT-X-MAP" ? 0 : nil),
+               let checked = ByteRange.checked(offset: offset, length: parsed.length) {
+                range = checked
+                lastEnd[url] = checked.lastByte + 1
                 result.removeSubrange(rangeMatch.range)
                 // Attribut en tête : la virgule qui le suivait reste.
                 if let colon = result.firstIndex(of: ":"), result[colon...].hasPrefix(":,") {

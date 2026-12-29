@@ -156,10 +156,9 @@ l'export est à jour.
   domaines de secours) ; les domaines sont sondés en parallèle et le premier
   de la liste qui répond est gardé. Un domaine qui redirige vers un autre
   compte comme une panne : la redirection n'est pas suivie.
-- Écart avec Android : ces pages ne sont pas signées, donc elles ne font
-  qu'ordonner les domaines connus de l'appli (`ApiHostResolver.officialDomains`).
-  Un autre domaine n'est utilisé, avec le jeton et la clé VIP, qu'une fois
-  accepté à l'écran.
+- DNS chiffré : Cloudflare, puis FDN, puis le DNS du réseau (`SecureDns`).
+  Écart avec Android : le choix vaut pour toute l'appli, pas nom par nom,
+  car tvOS n'accepte qu'un résolveur à la fois.
 - `app-tvos/version.json`, lu sur la branche principale : au lancement puis
   une fois par jour, un avis signale une version plus récente. Rien ne
   s'installe depuis l'appli.

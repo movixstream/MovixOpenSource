@@ -1621,16 +1621,6 @@
         }
       }
     },
-    "Nouvelle adresse de Movix ?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "New Movix address?"
-          }
-        }
-      }
-    },
     "Nouvelle version" : {
       "localizations" : {
         "en" : {
@@ -2667,26 +2657,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Too many attempts: wait one minute."
-          }
-        }
-      }
-    },
-    "Une liste publique annonce %@, que l'appli ne connaît pas. Accepte seulement si c'est bien l'adresse du site que tu utilises : ton compte et ta clé VIP y seront envoyés." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A public list announces %@, which the app doesn't know. Accept only if it really is the address of the site you use: your account and VIP key will be sent there."
-          }
-        }
-      }
-    },
-    "Utiliser %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Use %@"
           }
         }
       }

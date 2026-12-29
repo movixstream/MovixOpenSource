@@ -2,6 +2,11 @@ name: Apple TV app
 
 on:
   workflow_dispatch:
+    inputs:
+      live_dns:
+        description: Also query the real DNS resolvers
+        type: boolean
+        default: false
   pull_request:
     paths:
       - 'app-tvos/**'
@@ -54,6 +59,8 @@ jobs:
 
       - name: Build and run the unit tests
         working-directory: app-tvos
+        env:
+          TEST_RUNNER_MOVIX_LIVE: ${{ inputs.live_dns && '1' || '' }}
         run: |
           set -o pipefail
           xcodebuild test \

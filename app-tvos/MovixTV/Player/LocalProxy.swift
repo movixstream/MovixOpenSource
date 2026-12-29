@@ -59,7 +59,7 @@ nonisolated final class LocalProxy: Sendable {
         config.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
         config.timeoutIntervalForRequest = 30
         config.httpMaximumConnectionsPerHost = 6
-        return URLSession(configuration: config)
+        return URLSession(configuration: config, delegate: PublicRedirects(), delegateQueue: nil)
     }
 
     /// Adresse locale à donner à AVPlayer pour lire `url` avec ces en-têtes
@@ -332,13 +332,14 @@ nonisolated final class LocalProxy: Sendable {
               let kind = ProxyKind(rawValue: String(parts[2])),
               let data = fromBase64url(String(parts[4])),
               let url = URL(string: String(decoding: data, as: UTF8.self)),
-              let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return nil }
+              let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+              !LocalNetwork.contains(url) else { return nil }
         var range: ByteRange?
         if parts[3] != "-" {
             let bounds = parts[3].split(separator: "-")
             guard bounds.count == 2, let offset = Int(bounds[0]), let length = Int(bounds[1]),
-                  offset >= 0, length > 0 else { return nil }
-            range = ByteRange(offset: offset, length: length)
+                  let checked = ByteRange.checked(offset: offset, length: length) else { return nil }
+            range = checked
         }
         return Route(token: String(parts[1]), link: ProxyLink(url: url, kind: kind, range: range, fallbackExtension: ""))
     }
