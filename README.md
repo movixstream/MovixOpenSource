@@ -71,6 +71,7 @@ Movix fait partie d'**ix**, une petite famille de projets dont les noms finissen
   <img src="./brand/groupe-ix.svg" alt="ix" width="72" />
   <img src="./brand/movix.svg" alt="Movix" width="72" />
   <img src="./brand/loadix.svg" alt="Loadix" width="72" />
+  <img src="./brand/vodix.svg" alt="Vodix" width="72" />
 </p>
 
 | Projet | Logo | Rôle |
@@ -78,6 +79,7 @@ Movix fait partie d'**ix**, une petite famille de projets dont les noms finissen
 | ix | `[ix]` en noir | le groupe ; il reste neutre pour laisser sa couleur à chaque projet |
 | Movix | `[M]` en rouge, crochets perforés comme une pellicule | streaming de films, séries et anime |
 | [Loadix](https://loadix.fun) | `[L]` en bleu | index communautaire francophone de releases DDL et NZB |
+| Vodix | `[V]` en violet, crochets coupés en quatre morceaux | hébergeur vidéo de Movix ; son code n'est pas public |
 
 Les annonces des projets passent par l’espace Matrix [#groupe-ix:matrix.org](<https://matrix.to/#/%23groupe-ix:matrix.org>). Les logos, leurs versions rondes pour les avatars et le script qui les génère sont dans [`brand/`](brand/). Les logos sont sous licence [CC BY-SA 4.0](brand/LICENSE.md).
 
