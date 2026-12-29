@@ -300,6 +300,7 @@ le [guide de déploiement Docker](docs/deployment-docker.md).
 - [App mobile React Native](app/README.md) — Android fonctionnel, iOS non testé (aide recherchée)
 - [Appli Android TV native](app-tv/README.md) — Fire TV, Google TV et Android TV ; installation expliquée sur la page `/app-tv` du site
 - [Appli Apple TV native](app-tvos/README.md) — tvOS 17 ou plus ; IPA à signer ou installation avec Xcode, sans App Store
+- [Appli LG webOS native](app-webos/README.md) — webOS TV 5 ou plus ; télé root (Homebrew Channel) ou mode développeur, `.ipk` prêt à installer
 - [WatchParty Sync WASM](wasm/watchparty-sync/README.md)
 - [Cloudflare Proxy](cloudflareproxy/README.md)
 
