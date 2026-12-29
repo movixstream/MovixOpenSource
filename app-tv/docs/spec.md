@@ -150,7 +150,9 @@ Côté Main API :
 Synchronisation à double sens de la reprise, de l'historique, de Ma liste et
 des épisodes vus, avec les mêmes clés que le site (`progress_*`,
 `continueWatching`, `watchlist_*`, `watched_episodes_tv_*`) via `/api/sync` ;
-fusion par horodatage, le plus récent gagne.
+seuls les ajouts et les retraits partent ; fusion par horodatage, le plus
+récent gagne. Après une déconnexion la bibliothèque reste sur la télé ; un
+autre compte ou profil relié ensuite la remplace par la sienne.
 
 ### Phase 5 : SwiftFlux sur la télé, sans captcha
 Route dédiée aux télés liées : authentifiée par `deviceToken`, requête signée

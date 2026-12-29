@@ -56,8 +56,8 @@ site, où on peut la déconnecter.
 - API REST déjà prête dans `oauth.js` (watchlist, history,
   continue-watching…). Rien de dédié aux `progress_*` : passer par `/api/sync`.
 - Côté télé : fusion par `timestamp` (le plus récent gagne) avant d'envoyer,
-  file d'envoi persistante, envoi par lots, pull au démarrage et au retour
-  sur l'accueil.
+  file d'envoi persistante (seulement ce qui a changé), envoi par lots, pull au
+  démarrage et au retour sur l'accueil.
 
 ## SwiftFlux (phase 5)
 

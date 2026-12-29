@@ -110,8 +110,11 @@ data class LinkPoll(
     val vip: LinkedVip? = null,
 )
 
-/** Opération de `/api/sync` : `set` d'une valeur (chaîne JSON) ou `remove`. */
-data class SyncOp(val key: String, val value: String?)
+/**
+ * Opération de `/api/sync` : `set` d'une valeur (chaîne JSON) ou `remove` ;
+ * `arrayAdd`, `arrayRemove` (l'élément) et `objPatch` (le delta), en JSON dans [value].
+ */
+data class SyncOp(val key: String, val value: String?, val op: String = if (value == null) "remove" else "set")
 
 /**
  * Liaison de la télé au compte (code à 5 caractères) et synchronisation.
@@ -211,8 +214,9 @@ class AccountApi(private val client: OkHttpClient, private val json: Json, priva
         client.newCall(req).execute().use { res ->
             if (res.code == 401) throw SessionRevokedException()
             if (!res.isSuccessful) throw IOException("profile data ${res.code}")
-            val root = json.parseToJsonElement(res.body.string()) as? JsonObject ?: return@use emptyMap()
-            val data = root["data"] as? JsonObject ?: return@use emptyMap()
+            val root = json.parseToJsonElement(res.body.string()) as? JsonObject
+            // Une réponse sans données n'est pas un profil vide : la télé effacerait sa bibliothèque.
+            val data = root?.get("data") as? JsonObject ?: throw IOException("profile data sans données")
             data.mapNotNull { (k, v) -> v.asStoredString()?.let { k to it } }.toMap()
         }
     }
@@ -226,9 +230,13 @@ class AccountApi(private val client: OkHttpClient, private val json: Json, priva
             put("ops", buildJsonArray {
                 ops.forEach { op ->
                     add(buildJsonObject {
-                        put("op", if (op.value == null) "remove" else "set")
+                        put("op", op.op)
                         put("key", op.key)
-                        if (op.value != null) put("value", op.value)
+                        when (op.op) {
+                            "set" -> put("value", op.value)
+                            "arrayAdd", "arrayRemove" -> put("value", json.parseToJsonElement(op.value!!))
+                            "objPatch" -> put("delta", json.parseToJsonElement(op.value!!))
+                        }
                     })
                 }
             })

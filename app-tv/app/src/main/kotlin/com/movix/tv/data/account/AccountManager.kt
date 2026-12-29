@@ -393,12 +393,13 @@ class AccountManager(
     /**
      * Déconnexion. [remote] : supprime aussi la session côté serveur (bouton
      * « Se déconnecter ») ; sinon la session est déjà morte (supprimée sur le site).
-     * La bibliothèque locale (reprise, liste) reste sur la télé.
+     * La bibliothèque locale (reprise, liste) reste sur la télé, avec les
+     * changements pas encore envoyés : ils partent si le même compte revient.
      */
     suspend fun logout(remote: Boolean) {
         val account = current ?: return
         if (remote) account.sessionId?.let { api.deleteSession(account.token, it) }
-        store.writeAll(mapOf(TvKeys.ACCOUNT to null, TvKeys.SYNC_OUTBOX to null, PROFILES_CACHE to null))
+        store.writeAll(mapOf(TvKeys.ACCOUNT to null, PROFILES_CACHE to null))
         publish(null)
     }
 

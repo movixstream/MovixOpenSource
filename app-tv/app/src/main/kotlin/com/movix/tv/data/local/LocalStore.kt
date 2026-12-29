@@ -39,12 +39,20 @@ class LocalStore(context: Context, scope: CoroutineScope) {
     /** Valeur lue sur disque : à utiliser au démarrage, avant que [values] soit rempli. */
     suspend fun read(key: String): String? = store.data.first()[stringPreferencesKey(key)]
 
-    /** Prévenu de chaque écriture faite par l'appli (pas celles de la synchro) : la synchro s'y branche. */
-    @Volatile var onWrite: ((key: String) -> Unit)? = null
+    /**
+     * Prévenu de chaque écriture faite par l'appli (pas celles de la synchro),
+     * avec la valeur d'avant : la synchro s'y branche.
+     */
+    @Volatile var onWrite: ((key: String, before: String?) -> Unit)? = null
 
     suspend fun set(key: String, value: String?) {
-        writeAll(mapOf(key to value))
-        onWrite?.invoke(key)
+        var before: String? = null
+        store.edit { prefs ->
+            val k = stringPreferencesKey(key)
+            before = prefs[k]
+            if (value == null) prefs.remove(k) else prefs[k] = value
+        }
+        onWrite?.invoke(key, before)
     }
 
     /** Écritures venues du serveur : en un seul passage, sans prévenir [onWrite]. */
@@ -72,8 +80,10 @@ object TvKeys {
     const val ACCOUNT = "movix_tv_account"
     /** Identifiant stable de la télé, envoyé à la liaison (sessions du site). */
     const val CLIENT_ID = "movix_tv_client_id"
-    /** Clés synchronisées modifiées sur la télé, pas encore envoyées. */
+    /** Clés synchronisées modifiées sur la télé, pas encore envoyées, avec la valeur du serveur dont elles sont parties. */
     const val SYNC_OUTBOX = "movix_tv_sync_outbox"
+    /** Compte et profil à qui appartient la bibliothèque ; absent : télé jamais reliée. */
+    const val LIBRARY_OWNER = "movix_tv_library_owner"
     /** L'écran de connexion a déjà été proposé au premier lancement. */
     const val LINK_PROMPTED = "movix_tv_link_prompted"
     /** Mode enfant de la télé sans compte relié : limite d'âge (« 7 », « 12 », « 16 »), absente = désactivé. */
