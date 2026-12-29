@@ -94,7 +94,7 @@ Les annonces des projets passent par l’espace Matrix [#groupe-ix:matrix.org](<
 | `extension/` + `userscript/` | Outils navigateur Movix | [Movix OS](README_MOVIX_OS.md) |
 | `app/` | App mobile React Native (Android OK, iOS non testé) | [App mobile](app/README.md) |
 | `app-tv/` | Appli Android TV native (Kotlin, Compose for TV, Media3), APK publiée dans `app-tv/movix-tv.apk` | [Appli TV](app-tv/README.md) |
-| `wasm/watchparty-sync/` | Moteur Rust/WASM de la Sync Pro | [WatchParty Sync WASM](wasm/watchparty-sync/README.md) |
+| `wasm/watchparty-sync/` | Moteur Rust/WASM de synchro WatchParty (Fluide, Synchro) | [WatchParty Sync WASM](wasm/watchparty-sync/README.md) |
 | `cloudflareproxy/` | Worker Cloudflare CORS/proxy | [Cloudflare Proxy](cloudflareproxy/README.md) |
 
 ### Ce qui n'est pas dans ce repo
@@ -120,7 +120,7 @@ movix-main/
 |-- userscript/                 # Variante Tampermonkey
 |-- app/                        # App mobile React Native (Android/iOS)
 |-- app-tv/                     # Appli Android TV native (Kotlin/Compose)
-|-- wasm/watchparty-sync/       # Sync Pro en Rust/WASM
+|-- wasm/watchparty-sync/       # Moteur de synchro WatchParty en Rust/WASM
 |-- cloudflareproxy/            # Worker Cloudflare
 |-- functions/                  # Handlers serverless annexes
 `-- PreMid/                     # Présence PreMiD
@@ -137,7 +137,7 @@ movix-main/
 - Node.js 18+ et npm
 - Python 3.10+ pour les services Python
 - MySQL et Redis pour `API/Mainapi`
-- Rust + `wasm-bindgen` seulement si tu touches la Sync Pro WASM
+- Rust + `wasm-bindgen` seulement si tu touches le moteur de synchro WASM
 - React Native CLI + Android Studio (et Xcode + CocoaPods sur Mac) seulement si tu touches l'app mobile `app/` — iOS n'a pas été testé, voir [`app/README.md`](app/README.md)
 - JDK 17 et SDK Android (plateforme 37) seulement si tu touches l'appli TV `app-tv/`, voir [`app-tv/README.md`](app-tv/README.md)
 

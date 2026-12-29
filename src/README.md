@@ -29,7 +29,7 @@ npm run wasm:watchparty-sync:build
 - découverte de films, séries, anime, collections et fiches personnes
 - pages de lecture pour films, séries et anime
 - Live TV et providers annexes
-- WatchParty, création de room, join, liste publique et Sync Pro
+- WatchParty, création de room, join, liste publique et deux modes de synchro : « Fluide » (pause perso possible) et « Synchro » (le salon attend qui rame, tableau des écarts pour l'hôte)
 - comptes, auth, profils multiples et sessions
 - listes partagées, suggestions, Wishboard et soumission de liens
 - pages VIP, dons, cadeaux, invoices et Wrapped
@@ -114,7 +114,7 @@ Après une évolution des API JavaScript utilisées, des dépendances ou des cib
 
 `compat/legacy-dom-polyfills.js` complète les API DOM nécessaires avec AbortController/fetch, IntersectionObserver et ResizeObserver, uniquement dans la variante legacy. L'annulation de fetch émulée rejette la promesse mais ne peut pas interrompre physiquement la connexion réseau. Les scripts classiques intégrés à `index.html` restent écrits en ES5, car Vite ne les transpile pas.
 
-Les workers sont compilés séparément avec une cible de syntaxe Chrome 68 et ne reçoivent pas les polyfills de la page. Si le worker de Sync Pro échoue ou ne confirme pas son démarrage sous cinq secondes, WatchParty utilise localement la synchronisation classique. Les hauteurs de WatchParty ont un repli `vh`, et les cartes de personnages et Live TV réservent leur ratio sans dépendre de `aspect-ratio`.
+Les workers sont compilés séparément avec une cible de syntaxe Chrome 68 et ne reçoivent pas les polyfills de la page. Si le worker de synchro WatchParty échoue ou ne confirme pas son démarrage sous cinq secondes, WatchParty utilise localement la synchronisation classique. Les hauteurs de WatchParty ont un repli `vh`, et les cartes de personnages et Live TV réservent leur ratio sans dépendre de `aspect-ratio`.
 
 Ces cibles de compilation ne garantissent pas à elles seules le fonctionnement complet sur une TV. La lecture dépend aussi des codecs, des API multimédias et des lecteurs tiers. La validation d'une ancienne version doit utiliser les fichiers du build de production sur le moteur concerné ; le serveur de développement Vite ne sert pas de bundle legacy.
 

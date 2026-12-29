@@ -97,9 +97,15 @@ export interface PlaybackState {
   position: number;
   updatedAt: number;
   updatedBy: string | null;
+  /** Vitesse commune du salon (Fluide et Synchro). Absente en classique ou d'un ancien serveur. */
+  playbackRate?: number;
 }
 
-export type SyncMode = 'classic' | 'pro';
+/**
+ * `pro` : « Fluide », la lecture n'attend personne. `lossless` : « Synchro »,
+ * le salon attend qui prend du retard.
+ */
+export type SyncMode = 'classic' | 'pro' | 'lossless';
 
 export type SyncAction = 'play' | 'pause' | 'seek' | 'heartbeat' | 'ended';
 

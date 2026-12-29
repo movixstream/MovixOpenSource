@@ -37,9 +37,14 @@ export async function startServer(t, env = {}) {
     env: { ...process.env, ...env, WATCHPARTY_PORT: String(port) },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  t.after(() => {
+  t.after(async () => {
+    // Windows refuse de supprimer le dossier d'un processus encore vivant.
+    const exited = child.exitCode === null && child.signalCode === null
+      ? new Promise((resolve) => child.once('exit', resolve))
+      : null;
     child.kill('SIGKILL');
-    rmSync(dir, { recursive: true, force: true });
+    await exited;
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   });
   const listening = await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('le serveur n’écoute pas')), 10_000);

@@ -117,3 +117,6 @@ app-tv/dist/
 keystore.properties
 signing.properties
 release-signing.properties
+
+# Build Rust du moteur WatchParty
+wasm/watchparty-sync/target/
