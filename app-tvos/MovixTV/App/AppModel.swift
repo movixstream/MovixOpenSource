@@ -276,8 +276,10 @@ final class AppModel {
 
     // MARK: Bibliothèque locale
 
+    @ObservationIgnored let shelfIndex = ShelfIndex()
+
     func isInWatchlist(_ item: MediaItem) -> Bool {
-        Library.isInWatchlist(store.values, item)
+        isIn(.watchlist, item)
     }
 
     func toggleWatchlist(_ item: MediaItem) {

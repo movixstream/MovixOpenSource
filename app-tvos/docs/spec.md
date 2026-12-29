@@ -56,9 +56,10 @@ Ce que tvOS change par rapport à Android TV :
    dans l'ordre choisi dans les réglages.
 2. **Films, Séries, Animés** : mêmes rangées, registres d'Android
    (`MovixTV/Resources/rows.json`) ; rangées d'anime-sama sur Animés.
-3. **Fiche** : titre, infos, résumé, boutons Reprendre / Ma liste /
-   Bande-annonce, saisons, épisodes avec vignette, vu et progression,
-   distribution, titres similaires.
+3. **Fiche** : titre, infos, résumé, boutons Reprendre / Ma liste / Favori /
+   Vu / Listes / Bande-annonce, saisons, épisodes avec vignette, vu et
+   progression, distribution, titres similaires. Appui long sur un épisode :
+   le marquer vu, avec ceux d'avant ou avec sa saison.
 4. **Acteur** : photo, biographie, films et séries avec le rôle.
 5. **Recherche** : écran de recherche du système (clavier et dictée),
    suggestions et recherches récentes sous le clavier, grille de résultats.
@@ -78,8 +79,12 @@ Ce que tvOS change par rapport à Android TV :
 12. **Top Shelf** : rangée « Reprendre » en haut de l'écran d'accueil de
     l'Apple TV quand l'icône Movix a le focus.
 
-Appui long sur une carte : lire tout de suite, Ma liste ; sur une carte
-« Reprendre » : voir la fiche, Ma liste, retirer de « Reprendre ».
+**Ma liste** réunit quatre sortes de listes, en onglets : Ma liste, Favoris,
+Déjà vus et les listes perso (créer, renommer, supprimer).
+
+Appui long sur une carte : lire tout de suite, ranger dans une liste, marquer
+vu ; sur une carte « Reprendre » : voir la fiche, les mêmes listes, retirer de
+« Reprendre ».
 
 ## 4. Phases
 
@@ -231,7 +236,10 @@ une simple copie :
 - `progress_{movieId}` et `progress_tv_{tvId}_s{S}_e{E}` →
   `{position, duration, timestamp}` (secondes, ISO 8601).
 - `watchlist_movie`, `watchlist_tv` → `[{id, type, title, poster_path, addedAt}]`.
-- `watched_episodes_tv_{id}` → `{"S1E1": true}`.
+- `favorite_movie`, `favorites_tv`, `watched_movie`, `watched_tv` → même forme.
+- `watched_episodes_tv_{id}` → `{"S1E1": true}`. Une série dans `watched_tv` a
+  tous ses épisodes diffusés vus, et inversement (règles de `watchMarks.ts`).
+- `custom_lists` → `[{id, name, items: [{id, type, title, poster_path, addedAt}], createdAt}]`.
 
 Stockage : bibliothèque en JSON dans Caches, lue une fois au démarrage.
 Réglages dans UserDefaults, avec les clés d'Android quand le réglage existe

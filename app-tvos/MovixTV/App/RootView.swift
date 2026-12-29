@@ -63,6 +63,7 @@ struct RootView: View {
                 case .profiles: ProfilePickerScreen { router.overlay = nil }
                 case .manageProfiles: ProfilePickerScreen(startManaging: true) { router.overlay = nil }
                 case .player(let target): PlayerScreen(target: target) { router.overlay = nil }
+                case .lists(let item): ListPickerScreen(item: item) { router.overlay = nil }
                 case .update:
                     if let manifest = model.updateShown {
                         UpdateNotice(manifest: manifest) {
@@ -97,9 +98,9 @@ struct RootView: View {
         .onChange(of: model.updates.prompt?.versionCode) { showUpdateIfNeeded() }
         // « Qui regarde ? », liaison, avis de version fermés : le focus va au contenu
         // (tvOS le donnerait au rail, l'écran l'ayant demandé quand il était caché).
-        // Pas après le lecteur : le système rend le focus à la carte d'où il est parti.
+        // Pas après le lecteur ni le choix d'une liste : le système rend le focus à la carte d'où il est parti.
         .onChange(of: router.overlay) { old, new in
-            guard new == nil, let old, !old.isPlayer else { return }
+            guard new == nil, let old, !old.returnsToCard else { return }
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(450))
                 guard router.overlay == nil, router.path.isEmpty else { return }
@@ -215,7 +216,7 @@ struct RootView: View {
         case .search:
             SearchScreen()
         case .watchlist:
-            WatchlistScreen()
+            LibraryScreen()
         case .settings:
             SettingsScreen()
         case .home, .movies, .series, .anime:

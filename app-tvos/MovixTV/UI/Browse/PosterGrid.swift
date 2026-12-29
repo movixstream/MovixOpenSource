@@ -20,23 +20,26 @@ struct PosterGrid<Header: View>: View {
         ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 48) {
                 header()
-                LazyVGrid(columns: columns, alignment: .leading, spacing: 48) {
-                    ForEach(Array(items.enumerated()), id: \.element.key) { index, item in
-                        Button { router.open(item) } label: {
-                            VStack(alignment: .leading, spacing: 12) {
-                                PosterCard(item: item)
-                                GridCaption(title: item.title)
+                // Vide, la grille garderait le focus venu du rail sans rien à qui le donner.
+                if !items.isEmpty {
+                    LazyVGrid(columns: columns, alignment: .leading, spacing: 48) {
+                        ForEach(Array(items.enumerated()), id: \.element.key) { index, item in
+                            Button { router.open(item) } label: {
+                                VStack(alignment: .leading, spacing: 12) {
+                                    PosterCard(item: item)
+                                    GridCaption(title: item.title)
+                                }
+                            }
+                            .buttonStyle(CardButtonStyle())
+                            .titleMenu(item)
+                            .prefersRootFocus(index == 0, in: rootFocus)
+                            .onAppear {
+                                if index >= items.count - 8 { onReachEnd?() }
                             }
                         }
-                        .buttonStyle(CardButtonStyle())
-                        .titleMenu(item)
-                        .prefersRootFocus(index == 0, in: rootFocus)
-                        .onAppear {
-                            if index >= items.count - 8 { onReachEnd?() }
-                        }
                     }
+                    .focusSection()
                 }
-                .focusSection()
                 if let onRetry {
                     HStack(spacing: 28) {
                         Text("Liste injoignable")

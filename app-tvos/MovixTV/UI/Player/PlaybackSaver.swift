@@ -24,7 +24,7 @@ final class PlaybackSaver {
         return p.position
     }
 
-    /// Progression au format du site ; titre fini : épisode marqué vu.
+    /// Progression au format du site ; titre fini : film ou épisode marqué vu.
     func save(_ target: PlayTarget, position: Double, duration: Double, ended: Bool) {
         guard duration > 0, ended || !finished else { return }
         finished = ended
@@ -34,9 +34,13 @@ final class PlaybackSaver {
         if let value = Library.progressOnStop(position: pos, duration: duration) {
             store.set(target.progressKey, value)
         }
-        if r.isTv, pos / duration >= Library.finishedRatio {
+        guard pos / duration >= Library.finishedRatio else { return }
+        if r.isTv {
             store.set(Library.watchedEpisodesKey(r.tmdbId),
                       Library.markWatched(store.values, tvId: r.tmdbId, season: r.season ?? 1, episode: r.episode ?? 1))
+        } else {
+            store.setAll(Library.mark(store.values, MediaItem(id: r.tmdbId, type: .movie, title: target.title, posterPath: nil,
+                                                              backdropPath: nil, overview: "", rating: nil, year: nil)))
         }
     }
 

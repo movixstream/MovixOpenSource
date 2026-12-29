@@ -154,6 +154,8 @@ struct DetailsScreen: View {
             }
             .buttonStyle(PillButtonStyle())
 
+            TitleActions(item: details.item)
+
             if let clip = trailerClip(details) {
                 Button { trailer = clip } label: {
                     Label("Bande-annonce", systemImage: "film")
@@ -221,14 +223,16 @@ struct DetailsScreen: View {
                 ForEach(episodes) { episode in
                     let s = season ?? 1
                     let progress = Library.progress(model.store.values, Library.episodeProgressKey(item.id, season: s, episode: episode.number))
+                    let seen = watched.contains("S\(s)E\(episode.number)") || progress.map(Library.isFinished) == true
                     Button { play(details, season: s, episode: episode) } label: {
                         EpisodeCard(
                             episode: episode,
-                            watched: watched.contains("S\(s)E\(episode.number)") || progress.map(Library.isFinished) == true,
+                            watched: seen,
                             ratio: progress.map { $0.duration > 0 ? $0.position / $0.duration : 0 }
                         )
                     }
                     .buttonStyle(CardButtonStyle())
+                    .episodeMenu(show: details.item, season: s, episode: episode, watched: seen, episodes: episodes)
                 }
             }
             .padding(.vertical, 20)
@@ -256,6 +260,8 @@ struct DetailsScreen: View {
             guard blocked == nil else { return }
             let loaded = try await model.catalog.details(type: item.type, id: item.id)
             details = loaded
+            // Série cochée avant la sortie d'un épisode : la marque est revue.
+            if model.isIn(.watched, item) { model.settle(loaded.item) }
             if item.type == .tv, season == nil {
                 // Saison de l'épisode à reprendre, sinon la première saison réelle (la 0 est masquée).
                 let wanted = resume?.season

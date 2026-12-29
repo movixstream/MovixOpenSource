@@ -41,12 +41,32 @@
         }
       }
     },
+    "Ajoute un favori depuis une fiche, avec le cœur." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a favorite from a title page, with the heart."
+          }
+        }
+      }
+    },
     "Ajoute un film ou une série depuis sa fiche avec le bouton « Ma liste »." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Add a movie or show from its page with the “My List” button."
+          }
+        }
+      }
+    },
+    "Ajouter aux favoris" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add to favorites"
           }
         }
       }
@@ -67,6 +87,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Add to My List"
+          }
+        }
+      }
+    },
+    "Ajouter à une liste" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add to a list"
           }
         }
       }
@@ -377,6 +407,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Same as Apple TV"
+          }
+        }
+      }
+    },
+    "Cette liste est vide. Ajoute un titre depuis sa fiche, avec le bouton « Listes »." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This list is empty. Add a title from its page, with the “Lists” button."
           }
         }
       }
@@ -771,6 +811,16 @@
         }
       }
     },
+    "Déjà vus" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watched"
+          }
+        }
+      }
+    },
     "Désactivé" : {
       "localizations" : {
         "en" : {
@@ -937,6 +987,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Extraction on the TV"
+          }
+        }
+      }
+    },
+    "Favori" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favorite"
+          }
+        }
+      }
+    },
+    "Favoris" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favorites"
           }
         }
       }
@@ -1361,6 +1431,16 @@
         }
       }
     },
+    "Les films et les séries vus en entier arrivent ici." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Movies and shows you've finished land here."
+          }
+        }
+      }
+    },
     "Lexend" : {
       "localizations" : {
         "en" : {
@@ -1401,6 +1481,16 @@
         }
       }
     },
+    "Listes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lists"
+          }
+        }
+      }
+    },
     "Ma liste" : {
       "localizations" : {
         "en" : {
@@ -1411,12 +1501,42 @@
         }
       }
     },
-    "Ma liste est vide" : {
+    "Marquer comme vu" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "My List is empty"
+            "value" : "Mark as watched"
+          }
+        }
+      }
+    },
+    "Marquer la saison non vue" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark season as unwatched"
+          }
+        }
+      }
+    },
+    "Marquer la saison vue" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark season as watched"
+          }
+        }
+      }
+    },
+    "Marquer vu jusqu'ici" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark watched up to here"
           }
         }
       }
@@ -1581,6 +1701,16 @@
         }
       }
     },
+    "Nom de la liste" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "List name"
+          }
+        }
+      }
+    },
     "Nom du profil" : {
       "localizations" : {
         "en" : {
@@ -1627,6 +1757,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "New Movix address?"
+          }
+        }
+      }
+    },
+    "Nouvelle liste" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New list"
           }
         }
       }
@@ -2021,6 +2161,26 @@
         }
       }
     },
+    "Renommer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rename"
+          }
+        }
+      }
+    },
+    "Renommer la liste" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rename list"
+          }
+        }
+      }
+    },
     "Reprendre" : {
       "localizations" : {
         "en" : {
@@ -2127,6 +2287,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remove from Continue Watching"
+          }
+        }
+      }
+    },
+    "Retirer de « Vu »" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark as unwatched"
+          }
+        }
+      }
+    },
+    "Retirer des favoris" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove from favorites"
           }
         }
       }
@@ -2467,6 +2647,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deleting profile…"
+          }
+        }
+      }
+    },
+    "Supprimer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete"
+          }
+        }
+      }
+    },
+    "Supprimer cette liste ?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this list?"
           }
         }
       }
@@ -2927,6 +3127,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "checking…"
+          }
+        }
+      }
+    },
+    "« %@ » sera supprimée, sur la télé comme sur le site." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” will be deleted, on the TV and on the website."
           }
         }
       }

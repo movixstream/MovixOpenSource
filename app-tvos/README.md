@@ -6,6 +6,8 @@ sans le lecteur web : tvOS n'a pas de WebView.
 
 - Catalogue TMDB : accueil, Films, Séries, Animés, « Voir tout », fiches avec
   saisons, épisodes et distribution, filmographie des acteurs.
+- Ma liste, favoris, titres déjà vus et listes perso, depuis la fiche ou un
+  appui long sur une carte ; un épisode ou une saison se cochent de la même façon.
 - Recherche au clavier ou à la voix, avec suggestions et recherches récentes.
 - Lecteur natif avec les sources du serveur Movix et la clé VIP ; lecteurs
   embed extraits directement sur la télé par le userscript Movix, sans WebView.
@@ -14,7 +16,7 @@ sans le lecteur web : tvOS n'a pas de WebView.
   sous-titres retenus par profil.
 - Bandes-annonces YouTube en plein écran depuis la fiche, ou muettes dans le
   bandeau de l'accueil.
-- Liaison au compte Movix par un code ou un QR affiché sur la télé ; Ma liste,
+- Liaison au compte Movix par un code ou un QR affiché sur la télé ; listes,
   reprise et « Déjà vu » synchronisés avec le site.
 - Profils gérés depuis « Qui regarde ? » : création, avatar, nom, limite
   d'âge, suppression. Mode enfant réglable sur la télé, avec ou sans compte,
@@ -22,7 +24,7 @@ sans le lecteur web : tvOS n'a pas de WebView.
 - Réglages : style des sous-titres (dont OpenDyslexic), couleur d'accent,
   rangées de l'accueil, entrées du menu.
 - Rangée « Reprendre » dans le Top Shelf de l'écran d'accueil ; appui long
-  sur une carte pour lire, l'ajouter à Ma liste ou la retirer de « Reprendre ».
+  sur une carte pour lire, la ranger dans une liste ou la retirer de « Reprendre ».
 - Français et anglais, réglables dans l'appli.
 
 Choix techniques et écarts avec Android TV : [docs/spec.md](docs/spec.md).

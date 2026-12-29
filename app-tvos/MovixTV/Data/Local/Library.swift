@@ -50,10 +50,12 @@ nonisolated enum Library {
     static func watchlistKey(_ type: MediaType) -> String { "watchlist_\(type.path)" }
     static func watchedEpisodesKey(_ tvId: Int) -> String { "watched_episodes_tv_\(tvId)" }
 
-    static func now() -> String {
+    static func now() -> String { iso(Date()) }
+
+    static func iso(_ date: Date) -> String {
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return f.string(from: Date())
+        return f.string(from: date)
     }
 
     private static func decode<T: Decodable>(_ type: T.Type, _ raw: String?) -> T? {
@@ -105,18 +107,18 @@ nonisolated enum Library {
         json(values[watchlistKey(type)]) as? [Any] ?? []
     }
 
-    private static func json(_ raw: String?) -> Any? {
+    static func json(_ raw: String?) -> Any? {
         raw.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) }
     }
 
     /// Texte JSON d'une valeur du site modifiée sur place : ce que la télé ne connaît pas reste tel quel.
-    private static func text(_ value: Any) -> String {
+    static func text(_ value: Any) -> String {
         let data = try? JSONSerialization.data(withJSONObject: value, options: [.sortedKeys, .withoutEscapingSlashes])
         return String(decoding: data ?? Data("null".utf8), as: UTF8.self)
     }
 
     /// Identifiant TMDB d'un élément du site : objet avec `id`, ou `id` seul ; nombre ou texte.
-    private static func idOf(_ element: Any) -> Int? {
+    static func idOf(_ element: Any) -> Int? {
         let raw = (element as? [String: Any])?["id"] ?? element
         return (raw as? NSNumber)?.intValue ?? (raw as? String).flatMap { Int($0) }
     }
@@ -140,9 +142,10 @@ nonisolated enum Library {
 
     // MARK: Épisodes vus
 
+    /// En majuscules : d'anciennes versions du site écrivaient « s1e3 ».
     static func watchedEpisodes(_ values: [String: String], _ tvId: Int) -> Set<String> {
         let map = json(values[watchedEpisodesKey(tvId)]) as? [String: Any] ?? [:]
-        return Set(map.filter { $0.value as? Bool != false }.keys)
+        return Set(map.filter { $0.value as? Bool != false }.keys.map { $0.uppercased() })
     }
 
     static func markWatched(_ values: [String: String], tvId: Int, season: Int, episode: Int) -> String {

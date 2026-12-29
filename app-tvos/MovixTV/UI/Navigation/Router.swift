@@ -54,6 +54,8 @@ enum Overlay: Identifiable, Hashable {
     /// « Qui regarde ? » ouvert directement en mode « Gérer les profils ».
     case manageProfiles
     case player(PlayTarget)
+    /// Choix des listes perso d'un titre.
+    case lists(MediaItem)
     /// Avis de nouvelle version (`AppModel.updateShown`).
     case update
 
@@ -63,13 +65,17 @@ enum Overlay: Identifiable, Hashable {
         case .profiles: "profiles"
         case .manageProfiles: "manageProfiles"
         case .player(let t): "player:\(t.progressKey)"
+        case .lists(let item): "lists:\(item.key)"
         case .update: "update"
         }
     }
 
-    var isPlayer: Bool {
-        if case .player = self { return true }
-        return false
+    /// Ouvert depuis une carte ou un bouton, qui retrouve le focus à la fermeture.
+    var returnsToCard: Bool {
+        switch self {
+        case .player, .lists: true
+        default: false
+        }
     }
 
     /// Développement : `MOVIX_OVERLAY=link`, `profiles`, `play:movie:693134` ou `play:tv:94997:1:2`.

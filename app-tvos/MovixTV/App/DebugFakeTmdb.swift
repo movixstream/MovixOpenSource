@@ -30,7 +30,7 @@ nonisolated final class DebugFakeTmdb: URLProtocol, @unchecked Sendable {
     private static func body(for path: String) -> String {
         if path.contains("/season/") {
             let episodes = (1...8).map {
-                #"{"episode_number":\#($0),"name":"Épisode \#($0)","overview":"Un résumé d'épisode assez long pour tenir sur deux lignes dans la carte.","runtime":\#(50 + $0),"still_path":"/fake\#($0).jpg"}"#
+                #"{"episode_number":\#($0),"name":"Épisode \#($0)","overview":"Un résumé d'épisode assez long pour tenir sur deux lignes dans la carte.","runtime":\#(50 + $0),"air_date":"2022-08-2\#($0)","still_path":"/fake\#($0).jpg"}"#
             }
             return #"{"episodes":[\#(episodes.joined(separator: ","))]}"#
         }
@@ -42,7 +42,7 @@ nonisolated final class DebugFakeTmdb: URLProtocol, @unchecked Sendable {
              "vote_average":8.4,"\(isTV ? "first_air_date" : "release_date")":"2022-08-21","runtime":128,"episode_run_time":[60],
              "backdrop_path":"/fakeb\(id).jpg","poster_path":"/fakep\(id).jpg",
              "genres":[{"id":10765,"name":"Fantastique"},{"id":18,"name":"Drame"}],"networks":[{"id":49,"name":"HBO"}],
-             "seasons":[{"season_number":0},{"season_number":1},{"season_number":2},{"season_number":3}],
+             "seasons":[{"season_number":0},{"season_number":1,"episode_count":8},{"season_number":2,"episode_count":8},{"season_number":3,"episode_count":8}],
              "content_ratings":{"results":[{"iso_3166_1":"FR","rating":"16"}]},
              "recommendations":{"results":[\((1...10).map { item(id * 10 + $0) }.joined(separator: ","))]}}
             """

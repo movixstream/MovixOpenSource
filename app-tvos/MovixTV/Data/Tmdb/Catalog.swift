@@ -247,8 +247,29 @@ actor Catalog {
                 title: $0.name.flatMap { $0.isEmpty ? nil : $0 } ?? "",
                 overview: $0.overview ?? "",
                 stillPath: $0.stillPath,
-                runtime: $0.runtime
+                runtime: $0.runtime,
+                airDate: $0.airDate.flatMap { $0.isEmpty ? nil : $0 }
             )
+        }
+    }
+
+    /// Épisodes déjà diffusés, sans la saison 0. Une saison illisible fait échouer la liste.
+    func airedEpisodes(tvId: Int, today: String = Library.now()) async throws -> [AiredEpisode] {
+        let details = try await rawDetails(type: .tv, id: tvId)
+        let seasons = details.seasonNumbers.filter { details.episodeCounts[$0] != 0 }
+        return try await withThrowingTaskGroup(of: [AiredEpisode].self) { group in
+            for season in seasons {
+                group.addTask {
+                    try await self.episodes(tvId: tvId, season: season).map {
+                        AiredEpisode(season: season, episode: $0.number, airedOn: $0.airDate)
+                    }
+                }
+            }
+            var all: [AiredEpisode] = []
+            for try await season in group { all += season }
+            return all
+                .filter { $0.airedOn.map { $0 <= today.prefix(10) } ?? details.ended }
+                .sorted { ($0.season, $0.episode) < ($1.season, $1.episode) }
         }
     }
 
