@@ -337,7 +337,12 @@ struct MetaLine: View {
                     Text(verbatim: Format.duration(minutes: runtime))
                 }
                 if showCertification, let cert = details.certification {
-                    Text(verbatim: cert.hasSuffix("+") || Int(cert) == nil ? cert : "\(cert)+")
+                    // « U » ou « TP » ne parlent à personne : on écrit « Tous publics ».
+                    if AgeRules.certificationAge(cert) == 0 {
+                        Text("Tous publics")
+                    } else {
+                        Text(verbatim: cert.hasSuffix("+") || Int(cert) == nil ? cert : "\(cert)+")
+                    }
                 }
                 if !details.genres.isEmpty {
                     Text(verbatim: Self.genres(details.genres))

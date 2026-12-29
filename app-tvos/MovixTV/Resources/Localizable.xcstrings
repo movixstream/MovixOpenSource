@@ -2641,6 +2641,16 @@
         }
       }
     },
+    "Tous publics" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All ages"
+          }
+        }
+      }
+    },
     "Toutes les sources ont échoué sur l'Apple TV. Réessaie plus tard, ou regarde ce titre sur le site." : {
       "localizations" : {
         "en" : {
