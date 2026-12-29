@@ -143,6 +143,73 @@ function rowHtml(title: string, items: TmdbItem[], fallbackType?: MediaType): st
   return `<section class="tv-row"><h2 class="tv-row-title">${esc(title)}</h2><div class="tv-row-scroller" data-row>${cards}</div></section>`;
 }
 
+interface ResumeEntry {
+  href: string;
+  title: string;
+  poster: string | null;
+  progress: number;
+  meta: string;
+  updatedAt: number;
+}
+
+function resumeEntries(): ResumeEntry[] {
+  const out: ResumeEntry[] = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key || key.indexOf('tvapp_progress_') !== 0) continue;
+      const match = key.match(/^tvapp_progress_(movie|tv)_(\d+)(?:_(\d+)_(\d+))?$/);
+      if (!match) continue;
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw) as Record<string, unknown>;
+      const t = typeof parsed.t === 'number' && isFinite(parsed.t) ? parsed.t : 0;
+      const d = typeof parsed.d === 'number' && isFinite(parsed.d) ? parsed.d : 0;
+      if (t < 10 || (d > 0 && t > d - 20)) continue;
+      const title = typeof parsed.title === 'string' && parsed.title.trim() ? parsed.title.trim() : '';
+      if (!title) continue;
+      const poster = typeof parsed.poster === 'string' ? parsed.poster : null;
+      const updatedAt = typeof parsed.updatedAt === 'number' ? parsed.updatedAt : 0;
+      const mediaType = match[1] as MediaType;
+      const id = match[2];
+      const season = match[3] || '';
+      const episode = match[4] || '';
+      const href = mediaType === 'tv' ? `/watch/tv/${id}/${season}/${episode}` : `/watch/movie/${id}`;
+      const code = mediaType === 'tv' && season && episode
+        ? `S${season.length < 2 ? '0' : ''}${season}E${episode.length < 2 ? '0' : ''}${episode} · `
+        : '';
+      const remaining = d > 0 ? Math.max(0, Math.round((d - t) / 60)) : 0;
+      out.push({
+        href,
+        title,
+        poster,
+        progress: d > 0 ? Math.min(100, Math.round((t / d) * 100)) : 0,
+        meta: code + (remaining > 0 ? remaining + ' min restantes' : 'Reprendre'),
+        updatedAt,
+      });
+    }
+  } catch {
+    // Stockage indisponible : pas de rangée Reprendre.
+  }
+  out.sort((a, b) => b.updatedAt - a.updatedAt);
+  return out.slice(0, 10);
+}
+
+function resumeRowHtml(): string {
+  const entries = resumeEntries();
+  if (!entries.length) return '';
+  const cards = entries.map((entry) => {
+    const poster = entry.poster ? tmdbImage(entry.poster, 'w342') : '';
+    return `<button type="button" class="tv-card" data-href="${esc(entry.href)}">`
+      + `<span class="tv-poster">${poster ? `<img src="${esc(poster)}" alt="" width="168" height="252">` : `<span class="tv-poster-empty">${esc(entry.title.slice(0, 1))}</span>`}`
+      + `<span class="tv-card-progress"><span class="tv-card-progress-fill" style="width:${entry.progress}%"></span></span></span>`
+      + `<span class="tv-card-title">${esc(entry.title)}</span>`
+      + `<span class="tv-card-meta">${esc(entry.meta)}</span>`
+      + `</button>`;
+  }).join('');
+  return `<section class="tv-row"><h2 class="tv-row-title">Reprendre la lecture</h2><div class="tv-row-scroller" data-row>${cards}</div></section>`;
+}
+
 function errorHtml(message: string): string {
   return `<div class="tv-message"><h2>Oups</h2><p>${esc(message)}</p><button type="button" class="tv-btn tv-btn-primary" data-retry data-autofocus>Réessayer</button></div>`;
 }
@@ -185,6 +252,7 @@ async function renderHome(seq: number): Promise<void> {
         + `<button type="button" class="tv-btn" data-href="/watch/${heroType}/${hero.id}">Lecture</button>`
         + `</div></div></section>`;
     }
+    html += resumeRowHtml();
     html += rowHtml('Tendances cette semaine', trendItems.slice(0, 14));
     html += rowHtml('Films populaires', movieItems, 'movie');
     html += rowHtml('Séries populaires', tvItems, 'tv');
@@ -664,7 +732,15 @@ function progressKey(mediaType: MediaType, id: string, season: number, episode: 
   return 'tvapp_progress_' + mediaType + '_' + id + (mediaType === 'tv' ? '_' + season + '_' + episode : '');
 }
 
-function readProgress(key: string): { t: number; d?: number } | null {
+interface ProgressEntry {
+  t: number;
+  d?: number;
+  title?: string;
+  poster?: string | null;
+  updatedAt?: number;
+}
+
+function readProgress(key: string): ProgressEntry | null {
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return null;
@@ -677,7 +753,7 @@ function readProgress(key: string): { t: number; d?: number } | null {
   }
 }
 
-function writeProgress(key: string, value: { t: number; d?: number } | null): void {
+function writeProgress(key: string, value: ProgressEntry | null): void {
   try {
     if (value) localStorage.setItem(key, JSON.stringify(value));
     else localStorage.removeItem(key);
@@ -725,12 +801,17 @@ async function renderWatch(seq: number, mediaType: MediaType, id: string, season
     }
   };
 
+  let metaTitle = '';
+  let metaPoster: string | null = null;
   void getDetails(mediaType, id).then((item) => {
-    if (seq !== renderSeq || !titleEl) return;
+    if (seq !== renderSeq) return;
+    metaTitle = itemTitle(item);
+    metaPoster = item.poster_path || null;
+    if (!titleEl) return;
     const suffix = mediaType === 'tv'
       ? ` — S${(season < 10 ? '0' : '') + season}E${(episode < 10 ? '0' : '') + episode}`
       : '';
-    titleEl.textContent = itemTitle(item) + suffix;
+    titleEl.textContent = metaTitle + suffix;
   }).catch(() => { /* titre facultatif */ });
 
   const vipKey = getVipKey();
@@ -818,7 +899,13 @@ async function renderWatch(seq: number, mediaType: MediaType, id: string, season
     const now = Date.now();
     if (!force && now - lastSavedAt < 5000) return;
     lastSavedAt = now;
-    writeProgress(pKey, { t: video.currentTime, d: video.duration });
+    writeProgress(pKey, {
+      t: video.currentTime,
+      d: video.duration,
+      title: metaTitle || undefined,
+      poster: metaPoster,
+      updatedAt: now,
+    });
   };
   const playVideo = (): void => {
     const promise = video.play();

@@ -311,6 +311,24 @@ button:focus, input:focus, a:focus {
   color: #4b5563;
 }
 
+.tv-card-progress {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+
+.tv-card-progress-fill {
+  display: block;
+  height: 100%;
+  background: #a855f7;
+  border-radius: 2px;
+}
+
 .tv-card-title {
   display: block;
   margin-top: 8px;
