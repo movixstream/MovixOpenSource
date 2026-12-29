@@ -9,7 +9,7 @@
 
 <p align="center">
   <strong>Le 1er site de streaming open source made in France et 100% vibecodé.</strong><br />
-  Site web, appli mobile Android/iOS et appli Android TV native.
+  Site web, appli mobile Android/iOS et applis TV natives : Android TV, Apple TV et LG webOS (root).
 </p>
 
 <p align="center">
