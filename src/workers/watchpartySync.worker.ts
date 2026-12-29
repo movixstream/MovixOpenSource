@@ -4,6 +4,7 @@ import { PlaybackState, ScheduledPlaybackEvent, SyncProbeResult, SyncMode } from
 import {
   clampPlaybackRate,
   LocalPlayerSnapshot,
+  PAUSED_SYNC_THRESHOLD_SECONDS,
   SYNC_PRO_HARD_THRESHOLD_SECONDS,
   SYNC_PRO_SOFT_THRESHOLD_SECONDS,
   SyncCommandMessage,
@@ -176,7 +177,8 @@ const handleSchedule = (event: ScheduledPlaybackEvent) => {
   scheduledActionTimer = self.setTimeout(() => {
     scheduledActionTimer = null;
     if (event.action === 'seek') {
-      postCommand({ type: 'command', action: 'seek', value: event.position });
+      // Saut de l'hôte, pas une dérive : le salon le suit même pendant un chargement.
+      postCommand({ type: 'command', action: 'seek', value: event.position, force: true });
       return;
     }
 
@@ -219,7 +221,8 @@ const handleLocalState = (state: LocalPlayerSnapshot) => {
   const driftSeconds = expectedPosition - state.currentTime;
   const absDrift = Math.abs(driftSeconds);
 
-  if (absDrift >= SYNC_PRO_HARD_THRESHOLD_SECONDS && state.now - lastHardSyncAt > 1200) {
+  const hardThreshold = masterState.isPlaying ? SYNC_PRO_HARD_THRESHOLD_SECONDS : PAUSED_SYNC_THRESHOLD_SECONDS;
+  if (absDrift >= hardThreshold && state.now - lastHardSyncAt > 1200) {
     lastHardSyncAt = state.now;
     lastRateSent = 1;
     postStatus('unstable');
@@ -270,6 +273,7 @@ self.addEventListener('message', (event: MessageEvent<WatchPartySyncWorkerInput>
       break;
     case 'master-state':
       masterState = message.state;
+      if (wasmEngine) forwardWorkerOutputs(wasmEngine.ingest_master_state(message.state));
       break;
     case 'local-state':
       handleLocalState(message.state);

@@ -3,6 +3,8 @@ use wasm_bindgen::prelude::*;
 
 const SOFT_THRESHOLD_SECONDS: f64 = 0.15;
 const HARD_THRESHOLD_SECONDS: f64 = 1.0;
+// À la pause, l'hôte est arrêté sur une image précise : l'invité s'y aligne avant la reprise.
+const PAUSED_THRESHOLD_SECONDS: f64 = 0.5;
 const MAX_RATE_DELTA: f64 = 0.05;
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -236,7 +238,12 @@ impl WatchPartySyncEngine {
             outputs.push(Output::Pause);
         }
 
-        if abs_drift >= HARD_THRESHOLD_SECONDS && local_state.now - self.last_hard_sync_at > 1200.0 {
+        let hard_threshold = if master_state.is_playing {
+            HARD_THRESHOLD_SECONDS
+        } else {
+            PAUSED_THRESHOLD_SECONDS
+        };
+        if abs_drift >= hard_threshold && local_state.now - self.last_hard_sync_at > 1200.0 {
             self.last_hard_sync_at = local_state.now;
             self.last_rate_sent = 1.0;
             self.last_status = "unstable".to_string();
