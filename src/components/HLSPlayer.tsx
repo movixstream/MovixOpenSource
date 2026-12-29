@@ -288,6 +288,10 @@ const SOURCE_MAIN_TO_TOP_LEVEL: Record<string, TopLevelSourceId> = {
 };
 
 const hlsQualityPreferences = new Map<string, HlsQualityPreference>();
+// Sans choix pour ce contenu : « Auto ». Il démarre au meilleur niveau jusqu'à
+// 1080p et descend si le débit ne suit pas ; une qualité fixe s'arrêterait pour charger.
+const rememberedQualityPreference = (contentKey: string): HlsQualityPreference =>
+  hlsQualityPreferences.get(contentKey) ?? 'auto';
 const hlsAudioPreferences = new Map<string, { language: string; name: string }>();
 
 function getCastRelayErrorTranslationKey(error: unknown): string {
@@ -1669,7 +1673,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   const [qualities, setQualities] = useState<HlsQualityOption[]>([]);
   const qualitiesRef = useRef<HlsQualityOption[]>([]);
   const [qualityPreference, setQualityPreference] = useState<HlsQualityPreference>(
-    () => hlsQualityPreferences.get(contentQualityKey) ?? 1080,
+    () => rememberedQualityPreference(contentQualityKey),
   );
   const contentQualityKeyRef = useRef(contentQualityKey);
   const qualityPreferenceRef = useRef<HlsQualityPreference>(qualityPreference);
@@ -1753,7 +1757,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
 
   useEffect(() => {
     contentQualityKeyRef.current = contentQualityKey;
-    const rememberedPreference = hlsQualityPreferences.get(contentQualityKey) ?? 1080;
+    const rememberedPreference = rememberedQualityPreference(contentQualityKey);
     qualityPreferenceRef.current = rememberedPreference;
     setQualityPreference(rememberedPreference);
   }, [contentQualityKey]);
