@@ -214,6 +214,46 @@ struct HlsRewriterTests {
         #expect(out[1] == #"#EXT-X-MAP:URI="L[s|0+100|https://cdn.exemple.test/hls/v1/init.mp4]""#)
     }
 
+    /// Vidzy : sans le jeton du master, le CDN répond 403 aux variantes, pistes et segments.
+    @Test func vidzyTokenIsCopiedToEveryChild() {
+        let root = "https://u14.vidzy.org/hls/e77dd1f8d451"
+        let token = "s=LdjikcKNICzSIxWaUoK79w&e=1798505523"
+        func rewrite(_ text: String, from base: String) -> [String] {
+            HlsRewriter.rewrite(text, base: URL(string: base)!, link: describe).components(separatedBy: "\n")
+        }
+        let master = rewrite("""
+            #EXTM3U
+            #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",URI="a0/index.m3u8"
+            #EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO="a"
+            v_sd/index.m3u8
+            """, from: "\(root)/master.m3u8?\(token)")
+        #expect(master[1] == "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",URI=\"L[p|-|\(root)/a0/index.m3u8?\(token)]\"")
+        #expect(master[3] == "L[p|-|\(root)/v_sd/index.m3u8?\(token)]")
+        // La variante signée transmet le jeton à ses segments, jamais à un autre hôte.
+        let media = rewrite("""
+            #EXTM3U
+            #EXTINF:4,
+            seg0001.ts?x=1
+            #EXTINF:4,
+            https://cdn.example/hls/a.ts
+            """, from: "\(root)/v_sd/index.m3u8?\(token)")
+        #expect(media[2] == "L[s|-|\(root)/v_sd/seg0001.ts?x=1&\(token)]")
+        #expect(media[4] == "L[s|-|https://cdn.example/hls/a.ts]")
+    }
+
+    @Test func vidzyTokenStaysOnSignedVidzyMedia() throws {
+        let master = try #require(URL(string: "https://u14.vidzy.org/hls/abc/master.m3u8?s=jeton&e=1798505523"))
+        #expect(VidzyHls.sign(master, playlist: master) == master)
+        for text in ["https://vidzy.org.example/hls/a.ts", "http://u14.vidzy.org/hls/a.ts", "https://u14.vidzy.org/hls2/a.ts"] {
+            let url = try #require(URL(string: text))
+            #expect(VidzyHls.sign(url, playlist: master) == url)
+        }
+        // Anciens liens (`/hls2/`) : rien à recopier.
+        let old = try #require(URL(string: "https://v6.vidzy.cc/hls2/01/abc/master.m3u8?t=jeton&s=1&e=14400"))
+        let segment = try #require(URL(string: "https://v6.vidzy.cc/hls2/01/abc/seg-1.ts"))
+        #expect(VidzyHls.sign(segment, playlist: old) == segment)
+    }
+
     @Test func playlistDetection() {
         let url = URL(string: "https://x.test/video")!
         #expect(HlsRewriter.looksLikePlaylist(contentType: "application/vnd.apple.mpegURL", url: url, prefix: nil))

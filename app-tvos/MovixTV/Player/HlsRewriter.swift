@@ -122,7 +122,7 @@ nonisolated enum HlsRewriter {
     private static func resolve(_ value: String, base: URL) -> URL? {
         guard let url = URL(string: value, relativeTo: base)?.absoluteURL,
               let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return nil }
-        return url
+        return VidzyHls.sign(url, playlist: base)
     }
 
     // Propriétés calculées : une Regex n'est pas Sendable.
