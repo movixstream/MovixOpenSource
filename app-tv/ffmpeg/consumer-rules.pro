@@ -9,3 +9,8 @@
 -keep, includedescriptorclasses class androidx.media3.decoder.ffmpeg.FfmpegAudioDecoder {
   private java.nio.ByteBuffer growOutputBuffer(androidx.media3.decoder.SimpleDecoderOutputBuffer, int);
 }
+
+# Encodeur Dolby Digital : méthodes natives trouvées par leur nom.
+-keep,includedescriptorclasses class com.movix.ffmpeg.Ac3Encoder {
+    native <methods>;
+}

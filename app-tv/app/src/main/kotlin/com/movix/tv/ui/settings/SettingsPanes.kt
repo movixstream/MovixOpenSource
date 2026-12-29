@@ -47,6 +47,7 @@ import com.movix.tv.data.local.UiPrefs
 import com.movix.tv.data.movix.Lang
 import com.movix.tv.data.movix.SourceSelector
 import com.movix.tv.data.tmdb.RowRegistry
+import com.movix.tv.player.DolbyMode
 import com.movix.tv.ui.components.PillButton
 import com.movix.tv.ui.components.RailHideable
 import com.movix.tv.ui.components.TmdbImage
@@ -334,6 +335,18 @@ internal fun PlaybackPane() {
             { write(UiKeys.AUTOPLAY_NEXT, if (autoplay) "0" else null) },
             body = stringResource(R.string.playback_autoplay_body),
         )
+        PrefBlock(stringResource(R.string.playback_dolby), stringResource(R.string.playback_dolby_body)) {
+            ChoiceRow(
+                "",
+                listOf(
+                    DolbyMode.AUTO to R.string.playback_dolby_auto,
+                    DolbyMode.ALWAYS to R.string.playback_dolby_always,
+                    DolbyMode.NEVER to R.string.playback_dolby_never,
+                ).map { (mode, label) -> mode to stringResource(label) },
+                DolbyMode.of(values[UiKeys.DOLBY_51]),
+                { write(UiKeys.DOLBY_51, it.id) },
+            )
+        }
         Spacer(Modifier.height(10.dp))
         PaneHeader(
             stringResource(R.string.playback_prefs_title),

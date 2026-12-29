@@ -1,4 +1,4 @@
-# Décodeurs audio FFmpeg
+# Décodeurs et encodeur audio FFmpeg
 
 Module `decoder_ffmpeg` de [Media3](https://github.com/androidx/media)
 (tag 1.11.1, sans le rendu vidéo expérimental), que Google ne publie pas sur
@@ -13,12 +13,17 @@ décodé dans l'appli et sort en PCM.
 | Dolby TrueHD | `truehd`, `mlp` |
 | DTS, DTS-HD | `dca` |
 
+L'encodeur `ac3` sert dans l'autre sens : le son 5.1 que la télé sait décoder
+(AAC) part en Dolby Digital vers une barre de son qui n'en recevrait sinon que
+la stéréo.
+
 Les bibliothèques `src/main/jniLibs/<abi>/libffmpegJNI.so` sont précompilées
 et **commitées** : le build Gradle n'a pas besoin du NDK.
 
 ## Régénérer
 
-Prérequis : NDK Android (`ANDROID_NDK_HOME`), curl, tar et make.
+Prérequis : NDK Android (`ANDROID_NDK_HOME`), curl, tar et make. Sous Windows, Git Bash
+suffit : le script prend le make du NDK.
 
 ```bash
 cd app-tv/ffmpeg

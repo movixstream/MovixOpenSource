@@ -30,6 +30,8 @@ object UiKeys {
      * clé seule sans compte : la langue et les sous-titres sont personnels.
      */
     const val PLAYBACK = "movix_tv_playback"
+    /** Son 5.1 envoyé en Dolby Digital : absent = derrière une barre de son, "1" = toujours, "0" = jamais. */
+    const val DOLBY_51 = "movix_tv_dolby_51"
 }
 
 /** Couleurs d'accent proposées (crochets du focus, progression, boutons actifs). */

@@ -12,6 +12,7 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
@@ -59,7 +60,8 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
         return VodixBlocksDataSource.Factory(PngTsDataSource.Factory(resolving))
     }
 
-    fun newPlayer(audioLanguages: List<String> = listOf("fr", "fre", "fra")): ExoPlayer {
+    /** [dolby] : quand réencoder le son 5.1 en Dolby Digital ([DolbyAudioSink]) ; jamais pour les bandes-annonces. */
+    fun newPlayer(audioLanguages: List<String> = listOf("fr", "fre", "fra"), dolby: DolbyMode = DolbyMode.NEVER): ExoPlayer {
         // Buffer plafonné en octets : sur 1 Go de RAM, un flux 1080p remplit
         // 50 s de tampon (≈ 60 Mo) et le système tue l'appli.
         val loadControl = DefaultLoadControl.Builder()
@@ -78,7 +80,13 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
         }
         // FFmpeg (module ffmpeg/) seulement après le décodeur du système et le
         // passage direct vers l'ampli : le Dolby/DTS sort alors en PCM.
-        val renderers = DefaultRenderersFactory(context)
+        val renderers = object : DefaultRenderersFactory(context) {
+            override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink? {
+                val sink = super.buildAudioSink(context, enableFloatOutput, enableAudioTrackPlaybackParams)
+                if (sink == null || dolby == DolbyMode.NEVER) return sink
+                return DolbyAudioSink(sink, { dolby == DolbyMode.ALWAYS || DolbyAudioSink.behindArc(context) })
+            }
+        }
             .setEnableDecoderFallback(true)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         return ExoPlayer.Builder(context, renderers)

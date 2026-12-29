@@ -83,6 +83,11 @@
     <!-- Playback -->
     <string name="playback_autoplay">Play next episode automatically</string>
     <string name="playback_autoplay_body">When an episode ends, the next one starts on its own.</string>
+    <string name="playback_dolby">5.1 sound as Dolby Digital</string>
+    <string name="playback_dolby_body">For a soundbar or receiver that only gets stereo. Applies from the next video.</string>
+    <string name="playback_dolby_auto">Auto (soundbar)</string>
+    <string name="playback_dolby_always">Always</string>
+    <string name="playback_dolby_never">Never</string>
     <string name="playback_prefs_title">Playback preferences</string>
     <string name="playback_prefs_profile">For the %1$s profile on this TV.</string>
     <string name="playback_prefs_device">For this TV.</string>

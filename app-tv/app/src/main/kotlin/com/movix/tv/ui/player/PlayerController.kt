@@ -43,6 +43,7 @@ import com.movix.tv.data.movix.StreamKind
 import com.movix.tv.data.movix.SubtitleTrack
 import com.movix.tv.data.tmdb.Episode
 import com.movix.tv.data.tmdb.MediaType
+import com.movix.tv.player.DolbyMode
 import com.movix.tv.player.Codecs
 import com.movix.tv.player.SubtitleCue
 import com.movix.tv.player.qualityLabel
@@ -154,6 +155,7 @@ class PlayerController(
     // Langue audio préférée dès la création (rappelée à chaque source par resetTracks).
     val player: ExoPlayer = container.playerEngine.newPlayer(
         PlaybackPrefs.audioLanguages(UiPrefs.playback(container.store.values.value, prefScope).audio),
+        DolbyMode.of(container.store.values.value[UiKeys.DOLBY_51]),
     )
 
     var target by mutableStateOf(initial); private set
