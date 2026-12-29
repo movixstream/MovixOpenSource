@@ -23,7 +23,7 @@ import okhttp3.OkHttpClient
  * Fabrique du lecteur, partagée par toute l'appli.
  *
  * Chaîne réseau d'une requête du lecteur (manifeste, segments, clés) :
- * OkHttp (DNS chiffré de Cloudflare, voir `CloudflareDns`),
+ * OkHttp (DNS chiffré, voir `SecureDns`),
  * libcurl-impersonate pour Fsvid/Vidzy ([CurlImpersonateDataSource], même
  * DNS) → en-têtes par hôte ([MediaHeaders]) →
  * déballage des segments PNG+MPEG-TS ([PngTsDataSource]) et retrait des blocs

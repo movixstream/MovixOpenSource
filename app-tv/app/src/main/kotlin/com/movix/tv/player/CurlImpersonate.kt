@@ -102,12 +102,12 @@ object CurlImpersonate {
         return transfer
     }
 
-    // Résolu ici (Cloudflare, comme OkHttp) puis imposé à curl : sur Android,
+    // Résolu ici (DNS chiffré, comme OkHttp) puis imposé à curl : sur Android,
     // son résolveur (c-ares) ne trouve pas les serveurs DNS du système.
     private fun resolveEntry(host: String): String {
         val name = host.lowercase(Locale.US).trimEnd('.')
         val addresses = try {
-            com.movix.tv.data.net.CloudflareDns.lookup(name)
+            com.movix.tv.data.net.SecureDns.lookup(name)
         } catch (error: Exception) {
             throw UnknownHostException("Media DNS failed").apply { initCause(error) }
         }
