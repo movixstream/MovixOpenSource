@@ -361,7 +361,10 @@ export default defineConfig(({ mode, command }) => {
         transformMixedEsModules: true
       },
       rollupOptions: {
-        input: './index.html',
+        input: {
+          main: resolve(__dirname, 'index.html'),
+          tv: resolve(__dirname, 'tv.html'),
+        },
         // Silence per-occurrence noise from minified CJS-in-ESM bundles (dashjs floods 2 MiB+)
         onLog(level, log, defaultHandler) {
           if (log.code === 'COMMONJS_VARIABLE_IN_ESM') return
