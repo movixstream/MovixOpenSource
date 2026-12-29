@@ -817,13 +817,15 @@ async function renderWatch(seq: number, mediaType: MediaType, id: string, season
   const vipKey = getVipKey();
   let embedsLoaded = false;
   const sources: PlaySource[] = [];
+  const embedSources: ResolvedSource[] = [];
   const addSource = (source: PlaySource): void => {
     if (sources.some((existing) => existing.url === source.url)) return;
     sources.push(source);
   };
 
-  // Les sources embed (VIP) sont longues à résoudre : on ne les attend que si
-  // aucune source rapide n'est disponible.
+  // Avec une clé VIP, les sources embed résolues par le serveur sont essayées
+  // en premier ; SwiftFlux et les MP4 directs restent en repli. Sans clé, pas
+  // d'appel aux routes embed (l'API ne résoudrait rien).
   const embedsPromise: Promise<void> = vipKey
     ? fetchResolvedEmbedSources(
         mediaType,
@@ -834,7 +836,7 @@ async function renderWatch(seq: number, mediaType: MediaType, id: string, season
       )
         .then((list) => {
           if (seq !== renderSeq) return;
-          list.forEach((source: ResolvedSource) => addSource(source));
+          list.forEach((source: ResolvedSource) => embedSources.push(source));
         })
         .catch(() => { /* ignore */ })
         .then(() => { embedsLoaded = true; })
@@ -846,17 +848,17 @@ async function renderWatch(seq: number, mediaType: MediaType, id: string, season
   ]);
   if (seq !== renderSeq) return;
 
+  if (vipKey) {
+    showStatus('Recherche des sources embed (VIP)…');
+    await embedsPromise;
+    if (seq !== renderSeq) return;
+    embedSources.forEach(addSource);
+  }
   if (swift) {
     const parts = ['SwiftFlux', swift.language || '', swift.label || swift.quality || ''].filter(Boolean);
     addSource({ label: parts.join(' · '), url: swift.url, kind: 'file' });
   }
   direct.forEach((url, index) => addSource({ label: 'MP4 direct ' + (index + 1), url, kind: 'file' }));
-
-  if (sources.length === 0 && vipKey) {
-    showStatus('Recherche des sources embed (VIP)…');
-    await embedsPromise;
-    if (seq !== renderSeq) return;
-  }
   void embedsPromise;
 
   if (sources.length === 0) {

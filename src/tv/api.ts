@@ -327,13 +327,20 @@ export async function mainApi<T>(
   const token = options.token === undefined ? getStoredToken() : options.token;
   if (token) headers.Authorization = `Bearer ${token}`;
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
-  const response = await fetch(`${MAIN_API}/api${path}`, {
-    method: options.method || 'GET',
-    headers,
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-  });
-  if (!response.ok) throw new Error('HTTP ' + response.status);
-  return await response.json() as T;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 25000);
+  try {
+    const response = await fetch(`${MAIN_API}/api${path}`, {
+      method: options.method || 'GET',
+      headers,
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    return await response.json() as T;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function fetchProfiles(): Promise<Profile[]> {
