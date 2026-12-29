@@ -8923,6 +8923,10 @@
           "q": "Is it free? Do I need an account?",
           "a": "It's free, and the app works without an account. Linking your TV brings back your resume points, history, My list and VIP."
         },
+        "lg": {
+          "q": "I have an LG TV, what do I do?",
+          "a": "This app doesn't work on LG TVs. Open movix.online in the TV's browser, then pick the address it suggests. If a Movix address shows a blank page, go back to movix.online and pick another one."
+        },
         "vip": {
           "q": "Does my VIP work on the TV?",
           "a": "Yes. When you link the TV, you pick a profile and its VIP is imported. You can also enter your key in Settings › VIP key."

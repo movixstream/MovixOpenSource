@@ -8,7 +8,7 @@ import { TV_EASE } from './tvMotion';
 
 // Même accordéon que /extension et /top10 (AnimatedBorderCard + hauteur animée).
 // Réponses courtes : le dépannage complet vit dans les guides du centre d'aide.
-const FAQ_ITEMS = ['free', 'vip', 'update', 'playProtect', 'safe', 'unlink'] as const;
+const FAQ_ITEMS = ['free', 'lg', 'vip', 'update', 'playProtect', 'safe', 'unlink'] as const;
 
 const GUIDES = [
   { to: '/help/fire-tv', labelKey: 'tvApp.install.devices.fire.name' },

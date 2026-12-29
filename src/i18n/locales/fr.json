@@ -8935,6 +8935,10 @@
           "q": "C'est gratuit ? Il faut un compte ?",
           "a": "C'est gratuit, et l'appli marche sans compte. Relier ta télé sert à retrouver ta reprise, ton historique, Ma liste et ton VIP."
         },
+        "lg": {
+          "q": "J'ai une télé LG, je fais comment ?",
+          "a": "Cette appli ne marche pas sur les télés LG. Ouvre movix.online dans le navigateur de la télé, puis choisis l'adresse proposée. Si une adresse Movix affiche une page vide, reviens sur movix.online et prends-en une autre."
+        },
         "vip": {
           "q": "Mon VIP marche sur la télé ?",
           "a": "Oui. En reliant la télé, tu choisis un profil et son VIP est importé. Tu peux aussi entrer ta clé dans Réglages › Clé VIP."
