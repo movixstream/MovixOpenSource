@@ -55,7 +55,7 @@ struct LibraryScreen: View {
             header(empty: items?.isEmpty != false)
             if items == nil {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 400)
-            } else if items?.isEmpty == true {
+            } else if items?.isEmpty == true, sagas.isEmpty {
                 Text(emptyMessage)
                     .font(Theme.body(30))
                     .foregroundStyle(Theme.textMuted)
@@ -91,6 +91,16 @@ struct LibraryScreen: View {
         }
     }
 
+    /// Sagas rangées dans la liste ouverte ; leurs films sont filtrés à l'ouverture.
+    private var sagas: [Saga] {
+        guard model.accounts.ageLimit == 0 else { return [] }
+        return switch tab {
+        case .shelf(.watched): []
+        case .shelf(let shelf): Library.sagas(model.store.values, shelf)
+        case .list: (list?.items ?? []).filter { $0.type == "collection" }.map { Saga(id: $0.id, name: $0.title, posterPath: $0.posterPath) }
+        }
+    }
+
     // MARK: En-tête
 
     private func header(empty: Bool) -> some View {
@@ -110,6 +120,16 @@ struct LibraryScreen: View {
             }
             .scrollClipDisabled()
             .focusSection()
+            if !sagas.isEmpty {
+                ScrollView(.horizontal) {
+                    HStack(alignment: .top, spacing: Theme.Layout.rowSpacing) {
+                        ForEach(sagas) { SagaButton(saga: $0) }
+                    }
+                    .padding(.vertical, 20)
+                }
+                .scrollClipDisabled()
+                .focusSection()
+            }
             if list != nil {
                 HStack(spacing: 16) {
                     Button { renaming = true } label: { Label("Renommer", systemImage: "pencil") }

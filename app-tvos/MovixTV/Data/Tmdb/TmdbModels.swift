@@ -167,6 +167,7 @@ nonisolated struct TmdbDetails: Decodable, Sendable {
     var releaseDate: String?
     var firstAirDate: String?
     var status: String?
+    var collection: TmdbSaga?
     var runtime: Int?
     var episodeRunTime: [Int]?
     var genres: [TmdbNamed]?
@@ -194,6 +195,7 @@ nonisolated struct TmdbDetails: Decodable, Sendable {
         case firstAirDate = "first_air_date"
         case episodeRunTime = "episode_run_time"
         case companies = "production_companies"
+        case collection = "belongs_to_collection"
         case contentRatings = "content_ratings"
         case releaseDates = "release_dates"
     }
@@ -245,7 +247,8 @@ nonisolated struct TmdbDetails: Decodable, Sendable {
             imdbId: [imdbId, externalIds?.imdbId].compactMap { $0 }.first { !$0.isEmpty },
             animation: (genres ?? []).contains { $0.id == 16 },
             episodeCounts: Dictionary((seasons ?? []).map { ($0.seasonNumber, $0.episodeCount ?? 0) }, uniquingKeysWith: { first, _ in first }),
-            ended: status == "Ended" || status == "Canceled"
+            ended: status == "Ended" || status == "Canceled",
+            saga: collection?.saga
         )
     }
 }
@@ -343,6 +346,8 @@ nonisolated struct Details: Sendable {
     var episodeCounts: [Int: Int] = [:]
     /// Série terminée ou annulée : aucun épisode à venir.
     var ended = false
+    /// Saga du film, sans la liste de ses films.
+    var saga: Saga?
 }
 
 nonisolated struct TmdbExternalIds: Decodable, Sendable {

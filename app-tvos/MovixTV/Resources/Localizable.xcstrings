@@ -1,6 +1,46 @@
 {
   "sourceLanguage" : "fr",
   "strings" : {
+    "%@ S%lld É%lld et %lld autres sorties aujourd'hui" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ S%2$lld E%3$lld and %4$lld more out today"
+          }
+        }
+      }
+    },
+    "%@ S%lld É%lld sort aujourd'hui" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ S%2$lld E%3$lld is out today"
+          }
+        }
+      }
+    },
+    "%@, vu" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, watched"
+          }
+        }
+      }
+    },
+    "%lld / %lld vus" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld / %2$lld watched"
+          }
+        }
+      }
+    },
     "%lld chiffres sur %lld" : {
       "localizations" : {
         "en" : {
@@ -17,6 +57,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Home"
+          }
+        }
+      }
+    },
+    "Activé" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On"
           }
         }
       }
@@ -101,6 +151,26 @@
         }
       }
     },
+    "Américaines" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "American"
+          }
+        }
+      }
+    },
+    "Animé" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anime"
+          }
+        }
+      }
+    },
     "Animés" : {
       "localizations" : {
         "en" : {
@@ -121,12 +191,62 @@
         }
       }
     },
+    "Année" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Year"
+          }
+        }
+      }
+    },
+    "Années %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@s"
+          }
+        }
+      }
+    },
+    "Anti-spoiler" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spoiler protection"
+          }
+        }
+      }
+    },
     "Atkinson Hyperlegible" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Atkinson Hyperlegible"
+          }
+        }
+      }
+    },
+    "Au cinéma" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In theaters"
+          }
+        }
+      }
+    },
+    "Au hasard" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Surprise me"
           }
         }
       }
@@ -311,6 +431,16 @@
         }
       }
     },
+    "Britanniques" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "British"
+          }
+        }
+      }
+    },
     "Cache les entrées dont tu ne te sers pas. Réglages reste toujours là." : {
       "localizations" : {
         "en" : {
@@ -327,6 +457,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hidden"
+          }
+        }
+      }
+    },
+    "Calendrier" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calendar"
+          }
+        }
+      }
+    },
+    "Calendrier injoignable" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calendar unavailable"
           }
         }
       }
@@ -521,6 +671,16 @@
         }
       }
     },
+    "Chinoises" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chinese"
+          }
+        }
+      }
+    },
     "Choisis le profil à modifier. Les changements valent aussi sur le site." : {
       "localizations" : {
         "en" : {
@@ -557,6 +717,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choose a 4-digit code"
+          }
+        }
+      }
+    },
+    "Classement injoignable" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chart unavailable"
           }
         }
       }
@@ -781,6 +951,16 @@
         }
       }
     },
+    "Depuis toujours" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All time"
+          }
+        }
+      }
+    },
     "Descendre" : {
       "localizations" : {
         "en" : {
@@ -911,6 +1091,16 @@
         }
       }
     },
+    "En numérique" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Digital release"
+          }
+        }
+      }
+    },
     "Enchaîner l'épisode suivant" : {
       "localizations" : {
         "en" : {
@@ -967,6 +1157,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enter this code. The TV connects on its own."
+          }
+        }
+      }
+    },
+    "Explorer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Explore"
           }
         }
       }
@@ -1071,6 +1271,16 @@
         }
       }
     },
+    "Filtrer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filter"
+          }
+        }
+      }
+    },
     "Fond" : {
       "localizations" : {
         "en" : {
@@ -1091,6 +1301,16 @@
         }
       }
     },
+    "Françaises" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "French"
+          }
+        }
+      }
+    },
     "Garder le profil" : {
       "localizations" : {
         "en" : {
@@ -1101,12 +1321,52 @@
         }
       }
     },
+    "Genres" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genres"
+          }
+        }
+      }
+    },
+    "Genres de films" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Movie genres"
+          }
+        }
+      }
+    },
+    "Genres de séries" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV genres"
+          }
+        }
+      }
+    },
     "Gérer les profils" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Manage profiles"
+          }
+        }
+      }
+    },
+    "Hispaniques" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spanish-language"
           }
         }
       }
@@ -1131,6 +1391,16 @@
         }
       }
     },
+    "Images" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Images"
+          }
+        }
+      }
+    },
     "Impossible de charger la filmographie. Vérifie la connexion de l'Apple TV, puis réessaie." : {
       "localizations" : {
         "en" : {
@@ -1151,12 +1421,52 @@
         }
       }
     },
+    "Indiennes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indian"
+          }
+        }
+      }
+    },
+    "Japonaises" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Japanese"
+          }
+        }
+      }
+    },
     "Jaune" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yellow"
+          }
+        }
+      }
+    },
+    "Jour" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Day"
+          }
+        }
+      }
+    },
+    "K-Drama" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "K-Drama"
           }
         }
       }
@@ -1471,6 +1781,16 @@
         }
       }
     },
+    "Lire %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play %@"
+          }
+        }
+      }
+    },
     "Liste injoignable" : {
       "localizations" : {
         "en" : {
@@ -1541,6 +1861,26 @@
         }
       }
     },
+    "Masque les épisodes pas encore vus. Réglage suivi sur le site." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hides episodes you haven't watched yet. Synced with the website."
+          }
+        }
+      }
+    },
+    "Me prévenir de la sortie" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notify me when it's out"
+          }
+        }
+      }
+    },
     "Meilleure pour l'instant : %@" : {
       "localizations" : {
         "en" : {
@@ -1591,12 +1931,32 @@
         }
       }
     },
+    "Mes titres" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My titles"
+          }
+        }
+      }
+    },
     "Mesure la vraie qualité d'image de chaque source" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Measures the real picture quality of every source"
+          }
+        }
+      }
+    },
+    "Mieux notés" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Top rated"
           }
         }
       }
@@ -1627,6 +1987,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Edit profile"
+          }
+        }
+      }
+    },
+    "Mois" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Month"
           }
         }
       }
@@ -1691,6 +2061,16 @@
         }
       }
     },
+    "Ne plus me prévenir" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop notifying me"
+          }
+        }
+      }
+    },
     "Nom" : {
       "localizations" : {
         "en" : {
@@ -1731,6 +2111,26 @@
         }
       }
     },
+    "Nordiques" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nordic"
+          }
+        }
+      }
+    },
+    "Note" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rating"
+          }
+        }
+      }
+    },
     "Nouveau code dans %lld min %@" : {
       "localizations" : {
         "en" : {
@@ -1767,6 +2167,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "New list"
+          }
+        }
+      }
+    },
+    "Nouvelle série" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New series"
           }
         }
       }
@@ -1827,6 +2237,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Orange"
+          }
+        }
+      }
+    },
+    "Origine" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Origin"
+          }
+        }
+      }
+    },
+    "Origines" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Origins"
           }
         }
       }
@@ -1921,6 +2351,36 @@
         }
       }
     },
+    "Plateforme" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Service"
+          }
+        }
+      }
+    },
+    "Plateformes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Streaming services"
+          }
+        }
+      }
+    },
+    "Plus anciens" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oldest"
+          }
+        }
+      }
+    },
     "Plus de compte relié" : {
       "localizations" : {
         "en" : {
@@ -1941,6 +2401,16 @@
         }
       }
     },
+    "Plus récents" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Newest"
+          }
+        }
+      }
+    },
     "Plus tard" : {
       "localizations" : {
         "en" : {
@@ -1951,12 +2421,32 @@
         }
       }
     },
+    "Plus votés" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Most voted"
+          }
+        }
+      }
+    },
     "Police" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Font"
+          }
+        }
+      }
+    },
+    "Popularité" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Popularity"
           }
         }
       }
@@ -2147,6 +2637,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Watch on the website"
+          }
+        }
+      }
+    },
+    "Relancer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try another"
           }
         }
       }
@@ -2351,6 +2851,16 @@
         }
       }
     },
+    "Rien de prévu dans les trente prochains jours." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing scheduled in the next thirty days."
+          }
+        }
+      }
+    },
     "Rien pour ce profil ici" : {
       "localizations" : {
         "en" : {
@@ -2411,6 +2921,16 @@
         }
       }
     },
+    "Résumés" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overviews"
+          }
+        }
+      }
+    },
     "Rétablir l'ordre par défaut" : {
       "localizations" : {
         "en" : {
@@ -2467,6 +2987,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Applies to every video."
+          }
+        }
+      }
+    },
+    "Saga" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collection"
+          }
+        }
+      }
+    },
+    "Sagas" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collections"
           }
         }
       }
@@ -2547,6 +3087,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Per version: Auto turns on French for a VOSTFR or an original version."
+          }
+        }
+      }
+    },
+    "Semaine" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Week"
           }
         }
       }
@@ -2811,6 +3361,36 @@
         }
       }
     },
+    "Thaïlandaises" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thai"
+          }
+        }
+      }
+    },
+    "Tirage impossible. Vérifie la connexion." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't pick a title. Check your connection."
+          }
+        }
+      }
+    },
+    "Titres" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Titles"
+          }
+        }
+      }
+    },
     "Titres similaires" : {
       "localizations" : {
         "en" : {
@@ -2827,6 +3407,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your profile was deleted on the site: choose another one."
+          }
+        }
+      }
+    },
+    "Top 10 de Movix" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Movix Top 10"
           }
         }
       }
@@ -2851,6 +3441,26 @@
         }
       }
     },
+    "Tout" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All"
+          }
+        }
+      }
+    },
+    "Toutes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All"
+          }
+        }
+      }
+    },
     "Toutes les sources ont échoué sur l'Apple TV. Réessaie plus tard, ou regarde ce titre sur le site." : {
       "localizations" : {
         "en" : {
@@ -2861,12 +3471,32 @@
         }
       }
     },
+    "Tri" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sort"
+          }
+        }
+      }
+    },
     "Trop d'essais : attends une minute." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Too many attempts: wait one minute."
+          }
+        }
+      }
+    },
+    "Turques" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turkish"
           }
         }
       }
@@ -2977,6 +3607,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "See the new version"
+          }
+        }
+      }
+    },
+    "Voir la saga" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View collection"
           }
         }
       }

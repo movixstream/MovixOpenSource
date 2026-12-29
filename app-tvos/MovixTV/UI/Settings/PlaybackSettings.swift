@@ -17,6 +17,7 @@ struct PlaybackSettingsView: View {
                     PlaybackSettings.setAutoplayNext(on)
                 }
             }
+            SpoilerSettings()
             if let account = model.accounts.account {
                 note("Préférences ci-dessous propres au profil \(account.profileName) sur cette télé.")
             } else {

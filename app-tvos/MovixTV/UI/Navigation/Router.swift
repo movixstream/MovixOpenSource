@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Entrées du rail, dans l'ordre de la maquette.
 enum Section: String, CaseIterable, Hashable {
-    case search, home, movies, series, anime, watchlist, settings
+    case search, home, movies, series, anime, explore, watchlist, settings
 
     var icon: String {
         switch self {
@@ -12,6 +12,7 @@ enum Section: String, CaseIterable, Hashable {
         case .movies: "film"
         case .series: "tv"
         case .anime: "sparkles"
+        case .explore: "safari"
         case .watchlist: "plus"
         case .settings: "gearshape"
         }
@@ -24,6 +25,7 @@ enum Section: String, CaseIterable, Hashable {
         case .movies: "Films"
         case .series: "Séries"
         case .anime: "Animés"
+        case .explore: "Explorer"
         case .watchlist: "Ma liste"
         case .settings: "Réglages"
         }
@@ -46,6 +48,8 @@ enum Route: Hashable {
     case collection(RowSpec)
     /// Acteur ouvert depuis la distribution : nom et photo s'affichent pendant le chargement.
     case person(CastMember)
+    /// Page de « Explorer » (Top 10, sagas, calendrier, filtres…).
+    case explore(ExplorePage)
 }
 
 /// Écrans plein écran par-dessus tout le reste (rail compris).
@@ -55,7 +59,7 @@ enum Overlay: Identifiable, Hashable {
     case manageProfiles
     case player(PlayTarget)
     /// Choix des listes perso d'un titre.
-    case lists(MediaItem)
+    case lists(CustomList.Item)
     /// Avis de nouvelle version (`AppModel.updateShown`).
     case update
 

@@ -71,6 +71,9 @@ struct DetailsScreen: View {
                     seasonPicker(details)
                     episodeRow(details)
                 }
+                if let saga = details.saga {
+                    SagaRow(saga: saga)
+                }
                 if !details.cast.isEmpty {
                     CastRow(cast: details.cast)
                 }
@@ -226,7 +229,7 @@ struct DetailsScreen: View {
                     let seen = watched.contains("S\(s)E\(episode.number)") || progress.map(Library.isFinished) == true
                     Button { play(details, season: s, episode: episode) } label: {
                         EpisodeCard(
-                            episode: episode,
+                            episode: AntiSpoiler.read(model.store.values).masked(episode, watched: seen),
                             watched: seen,
                             ratio: progress.map { $0.duration > 0 ? $0.position / $0.duration : 0 }
                         )

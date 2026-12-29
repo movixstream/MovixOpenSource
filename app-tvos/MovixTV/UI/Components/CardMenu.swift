@@ -73,7 +73,7 @@ private struct ShelfButtons: View {
         Button { toggle(.watched) } label: {
             Label(watched ? "Retirer de « Vu »" : "Marquer comme vu", systemImage: watched ? "eye.slash" : "eye")
         }
-        Button { router.overlay = .lists(item) } label: { Label("Ajouter à une liste", systemImage: "bookmark") }
+        Button { router.overlay = .lists(item.listItem) } label: { Label("Ajouter à une liste", systemImage: "bookmark") }
     }
 
     /// Sans affiche connue, la fiche est lue d'abord : le titre a son image dans la liste.

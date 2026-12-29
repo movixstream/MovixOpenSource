@@ -16,7 +16,7 @@ struct TitleActions: View {
             model.toggle(.watched, item)
         }
         IconAction(title: "Listes", icon: listed ? "bookmark.fill" : "bookmark") {
-            router.overlay = .lists(item)
+            router.overlay = .lists(item.listItem)
         }
     }
 }
@@ -67,6 +67,12 @@ private struct EpisodeMenu: ViewModifier {
 
     func body(content: Content) -> some View {
         content.contextMenu {
+            if !aired.contains(episode) {
+                let alerted = model.hasAlert(show, season: season, episode: episode.number)
+                Button { model.toggleAlert(show, season: season, episode: episode) } label: {
+                    Label(alerted ? "Ne plus me prévenir" : "Me prévenir de la sortie", systemImage: alerted ? "bell.slash" : "bell")
+                }
+            }
             Button { set(!watched, [episode]) } label: {
                 Label(watched ? "Retirer de « Vu »" : "Marquer comme vu", systemImage: watched ? "eye.slash" : "eye")
             }

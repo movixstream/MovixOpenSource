@@ -83,9 +83,10 @@ final class PlayerMenus {
         guard r.isTv, !r.isAnimeMode, let season = r.season, controller.seasonEpisodes[season]?.isEmpty == false else { return nil }
         let watched = Library.watchedEpisodes(controller.libraryValues, r.tmdbId)
         let seen = String(localized: "Vu", bundle: L10n.bundle)
+        let spoiler = AntiSpoiler.read(controller.libraryValues)
         func actions(_ s: Int) -> [UIMenuElement] {
             (controller.seasonEpisodes[s] ?? []).map { e in
-                UIAction(title: PlayerMenuRules.episodeTitle(e),
+                UIAction(title: PlayerMenuRules.episodeTitle(spoiler.masked(e, watched: watched.contains("S\(s)E\(e.number)"))),
                          subtitle: watched.contains("S\(s)E\(e.number)") ? seen : nil,
                          state: s == season && e.number == r.episode ? .on : .off) { [weak controller] _ in
                     controller?.playEpisode(season: s, episode: e.number)

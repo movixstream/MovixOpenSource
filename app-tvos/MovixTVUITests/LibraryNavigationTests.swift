@@ -59,7 +59,7 @@ final class LibraryNavigationTests: XCTestCase {
         press(.menu)
         Thread.sleep(forTimeInterval: 1)
         press(.menu)
-        press(.down, times: 4)
+        press(.down, times: 5)
         press(.select)
         Thread.sleep(forTimeInterval: 1)
         XCTAssertTrue(app.buttons["Favoris"].exists)

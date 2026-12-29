@@ -8,6 +8,9 @@ sans le lecteur web : tvOS n'a pas de WebView.
   saisons, épisodes et distribution, filmographie des acteurs.
 - Ma liste, favoris, titres déjà vus et listes perso, depuis la fiche ou un
   appui long sur une carte ; un épisode ou une saison se cochent de la même façon.
+- Explorer : Top 10 de Movix, sagas, calendrier des sorties, titre au hasard,
+  filtres par genre, année, note, plateforme et origine.
+- Alerte dans l'appli le jour de sortie d'un épisode, et anti-spoiler.
 - Recherche au clavier ou à la voix, avec suggestions et recherches récentes.
 - Lecteur natif avec les sources du serveur Movix et la clé VIP ; lecteurs
   embed extraits directement sur la télé par le userscript Movix, sans WebView.

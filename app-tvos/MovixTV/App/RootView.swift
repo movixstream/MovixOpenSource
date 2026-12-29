@@ -53,6 +53,8 @@ struct RootView: View {
                     CollectionScreen(spec: spec)
                 case .person(let person):
                     PersonScreen(person: person)
+                case .explore(let page):
+                    ExploreDestination(page: page)
                 }
             }
         }
@@ -80,6 +82,7 @@ struct RootView: View {
             .transaction { if reduceMotion { $0.disablesAnimations = true } }
         }
         .newAddressPrompt(active: router.overlay == nil)
+        .modifier(AlertBanner(active: router.overlay == nil))
         .environment(router)
         .environment(\.locale, model.language.locale)
         // « Réduire les animations » de l'Apple TV.
@@ -215,6 +218,8 @@ struct RootView: View {
         switch router.section {
         case .search:
             SearchScreen()
+        case .explore:
+            ExploreScreen()
         case .watchlist:
             LibraryScreen()
         case .settings:

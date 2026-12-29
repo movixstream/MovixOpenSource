@@ -92,43 +92,67 @@ struct ScreenTitle: View {
 struct CollectionScreen: View {
     let spec: RowSpec
 
+    var body: some View {
+        PagedGrid(spec: spec) { ScreenTitle(text: Text(verbatim: spec.title)) }
+    }
+}
+
+/// Grille plein écran d'une liste, chargée page par page. Une autre `spec` recommence, sans perdre l'en-tête.
+struct PagedGrid<Header: View>: View {
+    let spec: RowSpec
+    @ViewBuilder var header: () -> Header
+
     @Environment(AppModel.self) private var model
     @State private var items: [MediaItem] = []
     @State private var page = 0
     @State private var hasMore = true
     @State private var loading = false
     @State private var failed = false
+    /// Liste à laquelle appartiennent `items`.
+    @State private var loadedSpec: RowSpec?
 
     var body: some View {
         ZStack {
             Theme.background.ignoresSafeArea()
-            if failed && items.isEmpty {
-                MessageView(title: "Liste injoignable", message: "Vérifie la connexion de l'Apple TV, puis réessaie.",
-                            action: "Réessayer") { Task { await loadMore() } }
-            } else {
-                PosterGrid(items: items, onReachEnd: { Task { await loadMore() } },
-                           onRetry: failed ? { Task { await loadMore() } } : nil) {
-                    ScreenTitle(text: Text(verbatim: spec.title))
+            PosterGrid(items: items, onReachEnd: { Task { await loadMore() } },
+                       onRetry: failed ? { Task { await loadMore() } } : nil) {
+                header()
+                if items.isEmpty, !failed {
+                    if loading || hasMore {
+                        ProgressView().frame(maxWidth: .infinity, minHeight: 400)
+                    } else {
+                        Text("Aucun résultat.").font(Theme.body(30)).foregroundStyle(Theme.textMuted)
+                    }
                 }
-                .padding(.leading, 72)
             }
+            .padding(.leading, 72)
         }
         .ignoresSafeArea()
         .toolbar(.hidden, for: .navigationBar)
-        .task { await loadMore() }
+        .task(id: spec) {
+            guard loadedSpec != spec else { return }
+            items = []
+            page = 0
+            hasMore = true
+            loading = false
+            loadedSpec = spec
+            await loadMore()
+        }
     }
 
     private func loadMore() async {
         guard hasMore, !loading else { return }
         loading = true
-        defer { loading = false }
+        let wanted = spec
         do {
             // Profil limité : une page peut ne rien garder ; on va chercher la
             // suivante (quelques-unes au plus), sinon la grille ne bougerait plus.
             var added = 0
             var tries = 0
             repeat {
-                let next = try await model.catalog.page(spec, page: page + 1)
+                let next = try await model.catalog.page(wanted, page: page + 1)
+                // Filtre changé pendant l'attente : ces titres ne sont plus à montrer.
+                guard wanted == loadedSpec else { return }
                 let known = Set(items.map(\.key))
                 let fresh = next.items.filter { !known.contains($0.key) }
                 items += fresh
@@ -139,7 +163,9 @@ struct CollectionScreen: View {
             } while added == 0 && hasMore && tries < 5
             failed = false
         } catch {
+            guard wanted == loadedSpec else { return }
             failed = true
         }
+        loading = false
     }
 }

@@ -17,12 +17,14 @@ nonisolated enum Shelf: String, CaseIterable, Sendable {
 
 /// Liste créée par la personne (`custom_lists`).
 nonisolated struct CustomList: Sendable, Identifiable, Equatable {
-    struct Item: Sendable, Equatable {
+    struct Item: Sendable, Hashable {
         var id: Int
         /// `movie`, `tv` ou `collection` (saga).
         var type: String
         var title: String
         var posterPath: String?
+
+        var key: String { "\(type):\(id)" }
     }
 
     /// Nombre ou texte selon l'écran du site qui l'a créée : comparé en texte.

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// « Ajouter à une liste » : les listes perso avec une coche, et « Nouvelle liste ».
 struct ListPickerScreen: View {
-    let item: MediaItem
+    let item: CustomList.Item
     let onClose: () -> Void
 
     @Environment(AppModel.self) private var model
@@ -10,7 +10,7 @@ struct ListPickerScreen: View {
     /// Titre complété depuis la fiche, si la carte n'avait ni nom ni affiche.
     @State private var details: Details?
 
-    private var target: CustomList.Item { (details?.item ?? item).listItem }
+    private var target: CustomList.Item { details?.item.listItem ?? item }
 
     var body: some View {
         ZStack {
@@ -28,7 +28,7 @@ struct ListPickerScreen: View {
                 ScrollView(.vertical) {
                     VStack(spacing: 20) {
                         ForEach(model.customLists) { list in
-                            let added = list.contains(id: item.id, type: item.type.path)
+                            let added = list.contains(id: item.id, type: item.type)
                             Button { model.toggle(target, inList: list.id) } label: {
                                 HStack(spacing: 24) {
                                     Image(systemName: added ? "checkmark.circle.fill" : "circle")
@@ -59,8 +59,8 @@ struct ListPickerScreen: View {
         .onExitCommand(perform: onClose)
         .listNamePrompt("Nouvelle liste", isPresented: $naming) { model.createList($0, with: target) }
         .task {
-            guard item.posterPath == nil || item.title.isEmpty else { return }
-            details = try? await model.catalog.details(type: item.type, id: item.id)
+            guard item.posterPath == nil || item.title.isEmpty, let type = MediaType(rawValue: item.type) else { return }
+            details = try? await model.catalog.details(type: type, id: item.id)
         }
     }
 }

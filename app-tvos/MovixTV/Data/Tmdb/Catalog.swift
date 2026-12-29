@@ -31,6 +31,8 @@ actor Catalog {
     static let hideBelow = 6
 
     private let api: TmdbClient
+    /// Client TMDB, pour les listes de `Data/Explore`.
+    var client: TmdbClient { api }
     private let ages: ContentAges?
     /// Rangées d'anime-sama (Main API) ; sans lui, elles restent vides.
     private let anime: AnimeCatalogue?

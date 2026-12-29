@@ -51,7 +51,7 @@ Ce que tvOS change par rapport à Android TV :
 ## 3. Écrans (maquette)
 
 1. **Accueil** : rail d'icônes à gauche (Recherche, Accueil, Films, Séries,
-   Animés, Ma liste, Réglages), bannière qui suit la carte sélectionnée avec
+   Animés, Explorer, Ma liste, Réglages), bannière qui suit la carte sélectionnée avec
    la bande-annonce muette du titre, rangées « Reprendre » puis rangées TMDB
    dans l'ordre choisi dans les réglages.
 2. **Films, Séries, Animés** : mêmes rangées, registres d'Android
@@ -81,6 +81,17 @@ Ce que tvOS change par rapport à Android TV :
 
 **Ma liste** réunit quatre sortes de listes, en onglets : Ma liste, Favoris,
 Déjà vus et les listes perso (créer, renommer, supprimer).
+
+**Explorer** mène au Top 10 des membres, aux sagas (films vus, prochain à
+voir), au calendrier des trente prochains jours, au tirage au hasard et à la
+grille filtrée ; plateformes, genres et origines y ouvrent la grille déjà
+réglée. Les choix d'un filtre s'ouvrent en rangée sous les filtres.
+
+**Alertes** : posées par appui long sur un épisode à venir, au format du site.
+tvOS n'affiche pas de notification : l'appli montre un bandeau à l'ouverture.
+
+**Anti-spoiler** : masque titre, image et résumé des épisodes pas encore vus,
+sur la fiche et dans le menu du lecteur ; réglage partagé avec le site.
 
 Appui long sur une carte : lire tout de suite, ranger dans une liste, marquer
 vu ; sur une carte « Reprendre » : voir la fiche, les mêmes listes, retirer de
