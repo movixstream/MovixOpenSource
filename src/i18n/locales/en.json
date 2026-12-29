@@ -5798,6 +5798,14 @@
         "label": "Language"
       }
     },
+    "credits": {
+      "title": "The credits",
+      "text": "Movix is also written by people who offer their code on GitHub. Thank you to each of them.",
+      "commits_one": "{{formatted}} commit",
+      "commits_other": "{{formatted}} commits",
+      "unavailable": "GitHub isn't responding right now.",
+      "link": "See all contributors on GitHub"
+    },
     "cta": {
       "line1": "Start",
       "line2": "a movie.",

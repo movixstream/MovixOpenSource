@@ -9,6 +9,7 @@ import AboutRadar from '@/components/about/AboutRadar';
 import AboutSources from '@/components/about/AboutSources';
 import AboutVodix from '@/components/about/AboutVodix';
 import AboutFeatures from '@/components/about/AboutFeatures';
+import AboutContributors from '@/components/about/AboutContributors';
 import AboutClosing from '@/components/about/AboutClosing';
 import HintTip from '@/components/about/HintTip';
 import { ABOUT_CONTAINER } from '@/components/about/aboutLayout';
@@ -148,6 +149,8 @@ const WhatIsMovixPage: React.FC = () => {
       </section>
 
       <AboutFeatures backdropUrl={images.backdrop} />
+
+      <AboutContributors />
 
       <AboutClosing />
     </div>
