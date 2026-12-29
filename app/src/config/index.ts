@@ -3,6 +3,7 @@ export const CONFIG = {
   DNS_PRIMARY: '1.1.1.1',
   DNS_SECONDARY: '1.0.0.1',
   DNS_DOH_URL: 'https://cloudflare-dns.com/dns-query',
+  DNS_FALLBACK: 'FDN (ns0.fdn.fr)',
   APP_NAME: 'Movix',
   USER_AGENT:
     'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
@@ -21,11 +22,13 @@ export const UPDATE_CHECK = {
 // « active » de address.json.
 export const FALLBACK_CONFIG = {
   RESOLVER_HOSTS: ['movix.online'],
-  PRIMARY_URL: 'https://movix.miami',
+  PRIMARY_URL: 'https://movix.taxi',
   MIRRORS: [
+    'https://movix.ninja',
+    'https://movix.tokyo',
+    'https://movix.miami',
     'https://movix.dog',
     'https://movix.luxe',
-    'https://movix.college',
     'https://movix.men',
     'https://movix.fun',
     'https://movix.show',

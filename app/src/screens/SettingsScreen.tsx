@@ -231,7 +231,7 @@ export default function SettingsScreen() {
   const statusLabel = {
     off: 'Désactivé',
     connecting: 'Connexion...',
-    active: 'Actif — 1.1.1.1',
+    active: 'Actif',
     error: 'Erreur',
   }[dnsStatus];
 
@@ -239,12 +239,12 @@ export default function SettingsScreen() {
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       {/* DNS Section */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>DNS Cloudflare</Text>
+        <Text style={styles.sectionTitle}>DNS chiffré</Text>
 
         <View style={styles.card}>
           <View style={styles.row}>
             <View style={styles.rowLeft}>
-              <Text style={styles.rowTitle}>DNS 1.1.1.1</Text>
+              <Text style={styles.rowTitle}>Cloudflare et FDN</Text>
               <View style={styles.statusRow}>
                 <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
                 <Text style={[styles.statusText, { color: statusColor }]}>
@@ -270,6 +270,10 @@ export default function SettingsScreen() {
             <Text style={styles.infoValue}>{CONFIG.DNS_SECONDARY}</Text>
           </View>
           <View style={styles.infoBlock}>
+            <Text style={styles.infoLabel}>DNS de secours</Text>
+            <Text style={styles.infoValue}>{CONFIG.DNS_FALLBACK}</Text>
+          </View>
+          <View style={styles.infoBlock}>
             <Text style={styles.infoLabel}>Méthode</Text>
             <Text style={styles.infoValue}>
               {Platform.OS === 'android' ? 'VPN local (pas de données envoyées)' : 'Configuration DNS système'}
@@ -279,8 +283,8 @@ export default function SettingsScreen() {
 
         <Text style={styles.hint}>
           {Platform.OS === 'android'
-            ? 'Un VPN local est créé pour rediriger les requêtes DNS vers Cloudflare 1.1.1.1. Aucune donnée ne transite par un serveur tiers.'
-            : 'Le DNS système est configuré pour utiliser Cloudflare 1.1.1.1 via DNS-over-HTTPS.'}
+            ? 'Un VPN local envoie les requêtes DNS, chiffrées, à Cloudflare 1.1.1.1, puis à FDN si Cloudflare ne répond pas ou bloque un site. Le reste du trafic n’y passe pas.'
+            : 'Le DNS système utilise Cloudflare 1.1.1.1 en DNS-over-HTTPS, ou FDN si Cloudflare ne répond pas ou bloque Movix.'}
         </Text>
       </View>
 

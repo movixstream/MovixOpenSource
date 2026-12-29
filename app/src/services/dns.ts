@@ -1,8 +1,8 @@
 /**
  * Service DNS — wrapper pour le module natif.
  *
- * Android : VPN local qui redirige les requêtes DNS vers 1.1.1.1
- * iOS     : NEDNSSettingsManager (DNS-over-HTTPS via Cloudflare)
+ * Android : VPN local qui envoie les requêtes DNS à Cloudflare, puis à FDN
+ * iOS     : NEDNSSettingsManager (DNS-over-HTTPS), Cloudflare ou FDN selon celui qui répond
  */
 
 import { NativeModules, Platform } from 'react-native';

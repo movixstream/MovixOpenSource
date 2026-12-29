@@ -1,6 +1,6 @@
 # Movix — Application Mobile
 
-Application iOS & Android pour Movix. WebView avec l'extension Movix intégrée (remplacement du userscript Tampermonkey) et changeur DNS 1.1.1.1.
+Application iOS & Android pour Movix. WebView avec l'extension Movix intégrée (remplacement du userscript Tampermonkey) et DNS chiffré (Cloudflare, FDN en secours).
 
 > ⚠️ **Statut iOS : build automatisé non signé**
 >
@@ -40,7 +40,7 @@ app/
 3. **Userscript original** est injecté et fonctionne comme dans Tampermonkey
 4. Quand le userscript fait une requête via `GM_xmlhttpRequest`, le bridge envoie un message à React Native
 5. **React Native** fait la requête HTTP nativement (pas de CORS) et renvoie la réponse
-6. **DNS 1.1.1.1** : sur Android via un VPN local, sur iOS via `NEDNSSettingsManager`
+6. **DNS chiffré** (Cloudflare, FDN en secours) : sur Android via un VPN local, sur iOS via `NEDNSSettingsManager`
 
 ## Prérequis
 
@@ -136,19 +136,21 @@ https://raw.githubusercontent.com/movixstream/MovixOpenSource/main/app/movix-sca
 
 Différence importante : Scarlet signe avec un **certificat d'entreprise partagé**, pas avec le compte Apple de l'utilisateur. Rien à installer sur un ordinateur, aucune limite de 3 apps, aucune re-signature hebdomadaire — mais quand Apple révoque ce certificat, toutes les apps installées via Scarlet cessent de s'ouvrir d'un coup, jusqu'à ce que Scarlet en obtienne un nouveau. SideStore/AltStore reste donc la voie recommandée.
 
-## DNS 1.1.1.1
+## DNS chiffré
+
+Cloudflare d'abord, [FDN](https://www.fdn.fr/actions/dns/) en secours s'il est coupé ou refuse un site.
 
 ### Android
 - Utilise `VpnService` pour créer un VPN local
 - Seul un serveur DNS virtuel (`10.215.173.2`) est routé dans le tunnel : le reste du trafic n'y passe pas
-- Les requêtes DNS partent chiffrées en DNS-over-HTTPS vers `https://1.1.1.1/dns-query` (puis `1.0.0.1`) ; l'UDP port 53 en clair ne sert qu'en dernier recours, si le HTTPS échoue (pause DoH de 30 s)
+- Les requêtes DNS partent chiffrées en DNS-over-HTTPS vers `https://1.1.1.1/dns-query` (puis `1.0.0.1`), puis vers FDN ; l'UDP port 53 en clair ne sert qu'en dernier recours
 - Aucune donnée ne transite par un serveur tiers
 - L'utilisateur doit approuver la connexion VPN
 - Au démarrage, l'app attend que le tunnel soit monté (6 s max) avant de charger Movix : le changement de réseau coupait sinon les premières requêtes
 
 ### iOS
 - Utilise `NEDNSSettingsManager` (iOS 14+)
-- DNS-over-HTTPS vers `cloudflare-dns.com`
+- DNS-over-HTTPS vers `cloudflare-dns.com`, ou `ns0.fdn.fr` : iOS n'accepte qu'un serveur, l'app choisit celui qui répond
 - Nécessite l'entitlement `com.apple.developer.networking.dns-settings`
 - Requiert un profil de provisioning avec cette capability
 

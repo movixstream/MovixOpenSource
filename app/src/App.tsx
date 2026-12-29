@@ -70,8 +70,8 @@ async function enableDnsFromPrompt(): Promise<void> {
 function promptDns(): Promise<void> {
   return new Promise(resolve => {
     Alert.alert(
-      'DNS Cloudflare 1.1.1.1',
-      'Activer le DNS Cloudflare pour une navigation plus rapide et sécurisée ?\n\n(Recommandé)',
+      'DNS chiffré',
+      'Activer le DNS de Cloudflare, avec celui de FDN en secours, pour éviter les blocages de ton opérateur ?\n\n(Recommandé)',
       [
         {
           text: 'Non merci',

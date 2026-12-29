@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
+import okhttp3.Dns
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -24,13 +25,16 @@ import javax.net.SocketFactory
 
 /**
  * VPN local qui ne capte QUE les requêtes DNS et les envoie chiffrées
- * (DNS-over-HTTPS) à Cloudflare. Le reste du trafic réseau n'est PAS affecté.
+ * (DNS-over-HTTPS) à Cloudflare, puis à FDN en secours. Le reste du trafic réseau n'est PAS affecté.
  *
  * Le système reçoit un serveur DNS virtuel (VIRTUAL_DNS), seule adresse routée
  * dans le tunnel. Chaque question y est lue, puis posée en HTTPS à
  * 1.1.1.1/dns-query : un opérateur qui lit ou détourne le DNS en clair (port
- * 53) ne voit plus le domaine demandé. Le DNS en clair ne sert plus qu'en
- * dernier recours, si le HTTPS est injoignable.
+ * 53) ne voit plus le domaine demandé.
+ *
+ * FDN (fdn.fr) prend le relais si Cloudflare est injoignable ou refuse un nom :
+ * certains pays, comme la Belgique, lui font bloquer des sites. Le DNS en clair
+ * ne sert plus qu'en dernier recours, si le HTTPS est injoignable partout.
  */
 class DnsVpnService : VpnService() {
 
@@ -40,6 +44,7 @@ class DnsVpnService : VpnService() {
     private var workers: ExecutorService? = null
     private var httpClient: OkHttpClient? = null
     @Volatile private var dohPausedUntil = 0L
+    @Volatile private var fallbackPausedUntil = 0L
 
     companion object {
         var primaryDns: String = "1.1.1.1"
@@ -56,6 +61,13 @@ class DnsVpnService : VpnService() {
         private val DOH_ENDPOINTS = mapOf(
             "1.1.1.1" to "https://1.1.1.1/dns-query",
             "1.0.0.1" to "https://1.0.0.1/dns-query",
+        )
+
+        // FDN n'a pas de certificat pour ses IP : le nom est obligatoire, et
+        // son adresse écrite ici, sinon la chercher repasserait par ce tunnel.
+        private val FALLBACK_HOSTS = mapOf(
+            "ns0.fdn.fr" to "80.67.169.12",
+            "ns1.fdn.fr" to "80.67.169.40",
         )
         private val DNS_MESSAGE = "application/dns-message".toMediaType()
 
@@ -125,6 +137,10 @@ class DnsVpnService : VpnService() {
     private fun buildHttpClient(): OkHttpClient =
         OkHttpClient.Builder()
             .socketFactory(ProtectedSocketFactory())
+            .dns(object : Dns {
+                override fun lookup(hostname: String): List<InetAddress> =
+                    FALLBACK_HOSTS[hostname]?.let { listOf(InetAddress.getByName(it)) } ?: Dns.SYSTEM.lookup(hostname)
+            })
             .connectTimeout(3, TimeUnit.SECONDS)
             .readTimeout(3, TimeUnit.SECONDS)
             .writeTimeout(3, TimeUnit.SECONDS)
@@ -195,13 +211,28 @@ class DnsVpnService : VpnService() {
         val dohUrls = upstreams.mapNotNull { DOH_ENDPOINTS[it] }
         val started = SystemClock.elapsedRealtime()
 
+        // Réponse de Cloudflare qui ne donne pas le site : rendue si FDN ne fait pas mieux.
+        var refused: ByteArray? = null
         if (dohUrls.isNotEmpty() && System.currentTimeMillis() >= dohPausedUntil) {
-            for (url in dohUrls) {
-                queryDoh(url, query)?.let { return it }
+            val response = dohUrls.firstNotNullOfOrNull { queryDoh(it, query) }
+            if (response == null) {
+                dohPausedUntil = System.currentTimeMillis() + DOH_PAUSE_MS
+                Log.w(TAG, "Cloudflare en échec : mis de côté ${DOH_PAUSE_MS / 1000} s")
+            } else if (!DnsMessage.isRefused(response) || DnsMessage.questionName(query)?.let(DnsMessage::isLocalName) != false) {
+                return response
+            } else {
+                refused = response
             }
-            dohPausedUntil = System.currentTimeMillis() + DOH_PAUSE_MS
-            Log.w(TAG, "DoH en échec : UDP seul pendant ${DOH_PAUSE_MS / 1000} s")
         }
+
+        if (System.currentTimeMillis() >= fallbackPausedUntil) {
+            val response = FALLBACK_HOSTS.keys.firstNotNullOfOrNull { queryDoh("https://$it/dns-query", query) }
+            if (response != null) return response
+            fallbackPausedUntil = System.currentTimeMillis() + DOH_PAUSE_MS
+            Log.w(TAG, "FDN en échec : mis de côté ${DOH_PAUSE_MS / 1000} s")
+        }
+        // Cloudflare a répondu : inutile de redemander en clair.
+        if (refused != null) return refused
 
         for (server in upstreams) {
             queryUdp(server, query)?.let {
