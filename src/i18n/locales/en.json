@@ -8646,6 +8646,22 @@
     "backHome": "Back to home",
     "defaultDeviceName": "your TV",
     "footer": "The code is shown on your TV, in Settings > Account. It changes every 10 minutes.",
+    "tv": {
+      "title": "Connect this TV",
+      "subtitle": "Confirm the connection on your phone, where you're already signed in to Movix.",
+      "loading": "Preparing code…",
+      "scanQr": "Scan this QR code with your phone",
+      "qrAlt": "Sign-in QR code",
+      "orVisit": "or open this address:",
+      "expiresIn": "Code valid for {{time}} more",
+      "waiting": "Waiting for confirmation…",
+      "success": "TV connected! Redirecting…",
+      "expired": "The code has expired.",
+      "error": "Unable to reach the server.",
+      "newCode": "New code",
+      "backHome": "Back to home",
+      "loginButton": "Sign in with my phone"
+    },
     "codeBoxLabel": "Character {{index}} of {{total}}",
     "login": {
       "description": "Sign in to your Movix account first. Then come back here to link your TV.",

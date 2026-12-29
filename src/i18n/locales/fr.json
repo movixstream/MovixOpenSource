@@ -8658,6 +8658,22 @@
     "backHome": "Retour à l'accueil",
     "defaultDeviceName": "ta télé",
     "footer": "Le code s'affiche sur ta télé, dans Réglages > Compte. Il change toutes les 10 minutes.",
+    "tv": {
+      "title": "Connecter cette TV",
+      "subtitle": "Valide la connexion depuis ton téléphone, où tu es déjà connecté à Movix.",
+      "loading": "Préparation du code…",
+      "scanQr": "Scanne ce QR code avec ton téléphone",
+      "qrAlt": "QR code de connexion",
+      "orVisit": "ou ouvre cette adresse :",
+      "expiresIn": "Code valable encore {{time}}",
+      "waiting": "En attente de validation…",
+      "success": "TV connectée ! Redirection…",
+      "expired": "Le code a expiré.",
+      "error": "Impossible de joindre le serveur.",
+      "newCode": "Nouveau code",
+      "backHome": "Retour à l'accueil",
+      "loginButton": "Se connecter avec mon téléphone"
+    },
     "codeBoxLabel": "Caractère {{index}} sur {{total}}",
     "login": {
       "description": "Connecte-toi d'abord à ton compte Movix. Ensuite, tu reviens ici pour relier ta télé.",

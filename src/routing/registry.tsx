@@ -86,6 +86,8 @@ export const ROUTES: RouteEntry[] = [
   // Auth & profile
   { path: '/auth',                    loader: lz(() => import('../components/DiscordAuth')) },
   { path: '/auth/google',             loader: lz(() => import('../components/GoogleAuth')) },
+  // Connexion côté TV : code à 5 caractères + QR, validé depuis un téléphone.
+  { path: '/tv-login',                loader: lz(() => import('../pages/TvLoginPage')) },
   { path: '/oauth/authorize',         loader: lz(() => import('../pages/OAuthAuthorizePage')) },
   // Lien du QR de l'appli télé (/tv?code=K7P2Q) : redirige vers /app-tv#relier
   // en gardant le code. Un seul segment : React Router la sépare de /tv/:id.
