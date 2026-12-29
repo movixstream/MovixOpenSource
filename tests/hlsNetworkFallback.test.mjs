@@ -33,7 +33,7 @@ function stalled(overrides = {}) {
   };
 }
 
-function playerFixture() {
+function playerFixture({ setTimeout = noop } = {}) {
   const video = Object.assign(new EventTarget(), {
     currentTime: 120, textTracks: [], paused: true, setAttribute: noop,
   });
@@ -80,7 +80,8 @@ function playerFixture() {
     subtitleTrack = 0;
     loadSource() {}
     attachMedia() {}
-    startLoad() { this.starts++; }
+    startPositions = [];
+    startLoad(position) { this.starts++; this.startPositions.push(position); }
     stopLoad() { this.stops++; }
     recoverMediaError() { this.recoveries++; }
     destroy() { this.removeAllListeners(); }
@@ -90,11 +91,12 @@ function playerFixture() {
     nativeAirPlay: false, playbackRestoreRef: { current: null }, autoPlay: false,
     postCastPlaybackSuppressedRef: { current: false }, getLocalPlaybackInitPolicy,
     bufferingTimeoutRef: { current: null }, sourceTimeoutRef: { current: null },
-    setTimeout: noop, clearTimeout: noop, setIsLoading: noop, setIsBuffering: noop,
+    setTimeout, clearTimeout: noop, setIsLoading: noop, setIsBuffering: noop,
     setInterval: callback => { const interval = { callback }; intervals.add(interval); return interval; },
     clearInterval: interval => intervals.delete(interval),
     setHasFatalPlaybackError: noop,
     requestHlsFallback, src, normalizeUqloadEmbedUrl: url => url,
+    seekVideoSafely: (target, time) => { target.currentTime = time; },
     kisskhSources: [], isMP4Source: () => false, contentTypeMp4Urls: new Set(),
     createHlsConfig: () => ({}), attachBufferBudget: () => () => {}, createEditListFragmentLoader: loader => loader, noteHlsCreation: noop,
     subtitleUrl: undefined, playbackRevision: 0, restoreLocalPlayback: noop,
@@ -320,4 +322,62 @@ test('quitter la source arrête la surveillance d’un blocage en cours', () => 
   assert.equal(fixture.intervals.size, 1);
   fixture.cleanup();
   assert.equal(fixture.intervals.size, 0);
+});
+
+test('un morceau illisible en plein film ne renvoie pas au début pendant un rattachement', () => {
+  const fixture = playerFixture({ setTimeout: callback => callback() });
+  try {
+    fixture.video.currentTime = 0; // média en cours de rattachement
+    fixture.fail({
+      type: ErrorTypes.MEDIA_ERROR, details: ErrorDetails.FRAG_PARSING_ERROR, fatal: false,
+      frag: { type: 'main', sn: 612, start: 6134.6, duration: 11.7 },
+    });
+    assert.deepEqual(fixture.hls.startPositions, [6132.6]);
+  } finally { fixture.cleanup(); }
+});
+
+test('un morceau illisible trois fois de suite est sauté depuis sa position, pas depuis 0', () => {
+  const fixture = playerFixture({ setTimeout: callback => callback() });
+  try {
+    Object.assign(fixture.video, { currentTime: 0, duration: 7200, buffered: { length: 0 } }); // média en cours de rattachement
+    for (let i = 0; i < 3; i++) {
+      fixture.fail({
+        type: ErrorTypes.MEDIA_ERROR, details: ErrorDetails.FRAG_PARSING_ERROR, fatal: false,
+        frag: { type: 'main', sn: 613, start: 6134.5, duration: 11.5 },
+      });
+    }
+    assert.equal(fixture.video.currentTime, 6146);
+  } finally { fixture.cleanup(); }
+});
+
+test('un morceau illisible est sauté quand il ne reste rien à lire avant lui, pas avant', () => {
+  for (const [currentTime, attendu] of [[6131.88, 6136], [6120, 6120]]) {
+    const fixture = playerFixture({ setTimeout: callback => callback() });
+    try {
+      Object.assign(fixture.video, { currentTime, duration: 7200, buffered: { length: 1, start: () => 6100, end: () => 6132 } });
+      for (let i = 0; i < 3; i++) {
+        fixture.fail({
+          type: ErrorTypes.MEDIA_ERROR, details: ErrorDetails.FRAG_PARSING_ERROR, fatal: false,
+          frag: { type: 'main', sn: 1533, start: 6132, duration: 4 },
+        });
+      }
+      assert.equal(fixture.video.currentTime, attendu);
+    } finally { fixture.cleanup(); }
+  }
+});
+
+test('une source illisible jusqu’au bout change de serveur au lieu de faire défiler le film', () => {
+  const fixture = playerFixture({ setTimeout: callback => callback() });
+  try {
+    Object.assign(fixture.video, { currentTime: 6132, duration: 7200, buffered: { length: 0 } });
+    for (let i = 0; i < 33; i++) {
+      const sn = 1533 + Math.floor(i / 3);
+      fixture.fail({
+        type: ErrorTypes.MEDIA_ERROR, details: ErrorDetails.FRAG_PARSING_ERROR, fatal: false,
+        frag: { type: 'main', sn, start: sn * 4, duration: 4 },
+      });
+    }
+    assert.equal(fixture.video.currentTime, 6172, 'dix sauts au plus');
+    assert.equal(fixture.changes.length, 1);
+  } finally { fixture.cleanup(); }
 });
