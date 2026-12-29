@@ -58,6 +58,62 @@ let renderSeq = 0;
 let cleanupFns: Array<() => void> = [];
 const navStack: string[] = [];
 
+interface FocusMemory {
+  id: string | null;
+  href: string | null;
+  occurrence: number;
+  scrollY: number;
+}
+const focusMemory: Record<string, FocusMemory> = {};
+let pendingRestorePath: string | null = null;
+
+function rememberFocus(): void {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement)) return;
+  const memory: FocusMemory = { id: active.id || null, href: null, occurrence: 0, scrollY: window.scrollY };
+  if (!memory.id) {
+    const href = active.getAttribute('data-href');
+    if (href) {
+      memory.href = href;
+      const same = document.querySelectorAll<HTMLElement>('[data-href]');
+      let count = 0;
+      for (let i = 0; i < same.length; i++) {
+        if (same[i] === active) {
+          memory.occurrence = count;
+          break;
+        }
+        if (same[i].getAttribute('data-href') === href) count += 1;
+      }
+    }
+  }
+  focusMemory[getPath()] = memory;
+}
+
+function restoreFocus(path: string): boolean {
+  const memory = focusMemory[path];
+  if (!memory) return false;
+  let target: HTMLElement | null = null;
+  if (memory.id) {
+    target = document.getElementById(memory.id);
+  } else if (memory.href) {
+    const same = document.querySelectorAll<HTMLElement>('[data-href]');
+    let count = 0;
+    for (let i = 0; i < same.length; i++) {
+      if (same[i].getAttribute('data-href') === memory.href) {
+        if (count === memory.occurrence) {
+          target = same[i];
+          break;
+        }
+        count += 1;
+      }
+    }
+  }
+  if (!target) return false;
+  target.focus({ preventScroll: true });
+  window.scrollTo(0, memory.scrollY);
+  return true;
+}
+
 const ESC_MAP: Record<string, string> = {
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 };
@@ -76,6 +132,8 @@ function navigate(path: string): void {
     render();
     return;
   }
+  rememberFocus();
+  pendingRestorePath = null;
   navStack.push(getPath());
   window.location.hash = '#' + path;
 }
@@ -83,11 +141,12 @@ function navigate(path: string): void {
 function goBack(): void {
   if (navStack.length > 0) {
     const previous = navStack.pop() as string;
+    pendingRestorePath = previous;
     window.location.hash = '#' + previous;
     return;
   }
   if (getPath() !== '/') {
-    window.location.hash = '#/';
+    navigate('/');
     return;
   }
   if (view) focusFirst(view);
@@ -221,6 +280,11 @@ function setView(seq: number, html: string): boolean {
 }
 
 function focusView(): void {
+  if (pendingRestorePath === getPath() && restoreFocus(getPath())) {
+    pendingRestorePath = null;
+    return;
+  }
+  pendingRestorePath = null;
   if (view) focusFirst(view);
 }
 
@@ -271,8 +335,51 @@ async function renderCatalog(seq: number, mediaType: MediaType): Promise<void> {
     const items = (data.results || []).filter((item) => item.poster_path);
     const title = mediaType === 'movie' ? 'Films populaires' : 'Séries populaires';
     const cards = items.map((item, index) => cardHtml(item, mediaType, index === 0)).join('');
-    const html = `<section class="tv-page"><h1 class="tv-page-title">${title}</h1><div class="tv-grid">${cards}</div></section>`;
-    if (setView(seq, html)) focusView();
+    const totalPages = typeof data.total_pages === 'number' ? data.total_pages : 1;
+    const more = totalPages > 1 ? '<div class="tv-more-wrap"><button type="button" class="tv-btn tv-more" id="tv-more">Charger plus</button></div>' : '';
+    const html = `<section class="tv-page"><h1 class="tv-page-title">${title}</h1><div class="tv-grid" id="tv-catalog-grid">${cards}</div>${more}</section>`;
+    if (!setView(seq, html)) return;
+    focusView();
+    const moreBtn = document.getElementById('tv-more') as HTMLButtonElement | null;
+    const grid = document.getElementById('tv-catalog-grid');
+    if (moreBtn && grid && totalPages > 1) {
+      let page = 1;
+      let loading = false;
+      moreBtn.addEventListener('click', () => {
+        if (loading || page >= totalPages) return;
+        loading = true;
+        moreBtn.setAttribute('disabled', 'true');
+        moreBtn.textContent = 'Chargement…';
+        const nextPage = page + 1;
+        getPopular(mediaType, nextPage).then((next) => {
+          if (seq !== renderSeq) return;
+          const moreItems = (next.results || []).filter((item) => item.poster_path);
+          if (moreItems.length) {
+            const temp = document.createElement('div');
+            temp.innerHTML = moreItems.map((item) => cardHtml(item, mediaType)).join('');
+            while (temp.firstChild) grid.appendChild(temp.firstChild);
+          }
+          page = nextPage;
+          loading = false;
+          const maxPage = typeof next.total_pages === 'number' ? next.total_pages : totalPages;
+          if (page >= maxPage) {
+            const parent = moreBtn.parentElement;
+            if (parent) parent.removeChild(moreBtn);
+            const allCards = grid.querySelectorAll<HTMLElement>('.tv-card');
+            if (allCards.length) allCards[allCards.length - 1].focus();
+          } else {
+            moreBtn.removeAttribute('disabled');
+            moreBtn.textContent = 'Charger plus';
+            moreBtn.focus();
+          }
+        }).catch(() => {
+          if (seq !== renderSeq) return;
+          loading = false;
+          moreBtn.removeAttribute('disabled');
+          moreBtn.textContent = 'Réessayer';
+        });
+      });
+    }
   } catch {
     if (setView(seq, errorHtml('Impossible de charger ce catalogue.'))) focusView();
   }
@@ -297,6 +404,13 @@ async function renderDetail(seq: number, mediaType: MediaType, id: string): Prom
       genres,
     ].filter(Boolean).join(' · ');
     const isTv = mediaType === 'tv';
+    let playLabel = 'Lecture';
+    if (!isTv) {
+      const saved = readProgress(progressKey('movie', id, 0, 0));
+      if (saved && saved.d && saved.t > 15 && saved.t < saved.d - 20) {
+        playLabel = 'Reprendre à ' + formatClock(saved.t);
+      }
+    }
     const episodesSection = isTv
       ? `<div class="tv-episodes"><h2 class="tv-episodes-title">Épisodes</h2><div class="tv-seasons" id="tv-seasons"></div><div class="tv-episode-list" id="tv-episode-list"></div></div>`
       : '';
@@ -311,11 +425,16 @@ async function renderDetail(seq: number, mediaType: MediaType, id: string): Prom
       + `<p class="tv-detail-meta">${esc(meta)}</p>`
       + `<p class="tv-detail-overview">${esc(item.overview || '')}</p>`
       + `<div class="tv-actions">`
-      + `<button type="button" id="tv-detail-play" class="tv-btn tv-btn-primary" data-autofocus data-href="/watch/${mediaType}/${id}">Lecture</button>`
+      + `<button type="button" id="tv-detail-play" class="tv-btn tv-btn-primary" data-autofocus data-href="/watch/${mediaType}/${id}">${esc(playLabel)}</button>`
       + `<button type="button" class="tv-btn" data-back>Retour</button>`
       + `</div></div></div>${episodesSection}</section>`;
     if (!setView(seq, html)) return;
-    focusView();
+    if (isTv && pendingRestorePath === getPath()) {
+      // Le bouton d'épisode mémorisé n'existe pas encore : on attend la liste.
+      if (restoreFocus(getPath())) pendingRestorePath = null;
+    } else {
+      focusView();
+    }
 
     if (isTv) {
       const seasonsBox = document.getElementById('tv-seasons');
@@ -330,15 +449,55 @@ async function renderDetail(seq: number, mediaType: MediaType, id: string): Prom
           const episodes = (data.episodes || []).filter((episode) => typeof episode.episode_number === 'number');
           if (!episodes.length) {
             episodesBox.innerHTML = '<div class="tv-profiles-hint">Aucun épisode.</div>';
+            if (pendingRestorePath === getPath()) {
+              pendingRestorePath = null;
+              focusView();
+            }
             return;
           }
-          if (playButton) playButton.setAttribute('data-href', `/watch/tv/${id}/${season}/${episodes[0].episode_number}`);
-          episodesBox.innerHTML = episodes.map((episode) => `<button type="button" class="tv-episode-btn" data-href="/watch/tv/${id}/${season}/${episode.episode_number}">`
-            + `<span class="tv-episode-num">E${episode.episode_number}</span>`
-            + `<span class="tv-episode-name">${esc(episode.name || 'Épisode ' + episode.episode_number)}</span>`
-            + `</button>`).join('');
+          let resumeEpisode: { number: number; time: number; updatedAt: number } | null = null;
+          const cards = episodes.map((episode) => {
+            const saved = readProgress(progressKey('tv', id, season, episode.episode_number));
+            let pct = 0;
+            if (saved && saved.d && saved.t > 10 && saved.t < saved.d - 20) {
+              pct = Math.min(100, Math.round((saved.t / saved.d) * 100));
+              const updatedAt = saved.updatedAt || 0;
+              if (!resumeEpisode || updatedAt > resumeEpisode.updatedAt) {
+                resumeEpisode = { number: episode.episode_number, time: saved.t, updatedAt };
+              }
+            }
+            const bar = pct > 0
+              ? `<span class="tv-episode-progress"><span class="tv-episode-progress-fill" style="width:${pct}%"></span></span>`
+              : '';
+            return `<button type="button" class="tv-episode-btn" data-href="/watch/tv/${id}/${season}/${episode.episode_number}">`
+              + `<span class="tv-episode-num">E${episode.episode_number}</span>`
+              + `<span class="tv-episode-name">${esc(episode.name || 'Épisode ' + episode.episode_number)}</span>`
+              + bar
+              + `</button>`;
+          }).join('');
+          if (playButton) {
+            if (resumeEpisode) {
+              const pick = resumeEpisode as { number: number; time: number; updatedAt: number };
+              playButton.setAttribute('data-href', `/watch/tv/${id}/${season}/${pick.number}`);
+              playButton.textContent = 'Reprendre S' + (season < 10 ? '0' : '') + season + 'E' + (pick.number < 10 ? '0' : '') + pick.number;
+            } else {
+              playButton.setAttribute('data-href', `/watch/tv/${id}/${season}/${episodes[0].episode_number}`);
+              playButton.textContent = 'Lecture';
+            }
+          }
+          episodesBox.innerHTML = cards;
+          if (pendingRestorePath === getPath()) {
+            pendingRestorePath = null;
+            if (!restoreFocus(getPath())) focusView();
+          }
         }).catch(() => {
-          if (seq === renderSeq) episodesBox.innerHTML = '<div class="tv-profiles-hint">Épisodes indisponibles.</div>';
+          if (seq === renderSeq) {
+            episodesBox.innerHTML = '<div class="tv-profiles-hint">Épisodes indisponibles.</div>';
+            if (pendingRestorePath === getPath()) {
+              pendingRestorePath = null;
+              focusView();
+            }
+          }
         });
       };
       if (seasonsBox && seasons.length) {
@@ -744,10 +903,14 @@ function readProgress(key: string): ProgressEntry | null {
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as { t?: unknown; d?: unknown };
+    const parsed = JSON.parse(raw) as { t?: unknown; d?: unknown; updatedAt?: unknown };
     const t = typeof parsed.t === 'number' && isFinite(parsed.t) ? parsed.t : 0;
     if (t <= 0) return null;
-    return { t, d: typeof parsed.d === 'number' ? parsed.d : undefined };
+    return {
+      t,
+      d: typeof parsed.d === 'number' ? parsed.d : undefined,
+      updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : undefined,
+    };
   } catch {
     return null;
   }
@@ -842,6 +1005,28 @@ async function renderWatch(seq: number, mediaType: MediaType, id: string, season
         .then(() => { embedsLoaded = true; })
     : Promise.resolve().then(() => { embedsLoaded = true; });
 
+  // Avec VIP, on attend les embeds au plus 6 s : au-delà on démarre sur
+  // SwiftFlux/MP4 et les embeds s'ajoutent en repli quand ils arrivent.
+  let embedWait: Promise<void>;
+  if (vipKey) {
+    embedWait = new Promise<void>((resolve) => {
+      let settled = false;
+      const finish = (): void => {
+        if (settled) return;
+        settled = true;
+        resolve();
+      };
+      const timer = window.setTimeout(finish, 6000);
+      cleanupFns.push(() => window.clearTimeout(timer));
+      void embedsPromise.then(() => {
+        window.clearTimeout(timer);
+        finish();
+      });
+    });
+  } else {
+    embedWait = Promise.resolve();
+  }
+
   const [swift, direct] = await Promise.all([
     resolveSwiftFlux(mediaType, id, season, episode, 0),
     fetchDirectMp4Links(mediaType, id, season, episode),
@@ -850,7 +1035,7 @@ async function renderWatch(seq: number, mediaType: MediaType, id: string, season
 
   if (vipKey) {
     showStatus('Recherche des sources embed (VIP)…');
-    await embedsPromise;
+    await embedWait;
     if (seq !== renderSeq) return;
     embedSources.forEach(addSource);
   }
@@ -859,7 +1044,10 @@ async function renderWatch(seq: number, mediaType: MediaType, id: string, season
     addSource({ label: parts.join(' · '), url: swift.url, kind: 'file' });
   }
   direct.forEach((url, index) => addSource({ label: 'MP4 direct ' + (index + 1), url, kind: 'file' }));
-  void embedsPromise;
+  void embedsPromise.then(() => {
+    if (seq !== renderSeq) return;
+    embedSources.forEach(addSource);
+  });
 
   if (sources.length === 0) {
     showStatus(vipKey
@@ -1054,9 +1242,17 @@ async function renderWatch(seq: number, mediaType: MediaType, id: string, season
         if (controlsEl) controlsEl.classList.add('is-visible');
         return;
       }
+      const nextLabel = 'S' + (season < 10 ? '0' : '') + season + 'E' + (next < 10 ? '0' : '') + next;
+      let remaining = 4;
+      showStatus('Épisode suivant ' + nextLabel + ' dans ' + remaining + ' s…');
+      const countdown = window.setInterval(() => {
+        remaining -= 1;
+        if (remaining > 0) showStatus('Épisode suivant ' + nextLabel + ' dans ' + remaining + ' s…');
+      }, 1000);
+      cleanupFns.push(() => window.clearInterval(countdown));
       const nextTimer = window.setTimeout(() => {
         if (seq === renderSeq) window.location.hash = '#/watch/tv/' + id + '/' + season + '/' + next;
-      }, 2500);
+      }, 4000);
       cleanupFns.push(() => window.clearTimeout(nextTimer));
     }).catch(() => {
       if (seq === renderSeq) showStatus('Lecture terminée.');

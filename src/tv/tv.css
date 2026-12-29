@@ -375,6 +375,17 @@ button:focus, input:focus, a:focus {
   margin-right: 0;
 }
 
+.tv-more-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 30px 0 8px;
+}
+
+.tv-more {
+  min-width: 220px;
+  margin: 0;
+}
+
 /* ─── Fiche ────────────────────────────────────────────────────────────── */
 
 .tv-detail {
@@ -824,6 +835,7 @@ button:focus, input:focus, a:focus {
 }
 
 .tv-episode-btn {
+  position: relative;
   display: flex;
   align-items: center;
   width: 360px;
@@ -837,6 +849,22 @@ button:focus, input:focus, a:focus {
   text-align: left;
   font-size: 16px;
   cursor: pointer;
+  overflow: hidden;
+}
+
+.tv-episode-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.tv-episode-progress-fill {
+  display: block;
+  height: 100%;
+  background: #a855f7;
 }
 
 .tv-episode-num {
