@@ -25,6 +25,7 @@ class MainActivity : ComponentActivity() {
         val wakeFilter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_DREAMING_STOPPED)
+            addAction(Intent.ACTION_SCREEN_OFF)
         }
         ContextCompat.registerReceiver(this, wakeReceiver, wakeFilter, ContextCompat.RECEIVER_NOT_EXPORTED)
         // Essais hors release : `am start -n com.movix.tv/.MainActivity --es debug_embed <url>`
@@ -43,10 +44,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    // Écran rallumé ou fin de l'économiseur du système : la télé n'appelle pas
-    // toujours onStart au réveil (appli restée au premier plan pendant la veille).
+    // Écran éteint, rallumé ou fin de l'économiseur du système : la télé n'appelle
+    // pas toujours onStop ni onStart (appli restée au premier plan pendant la veille).
     private val wakeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_SCREEN_OFF) {
+                container.onSleep()
+                return
+            }
             Screensaver.touch()
             container.onWake()
         }

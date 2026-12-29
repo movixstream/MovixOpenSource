@@ -150,6 +150,14 @@ class AppContainer(context: Context) {
         _wakeups.tryEmit(Unit)
     }
 
+    private val _sleeps = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    /** Écran éteint : la lecture se met en pause, sans attendre un onStop qui ne vient pas toujours. */
+    val sleeps: SharedFlow<Unit> = _sleeps.asSharedFlow()
+
+    fun onSleep() {
+        _sleeps.tryEmit(Unit)
+    }
+
     /** Mise à jour depuis l'appli (manifeste `app-tv/version.json` du dépôt movix). */
     val updates = com.movix.tv.data.update.UpdateManager(context.applicationContext, http, store, appScope, BuildConfig.VERSION_CODE)
 

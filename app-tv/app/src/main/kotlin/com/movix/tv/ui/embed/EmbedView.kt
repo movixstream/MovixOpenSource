@@ -39,9 +39,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.tv.material3.Text
 import com.movix.tv.R
 import com.movix.tv.adblock.AdblockEngine
+import com.movix.tv.container
 import com.movix.tv.ui.components.PillButton
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
@@ -71,6 +74,12 @@ fun EmbedView(url: String, filter: EmbedFilter?, onClose: () -> Unit, onNext: ((
         }
     }
     DisposableEffect(layout) { onDispose { layout.destroy() } }
+    // Appli quittée : vidéo en pause, sans reprise au retour.
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { layout.resumeWeb() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { layout.pauseWeb() }
+    // Veille sans onStop ni onStart (appli restée au premier plan) : même chose.
+    LaunchedEffect(layout) { context.container.sleeps.collect { layout.pauseWeb() } }
+    LaunchedEffect(layout) { context.container.wakeups.collect { if (context.container.inForeground) layout.resumeWeb() } }
     // Pas d'écran de veille pendant le lecteur web.
     DisposableEffect(Unit) { com.movix.tv.ui.home.PlaybackActivity.begin(); onDispose { com.movix.tv.ui.home.PlaybackActivity.end() } }
     // Le bloqueur d'abord (≈ 0,3 s la première fois), sinon les premières pubs passeraient.
