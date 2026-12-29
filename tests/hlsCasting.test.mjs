@@ -59,7 +59,7 @@ test('Cast envoie le master contenant la piste française séparée, pas la vari
   const preferFrenchAudioVariant = sourceFunction(cast, 'preferFrenchAudioVariant', { fetch, console: silentConsole });
   const buildSource = sourceFunction(player, 'buildCurrentCastSource', {
     useCallback: fn => fn, src: masterUrl, parseM3u8Manifest, selectBestStream, preferFrenchAudioVariant,
-    resolveCastContentType: () => 'application/vnd.apple.mpegurl', isSelectedKisskhMp4: false,
+    resolveCastContentType: () => 'application/vnd.apple.mpegurl', isSelectedKisskhMp4: false, isMP4Source: () => false,
     title: 'Test', tvShow: undefined, poster: undefined,
     videoRef: { current: { currentTime: 42 } }, buildCurrentCastTracks: async () => [],
   });
