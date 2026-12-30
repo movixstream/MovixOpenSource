@@ -13,6 +13,18 @@
     {"name": "Une langue non annoncée passe après les langues voulues", "quality": "best", "max": 0, "sources": [{"id": "x", "language": "UNKNOWN", "height": 2160}, {"id": "vostfr", "language": "VOSTFR", "height": 480}, {"id": "vf", "language": "VF", "height": 480}], "expected": ["vf", "vostfr", "x"]},
     {"name": "1088 lignes, c'est encore du 1080p", "quality": "best", "max": 1080, "sources": [{"id": "720", "language": "VF", "height": 720}, {"id": "1088", "language": "VF", "height": 1088}], "expected": ["1088", "720"]}
   ],
+  "extract": [
+    {"name": "VF seulement à extraire : essayée avant la VOSTFR du serveur", "prefer": "VF", "first": "VOSTFR", "over": false, "device": ["VF", "VOSTFR"], "expected": "VF"},
+    {"name": "VF déjà donnée par le serveur : lancée tout de suite", "prefer": "VF", "first": "VF", "over": false, "device": ["VF"], "expected": null},
+    {"name": "Langue non annoncée au serveur, VF à extraire : la VF", "prefer": "VF", "first": "UNKNOWN", "over": false, "device": ["VF"], "expected": "VF"},
+    {"name": "VOSTFR préférée, seulement à extraire", "prefer": "VOSTFR", "first": "VF", "over": false, "device": ["VOSTFR"], "expected": "VOSTFR"},
+    {"name": "Langue préférée nulle part : le serveur", "prefer": "VF", "first": "VOSTFR", "over": false, "device": ["VOSTFR"], "expected": null},
+    {"name": "Image trop grande : un lecteur de la même langue", "prefer": "VF", "first": "VF", "over": true, "device": ["VF"], "expected": "VF"},
+    {"name": "Image trop grande, langue préférée nulle part : la même langue", "prefer": "VF", "first": "VOSTFR", "over": true, "device": ["VOSTFR"], "expected": "VOSTFR"}
+  ],
+  "hosts": [
+    {"name": "Même langue, même route : hébergeurs les plus sûrs d'abord, inconnu en dernier", "hosts": ["autre", "fsvid", "oneupload", "dropload", "supervideo", "darkibox", "minochinos", "smoothpre", "seekstreaming", "vidara", "lulustream", "doodstream", "veev", "sibnet", "uqload", "vidzy", "vidmoly", "voe"], "expected": ["voe", "vidmoly", "vidzy", "uqload", "sibnet", "veev", "doodstream", "lulustream", "vidara", "seekstreaming", "smoothpre", "minochinos", "darkibox", "supervideo", "dropload", "oneupload", "fsvid", "autre"]}
+  ],
   "played": [
     {"name": "Sans limite : la plus haute", "heights": [480, 2160, 1088], "max": 0, "expected": 2160},
     {"name": "1080p au plus", "heights": [480, 2160, 1088], "max": 1080, "expected": 1088},

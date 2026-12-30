@@ -139,6 +139,17 @@ object SourceSelector {
     private fun startable(s: PlaybackSource, isTv: Boolean) =
         s.provider != Provider.COFLIX && (isTv || s.provider != Provider.KISSKH)
 
+    /**
+     * Langue à extraire sur la télé avant de lancer la source du serveur ([first]) :
+     * la préférée s'il ne l'a pas, sinon la même si son image est trop grande ([over]).
+     * `null` : lancer le serveur. [device] : langues à extraire.
+     */
+    fun extractFirst(first: Lang, over: Boolean, prefer: Lang, device: Set<Lang>): Lang? = when {
+        first != prefer && prefer in device -> prefer
+        over && first in device -> first
+        else -> null
+    }
+
     /** Hauteur équivalente (voir [HlsMaster.equivalentHeight]) à partir de laquelle une source est « HD ». */
     const val HD_HEIGHT = 720
 

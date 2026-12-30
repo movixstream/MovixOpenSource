@@ -4,7 +4,7 @@ import { isOverLimit, MaxQuality, playedHeight, qualityKey, QualitySort } from '
 /** Ordre des sources (port de `SourceSelector.kt`). */
 const LANGS: { [prefer: string]: Lang[] } = { VF: ['VF', 'VOSTFR', 'UNKNOWN', 'VO'], VOSTFR: ['VOSTFR', 'VO', 'UNKNOWN', 'VF'], VO: ['VO', 'VOSTFR', 'UNKNOWN', 'VF'] };
 const PROVIDERS = ['VODIX', 'FSTREAM', 'SWIFTFLUX', 'VOLTAFLUX', 'WIFLIX', 'VIPER', 'J1F', 'OMEGA', 'LINKS', 'SWIFTFLOW', 'VOX', 'ANIME', 'PURSTREAM', 'KISSKH', 'COFLIX'];
-const HOSTS = ['voe', 'vidmoly', 'vidzy', 'uqload', 'sibnet', 'veev', 'doodstream', 'lulustream', 'vidara', 'seekstreaming', 'fsvid'];
+const HOSTS = ['voe', 'vidmoly', 'vidzy', 'uqload', 'sibnet', 'veev', 'doodstream', 'lulustream', 'vidara', 'seekstreaming', 'smoothpre', 'minochinos', 'darkibox', 'supervideo', 'dropload', 'oneupload', 'fsvid'];
 
 const at = (list: string[], v: any) => {
   const i = list.indexOf(v);
@@ -46,6 +46,15 @@ export function toExtract(all: Source[], prefer: Lang): Source[] {
 }
 const startable = (s: Source, tv: boolean) => s.provider !== 'COFLIX' && (tv || s.provider !== 'KISSKH');
 export const pick = (list: Source[], tv: boolean): Source | undefined => list.filter((s) => startable(s, tv))[0] || list[0];
+
+/**
+ * Langue à extraire sur la télé avant de lancer la source du serveur : la préférée s'il ne l'a pas,
+ * sinon la même si son image est trop grande. `null` : lancer le serveur. [device] : langues à extraire.
+ */
+export function extractFirst(first: Lang, over: boolean, prefer: Lang, device: Lang[]): Lang | null {
+  if (first !== prefer && device.indexOf(prefer) >= 0) return prefer;
+  return over && device.indexOf(first) >= 0 ? first : null;
+}
 
 /** Classe de qualité la plus proche : 972 → 1080p, 2160 → 4K. */
 export function quality(h: number): string {

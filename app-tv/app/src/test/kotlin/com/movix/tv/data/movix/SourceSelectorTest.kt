@@ -308,6 +308,15 @@ class SourceSelectorTest {
             val sorted = SourceSelector.byQuality(sources, ratings, Lang.VF, case.text("quality"), case.text("max").toInt())
             assertEquals(case.text("name"), case.getValue("expected").jsonArray.map { it.jsonPrimitive.content }, sorted.map { ids[it.streamUrl] })
         }
+        for (case in cases.getValue("extract").jsonArray.map { it.jsonObject }) {
+            val device = case.getValue("device").jsonArray.mapTo(HashSet()) { Lang.valueOf(it.jsonPrimitive.content) }
+            val expected = case.getValue("expected").jsonPrimitive.contentOrNull?.let(Lang::valueOf)
+            assertEquals(case.text("name"), expected, SourceSelector.extractFirst(Lang.valueOf(case.text("first")), case.getValue("over").jsonPrimitive.boolean, Lang.valueOf(case.text("prefer")), device))
+        }
+        for (case in cases.getValue("hosts").jsonArray.map { it.jsonObject }) {
+            val sources = case.getValue("hosts").jsonArray.map { it.jsonPrimitive.content }.map { src(Provider.FSTREAM, Lang.VF, stream = "https://s/$it", embed = null, host = it) }
+            assertEquals(case.text("name"), case.getValue("expected").jsonArray.map { it.jsonPrimitive.content }, SourceSelector.playable(sources).map { it.host })
+        }
         for (case in cases.getValue("played").jsonArray.map { it.jsonObject }) {
             val heights = case.getValue("heights").jsonArray.map { it.jsonPrimitive.int }
             assertEquals(case.text("name"), case.text("expected").toInt(), SourceSelector.playedHeight(heights, case.text("max").toInt()))

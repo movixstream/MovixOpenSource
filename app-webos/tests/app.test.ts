@@ -6,7 +6,7 @@ import { ageOf, allows, certificationAge } from '../src/app/lib/age';
 import * as library from '../src/app/lib/library';
 import cases from '../../tests/fixtures/sources.json';
 import { playedHeight } from '../../src/utils/qualityRule';
-import { byQuality, declaredHeight, pick, playable, Rating, toExtract } from '../src/app/lib/select';
+import { byQuality, declaredHeight, extractFirst, pick, playable, Rating, toExtract } from '../src/app/lib/select';
 import { isGone } from '../src/app/player/controller';
 import { langOf, parseSubtitles, textAt } from '../src/app/lib/subs';
 
@@ -37,6 +37,8 @@ test('qualité : cas partagés entre les plateformes', () => {
     const list = c.sources.map((s) => src({ id: s.id, streamUrl: s.id, language: s.language as any }));
     same(byQuality(list, ratings, 'VF', c.quality as any, c.max as any).map((s) => s.id), c.expected, c.name);
   });
+  cases.extract.forEach((c) => eq(extractFirst(c.first as any, c.over, c.prefer as any, c.device as any), c.expected, c.name));
+  cases.hosts.forEach((c) => same(playable(c.hosts.map((host) => src({ streamUrl: host, host })), 'VF').map((s) => s.host), c.expected, c.name));
   cases.played.forEach((c) => eq(playedHeight(c.heights, c.max as any), c.expected, c.name));
 });
 test('âge : France d’abord, inconnu caché aux enfants', () => {

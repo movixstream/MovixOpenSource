@@ -484,18 +484,12 @@ class PlayerController(
                 phase = PlayerPhase.NO_SOURCE
                 return@launch
             }
-            // Version préférée choisie (VOSTFR, VO) absente du serveur, ou
-            // seulement au-dessus de la qualité maximale, mais à extraire sur
-            // la télé : une série d'extractions d'abord, sinon le serveur.
-            // Avec la VF par défaut et sans limite, rien ne change.
-            val fromDevice = when {
-                prefer != Lang.VF && first.language != prefer -> prefer
-                SourceSelector.overLimit(first, ratings, limit) -> first.language
-                else -> null
-            }
-            if (fromDevice != null &&
-                SourceSelector.deviceCandidates(deviceSources, prefer).any { it.language == fromDevice && it.id !in failed }
-            ) {
+            // Langue préférée absente du serveur, ou seulement au-dessus de la
+            // qualité maximale, mais à extraire sur la télé : une série
+            // d'extractions d'abord, sinon le serveur.
+            val onDevice = SourceSelector.deviceCandidates(deviceSources, prefer).filter { it.id !in failed }.mapTo(HashSet()) { it.language }
+            val fromDevice = SourceSelector.extractFirst(first.language, SourceSelector.overLimit(first, ratings, limit), prefer, onDevice)
+            if (fromDevice != null) {
                 // Le serveur a de quoi lire : pas d'attente des lecteurs lents ici.
                 if (playFromDevice(start, only = fromDevice, maxBatches = 1, waitSlow = false)) {
                     extractAllInBackground()

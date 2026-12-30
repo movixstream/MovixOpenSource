@@ -34,6 +34,8 @@ export type SubChoice = { kind: 'off' } | { kind: 'file'; track: Subtitle } | { 
 export type Quality = 'checking' | 'down' | 'unknown' | select.Rating;
 
 const START_MS = 45000;
+/** Deux pannes plus proches que ça (secondes) : c'est la source, pas son adresse. */
+const RENEW_GAP = 30;
 const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /** L'hébergeur dit que la vidéo n'y est plus (ou sa page n'en contient aucune). */
@@ -85,6 +87,8 @@ export class Player {
   private startAt = 0;
   private started = false;
   private swapped = false;
+  /** Position de la dernière adresse redemandée pour la source en cours. */
+  private renewedAt: number | null = null;
   private recovered = 0;
   private watch: any = null;
   private noticeTimer: any = null;
@@ -241,10 +245,8 @@ export class Player {
     const saved = library.progress(this.key);
     const start = saved && !library.finished(saved) ? saved.position : 0;
     const first = select.pick(this.sources, tv);
-    // Le serveur n'a qu'une image trop grande : un lecteur à extraire de la même langue passe avant.
-    const over = !!first && select.overLimit(first, this.ratings, max);
-    const wanted = (s: Source) => s.language === (over ? first!.language : this.prefer);
-    if (first && ((wanted(first) && !over) || !this.device.some(wanted) || !(await this.playExtracted(start, wanted, 1)))) {
+    const lang = first && select.extractFirst(first.language, select.overLimit(first, this.ratings, max), this.prefer, this.device.map((s) => s.language));
+    if (first && !(lang && (await this.playExtracted(start, (s) => s.language === lang, 1)))) {
       if (alive()) this.play(first, start);
     } else if (!first && !(await this.playExtracted(start))) {
       await loading;
@@ -317,7 +319,10 @@ export class Player {
   async play(source: Source, at: number, kind = source.kind): Promise<void> {
     const token = ++this.playing;
     const alive = () => token === this.playing;
-    if (this.current !== source) this.swapped = false;
+    if (this.current !== source) {
+      this.swapped = false;
+      this.renewedAt = null;
+    }
     this.stop();
     Object.assign(this, { current: source, phase: 'playing', started: false, waiting: true, startAt: at, recovered: 0, streamCues: {}, height: 0, ended: false, unsupported: (this.ratings[source.id] && this.ratings[source.id].missing) || [] });
     if (this.sub.kind === 'stream') this.sub = { kind: 'off' };
@@ -392,6 +397,13 @@ export class Player {
   private broken(url?: string): void {
     const s = this.current;
     if (!s) return;
+    // Adresse à usage unique refusée ou expirée : une neuve. Deux pannes au même endroit : la suite.
+    const at = this.started ? this.position : this.startAt;
+    if (s.onDemand && (this.renewedAt === null || Math.abs(at - this.renewedAt) >= RENEW_GAP)) {
+      this.renewedAt = at;
+      this.play(s, at);
+      return;
+    }
     if (url && this.hls && this.video.canPlayType('application/vnd.apple.mpegurl')) {
       this.startAt = this.video.currentTime || this.startAt;
       this.hls.destroy();
@@ -442,7 +454,7 @@ export class Player {
     }
     return job;
   }
-  /** Essaie les lecteurs trois par trois, dans l'ordre ; lance le premier qui donne un flux. */
+  /** Essaie les lecteurs trois par trois, dans l'ordre ; lance le premier qui donne un flux. Une seule série : une autre source est prête, les lents ne sont pas attendus. */
   private async playExtracted(at: number, only: (s: Source) => boolean = () => true, batches = 8): Promise<boolean> {
     const run = this.run;
     const list = this.device.filter((s) => !this.failed.has(s.id) && only(s));
@@ -455,7 +467,7 @@ export class Player {
         let left = jobs.length;
         jobs.forEach((j) => j.then((r) => (r ? resolve(r) : --left || resolve(null))));
         // Un hébergeur muet ne retient pas la série suivante.
-        setTimeout(() => resolve(null), i + 3 >= list.length ? 25000 : 4000);
+        setTimeout(() => resolve(null), batches > 1 && i + 3 >= list.length ? 25000 : 4000);
       });
       if (run !== this.run) return true;
       if (found) {
