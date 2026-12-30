@@ -103,6 +103,17 @@ class SyncMergeTest {
     }
 
     @Test
+    fun historySettingIsReceivedNeverSent() {
+        val key = "settings_disable_history"
+        val r = SyncMerge.merge(mapOf(key to "false"), mapOf(key to "true"), mapOf(key to null))
+        assertEquals(mapOf(key to "true"), r.applyLocal)
+        assertTrue(r.push.isEmpty())
+        assertTrue(SyncMerge.merge(mapOf(key to "true"), emptyMap(), emptyMap()).applyLocal.isEmpty())
+        assertTrue(SyncMerge.ops(key, "false", null).isEmpty())
+        assertTrue(SyncMerge.ops(key, null, "true").isEmpty())
+    }
+
+    @Test
     fun nonSyncedKeysAreIgnored() {
         val r = SyncMerge.merge(mapOf("movix_tv_tmdb_key" to "x"), mapOf("access_code" to "VIP"), emptyMap())
         assertTrue(r.applyLocal.isEmpty() && r.push.isEmpty())
