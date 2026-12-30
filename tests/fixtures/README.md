@@ -14,3 +14,13 @@ Cas partagés : `synchro.json`. Code du site et de LG : `src/utils/syncOps.ts`.
 - Titre retiré ailleurs : il ne revient pas.
 - Profil entièrement vide reçu du serveur : les reprises de l'appareil sont gardées.
 - « Historique désactivé » vient du compte. Les télés le suivent, sans le modifier.
+
+## « Vu » et reprise
+
+Cas partagés : `vu.json`. Code du site et de LG : `src/utils/watchProgress.ts`. Épisode suivant de LG : `API/Mainapi/utils/historyRules.js`.
+
+- Un titre est « Vu » au début du générique de fin, à 95 % ou à la fin réelle. Jamais sous 60 secondes, ni quand l'historique est désactivé.
+- Le marquage se fait une seule fois, au passage du seuil : un « Vu » retiré ne revient pas tout seul.
+- La coche suit les marques seules, pas la position de lecture.
+- La position n'est pas enregistrée dans les 30 premières ni les 30 dernières secondes. Un titre fini est enregistré à sa durée.
+- La fiche d'une série propose le dernier épisode regardé. S'il est fini, elle propose le suivant, saison suivante comprise, seulement s'il est déjà diffusé.

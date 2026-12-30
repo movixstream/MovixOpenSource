@@ -3,6 +3,7 @@ import { deepStrictEqual as same, strictEqual as eq, rejects } from 'node:assert
 import { test } from 'node:test';
 import cases from '../../tests/fixtures/synchro.json';
 import * as account from '../src/app/lib/account';
+import * as library from '../src/app/lib/library';
 import * as store from '../src/app/lib/store';
 import { SyncOp } from '../../src/utils/syncOps';
 import { merge, ops, union } from '../src/app/lib/syncMerge';
@@ -110,5 +111,20 @@ test('synchro : la file d’une ancienne version de l’appli est encore envoyé
   store.setJson('tv_pending', ['watchlist_movie']);
   await account.push();
   same(ids(server.a.watchlist_movie), [1, 3]);
+  await account.logout();
+});
+test('historique désactivé sur le compte : ni « Vu » ni « Reprendre » sur la télé', async () => {
+  const play = () => {
+    library.touch('tv', 777, 1, 2, {} as any);
+    library.saveProgress('tv', 777, 1, 2, 2990, 3000, true);
+    return [library.watched(777, 1, 2), ids(store.json<any>('continueWatching', { tv: [] }).tv)];
+  };
+  await link([1]);
+  server.a.settings_disable_history = true;
+  await account.sync();
+  same(play(), [false, []]);
+  await account.logout();
+  await link([1]);
+  same(play(), [true, [777]]);
   await account.logout();
 });
