@@ -26,7 +26,7 @@ class PartyRulesTest {
         val p = c["packet"].takeIf { it !is JsonNull }?.jsonObject
         val expected = when (p?.str("kind")) {
             null -> null
-            "open" -> PartyPacket.Open(p.num("silence").toLong())
+            "open" -> PartyPacket.Open(p.num("silence").toLong(), p.num("interval").toLong())
             "ping" -> PartyPacket.Ping
             "closed" -> PartyPacket.Closed
             "refused" -> PartyPacket.Refused

@@ -1177,6 +1177,15 @@ const WatchPartyRoom: React.FC = () => {
       socketRef.current = socket;
       let joined = false;
       let lostAt = 0;
+      // Une coupure n'est remarquée qu'après plusieurs secondes sans ping : elle se
+      // compte depuis le premier ping manqué, comme sur le serveur.
+      let lastPingAt = 0;
+      let pingGapMs = Infinity;
+      socket.io.on('ping', () => {
+        const now = Date.now();
+        if (lastPingAt) pingGapMs = now - lastPingAt;
+        lastPingAt = now;
+      });
 
       socket.on('connect', () => {
         if (!mounted) return;
@@ -1188,6 +1197,8 @@ const WatchPartyRoom: React.FC = () => {
         if (syncModeRef.current === 'lossless' && wasAway) postSyncWorkerMessage({ type: 'source-changed', sameMedia: false });
         if (detachedRef.current) detachFromRoom();
         joined = true;
+        lastPingAt = 0;
+        pingGapMs = Infinity;
         if (attemptReconnectRef.current) {
           clearTimeout(attemptReconnectRef.current);
           attemptReconnectRef.current = null;
@@ -1220,7 +1231,7 @@ const WatchPartyRoom: React.FC = () => {
 
       socket.on('disconnect', (reason) => {
         if (!mounted) return;
-        lostAt = Date.now();
+        lostAt = Math.min(Date.now(), lastPingAt + pingGapMs);
         setSocketState(SocketState.DISCONNECTED);
         console.log('Socket disconnected:', reason);
         if (reason === 'io server disconnect') {

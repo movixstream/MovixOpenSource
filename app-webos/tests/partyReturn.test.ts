@@ -10,8 +10,11 @@ class Video extends EventTarget {
   pause() { this.paused = true; }
 }
 
-test('Fluide : coupé juste après son placement, il reprend où il était au lieu de sauter au salon', () => {
+/** Salon Fluide qui joue, avec un invité ; [passe] avance l'horloge et la vidéo, un quart de seconde à la fois. */
+function salon(essai: (s: { party: any; video: Video; dit: (position: number) => void; attend: (ms: number) => void; passe: (secondes: number) => void }) => void) {
   (globalThis as any).document = { hidden: false };
+  // Sans la place gardée par l'essai précédent.
+  while (localStorage.length) localStorage.removeItem(localStorage.key(0)!);
   const target = { type: 'movie', id: 1, title: 'Film', backdrop: null };
   const media = { mediaType: 'movie', mediaId: '1', title: 'Film' };
   const room = { hostId: 'hote', isPublic: false, syncMode: 'pro', chatEnabled: true, controlMode: 'host-only', coHosts: [], media };
@@ -24,30 +27,59 @@ test('Fluide : coupé juste après son placement, il reprend où il était au li
   try {
     party.connect = () => {};
     party.start(player, video);
-    const state = (position: number) => ({ isPlaying: true, position, updatedAt: clock, updatedBy: 'hote', playbackRate: 1 });
     party.onJoined('paul');
-    party.follow(state(100));
-    party.tick();
-    eq(Math.round(video.currentTime), 100, 'placé sur le salon');
-    party.onLost();
-    video.dispatchEvent(new Event('seeked'));
-
-    clock += 10_000;
-    video.currentTime = 110;
-    party.onJoined('paul2');
-    party.follow(state(500));
-    for (let i = 0; i < 40; i++) {
-      party.tick();
-      clock += 250;
-      video.currentTime += 0.25;
-    }
-    eq(Math.round(video.currentTime), 120, 'la vidéo n’a pas sauté');
-    eq(party.gap, 390);
+    essai({
+      party,
+      video,
+      dit: (position) => party.follow({ isPlaying: true, position, updatedAt: clock, updatedBy: 'hote', playbackRate: 1 }),
+      attend: (ms) => (clock += ms),
+      passe: (secondes) => {
+        for (let i = 0; i < secondes * 4; i++) {
+          party.tick();
+          clock += 250;
+          if (!video.paused) video.currentTime += 0.25;
+        }
+      },
+    });
   } finally {
     Date.now = now;
     party.leave();
   }
-});
+}
+
+for (const [nom, remarquee] of [['remarquée tout de suite', 0], ['remarquée 4 s trop tard', 4000]] as const) {
+  test(`Fluide : coupé juste après son placement, il reprend où il était au lieu de sauter au salon (coupure ${nom})`, () =>
+    salon(({ party, video, dit, attend, passe }) => {
+      dit(100);
+      party.tick();
+      eq(Math.round(video.currentTime), 100, 'placé sur le salon');
+      party.onLost(remarquee);
+      video.dispatchEvent(new Event('seeked'));
+      attend(7000 - remarquee);
+      party.tick(); // le suivi tourne aussi pendant la coupure
+      video.currentTime = 110;
+      party.onJoined('paul2');
+      dit(500);
+      passe(10);
+      eq(Math.round(video.currentTime), 120, 'la vidéo n’a pas sauté');
+      eq(party.gap, 390);
+    }));
+}
+
+test('Fluide : en pause pendant son placement, il reprend où il était', () =>
+  salon(({ party, video, dit, passe }) => {
+    dit(100);
+    party.tick();
+    video.dispatchEvent(new Event('seeked'));
+    video.currentTime = 97; // la vidéo a mis 3 s à charger : encore à placer
+    passe(0.5);
+    video.pause();
+    passe(8);
+    video.play();
+    const place = video.currentTime;
+    passe(4);
+    eq(Math.round(video.currentTime - place), 4, 'la vidéo n’a pas sauté');
+  }));
 
 test('Retour après une coupure : le départ, reçu avec l’historique, s’affiche avant le retour', () => {
   const room = { hostId: 'hote', isPublic: false, syncMode: 'pro', chatEnabled: true, controlMode: 'host-only', coHosts: [], media: {} };

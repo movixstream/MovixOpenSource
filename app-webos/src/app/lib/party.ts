@@ -278,9 +278,9 @@ export class Party {
     this.probe();
     this.changed();
   };
-  private onLost = () => {
+  private onLost = (ago = 0) => {
     this.socket = null;
-    if (this.status === 'connected') this.lostAt = Date.now();
+    if (this.status === 'connected') this.lostAt = Date.now() - ago;
     this.status = 'reconnecting';
     this.seen = null;
     this.unanswered = 0;
@@ -469,6 +469,8 @@ export class Party {
   };
   private stepAside(): void {
     this.apart = true;
+    // Fluide : en pause pendant son placement, il reprendra où il était, sans finir ce saut-là.
+    if (this.mode === 'pro') this.placing = 0;
     this.emitReport({ waiting: false, position: null, ready: true, apart: true });
   }
   /** Fin de la pause pour soi : le salon compte de nouveau sur ce lecteur. */

@@ -203,17 +203,17 @@ class WatchParty(
 
     private fun connect() {
         var mine: PartySocket? = null
-        mine = api.connect(ticket, on = { p -> scope.launch { if (mine === socket) receive(p) } }, lost = { scope.launch { if (mine === socket) lost() } })
+        mine = api.connect(ticket, on = { p -> scope.launch { if (mine === socket) receive(p) } }, lost = { ago -> scope.launch { if (mine === socket) lost(ago) } })
         socket = mine
     }
 
-    private fun lost() {
+    private fun lost(ago: Long) {
         if (player == null) return
         socket = null
         answers.clear()
         seen = null
         unanswered = 0
-        if (status == PartyStatus.CONNECTED) lostAt = now()
+        if (status == PartyStatus.CONNECTED) lostAt = now() - ago
         if (++retries > MAX_RETRIES) return finish(PartyEnding.CLOSED)
         status = PartyStatus.RECONNECTING
         retry = scope.launch {
@@ -409,6 +409,8 @@ class WatchParty(
 
     private fun stepAside() {
         apart = true
+        // Fluide : en pause pendant son placement, il reprendra où il était, sans finir ce saut-là.
+        if (mode == SyncMode.FLUID) placing = 0
         emitReport(waiting = false, position = null, ready = true, apart = true)
     }
     /** Fin de la pause pour soi : le salon compte de nouveau sur ce lecteur. */

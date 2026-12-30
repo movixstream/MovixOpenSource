@@ -92,7 +92,7 @@ class PartyApi(
     suspend fun room(t: PartyTicket): PartyRoom =
         json.decodeFromJsonElement(PartyRoom.serializer(), call("room/${t.roomId}", token = t.token).getValue("room"))
 
-    fun connect(t: PartyTicket, on: (PartyPacket) -> Unit, lost: () -> Unit) = PartySocket(
+    fun connect(t: PartyTicket, on: (PartyPacket) -> Unit, lost: (Long) -> Unit) = PartySocket(
         http,
         base.newBuilder().addPathSegments("socket.io/")
             .addQueryParameter("EIO", "4").addQueryParameter("transport", "websocket")

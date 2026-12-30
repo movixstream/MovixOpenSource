@@ -6,7 +6,7 @@
     {"name": "Adresse sans code", "typed": "https://exemple.test/", "code": null}
   ],
   "read": [
-    {"name": "Session ouverte : silence permis", "text": "0{\"sid\":\"a\",\"upgrades\":[],\"pingInterval\":25000,\"pingTimeout\":20000}", "packet": {"kind": "open", "silence": 45000}},
+    {"name": "Session ouverte : silence permis", "text": "0{\"sid\":\"a\",\"upgrades\":[],\"pingInterval\":25000,\"pingTimeout\":20000}", "packet": {"kind": "open", "silence": 45000, "interval": 25000}},
     {"name": "Signe de vie", "text": "2", "packet": {"kind": "ping"}},
     {"name": "Connexion fermée", "text": "1", "packet": {"kind": "closed"}},
     {"name": "Salon fermé par le serveur", "text": "41/watchparty,", "packet": {"kind": "closed"}},
