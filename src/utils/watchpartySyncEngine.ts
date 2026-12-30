@@ -54,11 +54,11 @@ const decideDrift = (
     return { zone, rate, correcting: false };
   }
 
-  if (absDrift >= FLUID_AWAY_SECONDS) return { zone: 'away', rate: 1, correcting: false };
-  if (!moving) return { zone: absDrift < FLUID_DEAD_ZONE_SECONDS ? 'sync' : 'rate', rate: 1, correcting: false };
+  const away = absDrift >= FLUID_AWAY_SECONDS;
+  if (!moving) return { zone: away ? 'away' : absDrift < FLUID_DEAD_ZONE_SECONDS ? 'sync' : 'rate', rate: 1, correcting: false };
   const keepCorrecting = absDrift >= FLUID_DEAD_ZONE_SECONDS || (correcting && absDrift >= FLUID_SETTLE_SECONDS);
   if (!keepCorrecting) return { zone: 'sync', rate: 1, correcting: false };
-  return { zone: 'rate', rate: clampRate(1 + drift * FLUID_GAIN, FLUID_MAX_RATE_DELTA), correcting: true };
+  return { zone: away ? 'away' : 'rate', rate: clampRate(1 + drift * FLUID_GAIN, FLUID_MAX_RATE_DELTA), correcting: true };
 };
 
 interface ClockSample {

@@ -99,9 +99,9 @@ test(`Fluide : un arrivant est placé d'un saut, puis plus aucun saut automatiqu
   assert.deepEqual(outputs.filter((m) => m.action === 'seek'), []);
 });
 
-test(`Fluide : après un changement de source, le lecteur est placé de nouveau`, async () => {
+test(`Fluide : autre titre, le lecteur est placé de nouveau`, async () => {
   const { send, outputs, now } = await placedFluid(100);
-  send({ type: 'source-changed' });
+  send({ type: 'source-changed', sameMedia: false });
   send(snapshot(now + 2000, 0, true));
   assert.equal(outputs.filter((m) => m.action === 'seek').length, 1);
   send(snapshot(now + 2300, 102.3, true));
@@ -147,11 +147,11 @@ test(`Fluide : sous 0,5 s rien, au-delà la vitesse corrige (3 % au plus) jusqu'
   assert.deepEqual(outputs.filter((m) => m.type === 'gap'), []);
 });
 
-test(`Fluide : au-delà de 5 s, ni saut ni vitesse, la personne choisit de rejoindre`, async () => {
+test(`Fluide : au-delà de 5 s, la vitesse corrige encore, et la personne peut rejoindre`, async () => {
   const { send, outputs, now } = await placedFluid();
   send(snapshot(now + 2000, 101, true)); // 1 s de retard : correction
   send(snapshot(now + 10000, 102, true)); // 8 s de retard
-  assert.deepEqual(commands(outputs).map((m) => m.action), ['setPlaybackRate', 'resetPlaybackRate']);
+  assert.deepEqual(commands(outputs).map((m) => [m.action, m.value]), [['setPlaybackRate', 1.03]]);
   assert.deepEqual(outputs.filter((m) => m.type === 'gap'), [{ type: 'gap', seconds: 8 }]);
 
   // « Rejoindre » : le lecteur se replace sur le salon et le bandeau disparaît.
@@ -454,7 +454,7 @@ test(`Synchro : pendant un saut annoncé, le lecteur n'attend ni ne retient pers
   assert.deepEqual(outputs.filter((m) => m.type !== 'status'), [{ type: 'command', action: 'seek', value: 50, force: true }]);
 });
 
-test(`Synchro : un arrivant est placé d'un saut, ensuite seulement au-delà de 10 s`, async () => {
+test(`Synchro : un arrivant est placé d'un saut, ensuite plus jamais, même loin derrière`, async () => {
   const { send, outputs } = await losslessWorker();
   const now = Date.now();
   send({ type: 'master-state', state: { isPlaying: true, position: 300, updatedAt: now, updatedBy: 'hote' } });
@@ -470,9 +470,10 @@ test(`Synchro : un arrivant est placé d'un saut, ensuite seulement au-delà de 
   send(snapshot(now + 3000, 301, true, { ready: false }));
   assert.deepEqual(outputs.filter((m) => m.action === 'seek'), []);
   assert.equal(outputs.filter((m) => m.type === 'lossless-report' && m.waiting).length, 1);
-  // Plus de 10 s derrière le salon : replacé d'un saut.
+  outputs.length = 0;
   send(snapshot(now + 15000, 301, true));
-  assert.deepEqual(outputs.filter((m) => m.action === 'seek').map((m) => Math.round(m.value)), [315]);
+  assert.deepEqual(outputs.filter((m) => m.action === 'seek'), []);
+  assert.deepEqual(outputs.filter((m) => m.type === 'lossless-report').map(({ waiting, position }) => [waiting, position]), [[true, 301]]);
 });
 
 test(`Synchro : chacun donne son écart au salon toutes les 2 s, pour le tableau de l'hôte`, async () => {
@@ -515,6 +516,74 @@ test('Synchro (wasm) : choisi avant la fin du chargement, le moteur WASM se char
   outputs.length = 0;
   send({ type: 'set-mode', mode: 'pro' });
   assert.deepEqual(outputs.map((m) => m.type), ['status'], 'un statut pour la page, pas de nouveau moteur');
+});
+
+test(`Synchro : en pause pour soi, le salon ne l'attend pas ; « Rejoindre » le ramène`, async () => {
+  const { send, outputs } = await losslessWorker();
+  const now = Date.now();
+  send({ type: 'master-state', state: { isPlaying: true, position: 100, updatedAt: now, updatedBy: 'hote' } });
+  send(snapshot(now, 100, true));
+  outputs.length = 0;
+  send({ type: 'detach' });
+  send(snapshot(now + 8000, 100, false));
+  send({ type: 'schedule', event: { action: 'play', position: 108, scheduledAt: now, serverNow: now, updatedBy: 'hote' } });
+  await sleep(20);
+  assert.deepEqual(outputs.filter((m) => m.type !== 'status'),
+    [{ type: 'lossless-report', waiting: false, position: null, ready: true, apart: true }], 'ni ordre, ni retard signalé');
+
+  outputs.length = 0;
+  send({ type: 'rejoin' });
+  send(snapshot(now + 9000, 100, false));
+  assert.deepEqual(outputs.filter((m) => m.type === 'lossless-report').map((m) => m.apart), [undefined], 'le salon compte de nouveau sur lui');
+  assert.equal(outputs.filter((m) => m.action === 'seek').length, 1);
+});
+
+test(`Fluide : fin de la pause pour soi, la lecture reprend d'où elle est`, async () => {
+  const { send, outputs, now } = await placedFluid(100);
+  send({ type: 'detach' });
+  send(snapshot(now + 3000, 100, false));
+  outputs.length = 0;
+  send({ type: 'attach' });
+  send(snapshot(now + 3000, 100, true));
+  assert.deepEqual(commands(outputs), [{ type: 'command', action: 'setPlaybackRate', value: 1.03 }]);
+});
+
+test('retour après une coupure ou un redémarrage : la lecture reprend où elle en était, sans suivre le salon', async () => {
+  for (const load of [loadWorker, losslessWorker]) {
+    const { send, outputs } = await load();
+    const now = Date.now();
+    send({ type: 'resume', position: 60 });
+    send({ type: 'master-state', state: { isPlaying: true, position: 100, updatedAt: now, updatedBy: 'hote' } });
+    send(snapshot(now, 0, true));
+    send(snapshot(now + 300, 60.2, true));
+    assert.deepEqual(outputs.filter((m) => m.action === 'seek').map((m) => m.value), [60]);
+    if (load === losslessWorker) {
+      assert.deepEqual(outputs.filter((m) => m.type === 'lossless-report')[0],
+        { type: 'lossless-report', waiting: true, position: 60, ready: false }, 'le salon l\'attend');
+    } else assert.equal(outputs.filter((m) => m.type === 'gap').at(-1).seconds, 40.1);
+  }
+
+  // Même page : le salon a sauté pendant la coupure.
+  const { send, outputs, now } = await placedFluid(100);
+  send({ type: 'resume', position: 110 });
+  send({ type: 'master-state', state: { isPlaying: true, position: 400, updatedAt: now + 10000, updatedBy: 'hote' } });
+  send(snapshot(now + 10000, 110, true));
+  assert.deepEqual(outputs.filter((m) => m.action === 'seek'), []);
+  assert.equal(outputs.filter((m) => m.type === 'gap').at(-1).seconds, 290);
+});
+
+test('autre source du même titre : la lecture reprend où elle en était', async () => {
+  const { send, outputs } = await loadWorker();
+  const now = Date.now();
+  send({ type: 'master-state', state: { isPlaying: true, position: 100, updatedAt: now - 8000, updatedBy: 'hote' } });
+  send({ type: 'resume', position: 100 });
+  send(snapshot(now, 100, true)); // 8 s de retard
+  outputs.length = 0;
+  send({ type: 'source-changed', sameMedia: true });
+  send(snapshot(now + 300, 0, true));
+  const [seek] = outputs.filter((m) => m.action === 'seek');
+  // La dernière position connue, avancée du temps écoulé depuis ; le salon, lui, est à 108.
+  assert.ok(seek && Math.abs(seek.value - 100) < 1, JSON.stringify(outputs));
 });
 
 // La fin chez l'hôte n'arrête pas les autres : personne ne dit au worker que le

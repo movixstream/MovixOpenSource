@@ -17,6 +17,7 @@ const measureSeekLoad = sourceFunction(SYNC, 'measureSeekLoad', {
 const bufferedRangeStart = sourceFunction(SYNC, 'bufferedRangeStart');
 const isOwnSeekInProgress = sourceFunction(SYNC, 'isOwnSeekInProgress');
 const usesSyncEngine = sourceFunction(SYNC, 'usesSyncEngine');
+const workerModeFor = sourceFunction(ROOM, 'workerModeFor');
 
 const identity = (value) => value;
 
@@ -81,11 +82,13 @@ function realSyncSeek(playerRef, syncSeekTargetRef, { mode = 'classic', loadSeco
 
 // Vrai `gestureScope` du salon : portée d'un événement du lecteur. `acted` : la
 // personne vient d'agir (clic, toucher, touche) ; sans cela, pas de geste perso.
-function realGestureScope({ mode, canControlPlayback, isCurrentUserHost = false, fluidDetachedRef = { current: false }, playerPlacedRef = { current: true }, acted = true }) {
+function realGestureScope({ mode, canControlPlayback, isCurrentUserHost = false, detachedRef = { current: false }, playerPlacedRef = { current: true }, acted = true, attachToRoom = () => {} }) {
   return sourceFunction(ROOM, 'gestureScope', {
+    usesSyncEngine,
+    attachToRoom,
     useCallback: identity,
     syncModeRef: { current: mode },
-    fluidDetachedRef,
+    detachedRef,
     playerPlacedRef,
     canControlPlayback,
     isCurrentUserHost,
@@ -95,7 +98,7 @@ function realGestureScope({ mode, canControlPlayback, isCurrentUserHost = false,
 
 // Recalage du salon et réaction de l'invité à la fin d'un déplacement de la vidéo.
 // `worker` note les retours au salon et les détachements demandés par la page.
-function guestRoom({ video, master, controlMode = 'host', playerPlacedRef = { current: true }, mode = 'classic', waited = false, acted = true }) {
+function guestRoom({ video, master, controlMode = 'host', playerPlacedRef = { current: true }, mode = 'classic', waited = false, detached = false, acted = true }) {
   const syncModeRef = { current: mode };
   const seeks = [];
   const emitted = [];
@@ -134,9 +137,10 @@ function guestRoom({ video, master, controlMode = 'host', playerPlacedRef = { cu
     commitLocalMasterPlaybackState: () => {},
     usesSyncEngine,
     gestureScope: realGestureScope({ mode, canControlPlayback: controlMode === 'democratic', playerPlacedRef, acted }),
+    workerModeFor,
+    detachedRef: { current: detached },
     losslessWaitedRef: { current: waited },
     detachFromRoom: () => worker.push('detach'),
-    userActedRecently: () => acted,
     rejoinRoom: () => worker.push('rejoin'),
     // Horloge figée : les appels d'un test sont « rapprochés », même sur une machine chargée.
     Date: { now: () => 1_000 },
@@ -164,6 +168,7 @@ test('hôte seul : le saut d\'un invité sans contrôle passe par le worker, jam
     // Le salon s'est arrêté pour l'attendre : son lecteur se recale de lui-même
     // (reprise après blocage), le renvoyer en avant lui ferait rater des secondes.
     ['lossless', { waited: true }, [], 'Synchro : le salon l\'attend, pas un geste'],
+    ['lossless', { detached: true }, [], 'Synchro, en pause pour lui seul : il y reste'],
     ['pro', {}, ['detach'], 'Fluide : pour lui seul'],
     // Saut interrompu pendant le placement, petit saut du lecteur pendant un chargement…
     ['pro', { acted: false }, [], 'Fluide : saut du lecteur lui-même, pas un geste'],
@@ -645,14 +650,18 @@ test('battement de l\'hôte : en classique seulement, mode démocratique compris
 // Lecture lancée chez un participant (par défaut : l'hôte, en Synchro). Rend ce
 // que la page fait sur place (pause, état local), les gestes envoyés et les
 // détachements demandés.
-function playInRoom({ roomPlaying, excluded = false, mode = 'lossless', isHost = true, detached = false, controlMode = 'host-only', automatic = false }) {
+function playInRoom({ roomPlaying, excluded = false, mode = 'lossless', isHost = true, detached = false, awaiting = false, controlMode = 'host-only', automatic = false }) {
   const actions = [];
   const emitted = [];
   const worker = [];
   const handlePlayerPlay = sourceFunction(ROOM, 'handlePlayerPlay', {
     useCallback: identity,
     isSyncingRef: { current: false },
-    gestureScope: realGestureScope({ mode, canControlPlayback: isHost || controlMode === 'democratic', isCurrentUserHost: isHost, fluidDetachedRef: { current: detached } }),
+    gestureScope: realGestureScope({ mode, canControlPlayback: isHost || controlMode === 'democratic', isCurrentUserHost: isHost, detachedRef: { current: detached }, attachToRoom: () => worker.push('attach') }),
+    detachedRef: { current: detached },
+    awaitingRoomRef: { current: awaiting },
+    attachToRoom: () => worker.push('attach'),
+    awaitRoom: (value) => worker.push(value ? 'awaiting' : 'not awaiting'),
     canControlPlayback: isHost || controlMode === 'democratic',
     isCurrentUserHost: isHost,
     coHosts: [],
@@ -704,13 +713,24 @@ test('Fluide et Synchro : salon en pause, lancer la lecture est une demande, le 
   }
 });
 
-test('Fluide : la lecture d\'un invité sans contrôle (hôte seul), ou de l\'hôte détaché, est pour lui seul', () => {
-  for (const who of [{ isHost: false }, { detached: true }]) {
-    const { actions, emitted, worker } = playInRoom({ roomPlaying: false, mode: 'pro', ...who });
-    assert.deepEqual(worker, ['detach']);
-    assert.deepEqual(actions, [], 'pas de réversion : il regarde de son côté');
-    assert.deepEqual(emitted, []);
+test('invité sans contrôle : sa lecture suit le salon, ou l\'attend s\'il est en pause', () => {
+  for (const mode of ['pro', 'lossless']) {
+    for (const [why, options, actions, worker] of [
+      ['le salon joue : il revient à lui', { roomPlaying: true, detached: true }, [], ['attach']],
+      ['il est déjà avec le salon', { roomPlaying: true }, [], []],
+      ['salon en pause : il attend', { roomPlaying: false }, ['pause'], ['awaiting']],
+      ['salon en pause, après sa pause à lui', { roomPlaying: false, detached: true }, ['pause'], ['attach', 'awaiting']],
+      ['second appui : il reste en pause seul', { roomPlaying: false, awaiting: true }, ['pause'], ['detach', 'not awaiting']],
+    ]) {
+      assert.deepEqual(playInRoom({ mode, isHost: false, ...options }), { actions, emitted: [], worker }, `${mode} : ${why}`);
+    }
   }
+});
+
+test('contrôle reçu pendant une pause pour soi : la lecture commande de nouveau le salon', () => {
+  const { emitted, worker } = playInRoom({ roomPlaying: false, mode: 'pro', detached: true });
+  assert.deepEqual(worker, ['attach']);
+  assert.deepEqual(emitted.map((update) => update.reason), ['play']);
 });
 
 test('Synchro : salon en lecture, le worker décide du départ, rien n\'est diffusé', () => {
@@ -744,29 +764,29 @@ test('Synchro : la pause de fin de vidéo d\'un participant qui a le contrôle n
   assert.deepEqual(room.emitted, [], 'seule la fin de vidéo est signalée, sans arrêter les autres');
 });
 
-// ——— Fluide : pause perso et retour au salon ———
+// ——— Pause pour soi et retour au salon ———
 
-// Vraie pause du lecteur en Fluide, avec les vrais `detachFromRoom`, `rejoinRoom`
-// et « Pause pour moi » : `worker` note ce que la page envoie au worker.
+// Vraie pause du lecteur, avec les vrais `detachFromRoom`, `rejoinRoom` et
+// `attachToRoom` : `worker` note ce que la page envoie au worker.
 function fluidRoom({ isHost = false, controlMode = 'host-only', roomPlaying = true, mode = 'pro' } = {}) {
   const video = fakeVideo({ currentTime: 50, paused: false, readyState: 4 });
   const worker = [];
   const emitted = [];
   const played = [];
-  const fluidDetachedRef = { current: false };
+  const detachedRef = { current: false };
   const syncModeRef = { current: mode };
   const master = { isPlaying: roomPlaying, position: 50, updatedAt: 0, updatedBy: 'hote' };
   const postSyncWorkerMessage = (message) => { worker.push(message.type); return true; };
   const detachFromRoom = sourceFunction(ROOM, 'detachFromRoom', {
     useCallback: identity,
-    fluidDetachedRef,
-    setFluidDetached: () => {},
+    detachedRef,
+    setDetached: () => {},
     postSyncWorkerMessage,
   });
   const rejoinRoom = sourceFunction(ROOM, 'rejoinRoom', {
     useCallback: identity,
-    fluidDetachedRef,
-    setFluidDetached: () => {},
+    detachedRef,
+    setDetached: () => {},
     postSyncWorkerMessage,
     postLocalPlayerSnapshot: () => worker.push('local-state'),
   });
@@ -781,12 +801,21 @@ function fluidRoom({ isHost = false, controlMode = 'host-only', roomPlaying = tr
       play: async () => { video.paused = false; played.push('play'); },
     },
   };
-  const handlePauseForMe = sourceFunction(ROOM, 'handlePauseForMe', { syncModeRef, playerRef, detachFromRoom });
+  const attachToRoom = sourceFunction(ROOM, 'attachToRoom', {
+    useCallback: identity,
+    workerModeFor,
+    syncModeRef,
+    losslessExcludedRef: { current: false },
+    rejoinRoom,
+    detachedRef,
+    setDetached: () => {},
+    postSyncWorkerMessage,
+  });
   handlePlayerPause = sourceFunction(ROOM, 'handlePlayerPause', {
     useCallback: identity,
     syncModeRef,
     isSyncingRef: { current: false },
-    gestureScope: realGestureScope({ mode, canControlPlayback: isHost || controlMode === 'democratic', isCurrentUserHost: isHost, fluidDetachedRef }),
+    gestureScope: realGestureScope({ mode, canControlPlayback: isHost || controlMode === 'democratic', isCurrentUserHost: isHost, detachedRef, attachToRoom }),
     isCurrentUserHost: isHost,
     coHosts: [],
     userId: isHost ? 'hote' : 'invite',
@@ -809,66 +838,47 @@ function fluidRoom({ isHost = false, controlMode = 'host-only', roomPlaying = tr
     try { return fn(...args); } finally { console.log = log; }
   };
   return {
-    video, worker, emitted, played, fluidDetachedRef, syncModeRef,
-    handlePlayerPause: quiet(handlePlayerPause), handlePauseForMe: quiet(handlePauseForMe), rejoinRoom,
+    video, worker, emitted, played, detachedRef, syncModeRef,
+    handlePlayerPause: quiet(handlePlayerPause), rejoinRoom, attachToRoom,
   };
 }
 
-test('Hôte seul : la pause d\'un invité sans contrôle est perso en Fluide, annulée en Synchro, jamais un geste', () => {
-  for (const [mode, worker, played] of [['pro', ['detach'], []], ['lossless', [], ['play']]]) {
+test('hôte seul : la pause d\'un invité sans contrôle n\'arrête que lui, et son retour dépend du mode', () => {
+  for (const [mode, back] of [['pro', ['attach']], ['lossless', ['rejoin', 'local-state']]]) {
     const room = fluidRoom({ mode });
     room.video.paused = true; // bouton pause du lecteur
     room.handlePlayerPause();
 
-    assert.deepEqual(room.worker, worker, mode);
-    assert.deepEqual(room.played, played, `${mode} : relance du lecteur`);
-    assert.deepEqual(room.emitted, [], mode);
-    assert.equal(room.fluidDetachedRef.current, mode === 'pro', mode);
+    assert.deepEqual(room.worker, ['detach'], mode);
+    assert.deepEqual([room.played, room.emitted], [[], []], `${mode} : ni relance, ni geste pour le salon`);
+    assert.equal(room.detachedRef.current, true, mode);
+
+    room.worker.length = 0;
+    room.attachToRoom();
+    assert.deepEqual(room.worker, back, mode);
+    assert.equal(room.detachedRef.current, false, mode);
   }
 });
 
-test('« Pause pour moi » : l\'hôte s\'arrête seul, et les boutons du lecteur restent pour lui seul', () => {
-  const room = fluidRoom({ isHost: true, controlMode: 'democratic' });
-  room.handlePauseForMe();
-
-  assert.equal(room.video.paused, true);
-  assert.deepEqual(room.worker, ['detach', 'detach'], 'détaché avant la pause, que le worker ne corrige pas');
-  room.video.paused = false;
-  room.handlePlayerPause(); // nouvelle pause, toujours pour lui seul
-  assert.deepEqual(room.emitted, []);
-});
-
-test('« Pause pour moi » ne fait plus rien une fois le salon revenu au mode classique', () => {
-  const room = fluidRoom({ isHost: true });
-  // Worker perdu : le mode a changé, le bouton est encore affiché un instant.
-  room.syncModeRef.current = 'classic';
-  room.handlePauseForMe();
-
-  assert.equal(room.video.paused, false, 'aucune pause, qui vaudrait pour tout le salon');
-});
-
-test('« Rejoindre » : le worker replace le lecteur d\'après un instantané frais, puis les gestes repartent au salon', () => {
-  const room = fluidRoom({ isHost: true });
-  room.handlePauseForMe();
+test('« Rejoindre » : le worker replace le lecteur d\'après un instantané frais', () => {
+  const room = fluidRoom();
+  room.video.paused = true;
+  room.handlePlayerPause();
   room.worker.length = 0;
 
   room.rejoinRoom();
   assert.deepEqual(room.worker, ['rejoin', 'local-state']);
-  assert.equal(room.fluidDetachedRef.current, false);
-
-  room.video.paused = false;
-  room.handlePlayerPause();
-  assert.deepEqual(room.emitted, ['pause'], 'l\'hôte commande de nouveau le salon');
+  assert.equal(room.detachedRef.current, false);
 });
 
-test('Fluide, pause perso : la fin de sa propre vidéo ne concerne pas le salon', () => {
+test('de son côté : la fin de sa propre vidéo ne concerne pas le salon', () => {
   const emitted = [];
   const handlePlayerEnded = sourceFunction(ROOM, 'handlePlayerEnded', {
     useCallback: identity,
     playerRef: { current: { getDuration: () => 120 } },
     setLocalPlayerVisualState: () => {},
     syncModeRef: { current: 'pro' },
-    fluidDetachedRef: { current: true },
+    detachedRef: { current: true },
     isCurrentUserHost: true,
     socketRef: { current: {} },
     commitLocalMasterPlaybackState: () => emitted.push('commit'),
@@ -1096,4 +1106,29 @@ test('coupure réseau : le salon reste affiché pendant la reconnexion, l\'erreu
   };
   assert.deepEqual(screens(true), []);
   assert.deepEqual(screens(false), ['error']);
+});
+
+test('retour dans un salon : la lecture reprend où elle en était, sauf sur un autre titre ou de son côté', () => {
+  const seat = { roomId: 'salon', token: 'jeton', media: 'movie-1001', position: 60 };
+  for (const [why, options, expected] of [
+    ['appli relancée', {}, [{ type: 'resume', position: 60 }]],
+    ['coupure, page restée ouverte', { placed: true }, [{ type: 'resume', position: 75 }]],
+    ['autre titre', { media: 'movie-1002' }, []],
+    ['première arrivée', { stored: null }, []],
+    ['en pause pour soi', { placed: true, detached: true }, []],
+  ]) {
+    const posted = [];
+    sourceFunction(ROOM, 'resumeOwnPosition', {
+      useCallback: identity,
+      roomId: 'salon',
+      detachedRef: { current: options.detached ?? false },
+      getRoomSeat: () => (options.stored === undefined ? seat : options.stored),
+      playerPlacedRef: { current: options.placed ?? false },
+      playerRef: { current: { getCurrentTime: () => 75 } },
+      lastKnownMainMediaIdentity: { current: options.media ?? 'movie-1001' },
+      resumePositionRef: { current: null },
+      postSyncWorkerMessage: (message) => posted.push(message),
+    })();
+    assert.deepEqual(posted, expected, why);
+  }
 });

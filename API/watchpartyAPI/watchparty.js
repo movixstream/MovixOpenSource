@@ -178,6 +178,13 @@ const MAX_NICKNAME_LENGTH = 32;
 const MAX_SOURCES_PER_LIST = 30;
 const MAX_STRING_LENGTH = 2048;
 const MAX_PARTICIPANTS_CAP = 50;
+// Coupure, appli fermée ou plantée : la place reste gardée ce temps-là. Ensuite,
+// Synchro arrête le salon et attend la personne ; ailleurs, elle a quitté le salon.
+const AWAY_GRACE_MS = Number(process.env.WATCHPARTY_AWAY_GRACE_MS || 5000);
+// Une coupure réseau ne ferme pas la connexion : seul un ping sans réponse la
+// révèle. Avec les 45 s par défaut, le salon attendrait bien trop tard.
+const PING_INTERVAL_MS = 2000;
+const PING_TIMEOUT_MS = 4000;
 // Temps laissé à l'hôte, parti résoudre les sources du prochain contenu sur sa
 // page de lecture, avant que sa place passe à un invité.
 const HOST_AWAY_GRACE_MS = Number(process.env.WATCHPARTY_HOST_AWAY_GRACE_MS || 5 * 60 * 1000);
@@ -207,6 +214,8 @@ app.use(express.json({ limit: MAX_JSON_BODY }));
 
 const server = createServer(app);
 const io = new SocketIOServer(server, {
+  pingInterval: PING_INTERVAL_MS,
+  pingTimeout: PING_TIMEOUT_MS,
   cors: {
     origin: buildCorsOrigin(WATCHPARTY_SOCKET_CORS_ORIGIN),
     methods: WATCHPARTY_SOCKET_CORS_METHODS,
@@ -599,15 +608,134 @@ function buildRoomInfo(roomId, room) {
   };
 }
 
+// Places gardées après une coupure : participantId -> { token, timer }. Hors de la
+// room, envoyée telle quelle aux participants. `timer` nul : délai passé, le
+// salon (Synchro) attend cette personne.
+const awaySeats = new Map();
+
 function tokenOf(participantId) {
-  return watchpartyIO.sockets.get(participantId)?.data.token || null;
+  return (watchpartyIO.sockets.get(participantId)?.data.token ?? awaySeats.get(participantId)?.token) || null;
+}
+
+const isAway = (participant) => awaySeats.has(participant.id);
+const isWaitedAway = (participant) => awaySeats.get(participant.id)?.timer === null;
+const nobodyConnected = (room) => room.participants.every(isAway);
+
+// La même personne sous une autre connexion : elle garde son rôle et son rang.
+function moveSeat(room, from, to) {
+  const swap = (id) => (id === from ? to : id);
+  room.participants.forEach((p) => { p.id = swap(p.id); });
+  room.hostId = swap(room.hostId);
+  room.coHosts = room.coHosts.map(swap);
+  room.pendingControlRequests.forEach((request) => { request.participantId = swap(request.participantId); });
+  if (from in room.readyState) room.readyState[to] = room.readyState[from];
+  delete room.readyState[from];
+  if (room.lossless) {
+    room.lossless.waitingFor = room.lossless.waitingFor.map(swap);
+    room.lossless.apart = room.lossless.apart.map(swap);
+  }
+}
+
+function forgetPosition(room, participantId) {
+  if (!room.lossless) return;
+  delete room.lossless.positions[participantId];
+  delete room.lossless.waitEndedAt[participantId];
+  delete room.lossless.drifts[participantId];
+}
+
+// Personne ne regarde plus : la lecture s'arrête là, et le salon ferme après 5 min.
+function noteRoomEmpty(roomId, room) {
+  const emptySince = Date.now();
+  room.emptySince = emptySince;
+  setTimeout(() => {
+    if (watchpartyRooms.get(roomId) !== room || room.emptySince !== emptySince) return;
+    watchpartyRooms.delete(roomId);
+    console.log(`Room ${roomId} closed due to inactivity`);
+  }, 5 * 60 * 1000);
+}
+
+// Départ pour de bon : « Quitter », exclusion, ou coupure que le salon n'attend pas.
+function removeParticipant(roomId, r, participantId, { announce = true } = {}) {
+  const leaving = r.participants.find((p) => p.id === participantId);
+  if (!leaving) return;
+  clearTimeout(awaySeats.get(participantId)?.timer);
+  awaySeats.delete(participantId);
+  r.participants = r.participants.filter((p) => p !== leaving);
+  const wasWaited = r.lossless?.waitingFor.includes(participantId);
+  if (r.lossless) r.lossless.waitingFor = r.lossless.waitingFor.filter((id) => id !== participantId);
+  forgetPosition(r, participantId);
+
+  if (nobodyConnected(r)) {
+    r.participants.filter(isWaitedAway).forEach((p) => removeParticipant(roomId, r, p.id));
+    if (!r.emptySince) noteRoomEmpty(roomId, r);
+    return;
+  }
+
+  // L'hôte parti choisir le prochain contenu garde sa place : pas d'annonce de départ.
+  const choosing = participantId === r.hostId && r.hostAwayUntil > Date.now();
+  const leaveMessage = choosing || !announce ? null : systemMessage(r, `${leaving.nickname} a quitté la Watch Party.`);
+
+  // Reassign host if needed — tout de suite, sauf si l'hôte est parti choisir
+  // le prochain contenu : on attend alors la fin du délai qu'il a demandé.
+  if (choosing) {
+    const deadline = r.hostAwayUntil;
+    setTimeout(() => {
+      const still = watchpartyRooms.get(roomId);
+      // Revenu, ou reparti avec un nouveau délai : rien à faire.
+      if (!still || still.hostAwayUntil !== deadline || nobodyConnected(still)) return;
+      still.hostAwayUntil = 0;
+      promoteOldestParticipant(roomId, still);
+      watchpartyIO.to(roomId).emit('room:participants', still.participants);
+      emitRoomInfo(roomId, still);
+    }, deadline - Date.now());
+  } else if (participantId === r.hostId) {
+    promoteOldestParticipant(roomId, r);
+  }
+
+  watchpartyIO.to(roomId).emit('room:participants', r.participants);
+  if (leaveMessage) watchpartyIO.to(roomId).emit('room:chat', leaveMessage);
+  emitRoomInfo(roomId, r);
+  if (wasWaited && r.syncMode === 'lossless') {
+    emitLosslessState(roomId, r);
+    maybeResumeLossless(roomId, r);
+  }
+}
+
+// Coupure non voulue : la place est gardée, puis le salon attend (Synchro) ou continue.
+function keepSeat(roomId, r, participant, token, graceMs) {
+  const { id } = participant;
+  participant.isActive = false;
+  forgetPosition(r, id);
+  awaySeats.set(id, { token, timer: setTimeout(() => seatExpired(roomId, r, id), graceMs) });
+  if (nobodyConnected(r)) noteRoomEmpty(roomId, r);
+  watchpartyIO.to(roomId).emit('room:participants', r.participants);
+}
+
+function seatExpired(roomId, r, id) {
+  if (watchpartyRooms.get(roomId) !== r) {
+    awaySeats.delete(id);
+    return;
+  }
+  if (r.syncMode !== 'lossless' || isLosslessExcluded(r, id) || losslessState(r).apart.includes(id) || nobodyConnected(r)) {
+    removeParticipant(roomId, r, id);
+    return;
+  }
+  awaySeats.get(id).timer = null;
+  // Sans hôte connecté, personne ne pourrait commander ni cesser d'attendre.
+  if (id === r.hostId) {
+    promoteOldestParticipant(roomId, r);
+    watchpartyIO.to(roomId).emit('room:participants', r.participants);
+    emitRoomInfo(roomId, r);
+  }
+  startLosslessWait(roomId, r, id, { away: true });
 }
 
 // Tous les participants restants sont authentifiés (ils ont présenté un token
 // valide de cette room), la promotion du plus ancien reste donc confinée aux
 // membres légitimes.
 function promoteOldestParticipant(roomId, room) {
-  const newHost = room.participants.sort((a, b) => a.joinedAt - b.joinedAt)[0];
+  const newHost = room.participants.filter((p) => !isAway(p)).sort((a, b) => a.joinedAt - b.joinedAt)[0];
+  room.participants.forEach((p) => { p.isHost = false; });
   room.hostId = newHost.id; newHost.isHost = true;
   emitSystemMessage(roomId, room, `${newHost.nickname} est maintenant l'hôte de la Watch Party.`);
   noteLosslessHostChange(roomId, room);
@@ -690,11 +818,9 @@ function acceptGesture(roomId, room, participantId, reason, position, { sign = t
 // l'heure prévue et chacun des autres attend exactement son avance sur lui.
 // Chaque attente et chaque reprise sont annoncées dans le chat.
 
-// Au-delà de cet écart, une position n'est plus un retard mais un lecteur à
-// placer (arrivée, autre vidéo) : elle ne retient pas le salon.
-const LOSSLESS_JUMP_SECONDS = 10;
 // Laisse aux participants le temps de donner leur position d'arrêt.
 const LOSSLESS_RESUME_MIN_DELAY_MS = 1000;
+const LOSSLESS_MAX_GUEST_REWIND_SECONDS = 60;
 // Plus courte, une attente à la reprise n'est pas annoncée.
 const LOSSLESS_ANNOUNCE_MIN_SECONDS = 0.5;
 // Délai entre la fin d'une attente et la suivante pour un même participant :
@@ -717,14 +843,16 @@ const syncPanelTimers = new Map();
 function losslessState(room) {
   if (!room.lossless) {
     room.lossless = {
-      waitingFor: [],       // participants dont le retard arrête le salon
-      excludedTokens: [],   // jetons des participants que l'hôte n'attend plus (tient après un rechargement)
+      // participants dont le retard arrête le salon ; qui a disparu reste attendu
+      waitingFor: room.syncMode === 'lossless' ? room.participants.filter(isWaitedAway).map((p) => p.id) : [],
+      excludedTokens: [],   // jetons des participants que le salon n'attend plus (tient après un rechargement)
       positions: {},        // participantId -> { position, at, ready } : position d'arrêt, vidéo prête
       waitEndedAt: {},      // participantId -> fin de sa dernière attente
       pausedAt: 0,          // dernière pause ou dernier saut : les positions d'avant ne valent plus
       autoPaused: false,    // pause décidée par le serveur pour attendre quelqu'un
       resumeWhenReady: false, // lecture demandée pendant une attente
       waitsByToken: {},     // jeton -> heures des attentes causées (tient après un rechargement)
+      apart: [],            // participants en pause pour eux seuls : jamais attendus
       drifts: {},           // participantId -> { seconds, at } : dernier écart donné par sa page
       panelSentAt: 0        // dernier envoi du tableau des écarts
     };
@@ -732,9 +860,7 @@ function losslessState(room) {
   return room.lossless;
 }
 
-// L'hôte est toujours attendu, y compris un participant devenu hôte.
 function isLosslessExcluded(room, participantId) {
-  if (participantId === room.hostId) return false;
   const token = tokenOf(participantId);
   return !!token && losslessState(room).excludedTokens.includes(token);
 }
@@ -871,6 +997,10 @@ function noteLosslessPause(roomId, room, { auto }) {
   }
 }
 
+const canCommand = (room, participantId) => participantId === room.hostId
+  || room.coHosts.includes(participantId)
+  || room.controlMode === 'democratic';
+
 // Relance le salon depuis la position du participant le plus en retard. Le
 // lecteur de chacun repart quand cette lecture atteint sa propre position.
 function resumeLossless(roomId, room, actorId, actorPosition) {
@@ -883,8 +1013,9 @@ function resumeLossless(roomId, room, actorId, actorPosition) {
     const stop = participant.id === actorId && actorPosition !== null
       ? { position: actorPosition, at: now }
       : state.positions[participant.id];
-    if (!stop || stop.at < state.pausedAt) continue;
-    if (Math.abs(stop.position - roomPosition) >= LOSSLESS_JUMP_SECONDS) continue;
+    if (!stop || stop.position === null || stop.at < state.pausedAt) continue;
+    // Le salon s'arrête bien avant un tel retard : sans les commandes, personne ne le ramène plus loin en arrière.
+    if (roomPosition - stop.position > LOSSLESS_MAX_GUEST_REWIND_SECONDS && !canCommand(room, participant.id)) continue;
     stops.push({ nickname: participant.nickname, position: stop.position });
   }
   const start = stops.length > 0 ? Math.min(...stops.map((stop) => stop.position)) : roomPosition;
@@ -912,7 +1043,7 @@ function describeLosslessResume(offsets) {
 // Reprise automatique, une fois que plus personne n'est attendu.
 function maybeResumeLossless(roomId, room) {
   const state = losslessState(room);
-  const shouldResume = () => room.participants.length > 0
+  const shouldResume = () => !nobodyConnected(room)
     && state.waitingFor.length === 0
     && (state.autoPaused || state.resumeWhenReady)
     && !room.playbackState.isPlaying;
@@ -936,13 +1067,15 @@ function maybeResumeLossless(roomId, room) {
   }, delay));
 }
 
-function startLosslessWait(roomId, room, participantId) {
+// `away` : disparu. Ce n'est pas une vidéo qui charge mal : ni délai entre deux
+// attentes, ni avance chargée relevée.
+function startLosslessWait(roomId, room, participantId, { away = false } = {}) {
   const state = losslessState(room);
   if (state.waitingFor.includes(participantId)) return;
-  if (Date.now() - (state.waitEndedAt[participantId] || 0) < LOSSLESS_WAIT_COOLDOWN_MS) return;
+  if (!away && Date.now() - (state.waitEndedAt[participantId] || 0) < LOSSLESS_WAIT_COOLDOWN_MS) return;
   state.waitingFor.push(participantId);
   // Compté avant l'envoi de l'état : son exigence d'avance chargée part avec.
-  noteLosslessWaitCaused(room, participantId);
+  if (!away) noteLosslessWaitCaused(room, participantId);
   const name = nicknameOf(room, participantId);
   if (room.playbackState.isPlaying) {
     pausePlayback(roomId, room, null, { auto: true });
@@ -1007,9 +1140,11 @@ watchpartyIO.on('connection', (socket) => {
     && safeCompare(token, room.hostAwayToken);
   // La place gardée n'est libre que si son porteur est parti : encore connecté
   // (autre onglet), il passe par la limite de places, sinon il la dépasserait à volonté.
-  const backToFreeSeat = backFromChoosing
+  const seat = room.participants.find((p) => awaySeats.get(p.id)?.token === token);
+  const backToFreeSeat = seat || backFromChoosing
     && !room.participants.some((p) => tokenOf(p.id) === token);
 
+  // Place gardée après une coupure : elle est à cette personne.
   // La capacité n'était vérifiée que dans POST /join, donc contournable en se
   // connectant directement au socket.
   if (role !== 'host' && !backToFreeSeat && room.participants.length >= room.maxParticipants) {
@@ -1020,6 +1155,8 @@ watchpartyIO.on('connection', (socket) => {
 
   socket.data.role = role;
   socket.data.token = token;
+  socket.data.lastSeenAt = Date.now();
+  socket.conn.on('packet', () => { socket.data.lastSeenAt = Date.now(); });
   socket.join(roomId);
 
   // Personne ne regardait : la lecture reprend là où le dernier parti l'a laissée.
@@ -1034,7 +1171,7 @@ watchpartyIO.on('connection', (socket) => {
   // même temps) revient au premier arrivé, sinon plus personne ne le pilote.
   const hostGone = room.hostId !== null && !placeReserved
     && !room.participants.some((p) => p.id === room.hostId);
-  const isHost = role === 'host' || backFromChoosing || hostGone;
+  const isHost = role === 'host' || backFromChoosing || hostGone || seat?.id === room.hostId;
   if (isHost) {
     room.hostId = socket.id;
     room.hostAwayUntil = 0;
@@ -1043,31 +1180,40 @@ watchpartyIO.on('connection', (socket) => {
     room.participants.forEach((p) => { p.isHost = false; });
   }
 
+  if (seat) {
+    clearTimeout(awaySeats.get(seat.id).timer);
+    awaySeats.delete(seat.id);
+    moveSeat(room, seat.id, socket.id);
+    // Synchro : le lecteur qui a redémarré reprend là où il était, le salon l'attend.
+    socket.emit('seat:returned');
+  }
   const participant = {
     id: socket.id,
     nickname,
     isHost,
     isActive: true,
-    joinedAt: Date.now()
+    joinedAt: seat?.joinedAt ?? Date.now()
   };
-  room.participants.push(participant);
+  if (seat) Object.assign(seat, participant);
+  else room.participants.push(participant);
 
   // Emit room info + participants
   emitRoomInfo(roomId, room);
   watchpartyIO.to(roomId).emit('room:participants', room.participants);
   // Send control state and ready state to the new participant
-  socket.emit('control:state', {
+  (seat ? watchpartyIO.to(roomId) : socket).emit('control:state', {
     controlMode: room.controlMode,
     coHosts: room.coHosts,
     pendingRequests: room.pendingControlRequests
   });
   socket.emit('ready:state', room.readyState);
   if (isHost) noteLosslessHostChange(roomId, room);
+  else if (seat && room.syncMode === 'lossless') emitLosslessState(roomId, room);
   else if (room.syncMode === 'lossless') socket.emit('lossless:state', losslessPayload(room));
 
   // System join message. Hôte de retour avec le contenu choisi : sa place était
   // gardée, le salon n'a rien vu partir.
-  if (!backFromChoosing) emitSystemMessage(roomId, room, `${participant.nickname} a rejoint la Watch Party.`);
+  if (!backFromChoosing && !seat) emitSystemMessage(roomId, room, `${participant.nickname} a rejoint la Watch Party.`);
   if (hostGone && role !== 'host') emitSystemMessage(roomId, room, `${participant.nickname} est maintenant l'hôte de la Watch Party.`);
 
   // Send current playback state + chat history + pause timer
@@ -1098,9 +1244,7 @@ watchpartyIO.on('connection', (socket) => {
   });
 
   // Host, co-host, or democratic mode
-  const canControlPlayback = (r) => socket.id === r.hostId
-    || r.coHosts.includes(socket.id)
-    || r.controlMode === 'democratic';
+  const canControlPlayback = (r) => canCommand(r, socket.id);
 
   // Vitesse commune des modes à moteur. L'état part daté d'avance, comme un ordre
   // planifié : d'ici là, chacun garde l'ancienne vitesse.
@@ -1384,6 +1528,8 @@ watchpartyIO.on('connection', (socket) => {
     if (socket.id !== r.hostId) return;
     if (!SYNC_MODES.includes(mode)) return;
     if (r.syncMode === mode) return;
+    // Hors de Synchro, qui a disparu n'est plus attendu : il a quitté le salon.
+    if (mode !== 'lossless') r.participants.filter(isWaitedAway).forEach((p) => removeParticipant(roomId, r, p.id));
 
     // Hors de Synchro, plus personne n'est attendu : la lecture arrêtée pour une attente repart.
     const { autoPaused, resumeWhenReady } = losslessState(r);
@@ -1434,9 +1580,16 @@ watchpartyIO.on('connection', (socket) => {
     if (!r || r.syncMode !== 'lossless') return;
     if (!r.participants.some((p) => p.id === socket.id)) return;
     const state = losslessState(r);
-    const position = sanitizeNumber(payload?.position);
+    const position = payload?.position === null ? null : sanitizeNumber(payload?.position);
     const ready = payload?.ready !== false;
-    if (position !== null && position >= 0) state.positions[socket.id] = { position, at: Date.now(), ready };
+    // En pause pour lui seul : il ne retient personne, à l'arrêt comme à la reprise.
+    state.apart = state.apart.filter((id) => id !== socket.id);
+    if (payload?.apart === true) {
+      state.apart.push(socket.id);
+      forgetPosition(r, socket.id);
+    } else if (position !== null && position >= 0) state.positions[socket.id] = { position, at: Date.now(), ready };
+    // Pas encore placé : on attend sa vidéo, sans repartir de là où elle se trouve.
+    else state.positions[socket.id] = { position: null, at: Date.now(), ready };
     if (isLosslessExcluded(r, socket.id)) return;
     if (payload?.waiting === true) startLosslessWait(roomId, r, socket.id);
     else if (ready) stopLosslessWait(roomId, r, socket.id);
@@ -1452,19 +1605,26 @@ watchpartyIO.on('connection', (socket) => {
     requestSyncPanel(roomId, r);
   });
 
-  // L'hôte n'attend plus un participant : le salon repart sans lui, qui sera
+  // Qui commande n'attend plus un participant : le salon repart sans lui, qui sera
   // recalé comme en Fluide.
   socket.on('lossless:skip', (payload) => {
     const r = watchpartyRooms.get(roomId);
-    if (!r || r.syncMode !== 'lossless' || socket.id !== r.hostId) return;
+    if (!r || r.syncMode !== 'lossless' || !canControlPlayback(r)) return;
     const participantId = sanitizeString(payload?.participantId, 64);
-    if (!participantId || participantId === r.hostId) return;
+    if (!participantId || participantId === socket.id) return;
     if (!r.participants.some((p) => p.id === participantId)) return;
     const token = tokenOf(participantId);
     if (!token || isLosslessExcluded(r, participantId)) return;
+    // Coupure trop courte pour que le salon attende : sa place reste gardée.
+    if (awaySeats.has(participantId) && !r.lossless?.waitingFor.includes(participantId)) return;
     const state = losslessState(r);
-    state.excludedTokens.push(token);
     emitSystemMessage(roomId, r, `⏭️ Le salon n'attend plus ${nicknameOf(r, participantId)}.`);
+    if (awaySeats.has(participantId)) {
+      // Disparu : il perd sa place, et reviendra comme un nouvel arrivant.
+      removeParticipant(roomId, r, participantId, { announce: false });
+      return;
+    }
+    state.excludedTokens.push(token);
     const index = state.waitingFor.indexOf(participantId);
     if (index !== -1) state.waitingFor.splice(index, 1);
     emitLosslessState(roomId, r);
@@ -1765,6 +1925,9 @@ watchpartyIO.on('connection', (socket) => {
       if (s.data?.token && s.data.role !== 'host') delete r.accessTokens[s.data.token];
       s.emit('room:kicked', { reason: 'You have been removed from the watch party by the host.' });
       s.disconnect(true);
+    } else {
+      delete r.accessTokens[tokenOf(participantId)];
+      removeParticipant(roomId, r, participantId, { announce: false });
     }
     const kickMessage = systemMessage(r, `${target.nickname} a été retiré de la Watch Party.`);
     watchpartyIO.to(roomId).emit('room:chat', kickMessage);
@@ -1789,64 +1952,33 @@ watchpartyIO.on('connection', (socket) => {
   });
 
   // Disconnect
-  socket.on('disconnect', () => {
-    if (!watchpartyRooms.has(roomId)) return;
+  socket.on('disconnect', (reason) => {
     const r = watchpartyRooms.get(roomId);
-    const idx = r.participants.findIndex(p => p.id === socket.id);
-    if (idx === -1) return;
-    const leaving = r.participants[idx];
-    r.participants.splice(idx, 1);
-    // Mode Synchro : le salon n'attend pas quelqu'un qui est parti.
-    const wasWaited = r.lossless?.waitingFor.includes(socket.id);
-    if (r.lossless) {
-      r.lossless.waitingFor = r.lossless.waitingFor.filter((id) => id !== socket.id);
-      delete r.lossless.positions[socket.id];
-      delete r.lossless.waitEndedAt[socket.id];
-      delete r.lossless.drifts[socket.id];
-    }
-
-    // L'hôte parti choisir le prochain contenu garde sa place : pas d'annonce de départ.
+    const participant = r?.participants.find((p) => p.id === socket.id);
+    if (!participant) return;
     const choosing = socket.id === r.hostId && r.hostAwayUntil > Date.now();
-    const leaveMessage = choosing ? null : systemMessage(r, `${leaving.nickname} a quitté la Watch Party.`);
-
-    // Reassign host if needed — tout de suite, sauf si l'hôte est parti choisir
-    // le prochain contenu : on attend alors la fin du délai qu'il a demandé.
-    if (socket.id === r.hostId && r.participants.length > 0) {
-      if (choosing) {
-        const deadline = r.hostAwayUntil;
-        setTimeout(() => {
-          const still = watchpartyRooms.get(roomId);
-          // Revenu, ou reparti avec un nouveau délai : rien à faire.
-          if (!still || still.hostAwayUntil !== deadline || still.participants.length === 0) return;
-          still.hostAwayUntil = 0;
-          promoteOldestParticipant(roomId, still);
-          watchpartyIO.to(roomId).emit('room:participants', still.participants);
-          emitRoomInfo(roomId, still);
-        }, deadline - Date.now());
-      } else {
-        promoteOldestParticipant(roomId, r);
-      }
+    // « Quitter » ferme la connexion proprement ; une coupure ou une appli fermée, non.
+    if (reason === 'client namespace disconnect' || reason === 'server namespace disconnect' || choosing) {
+      removeParticipant(roomId, r, socket.id);
+      return;
     }
-
-    // If empty, auto-clean after 5 min
-    if (r.participants.length === 0) {
-      r.emptySince = Date.now();
-      setTimeout(() => {
-        const still = watchpartyRooms.get(roomId);
-        if (still && still.participants.length === 0) {
-          watchpartyRooms.delete(roomId);
-          console.log(`Room ${roomId} closed due to inactivity`);
-        }
-      }, 5 * 60 * 1000);
-    } else {
+    // Revenu par une autre connexion avant que celle-ci soit vue comme perdue.
+    const twin = r.participants.find((p) => p !== participant && !isAway(p) && tokenOf(p.id) === token);
+    if (twin) {
+      participant.isHost ||= twin.isHost;
+      r.participants = r.participants.filter((p) => p !== twin);
+      forgetPosition(r, socket.id);
+      moveSeat(r, socket.id, twin.id);
       watchpartyIO.to(roomId).emit('room:participants', r.participants);
-      if (leaveMessage) watchpartyIO.to(roomId).emit('room:chat', leaveMessage);
       emitRoomInfo(roomId, r);
-      if (wasWaited && r.syncMode === 'lossless') {
-        emitLosslessState(roomId, r);
-        maybeResumeLossless(roomId, r);
-      }
+      emitControlState(roomId, r);
+      if (r.syncMode === 'lossless') emitLosslessState(roomId, r);
+      return;
     }
+    // Compté depuis la vraie perte, sans jamais attendre moins que prévu : entre
+    // deux pings, la dernière nouvelle peut dater d'un intervalle.
+    const silentMs = reason === 'ping timeout' ? Date.now() - socket.data.lastSeenAt - PING_INTERVAL_MS : 0;
+    keepSeat(roomId, r, participant, token, Math.max(0, AWAY_GRACE_MS - Math.max(0, silentMs)));
   });
 });
 
@@ -1936,7 +2068,7 @@ app.post(
   rateLimit({ windowMs: 60_000, max: 30, key: 'join', message: 'Too many join attempts. Please slow down.' }),
   (req, res) => {
     try {
-      const { roomCode, nickname } = req.body || {};
+      const { roomCode, nickname, token: previousToken } = req.body || {};
       const cleanCode = sanitizeString(roomCode, 6).toUpperCase();
       const cleanNickname = sanitizeNickname(nickname);
       if (!cleanCode || !nickname) return res.status(400).json({ success: false, message: 'Missing required fields: roomCode, nickname' });
@@ -1946,6 +2078,10 @@ app.post(
         if (room.code === cleanCode) { foundRoomId = id; foundRoom = room; break; }
       }
       if (!foundRoomId) return res.status(404).json({ success: false, message: 'Watch party not found. Please check the room code and try again.' });
+      // Appli relancée : la personne retrouve la place que le salon lui garde.
+      if (typeof previousToken === 'string' && foundRoom.participants.some((p) => awaySeats.get(p.id)?.token === previousToken)) {
+        return res.status(200).json({ success: true, roomId: foundRoomId, roomCode: cleanCode, token: previousToken, nickname: cleanNickname });
+      }
       if (foundRoom.participants.length >= foundRoom.maxParticipants) return res.status(400).json({ success: false, message: 'This watch party is full.' });
 
       const token = issueAccessToken(foundRoom, cleanNickname);
