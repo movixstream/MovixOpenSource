@@ -1439,7 +1439,8 @@ const WatchPartyRoom: React.FC = () => {
         if (message.deleted) return;
         setMessages(prevMessages => {
           if (prevMessages.some(m => m.id === message.id)) return prevMessages;
-          return [...prevMessages, message];
+          // L'historique arrive après l'annonce de notre propre entrée.
+          return [...prevMessages, message].sort((a, b) => a.timestamp - b.timestamp);
         });
       });
 
