@@ -27,6 +27,11 @@
     {"name": "Marqué puis relancé : la coche reste", "marked": true, "position": 1200, "duration": 6000, "shown": true},
     {"name": "Marqué sur un autre appareil, jamais lu ici : coche", "marked": true, "position": null, "duration": null, "shown": true}
   ],
+  "marks": [
+    {"name": "Ancienne marque du site, en minuscules : coche", "marks": {"s1e1": true}, "shown": true},
+    {"name": "Marque retirée : pas de coche", "marks": {"S1E1": false}, "shown": false},
+    {"name": "Un autre épisode : pas de coche", "marks": {"S1E11": true}, "shown": false}
+  ],
   "over": [
     {"name": "En cours : on reprend l'épisode", "position": 1200, "duration": 6000, "marked": false, "over": false},
     {"name": "95 % : on passe au suivant", "position": 5700, "duration": 6000, "marked": false, "over": true},

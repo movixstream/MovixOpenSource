@@ -61,7 +61,7 @@ class BrowseViewModel(private val container: AppContainer, private var specs: Li
     val state: StateFlow<BrowseState> = _state.asStateFlow()
 
     /** Rangée « Reprendre » lue sur le serveur pour un profil ; `null` : repli sur la rangée locale. */
-    private data class ServerRow(val profileId: String, val entries: List<ContinueEntry>)
+    private data class ServerRow(val profileId: String, val readAt: java.time.Instant, val entries: List<ContinueEntry>)
 
     /** Rangée affichée et son origine (celle du serveur n'a pas besoin de TMDB). */
     private data class ContinueSource(val entries: List<ContinueEntry>, val fromServer: Boolean)
@@ -72,9 +72,9 @@ class BrowseViewModel(private val container: AppContainer, private var specs: Li
         if (!withContinue) MutableStateFlow(ContinueSource(emptyList(), false))
         else combine(container.store.values, serverRow, container.accounts.state) { values, server, account ->
             // Compte lié et réponse du serveur pour ce profil : la rangée du serveur,
-            // corrigée par les positions locales plus récentes.
+            // avec ce que la télé a changé depuis.
             // Sinon (invité, routes absentes, jamais de réponse) : la rangée locale.
-            if (account != null && server != null && server.profileId == account.profileId) ContinueSource(Library.overlayLocal(server.entries, values), true)
+            if (account != null && server != null && server.profileId == account.profileId) ContinueSource(Library.overlayLocal(server.entries, values, server.readAt), true)
             else ContinueSource(Library.continueWatching(values), false)
         }.stateIn(viewModelScope, SharingStarted.Eagerly, ContinueSource(emptyList(), false))
 
@@ -188,11 +188,12 @@ class BrowseViewModel(private val container: AppContainer, private var specs: Li
 
     private suspend fun fetchServerRow() {
         val account = container.accounts.current ?: run { serverRow.value = null; return }
+        val readAt = java.time.Instant.now()
         try {
             val items = container.history.continueWatching(account.token, account.profileId, HistoryApi.tmdbLanguage(container.uiLanguage()))
             // Profil changé pendant l'appel : cette liste est celle de l'ancien.
             if (container.accounts.current?.profileId != account.profileId) return
-            serverRow.value = ServerRow(account.profileId, items.mapNotNull { it.toContinueEntry() })
+            serverRow.value = ServerRow(account.profileId, readAt, items.mapNotNull { it.toContinueEntry() })
             android.util.Log.i("MovixContinue", "rangée du serveur relue : ${items.size} titre(s)")
         } catch (e: SessionRevokedException) {
             serverRow.value = null

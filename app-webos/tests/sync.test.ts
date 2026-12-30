@@ -34,6 +34,7 @@ test('envoi : rien si rien n’a changé, reprise entière, clé supprimée', ()
 const server: { [profile: string]: { [k: string]: any } } = {};
 let down = false;
 let status = 200;
+let row: any[] = [];
 let during: (() => void) | null = null;
 (globalThis as any).location = { search: '' };
 (globalThis as any).fetch = async (_: string, o: any) => {
@@ -54,6 +55,7 @@ let during: (() => void) | null = null;
     if (during) during();
     during = null;
   } else if (url.endsWith('api/profiles')) out = { profiles: [] };
+  else if (url.includes('history/continue')) out = { items: row, complete: true };
   return { ok: true, json: async () => ({ status: 200, body: JSON.stringify(out) }) };
 };
 const film = (id: number) => ({ id, type: 'movie' });
@@ -156,4 +158,21 @@ test('déconnexion hors ligne : tout est effacé de la télé, rien sur le compt
   eq(store.get('tv_pending'), null);
   eq(store.get('ui_lang'), 'fr');
   same(ids(server.a.watchlist_movie), [1]);
+});
+test('« Reprendre » : un titre retiré sur le site ne revient pas, un titre pas encore envoyé est montré', async () => {
+  const progress = (minutes: number) => ({ position: 600, duration: 6000, timestamp: new Date(Date.now() + minutes * 60000).toISOString() });
+  const shown = async () => (await account.continueRow()).map((c) => c.id);
+  await link([1]);
+  server.a.progress_7 = progress(-120);
+  server.a.progress_8 = progress(-60);
+  await account.sync();
+  // Le plus récent retiré sur le site, puis les deux.
+  row = [{ mediaType: 'movie', tmdbId: 7, title: 'Film', position: 600, duration: 6000, lastWatchedAt: server.a.progress_7.timestamp }];
+  same(await shown(), [7]);
+  store.setJson('progress_9', progress(1));
+  same(await shown(), [9, 7]);
+  store.set('progress_9', null);
+  row = [];
+  same(await shown(), []);
+  await account.logout();
 });
