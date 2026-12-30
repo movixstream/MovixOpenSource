@@ -18,7 +18,8 @@ Jetpack Compose for TV et Media3.
 - Liaison au compte Movix par un code affiché sur la télé ; profils du compte,
   avec la restriction d'âge des profils enfant.
 - Mode enfant réglable sur la télé (Réglages › Mode enfant), avec ou sans
-  compte ; le catalogue d'un profil 7+, 12+ ou 16+ est rempli à partir des
+  compte, et code parental facultatif (oublié : réinstaller l'appli ou effacer
+  ses données) ; le catalogue d'un profil 7+, 12+ ou 16+ est rempli à partir des
   classifications d'âge de TMDB.
 - Profils du compte gérés depuis « Qui regarde ? » : création, avatar, nom,
   limite d'âge, suppression. Le choix d'avatar affiche des vignettes

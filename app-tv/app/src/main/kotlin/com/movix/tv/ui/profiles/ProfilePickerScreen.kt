@@ -60,6 +60,7 @@ import com.movix.tv.ui.components.focusProgress
 import com.movix.tv.ui.components.focusScale
 import com.movix.tv.ui.components.pressProgress
 import com.movix.tv.ui.components.pressScale
+import com.movix.tv.ui.components.rememberParentalGate
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
 import kotlinx.coroutines.NonCancellable
@@ -178,9 +179,8 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
         focusList(target)
     }
 
-    fun choose(p: LinkedProfile) {
+    fun switchTo(p: LinkedProfile) {
         if (switching) return
-        if (p.id == currentId) { onDone(); return }
         switching = true
         switchFailed = false
         scope.launch {
@@ -189,6 +189,18 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
             if (ok) onDone() else switchFailed = true
         }
     }
+
+    val parental = container.accounts.parental
+    val gate = rememberParentalGate()
+
+    fun choose(p: LinkedProfile) {
+        if (switching) return
+        if (p.id == currentId) { onDone(); return }
+        gate.ask(parental.guards(account?.ageRestriction, AgeRules.profileLimit(p.ageRestriction))) { switchTo(p) }
+    }
+
+    /** Déjà en gestion, le code a été donné à l'ouverture. */
+    fun ifUnlocked(action: () -> Unit) = gate.ask(!managing && parental.locks(account?.ageRestriction), action)
 
     fun openEditor(p: LinkedProfile) {
         if (switching || busy != null) return
@@ -396,7 +408,7 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
                     retryRequester = retryRequester,
                     onRetry = { attempt++ },
                     onProfile = { p -> if (managing) openEditor(p) else choose(p) },
-                    onAdd = ::openNew,
+                    onAdd = { ifUnlocked(::openNew) },
                 )
             }
             if (view == PickerView.LIST) {
@@ -412,7 +424,7 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
                     if (!loading && !failed) {
                         PillButton(
                             stringResource(if (managing) R.string.profiles_manage_done else R.string.profiles_manage),
-                            { setManaging(!managing) },
+                            { ifUnlocked { setManaging(!managing) } },
                             Modifier.focusRequester(manageRequester),
                             icon = if (managing) MovixIcons.Check else ProfileIcons.Pencil,
                         )
