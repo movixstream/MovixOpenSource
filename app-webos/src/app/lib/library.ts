@@ -1,4 +1,5 @@
 import { nextPointer, returningEpisode } from '../../../../API/Mainapi/utils/historyRules';
+import { markTitle } from '../../../../src/components/profile/watchMarks';
 import { positionToSave } from '../../../../src/utils/watchProgress';
 import { MediaType } from '../../shared/types';
 import * as store from './store';
@@ -38,7 +39,7 @@ export const ratio = (p: Progress | null) => (p && p.duration > 0 ? Math.min(1, 
 /** Réglage « désactiver l'historique » du site. */
 const historyDisabled = () => store.get('settings_disable_history') === 'true';
 
-export function saveProgress(type: MediaType, id: number, s: number | undefined, e: number | undefined, position: number, duration: number, ended = false, creditsStart: number | null = null): void {
+export function saveProgress(type: MediaType, id: number, s: number | undefined, e: number | undefined, position: number, duration: number, ended = false, creditsStart: number | null = null, title = ''): void {
   const at = positionToSave(position, duration, ended, creditsStart);
   if (at === null) return;
   const key = progressKey(type, id, s, e);
@@ -46,7 +47,11 @@ export function saveProgress(type: MediaType, id: number, s: number | undefined,
   // Au passage du seuil seulement : un « Vu » retiré pendant le générique ne revient pas.
   const crossed = finished(p) && !finished(progress(key));
   store.setJson(key, p);
-  if (crossed && type === 'tv' && !historyDisabled()) store.setJson(`watched_episodes_tv_${id}`, { ...store.json(`watched_episodes_tv_${id}`, {}), [`S${s}E${e}`]: true });
+  if (!crossed || historyDisabled()) return;
+  if (type === 'movie') {
+    const change = markTitle(store.get, 'movie', { id, title, posterPath: null }, p.timestamp);
+    if (change) Object.keys(change.after).forEach((k) => store.set(k, change.after[k]));
+  } else store.setJson(`watched_episodes_tv_${id}`, { ...store.json(`watched_episodes_tv_${id}`, {}), [`S${s}E${e}`]: true });
 }
 /** Sans tenir compte de la casse : d'anciennes versions du site écrivaient « s1e3 ». */
 export function watched(id: number, s: number, e: number): boolean {

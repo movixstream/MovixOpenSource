@@ -85,6 +85,9 @@ test('vu et reprise : cas communs', () => {
     if (c.before !== null) store.setJson(library.progressKey('tv', id, 1, 1), p(c.before, c.duration));
     library.saveProgress('tv', id, 1, 1, c.after, c.duration);
     eq(library.watched(id, 1, 1), c.marks, c.name);
+    if (c.before !== null) store.setJson(library.progressKey('movie', id), p(c.before, c.duration));
+    library.saveProgress('movie', id, undefined, undefined, c.after, c.duration, false, null, 'Film');
+    eq(marks.isMarked({ type: 'movie', id }), c.marks, `film : ${c.name}`);
   });
   store.set('settings_disable_history', null);
   vu.badge.forEach((c, i) => {

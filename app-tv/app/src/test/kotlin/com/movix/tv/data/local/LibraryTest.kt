@@ -178,6 +178,8 @@ class LibraryTest {
                 Library.HISTORY_DISABLED_KEY to c.yes("historyDisabled").toString(),
             ).toMap()
             assertEquals(name, c.yes("marks"), Library.markOnFinish(values, 9, 1, 1, c.num("after")!!, c.num("duration")!!) != null)
+            val film = values.mapKeys { (k, _) -> if (k == "progress_tv_9_s1_e1") "progress_9" else k }
+            assertEquals("film : $name", c.yes("marks"), Library.crossesFinish(film, "progress_9", c.num("after")!!, c.num("duration")!!))
         }
         each("badge") { c, name ->
             val values = listOfNotNull(

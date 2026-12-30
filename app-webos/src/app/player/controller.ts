@@ -560,8 +560,8 @@ export class Player {
   save(ended = false): void {
     if (!this.started || !this.duration) return;
     this.lastSave = Date.now();
-    const { type, id, season, episode } = this.target;
-    library.saveProgress(type, id, season, episode, this.position, this.duration, ended, this.creditsStart);
+    const { type, id, season, episode, title } = this.target;
+    library.saveProgress(type, id, season, episode, this.position, this.duration, ended, this.creditsStart, title);
   }
 
   // ---------- commandes ----------
