@@ -28,6 +28,8 @@ final class LiveController {
     private(set) var phase = Phase.loading
     private(set) var servers: [Server] = []
     private(set) var server: Server?
+    /// Un serveur a donné le son, aucun n'a donné l'image.
+    private(set) var soundOnly = false
 
     @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored private let movix: MovixApi
@@ -42,6 +44,10 @@ final class LiveController {
 
     /// Sans image au bout de ce délai, le serveur laisse la place au suivant.
     private static let patience = Duration.seconds(12)
+    /// Plus rien d'autre à essayer : un serveur endormi met parfois ce temps à envoyer son premier morceau.
+    private static let lastPatience = Duration.seconds(25)
+    /// Le son joue depuis ce temps sans image : elle ne viendra pas d'elle-même.
+    private static let blindness = Duration.seconds(4)
 
     init(target: LiveTarget, movix: MovixApi, vipKey: String?) {
         channels = target.channels
@@ -56,6 +62,7 @@ final class LiveController {
     func open(_ next: LiveChannel) {
         channel = next
         tried = []
+        soundOnly = false
         servers = next.variants.map { Server(id: $0.id, label: $0.label) }
         server = nil
         phase = .loading
@@ -68,6 +75,7 @@ final class LiveController {
 
     func choose(_ server: Server) {
         tried = []
+        soundOnly = false
         phase = .loading
         task?.cancel()
         task = Task { await self.play(server) }
@@ -87,6 +95,10 @@ final class LiveController {
 
     func stop() {
         task?.cancel()
+        stopPlayback()
+    }
+
+    private func stopPlayback() {
         observers = []
         player.pause()
         player.replaceCurrentItem(with: nil)
@@ -109,6 +121,8 @@ final class LiveController {
             onChange?()
         }
         guard let next = servers.first(where: { !tried.contains($0.id) }) else {
+            // Sans ça, le son du dernier serveur continuerait sous le message.
+            stopPlayback()
             phase = .failed
             return
         }
@@ -122,31 +136,57 @@ final class LiveController {
         var stream = next.stream
         if stream == nil { stream = try? await movix.liveStreams(next.id, vipKey: vipKey).first }
         guard !Task.isCancelled else { return }
-        guard let stream, let url = await address(stream) else { return await playNext() }
-        guard !Task.isCancelled else { return }
-        // Vidé d'abord : l'image du serveur précédent ne compte pas.
-        player.replaceCurrentItem(with: nil)
-        let item = AVPlayerItem(url: url)
-        item.externalMetadata = metadata()
-        observe(item)
-        player.replaceCurrentItem(with: item)
-        player.play()
-        let limit = ContinuousClock.now + Self.patience
-        while ContinuousClock.now < limit {
-            try? await Task.sleep(for: .milliseconds(250))
-            guard !Task.isCancelled, player.currentItem === item else { return }
-            if player.timeControlStatus == .playing, showsImage() {
+        guard let stream else { return await playNext() }
+        // Le son sans l'image : le même serveur, avec une image de départ ajoutée.
+        for repaired in [false, true] {
+            guard let url = await address(stream, repaired: repaired), !Task.isCancelled else { break }
+            // Vidé d'abord : l'image du serveur précédent ne compte pas.
+            player.replaceCurrentItem(with: nil)
+            let item = AVPlayerItem(url: url)
+            item.externalMetadata = metadata()
+            observe(item)
+            player.replaceCurrentItem(with: item)
+            player.play()
+            switch await watch(item, giveUp: repaired ? Self.patience : Self.blindness) {
+            case .picture:
                 phase = .playing
-                log.info("chaîne lancée")
+                log.info("chaîne lancée\(repaired ? ", image de départ ajoutée" : "", privacy: .public)")
                 return
+            case .soundOnly: soundOnly = true
+            case .nothing:
+                log.info("serveur muet, au suivant")
+                return await playNext()
+            case .replaced: return
             }
         }
-        log.info("chaîne sans image, serveur suivant")
+        guard !Task.isCancelled else { return }
+        log.info("le son sans l'image, serveur suivant")
         await playNext()
     }
 
-    private func address(_ stream: LiveStream) async -> URL? {
+    private enum Outcome { case picture, soundOnly, nothing, replaced }
+
+    /// Attend l'image ; `giveUp` : temps de lecture sans image au bout duquel elle ne viendra plus.
+    private func watch(_ item: AVPlayerItem, giveUp: Duration) async -> Outcome {
+        let isLast = !servers.contains { !tried.contains($0.id) }
+        let limit = ContinuousClock.now + (isLast ? Self.lastPatience : Self.patience)
+        var heard: ContinuousClock.Instant?
+        while true {
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled, player.currentItem === item else { return .replaced }
+            let now = ContinuousClock.now
+            if player.timeControlStatus == .playing {
+                if showsImage() { return .picture }
+                if heard == nil { heard = now }
+            }
+            if let heard, now - heard > giveUp { return .soundOnly }
+            if now > limit { return heard == nil ? .nothing : .soundOnly }
+        }
+    }
+
+    private func address(_ stream: LiveStream, repaired: Bool) async -> URL? {
         guard let url = URL(string: stream.url) else { return nil }
+        if repaired { return try? await LocalProxy.shared.startedURL(for: url, headers: stream.headers) }
         return stream.headers.isEmpty ? url : try? await LocalProxy.shared.url(for: url, headers: stream.headers)
     }
 

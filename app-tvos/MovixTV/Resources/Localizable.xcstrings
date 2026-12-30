@@ -621,6 +621,16 @@
         }
       }
     },
+    "Cette chaîne n'envoie pas d'image lisible ici." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This channel sends no picture that can be played here."
+          }
+        }
+      }
+    },
     "Cette liste est vide. Ajoute un titre depuis sa fiche, avec le bouton « Listes »." : {
       "localizations" : {
         "en" : {

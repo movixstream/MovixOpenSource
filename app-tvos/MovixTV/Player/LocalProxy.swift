@@ -40,6 +40,8 @@ nonisolated final class LocalProxy: Sendable {
         var starting: Task<UInt16, Error>?
         var sessions: [String: [String: String]] = [:]
         var order: [String] = []
+        /// Jetons à qui donner une image de départ, et le segment qui l'a reçue.
+        var starts: [String: URL?] = [:]
     }
 
     private let state = OSAllocatedUnfairLock(initialState: State())
@@ -75,6 +77,28 @@ nonisolated final class LocalProxy: Sendable {
         }
         let name = Self.safeName(url.lastPathComponent, fallback: "media")
         return Self.localURL(port: port, token: token, link: ProxyLink(url: url, kind: .auto, range: nil, fallbackExtension: ""), name: name)
+    }
+
+    /// La même pour une chaîne qui donne le son sans l'image : son premier segment reçoit une image de départ (`StartFrame`).
+    func startedURL(for url: URL, headers: [String: String]) async throws -> URL {
+        let local = try await self.url(for: url, headers: headers)
+        if let token = Self.parse(path: local.path(percentEncoded: true))?.token {
+            state.withLock { s in
+                for old in s.starts.keys where s.sessions[old] == nil { s.starts[old] = nil }
+                s.starts[token] = .some(nil)
+            }
+        }
+        return local
+    }
+
+    /// L'image de départ ne va que dans le premier segment lu ; redemandé, il la garde.
+    private func started(_ segment: Data, route: Route) -> Data {
+        let first = state.withLock { s -> Bool in
+            guard let known = s.starts[route.token] else { return false }
+            if known == nil { s.starts[route.token] = .some(route.link.url) }
+            return known == nil || known == route.link.url
+        }
+        return first ? StartFrame.insert(into: segment) ?? segment : segment
     }
 
     /// Arrête le relais (tests) ; il redémarre au prochain `url(for:headers:)`.
@@ -185,7 +209,7 @@ nonisolated final class LocalProxy: Sendable {
                 guard (200..<300).contains(response.statusCode) else {
                     return await client.respond(status: response.statusCode, headers: [:], body: Data(), headOnly: headOnly)
                 }
-                let cleaned = Self.cleanSegment(data, status: response.statusCode, range: route.link.range)
+                let cleaned = started(Self.cleanSegment(data, status: response.statusCode, range: route.link.range), route: route)
                 let type = Self.sniffContentType(cleaned, upstream: response.value(forHTTPHeaderField: "Content-Type"))
                 await serveBuffered(cleaned, contentType: type, request: request, client: client)
             case .resource:

@@ -130,7 +130,7 @@ private struct LiveWaiting: View {
         VStack(spacing: 28) {
             LiveCard(channel: controller.channel)
             if controller.phase == .failed {
-                Text("Aucun serveur ne répond pour cette chaîne.")
+                Text(controller.soundOnly ? "Cette chaîne n'envoie pas d'image lisible ici." : "Aucun serveur ne répond pour cette chaîne.")
                     .font(Theme.body(30))
                     .foregroundStyle(Theme.textMuted)
                 HStack(spacing: 24) {
