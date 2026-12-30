@@ -84,6 +84,8 @@ object TvKeys {
     const val SYNC_OUTBOX = "movix_tv_sync_outbox"
     /** Compte et profil à qui appartient la bibliothèque ; absent : télé jamais reliée. */
     const val LIBRARY_OWNER = "movix_tv_library_owner"
+    /** Collecte de données choisie sur le site pour ce profil : « false » = refusée. */
+    const val DATA_COLLECTION = "movix_tv_data_collection"
     /** L'écran de connexion a déjà été proposé au premier lancement. */
     const val LINK_PROMPTED = "movix_tv_link_prompted"
     /** Mode enfant de la télé sans compte relié : limite d'âge (« 7 », « 12 », « 16 »), absente = désactivé. */

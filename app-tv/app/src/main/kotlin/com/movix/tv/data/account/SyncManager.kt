@@ -3,6 +3,7 @@ package com.movix.tv.data.account
 import android.util.Log
 import com.movix.tv.data.local.LocalStore
 import com.movix.tv.data.local.TvKeys
+import com.movix.tv.data.movix.MovixHttpException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -52,6 +53,7 @@ class SyncManager(
             synchronized(outbox) { outbox += saved.orEmpty() }
         }
         mutex.withLock { claimLibrary() }
+        accounts.onSignedOut = { scope.launch { forget() }.join() }
         store.onWrite = { key, before -> if (accounts.current != null && SyncMerge.isSynced(key)) markDirty(key, before) }
     }
 
@@ -80,9 +82,15 @@ class SyncManager(
         if (previous == owner) return
         if (previous != null) {
             synchronized(outbox) { outbox.clear() }
-            store.writeAll(values.keys.filter(SyncMerge::isSynced).associateWith { null } + (TvKeys.SYNC_OUTBOX to null))
+            store.writeAll(values.keys.filter(SyncMerge::isSynced).associateWith { null } + mapOf(TvKeys.SYNC_OUTBOX to null, TvKeys.DATA_COLLECTION to null))
         }
         store.writeAll(mapOf(TvKeys.LIBRARY_OWNER to owner))
+    }
+
+    /** Compte quitté : ce qu'un envoi ou un tirage en cours a pu réécrire est effacé après lui. */
+    private suspend fun forget() = mutex.withLock {
+        store.writeAll(libraryKeys(store.snapshot()).associateWith { null })
+        synchronized(outbox) { outbox.clear() }
     }
 
     fun onForeground() {
@@ -128,16 +136,27 @@ class SyncManager(
     }
 
     /** Envoie la file : ce que la télé a changé dans chaque clé. */
-    suspend fun flush() = mutex.withLock {
-        val account = accounts.current ?: return@withLock
+    suspend fun flush() {
+        // Hors du verrou : la déconnexion le prend à son tour ([forget]).
+        if (sessionRevokedBySending()) accounts.logout(remote = false)
+    }
+
+    private suspend fun sessionRevokedBySending(): Boolean = mutex.withLock {
+        val account = accounts.current ?: return@withLock false
         val pending = synchronized(outbox) { outbox.toMap() }
-        if (pending.isEmpty()) return@withLock
+        if (pending.isEmpty()) return@withLock false
         val sent = store.snapshot()
         // Compte tout juste relié : la bibliothèque est encore celle du précédent ([onLinked]).
-        if (sent[TvKeys.LIBRARY_OWNER] != account.libraryOwner) return@withLock
+        if (sent[TvKeys.LIBRARY_OWNER] != account.libraryOwner) return@withLock false
         try {
             pending.flatMap { (key, base) -> SyncMerge.ops(key, sent[key], base) }.chunked(100).forEach { ops ->
-                api.sync(account.token, account.userType, account.userId, account.profileId, ops)
+                try {
+                    api.sync(account.token, account.userType, account.userId, account.profileId, ops)
+                } catch (e: MovixHttpException) {
+                    // Refus définitif (profil supprimé…) : gardé, ce lot bloquerait la file et le changement de profil.
+                    if (!isRefused(e.code)) throw e
+                    Log.w("MovixSync", "envoi refusé, abandonné : ${e.message}")
+                }
             }
             flushCount++
             // Une clé réécrite pendant l'envoi reste dans la file.
@@ -145,10 +164,11 @@ class SyncManager(
             synchronized(outbox) { pending.keys.forEach { k -> if (now[k] == sent[k]) outbox.remove(k) else outbox[k] = sent[k] } }
             persistOutbox()
         } catch (e: SessionRevokedException) {
-            accounts.logout(remote = false)
+            return@withLock true
         } catch (e: Exception) {
             Log.w("MovixSync", "envoi reporté : ${e.message}")
         }
+        false
     }
 
     /**
@@ -177,9 +197,11 @@ class SyncManager(
             return false
         }
         mutex.withLock {
+            // Déconnexion pendant la lecture : rien à écrire.
+            if (accounts.current?.token != account.token) return false
             val local = store.snapshot()
             val cleared = local.keys.filter(SyncMerge::isSynced).associateWith<String, String?> { null }
-            store.writeAll(cleared + remote.filterKeys(SyncMerge::isSynced) + (TvKeys.LIBRARY_OWNER to account.copy(profileId = profile.id).libraryOwner))
+            store.writeAll(cleared + remote.filterKeys(SyncMerge::isSynced) + (TvKeys.LIBRARY_OWNER to account.copy(profileId = profile.id).libraryOwner) + dataCollection(remote))
             synchronized(outbox) { outbox.clear() }
             persistOutbox()
             accounts.useProfile(profile)
@@ -189,6 +211,10 @@ class SyncManager(
         Log.i("MovixSync", "profil changé : ${remote.count { SyncMerge.isSynced(it.key) }} clé(s) reçue(s)")
         return true
     }
+
+    /** Choix de collecte du profil ; `null` tant qu'il n'est pas connu (profil entièrement vide : peut-être une panne). */
+    private fun dataCollection(remote: Map<String, String>) =
+        TvKeys.DATA_COLLECTION to if (remote.isEmpty()) null else (remote["privacy_data_collection"] != "false").toString()
 
     /** Tire le profil du serveur et fusionne. */
     suspend fun pull(force: Boolean) {
@@ -215,7 +241,8 @@ class SyncManager(
             if (flushCount != sentBefore) return@withLock true
             val pending = synchronized(outbox) { outbox.toMap() }
             val result = SyncMerge.merge(local, remote, pending)
-            store.writeAll(result.applyLocal)
+            // Profil entièrement vide : peut-être une panne du serveur, le refus connu reste.
+            store.writeAll(if (remote.isEmpty()) result.applyLocal else result.applyLocal + dataCollection(remote))
             synchronized(outbox) { (outbox.keys + result.push).toList().forEach { outbox[it] = remote[it] } }
             persistOutbox()
             Log.i("MovixSync", "profil fusionné : ${result.applyLocal.size} reçue(s), ${result.push.size} à envoyer")
@@ -227,7 +254,17 @@ class SyncManager(
         flush()
     }
 
-    private companion object {
-        const val PROFILES_REFRESH_MS = 15 * 60_000L
+    companion object {
+        private const val PROFILES_REFRESH_MS = 15 * 60_000L
+
+        /** Tout ce que la télé garde de la bibliothèque d'un compte. */
+        fun libraryKeys(values: Map<String, String>) =
+            values.keys.filter(SyncMerge::isSynced) + listOf(TvKeys.WATCH_META, TvKeys.SYNC_OUTBOX, TvKeys.LIBRARY_OWNER, TvKeys.DATA_COLLECTION)
+
+        /**
+         * Refus définitif de `POST /api/sync` : le même envoi serait toujours refusé, il est abandonné.
+         * Gardés pour plus tard : 401 (session à renouveler), 408, 429, 5xx et pas de réponse.
+         */
+        fun isRefused(status: Int?) = status in 400..499 && status != 401 && status != 408 && status != 429
     }
 }
