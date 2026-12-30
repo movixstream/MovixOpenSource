@@ -1,3 +1,5 @@
+import appMetadata from '../../app.json';
+
 export const CONFIG = {
   SITE_URL: 'https://movix.miami',
   DNS_PRIMARY: '1.1.1.1',
@@ -7,6 +9,11 @@ export const CONFIG = {
   USER_AGENT:
     'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
 };
+
+// Absent du dépôt : ajouté à app.json par la compilation destinée à AltStore PAL.
+export const ALTSTORE_PAL_SOURCE_URL = (
+  appMetadata as { altStorePalSourceUrl?: string }
+).altStorePalSourceUrl;
 
 export const UPDATE_CHECK = {
   RENTRY_URL: 'https://rentry.co/movix',
