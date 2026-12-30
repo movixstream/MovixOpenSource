@@ -148,6 +148,12 @@ nonisolated final class DebugFakeAccount: URLProtocol, @unchecked Sendable {
                 "topGenres": [["name": "Science-Fiction", "percent": 41], ["name": "Drame", "percent": 27], ["name": "Animation", "percent": 12]],
                 "monthlyGraph": months.enumerated().map { ["month": $0.offset + 1, "minutes": $0.element] },
             ] as [String: Any]]))
+        case let path where path.hasPrefix("/api/likes/"):
+            return (200, #"{"likes":103,"dislikes":3,"userVote":null}"#)
+        case let path where path.hasPrefix("/api/comments/"):
+            let message: [String: Any] = ["id": 7, "username": "Léa", "content": "La fin m'a scotché.", "created_at": 1_771_615_839_615, "reactions": 8]
+            guard path.hasSuffix("/replies") else { return (200, json(["comments": [message.merging(["repliesCount": 1]) { $1 }], "total": 1, "hasMore": false])) }
+            return (200, json(["replies": [message.merging(["id": 8, "username": "Camille", "content": "Pareil !"]) { $1 }], "total": 1, "hasMore": false]))
         case "/api/profiles":
             return profileRoute(method: method, id: nil, body: body)
         case "/api/watchparty/public":

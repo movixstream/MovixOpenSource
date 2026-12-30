@@ -33,6 +33,36 @@ extension AccountApiTests {
         #expect(YearAnswer.defaultYear(try Date("2027-01-15T12:00:00Z", strategy: .iso8601), calendar: calendar) == 2026)
         #expect(YearAnswer.defaultYear(try Date("2026-12-30T12:00:00Z", strategy: .iso8601), calendar: calendar) == 2026)
     }
+
+    @Test func votesKeepMine() async throws {
+        StubMainApi.reset { _ in (200, #"{"likes":103,"dislikes":3,"userVote":"like"}"#) }
+        #expect(try await StubMainApi.api().votes(token: "t", type: .movie, id: 27205) == Votes(likes: 103, dislikes: 3, mine: .like))
+        #expect(StubMainApi.received.first?.url.path() == "/api/likes/movie/27205")
+        StubMainApi.reset { _ in (200, #"{"likes":0,"dislikes":0,"userVote":null}"#) }
+        #expect(try await StubMainApi.api().votes(token: nil, type: .tv, id: 1).mine == nil)
+        #expect(StubMainApi.received.first?.headers["Authorization"] == nil)
+    }
+
+    @Test func commentsAreReadOneByOne() async throws {
+        StubMainApi.reset { _ in
+            (200, #"{"comments":[{"id":7,"profile_id":"p1","username":"Léa","avatar":null,"content":"Bien","is_spoiler":1,"is_vip":0,"is_admin":1,"is_edited":0,"created_at":1771615839615,"repliesCount":2,"reactions":8,"userReaction":true},{"nope":1}],"total":34,"hasMore":true}"#)
+        }
+        let page = try await StubMainApi.api().comments(token: "t", profileId: "p 1", type: .tv, id: 94997, page: 2)
+        #expect(StubMainApi.received.first?.url.absoluteString == "https://api.test.example/api/comments/tv/94997?page=2&limit=20&profileId=p%201")
+        #expect(page.total == 34 && page.hasMore && page.items.count == 1)
+        let comment = try #require(page.items.first)
+        #expect(comment.spoiler && comment.admin && !comment.vip && comment.reacted)
+        #expect(comment.replies == 2 && comment.reactions == 8)
+        #expect(comment.createdAt == Date(timeIntervalSince1970: 1771615839.615))
+    }
+
+    @Test func repliesNameWhoTheyAnswer() async throws {
+        StubMainApi.reset { _ in
+            (200, #"{"replies":[{"id":1,"username":"A","content":"Oui","reply_to_username":"B","created_at":1,"reactions":0,"userReaction":null}],"total":1,"hasMore":false}"#)
+        }
+        let page = try await StubMainApi.api().replies(token: nil, profileId: nil, comment: 7, page: 1)
+        #expect(page.items.first?.replyTo == "B" && page.items.first?.reacted == false && !page.hasMore)
+    }
 }
 
 struct SharedListCodeTests {

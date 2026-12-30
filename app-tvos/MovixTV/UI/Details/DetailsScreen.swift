@@ -95,6 +95,7 @@ struct DetailsScreen: View {
                     }
                     .focusSection()
                 }
+                CommentsRow(item: details.item, accounts: model.accounts)
             }
             .padding(.leading, 168)
             .padding(.trailing, 80)
@@ -122,7 +123,10 @@ struct DetailsScreen: View {
                 .lineLimit(2)
                 .minimumScaleFactor(0.6)
                 .frame(maxWidth: 1300, alignment: .leading)
-            MetaLine(item: details.item, details: details, showCertification: true)
+            HStack(spacing: 40) {
+                MetaLine(item: details.item, details: details, showCertification: true)
+                VotesLine(item: details.item)
+            }
             if !details.item.overview.isEmpty {
                 Text(verbatim: details.item.overview)
                     .font(Theme.body(27))

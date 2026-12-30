@@ -103,4 +103,21 @@ final class CommunityNavigationTests: XCTestCase {
         snapshot("annee-2")
         XCTAssertTrue(app.staticTexts["Mois par mois"].exists)
     }
+
+    func testCommentsOpenWithTheirReplies() {
+        launch(["MOVIX_DETAILS": "movie:693134"])
+        XCTAssertTrue(app.buttons["Ma liste"].waitForExistence(timeout: 20))
+        Thread.sleep(forTimeInterval: 4)
+        for _ in 0..<8 where !focused.contains("scotché") { press(.down) }
+        snapshot("commentaires-1")
+        XCTAssertTrue(focused.contains("scotché"), focused)
+        press(.select)
+        Thread.sleep(forTimeInterval: 2)
+        press(.down)
+        snapshot("commentaires-2")
+        XCTAssertTrue(focused.contains("Pareil"), focused)
+        press(.menu)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(focused.contains("scotché"), "le focus ne revient pas au commentaire")
+    }
 }
