@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -60,6 +61,7 @@ import com.movix.tv.data.movix.QualityResult
 import com.movix.tv.player.Codecs
 import com.movix.tv.player.qualityLabel
 import com.movix.tv.ui.components.MovixIcons
+import com.movix.tv.ui.settings.Switch
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
 import com.movix.tv.ui.theme.subtitleFontLabel
@@ -113,9 +115,10 @@ private val OFFSETS = (-10..10).map { it * 500L }
 /**
  * Une ligne d'un sous-panneau. [key] : identité stable dans la liste (une
  * ligne qui change de texte ou de place garde son focus) ; [badge] : pastille
- * devant le sous-titre (« Meilleure qualité »).
+ * devant le sous-titre (« Meilleure qualité ») ; [more] : ouvre un détail,
+ * montré à gauche quand la ligne est [opened] ; [switch] : interrupteur.
  */
-private class Option(
+internal class Option(
     val title: String,
     val subtitle: String? = null,
     val selected: Boolean = false,
@@ -123,6 +126,12 @@ private class Option(
     val group: String? = null,
     val key: String? = null,
     val badge: String? = null,
+    val icon: ImageVector? = null,
+    val switch: Boolean? = null,
+    val more: Boolean = false,
+    val opened: Boolean = false,
+    val danger: Boolean = false,
+    val large: Boolean = false,
     val onClick: () -> Unit = {},
 )
 
@@ -222,17 +231,29 @@ private fun OptRow(title: String, value: String, selected: Boolean, onClick: () 
     }
 }
 
+/**
+ * [startKey] : ligne qui prend le focus, sinon la ligne choisie, sinon la première.
+ * [keepFocus] : le focus revient ici s'il se perd (ligne disparue, détail fermé).
+ */
 @Composable
-private fun SubPanel(title: String, options: List<Option>, modifier: Modifier) {
-    val selectedIndex = options.indexOfFirst { it.selected && it.enabled }.takeIf { it >= 0 } ?: options.indexOfFirst { it.enabled }.coerceAtLeast(0)
-    val requester = remember(title) { FocusRequester() }
+internal fun SubPanel(
+    title: String,
+    options: List<Option>,
+    modifier: Modifier,
+    requester: FocusRequester = remember(title) { FocusRequester() },
+    startKey: String? = null,
+    keepFocus: Boolean = false,
+) {
+    val selectedIndex = options.indexOfFirst { startKey != null && it.key == startKey }.takeIf { it >= 0 }
+        ?: options.indexOfFirst { it.selected && it.enabled }.takeIf { it >= 0 } ?: options.indexOfFirst { it.enabled }.coerceAtLeast(0)
+    var hasFocus by remember { mutableStateOf(false) }
     val state = rememberLazyListState(initialFirstVisibleItemIndex = (selectedIndex - 3).coerceAtLeast(0))
     // Clés stables (sources : leur identifiant) : quand les résultats de
     // « Vérifier la qualité » arrivent, la ligne sous le focus reste la même.
     // Clés en double (ne devrait pas arriver) : la position, comme avant.
     val keys = options.mapIndexed { i, o -> o.key ?: "$i:${o.title}" }
         .let { k -> if (k.toSet().size == k.size) k else options.indices.map { "$it:${options[it].title}" } }
-    Column(modifier.fillMaxHeight().padding(top = 28.dp)) {
+    Column(modifier.fillMaxHeight().onFocusChanged { hasFocus = it.hasFocus }.padding(top = 28.dp)) {
         Text(title, style = MovixType.Panel, modifier = Modifier.padding(start = 22.dp, bottom = 10.dp))
         LazyColumn(state = state, contentPadding = PaddingValues(start = 22.dp, end = 22.dp, bottom = 28.dp)) {
             itemsIndexed(options, key = { i, _ -> keys[i] }) { i, o ->
@@ -248,6 +269,7 @@ private fun SubPanel(title: String, options: List<Option>, modifier: Modifier) {
         }
     }
     LaunchedEffect(title) { delay(48); runCatching { requester.requestFocus() } }
+    LaunchedEffect(keepFocus, hasFocus) { if (keepFocus && !hasFocus) { delay(48); runCatching { requester.requestFocus() } } }
 }
 
 @Composable
@@ -256,25 +278,31 @@ private fun SourceRow(o: Option, modifier: Modifier) {
     val focused by source.collectIsFocusedAsState()
     val bg = when {
         focused -> MovixColors.Text
-        o.selected -> Color.White.copy(alpha = 0.08f)
+        o.selected || o.opened -> Color.White.copy(alpha = 0.08f)
         else -> Color.Transparent
     }
     val fg = when {
         focused -> MovixColors.Ink
+        o.danger -> MovixColors.Red
         o.enabled -> MovixColors.Text
         else -> MovixColors.Dim
     }
     Column(
         modifier.fillMaxWidth().padding(bottom = 4.dp).clip(RoundedCornerShape(10.dp)).background(bg)
+            // Droite ouvre le détail, comme OK.
+            .onPreviewKeyEvent { e -> if (o.more && e.type == KeyEventType.KeyDown && e.key == Key.DirectionRight) { o.onClick(); true } else false }
             .clickable(interactionSource = source, indication = null, enabled = true, onClick = { if (o.enabled) o.onClick() })
             .padding(horizontal = 12.dp, vertical = 9.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(o.title, style = MovixType.Button.copy(color = fg), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            o.icon?.let { Icon(it, fg, 16) }
+            Text(o.title, style = MovixType.Button.copy(color = fg).let { if (o.large) it.copy(fontSize = 20.sp) else it }, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (o.selected) Icon(MovixIcons.Check, MovixColors.Red, 16)
+            if (o.more) Icon(MovixIcons.Chevron, if (focused) Color(0xFF444444) else MovixColors.Muted, 14)
+            o.switch?.let { Switch(it, focused) }
         }
         if (o.subtitle != null || o.badge != null) {
-            Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.padding(top = 3.dp, start = if (o.icon != null) 24.dp else 0.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 o.badge?.let {
                     Text(
                         it, maxLines = 1,

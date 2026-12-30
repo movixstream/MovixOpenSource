@@ -1,0 +1,247 @@
+package com.movix.tv.ui.party
+
+import android.content.Context
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Text
+import com.movix.tv.R
+import com.movix.tv.data.party.PartyStatus
+import com.movix.tv.data.party.PartySync
+import com.movix.tv.data.party.SyncMode
+import com.movix.tv.data.party.WatchParty
+import com.movix.tv.ui.account.Qr
+import com.movix.tv.ui.components.MovixIcons
+import com.movix.tv.ui.components.PillButton
+import com.movix.tv.ui.player.Option
+import com.movix.tv.ui.player.SubPanel
+import com.movix.tv.ui.profiles.NameField
+import com.movix.tv.ui.profiles.tryFocus
+import com.movix.tv.ui.theme.MovixColors
+import com.movix.tv.ui.theme.MovixType
+import kotlinx.coroutines.delay
+
+/** Pages de « Regarder ensemble » ; Retour ramène à [MAIN]. */
+enum class PartyPage(val title: Int) {
+    MAIN(R.string.party_together), REACT(R.string.party_react), WRITE(R.string.party_write), SETTINGS(R.string.party_settings)
+}
+
+private val SyncMode.label get() = when (this) {
+    SyncMode.FLUID -> R.string.party_mode_pro
+    SyncMode.SYNCHRO -> R.string.party_mode_lossless
+    SyncMode.CLASSIC -> R.string.party_mode_classic
+}
+private val SyncMode.hint get() = when (this) {
+    SyncMode.FLUID -> R.string.party_mode_pro_hint
+    SyncMode.SYNCHRO -> R.string.party_mode_lossless_hint
+    SyncMode.CLASSIC -> R.string.party_mode_classic_hint
+}
+
+private fun Context.names(list: List<String>) =
+    if (list.size < 2) list.joinToString("") else getString(R.string.party_and, list.dropLast(1).joinToString(", "), list.last())
+
+/** Salon par-dessus la vidéo : invitation, réactions, derniers messages. Rien n'y prend le focus. [low] : sous le titre du lecteur. */
+@Composable
+fun PartyNotices(party: WatchParty, low: Boolean, invited: Boolean, site: String?) {
+    val context = LocalContext.current
+    val down by animateDpAsState(if (low) 60.dp else 0.dp, tween(200), label = "notices")
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.offset { IntOffset(0, down.roundToPx()) }.padding(start = 48.dp, top = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (party.status == PartyStatus.RECONNECTING) Notice(AnnotatedString(stringResource(R.string.party_lost)))
+            party.gap?.let { Notice(AnnotatedString(stringResource(if (it > 0) R.string.party_behind else R.string.party_ahead, PartySync.gapText(it.toDouble())))) }
+            if (party.waitingFor.isNotEmpty()) Notice(AnnotatedString(stringResource(R.string.party_waiting, context.names(party.waitingFor))))
+            party.reaction?.let { r ->
+                Notice(buildAnnotatedString { withStyle(SpanStyle(fontSize = 18.sp)) { append(r.emoji) }; append("  ${r.nickname}") })
+            }
+            if (party.isHost) party.requests.firstOrNull()?.let { Notice(AnnotatedString(stringResource(R.string.party_wants, it.nickname))) }
+            party.recent.forEach { m ->
+                if (m.isSystem) Notice(AnnotatedString(m.text), MovixColors.Muted)
+                else Notice(buildAnnotatedString {
+                    withStyle(SpanStyle(color = MovixColors.Red, fontWeight = FontWeight.SemiBold)) { append(m.senderNickname) }
+                    append("  ${m.text}")
+                })
+            }
+        }
+        if (invited) Column(
+            Modifier.align(Alignment.TopEnd).padding(end = 48.dp, top = 28.dp).width(220.dp)
+                .background(MovixColors.Ink.copy(alpha = 0.88f), RoundedCornerShape(18.dp)).padding(18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(stringResource(R.string.party_together), style = MovixType.Panel)
+            Box(Modifier.padding(vertical = 12.dp).size(150.dp).background(MovixColors.Text, RoundedCornerShape(12.dp)).padding(12.dp)) {
+                Qr("https://${site ?: SITE}/watchparty/join/${party.ticket.roomCode}", Modifier.fillMaxSize())
+            }
+            Text(party.ticket.roomCode, style = MovixType.Title.copy(fontSize = 30.sp, lineHeight = 34.sp, letterSpacing = 0.08.em))
+            Text(stringResource(R.string.party_scan), style = MovixType.Meta.copy(lineHeight = 16.sp, textAlign = TextAlign.Center), modifier = Modifier.padding(top = 7.dp))
+        }
+    }
+}
+
+/** Adresse du site tant que le domaine du moment n'est pas connu. */
+internal const val SITE = "movix.online"
+
+@Composable
+private fun Notice(text: AnnotatedString, color: Color = MovixColors.Text) = Text(
+    text, maxLines = 3, overflow = TextOverflow.Ellipsis,
+    style = MovixType.Button.copy(fontWeight = FontWeight.Medium, lineHeight = 18.sp, color = color),
+    modifier = Modifier.widthIn(max = 430.dp).background(MovixColors.Ink.copy(alpha = 0.85f), RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 7.dp),
+)
+
+/**
+ * « Regarder ensemble », dans le panneau des réglages de lecture : ouvrir un
+ * salon, puis inviter, réagir, écrire, et pour l'hôte le régler.
+ */
+@Composable
+fun PartyPanel(
+    party: WatchParty?,
+    page: PartyPage,
+    onPage: (PartyPage?) -> Unit,
+    invited: Boolean,
+    onInvite: () -> Unit,
+    onCreate: (SyncMode) -> Unit,
+    onLeave: () -> Unit,
+) {
+    val context = LocalContext.current
+    var draft by remember { mutableStateOf("") }
+    // L'hôte peut fermer le chat, ou le salon disparaître, pendant que son détail est ouvert.
+    val sub = page.takeIf {
+        party != null && when (it) {
+            PartyPage.MAIN -> false
+            PartyPage.REACT -> true
+            PartyPage.WRITE -> party.canChat
+            PartyPage.SETTINGS -> party.isHost
+        }
+    }
+    var last by remember { mutableStateOf<PartyPage?>(null) }
+    if (sub != null) last = sub
+    LaunchedEffect(sub) { if (sub == null && page != PartyPage.MAIN) onPage(PartyPage.MAIN) }
+    val opened = remember { FocusRequester() }
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f))) {
+        Row(Modifier.align(Alignment.CenterEnd).fillMaxHeight()) {
+            if (party != null && sub != null) {
+                val side = Modifier.width(320.dp).background(Color(0xF70E0E0E)).onPreviewKeyEvent { e ->
+                    if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    when (e.key) {
+                        Key.DirectionLeft -> { onPage(PartyPage.MAIN); true }
+                        Key.DirectionRight -> { opened.tryFocus(); true }
+                        else -> false
+                    }
+                }
+                if (sub == PartyPage.WRITE) Write(draft, { draft = it }, side) {
+                    if (draft.isNotBlank()) {
+                        party.say(draft)
+                        draft = ""
+                        onPage(PartyPage.MAIN)
+                    }
+                } else SubPanel(stringResource(sub.title), if (sub == PartyPage.REACT) reactions(party) else settings(party, context), side)
+            }
+            SubPanel(
+                stringResource(R.string.party_together),
+                if (party == null) openings(context, onCreate) else actions(party, context, sub, invited, onInvite, onLeave, onPage),
+                Modifier.width(300.dp).background(Color(0xF7121212)).onPreviewKeyEvent { e ->
+                    if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionLeft && sub == null) { onPage(null); true } else false
+                },
+                requester = opened, startKey = last?.name, keepFocus = sub == null,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Write(draft: String, onChange: (String) -> Unit, modifier: Modifier, onSend: () -> Unit) {
+    val field = remember { FocusRequester() }
+    Column(modifier.fillMaxHeight().padding(horizontal = 22.dp, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.party_write), style = MovixType.Panel)
+        Box(Modifier.fillMaxWidth().focusRequester(field).focusGroup()) { NameField(draft, { onChange(it.take(WatchParty.MAX_MESSAGE)) }, stringResource(R.string.party_message), KeyboardCapitalization.Sentences) }
+        PillButton(stringResource(R.string.party_send), onSend)
+    }
+    LaunchedEffect(Unit) { delay(48); field.tryFocus() }
+}
+
+private fun openings(context: Context, onCreate: (SyncMode) -> Unit) = listOf(SyncMode.FLUID, SyncMode.SYNCHRO).map { m ->
+    Option(context.getString(R.string.party_open_mode, context.getString(m.label)), context.getString(m.hint), onClick = { onCreate(m) })
+}
+
+private fun reactions(party: WatchParty) = WatchParty.EMOJIS.map { e -> Option(e, large = true, onClick = { party.react(e) }) }
+
+private fun settings(party: WatchParty, context: Context): List<Option> {
+    val shared = party.room.controlMode == "democratic"
+    fun switch(title: Int, on: Boolean, group: String? = null, set: (Boolean) -> Unit) =
+        Option(context.getString(title), switch = on, group = group, onClick = { set(!on) })
+    return listOf(SyncMode.FLUID, SyncMode.SYNCHRO, SyncMode.CLASSIC).mapIndexed { i, m ->
+        Option(
+            context.getString(m.label), context.getString(m.hint), selected = m == party.room.mode,
+            group = if (i == 0) context.getString(R.string.party_mode) else null, onClick = { party.setMode(m) },
+        )
+    } + listOf(
+        switch(R.string.party_shared, shared, "", party::shareControl),
+        switch(R.string.party_visible, party.room.isPublic, set = party::setPublic),
+        switch(R.string.party_chat, party.room.chatEnabled, set = party::setChat),
+    )
+}
+
+private fun actions(
+    party: WatchParty, context: Context, sub: PartyPage?, invited: Boolean,
+    onInvite: () -> Unit, onLeave: () -> Unit, onPage: (PartyPage?) -> Unit,
+): List<Option> = buildList {
+    fun more(page: PartyPage, icon: ImageVector, group: String? = null) =
+        add(Option(context.getString(page.title), key = page.name, icon = icon, group = group, opened = page == sub, more = true, onClick = { onPage(page) }))
+    add(Option(context.getString(R.string.party_invite), context.getString(R.string.party_room, party.ticket.roomCode), selected = invited, key = "invite", icon = MovixIcons.Qr, onClick = onInvite))
+    val requests = if (party.isHost) party.requests else emptyList()
+    requests.forEach { r ->
+        add(Option(context.getString(R.string.party_accept), key = "yes:${r.participantId}", group = context.getString(R.string.party_wants, r.nickname), onClick = { party.answer(r.participantId, true) }))
+        add(Option(context.getString(R.string.party_decline), key = "no:${r.participantId}", onClick = { party.answer(r.participantId, false) }))
+    }
+    more(PartyPage.REACT, MovixIcons.Smile, "".takeIf { requests.isNotEmpty() })
+    if (party.canChat) more(PartyPage.WRITE, MovixIcons.Bubble)
+    if (party.isHost) more(PartyPage.SETTINGS, MovixIcons.Sliders)
+    if (!party.canControl) {
+        add(Option(context.getString(if (party.asked) R.string.party_asked else R.string.party_ask), key = "ask", icon = MovixIcons.Hand, onClick = { if (!party.asked) party.askControl() }))
+    }
+    add(Option(context.getString(R.string.party_leave), key = "leave", icon = MovixIcons.Exit, danger = true, group = context.names(party.members.map { it.nickname }), onClick = onLeave))
+}

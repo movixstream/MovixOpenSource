@@ -58,6 +58,7 @@ import com.movix.tv.ui.live.LiveTvScreen
 import com.movix.tv.ui.nav.Navigator
 import com.movix.tv.ui.nav.Route
 import com.movix.tv.ui.nav.Section
+import com.movix.tv.ui.party.PartiesScreen
 import com.movix.tv.ui.player.PlayTarget
 import com.movix.tv.ui.player.PlayerScreen
 import com.movix.tv.ui.search.SearchScreen
@@ -87,8 +88,8 @@ fun MovixRoot(onExit: () -> Unit) {
     // neuf : aucune carte, grille ni recherche de l'ancien profil ne reste.
     val ageLimit by container.catalog.ageLimit.collectAsStateWithLifecycle()
     val age = ageKey(ageLimit)
-    // La TV en direct n'a pas d'âge : masquée pour un profil limité.
-    val railHidden = if (ageLimit == 0) railChosen else railChosen + Section.LIVE
+    // La TV en direct n'a pas d'âge et un salon réunit des inconnus : masqués pour un profil limité.
+    val railHidden = if (ageLimit == 0) railChosen else railChosen + Section.LIVE + Section.PARTY
 
     // « Qui regarde ? » : au lancement (compte à plusieurs profils) ou depuis
     // Réglages › Compte. Rien n'est affiché avant de savoir s'il faut le montrer.
@@ -162,6 +163,10 @@ fun MovixRoot(onExit: () -> Unit) {
                             modifier = contentModifier.padding(start = 60.dp),
                         )
                         Section.LIVE -> LiveTvScreen(onOpen = { list, channel -> nav.push(Route.Channel(list, channel)) }, modifier = contentModifier.padding(start = 60.dp))
+                        Section.PARTY -> PartiesScreen(
+                            onJoin = { target, seat -> if (nav.current == route) nav.push(Route.Player(target, seat)) },
+                            modifier = contentModifier.padding(start = 60.dp),
+                        )
                         else -> BrowseScreen(
                             section = route.section,
                             onOpen = { nav.push(Route.Details(it.type, it.id, it)) },
@@ -234,6 +239,7 @@ fun MovixRoot(onExit: () -> Unit) {
             is Route.Player -> AgeGate(route.target.request.type, route.target.request.tmdbId, onBack = { if (nav.current == route) nav.pop() }) {
                 PlayerScreen(
                     target = route.target,
+                    seat = route.seat,
                     onExit = { nav.pop() },
                 )
             }
