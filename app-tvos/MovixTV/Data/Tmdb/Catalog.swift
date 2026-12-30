@@ -256,7 +256,7 @@ actor Catalog {
     }
 
     /// Épisodes déjà diffusés, sans la saison 0. Une saison illisible fait échouer la liste.
-    func airedEpisodes(tvId: Int, today: String = Library.now()) async throws -> [AiredEpisode] {
+    func airedEpisodes(tvId: Int, today: String = RowSpec.isoDay(Date())) async throws -> [AiredEpisode] {
         let details = try await rawDetails(type: .tv, id: tvId)
         let seasons = details.seasonNumbers.filter { details.episodeCounts[$0] != 0 }
         return try await withThrowingTaskGroup(of: [AiredEpisode].self) { group in

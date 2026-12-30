@@ -89,7 +89,7 @@ private struct EpisodeMenu: ViewModifier {
 
     /// Un épisode à venir ne peut pas être vu.
     private var aired: [Episode] {
-        let today = Library.now().prefix(10)
+        let today = RowSpec.isoDay(Date())
         return episodes.filter { $0.airDate.map { $0 <= today } ?? true }
     }
 

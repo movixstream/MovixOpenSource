@@ -145,17 +145,17 @@ nonisolated extension Library {
 
     /// Alertes à montrer maintenant, et la liste mise à jour : celles d'un
     /// épisode sorti hier ou avant partent, une alerte montrée attend 12 h.
-    static func dueAlerts(_ values: [String: String], now date: Date = Date()) -> (due: [EpisodeAlert], changes: [String: String?]) {
+    static func dueAlerts(_ values: [String: String], now date: Date = Date(), in zone: TimeZone = .current) -> (due: [EpisodeAlert], changes: [String: String?]) {
         var map = alertMap(values)
         let before = map.count
-        let today = String(iso(date).prefix(10))
+        let today = RowSpec.isoDay(date, in: zone)
         var due: [EpisodeAlert] = []
         for alert in alerts(values) {
             guard alert.airDate >= today else { map[alert.id] = nil; continue }
             let raw = map[alert.id] ?? [:]
             if raw["dismissed"] as? Bool == true { continue }
             let days = (raw["notifyBeforeDays"] as? NSNumber)?.doubleValue ?? 0
-            guard String(iso(date.addingTimeInterval(days * 86_400)).prefix(10)) >= alert.airDate else { continue }
+            guard RowSpec.isoDay(date.addingTimeInterval(days * 86_400), in: zone) >= alert.airDate else { continue }
             if let last = raw["lastNotified"] as? String, last > iso(date.addingTimeInterval(-12 * 3600)) { continue }
             due.append(alert)
             map[alert.id]?["lastNotified"] = iso(date)

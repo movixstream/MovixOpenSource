@@ -107,13 +107,21 @@ struct ExploreTests {
     @Test func alertsAreShownOnTheirDayThenLeave() throws {
         let day = try #require(ISO8601DateFormatter().date(from: "2026-05-01T12:00:00Z"))
         let json = #"{"7_s1_e1":{"showId":"7","showName":"A","season":1,"episode":1,"airDate":"2026-05-01"},"8_s1_e1":{"showId":8,"season":1,"episode":1,"airDate":"2026-05-03"},"9_s1_e1":{"showId":"9","season":1,"episode":1,"airDate":"2026-04-20"}}"#
-        let first = Library.dueAlerts([Library.alertsKey: json], now: day)
+        let first = Library.dueAlerts([Library.alertsKey: json], now: day, in: .gmt)
         #expect(first.due.map(\.showId) == [7])
         let after = try #require(first.changes[Library.alertsKey] ?? nil)
         #expect(Library.alerts([Library.alertsKey: after]).map(\.showId) == [7, 8])
         // Montrée : elle attend.
-        let second = Library.dueAlerts([Library.alertsKey: after], now: day.addingTimeInterval(3600))
+        let second = Library.dueAlerts([Library.alertsKey: after], now: day.addingTimeInterval(3600), in: .gmt)
         #expect(second.due.isEmpty && second.changes.isEmpty)
+    }
+
+    /// En soirée à Montréal, il est déjà demain en UTC : le jour est celui de l'appareil.
+    @Test func daysFollowTheDevice() throws {
+        let evening = try #require(ISO8601DateFormatter().date(from: "2026-05-02T01:00:00Z"))
+        let montreal = try #require(TimeZone(identifier: "America/Montreal"))
+        #expect(RowSpec.isoDay(evening, in: montreal) == "2026-05-01")
+        #expect(RowSpec.isoDay(evening, in: .gmt) == "2026-05-02")
     }
 
     // MARK: Anti-spoiler
