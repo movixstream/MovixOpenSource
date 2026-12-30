@@ -196,6 +196,13 @@ export function splitObjectDelta(delta: ObjectDelta): ObjectDelta[] {
   return parts;
 }
 
+/**
+ * Refus définitif de `POST /api/sync` : le même envoi serait toujours refusé, il est abandonné.
+ * Gardés pour plus tard : 401 (session à renouveler), 408, 429, 5xx et pas de réponse.
+ */
+export const isRefused = (status: number | null | undefined): boolean =>
+  !!status && status >= 400 && status < 500 && status !== 401 && status !== 408 && status !== 429;
+
 /** Opérations de `POST /api/sync` pour passer de `oldStr` à `newStr` : seulement ce qui a changé. */
 export function computeSyncOps(key: string, oldStr: string | null, newStr: string): SyncOp[] {
   const arrayOps = computeArrayDiffOps(key, oldStr, newStr);

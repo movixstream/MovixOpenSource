@@ -7,6 +7,7 @@ import * as library from '../src/app/lib/library';
 import * as store from '../src/app/lib/store';
 import { declaredHeight, pick, playable, toExtract } from '../src/app/lib/select';
 import { isGone } from '../src/app/player/controller';
+import reprendre from '../../tests/fixtures/reprendre.json';
 import vu from '../../tests/fixtures/vu.json';
 import manuel from '../../tests/fixtures/vu-manuel.json';
 import { airedEpisodes } from '../../src/components/profile/watchMarks';
@@ -54,6 +55,26 @@ test('reprise : dernier épisode touché, puis le suivant du même titre remplac
   eq(library.continueWatching().filter((c) => c.id === 7).length, 1);
   same(library.resume(7), { season: 1, episode: 3 });
 });
+// Carte du serveur, d'avant toutes les lectures des cas.
+const card = (key: string): library.Continue => {
+  const [id, season, episode] = key.match(/\d+/g)!.map(Number);
+  return { key, id, type: season ? 'tv' : 'movie', season, episode, progress: { position: 100, duration: 1000, timestamp: '2026-12-01T00:00:00Z' }, meta: null };
+};
+for (const c of reprendre.row as any[])
+  test(`« Reprendre » : ${c.name}`, () => {
+    Object.keys(store.all()).forEach((k) => store.set(k, null));
+    Object.keys(c.values).forEach((k) => store.setJson(k, c.values[k]));
+    same((c.server ? library.continueSince(c.server.map(card), c.readAt) : library.continueWatching()).map((x) => x.key), c.row);
+    Object.keys(c.values).forEach((k) => store.set(k, null));
+  });
+test('« Reprendre » : retiré à la main, caché dans la rangée du serveur, de retour s’il est relu', () => {
+  const at = (t: string) => ({ position: 100, duration: 1000, timestamp: t });
+  library.hideLocally('movie', 901, '2026-12-02T00:00:00Z');
+  eq(library.continueSince([card('progress_901')], '2026-12-03T00:00:00Z').some((x) => x.id === 901), false);
+  store.setJson('progress_901', at('2026-12-02T12:00:00Z'));
+  eq(library.continueSince([card('progress_901')], '2026-12-03T00:00:00Z').some((x) => x.id === 901), true);
+  store.set('progress_901', null);
+});
 // Règles communes à toutes les plateformes : tests/fixtures/vu.json, à la racine du dépôt.
 test('vu et reprise : cas communs', () => {
   for (const c of vu.save) eq(positionToSave(c.position, c.duration, c.ended, c.creditsStart), c.saved, c.name);
@@ -64,6 +85,9 @@ test('vu et reprise : cas communs', () => {
     if (c.before !== null) store.setJson(library.progressKey('tv', id, 1, 1), p(c.before, c.duration));
     library.saveProgress('tv', id, 1, 1, c.after, c.duration);
     eq(library.watched(id, 1, 1), c.marks, c.name);
+    if (c.before !== null) store.setJson(library.progressKey('movie', id), p(c.before, c.duration));
+    library.saveProgress('movie', id, undefined, undefined, c.after, c.duration, false, null, 'Film');
+    eq(marks.isMarked({ type: 'movie', id }), c.marks, `film : ${c.name}`);
   });
   store.set('settings_disable_history', null);
   vu.badge.forEach((c, i) => {
@@ -71,6 +95,10 @@ test('vu et reprise : cas communs', () => {
     store.setJson(`watched_episodes_tv_${id}`, { S1E1: c.marked });
     if (c.position !== null) store.setJson(library.progressKey('tv', id, 1, 1), p(c.position, c.duration));
     eq(library.watched(id, 1, 1), c.shown, c.name);
+  });
+  vu.marks.forEach((c, i) => {
+    store.setJson(`watched_episodes_tv_${3000 + i}`, c.marks);
+    eq(library.watched(3000 + i, 1, 1), c.shown, c.name);
   });
   for (const c of vu.over) eq(library.over(p(c.position, c.duration), c.marked), c.over, c.name);
   for (const c of vu.next) {

@@ -1,10 +1,10 @@
-import { limit } from './age';
 import { tmdbLang } from './i18n';
 import { MediaType } from '../../shared/types';
-import { Continue, continueWatching, hideLocally, isHidden, progress, progressKey } from './library';
+import { Continue, continueSince, continueWatching, hideLocally, progressKey } from './library';
 import { HttpError, api, site } from './service';
 import { LISTS } from './shelves';
 import * as store from './store';
+import { isRefused } from '../../../../src/utils/syncOps';
 import { isSent, isSynced, merge, ops } from './syncMerge';
 
 /** Compte relié, clé VIP, profils et synchronisation (ports de `AccountManager.kt` et `SyncManager.kt`). */
@@ -31,6 +31,8 @@ export interface Vip {
 /** Date de fin ; un nombre peut être en secondes. */
 export const expiry = (v: Vip) => (typeof v.expiresAt === 'number' ? (v.expiresAt < 1e12 ? v.expiresAt * 1000 : v.expiresAt) : v.expiresAt ? Date.parse(v.expiresAt) : 0);
 const PENDING = 'tv_pending';
+/** Dernier instant où le serveur connaissait tout ce que la télé avait changé. */
+const SENT_AT = 'tv_sent_at';
 export const account = () => store.json<Account | null>('tv_account', null);
 export const vip = () => store.json<Vip | null>('tv_vip', null);
 export const vipKey = () => {
@@ -98,7 +100,9 @@ async function guarded<T>(work: Promise<T>): Promise<T> {
 /** Vide la bibliothèque du compte ; clé VIP et réglages restent. */
 function forget(): void {
   clearLibrary();
+  store.set('tv_watch_meta', null);
   store.set(PENDING, null);
+  store.set(SENT_AT, null);
   store.set(CACHED, null);
   store.set('tv_account', null);
 }
@@ -217,13 +221,19 @@ const isCurrent = (a: Account) => {
   return !!now && now.token === a.token && now.profileId === a.profileId;
 };
 
+/** Refus définitif (profil supprimé…) : gardé, l'envoi bloquerait la file et le changement de profil. */
+const dropRefused = (e: any) => {
+  if (!(e instanceof HttpError && isRefused(e.status))) throw e;
+};
+
 export const push = (): Promise<void> => inTurn(send);
 /** Envoie ce que la télé a changé dans chaque clé en attente. */
 async function send(): Promise<void> {
   const a = account();
   if (!a) return;
-  if (LISTS in pending()) await refreshLists(a);
+  if (LISTS in pending()) await refreshLists(a).catch(dropRefused);
   if (!isCurrent(a)) return;
+  const at = new Date().toISOString();
   const waiting = pending();
   const keys = Object.keys(waiting);
   const sent: Pending = {};
@@ -233,10 +243,9 @@ async function send(): Promise<void> {
     all.push(...ops(k, sent[k], waiting[k]));
   });
   for (let i = 0; i < all.length; i += 100) {
-    await guarded(api('api/sync', { method: 'POST', headers: bearer(), body: { userType: a.userType, userId: a.userId, profileId: a.profileId, ops: all.slice(i, i + 100) } }));
+    await guarded(api('api/sync', { method: 'POST', headers: bearer(), body: { userType: a.userType, userId: a.userId, profileId: a.profileId, ops: all.slice(i, i + 100) } })).catch(dropRefused);
     if (!isCurrent(a)) return;
   }
-  if (!keys.length) return;
   // Une clé réécrite pendant l'envoi reste à envoyer, depuis ce que le serveur a maintenant.
   const left = pending();
   keys.forEach((k) => {
@@ -244,6 +253,7 @@ async function send(): Promise<void> {
     else left[k] = sent[k];
   });
   store.setJson(PENDING, left);
+  if (!Object.keys(left).length) store.set(SENT_AT, at);
 }
 
 /**
@@ -300,7 +310,9 @@ export const sync = (): Promise<void> =>
 /** Rangée « Reprendre » : celle du serveur, corrigée par ce que la télé sait de plus récent. */
 export async function continueRow(): Promise<Continue[]> {
   const a = account();
-  if (!a || limit()) return continueWatching();
+  if (!a) return continueWatching();
+  // Lu avant la demande : un envoi qui finit entre-temps n'est peut-être pas dans la réponse.
+  const sentAt = store.get(SENT_AT) || '';
   try {
     const r = await guarded(api(`api/history/continue?profileId=${encodeURIComponent(a.profileId)}&language=${tmdbLang()}`, { headers: bearer(), timeoutMs: 8000 }));
     if (!r.complete) return continueWatching();
@@ -310,18 +322,10 @@ export async function continueRow(): Promise<Continue[]> {
         const season = i.mediaType === 'tv' ? i.season || 1 : undefined;
         const episode = i.mediaType === 'tv' ? i.episode || 1 : undefined;
         const key = progressKey(i.mediaType, i.tmdbId, season, episode);
-        const mine = progress(key);
         const theirs = { position: i.position || 0, duration: i.duration || 0, timestamp: i.lastWatchedAt || '' };
-        const newer = mine && Date.parse(mine.timestamp) > (Date.parse(theirs.timestamp) || 0);
-        return { key, id: i.tmdbId, type: i.mediaType, season, episode, progress: newer ? mine! : theirs, meta: { title: i.title, backdrop: i.stillPath || i.backdropPath || i.posterPath || null, episodeName: i.episodeName } };
+        return { key, id: i.tmdbId, type: i.mediaType, season, episode, progress: theirs, meta: { title: i.title, backdrop: i.stillPath || i.backdropPath || i.posterPath || null, episodeName: i.episodeName } };
       });
-    // Regardé à l'instant sur la télé, pas encore connu du serveur : en tête.
-    const local = continueWatching();
-    const newest = server.reduce((m, s) => Math.max(m, Date.parse(s.progress.timestamp) || 0), 0);
-    const fresh = local.filter((l) => (Date.parse(l.progress.timestamp) || 0) > newest);
-    const ids = new Set(fresh.map((f) => `${f.type}:${f.id}`));
-    const done = (s: Continue) => s.type === 'movie' && s.progress.duration > 0 && s.progress.position / s.progress.duration >= 0.95;
-    return fresh.concat(server.filter((s) => !isHidden(s.type, s.id, s.progress.timestamp) && !ids.has(`${s.type}:${s.id}`) && !done(s)));
+    return continueSince(server, sentAt);
   } catch (e) {
     return continueWatching();
   }

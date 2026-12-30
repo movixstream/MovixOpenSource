@@ -6,12 +6,13 @@ Le site et LG partagent le même code. Kotlin et Swift réécrivent la règle et
 
 ## Synchronisation
 
-Cas partagés : `synchro.json`. Code du site et de LG : `src/utils/syncOps.ts`.
+Cas partagés : `synchro.json` et `refus.json`. Code du site et de LG : `src/utils/syncOps.ts`.
 
 - Une appli envoie seulement ce qui a changé, jamais une liste entière qui effacerait l'ajout d'un autre appareil.
-- Un envoi raté est gardé, puis renvoyé avant les suivants. Un refus définitif du serveur n'est pas renvoyé.
+- Un envoi raté est gardé, puis renvoyé avant les suivants. Un refus définitif du serveur (400, 403, 404, 413…) est abandonné. Une panne passagère, jamais.
 - Titre ouvert sur deux appareils : la dernière ouverture gagne.
 - Titre retiré ailleurs : il ne revient pas.
+- Se déconnecter d'une télé envoie d'abord ce qui attend, puis efface l'historique et les listes de la télé, jamais du compte (`deconnexion.json`).
 - Profil entièrement vide reçu du serveur : les reprises de l'appareil sont gardées.
 - « Historique désactivé » vient du compte. Les télés le suivent, sans le modifier.
 
@@ -23,6 +24,7 @@ Cas partagés : `vu.json`. Code du site et de LG : `src/utils/watchProgress.ts`.
 - Le marquage se fait une seule fois, au passage du seuil : un « Vu » retiré ne revient pas tout seul.
 - La coche suit les marques seules, pas la position de lecture.
 - La position n'est pas enregistrée dans les 30 premières ni les 30 dernières secondes. Un titre fini est enregistré à sa durée.
+- « Reprendre » montre la rangée du serveur, avec seulement ce que l'appareil a changé depuis : un titre retiré ailleurs ne revient pas. Historique désactivé : rien, même sans réseau (`reprendre.json`).
 - La fiche d'une série propose le dernier épisode regardé. S'il est fini, elle propose le suivant, saison suivante comprise, seulement s'il est déjà diffusé.
 
 ## « Vu » à la main, « Reprendre » et anti-spoil

@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { AntiSpoilerSettings } from '../components/AntiSpoilerSettings';
-import { seenEpisodes } from '../components/profile/watchMarks';
+import { hidesSpoiler, seenEpisodes } from '../components/profile/watchMarks';
 import { readLocalStorage } from '../utils/browserStorage';
 
 const STORAGE_KEY = 'anti_spoiler';
@@ -63,9 +63,9 @@ export const useAntiSpoilerSettings = () => {
     updateSettings(newSettings);
   }, [settings, updateSettings]);
 
-  // Check if a specific content should be hidden. Un épisode déjà vu (`seen`) ne l'est jamais.
+  // Check if a specific content should be hidden.
   const shouldHide = useCallback((contentType: keyof Omit<AntiSpoilerSettings, 'enabled'>, seen = false) => {
-    return settings.enabled && settings[contentType] && !seen;
+    return hidesSpoiler(settings, contentType, seen);
   }, [settings]);
 
   // Get masked content for spoiler protection

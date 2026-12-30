@@ -2,6 +2,7 @@ package com.movix.tv.data.local
 
 import com.movix.tv.data.tmdb.MediaType
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.doubleOrNull
@@ -66,12 +67,15 @@ class LibraryTest {
             "progress_13" to p(100, 3000, "2026-10-16T07:00:00Z"),          // plus vieille : ignorée
             "progress_77" to "{pas du json",                                // illisible : ignorée
         )
-        val out = Library.overlayLocal(server, values)
+        val out = Library.overlayLocal(server, values, Instant.parse("2026-10-16T11:00:00Z"))
         assertEquals(listOf("progress_tv_9_s1_e2", "progress_13", "progress_77"), out.map { it.key })
         assertEquals(1500.0, out[0].progress.position, 0.0)
         assertEquals("T9", out[0].meta?.title)
         assertEquals(900.0, out[1].progress.position, 0.0)
         assertEquals(500.0, out[2].progress.position, 0.0)
+        // Retirés à la main : cachés tout de suite, sauf ce qui a été relu depuis.
+        val hidden = mapOf("tv:9" to "2026-10-16T10:00:02Z", "movie:77" to "2026-10-16T10:00:02Z")
+        assertEquals(listOf("progress_tv_9_s1_e2", "progress_13"), Library.overlayLocal(server, values, Instant.parse("2026-10-16T11:00:00Z"), hidden).map { it.key })
     }
 
     @Test
@@ -156,6 +160,8 @@ class LibraryTest {
                 Library.HISTORY_DISABLED_KEY to c.yes("historyDisabled").toString(),
             ).toMap()
             assertEquals(name, c.yes("marks"), Library.markOnFinish(values, 9, 1, 1, c.num("after")!!, c.num("duration")!!) != null)
+            val film = values.mapKeys { (k, _) -> if (k == "progress_tv_9_s1_e1") "progress_9" else k }
+            assertEquals("film : $name", c.yes("marks"), Library.crossesFinish(film, "progress_9", c.num("after")!!, c.num("duration")!!))
         }
         each("badge") { c, name ->
             val values = listOfNotNull(
@@ -164,10 +170,29 @@ class LibraryTest {
             ).toMap()
             assertEquals(name, c.yes("shown"), "S1E1" in Library.watchedEpisodes(values, 9))
         }
+        each("marks") { c, name ->
+            assertEquals(name, c.yes("shown"), "S1E1" in Library.watchedEpisodes(mapOf("watched_episodes_tv_9" to c.getValue("marks").toString()), 9))
+        }
         each("over") { c, name -> assertEquals(name, c.yes("over"), Library.isOver(c.progress("position"), c.yes("marked"))) }
         each("next") { c, name ->
             val counts = c.getValue("seasons").jsonArray.associate { it.jsonObject.int("season") to it.jsonObject.int("episodes") }
             assertEquals(name, c.pair("next"), Library.nextEpisode(counts, c.pair("lastAired"), c.int("season"), c.int("episode")))
+        }
+    }
+
+    /** Rangée « Reprendre », mêmes cas que les autres plateformes : `tests/fixtures/reprendre.json`. */
+    @Test
+    fun sharedContinueRowCases() {
+        val file = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "tests/fixtures/reprendre.json") }.first { it.exists() }
+        for (c in Json.parseToJsonElement(file.readText()).jsonObject.getValue("row").jsonArray.map { it.jsonObject }) {
+            val values = c.getValue("values").jsonObject.mapValues { it.value.toString() }
+            val server = (c["server"] as? JsonArray)?.map { key ->
+                val n = Regex("\\d+").findAll(key.jsonPrimitive.content).map { it.value.toInt() }.toList()
+                // Carte du serveur, d'avant toutes les lectures des cas.
+                ContinueEntry(key.jsonPrimitive.content, n[0], if (n.size > 1) MediaType.TV else MediaType.MOVIE, n.getOrNull(1), n.getOrNull(2), Progress(100.0, 1000.0, "2026-12-01T00:00:00Z"), null)
+            }
+            val row = if (server == null) Library.continueWatching(values) else Library.overlayLocal(server, values, Instant.parse(c.getValue("readAt").jsonPrimitive.content))
+            assertEquals(c.getValue("name").jsonPrimitive.content, c.getValue("row").jsonArray.map { it.jsonPrimitive.content }, row.map { it.key })
         }
     }
 

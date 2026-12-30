@@ -128,6 +128,11 @@ export function seenEpisodes(read: ReadStorage, showId: number): Set<string> {
   ].map((name) => name.toUpperCase()));
 }
 
+/** Anti-spoil : ce détail d'un épisode est masqué si le réglage est allumé et l'épisode pas encore vu. */
+export function hidesSpoiler<K extends string>(settings: { enabled: boolean } & Record<K, boolean>, what: K, seen: boolean): boolean {
+  return settings.enabled && settings[what] && !seen;
+}
+
 /**
  * Épisodes vus (`S1E3: true`). Un épisode déjà vu — clé de n'importe quelle
  * casse (« s1e3 » des anciennes versions) ou ancien tableau

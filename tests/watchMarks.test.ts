@@ -441,3 +441,32 @@ test('seenEpisodes : anciens formats compris, pour ne masquer que ce qui n\'est 
   });
   assert.deepEqual([...marks.seenEpisodes(store.read, 7)].sort(), ['S1E1', 'S1E2', 'S1E4']);
 });
+
+test('cas communs aux télés (vu-manuel.json) : marques et anti-spoil', () => {
+  const cases = JSON.parse(readFileSync(new URL('./fixtures/vu-manuel.json', import.meta.url), 'utf8'));
+  const item = { id: cases.item.id, title: cases.item.title, posterPath: cases.item.poster };
+  const aired = marks.airedEpisodes(cases.seasons, false, cases.now);
+  for (const c of cases.marks) {
+    const store = memoryStorage(Object.fromEntries(Object.entries(c.before).map(([key, value]) => [key, JSON.stringify(value)])));
+    const write = (values?: Record<string, string | null> | null) => marks.applyValues(store, values ?? {});
+    const episodes = c.episodes?.map(([season, episode]: number[]) => ({ season, episode }));
+    if (!episodes) {
+      const change = c.action === 'unmark' ? marks.unmarkTitle(store.read, c.type, item.id)
+        : c.type === 'tv' ? marks.markSeries(store.read, item, aired, cases.now) : marks.markTitle(store.read, c.type, item, cases.now);
+      write(change?.after);
+    } else if (c.action === 'unmark') {
+      write(marks.serverMarkWrites(store.read, { unmarked: episodes.map((e: object) => ({ mediaType: 'tv', tmdbId: item.id, ...e })) }));
+    } else {
+      const out = episodes.filter((e: { season: number; episode: number }) => aired.some((a) => a.season === e.season && a.episode === e.episode));
+      const { change } = marks.markEpisodes(store.read, item.id, out);
+      write(change?.after);
+      if (change) write(marks.settleSeries(store.read, item, aired, cases.now));
+    }
+    assert.deepEqual(Object.fromEntries([...store.data].map(([key, value]) => [key, JSON.parse(value)])), c.after, c.name);
+  }
+  for (const c of cases.hides) {
+    const store = memoryStorage({ watched_episodes_tv_7: JSON.stringify(Object.fromEntries(c.watched.map((e: string) => [e, true]))) });
+    const seen = marks.seenEpisodes(store.read, 7).has(`S${c.episode[0]}E${c.episode[1]}`);
+    assert.equal(Boolean(marks.hidesSpoiler(c.saved, 'episodeNames', seen)), c.hidden, c.name);
+  }
+});
