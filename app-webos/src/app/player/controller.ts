@@ -1,5 +1,6 @@
 import Hls from 'hls.js';
 import { AnimeTarget, Lang, MediaType, Source, SourceRequest, Subtitle } from '../../shared/types';
+import { playedHeight } from '../../../../src/utils/qualityRule';
 import * as account from '../lib/account';
 import * as anime from '../lib/anime';
 import { allows, limit } from '../lib/age';
@@ -7,7 +8,7 @@ import { t } from '../lib/i18n';
 import * as library from '../lib/library';
 import * as select from '../lib/select';
 import * as service from '../lib/service';
-import { deviceId, playback, setPlayback } from '../lib/store';
+import { deviceId, playback, prefs, setPlayback } from '../lib/store';
 import { Cue, langOf, parseSubtitles, searchSubtitles, textAt, translate } from '../lib/subs';
 import * as tmdb from '../lib/tmdb';
 
@@ -210,12 +211,15 @@ export class Player {
       .then(() => {
         done = true;
       });
-    // Les routes lentes ne retardent pas le lancement quand une bonne source est déjà là.
+    const { quality } = playback();
+    const max = prefs().maxQuality;
+    // Choisir par qualité demande de voir les sources des routes lentes ; sinon une bonne source déjà là suffit.
+    const byQuality = quality !== 'manual' || max > 0;
     const ready = () => all.some((s) => select.isPlayable(s) && s.language === this.prefer && s.provider !== 'COFLIX' && s.provider !== 'KISSKH');
     await Promise.race([
       loading,
       (async () => {
-        await pause(3500);
+        await pause(byQuality ? 10000 : 3500);
         while (!done && !ready()) await pause(250);
       })(),
     ]);
@@ -229,15 +233,18 @@ export class Player {
       : {};
     if (!alive()) return;
     candidates.forEach((s) => {
-      const r = select.rate(probes[s.id]);
+      const p = probes[s.id];
+      const r = byQuality && (!p || p.state === 'unreachable') ? { height: null, missing: [], dead: true } : select.rate(p, undefined, max);
       if (r) this.ratings[s.id] = r;
     });
-    this.sources = select.byQuality(list, this.ratings, this.prefer);
+    this.sources = select.byQuality(list, this.ratings, this.prefer, quality, max);
     const saved = library.progress(this.key);
     const start = saved && !library.finished(saved) ? saved.position : 0;
     const first = select.pick(this.sources, tv);
-    const wanted = (s: Source) => s.language === this.prefer;
-    if (first && (wanted(first) || !this.device.some(wanted) || !(await this.playExtracted(start, wanted, 1)))) {
+    // Le serveur n'a qu'une image trop grande : un lecteur à extraire de la même langue passe avant.
+    const over = !!first && select.overLimit(first, this.ratings, max);
+    const wanted = (s: Source) => s.language === (over ? first!.language : this.prefer);
+    if (first && ((wanted(first) && !over) || !this.device.some(wanted) || !(await this.playExtracted(start, wanted, 1)))) {
       if (alive()) this.play(first, start);
     } else if (!first && !(await this.playExtracted(start))) {
       await loading;
@@ -355,6 +362,7 @@ export class Player {
     this.hls = hls;
     hls.on(Hls.Events.MANIFEST_PARSED, () => {
       if (hls !== this.hls) return;
+      this.capLevels();
       this.autoAudio();
       this.resume();
       this.changed();
@@ -409,7 +417,9 @@ export class Player {
     const run = this.run;
     this.failed.add(s.id);
     this.say(t('player_source_failed'));
-    const following = this.sources.filter((x) => !this.failed.has(x.id))[0];
+    const left = this.sources.filter((x) => !this.failed.has(x.id));
+    // Les sources arrivées après le lancement sont en fin de liste : elles passent avant une image trop grande.
+    const following = left.filter((x) => x.language === left[0].language && !select.overLimit(x, this.ratings, prefs().maxQuality))[0] || left[0];
     if (following) return this.play(following, at);
     this.playing++;
     this.stop();
@@ -611,6 +621,14 @@ export class Player {
 
   // ---------- pistes ----------
 
+  /** Qualité maximale : le choix automatique ne la dépasse pas, un choix à la main passe outre. */
+  private capLevels(): void {
+    const list = this.levels();
+    const max = prefs().maxQuality;
+    if (!max || !list.length) return;
+    const height = playedHeight(list.map((l) => l.height), max);
+    this.hls!.autoLevelCapping = Math.max(...list.filter((l) => l.height === height).map((l) => l.index));
+  }
   levels(): Array<{ index: number; height: number }> {
     if (!this.hls) return [];
     return this.hls.levels.map((l, index) => ({ index, height: Math.max(l.height, Math.floor((l.width * 9) / 16)) })).filter((l) => l.height).sort((a, b) => b.height - a.height);
@@ -727,7 +745,7 @@ export class Player {
       if (!ready) return 'down';
       const probes = await service.probe([{ id: s.id, url: ready.streamUrl!, headers: ready.headers, kind: ready.kind }], 8000);
       const rating = select.rate(probes[s.id]);
-      if (rating) this.ratings[s.id] = rating;
+      if (rating) this.ratings[s.id] = select.rate(probes[s.id], undefined, prefs().maxQuality)!;
       return rating || (probes[s.id] && probes[s.id].state === 'found' ? 'unknown' : 'down');
     };
     const worker = async () => {

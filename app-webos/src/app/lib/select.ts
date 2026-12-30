@@ -1,4 +1,5 @@
 import { Lang, Probe, Source, Variant } from '../../shared/types';
+import { isOverLimit, MaxQuality, playedHeight, qualityKey, QualitySort } from '../../../../src/utils/qualityRule';
 
 /** Ordre des sources (port de `SourceSelector.kt`). */
 const LANGS: { [prefer: string]: Lang[] } = { VF: ['VF', 'VOSTFR', 'UNKNOWN', 'VO'], VOSTFR: ['VOSTFR', 'VO', 'UNKNOWN', 'VF'], VO: ['VO', 'VOSTFR', 'UNKNOWN', 'VF'] };
@@ -75,21 +76,33 @@ export function supports(codec: string): boolean {
 export interface Rating {
   height: number | null;
   missing: string[];
+  /** Le lien n'a pas répondu. */
+  dead?: boolean;
 }
-export function rate(p: Probe | undefined, ok: (codec: string) => boolean = supports): Rating | null {
+const heightOf = (s: Source, ratings: { [id: string]: Rating }) => (ratings[s.id] && ratings[s.id].height) || declaredHeight(s);
+/** Une hauteur inconnue ne dépasse pas la limite. */
+export const overLimit = (s: Source, ratings: { [id: string]: Rating }, limit: MaxQuality): boolean => isOverLimit(heightOf(s, ratings), limit);
+export function rate(p: Probe | undefined, ok: (codec: string) => boolean = supports, limit: MaxQuality = 0): Rating | null {
   if (!p || p.state !== 'found' || !p.variants.length) return null;
   const missing = (v: Variant) => v.codecs.filter((c) => !ok(c));
   const good = p.variants.filter((v) => !missing(v).length);
   const list = good.length ? good : p.variants;
-  const height = Math.max(...list.map((v) => v.height || 0)) || null;
+  const heights = list.map((v) => v.height || 0).filter(Boolean);
+  const height = heights.length ? playedHeight(heights, good.length ? limit : 0) : null;
   return { height, missing: good.length ? [] : missing(p.variants[0]) };
 }
-/** Même langue : 720p et plus d'abord, qualité inconnue, basse qualité, puis ce que la télé ne sait pas lire. */
-export function byQuality(list: Source[], ratings: { [id: string]: Rating }, prefer: Lang): Source[] {
+/**
+ * Même langue : 720p et plus d'abord, qualité inconnue, basse qualité, puis ce que la télé ne sait pas lire.
+ * `best` ou `lowest` rangent toutes les hauteurs connues ; au-dessus de [limit], la plus basse d'abord, après les autres.
+ */
+export function byQuality(list: Source[], ratings: { [id: string]: Rating }, prefer: Lang, quality: QualitySort = 'manual', limit: MaxQuality = 0): Source[] {
   return sortBy(list, (s) => {
     const r = ratings[s.id];
-    const h = (r && r.height) || declaredHeight(s);
-    return [at(LANGS[prefer], s.language), r && r.missing.length ? 3 : h === null ? 1 : h >= 720 ? 0 : 2, h !== null && h < 720 ? -h : 0];
+    const h = heightOf(s, ratings);
+    const [rank, value] = qualityKey(h, !!r && (!!r.dead || r.missing.length > 0), quality, limit);
+    // « Auto » des télés : 720p et plus à égalité, avant les inconnues, avant les plus basses.
+    if (quality === 'manual' && rank === 1 && h !== null) return [at(LANGS[prefer], s.language), h >= 720 ? 0 : 1.5, h >= 720 ? 0 : -h];
+    return [at(LANGS[prefer], s.language), rank, value];
   });
 }
 export function toProbe(list: Source[], tv: boolean): Source[] {

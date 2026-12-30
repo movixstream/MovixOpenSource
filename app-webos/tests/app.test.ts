@@ -4,7 +4,9 @@ import { test } from 'node:test';
 import { Source } from '../src/shared/types';
 import { ageOf, allows, certificationAge } from '../src/app/lib/age';
 import * as library from '../src/app/lib/library';
-import { declaredHeight, pick, playable, toExtract } from '../src/app/lib/select';
+import cases from '../../tests/fixtures/sources.json';
+import { playedHeight } from '../../src/utils/qualityRule';
+import { byQuality, declaredHeight, pick, playable, Rating, toExtract } from '../src/app/lib/select';
 import { isGone } from '../src/app/player/controller';
 import { langOf, parseSubtitles, textAt } from '../src/app/lib/subs';
 
@@ -27,6 +29,15 @@ test('sources : langue voulue d’abord, sans doublon', () => {
   // Déjà résolu par le serveur : inutile de l'extraire sur la télé.
   eq(toExtract([src({ streamUrl: 'a', embedUrl: 'e' }), src({ embedUrl: 'e' }), src({ embedUrl: 'f' })], 'VF').length, 1);
   eq(declaredHeight(src({ label: 'Vodix 2160p' })), 2160);
+});
+test('qualité : cas partagés entre les plateformes', () => {
+  cases.order.forEach((c) => {
+    const ratings: { [id: string]: Rating } = {};
+    c.sources.forEach((s: any) => (ratings[s.id] = { height: s.height, missing: [], dead: s.dead }));
+    const list = c.sources.map((s) => src({ id: s.id, streamUrl: s.id, language: s.language as any }));
+    same(byQuality(list, ratings, 'VF', c.quality as any, c.max as any).map((s) => s.id), c.expected, c.name);
+  });
+  cases.played.forEach((c) => eq(playedHeight(c.heights, c.max as any), c.expected, c.name));
 });
 test('âge : France d’abord, inconnu caché aux enfants', () => {
   eq(certificationAge('TV-MA'), 17);
