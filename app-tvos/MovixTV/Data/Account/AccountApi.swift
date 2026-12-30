@@ -97,17 +97,24 @@ nonisolated struct AccountApi: Sendable {
 
     // MARK: Transport
 
-    private func send(_ method: String, _ path: String, body: [String: Any]?, token: String?) async throws -> Data {
+    /// `service` : autre service du site, sur son propre sous-domaine.
+    func send(_ method: String, _ path: String, body: [String: Any]?, token: String?, service: String? = nil) async throws -> Data {
         let payload = try body.map { try JSONSerialization.data(withJSONObject: $0) }
         let host = await hosts.current()
         do {
-            return try await perform(method, path, payload: payload, token: token, host: host)
+            return try await perform(method, path, payload: payload, token: token, host: Self.sibling(of: host, service: service))
         } catch let error as URLError where Self.isUnreachable(error) {
             // Domaine bloqué ou disparu : un autre domaine, un seul essai de plus.
             let next = await hosts.refresh(failed: host)
             guard next != host else { throw error }
-            return try await perform(method, path, payload: payload, token: token, host: next)
+            return try await perform(method, path, payload: payload, token: token, host: Self.sibling(of: next, service: service))
         }
+    }
+
+    /// « api.exemple.org » donne « service.exemple.org ».
+    static func sibling(of host: String, service: String?) -> String {
+        guard let service, host.hasPrefix("api.") else { return host }
+        return service + host.dropFirst("api".count)
     }
 
     private func perform(_ method: String, _ path: String, payload: Data?, token: String?, host: String) async throws -> Data {
@@ -126,7 +133,7 @@ nonisolated struct AccountApi: Sendable {
         return data
     }
 
-    private func decode<T: Decodable>(_ type: T.Type, _ data: Data) throws -> T {
+    func decode<T: Decodable>(_ type: T.Type, _ data: Data) throws -> T {
         do {
             return try JSONDecoder().decode(type, from: data)
         } catch {
@@ -148,7 +155,7 @@ nonisolated struct AccountApi: Sendable {
     }
 
     /// Identifiant de profil sûr dans un chemin.
-    private static func segment(_ raw: String) -> String {
+    static func segment(_ raw: String) -> String {
         raw.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))) ?? raw
     }
 

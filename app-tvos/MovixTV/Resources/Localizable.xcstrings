@@ -21,6 +21,16 @@
         }
       }
     },
+    "%@ demande les commandes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is asking for the controls"
+          }
+        }
+      }
+    },
     "%@, favori" : {
       "localizations" : {
         "en" : {
@@ -57,6 +67,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld of %2$lld digits"
+          }
+        }
+      }
+    },
+    "%lld sur %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld of %lld"
+          }
+        }
+      }
+    },
+    "Accepter" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accept"
           }
         }
       }
@@ -271,6 +301,16 @@
         }
       }
     },
+    "Attend les retardataires" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waits for those behind"
+          }
+        }
+      }
+    },
     "Au cinéma" : {
       "localizations" : {
         "en" : {
@@ -337,6 +377,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No results."
+          }
+        }
+      }
+    },
+    "Aucun salon avec ce code." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No room with this code."
+          }
+        }
+      }
+    },
+    "Aucun salon public en ce moment." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No public room right now."
           }
         }
       }
@@ -601,6 +661,16 @@
         }
       }
     },
+    "Ce mode n'est pas disponible sur ce serveur : le salon est en Classique." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This mode isn't available on this server: the room is in Classic mode."
+          }
+        }
+      }
+    },
     "Ce n'est pas le bon code." : {
       "localizations" : {
         "en" : {
@@ -617,6 +687,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This product uses the TMDB API but is not endorsed or certified by TMDB."
+          }
+        }
+      }
+    },
+    "Ce salon est complet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This room is full."
+          }
+        }
+      }
+    },
+    "Ce salon passe une vidéo que l'appli ne sait pas retrouver." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This room is playing a video the app can't find."
           }
         }
       }
@@ -781,6 +871,16 @@
         }
       }
     },
+    "Chat ouvert" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chat open"
+          }
+        }
+      }
+    },
     "Chaînes" : {
       "localizations" : {
         "en" : {
@@ -817,6 +917,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chinese"
+          }
+        }
+      }
+    },
+    "Choisis d'abord le nom que verront les autres." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "First choose the name others will see."
           }
         }
       }
@@ -881,6 +991,16 @@
         }
       }
     },
+    "Classique" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Classic"
+          }
+        }
+      }
+    },
     "Classiques" : {
       "localizations" : {
         "en" : {
@@ -941,6 +1061,16 @@
         }
       }
     },
+    "Code du salon" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Room code"
+          }
+        }
+      }
+    },
     "Code ouvert sous licence CC BY-NC 4.0." : {
       "localizations" : {
         "en" : {
@@ -957,6 +1087,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Parental code"
+          }
+        }
+      }
+    },
+    "Complet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full"
           }
         }
       }
@@ -997,6 +1137,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connect my account"
+          }
+        }
+      }
+    },
+    "Connexion au salon perdue, nouvel essai…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Room connection lost, retrying…"
           }
         }
       }
@@ -1097,6 +1247,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "In My List"
+          }
+        }
+      }
+    },
+    "Demande envoyée à l'hôte" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Request sent to the host"
+          }
+        }
+      }
+    },
+    "Demander les commandes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask for the controls"
           }
         }
       }
@@ -1361,6 +1531,16 @@
         }
       }
     },
+    "Envoyer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send"
+          }
+        }
+      }
+    },
     "Explorer" : {
       "localizations" : {
         "en" : {
@@ -1477,6 +1657,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Filter"
+          }
+        }
+      }
+    },
+    "Fluide" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smooth"
           }
         }
       }
@@ -1651,6 +1841,16 @@
         }
       }
     },
+    "Inviter" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invite"
+          }
+        }
+      }
+    },
     "Japonaises" : {
       "localizations" : {
         "en" : {
@@ -1697,6 +1897,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "K-Drama"
+          }
+        }
+      }
+    },
+    "L'hôte t'a retiré du salon. La vidéo continue pour toi." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The host removed you from the room. The video keeps playing for you."
           }
         }
       }
@@ -1821,6 +2031,16 @@
         }
       }
     },
+    "Le code du salon a 6 caractères." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The room code has 6 characters."
+          }
+        }
+      }
+    },
     "Le dernier profil du compte ne peut pas être supprimé." : {
       "localizations" : {
         "en" : {
@@ -1837,6 +2057,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The profile in use can't be deleted: switch to another profile first."
+          }
+        }
+      }
+    },
+    "Le salon a fermé. La vidéo continue pour toi." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The room closed. The video keeps playing for you."
+          }
+        }
+      }
+    },
+    "Le salon attend %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The room is waiting for %@"
+          }
+        }
+      }
+    },
+    "Le salon est complet ou n'existe plus. La vidéo continue pour toi." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The room is full or no longer exists. The video keeps playing for you."
+          }
+        }
+      }
+    },
+    "Le salon garde sa lecture : seul l'hôte la commande." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The room keeps playing: only the host controls it."
           }
         }
       }
@@ -2181,6 +2441,16 @@
         }
       }
     },
+    "Message" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Message"
+          }
+        }
+      }
+    },
     "Mesure la vraie qualité d'image de chaque source" : {
       "localizations" : {
         "en" : {
@@ -2207,6 +2477,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Update"
+          }
+        }
+      }
+    },
+    "Mode" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mode"
           }
         }
       }
@@ -2297,6 +2577,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Music"
+          }
+        }
+      }
+    },
+    "N'attend personne" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waits for no one"
           }
         }
       }
@@ -2531,6 +2821,16 @@
         }
       }
     },
+    "Ouvrir un salon %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open a %@ room"
+          }
+        }
+      }
+    },
     "Page d'installation" : {
       "localizations" : {
         "en" : {
@@ -2637,6 +2937,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No linked account"
+          }
+        }
+      }
+    },
+    "Plus de place sur le serveur pour l'instant." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server is full for now."
           }
         }
       }
@@ -2831,6 +3141,16 @@
         }
       }
     },
+    "Quitter le salon" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave the room"
+          }
+        }
+      }
+    },
     "Rangées de l'accueil" : {
       "localizations" : {
         "en" : {
@@ -2901,12 +3221,52 @@
         }
       }
     },
+    "Refuser" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decline"
+          }
+        }
+      }
+    },
+    "Regarde à plusieurs, chacun chez soi : la lecture reste commune, avec l'appli comme avec le site. Pour ouvrir un salon, lance un film ou un épisode, puis « Regarder ensemble » dans la barre de lecture." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch with others, each at home: playback stays shared, in the app and on the site. To open a room, play a movie or an episode, then choose “Watch together” in the playback bar."
+          }
+        }
+      }
+    },
+    "Regarder ensemble" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch together"
+          }
+        }
+      }
+    },
     "Regarder sur le site" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Watch on the website"
+          }
+        }
+      }
+    },
+    "Rejoindre" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join"
           }
         }
       }
@@ -3171,6 +3531,16 @@
         }
       }
     },
+    "Réagir" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "React"
+          }
+        }
+      }
+    },
     "Réessayer" : {
       "localizations" : {
         "en" : {
@@ -3197,6 +3567,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Settings"
+          }
+        }
+      }
+    },
+    "Réglages du salon" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Room settings"
           }
         }
       }
@@ -3321,6 +3701,46 @@
         }
       }
     },
+    "Salon %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Room %@"
+          }
+        }
+      }
+    },
+    "Salons injoignables. Réessaie plus tard." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rooms unreachable. Try again later."
+          }
+        }
+      }
+    },
+    "Salons injoignables. Réessayer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rooms unreachable. Try again"
+          }
+        }
+      }
+    },
+    "Salons publics" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Public rooms"
+          }
+        }
+      }
+    },
     "Sans code, un enfant peut lever la limite ou changer de profil." : {
       "localizations" : {
         "en" : {
@@ -3337,6 +3757,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Scan with your camera"
+          }
+        }
+      }
+    },
+    "Scanne ce code, ou entre-le dans WatchParty sur le site ou l'appli." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan this code, or enter it in WatchParty on the site or in the app."
           }
         }
       }
@@ -3501,6 +3931,16 @@
         }
       }
     },
+    "Suit l'hôte" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follows the host"
+          }
+        }
+      }
+    },
     "Suppression du profil…" : {
       "localizations" : {
         "en" : {
@@ -3577,6 +4017,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "On your phone, open %@ or scan the code on the right."
+          }
+        }
+      }
+    },
+    "Synchro" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In sync"
           }
         }
       }
@@ -3731,6 +4181,16 @@
         }
       }
     },
+    "Ton nom" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your name"
+          }
+        }
+      }
+    },
     "Ton profil a été supprimé sur le site : choisis-en un autre." : {
       "localizations" : {
         "en" : {
@@ -3777,6 +4237,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "All"
+          }
+        }
+      }
+    },
+    "Tout le monde commande" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everyone has control"
           }
         }
       }
@@ -3847,6 +4317,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Too many attempts: wait one minute."
+          }
+        }
+      }
+    },
+    "Trop d'essais ou de salons ouverts. Réessaie dans quelques minutes." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many attempts or open rooms. Try again in a few minutes."
           }
         }
       }
@@ -3951,6 +4431,16 @@
         }
       }
     },
+    "Visible dans les salons publics" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listed in public rooms"
+          }
+        }
+      }
+    },
     "Voir la fiche" : {
       "localizations" : {
         "en" : {
@@ -4047,6 +4537,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Check again"
+          }
+        }
+      }
+    },
+    "WatchParty" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WatchParty"
           }
         }
       }
@@ -4197,6 +4697,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "E%lld"
+          }
+        }
+      }
+    },
+    "Écrire un message" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write a message"
           }
         }
       }

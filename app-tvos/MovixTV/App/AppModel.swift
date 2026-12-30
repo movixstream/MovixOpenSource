@@ -97,6 +97,9 @@ final class AppModel {
     /// Session réseau de l'appli (sous-titres, extraction).
     let session: URLSession
     let updates = UpdateChecker()
+    /// Salon en cours (« Regarder ensemble »), et son invitation à l'écran.
+    var party: WatchParty?
+    var partyPanel = false
     /// Version montrée par l'avis (`Overlay.update`).
     var updateShown: TvUpdateManifest?
 

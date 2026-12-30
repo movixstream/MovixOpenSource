@@ -5,7 +5,7 @@ import UIKit
 /// Source, et boutons « Passer » et « Épisode suivant ».
 final class PlayerMenus {
     weak var controller: PlayerController?
-    private weak var viewController: AVPlayerViewController?
+    private(set) weak var viewController: AVPlayerViewController?
     /// Contenu des menus en place : un menu ouvert n'est reconstruit que s'il change.
     private var menuSignature: String?
     private var shownAction: String?
@@ -20,14 +20,16 @@ final class PlayerMenus {
         refresh()
     }
 
-    /// Menus de la barre de lecture : Épisodes, Sous-titres, Qualité d'image, Source.
+    /// Menus de la barre de lecture : Épisodes, Sous-titres, Qualité d'image, Source, Regarder ensemble.
     func refresh() {
         guard let vc = viewController, let controller else { return }
         var menus: [UIMenuElement] = []
-        if let episodes = episodesMenu(controller) { menus.append(episodes) }
+        // Dans un salon conduit par un autre, le titre vient de lui.
+        if !controller.guided, let episodes = episodesMenu(controller) { menus.append(episodes) }
         if let subtitleMenu = controller.subtitles.menu() { menus.append(subtitleMenu) }
         if let image = imageMenu(controller) { menus.append(image) }
         if let source = sourceMenu(controller) { menus.append(source) }
+        if let party = partyMenu(controller) { menus.append(party) }
         // Même contenu : un menu ouvert n'est pas refait sous le focus.
         let signature = Self.signature(menus)
         if signature != menuSignature {
@@ -133,7 +135,9 @@ final class PlayerMenus {
         guard let vc = viewController, let controller else { return }
         var id: String?
         var action: UIAction?
-        if let s = PlaybackRules.activeSegment(controller.segments, at: controller.position), !(s.kind.isEnd && controller.next != nil) {
+        if controller.guided {
+            // Rien à passer : la lecture est celle du salon.
+        } else if let s = PlaybackRules.activeSegment(controller.segments, at: controller.position), !(s.kind.isEnd && controller.next != nil) {
             id = "skip-\(s.kind.rawValue)-\(s.start)"
             action = UIAction(title: Self.skipLabel(s.kind)) { [weak controller] _ in controller?.skipSegment() }
         } else if controller.next != nil, PlaybackRules.nearEnd(controller.segments, at: controller.position, duration: controller.duration) {

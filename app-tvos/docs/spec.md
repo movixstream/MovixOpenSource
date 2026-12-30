@@ -105,6 +105,14 @@ Appui long sur une carte : lire tout de suite, ranger dans une liste, marquer
 vu ; sur une carte « Reprendre » : voir la fiche, les mêmes listes, retirer de
 « Reprendre ».
 
+**WatchParty** (tuile d'Explorer) : entrer dans un salon du site par son code,
+ou dans un salon public. En ouvrir un se fait depuis la barre de lecture
+(« Regarder ensemble »), qui affiche le code et un QR. Chacun lit sa propre
+source du titre, seule la position est commune. Tout passe par ce menu :
+réactions, message, commandes, réglages ; les messages reçus passent un instant
+sur l'image. Minuteur et vote de pause : sur le site seulement. Masquée pour un
+profil limité.
+
 ## 4. Phases
 
 Ordre suivi : 0 → 1 → 4 → 2 → 5 → 3 → 3 bis → 7. Le compte passe avant le

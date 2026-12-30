@@ -22,7 +22,7 @@ nonisolated final class DebugFakeAccount: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) private static var polls = 0
 
     override class func canInit(with request: URLRequest) -> Bool {
-        request.url?.host() == host
+        request.url?.host()?.hasSuffix(".movix.fake") == true
     }
 
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -132,6 +132,11 @@ nonisolated final class DebugFakeAccount: URLProtocol, @unchecked Sendable {
             return (200, #"{"status":"approved","token":"\#(token)","userType":"oauth","userId":"42","profileId":"p1","profile":{"id":"p1","name":"Camille","avatar":"/avatars/pixar/pixar_avatar_1.png"}}"#)
         case "/api/profiles":
             return profileRoute(method: method, id: nil, body: body)
+        case "/api/watchparty/public":
+            return (200, json(["success": true, "rooms": [
+                ["id": "r1", "code": "AB2CD3", "title": "Dune : Deuxième partie", "participantCount": 3, "maxParticipants": 10],
+                ["id": "r2", "code": "EF4GH5", "title": "Frieren", "participantCount": 2, "maxParticipants": 2, "seasonNumber": 1, "episodeNumber": 4],
+            ]]))
         case "/api/sync", "/api/sessions/delete":
             return (200, #"{"success":true}"#)
         default:

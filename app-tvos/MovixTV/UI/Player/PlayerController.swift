@@ -49,7 +49,7 @@ final class PlayerController {
     /// Message bref par-dessus la vidéo (extraction ratée).
     private(set) var notice: String?
 
-    @ObservationIgnored private let model: AppModel
+    @ObservationIgnored let model: AppModel
     @ObservationIgnored private let onFinish: () -> Void
     @ObservationIgnored private let menus = PlayerMenus()
     @ObservationIgnored private let saver: PlaybackSaver
@@ -63,6 +63,12 @@ final class PlayerController {
     @ObservationIgnored private var ticks = 0
     @ObservationIgnored private var segmentsRequested = false
     @ObservationIgnored private var pendingStart: Double = 0
+    /// Salon conduit par quelqu'un d'autre : la suite vient de lui, pas de la fin de la vidéo.
+    var guided = false
+    /// Salon en cours : la fin de la vidéo ne ferme pas le lecteur.
+    var inParty = false
+    /// Appli en veille ou en arrière-plan : la pause n'est pas un geste.
+    var suspended: Bool { suspendedAt != nil }
     /// Position où une URL à usage unique (`onDemand`) a été redemandée.
     @ObservationIgnored private var renewedAt: Double?
     /// Lancement de la source en cours (journal : délai avant la première image).
@@ -537,7 +543,8 @@ final class PlayerController {
 
     private func didReachEnd() {
         saveProgress(ended: true)
-        if next != nil, PlaybackSettings.autoplayNext() { playNext() } else { onFinish() }
+        guard !guided else { return }
+        if next != nil, PlaybackSettings.autoplayNext() { playNext() } else if !inParty { onFinish() }
     }
 
     // MARK: Préférences de lecture
@@ -574,22 +581,33 @@ final class PlayerController {
     /// Lance un autre épisode de la série (suite, ou choix du menu Épisodes).
     func playEpisode(season: Int, episode: Int) {
         guard target.request.isTv, season != target.request.season || episode != target.request.episode else { return }
+        var next = target
+        next.request.season = season
+        next.request.episode = episode
+        next.episodeTitle = seasonEpisodes[season]?.first { $0.number == episode }?.title
+        open(next)
+    }
+
+    /// Remplace le titre lu par un autre.
+    func open(_ next: PlayTarget) {
         saveProgress()
         staysPaused = false
-        var request = target.request
-        request.season = season
-        request.episode = episode
-        target.request = request
-        target.episodeTitle = seasonEpisodes[season]?.first { $0.number == episode }?.title
+        let request = next.request
+        if request.type != target.request.type || request.tmdbId != target.request.tmdbId {
+            episodesTask?.cancel()
+            episodesTask = nil
+            seasonEpisodes = [:]
+        }
+        target = next
         player.replaceCurrentItem(with: nil)
         // Plus rien à enregistrer tant que le nouvel épisode n'est pas lancé.
         phase = .loading
         saver.episodeChanged()
         playTask?.cancel()
         playTask = Task {
-            if target.episodeTitle == nil {
-                let episodes = (try? await model.catalog.episodes(tvId: request.tmdbId, season: season)) ?? []
-                if target.request == request { target.episodeTitle = episodes.first { $0.number == episode }?.title }
+            if target.episodeTitle == nil, request.isTv {
+                let episodes = (try? await model.catalog.episodes(tvId: request.tmdbId, season: request.season ?? 1)) ?? []
+                if target.request == request { target.episodeTitle = episodes.first { $0.number == request.episode }?.title }
             }
             await start()
         }
@@ -600,7 +618,7 @@ final class PlayerController {
         guard let s = PlaybackRules.activeSegment(segments, at: position) else { return }
         if s.kind.isEnd, duration > 0, duration - s.end < 5 {
             saveProgress(ended: true)
-            if next != nil { playNext() } else { onFinish() }
+            if next != nil { playNext() } else if !inParty { onFinish() }
             return
         }
         player.seek(to: CMTime(seconds: s.end, preferredTimescale: 600))

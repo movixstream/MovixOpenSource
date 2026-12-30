@@ -29,6 +29,8 @@ sans le lecteur web : tvOS n'a pas de WebView.
 - Profils gérés depuis « Qui regarde ? » : création, avatar, nom, limite
   d'âge, suppression. Mode enfant réglable sur la télé, avec ou sans compte,
   et code parental facultatif.
+- WatchParty : regarder à plusieurs avec les salons du site ; lecture
+  synchronisée, messages et réactions.
 - Réglages : style des sous-titres (dont OpenDyslexic), couleur d'accent,
   rangées de l'accueil, entrées du menu.
 - Rangée « Reprendre » dans le Top Shelf de l'écran d'accueil ; appui long

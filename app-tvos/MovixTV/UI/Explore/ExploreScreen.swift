@@ -3,6 +3,8 @@ import SwiftUI
 /// Pages ouvertes depuis « Explorer ».
 enum ExplorePage: Hashable {
     case topTen, sagas, calendar, surprise
+    /// Regarder à plusieurs : salons publics et entrée par code.
+    case parties
     case discover(DiscoverFilter)
     case saga(Saga)
 }
@@ -16,6 +18,7 @@ struct ExploreDestination: View {
         case .sagas: SagasScreen()
         case .calendar: CalendarScreen()
         case .surprise: SurpriseScreen()
+        case .parties: PartiesScreen()
         case .discover(let filter): DiscoverScreen(filter: filter)
         case .saga(let saga): SagaScreen(saga: saga)
         }
@@ -37,7 +40,13 @@ struct ExploreScreen: View {
         (.calendar, "Calendrier", "calendar"),
         (.surprise, "Au hasard", "dice"),
         (.discover(DiscoverFilter()), "Filtrer", "slider.horizontal.3"),
+        (.parties, "WatchParty", "play.square.stack"),
     ]
+
+    /// Les salons n'ont pas de restriction d'âge côté serveur : pas pour un profil limité.
+    private var pages: [(page: ExplorePage, title: LocalizedStringKey, icon: String)] {
+        Self.pages.filter { $0.page != .parties || model.accounts.ageLimit == 0 }
+    }
 
     var body: some View {
         ScrollView(.vertical) {
@@ -45,7 +54,7 @@ struct ExploreScreen: View {
                 ScreenTitle(text: Text("Explorer"))
                     .padding(.leading, Theme.Layout.contentLeading)
                 row(nil) {
-                    ForEach(Array(Self.pages.enumerated()), id: \.offset) { index, entry in
+                    ForEach(Array(pages.enumerated()), id: \.offset) { index, entry in
                         Button { router.path.append(.explore(entry.page)) } label: {
                             ExploreTile(title: Text(entry.title), icon: entry.icon)
                         }
