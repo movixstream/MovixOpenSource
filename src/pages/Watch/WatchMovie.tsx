@@ -14,6 +14,7 @@ import AdWaitingScreen from '@/components/AdWaitingScreen';
 import { extractM3u8FromEmbed, extractUqloadFile, extractVidzyM3u8, extractFsvidM3u8, extractDoodStreamFile, isDoodStreamExtractionEnabled, registerServerResolvedSources, type M3u8Result } from '../../utils/extractM3u8';
 import type { SeekStreamingHlsSource } from '../../utils/seekStreamingCandidates';
 import { runExtractionPass, type ExtractionPassResult } from '../../utils/runExtractionPass';
+import { isQualityActive } from '../../utils/sourceQuality';
 import { sortByQuality, sortSourcesByQuality } from '../../utils/sourceQualitySort';
 import { pickAutoSelectedSource, sortHostersByPriority, hosterKeyOf, type SourceAvailability } from '../../utils/sourceAutoSelect';
 import {
@@ -2138,7 +2139,7 @@ const WatchMovie: React.FC = () => {
               })),
               { category: 'moviesTv', topLevel: 'bravo' },
             );
-            const allUnknownBv = qualitySort === 'manual' && sortedBravo.every((s: any) => s.type === 'unknown');
+            const allUnknownBv = !isQualityActive(qualitySort) && sortedBravo.every((s: any) => s.type === 'unknown');
             const bestBravo = allUnknownBv
               ? localBravoSources[localBravoSources.length - 1]
               : sortedBravo[0];
@@ -2364,7 +2365,7 @@ const WatchMovie: React.FC = () => {
       };
 
       const { qualitySort } = getSourcePriorityPrefs().categories.moviesTv;
-      const measuring = qualitySort === 'manual' ? null : sortSourcesByQuality({
+      const measuring = !isQualityActive(qualitySort) ? null : sortSourcesByQuality({
         nexus_hls: finalHlsSources,
         bravo: canUseBravo ? localBravoSources : [],
         mp4: fetchedMp4Sources,
@@ -2431,7 +2432,7 @@ const WatchMovie: React.FC = () => {
           { id: 'nexus_file', hasData: finalFileSources.length > 0 },
           { id: 'bravo', hasData: localBravoSources.length > 0 && canUseBravo, items: localBravoSources },
           { id: 'mp4', hasData: fetchedMp4Sources.length > 0, items: fetchedMp4Sources },
-          { id: 'darkino', hasData: !!(darkinoResult && typeof darkinoResult === 'object' && 'available' in darkinoResult && darkinoResult.available && darkinoResult.sources.length > 0) },
+          { id: 'darkino', hasData: !!(darkinoResult && typeof darkinoResult === 'object' && 'available' in darkinoResult && darkinoResult.available && darkinoResult.sources.length > 0), items: (darkinoResult || undefined)?.sources },
           { id: 'fstream', hasData: fstreamProcessedSources.length > 0, items: fstreamProcessedSources },
           { id: 'omega', hasData: !!(omegaResult && getSupervideoFromOmega(omegaResult)) },
           { id: 'wiflix', hasData: wiflixProcessedSources.length > 0, items: wiflixProcessedSources },

@@ -1,0 +1,21 @@
+{
+  "order": [
+    {"name": "Meilleure, sans limite : la 4K", "quality": "best", "max": 0, "sources": [{"id": "720", "language": "VF", "height": 720}, {"id": "1080", "language": "VF", "height": 1080}, {"id": "4k", "language": "VF", "height": 2160}], "expected": ["4k", "1080", "720"]},
+    {"name": "Plus basse, sans limite", "quality": "lowest", "max": 0, "sources": [{"id": "4k", "language": "VF", "height": 2160}, {"id": "1080", "language": "VF", "height": 1080}, {"id": "720", "language": "VF", "height": 720}], "expected": ["720", "1080", "4k"]},
+    {"name": "Meilleure, 1080p au plus", "quality": "best", "max": 1080, "sources": [{"id": "4k", "language": "VF", "height": 2160}, {"id": "1080", "language": "VF", "height": 1080}, {"id": "720", "language": "VF", "height": 720}], "expected": ["1080", "720", "4k"]},
+    {"name": "Plus basse, 1080p au plus : la 4K reste dernière", "quality": "lowest", "max": 1080, "sources": [{"id": "4k", "language": "VF", "height": 2160}, {"id": "1080", "language": "VF", "height": 1080}, {"id": "720", "language": "VF", "height": 720}], "expected": ["720", "1080", "4k"]},
+    {"name": "Auto, 1080p au plus : seule la 4K recule", "quality": "manual", "max": 1080, "sources": [{"id": "4k", "language": "VF", "height": 2160}, {"id": "1080", "language": "VF", "height": 1080}, {"id": "720", "language": "VF", "height": 720}], "expected": ["1080", "720", "4k"]},
+    {"name": "Au-dessus de la limite, la plus basse d'abord", "quality": "best", "max": 720, "sources": [{"id": "4k", "language": "VF", "height": 2160}, {"id": "1440", "language": "VF", "height": 1440}], "expected": ["1440", "4k"]},
+    {"name": "Hauteur inconnue : après les connues, avant une image trop grande", "quality": "best", "max": 1080, "sources": [{"id": "4k", "language": "VF", "height": 2160}, {"id": "x", "language": "VF", "height": null}, {"id": "480", "language": "VF", "height": 480}], "expected": ["480", "x", "4k"]},
+    {"name": "Un lien muet passe en dernier", "quality": "best", "max": 1080, "sources": [{"id": "muet", "language": "VF", "height": 1080, "dead": true}, {"id": "4k", "language": "VF", "height": 2160}], "expected": ["4k", "muet"]},
+    {"name": "La langue préférée passe avant la qualité", "quality": "best", "max": 0, "sources": [{"id": "vostfr", "language": "VOSTFR", "height": 1080}, {"id": "vf", "language": "VF", "height": 480}], "expected": ["vf", "vostfr"]},
+    {"name": "La langue préférée passe avant la limite", "quality": "best", "max": 1080, "sources": [{"id": "vostfr", "language": "VOSTFR", "height": 1080}, {"id": "vf", "language": "VF", "height": 2160}], "expected": ["vf", "vostfr"]},
+    {"name": "Une langue non annoncée passe après les langues voulues", "quality": "best", "max": 0, "sources": [{"id": "x", "language": "UNKNOWN", "height": 2160}, {"id": "vostfr", "language": "VOSTFR", "height": 480}, {"id": "vf", "language": "VF", "height": 480}], "expected": ["vf", "vostfr", "x"]},
+    {"name": "1088 lignes, c'est encore du 1080p", "quality": "best", "max": 1080, "sources": [{"id": "720", "language": "VF", "height": 720}, {"id": "1088", "language": "VF", "height": 1088}], "expected": ["1088", "720"]}
+  ],
+  "played": [
+    {"name": "Sans limite : la plus haute", "heights": [480, 2160, 1088], "max": 0, "expected": 2160},
+    {"name": "1080p au plus", "heights": [480, 2160, 1088], "max": 1080, "expected": 1088},
+    {"name": "Tout est trop grand : la plus basse", "heights": [2160, 1440], "max": 1080, "expected": 1440}
+  ]
+}
