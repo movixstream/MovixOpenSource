@@ -1,0 +1,117 @@
+import './setup';
+import { deepStrictEqual as same, strictEqual as eq, rejects } from 'node:assert';
+import { test } from 'node:test';
+import cases from '../../tests/fixtures/synchro.json';
+import * as account from '../src/app/lib/account';
+import * as store from '../src/app/lib/store';
+import { SyncOp, merge, ops, union } from '../src/app/lib/syncMerge';
+
+const raw = (o: any): any => {
+  const out: any = {};
+  Object.keys(o).forEach((k) => (out[k] = o[k] === null ? null : JSON.stringify(o[k])));
+  return out;
+};
+for (const c of cases.merge as any[])
+  test(`fusion : ${c.name}`, () => {
+    const r = merge(raw(c.local), raw(c.remote), raw(c.pending));
+    const got: any = {};
+    Object.keys(r.apply).forEach((k) => (got[k] = r.apply[k] === null ? null : JSON.parse(r.apply[k]!)));
+    same(got, c.apply);
+    same(r.send, c.send);
+  });
+for (const c of cases.ops as any[])
+  test(`envoi : ${c.name}`, () => same(ops(c.key, c.value === null ? null : JSON.stringify(c.value), JSON.stringify(c.base)), c.ops));
+
+test('envoi : au plus 100 changements par opération, et ordre des champs sans effet', () => {
+  const seen: any = {};
+  for (let i = 1; i <= 1150; i++) seen[`S1E${i}`] = true;
+  eq(ops('watched_episodes_tv_9', JSON.stringify(seen), null).length, 12);
+  same(ops('watchlist_tv', '[{"id":1,"type":"tv"}]', '[{"type":"tv","id":1}]'), []);
+  eq(union('{"S1E2":true}', '{"S1E1":true}'), '{"S1E1":true,"S1E2":true}');
+});
+
+// Faux serveur : une bibliothèque par profil, listes seulement.
+const server: { [profile: string]: { [k: string]: any } } = {};
+let down = false;
+let during: (() => void) | null = null;
+(globalThis as any).location = { search: '' };
+(globalThis as any).fetch = async (_: string, o: any) => {
+  if (down) throw new Error('réseau coupé');
+  const { url, body } = JSON.parse(o.body);
+  let out: any = {};
+  if (url.endsWith('/data')) out = { data: raw(server[url.split('/').slice(-2)[0]]) };
+  else if (url.endsWith('api/sync')) {
+    const b = JSON.parse(body);
+    const data = server[b.profileId];
+    for (const op of b.ops as SyncOp[]) {
+      const list = (data[op.key] || []).filter((x: any) => !op.value || x.id !== op.value.id);
+      if (op.op === 'arrayAdd') data[op.key] = list.concat(op.value);
+      else if (op.op === 'arrayRemove') data[op.key] = list;
+      else throw new Error(`inattendu : ${op.op}`);
+    }
+    if (during) during();
+    during = null;
+  } else if (url.endsWith('api/profiles')) out = { profiles: [] };
+  return { ok: true, json: async () => ({ status: 200, body: JSON.stringify(out) }) };
+};
+const film = (id: number) => ({ id, type: 'movie' });
+const ids = (list: any[]) => list.map((x) => x.id).sort();
+const mine = () => ids(store.json<any[]>('watchlist_movie', []));
+const write = (...list: number[]) => store.setJson('watchlist_movie', list.map(film));
+const link = async (list: number[]) => {
+  down = false;
+  server.a = { watchlist_movie: list.map(film) };
+  server.b = { watchlist_movie: [film(50)] };
+  await account.logout();
+  store.setJson('tv_account', { token: 'x.e30.x', userType: 'oauth', userId: 'u', profileId: 'a', name: '', avatar: null, age: 0 });
+  await account.sync();
+};
+
+test('synchro : un film ajouté ailleurs pendant que la télé est ouverte n’est pas effacé', async () => {
+  await link([1]);
+  server.a.watchlist_movie.push(film(2));
+  write(1, 3);
+  await account.push();
+  same(ids(server.a.watchlist_movie), [1, 2, 3]);
+  await account.sync();
+  same(mine(), [1, 2, 3]);
+});
+test('synchro : un envoi raté est gardé et repart', async () => {
+  await link([1]);
+  down = true;
+  write(1, 3);
+  await rejects(account.push());
+  down = false;
+  await account.push();
+  same(ids(server.a.watchlist_movie), [1, 3]);
+});
+test('synchro : une liste changée pendant l’envoi part ensuite', async () => {
+  await link([1]);
+  write(1, 3);
+  during = () => write(3, 4);
+  await account.push();
+  await account.push();
+  same(ids(server.a.watchlist_movie), [3, 4]);
+});
+test('synchro : changer de profil sans réseau ne change ni n’efface rien', async () => {
+  await link([1]);
+  down = true;
+  write(1, 3);
+  const b = { id: 'b', name: 'B', avatar: null };
+  await rejects(account.switchProfile(b));
+  eq(account.account()!.profileId, 'a');
+  same(mine(), [1, 3]);
+  down = false;
+  await account.switchProfile(b);
+  same(ids(server.a.watchlist_movie), [1, 3]);
+  same(ids(server.b.watchlist_movie), [50]);
+  same(mine(), [50]);
+});
+test('synchro : la file d’une ancienne version de l’appli est encore envoyée', async () => {
+  await link([1]);
+  write(1, 3);
+  store.setJson('tv_pending', ['watchlist_movie']);
+  await account.push();
+  same(ids(server.a.watchlist_movie), [1, 3]);
+  await account.logout();
+});

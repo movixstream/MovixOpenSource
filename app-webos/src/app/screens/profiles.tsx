@@ -95,19 +95,19 @@ export function ProfilesScreen({ from, manage }: { from?: string; manage?: boole
     }
     setBusy('');
   };
-  const choose = async (p: account.Profile) => {
+  const choose = (p: account.Profile) => {
     if (busy) return;
     if (managing) {
       setDraft({ original: p, name: p.name, avatar: p.avatar, limit: account.ageOf(p) });
       return show('edit', 'avatar');
     }
     if (p.id === me.profileId) return close();
-    setBusy(t('profiles_switching'));
-    await account.switchProfile(p);
-    setBusy('');
-    if (from) close();
-    else nav.root(nav.routes()[0].name);
-    nav.refresh();
+    run('profiles_switching', 'profiles_network', async () => {
+      await account.switchProfile(p);
+      if (from) close();
+      else nav.root(nav.routes()[0].name);
+      nav.refresh();
+    });
   };
   const add = () => {
     const used = list.map((p) => p.avatar);

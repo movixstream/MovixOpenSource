@@ -116,4 +116,6 @@ document.addEventListener('visibilitychange', () => {
       .then(() => account.sync())
       .catch(() => {});
 });
+// Ce qu'un autre appareil change pendant que la télé reste allumée.
+setInterval(() => document.hidden || account.sync().catch(() => {}), 5 * 60000);
 render(<App />, document.getElementById('app')!);
