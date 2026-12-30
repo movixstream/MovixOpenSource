@@ -116,6 +116,21 @@ struct HevcFragmentsTests {
         #expect(sound.end == 133_200 + 13 * 1920)
     }
 
+    /// Son annoncé mais jamais envoyé : la chaîne reste lisible, sans piste son.
+    @Test func keepsTheImageOfASilentChannel() async throws {
+        let whole = [UInt8](Self.segment)
+        let packets = stride(from: 0, to: whole.count, by: 188).map { Array(whole[$0..<$0 + 188]) }
+        let silent = Data(packets.filter { Int($0[1] & 31) << 8 | Int($0[2]) != 257 }.joined())
+        let fragments = try #require(TransportStream(silent).flatMap(HevcFragments.init))
+        #expect(fragments.missesSound)
+        let file = URL.temporaryDirectory.appending(path: "silent-\(UUID().uuidString).mp4")
+        try (try #require(fragments.initialization()) + fragments.fragment()).write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let asset = AVURLAsset(url: file)
+        #expect(try await asset.loadTracks(withMediaType: .video).count == 1)
+        #expect(try await asset.loadTracks(withMediaType: .audio).isEmpty)
+    }
+
     @Test func shiftedSoundStartsEarly() {
         #expect(HlsRewriter.startEarly("#EXTM3U\n#EXTINF:6.0,\na.ts\n#EXTINF:6.0,\nb.ts") == "#EXTM3U\n#EXT-X-START:TIME-OFFSET=0\n#EXTINF:6.0,\na.ts\n#EXTINF:6.0,\nb.ts")
     }

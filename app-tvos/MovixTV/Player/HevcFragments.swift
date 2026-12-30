@@ -12,7 +12,9 @@ nonisolated struct HevcFragments {
     }
 
     private var images: [Image] = []
-    private var sound: AacSound?
+    private(set) var sound: AacSound?
+    /// Du son est annoncé, sans rien dans ce segment.
+    private(set) var missesSound = false
     /// VPS, SPS et PPS.
     private var settings: [[UInt8]] = []
 
@@ -23,8 +25,12 @@ nonisolated struct HevcFragments {
         for unit in stream.units(video) { addImage(unit) }
         if let audio = stream.track(0x0F) { sound = AacSound(stream.units(audio)) }
         // Un son que l'emballage ne sait pas reprendre serait perdu sans le dire.
-        guard !images.isEmpty, Set(settings.map(Self.type)) == [32, 33, 34], sound != nil || stream.track(0x03, 0x04, 0x0F, 0x11, 0x81, 0x87) == nil else { return nil }
+        guard !images.isEmpty, Set(settings.map(Self.type)) == [32, 33, 34], sound != nil || stream.track(0x03, 0x04, 0x11, 0x81, 0x87) == nil else { return nil }
+        missesSound = sound == nil && stream.track(0x0F) != nil
     }
+
+    /// L'en-tête du flux n'a pas de piste pour le son : il est laissé de côté.
+    mutating func mute() { sound = nil }
 
     /// Voir `AacSound.align`. Rend la fin du son s'il a été recalé.
     mutating func alignSound(after previous: Int?) -> Int? {

@@ -51,6 +51,8 @@ nonisolated final class LocalProxy: Sendable {
         /// En-tête MP4 : le flux est en HEVC, ses segments sont remballés. `probed` : le format est connu.
         var initialization: Data?
         var probed = false
+        /// La chaîne n'envoie pas de son.
+        var silent = false
         /// Fin du son recalé dans le dernier segment ; `nil` tant que l'horloge du son est juste.
         var soundEnd: Int?
         /// Décalage du son demandé, en 1/90 000 s.
@@ -116,6 +118,7 @@ nonisolated final class LocalProxy: Sendable {
         guard let repair = state.withLock({ $0.repairs[route.token] }) else { return segment }
         guard var stream = TransportStream(segment) else { return segment }
         if repair.initialization != nil, var fragments = HevcFragments(stream) {
+            if repair.silent { fragments.mute() }
             let end = fragments.alignSound(after: repair.soundEnd)
             if let end { state.withLock { $0.repairs[route.token]?.soundEnd = end } }
             return fragments.fragment(soundDelay: repair.soundDelay)
@@ -147,8 +150,14 @@ nonisolated final class LocalProxy: Sendable {
               let url = URL(string: line.trimmingCharacters(in: .whitespaces), relativeTo: base)?.absoluteURL,
               let (data, response) = try? await fetch(url, headers: headers, range: ByteRange(offset: 0, length: 3 << 20)),
               (200..<300).contains(response.statusCode) else { return }
-        let initialization = TransportStream(data).flatMap(HevcFragments.init)?.initialization()
+        var fragments = TransportStream(data).flatMap(HevcFragments.init)
+        // Le son peut n'arriver qu'après ce début : le segment entier tranche.
+        if fragments?.missesSound == true, let (whole, response) = try? await fetch(url, headers: headers, range: nil), response.statusCode == 200 {
+            fragments = TransportStream(whole).flatMap(HevcFragments.init) ?? fragments
+        }
+        let initialization = fragments?.initialization(), silent = fragments?.missesSound == true
         state.withLock {
+            $0.repairs[route.token]?.silent = silent
             $0.repairs[route.token]?.probed = true
             $0.repairs[route.token]?.initialization = initialization
         }

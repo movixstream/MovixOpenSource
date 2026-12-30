@@ -220,12 +220,13 @@ final class LiveController {
                 if showsImage() { return .picture }
                 if heard == nil { heard = now }
             }
-            if loaded == nil, item.presentationSize != .zero { loaded = now }
+            // Un segment entier est arrivé, ou l'image est reconnue.
+            if loaded == nil, item.presentationSize != .zero || (item.accessLog()?.events.last?.numberOfMediaRequests ?? 0) > 1 { loaded = now }
             if let heard, now - heard > giveUp { return .soundOnly }
             // Aucune piste vidéo reconnue : inutile d'attendre davantage.
             if !repaired, let heard, now - heard > .seconds(1), !item.tracks.isEmpty,
                !item.tracks.contains(where: { $0.assetTrack?.mediaType == .video }) { return .soundOnly }
-            // Format connu et rien ne part : ce n'est plus le serveur qu'on attend.
+            // La chaîne envoie et rien ne part : ce n'est plus le serveur qu'on attend.
             if !repaired, heard == nil, let loaded, now - loaded > Self.stall { return .stuck }
             if now > limit { return heard != nil ? .soundOnly : loaded != nil ? .stuck : .nothing }
         }
