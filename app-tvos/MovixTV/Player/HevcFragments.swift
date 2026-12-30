@@ -26,10 +26,9 @@ nonisolated struct HevcFragments {
         guard !images.isEmpty, Set(settings.map(Self.type)) == [32, 33, 34], sound != nil || stream.track(0x03, 0x04, 0x0F, 0x11, 0x81, 0x87) == nil else { return nil }
     }
 
-    /// Voir `AacSound.align` ; rend la fin du son.
+    /// Voir `AacSound.align`. Rend la fin du son s'il a été recalé.
     mutating func alignSound(after previous: Int?) -> Int? {
-        _ = sound?.align(on: images[0].shown, after: previous)
-        return sound?.end
+        sound?.align(on: images[0].shown, after: previous) == true ? sound?.end : nil
     }
 
     // MARK: Image

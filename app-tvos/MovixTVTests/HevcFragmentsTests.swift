@@ -90,6 +90,8 @@ struct HevcFragmentsTests {
         let touched = normal.align(on: 133_200, after: nil)
         #expect(normal.frames.count == 13 && !touched)
         #expect(normal.write(into: stream) == Self.segment)
+        var fragments = try #require(HevcFragments(stream))
+        #expect(fragments.alignSound(after: nil) == nil)
 
         var foreign = stream
         for unit in units { foreign.setTime(unit.shown + 300_000_000, at: unit.stamp) }

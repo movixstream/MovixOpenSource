@@ -51,6 +51,7 @@ nonisolated final class LocalProxy: Sendable {
         /// En-tête MP4 : le flux est en HEVC, ses segments sont remballés. `probed` : le format est connu.
         var initialization: Data?
         var probed = false
+        /// Fin du son recalé dans le dernier segment ; `nil` tant que l'horloge du son est juste.
         var soundEnd: Int?
     }
 
@@ -102,12 +103,18 @@ nonisolated final class LocalProxy: Sendable {
         return local
     }
 
+    /// Le son de ce flux réparé a dû être recalé au jugé : il ne suit sans doute pas l'image.
+    func lostSync(_ local: URL) -> Bool {
+        guard let token = Self.parse(path: local.path(percentEncoded: true))?.token else { return false }
+        return state.withLock { $0.repairs[token]?.soundEnd != nil }
+    }
+
     private func repaired(_ segment: Data, route: Route) -> Data {
         guard let repair = state.withLock({ $0.repairs[route.token] }) else { return segment }
         guard let stream = TransportStream(segment) else { return segment }
         if repair.initialization != nil, var fragments = HevcFragments(stream) {
             let end = fragments.alignSound(after: repair.soundEnd)
-            state.withLock { $0.repairs[route.token]?.soundEnd = end }
+            if let end { state.withLock { $0.repairs[route.token]?.soundEnd = end } }
             return fragments.fragment()
         }
         var out = segment

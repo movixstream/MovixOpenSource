@@ -37,6 +37,8 @@ final class LiveController {
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var observers: Set<AnyCancellable> = []
     @ObservationIgnored private var tried: Set<String> = []
+    /// Serveurs dont le son ne suit pas l'image : seulement faute de mieux.
+    @ObservationIgnored private var outOfSync: [Server] = []
     @ObservationIgnored private let log = Logger(subsystem: "com.movix.tvos", category: "live")
 
     /// Une image est à l'écran. Certains flux donnent le son sans l'image : les croire lancés laisserait un écran noir.
@@ -64,6 +66,7 @@ final class LiveController {
     func open(_ next: LiveChannel) {
         channel = next
         tried = []
+        outOfSync = []
         unreadable = false
         servers = next.variants.map { Server(id: $0.id, label: $0.label) }
         server = nil
@@ -80,7 +83,7 @@ final class LiveController {
         unreadable = false
         phase = .loading
         task?.cancel()
-        task = Task { await self.play(server) }
+        task = Task { await self.play(server, anySound: true) }
     }
 
     /// Chaîne d'avant (-1) ou d'après (+1) dans la liste, en boucle.
@@ -123,6 +126,10 @@ final class LiveController {
             onChange?()
         }
         guard let next = servers.first(where: { !tried.contains($0.id) }) else {
+            if let fallback = outOfSync.first {
+                outOfSync.removeFirst()
+                return await play(fallback, anySound: true)
+            }
             // Sans ça, le son du dernier serveur continuerait sous le message.
             stopPlayback()
             phase = .failed
@@ -131,7 +138,8 @@ final class LiveController {
         await play(next)
     }
 
-    private func play(_ next: Server) async {
+    /// `anySound` : même si le son ne suit pas l'image.
+    private func play(_ next: Server, anySound: Bool = false) async {
         server = next
         tried.insert(next.id)
         onChange?()
@@ -151,6 +159,11 @@ final class LiveController {
             player.play()
             switch await watch(item, repaired: repaired) {
             case .picture:
+                if repaired, !anySound, LocalProxy.shared.lostSync(url) {
+                    log.info("le son ne suit pas l'image, serveur gardé en dernier recours")
+                    outOfSync.append(next)
+                    return await playNext()
+                }
                 phase = .playing
                 log.info("chaîne lancée\(repaired ? ", réparée" : "", privacy: .public)")
                 return

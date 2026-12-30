@@ -147,13 +147,19 @@ nonisolated struct AacSound {
         (rateIndex, channels) = format
     }
 
-    /// Certaines chaînes horodatent leur son sans rapport avec l'image : AVPlayer
-    /// attend pour rien. Le son est alors recalé à la suite du segment d'avant
-    /// (`previous`), ou sur l'image si ce segment ne le précède pas. Vrai s'il l'a été.
-    mutating func align(on image: Int, after previous: Int?) -> Bool {
+    /// Certaines chaînes horodatent leur son sans rapport avec l'image.
+    func isForeign(to image: Int) -> Bool {
         guard let first = frames.first, let last = frames.last else { return false }
         let drift = last.time - first.time - length(frames.count - 1)
-        guard abs(first.time - image) > 5 * 90_000 || abs(drift) > 90_000 else { return false }
+        return abs(first.time - image) > 5 * 90_000 || abs(drift) > 90_000
+    }
+
+    /// AVPlayer attendrait pour rien : un son à l'horloge fausse est recalé à la suite du
+    /// segment d'avant (`previous`), ou sur l'image si ce segment ne le précède pas. La
+    /// lecture part, mais rien dans le flux ne dit l'écart d'origine, qui peut atteindre
+    /// des dizaines de secondes. Vrai si le son a été recalé.
+    mutating func align(on image: Int, after previous: Int?) -> Bool {
+        guard isForeign(to: image) else { return false }
         let start = previous.flatMap { abs($0 - image) < 90_000 ? $0 : nil } ?? image
         for i in frames.indices { frames[i].time = start + length(i) }
         return true
