@@ -1,6 +1,5 @@
 package com.movix.tv.data.local
 
-import com.movix.tv.data.tmdb.MediaItem
 import com.movix.tv.data.tmdb.MediaType
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -105,30 +104,13 @@ class LibraryTest {
     @Test
     fun corruptValuesAreIgnored() {
         assertTrue(Library.continueWatching(mapOf("progress_3" to "{pas du json")).isEmpty())
-        assertTrue(Library.watchlist(mapOf("watchlist_movie" to "oups"), MediaType.MOVIE).isEmpty())
-    }
-
-    @Test
-    fun watchlistToggleAddsThenRemoves() {
-        val item = MediaItem(27205, MediaType.MOVIE, "Inception", "/p.jpg", null, "", 8.4, "2010")
-        val added = Library.toggleWatchlist(emptyMap(), item)
-        val v1 = mapOf("watchlist_movie" to added)
-        assertTrue(Library.isInWatchlist(v1, item))
-        val removed = Library.toggleWatchlist(v1, item)
-        assertFalse(Library.isInWatchlist(mapOf("watchlist_movie" to removed), item))
     }
 
     @Test
     fun incompleteEntryKeepsTheRestOfTheLibrary() {
-        val item = MediaItem(3, MediaType.MOVIE, "Trois", null, null, "", null, null)
         val values = mapOf(
-            "watchlist_movie" to """[{"id":1,"type":"movie","title":null,"vote_average":7.5},{"title":"sans id"},{"id":2,"title":"Deux"}]""",
             "watched_episodes_tv_9" to """{"S1E1":true,"S1E2":{"at":1}}""",
         )
-        assertEquals(listOf(1, 2), Library.watchlist(values, MediaType.MOVIE).map { it.id })
-        val added = Library.toggleWatchlist(values, item)
-        assertEquals(listOf(3, 1, 2), Library.watchlist(mapOf("watchlist_movie" to added), MediaType.MOVIE).map { it.id })
-        assertTrue(added.contains("vote_average") && added.contains("sans id"))
         val watched = mapOf("watched_episodes_tv_9" to Library.markWatched(values, 9, 1, 3))
         assertEquals(setOf("S1E1", "S1E2", "S1E3"), Library.watchedEpisodes(watched, 9))
     }

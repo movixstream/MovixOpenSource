@@ -8,6 +8,7 @@ import * as library from '../lib/library';
 import { aired, isMarked, setEpisodes, setMarked } from '../lib/marks';
 import * as nav from '../lib/nav';
 import { trailerUrl } from '../lib/service';
+import * as shelves from '../lib/shelves';
 import { hides } from '../lib/spoiler';
 import { useStore } from '../lib/store';
 import { Credit, Details, details, Episode, episodes, image, Item, keyOf, person } from '../lib/tmdb';
@@ -87,7 +88,8 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
     nav.open('player', { target: { type, id, title: d.title, backdrop: d.backdrop, season: s, episode: e, animeMode: tv ? mode : undefined } });
   const saved = tv ? null : library.progress(library.progressKey('movie', id));
   const from = at || { season: seasons[0] ? seasons[0].number : 1, episode: 1 };
-  const listed = library.inWatchlist(d);
+  const listed = shelves.has('watchlist', d);
+  const liked = shelves.has('favorites', d);
   const video = d.videos[0];
   const seen = isMarked(d);
   /** Marques « Vu » d'épisodes de la saison affichée ; rien n'est marqué si TMDB ne répond pas. */
@@ -121,13 +123,15 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
             label={at ? t('resume_episode', at.season, at.episode) : t(saved ? 'action_resume' : 'action_play')}
             onOk={() => (tv ? play(from.season, from.episode) : play())}
           />
-          <Button icon={listed ? 'check' : 'plus'} label={t(listed ? 'action_watchlist_remove' : 'action_watchlist_add')} onOk={() => library.toggleWatchlist(d)} />
+          <Button icon={listed ? 'check' : 'plus'} label={t(listed ? 'action_watchlist_remove' : 'action_watchlist_add')} onOk={() => shelves.toggle('watchlist', d)} />
+          <IconButton icon="heart" full={liked} label={t(liked ? 'action_favorite_remove' : 'action_favorite_add')} onOk={() => shelves.toggle('favorites', d)} />
           <IconButton
             icon="eye"
             full={seen}
             label={t(seen ? 'action_watched_remove' : 'action_watched_add')}
             onOk={() => (tv && !seen ? aired(id).then((all) => all && setMarked(d, true, all)) : setMarked(d, !seen))}
           />
+          <IconButton icon="mark" full={shelves.lists().some((l) => shelves.inList(l, d))} label={t('action_lists')} onOk={() => nav.open('lists', { item: d })} />
           {video && <Button icon="film" label={t('action_trailer')} onOk={() => nav.open('trailer', { video: video.key, name: video.name })} />}
           {work && (
             <Button

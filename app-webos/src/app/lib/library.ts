@@ -2,7 +2,6 @@ import { nextPointer, returningEpisode } from '../../../../API/Mainapi/utils/his
 import { positionToSave } from '../../../../src/utils/watchProgress';
 import { MediaType } from '../../shared/types';
 import * as store from './store';
-import { Item } from './tmdb';
 
 /** Reprise, liste et épisodes vus (port de `Library.kt`, mêmes clés que le site). */
 export interface Progress {
@@ -157,14 +156,4 @@ export function resume(id: number, show?: Aired | null): { season: number; episo
   const at = { season: last.s!, episode: last.e! };
   if (!over(last.p, watched(id, at.season, at.episode))) return at;
   return show ? nextEpisode(show, at.season, at.episode) || at : { ...at, episode: at.episode + 1 };
-}
-
-export const watchlist = (type: MediaType): any[] => {
-  const l = store.json<any[]>(`watchlist_${type}`, []);
-  return Array.isArray(l) ? l : [];
-};
-export const inWatchlist = (i: { type: MediaType; id: number }) => watchlist(i.type).some((w) => Number(w.id) === i.id);
-export function toggleWatchlist(i: Item): void {
-  const rest = watchlist(i.type).filter((w) => Number(w.id) !== i.id);
-  store.setJson(`watchlist_${i.type}`, inWatchlist(i) ? rest : [{ id: i.id, type: i.type, title: i.title, poster_path: i.poster, addedAt: new Date().toISOString() }].concat(rest));
 }

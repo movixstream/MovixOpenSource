@@ -105,6 +105,17 @@ test('synchro : changer de profil sans réseau ne change ni n’efface rien', as
   same(ids(server.b.watchlist_movie), [50]);
   same(mine(), [50]);
 });
+test('synchro : un titre ajouté ailleurs dans une liste perso juste avant l’envoi n’est pas perdu', async () => {
+  await link([]);
+  const list = (...items: number[]) => [{ id: '100', name: 'Soirée', items: items.map(film) }];
+  server.a.custom_lists = list(1);
+  await account.sync();
+  server.a.custom_lists = list(2, 1);
+  store.setJson('custom_lists', list(3, 1));
+  await account.push();
+  same(ids(server.a.custom_lists[0].items), [1, 2, 3]);
+  same(ids(store.json<any[]>('custom_lists', [])[0].items), [1, 2, 3]);
+});
 test('synchro : la file d’une ancienne version de l’appli est encore envoyée', async () => {
   await link([1]);
   write(1, 3);

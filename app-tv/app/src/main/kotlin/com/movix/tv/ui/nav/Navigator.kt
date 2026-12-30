@@ -4,6 +4,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateListOf
 import com.movix.tv.data.tmdb.MediaItem
 import com.movix.tv.data.tmdb.MediaType
+import com.movix.tv.data.tmdb.RowSpec
 import com.movix.tv.ui.player.PlayTarget
 
 /** Sections du rail. */
@@ -18,8 +19,9 @@ sealed interface Route {
     /**
      * « Voir tout » d'une rangée du registre (`rowId`). `openedAt` distingue deux
      * ouvertures : chacune repart du début, le retour d'une fiche garde la même.
+     * [saga] : les films d'une saga de TMDB, hors du registre.
      */
-    data class Collection(val rowId: String, val openedAt: Long = System.nanoTime()) : Route
+    data class Collection(val rowId: String, val openedAt: Long = System.nanoTime(), val saga: RowSpec? = null) : Route
     data class Player(val target: PlayTarget) : Route
     /** Liaison au compte (code à 5 caractères). */
     data object Link : Route

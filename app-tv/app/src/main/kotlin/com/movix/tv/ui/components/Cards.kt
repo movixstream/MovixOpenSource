@@ -237,7 +237,7 @@ fun IconPill(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Mo
 
 /** Pastille de saison : fond léger si choisie, blanche au focus. */
 @Composable
-fun TabPill(text: String, selected: Boolean, onClick: () -> Unit, onFocused: () -> Unit = {}) {
+fun TabPill(text: String, selected: Boolean, onClick: () -> Unit, onFocused: () -> Unit = {}, modifier: Modifier = Modifier, icon: ImageVector? = null) {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     LaunchedEffect(focused) { if (focused) onFocused() }
@@ -252,16 +252,19 @@ fun TabPill(text: String, selected: Boolean, onClick: () -> Unit, onFocused: () 
         else -> MovixColors.Muted
     }
     val press = pressProgress(source)
-    Text(
-        text,
-        style = MovixType.Button.copy(fontSize = 13.sp, color = fg),
-        modifier = Modifier
+    Row(
+        modifier
             .pressScale(press)
             .clip(RoundedCornerShape(999.dp))
             .background(bg)
             .clickable(interactionSource = source, indication = null, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),
-    )
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (icon != null) Image(rememberVectorPainter(icon), null, Modifier.size(14.dp), colorFilter = ColorFilter.tint(fg))
+        Text(text, style = MovixType.Button.copy(fontSize = 13.sp, color = fg), maxLines = 1)
+    }
 }
 
 @Composable

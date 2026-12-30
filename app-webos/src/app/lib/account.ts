@@ -3,6 +3,7 @@ import { tmdbLang } from './i18n';
 import { MediaType } from '../../shared/types';
 import { Continue, continueWatching, hideLocally, isHidden, progress, progressKey } from './library';
 import { HttpError, api, site } from './service';
+import { LISTS } from './shelves';
 import * as store from './store';
 import { isSent, isSynced, merge, ops } from './syncMerge';
 
@@ -221,6 +222,8 @@ export const push = (): Promise<void> => inTurn(send);
 async function send(): Promise<void> {
   const a = account();
   if (!a) return;
+  if (LISTS in pending()) await refreshLists(a);
+  if (!isCurrent(a)) return;
   const waiting = pending();
   const keys = Object.keys(waiting);
   const sent: Pending = {};
@@ -241,6 +244,21 @@ async function send(): Promise<void> {
     else left[k] = sent[k];
   });
   store.setJson(PENDING, left);
+}
+
+/**
+ * Le serveur remplace une liste perso entière : elle est réunie à sa version du moment juste avant l'envoi,
+ * sinon un titre ajouté ailleurs serait perdu.
+ */
+async function refreshLists(a: Account): Promise<void> {
+  const remote = await library(a.profileId);
+  const waiting = pending();
+  // Profil entièrement vide : le serveur n'a pas pu lire son fichier.
+  if (!isCurrent(a) || !(LISTS in waiting) || !Object.keys(remote).length) return;
+  const pick = (values: { [k: string]: string }): { [k: string]: string } => (values[LISTS] === undefined ? {} : { [LISTS]: values[LISTS] });
+  const { apply } = merge(pick(store.all()), pick(remote), waiting);
+  if (LISTS in apply) store.set(LISTS, apply[LISTS], true);
+  store.setJson(PENDING, { ...waiting, [LISTS]: LISTS in remote ? remote[LISTS] : null });
 }
 
 /** Données d'un profil sur le serveur. */

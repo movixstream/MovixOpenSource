@@ -41,6 +41,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyListState
@@ -79,6 +81,9 @@ import com.movix.tv.container
 import com.movix.tv.data.anime.AnimeMode
 import com.movix.tv.data.anime.AnimeWork
 import com.movix.tv.data.local.Library
+import com.movix.tv.data.local.Shelf
+import com.movix.tv.data.local.Shelves
+import com.movix.tv.data.local.toShelfEntry
 import com.movix.tv.data.movix.PlayRequest
 import com.movix.tv.data.tmdb.Details
 import com.movix.tv.data.tmdb.Episode
@@ -89,7 +94,9 @@ import com.movix.tv.ui.components.Badge
 import com.movix.tv.ui.components.HeaderBringIntoViewSpec
 import com.movix.tv.ui.components.LandscapeCard
 import com.movix.tv.ui.components.MovixIcons
+import com.movix.tv.ui.components.IconPill
 import com.movix.tv.ui.components.PillButton
+import com.movix.tv.ui.library.ListPicker
 import com.movix.tv.ui.components.PivotBringIntoViewSpec
 import com.movix.tv.ui.components.TabPill
 import com.movix.tv.ui.components.TmdbImage
@@ -158,11 +165,18 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
     val scope = rememberCoroutineScope()
     val values by container.store.values.collectAsStateWithLifecycle()
     val item = d.item
-    val inList = Library.isInWatchlist(values, item)
     val seen = Library.isWatched(values, item.type, item.id)
     val spoiler = remember(values[AntiSpoiler.KEY]) { AntiSpoiler.read(values) }
     // Épisode dont le menu est ouvert.
     var held by remember { mutableStateOf<Episode?>(null) }
+    val entry = item.toShelfEntry()
+    val inList = Shelves.has(values, Shelf.WATCHLIST, entry)
+    val liked = Shelves.has(values, Shelf.FAVORITES, entry)
+    val inCustomList = remember(values[Shelves.LISTS], entry) { Shelves.lists(values[Shelves.LISTS]).any { entry in it } }
+    var pickingList by remember { mutableStateOf(false) }
+    fun toggle(shelf: Shelf) {
+        scope.launch { container.store.update(shelf.key(entry.type)!!) { Shelves.toggle(it, entry) } }
+    }
     // Mode anime, comme le site : une série d'animation qu'anime-sama connaît
     // montre ses saisons et ses épisodes à la place de ceux de TMDB.
     val animeAllowed = item.type == MediaType.TV && d.animation && AnimeMode.allowed(item.id)
@@ -243,6 +257,7 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
         )
     }
 
+    if (pickingList) ListPicker(entry, onClose = { pickingList = false })
     Box(Modifier.fillMaxSize()) {
         // L'image monte avec la page : fixe, elle restait derrière les rangées du bas.
         Box(Modifier.align(Alignment.TopEnd).width(640.dp).height(400.dp).graphicsLayer { translationY = -scroll.value.toFloat() }) {
@@ -305,18 +320,20 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
                 PillButton(playLabel, playMain, Modifier.focusRequester(playRequester), icon = MovixIcons.Play)
                 PillButton(
                     stringResource(if (inList) R.string.action_watchlist_remove else R.string.action_watchlist_add),
-                    onClick = {
-                        scope.launch {
-                            container.store.set(Library.watchlistKey(item.type), Library.toggleWatchlist(container.store.values.value, item))
-                        }
-                    },
+                    onClick = { toggle(Shelf.WATCHLIST) },
                     icon = if (inList) MovixIcons.Check else MovixIcons.Plus,
+                )
+                IconPill(
+                    if (liked) MovixIcons.HeartFull else MovixIcons.Heart,
+                    stringResource(if (liked) R.string.action_favorite_remove else R.string.action_favorite_add),
+                    { toggle(Shelf.FAVORITES) },
                 )
                 IconPill(
                     if (seen) MovixIcons.EyeFull else MovixIcons.Eye,
                     stringResource(if (seen) R.string.action_watched_remove else R.string.action_watched_add),
                     { container.setMarked(item, !seen) },
                 )
+                IconPill(if (inCustomList) MovixIcons.MarkFull else MovixIcons.Mark, stringResource(R.string.action_lists), { pickingList = true })
                 d.trailerKey?.let { key ->
                     PillButton(stringResource(R.string.action_trailer), onClick = {
                         video = d.videos.firstOrNull { it.key == key } ?: VideoClip(key, item.title, "Trailer")

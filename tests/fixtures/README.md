@@ -33,3 +33,13 @@ Cas partagés : `vu-manuel.json`. Code du site et de LG : `src/components/profil
 - Un épisode pas encore diffusé ne peut pas être marqué.
 - Un titre retiré de « Reprendre » revient s'il est regardé à nouveau.
 - L'anti-spoil est éteint au départ. Allumé, il masque seulement les épisodes pas encore vus.
+
+## Favoris et listes
+
+Cas partagés : `listes.json`.
+
+- Mêmes clés que le site : favoris, « Ma liste », « Déjà vus » et listes perso suivent le profil.
+- Le dernier ajouté est en tête. Un titre déjà présent est retiré.
+- Une liste perso modifiée sur deux appareils garde les titres des deux.
+- Un nom vide ne crée pas et ne renomme pas de liste.
+- Une saga ouvre sa collection. Elle n'a pas d'âge : elle est masquée pour un profil limité.

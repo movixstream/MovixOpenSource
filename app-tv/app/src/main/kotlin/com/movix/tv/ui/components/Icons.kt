@@ -11,6 +11,8 @@ import androidx.compose.ui.unit.dp
 
 private const val EYE = "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"
 private const val PUPIL = "M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"
+private const val HEART = "M20.8 5.6a5.5 5.5 0 0 0-7.8 0L12 6.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 22l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"
+private const val MARK = "M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z"
 
 /**
  * Les quelques icônes de la maquette, en traits (style Lucide), écrites à la
@@ -58,6 +60,10 @@ object MovixIcons {
     val EyeOff = stroke("eye-off", "M9.9 5.2A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-2.2 3.1M6.6 6.6A16.6 16.6 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18")
     val Minus = stroke("minus", "M5 12h14")
     val Info = stroke("info", "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z", "M12 11v5M12 8v.01")
+    val Heart = stroke("heart", HEART)
+    val HeartFull = stroke("heart-full", HEART, filled = true)
+    val Mark = stroke("mark", MARK)
+    val MarkFull = stroke("mark-full", MARK, filled = true)
     val Mouse = stroke("mouse", "M5 3l14 7-6 2-2 6z")
     val Mic = stroke("mic", "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z", "M19 10v2a7 7 0 0 1-14 0v-2", "M12 19v3")
     val History = stroke("history", "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5", "M12 7v5l4 2")

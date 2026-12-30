@@ -45,11 +45,15 @@ class LocalStore(context: Context, scope: CoroutineScope) {
      */
     @Volatile var onWrite: ((key: String, before: String?) -> Unit)? = null
 
-    suspend fun set(key: String, value: String?) {
+    suspend fun set(key: String, value: String?) = update(key) { value }
+
+    /** Nouvelle valeur tirée de celle d'avant, d'un seul tenant : deux appuis rapprochés comptent tous les deux. */
+    suspend fun update(key: String, change: (String?) -> String?) {
         var before: String? = null
         store.edit { prefs ->
             val k = stringPreferencesKey(key)
             before = prefs[k]
+            val value = change(before)
             if (value == null) prefs.remove(k) else prefs[k] = value
         }
         onWrite?.invoke(key, before)

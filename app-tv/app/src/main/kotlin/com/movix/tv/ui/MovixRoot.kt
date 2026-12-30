@@ -37,6 +37,8 @@ import com.movix.tv.data.local.TvKeys
 import com.movix.tv.data.local.UiKeys
 import com.movix.tv.data.local.UiPrefs
 import com.movix.tv.data.movix.PlayRequest
+import com.movix.tv.data.tmdb.MediaType
+import com.movix.tv.data.tmdb.RowSpec
 import com.movix.tv.ui.account.LinkScreen
 import com.movix.tv.ui.components.AgeGate
 import com.movix.tv.ui.components.Rail
@@ -50,7 +52,7 @@ import com.movix.tv.ui.details.DetailsScreen
 import com.movix.tv.ui.person.PersonScreen
 import com.movix.tv.ui.home.BrowseScreen
 import com.movix.tv.ui.home.CollectionScreen
-import com.movix.tv.ui.home.WatchlistScreen
+import com.movix.tv.ui.library.LibraryScreen
 import com.movix.tv.ui.nav.Navigator
 import com.movix.tv.ui.nav.Route
 import com.movix.tv.ui.nav.Section
@@ -149,7 +151,11 @@ fun MovixRoot(onExit: () -> Unit) {
                             onSwitchProfile = { picker = ProfilePickerFrom.SETTINGS },
                             onManageProfiles = { pickerManage = true; picker = ProfilePickerFrom.SETTINGS },
                         )
-                        Section.WATCHLIST -> WatchlistScreen(onOpen = { nav.push(Route.Details(it.type, it.id, it)) }, onEmptyBack = { railRequester.requestFocus() }, modifier = contentModifier.padding(start = 60.dp))
+                        Section.WATCHLIST -> LibraryScreen(
+                            onOpen = { nav.push(Route.Details(it.type, it.id, it)) },
+                            onOpenSaga = { nav.push(Route.Collection("saga-${it.id}", saga = RowSpec("saga-${it.id}", it.title, "/collection/${it.id}", MediaType.MOVIE, tier = 0))) },
+                            modifier = contentModifier.padding(start = 60.dp),
+                        )
                         else -> BrowseScreen(
                             section = route.section,
                             onOpen = { nav.push(Route.Details(it.type, it.id, it)) },
@@ -209,6 +215,7 @@ fun MovixRoot(onExit: () -> Unit) {
                     session = "${route.rowId}:${route.openedAt}|$age",
                     onOpen = { nav.push(Route.Details(it.type, it.id, it)) },
                     modifier = Modifier.fillMaxSize(),
+                    saga = route.saga,
                 )
             }
             // L'épisode suivant reste dans la même série : la vérification vaut pour lui aussi.

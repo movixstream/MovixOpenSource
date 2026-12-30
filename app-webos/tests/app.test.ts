@@ -120,13 +120,6 @@ test('« Vu » à la main, « Reprendre » et anti-spoiler : cas communs', () =>
   store.set('watched_episodes_tv_7', null);
   store.set('anti_spoiler', null);
 });
-test('ma liste : ajout puis retrait', () => {
-  const film: any = { id: 9, type: 'movie', title: 'Film', poster: null };
-  library.toggleWatchlist(film);
-  eq(library.inWatchlist(film), true);
-  library.toggleWatchlist(film);
-  eq(library.inWatchlist(film), false);
-});
 test('lecteurs : une vidéo disparue se distingue d’un hébergeur en panne', () => {
   ['Vidara: HTTP 404', 'VOE: No M3U8 source found', 'Uqload: File was deleted'].forEach((e) => eq(isGone(e), true, e));
   ['LuluStream: HTTP 521', 'DoodStream: HTTP 403', 'timeout', null].forEach((e) => eq(isGone(e), false, String(e)));

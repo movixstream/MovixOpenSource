@@ -3,7 +3,7 @@ import { SyncOp, computeSyncOps, getArrayItemIdentity } from '../../../../src/ut
 /** Fusion entre la bibliothèque de la télé et le profil du serveur (port de `SyncMerge.kt`). Fonctions pures. */
 type Values = { [key: string]: string };
 type Json = any;
-const SYNCED = /^(progress_\d+|progress_tv_\d+_s\d+_e\d+|continueWatching|watchlist_(movie|tv)|watched_(movie|tv)|watched_episodes_tv_\d+|anti_spoiler)$/;
+const SYNCED = /^(progress_\d+|progress_tv_\d+_s\d+_e\d+|continueWatching|watchlist_(movie|tv)|watched_(movie|tv)|watched_episodes_tv_\d+|anti_spoiler|favorite_(movie|collections)|favorites_tv|watchlist_collections|custom_lists)$/;
 /** Réglage du compte que la télé suit sans jamais l'envoyer. */
 const RECEIVED = 'settings_disable_history';
 export const isSent = (key: string) => SYNCED.test(key);
@@ -99,7 +99,13 @@ function pick(local: Json, remote: Json, base: Json): Json {
   // Titre ouvert des deux côtés : la dernière ouverture gagne.
   const localAt = text(local, 'lastAccessed');
   const remoteAt = text(remote, 'lastAccessed');
-  return localAt && remoteAt && remoteAt > localAt ? remote : local;
+  if (localAt && remoteAt && remoteAt > localAt) return remote;
+  // Liste perso changée des deux côtés : ses titres sont réunis.
+  const items = own(local, 'items');
+  const theirs = own(remote, 'items');
+  if (!Array.isArray(items) || !Array.isArray(theirs)) return local;
+  const name = same(own(local, 'name'), own(base, 'name')) ? own(remote, 'name') : own(local, 'name');
+  return { ...local, name, items: unionLists(items, theirs, own(base, 'items')) };
 }
 
 /** Opérations qui portent au serveur ce que la télé a changé dans [key] depuis [base], comme le site. Vide si rien n'a changé. */

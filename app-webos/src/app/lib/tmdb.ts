@@ -116,7 +116,7 @@ export async function list(spec: RowSpec, page = 1): Promise<Page> {
     queries.map((q) => {
       const type = q.path === '/discover/movie' ? 'movie' : q.path === '/discover/tv' ? 'tv' : undefined;
       return tmdb(q.path, { ...q.params, page: String(page) }).then((r) => ({
-        items: (r.results || []).map((x: any) => toItem(x, type || spec.type)).filter((i: Item | null) => i && i.poster) as Item[],
+        items: (r.results || r.parts || []).map((x: any) => toItem(x, type || spec.type)).filter((i: Item | null) => i && i.poster) as Item[],
         more: page < Math.min(500, r.total_pages || 0),
       }));
     }),

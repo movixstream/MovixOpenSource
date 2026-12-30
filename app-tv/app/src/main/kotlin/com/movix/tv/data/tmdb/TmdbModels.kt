@@ -11,6 +11,8 @@ data class TmdbPage(
     val page: Int = 1,
     val results: List<TmdbItem> = emptyList(),
     @SerialName("total_pages") val totalPages: Int = 1,
+    /** Films d'une saga (`/collection/{id}`), à la place de `results`. */
+    val parts: List<TmdbItem> = emptyList(),
 )
 
 @Serializable

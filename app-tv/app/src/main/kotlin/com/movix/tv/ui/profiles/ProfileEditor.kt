@@ -235,12 +235,12 @@ private fun EditorAvatar(url: String?, name: String, colorKey: String, limit: In
 }
 
 /**
- * Nom du profil. Le cadre prend le focus sans ouvrir le clavier ; OK le passe
+ * Nom d'un profil ou d'une liste. Le cadre prend le focus sans ouvrir le clavier ; OK le passe
  * en saisie (clavier de la télé). « Terminé » du clavier, Retour ou un
  * déplacement du focus finissent la saisie, et le focus revient au cadre.
  */
 @Composable
-private fun NameField(value: String, onChange: (String) -> Unit, placeholder: String) {
+internal fun NameField(value: String, onChange: (String) -> Unit, placeholder: String) {
     var editing by remember { mutableStateOf(false) }
     // La saisie finie par « Terminé » ou Retour rend le focus au cadre (pas après un déplacement).
     var refocusBox by remember { mutableStateOf(false) }

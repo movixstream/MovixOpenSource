@@ -115,6 +115,20 @@ class SyncMergeTest {
     }
 
     @Test
+    fun customListChangedOnBothSidesKeepsAllItsTitles() {
+        fun list(name: String, vararg ids: Int) = ids.joinToString(",", """[{"id":"100","name":"$name","items":[""", "]}]") { """{"id":$it,"type":"movie"}""" }
+        val key = "custom_lists"
+        val pending = mapOf(key to list("Soirée", 1))
+        val r = SyncMerge.merge(mapOf(key to list("Soirée", 3, 1)), mapOf(key to list("Week-end", 2, 1)), pending)
+        assertEquals(list("Week-end", 3, 1, 2), r.applyLocal[key])
+        assertEquals(setOf(key), r.push)
+        // Supprimée ici : elle ne revient pas.
+        val deleted = SyncMerge.merge(mapOf(key to "[]"), mapOf(key to list("Soirée", 2, 1)), pending)
+        assertTrue(deleted.applyLocal.isEmpty())
+        assertEquals(setOf(key), deleted.push)
+    }
+
+    @Test
     fun nonSyncedKeysAreIgnored() {
         val r = SyncMerge.merge(mapOf("movix_tv_tmdb_key" to "x"), mapOf("access_code" to "VIP"), emptyMap())
         assertTrue(r.applyLocal.isEmpty() && r.push.isEmpty())

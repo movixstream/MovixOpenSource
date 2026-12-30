@@ -2,6 +2,7 @@ package com.movix.tv.data.account
 
 import android.util.Log
 import com.movix.tv.data.local.LocalStore
+import com.movix.tv.data.local.Shelves
 import com.movix.tv.data.local.TvKeys
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -17,7 +18,7 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
 /**
- * Synchronisation télé ↔ site (reprise, historique, Ma liste, épisodes vus).
+ * Synchronisation télé ↔ site (reprise, historique, Ma liste, favoris, listes, épisodes vus).
  *
  * - Chaque écriture locale d'une clé synchronisée entre dans une file
  *   persistante, envoyée par lots 5 s après la dernière écriture, et tout de
@@ -130,12 +131,13 @@ class SyncManager(
     /** Envoie la file : ce que la télé a changé dans chaque clé. */
     suspend fun flush() = mutex.withLock {
         val account = accounts.current ?: return@withLock
-        val pending = synchronized(outbox) { outbox.toMap() }
-        if (pending.isEmpty()) return@withLock
-        val sent = store.snapshot()
+        if (synchronized(outbox) { outbox.isEmpty() }) return@withLock
         // Compte tout juste relié : la bibliothèque est encore celle du précédent ([onLinked]).
-        if (sent[TvKeys.LIBRARY_OWNER] != account.libraryOwner) return@withLock
+        if (store.read(TvKeys.LIBRARY_OWNER) != account.libraryOwner) return@withLock
         try {
+            refreshLists(account)
+            val pending = synchronized(outbox) { outbox.toMap() }
+            val sent = store.snapshot()
             pending.flatMap { (key, base) -> SyncMerge.ops(key, sent[key], base) }.chunked(100).forEach { ops ->
                 api.sync(account.token, account.userType, account.userId, account.profileId, ops)
             }
@@ -149,6 +151,22 @@ class SyncManager(
         } catch (e: Exception) {
             Log.w("MovixSync", "envoi reporté : ${e.message}")
         }
+    }
+
+    /**
+     * Une liste perso changée part entière : celles du serveur sont relues juste
+     * avant, pour garder un titre qu'un autre appareil vient d'y ajouter.
+     */
+    private suspend fun refreshLists(account: Account) {
+        if (synchronized(outbox) { Shelves.LISTS !in outbox }) return
+        val remote = api.profileData(account.token, account.profileId)
+        // Profil entièrement vide : le serveur n'a pas pu lire son fichier.
+        if (remote.isEmpty()) return
+        val pending = synchronized(outbox) { outbox.filterKeys { it == Shelves.LISTS } }
+        val local = store.snapshot().filterKeys { it == Shelves.LISTS }
+        store.writeAll(SyncMerge.merge(local, remote.filterKeys { it == Shelves.LISTS }, pending).applyLocal)
+        synchronized(outbox) { outbox[Shelves.LISTS] = remote[Shelves.LISTS] }
+        persistOutbox()
     }
 
     /**

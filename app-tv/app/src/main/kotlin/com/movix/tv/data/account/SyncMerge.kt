@@ -30,6 +30,10 @@ object SyncMerge {
         Regex("^watched_episodes_tv_\\d+$"),
         Regex("^${AntiSpoiler.KEY}$"),
         Regex("^${Library.HISTORY_DISABLED_KEY}$"),
+        Regex("^favorite_(movie|collections)$"),
+        Regex("^favorites_tv$"),
+        Regex("^watchlist_collections$"),
+        Regex("^custom_lists$"),
     )
 
     fun isSynced(key: String): Boolean = SYNCED.any { it.matches(key) }
@@ -121,7 +125,13 @@ object SyncMerge {
         // Titre ouvert des deux côtés : la dernière ouverture gagne.
         val localAt = local?.let { text(it, "lastAccessed") }
         val remoteAt = remote?.let { text(it, "lastAccessed") }
-        return if (localAt != null && remoteAt != null && remoteAt > localAt) remote else local
+        if (localAt != null && remoteAt != null && remoteAt > localAt) return remote
+        // Liste perso changée des deux côtés : ses titres sont réunis.
+        val items = (local as? JsonObject)?.get("items") as? JsonArray ?: return local
+        val theirs = (remote as? JsonObject)?.get("items") as? JsonArray ?: return local
+        val old = base as? JsonObject
+        val name = if (local["name"] == old?.get("name")) remote["name"] else local["name"]
+        return JsonObject(local + listOfNotNull(name?.let { "name" to it }, "items" to unionLists(items, theirs, old?.get("items") as? JsonArray)))
     }
 
     /** Au plus autant de changements par opération : le serveur en refuse plus de 200. */

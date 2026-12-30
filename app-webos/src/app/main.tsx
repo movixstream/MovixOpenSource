@@ -9,18 +9,19 @@ import { connect, site } from './lib/service';
 import { ACCENTS, get, prefs, set, useStore } from './lib/store';
 import { PlayerScreen } from './player/screen';
 import { LinkScreen } from './screens/account';
-import { Browse, Collection, Watchlist } from './screens/browse';
+import { Browse, Collection } from './screens/browse';
 import { DetailsScreen, PersonScreen, Trailer } from './screens/details';
+import { LibraryScreen, ListName, ListPicker } from './screens/library';
 import { ProfilesScreen } from './screens/profiles';
 import { Saver } from './screens/saver';
 import { SearchScreen } from './screens/search';
 import { SettingsScreen } from './screens/settings';
 import mark from './ui/mark.svg';
-import { Icon, Message } from './ui/parts';
+import { Dialog, Icon, Message } from './ui/parts';
 import './ui/style.css';
 
 const SCREENS: { [name: string]: (props: any) => any } = {
-  search: SearchScreen, watchlist: Watchlist, settings: SettingsScreen, collection: Collection, details: DetailsScreen, person: PersonScreen, trailer: Trailer, player: PlayerScreen,
+  search: SearchScreen, watchlist: LibraryScreen, lists: ListPicker, listname: ListName, ask: Dialog, settings: SettingsScreen, collection: Collection, details: DetailsScreen, person: PersonScreen, trailer: Trailer, player: PlayerScreen,
   link: LinkScreen, profiles: ProfilesScreen,
 };
 

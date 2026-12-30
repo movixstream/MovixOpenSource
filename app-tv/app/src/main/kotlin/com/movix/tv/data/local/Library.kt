@@ -1,7 +1,6 @@
 package com.movix.tv.data.local
 
 import androidx.compose.runtime.Immutable
-import com.movix.tv.data.tmdb.MediaItem
 import com.movix.tv.data.tmdb.MediaType
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -10,22 +9,12 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import java.time.Instant
 
 // Formats du site, à l'identique (voir docs/backend-compte.md).
 
 @Serializable
 data class Progress(val position: Double, val duration: Double, val timestamp: String)
-
-data class WatchlistEntry(
-    val id: Int,
-    val type: String,
-    val title: String,
-    val poster_path: String?,
-    val addedAt: String,
-)
 
 @Serializable
 data class WatchMeta(
@@ -72,7 +61,6 @@ object Library {
 
     fun movieProgressKey(id: Int) = "progress_$id"
     fun episodeProgressKey(id: Int, season: Int, episode: Int) = "progress_tv_${id}_s${season}_e$episode"
-    fun watchlistKey(type: MediaType) = "watchlist_${type.path}"
     fun watchedEpisodesKey(tvId: Int) = "watched_episodes_tv_$tvId"
     private fun watchedKey(type: MediaType) = "watched_${type.path}"
 
@@ -284,16 +272,6 @@ object Library {
             runCatching { json.decodeFromString<Map<String, WatchMeta>>(it) }.getOrNull()
         } ?: emptyMap()
 
-    /** Entrées affichables ; un champ manquant n'écarte ni l'entrée ni les autres. */
-    fun watchlist(values: Map<String, String>, type: MediaType): List<WatchlistEntry> =
-        rawWatchlist(values, type).mapNotNull { e ->
-            fun str(name: String) = ((e as? JsonObject)?.get(name) as? JsonPrimitive)?.contentOrNullSafe()
-            WatchlistEntry(idOf(e) ?: return@mapNotNull null, type.path, str("title") ?: str("name").orEmpty(), str("poster_path"), str("addedAt").orEmpty())
-        }
-
-    private fun rawWatchlist(values: Map<String, String>, type: MediaType): List<JsonElement> =
-        (parse(values[watchlistKey(type)]) as? JsonArray).orEmpty()
-
     private fun rawWatched(values: Map<String, String>, tvId: Int): Map<String, JsonElement> =
         (parse(values[watchedEpisodesKey(tvId)]) as? JsonObject).orEmpty()
 
@@ -302,25 +280,6 @@ object Library {
     /** Identifiant TMDB d'un élément du site : objet avec `id`, ou `id` seul. */
     private fun idOf(e: JsonElement): Int? =
         ((if (e is JsonObject) e["id"] else e) as? JsonPrimitive)?.contentOrNullSafe()?.toIntOrNull()
-
-    fun isInWatchlist(values: Map<String, String>, item: MediaItem) =
-        watchlist(values, item.type).any { it.id == item.id }
-
-    /** Nouvelle valeur de `watchlist_<type>` après ajout ou retrait de [item]. */
-    fun toggleWatchlist(values: Map<String, String>, item: MediaItem, now: Instant = Instant.now()): String {
-        // Les autres entrées sont réécrites telles quelles : champs du site compris.
-        val current = rawWatchlist(values, item.type)
-        val next = current.filter { idOf(it) != item.id }
-        if (next.size < current.size) return JsonArray(next).toString()
-        val entry = buildJsonObject {
-            put("id", item.id)
-            put("type", item.type.path)
-            put("title", item.title)
-            put("poster_path", item.posterPath)
-            put("addedAt", now.toString())
-        }
-        return JsonArray(listOf(entry) + current).toString()
-    }
 
     fun watchedEpisodes(values: Map<String, String>, tvId: Int): Set<String> =
         rawWatched(values, tvId).filterValues { it != JsonPrimitive(false) }.keys

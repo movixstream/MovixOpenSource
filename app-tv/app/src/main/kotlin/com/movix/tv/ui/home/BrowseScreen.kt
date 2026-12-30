@@ -6,6 +6,9 @@ import com.movix.tv.ui.components.HoldAction
 import com.movix.tv.data.setMarked
 import com.movix.tv.data.hideContinue
 import com.movix.tv.data.local.Library
+import com.movix.tv.data.local.Shelf
+import com.movix.tv.data.local.Shelves
+import com.movix.tv.data.local.toShelfEntry
 import com.movix.tv.data.local.AntiSpoiler
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
@@ -559,7 +562,7 @@ private fun ContinueMenu(e: ContinueEntry, onDetails: (MediaItem) -> Unit, onClo
     val container = LocalContext.current.container
     val values by container.store.values.collectAsStateWithLifecycle()
     val item = MediaItem(e.id, e.type, e.meta?.title.orEmpty(), null, e.meta?.backdropPath, "", e.meta?.rating, e.meta?.year)
-    val listed = Library.isInWatchlist(values, item)
+    val listed = Shelves.has(values, Shelf.WATCHLIST, item.toShelfEntry())
     val seen = Library.isWatched(values, e.type, e.id)
     // La carte n'a pas d'affiche : la fiche la donne, pour « Ma liste » et « Vu ».
     fun withPoster(action: suspend (MediaItem) -> Unit) = container.appScope.launch {
@@ -572,7 +575,7 @@ private fun ContinueMenu(e: ContinueEntry, onDetails: (MediaItem) -> Unit, onClo
         actions = listOf(
             HoldAction(MovixIcons.Info, stringResource(R.string.action_open)) { onDetails(item) },
             HoldAction(if (listed) MovixIcons.Check else MovixIcons.Plus, stringResource(if (listed) R.string.action_watchlist_remove else R.string.action_watchlist_add)) {
-                withPoster { container.store.set(Library.watchlistKey(it.type), Library.toggleWatchlist(container.store.values.value, it)) }
+                withPoster { container.store.update(Shelf.WATCHLIST.key(it.type.path)!!) { raw -> Shelves.toggle(raw, it.toShelfEntry()) } }
             },
             HoldAction(if (seen) MovixIcons.EyeOff else MovixIcons.Eye, stringResource(if (seen) R.string.action_watched_remove else R.string.action_watched_add)) {
                 withPoster { container.setMarked(it, !seen) }

@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { account, continueRow, hideContinue } from '../lib/account';
 import { limit } from '../lib/age';
-import { focusDefault, focusRail, untouched } from '../lib/focus';
+import { focusDefault, untouched } from '../lib/focus';
 import { t, uiLang } from '../lib/i18n';
 import * as library from '../lib/library';
 import { aired, isMarked, setMarked } from '../lib/marks';
 import * as nav from '../lib/nav';
 import { HOME_EXTRAS, PAGES, ROWS } from '../lib/rows';
 import { trailerUrl } from '../lib/service';
+import * as shelves from '../lib/shelves';
 import { hides } from '../lib/spoiler';
 import * as store from '../lib/store';
 import { allowed, details, image, Item, keyOf, list, Page, RowSpec, tmdb, toItem } from '../lib/tmdb';
-import { bgImage, Button, Chip, ContinueCard, Menu, Message, placeholder, Poster, SeeAll, Strip, useLoad } from '../ui/parts';
+import { bgImage, Button, Chip, ContinueCard, Menu, Message, placeholder, Poster, SeeAll, Strip } from '../ui/parts';
 
 export const openItem = (i: Item) => nav.open('details', { type: i.type, id: i.id, preview: i });
 const titleOf = (r: RowSpec) => (uiLang() === 'fr' ? r.fr : r.en);
@@ -214,7 +215,7 @@ const PosterGrid = ({ pages, auto, onFocus }: { pages: ReturnType<typeof usePage
 
 /** Appui long sur une carte « Reprendre ». */
 const ResumeMenu = ({ held: { entry }, item, onHide, onClose }: { held: Resume[0]; item: Item; onHide: () => void; onClose: () => void }) => {
-  const listed = library.inWatchlist(item);
+  const listed = shelves.has('watchlist', item);
   const seen = isMarked(item);
   return (
     <Menu
@@ -224,7 +225,7 @@ const ResumeMenu = ({ held: { entry }, item, onHide, onClose }: { held: Resume[0
       onClose={onClose}
       actions={[
         { icon: 'info', label: t('action_open'), onOk: () => openItem(item) },
-        { icon: listed ? 'check' : 'plus', label: t(listed ? 'action_watchlist_remove' : 'action_watchlist_add'), onOk: () => library.toggleWatchlist(item) },
+        { icon: listed ? 'check' : 'plus', label: t(listed ? 'action_watchlist_remove' : 'action_watchlist_add'), onOk: () => shelves.toggle('watchlist', item) },
         {
           icon: seen ? 'eyeoff' : 'eye',
           label: t(seen ? 'action_watched_remove' : 'action_watched_add'),
@@ -453,42 +454,6 @@ export function Collection({ spec }: { spec: RowSpec }) {
       <div class="collg" data-sy="24">
         <PosterGrid pages={pages} auto onFocus={setAt} />
       </div>
-    </div>
-  );
-}
-
-export function Watchlist() {
-  store.useStore();
-  const saved = (['movie', 'tv'] as const).reduce<any[]>((all, type) => all.concat(library.watchlist(type).map((w) => ({ ...w, type }))), []);
-  saved.sort((a, b) => ((a.addedAt || '') < (b.addedAt || '') ? 1 : -1));
-  const l = useLoad(async () => {
-    const items = await Promise.all(
-      saved.map(async (s): Promise<Item | null> => {
-        if (s.poster_path) return { id: Number(s.id), type: s.type, title: s.title || '', overview: '', poster: s.poster_path, backdrop: null, year: '', rating: 0 };
-        return tmdb(`/${s.type}/${s.id}`).then((d) => toItem(d, s.type), () => null);
-      }),
-    );
-    return allowed(items.filter(Boolean) as Item[]);
-  }, [saved.map(keyOf).join(), limit()]);
-  const empty = !!l.value && !l.value.length;
-  useEffect(() => {
-    if (empty) focusRail();
-  }, [empty]);
-  return (
-    <div class="page">
-      <h1 class="tt">{t('nav_watchlist')}</h1>
-      <div class="wish" data-sy>
-        <div class="grid">
-          {(l.value || []).map((i, n) => (
-            <Poster key={keyOf(i)} item={i} auto={n === 0} onOk={() => openItem(i)} />
-          ))}
-        </div>
-      </div>
-      {empty && (
-        <p class="body" style={{ marginTop: '40px' }}>
-          {t(saved.length ? 'age_watchlist_hidden' : 'empty_watchlist')}
-        </p>
-      )}
     </div>
   );
 }

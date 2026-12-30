@@ -486,3 +486,21 @@ svg.full { fill: currentColor; fill-rule: evenodd; }
 .multi { padding: 14px 0 6px; }
 .multi .chip { display: flex; align-items: center; margin-right: 12px; }
 .multi .chip svg.i { width: 24px; height: 24px; margin-right: 12px; }
+.lib .tt { padding-right: 96px; }
+.lib .chips { position: absolute; left: -24px; right: 0; top: 112px; padding: 4px 0 4px 24px; }
+.lib .chip { display: flex; align-items: center; }
+.lib .chip svg.i { width: 28px; height: 28px; margin-right: 12px; }
+.lib .btns { position: absolute; left: 0; top: 200px; }
+.lib .wish { top: 184px; }
+.lib.own .wish { top: 276px; }
+.lib .wish .body { padding: 40px 0 0 24px; }
+.picker { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.picker .body { width: 1040px; margin-top: 12px; }
+.picker .ls { width: 840px; max-height: 560px; margin: 40px 0 20px; padding: 0 20px; overflow: hidden; text-align: left; }
+.picker .btn { margin: 0; }
+.picker .tog { min-height: 80px; padding: 16px 28px; }
+.picker .tog > svg.i { width: 40px; height: 40px; }
+.picker .tog .mt { flex: none; margin-left: 24px; }
+.tick { flex: none; width: 40px; height: 40px; margin-right: 24px; border-radius: 50%; border: 3px solid currentColor; display: flex; align-items: center; justify-content: center; }
+.tick.on { background: var(--red); border-color: var(--red); color: #fff; }
+.tick svg.i { width: 24px; height: 24px; stroke-width: 3; }
