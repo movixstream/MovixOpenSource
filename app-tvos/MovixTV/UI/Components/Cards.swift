@@ -138,6 +138,7 @@ private struct WatchedBadge: View {
 
 struct ProgressBar: View {
     let ratio: Double
+    var height: CGFloat = 6
 
     var body: some View {
         GeometryReader { geo in
@@ -146,7 +147,7 @@ struct ProgressBar: View {
                 Rectangle().fill(Theme.accent).frame(width: geo.size.width * min(max(ratio, 0), 1))
             }
         }
-        .frame(height: 6)
+        .frame(height: height)
     }
 }
 

@@ -136,6 +136,18 @@ nonisolated final class DebugFakeAccount: URLProtocol, @unchecked Sendable {
             return (200, json(["lists": [("AAAA1111", "Soirée ciné", "Léa"), ("BBBB2222", "À rattraper", "Camille")].map {
                 ["shareCode": $0.0, "listName": $0.1, "username": $0.2, "likesCount": 3, "items": items] as [String: Any]
             }]))
+        case let path where path.hasPrefix("/api/wrapped/generate/"):
+            let year = Int(path.split(separator: "/").last ?? "") ?? 0
+            guard year > 2024 else { return (200, #"{"success":true,"wrapped":null,"progress":{"completionPercent":35}}"#) }
+            let titles = [(94997, "House of the Dragon", "tv", 1260), (693134, "Dune : Deuxième partie", "movie", 498), (209867, "Frieren", "anime", 420), (872585, "Oppenheimer", "movie", 181)]
+            let months = [310, 120, 640, 90, 0, 220, 410, 530, 180, 260, 720, 940]
+            return (200, json(["success": true, "wrapped": [
+                "year": year, "stats": ["totalMinutes": months.reduce(0, +), "uniqueTitles": 64, "totalActiveDays": 121, "longestStreak": 9, "percentile": 82],
+                "persona": ["title": "Le Voyageur", "emoji": "🚀", "subtitle": "Tu vis mieux dans d'autres mondes"],
+                "topContent": titles.map { ["tmdbId": $0.0, "title": $0.1, "type": $0.2, "minutes": $0.3] },
+                "topGenres": [["name": "Science-Fiction", "percent": 41], ["name": "Drame", "percent": 27], ["name": "Animation", "percent": 12]],
+                "monthlyGraph": months.enumerated().map { ["month": $0.offset + 1, "minutes": $0.element] },
+            ] as [String: Any]]))
         case "/api/profiles":
             return profileRoute(method: method, id: nil, body: body)
         case "/api/watchparty/public":

@@ -12,6 +12,7 @@ sans le lecteur web : tvOS n'a pas de WebView.
   filtres par genre, année, note, plateforme et origine.
 - CinéGraph : la carte de ce qui est lié à un titre ou à un artiste, et pourquoi.
 - Listes partagées par les membres, à parcourir, à ouvrir par leur code et à copier dans les siennes.
+- Bilan de l'année du profil, relevé par le site.
 - Alerte dans l'appli le jour de sortie d'un épisode, et anti-spoiler.
 - TV en direct : chaînes par pays et par genre, recherche, favoris réunis dans
   leur liste, choix du serveur, changement de chaîne et décalage du son sans

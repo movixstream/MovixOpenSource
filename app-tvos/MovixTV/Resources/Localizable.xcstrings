@@ -711,6 +711,16 @@
         }
       }
     },
+    "Avancement" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Progress"
+          }
+        }
+      }
+    },
     "Avancer le son" : {
       "localizations" : {
         "en" : {
@@ -747,6 +757,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Trailer in the banner"
+          }
+        }
+      }
+    },
+    "Bilan injoignable" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review unavailable"
           }
         }
       }
@@ -1357,6 +1377,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Account"
+          }
+        }
+      }
+    },
+    "Compte ce que tu as regardé sur le site, pas dans l'appli." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Counts what you watched on the website, not in the app."
           }
         }
       }
@@ -2111,12 +2141,32 @@
         }
       }
     },
+    "Heures" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hours"
+          }
+        }
+      }
+    },
     "Hispaniques" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Spanish-language"
+          }
+        }
+      }
+    },
+    "Il faut avoir regardé un peu plus de titres sur le site cette année-là." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You need to have watched a few more titles on the website that year."
           }
         }
       }
@@ -2267,6 +2317,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Day"
+          }
+        }
+      }
+    },
+    "Jours actifs" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active days"
+          }
+        }
+      }
+    },
+    "Jours d'affilée" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Days in a row"
           }
         }
       }
@@ -2721,6 +2791,16 @@
         }
       }
     },
+    "Lie ton compte Movix pour voir ton année." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link your Movix account to see your year."
+          }
+        }
+      }
+    },
     "Limite d'âge" : {
       "localizations" : {
         "en" : {
@@ -2997,6 +3077,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Month"
+          }
+        }
+      }
+    },
+    "Mois par mois" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Month by month"
+          }
+        }
+      }
+    },
+    "Mon année" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My year"
           }
         }
       }
@@ -3427,6 +3527,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not enough links found around “%@”."
+          }
+        }
+      }
+    },
+    "Pas encore de bilan" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No review yet"
           }
         }
       }
@@ -4791,6 +4901,16 @@
         }
       }
     },
+    "Tes titres de l'année" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your titles of the year"
+          }
+        }
+      }
+    },
     "Texte d'origine" : {
       "localizations" : {
         "en" : {
@@ -5301,6 +5421,16 @@
         }
       }
     },
+    "des membres ont moins regardé" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "of members watched less"
+          }
+        }
+      }
+    },
     "extraction…" : {
       "localizations" : {
         "en" : {
@@ -5357,6 +5487,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "quality not reported"
+          }
+        }
+      }
+    },
+    "regardées en %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "watched in %@"
           }
         }
       }

@@ -90,4 +90,17 @@ final class CommunityNavigationTests: XCTestCase {
         press(.select)
         XCTAssertTrue(app.buttons["Ajoutée"].exists)
     }
+
+    /// Le faux compte se lie tout seul, puis le bilan apparaît.
+    func testYearReviewFollowsTheLinkedAccount() {
+        launch(["MOVIX_SECTION": "explore", "MOVIX_PAGE": "year", "MOVIX_OVERLAY": "link"])
+        Thread.sleep(forTimeInterval: 16)
+        snapshot("annee-0")
+        for _ in 0..<3 where !app.staticTexts["Tes titres de l'année"].exists { press(.select); Thread.sleep(forTimeInterval: 3) }
+        XCTAssertTrue(app.staticTexts["Tes titres de l'année"].waitForExistence(timeout: 10))
+        snapshot("annee-1")
+        press(.down, times: 2)
+        snapshot("annee-2")
+        XCTAssertTrue(app.staticTexts["Mois par mois"].exists)
+    }
 }
