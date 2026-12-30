@@ -1,5 +1,6 @@
 package com.movix.tv.data.account
 
+import com.movix.tv.data.local.AntiSpoiler
 import com.movix.tv.data.local.Library
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -27,6 +28,7 @@ object SyncMerge {
         Regex("^watchlist_(movie|tv)$"),
         Regex("^watched_(movie|tv)$"),
         Regex("^watched_episodes_tv_\\d+$"),
+        Regex("^${AntiSpoiler.KEY}$"),
         Regex("^${Library.HISTORY_DISABLED_KEY}$"),
     )
 

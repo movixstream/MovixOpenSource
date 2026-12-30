@@ -1,5 +1,14 @@
 package com.movix.tv.ui.details
 
+import com.movix.tv.ui.components.IconPill
+import com.movix.tv.ui.components.HoldMenu
+import com.movix.tv.ui.components.HoldAction
+import com.movix.tv.data.setMarked
+import com.movix.tv.data.setEpisodes
+import com.movix.tv.data.local.AntiSpoiler
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -150,6 +159,10 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
     val values by container.store.values.collectAsStateWithLifecycle()
     val item = d.item
     val inList = Library.isInWatchlist(values, item)
+    val seen = Library.isWatched(values, item.type, item.id)
+    val spoiler = remember(values[AntiSpoiler.KEY]) { AntiSpoiler.read(values) }
+    // Épisode dont le menu est ouvert.
+    var held by remember { mutableStateOf<Episode?>(null) }
     // Mode anime, comme le site : une série d'animation qu'anime-sama connaît
     // montre ses saisons et ses épisodes à la place de ceux de TMDB.
     val animeAllowed = item.type == MediaType.TV && d.animation && AnimeMode.allowed(item.id)
@@ -256,7 +269,7 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
             Text(item.title, style = MovixType.Title, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                if (Library.isWatched(values, item.type, item.id)) Text("✓ " + stringResource(R.string.watched), style = MovixType.MetaStrong)
+                if (seen) Text("✓ " + stringResource(R.string.watched), style = MovixType.MetaStrong)
                 item.rating?.let { Text("★ " + String.format(Locale.FRANCE, "%.1f", it), style = MovixType.MetaStrong) }
                 item.year?.let { Text(it, style = MovixType.Meta) }
                 if (item.type == MediaType.TV && seasonNumbers.isNotEmpty()) {
@@ -282,7 +295,8 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
                 Text(item.overview, style = MovixType.Body, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Plus large que le texte : les boutons vont jusqu'au bord de l'écran.
+            Row(Modifier.wrapContentWidth(Alignment.Start, unbounded = true).widthIn(max = 828.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 val playLabel = when {
                     resume != null -> stringResource(R.string.resume_episode, resume.first, resume.second)
                     item.type == MediaType.MOVIE && Library.progress(values, Library.movieProgressKey(item.id))?.let { !Library.isFinished(it) } == true -> stringResource(R.string.action_resume)
@@ -297,6 +311,11 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
                         }
                     },
                     icon = if (inList) MovixIcons.Check else MovixIcons.Plus,
+                )
+                IconPill(
+                    if (seen) MovixIcons.EyeFull else MovixIcons.Eye,
+                    stringResource(if (seen) R.string.action_watched_remove else R.string.action_watched_add),
+                    { container.setMarked(item, !seen) },
                 )
                 d.trailerKey?.let { key ->
                     PillButton(stringResource(R.string.action_trailer), onClick = {
@@ -320,7 +339,9 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
             val density = LocalDensity.current
             val rowSpec = remember(density) { PivotBringIntoViewSpec(with(density) { Start.toPx() }) }
             val watched = Library.watchedEpisodes(values, item.id)
-            Column(Modifier.padding(top = 18.dp)) {
+            var inSeasons by remember { mutableStateOf(false) }
+            Column(Modifier.padding(top = 18.dp).onFocusChanged { inSeasons = it.hasFocus }) {
+                Box {
                 LazyRow(
                     Modifier.focusRestorer(),
                     contentPadding = PaddingValues(start = Start, end = 48.dp),
@@ -329,6 +350,8 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
                     items(seasonNumbers, key = { it }) { n ->
                         TabPill(seasonLabel(n), selected = n == season, onClick = { season = n }, onFocused = { season = n })
                     }
+                }
+                if (inSeasons && !animeMode) HoldHint(Modifier.align(Alignment.CenterEnd).padding(end = 48.dp))
                 }
                 Spacer(Modifier.height(12.dp))
                 CompositionLocalProvider(LocalBringIntoViewSpec provides rowSpec) {
@@ -340,11 +363,14 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
                         items(episodes, key = { "$animeMode:$season:${it.number}" }, contentType = { "episode" }) { ep ->
                             val p = Library.progress(values, Library.episodeProgressKey(item.id, season, ep.number))
                             val ratio = p?.takeIf { !Library.isFinished(it) }?.let { (it.position / it.duration).toFloat() }
-                            val sub = listOfNotNull(ep.runtime?.let { context.getString(R.string.duration_min, it) }, ep.overview.takeIf { it.isNotBlank() })
+                            // Mode anime : le nom d'anime-sama est déjà un numéro.
+                            fun hide(what: Boolean) = !animeMode && spoiler.hides(what, watched, season, ep.number)
+                            val overview = ep.overview.takeIf { it.isNotBlank() }?.let { if (hide(spoiler.episodeOverviews)) context.getString(R.string.spoiler_overview) else it }
+                            val sub = listOfNotNull(ep.runtime?.let { context.getString(R.string.duration_min, it) }, overview)
                                 .joinToString(". ")
                             LandscapeCard(
                                 imageUrl = TmdbImage.still(ep.stillPath) ?: TmdbImage.landscape(item.backdropPath),
-                                title = ep.title.ifBlank { context.getString(R.string.episode_short, ep.number) },
+                                title = if (hide(spoiler.episodeNames)) context.getString(R.string.episode_n, ep.number) else ep.title.ifBlank { context.getString(R.string.episode_short, ep.number) },
                                 subtitle = sub,
                                 ratio = ratio,
                                 onClick = { play(season, ep.number) },
@@ -354,6 +380,8 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
                                 // Le nom d'anime-sama (« Episode 62 ») suffit : pas de rang en plus.
                                 badge = if (animeMode) null else context.getString(R.string.episode_short, ep.number),
                                 watched = "S${season}E${ep.number}" in watched,
+                                masked = hide(spoiler.episodeImages),
+                                onHold = if (animeMode) null else ({ held = ep }),
                             )
                         }
                     }
@@ -380,6 +408,25 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
         }
         }
 
+        held?.let { ep ->
+            val watched = Library.watchedEpisodes(values, item.id)
+            val done = "S${season}E${ep.number}" in watched
+            val before = episodes.filter { it.number < ep.number }.map { it.number }
+            fun mark(label: Int, icon: ImageVector, on: Boolean, list: List<Int>) =
+                HoldAction(icon, context.getString(label)) { container.setEpisodes(item, season, list, on) }
+            HoldMenu(
+                title = ep.title.takeIf { it.isNotBlank() && !spoiler.hides(spoiler.episodeNames, watched, season, ep.number) } ?: stringResource(R.string.episode_n, ep.number),
+                subtitle = item.title + " · " + stringResource(R.string.player_episode_short, season, ep.number),
+                imageUrl = if (spoiler.hides(spoiler.episodeImages, watched, season, ep.number)) null else TmdbImage.still(ep.stillPath) ?: TmdbImage.landscape(item.backdropPath).orEmpty(),
+                actions = listOfNotNull(
+                    if (done) mark(R.string.action_watched_remove, MovixIcons.EyeOff, false, listOf(ep.number)) else mark(R.string.action_watched_add, MovixIcons.Eye, true, listOf(ep.number)),
+                    if (before.isEmpty()) null else mark(R.string.action_watched_upto, MovixIcons.Check, true, before + ep.number),
+                    mark(R.string.action_season_watched, MovixIcons.Check, true, episodes.map { it.number }),
+                    mark(R.string.action_season_unwatched, MovixIcons.EyeOff, false, episodes.map { it.number }),
+                ),
+                onClose = { held = null },
+            )
+        }
         video?.let { clip -> TrailerOverlay(clip, onClose = { video = null }) }
     }
     LaunchedEffect(item.id) {
@@ -504,6 +551,17 @@ private fun CastCard(c: CastMember, onClick: () -> Unit, modifier: Modifier = Mo
         Spacer(Modifier.height(8.dp))
         Text(c.name, style = MovixType.Button.copy(fontSize = 13.sp, color = if (focused) MovixColors.Text else MovixColors.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         c.character?.let { Text(it, style = MovixType.Meta.copy(fontSize = 11.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) }
+    }
+}
+
+/** « Maintenir OK pour les options », à côté des saisons. */
+@Composable
+private fun HoldHint(modifier: Modifier) {
+    val (start, end) = stringResource(R.string.hold_hint).split("OK").map { it.trim() }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(start, style = MovixType.Meta.copy(fontSize = 11.sp))
+        Text("OK", style = MovixType.Button.copy(fontSize = 10.sp), modifier = Modifier.background(MovixColors.Chip, CircleShape).padding(horizontal = 7.dp, vertical = 2.dp))
+        Text(end, style = MovixType.Meta.copy(fontSize = 11.sp))
     }
 }
 

@@ -83,6 +83,13 @@
     <!-- Lecture -->
     <string name="playback_autoplay">Enchaîner l\'épisode suivant</string>
     <string name="playback_autoplay_body">À la fin d\'un épisode, le suivant démarre tout seul.</string>
+    <string name="spoiler_title">Anti-spoil</string>
+    <string name="spoiler_body">Masque les épisodes pas encore vus. Réglage suivi sur le site.</string>
+    <string name="spoiler_what">Ce qui est masqué</string>
+    <string name="spoiler_episodeNames">Titres</string>
+    <string name="spoiler_episodeImages">Images</string>
+    <string name="spoiler_episodeOverviews">Résumés</string>
+    <string name="spoiler_nextEpisodeInfo">Prochain épisode</string>
     <string name="playback_dolby">Son 5.1 en Dolby Digital</string>
     <string name="playback_dolby_body">Pour une barre de son ou un ampli qui ne reçoit que de la stéréo. Pris en compte à la prochaine vidéo.</string>
     <string name="playback_dolby_auto">Auto (barre de son)</string>

@@ -83,6 +83,13 @@
     <!-- Playback -->
     <string name="playback_autoplay">Play next episode automatically</string>
     <string name="playback_autoplay_body">When an episode ends, the next one starts on its own.</string>
+    <string name="spoiler_title">Anti-spoiler</string>
+    <string name="spoiler_body">Hides episodes you haven\'t watched yet. Synced with the website.</string>
+    <string name="spoiler_what">What\'s hidden</string>
+    <string name="spoiler_episodeNames">Titles</string>
+    <string name="spoiler_episodeImages">Images</string>
+    <string name="spoiler_episodeOverviews">Overviews</string>
+    <string name="spoiler_nextEpisodeInfo">Next episode</string>
     <string name="playback_dolby">5.1 sound as Dolby Digital</string>
     <string name="playback_dolby_body">For a soundbar or receiver that only gets stereo. Applies from the next video.</string>
     <string name="playback_dolby_auto">Auto (soundbar)</string>

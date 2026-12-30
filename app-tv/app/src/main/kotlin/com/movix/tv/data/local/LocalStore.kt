@@ -72,6 +72,8 @@ object TvKeys {
     const val TMDB_KEY = "movix_tv_tmdb_key"
     /** Titre et images des cartes « Reprendre », par clé de progression. */
     const val WATCH_META = "movix_tv_watch_meta"
+    /** Titres retirés de « Reprendre » (voir [ContinueHidden]). */
+    const val CONTINUE_HIDDEN = "movix_tv_continue_hidden"
     /** Clé VIP (`VIP-…`), envoyée en `x-access-key` à la Main API. */
     const val VIP_KEY = "movix_tv_vip_key"
     /** Préférences du lecteur : langue d'abord, sous-titres, décalage, format. */

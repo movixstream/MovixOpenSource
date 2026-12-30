@@ -117,6 +117,7 @@ data class TmdbDetails(
     val networks: List<TmdbNamed> = emptyList(),
     @SerialName("production_companies") val companies: List<TmdbNamed> = emptyList(),
     val seasons: List<TmdbSeasonSummary> = emptyList(),
+    val status: String? = null,
     @SerialName("last_episode_to_air") val lastEpisode: TmdbLastEpisode? = null,
     val videos: TmdbVideos? = null,
     @SerialName("content_ratings") val contentRatings: TmdbRatings? = null,
@@ -133,6 +134,7 @@ data class TmdbExternalIds(@SerialName("imdb_id") val imdbId: String? = null)
 @Serializable
 data class TmdbEpisode(
     @SerialName("episode_number") val episodeNumber: Int,
+    @SerialName("air_date") val airDate: String? = null,
     val name: String? = null,
     val overview: String? = null,
     @SerialName("still_path") val stillPath: String? = null,
@@ -220,6 +222,8 @@ data class Details(
     val episodeCounts: Map<Int, Int> = emptyMap(),
     /** Dernier épisode diffusé (saison, numéro), hors épisodes spéciaux ; `null` : inconnu. */
     val lastAired: Pair<Int, Int>? = null,
+    /** Série terminée ou annulée. */
+    val ended: Boolean = false,
 )
 
 @Immutable
@@ -264,6 +268,7 @@ fun TmdbDetails.toDetails(type: MediaType): Details {
         animation = genres.any { it.id == ANIMATION_GENRE },
         episodeCounts = this.seasons.associate { it.seasonNumber to it.episodeCount },
         lastAired = lastEpisode?.takeIf { it.seasonNumber > 0 }?.let { it.seasonNumber to it.episodeNumber },
+        ended = status == "Ended" || status == "Canceled",
         // Recommandations TMDB, sinon titres « similaires » ; sans le titre lui-même.
         similar = (recommendations?.results.orEmpty().ifEmpty { similar?.results.orEmpty() })
             .mapNotNull { it.toMediaItem(type) }.filter { it.id != id && it.posterPath != null }.take(20),

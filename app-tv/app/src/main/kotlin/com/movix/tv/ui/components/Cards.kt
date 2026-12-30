@@ -1,5 +1,6 @@
 package com.movix.tv.ui.components
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -132,6 +133,9 @@ fun LandscapeCard(
     height: Dp = 100.dp,
     badge: String? = null,
     watched: Boolean = false,
+    /** Image cachée par l'anti-spoil. */
+    masked: Boolean = false,
+    onHold: (() -> Unit)? = null,
 ) {
     val (source, focused) = rememberFocusable(onFocused)
     val progress = focusProgress(focused)
@@ -142,11 +146,11 @@ fun LandscapeCard(
                 .pressScale(press)
                 .focusScale(progress)
                 .focusBrackets { progress.value }
-                .clickable(interactionSource = source, indication = null, onClick = onClick)
+                .combinedClickable(interactionSource = source, indication = null, onLongClick = onHold, onClick = onClick)
                 .size(width, height)
                 .clip(CardShape),
         ) {
-            TmdbImage(imageUrl, width, height, Modifier.fillMaxSize())
+            if (masked) MaskedImage() else TmdbImage(imageUrl, width, height, Modifier.fillMaxSize())
             if (badge != null) {
                 Text(
                     badge,
@@ -205,6 +209,29 @@ fun PillButton(
             Image(rememberVectorPainter(icon), null, Modifier.size(16.dp), colorFilter = ColorFilter.tint(fg))
         }
         Text(text, style = MovixType.Button.copy(color = fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Bouton rond : son nom apparaît au focus, pour garder la place des autres. */
+@Composable
+fun IconPill(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    val press = pressProgress(source)
+    val fg = if (focused) MovixColors.Ink else MovixColors.Text
+    Row(
+        modifier
+            .pressScale(press)
+            .clip(RoundedCornerShape(999.dp))
+            .background(if (focused) MovixColors.Text else MovixColors.Chip)
+            .clickable(interactionSource = source, indication = null, onClick = onClick)
+            .height(36.dp)
+            .padding(start = if (focused) 12.dp else 10.dp, end = if (focused) 16.dp else 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Image(rememberVectorPainter(icon), label, Modifier.size(16.dp), colorFilter = ColorFilter.tint(fg))
+        if (focused) Text(label, style = MovixType.Button.copy(color = fg), maxLines = 1)
     }
 }
 

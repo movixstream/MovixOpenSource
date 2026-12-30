@@ -180,9 +180,10 @@ object Library {
      * progressions, sans durée minimum ni limite. Un seul épisode par série,
      * la plus récente d'abord (dernier accès ou dernière position). Film fini
      * (≥ 95 %) : absent. Épisode fini : l'entrée passe à l'épisode suivant de
-     * la même saison (le serveur gère le changement de saison).
+     * la même saison (le serveur gère le changement de saison). [hidden] :
+     * titres retirés à la main ([ContinueHidden]).
      */
-    fun continueWatching(values: Map<String, String>): List<ContinueEntry> {
+    fun continueWatching(values: Map<String, String>, hidden: Map<String, String> = emptyMap()): List<ContinueEntry> {
         val meta = watchMeta(values)
         val best = LinkedHashMap<String, Pair<ContinueEntry, String>>()
         fun offer(e: ContinueEntry, recency: String) {
@@ -228,7 +229,7 @@ object Library {
             val recency = maxOf(s.lastAccessed, p?.timestamp.orEmpty())
             offer(ContinueEntry(key, s.id, s.type, null, null, p ?: Progress(0.0, 0.0, recency), meta[key]), recency)
         }
-        return best.values.sortedByDescending { it.second }.map { it.first }
+        return best.values.filterNot { (e, recency) -> ContinueHidden.isHidden(hidden, e.type, e.id, recency) }.sortedByDescending { it.second }.map { it.first }
     }
 
     /**

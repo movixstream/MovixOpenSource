@@ -9,6 +9,7 @@ import com.movix.tv.data.account.SessionRevokedException
 import com.movix.tv.data.account.toContinueEntry
 import com.movix.tv.data.age.TitleRef
 import com.movix.tv.data.local.ContinueEntry
+import com.movix.tv.data.local.ContinueHidden
 import com.movix.tv.data.local.Library
 import com.movix.tv.data.tmdb.CatalogRepository
 import com.movix.tv.data.tmdb.CatalogRow
@@ -74,8 +75,10 @@ class BrowseViewModel(private val container: AppContainer, private var specs: Li
             // Compte lié et réponse du serveur pour ce profil : la rangée du serveur,
             // corrigée par les positions locales plus récentes.
             // Sinon (invité, routes absentes, jamais de réponse) : la rangée locale.
-            if (account != null && server != null && server.profileId == account.profileId) ContinueSource(Library.overlayLocal(server.entries, values), true)
-            else ContinueSource(Library.continueWatching(values), false)
+            // Titres retirés à la main : cachés tout de suite, sans attendre le serveur.
+            val hidden = ContinueHidden.read(values, account?.profileId)
+            if (account != null && server != null && server.profileId == account.profileId) ContinueSource(Library.overlayLocal(server.entries, values).filterNot { ContinueHidden.isHidden(hidden, it.type, it.id, it.progress.timestamp) }, true)
+            else ContinueSource(Library.continueWatching(values, hidden), false)
         }.stateIn(viewModelScope, SharingStarted.Eagerly, ContinueSource(emptyList(), false))
 
     private val continueRow: StateFlow<List<ContinueEntry>> =

@@ -14,6 +14,7 @@ class SyncMergeTest {
         assertTrue(SyncMerge.isSynced("progress_tv_1396_s1_e2"))
         assertTrue(SyncMerge.isSynced("watchlist_tv"))
         assertTrue(SyncMerge.isSynced("watched_episodes_tv_1396"))
+        assertTrue(SyncMerge.isSynced("anti_spoiler"))
         assertFalse(SyncMerge.isSynced("movix_tv_vip_key"))
         assertFalse(SyncMerge.isSynced("access_code"))
         assertFalse(SyncMerge.isSynced("progress_abc"))
