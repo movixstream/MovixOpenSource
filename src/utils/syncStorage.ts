@@ -51,6 +51,12 @@ const SYNCABLE_PREFIXES = [
 // localStorage. See ProfileContext.replayOutboxIfAny.
 export const SYNC_OUTBOX_STORAGE_KEY = '__movix_sync_outbox';
 
+/** Opérations par envoi : le serveur en refuse plus de 200 (SYNC_LIMITS.maxOpsPerRequest). */
+export const MAX_SYNC_OPS_PER_REQUEST = 100;
+
+/** Attente avant de refaire un envoi raté ; le retour du réseau le refait tout de suite. */
+export const SYNC_RETRY_MS = 60_000;
+
 const BLOCKED_SYNC_KEYS = new Set([
   SYNC_OUTBOX_STORAGE_KEY,
   'access_token',

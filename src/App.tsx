@@ -12,7 +12,7 @@ import { SearchProvider } from './context/SearchContext';
 import { AuthProvider } from './context/AuthContext';
 import { AdWarningProvider } from './context/AdWarningContext';
 import { VipModalProvider } from './context/VipModalContext';
-import { ProfileProvider, replayOutboxIfAny, useProfile } from './context/ProfileContext';
+import { isPermanentSyncError, ProfileProvider, replayOutboxIfAny, useProfile } from './context/ProfileContext';
 import { TurnstileProvider } from './context/TurnstileContext';
 import { LightModeProvider, useLightMode } from './context/LightModeContext';
 
@@ -47,7 +47,7 @@ import { useIdleTimer } from './hooks/useIdleTimer';
 import { startVipVerification } from './utils/vipUtils';
 import { readLocalStorage, readSessionStorage } from './utils/browserStorage';
 import { broadcastAuthChange, clearStoredAuthSession, getResolvedAccountContext } from './utils/accountAuth';
-import { isSyncableStorageKey, splitObjectDelta, SYNC_OUTBOX_STORAGE_KEY } from './utils/syncStorage';
+import { isSyncableStorageKey, MAX_SYNC_OPS_PER_REQUEST, splitObjectDelta, SYNC_OUTBOX_STORAGE_KEY, SYNC_RETRY_MS } from './utils/syncStorage';
 import { serverMarkWrites, serverStorageWrites } from './components/profile/watchMarks';
 import { isWrappedTestRoute } from './utils/wrappedExperiment';
 import i18n, { detectInitialLanguage } from './i18n';
@@ -603,7 +603,6 @@ const PersistenceManager = () => {
   const progressOpsMapRef = useRef<Map<string, any>>(new Map());
   const suppressSyncRef = useRef<boolean>(false);
 
-  const MAX_SYNC_OPS_PER_REQUEST = 100;
   const isProgressKey = (k: string) => k.startsWith('progress_');
 
   // Track if we're in the middle of loading profile data to avoid sync.
@@ -820,7 +819,7 @@ const PersistenceManager = () => {
       const isBusy = () => isProfileDataLoadingRef.current || sendsInFlight > 0 || pendingDiffs.length > 0
         || generalOpsRef.current.length > 0 || storage.getItem(SYNC_OUTBOX_STORAGE_KEY) !== null;
       try {
-        await replayOutboxIfAny();
+        await inOrder(replayOutboxIfAny);
         if (isBusy()) return;
         const changesBefore = syncDiag.diffsQueued;
         const response = await axios.get(`${API_URL}/api/profiles/${profileId}/data`, {
@@ -837,6 +836,110 @@ const PersistenceManager = () => {
       }
     };
     const handleStaleMarks = () => void refreshMarks(5_000);
+
+    // Garde des envois pour plus tard, à la suite de ceux du même profil déjà
+    // gardés. Rend le contenu écrit s'il n'y en avait pas, sinon null.
+    const addToOutbox = (pending: Array<Record<string, unknown>>, userInfo: ReturnType<typeof getUserInfo>): string | null => {
+      // We MERGE with any existing outbox for the same user/profile rather
+      // than overwriting. Without merge, a chain of partial failures (replay
+      // 5xx → next-session writes → next unload) would silently drop the
+      // older un-replayed ops every cycle. A hard cap on op count prevents
+      // unbounded growth across many failed cycles; oldest ops are dropped
+      // first since newer ops reflect later state and ops are idempotent.
+      // Drop ops whose keys are no longer in the syncable allowlist. Legacy
+      // outboxes may carry keys removed for security (e.g. `is_vip` per audit
+      // P0); leaving them in causes the next replay to 400 → permanent drop
+      // of the entire outbox, including the legitimate ops we just merged.
+      const isValidSyncOp = (op: unknown): op is Record<string, unknown> & { key: string } => {
+        if (!op || typeof op !== 'object') return false;
+        const candidateKey = (op as { key?: unknown }).key;
+        return typeof candidateKey === 'string' && isSyncableStorageKey(candidateKey);
+      };
+
+      let ownOutbox: string | null = null;
+      try {
+        const MAX_OUTBOX_OPS = 10000;
+        let mergedOps: Array<Record<string, unknown>> = pending;
+        try {
+          const existingRaw = localStorage.getItem(SYNC_OUTBOX_STORAGE_KEY);
+          if (existingRaw) {
+            const parsed = JSON.parse(existingRaw) as {
+              userType?: string;
+              profileId?: string;
+              ops?: unknown;
+            } | null;
+            if (parsed
+                && parsed.userType === userInfo.type
+                && parsed.profileId === userInfo.profileId
+                && Array.isArray(parsed.ops)
+                && parsed.ops.length > 0) {
+              const existingOps = (parsed.ops as unknown[]).filter(isValidSyncOp);
+              mergedOps = [
+                ...existingOps,
+                ...pending
+              ];
+            }
+          }
+        } catch { /* noop */ }
+
+        mergedOps = mergedOps.filter(isValidSyncOp);
+
+        if (mergedOps.length > MAX_OUTBOX_OPS) {
+          mergedOps = mergedOps.slice(mergedOps.length - MAX_OUTBOX_OPS);
+        }
+
+        if (mergedOps.length === 0) {
+          try { localStorage.removeItem(SYNC_OUTBOX_STORAGE_KEY); } catch { /* noop */ }
+          return null;
+        }
+
+        const outboxPayload = {
+          userType: userInfo.type,
+          profileId: userInfo.profileId,
+          userId: userInfo.id || undefined,
+          ops: mergedOps,
+          ts: Date.now()
+        };
+        const serialized = JSON.stringify(outboxPayload);
+        localStorage.setItem(SYNC_OUTBOX_STORAGE_KEY, serialized);
+        if (mergedOps.length <= pending.length) ownOutbox = serialized;
+      } catch (outboxErr) {
+        // Quota exceeded or other write error — proceed with keepalive anyway.
+        console.warn('[outbox] failed to persist outbox:', outboxErr);
+      }
+      return ownOutbox;
+    };
+
+    const hasOutboxFor = (profileId: string) => {
+      try {
+        return JSON.parse(storage.getItem(SYNC_OUTBOX_STORAGE_KEY) || 'null')?.profileId === profileId;
+      } catch {
+        return false;
+      }
+    };
+
+    // Un envoi à la fois, dans l'ordre des changements : un envoi raté puis
+    // refait ne passe jamais après un changement plus récent.
+    let lastSend: Promise<unknown> = Promise.resolve();
+    const inOrder = <T,>(work: () => Promise<T>): Promise<T> => {
+      const run = lastSend.then(work);
+      lastSend = run.catch(() => undefined);
+      return run;
+    };
+
+    let retryTimeout: ReturnType<typeof setTimeout> | null = null;
+    const retryOutbox = () => {
+      if (retryTimeout) clearTimeout(retryTimeout);
+      retryTimeout = null;
+      void inOrder(async () => {
+        await replayOutboxIfAny();
+        const { profileId } = getUserInfo();
+        if (profileId && hasOutboxFor(profileId)) scheduleRetry();
+      });
+    };
+    const scheduleRetry = () => {
+      if (!retryTimeout) retryTimeout = setTimeout(retryOutbox, SYNC_RETRY_MS);
+    };
 
     const sendOps = async (ops: any[]) => {
       if (!ops.length) { syncDiag.sendOpsEmpty++; return; }
@@ -873,49 +976,55 @@ const PersistenceManager = () => {
       syncDiag.sendOpsAttempted++;
       sendsInFlight++;
 
-      try {
-        for (let index = 0; index < ops.length; index += MAX_SYNC_OPS_PER_REQUEST) {
-          const batch = ops.slice(index, index + MAX_SYNC_OPS_PER_REQUEST);
-          const syncPayload: any = {
-            userType: userInfo.type,
-            profileId: userInfo.profileId,
-            ops: batch
-          };
+      let sent = 0;
+      await inOrder(async () => {
+        try {
+          // Des changements plus anciens attendent : ils partent d'abord.
+          if (hasOutboxFor(userInfo.profileId)) await replayOutboxIfAny();
+          if (hasOutboxFor(userInfo.profileId)) {
+            addToOutbox(ops, userInfo);
+            scheduleRetry();
+            return;
+          }
+          for (let index = 0; index < ops.length; index += MAX_SYNC_OPS_PER_REQUEST) {
+            const batch = ops.slice(index, index + MAX_SYNC_OPS_PER_REQUEST);
+            const syncPayload: any = {
+              userType: userInfo.type,
+              profileId: userInfo.profileId,
+              ops: batch
+            };
 
-          if (userInfo.id) {
-            syncPayload.userId = userInfo.id;
+            if (userInfo.id) {
+              syncPayload.userId = userInfo.id;
+            }
+
+            debugAppLog(`Sending sync request (${batch.length} operations) - route: ${location.pathname}`);
+            const response = await axios.post(`${API_URL}/api/sync`, syncPayload, {
+              headers: { Authorization: `Bearer ${authToken}` }
+            });
+            sent = index + batch.length;
+            // « Vu » posé ou retiré par le serveur (fin de lecture, série et ses
+            // épisodes). Ignoré si le profil a changé pendant l'envoi.
+            if (storage.getItem('selected_profile_id') === userInfo.profileId) {
+              writeFromServer(serverMarkWrites((key) => storage.getItem(key), response.data));
+            }
           }
 
-          debugAppLog(`Sending sync request (${batch.length} operations) - route: ${location.pathname}`);
-          const response = await axios.post(`${API_URL}/api/sync`, syncPayload, {
-            headers: { Authorization: `Bearer ${authToken}` }
-          });
-          // « Vu » posé ou retiré par le serveur (fin de lecture, série et ses
-          // épisodes). Ignoré si le profil a changé pendant l'envoi.
-          if (storage.getItem('selected_profile_id') === userInfo.profileId) {
-            writeFromServer(serverMarkWrites((key) => storage.getItem(key), response.data));
+          syncDiag.sendOpsSuccess++;
+          debugAppLog('Sync request successful');
+          window.dispatchEvent(new CustomEvent('sync_storage_updated'));
+        } catch (e) {
+          syncDiag.sendOpsError++;
+          syncDiag.lastError = (e instanceof Error ? e.message : String(e)).slice(0, 200);
+          console.error('Delta sync failed', e);
+          if (!isPermanentSyncError(e)) {
+            addToOutbox(ops.slice(sent), userInfo);
+            scheduleRetry();
           }
+        } finally {
+          sendsInFlight--;
         }
-
-        // NOTE: don't clear SYNC_OUTBOX_STORAGE_KEY here. The outbox holds
-        // un-replayed ops from previous sessions; in-session sendOps only
-        // sees current-session ops. The two sets are disjoint, so clearing
-        // here would silently drop a previous session's ops that hadn't yet
-        // succeeded a replay. ProfileContext.replayOutboxIfAny owns the
-        // outbox lifecycle; backend ops are idempotent so leaving stale
-        // outbox entries doesn't cause incorrect state, only one extra POST
-        // on next boot.
-
-        syncDiag.sendOpsSuccess++;
-        debugAppLog('Sync request successful');
-        window.dispatchEvent(new CustomEvent('sync_storage_updated'));
-      } catch (e) {
-        syncDiag.sendOpsError++;
-        syncDiag.lastError = (e instanceof Error ? e.message : String(e)).slice(0, 200);
-        console.error('Delta sync failed', e);
-      } finally {
-        sendsInFlight--;
-      }
+      });
     };
 
     const flushGeneralOps = () => {
@@ -1464,75 +1573,8 @@ const PersistenceManager = () => {
       // server-side, the next page load would otherwise wipe localStorage and
       // restore stale backend state — losing the user's write. ProfileContext
       // .replayOutboxIfAny reads this on boot and POSTs before the wipe runs.
-      //
-      // We MERGE with any existing outbox for the same user/profile rather
-      // than overwriting. Without merge, a chain of partial failures (replay
-      // 5xx → next-session writes → next unload) would silently drop the
-      // older un-replayed ops every cycle. A hard cap on op count prevents
-      // unbounded growth across many failed cycles; oldest ops are dropped
-      // first since newer ops reflect later state and ops are idempotent.
-      // Drop ops whose keys are no longer in the syncable allowlist. Legacy
-      // outboxes may carry keys removed for security (e.g. `is_vip` per audit
-      // P0); leaving them in causes the next replay to 400 → permanent drop
-      // of the entire outbox, including the legitimate ops we just merged.
-      const isValidSyncOp = (op: unknown): op is Record<string, unknown> & { key: string } => {
-        if (!op || typeof op !== 'object') return false;
-        const candidateKey = (op as { key?: unknown }).key;
-        return typeof candidateKey === 'string' && isSyncableStorageKey(candidateKey);
-      };
-
       // Contenu écrit ici, s'il ne reste rien d'une visite précédente.
-      let ownOutbox: string | null = null;
-      try {
-        const MAX_OUTBOX_OPS = 10000;
-        let mergedOps: Array<Record<string, unknown>> = pending;
-        try {
-          const existingRaw = localStorage.getItem(SYNC_OUTBOX_STORAGE_KEY);
-          if (existingRaw) {
-            const parsed = JSON.parse(existingRaw) as {
-              userType?: string;
-              profileId?: string;
-              ops?: unknown;
-            } | null;
-            if (parsed
-                && parsed.userType === userInfo.type
-                && parsed.profileId === userInfo.profileId
-                && Array.isArray(parsed.ops)
-                && parsed.ops.length > 0) {
-              const existingOps = (parsed.ops as unknown[]).filter(isValidSyncOp);
-              mergedOps = [
-                ...existingOps,
-                ...pending
-              ];
-            }
-          }
-        } catch { /* noop */ }
-
-        mergedOps = mergedOps.filter(isValidSyncOp);
-
-        if (mergedOps.length > MAX_OUTBOX_OPS) {
-          mergedOps = mergedOps.slice(mergedOps.length - MAX_OUTBOX_OPS);
-        }
-
-        if (mergedOps.length === 0) {
-          try { localStorage.removeItem(SYNC_OUTBOX_STORAGE_KEY); } catch { /* noop */ }
-          return;
-        }
-
-        const outboxPayload = {
-          userType: userInfo.type,
-          profileId: userInfo.profileId,
-          userId: userInfo.id || undefined,
-          ops: mergedOps,
-          ts: Date.now()
-        };
-        const serialized = JSON.stringify(outboxPayload);
-        localStorage.setItem(SYNC_OUTBOX_STORAGE_KEY, serialized);
-        if (mergedOps.length <= pending.length) ownOutbox = serialized;
-      } catch (outboxErr) {
-        // Quota exceeded or other write error — proceed with keepalive anyway.
-        console.warn('[outbox] failed to persist outbox at unload:', outboxErr);
-      }
+      const ownOutbox = addToOutbox(pending, userInfo);
 
       try {
         const requests: Array<Promise<boolean>> = [];
@@ -1576,11 +1618,14 @@ const PersistenceManager = () => {
     };
     window.addEventListener('watch_marks_stale', handleStaleMarks);
     window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('online', retryOutbox);
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
       window.removeEventListener('storage', storageListener);
       window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('online', retryOutbox);
+      if (retryTimeout) clearTimeout(retryTimeout);
       window.removeEventListener('watch_marks_stale', handleStaleMarks);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       if (generalFlushTimeoutRef.current) clearTimeout(generalFlushTimeoutRef.current);
