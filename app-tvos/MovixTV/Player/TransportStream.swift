@@ -86,6 +86,12 @@ nonisolated struct TransportStream {
         bytes.replaceSubrange(stamp..<(stamp + 5), with: Self.stamp(time, prefix: bytes[stamp] >> 4))
     }
 
+    /// Décale le son de `delay` (1/90 000 s), quel que soit son codec.
+    mutating func delaySound(by delay: Int) {
+        guard let sound = track(0x03, 0x04, 0x0F, 0x11, 0x81, 0x87) else { return }
+        for unit in units(sound) { setTime(unit.shown + delay, at: unit.stamp) }
+    }
+
     private func time(_ t: Int) -> Int {
         Int(bytes[t] >> 1 & 7) << 30 | Int(bytes[t + 1]) << 22 | Int(bytes[t + 2] >> 1) << 15 | Int(bytes[t + 3]) << 7 | Int(bytes[t + 4] >> 1)
     }
@@ -166,9 +172,7 @@ nonisolated struct AacSound {
     }
 
     /// Le segment, avec les horodatages de ce son.
-    func write(into stream: TransportStream) -> Data {
-        var stream = stream
+    func write(into stream: inout TransportStream) {
         for (place, frame) in stamps { stream.setTime(frames[frame].time, at: place) }
-        return Data(stream.bytes)
     }
 }

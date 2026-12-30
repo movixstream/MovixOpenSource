@@ -93,7 +93,27 @@ private struct LiveSystemPlayer: UIViewControllerRepresentable {
                                                  state: server.id == controller.server?.id ? .on : .off) { [weak controller] _ in controller?.choose(server) }
                                     }))
             }
+            if controller.server != nil { menus.append(soundMenu()) }
             viewController.transportBarCustomMenuItems = menus
+        }
+
+        /// Certaines chaînes envoient un son en avance ou en retard sur l'image.
+        private func soundMenu() -> UIMenu {
+            func label(_ seconds: Double) -> String { SubtitleController.delayLabel(seconds, locale: L10n.locale) }
+            func row(_ step: Double) -> UIAction {
+                UIAction(title: label(step)) { [weak controller] _ in controller.map { $0.setSoundDelay($0.soundDelay + step) } }
+            }
+            let delay = controller.soundDelay
+            var children: [UIMenuElement] = [
+                UIMenu(title: String(localized: "Retarder le son", bundle: L10n.bundle), options: .displayInline, children: LiveController.soundSteps.map(row)),
+                UIMenu(title: String(localized: "Avancer le son", bundle: L10n.bundle), options: .displayInline, children: LiveController.soundSteps.map { row(-$0) }),
+            ]
+            if delay != 0 {
+                children.insert(UIAction(title: String(localized: "Annuler le décalage", bundle: L10n.bundle), image: UIImage(systemName: "arrow.counterclockwise")) {
+                    [weak controller] _ in controller?.setSoundDelay(0)
+                }, at: 0)
+            }
+            return UIMenu(title: String(localized: "Décalage du son : \(label(delay))", bundle: L10n.bundle), image: UIImage(systemName: "speaker.wave.2"), children: children)
         }
 
         // MARK: Zapping

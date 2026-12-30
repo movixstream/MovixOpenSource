@@ -53,6 +53,8 @@ nonisolated final class LocalProxy: Sendable {
         var probed = false
         /// Fin du son recalé dans le dernier segment ; `nil` tant que l'horloge du son est juste.
         var soundEnd: Int?
+        /// Décalage du son demandé, en 1/90 000 s.
+        var soundDelay = 0
     }
 
     private let state = OSAllocatedUnfairLock(initialState: State())
@@ -92,12 +94,13 @@ nonisolated final class LocalProxy: Sendable {
 
     /// La même pour une chaîne qu'AVPlayer refuse, ou dont il ne sort que le son : HEVC
     /// remballé (`HevcFragments`), horloge du son refaite (`AacSound`), image de départ ajoutée (`StartFrame`).
-    func repairedURL(for url: URL, headers: [String: String]) async throws -> URL {
+    /// `soundDelay` : décalage du son, en secondes.
+    func repairedURL(for url: URL, headers: [String: String], soundDelay: Double = 0) async throws -> URL {
         let local = try await self.url(for: url, headers: headers)
         if let token = Self.parse(path: local.path(percentEncoded: true))?.token {
             state.withLock { s in
                 for old in s.repairs.keys where s.sessions[old] == nil { s.repairs[old] = nil }
-                s.repairs[token] = Repair()
+                s.repairs[token] = Repair(soundDelay: Int(soundDelay * 90_000))
             }
         }
         return local
@@ -111,18 +114,23 @@ nonisolated final class LocalProxy: Sendable {
 
     private func repaired(_ segment: Data, route: Route) -> Data {
         guard let repair = state.withLock({ $0.repairs[route.token] }) else { return segment }
-        guard let stream = TransportStream(segment) else { return segment }
+        guard var stream = TransportStream(segment) else { return segment }
         if repair.initialization != nil, var fragments = HevcFragments(stream) {
             let end = fragments.alignSound(after: repair.soundEnd)
             if let end { state.withLock { $0.repairs[route.token]?.soundEnd = end } }
-            return fragments.fragment()
+            return fragments.fragment(soundDelay: repair.soundDelay)
         }
         var out = segment
         if let video = stream.track(0x1B), let image = stream.units(video, limit: 1).first, let audio = stream.track(0x0F),
            var sound = AacSound(stream.units(audio)), sound.align(on: image.shown, after: repair.soundEnd) {
             let end = sound.end
             state.withLock { $0.repairs[route.token]?.soundEnd = end }
-            out = sound.write(into: stream)
+            sound.write(into: &stream)
+            out = Data(stream.bytes)
+        }
+        if repair.soundDelay != 0 {
+            stream.delaySound(by: repair.soundDelay)
+            out = Data(stream.bytes)
         }
         // L'image de départ ne va que dans le premier segment lu ; redemandé, il la garde.
         guard repair.started == nil || repair.started == route.link.url else { return out }
@@ -347,7 +355,8 @@ nonisolated final class LocalProxy: Sendable {
 
     private func rewrite(_ data: Data, base: URL, route: Route, headers: [String: String], port: UInt16) async -> Data {
         await probe(data, base: base, route: route, headers: headers)
-        let repackaged = state.withLock { $0.repairs[route.token]?.initialization != nil }
+        let repair = state.withLock { $0.repairs[route.token] }
+        let repackaged = repair?.initialization != nil
         let text = String(decoding: data, as: UTF8.self)
         var out = HlsRewriter.rewrite(text, base: base) { link in
             Self.localURL(port: port, token: route.token, link: link,
@@ -358,6 +367,7 @@ nonisolated final class LocalProxy: Sendable {
             let link = ProxyLink(url: route.link.url, kind: .initialization, range: nil, fallbackExtension: "")
             out = HlsRewriter.addInitialization(Self.localURL(port: port, token: route.token, link: link, name: "init.mp4").absoluteString, to: out)
         }
+        if let repair, repair.soundDelay != 0 { out = HlsRewriter.startEarly(out) }
         return Data(out.utf8)
     }
 

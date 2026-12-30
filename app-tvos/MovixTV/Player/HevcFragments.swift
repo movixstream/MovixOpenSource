@@ -77,8 +77,11 @@ nonisolated struct HevcFragments {
             + Self.box("moov", movie + tracks + Self.box("mvex", extends)))
     }
 
-    /// Le segment, dans l'emballage qu'AVPlayer accepte.
-    func fragment() -> Data {
+    /// Ajouté à tous les horodatages : un son avancé ne passe jamais sous zéro.
+    private static let origin = 3600 * 90_000
+
+    /// Le segment, dans l'emballage qu'AVPlayer accepte, le son décalé de `soundDelay` (1/90 000 s).
+    func fragment(soundDelay: Int = 0) -> Data {
         let step = images.count > 1 ? (images[images.count - 1].decode - images[0].decode) / (images.count - 1) : 1800
         var picture: [UInt8] = []
         for (i, sample) in images.enumerated() {
@@ -89,9 +92,9 @@ nonisolated struct HevcFragments {
         let frames = sound?.frames ?? []
         let audio = frames.flatMap { Self.be32($0.data.count) }
         func head(_ offset: Int) -> [UInt8] {
-            var tracks = Self.run(1, at: images[0].decode, count: images.count, flags: 0xF01, offset: offset, samples: picture)
+            var tracks = Self.run(1, at: images[0].decode + Self.origin, count: images.count, flags: 0xF01, offset: offset, samples: picture)
             if let sound, let first = frames.first {
-                tracks += Self.run(2, at: first.time * sound.rate / 90_000, count: frames.count, flags: 0x201, length: AacSound.samples,
+                tracks += Self.run(2, at: (first.time + Self.origin + soundDelay) * sound.rate / 90_000, count: frames.count, flags: 0x201, length: AacSound.samples,
                                    offset: offset + images.reduce(0) { $0 + $1.data.count }, samples: audio)
             }
             return Self.box("moof", Self.full("mfhd", Self.be32(1)) + tracks)

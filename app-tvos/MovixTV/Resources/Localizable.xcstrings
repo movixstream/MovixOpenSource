@@ -201,6 +201,16 @@
         }
       }
     },
+    "Annuler le décalage" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove the shift"
+          }
+        }
+      }
+    },
     "Année" : {
       "localizations" : {
         "en" : {
@@ -437,6 +447,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Automatic"
+          }
+        }
+      }
+    },
+    "Avancer le son" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Advance the sound"
           }
         }
       }
@@ -1127,6 +1147,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Timing: %@"
+          }
+        }
+      }
+    },
+    "Décalage du son : %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sound shift: %@"
           }
         }
       }
@@ -2977,6 +3007,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Limit of the %@ profile, the same as on the website."
+          }
+        }
+      }
+    },
+    "Retarder le son" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delay the sound"
           }
         }
       }

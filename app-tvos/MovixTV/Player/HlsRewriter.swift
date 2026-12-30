@@ -68,6 +68,12 @@ nonisolated enum HlsRewriter {
             """
     }
 
+    /// Lecture depuis le début du manifeste : un son décalé et son image ne sont pas dans le même segment.
+    static func startEarly(_ playlist: String) -> String {
+        guard let first = playlist.range(of: "#EXTINF") else { return playlist }
+        return playlist.replacingCharacters(in: first.lowerBound..<first.lowerBound, with: "#EXT-X-START:TIME-OFFSET=0\n")
+    }
+
     /// Manifeste de segments MPEG-TS remis en MP4 : version et en-tête qui vont avec.
     static func addInitialization(_ file: String, to playlist: String) -> String {
         var lines = playlist.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)

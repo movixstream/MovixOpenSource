@@ -30,10 +30,22 @@ nonisolated enum Settings {
     static let tmdbKeyName = "movix_tv_tmdb_key"
     static let languageName = "movix_tv_language"
     static let profilePromptName = "movix_tv_profile_prompt"
+    static let liveSoundDelaysName = "movix_tv_live_sound_delays"
 
     /// « Qui regarde ? » au lancement quand le compte a plusieurs profils (oui par défaut).
     static var profilePrompt: Bool {
         UserDefaults.standard.object(forKey: profilePromptName) as? Bool ?? true
+    }
+
+    /// Décalage du son réglé pour un serveur de chaîne, en secondes ; positif : le son arrive plus tard.
+    static func liveSoundDelay(_ server: String) -> Double {
+        UserDefaults.standard.dictionary(forKey: liveSoundDelaysName)?[server] as? Double ?? 0
+    }
+
+    static func setLiveSoundDelay(_ seconds: Double, _ server: String) {
+        var all = UserDefaults.standard.dictionary(forKey: liveSoundDelaysName) ?? [:]
+        all[server] = seconds == 0 ? nil : seconds
+        UserDefaults.standard.set(all, forKey: liveSoundDelaysName)
     }
 
     static var userTmdbKey: String? {

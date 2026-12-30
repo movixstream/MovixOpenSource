@@ -89,7 +89,9 @@ struct HevcFragmentsTests {
         var normal = try #require(AacSound(units))
         let touched = normal.align(on: 133_200, after: nil)
         #expect(normal.frames.count == 13 && !touched)
-        #expect(normal.write(into: stream) == Self.segment)
+        var same = stream
+        normal.write(into: &same)
+        #expect(Data(same.bytes) == Self.segment)
         var fragments = try #require(HevcFragments(stream))
         #expect(fragments.alignSound(after: nil) == nil)
 
@@ -100,12 +102,22 @@ struct HevcFragmentsTests {
         var moved = sound.align(on: 133_200, after: 126_900)
         #expect(moved)
         #expect(sound.end == 126_900 + 13 * 1920)
-        let repaired = try #require(TransportStream(sound.write(into: foreign)))
+        var repaired = foreign
+        sound.write(into: &repaired)
         #expect(repaired.units(audio).first?.shown == 126_900)
+        // Décalage choisi à la main, au-delà du segment, et avant zéro (l'horloge fait le tour).
+        repaired.delaySound(by: 30 * 90_000)
+        #expect(repaired.units(audio).first?.shown == 126_900 + 2_700_000)
+        repaired.delaySound(by: -30 * 90_000 - 126_901)
+        #expect(repaired.units(audio).first?.shown == (1 << 33) - 1)
         sound = try #require(AacSound(foreign.units(audio)))
         moved = sound.align(on: 133_200, after: 900_000_000)
         #expect(moved)
         #expect(sound.end == 133_200 + 13 * 1920)
+    }
+
+    @Test func shiftedSoundStartsEarly() {
+        #expect(HlsRewriter.startEarly("#EXTM3U\n#EXTINF:6.0,\na.ts\n#EXTINF:6.0,\nb.ts") == "#EXTM3U\n#EXT-X-START:TIME-OFFSET=0\n#EXTINF:6.0,\na.ts\n#EXTINF:6.0,\nb.ts")
     }
 
     @Test func announcesTheMp4Header() {

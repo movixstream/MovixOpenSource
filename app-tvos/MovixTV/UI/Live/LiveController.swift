@@ -86,6 +86,22 @@ final class LiveController {
         task = Task { await self.play(server, anySound: true) }
     }
 
+    // MARK: Décalage du son
+
+    /// Pas proposés, ajoutés au réglage en cours : le menu du lecteur se ferme après chaque choix.
+    static let soundSteps: [Double] = [0.1, 0.5, 1, 5, 10, 30]
+    private static let soundLimit = 60.0
+
+    var soundDelay: Double { server.map { Settings.liveSoundDelay($0.id) } ?? 0 }
+
+    /// Le flux est rouvert : le décalage se fait dans ses segments.
+    func setSoundDelay(_ seconds: Double) {
+        guard let server else { return }
+        let value = (min(max(seconds, -Self.soundLimit), Self.soundLimit) * 10).rounded() / 10
+        Settings.setLiveSoundDelay(value, server.id)
+        choose(server)
+    }
+
     /// Chaîne d'avant (-1) ou d'après (+1) dans la liste, en boucle.
     func neighbor(_ offset: Int) -> LiveChannel? {
         guard channels.count > 1, let index = channels.firstIndex(where: { $0.id == channel.id }) else { return nil }
@@ -147,9 +163,10 @@ final class LiveController {
         if stream == nil { stream = try? await movix.liveStreams(next.id, vipKey: vipKey).first }
         guard !Task.isCancelled else { return }
         guard let stream else { return await playNext() }
+        let delay = Settings.liveSoundDelay(next.id)
         // Le son sans l'image, un départ bloqué ou un format refusé : le même serveur, réparé par le relais.
-        for repaired in [false, true] {
-            guard let url = await address(stream, repaired: repaired), !Task.isCancelled else { break }
+        for repaired in delay == 0 ? [false, true] : [true] {
+            guard let url = await address(stream, repaired: repaired, soundDelay: delay), !Task.isCancelled else { break }
             // Vidé d'abord : l'image du serveur précédent ne compte pas.
             player.replaceCurrentItem(with: nil)
             let item = AVPlayerItem(url: url)
@@ -157,9 +174,9 @@ final class LiveController {
             observe(item)
             player.replaceCurrentItem(with: item)
             player.play()
-            switch await watch(item, repaired: repaired) {
+            switch await watch(item, repaired: repaired, patient: delay != 0) {
             case .picture:
-                if repaired, !anySound, LocalProxy.shared.lostSync(url) {
+                if repaired, !anySound, delay == 0, LocalProxy.shared.lostSync(url) {
                     log.info("le son ne suit pas l'image, serveur gardé en dernier recours")
                     outOfSync.append(next)
                     return await playNext()
@@ -187,9 +204,10 @@ final class LiveController {
     private enum Outcome { case picture, soundOnly, stuck, refused, nothing, replaced }
 
     /// Attend l'image.
-    private func watch(_ item: AVPlayerItem, repaired: Bool) async -> Outcome {
+    private func watch(_ item: AVPlayerItem, repaired: Bool, patient: Bool) async -> Outcome {
         let giveUp = repaired ? Self.patience : Self.blindness
-        let isLast = !servers.contains { !tried.contains($0.id) }
+        // Un son décalé demande plusieurs segments avant de partir.
+        let isLast = patient || !servers.contains { !tried.contains($0.id) }
         let limit = ContinuousClock.now + (isLast ? Self.lastPatience : Self.patience)
         var heard: ContinuousClock.Instant?, loaded: ContinuousClock.Instant?
         while true {
@@ -212,9 +230,9 @@ final class LiveController {
         }
     }
 
-    private func address(_ stream: LiveStream, repaired: Bool) async -> URL? {
+    private func address(_ stream: LiveStream, repaired: Bool, soundDelay: Double) async -> URL? {
         guard let url = URL(string: stream.url) else { return nil }
-        if repaired { return try? await LocalProxy.shared.repairedURL(for: url, headers: stream.headers) }
+        if repaired { return try? await LocalProxy.shared.repairedURL(for: url, headers: stream.headers, soundDelay: soundDelay) }
         return stream.headers.isEmpty ? url : try? await LocalProxy.shared.url(for: url, headers: stream.headers)
     }
 
