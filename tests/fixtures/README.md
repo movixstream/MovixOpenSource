@@ -24,3 +24,12 @@ Cas partagés : `vu.json`. Code du site et de LG : `src/utils/watchProgress.ts`.
 - La coche suit les marques seules, pas la position de lecture.
 - La position n'est pas enregistrée dans les 30 premières ni les 30 dernières secondes. Un titre fini est enregistré à sa durée.
 - La fiche d'une série propose le dernier épisode regardé. S'il est fini, elle propose le suivant, saison suivante comprise, seulement s'il est déjà diffusé.
+
+## « Vu » à la main, « Reprendre » et anti-spoil
+
+Cas partagés : `vu-manuel.json`. Code du site et de LG : `src/components/profile/watchMarks.ts`.
+
+- Une série est vue quand tous ses épisodes diffusés le sont. La marquer marque ces épisodes ; la démarquer les démarque.
+- Un épisode pas encore diffusé ne peut pas être marqué.
+- Un titre retiré de « Reprendre » revient s'il est regardé à nouveau.
+- L'anti-spoil est éteint au départ. Allumé, il masque seulement les épisodes pas encore vus.

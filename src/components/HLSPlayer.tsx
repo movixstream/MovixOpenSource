@@ -103,7 +103,7 @@ import {
   normalizeLocalMediaDuration,
 } from '../utils/castLocalPlaybackRecovery';
 import { observeNativeAudioTracks, selectNativeAudioTrack } from '../utils/nativeAudioTracks';
-import { useAntiSpoilerSettings } from '../hooks/useAntiSpoilerSettings';
+import { useAntiSpoilerSettings, useSeenEpisodes } from '../hooks/useAntiSpoilerSettings';
 import { useTranslation } from 'react-i18next';
 import { encodeId } from '../utils/idEncoder';
 import { completeMediaChange, mediaChangeRoomFor, returnToRoom } from '../utils/watchPartyMediaChange';
@@ -2284,6 +2284,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
 
   // États pour le menu des épisodes intégré
   const [showInternalEpisodesMenu, setShowInternalEpisodesMenu] = useState(false);
+  const isSeen = useSeenEpisodes(tvShowId, `${seasonNumber}:${episodeNumber}:${showInternalEpisodesMenu}`);
   // `?? 1` au lieu de `|| 1` : sinon un épisode spécial (seasonNumber === 0, falsy) tombait
   // par défaut sur S1 dans le menu d'épisodes interne — cassait la sélection courante en S0.
   const [selectedSeasonNumber, setSelectedSeasonNumber] = useState(seasonNumber ?? 1);
@@ -8928,15 +8929,16 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   const nextEpisodeSpoiler = useMemo<UpNextSpoiler | null>(() => {
     if (!nextEpisode) return null;
     const number = nextEpisode.episodeNumber;
+    const seen = isSeen(nextEpisode.seasonNumber, number);
     return {
-      hideImage: shouldHide('episodeImages'),
-      hideTitle: shouldHide('episodeNames'),
-      hideOverview: shouldHide('episodeOverviews'),
-      hideAll: shouldHide('nextEpisodeInfo'),
+      hideImage: shouldHide('episodeImages', seen),
+      hideTitle: shouldHide('episodeNames', seen),
+      hideOverview: shouldHide('episodeOverviews', seen),
+      hideAll: shouldHide('nextEpisodeInfo', seen),
       maskedTitle: getMaskedContent(nextEpisode.name || '', 'episodeNames', undefined, number),
       maskedOverview: getMaskedContent(nextEpisode.overview || '', 'episodeOverviews'),
     };
-  }, [nextEpisode, shouldHide, getMaskedContent]);
+  }, [nextEpisode, isSeen, shouldHide, getMaskedContent]);
 
   const triggerNextEpisode = useCallback((): boolean => {
     if (!onNextEpisode || !nextEpisode) return false;
@@ -12099,7 +12101,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                   </p>
                   {currentEpisodeInfo?.name && (
                     <p className="mt-1 line-clamp-1 rounded-lg border border-white/10 bg-black/20 px-2 py-0.5 text-xs font-medium text-white drop-shadow-lg sm:mt-2 sm:px-3 sm:py-1 sm:text-sm">
-                      {shouldHide('episodeNames')
+                      {shouldHide('episodeNames', isSeen(seasonNumber, episodeNumber))
                         ? getMaskedContent(currentEpisodeInfo.name, 'episodeNames', undefined, episodeNumber)
                         : `${episodeNumber}. ${currentEpisodeInfo.name}`}
                     </p>
@@ -14084,7 +14086,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
             {currentEpisodeInfo && (
               <div className="p-4 border-b border-gray-800/50 flex gap-3">
                 {currentEpisodeInfo.still_path && (
-                  shouldHide('episodeImages') ? (
+                  shouldHide('episodeImages', isSeen(seasonNumber, episodeNumber)) ? (
                     <div className="w-24 h-auto rounded object-cover bg-gray-800 flex items-center justify-center min-h-[60px]">
                       <span className="text-xs text-gray-400">{t('watch.hiddenImage')}</span>
                     </div>
@@ -14101,12 +14103,12 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                     S{seasonNumber} E{episodeNumber} • {t('watch.inProgress')}
                   </div>
                   <h4 className="text-white font-medium mb-1">
-                    {shouldHide('episodeNames')
+                    {shouldHide('episodeNames', isSeen(seasonNumber, episodeNumber))
                       ? getMaskedContent(currentEpisodeInfo.name, 'episodeNames', undefined, episodeNumber)
                       : `${episodeNumber}. ${currentEpisodeInfo.name}`}
                   </h4>
                   <p className="text-xs text-gray-300 line-clamp-3">
-                    {shouldHide('episodeOverviews')
+                    {shouldHide('episodeOverviews', isSeen(seasonNumber, episodeNumber))
                       ? getMaskedContent(currentEpisodeInfo.overview || t('watch.noDescription'), 'episodeOverviews', undefined, episodeNumber)
                       : (currentEpisodeInfo.overview || t('watch.noDescription'))}
                   </p>
@@ -14138,7 +14140,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                         }`}
                     >
                       {episode.still_path ? (
-                        shouldHide('episodeImages') ? (
+                        shouldHide('episodeImages', isSeen(selectedSeasonNumber, episode.episode_number)) ? (
                           <div className="w-20 h-12 bg-gray-800 rounded flex items-center justify-center">
                             <span className="text-xs text-gray-400">{t('watch.hiddenImage')}</span>
                           </div>
@@ -14157,7 +14159,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                       <div className="flex-1 text-left">
                         <div className="text-xs text-gray-400">{t('watch.episodeN', { n: episode.episode_number })}</div>
                         <h5 className="text-sm text-white font-medium line-clamp-1">
-                          {shouldHide('episodeNames')
+                          {shouldHide('episodeNames', isSeen(selectedSeasonNumber, episode.episode_number))
                             ? getMaskedContent(episode.name, 'episodeNames', undefined, episode.episode_number)
                             : `${episode.episode_number}. ${episode.name}`}
                         </h5>

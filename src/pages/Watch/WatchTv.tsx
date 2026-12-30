@@ -25,7 +25,7 @@ import { detectHoster } from '../../utils/hosterRegistry';
 import { setLastPlayer } from '../../utils/lastPlayerPref';
 import type { TopLevelSourceId } from '../../types/sourcePriority';
 import { getTmdbId, encodeId } from '../../utils/idEncoder';
-import { useAntiSpoilerSettings } from '../../hooks/useAntiSpoilerSettings';
+import { useAntiSpoilerSettings, useSeenEpisodes } from '../../hooks/useAntiSpoilerSettings';
 import { useWrappedTracker } from '../../hooks/useWrappedTracker';
 import { useTmdbImages, withTmdbImageSize } from '../../hooks/useTmdbImages';
 import WatchLoadingScreen from '@/components/watch/loading/WatchLoadingScreen';
@@ -879,6 +879,7 @@ const WatchTv: React.FC = () => {
 
   // état pour le menu des épisodes
   const [showEpisodesMenu, setShowEpisodesMenu] = useState(false);
+  const isSeen = useSeenEpisodes(id, `${seasonNumber}:${episodeNumber}:${showEpisodesMenu}`);
   const [seasons, setSeasons] = useState<Season[]>([]);
   const [episodes, setEpisodes] = useState<EpisodeInfo[]>([]);
   const [currentEpisodeInfo, setCurrentEpisodeInfo] = useState<EpisodeInfo | null>(null);
@@ -4517,7 +4518,7 @@ const WatchTv: React.FC = () => {
                 {currentEpisodeInfo && (
                   <div className="p-4 border-b border-gray-800/50 flex gap-3">
                     {currentEpisodeInfo.still_path && (
-                      shouldHide('episodeImages') ? (
+                      shouldHide('episodeImages', isSeen(seasonNumber, episodeNumber)) ? (
                         <div className="w-24 h-auto rounded object-cover bg-gray-800 flex items-center justify-center min-h-[60px]">
                           <span className="text-xs text-gray-400">{t('watch.hiddenImage')}</span>
                         </div>
@@ -4534,12 +4535,12 @@ const WatchTv: React.FC = () => {
                         S{seasonNumber} E{episodeNumber} — {t('watch.watching')}
                       </div>
                       <h4 className="text-white font-medium mb-1">
-                        {shouldHide('episodeNames')
+                        {shouldHide('episodeNames', isSeen(seasonNumber, episodeNumber))
                           ? getMaskedContent(currentEpisodeInfo.name, 'episodeNames', undefined, episodeNumber)
                           : `${episodeNumber}. ${currentEpisodeInfo.name}`}
                       </h4>
                       <p className="text-xs text-gray-300 line-clamp-3">
-                        {shouldHide('episodeOverviews')
+                        {shouldHide('episodeOverviews', isSeen(seasonNumber, episodeNumber))
                           ? getMaskedContent(currentEpisodeInfo.overview || t('watch.noDescriptionAvailable'), 'episodeOverviews', undefined, episodeNumber)
                           : (currentEpisodeInfo.overview || t('watch.noDescriptionAvailable'))}
                       </p>
@@ -4563,7 +4564,7 @@ const WatchTv: React.FC = () => {
                           }`}
                       >
                         {episode.still_path ? (
-                          shouldHide('episodeImages') ? (
+                          shouldHide('episodeImages', isSeen(selectedSeasonNumber, episode.episode_number)) ? (
                             <div className="w-20 h-12 bg-gray-800 rounded flex items-center justify-center">
                               <span className="text-xs text-gray-400">{t('watch.hiddenImage')}</span>
                             </div>
@@ -4582,7 +4583,7 @@ const WatchTv: React.FC = () => {
                         <div className="flex-1 text-left">
                           <div className="text-xs text-gray-400">{t('watch.episodeN', { n: episode.episode_number })}</div>
                           <h5 className="text-sm text-white font-medium line-clamp-1">
-                            {shouldHide('episodeNames')
+                            {shouldHide('episodeNames', isSeen(selectedSeasonNumber, episode.episode_number))
                               ? getMaskedContent(episode.name, 'episodeNames', undefined, episode.episode_number)
                               : `${episode.episode_number}. ${episode.name}`}
                           </h5>

@@ -433,3 +433,11 @@ test('marksDiffer : le serveur et cet appareil ne disent pas la même chose', ()
   assert.equal(marks.marksDiffer(storage.read, show(2)), true);
   assert.equal(marks.marksDiffer(storage.read, show(2, true)), false);
 });
+
+test('seenEpisodes : anciens formats compris, pour ne masquer que ce qui n\'est pas vu', () => {
+  const store = memoryStorage({
+    watched_episodes_tv_7: JSON.stringify({ S1E1: true, s1e2: true, S1E3: false }),
+    watched_tv_episodes: JSON.stringify([{ id: 7, episodeInfo: { season: 1, episode: 4 } }, { id: 8, episodeInfo: { season: 1, episode: 5 } }]),
+  });
+  assert.deepEqual([...marks.seenEpisodes(store.read, 7)].sort(), ['S1E1', 'S1E2', 'S1E4']);
+});

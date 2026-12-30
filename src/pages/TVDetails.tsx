@@ -441,7 +441,7 @@ const TVDetails = (): JSX.Element => {
   // En grille, la taille de la vignette attend la mesure du conteneur.
   const thumbCssWidth = effectiveView !== 'grid' ? tvEpisodeRowThumbWidth(viewportWidth)
     : episodesSlot.width > 0 ? tvEpisodeCardWidth(episodesSlot.width, viewportWidth) : null;
-  const episodeName = (episode: TvEpisode) => (hideNames
+  const episodeName = (episode: TvEpisode) => (shouldHide('episodeNames', watchStates.get(episode.episode_number)?.seen)
     ? getMaskedContent(episode.name, 'episodeNames', undefined, episode.episode_number)
     : `${episode.episode_number}. ${episode.name}`);
 
@@ -555,7 +555,7 @@ const TVDetails = (): JSX.Element => {
   const averageRuntimeLabel = averageRuntime > 0 ? tvRuntimeText(averageRuntime, t) : null;
   const mainNetwork = networks[0]?.name ?? null;
   // Dernier épisode diffusé et prochain épisode, masqués par l'anti-spoil.
-  const broadcastValue = (episode: TvEpisodeDate & { name: string }, date: string | null) => (hideNames
+  const broadcastValue = (episode: TvEpisodeDate & { name: string }, date: string | null) => (shouldHide('episodeNames', watchStatus.episodeWatched[`s${episode.season_number}e${episode.episode_number}`])
     ? getMaskedContent(t('details.maskedInfo'), 'episodeNames')
     : (
       <>
