@@ -5,8 +5,8 @@ import { t } from '../lib/i18n';
 import * as nav from '../lib/nav';
 import * as store from '../lib/store';
 import { Found, Item, keyOf, search } from '../lib/tmdb';
-import { Button, F, Icon, Poster } from '../ui/parts';
-import { openItem } from './browse';
+import { Button, F, Icon } from '../ui/parts';
+import { openItem, TitlePoster } from './browse';
 
 /** Clavier : six touches par ligne (port de `SearchInput.kt`). */
 const PAGES: Array<[string, string]> = [
@@ -203,7 +203,7 @@ export function SearchScreen() {
               {message && <p class="body" style={{ paddingTop: '24px' }}>{message}</p>}
               <div class="grid">
                 {items.map((i) => (
-                  <Poster key={keyOf(i)} item={i} onOk={() => choose(i)} />
+                  <TitlePoster key={keyOf(i)} item={i} onOk={() => choose(i)} />
                 ))}
               </div>
             </div>

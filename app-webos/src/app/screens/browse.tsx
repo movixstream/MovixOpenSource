@@ -12,9 +12,11 @@ import * as shelves from '../lib/shelves';
 import { hides } from '../lib/spoiler';
 import * as store from '../lib/store';
 import { allowed, details, image, Item, keyOf, list, Page, RowSpec, tmdb, toItem } from '../lib/tmdb';
-import { bgImage, Button, Chip, ContinueCard, Menu, Message, placeholder, Poster, SeeAll, Strip } from '../ui/parts';
+import { Action, bgImage, Button, Chip, ContinueCard, FocusProps, Menu, Message, placeholder, Poster, SeeAll, Strip } from '../ui/parts';
 
 export const openItem = (i: Item) => nav.open('details', { type: i.type, id: i.id, preview: i });
+/** Affiche d'un titre : OK ouvre sa fiche, l'appui long son menu. */
+export const TitlePoster = ({ item, ...p }: FocusProps & { item: Item; rank?: number }) => <Poster onOk={() => openItem(item)} {...p} item={item} onHold={() => nav.open('titlemenu', { item })} />;
 const titleOf = (r: RowSpec) => (uiLang() === 'fr' ? r.fr : r.en);
 
 /** Rangées de l'accueil (port de `RowRegistry.homeRows`) : les six premières tant que rien n'est réglé. */
@@ -137,7 +139,7 @@ const Hero = ({ info, video }: { info: HeroInfo; video: boolean }) => {
 type Resume = Array<{ entry: library.Continue; item: Item | null }>;
 
 /** Affiches d'une liste, page après page. */
-function usePages(spec: RowSpec | null) {
+export function usePages(spec: RowSpec | null) {
   const [items, setItems] = useState<Item[]>([]);
   const [state, setState] = useState<'loading' | 'ready' | 'end' | 'error'>('loading');
   const page = useRef(0);
@@ -185,17 +187,16 @@ function usePages(spec: RowSpec | null) {
 }
 
 /** Grille d'affiches qui se remplit en descendant. */
-const PosterGrid = ({ pages, auto, onFocus }: { pages: ReturnType<typeof usePages>; auto: boolean; onFocus: (i: Item) => void }) => {
+export const PosterGrid = ({ pages, auto, onFocus }: { pages: ReturnType<typeof usePages>; auto: boolean; onFocus: (i: Item) => void }) => {
   const { items, state, more } = pages;
   return (
     <div>
       <div class="grid">
         {items.map((i, n) => (
-          <Poster
+          <TitlePoster
             key={keyOf(i)}
             item={i}
             auto={auto && n === 0}
-            onOk={() => openItem(i)}
             onFocus={() => {
               onFocus(i);
               if (n > items.length - 22 && state === 'ready') more();
@@ -213,36 +214,66 @@ const PosterGrid = ({ pages, auto, onFocus }: { pages: ReturnType<typeof usePage
   );
 };
 
-/** Appui long sur une carte « Reprendre ». */
-const ResumeMenu = ({ held: { entry }, item, onHide, onClose }: { held: Resume[0]; item: Item; onHide: () => void; onClose: () => void }) => {
+/** Ma liste, favoris, « Vu » et listes perso : communs aux deux menus de l'appui long. */
+function shelfActions(item: Item): Action[] {
   const listed = shelves.has('watchlist', item);
+  const liked = shelves.has('favorites', item);
   const seen = isMarked(item);
+  return [
+    { icon: listed ? 'check' : 'plus', label: t(listed ? 'action_watchlist_remove' : 'menu_watchlist_add'), onOk: () => shelves.toggle('watchlist', item) },
+    { icon: 'heart', label: t(liked ? 'action_favorite_remove' : 'menu_favorite_add'), onOk: () => shelves.toggle('favorites', item) },
+    {
+      icon: seen ? 'eyeoff' : 'eye',
+      label: t(seen ? 'action_watched_remove' : 'action_watched_add'),
+      onOk: () => (item.type === 'tv' && !seen ? aired(item.id).then((all) => all && setMarked(item, true, all)) : setMarked(item, !seen)),
+    },
+    { icon: 'mark', label: t('list_add_title'), onOk: () => nav.open('lists', { item }) },
+  ];
+}
+/** Appui long sur une affiche. */
+export function TitleMenu({ item }: { item: Item }) {
+  const tv = item.type === 'tv';
+  const at = tv ? library.resume(item.id) : null;
+  const saved = tv ? at : library.progress(library.progressKey('movie', item.id));
+  const { season, episode } = at || { season: 1, episode: 1 };
   return (
     <Menu
       title={item.title}
-      sub={entry.type === 'tv' ? t('player_episode_short', entry.season!, entry.episode!) : t('badge_movie')}
-      picture={image(item.backdrop, 'w500')}
-      onClose={onClose}
+      sub={[t(tv ? 'badge_tv' : 'badge_movie'), item.year].filter(Boolean).join(' · ')}
+      picture={image(item.backdrop, 'w500') || image(item.poster, 'w342')}
+      onClose={() => nav.close()}
       actions={[
-        { icon: 'info', label: t('action_open'), onOk: () => openItem(item) },
-        { icon: listed ? 'check' : 'plus', label: t(listed ? 'action_watchlist_remove' : 'action_watchlist_add'), onOk: () => shelves.toggle('watchlist', item) },
         {
-          icon: seen ? 'eyeoff' : 'eye',
-          label: t(seen ? 'action_watched_remove' : 'action_watched_add'),
-          onOk: () => (item.type === 'tv' && !seen ? aired(item.id).then((all) => all && setMarked(item, true, all)) : setMarked(item, !seen)),
+          icon: 'play',
+          label: t(saved ? 'action_resume' : 'menu_play'),
+          onOk: () => nav.open('player', { target: { type: item.type, id: item.id, title: item.title, backdrop: item.backdrop, season: tv ? season : undefined, episode: tv ? episode : undefined } }),
         },
-        {
-          icon: 'minus',
-          label: t('action_continue_remove'),
-          onOk: () => {
-            hideContinue(entry.type, entry.id);
-            onHide();
-          },
-        },
+        ...shelfActions(item),
       ]}
     />
   );
-};
+}
+/** Appui long sur une carte « Reprendre ». */
+const ResumeMenu = ({ held: { entry }, item, onHide, onClose }: { held: Resume[0]; item: Item; onHide: () => void; onClose: () => void }) => (
+  <Menu
+    title={item.title}
+    sub={entry.type === 'tv' ? t('player_episode_short', entry.season!, entry.episode!) : t('badge_movie')}
+    picture={image(item.backdrop, 'w500')}
+    onClose={onClose}
+    actions={[
+      { icon: 'info', label: t('action_open'), onOk: () => openItem(item) },
+      ...shelfActions(item),
+      {
+        icon: 'minus',
+        label: t('action_continue_remove'),
+        onOk: () => {
+          hideContinue(entry.type, entry.id);
+          onHide();
+        },
+      },
+    ]}
+  />
+);
 
 export function Browse({ page }: { page: string }) {
   const home = page === 'home';
@@ -397,7 +428,7 @@ export function Browse({ page }: { page: string }) {
                   ))}
                 {near &&
                   (items || []).map((i, k) => (
-                    <Poster
+                    <TitlePoster
                       key={keyOf(i)}
                       item={i}
                       rank={spec.rank ? k + 1 : undefined}
@@ -406,7 +437,6 @@ export function Browse({ page }: { page: string }) {
                         setAt(n);
                         show(i);
                       }}
-                      onOk={() => openItem(i)}
                     />
                   ))}
                 {items && near && !spec.rank && (

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { toDateKey } from '../../../../src/utils/calendarEntries';
 import { MediaType } from '../../shared/types';
 import { allows, certificationAge, limit } from '../lib/age';
 import * as anime from '../lib/anime';
+import { alertId, ALERTS, alerts, toggleAlert } from '../lib/explore';
 import { KEY, onKeys } from '../lib/focus';
 import { duration, t } from '../lib/i18n';
 import * as library from '../lib/library';
@@ -10,10 +12,11 @@ import * as nav from '../lib/nav';
 import { trailerUrl } from '../lib/service';
 import * as shelves from '../lib/shelves';
 import { hides } from '../lib/spoiler';
-import { useStore } from '../lib/store';
+import { setJson, useStore } from '../lib/store';
 import { Credit, Details, details, Episode, episodes, image, Item, keyOf, person } from '../lib/tmdb';
-import { bgImage, Button, CastCard, Chip, EpisodeCard, IconButton, Landscape, Menu, Message, Poster, Strip, useLoad } from '../ui/parts';
-import { Badge, openItem, stars } from './browse';
+import { bgImage, Button, CastCard, Chip, EpisodeCard, IconButton, Landscape, Menu, Message, Strip, useLoad } from '../ui/parts';
+import { Badge, stars, TitlePoster } from './browse';
+import { outOn, SagaRow } from './explore';
 
 const VIDEO_TYPES: { [type: string]: string } = {
   Trailer: 'video_trailer', Teaser: 'video_teaser', Clip: 'video_clip', Featurette: 'video_featurette', 'Behind the Scenes': 'video_behind', Bloopers: 'video_behind',
@@ -29,7 +32,7 @@ export const Blocked = ({ age }: { age: number | null }) => (
 );
 const certification = (raw: string) => (certificationAge(raw) === 0 ? t('rating_all_ages') : /^\d+$/.test(raw) ? `${raw}+` : raw);
 /** Fiche provisoire, le temps que la vraie arrive. */
-const stub = (i: Item): Details => ({ ...i, runtime: 0, genres: [], animation: false, imdb: null, seasons: [], lastAired: null, cast: [], videos: [], similar: [], age: null, studio: '', rated: '' });
+const stub = (i: Item): Details => ({ ...i, runtime: 0, genres: [], animation: false, imdb: null, seasons: [], lastAired: null, saga: null, cast: [], videos: [], similar: [], age: null, studio: '', rated: '' });
 
 export function DetailsScreen({ type, id, preview }: { type: MediaType; id: number; preview?: Item }) {
   useStore();
@@ -96,6 +99,9 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
   const mark = (list: Episode[], on: boolean) =>
     aired(id).then((all) => all && setEpisodes(d, list.map((e) => ({ season, episode: e.number })), on, all));
   const heldSeen = !!held && library.watched(id, season, held.number);
+  /** Pas encore sorti : on peut demander à être prévenu, pas le marquer vu. */
+  const soon = !!held && !!held.airDate && held.airDate > toDateKey(new Date());
+  const alerted = !!held && !!alerts()[alertId(id, season, held.number)];
   const before = held && eps.value ? eps.value.filter((e) => e.number < held.number) : [];
   return (
     <div class="scroll" data-sy="row" data-off="216">
@@ -160,6 +166,7 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
           </div>
         </div>
       )}
+      {d.saga && <SagaRow id={d.saga.id} name={d.saga.name} />}
       {d.videos.length > 0 && (
         <Strip title={t('details_videos')} kind="extra" pad={168}>
           {d.videos.map((v) => (
@@ -177,7 +184,7 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
       {d.similar.length > 0 && (
         <Strip title={t('details_similar')} kind="extra" pad={168}>
           {d.similar.map((i) => (
-            <Poster key={keyOf(i)} item={i} onOk={() => openItem(i)} />
+            <TitlePoster key={keyOf(i)} item={i} />
           ))}
         </Strip>
       )}
@@ -192,12 +199,14 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
       {held && (
         <Menu
           title={hides('episodeNames', id, season, held.number) ? t('episode_n', held.number) : held.title || t('episode_n', held.number)}
-          sub={`${d.title} · ${t('player_episode_short', season, held.number)}`}
+          sub={[d.title, t('player_episode_short', season, held.number), soon ? outOn(held.airDate!) : ''].filter(Boolean).join(' · ')}
           picture={hides('episodeImages', id, season, held.number) ? null : image(held.still || d.backdrop, 'w500')}
           onClose={() => setHeld(null)}
           actions={[
-            { icon: heldSeen ? 'eyeoff' : 'eye', label: t(heldSeen ? 'action_watched_remove' : 'action_watched_add'), onOk: () => mark([held], !heldSeen) },
-            ...(before.length ? [{ icon: 'check', label: t('action_watched_upto'), onOk: () => mark(before.concat(held), true) }] : []),
+            soon
+              ? { icon: 'bell', label: t(alerted ? 'alert_remove' : 'alert_add'), onOk: () => setJson(ALERTS, toggleAlert(alerts(), d, season, held, held.airDate!)) }
+              : { icon: heldSeen ? 'eyeoff' : 'eye', label: t(heldSeen ? 'action_watched_remove' : 'action_watched_add'), onOk: () => mark([held], !heldSeen) },
+            ...(before.length && !soon ? [{ icon: 'check', label: t('action_watched_upto'), onOk: () => mark(before.concat(held), true) }] : []),
             { icon: 'check', label: t('action_season_watched'), onOk: () => mark(eps.value!, true) },
             { icon: 'eyeoff', label: t('action_season_unwatched'), onOk: () => mark(eps.value!, false) },
           ]}
@@ -283,7 +292,7 @@ const Credits = ({ title, list, auto }: { title: string; list: Credit[]; auto: b
     <div ref={root} onBlur={(e) => !(e.relatedTarget && root.current!.contains(e.relatedTarget as Node)) && setAt(null)}>
       <Strip title={title} note={at ? [at.title, at.year, at.role ? t('person_as', at.role) : ''].filter(Boolean).join(' · ') : ''} pad={168}>
         {list.map((i, n) => (
-          <Poster key={keyOf(i)} item={i} auto={auto && n === 0} onFocus={() => setAt(i)} onOk={() => openItem(i)} />
+          <TitlePoster key={keyOf(i)} item={i} auto={auto && n === 0} onFocus={() => setAt(i)} />
         ))}
       </Strip>
     </div>

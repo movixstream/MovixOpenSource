@@ -11,8 +11,9 @@ import { ACCENTS, get, prefs, set, useStore } from './lib/store';
 import { LivePlayerScreen } from './player/liveScreen';
 import { PlayerScreen } from './player/screen';
 import { LinkScreen } from './screens/account';
-import { Browse, Collection } from './screens/browse';
+import { Browse, Collection, TitleMenu } from './screens/browse';
 import { DetailsScreen, PersonScreen, Trailer } from './screens/details';
+import { AlertBanner, CalendarScreen, DiscoverScreen, ExploreScreen, SagaScreen, SagasScreen, SurpriseScreen, TopTenScreen } from './screens/explore';
 import { LibraryScreen, ListName, ListPicker } from './screens/library';
 import { LiveScreen } from './screens/live';
 import { PartiesScreen } from './screens/party';
@@ -26,7 +27,8 @@ import './ui/style.css';
 
 const SCREENS: { [name: string]: (props: any) => any } = {
   search: SearchScreen, watchlist: LibraryScreen, lists: ListPicker, listname: ListName, ask: Dialog, live: LiveScreen, party: PartiesScreen, channel: LivePlayerScreen, settings: SettingsScreen, collection: Collection, details: DetailsScreen, person: PersonScreen, trailer: Trailer, player: PlayerScreen,
-  link: LinkScreen, profiles: ProfilesScreen,
+  link: LinkScreen, profiles: ProfilesScreen, titlemenu: TitleMenu,
+  explore: ExploreScreen, topten: TopTenScreen, sagas: SagasScreen, saga: SagaScreen, calendar: CalendarScreen, surprise: SurpriseScreen, discover: DiscoverScreen,
 };
 
 const Rail = ({ page }: { page: string }) => {
@@ -95,15 +97,19 @@ function App() {
       {all.map((r, i) => {
         const Page = SCREENS[r.name];
         const front = i === all.length - 1;
+        // Le menu d'un titre se pose sur son écran, qui reste visible dessous.
+        const over = r.name === 'titlemenu';
+        const under = i === all.length - 2 && all[i + 1].name === 'titlemenu';
         const content = Page ? <Page key={r.key} {...r.props} /> : <Browse key={r.key} page={r.name} />;
         // Une seule couche pour toutes les pages du menu : il garde le focus en changeant de page.
         return (
-          <div key={i ? r.key : 'main'} class={`screen ${i ? '' : 'main'} ${front ? '' : 'off'}`} data-layer={front || undefined}>
+          <div key={i ? r.key : 'main'} class={`screen ${i ? '' : 'main'} ${over ? 'over' : ''} ${front || under ? '' : 'off'}`} data-layer={front || undefined}>
             {content}
             {i === 0 && <Rail page={r.name} />}
           </div>
         );
       })}
+      <AlertBanner />
       <Saver />
     </div>
   );

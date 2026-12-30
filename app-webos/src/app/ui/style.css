@@ -45,6 +45,8 @@ svg.fill { fill: currentColor; stroke: none; }
 /* Écrans */
 .screen { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--ink); animation: arrive .26s cubic-bezier(.4,0,.2,1) .04s backwards; }
 .screen.off { visibility: hidden; animation: none; }
+/* Menu posé sur l'écran qui l'a ouvert */
+.screen.over { background: none; }
 .screen.main, .screen.player { animation-name: fade; }
 @keyframes arrive { from { opacity: 0; transform: scale(.965); } }
 @keyframes fade { from { opacity: 0; } }
@@ -564,3 +566,45 @@ svg.full { fill: currentColor; fill-rule: evenodd; }
 
 .side .orow svg.i:first-child, .side .opt .l1 svg.i:first-child { width: 32px; height: 32px; margin: 0 20px 0 0; color: inherit; }
 .side .opt .l1 svg.i:first-child + .nmb { flex: 1; } .side .opt.ico .l2 { margin-left: 52px; } .side .opt.bad .l1 svg.i:first-child { color: var(--red); }
+
+/* Explorer */
+.expl > .tt { margin: 80px 0 24px 168px; }
+.expl .strip, .day .strip, .sagp .strip, .sagr .strip { margin-left: 0; padding-left: 168px; }
+.expl .row { margin-top: 40px; }
+.expl .btn { margin-right: 16px; }
+.xt .im { width: 300px; height: 190px; padding: 28px; display: flex; flex-direction: column; justify-content: space-between; font: 600 28px/34px Instrument, sans-serif; white-space: nowrap; }
+.xt .im svg.i { width: 48px; height: 48px; color: var(--red); }
+.prov .im { width: 140px; height: 140px; border-radius: 28px; }
+.sep { flex: none; width: 40px; }
+.sub > .tt { margin: 80px 0 28px 168px; }
+.sub > .chips { padding: 4px 0 4px 24px; margin-left: 120px; }
+.sub .grid { padding: 40px 0 96px 168px; }
+.tops .card { width: 316px; margin: 0 24px 44px 0; justify-content: flex-end; }
+.tops .no { font-size: 130px; line-height: 128px; padding-right: 26px; }
+.named .nc { width: 184px; margin: 0 36px 44px 0; }
+.named .card { margin: 0; }
+.nc .ct, .day .ct { margin-top: 18px; }
+.named .ct { height: 60px; }
+.day { margin-top: 36px; }
+.mine { position: absolute; right: 12px; top: 10px; color: var(--red); }
+.strip .nc { flex: none; width: 184px; margin-right: 36px; }
+.strip .nc .card { margin: 0; }
+.sagp .cs, .sagr .cs { margin-top: 14px; }
+.sub > .none { margin: 60px 0 0 168px; }
+.sub > .msg { left: 168px; }
+.sbar { width: 420px; height: 6px; margin-top: 18px; border-radius: 3px; background: var(--rail); overflow: hidden; }
+.sbar i { display: block; height: 100%; background: var(--red); }
+.sagr .btns { padding: 12px 0 0 168px; }
+.surp .bg { height: 1080px; }
+.sin { position: absolute; left: 168px; bottom: 260px; width: 1120px; }
+.sin .hh { margin: 24px 0 20px; }
+.sin .body { margin-top: 20px; width: 760px; }
+.surp > .btns { position: absolute; left: 168px; bottom: 136px; align-items: center; }
+.sub > .fil { padding-left: 48px; }
+.fil .btn { margin-right: 16px; }
+.fil .btn span + svg.i { width: 24px; height: 24px; margin: 0 0 0 12px; }
+.fil .set:not(:focus) { background: rgba(255,255,255,.28); }
+.sub > .cho2 { margin-top: 20px; }
+.disc .grid .card { margin-bottom: 56px; }
+.alrt { position: absolute; z-index: 30; top: 48px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; height: 80px; padding: 0 36px; border-radius: 40px; background: var(--panel); font: 600 28px/34px Instrument, sans-serif; white-space: nowrap; }
+.alrt svg.i { color: var(--red); margin-right: 18px; }

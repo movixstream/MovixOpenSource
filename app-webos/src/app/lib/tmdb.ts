@@ -133,6 +133,8 @@ export interface Episode {
   overview: string;
   still: string | null;
   runtime: number;
+  /** `AAAA-MM-JJ` ; absent : inconnu. */
+  airDate?: string;
 }
 export interface Details extends Item {
   runtime: number;
@@ -142,6 +144,8 @@ export interface Details extends Item {
   seasons: Array<{ number: number; name: string; count: number }>;
   /** Dernier épisode diffusé, hors épisodes spéciaux ; `null` : inconnu. */
   lastAired: { season: number; episode: number } | null;
+  /** Saga d'un film. */
+  saga: { id: number; name: string } | null;
   cast: Array<{ id: number; name: string; role: string; photo: string | null }>;
   videos: Array<{ key: string; name: string; type: string }>;
   similar: Item[];
@@ -172,6 +176,7 @@ export async function details(type: MediaType, id: number): Promise<Details> {
     imdb: d.imdb_id || (d.external_ids && d.external_ids.imdb_id) || null,
     seasons: (d.seasons || []).filter((s: any) => s.season_number > 0 && s.episode_count > 0).map((s: any) => ({ number: s.season_number, name: s.name, count: s.episode_count })),
     lastAired: last && last.season_number > 0 ? { season: last.season_number, episode: last.episode_number } : null,
+    saga: d.belongs_to_collection ? { id: d.belongs_to_collection.id, name: d.belongs_to_collection.name || '' } : null,
     cast: ((d.credits && d.credits.cast) || [])
       .filter((c: any) => c.name && !credited.has(c.name + c.character) && credited.add(c.name + c.character))
       .slice(0, 20)
@@ -185,7 +190,7 @@ export async function details(type: MediaType, id: number): Promise<Details> {
 }
 export async function episodes(id: number, season: number): Promise<Episode[]> {
   const s = await tmdb(`/tv/${id}/season/${season}`);
-  return (s.episodes || []).map((e: any) => ({ number: e.episode_number, title: e.name || '', overview: e.overview || '', still: e.still_path, runtime: e.runtime || 0 }));
+  return (s.episodes || []).map((e: any) => ({ number: e.episode_number, title: e.name || '', overview: e.overview || '', still: e.still_path, runtime: e.runtime || 0, airDate: e.air_date || undefined }));
 }
 
 /** Essai d'une clé TMDB ; `false` si elle est refusée. */
