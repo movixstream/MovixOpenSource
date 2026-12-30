@@ -107,6 +107,7 @@ export async function sources(req: SourceRequest, found: (l: Source[]) => void):
     lines.filter(Boolean).forEach((l) => found(JSON.parse(l)));
   }
 }
+export const address = async (url: string) => (await call<{ url: string }>('address', { url })).url;
 export const embedTypes = (urls: string[]) => call<{ [url: string]: string }>('embedTypes', { urls });
 export const extract = (url: string) => call<ExtractionResult>('extract', { url });
 export const voltaflux = (request: SourceRequest, deviceId: string) => call<{ url: string | null }>('voltaflux', { request, deviceId });

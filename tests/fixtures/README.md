@@ -52,3 +52,16 @@ Cas partagés : `tv-direct.json`. Code du site et de LG : `src/utils/vavooChanne
 - Les rencontres demandent une clé VIP.
 - Un serveur sans image laisse la place au suivant.
 - Les chaînes n'ont pas d'âge : la page est masquée pour un profil limité.
+
+## WatchParty
+
+Cas partagés : `watchparty-tv.json` (télés) et `watchpartySyncPolicy.json` (site, serveur et télés).
+
+- Chacun lit sa propre source : le salon ne partage que la position, la pause et la vitesse.
+- Pause ou saut refusé quand on n'a pas les commandes : le lecteur revient sur le salon. Une pause reste personnelle.
+- Fluide : sous 5 s d'écart, la vitesse corrige. Au-delà, la télé ne saute pas : elle dit l'écart et propose « Rejoindre ». Elle saute seule pour se placer (arrivée, autre vidéo, reconnexion) ou suivre le saut de quelqu'un.
+- Classique : règle du site, `classicSyncThreshold`. L'invité se replace au-delà de 1,5 s en lecture et de 0,5 s à l'arrêt, sans correction de vitesse.
+- L'hôte change d'épisode : les autres ouvrent le même. Un invité ne passe pas à l'épisode suivant tout seul.
+- Un flux qui demande des en-têtes, ou lié à l'appareil, n'est pas proposé aux autres.
+- Un salon réunit des inconnus : les télés masquent la WatchParty pour un profil limité, et quittent le salon si la limite arrive en cours de route.
+- Restent sur le site : exclure quelqu'un, reprendre les commandes, le minuteur et le vote de pause.

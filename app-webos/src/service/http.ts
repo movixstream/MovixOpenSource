@@ -304,6 +304,9 @@ export function setUrlRewriter(r: UrlRewriter | null): void {
   rewriter = r;
 }
 
+/** Adresse à employer maintenant pour [url]. */
+export const currentUrl = async (url: string) => (rewriter ? rewriter.rewrite(url) : url);
+
 const MAX_REDIRECTS = 10;
 
 async function run(req: HttpRequest, cancel: Cancel, transport?: Transport): Promise<HttpResponse> {
@@ -312,7 +315,7 @@ async function run(req: HttpRequest, cancel: Cancel, transport?: Transport): Pro
   let body = req.body == null ? null : typeof req.body === 'string' ? Buffer.from(req.body, 'utf8') : req.body;
   if (!body && (method === 'POST' || method === 'PUT' || method === 'PATCH')) body = Buffer.alloc(0);
   for (let hop = 0; ; hop++) {
-    const target = rewriter ? await rewriter.rewrite(url) : url;
+    const target = await currentUrl(url);
     const headers: Headers = { ...(req.headers || {}) };
     if (getHeader(headers, 'Accept-Encoding') === undefined) headers['Accept-Encoding'] = 'gzip';
     if (getHeader(headers, 'User-Agent') === undefined) headers['User-Agent'] = DEFAULT_USER_AGENT;
