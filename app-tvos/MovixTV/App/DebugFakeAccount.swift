@@ -114,6 +114,14 @@ nonisolated final class DebugFakeAccount: URLProtocol, @unchecked Sendable {
         }
     }
 
+    /// Demandes de titres : une seule.
+    private static var requests: [[String: Any]] { [
+        ["id": 1, "tmdb_id": 693134, "media_type": "movie", "status": "added", "vote_count": 8221, "has_voted": true,
+         "notes": [["id": 1, "note": "Disponible en VF et en VOSTFR."]],
+         "statusHistory": [["status": "pending", "changed_at": "2026-02-24T22:10:31.000Z"], ["status": "searching", "changed_at": "2026-03-11T18:29:29.000Z"],
+                           ["status": "added", "reason": "Dispo !", "changed_at": "2026-03-11T18:42:00.000Z"]]],
+    ] }
+
     /// Faux JWT : seule la charge utile (avec `sessionId`) compte pour l'appli.
     private static var token: String {
         let payload = Data(#"{"sessionId":"fake-session","userId":"42"}"#.utf8).base64EncodedString()
@@ -154,6 +162,8 @@ nonisolated final class DebugFakeAccount: URLProtocol, @unchecked Sendable {
             let message: [String: Any] = ["id": 7, "username": "Léa", "content": "La fin m'a scotché.", "created_at": 1_771_615_839_615, "reactions": 8]
             guard path.hasSuffix("/replies") else { return (200, json(["comments": [message.merging(["repliesCount": 1]) { $1 }], "total": 1, "hasMore": false])) }
             return (200, json(["replies": [message.merging(["id": 8, "username": "Camille", "content": "Pareil !"]) { $1 }], "total": 1, "hasMore": false]))
+        case "/api/wishboard", "/api/wishboard/user/requests", "/api/wishboard/user/votes":
+            return (200, json(["requests": requests, "has_more": false]))
         case "/api/profiles":
             return profileRoute(method: method, id: nil, body: body)
         case "/api/watchparty/public":

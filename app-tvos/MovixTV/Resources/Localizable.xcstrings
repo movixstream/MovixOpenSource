@@ -321,6 +321,16 @@
         }
       }
     },
+    "Ajouté" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Added"
+          }
+        }
+      }
+    },
     "Ajoutée" : {
       "localizations" : {
         "en" : {
@@ -637,6 +647,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No key: the catalog can't load."
+          }
+        }
+      }
+    },
+    "Aucune demande" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No requests"
           }
         }
       }
@@ -1621,6 +1641,26 @@
         }
       }
     },
+    "Demandes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requests"
+          }
+        }
+      }
+    },
+    "Demandes injoignables" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requests unavailable"
+          }
+        }
+      }
+    },
     "Depuis toujours" : {
       "localizations" : {
         "en" : {
@@ -1811,6 +1851,16 @@
         }
       }
     },
+    "En attente" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pending"
+          }
+        }
+      }
+    },
     "En bas" : {
       "localizations" : {
         "en" : {
@@ -1847,6 +1897,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Digital release"
+          }
+        }
+      }
+    },
+    "En recherche" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Searching"
           }
         }
       }
@@ -2191,6 +2251,16 @@
         }
       }
     },
+    "Historique" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "History"
+          }
+        }
+      }
+    },
     "Il faut avoir regardé un peu plus de titres sur le site cette année-là." : {
       "localizations" : {
         "en" : {
@@ -2267,6 +2337,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "News"
+          }
+        }
+      }
+    },
+    "Introuvable" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not found"
           }
         }
       }
@@ -2831,6 +2911,26 @@
         }
       }
     },
+    "Les plus demandées" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Most requested"
+          }
+        }
+      }
+    },
+    "Les plus récentes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Most recent"
+          }
+        }
+      }
+    },
     "Lexend" : {
       "localizations" : {
         "en" : {
@@ -3041,12 +3141,32 @@
         }
       }
     },
+    "Mes demandes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My requests"
+          }
+        }
+      }
+    },
     "Mes titres" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "My titles"
+          }
+        }
+      }
+    },
+    "Mes votes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My votes"
           }
         }
       }
@@ -3367,6 +3487,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rating"
+          }
+        }
+      }
+    },
+    "Note de l'équipe" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note from the team"
           }
         }
       }
@@ -3997,6 +4127,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Decline"
+          }
+        }
+      }
+    },
+    "Refusé" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Declined"
           }
         }
       }
@@ -5081,6 +5221,16 @@
         }
       }
     },
+    "Tous les états" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Any status"
+          }
+        }
+      }
+    },
     "Tous publics" : {
       "localizations" : {
         "en" : {
@@ -5107,6 +5257,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Everyone has control"
+          }
+        }
+      }
+    },
+    "Toute la série" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whole show"
           }
         }
       }
@@ -5187,6 +5347,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Too many attempts or open rooms. Try again in a few minutes."
+          }
+        }
+      }
+    },
+    "Trop récent" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too recent"
           }
         }
       }
@@ -5357,6 +5527,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Part %lld of %lld in the %@ saga"
+          }
+        }
+      }
+    },
+    "Votes : %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votes: %lld"
           }
         }
       }

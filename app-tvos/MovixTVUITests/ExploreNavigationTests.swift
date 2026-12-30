@@ -43,7 +43,7 @@ final class ExploreNavigationTests: XCTestCase {
     func testEveryPageOpensAndComesBack() {
         let app = launch()
         snapshot("1-explorer")
-        for (index, page) in ["Top 10 de Movix", "Sagas", "Calendrier", "Au hasard", "WatchParty", "CinéGraph", "Listes partagées"].enumerated() {
+        for (index, page) in ["Top 10 de Movix", "Sagas", "Calendrier", "Au hasard", "WatchParty", "CinéGraph", "Listes partagées", "Demandes"].enumerated() {
             open(page, in: app)
             snapshot("\(index + 2)-\(page)")
             XCTAssertFalse(focused(app).isEmpty || focused(app) == page, "aucun focus sur \(page)")

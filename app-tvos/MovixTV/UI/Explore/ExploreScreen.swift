@@ -14,6 +14,9 @@ enum ExplorePage: Hashable {
     case sharedList(SharedList)
     /// Bilan de l'année du profil.
     case year
+    /// Titres demandés par les membres, et l'une de ces demandes.
+    case requests
+    case request(TitleRequest)
 }
 
 struct ExploreDestination: View {
@@ -32,6 +35,8 @@ struct ExploreDestination: View {
         case .sharedLists: SharedListsScreen()
         case .sharedList(let list): SharedListScreen(list: list)
         case .year: YearScreen()
+        case .requests: RequestsScreen()
+        case .request(let request): RequestScreen(request: request)
         }
     }
 }
@@ -55,6 +60,7 @@ struct ExploreScreen: View {
         (.cineGraph(nil), "CinéGraph", "point.3.connected.trianglepath.dotted"),
         (.sharedLists, "Listes partagées", "person.2"),
         (.year, "Mon année", "chart.bar"),
+        (.requests, "Demandes", "text.badge.plus"),
     ]
 
     /// Pages ouvertes à ce profil.
@@ -62,7 +68,7 @@ struct ExploreScreen: View {
         Self.pages.filter {
             switch $0.page {
             // Sans restriction d'âge côté serveur.
-            case .sharedLists, .parties, .cineGraph: model.accounts.ageLimit == 0
+            case .sharedLists, .requests, .parties, .cineGraph: model.accounts.ageLimit == 0
             case .year: model.accounts.account != nil && model.accounts.ageLimit == 0
             default: true
             }

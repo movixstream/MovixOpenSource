@@ -63,6 +63,20 @@ extension AccountApiTests {
         let page = try await StubMainApi.api().replies(token: nil, profileId: nil, comment: 7, page: 1)
         #expect(page.items.first?.replyTo == "B" && page.items.first?.reacted == false && !page.hasMore)
     }
+
+    @Test func requestsAreFilteredByTheServer() async throws {
+        StubMainApi.reset { _ in
+            (200, #"{"requests":[{"id":900,"tmdb_id":847242,"media_type":"tv","season_number":2,"status":"added","vote_count":8221,"has_voted":true,"notes":[{"note":"Bientôt"}],"statusHistory":[{"status":"pending","reason":null,"changed_at":"2026-02-24T22:10:31.000Z"},{"status":"inconnu"},{"status":"added","reason":"Dispo !","changed_at":"2026-03-11T18:42:00.000Z"}]},{"id":1,"tmdb_id":2,"media_type":"tv","season_number":0,"status":"nouveau"},{"id":3,"media_type":"movie"}],"has_more":true}"#)
+        }
+        let filter = RequestFilter(search: "C++ & moi", type: .tv, status: .notFound, sort: .recent)
+        let page = try await StubMainApi.api().requests(filter, profileId: "p1", page: 2)
+        #expect(StubMainApi.received.first?.url.query() == "page=2&limit=30&sort=date_desc&search=C%2B%2B%20%26%20moi&media_type=tv&status=not_found&profileId=p1")
+        #expect(page.hasMore && page.items.map(\.id) == [900, 1])
+        #expect(page.items[0].season == 2 && page.items[0].voted && page.items[0].notes == ["Bientôt"])
+        #expect(page.items[0].history.map(\.status) == [.pending, .added] && page.items[0].history[1].reason == "Dispo !")
+        #expect(page.items[0].history[0].date == Date(timeIntervalSince1970: 1771971031))
+        #expect(page.items[1].season == nil && page.items[1].status == .pending)
+    }
 }
 
 struct SharedListCodeTests {

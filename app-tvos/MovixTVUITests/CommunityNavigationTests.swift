@@ -120,4 +120,17 @@ final class CommunityNavigationTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         XCTAssertTrue(focused.contains("scotché"), "le focus ne revient pas au commentaire")
     }
+
+    func testRequestShowsItsHistory() {
+        launch(["MOVIX_SECTION": "explore", "MOVIX_PAGE": "requests"])
+        XCTAssertTrue(app.staticTexts["Demandes"].waitForExistence(timeout: 20))
+        Thread.sleep(forTimeInterval: 4)
+        press(.down, times: 2)
+        snapshot("demandes-1")
+        press(.select)
+        Thread.sleep(forTimeInterval: 3)
+        snapshot("demandes-2")
+        XCTAssertTrue(app.staticTexts["Historique"].exists)
+        XCTAssertEqual(focused, "Voir la fiche")
+    }
 }
