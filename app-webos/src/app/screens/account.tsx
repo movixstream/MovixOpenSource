@@ -6,7 +6,7 @@ import * as nav from '../lib/nav';
 import { Button } from '../ui/parts';
 import wordmark from '../ui/wordmark.svg';
 
-function qr(text: string): string {
+export function qr(text: string): string {
   const q = qrcode(0, 'M');
   q.addData(text);
   q.make();

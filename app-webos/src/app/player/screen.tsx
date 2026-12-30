@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { SyncMode } from '../../../../src/utils/watchparty';
 import { current, focus, KEY, keepFocus, onKeys } from '../lib/focus';
+import { limit } from '../lib/age';
 import { clock, t } from '../lib/i18n';
 import * as nav from '../lib/nav';
+import { create, mediaOf, Party, roomOf } from '../lib/party';
 import { codecName, isAudio, quality } from '../lib/select';
 import { hides } from '../lib/spoiler';
 import { prefs, useStore } from '../lib/store';
 import { image } from '../lib/tmdb';
 import { Blocked } from '../screens/details';
+import { partyName, PartyNotices, PartyPanel, problem, rememberName, Seat } from '../screens/party';
 import { subStyle } from '../screens/settings';
 import { bgImage, Button, Dialog, F, Icon, Spinner } from '../ui/parts';
 import { Player, Target } from './controller';
@@ -14,16 +18,18 @@ import { Episodes, NextCard, NextInfo, Panel, parentOf } from './panels';
 
 const HIDE_MS = 4000;
 const NEXT_SECONDS = 10;
+/** Une invitation oubliée ne reste pas sur l'image. */
+const INVITE_MS = 90000;
 const COLORS: { [k: string]: string } = { intro: '#fbbf24', recap: '#38bdf8', outro: '#a78bfa', credits: '#e879f9', preview: '#34d399' };
 const SKIP: { [k: string]: string } = { intro: 'player_skip_intro', recap: 'player_skip_recap', preview: 'player_skip_preview' };
 
-export function PlayerScreen({ target }: { target: Target }) {
+export function PlayerScreen({ target, seat }: { target: Target; seat?: Seat }) {
   useStore();
   const video = useRef<HTMLVideoElement>(null);
   const player = useRef<Player | null>(null);
   const [, redraw] = useState(0);
   const [shown, setShown] = useState(true);
-  /** Page des réglages (vide : leur liste), `episodes`, ou rien. */
+  /** Page des réglages (vide : leur liste), `episodes`, `party`, ou rien. */
   const [panel, setPanel] = useState<string | null>(null);
   /** Avance commandes cachées : seule la barre se montre. */
   const [barOnly, setBarOnly] = useState(false);
@@ -36,6 +42,9 @@ export function PlayerScreen({ target }: { target: Target }) {
   const [count, setCount] = useState<number | null>(null);
   const hide = useRef<any>(null);
   const hideBar = useRef<any>(null);
+  const party = useRef<Party | null>(null);
+  const [invited, setInvited] = useState(false);
+  const opening = useRef(false);
   const seeking = useRef<{ to: number; timer: any; n: number } | null>(null);
 
   useEffect(() => {
@@ -49,6 +58,7 @@ export function PlayerScreen({ target }: { target: Target }) {
         });
     });
     player.current = p;
+    if (seat) sit(seat, false);
     redraw((n) => n + 1);
     const away = () => document.hidden && p.pause();
     document.addEventListener('visibilitychange', away);
@@ -58,9 +68,74 @@ export function PlayerScreen({ target }: { target: Target }) {
       clearTimeout(hide.current);
       clearTimeout(hideBar.current);
       if (seeking.current) clearTimeout(seeking.current.timer);
+      leaveParty();
       p.close();
     };
   }, []);
+
+  function leaveParty(): void {
+    if (party.current) party.current.leave();
+    party.current = null;
+    setInvited(false);
+  }
+  /** [leads] : salon ouvert ici, qui part de cette lecture. */
+  function sit({ ticket, room }: Seat, leads: boolean): Party {
+    const made: Party = new Party(
+      ticket, room, leads,
+      () => {
+        if (made !== party.current) return;
+        if (made.status === 'ended') {
+          leaveParty();
+          player.current!.say(t(`party_${made.ending}`));
+        }
+        redraw((n) => n + 1);
+      },
+      () => player.current!.say(t('party_guided')),
+    );
+    party.current = made;
+    made.start(player.current!, video.current!);
+    return made;
+  }
+  /** Salon privé pour le titre en cours, avec son invitation à l'écran. */
+  const openParty = async (mode: SyncMode) => {
+    const pl = player.current!;
+    if (opening.current) return;
+    opening.current = true;
+    try {
+      const name = partyName() || 'TV LG';
+      const ticket = await create(name, mediaOf(pl, pl.position), mode, false);
+      const room = await roomOf(ticket);
+      // Lecteur quitté pendant l'ouverture : le salon vide se ferme tout seul.
+      if (!video.current) return;
+      rememberName(name);
+      sit({ ticket, room }, true);
+      setInvited(true);
+      setPanel(null);
+      if (room.syncMode !== mode) pl.say(t('party_mode_missing'));
+    } catch (e) {
+      if (video.current) pl.say(problem(e));
+    } finally {
+      opening.current = false;
+    }
+  };
+  const together = party.current;
+  /** Salon conduit par quelqu'un d'autre : épisodes, passages et suite viennent de lui. */
+  const guided = !!together && together.guided;
+  const company = together ? together.members.length : 0;
+  // Quelqu'un est venu : l'invitation a servi.
+  useEffect(() => {
+    if (company > 1) setInvited(false);
+  }, [company]);
+  useEffect(() => {
+    if (!invited) return;
+    const timer = setTimeout(() => setInvited(false), INVITE_MS);
+    return () => clearTimeout(timer);
+  }, [invited]);
+  // Profil limité depuis un autre appareil : il ne discute plus avec des inconnus.
+  const limited = !!limit();
+  useEffect(() => {
+    if (limited) leaveParty();
+  }, [limited]);
 
   const p = player.current;
   const playing = !!p && p.phase === 'playing';
@@ -91,8 +166,17 @@ export function PlayerScreen({ target }: { target: Target }) {
     hideBar.current = setTimeout(() => setBarOnly(false), 1500);
   };
 
-  const segment = playing ? p!.segment : null;
-  const ending = playing && (p!.nearEnd || (p!.ended && !!p!.next)) && !dismissed;
+  const segment = playing && !guided ? p!.segment : null;
+  const ending = playing && !guided && (p!.nearEnd || (p!.ended && !!p!.next)) && !dismissed;
+  const gap = playing && together ? together.gap : null;
+  const skips = playing && !!together && together.skippable.length > 0;
+  const partyOffer = gap !== null
+    ? { label: t('party_rejoin'), run: together!.rejoin }
+    : skips ? { label: t('party_stop_waiting'), run: together!.stopWaiting } : null;
+  /** Bouton du coin : ce que propose le salon, sinon passer le passage en cours. */
+  const offer = partyOffer
+    ? partyOffer
+    : segment ? { label: t(SKIP[segment.kind] || 'player_skip_credits'), run: () => p!.skip() } : null;
   const visible = shown || !playing || p!.paused;
 
   const wrongFormat = playing && p!.unsupported.length > 0 && formatOk !== p!.current!.id;
@@ -122,16 +206,17 @@ export function PlayerScreen({ target }: { target: Target }) {
     const across = code === KEY.left || code === KEY.right;
     if (media[code]) media[code]();
     else if (!visible) {
-      // Commandes cachées : OK passe l'intro ou lance l'épisode suivant, sinon met en pause.
+      // Commandes cachées : OK fait ce que propose le salon, passe l'intro ou lance l'épisode suivant, sinon met en pause.
       if (across) {
         nudge(code === KEY.left ? -1 : 1, true);
         return true;
       }
       if (code === KEY.ok && ending) return p.playNext(true), true;
-      if (code === KEY.ok && segment) return p.skip(), true;
+      if (code === KEY.ok && offer) return offer.run(), true;
       if (code === KEY.ok) p.toggle();
       else if (code !== KEY.up && code !== KEY.down) return false;
-      setTimeout(() => focus(document.querySelector<HTMLElement>('.cb.big')), 30);
+      // Ce que propose le salon est choisi d'abord.
+      setTimeout(() => focus(document.querySelector<HTMLElement>(partyOffer ? '.corner .btn' : '.cb.big')), 30);
     } else {
       wake();
       if (!el || !el.classList.contains('prog') || !arrows[code]) return false;
@@ -148,7 +233,7 @@ export function PlayerScreen({ target }: { target: Target }) {
     window.addEventListener('mousemove', wake);
     return () => window.removeEventListener('mousemove', wake);
   }, []);
-  useEffect(keepFocus, [visible, panel, !!segment, ending, still, wrongFormat, p && p.phase]);
+  useEffect(keepFocus, [visible, panel, !!offer, ending, still, wrongFormat, p && p.phase]);
 
   const id = p ? `${p.target.season}-${p.target.episode}` : '';
   useEffect(() => {
@@ -171,7 +256,7 @@ export function PlayerScreen({ target }: { target: Target }) {
     p.pause();
     setStill(true);
   }, [count]);
-  const over = !!p && p.ended && (!p.next || dismissed);
+  const over = !!p && !together && p.ended && (!p.next || dismissed);
   useEffect(() => {
     if (over) nav.close();
   }, [over]);
@@ -179,13 +264,13 @@ export function PlayerScreen({ target }: { target: Target }) {
   const at = seekTo !== null ? seekTo : p ? p.position : 0;
   const pct = (n: number) => `${p && p.duration ? Math.min(100, (n / p.duration) * 100) : 0}%`;
   const cur = p && p.current;
-  const tv = target.type === 'tv';
+  const tv = !!p && p.target.type === 'tv';
   const title = !p ? '' : !tv ? p.target.title : p.episodeTitle && (p.target.animeMode || !hides('episodeNames', p.target.id, p.target.season!, p.target.episode!)) ? t('player_episode_title', p.target.season!, p.target.episode!, p.episodeTitle) : t('player_episode_short', p.target.season!, p.target.episode!);
   const { sub } = prefs();
   const look = subStyle(42);
   const raised = sub.position === 'raised';
   const controls = visible && playing;
-  const skipLabel = segment ? t(SKIP[segment.kind] || 'player_skip_credits') : '';
+  const inParty = panel !== null && panel.indexOf('party') === 0;
   const bar = () => (
     <div class="track">
       <i style={{ left: 0, width: pct(p!.buffered), background: 'rgba(255,255,255,.35)' }} />
@@ -251,8 +336,8 @@ export function PlayerScreen({ target }: { target: Target }) {
                   <Icon name="back" />
                   <b>10</b>
                 </F>
-                <F class="cb big" auto={!segment && !ending} current onOk={() => p!.toggle()}>
-                  <Icon name={p!.paused ? 'play' : 'pause'} />
+                <F class="cb big" auto={!offer && !ending} current onOk={() => p!.toggle()}>
+                  <Icon name={p!.paused && !(together && together.awaiting) ? 'play' : 'pause'} />
                 </F>
                 <F class="cb" onOk={() => nudge(1)}>
                   <Icon name="fwd" />
@@ -260,12 +345,12 @@ export function PlayerScreen({ target }: { target: Target }) {
                 </F>
               </div>
               <div class="rt">
-                {p!.next && (
+                {p!.next && !guided && (
                   <div onFocusIn={() => setPeek(true)} onFocusOut={() => setPeek(false)}>
-                    <Button icon="next" label={t('player_next_episode')} onOk={() => p!.playNext(true)} />
+                    <Button icon="next" label={t('party_next')} onOk={() => p!.playNext(true)} />
                   </div>
                 )}
-                {tv && (
+                {tv && !guided && (
                   <F class="cb" onOk={() => setPanel('episodes')}>
                     <Icon name="eps" />
                   </F>
@@ -279,6 +364,11 @@ export function PlayerScreen({ target }: { target: Target }) {
                 <F class="cb" onOk={() => setPanel('')}>
                   <Icon name="gear" />
                 </F>
+                {!limited && (
+                  <F class="cb" onOk={() => setPanel('party')}>
+                    <Icon name="people" full={!!together} />
+                  </F>
+                )}
               </div>
             </div>
           </div>
@@ -291,24 +381,28 @@ export function PlayerScreen({ target }: { target: Target }) {
         </div>
       )}
       {ending && <NextCard player={p!} count={count} total={NEXT_SECONDS} onOk={() => p!.playNext(true)} />}
-      {!ending && peek && controls && p!.next && (
+      {!ending && !guided && peek && controls && p!.next && (
         <div class="corner nx">
           <NextInfo player={p!} />
         </div>
       )}
-      {!ending && !peek && segment && controls && (
+      {!ending && !peek && offer && controls && (
         <div class="corner">
-          <Button auto label={skipLabel} onOk={() => p!.skip()} />
+          <Button auto label={offer.label} onOk={offer.run} />
         </div>
       )}
-      {!ending && segment && !controls && playing && !barOnly && (
+      {!ending && offer && !controls && playing && !barOnly && (
         <div class="corner okh">
           <b>OK</b>
-          {skipLabel}
+          {offer.label}
         </div>
       )}
       {panel === 'episodes' && <Episodes player={p!} onClose={() => setPanel(null)} />}
-      {panel !== null && panel !== 'episodes' && <Panel player={p!} page={panel} open={setPanel} />}
+      {together && <PartyNotices party={together} low={controls} invited={invited} />}
+      {inParty && !limited && (
+        <PartyPanel party={together} page={panel!} open={setPanel} invited={invited} invite={setInvited} create={openParty} leave={() => (leaveParty(), setPanel(null))} />
+      )}
+      {panel !== null && panel !== 'episodes' && !inParty && <Panel player={p!} page={panel} open={setPanel} />}
       {wrongFormat && panel === null && (
         <div class="veil" data-layer>
           <div class="fmtd">

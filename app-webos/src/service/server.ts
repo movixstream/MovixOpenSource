@@ -6,7 +6,7 @@ import * as path from 'path';
 import { AddressInfo } from 'net';
 import { ApiHostResolver, siteDomain } from './apiHost';
 import { ExtractorRuntime, ExtractorScripts } from './extractor';
-import { CookieJar, fetchAll, setUrlRewriter, text } from './http';
+import { CookieJar, currentUrl, fetchAll, setUrlRewriter, text } from './http';
 import { openMedia, serveMedia } from './media';
 import { probe } from './probe';
 import { loadSandbox } from './sandbox';
@@ -69,6 +69,9 @@ const handlers: { [name: string]: Handler } = {
 
   /** Domaine principal du site, annoncé par movix.online. */
   site: async () => ({ domain: await siteDomain() }),
+
+  /** Adresse du moment, pour une connexion que la page ouvre elle-même. */
+  address: async (b) => ({ url: await currentUrl(String(b.url)) }),
 
   /** Une ligne JSON par route qui a répondu. */
   sources: async (b, res) => {
