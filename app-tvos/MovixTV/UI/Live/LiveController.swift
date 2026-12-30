@@ -174,7 +174,7 @@ final class LiveController {
             observe(item)
             player.replaceCurrentItem(with: item)
             player.play()
-            switch await watch(item, repaired: repaired, patient: delay != 0,
+            switch await watch(item, repaired: repaired,
                               isOutOfSync: { repaired && !anySound && delay == 0 && LocalProxy.shared.lostSync(url) }) {
             case .picture:
                 phase = .playing
@@ -204,10 +204,10 @@ final class LiveController {
     private enum Outcome { case picture, outOfSync, soundOnly, stuck, refused, nothing, replaced }
 
     /// Attend l'image.
-    private func watch(_ item: AVPlayerItem, repaired: Bool, patient: Bool, isOutOfSync: () -> Bool) async -> Outcome {
+    private func watch(_ item: AVPlayerItem, repaired: Bool, isOutOfSync: () -> Bool) async -> Outcome {
         let giveUp = repaired ? Self.patience : Self.blindness
-        // Un son décalé demande plusieurs segments avant de partir.
-        let isLast = patient || !servers.contains { !tried.contains($0.id) }
+        // Réparée, la chaîne répond déjà : seul son débit la retarde.
+        let isLast = repaired || !servers.contains { !tried.contains($0.id) }
         let limit = ContinuousClock.now + (isLast ? Self.lastPatience : Self.patience)
         var heard: ContinuousClock.Instant?, loaded: ContinuousClock.Instant?
         while true {
