@@ -331,7 +331,7 @@ class WatchParty(
     /** Seul dans le salon, il n'y a que sa propre arrivée à lire ; l'historique, lui, est déjà vieux. */
     private fun show(m: PartyMessage) {
         if (members.size < 2 || m.senderId == me || serverNow - m.timestamp > FRESH_MS) return
-        recent = (recent + m).takeLast(4)
+        recent = (recent + m).sortedBy { it.timestamp }.takeLast(4)
         scope.launch { delay(SHOWN_MS); recent = recent - m }
     }
 

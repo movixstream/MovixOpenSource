@@ -48,3 +48,15 @@ test('Fluide : coupé juste après son placement, il reprend où il était au li
     party.leave();
   }
 });
+
+test('Retour après une coupure : le départ, reçu avec l’historique, s’affiche avant le retour', () => {
+  const room = { hostId: 'hote', isPublic: false, syncMode: 'pro', chatEnabled: true, controlMode: 'host-only', coHosts: [], media: {} };
+  const party: any = new Party({ roomId: 'r', roomCode: 'ABCDEF', token: 't', nickname: 'Paul' }, room as any, false, () => {}, () => {});
+  const at = Date.now();
+  const said = (id: string, ago: number) => ({ id, senderId: 'system', senderNickname: 'System', text: id, timestamp: at - ago, type: 'system' });
+  party.members = [{ id: 'hote' }, { id: 'paul' }];
+  party.onMessage('room:chat', said('retour', 0));
+  party.onMessage('room:chat', said('départ', 3000));
+  eq(party.recent.map((m: any) => m.id).join(), 'départ,retour');
+  party.leave();
+});
