@@ -1,3 +1,4 @@
+import { hidesSpoiler } from '../../../../src/components/profile/watchMarks';
 import { watched } from './library';
 import * as store from './store';
 
@@ -16,8 +17,7 @@ export const antiSpoiler = (): AntiSpoiler => ({ ...OFF, ...store.json<Partial<A
 export const setAntiSpoiler = (changes: Partial<AntiSpoiler>) => store.setJson(KEY, { ...antiSpoiler(), ...changes });
 /** Ce détail d'un épisode est à cacher : réglage allumé, et épisode pas encore vu. */
 export function hides(what: Exclude<keyof AntiSpoiler, 'enabled'>, id: number, season: number, episode: number): boolean {
-  const s = antiSpoiler();
-  return s.enabled && s[what] && !watched(id, season, episode);
+  return hidesSpoiler(antiSpoiler(), what, watched(id, season, episode));
 }
 /** Allumé d'un geste : tout est masqué si rien n'était choisi. */
 export function toggleAntiSpoiler(): void {
