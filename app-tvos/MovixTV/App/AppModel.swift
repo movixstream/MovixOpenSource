@@ -87,6 +87,7 @@ final class AppModel {
     let registry: RowRegistry
     let api: TmdbClient
     let catalog: Catalog
+    let cineGraph: CineGraphLoader
     let accounts: AccountManager
     let sync: SyncManager
     let movix: MovixApi
@@ -112,6 +113,7 @@ final class AppModel {
         self.store = store
         self.registry = registry
         api = TmdbClient(session: session, keyProvider: { Settings.tmdbKey }, languageProvider: { Settings.language.tmdbCode })
+        cineGraph = CineGraphLoader(api: api) { Settings.language.tmdbCode }
         #if DEBUG
         // Tests d'interface : part d'une télé sans code parental ni limite.
         if ProcessInfo.processInfo.environment["MOVIX_PARENTAL_RESET"] == "1" {

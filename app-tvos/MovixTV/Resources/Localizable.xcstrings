@@ -31,6 +31,26 @@
         }
       }
     },
+    "%@ fait partie de la distribution" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is in the cast"
+          }
+        }
+      }
+    },
+    "%@ y joue %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ plays %@"
+          }
+        }
+      }
+    },
     "%@, favori" : {
       "localizations" : {
         "en" : {
@@ -81,12 +101,72 @@
         }
       }
     },
+    "%lld titres ensemble" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld titles together"
+          }
+        }
+      }
+    },
     "1.1.1.1 ne répond pas sur ce réseau : le DNS du réseau sert en attendant." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "1.1.1.1 doesn't answer on this network: the network's DNS is used in the meantime."
+          }
+        }
+      }
+    },
+    "A créé « %@ »" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Created “%@”"
+          }
+        }
+      }
+    },
+    "A dirigé %@ dans %lld titres : %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Directed %@ in %lld titles: %@"
+          }
+        }
+      }
+    },
+    "A joué avec %@ dans %lld titres : %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Played alongside %@ in %lld titles: %@"
+          }
+        }
+      }
+    },
+    "A réalisé « %@ »" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Directed “%@”"
+          }
+        }
+      }
+    },
+    "A écrit « %@ »" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wrote “%@”"
           }
         }
       }
@@ -107,6 +187,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Home"
+          }
+        }
+      }
+    },
+    "Acteurs fidèles" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regular actors"
           }
         }
       }
@@ -311,6 +401,16 @@
         }
       }
     },
+    "Artiste" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Artist"
+          }
+        }
+      }
+    },
     "Atkinson Hyperlegible" : {
       "localizations" : {
         "en" : {
@@ -347,6 +447,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Surprise me"
+          }
+        }
+      }
+    },
+    "Au moins un acteur en commun avec « %@ »" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At least one actor in common with “%@”"
           }
         }
       }
@@ -531,6 +641,16 @@
         }
       }
     },
+    "Aussi lié dans cette carte" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Also linked on this map"
+          }
+        }
+      }
+    },
     "Auto" : {
       "localizations" : {
         "en" : {
@@ -661,6 +781,26 @@
         }
       }
     },
+    "Carte injoignable" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Map unavailable"
+          }
+        }
+      }
+    },
+    "Casting en commun avec « %@ » : %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cast in common with “%@”: %@"
+          }
+        }
+      }
+    },
     "Catalogue injoignable" : {
       "localizations" : {
         "en" : {
@@ -707,6 +847,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This product uses the TMDB API but is not endorsed or certified by TMDB."
+          }
+        }
+      }
+    },
+    "Ce que %@ réalise, crée ou écrit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What %@ directs, creates or writes"
           }
         }
       }
@@ -797,6 +947,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This video can't be played here."
+          }
+        }
+      }
+    },
+    "Ceux qui dirigent le plus souvent %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The directors who most often work with %@"
           }
         }
       }
@@ -987,6 +1147,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choose a 4-digit code"
+          }
+        }
+      }
+    },
+    "Choisis un film, une série ou un artiste : la carte montre ce qui y est lié, et pourquoi." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick a movie, a series or an artist: the map shows what is linked to it, and why."
+          }
+        }
+      }
+    },
+    "CinéGraph" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CinéGraph"
           }
         }
       }
@@ -1211,6 +1391,16 @@
         }
       }
     },
+    "Création" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creation"
+          }
+        }
+      }
+    },
     "Création du profil…" : {
       "localizations" : {
         "en" : {
@@ -1317,6 +1507,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "All time"
+          }
+        }
+      }
+    },
+    "Derrière la caméra" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind the camera"
+          }
+        }
+      }
+    },
+    "Des thèmes ou des genres en commun avec « %@ »" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Themes or genres in common with “%@”"
           }
         }
       }
@@ -1591,6 +1801,16 @@
         }
       }
     },
+    "Explorer d'ici" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Explore from here"
+          }
+        }
+      }
+    },
     "Extraction des lecteurs sur la télé…" : {
       "localizations" : {
         "en" : {
@@ -1657,6 +1877,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Movie"
+          }
+        }
+      }
+    },
+    "Film, série, artiste" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Movie, series, artist"
           }
         }
       }
@@ -1777,6 +2007,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "TV genres"
+          }
+        }
+      }
+    },
+    "Genres en commun : %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genres in common: %@"
           }
         }
       }
@@ -1921,6 +2161,36 @@
         }
       }
     },
+    "Joue %@ dans « %@ »" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plays %@ in “%@”"
+          }
+        }
+      }
+    },
+    "Joue dans %lld titres de %@ : %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appears in %lld titles by %@: %@"
+          }
+        }
+      }
+    },
+    "Joue dans « %@ »" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the cast of “%@”"
+          }
+        }
+      }
+    },
     "Jour" : {
       "localizations" : {
         "en" : {
@@ -1947,6 +2217,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The host removed you from the room. The video keeps playing for you."
+          }
+        }
+      }
+    },
+    "L'équipe" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The team"
           }
         }
       }
@@ -2261,6 +2541,56 @@
         }
       }
     },
+    "Les acteurs qui jouent le plus souvent avec %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The actors who most often play alongside %@"
+          }
+        }
+      }
+    },
+    "Les acteurs qui reviennent le plus souvent dans les œuvres de %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The actors who most often appear in %@'s work"
+          }
+        }
+      }
+    },
+    "Les autres créations de %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other titles created by %@"
+          }
+        }
+      }
+    },
+    "Les autres réalisations de %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other titles directed by %@"
+          }
+        }
+      }
+    },
+    "Les autres volets de %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The other parts of %@"
+          }
+        }
+      }
+    },
     "Les changements valent aussi sur le site et sur tes autres appareils." : {
       "localizations" : {
         "en" : {
@@ -2287,6 +2617,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Movies and shows you've finished land here."
+          }
+        }
+      }
+    },
+    "Les films et séries où joue %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Movies and series %@ plays in"
+          }
+        }
+      }
+    },
+    "Les personnes qui ont fait « %@ »" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The people who made “%@”"
           }
         }
       }
@@ -2621,6 +2971,76 @@
         }
       }
     },
+    "Même ambiance" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same mood"
+          }
+        }
+      }
+    },
+    "Même créateur" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same creator"
+          }
+        }
+      }
+    },
+    "Même créateur que « %@ » : %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same creator as “%@”: %@"
+          }
+        }
+      }
+    },
+    "Même réalisateur" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same director"
+          }
+        }
+      }
+    },
+    "Même réalisateur que « %@ » : %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same director as “%@”: %@"
+          }
+        }
+      }
+    },
+    "Même saga" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same saga"
+          }
+        }
+      }
+    },
+    "Mêmes acteurs" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same actors"
+          }
+        }
+      }
+    },
     "N'attend personne" : {
       "localizations" : {
         "en" : {
@@ -2881,6 +3301,26 @@
         }
       }
     },
+    "Partenaires fréquents" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frequent co-stars"
+          }
+        }
+      }
+    },
+    "Pas assez de liens trouvés autour de « %@ »." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not enough links found around “%@”."
+          }
+        }
+      }
+    },
     "Pas pour ce profil" : {
       "localizations" : {
         "en" : {
@@ -3091,6 +3531,16 @@
         }
       }
     },
+    "Pourquoi c'est là ?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Why is it here?"
+          }
+        }
+      }
+    },
     "Profil %@" : {
       "localizations" : {
         "en" : {
@@ -3207,6 +3657,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Search"
+          }
+        }
+      }
+    },
+    "Recherche des liens…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finding links…"
           }
         }
       }
@@ -3581,6 +4041,26 @@
         }
       }
     },
+    "Réalisateurs fidèles" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loyal directors"
+          }
+        }
+      }
+    },
+    "Réalisation" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Directing"
+          }
+        }
+      }
+    },
     "Réessayer" : {
       "localizations" : {
         "en" : {
@@ -3657,6 +4137,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Restore the default preferences"
+          }
+        }
+      }
+    },
+    "Rôles marquants" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notable roles"
           }
         }
       }
@@ -3807,6 +4297,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Scan this code, or enter it in WatchParty on the site or in the app."
+          }
+        }
+      }
+    },
+    "Scénario" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Writing"
           }
         }
       }
@@ -4161,6 +4661,16 @@
         }
       }
     },
+    "Tendances" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trending"
+          }
+        }
+      }
+    },
     "Terminé" : {
       "localizations" : {
         "en" : {
@@ -4187,6 +4697,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Thai"
+          }
+        }
+      }
+    },
+    "Thèmes en commun : %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Themes in common: %@"
           }
         }
       }
@@ -4511,12 +5031,32 @@
         }
       }
     },
+    "Voir le profil" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View profile"
+          }
+        }
+      }
+    },
     "Voir tout" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "See all"
+          }
+        }
+      }
+    },
+    "Volet %lld sur %lld de la saga %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Part %lld of %lld in the %@ saga"
           }
         }
       }
@@ -4611,6 +5151,36 @@
         }
       }
     },
+    "avec %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "with %@"
+          }
+        }
+      }
+    },
+    "avec %@ +%lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "with %@ +%lld"
+          }
+        }
+      }
+    },
+    "de %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "by %@"
+          }
+        }
+      }
+    },
     "extraction…" : {
       "localizations" : {
         "en" : {
@@ -4627,6 +5197,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "can't play on this TV (%@)"
+          }
+        }
+      }
+    },
+    "joue %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "plays %@"
           }
         }
       }
@@ -4677,6 +5257,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "translating…"
+          }
+        }
+      }
+    },
+    "volet %lld sur %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "part %lld of %lld"
           }
         }
       }
@@ -4787,6 +5377,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Episodes"
+          }
+        }
+      }
+    },
+    "à l'affiche" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in the cast"
           }
         }
       }

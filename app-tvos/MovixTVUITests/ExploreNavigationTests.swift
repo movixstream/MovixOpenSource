@@ -34,7 +34,7 @@ final class ExploreNavigationTests: XCTestCase {
 
     /// Va à droite jusqu'à `label` et l'ouvre.
     private func open(_ label: String, in app: XCUIApplication) {
-        for _ in 0..<8 where focused(app) != label { press(.right) }
+        for _ in 0..<12 where focused(app) != label { press(.right) }
         XCTAssertEqual(focused(app), label)
         press(.select)
         Thread.sleep(forTimeInterval: 2)
@@ -43,7 +43,7 @@ final class ExploreNavigationTests: XCTestCase {
     func testEveryPageOpensAndComesBack() {
         let app = launch()
         snapshot("1-explorer")
-        for (index, page) in ["Top 10 de Movix", "Sagas", "Calendrier", "Au hasard", "WatchParty"].enumerated() {
+        for (index, page) in ["Top 10 de Movix", "Sagas", "Calendrier", "Au hasard", "WatchParty", "CinéGraph"].enumerated() {
             open(page, in: app)
             snapshot("\(index + 2)-\(page)")
             XCTAssertFalse(focused(app).isEmpty || focused(app) == page, "aucun focus sur \(page)")

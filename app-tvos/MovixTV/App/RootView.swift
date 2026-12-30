@@ -208,8 +208,9 @@ struct RootView: View {
                 router.open(MediaItem(id: id, type: type, title: "", posterPath: nil, backdropPath: nil, overview: "", rating: nil, year: nil))
             }
         }
-        // `MOVIX_PAGE=parties` : la page WatchParty ; `MOVIX_PARTY=AB2CD3` : entre dans ce salon.
-        if env["MOVIX_PAGE"] == "parties" { router.path.append(.explore(.parties)) }
+        // `MOVIX_PAGE=parties` : une page d'« Explorer » ; `MOVIX_PARTY=AB2CD3` : entre dans ce salon.
+        let pages: [String: ExplorePage] = ["parties": .parties, "cinegraph": .cineGraph(nil)]
+        if let page = pages[env["MOVIX_PAGE"] ?? ""] { router.path.append(.explore(page)) }
         if let code = env["MOVIX_PARTY"] {
             Task { if let target = try? await model.joinParty(code: code, name: "Télé") { router.play(target) } }
         }

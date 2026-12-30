@@ -7,6 +7,8 @@ enum ExplorePage: Hashable {
     case parties
     case discover(DiscoverFilter)
     case saga(Saga)
+    /// Carte des liens autour d'un titre ou d'un artiste ; `nil` : choix du point de départ.
+    case cineGraph(CineEntity?)
 }
 
 struct ExploreDestination: View {
@@ -21,6 +23,7 @@ struct ExploreDestination: View {
         case .parties: PartiesScreen()
         case .discover(let filter): DiscoverScreen(filter: filter)
         case .saga(let saga): SagaScreen(saga: saga)
+        case .cineGraph(let center): CineGraphScreen(center: center)
         }
     }
 }
@@ -41,11 +44,18 @@ struct ExploreScreen: View {
         (.surprise, "Au hasard", "dice"),
         (.discover(DiscoverFilter()), "Filtrer", "slider.horizontal.3"),
         (.parties, "WatchParty", "play.square.stack"),
+        (.cineGraph(nil), "CinéGraph", "point.3.connected.trianglepath.dotted"),
     ]
 
-    /// Les salons n'ont pas de restriction d'âge côté serveur : pas pour un profil limité.
+    /// Pages ouvertes à ce profil.
     private var pages: [(page: ExplorePage, title: LocalizedStringKey, icon: String)] {
-        Self.pages.filter { $0.page != .parties || model.accounts.ageLimit == 0 }
+        Self.pages.filter {
+            switch $0.page {
+            // Sans restriction d'âge côté serveur.
+            case .parties, .cineGraph: model.accounts.ageLimit == 0
+            default: true
+            }
+        }
     }
 
     var body: some View {

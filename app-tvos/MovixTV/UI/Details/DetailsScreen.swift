@@ -158,6 +158,7 @@ struct DetailsScreen: View {
             .buttonStyle(PillButtonStyle())
 
             TitleActions(item: details.item)
+            CineGraphButton(entity: CineEntity(details.item))
 
             if let clip = trailerClip(details) {
                 Button { trailer = clip } label: {
