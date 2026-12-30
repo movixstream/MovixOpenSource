@@ -163,7 +163,7 @@ function roomHandlers(mod: Module) {
 // Page de lecture de S01E02 avec des sources fictives. `locationState` : état de
 // son entrée d'historique, posé par le salon qui y a mené.
 type Visit = string | number;
-function watchPage(mod: Module, visited: Visit[], locationState: unknown) {
+function watchPage(mod: Module, visited: Visit[], locationState: unknown, watchPartyAllowed = true) {
   const listeners: Record<string, () => void> = {};
   const video = {
     currentTime: 42,
@@ -202,6 +202,7 @@ function watchPage(mod: Module, visited: Visit[], locationState: unknown) {
   });
   const effect = sourceEffect(PLAYER, "'canplay', bringMediaToRoom", {
     ...props,
+    watchPartyAllowed,
     mediaChangeRoomFor: mod.mediaChangeRoomFor,
     toggleWatchPartyRef: { current: toggleWatchParty },
   });
@@ -247,6 +248,8 @@ test('parcours complet : l’épisode suivant part du salon et revient avec ses 
   // 2. Page de lecture : la source se lit, le lecteur repart vers le salon en
   // reculant d'une page. L'historique redevient celui d'avant le changement :
   // « Retour » ne relance pas l'épisode en solo et ne rouvre pas le salon.
+  // Passé entre-temps sur un profil avec limite d'âge : aucun retour vers le salon.
+  assert.deepEqual(watchPage(mod, [], room.states[0], false), {});
   const visited: Visit[] = [...room.visited];
   const listeners = watchPage(mod, visited, room.states[0]);
   listeners.canplay();

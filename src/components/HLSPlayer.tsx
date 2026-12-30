@@ -216,6 +216,7 @@ import {
   type CastSubtitleCandidate,
 } from '../utils/subtitleDelivery';
 import { useExternalSubtitles } from '../hooks/useExternalSubtitles.ts';
+import { useAgeUnrestricted } from '../hooks/useAgeUnrestricted';
 import type { SubtitleTrack } from '../services/subtitles/index.ts';
 import { translateSubtitleTexts } from '../services/subtitles/translate.ts';
 import { getEmbeddedSubtitleContent, getEmbeddedSubtitleTracks, type EmbeddedSubtitleTrack } from '../utils/embeddedSubtitles.ts';
@@ -3006,6 +3007,10 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     }
   }, [tvShowId, episodesBySeasons]);
 
+  // Hors périmètre V1 sur TV (/watchparty/create non monté), et fermée aux profils avec limite d'âge.
+  const watchPartyAllowed = useAgeUnrestricted();
+  const watchPartyShown = watchPartyAllowed && !isHiddenOnTv('/watchparty/create');
+
   // Add watch party toggle function
   const toggleWatchParty = () => {
     // Store current playback position and source info
@@ -3167,13 +3172,13 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   toggleWatchPartyRef.current = toggleWatchParty;
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || !src || !mediaChangeRoomFor({ movieId, tvShowId, seasonNumber, episodeNumber })) return;
+    if (!video || !src || !watchPartyAllowed || !mediaChangeRoomFor({ movieId, tvShowId, seasonNumber, episodeNumber })) return;
     const bringMediaToRoom = () => {
       if (mediaChangeRoomFor({ movieId, tvShowId, seasonNumber, episodeNumber })) toggleWatchPartyRef.current();
     };
     video.addEventListener('canplay', bringMediaToRoom, { once: true });
     return () => video.removeEventListener('canplay', bringMediaToRoom);
-  }, [src, movieId, tvShowId, seasonNumber, episodeNumber]);
+  }, [src, watchPartyAllowed, movieId, tvShowId, seasonNumber, episodeNumber]);
 
   // UseEffect pour calculer la largeur du menu des paramètres
   useEffect(() => {
@@ -13307,7 +13312,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                       <div className="p-1.5">
                       {[
                         studioButtonVisible && { key: 'studio', label: t('watch.studioOpen'), icon: Scissors, active: studioOpen, run: () => { toggleStudio(); } },
-                        !isHiddenOnTv('/watchparty/create') && { key: 'party', label: t('watch.watchParty'), icon: Users, active: isWatchPartyActive, run: () => { toggleWatchParty(); } },
+                        watchPartyShown && { key: 'party', label: t('watch.watchParty'), icon: Users, active: isWatchPartyActive, run: () => { toggleWatchParty(); } },
                         { key: 'pip', label: t('watch.pictureInPicture'), icon: PictureInPicture, active: isPipActive, run: () => { void togglePip(); } },
                         { key: 'loop', label: t('watch.loopPlayback'), icon: Repeat, active: isLooping, run: () => { toggleLoop(); } },
                         { key: 'lock', label: t('watch.lockControls'), icon: Lock, active: false, run: () => { enterLockMode(); } },
@@ -13359,8 +13364,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                   </button>
                 </div>
               )}
-              {/* Watch Party : hors périmètre V1 sur TV (/watchparty/create non monté). */}
-              {!isHiddenOnTv('/watchparty/create') && (
+              {watchPartyShown && (
               <div className="relative flex items-center h-[24px]">
                 <button
                   onClick={toggleWatchParty}

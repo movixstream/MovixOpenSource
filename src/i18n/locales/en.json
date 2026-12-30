@@ -3882,6 +3882,11 @@
   "introAnimation": {
     "skip": "Skip"
   },
+  "ageBlocked": {
+    "title": "Not for this profile",
+    "watchParty": "WatchParty brings strangers together, so it's hidden for restricted profiles.",
+    "liveTV": "Live TV has no age ratings, so it's hidden for restricted profiles."
+  },
   "watchParty": {
     "title": "Watch Party",
     "create": "Create a Watch Party",
