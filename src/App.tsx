@@ -967,6 +967,7 @@ const PersistenceManager = () => {
         syncDiag.lastUserInfo = JSON.stringify(userInfo);
         return;
       }
+      const { profileId } = userInfo;
 
       const authToken = localStorage.getItem('auth_token');
       if (!authToken) {
@@ -981,8 +982,8 @@ const PersistenceManager = () => {
       await inOrder(async () => {
         try {
           // Des changements plus anciens attendent : ils partent d'abord.
-          if (hasOutboxFor(userInfo.profileId)) await replayOutboxIfAny();
-          if (hasOutboxFor(userInfo.profileId)) {
+          if (hasOutboxFor(profileId)) await replayOutboxIfAny();
+          if (hasOutboxFor(profileId)) {
             addToOutbox(ops, userInfo);
             scheduleRetry();
             return;
