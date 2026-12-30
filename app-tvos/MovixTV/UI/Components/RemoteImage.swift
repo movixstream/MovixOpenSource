@@ -59,6 +59,8 @@ struct RemoteImage: View {
     var maxPixel: Int = 600
     /// Fond tant que l'image n'est pas là (ou introuvable).
     var placeholder: Color = Theme.surface
+    /// Image entière (logo) au lieu de remplir le cadre.
+    var fit = false
 
     @State private var image: UIImage?
 
@@ -68,7 +70,7 @@ struct RemoteImage: View {
             if let image {
                 Image(uiImage: image)
                     .resizable()
-                    .scaledToFill()
+                    .aspectRatio(contentMode: fit ? .fit : .fill)
                     .transition(.opacity)
             }
         }

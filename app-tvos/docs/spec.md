@@ -51,7 +51,7 @@ Ce que tvOS change par rapport à Android TV :
 ## 3. Écrans (maquette)
 
 1. **Accueil** : rail d'icônes à gauche (Recherche, Accueil, Films, Séries,
-   Animés, Explorer, Ma liste, Réglages), bannière qui suit la carte sélectionnée avec
+   Animés, Explorer, TV en direct, Ma liste, Réglages), bannière qui suit la carte sélectionnée avec
    la bande-annonce muette du titre, rangées « Reprendre » puis rangées TMDB
    dans l'ordre choisi dans les réglages.
 2. **Films, Séries, Animés** : mêmes rangées, registres d'Android
@@ -86,6 +86,14 @@ Déjà vus et les listes perso (créer, renommer, supprimer).
 voir), au calendrier des trente prochains jours, au tirage au hasard et à la
 grille filtrée ; plateformes, genres et origines y ouvrent la grille déjà
 réglée. Les choix d'un filtre s'ouvrent en rangée sous les filtres.
+
+**TV en direct** : listes de `/api/livetv`. Les serveurs et qualités d'une même
+chaîne sont réunis ; muet ou coupé, un serveur laisse la place au suivant.
+Restent sur le site les listes qui n'ont qu'un lecteur web. Masquée pour un
+profil limité en âge. Ces flux sont en HTTP simple sur des adresses IP : l'exception
+réseau de `Config/Info.plist` ne couvre qu'elles, les domaines restent en HTTPS.
+
+**France TV** n'est pas repris : ses vidéos sont protégées (DRM), dans un format qu'AVPlayer ne lit pas.
 
 **Alertes** : posées par appui long sur un épisode à venir, au format du site.
 tvOS n'affiche pas de notification : l'appli montre un bandeau à l'ouverture.

@@ -65,6 +65,7 @@ struct RootView: View {
                 case .profiles: ProfilePickerScreen { router.overlay = nil }
                 case .manageProfiles: ProfilePickerScreen(startManaging: true) { router.overlay = nil }
                 case .player(let target): PlayerScreen(target: target) { router.overlay = nil }
+                case .live(let target): LivePlayerScreen(target: target) { router.overlay = nil }
                 case .lists(let item): ListPickerScreen(item: item) { router.overlay = nil }
                 case .update:
                     if let manifest = model.updateShown {
@@ -220,6 +221,8 @@ struct RootView: View {
             SearchScreen()
         case .explore:
             ExploreScreen()
+        case .live:
+            LiveScreen()
         case .watchlist:
             LibraryScreen()
         case .settings:

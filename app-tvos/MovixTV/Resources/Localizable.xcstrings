@@ -21,6 +21,16 @@
         }
       }
     },
+    "%@, favori" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, favorite"
+          }
+        }
+      }
+    },
     "%@, vu" : {
       "localizations" : {
         "en" : {
@@ -221,6 +231,16 @@
         }
       }
     },
+    "Art de vivre" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lifestyle"
+          }
+        }
+      }
+    },
     "Atkinson Hyperlegible" : {
       "localizations" : {
         "en" : {
@@ -301,6 +321,16 @@
         }
       }
     },
+    "Aucun serveur ne répond pour cette chaîne." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No server is responding for this channel."
+          }
+        }
+      }
+    },
     "Aucun titre de cette page n'est classé pour l'âge de ce profil." : {
       "localizations" : {
         "en" : {
@@ -321,12 +351,32 @@
         }
       }
     },
+    "Aucune chaîne." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No channels."
+          }
+        }
+      }
+    },
     "Aucune clé : le catalogue ne peut pas se charger." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "No key: the catalog can't load."
+          }
+        }
+      }
+    },
+    "Aucune rencontre pour l'instant." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No events right now."
           }
         }
       }
@@ -681,6 +731,36 @@
         }
       }
     },
+    "Chaînes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Channels"
+          }
+        }
+      }
+    },
+    "Chaînes injoignables" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Channels unavailable"
+          }
+        }
+      }
+    },
+    "Chercher une chaîne" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search for a channel"
+          }
+        }
+      }
+    },
     "Chinoises" : {
       "localizations" : {
         "en" : {
@@ -727,6 +807,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choose a 4-digit code"
+          }
+        }
+      }
+    },
+    "Cinéma" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Movies"
           }
         }
       }
@@ -991,6 +1081,26 @@
         }
       }
     },
+    "Divertissement" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entertainment"
+          }
+        }
+      }
+    },
+    "Documentaires" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Documentaries"
+          }
+        }
+      }
+    },
     "Donne un nom au profil." : {
       "localizations" : {
         "en" : {
@@ -1097,6 +1207,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bottom"
+          }
+        }
+      }
+    },
+    "En direct" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live"
           }
         }
       }
@@ -1371,6 +1491,16 @@
         }
       }
     },
+    "Généralistes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "General"
+          }
+        }
+      }
+    },
     "Gérer les profils" : {
       "localizations" : {
         "en" : {
@@ -1451,6 +1581,16 @@
         }
       }
     },
+    "Info" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "News"
+          }
+        }
+      }
+    },
     "Japonaises" : {
       "localizations" : {
         "en" : {
@@ -1471,6 +1611,16 @@
         }
       }
     },
+    "Jeunesse" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kids"
+          }
+        }
+      }
+    },
     "Jour" : {
       "localizations" : {
         "en" : {
@@ -1487,6 +1637,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "K-Drama"
+          }
+        }
+      }
+    },
+    "La TV en direct n'a pas de restriction d'âge : elle est masquée pour les profils limités." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live TV has no age rating, so it's hidden for restricted profiles."
           }
         }
       }
@@ -2067,6 +2227,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Movix for Apple TV, version %@."
+          }
+        }
+      }
+    },
+    "Musique" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Music"
           }
         }
       }
@@ -3151,6 +3321,26 @@
         }
       }
     },
+    "Serveur" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server"
+          }
+        }
+      }
+    },
+    "Serveur %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server %lld"
+          }
+        }
+      }
+    },
     "Serveur Movix" : {
       "localizations" : {
         "en" : {
@@ -3217,6 +3407,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Subtitles, audio language and version picked during playback become the preferences."
+          }
+        }
+      }
+    },
+    "Sport" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sports"
           }
         }
       }
@@ -3357,6 +3557,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "TMDB rejected this key. Check it and try again."
+          }
+        }
+      }
+    },
+    "TV en direct" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live TV"
           }
         }
       }
@@ -3507,6 +3717,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "All"
+          }
+        }
+      }
+    },
+    "Toutes les chaînes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All channels"
           }
         }
       }
