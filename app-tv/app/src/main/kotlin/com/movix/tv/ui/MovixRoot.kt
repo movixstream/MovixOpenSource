@@ -53,6 +53,8 @@ import com.movix.tv.ui.person.PersonScreen
 import com.movix.tv.ui.home.BrowseScreen
 import com.movix.tv.ui.home.CollectionScreen
 import com.movix.tv.ui.library.LibraryScreen
+import com.movix.tv.ui.live.LivePlayerScreen
+import com.movix.tv.ui.live.LiveTvScreen
 import com.movix.tv.ui.nav.Navigator
 import com.movix.tv.ui.nav.Route
 import com.movix.tv.ui.nav.Section
@@ -79,12 +81,14 @@ fun MovixRoot(onExit: () -> Unit) {
     val container = LocalContext.current.container
     val values by container.store.values.collectAsStateWithLifecycle()
     // Entrées du menu de gauche cachées dans les réglages (lues en direct).
-    val railHidden = railHiddenSections(values)
+    val railChosen = railHiddenSections(values)
     // Restriction d'âge du profil : les écrans de titres en dépendent. Une autre
     // restriction (autre profil, réglage changé sur le site) leur donne un état
     // neuf : aucune carte, grille ni recherche de l'ancien profil ne reste.
     val ageLimit by container.catalog.ageLimit.collectAsStateWithLifecycle()
     val age = ageKey(ageLimit)
+    // La TV en direct n'a pas d'âge : masquée pour un profil limité.
+    val railHidden = if (ageLimit == 0) railChosen else railChosen + Section.LIVE
 
     // « Qui regarde ? » : au lancement (compte à plusieurs profils) ou depuis
     // Réglages › Compte. Rien n'est affiché avant de savoir s'il faut le montrer.
@@ -124,6 +128,7 @@ fun MovixRoot(onExit: () -> Unit) {
                 is Route.Person -> "person:${r.id}"
                 is Route.Collection -> "collection:${r.rowId}:${r.openedAt}"
                 is Route.Player -> "player"
+                is Route.Channel -> "channel"
                 Route.Link -> "link"
             }
         },
@@ -156,6 +161,7 @@ fun MovixRoot(onExit: () -> Unit) {
                             onOpenSaga = { nav.push(Route.Collection("saga-${it.id}", saga = RowSpec("saga-${it.id}", it.title, "/collection/${it.id}", MediaType.MOVIE, tier = 0))) },
                             modifier = contentModifier.padding(start = 60.dp),
                         )
+                        Section.LIVE -> LiveTvScreen(onOpen = { list, channel -> nav.push(Route.Channel(list, channel)) }, modifier = contentModifier.padding(start = 60.dp))
                         else -> BrowseScreen(
                             section = route.section,
                             onOpen = { nav.push(Route.Details(it.type, it.id, it)) },
@@ -217,6 +223,12 @@ fun MovixRoot(onExit: () -> Unit) {
                     modifier = Modifier.fillMaxSize(),
                     saga = route.saga,
                 )
+            }
+            // Limite d'âge arrivée pendant la lecture (réglage changé sur le site) : la chaîne se ferme.
+            is Route.Channel -> if (ageLimit == 0) {
+                LivePlayerScreen(route.channels, route.channel, onExit = { if (nav.current == route) nav.pop() })
+            } else {
+                LaunchedEffect(route) { if (nav.current == route) nav.pop() }
             }
             // L'épisode suivant reste dans la même série : la vérification vaut pour lui aussi.
             is Route.Player -> AgeGate(route.target.request.type, route.target.request.tmdbId, onBack = { if (nav.current == route) nav.pop() }) {

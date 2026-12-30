@@ -2,16 +2,19 @@ import '../service/compat.js';
 import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import * as account from './lib/account';
+import { limit } from './lib/age';
 import { focusDefault, focusRail, inRail, install, keepFocus } from './lib/focus';
 import { t } from './lib/i18n';
 import * as nav from './lib/nav';
 import { connect, site } from './lib/service';
 import { ACCENTS, get, prefs, set, useStore } from './lib/store';
+import { LivePlayerScreen } from './player/liveScreen';
 import { PlayerScreen } from './player/screen';
 import { LinkScreen } from './screens/account';
 import { Browse, Collection } from './screens/browse';
 import { DetailsScreen, PersonScreen, Trailer } from './screens/details';
 import { LibraryScreen, ListName, ListPicker } from './screens/library';
+import { LiveScreen } from './screens/live';
 import { ProfilesScreen } from './screens/profiles';
 import { Saver } from './screens/saver';
 import { SearchScreen } from './screens/search';
@@ -21,12 +24,13 @@ import { Dialog, Icon, Message } from './ui/parts';
 import './ui/style.css';
 
 const SCREENS: { [name: string]: (props: any) => any } = {
-  search: SearchScreen, watchlist: LibraryScreen, lists: ListPicker, listname: ListName, ask: Dialog, settings: SettingsScreen, collection: Collection, details: DetailsScreen, person: PersonScreen, trailer: Trailer, player: PlayerScreen,
+  search: SearchScreen, watchlist: LibraryScreen, lists: ListPicker, listname: ListName, ask: Dialog, live: LiveScreen, channel: LivePlayerScreen, settings: SettingsScreen, collection: Collection, details: DetailsScreen, person: PersonScreen, trailer: Trailer, player: PlayerScreen,
   link: LinkScreen, profiles: ProfilesScreen,
 };
 
 const Rail = ({ page }: { page: string }) => {
-  const hidden = nav.railHidden();
+  // Les chaînes n'ont pas de restriction d'âge.
+  const hidden = nav.railHidden().concat(limit() ? 'live' : []);
   return (
     <div class="rail" data-rail>
       <img src={mark} />

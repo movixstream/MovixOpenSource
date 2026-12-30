@@ -13,6 +13,7 @@ private const val EYE = "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"
 private const val PUPIL = "M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"
 private const val HEART = "M20.8 5.6a5.5 5.5 0 0 0-7.8 0L12 6.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 22l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"
 private const val MARK = "M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z"
+private const val STAR = "M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"
 
 /**
  * Les quelques icônes de la maquette, en traits (style Lucide), écrites à la
@@ -64,6 +65,12 @@ object MovixIcons {
     val HeartFull = stroke("heart-full", HEART, filled = true)
     val Mark = stroke("mark", MARK)
     val MarkFull = stroke("mark-full", MARK, filled = true)
+    val Star = stroke("star", STAR)
+    val StarFull = stroke("star-full", STAR, filled = true)
+    val Live = stroke("live", "M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z", "M8 16a5.7 5.7 0 0 1 0-8M16 8a5.7 5.7 0 0 1 0 8M5 19a10 10 0 0 1 0-14M19 5a10 10 0 0 1 0 14")
+    val Menu = stroke("menu", "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01")
+    val Up = stroke("up", "m6 15 6-6 6 6")
+    val Down = stroke("down", "m6 9 6 6 6-6")
     val Mouse = stroke("mouse", "M5 3l14 7-6 2-2 6z")
     val Mic = stroke("mic", "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z", "M19 10v2a7 7 0 0 1-14 0v-2", "M12 19v3")
     val History = stroke("history", "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5", "M12 7v5l4 2")

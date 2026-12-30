@@ -112,6 +112,8 @@ class AppContainer(context: Context) {
         { store.set(TvKeys.VIP_KEY, it) },
     )
 
+    val live = com.movix.tv.data.live.LiveTv(movix) { vip.activeKey }
+
     val accountApi = AccountApi(http, json, movix.baseUrl)
     val accounts = AccountManager(context.applicationContext, store, accountApi, vip, json)
     /** Routes `/anime` : sources anime-sama et rangées du catalogue anime. */

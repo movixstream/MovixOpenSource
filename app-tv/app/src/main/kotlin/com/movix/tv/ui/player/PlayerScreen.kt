@@ -403,7 +403,7 @@ private fun Waiting(target: PlayTarget, message: String, action: String? = null,
 }
 
 @Composable
-private fun Spinner(modifier: Modifier = Modifier) {
+internal fun Spinner(modifier: Modifier = Modifier) {
     val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "spin")
     val angle by transition.animateFloat(
         0f, 360f,
@@ -553,15 +553,15 @@ private fun Progress(c: PlayerController, modifier: Modifier = Modifier, interac
 }
 
 @Composable
-private fun Chip(text: String) {
+internal fun Chip(text: String, color: Color = Color.White.copy(alpha = 0.14f)) {
     Text(
         text, style = MovixType.Badge,
-        modifier = Modifier.background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(5.dp)).padding(horizontal = 7.dp, vertical = 3.dp),
+        modifier = Modifier.background(color, RoundedCornerShape(5.dp)).padding(horizontal = 7.dp, vertical = 3.dp),
     )
 }
 
 @Composable
-private fun CircleButton(icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, size: Int = 40, badge: String? = null) {
+internal fun CircleButton(icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, size: Int = 40, badge: String? = null, description: String? = null) {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val fg = if (focused) MovixColors.Ink else MovixColors.Text
@@ -573,7 +573,7 @@ private fun CircleButton(icon: ImageVector, onClick: () -> Unit, modifier: Modif
             .clickable(interactionSource = source, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Image(rememberVectorPainter(icon), null, Modifier.size(20.dp), colorFilter = ColorFilter.tint(fg))
+        Image(rememberVectorPainter(icon), description, Modifier.size(20.dp), colorFilter = ColorFilter.tint(fg))
         if (badge != null) {
             Text(badge, style = MovixType.Badge.copy(fontSize = 7.sp, fontWeight = FontWeight.Bold, color = fg), modifier = Modifier.padding(top = 1.dp))
         }

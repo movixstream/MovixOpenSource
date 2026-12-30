@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_live">Live TV</string>
+    <string name="live_favorites">Favorites</string>
+    <string name="live_all">All channels</string>
+    <string name="live_search">Find a channel</string>
+    <string name="live_hint">Press and hold on a channel to add it to your favorites.</string>
+    <string name="live_empty">No channels.</string>
+    <string name="live_empty_events">No events right now.</string>
+    <string name="live_empty_favorites">No favorite channels.</string>
+    <string name="live_error_title">Channels unavailable</string>
+    <string name="live_error_body">Check the TV\'s connection, then try again.</string>
+    <string name="live_blocked_title">Not for this profile</string>
+    <string name="live_blocked_body">Live TV has no age ratings, so it\'s hidden for restricted profiles.</string>
+
+    <string name="live_now">Live</string>
+    <string name="live_loading">Opening the channel…</string>
+    <string name="live_failed">No server is responding for this channel.</string>
+    <string name="live_back">Back</string>
+    <string name="live_channels">Channels</string>
+    <string name="live_servers">Server</string>
+    <string name="live_server_n">Server %1$d</string>
+    <string name="live_on_screen">On screen</string>
+    <string name="live_previous">Previous channel</string>
+    <string name="live_next">Next channel</string>
+
+    <string name="live_genre_all">All</string>
+    <string name="live_genre_sport">Sports</string>
+    <string name="live_genre_general">General</string>
+    <string name="live_genre_movies">Movies</string>
+    <string name="live_genre_kids">Kids</string>
+    <string name="live_genre_entertainment">Entertainment</string>
+    <string name="live_genre_documentary">Documentary</string>
+    <string name="live_genre_music">Music</string>
+    <string name="live_genre_news">News</string>
+    <string name="live_genre_lifestyle">Lifestyle</string>
+
+    <string name="live_country_france">France</string>
+    <string name="live_country_france_sport">France Sport</string>
+    <string name="live_country_united_kingdom">United Kingdom</string>
+    <string name="live_country_germany">Germany</string>
+    <string name="live_country_italy">Italy</string>
+    <string name="live_country_spain">Spain</string>
+    <string name="live_country_portugal">Portugal</string>
+    <string name="live_country_netherlands">Netherlands</string>
+    <string name="live_country_poland">Poland</string>
+    <string name="live_country_romania">Romania</string>
+    <string name="live_country_bulgaria">Bulgaria</string>
+    <string name="live_country_croatia">Croatia</string>
+    <string name="live_country_albania">Albania</string>
+    <string name="live_country_turkey">Turkey</string>
+    <string name="live_country_balkans">Balkans</string>
+    <string name="live_country_arabia">Arabic</string>
+    <string name="live_country_russia">Russia</string>
+</resources>

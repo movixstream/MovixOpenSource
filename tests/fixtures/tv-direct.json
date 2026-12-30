@@ -1,0 +1,129 @@
+{
+  "catalogs": [
+    {
+      "name": "Sans clé VIP : seulement les chaînes par pays",
+      "vip": false,
+      "answer": { "catalogs": [{ "id": "vavoo_france", "name": "France" }, { "id": "northlive_sport", "name": "Sport" }, { "id": "matches_football", "name": "Football" }, null] },
+      "expected": ["vavoo_france"]
+    },
+    {
+      "name": "Avec une clé VIP : les rencontres en plus, jamais les lecteurs web",
+      "vip": true,
+      "answer": { "catalogs": [{ "id": "vavoo_france", "name": "France" }, { "id": "streamed_all", "name": "X" }, { "id": "matches_football", "name": "Football" }] },
+      "expected": ["vavoo_france", "matches_football"]
+    },
+    { "name": "Réponse inattendue : aucune liste", "vip": true, "answer": {}, "expected": [] }
+  ],
+  "channels": [
+    {
+      "name": "Serveurs d'une chaîne réunis, le meilleur d'abord, chaînes avec logo devant",
+      "catalog": "vavoo_france",
+      "answer": {
+        "metas": [
+          { "id": "vavoo_4", "name": "CANAL NORD+ HD" },
+          { "id": "vavoo_1", "name": "Télé Une (1)", "description": "General" },
+          { "id": "vavoo_2", "name": "TELE UNE FHD (7)", "logo": "https://logos.test/une.png" },
+          { "id": "vavoo_3", "name": "Télé Une HD (BACKUP) (7)" },
+          { "id": "vavoo_5", "name": "Canal Nord + SD .b" },
+          { "id": "vavoo_6", "name": "### FRANCE ###" },
+          { "name": "Sans identifiant" }
+        ]
+      },
+      "expected": [
+        {
+          "id": "vavoo_2",
+          "name": "Télé Une",
+          "logo": "https://logos.test/une.png",
+          "genre": "General",
+          "servers": [{ "id": "vavoo_2", "label": "FHD · 7" }, { "id": "vavoo_3", "label": "HD · 7" }, { "id": "vavoo_1", "label": "1" }],
+          "catalog": "vavoo_france",
+          "event": null,
+          "playable": true
+        },
+        {
+          "id": "vavoo_4",
+          "name": "CANAL NORD+",
+          "logo": null,
+          "genre": null,
+          "servers": [{ "id": "vavoo_4", "label": "HD" }, { "id": "vavoo_5", "label": "SD · B" }],
+          "catalog": "vavoo_france",
+          "event": null,
+          "playable": true
+        }
+      ]
+    },
+    {
+      "name": "Rencontres : sans serveur annoncé, rien à lire",
+      "catalog": "matches_football",
+      "answer": {
+        "metas": [
+          { "id": "match_1", "name": "Nord - Sud", "_timestamp": 1798583400000, "_competition": "Coupe", "_isLive": true, "_serverCount": 2 },
+          { "id": "match_2", "name": "Est - Ouest", "_serverCount": 0 }
+        ]
+      },
+      "expected": [
+        { "id": "match_1", "name": "Nord - Sud", "logo": null, "genre": null, "servers": [], "catalog": "matches_football", "event": { "start": 1798583400000, "competition": "Coupe", "live": true }, "playable": true },
+        { "id": "match_2", "name": "Est - Ouest", "logo": null, "genre": null, "servers": [], "catalog": "matches_football", "event": { "start": null, "competition": "", "live": false }, "playable": false }
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Flux : lecteurs web et adresses vides écartés, relais du serveur préféré, en-têtes tirés du referer",
+      "answer": {
+        "streams": [
+          { "title": "Web", "url": "https://web.test/embed", "_isEmbed": true },
+          { "title": "Vide", "url": "" },
+          { "title": "Relais", "url": "https://direct.test/x.m3u8", "proxyUrl": "https://relais.test/x", "referer": "https://site.test/" },
+          { "title": "Direct", "url": "http://direct.test/i.m3u8" },
+          { "title": "En-têtes", "url": "https://direct.test/y.m3u8", "referer": "https://site.test/page", "userAgent": "UA" }
+        ]
+      },
+      "expected": [
+        { "title": "Relais", "url": "https://relais.test/x", "headers": {} },
+        { "title": "Direct", "url": "http://direct.test/i.m3u8", "headers": {} },
+        { "title": "En-têtes", "url": "https://direct.test/y.m3u8", "headers": { "Referer": "https://site.test/page", "Origin": "https://site.test", "User-Agent": "UA" } }
+      ]
+    }
+  ],
+  "search": [
+    { "name": "Recherche : accents, espaces et ponctuation sans effet", "names": ["PLANÈTE+", "CINÉ+ PREMIER"], "query": "planete +", "expected": ["PLANÈTE+"] },
+    { "name": "Recherche : les noms qui commencent par elle passent devant", "names": ["RADIO NORD", "NORD 2"], "query": "nord", "expected": ["NORD 2", "RADIO NORD"] },
+    { "name": "Recherche vide : toute la liste", "names": ["RADIO NORD", "NORD 2"], "query": " ", "expected": ["RADIO NORD", "NORD 2"] }
+  ],
+  "genres": [
+    { "name": "Genres : le plus fourni d'abord, puis par ordre alphabétique", "genres": ["News", "Sport", null, "Kids", "Sport"], "expected": ["Sport", "Kids", "News"] }
+  ],
+  "toggleFavorite": [
+    {
+      "name": "Favori ajouté à la fin, avec les champs du site",
+      "channel": { "id": "vavoo_2", "name": "Télé Une", "logo": "https://logos.test/une.png", "servers": ["vavoo_2", "vavoo_1"], "catalog": "vavoo_france" },
+      "now": "2026-12-30T10:00:00.000Z",
+      "before": [{ "key": "northlive:x", "source": "northlive", "id": "x" }],
+      "expected": [
+        { "key": "northlive:x", "source": "northlive", "id": "x" },
+        { "key": "vavoo:vavoo_2", "source": "vavoo", "id": "vavoo_2", "name": "Télé Une", "poster": "https://logos.test/une.png", "addedAt": "2026-12-30T10:00:00.000Z", "kind": "channel", "catalogId": "vavoo_france" }
+      ]
+    },
+    {
+      "name": "Favori ajouté sur le site par un autre serveur : retiré, les autres sources restent",
+      "channel": { "id": "vavoo_2", "name": "Télé Une", "logo": null, "servers": ["vavoo_2", "vavoo_1"], "catalog": "vavoo_france" },
+      "now": "2026-12-30T10:00:00.000Z",
+      "before": [{ "key": "northlive:x", "source": "northlive", "id": "x" }, { "key": "vavoo:vavoo_1", "source": "vavoo", "id": "vavoo_1", "name": "Télé Une" }],
+      "expected": [{ "key": "northlive:x", "source": "northlive", "id": "x" }]
+    }
+  ],
+  "favorites": [
+    {
+      "name": "Favoris : le dernier ajouté d'abord, avec leurs serveurs ; une chaîne disparue garde le sien",
+      "saved": [
+        { "key": "northlive:x", "source": "northlive", "id": "x" },
+        { "key": "vavoo:vavoo_1", "source": "vavoo", "id": "vavoo_1", "name": "Télé Une", "catalogId": "vavoo_france" },
+        { "key": "vavoo:vavoo_2", "source": "vavoo", "id": "vavoo_2", "name": "Télé Une", "catalogId": "vavoo_france" },
+        { "key": "vavoo:vavoo_9", "source": "vavoo", "id": "vavoo_9", "name": "Rive Est", "catalogId": "vavoo_poland" }
+      ],
+      "channels": [{ "id": "vavoo_2", "name": "Télé Une", "logo": null, "servers": ["vavoo_2", "vavoo_1"], "catalog": "vavoo_france" }],
+      "expected": [{ "id": "vavoo_9", "servers": ["vavoo_9"] }, { "id": "vavoo_2", "servers": ["vavoo_2", "vavoo_1"] }]
+    }
+  ]
+}

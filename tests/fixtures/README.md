@@ -43,3 +43,12 @@ Cas partagés : `listes.json`.
 - Une liste perso modifiée sur deux appareils garde les titres des deux.
 - Un nom vide ne crée pas et ne renomme pas de liste.
 - Une saga ouvre sa collection. Elle n'a pas d'âge : elle est masquée pour un profil limité.
+
+## TV en direct
+
+Cas partagés : `tv-direct.json`. Code du site et de LG : `src/utils/vavooChannelGroups.ts`.
+
+- Les serveurs d'une même chaîne sont réunis en une seule carte. Les chaînes avec un logo sont en tête.
+- Les rencontres demandent une clé VIP.
+- Un serveur sans image laisse la place au suivant.
+- Les chaînes n'ont pas d'âge : la page est masquée pour un profil limité.

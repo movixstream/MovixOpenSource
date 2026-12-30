@@ -87,7 +87,7 @@ const normalizeQuality = (rawQuality: string): { quality: string; rank: number }
   return { quality: normalized, rank: 40 };
 };
 
-const buildGroupKey = (name: string): string => name
+export const buildGroupKey = (name: string): string => name
   .normalize('NFD')
   .replace(/\p{Diacritic}/gu, '')
   .toLocaleUpperCase('fr-FR')

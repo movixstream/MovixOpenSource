@@ -96,6 +96,8 @@ object TvKeys {
     const val KID_LIMIT = "movix_tv_kid_limit"
     /** Recherches récentes (liste JSON, la plus récente d'abord). Restent sur la télé. */
     const val SEARCH_RECENT = "movix_tv_search_recent"
+    /** TV en direct : dernière liste ouverte. */
+    const val LIVE_CATALOG = "movix_tv_live_catalog"
     /** Mise à jour : dernière vérification (ms). */
     const val UPDATE_LAST_CHECK = "movix_tv_update_last_check"
     /** Mise à jour : dernier manifeste plus récent que l'appli, pour la proposer sans attendre le réseau. */

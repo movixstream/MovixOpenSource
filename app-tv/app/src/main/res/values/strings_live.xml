@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- TV en direct : page des chaînes et lecteur. -->
+    <string name="nav_live">TV en direct</string>
+    <string name="live_favorites">Favoris</string>
+    <string name="live_all">Toutes les chaînes</string>
+    <string name="live_search">Chercher une chaîne</string>
+    <string name="live_hint">Appui long sur une chaîne pour l\'ajouter aux favoris.</string>
+    <string name="live_empty">Aucune chaîne.</string>
+    <string name="live_empty_events">Aucune rencontre pour l\'instant.</string>
+    <string name="live_empty_favorites">Aucune chaîne favorite.</string>
+    <string name="live_error_title">Chaînes injoignables</string>
+    <string name="live_error_body">Vérifie la connexion de la télé, puis réessaie.</string>
+    <string name="live_blocked_title">Pas pour ce profil</string>
+    <string name="live_blocked_body">La TV en direct n\'a pas de restriction d\'âge : elle est masquée pour les profils limités.</string>
+
+    <string name="live_now">En direct</string>
+    <string name="live_loading">Ouverture de la chaîne…</string>
+    <string name="live_failed">Aucun serveur ne répond pour cette chaîne.</string>
+    <string name="live_back">Retour</string>
+    <string name="live_channels">Chaînes</string>
+    <string name="live_servers">Serveur</string>
+    <string name="live_server_n">Serveur %1$d</string>
+    <string name="live_on_screen">À l\'écran</string>
+    <string name="live_previous">Chaîne précédente</string>
+    <string name="live_next">Chaîne suivante</string>
+
+    <!-- Genres donnés en anglais par le serveur. -->
+    <string name="live_genre_all">Tout</string>
+    <string name="live_genre_sport">Sport</string>
+    <string name="live_genre_general">Généralistes</string>
+    <string name="live_genre_movies">Cinéma</string>
+    <string name="live_genre_kids">Jeunesse</string>
+    <string name="live_genre_entertainment">Divertissement</string>
+    <string name="live_genre_documentary">Documentaires</string>
+    <string name="live_genre_music">Musique</string>
+    <string name="live_genre_news">Info</string>
+    <string name="live_genre_lifestyle">Art de vivre</string>
+
+    <!-- Listes de chaînes par pays (`vavoo_<pays>`). -->
+    <string name="live_country_france">France</string>
+    <string name="live_country_france_sport">France Sport</string>
+    <string name="live_country_united_kingdom">Royaume-Uni</string>
+    <string name="live_country_germany">Allemagne</string>
+    <string name="live_country_italy">Italie</string>
+    <string name="live_country_spain">Espagne</string>
+    <string name="live_country_portugal">Portugal</string>
+    <string name="live_country_netherlands">Pays-Bas</string>
+    <string name="live_country_poland">Pologne</string>
+    <string name="live_country_romania">Roumanie</string>
+    <string name="live_country_bulgaria">Bulgarie</string>
+    <string name="live_country_croatia">Croatie</string>
+    <string name="live_country_albania">Albanie</string>
+    <string name="live_country_turkey">Turquie</string>
+    <string name="live_country_balkans">Balkans</string>
+    <string name="live_country_arabia">Pays arabes</string>
+    <string name="live_country_russia">Russie</string>
+</resources>
