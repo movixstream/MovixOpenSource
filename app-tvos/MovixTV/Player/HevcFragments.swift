@@ -77,10 +77,20 @@ nonisolated struct HevcFragments {
                             header: Self.full("smhd", [0, 0, 0, 0]), entry: soundEntry(sound))
             extends += Self.full("trex", Self.be32(2) + Self.be32(1) + [UInt8](repeating: 0, count: 12))
         }
-        let movie = Self.full("mvhd", Self.be32(0) + Self.be32(0) + Self.be32(1000) + Self.be32(0) + Self.be32(0x10000) + [1, 0, 0, 0]
-            + [UInt8](repeating: 0, count: 8) + Self.matrix + [UInt8](repeating: 0, count: 24) + Self.be32(3))
-        return Data(Self.box("ftyp", Array("iso5".utf8) + Self.be32(512) + Array("iso5iso6mp41".utf8))
-            + Self.box("moov", movie + tracks + Self.box("mvex", extends)))
+        // En plusieurs étapes : d'un seul tenant, le compilateur abandonne le calcul des types.
+        var header: [UInt8] = Self.be32(0) + Self.be32(0) + Self.be32(1000)
+        header += Self.be32(0) + Self.be32(0x10000)
+        header += [1, 0, 0, 0] + [UInt8](repeating: 0, count: 8)
+        header += Self.matrix
+        header += [UInt8](repeating: 0, count: 24)
+        header += Self.be32(3)
+        var brands: [UInt8] = Array("iso5".utf8)
+        brands += Self.be32(512)
+        brands += Array("iso5iso6mp41".utf8)
+        var movie: [UInt8] = Self.full("mvhd", header)
+        movie += tracks
+        movie += Self.box("mvex", extends)
+        return Data(Self.box("ftyp", brands) + Self.box("moov", movie))
     }
 
     /// Ajouté à tous les horodatages : un son avancé ne passe jamais sous zéro.
@@ -137,16 +147,24 @@ nonisolated struct HevcFragments {
     }
 
     private func videoEntry(_ format: Format) -> [UInt8] {
-        var config: [UInt8] = [1] + format.profile + [0xF0, 0, 0xFC, 0xFC | format.chroma, 0xF8 | format.lumaDepth, 0xF8 | format.chromaDepth, 0, 0]
-            + [format.layers << 3 | format.nested << 2 | 3, 3]
+        var config: [UInt8] = [1]
+        config += format.profile
+        config += [0xF0, 0, 0xFC, 0xFC | format.chroma, 0xF8 | format.lumaDepth, 0xF8 | format.chromaDepth, 0, 0]
+        config += [format.layers << 3 | format.nested << 2 | 3, 3]
         for type in UInt8(32)...34 {
             let list = settings.filter { Self.type($0) == type }
             config += [0x80 | type] + Self.be16(list.count)
             for nal in list { config += Self.be16(nal.count) + nal }
         }
-        return Self.box("hvc1", [0, 0, 0, 0, 0, 0, 0, 1] + [UInt8](repeating: 0, count: 16) + Self.be16(format.width) + Self.be16(format.height)
-            + Self.be32(0x480000) + Self.be32(0x480000) + Self.be32(0) + [0, 1] + [UInt8](repeating: 0, count: 32) + [0, 0x18, 0xFF, 0xFF]
-            + Self.box("hvcC", config))
+        var entry: [UInt8] = [0, 0, 0, 0, 0, 0, 0, 1]
+        entry += [UInt8](repeating: 0, count: 16)
+        entry += Self.be16(format.width) + Self.be16(format.height)
+        entry += Self.be32(0x480000) + Self.be32(0x480000) + Self.be32(0)
+        entry += [0, 1]
+        entry += [UInt8](repeating: 0, count: 32)
+        entry += [0, 0x18, 0xFF, 0xFF]
+        entry += Self.box("hvcC", config)
+        return Self.box("hvc1", entry)
     }
 
     private func soundEntry(_ sound: AacSound) -> [UInt8] {
