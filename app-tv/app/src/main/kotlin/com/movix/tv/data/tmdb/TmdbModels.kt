@@ -47,6 +47,12 @@ data class TmdbSeasonSummary(
 )
 
 @Serializable
+data class TmdbLastEpisode(
+    @SerialName("season_number") val seasonNumber: Int = 0,
+    @SerialName("episode_number") val episodeNumber: Int = 0,
+)
+
+@Serializable
 data class TmdbVideo(
     val key: String = "",
     val site: String = "",
@@ -111,6 +117,7 @@ data class TmdbDetails(
     val networks: List<TmdbNamed> = emptyList(),
     @SerialName("production_companies") val companies: List<TmdbNamed> = emptyList(),
     val seasons: List<TmdbSeasonSummary> = emptyList(),
+    @SerialName("last_episode_to_air") val lastEpisode: TmdbLastEpisode? = null,
     val videos: TmdbVideos? = null,
     @SerialName("content_ratings") val contentRatings: TmdbRatings? = null,
     @SerialName("release_dates") val releaseDates: TmdbReleaseDates? = null,
@@ -211,6 +218,8 @@ data class Details(
     val animation: Boolean = false,
     /** Nombre d'épisodes de chaque saison (saison 0 comprise), pour relier les épisodes d'anime-sama. */
     val episodeCounts: Map<Int, Int> = emptyMap(),
+    /** Dernier épisode diffusé (saison, numéro), hors épisodes spéciaux ; `null` : inconnu. */
+    val lastAired: Pair<Int, Int>? = null,
 )
 
 @Immutable
@@ -254,6 +263,7 @@ fun TmdbDetails.toDetails(type: MediaType): Details {
         imdbId = externalIds?.imdbId?.takeIf { it.startsWith("tt") },
         animation = genres.any { it.id == ANIMATION_GENRE },
         episodeCounts = this.seasons.associate { it.seasonNumber to it.episodeCount },
+        lastAired = lastEpisode?.takeIf { it.seasonNumber > 0 }?.let { it.seasonNumber to it.episodeNumber },
         // Recommandations TMDB, sinon titres « similaires » ; sans le titre lui-même.
         similar = (recommendations?.results.orEmpty().ifEmpty { similar?.results.orEmpty() })
             .mapNotNull { it.toMediaItem(type) }.filter { it.id != id && it.posterPath != null }.take(20),

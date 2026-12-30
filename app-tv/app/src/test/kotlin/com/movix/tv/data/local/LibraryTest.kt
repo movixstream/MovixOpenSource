@@ -2,22 +2,24 @@ package com.movix.tv.data.local
 
 import com.movix.tv.data.tmdb.MediaItem
 import com.movix.tv.data.tmdb.MediaType
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.time.Instant
 
 class LibraryTest {
     private fun p(pos: Int, dur: Int, ts: String) = """{"position":$pos,"duration":$dur,"timestamp":"$ts"}"""
-
-    @Test
-    fun encodeProgressIgnoresFirstAndLast30Seconds() {
-        assertNull(Library.encodeProgress(10.0, 3600.0))
-        assertNull(Library.encodeProgress(3590.0, 3600.0))
-        assertTrue(Library.encodeProgress(600.0, 3600.0, Instant.parse("2026-10-15T10:00:00Z"))!!.contains("2026-10-15T10:00:00Z"))
-    }
 
     @Test
     fun continueWatchingKeepsOneEpisodePerShowAndSortsByRecency() {
@@ -141,15 +143,50 @@ class LibraryTest {
     }
 
     @Test
-    fun progressOnStopMarksFinishedPast95Percent() {
-        val now = Instant.parse("2026-10-15T10:00:00Z")
-        val finished = Library.progressOnStop(3500.0, 3600.0, now)!!
-        val values = mapOf("progress_tv_5_s1_e4" to finished)
-        assertTrue(Library.isFinished(Library.progress(values, "progress_tv_5_s1_e4")!!))
-        // Fini → la fiche propose l'épisode suivant.
-        assertEquals(1 to 5, Library.resumeEpisode(values, 5))
-        assertNull(Library.progressOnStop(12.0, 3600.0, now))
-        assertTrue(Library.progressOnStop(600.0, 3600.0, now)!!.contains("600"))
+    fun resumeEpisodeFollowsTheLastOneOpenedAcrossSeasons() {
+        val counts = mapOf(0 to 3, 1 to 4, 2 to 6)
+        val finished = mapOf("progress_tv_5_s1_e4" to p(4000, 4000, "2026-10-15T10:00:00Z"))
+        assertEquals(2 to 1, Library.resumeEpisode(finished, 5, counts))
+        // Suite pas encore diffusée : on reste sur le dernier.
+        assertEquals(1 to 4, Library.resumeEpisode(finished, 5, counts, 1 to 4))
+        // Ouvert ensuite sur le site, sans position ; puis vu là-bas dans un lecteur web.
+        val opened = finished + (Library.CONTINUE_KEY to """{"movies":[],"tv":[{"id":5,"currentEpisode":{"season":2,"episode":2},"lastAccessed":"2026-10-16T10:00:00Z"}]}""")
+        assertEquals(2 to 2, Library.resumeEpisode(opened, 5, counts))
+        assertEquals(2 to 3, Library.resumeEpisode(opened + ("watched_episodes_tv_5" to """{"S2E2":true}"""), 5, counts))
+    }
+
+    /** Règles communes à toutes les plateformes : `tests/fixtures/vu.json`, à la racine du dépôt. */
+    @Test
+    fun sharedWatchedAndResumeCases() {
+        val file = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "tests/fixtures/vu.json") }.first { it.exists() }
+        val rules = Json.parseToJsonElement(file.readText()).jsonObject
+        fun each(rule: String, check: (JsonObject, String) -> Unit) = rules.getValue(rule).jsonArray.forEach { check(it.jsonObject, it.jsonObject.getValue("name").jsonPrimitive.content) }
+        fun JsonObject.num(k: String) = getValue(k).jsonPrimitive.doubleOrNull
+        fun JsonObject.int(k: String) = getValue(k).jsonPrimitive.int
+        fun JsonObject.yes(k: String) = getValue(k).jsonPrimitive.boolean
+        fun JsonObject.pair(k: String) = (getValue(k) as? JsonObject)?.let { it.int("season") to it.int("episode") }
+        fun JsonObject.progress(k: String) = num(k)?.let { Progress(it, num("duration")!!, "2026-10-15T10:00:00Z") }
+
+        each("save") { c, name -> assertEquals(name, c.num("saved"), Library.positionToSave(c.num("position")!!, c.num("duration")!!, c.yes("ended"), c.num("creditsStart"))) }
+        each("mark") { c, name ->
+            val values = listOfNotNull(
+                c.progress("before")?.let { "progress_tv_9_s1_e1" to Library.encodeProgress(it.position, it.duration) },
+                Library.HISTORY_DISABLED_KEY to c.yes("historyDisabled").toString(),
+            ).toMap()
+            assertEquals(name, c.yes("marks"), Library.markOnFinish(values, 9, 1, 1, c.num("after")!!, c.num("duration")!!) != null)
+        }
+        each("badge") { c, name ->
+            val values = listOfNotNull(
+                c.progress("position")?.let { "progress_tv_9_s1_e1" to Library.encodeProgress(it.position, it.duration) },
+                "watched_episodes_tv_9" to """{"S1E1":${c.yes("marked")}}""",
+            ).toMap()
+            assertEquals(name, c.yes("shown"), "S1E1" in Library.watchedEpisodes(values, 9))
+        }
+        each("over") { c, name -> assertEquals(name, c.yes("over"), Library.isOver(c.progress("position"), c.yes("marked"))) }
+        each("next") { c, name ->
+            val counts = c.getValue("seasons").jsonArray.associate { it.jsonObject.int("season") to it.jsonObject.int("episodes") }
+            assertEquals(name, c.pair("next"), Library.nextEpisode(counts, c.pair("lastAired"), c.int("season"), c.int("episode")))
+        }
     }
 
     @Test

@@ -140,6 +140,8 @@ export interface Details extends Item {
   animation: boolean;
   imdb: string | null;
   seasons: Array<{ number: number; name: string; count: number }>;
+  /** Dernier épisode diffusé, hors épisodes spéciaux ; `null` : inconnu. */
+  lastAired: { season: number; episode: number } | null;
   cast: Array<{ id: number; name: string; role: string; photo: string | null }>;
   videos: Array<{ key: string; name: string; type: string }>;
   similar: Item[];
@@ -159,6 +161,7 @@ export async function details(type: MediaType, id: number): Promise<Details> {
   const results = (l: any) => (l && l.results) || [];
   const related = results(d.recommendations).length ? results(d.recommendations) : results(d.similar);
   const french = results(d[extra]).filter((r: any) => r.iso_3166_1 === 'FR')[0] || {};
+  const last = d.last_episode_to_air;
   const seen = new Set<string>();
   const credited = new Set<string>();
   return {
@@ -168,6 +171,7 @@ export async function details(type: MediaType, id: number): Promise<Details> {
     animation: (d.genres || []).some((g: any) => g.id === 16),
     imdb: d.imdb_id || (d.external_ids && d.external_ids.imdb_id) || null,
     seasons: (d.seasons || []).filter((s: any) => s.season_number > 0 && s.episode_count > 0).map((s: any) => ({ number: s.season_number, name: s.name, count: s.episode_count })),
+    lastAired: last && last.season_number > 0 ? { season: last.season_number, episode: last.episode_number } : null,
     cast: ((d.credits && d.credits.cast) || [])
       .filter((c: any) => c.name && !credited.has(c.name + c.character) && credited.add(c.name + c.character))
       .slice(0, 20)

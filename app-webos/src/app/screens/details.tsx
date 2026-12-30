@@ -26,7 +26,7 @@ export const Blocked = ({ age }: { age: number | null }) => (
 );
 const certification = (raw: string) => (certificationAge(raw) === 0 ? t('rating_all_ages') : /^\d+$/.test(raw) ? `${raw}+` : raw);
 /** Fiche provisoire, le temps que la vraie arrive. */
-const stub = (i: Item): Details => ({ ...i, runtime: 0, genres: [], animation: false, imdb: null, seasons: [], cast: [], videos: [], similar: [], age: null, studio: '', rated: '' });
+const stub = (i: Item): Details => ({ ...i, runtime: 0, genres: [], animation: false, imdb: null, seasons: [], lastAired: null, cast: [], videos: [], similar: [], age: null, studio: '', rated: '' });
 
 export function DetailsScreen({ type, id, preview }: { type: MediaType; id: number; preview?: Item }) {
   useStore();
@@ -40,7 +40,7 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
 
   useEffect(() => {
     if (!full || !tv) return;
-    const at = library.resume(id);
+    const at = library.resume(id, full);
     setSeason(at ? at.season : full.seasons[0] ? full.seasons[0].number : 1);
     if (!full.animation) return setWork(null);
     let alive = true;
@@ -78,7 +78,7 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
   if (!d) return null;
   if (full && !allows(limit(), full.age)) return <Blocked age={full.age} />;
 
-  const at = tv ? library.resume(id) : null;
+  const at = tv ? library.resume(id, inMode ? null : full) : null;
   const play = (s?: number, e?: number) =>
     nav.open('player', { target: { type, id, title: d.title, backdrop: d.backdrop, season: s, episode: e, animeMode: tv ? mode : undefined } });
   const saved = tv ? null : library.progress(library.progressKey('movie', id));

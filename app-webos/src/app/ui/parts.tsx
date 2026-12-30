@@ -193,7 +193,7 @@ export const ContinueCard = ({ entry, item, ...p }: FocusProps & { entry: librar
 
 export const EpisodeCard = ({ ep, tvId, season, fallback, badge, ...p }: FocusProps & { ep: Episode; tvId: number; season: number; fallback: string | null; badge: boolean }) => {
   const seen = library.progress(library.progressKey('tv', tvId, season, ep.number));
-  const done = library.watched(tvId, season, ep.number) || library.finished(seen);
+  const done = library.watched(tvId, season, ep.number);
   return (
     <Landscape
       {...p}
@@ -201,7 +201,7 @@ export const EpisodeCard = ({ ep, tvId, season, fallback, badge, ...p }: FocusPr
       src={image(ep.still || fallback, 'w500')}
       title={ep.title || t('episode_short', ep.number)}
       sub={[ep.runtime ? t('duration_min', ep.runtime) : '', ep.overview].filter(Boolean).join('. ')}
-      ratio={done ? null : library.ratio(seen)}
+      ratio={done || library.finished(seen) ? null : library.ratio(seen)}
       badge={badge ? t('episode_short', ep.number) : null}
       watched={done}
     />

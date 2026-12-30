@@ -168,9 +168,11 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
         animeMode -> animeWork.seasons.indices.map { it + 1 }
         else -> d.seasonNumbers
     }
-    val resume = if (item.type == MediaType.TV) Library.resumeEpisode(values, item.id)?.let { (s, e) ->
-        if (animeMode) AnimeMode.resume(animeWork, s, e) else s to e
-    } else null
+    val resume = when {
+        item.type != MediaType.TV -> null
+        animeMode -> Library.resumeEpisode(values, item.id)?.let { (s, e) -> AnimeMode.resume(animeWork, s, e) }
+        else -> Library.resumeEpisode(values, item.id, d.episodeCounts, d.lastAired)
+    }
     // L'aperçu (carte de l'accueil) n'a pas de saisons : la saison et les
     // épisodes se recalculent quand la fiche complète arrive, sinon la liste
     // restait vide.

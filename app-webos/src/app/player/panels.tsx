@@ -96,7 +96,7 @@ export function Episodes({ player: p, onClose }: { player: Player; onClose: () =
             {list.map((e) => {
               const now = season === p.target.season && e.number === p.target.episode;
               const seen = library.progress(library.progressKey(type, id, season, e.number));
-              const done = library.watched(id, season, e.number) || library.finished(seen);
+              const done = library.watched(id, season, e.number);
               return (
                 <F
                   class="epc"
@@ -115,7 +115,7 @@ export function Episodes({ player: p, onClose }: { player: Player; onClose: () =
                         <Icon name="check" />
                       </span>
                     )}
-                    {!done && !!library.ratio(seen) && <Bar ratio={library.ratio(seen)} />}
+                    {!done && !library.finished(seen) && !!library.ratio(seen) && <Bar ratio={library.ratio(seen)} />}
                   </div>
                   <div class="nmb cut">{t('player_eps_number', e.number, e.title)}</div>
                   {e.runtime > 0 && <div class="mt">{t('duration_min', e.runtime)}</div>}
