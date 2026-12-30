@@ -14,6 +14,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -99,6 +101,11 @@ fun DiscoverScreen(start: DiscoverFilter, session: String, onOpen: (MediaItem) -
     val focus = rememberReturnFocus()
     val restore = remember { FocusRequester() }
     val columns = rememberGridColumns()
+    // La ligne des choix prend toute la largeur : Bas, depuis un bouton excentré,
+    // lui préfère l'affiche juste dessous. La cible est donc donnée.
+    val choicesRow = remember { FocusRequester() }
+    fun button(key: String, default: Boolean = false) =
+        focus.at(key, default).focusProperties { if (part != null) down = choicesRow }
 
     fun years(y: Pair<Int, Int>) = if (y.first == y.second) "${y.first}" else context.getString(R.string.filter_decade, y.first)
     val names = genres.filter { it.first in f.genres }.map { it.second }
@@ -128,12 +135,12 @@ fun DiscoverScreen(start: DiscoverFilter, session: String, onOpen: (MediaItem) -
         item(key = "filters") {
             Strip(8.dp) {
                 item(key = "type") {
-                    PillButton(stringResource(f.type.label), { f = f.with(if (f.type == MediaType.MOVIE) MediaType.TV else MediaType.MOVIE) }, focus.at("type", default = true), icon = MovixIcons.Swap)
+                    PillButton(stringResource(f.type.label), { f = f.with(if (f.type == MediaType.MOVIE) MediaType.TV else MediaType.MOVIE) }, button("type", default = true), icon = MovixIcons.Swap)
                 }
                 items(Part.entries, key = { it }) { p ->
                     val value = value(p)
                     PillButton(
-                        value ?: stringResource(p.label), { part = if (part == p) null else p }, focus.at("$p"),
+                        value ?: stringResource(p.label), { part = if (part == p) null else p }, button("$p"),
                         trailing = if (part == p) MovixIcons.Up else MovixIcons.Down,
                         idle = if (value == null) MovixColors.Chip else MovixColors.Text.copy(alpha = 0.28f),
                     )
@@ -141,14 +148,14 @@ fun DiscoverScreen(start: DiscoverFilter, session: String, onOpen: (MediaItem) -
                 if (Part.entries.any { value(it) != null }) {
                     item(key = "clear") {
                         // Le bouton disparaît : le focus passe d'abord au premier.
-                        PillButton(stringResource(R.string.filter_clear), { runCatching { focus.first.requestFocus() }; f = DiscoverFilter(f.type) }, focus.at("clear"), icon = MovixIcons.Close)
+                        PillButton(stringResource(R.string.filter_clear), { runCatching { focus.first.requestFocus() }; f = DiscoverFilter(f.type) }, button("clear"), icon = MovixIcons.Close)
                     }
                 }
             }
         }
         part?.let { p ->
             item(key = "choices $p") {
-                Strip(6.dp, inset = ContentStart - 12.dp) {
+                Strip(6.dp, inset = ContentStart - 12.dp, modifier = Modifier.focusRequester(choicesRow)) {
                     items(choices(p), key = { it.label }) { c -> TabPill(c.label, c.on, { f = c.next }, modifier = focus.at("$p ${c.label}")) }
                 }
             }
