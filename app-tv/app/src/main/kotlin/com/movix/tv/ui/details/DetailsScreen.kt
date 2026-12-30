@@ -341,7 +341,7 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
             val watched = Library.watchedEpisodes(values, item.id)
             var inSeasons by remember { mutableStateOf(false) }
             Column(Modifier.padding(top = 18.dp).onFocusChanged { inSeasons = it.hasFocus }) {
-                Box {
+                Box(Modifier.fillMaxWidth()) {
                 LazyRow(
                     Modifier.focusRestorer(),
                     contentPadding = PaddingValues(start = Start, end = 48.dp),
