@@ -9,6 +9,9 @@ enum ExplorePage: Hashable {
     case saga(Saga)
     /// Carte des liens autour d'un titre ou d'un artiste ; `nil` : choix du point de départ.
     case cineGraph(CineEntity?)
+    /// Listes publiées par les membres, et l'une d'elles.
+    case sharedLists
+    case sharedList(SharedList)
 }
 
 struct ExploreDestination: View {
@@ -24,6 +27,8 @@ struct ExploreDestination: View {
         case .discover(let filter): DiscoverScreen(filter: filter)
         case .saga(let saga): SagaScreen(saga: saga)
         case .cineGraph(let center): CineGraphScreen(center: center)
+        case .sharedLists: SharedListsScreen()
+        case .sharedList(let list): SharedListScreen(list: list)
         }
     }
 }
@@ -45,6 +50,7 @@ struct ExploreScreen: View {
         (.discover(DiscoverFilter()), "Filtrer", "slider.horizontal.3"),
         (.parties, "WatchParty", "play.square.stack"),
         (.cineGraph(nil), "CinéGraph", "point.3.connected.trianglepath.dotted"),
+        (.sharedLists, "Listes partagées", "person.2"),
     ]
 
     /// Pages ouvertes à ce profil.
@@ -52,7 +58,7 @@ struct ExploreScreen: View {
         Self.pages.filter {
             switch $0.page {
             // Sans restriction d'âge côté serveur.
-            case .parties, .cineGraph: model.accounts.ageLimit == 0
+            case .sharedLists, .parties, .cineGraph: model.accounts.ageLimit == 0
             default: true
             }
         }

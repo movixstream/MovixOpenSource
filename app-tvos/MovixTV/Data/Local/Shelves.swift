@@ -180,11 +180,11 @@ nonisolated extension Library {
     }
 
     /// Nouvelle liste en fin de `custom_lists` ; `nil` si le nom est vide.
-    static func createList(_ values: [String: String], name: String, item: CustomList.Item? = nil, date: Date = Date()) -> [String: String?]? {
+    static func createList(_ values: [String: String], name: String, items: [CustomList.Item] = [], date: Date = Date()) -> [String: String?]? {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return nil }
         let created = iso(date)
-        let items = item.map { [entry(id: $0.id, type: $0.type, title: $0.title, poster: $0.posterPath ?? "", now: created)] } ?? []
+        let items = items.map { entry(id: $0.id, type: $0.type, title: $0.title, poster: $0.posterPath ?? "", now: created) }
         let list: [String: Any] = ["id": String(Int(date.timeIntervalSince1970 * 1000)), "name": name, "items": items, "createdAt": created]
         return [customListsKey: text(array(values[customListsKey]) + [list])]
     }

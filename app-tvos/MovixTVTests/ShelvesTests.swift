@@ -84,7 +84,7 @@ struct ShelvesTests {
     @Test func customListsAreCreatedRenamedAndDeleted() throws {
         var values: [String: String] = [:]
         #expect(Library.createList(values, name: "  ") == nil)
-        apply(try #require(Library.createList(values, name: " À voir ", item: item(3).listItem, date: Date(timeIntervalSince1970: 5))), to: &values)
+        apply(try #require(Library.createList(values, name: " À voir ", items: [item(3).listItem], date: Date(timeIntervalSince1970: 5))), to: &values)
         #expect(Library.customLists(values).map(\.name) == ["À voir"])
         #expect(Library.customLists(values).first?.id == "5000")
         apply(Library.renameList(values, "5000", name: "Vite"), to: &values)

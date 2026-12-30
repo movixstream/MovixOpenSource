@@ -57,7 +57,7 @@ struct ListPickerScreen: View {
             .padding(.vertical, 80)
         }
         .onExitCommand(perform: onClose)
-        .listNamePrompt("Nouvelle liste", isPresented: $naming) { model.createList($0, with: target) }
+        .listNamePrompt("Nouvelle liste", isPresented: $naming) { model.createList($0, with: [target]) }
         .task {
             guard item.posterPath == nil || item.title.isEmpty, let type = MediaType(rawValue: item.type) else { return }
             details = try? await model.catalog.details(type: type, id: item.id)

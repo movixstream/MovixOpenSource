@@ -101,6 +101,16 @@
         }
       }
     },
+    "%lld titres" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld titles"
+          }
+        }
+      }
+    },
     "%lld titres ensemble" : {
       "localizations" : {
         "en" : {
@@ -297,6 +307,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Add to a list"
+          }
+        }
+      }
+    },
+    "Ajoutée" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Added"
           }
         }
       }
@@ -551,6 +571,16 @@
         }
       }
     },
+    "Aucun titre à montrer." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No titles to show."
+          }
+        }
+      }
+    },
     "Aucune" : {
       "localizations" : {
         "en" : {
@@ -587,6 +617,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No key: the catalog can't load."
+          }
+        }
+      }
+    },
+    "Aucune liste" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No lists"
           }
         }
       }
@@ -1091,6 +1131,16 @@
         }
       }
     },
+    "Chercher, ou entrer un code" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search, or enter a code"
+          }
+        }
+      }
+    },
     "Chinoises" : {
       "localizations" : {
         "en" : {
@@ -1357,6 +1407,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Outline"
+          }
+        }
+      }
+    },
+    "Copier dans mes listes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy to my lists"
           }
         }
       }
@@ -1647,6 +1707,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clear history"
+          }
+        }
+      }
+    },
+    "Elle n'est plus partagée, ou son lien est incomplet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It's no longer shared, or its link is incomplete."
           }
         }
       }
@@ -2701,6 +2771,26 @@
         }
       }
     },
+    "Listes injoignables" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't load lists"
+          }
+        }
+      }
+    },
+    "Listes partagées" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared lists"
+          }
+        }
+      }
+    },
     "Ma liste" : {
       "localizations" : {
         "en" : {
@@ -3271,6 +3361,16 @@
         }
       }
     },
+    "Ouvrir la liste" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open the list"
+          }
+        }
+      }
+    },
     "Ouvrir les réglages" : {
       "localizations" : {
         "en" : {
@@ -3297,6 +3397,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Install page"
+          }
+        }
+      }
+    },
+    "Par %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "By %@"
           }
         }
       }
@@ -5097,6 +5207,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Check the Apple TV's connection, then try again."
+          }
+        }
+      }
+    },
+    "Vérifie la connexion, puis réessaie." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check your connection, then try again."
           }
         }
       }

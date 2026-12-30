@@ -130,6 +130,12 @@ nonisolated final class DebugFakeAccount: URLProtocol, @unchecked Sendable {
             let count = lock.withLock { polls += 1; return polls }
             guard count > 2 else { return (200, #"{"status":"pending"}"#) }
             return (200, #"{"status":"approved","token":"\#(token)","userType":"oauth","userId":"42","profileId":"p1","profile":{"id":"p1","name":"Camille","avatar":"/avatars/pixar/pixar_avatar_1.png"}}"#)
+        case "/api/shared-lists/catalog":
+            let films = [(693134, "Dune : Deuxième partie", "/1pdfLvkbY9ohJlCjQH2CZjjYVvJ.jpg"), (872585, "Oppenheimer", "/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg")]
+            let items = films.map { ["id": $0.0, "type": "movie", "title": $0.1, "poster_path": $0.2] as [String: Any] }
+            return (200, json(["lists": [("AAAA1111", "Soirée ciné", "Léa"), ("BBBB2222", "À rattraper", "Camille")].map {
+                ["shareCode": $0.0, "listName": $0.1, "username": $0.2, "likesCount": 3, "items": items] as [String: Any]
+            }]))
         case "/api/profiles":
             return profileRoute(method: method, id: nil, body: body)
         case "/api/watchparty/public":

@@ -74,4 +74,20 @@ final class CommunityNavigationTests: XCTestCase {
         snapshot("cine-7-carte")
         XCTAssertFalse(app.staticTexts["Tendances"].exists)
     }
+
+    func testSharedListIsCopied() {
+        launch(["MOVIX_SECTION": "explore", "MOVIX_PAGE": "sharedLists"])
+        XCTAssertTrue(app.staticTexts["Listes partagées"].waitForExistence(timeout: 20))
+        Thread.sleep(forTimeInterval: 4)
+        press(.down)
+        snapshot("listes-1")
+        XCTAssertTrue(focused.contains("Soirée ciné"), focused)
+        press(.select)
+        Thread.sleep(forTimeInterval: 3)
+        snapshot("listes-2")
+        for _ in 0..<2 where focused != "Copier dans mes listes" { press(.up) }
+        XCTAssertEqual(focused, "Copier dans mes listes")
+        press(.select)
+        XCTAssertTrue(app.buttons["Ajoutée"].exists)
+    }
 }
