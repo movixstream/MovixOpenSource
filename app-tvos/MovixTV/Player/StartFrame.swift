@@ -17,7 +17,7 @@ nonisolated enum StartFrame {
         for nal in [Array(sps)] + pps + [frame.pps, frame.slice] { unit += [0, 0, 0, 1] + nal }
         // Juste avant l'image qui suit (20 ms).
         let time = (picture.time &- 1800) & 0x1_FFFF_FFFF
-        let pes: [UInt8] = [0, 0, 1, picture.stream, 0, 0, 0x84, 0x80, 5] + stamp(time) + unit
+        let pes: [UInt8] = [0, 0, 1, picture.stream, 0, 0, 0x84, 0x80, 5] + TransportStream.stamp(time, prefix: 2) + unit
         let at = picture.packet * 188
         return Data(ts[..<at] + packets(pes, pid: picture.pid, counter: ts[at + 3] & 15) + ts[at...])
     }
@@ -58,11 +58,6 @@ nonisolated enum StartFrame {
             current = Picture(packet: packet, pid: pid, stream: ts[start + 3], time: time, payload: Array(ts[data..<end]))
         }
         return complete(current) ? current : nil
-    }
-
-    private static func stamp(_ time: Int) -> [UInt8] {
-        [UInt8(0x21 | (time >> 30 & 7) << 1), UInt8(time >> 22 & 255), UInt8((time >> 15 & 127) << 1 | 1),
-         UInt8(time >> 7 & 255), UInt8((time & 127) << 1 | 1)]
     }
 
     /// Paquets de la piste, par multiple de 16 : le compteur des suivants reste juste.
@@ -163,7 +158,7 @@ nonisolated enum StartFrame {
         }
     }
 
-    private struct BitReader {
+    struct BitReader {
         private let data: [UInt8]
         private var position = 0
         var overrun: Bool { position > data.count * 8 }
@@ -235,7 +230,7 @@ nonisolated enum StartFrame {
         return out
     }
 
-    private static func unescaped(_ data: ArraySlice<UInt8>) -> [UInt8] {
+    static func unescaped(_ data: ArraySlice<UInt8>) -> [UInt8] {
         var out: [UInt8] = [], zeros = 0
         for byte in data {
             if zeros >= 2, byte == 3 { zeros = 0; continue }

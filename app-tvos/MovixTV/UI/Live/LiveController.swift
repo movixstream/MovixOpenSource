@@ -28,8 +28,8 @@ final class LiveController {
     private(set) var phase = Phase.loading
     private(set) var servers: [Server] = []
     private(set) var server: Server?
-    /// Un serveur a donné le son, aucun n'a donné l'image.
-    private(set) var soundOnly = false
+    /// Un serveur a répondu, sans image lisible.
+    private(set) var unreadable = false
 
     @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored private let movix: MovixApi
@@ -48,6 +48,8 @@ final class LiveController {
     private static let lastPatience = Duration.seconds(25)
     /// Le son joue depuis ce temps sans image : elle ne viendra pas d'elle-même.
     private static let blindness = Duration.seconds(4)
+    /// Le début de la chaîne est là depuis ce temps, et la lecture ne démarre pas.
+    private static let stall = Duration.seconds(7)
 
     init(target: LiveTarget, movix: MovixApi, vipKey: String?) {
         channels = target.channels
@@ -62,7 +64,7 @@ final class LiveController {
     func open(_ next: LiveChannel) {
         channel = next
         tried = []
-        soundOnly = false
+        unreadable = false
         servers = next.variants.map { Server(id: $0.id, label: $0.label) }
         server = nil
         phase = .loading
@@ -75,7 +77,7 @@ final class LiveController {
 
     func choose(_ server: Server) {
         tried = []
-        soundOnly = false
+        unreadable = false
         phase = .loading
         task?.cancel()
         task = Task { await self.play(server) }
@@ -137,7 +139,7 @@ final class LiveController {
         if stream == nil { stream = try? await movix.liveStreams(next.id, vipKey: vipKey).first }
         guard !Task.isCancelled else { return }
         guard let stream else { return await playNext() }
-        // Le son sans l'image : le même serveur, avec une image de départ ajoutée.
+        // Le son sans l'image, un départ bloqué ou un format refusé : le même serveur, réparé par le relais.
         for repaired in [false, true] {
             guard let url = await address(stream, repaired: repaired), !Task.isCancelled else { break }
             // Vidé d'abord : l'image du serveur précédent ne compte pas.
@@ -147,12 +149,17 @@ final class LiveController {
             observe(item)
             player.replaceCurrentItem(with: item)
             player.play()
-            switch await watch(item, giveUp: repaired ? Self.patience : Self.blindness) {
+            switch await watch(item, repaired: repaired) {
             case .picture:
                 phase = .playing
-                log.info("chaîne lancée\(repaired ? ", image de départ ajoutée" : "", privacy: .public)")
+                log.info("chaîne lancée\(repaired ? ", réparée" : "", privacy: .public)")
                 return
-            case .soundOnly: soundOnly = true
+            case .soundOnly, .stuck: unreadable = true
+            case .refused:
+                log.warning("serveur en échec : \(Self.reason(item), privacy: .public)")
+                // Le réseau, lui, ne se répare pas.
+                if (item.error as NSError?)?.domain == NSURLErrorDomain { return await playNext() }
+                unreadable = true
             case .nothing:
                 log.info("serveur muet, au suivant")
                 return await playNext()
@@ -160,33 +167,41 @@ final class LiveController {
             }
         }
         guard !Task.isCancelled else { return }
-        log.info("le son sans l'image, serveur suivant")
+        log.info("format illisible, serveur suivant")
         await playNext()
     }
 
-    private enum Outcome { case picture, soundOnly, nothing, replaced }
+    private enum Outcome { case picture, soundOnly, stuck, refused, nothing, replaced }
 
-    /// Attend l'image ; `giveUp` : temps de lecture sans image au bout duquel elle ne viendra plus.
-    private func watch(_ item: AVPlayerItem, giveUp: Duration) async -> Outcome {
+    /// Attend l'image.
+    private func watch(_ item: AVPlayerItem, repaired: Bool) async -> Outcome {
+        let giveUp = repaired ? Self.patience : Self.blindness
         let isLast = !servers.contains { !tried.contains($0.id) }
         let limit = ContinuousClock.now + (isLast ? Self.lastPatience : Self.patience)
-        var heard: ContinuousClock.Instant?
+        var heard: ContinuousClock.Instant?, loaded: ContinuousClock.Instant?
         while true {
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled, player.currentItem === item else { return .replaced }
+            if item.status == .failed { return .refused }
             let now = ContinuousClock.now
             if player.timeControlStatus == .playing {
                 if showsImage() { return .picture }
                 if heard == nil { heard = now }
             }
+            if loaded == nil, item.presentationSize != .zero { loaded = now }
             if let heard, now - heard > giveUp { return .soundOnly }
-            if now > limit { return heard == nil ? .nothing : .soundOnly }
+            // Aucune piste vidéo reconnue : inutile d'attendre davantage.
+            if !repaired, let heard, now - heard > .seconds(1), !item.tracks.isEmpty,
+               !item.tracks.contains(where: { $0.assetTrack?.mediaType == .video }) { return .soundOnly }
+            // Format connu et rien ne part : ce n'est plus le serveur qu'on attend.
+            if !repaired, heard == nil, let loaded, now - loaded > Self.stall { return .stuck }
+            if now > limit { return heard != nil ? .soundOnly : loaded != nil ? .stuck : .nothing }
         }
     }
 
     private func address(_ stream: LiveStream, repaired: Bool) async -> URL? {
         guard let url = URL(string: stream.url) else { return nil }
-        if repaired { return try? await LocalProxy.shared.startedURL(for: url, headers: stream.headers) }
+        if repaired { return try? await LocalProxy.shared.repairedURL(for: url, headers: stream.headers) }
         return stream.headers.isEmpty ? url : try? await LocalProxy.shared.url(for: url, headers: stream.headers)
     }
 
@@ -195,7 +210,8 @@ final class LiveController {
         item.publisher(for: \.status)
             .receive(on: DispatchQueue.main)
             .sink { [weak self, weak item] status in
-                guard status == .failed, let item else { return }
+                // Au lancement, `watch` s'en charge.
+                guard status == .failed, let item, self?.phase == .playing else { return }
                 self?.failed(item, reason: Self.reason(item))
             }
             .store(in: &observers)

@@ -16,6 +16,8 @@ nonisolated enum ProxyKind: String, Sendable {
     case playlist = "p"
     /// Segment (ou `EXT-X-MAP`) chargé en entier, débarrassé de ses enveloppes.
     case segment = "s"
+    /// En-tête MP4 fabriqué pour une chaîne en HEVC (`HevcFragments`).
+    case initialization = "i"
     /// Petite ressource passée telle quelle (clé, données de session).
     case resource = "k"
 }
@@ -64,6 +66,16 @@ nonisolated enum HlsRewriter {
             #EXT-X-ENDLIST
 
             """
+    }
+
+    /// Manifeste de segments MPEG-TS remis en MP4 : version et en-tête qui vont avec.
+    static func addInitialization(_ file: String, to playlist: String) -> String {
+        var lines = playlist.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        guard let first = lines.firstIndex(where: { $0.hasPrefix("#EXTINF") }) else { return playlist }
+        lines.insert("#EXT-X-MAP:URI=\"\(file)\"", at: first)
+        lines.removeAll { $0.hasPrefix("#EXT-X-VERSION") }
+        lines.insert("#EXT-X-VERSION:7", at: 1)
+        return lines.joined(separator: "\n")
     }
 
     static func startsWithExtM3U(_ data: Data) -> Bool {

@@ -40,8 +40,18 @@ nonisolated final class LocalProxy: Sendable {
         var starting: Task<UInt16, Error>?
         var sessions: [String: [String: String]] = [:]
         var order: [String] = []
-        /// Jetons à qui donner une image de départ, et le segment qui l'a reçue.
-        var starts: [String: URL?] = [:]
+        /// Jetons des flux à réparer.
+        var repairs: [String: Repair] = [:]
+    }
+
+    /// Flux qu'AVPlayer ne lit pas tel quel, et ce qu'il faut retenir d'un segment à l'autre.
+    private struct Repair {
+        /// Segment qui a reçu l'image de départ.
+        var started: URL?
+        /// En-tête MP4 : le flux est en HEVC, ses segments sont remballés. `probed` : le format est connu.
+        var initialization: Data?
+        var probed = false
+        var soundEnd: Int?
     }
 
     private let state = OSAllocatedUnfairLock(initialState: State())
@@ -79,26 +89,54 @@ nonisolated final class LocalProxy: Sendable {
         return Self.localURL(port: port, token: token, link: ProxyLink(url: url, kind: .auto, range: nil, fallbackExtension: ""), name: name)
     }
 
-    /// La même pour une chaîne qui donne le son sans l'image : son premier segment reçoit une image de départ (`StartFrame`).
-    func startedURL(for url: URL, headers: [String: String]) async throws -> URL {
+    /// La même pour une chaîne qu'AVPlayer refuse, ou dont il ne sort que le son : HEVC
+    /// remballé (`HevcFragments`), horloge du son refaite (`AacSound`), image de départ ajoutée (`StartFrame`).
+    func repairedURL(for url: URL, headers: [String: String]) async throws -> URL {
         let local = try await self.url(for: url, headers: headers)
         if let token = Self.parse(path: local.path(percentEncoded: true))?.token {
             state.withLock { s in
-                for old in s.starts.keys where s.sessions[old] == nil { s.starts[old] = nil }
-                s.starts[token] = .some(nil)
+                for old in s.repairs.keys where s.sessions[old] == nil { s.repairs[old] = nil }
+                s.repairs[token] = Repair()
             }
         }
         return local
     }
 
-    /// L'image de départ ne va que dans le premier segment lu ; redemandé, il la garde.
-    private func started(_ segment: Data, route: Route) -> Data {
-        let first = state.withLock { s -> Bool in
-            guard let known = s.starts[route.token] else { return false }
-            if known == nil { s.starts[route.token] = .some(route.link.url) }
-            return known == nil || known == route.link.url
+    private func repaired(_ segment: Data, route: Route) -> Data {
+        guard let repair = state.withLock({ $0.repairs[route.token] }) else { return segment }
+        guard let stream = TransportStream(segment) else { return segment }
+        if repair.initialization != nil, var fragments = HevcFragments(stream) {
+            let end = fragments.alignSound(after: repair.soundEnd)
+            state.withLock { $0.repairs[route.token]?.soundEnd = end }
+            return fragments.fragment()
         }
-        return first ? StartFrame.insert(into: segment) ?? segment : segment
+        var out = segment
+        if let video = stream.track(0x1B), let image = stream.units(video, limit: 1).first, let audio = stream.track(0x0F),
+           var sound = AacSound(stream.units(audio)), sound.align(on: image.shown, after: repair.soundEnd) {
+            let end = sound.end
+            state.withLock { $0.repairs[route.token]?.soundEnd = end }
+            out = sound.write(into: stream)
+        }
+        // L'image de départ ne va que dans le premier segment lu ; redemandé, il la garde.
+        guard repair.started == nil || repair.started == route.link.url else { return out }
+        state.withLock { $0.repairs[route.token]?.started = route.link.url }
+        return StartFrame.insert(into: out) ?? out
+    }
+
+    /// Premier manifeste d'un flux à réparer : le début d'un segment dit s'il est en HEVC.
+    private func probe(_ playlist: Data, base: URL, route: Route, headers: [String: String]) async {
+        guard state.withLock({ $0.repairs[route.token]?.probed == false }) else { return }
+        let text = String(decoding: playlist, as: UTF8.self)
+        guard text.contains("#EXTINF"), !text.contains("#EXT-X-MAP"),
+              let line = text.split(whereSeparator: \.isNewline).last(where: { !$0.hasPrefix("#") }),
+              let url = URL(string: line.trimmingCharacters(in: .whitespaces), relativeTo: base)?.absoluteURL,
+              let (data, response) = try? await fetch(url, headers: headers, range: ByteRange(offset: 0, length: 3 << 20)),
+              (200..<300).contains(response.statusCode) else { return }
+        let initialization = TransportStream(data).flatMap(HevcFragments.init)?.initialization()
+        state.withLock {
+            $0.repairs[route.token]?.probed = true
+            $0.repairs[route.token]?.initialization = initialization
+        }
     }
 
     /// Arrête le relais (tests) ; il redémarre au prochain `url(for:headers:)`.
@@ -201,7 +239,7 @@ nonisolated final class LocalProxy: Sendable {
                 let rewritten = if Self.sniffContentType(data, upstream: nil) == "text/vtt" {
                     wrapSubtitles(data, route: route, port: port)
                 } else {
-                    rewrite(data, base: response.url ?? route.link.url, token: route.token, port: port)
+                    await rewrite(data, base: response.url ?? route.link.url, route: route, headers: headers, port: port)
                 }
                 await serveBuffered(rewritten, contentType: "application/vnd.apple.mpegurl", request: request, client: client)
             case .segment:
@@ -209,9 +247,14 @@ nonisolated final class LocalProxy: Sendable {
                 guard (200..<300).contains(response.statusCode) else {
                     return await client.respond(status: response.statusCode, headers: [:], body: Data(), headOnly: headOnly)
                 }
-                let cleaned = started(Self.cleanSegment(data, status: response.statusCode, range: route.link.range), route: route)
+                let cleaned = repaired(Self.cleanSegment(data, status: response.statusCode, range: route.link.range), route: route)
                 let type = Self.sniffContentType(cleaned, upstream: response.value(forHTTPHeaderField: "Content-Type"))
                 await serveBuffered(cleaned, contentType: type, request: request, client: client)
+            case .initialization:
+                guard let data = state.withLock({ $0.repairs[route.token]?.initialization }) else {
+                    return await client.respond(status: 404, headers: [:], body: Data(), headOnly: headOnly)
+                }
+                await serveBuffered(data, contentType: "video/mp4", request: request, client: client)
             case .resource:
                 let (data, response) = try await fetch(route.link.url, headers: headers, range: route.link.range)
                 guard (200..<300).contains(response.statusCode) else {
@@ -255,7 +298,7 @@ nonisolated final class LocalProxy: Sendable {
                 all.append(byte)
                 if all.count > Self.maxBufferedBytes { throw URLError(.dataLengthExceedsMaximum) }
             }
-            let rewritten = rewrite(Data(all), base: base, token: route.token, port: port)
+            let rewritten = await rewrite(Data(all), base: base, route: route, headers: headers, port: port)
             return await serveBuffered(rewritten, contentType: "application/vnd.apple.mpegurl", request: request, client: client)
         }
         // Fichier : en-têtes de l'amont, puis les octets au fil de l'eau.
@@ -291,14 +334,22 @@ nonisolated final class LocalProxy: Sendable {
         guard (200..<300).contains(response.statusCode) else {
             return await client.respond(status: response.statusCode, headers: [:], body: Data(), headOnly: request.method == "HEAD")
         }
-        let rewritten = rewrite(data, base: response.url ?? upstream, token: route.token, port: port)
+        let rewritten = await rewrite(data, base: response.url ?? upstream, route: route, headers: headers, port: port)
         await serveBuffered(rewritten, contentType: "application/vnd.apple.mpegurl", request: request, client: client)
     }
 
-    private func rewrite(_ data: Data, base: URL, token: String, port: UInt16) -> Data {
+    private func rewrite(_ data: Data, base: URL, route: Route, headers: [String: String], port: UInt16) async -> Data {
+        await probe(data, base: base, route: route, headers: headers)
+        let repackaged = state.withLock { $0.repairs[route.token]?.initialization != nil }
         let text = String(decoding: data, as: UTF8.self)
-        let out = HlsRewriter.rewrite(text, base: base) { link in
-            Self.localURL(port: port, token: token, link: link, name: Self.name(for: link)).absoluteString
+        var out = HlsRewriter.rewrite(text, base: base) { link in
+            Self.localURL(port: port, token: route.token, link: link,
+                          name: repackaged && link.kind == .segment ? "seg.m4s" : Self.name(for: link)).absoluteString
+        }
+        if repackaged {
+            // Toujours la même adresse : AVPlayer ne recharge pas l'en-tête à chaque relecture de la liste.
+            let link = ProxyLink(url: route.link.url, kind: .initialization, range: nil, fallbackExtension: "")
+            out = HlsRewriter.addInitialization(Self.localURL(port: port, token: route.token, link: link, name: "init.mp4").absoluteString, to: out)
         }
         return Data(out.utf8)
     }
@@ -383,6 +434,7 @@ nonisolated final class LocalProxy: Sendable {
     static func name(for link: ProxyLink) -> String {
         switch link.kind {
         case .playlist: return "index.m3u8"
+        case .initialization: return "init.mp4"
         case .resource: return safeName(link.url.lastPathComponent, fallback: "data")
         case .auto: return safeName(link.url.lastPathComponent, fallback: "media")
         case .segment:
