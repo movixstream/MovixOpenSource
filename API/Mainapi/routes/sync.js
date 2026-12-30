@@ -61,6 +61,7 @@ const {
   sanitizeProfileData,
   validateAndNormalizeOps
 } = require('../utils/syncPolicy');
+const { EPISODE_ALERTS_KEY, moveOldTitleAlerts } = require('../utils/profileAlerts');
 
 // === Data directories ===
 const USER_DATA_DIR = path.join(__dirname, '..', 'data');
@@ -654,6 +655,7 @@ function createSyncStatsResponse(profileId, profileStats, legacyStats) {
 
 function applySyncOperation(serverData, op) {
   const key = op.key;
+  if (key === EPISODE_ALERTS_KEY) moveOldTitleAlerts(serverData);
   const currentRaw = serverData[key];
 
   switch (op.op) {
