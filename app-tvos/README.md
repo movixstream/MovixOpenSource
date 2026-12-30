@@ -35,6 +35,7 @@ sans le lecteur web : tvOS n'a pas de WebView.
   rangées de l'accueil, entrées du menu.
 - Rangée « Reprendre » dans le Top Shelf de l'écran d'accueil ; appui long
   sur une carte pour lire, la ranger dans une liste ou la retirer de « Reprendre ».
+- DNS chiffré de Cloudflare (1.1.1.1) pour l'appli, au choix dans les réglages.
 - Français et anglais, réglables dans l'appli.
 
 Choix techniques et écarts avec Android TV : [docs/spec.md](docs/spec.md).

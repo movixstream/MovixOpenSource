@@ -87,6 +87,10 @@ final class PlayerController {
     /// Au retour, la source se recharge sans se lancer : le film était en pause.
     @ObservationIgnored private var staysPaused = false
     @ObservationIgnored private var playTask: Task<Void, Never>?
+    /// La source en cours passe par le relais local.
+    @ObservationIgnored private var relayed = false
+    /// Sources qu'AVPlayer n'a pas jointes seul : reprises par le relais, qui suit le DNS de l'appli.
+    @ObservationIgnored private var viaRelay: Set<String> = []
     @ObservationIgnored let extractions = DeviceExtractions()
     /// Préférences de lecture du profil, lues à chaque titre.
     @ObservationIgnored var prefs = PlaybackPrefs()
@@ -346,7 +350,8 @@ final class PlayerController {
             raw = stream?.url
         }
         guard let raw, let url = URL(string: raw) else { return nil }
-        guard source.provider == .vodix || !source.headers.isEmpty else { return url }
+        relayed = source.provider == .vodix || !source.headers.isEmpty || viaRelay.contains(source.id)
+        guard relayed else { return url }
         do {
             let local = try await LocalProxy.shared.url(for: url, headers: source.headers)
             #if DEBUG
@@ -484,6 +489,11 @@ final class PlayerController {
         if renew, source.onDemand, renewedAt.map({ abs(position - $0) >= 10 }) ?? true {
             renewedAt = position
             player.replaceCurrentItem(with: nil)
+            await play(source, at: position)
+            return
+        }
+        // AVPlayer résout lui-même les adresses, sans le DNS de l'appli : le relais, lui, le suit.
+        if !relayed, !started, item?.status == .failed, EncryptedDns.shared.state == .on, viaRelay.insert(source.id).inserted {
             await play(source, at: position)
             return
         }

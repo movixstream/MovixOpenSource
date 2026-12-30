@@ -187,8 +187,9 @@ final class LiveController {
             case .soundOnly, .stuck: unreadable = true
             case .refused:
                 log.warning("serveur en échec : \(Self.reason(item), privacy: .public)")
-                // Le réseau, lui, ne se répare pas.
-                if (item.error as NSError?)?.domain == NSURLErrorDomain { return await playNext() }
+                // Le réseau, lui, ne se répare pas ; mais le relais suit le DNS de l'appli, pas AVPlayer.
+                let relayed = repaired || !stream.headers.isEmpty
+                if (item.error as NSError?)?.domain == NSURLErrorDomain, relayed || EncryptedDns.shared.state != .on { return await playNext() }
                 unreadable = true
             case .nothing:
                 log.info("serveur muet, au suivant")
