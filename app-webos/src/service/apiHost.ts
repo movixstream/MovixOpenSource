@@ -1,11 +1,13 @@
 import { URL } from 'url';
-import { UrlRewriter, fetchAll, request, text } from './http';
+import { Transport, UrlRewriter, fetchAll, leavesHost, request, text } from './http';
 import { log } from './util';
 
 /**
  * Domaine actuel de la Main API, comme `ApiHost.kt` : rentry.co/movix donne un
  * miroir, son `address.json` la liste des domaines actifs. Les FAI bloquent
- * les anciens : on garde le premier `api.<domaine>` qui répond en HTTPS.
+ * les anciens : on garde le premier `api.<domaine>` qui répond en HTTPS. Un
+ * domaine qui redirige vers un autre ne sert qu'en dernier recours : la clé VIP
+ * et le jeton ne suivent pas la redirection.
  */
 const CANONICAL_DOMAIN = 'movix.men';
 const RESOLVER_HOSTS = ['movix.online'];
@@ -16,9 +18,13 @@ export class ApiHostResolver implements UrlRewriter {
   private host: string | null;
   private job: Promise<string> | null = null;
 
-  /** [saved] : domaine gardé d'une séance à l'autre ; [save] l'écrit. */
-  constructor(saved: string | null, private readonly save: (host: string) => void) {
+  /** [saved] : domaine gardé d'une séance à l'autre ; [save] l'écrit. [transport] : remplacé dans les tests. */
+  constructor(saved: string | null, private readonly save: (host: string) => void, private readonly transport?: Transport) {
     this.host = saved;
+  }
+
+  owns(url: string): boolean {
+    return subdomainOf(url) !== null;
   }
 
   /** `https://api.movix.men/…` pour le domaine actuel ; toute autre adresse est rendue telle quelle. */
@@ -52,16 +58,20 @@ export class ApiHostResolver implements UrlRewriter {
   }
 
   private async search(exclude: string | null): Promise<string> {
-    const domains = await activeDomains();
+    const domains = await activeDomains(true, this.transport);
     for (const d of FALLBACK_DOMAINS) if (domains.indexOf(d) < 0) domains.push(d);
-    let chosen = `api.${CANONICAL_DOMAIN}`;
+    let chosen: string | null = null;
+    let redirecting: string | null = null;
     for (const d of domains) {
       const host = `api.${d}`;
-      if (host !== exclude && (await answers(host))) {
+      const answer = host === exclude ? null : await answers(host, this.transport);
+      if (answer === 'ok') {
         chosen = host;
         break;
       }
+      if (answer === 'moved' && !redirecting) redirecting = host;
     }
+    chosen = chosen || redirecting || exclude || `api.${CANONICAL_DOMAIN}`;
     log('info', 'api', `domaine de l'API : ${chosen}`);
     this.host = chosen;
     this.save(chosen);
@@ -81,23 +91,25 @@ function onDomain(url: string, sub: string, apiHost: string): string {
   return u.href;
 }
 
-async function get(url: string): Promise<string | null> {
+async function get(url: string, transport?: Transport): Promise<string | null> {
   try {
-    const res = await fetchAll({ url, timeoutMs: PROBE_MS }, 1024 * 1024);
+    const res = await fetchAll({ url, timeoutMs: PROBE_MS }, 1024 * 1024, transport);
     return res.status >= 200 && res.status < 300 ? text(res) : null;
   } catch (e) {
     return null;
   }
 }
 
-async function answers(host: string): Promise<boolean> {
+/** `moved` : l'hôte répond, mais renvoie vers un autre domaine ; `null` : injoignable. */
+async function answers(host: string, transport?: Transport): Promise<'ok' | 'moved' | null> {
   try {
-    const res = await request({ url: `https://${host}/`, method: 'HEAD', timeoutMs: PROBE_MS, followRedirects: false });
+    const url = `https://${host}/`;
+    const res = await request({ url, method: 'HEAD', timeoutMs: PROBE_MS, followRedirects: false, direct: true }, transport);
     res.body.on('error', () => {});
     res.body.resume();
-    return true;
+    return leavesHost(url, res) ? 'moved' : 'ok';
   } catch (e) {
-    return false;
+    return null;
   }
 }
 
@@ -145,13 +157,13 @@ export async function siteDomain(): Promise<string | null> {
 }
 
 /** [rentry] : demander d'abord à la page rentry s'il existe un autre miroir. */
-async function activeDomains(rentry = true): Promise<string[]> {
-  const page = rentry ? await get('https://rentry.co/movix') : null;
+async function activeDomains(rentry = true, transport?: Transport): Promise<string[]> {
+  const page = rentry ? await get('https://rentry.co/movix', transport) : null;
   const mirrors = RESOLVER_HOSTS.slice();
   const mirror = page && mirrorFromRentry(page);
   if (mirror && mirrors.indexOf(mirror) < 0) mirrors.unshift(mirror);
   for (const host of mirrors) {
-    const body = await get(`https://${host}/address.json`);
+    const body = await get(`https://${host}/address.json`, transport);
     const list = body ? domainsFromAddress(body) : [];
     if (list.length) return list;
   }

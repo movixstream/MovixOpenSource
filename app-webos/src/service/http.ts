@@ -18,6 +18,8 @@ export interface HttpRequest {
   /** Délai pour recevoir les en-têtes de la réponse, redirections comprises. */
   timeoutMs?: number;
   followRedirects?: boolean;
+  /** Adresse prise telle quelle : pour vérifier un domaine sans passer par celui en cours. */
+  direct?: boolean;
   /**
    * HTTP/1.1 imposé : pour les vidéos. La fenêtre HTTP/2 des vieux Node est
    * bloquée à 64 Ko par connexion, trop peu pour de la 4K.
@@ -295,6 +297,8 @@ async function sendDefault(u: URL, method: string, headers: Headers, body: Buffe
 
 /** Réécrit une URL avant l'envoi (domaine actuel de l'API) et réagit à un hôte mort. */
 export interface UrlRewriter {
+  /** Adresse de l'API, avant réécriture. */
+  owns(url: string): boolean;
   rewrite(url: string): Promise<string>;
   /** Autre URL à essayer après une panne de connexion, `null` s'il n'y en a pas. */
   retry(url: string): Promise<string | null>;
@@ -306,13 +310,24 @@ export function setUrlRewriter(r: UrlRewriter | null): void {
 
 const MAX_REDIRECTS = 10;
 
+/** Redirection vers un autre hôte, ou de https vers http. */
+export function leavesHost(from: string, raw: { status: number; headers: Array<[string, string]> }): boolean {
+  const location = raw.status >= 300 && raw.status < 400 && responseHeader(raw, 'location');
+  if (!location) return false;
+  const a = new URL(from);
+  const b = new URL(location, from);
+  return a.hostname !== b.hostname || (a.protocol === 'https:' && b.protocol !== 'https:');
+}
+
 async function run(req: HttpRequest, cancel: Cancel, transport?: Transport): Promise<HttpResponse> {
   let url = req.url;
   let method = (req.method || 'GET').toUpperCase();
   let body = req.body == null ? null : typeof req.body === 'string' ? Buffer.from(req.body, 'utf8') : req.body;
   if (!body && (method === 'POST' || method === 'PUT' || method === 'PATCH')) body = Buffer.alloc(0);
+  // Clé VIP, jeton du compte, ou corps envoyé à l'API (code de liaison, bibliothèque) : ne quittent pas leur domaine.
+  const bound = ['x-access-key', 'Authorization'].some((name) => getHeader(req.headers || {}, name) !== undefined) || (!!body && !!rewriter && rewriter.owns(url));
   for (let hop = 0; ; hop++) {
-    const target = rewriter ? await rewriter.rewrite(url) : url;
+    const target = rewriter && !req.direct ? await rewriter.rewrite(url) : url;
     const headers: Headers = { ...(req.headers || {}) };
     if (getHeader(headers, 'Accept-Encoding') === undefined) headers['Accept-Encoding'] = 'gzip';
     if (getHeader(headers, 'User-Agent') === undefined) headers['User-Agent'] = DEFAULT_USER_AGENT;
@@ -324,17 +339,22 @@ async function run(req: HttpRequest, cancel: Cancel, transport?: Transport): Pro
         headers.Cookie = cookie;
       }
     }
-    const send = (to: string) => {
+    const send = async (to: string) => {
       const u = new URL(to);
       if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new Error(`Protocole non pris en charge : ${u.protocol}`);
-      return transport ? transport(u, method, headers, body, cancel) : sendDefault(u, method, headers, body, cancel, !!req.http1);
+      const raw = await (transport ? transport(u, method, headers, body, cancel) : sendDefault(u, method, headers, body, cancel, !!req.http1));
+      if (!bound || !leavesHost(to, raw)) return raw;
+      raw.body.on('error', () => {});
+      raw.body.resume();
+      // Compte comme une panne du domaine, pour en essayer un autre.
+      throw new ConnectError('redirection vers un autre domaine');
     };
     let raw: Raw;
     let used = target;
     try {
       raw = await send(target);
     } catch (e) {
-      const other = e instanceof ConnectError && rewriter ? await rewriter.retry(target) : null;
+      const other = e instanceof ConnectError && rewriter && !req.direct ? await rewriter.retry(target) : null;
       if (!other || cancel.cancelled) throw e;
       used = other;
       raw = await send(other);
