@@ -53,23 +53,26 @@ final class LiveNavigationTests: XCTestCase {
         snapshot("5-retour")
     }
 
-    private static let dead = "vavoo_3041190071"
+    /// Chaîne qui met du temps à répondre.
+    private static let slow = "vavoo_3041190071"
+    /// Identifiant inconnu du serveur : l'échec ne dépend pas de l'état d'une source.
+    private static let dead = "vavoo_0"
 
-    private func openDead() -> XCUIApplication {
+    private func open(_ channel: String) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchEnvironment = ["MOVIX_EMPTY_LIBRARY": "1", "MOVIX_SECTION": "live", "MOVIX_OVERLAY": "live:\(Self.dead)"]
+        app.launchEnvironment = ["MOVIX_EMPTY_LIBRARY": "1", "MOVIX_SECTION": "live", "MOVIX_OVERLAY": "live:\(channel)"]
         app.launch()
         return app
     }
 
     private func expectGone(_ app: XCUIApplication, _ what: String) {
         Thread.sleep(forTimeInterval: 1.5)
-        XCTAssertFalse(app.staticTexts[Self.dead].exists || app.buttons["Fermer"].exists, what)
+        XCTAssertFalse(app.staticTexts[Self.dead].exists || app.staticTexts[Self.slow].exists || app.buttons["Fermer"].exists, what)
     }
 
     /// Chaîne qui ne répond pas : « Fermer » et Retour la quittent du premier coup.
     func testADeadChannelClosesAtOnce() {
-        var app = openDead()
+        var app = open(Self.dead)
         XCTAssertTrue(app.buttons["Fermer"].waitForExistence(timeout: 40), app.debugDescription)
         Thread.sleep(forTimeInterval: 1)
         snapshot("d1-morte")
@@ -78,7 +81,7 @@ final class LiveNavigationTests: XCTestCase {
         XCTAssertEqual(focused(app), "Fermer")
         press(.select)
         expectGone(app, "Fermer")
-        app = openDead()
+        app = open(Self.dead)
         XCTAssertTrue(app.buttons["Fermer"].waitForExistence(timeout: 40))
         Thread.sleep(forTimeInterval: 1)
         press(.menu)
@@ -87,8 +90,8 @@ final class LiveNavigationTests: XCTestCase {
 
     /// Retour aussi pendant qu'une chaîne se connecte.
     func testAConnectingChannelClosesAtOnce() {
-        let app = openDead()
-        XCTAssertTrue(app.staticTexts[Self.dead].waitForExistence(timeout: 20))
+        let app = open(Self.slow)
+        XCTAssertTrue(app.staticTexts[Self.slow].waitForExistence(timeout: 20))
         press(.menu)
         expectGone(app, "Retour pendant l'attente")
     }
