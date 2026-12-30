@@ -129,7 +129,7 @@ fun Rail(
         Image(
             painterResource(R.drawable.ic_movix_mark),
             contentDescription = null,
-            modifier = Modifier.padding(start = 13.dp, bottom = 12.dp).size(34.dp),
+            modifier = Modifier.padding(start = 13.dp, bottom = 24.dp).size(34.dp),
         )
         // key : une entrée cachée ou remontrée ne déplace pas l'état (focus) des autres.
         Entries.filter { it.section !in hidden }.forEach { e -> key(e.section) {
