@@ -12,17 +12,17 @@ import { TUTO_REGISTRY, TutoAccent } from './tutoRegistry';
 /** Tailwind class helpers keyed by accent color */
 const ACCENT_BORDER: Record<TutoAccent, string> = {
   red: 'border-red-500/20 group-hover:border-red-500/50',
-  blue: 'border-blue-500/20 group-hover:border-blue-500/50',
+  blue: 'border-white/20 group-hover:border-white/30',
   green: 'border-green-500/20 group-hover:border-green-500/50',
   orange: 'border-orange-500/20 group-hover:border-orange-500/50',
-  purple: 'border-purple-500/20 group-hover:border-purple-500/50',
+  purple: 'border-white/20 group-hover:border-white/30',
 };
 const ACCENT_TEXT: Record<TutoAccent, string> = {
   red: 'text-red-400',
-  blue: 'text-blue-400',
+  blue: 'text-white/80',
   green: 'text-green-400',
   orange: 'text-orange-400',
-  purple: 'text-purple-400',
+  purple: 'text-white/80',
 };
 
 interface Match {

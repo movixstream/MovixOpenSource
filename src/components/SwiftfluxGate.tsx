@@ -127,11 +127,11 @@ const SwiftfluxGate: React.FC<SwiftfluxGateProps> = ({ request, onResolved, onCl
         : AlertTriangle;
 
   const iconClass = step === 'ad'
-    ? 'text-indigo-400'
+    ? 'text-white/80'
     : step === 'verify'
       ? 'text-emerald-400'
       : step === 'resolving'
-        ? 'text-indigo-400 animate-spin'
+        ? 'text-white/80 animate-spin'
         : 'text-amber-400';
 
   const title = step === 'ad'

@@ -197,8 +197,8 @@ const FranceTVBrowse: React.FC = () => {
               onChange={handleInputChange}
               placeholder={t('francetv.searchPlaceholder')}
               className="w-full pl-12 pr-12 py-4 bg-zinc-900/80 border border-zinc-700/50 rounded-2xl 
-                text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500/50 
-                focus:ring-2 focus:ring-blue-500/20 text-lg transition-all"
+                text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/50 
+                focus:ring-2 focus:ring-white text-lg transition-all"
             />
             {query && (
               <button
@@ -221,7 +221,7 @@ const FranceTVBrowse: React.FC = () => {
               exit={{ opacity: 0 }}
               className="flex items-center justify-center py-20"
             >
-              <Loader2 className="w-8 h-8 text-blue-500 animate-spin" />
+              <Loader2 className="w-8 h-8 text-red-500 animate-spin" />
             </motion.div>
           )}
         </AnimatePresence>
@@ -249,7 +249,7 @@ const FranceTVBrowse: React.FC = () => {
             {results.programs.length > 0 && (
               <div className="mb-12">
                 <div className="flex items-center gap-2 mb-5">
-                  <Tv2 className="w-5 h-5 text-blue-400" />
+                  <Tv2 className="w-5 h-5 text-red-400" />
                   <h3 className="text-xl font-semibold text-white">{t('francetv.programs')}</h3>
                   <span className="text-zinc-500 text-sm">({results.programs.length})</span>
                 </div>
@@ -289,7 +289,7 @@ const FranceTVBrowse: React.FC = () => {
                             </span>
                           )}
                         </div>
-                        <h4 className="text-white text-sm font-medium line-clamp-2 group-hover:text-blue-400 transition-colors">
+                        <h4 className="text-white text-sm font-medium line-clamp-2 group-hover:text-red-300 transition-colors">
                           {prog.title}
                         </h4>
                         {prog.category && (
@@ -352,7 +352,7 @@ const FranceTVBrowse: React.FC = () => {
                             </span>
                           )}
                         </div>
-                        <h4 className="text-white text-sm font-medium line-clamp-2 group-hover:text-blue-400 transition-colors">
+                        <h4 className="text-white text-sm font-medium line-clamp-2 group-hover:text-red-300 transition-colors">
                           {video.title}
                         </h4>
                         {video.titleLeading && (

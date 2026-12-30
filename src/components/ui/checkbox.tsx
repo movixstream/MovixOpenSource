@@ -35,11 +35,11 @@ const Checkbox = React.forwardRef<HTMLButtonElement, CheckboxProps>(
                 className={cn(
                     'relative inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md border',
                     'transition-all duration-200 ease-out',
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-300/60 focus-visible:ring-offset-2 focus-visible:ring-offset-black',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black',
                     'disabled:cursor-not-allowed disabled:opacity-50',
                     dims.box,
                     checked
-                        ? 'border-yellow-300 bg-yellow-300 shadow-[0_0_10px_rgba(253,224,71,0.35)]'
+                        ? 'border-red-600 bg-red-600'
                         : 'border-white/20 bg-white/5 hover:border-white/40 hover:bg-white/10',
                     className,
                 )}
@@ -50,7 +50,7 @@ const Checkbox = React.forwardRef<HTMLButtonElement, CheckboxProps>(
                     strokeWidth={3}
                     className={cn(
                         dims.icon,
-                        'text-black transition-all duration-150',
+                        'text-white transition-all duration-150',
                         checked ? 'scale-100 opacity-100' : 'scale-50 opacity-0',
                     )}
                 />

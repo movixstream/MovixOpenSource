@@ -217,8 +217,8 @@ const LoginBip39: React.FC<LoginBip39Props> = ({ mode = 'login' }) => {
 
         <div className="bg-gray-900/50 border border-gray-800 rounded-2xl p-6 backdrop-blur-sm">
           <div className="mb-6">
-            <div className="bg-gradient-to-br from-blue-500/10 to-purple-600/10 border border-blue-500/30 rounded-xl p-4 mb-6">
-              <Shield className="w-8 h-8 text-blue-400 mx-auto mb-2" />
+            <div className="bg-gradient-to-br from-white/10 to-white/5 border border-white/20 rounded-xl p-4 mb-6">
+              <Shield className="w-8 h-8 text-red-400 mx-auto mb-2" />
               <p className="text-gray-300 text-sm text-center mb-3">
                 {isLinkMode
                   ? t('auth.bip39.enter12WordsToLink', 'Entrez vos 12 mots pour lier ce compte BIP39.')

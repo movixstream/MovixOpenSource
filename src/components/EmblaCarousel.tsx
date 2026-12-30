@@ -379,7 +379,7 @@ export const CarouselCard = React.memo<{
             title={preview ? undefined : starred ? t('profile.removeFromWatchlist') : t('profile.addToWatchlist')}
             aria-label={preview ? undefined : starred ? t('profile.removeFromWatchlist') : t('profile.addToWatchlist')}
             aria-hidden={preview ? true : undefined}
-            className={`absolute top-2 right-2 z-20 p-2 rounded-full active:scale-[0.7] transition-[opacity,background-color,transform] duration-200 ${hoverVisibility} ${starred ? 'bg-yellow-500/40 border border-yellow-400/50' : 'bg-black/65 hover:bg-black/80'}`}
+            className={`absolute top-2 right-2 z-20 p-2 rounded-full active:scale-[0.7] transition-[opacity,background-color,transform] duration-200 ${hoverVisibility} ${starred ? 'bg-yellow-500/25 border border-yellow-400/50' : 'bg-black/65 hover:bg-black/80'}`}
           >
             {/* initial={false} : pas de spring au mount (jusqu'à 30 cards par row révélée
                 au scroll) ; le pop ne joue qu'au passage à starred via les keyframes */}

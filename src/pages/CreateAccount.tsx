@@ -288,8 +288,8 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
       animate={{ opacity: 1, y: 0 }}
       className="text-center space-y-6"
     >
-      <div className="bg-gradient-to-br from-blue-500/10 to-purple-600/10 border border-blue-500/30 rounded-xl p-6">
-        <Shield className="w-12 h-12 text-blue-400 mx-auto mb-4" />
+      <div className="bg-gradient-to-br from-white/10 to-white/5 border border-white/20 rounded-xl p-6">
+        <Shield className="w-12 h-12 text-red-400 mx-auto mb-4" />
         <h3 className="text-xl font-semibold text-white mb-2">{t('auth.bip39.maxSecurity')}</h3>
         <p className="text-gray-300 text-sm">
           {t('auth.bip39.maxSecurityDesc')}
@@ -357,7 +357,7 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
             onClick={copyToClipboard}
-            className="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg transition-colors flex items-center justify-center gap-2"
+            className="flex-1 bg-red-600 hover:bg-red-700 text-white py-2 rounded-lg transition-colors flex items-center justify-center gap-2"
           >
             {isCopied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
             {isCopied ? t('common.copied') : t('common.copy')}
@@ -473,7 +473,7 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
       animate={{ opacity: 1, y: 0 }}
       className="space-y-6"
     >
-      <div className="bg-gradient-to-br from-green-500/10 to-blue-600/10 border border-green-500/30 rounded-xl p-4">
+      <div className="bg-gradient-to-br from-green-500/10 to-white/5 border border-green-500/30 rounded-xl p-4">
         <h3 className="text-green-400 font-semibold mb-2">{t('auth.bip39.lastStep')}</h3>
         <p className="text-gray-300 text-sm">
           {t('auth.bip39.confirmDesc')}

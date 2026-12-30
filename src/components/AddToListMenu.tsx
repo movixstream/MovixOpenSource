@@ -163,14 +163,14 @@ const AddToListMenu: React.FC<AddToListMenuProps> = ({
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.95, opacity: 0 }}
             transition={{ duration: 0.3 }}
-            className="bg-gray-800 rounded-2xl p-6 w-full max-w-md relative"
+            className="bg-gray-900 border border-white/10 rounded-2xl p-6 w-full max-w-md relative"
             onClick={e => e.stopPropagation()}
           >
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-xl font-bold text-white">{t('lists.addToList')}</h2>
               <button
                 onClick={handleClose}
-                className="text-gray-400 hover:text-white p-2 rounded-lg hover:bg-gray-700 transition-colors"
+                className="text-gray-400 hover:text-white p-2 rounded-lg hover:bg-white/10 transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -186,7 +186,7 @@ const AddToListMenu: React.FC<AddToListMenuProps> = ({
             className={`w-full flex items-center justify-center gap-2 p-3 rounded-lg transition-colors mb-4 ${
               addedToList !== null
                 ? 'bg-green-600 text-white cursor-not-allowed'
-                : 'bg-purple-600 hover:bg-purple-700 text-white'
+                : 'bg-red-600 hover:bg-red-700 text-white'
             }`}
           >
             <FolderPlus className="w-4 h-4" />
@@ -211,7 +211,7 @@ const AddToListMenu: React.FC<AddToListMenuProps> = ({
             <p className="text-gray-400 mb-4">{t('lists.noLists')}</p>
             <button
               onClick={() => setShowCreateForm(true)}
-              className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition-colors"
+              className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-[14px] transition-colors"
             >
               {t('lists.createFirstList')}
             </button>
@@ -227,7 +227,7 @@ const AddToListMenu: React.FC<AddToListMenuProps> = ({
                   className={`w-full flex items-center justify-between p-3 rounded-lg transition-colors ${
                     addedToList === String(list.id)
                       ? 'bg-green-600 text-white cursor-not-allowed' 
-                      : 'hover:bg-gray-700'
+                      : 'hover:bg-white/10'
                   }`}
                 >
                   <span>{list.name}</span>
@@ -243,7 +243,7 @@ const AddToListMenu: React.FC<AddToListMenuProps> = ({
             <div className="mt-4 pt-4 border-t border-gray-700">
               <button
                 onClick={() => setShowCreateForm(true)}
-                className="w-full flex items-center justify-center gap-2 bg-gray-700 hover:bg-gray-600 text-white px-4 py-2 rounded-lg transition-colors"
+                className="w-full flex items-center justify-center gap-2 bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-lg transition-colors"
               >
                 <FolderPlus className="w-4 h-4" />
                 {t('lists.createNewList')}
@@ -268,14 +268,14 @@ const AddToListMenu: React.FC<AddToListMenuProps> = ({
                   animate={{ scale: 1, opacity: 1 }}
                   exit={{ scale: 0.95, opacity: 0 }}
                   transition={{ duration: 0.3 }}
-                  className="bg-gray-800 rounded-2xl p-6 w-full max-w-sm relative"
+                  className="bg-gray-900 border border-white/10 rounded-2xl p-6 w-full max-w-sm relative"
                   onClick={e => e.stopPropagation()}
                 >
                   <div className="flex justify-between items-center mb-6">
                     <h3 className="text-lg font-bold text-white">{t('lists.createNewList')}</h3>
                     <button
                       onClick={handleCloseCreateForm}
-                      className="text-gray-400 hover:text-white p-2 rounded-lg hover:bg-gray-700 transition-colors"
+                      className="text-gray-400 hover:text-white p-2 rounded-lg hover:bg-white/10 transition-colors"
                     >
                       <X className="w-5 h-5" />
                     </button>
@@ -285,7 +285,7 @@ const AddToListMenu: React.FC<AddToListMenuProps> = ({
                     value={newListName}
                     onChange={(e) => setNewListName(e.target.value)}
                     placeholder={t('lists.listName')}
-                    className="w-full p-3 bg-gray-700 rounded-xl mb-4 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 border border-gray-600"
+                    className="w-full p-3 bg-white/10 rounded-xl mb-4 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-white border border-gray-600"
                     autoFocus
                   />
                   <div className="flex gap-3">
@@ -298,7 +298,7 @@ const AddToListMenu: React.FC<AddToListMenuProps> = ({
                     <button
                       onClick={handleCreateList}
                       disabled={!newListName.trim()}
-                      className="flex-1 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 text-white px-4 py-2 rounded-xl transition-colors"
+                      className="flex-1 bg-red-600 hover:bg-red-700 disabled:bg-gray-600 text-white px-4 py-2 rounded-xl transition-colors"
                     >
                       {t('lists.create')}
                     </button>

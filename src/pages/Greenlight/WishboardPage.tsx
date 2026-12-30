@@ -581,8 +581,8 @@ const WishboardPage: React.FC = () => {
                             </h5>
                             <p className="text-xs text-white/60">{t('greenlight.statusUnderReviewDesc')}</p>
                         </div>
-                        <div className="p-4 rounded-xl bg-white/5 border border-white/5 hover:border-blue-400/30 transition-colors">
-                            <h5 className="font-bold text-blue-400 mb-1 flex items-center gap-2">
+                        <div className="p-4 rounded-xl bg-white/5 border border-white/5 hover:border-white/30 transition-colors">
+                            <h5 className="font-bold text-red-400 mb-1 flex items-center gap-2">
                                 <Search className="h-4 w-4" /> {t('greenlight.statusScouting')}
                             </h5>
                             <p className="text-xs text-white/60">{t('greenlight.statusScoutingDesc')}</p>

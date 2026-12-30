@@ -174,7 +174,7 @@ const SubtitleAutoSyncBlock: React.FC<{
         className="mt-2 flex min-h-9 w-full items-center justify-between gap-3 rounded text-left text-sm text-gray-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
       >
         <span>{t('watch.subtitleAutoSyncBackground')}</span>
-        <span aria-hidden="true" className={`relative h-5 w-10 shrink-0 rounded-full transition-colors duration-150 ${autoEnabled ? 'bg-red-600' : 'bg-gray-600'}`}>
+        <span aria-hidden="true" className={`relative h-5 w-10 shrink-0 rounded-full transition-colors duration-150 ${autoEnabled ? 'bg-red-600' : 'bg-white/20'}`}>
           <span className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white transition-transform duration-150 ${autoEnabled ? 'translate-x-5' : 'translate-x-0'}`} />
         </span>
       </button>

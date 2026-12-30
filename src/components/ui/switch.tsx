@@ -34,12 +34,12 @@ const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
                 className={cn(
                     'relative inline-flex shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent',
                     'transition-colors duration-200 ease-in-out',
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-300/60 focus-visible:ring-offset-2 focus-visible:ring-offset-black',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black',
                     'disabled:cursor-not-allowed disabled:opacity-50',
                     dims.track,
                     checked
-                        ? 'bg-yellow-300 shadow-[0_0_12px_rgba(253,224,71,0.45)]'
-                        : 'bg-white/10 hover:bg-white/20',
+                        ? 'bg-red-600'
+                        : 'bg-white/20 hover:bg-white/30',
                     className,
                 )}
                 {...props}

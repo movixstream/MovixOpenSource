@@ -72,7 +72,7 @@ const AccessCodeForm: React.FC<AccessCodeFormProps> = ({ isModal = false, hideNo
   if (isModal) {
     return (
       <div className="w-full">
-        <h2 className="text-2xl font-bold text-white mb-6 text-center bg-gradient-to-r from-red-500 to-purple-500 bg-clip-text text-transparent">
+        <h2 className="text-2xl font-bold text-white mb-6 text-center bg-gradient-to-r from-red-500 to-red-700 bg-clip-text text-transparent">
           {t('vip.accessMovixVip')}
         </h2>
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -103,7 +103,7 @@ const AccessCodeForm: React.FC<AccessCodeFormProps> = ({ isModal = false, hideNo
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
             type="submit"
-            className="w-full bg-gradient-to-r from-blue-500 to-blue-700 text-white py-3 px-4 rounded-xl font-medium hover:from-blue-600 hover:to-blue-800 transition-all duration-200 shadow-lg hover:shadow-blue-500/25"
+            className="w-full bg-gradient-to-r from-red-600 to-red-700 text-white py-3 px-4 rounded-xl font-medium hover:from-red-700 hover:to-red-700 transition-all duration-200 shadow-lg hover:shadow-black/20"
           >
             {t('vip.accessMovixVip')}
           </motion.button>
@@ -187,7 +187,7 @@ const AccessCodeForm: React.FC<AccessCodeFormProps> = ({ isModal = false, hideNo
           animate={{ opacity: 1, y: 0 }}
           className="bg-gray-800/50 backdrop-blur-lg p-8 rounded-2xl shadow-2xl border border-gray-700"
         >
-          <h2 className="text-3xl font-bold text-white mb-8 text-center bg-gradient-to-r from-red-500 to-purple-500 bg-clip-text text-transparent">
+          <h2 className="text-3xl font-bold text-white mb-8 text-center bg-gradient-to-r from-red-500 to-red-700 bg-clip-text text-transparent">
             {t('vip.accessMovixVip')}
           </h2>
           <form onSubmit={handleSubmit} className="space-y-6">
@@ -218,7 +218,7 @@ const AccessCodeForm: React.FC<AccessCodeFormProps> = ({ isModal = false, hideNo
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
               type="submit"
-              className="w-full bg-gradient-to-r from-blue-500 to-blue-700 text-white py-3 px-4 rounded-xl font-medium hover:from-blue-600 hover:to-blue-800 transition-all duration-200 shadow-lg hover:shadow-blue-500/25"
+              className="w-full bg-gradient-to-r from-red-600 to-red-700 text-white py-3 px-4 rounded-xl font-medium hover:from-red-700 hover:to-red-700 transition-all duration-200 shadow-lg hover:shadow-black/20"
             >
               {t('vip.accessMovixVip')}
             </motion.button>

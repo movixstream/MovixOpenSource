@@ -2064,7 +2064,7 @@ const EmbedBlockPage = () => (
         href={SITE_URL}
         target="_blank"
         rel="noopener noreferrer"
-        className="mt-2 inline-block bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded transition sm:py-3 sm:px-6 lg:py-4 lg:px-8"
+        className="mt-2 inline-block bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded transition sm:py-3 sm:px-6 lg:py-4 lg:px-8"
       >
         {i18n.t('embed.goToSite')}
       </a>

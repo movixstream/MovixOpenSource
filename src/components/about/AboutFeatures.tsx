@@ -131,7 +131,7 @@ const AboutFeatures: React.FC<{ backdropUrl: string | null }> = ({ backdropUrl }
                 onChange={(event) => setParty(event.target.checked)}
                 className="peer sr-only"
               />
-              <span className="relative h-[30px] w-[52px] rounded-full bg-[#262626] transition-colors peer-checked:bg-emerald-500 peer-focus-visible:ring-2 peer-focus-visible:ring-white after:absolute after:left-1 after:top-1 after:h-[22px] after:w-[22px] after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-[22px]" />
+              <span className="relative h-[30px] w-[52px] rounded-full bg-[#262626] transition-colors peer-checked:bg-red-600 peer-focus-visible:ring-2 peer-focus-visible:ring-white after:absolute after:left-1 after:top-1 after:h-[22px] after:w-[22px] after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-[22px]" />
               {t('whatIsMovix.features.party.control')}
             </label>
           </Block>

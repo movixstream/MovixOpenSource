@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
@@ -29,6 +29,9 @@ interface ReusableModalProps {
  * (ex. bouton "Annuler" d'un popup de confirmation) le modal unmountait
  * instantanément sans exit — ce qui cassait le fade-out observé par l'user.
  */
+// Fenêtres ouvertes, la dernière au-dessus : Échap ne ferme que celle-là.
+const openModals: symbol[] = [];
+
 const ReusableModal: React.FC<ReusableModalProps> = ({
     isOpen,
     onClose,
@@ -45,6 +48,25 @@ const ReusableModal: React.FC<ReusableModalProps> = ({
 
         return () => {
             document.body.style.overflow = originalOverflow;
+        };
+    }, [isOpen]);
+
+    const onCloseRef = useRef(onClose);
+    onCloseRef.current = onClose;
+    useEffect(() => {
+        if (!isOpen) return;
+        const id = Symbol();
+        openModals.push(id);
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape' && !e.defaultPrevented && openModals[openModals.length - 1] === id) {
+                e.preventDefault();
+                onCloseRef.current();
+            }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => {
+            window.removeEventListener('keydown', onKeyDown);
+            openModals.splice(openModals.indexOf(id), 1);
         };
     }, [isOpen]);
 

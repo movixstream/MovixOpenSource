@@ -173,14 +173,14 @@ const TabsTrigger: React.FC<TabsTriggerProps> = ({ value, children, className, c
       aria-controls={controls}
       tabIndex={isActive ? 0 : -1}
       onClick={() => ctx.setValue(value)}
-      className={`relative px-4 py-1.5 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 ${
+      className={`relative px-4 py-1.5 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
         isActive ? 'text-white' : 'text-gray-300 hover:text-white'
       } ${className ?? ''}`}
     >
       {isActive && (
         <motion.div
           layoutId="priority-tabs-indicator"
-          className="absolute inset-0 bg-indigo-500 rounded-md shadow"
+          className="absolute inset-0 bg-red-600 rounded-md shadow"
           transition={{ type: 'spring', bounce: 0.15, duration: 0.45 }}
         />
       )}
@@ -345,14 +345,14 @@ export const SourcePriorityPanel: React.FC = () => {
                     type="button"
                     aria-pressed={isActive}
                     onClick={() => updateCategory('moviesTv', (cat) => ({ ...cat, qualitySort: sort }))}
-                    className={`relative flex-1 sm:flex-none px-2 sm:px-4 py-1.5 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 ${
+                    className={`relative flex-1 sm:flex-none px-2 sm:px-4 py-1.5 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
                       isActive ? 'text-white' : 'text-gray-300 hover:text-white'
                     }`}
                   >
                     {isActive && (
                       <motion.div
                         layoutId="quality-sort-indicator"
-                        className="absolute inset-0 bg-indigo-500 rounded-md shadow"
+                        className="absolute inset-0 bg-red-600 rounded-md shadow"
                         transition={{ type: 'spring', bounce: 0.15, duration: 0.45 }}
                       />
                     )}

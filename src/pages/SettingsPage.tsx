@@ -1672,8 +1672,8 @@ const SettingsPage: React.FC = () => {
 
   // ─── Render helpers ──────────────────────────────────────────────────────
 
-  const renderToggle = (value: boolean, onToggle: () => void, color: string = 'red') => (
-    <SettingsToggle checked={value} onToggle={onToggle} color={color} />
+  const renderToggle = (value: boolean, onToggle: () => void) => (
+    <SettingsToggle checked={value} onToggle={onToggle} />
   );
 
   const getDeviceIcon = (deviceType: SessionDeviceType) => {
@@ -1843,8 +1843,8 @@ const SettingsPage: React.FC = () => {
             {/* ════════════════════════════════════════════════════════ */}
             <section id="appearance" className="scroll-mt-24">
               <div className="flex items-center gap-3 mb-6">
-                <div className="p-2 rounded-xl bg-gradient-to-br from-purple-600/20 to-pink-600/20 border border-purple-500/20">
-                  <Palette className="w-5 h-5 text-purple-400" />
+                <div className="p-2 rounded-xl bg-gradient-to-br from-white/10 to-white/5 border border-white/20">
+                  <Palette className="w-5 h-5 text-red-400" />
                 </div>
                 <div>
                   <h2 className="text-xl font-semibold text-white">{t('settings.appearance')}</h2>
@@ -1908,7 +1908,7 @@ const SettingsPage: React.FC = () => {
                     aria-labelledby="movie-release-warnings-title"
                     aria-describedby="movie-release-warnings-description"
                     onClick={() => setMovieReleaseWarningsEnabled(!movieReleaseWarningsEnabled)}
-                    className={`relative ml-4 w-14 h-8 rounded-full shrink-0 transition-colors motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${movieReleaseWarningsEnabled ? 'bg-red-600' : 'bg-gray-600'}`}
+                    className={`relative ml-4 w-14 h-8 rounded-full shrink-0 transition-colors motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${movieReleaseWarningsEnabled ? 'bg-red-600' : 'bg-white/20'}`}
                   >
                     <span aria-hidden="true" className={`absolute top-1 left-1 w-6 h-6 bg-white rounded-full transition-transform motion-reduce:transition-none ${movieReleaseWarningsEnabled ? 'translate-x-6' : 'translate-x-0'}`} />
                   </button>
@@ -2002,11 +2002,11 @@ const SettingsPage: React.FC = () => {
                                 handleSmoothScrollIntensityChange(opt.id);
                               }
                             }}
-                            className={`flex-1 min-w-[100px] p-3 rounded-xl text-left transition-colors border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 ${
+                            className={`flex-1 min-w-[100px] p-3 rounded-xl text-left transition-colors border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
                               active
                                 ? (isOff
                                     ? 'bg-gray-600/15 border-gray-500/40 text-white'
-                                    : 'bg-indigo-600/10 border-indigo-500/30 text-white')
+                                    : 'bg-red-500/10 border-red-500/30 text-white')
                                 : 'bg-gray-700/20 border-gray-700/40 text-gray-400 hover:bg-gray-700/40 hover:text-white'
                             }`}
                           >
@@ -2047,14 +2047,14 @@ const SettingsPage: React.FC = () => {
                 >
                   <div className="flex-1 mr-4">
                     <div className="flex items-center gap-2 mb-0.5">
-                      <MessageCircle className="w-3.5 h-3.5 text-blue-400" />
+                      <MessageCircle className="w-3.5 h-3.5 text-red-400" />
                       <h4 className="font-medium text-white text-sm">{t('settings.hideCommentsSection')}</h4>
                     </div>
                     <p className="text-xs text-gray-500 leading-relaxed">
                       {t('settings.hideCommentsSectionDesc')}
                     </p>
                   </div>
-                  {renderToggle(commentsSectionHidden, handleCommentsSectionToggle, 'blue')}
+                  {renderToggle(commentsSectionHidden, handleCommentsSectionToggle)}
                 </motion.div>
 
                 {/* Effets d'ambiance */}
@@ -2067,14 +2067,14 @@ const SettingsPage: React.FC = () => {
                   <div className="flex items-center justify-between">
                     <div className="flex-1 mr-4">
                       <div className="flex items-center gap-2 mb-0.5">
-                        <Sparkles className="w-3.5 h-3.5 text-blue-400" />
+                        <Sparkles className="w-3.5 h-3.5 text-red-400" />
                         <h4 className="font-medium text-white text-sm">{t('settings.ambientEffects')}</h4>
                       </div>
                       <p className="text-xs text-gray-500 leading-relaxed">
                         {t('settings.ambientEffectsDesc')}
                       </p>
                     </div>
-                    {renderToggle(isAmbientActive, handleAmbientToggle, 'blue')}
+                    {renderToggle(isAmbientActive, handleAmbientToggle)}
                   </div>
 
                   {isAmbientActive && (
@@ -2094,7 +2094,7 @@ const SettingsPage: React.FC = () => {
                                 aria-pressed={active}
                                 className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-medium transition-colors ${
                                   active
-                                    ? 'bg-blue-500/15 border-blue-400/50 text-white'
+                                    ? 'bg-red-500/15 border-red-500/50 text-white'
                                     : 'border-gray-700/60 text-gray-400 hover:bg-white/5 hover:text-white'
                                 }`}
                               >
@@ -2119,7 +2119,7 @@ const SettingsPage: React.FC = () => {
                                 aria-pressed={active}
                                 className={`px-3 py-2 rounded-lg border text-xs font-medium transition-colors ${
                                   active
-                                    ? 'bg-blue-500/15 border-blue-400/50 text-white'
+                                    ? 'bg-red-500/15 border-red-500/50 text-white'
                                     : 'border-gray-700/60 text-gray-400 hover:bg-white/5 hover:text-white'
                                 }`}
                               >
@@ -2160,7 +2160,7 @@ const SettingsPage: React.FC = () => {
                                 aria-pressed={active}
                                 className={`px-3 py-2 rounded-lg border text-xs font-medium transition-colors ${
                                   active
-                                    ? 'bg-blue-500/15 border-blue-400/50 text-white'
+                                    ? 'bg-red-500/15 border-red-500/50 text-white'
                                     : 'border-gray-700/60 text-gray-400 hover:bg-white/5 hover:text-white'
                                 }`}
                               >
@@ -2177,7 +2177,7 @@ const SettingsPage: React.FC = () => {
                             <h5 className="font-medium text-white text-sm mb-0.5">{t('settings.ambientFade')}</h5>
                             <p className="text-xs text-gray-500 leading-relaxed">{t('settings.ambientFadeDesc')}</p>
                           </div>
-                          {renderToggle(ambientOptions.fade, () => updateAmbientOptions({ fade: !ambientOptions.fade }), 'blue')}
+                          {renderToggle(ambientOptions.fade, () => updateAmbientOptions({ fade: !ambientOptions.fade }))}
                         </div>
                       )}
 
@@ -2245,14 +2245,14 @@ const SettingsPage: React.FC = () => {
                 >
                   <div className="flex-1 mr-4">
                     <div className="flex items-center gap-2 mb-0.5">
-                      <Square className="w-3.5 h-3.5 text-purple-400" />
+                      <Square className="w-3.5 h-3.5 text-red-400" />
                       <h4 className="font-medium text-white text-sm">{t('settings.squareCorners', 'Coins carrés')}</h4>
                     </div>
                     <p className="text-xs text-gray-500 leading-relaxed">
                       {t('settings.squareCornersDesc', 'Supprime tous les coins arrondis de l\'interface (cartes, carrousels, boutons, avatars…).')}
                     </p>
                   </div>
-                  {renderToggle(squareCornersEnabled, handleSquareCornersToggle, 'purple')}
+                  {renderToggle(squareCornersEnabled, handleSquareCornersToggle)}
                 </motion.div>
 
                 {/* Style des fiches film et série */}
@@ -2342,7 +2342,7 @@ const SettingsPage: React.FC = () => {
                         {t('settings.bgHaloDesc')}
                       </p>
                     </div>
-                    {renderToggle(bgHaloEnabled, handleBgHaloToggle, 'indigo')}
+                    {renderToggle(bgHaloEnabled, handleBgHaloToggle)}
                   </div>
 
                   {/* ─── Couleur accent du fond ─────────────────────────── */}
@@ -2427,7 +2427,7 @@ const SettingsPage: React.FC = () => {
                           {t('settings.bgForceColorDesc', 'Applique la couleur choisie sur toutes les pages (sinon chaque page garde sa teinte par défaut).')}
                         </p>
                       </div>
-                      {renderToggle(bgForceColor, handleBgForceColorToggle, 'indigo')}
+                      {renderToggle(bgForceColor, handleBgForceColorToggle)}
                     </div>
                   </div>
 
@@ -2451,9 +2451,9 @@ const SettingsPage: React.FC = () => {
                           <button
                             key={opt.value}
                             onClick={() => handleBgSquareSizeChange(opt.value)}
-                            className={`flex-1 min-w-[100px] p-3 rounded-xl text-left transition-colors border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 ${
+                            className={`flex-1 min-w-[100px] p-3 rounded-xl text-left transition-colors border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
                               active
-                                ? 'bg-indigo-600/10 border-indigo-500/30 text-white'
+                                ? 'bg-red-500/10 border-red-500/30 text-white'
                                 : 'bg-gray-700/20 border-gray-700/40 text-gray-400 hover:bg-gray-700/40 hover:text-white'
                             }`}
                           >
@@ -2474,7 +2474,7 @@ const SettingsPage: React.FC = () => {
                           {t('settings.bgForceSquareSizeDesc', 'Applique la taille choisie sur toutes les pages (sinon chaque page garde sa densité par défaut).')}
                         </p>
                       </div>
-                      {renderToggle(bgForceSquareSize, handleBgForceSquareSizeToggle, 'indigo')}
+                      {renderToggle(bgForceSquareSize, handleBgForceSquareSizeToggle)}
                     </div>
                   </div>
                 </motion.div>
@@ -2489,7 +2489,7 @@ const SettingsPage: React.FC = () => {
                   <div className="flex items-center justify-between">
                     <div className="flex-1 mr-4">
                       <div className="flex items-center gap-2 mb-0.5">
-                        <Monitor className="w-3.5 h-3.5 text-purple-400" />
+                        <Monitor className="w-3.5 h-3.5 text-red-400" />
                         <h4 className="font-medium text-white text-sm">{t('settings.screensaver')}</h4>
                       </div>
                       <p className="text-xs text-gray-500 leading-relaxed">
@@ -2633,7 +2633,7 @@ const SettingsPage: React.FC = () => {
             {/* ════════════════════════════════════════════════════════ */}
             <section id="language" className="scroll-mt-24">
               <div className="flex items-center gap-3 mb-6">
-                <div className="p-2 rounded-xl bg-gradient-to-br from-sky-600/20 to-blue-600/20 border border-sky-500/20">
+                <div className="p-2 rounded-xl bg-gradient-to-br from-sky-600/20 to-white/5 border border-sky-500/20">
                   <Globe className="w-5 h-5 text-sky-400" />
                 </div>
                 <div>
@@ -2909,8 +2909,8 @@ const SettingsPage: React.FC = () => {
             {isAuthenticated && (
             <section id="accounts" className="scroll-mt-24">
               <div className="flex items-center gap-3 mb-6">
-                <div className="p-2 rounded-xl bg-gradient-to-br from-indigo-600/20 to-blue-600/20 border border-indigo-500/20">
-                  <Link2 className="w-5 h-5 text-indigo-400" />
+                <div className="p-2 rounded-xl bg-gradient-to-br from-white/10 to-white/5 border border-white/20">
+                  <Link2 className="w-5 h-5 text-red-400" />
                 </div>
                 <div>
                   <h2 className="text-xl font-semibold text-white">{t('settings.linkedAccountsTitle', 'Comptes liés')}</h2>
@@ -2927,14 +2927,14 @@ const SettingsPage: React.FC = () => {
                 if (!accountProviderLabel) return null;
 
                 return (
-                  <div className="mb-4 rounded-xl border border-indigo-500/20 bg-indigo-500/10 px-4 py-3">
+                  <div className="mb-4 rounded-xl border border-white/20 bg-white/10 px-4 py-3">
                     <p className="text-sm font-medium text-white">
                       {t('settings.linkedAccountsCurrentAccount', {
                         provider: accountProviderLabel,
                         defaultValue: `Compte actuel : ${accountProviderLabel}`,
                       })}
                     </p>
-                    <p className="mt-1 text-xs leading-relaxed text-indigo-100/80">
+                    <p className="mt-1 text-xs leading-relaxed text-white/80">
                       {currentAuthMethod && currentAuthMethod !== currentAccountProvider
                         ? currentAuthMethodLinked
                           ? t('settings.linkedAccountsRedirectSummary', {
@@ -3030,7 +3030,7 @@ const SettingsPage: React.FC = () => {
                           <div className="flex items-center gap-2 mb-1.5 flex-wrap">
                             <h4 className="font-medium text-white text-sm">{providerLabel}</h4>
                             {isCurrentAccount && (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] bg-indigo-500/15 text-indigo-200 border border-indigo-500/20">
+                              <span className="px-2 py-0.5 rounded-full text-[10px] bg-white/10 text-white/80 border border-white/20">
                                 {t('settings.linkedAccountsTargetBadge', 'Compte actuel')}
                               </span>
                             )}
@@ -3040,7 +3040,7 @@ const SettingsPage: React.FC = () => {
                               </span>
                             )}
                             {isCurrentMethod && (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] bg-blue-500/15 text-blue-300 border border-blue-500/20">
+                              <span className="px-2 py-0.5 rounded-full text-[10px] bg-white/10 text-white/80 border border-white/20">
                                 {t('settings.linkedAccountsCurrentMethod', 'Connexion actuelle')}
                               </span>
                             )}
@@ -3069,7 +3069,7 @@ const SettingsPage: React.FC = () => {
                           className={`px-4 py-2.5 rounded-xl text-sm font-medium transition-colors md:min-w-[180px] ${
                             status.linked
                               ? 'bg-red-500/10 text-red-300 border border-red-500/20 hover:bg-red-500/15'
-                              : 'bg-indigo-500/10 text-indigo-300 border border-indigo-500/20 hover:bg-indigo-500/15'
+                              : 'bg-white/10 text-white/80 border border-white/20 hover:bg-white/15'
                           } ${isActionDisabled ? 'opacity-50 cursor-not-allowed hover:bg-transparent' : ''}`}
                         >
                           {status.linked
@@ -3088,8 +3088,8 @@ const SettingsPage: React.FC = () => {
             {isAuthenticated && (
             <section id="privacy" className="scroll-mt-24">
               <div className="flex items-center gap-3 mb-6">
-                <div className="p-2 rounded-xl bg-gradient-to-br from-blue-600/20 to-cyan-600/20 border border-blue-500/20">
-                  <Shield className="w-5 h-5 text-blue-400" />
+                <div className="p-2 rounded-xl bg-gradient-to-br from-white/10 to-white/5 border border-white/20">
+                  <Shield className="w-5 h-5 text-red-400" />
                 </div>
                 <div>
                   <h2 className="text-xl font-semibold text-white">{t('settings.privacy')}</h2>
@@ -3106,69 +3106,69 @@ const SettingsPage: React.FC = () => {
                 <div className="flex items-center justify-between p-4 bg-gray-800/30 rounded-xl border border-gray-700/40 hover:border-gray-600/50 transition-colors">
                   <div className="flex-1 mr-4">
                     <div className="flex items-center gap-2 mb-0.5">
-                      <Activity className="w-3.5 h-3.5 text-blue-400" />
+                      <Activity className="w-3.5 h-3.5 text-red-400" />
                       <h4 className="font-medium text-white text-sm">{t('settings.analyticsCollection')}</h4>
                     </div>
                     <p className="text-xs text-gray-500 leading-relaxed">
                       {t('settings.analyticsCollectionDesc')}
                     </p>
                   </div>
-                  {renderToggle(dataCollection, handleDataCollectionToggle, 'blue')}
+                  {renderToggle(dataCollection, handleDataCollectionToggle)}
                 </div>
 
                 <div className="flex items-center justify-between p-4 bg-gray-800/30 rounded-xl border border-gray-700/40 hover:border-gray-600/50 transition-colors">
                   <div className="flex-1 mr-4">
                     <div className="flex items-center gap-2 mb-0.5">
-                      <History className="w-3.5 h-3.5 text-blue-400" />
+                      <History className="w-3.5 h-3.5 text-red-400" />
                       <h4 className="font-medium text-white text-sm">{t('settings.disableHistory')}</h4>
                     </div>
                     <p className="text-xs text-gray-500 leading-relaxed">
                       {t('settings.disableHistoryDesc')}
                     </p>
                   </div>
-                  {renderToggle(historyDisabled, handleHistoryToggle, 'blue')}
+                  {renderToggle(historyDisabled, handleHistoryToggle)}
                 </div>
 
                 {/* Lu par GET /api/history/continue : sans effet tant que l'historique est désactivé. */}
                 <div className={`flex items-center justify-between p-4 bg-gray-800/30 rounded-xl border border-gray-700/40 transition-colors ${historyDisabled ? 'opacity-50 pointer-events-none' : 'hover:border-gray-600/50'}`}>
                   <div className="flex-1 mr-4">
                     <div className="flex items-center gap-2 mb-0.5">
-                      <Tv className="w-3.5 h-3.5 text-blue-400" />
+                      <Tv className="w-3.5 h-3.5 text-red-400" />
                       <h4 className="font-medium text-white text-sm">{t('settings.returnFinishedSeries')}</h4>
                     </div>
                     <p className="text-xs text-gray-500 leading-relaxed">
                       {t('settings.returnFinishedSeriesDesc')}
                     </p>
                   </div>
-                  {renderToggle(returnFinishedSeries, handleReturnFinishedSeriesToggle, 'blue')}
+                  {renderToggle(returnFinishedSeries, handleReturnFinishedSeriesToggle)}
                 </div>
 
                 {isAuthenticated && (
                   <div className="flex items-center justify-between p-4 bg-gray-800/30 rounded-xl border border-gray-700/40 hover:border-gray-600/50 transition-colors">
                     <div className="flex-1 mr-4">
                       <div className="flex items-center gap-2 mb-0.5">
-                        <BellOff className="w-3.5 h-3.5 text-blue-400" />
+                        <BellOff className="w-3.5 h-3.5 text-red-400" />
                         <h4 className="font-medium text-white text-sm">{t('settings.disableNotifications')}</h4>
                       </div>
                       <p className="text-xs text-gray-500 leading-relaxed">
                         {t('settings.disableNotificationsDesc')}
                       </p>
                     </div>
-                    {renderToggle(notificationsDisabled, handleNotificationsToggle, 'blue')}
+                    {renderToggle(notificationsDisabled, handleNotificationsToggle)}
                   </div>
                 )}
 
                 <div className={`flex items-center justify-between p-4 bg-gray-800/30 rounded-xl border border-gray-700/40 transition-colors ${!dataCollection ? 'opacity-50 pointer-events-none' : 'hover:border-gray-600/50'}`}>
                   <div className="flex-1 mr-4">
                     <div className="flex items-center gap-2 mb-0.5">
-                      <Sparkles className="w-3.5 h-3.5 text-blue-400" />
+                      <Sparkles className="w-3.5 h-3.5 text-red-400" />
                       <h4 className="font-medium text-white text-sm">{t('settings.personalizedRecommendations')}</h4>
                     </div>
                     <p className="text-xs text-gray-500 leading-relaxed">
                       {t('settings.personalizedRecommendationsDesc')}
                     </p>
                   </div>
-                  {renderToggle(!recommendationsDisabled, handleRecommendationsToggle, 'blue')}
+                  {renderToggle(!recommendationsDisabled, handleRecommendationsToggle)}
                 </div>
 
               </motion.div>
@@ -3209,7 +3209,7 @@ const SettingsPage: React.FC = () => {
                         </button>
                         <button
                           onClick={confirmDisableHistory}
-                          className="flex-1 px-4 py-2.5 rounded-xl bg-red-600 text-white hover:bg-red-500 transition-colors text-sm font-medium"
+                          className="flex-1 px-4 py-2.5 rounded-xl bg-red-600 text-white hover:bg-red-700 transition-colors text-sm font-medium"
                         >
                           {t('settings.disableHistoryConfirm')}
                         </button>
@@ -3255,7 +3255,7 @@ const SettingsPage: React.FC = () => {
                         </button>
                         <button
                           onClick={confirmDisableDataCollection}
-                          className="flex-1 px-4 py-2.5 rounded-xl bg-red-600 text-white hover:bg-red-500 transition-colors text-sm font-medium"
+                          className="flex-1 px-4 py-2.5 rounded-xl bg-red-600 text-white hover:bg-red-700 transition-colors text-sm font-medium"
                         >
                           {t('settings.disableDataConfirm')}
                         </button>
@@ -3272,8 +3272,8 @@ const SettingsPage: React.FC = () => {
             {/* ════════════════════════════════════════════════════════ */}
             <section id="source-priority" className="scroll-mt-24">
               <div className="flex items-center gap-3 mb-6">
-                <div className="p-2 rounded-xl bg-gradient-to-br from-indigo-600/20 to-violet-600/20 border border-indigo-500/20">
-                  <ListOrdered className="w-5 h-5 text-indigo-400" />
+                <div className="p-2 rounded-xl bg-gradient-to-br from-white/10 to-white/5 border border-white/20">
+                  <ListOrdered className="w-5 h-5 text-red-400" />
                 </div>
                 <div>
                   <h2 className="text-xl font-semibold text-white">{t('settings.sourcePriority.title')}</h2>
@@ -3290,7 +3290,7 @@ const SettingsPage: React.FC = () => {
                   <h4 className="font-medium text-white mb-0.5 text-sm">{t('settings.sourcePriority.rememberLastPlayerTitle')}</h4>
                   <p className="text-xs text-gray-500 leading-relaxed">{t('settings.sourcePriority.rememberLastPlayerDesc')}</p>
                 </div>
-                {renderToggle(rememberLastPlayer, handleRememberLastPlayerToggle, 'indigo')}
+                {renderToggle(rememberLastPlayer, handleRememberLastPlayerToggle)}
               </motion.div>
 
               <div className="rounded-xl border border-white/10 bg-white/5 p-5">
@@ -3360,7 +3360,7 @@ const SettingsPage: React.FC = () => {
                   </div>
                   <p className="text-xs text-gray-500 leading-relaxed">{t('settings.adPopup.adultDesc')}</p>
                 </div>
-                {renderToggle(adultAds, handleAdultAdsToggle, 'red')}
+                {renderToggle(adultAds, handleAdultAdsToggle)}
               </motion.div>
             </section>
 
@@ -3371,8 +3371,8 @@ const SettingsPage: React.FC = () => {
                 for the "Aller à Extracteurs" scroll from SourcePriorityPanel. */}
             <section id="extractions" data-settings-section="extractors" className="scroll-mt-24">
               <div className="flex items-center gap-3 mb-6">
-                <div className="p-2 rounded-xl bg-gradient-to-br from-indigo-600/20 to-purple-600/20 border border-indigo-500/20">
-                  <Zap className="w-5 h-5 text-indigo-400" />
+                <div className="p-2 rounded-xl bg-gradient-to-br from-white/10 to-white/5 border border-white/20">
+                  <Zap className="w-5 h-5 text-red-400" />
                 </div>
                 <div>
                   <h2 className="text-xl font-semibold text-white">{t('settings.extractions.title')}</h2>
@@ -3410,7 +3410,7 @@ const SettingsPage: React.FC = () => {
                         onClick={() => handleSetExtractionMethod(key)}
                         className={`text-left rounded-lg border p-3 transition-colors ${
                           selected
-                            ? 'border-indigo-500 bg-indigo-500/15 ring-2 ring-indigo-500/40'
+                            ? 'border-red-600 bg-red-500/15 ring-2 ring-red-500/40'
                             : 'border-white/10 bg-white/5 hover:bg-white/10'
                         }`}
                       >
@@ -3460,8 +3460,7 @@ const SettingsPage: React.FC = () => {
                     <span className="text-sm text-gray-400">{t('settings.extractions.m3u8.master')}</span>
                     {renderToggle(
                       M3U8_EXTRACTOR_KEYS.some((k) => extractionPrefs.m3u8[k]),
-                      () => handleToggleAllM3u8(!M3U8_EXTRACTOR_KEYS.some((k) => extractionPrefs.m3u8[k])),
-                      'indigo'
+                      () => handleToggleAllM3u8(!M3U8_EXTRACTOR_KEYS.some((k) => extractionPrefs.m3u8[k]))
                     )}
                   </div>
                 </div>
@@ -3492,8 +3491,7 @@ const SettingsPage: React.FC = () => {
                               </div>
                               {renderToggle(
                                 extractionPrefs.m3u8[key],
-                                () => handleToggleM3u8Extractor(key, !extractionPrefs.m3u8[key]),
-                                'indigo'
+                                () => handleToggleM3u8Extractor(key, !extractionPrefs.m3u8[key])
                               )}
                             </div>
                           );
@@ -3529,8 +3527,7 @@ const SettingsPage: React.FC = () => {
                     <span className="text-sm text-gray-400">{t('settings.extractions.livetv.master')}</span>
                     {renderToggle(
                       LIVETV_SOURCE_KEYS.some((k) => extractionPrefs.livetv[k]),
-                      () => handleToggleAllLiveTv(!LIVETV_SOURCE_KEYS.some((k) => extractionPrefs.livetv[k])),
-                      'indigo'
+                      () => handleToggleAllLiveTv(!LIVETV_SOURCE_KEYS.some((k) => extractionPrefs.livetv[k]))
                     )}
                   </div>
                 </div>
@@ -3550,8 +3547,7 @@ const SettingsPage: React.FC = () => {
                             <div className="font-medium text-white">{t(`settings.extractions.livetv.${key}`)}</div>
                             {renderToggle(
                               extractionPrefs.livetv[key],
-                              () => handleToggleLiveTvSource(key, !extractionPrefs.livetv[key]),
-                              'indigo'
+                              () => handleToggleLiveTvSource(key, !extractionPrefs.livetv[key])
                             )}
                           </div>
                         ))}
@@ -3756,8 +3752,8 @@ const SettingsPage: React.FC = () => {
                     onClick={handleConfirmLinkAction}
                     className={`flex-1 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors ${
                       linkModal.action === 'link'
-                        ? 'bg-indigo-600 text-white hover:bg-indigo-500'
-                        : 'bg-red-600 text-white hover:bg-red-500'
+                        ? 'bg-red-600 text-white hover:bg-red-700'
+                        : 'bg-red-600 text-white hover:bg-red-700'
                     } ${isSubmittingLinkAction ? 'opacity-60 cursor-not-allowed' : ''}`}
                     disabled={isSubmittingLinkAction}
                   >
@@ -4153,16 +4149,16 @@ const SettingsPage: React.FC = () => {
                   data-lenis-prevent
                   style={{ overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch' }}
                 >
-                  <div className="bg-blue-900/30 border border-blue-500/50 rounded-lg p-4 mb-4">
-                    <p className="text-sm text-blue-300 font-medium mb-2">{t('settings.importDataNote')}</p>
-                    <p className="text-sm text-blue-200">{t('settings.importDataHint')}</p>
+                  <div className="bg-white/10 border border-white/20 rounded-lg p-4 mb-4">
+                    <p className="text-sm text-white/80 font-medium mb-2">{t('settings.importDataNote')}</p>
+                    <p className="text-sm text-white/80">{t('settings.importDataHint')}</p>
                   </div>
                   <div className="mb-4">
                     <label className="block text-sm font-medium text-gray-300 mb-2">{t('settings.jsonToImport')}</label>
                     <textarea
                       value={importData}
                       onChange={(e) => setImportData(e.target.value)}
-                      className="w-full h-64 bg-gray-800 border border-gray-700 rounded-lg p-4 text-white font-mono text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none outline-none"
+                      className="w-full h-64 bg-gray-800 border border-gray-700 rounded-lg p-4 text-white font-mono text-sm focus:ring-2 focus:ring-white focus:border-transparent resize-none outline-none"
                       placeholder='{"watched_tv_episodes": "...", "progress_14438": "..."}'
                     />
                   </div>
@@ -4181,7 +4177,7 @@ const SettingsPage: React.FC = () => {
                       {t('common.cancel')}
                     </button>
                     <button
-                      className={`px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-colors ${!importData.trim() ? 'opacity-30 pointer-events-none' : ''}`}
+                      className={`px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white transition-colors ${!importData.trim() ? 'opacity-30 pointer-events-none' : ''}`}
                       onClick={handleImportData}
                       disabled={!importData.trim()}
                     >

@@ -159,8 +159,8 @@ const CHAT_MD_COMPONENTS: Components = {
   pre: ({ children }) => <>{children}</>,
   a: ({ href, children }) => {
     // Block javascript: and data: URLs to prevent XSS
-    if (href && !/^https?:\/\//i.test(href)) return <span className="text-blue-400">{children}</span>;
-    return <a href={href} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline break-all">{children}</a>;
+    if (href && !/^https?:\/\//i.test(href)) return <span className="text-red-400">{children}</span>;
+    return <a href={href} target="_blank" rel="noopener noreferrer" className="text-red-400 hover:underline break-all">{children}</a>;
   },
   ul: ({ children }) => <ul className="list-disc list-inside ml-1 my-0.5 text-sm">{children}</ul>,
   ol: ({ children }) => <ol className="list-decimal list-inside ml-1 my-0.5 text-sm">{children}</ol>,
@@ -2282,12 +2282,12 @@ const WatchPartyRoom: React.FC = () => {
             </span>
           )}
           {!isCurrentUserHost && coHosts.includes(userId) && (
-            <span className="ml-2 px-2 py-0.5 bg-blue-600 rounded-full text-xs font-medium whitespace-nowrap flex-shrink-0 inline-flex items-center justify-center">
+            <span className="ml-2 px-2 py-0.5 bg-red-600 rounded-full text-xs font-medium whitespace-nowrap flex-shrink-0 inline-flex items-center justify-center">
               {t('watchParty.coHostRole')}
             </span>
           )}
           {controlMode === 'democratic' && (
-            <span className="hidden sm:inline-flex ml-2 px-2 py-0.5 bg-purple-600 rounded-full text-xs font-medium whitespace-nowrap flex-shrink-0 items-center justify-center">
+            <span className="hidden sm:inline-flex ml-2 px-2 py-0.5 bg-red-600 rounded-full text-xs font-medium whitespace-nowrap flex-shrink-0 items-center justify-center">
               🎮 {t('watchParty.democraticShort')}
             </span>
           )}
@@ -2563,7 +2563,7 @@ const WatchPartyRoom: React.FC = () => {
                   >
                     <div className="p-3 bg-white/5 border-b border-white/10">
                       <div className="flex items-center justify-between mb-2">
-                        <span className="text-xs font-semibold text-purple-300 uppercase tracking-wide">🗳️ {t('watchParty.voteLabel')}</span>
+                        <span className="text-xs font-semibold text-white/80 uppercase tracking-wide">🗳️ {t('watchParty.voteLabel')}</span>
                         <span className="text-xs text-orange-400 font-bold">⏱️ {voteCountdown}s</span>
                       </div>
                       <p className="text-sm text-gray-200 mb-3">
@@ -2791,7 +2791,7 @@ const WatchPartyRoom: React.FC = () => {
                     </div>
                   </div>
                   <div className="bg-white/5 p-2.5 rounded-lg flex items-center justify-between border border-white/10">
-                    <code className="font-mono font-bold text-indigo-400 text-sm tracking-wider">{roomInfo.code}</code>
+                    <code className="font-mono font-bold text-red-400 text-sm tracking-wider">{roomInfo.code}</code>
                     <span className="text-xs text-gray-400">{t('watchParty.invitationCode')}</span>
                   </div>
                 </div>
@@ -2900,7 +2900,7 @@ const WatchPartyRoom: React.FC = () => {
                   <button
                     key={seconds}
                     onClick={() => canControlPlayback ? handleStartPauseTimer(seconds) : handleRequestPauseVote(seconds)}
-                    className="p-3 bg-gray-700 hover:bg-indigo-600 rounded-lg text-center transition-colors"
+                    className="p-3 bg-gray-700 hover:bg-red-700 rounded-lg text-center transition-colors"
                   >
                     <div className="text-lg font-bold">{seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m`}</div>
                     <div className="text-xs text-gray-400">
@@ -3022,7 +3022,7 @@ const WatchPartyRoom: React.FC = () => {
                         </button>
                         <button
                           onClick={() => { if (controlMode !== 'democratic') handleToggleControlMode(); }}
-                          className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all ${controlMode === 'democratic' ? 'bg-purple-600 text-white' : 'bg-white/5 text-white/50 hover:bg-white/10'}`}
+                          className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all ${controlMode === 'democratic' ? 'bg-red-600 text-white' : 'bg-white/5 text-white/50 hover:bg-white/10'}`}
                         >
                           🎮 {t('watchParty.democraticMode')}
                         </button>
@@ -3084,7 +3084,7 @@ const WatchPartyRoom: React.FC = () => {
                   onClick={() => { setShowSettingsPanel(false); setShowPauseTimerModal(true); }}
                   className="w-full flex items-center gap-3 p-4 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 transition-all text-left"
                 >
-                  <Clock size={20} className="text-blue-400 flex-shrink-0" />
+                  <Clock size={20} className="text-red-400 flex-shrink-0" />
                   <div>
                     <p className="text-sm font-medium text-white">
                       {canControlPlayback ? t('watchParty.launchTimedPause') : t('watchParty.requestPauseVote')}

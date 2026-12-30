@@ -233,7 +233,7 @@ const ProviderCatalogPage: React.FC = () => {
                                     const Icon = nextType === 'movies' ? Film : Tv;
                                     return <Link key={nextType} to={catalogLink(nextType, getCatalogGenre(genre, nextType === 'movies' ? 'movie' : 'tv'))}
                                         aria-current={active ? 'page' : undefined}
-                                        className={`${buttonClass} flex min-w-0 items-center justify-center gap-2 ${active ? 'border-red-600 bg-red-600 text-white hover:bg-red-500' : 'bg-white/5 text-white/70'}`}>
+                                        className={`${buttonClass} flex min-w-0 items-center justify-center gap-2 ${active ? 'border-red-600 bg-red-600 text-white hover:bg-red-700' : 'bg-white/5 text-white/70'}`}>
                                         <Icon aria-hidden="true" className={`h-4 w-4 shrink-0 text-white ${active ? '' : 'opacity-70'}`} />
                                         {t(nextType === 'movies' ? 'providerCatalog.films' : 'providerCatalog.series')}
                                     </Link>;

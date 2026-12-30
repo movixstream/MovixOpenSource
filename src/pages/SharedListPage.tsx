@@ -386,9 +386,9 @@ const SharedListPage: React.FC = () => {
 
   const getTypeBadge = (type: string) => {
     switch (type) {
-      case 'movie': return { label: t('common.film'), color: 'bg-blue-600' };
-      case 'tv': return { label: t('common.tvSeries'), color: 'bg-green-600' };
-      case 'collection': return { label: t('common.collection'), color: 'bg-purple-600' };
+      case 'movie': return { label: t('common.film'), color: 'bg-black/75' };
+      case 'tv': return { label: t('common.tvSeries'), color: 'bg-black/75' };
+      case 'collection': return { label: t('common.collection'), color: 'bg-black/75' };
       default: return { label: type, color: 'bg-gray-600' };
     }
   };
@@ -396,14 +396,14 @@ const SharedListPage: React.FC = () => {
   // État chargement
   if (loading) {
     return (
-      <SquareBackground squareSize={48} borderColor="rgba(168, 85, 247, 0.12)" className="min-h-screen bg-black text-white">
+      <SquareBackground squareSize={48} borderColor="rgba(255, 255, 255, 0.12)" className="min-h-screen bg-black text-white">
         <div className="flex items-center justify-center min-h-screen">
           <motion.div
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
             className="flex flex-col items-center gap-4"
           >
-            <Loader2 className="w-10 h-10 text-purple-500 animate-spin" />
+            <Loader2 className="w-10 h-10 text-red-500 animate-spin" />
             <p className="text-white/50 text-sm">{t('lists.loadingList')}</p>
           </motion.div>
         </div>
@@ -414,7 +414,7 @@ const SharedListPage: React.FC = () => {
   // État erreur
   if (error || !listData) {
     return (
-      <SquareBackground squareSize={48} borderColor="rgba(168, 85, 247, 0.12)" className="min-h-screen bg-black text-white">
+      <SquareBackground squareSize={48} borderColor="rgba(255, 255, 255, 0.12)" className="min-h-screen bg-black text-white">
         <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-12 relative z-10">
           <Link to="/" className="inline-flex items-center text-white/50 hover:text-white transition-colors mb-8 group/icon">
             <ArrowLeft className="w-5 h-5 mr-2 text-white opacity-50 group-hover/icon:opacity-100 transition-[color,opacity]" />
@@ -422,15 +422,15 @@ const SharedListPage: React.FC = () => {
           </Link>
           <div className="max-w-2xl mx-auto text-center mt-20">
             <AnimatedBorderCard
-              highlightColor="168 85 247"
+              highlightColor="220 38 38"
               backgroundColor="10 10 10"
               className="p-8 backdrop-blur-sm"
             >
-              <List className="w-14 h-14 text-purple-500 opacity-50 mx-auto mb-4" />
+              <List className="w-14 h-14 text-red-500 opacity-50 mx-auto mb-4" />
               <h2 className="text-2xl font-bold text-white mb-3">{t('lists.listNotFound')}</h2>
               <p className="text-white/50 mb-6">{error || t('lists.sharedListNotExist')}</p>
               <Link to="/">
-                <Button className="bg-purple-600 hover:bg-purple-700 text-white px-6 h-11 gap-2">
+                <Button className="bg-red-600 hover:bg-red-700 text-white px-6 h-11 gap-2">
                   <ArrowLeft className="w-4 h-4" />
                   {t('common.backToHome')}
                 </Button>
@@ -452,7 +452,7 @@ const SharedListPage: React.FC = () => {
 
   return (
     <>
-    <SquareBackground squareSize={48} borderColor="rgba(168, 85, 247, 0.12)" className="min-h-screen bg-black text-white">
+    <SquareBackground squareSize={48} borderColor="rgba(255, 255, 255, 0.12)" className="min-h-screen bg-black text-white">
       <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-12 relative z-10">
         {/* Back Button */}
         <Link to="/" className="inline-flex items-center text-white/50 hover:text-white transition-colors mb-8 group/icon">
@@ -475,7 +475,7 @@ const SharedListPage: React.FC = () => {
               className="flex items-center justify-center gap-3 mb-6"
             >
               <div className="relative">
-                <div className="w-12 h-12 rounded-full overflow-hidden ring-2 ring-purple-500/40 ring-offset-2 ring-offset-black">
+                <div className="w-12 h-12 rounded-full overflow-hidden ring-2 ring-white/20 ring-offset-2 ring-offset-black">
                   <img
                     src={listData.avatar}
                     alt={listData.username}
@@ -485,7 +485,7 @@ const SharedListPage: React.FC = () => {
                     }}
                   />
                 </div>
-                <div className="absolute -bottom-1 -right-1 w-5 h-5 bg-purple-600 rounded-full flex items-center justify-center ring-2 ring-black">
+                <div className="absolute -bottom-1 -right-1 w-5 h-5 bg-red-600 rounded-full flex items-center justify-center ring-2 ring-black">
                   <Share2 className="w-3 h-3 text-white" />
                 </div>
               </div>
@@ -501,7 +501,7 @@ const SharedListPage: React.FC = () => {
             </motion.div>
 
             <h1 className="text-3xl md:text-5xl font-black tracking-tight mb-4 pb-2">
-              <ShinyText text={listData.listName} speed={3} color="#ffffff" shineColor="#a855f7" className="block py-2 leading-tight" />
+              <ShinyText text={listData.listName} speed={3} color="#ffffff" shineColor="#ef4444" className="block py-2 leading-tight" />
             </h1>
 
             <BlurText
@@ -519,9 +519,9 @@ const SharedListPage: React.FC = () => {
             className="flex items-center justify-center gap-4 flex-wrap mt-4"
           >
             {stats.movies > 0 && (
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-blue-500/30 bg-blue-500/10">
-                <Film className="w-4 h-4 text-blue-400" />
-                <span className="text-blue-300 text-sm font-medium">{t('lists.movieCount', { count: stats.movies })}</span>
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-white/20 bg-white/10">
+                <Film className="w-4 h-4 text-red-400" />
+                <span className="text-white/80 text-sm font-medium">{t('lists.movieCount', { count: stats.movies })}</span>
               </div>
             )}
             {stats.tv > 0 && (
@@ -531,9 +531,9 @@ const SharedListPage: React.FC = () => {
               </div>
             )}
             {stats.collections > 0 && (
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-purple-500/30 bg-purple-500/10">
-                <Library className="w-4 h-4 text-purple-400" />
-                <span className="text-purple-300 text-sm font-medium">{t('lists.collectionCount', { count: stats.collections })}</span>
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-white/20 bg-white/10">
+                <Library className="w-4 h-4 text-red-400" />
+                <span className="text-white/80 text-sm font-medium">{t('lists.collectionCount', { count: stats.collections })}</span>
               </div>
             )}
           </motion.div>
@@ -557,7 +557,7 @@ const SharedListPage: React.FC = () => {
             )}
             <button
               onClick={handleCopyLink}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white/5 border border-white/10 hover:border-purple-500/40 hover:bg-purple-500/10 transition-all text-sm text-white/60 hover:text-white group/icon"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white/5 border border-white/10 hover:border-white/30 hover:bg-white/15 transition-all text-sm text-white/60 hover:text-white group/icon"
             >
               <Copy className="w-4 h-4 text-white opacity-60 group-hover/icon:opacity-100 transition-[color,opacity]" />
               <span>{t('common.copyLink')}</span>
@@ -594,18 +594,18 @@ const SharedListPage: React.FC = () => {
           {loadingEnrich && enrichedItems.length === 0 ? (
             <div className="flex items-center justify-center py-16">
               <div className="flex flex-col items-center gap-3">
-                <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-purple-500"></div>
+                <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-red-600"></div>
                 <p className="text-white/40 text-sm">{t('common.loadingDetails')}</p>
               </div>
             </div>
           ) : displayItems.length === 0 ? (
             <motion.div variants={itemVariants}>
               <AnimatedBorderCard
-                highlightColor="168 85 247"
+                highlightColor="220 38 38"
                 backgroundColor="12 12 12"
                 className="p-12 text-center"
               >
-                <List className="w-14 h-14 text-purple-500 opacity-30 mx-auto mb-4" />
+                <List className="w-14 h-14 text-red-500 opacity-30 mx-auto mb-4" />
                 <h3 className="text-xl font-bold text-white mb-2">{t('lists.emptyList')}</h3>
                 <p className="text-white/40">{t('lists.emptyListDesc')}</p>
               </AnimatedBorderCard>
@@ -625,7 +625,7 @@ const SharedListPage: React.FC = () => {
                     className="relative group"
                   >
                     <Link to={getItemLink(item)}>
-                      <div className="relative rounded-xl overflow-hidden bg-white/5 border border-white/10 group-hover:border-purple-500/30 transition-colors shadow-lg group-hover:shadow-purple-500/10">
+                      <div className="relative rounded-xl overflow-hidden bg-white/5 border border-white/10 group-hover:border-white/30 transition-colors shadow-lg group-hover:shadow-black/20">
                         {canWatchlistMedia && (
                           <FavoriteStarIconButton
                             active={isWatchlistMedia}
@@ -665,7 +665,7 @@ const SharedListPage: React.FC = () => {
                                 </div>
                               )}
                               {(item as any).genres && (item as any).genres.length > 0 && (
-                                <p className="text-purple-300/70 text-[10px] mt-1 line-clamp-1">
+                                <p className="text-white/80 text-[10px] mt-1 line-clamp-1">
                                   {(item as any).genres.slice(0, 2).join(' · ')}
                                 </p>
                               )}
@@ -689,7 +689,7 @@ const SharedListPage: React.FC = () => {
 
                         {/* Lien externe icon au hover */}
                         <div className="absolute bottom-2 right-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <div className="p-1.5 rounded-full bg-purple-600/80 backdrop-blur-sm">
+                          <div className="p-1.5 rounded-full bg-red-600 backdrop-blur-sm">
                             <ExternalLink className="w-3 h-3 text-white" />
                           </div>
                         </div>
@@ -711,18 +711,18 @@ const SharedListPage: React.FC = () => {
           className="max-w-2xl mx-auto text-center pb-12"
         >
           <AnimatedBorderCard
-            highlightColor="168 85 247"
+            highlightColor="220 38 38"
             backgroundColor="10 10 10"
             className="p-8 backdrop-blur-sm"
           >
-            <Share2 className="w-10 h-10 text-purple-500 mx-auto mb-4" />
+            <Share2 className="w-10 h-10 text-red-500 mx-auto mb-4" />
             <h3 className="text-xl font-bold text-white mb-2">{t('lists.wantToCreateList')}</h3>
             <p className="text-white/50 text-sm mb-6 max-w-md mx-auto">
               {t('lists.createAccountPrompt')}
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
               <Link to="/profile?tab=custom-lists">
-                <Button className="bg-purple-600 hover:bg-purple-700 text-white px-6 h-11 gap-2">
+                <Button className="bg-red-600 hover:bg-red-700 text-white px-6 h-11 gap-2">
                   <List className="w-4 h-4" />
                   {t('lists.createMyList')}
                 </Button>

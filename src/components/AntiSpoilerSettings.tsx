@@ -163,14 +163,14 @@ const AntiSpoilerSettingsModal: React.FC<AntiSpoilerSettingsProps> = ({
       label: t('antiSpoiler.seasonImages'),
       description: t('antiSpoiler.seasonImagesDesc'),
       icon: Image,
-      color: 'text-blue-400'
+      color: 'text-red-400'
     },
     {
       key: 'episodeNames' as keyof AntiSpoilerSettings,
       label: t('antiSpoiler.episodeNames'),
       description: t('antiSpoiler.episodeNamesDesc'),
       icon: Play,
-      color: 'text-purple-400'
+      color: 'text-red-400'
     },
     {
       key: 'episodeImages' as keyof AntiSpoilerSettings,
@@ -263,7 +263,7 @@ const AntiSpoilerSettingsModal: React.FC<AntiSpoilerSettingsProps> = ({
               onClick={handleToggleAll}
               icon={Shield}
               label={t('antiSpoiler.enableAll')}
-              color="text-blue-400"
+              color="text-red-400"
             />
             <QuickActionButton
               onClick={handleReset}

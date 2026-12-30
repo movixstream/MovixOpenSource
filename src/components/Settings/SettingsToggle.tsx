@@ -3,12 +3,10 @@ import type { ButtonHTMLAttributes } from 'react';
 interface SettingsToggleProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onClick' | 'color'> {
   checked: boolean;
   onToggle: () => void;
-  color?: string;
 }
 
 /** Shared with the appearance settings (scroll position, background, etc.). */
-export function SettingsToggle({ checked, onToggle, color = 'red', className = '', ...props }: SettingsToggleProps) {
-  const bgActive = color === 'blue' ? 'bg-blue-500' : color === 'purple' ? 'bg-purple-500' : color === 'green' ? 'bg-green-500' : color === 'indigo' ? 'bg-indigo-500' : 'bg-red-600';
+export function SettingsToggle({ checked, onToggle, className = '', ...props }: SettingsToggleProps) {
   return (
     <button
       {...props}
@@ -16,7 +14,7 @@ export function SettingsToggle({ checked, onToggle, color = 'red', className = '
       role="switch"
       aria-checked={checked}
       onClick={onToggle}
-      className={`relative ml-4 w-14 h-8 rounded-full transition-colors duration-300 flex-shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-reduce:transition-none ${checked ? bgActive : 'bg-gray-600'} ${className}`}
+      className={`relative ml-4 w-14 h-8 rounded-full transition-colors duration-300 flex-shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-reduce:transition-none ${checked ? 'bg-red-600' : 'bg-white/20'} ${className}`}
     >
       <span
         aria-hidden="true"

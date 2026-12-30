@@ -9,7 +9,7 @@ import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'light';
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: 'bg-red-600 text-white hover:bg-red-500',
+  primary: 'bg-red-600 text-white hover:bg-red-700',
   secondary: 'bg-white/10 text-white hover:bg-white/[0.16]',
   // Icônes en couleur pleine + opacity (une couleur transparente fait foncer les croisements de traits).
   ghost: 'text-white/70 hover:bg-white/[0.06] hover:text-white [&_svg]:text-white [&_svg]:opacity-70 hover:[&_svg]:opacity-100',
@@ -18,7 +18,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
 };
 
 const BASE_BUTTON =
-  'inline-flex shrink-0 items-center justify-center gap-2 rounded-full text-sm font-medium ' +
+  'inline-flex shrink-0 items-center justify-center gap-2 rounded-[14px] text-sm font-medium ' +
   'transition-[background-color,color,transform,opacity] duration-150 ease-out active:scale-[0.97] ' +
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ' +
   'disabled:pointer-events-none disabled:opacity-50';

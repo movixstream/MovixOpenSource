@@ -620,7 +620,7 @@ const SegmentStudio: React.FC<SegmentStudioProps> = ({
         type="button"
         onClick={handleSubmit}
         disabled={invalid || !canContribute || status === 'saving'}
-        className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-red-500 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-gray-500"
+        className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-gray-500"
       >
         {status === 'saving' && <Loader2 size={15} className="animate-spin" />}
         {status === 'saved' && <Check size={15} />}

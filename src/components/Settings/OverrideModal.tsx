@@ -51,8 +51,8 @@ const Switch: React.FC<SwitchProps> = ({ checked, onCheckedChange, ariaLabel }) 
       e.stopPropagation();
       onCheckedChange(!checked);
     }}
-    className={`relative w-10 h-6 rounded-full transition-colors duration-200 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 ${
-      checked ? 'bg-indigo-500' : 'bg-gray-600'
+    className={`relative w-10 h-6 rounded-full transition-colors duration-200 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black ${
+      checked ? 'bg-red-600' : 'bg-white/20'
     }`}
   >
     <span

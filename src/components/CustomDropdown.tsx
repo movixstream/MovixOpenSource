@@ -171,7 +171,9 @@ const CustomDropdown: React.FC<CustomDropdownProps> = ({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') {
+    if (e.key === 'Escape' && isOpen) {
+      // Dans une fenêtre, Échap ferme d'abord la liste.
+      e.preventDefault();
       setIsOpen(false);
       setSearchTerm('');
     }
@@ -188,19 +190,19 @@ const CustomDropdown: React.FC<CustomDropdownProps> = ({
     <div
       ref={contentRef}
       style={menuStyle}
-      className="bg-gray-800 border border-gray-600 rounded-lg shadow-xl overflow-hidden"
+      className="bg-gray-900 border border-white/10 rounded-lg shadow-xl overflow-hidden"
       data-lenis-prevent
       onWheel={handleContentWheel}
     >
       {searchable && (
-        <div className="p-2 border-b border-gray-600">
+        <div className="p-2 border-b border-white/10">
           <input
             ref={searchRef}
             type="text"
             placeholder={t('common.searchPlaceholder')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full px-3 py-2 bg-white/10 border border-white/10 rounded-lg text-white text-sm focus:outline-none focus:ring-2 focus:ring-white"
             onKeyDown={handleKeyDown}
           />
         </div>
@@ -218,14 +220,14 @@ const CustomDropdown: React.FC<CustomDropdownProps> = ({
               key={option.value}
               type="button"
               onClick={() => handleSelect(option.value)}
-              className={`w-full flex items-center justify-between px-3 py-2 text-left hover:bg-gray-700 transition-colors ${value === option.value ? 'bg-blue-600/20 text-blue-300' : 'text-white'}`}
+              className={`w-full flex items-center justify-between px-3 py-2 text-left hover:bg-white/10 transition-colors ${value === option.value ? 'bg-red-600/20 text-white' : 'text-white'}`}
             >
               <div className="flex items-center gap-2 flex-1 min-w-0">
                 {option.icon}
                 <span className="truncate">{option.label}</span>
               </div>
               {value === option.value && (
-                <Check className="w-4 h-4 text-blue-400 flex-shrink-0" />
+                <Check className="w-4 h-4 text-red-500 flex-shrink-0" />
               )}
             </button>
           ))
@@ -250,19 +252,19 @@ const CustomDropdown: React.FC<CustomDropdownProps> = ({
           exit={{ opacity: 0, y: placement === 'top' ? 8 : -8, scale: 0.95 }}
           transition={{ duration: 0.15, ease: 'easeOut' }}
           style={menuStyle}
-          className="bg-gray-800 border border-gray-600 rounded-lg shadow-xl overflow-hidden"
+          className="bg-gray-900 border border-white/10 rounded-lg shadow-xl overflow-hidden"
           data-lenis-prevent
           onWheel={handleContentWheel}
         >
           {searchable && (
-            <div className="p-2 border-b border-gray-600">
+            <div className="p-2 border-b border-white/10">
               <input
                 ref={searchRef}
                 type="text"
                 placeholder={t('common.searchPlaceholder')}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-3 py-2 bg-white/10 border border-white/10 rounded-lg text-white text-sm focus:outline-none focus:ring-2 focus:ring-white"
                 onKeyDown={handleKeyDown}
               />
             </div>
@@ -280,14 +282,14 @@ const CustomDropdown: React.FC<CustomDropdownProps> = ({
                   key={option.value}
                   type="button"
                   onClick={() => handleSelect(option.value)}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-left hover:bg-gray-700 transition-colors ${value === option.value ? 'bg-blue-600/20 text-blue-300' : 'text-white'}`}
+                  className={`w-full flex items-center justify-between px-3 py-2 text-left hover:bg-white/10 transition-colors ${value === option.value ? 'bg-red-600/20 text-white' : 'text-white'}`}
                 >
                   <div className="flex items-center gap-2 flex-1 min-w-0">
                     {option.icon}
                     <span className="truncate">{option.label}</span>
                   </div>
                   {value === option.value && (
-                    <Check className="w-4 h-4 text-blue-400 flex-shrink-0" />
+                    <Check className="w-4 h-4 text-red-500 flex-shrink-0" />
                   )}
                 </button>
               ))
@@ -309,7 +311,7 @@ const CustomDropdown: React.FC<CustomDropdownProps> = ({
         type="button"
         onClick={handleToggle}
         disabled={disabled}
-        className={`w-full flex items-center justify-between px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors ${disabled ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-600'}`}
+        className={`w-full flex items-center justify-between px-3 py-2 bg-white/10 border border-white/10 rounded-lg text-white text-sm focus:outline-none focus:ring-2 focus:ring-white transition-colors ${disabled ? 'opacity-50 cursor-not-allowed' : 'hover:bg-white/20'}`}
         onKeyDown={handleKeyDown}
       >
         <div className="flex items-center gap-2 min-w-0">

@@ -1225,7 +1225,7 @@ const Home: React.FC = () => {
 
   // Memoized carousel titles — must be before any early return (Rules of Hooks)
   const yourHistoryTitle = useMemo(
-    () => <CarouselTitle icon={History} iconClass="text-blue-500" label={t('home.yourHistory')} />,
+    () => <CarouselTitle icon={History} iconClass="text-red-500" label={t('home.yourHistory')} />,
     [t]
   );
 
@@ -1241,7 +1241,7 @@ const Home: React.FC = () => {
 
   const becauseYouWatchedTitles = useMemo(
     () => (personalizedReco?.becauseYouWatched || []).map((group) =>
-      <CarouselTitle icon={Sparkles} iconClass="text-purple-500" label={t('home.becauseYouWatched', { title: group.title })} />
+      <CarouselTitle icon={Sparkles} iconClass="text-red-500" label={t('home.becauseYouWatched', { title: group.title })} />
     ),
     [personalizedReco?.becauseYouWatched, t]
   );

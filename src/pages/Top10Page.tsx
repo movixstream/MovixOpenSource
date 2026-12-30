@@ -80,7 +80,7 @@ interface Top10OverviewResponse {
 
 const tabs: { id: TabType; labelKey: string; icon: React.ReactNode; color: string }[] = [
   { id: 'movies', labelKey: 'top10.movies', icon: <Film className="w-4 h-4" />, color: '#f59e0b' },
-  { id: 'tv', labelKey: 'top10.tvShows', icon: <Tv className="w-4 h-4" />, color: '#6366f1' },
+  { id: 'tv', labelKey: 'top10.tvShows', icon: <Tv className="w-4 h-4" />, color: '#ef4444' },
   { id: 'anime', labelKey: 'top10.anime', icon: <Sparkles className="w-4 h-4" />, color: '#ec4899' },
 ];
 
@@ -381,7 +381,7 @@ const Top10Page: React.FC = () => {
   };
 
   return (
-    <SquareBackground squareSize={48} borderColor="rgba(99, 102, 241, 0.08)" className="min-h-screen bg-black text-white">
+    <SquareBackground squareSize={48} borderColor="rgba(255, 255, 255, 0.08)" className="min-h-screen bg-black text-white">
       <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-12 relative z-10 h-full overflow-y-auto">
         {/* Back */}
         <Link to="/" className="inline-flex items-center text-white/50 hover:text-white transition-colors mb-8 group/icon">
@@ -412,10 +412,10 @@ const Top10Page: React.FC = () => {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3 }}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-full border mt-2"
-            style={{ borderColor: 'rgba(99,102,241,0.4)', backgroundColor: 'rgba(99,102,241,0.08)' }}
+            style={{ borderColor: 'rgba(255,255,255,0.2)', backgroundColor: 'rgba(255,255,255,0.08)' }}
           >
-            <Users className="w-4 h-4 text-indigo-400" />
-            <span className="text-indigo-300 text-sm font-medium">{t('top10.loggedInOnly')}</span>
+            <Users className="w-4 h-4 text-red-400" />
+            <span className="text-white/80 text-sm font-medium">{t('top10.loggedInOnly')}</span>
           </motion.div>
         </div>
 
@@ -429,7 +429,7 @@ const Top10Page: React.FC = () => {
           >
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {[
-                { icon: <Eye className="w-4 h-4" />, label: t('top10.views'), value: formatNumber(currentStats.totalSessions, true), color: '#6366f1' },
+                { icon: <Eye className="w-4 h-4" />, label: t('top10.views'), value: formatNumber(currentStats.totalSessions, true), color: '#ef4444' },
                 { icon: <Clock className="w-4 h-4" />, label: t('top10.hoursWatched'), value: formatHours(currentStats.totalHoursWatched), color: '#f59e0b' },
                 { icon: <Star className="w-4 h-4" />, label: t('top10.avgRating'), value: avgVote, color: '#22c55e' },
                 { icon: <Timer className="w-4 h-4" />, label: t('top10.avgSessionDuration'), value: `${currentStats.avgSessionMinutes}min`, color: '#ec4899' },
@@ -552,7 +552,7 @@ const Top10Page: React.FC = () => {
               <p className="text-red-400">{t(currentError)}</p>
             </AnimatedBorderCard>
           ) : currentData.length === 0 ? (
-            <AnimatedBorderCard highlightColor="99 102 241" backgroundColor="10 10 10" className="p-12 text-center">
+            <AnimatedBorderCard highlightColor="220 38 38" backgroundColor="10 10 10" className="p-12 text-center">
               <Trophy className="w-12 h-12 text-white opacity-20 mx-auto mb-4" />
               <p className="text-white/50 text-lg">{t('top10.noData')}</p>
               <p className="text-white/30 text-sm mt-2">{t('top10.fillsUp')}</p>
@@ -714,8 +714,8 @@ const Top10Page: React.FC = () => {
           className="max-w-4xl mx-auto mb-20"
         >
           <motion.div variants={itemVariants} className="text-center mb-10">
-            <div className="inline-flex items-center justify-center p-2.5 bg-indigo-500/10 rounded-full mb-4 ring-1 ring-indigo-500/30">
-              <BarChart3 className="w-6 h-6 text-indigo-400" />
+            <div className="inline-flex items-center justify-center p-2.5 bg-white/10 rounded-full mb-4 ring-1 ring-white/20">
+              <BarChart3 className="w-6 h-6 text-red-400" />
             </div>
             <h2 className="text-2xl sm:text-3xl font-bold text-white mb-3">{t('top10.howItWorks')}</h2>
             <p className="text-white/50 max-w-2xl mx-auto">
@@ -726,7 +726,7 @@ const Top10Page: React.FC = () => {
           {/* Explanation cards */}
           <motion.div variants={itemVariants} className="mb-10">
             <AnimatedBorderCard
-              highlightColor="99 102 241"
+              highlightColor="220 38 38"
               backgroundColor="10 10 10"
               className="p-6 sm:p-8 backdrop-blur-sm"
             >
@@ -749,7 +749,7 @@ const Top10Page: React.FC = () => {
                     </div>
                     <div className="p-3 rounded-lg bg-white/[0.04] border border-white/[0.06]">
                       <div className="flex items-center gap-2 mb-1">
-                        <Tv className="w-4 h-4 text-indigo-400" />
+                        <Tv className="w-4 h-4 text-red-400" />
                         <span className="text-sm font-medium text-white">{t('top10.seriesAndAnime')}</span>
                       </div>
                       <p className="text-xs text-white/50" dangerouslySetInnerHTML={{ __html: t('top10.seriesMinWatch') }} />
@@ -831,7 +831,7 @@ const Top10Page: React.FC = () => {
             {methodologyItems.map((faq, index) => (
               <motion.div key={index} variants={itemVariants}>
                 <AnimatedBorderCard
-                  highlightColor="99 102 241"
+                  highlightColor="220 38 38"
                   backgroundColor="12 12 12"
                   className="overflow-hidden"
                 >
@@ -897,7 +897,7 @@ const Top10Page: React.FC = () => {
 
 function hexToRgb(hex: string): string {
   const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-  if (!result) return '99 102 241';
+  if (!result) return '220 38 38';
   return `${parseInt(result[1], 16)} ${parseInt(result[2], 16)} ${parseInt(result[3], 16)}`;
 }
 

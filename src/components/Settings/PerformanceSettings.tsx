@@ -53,11 +53,10 @@ function PerformanceToggle({ id, title, description, checked, disabled = false, 
         aria-describedby={[description && `${id}-description`, saved && `${id}-saved`].filter(Boolean).join(' ') || undefined}
         disabled={disabled}
         onClick={onChange}
-        className="group flex h-11 w-12 shrink-0 items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-950 disabled:cursor-not-allowed"
+        className="group flex h-11 w-12 shrink-0 items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black disabled:cursor-not-allowed"
       >
-        <span aria-hidden="true" className={`relative h-7 w-12 rounded-full border transition-colors ${checked ? 'border-emerald-400 bg-emerald-500 group-hover:bg-emerald-400' : 'border-gray-500 bg-gray-700 group-enabled:group-hover:bg-gray-600'}`}>
+        <span aria-hidden="true" className={`relative h-7 w-12 rounded-full border transition-colors ${checked ? 'border-red-600 bg-red-600 group-hover:bg-red-700' : 'border-gray-500 bg-gray-700 group-enabled:group-hover:bg-gray-600'}`}>
           <span className={`absolute left-1 top-1 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-white transition-transform ${checked ? 'translate-x-5' : 'translate-x-0'}`}>
-            {checked && <Check className="h-3 w-3 text-emerald-800" strokeWidth={3} />}
           </span>
         </span>
       </button>

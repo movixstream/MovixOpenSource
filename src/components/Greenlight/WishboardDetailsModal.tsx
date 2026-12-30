@@ -61,7 +61,7 @@ const statusColors: Record<string, string> = {
     pending: 'bg-yellow-500',
     not_found: 'bg-red-500',
     not_found_recent: 'bg-orange-500',
-    searching: 'bg-blue-500',
+    searching: 'bg-red-600',
     added: 'bg-green-500',
     rejected: 'bg-red-500',
 };
@@ -269,10 +269,10 @@ const WishboardDetailsModal: React.FC<WishboardDetailsModalProps> = ({
 
                 {/* Team Notes */}
                 {request.notes && request.notes.filter(n => n.is_public).length > 0 && (
-                    <div className="mt-4 rounded-lg bg-blue-500/10 border border-blue-500/20 p-4">
-                        <p className="text-sm font-medium text-blue-400">{t('greenlight.teamNote')}</p>
+                    <div className="mt-4 rounded-lg bg-white/10 border border-white/20 p-4">
+                        <p className="text-sm font-medium text-red-400">{t('greenlight.teamNote')}</p>
                         {request.notes.filter(n => n.is_public).map((note, idx) => (
-                            <p key={note.id || idx} className="mt-1 text-sm text-blue-300">
+                            <p key={note.id || idx} className="mt-1 text-sm text-white/80">
                                 {note.note}
                             </p>
                         ))}

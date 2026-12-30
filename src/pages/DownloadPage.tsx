@@ -675,7 +675,7 @@ const LinkSelector: React.FC<{
                         type="button"
                         onClick={() => onDecode(turnstileToken)}
                         disabled={!turnstileToken}
-                        className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {t('download.decodeLink')}
                       </button>
@@ -683,7 +683,7 @@ const LinkSelector: React.FC<{
                   ) : isDecoding ? (
                     <div className="flex flex-col items-center justify-center py-6 sm:py-8 gap-2">
                       <div className="flex items-center">
-                        <Loader className="w-6 h-6 sm:w-8 sm:h-8 animate-spin text-blue-500" />
+                        <Loader className="w-6 h-6 sm:w-8 sm:h-8 animate-spin text-red-500" />
                         <span className="ml-2 text-white text-sm sm:text-base">{t('download.decoding')}</span>
                       </div>
                     </div>
@@ -703,14 +703,14 @@ const LinkSelector: React.FC<{
                           <div className="flex items-center gap-1 sm:gap-2">
                             <button
                               onClick={(e) => { e.stopPropagation(); copyToClipboard(getEmbedUrl(decodedLink)); }}
-                              className="text-blue-400 hover:text-blue-300 transition-colors p-1"
+                              className="text-red-400 hover:text-red-300 transition-colors p-1"
                               title={t('download.copyBtn')}
                             >
                               <Copy className="w-3 h-3 sm:w-4 sm:h-4" />
                             </button>
                             <button
                               onClick={(e) => { e.stopPropagation(); openInNewTab(getEmbedUrl(decodedLink)); }}
-                              className="text-blue-400 hover:text-blue-300 transition-colors p-1"
+                              className="text-red-400 hover:text-red-300 transition-colors p-1"
                               title={t('download.openNewTab')}
                             >
                               <ExternalLink className="w-3 h-3 sm:w-4 sm:h-4" />
@@ -1609,7 +1609,7 @@ const DownloadPage: React.FC = () => {
                         <button
                           onClick={handleDirectEpisodeSelect}
                           disabled={loadingLinks}
-                          className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 disabled:cursor-not-allowed rounded-xl text-white text-sm transition-colors"
+                          className="px-4 py-2 bg-red-600 hover:bg-red-700 disabled:bg-gray-600 disabled:cursor-not-allowed rounded-xl text-white text-sm transition-colors"
                         >
                           {loadingLinks ? t('download.loadingMore') : t('download.goBtn')}
                         </button>
@@ -1693,7 +1693,7 @@ const DownloadPage: React.FC = () => {
                               <span className="font-medium text-sm sm:text-base truncate">{link.provider}</span>
                               {link.source === 'movix' && (
                                 <span
-                                  className="inline-block ml-2 px-2 py-0.5 text-xs font-semibold rounded bg-blue-500 text-white"
+                                  className="inline-block ml-2 px-2 py-0.5 text-xs font-semibold rounded bg-red-600 text-white"
                                   title={
                                     link.added_by
                                       ? `Ajouté par ${link.added_by.username}${link.added_at ? ` le ${new Date(link.added_at).toLocaleDateString(i18n.language)}` : ''}`
@@ -1710,7 +1710,7 @@ const DownloadPage: React.FC = () => {
                               )}
                             </div>
                             {link.quality && (
-                              <span className="text-xs bg-blue-600 text-white px-1.5 py-0.5 sm:px-2 sm:py-1 rounded flex-shrink-0">
+                              <span className="text-xs bg-red-600 text-white px-1.5 py-0.5 sm:px-2 sm:py-1 rounded flex-shrink-0">
                                 {link.quality}
                               </span>
                             )}

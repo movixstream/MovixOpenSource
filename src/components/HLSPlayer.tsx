@@ -12371,7 +12371,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
           <div className="absolute top-0 left-0 right-0 z-20 bg-black shadow-lg">
             <div className="flex items-center justify-between px-6 py-3">
               <div className="flex items-center gap-3">
-                <svg xmlns="http://www.w3.org/2000/svg" className="w-6 h-6 text-blue-500" viewBox="0 0 24 24" fill="currentColor">
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-6 h-6 text-red-500" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M19 7h-8v6h8V7zm2-4H3C1.9 3 1 3.9 1 5v14c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H3V5h18v14z" />
                 </svg>
                 <div className="flex flex-col">
@@ -13586,7 +13586,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                       {/* Message préventif explicatif — masqué si rien n'est disponible,
                           l'encart jaune plus bas prend le relais avec un message clair. */}
                       {(canRequestAirPlay || castAvailable) && (
-                        <div className="mb-3 p-2 bg-blue-900/30 border border-blue-700/50 rounded text-xs text-blue-200">
+                        <div className="mb-3 p-2 bg-white/10 border border-white/20 rounded text-xs text-white/80">
                           <div className="font-medium mb-1">⚠️ {t('watch.importantInfo')}</div>
                           {canRequestAirPlay && !castAvailable ? (
                             <>
@@ -14225,8 +14225,8 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
           >
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
-                <Info className="w-4 h-4 text-blue-400" />
-                <span className="text-sm font-bold text-blue-400">{t('watch.streamInfoTitle')}</span>
+                <Info className="w-4 h-4 text-white/80" />
+                <span className="text-sm font-bold text-white/80">{t('watch.streamInfoTitle')}</span>
               </div>
               <button onClick={() => setShowStreamInfo(false)} className="p-1 hover:bg-gray-700 rounded-lg transition-colors">
                 <X className="w-4 h-4" />

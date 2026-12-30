@@ -117,7 +117,7 @@ const WatchPartyList: React.FC = () => {
   };
 
   return (
-    <SquareBackground squareSize={48} borderColor="rgba(99, 102, 241, 0.10)" className="min-h-screen bg-black text-white">
+    <SquareBackground squareSize={48} borderColor="rgba(255, 255, 255, 0.10)" className="min-h-screen bg-black text-white">
 
 
       {/* Back link */}

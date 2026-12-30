@@ -996,7 +996,7 @@ const RoulettePage: React.FC = () => {
             <button
               onClick={() => setShowFilters(!showFilters)}
               className={`mx-auto flex items-center gap-2 px-5 py-2.5 rounded-2xl transition-all ${showFilters
-                ? 'bg-red-600 border border-red-500 hover:bg-red-500'
+                ? 'bg-red-600 border border-red-500 hover:bg-red-700'
                 : 'bg-white/5 backdrop-blur-md border border-white/10 hover:border-red-500/40 hover:bg-red-500/10'}`}
             >
               <Sparkles className="w-4 h-4" />
@@ -1091,7 +1091,7 @@ const RoulettePage: React.FC = () => {
                         {selectedLangs.map(code => (
                           <motion.button key={code} initial={{ scale: 0 }} animate={{ scale: 1 }}
                             onClick={() => toggleMulti(selectedLangs, code, setSelectedLangs)}
-                            className="flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-500/20 border border-blue-500/30 text-blue-300 text-xs hover:bg-blue-500/30 transition-colors">
+                            className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 border border-white/20 text-white/80 text-xs hover:bg-white/15 transition-colors">
                             {getLabel(languageOptions, code)} <X className="w-3 h-3" />
                           </motion.button>
                         ))}
@@ -1126,7 +1126,7 @@ const RoulettePage: React.FC = () => {
                         {selectedProviders.map(id => (
                           <motion.button key={id} initial={{ scale: 0 }} animate={{ scale: 1 }}
                             onClick={() => toggleMulti(selectedProviders, id, setSelectedProviders)}
-                            className="flex items-center gap-1 px-2 py-1 rounded-lg bg-purple-500/20 border border-purple-500/30 text-purple-300 text-xs hover:bg-purple-500/30 transition-colors">
+                            className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 border border-white/20 text-white/80 text-xs hover:bg-white/15 transition-colors">
                             {getLabel(providerOptions, id)} <X className="w-3 h-3" />
                           </motion.button>
                         ))}
@@ -1287,7 +1287,7 @@ const RoulettePage: React.FC = () => {
                     <div className="flex items-center gap-3 mt-auto">
                       <Link to={`/${winner.media_type}/${encodeId(winner.id)}`}>
                         <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
-                          className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-medium transition-colors">
+                          className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-medium transition-colors">
                           <Info className="w-4 h-4" /> {t('roulette.viewDetails')}
                         </motion.button>
                       </Link>

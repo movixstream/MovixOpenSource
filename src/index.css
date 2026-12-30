@@ -1249,8 +1249,8 @@ body {
 
   50% {
     transform: scale(1.5);
-    color: rgb(59, 130, 246);
-    /* blue-500 */
+    color: rgb(239, 68, 68);
+    /* red-500 */
   }
 
   100% {
@@ -1937,10 +1937,10 @@ html.tv-mode.tv-pointer-active * {
    Volontairement plus marqué que le focus desktop. */
 html.tv-mode :focus-visible,
 html.tv-mode :focus {
-  outline: 4px solid #a855f7;
+  outline: 4px solid #fff;
   outline-offset: 3px;
   border-radius: 6px;
-  box-shadow: 0 0 0 8px rgba(168, 85, 247, 0.28);
+  box-shadow: 0 0 0 8px rgba(0, 0, 0, 0.6);
 }
 
 /*

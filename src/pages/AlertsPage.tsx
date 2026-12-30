@@ -91,7 +91,7 @@ const AlertsPage: React.FC = () => {
       case 'soon':
         return 'text-yellow-500';
       case 'upcoming':
-        return 'text-blue-500';
+        return 'text-white/80';
       default:
         return 'text-gray-400';
     }
@@ -205,7 +205,7 @@ const AlertsPage: React.FC = () => {
                             dateInfo.status === 'passed' ? 'bg-gray-600/50 text-gray-400' :
                             dateInfo.status === 'today' ? 'bg-green-600/50 text-green-400' :
                             dateInfo.status === 'soon' ? 'bg-yellow-600/50 text-yellow-400' :
-                            'bg-blue-600/50 text-blue-400'
+                            'bg-white/10 text-white/80'
                           }`}>
                             {dateInfo.daysText}
                           </div>
