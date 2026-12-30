@@ -42,7 +42,7 @@ export const ROUTES: RouteEntry[] = [
   { path: '/watchparty/list',         loader: lz(() => import('../pages/WatchPartyList')), tvExcluded: true, guard: 'ageUnrestricted' },
   { path: '/wishboard',               loader: lz(() => import('../pages/Greenlight/WishboardPage')) },
   { path: '/vip/invoices',            loader: lz(() => import('../pages/VipInvoicesPage')), tvExcluded: true },
-  { path: '/ftv',                     loader: lz(() => import('../pages/FranceTV/FranceTVBrowse')) },
+  { path: '/ftv',                     loader: lz(() => import('../pages/FranceTV/FranceTVBrowse')), guard: 'ageUnrestricted' },
   { path: '/top10',                   loader: lz(() => import('../pages/Top10Page')) },
   { path: '/calendar',                loader: lz(() => import('../pages/CalendarPage')) },
   { path: '/4k',                      loader: lz(() => import('../pages/UhdPage')), tvExcluded: true },
@@ -75,8 +75,8 @@ export const ROUTES: RouteEntry[] = [
   { path: '/watch/tv/:tmdbid/s/:season/e/:episode',       loader: lz(() => import('../pages/Watch/WatchTv')) },
   { path: '/watch/anime/:id/season/:season/episode/:episode', loader: lz(() => import('../pages/Watch/WatchAnime')) },
   { path: '/live-tv',                 loader: lz(() => import('../pages/LiveTV')), guard: 'ageUnrestricted' },
-  { path: '/ftv/info/:encoded',       loader: lz(() => import('../pages/FranceTV/FranceTVInfo')) },
-  { path: '/ftv/watch/:encoded',      loader: lz(() => import('../pages/FranceTV/FranceTVPlayer')) },
+  { path: '/ftv/info/:encoded',       loader: lz(() => import('../pages/FranceTV/FranceTVInfo')), guard: 'ageUnrestricted' },
+  { path: '/ftv/watch/:encoded',      loader: lz(() => import('../pages/FranceTV/FranceTVPlayer')), guard: 'ageUnrestricted' },
 
   // Watch party
   { path: '/watchparty/create',       loader: lz(() => import('../pages/WatchPartyCreate')), tvExcluded: true, guard: 'ageUnrestricted' },

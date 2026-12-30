@@ -503,7 +503,7 @@ const IOSHomeScreenHandler = () => {
   return null;
 };
 
-const AgeUnrestrictedRoute = ({ reason, children }: { reason: 'liveTV' | 'watchParty'; children: React.ReactNode }) => {
+const AgeUnrestrictedRoute = ({ reason, children }: { reason: 'liveTV' | 'franceTV' | 'watchParty'; children: React.ReactNode }) => {
   const { t } = useTranslation();
   return useAgeUnrestricted()
     ? children
@@ -600,7 +600,7 @@ const renderRouteEntry = (entry: RouteEntry) => {
   if (entry.guard === 'private') {
     element = <PrivateRoute>{element}</PrivateRoute>;
   } else if (entry.guard === 'ageUnrestricted') {
-    element = <AgeUnrestrictedRoute reason={entry.path === '/live-tv' ? 'liveTV' : 'watchParty'}>{element}</AgeUnrestrictedRoute>;
+    element = <AgeUnrestrictedRoute reason={entry.path === '/live-tv' ? 'liveTV' : entry.path.startsWith('/ftv') ? 'franceTV' : 'watchParty'}>{element}</AgeUnrestrictedRoute>;
   }
   return <Route key={entry.path} path={entry.path} element={element} />;
 };

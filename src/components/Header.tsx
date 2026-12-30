@@ -187,7 +187,7 @@ const Header: React.FC = () => {
       title: t('nav.groupLive'),
       items: [
         ...(ageUnrestricted ? [{ name: t('nav.liveTV'), path: '/live-tv', icon: <Tv size={18} />, desc: t('nav.liveTVDesc') }] : []),
-        ...(isVip ? [{ name: t('nav.francetv'), path: '/ftv', icon: <Radio size={18} />, desc: t('nav.francetvDesc') }] : []),
+        ...(isVip && ageUnrestricted ? [{ name: t('nav.francetv'), path: '/ftv', icon: <Radio size={18} />, desc: t('nav.francetvDesc') }] : []),
         { name: t('nav.calendar'), path: '/calendar', icon: <CalendarDays size={18} />, desc: t('nav.calendarDesc') },
       ]
     },
