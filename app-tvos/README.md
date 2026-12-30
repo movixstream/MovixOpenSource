@@ -61,13 +61,31 @@ peut aussi mettre sa propre clé dans les réglages.
 
 ## Installer sur une Apple TV
 
-L'appli n'est publiée ni sur l'App Store ni sur TestFlight. Deux façons de
-l'installer :
+L'appli n'est publiée ni sur l'App Store ni sur TestFlight. Dans les deux cas,
+elle est signée avec un compte Apple, gratuit ou payant.
 
-- **IPA** : [`movix-tvos.ipa`](movix-tvos.ipa) n'est pas signée. Il faut la
-  signer avec son propre compte Apple, dans un outil qui gère l'Apple TV. Selon
-  la signature, la rangée « Reprendre » de l'écran d'accueil peut rester vide.
-- **Xcode**, sur un Mac :
+### Avec atvloadly (le plus simple)
+
+[atvloadly](https://github.com/bitxeno/atvloadly) signe l'IPA, l'installe et
+renouvelle la signature tout seul. Il tourne sur un Mac, un PC Windows ou un
+serveur Linux (Docker), sur le même réseau que l'Apple TV.
+
+1. Installer atvloadly en suivant [son guide](https://github.com/bitxeno/atvloadly#installation),
+   et télécharger [`movix-tvos.ipa`](movix-tvos.ipa).
+2. Sur la télé, ouvrir *Réglages > Télécommandes et appareils > App Remote et
+   appareils*, puis jumeler l'Apple TV depuis la page d'atvloadly.
+3. Choisir l'Apple TV, puis l'IPA, et lancer l'installation.
+
+À savoir :
+
+- atvloadly demande un identifiant Apple ; son auteur conseille d'en créer un
+  réservé à cet usage. Un compte gratuit est limité à 3 applis actives.
+- Il doit rester allumé pour renouveler l'appli, et n'a pas de mot de passe :
+  ne pas l'exposer sur Internet.
+- Selon la signature, la rangée « Reprendre » de l'écran d'accueil peut rester
+  vide.
+
+### Avec Xcode, sur un Mac
 
 1. Jumeler l'Apple TV avec le Mac (*Réglages > Télécommandes et appareils >
    App Remote et appareils* sur la télé, puis *Window > Devices and
