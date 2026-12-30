@@ -98,6 +98,8 @@ object TvKeys {
     const val SEARCH_RECENT = "movix_tv_search_recent"
     /** TV en direct : dernière liste ouverte. */
     const val LIVE_CATALOG = "movix_tv_live_catalog"
+    /** WatchParty : dernier nom donné dans un salon. */
+    const val PARTY_NAME = "movix_tv_party_name"
     /** Mise à jour : dernière vérification (ms). */
     const val UPDATE_LAST_CHECK = "movix_tv_update_last_check"
     /** Mise à jour : dernier manifeste plus récent que l'appli, pour la proposer sans attendre le réseau. */
