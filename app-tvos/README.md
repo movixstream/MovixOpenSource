@@ -11,8 +11,9 @@ sans le lecteur web : tvOS n'a pas de WebView.
 - Explorer : Top 10 de Movix, sagas, calendrier des sorties, titre au hasard,
   filtres par genre, année, note, plateforme et origine.
 - Alerte dans l'appli le jour de sortie d'un épisode, et anti-spoiler.
-- TV en direct : chaînes par pays et par genre, recherche, favoris, choix du
-  serveur et changement de chaîne sans quitter le lecteur ; rencontres sportives avec une clé VIP.
+- TV en direct : chaînes par pays et par genre, recherche, favoris réunis dans
+  leur liste, choix du serveur, changement de chaîne et décalage du son sans
+  quitter le lecteur ; rencontres sportives avec une clé VIP.
 - Recherche au clavier ou à la voix, avec suggestions et recherches récentes.
 - Lecteur natif avec les sources du serveur Movix et la clé VIP ; lecteurs
   embed extraits directement sur la télé par le userscript Movix, sans WebView.

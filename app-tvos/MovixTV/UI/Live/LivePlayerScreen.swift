@@ -16,7 +16,10 @@ struct LivePlayerScreen: View {
         ZStack {
             Color.black.ignoresSafeArea()
             if let controller {
-                LiveSystemPlayer(controller: controller).ignoresSafeArea()
+                // Sans image, le lecteur n'a pas à prendre la télécommande : l'attente et le message l'ont.
+                if controller.phase != .failed {
+                    LiveSystemPlayer(controller: controller, model: model).ignoresSafeArea().disabled(controller.phase != .playing)
+                }
                 if controller.phase != .playing {
                     LiveWaiting(controller: controller, onClose: onClose)
                 }
@@ -44,8 +47,9 @@ struct LivePlayerScreen: View {
 
 private struct LiveSystemPlayer: UIViewControllerRepresentable {
     let controller: LiveController
+    let model: AppModel
 
-    func makeCoordinator() -> Coordinator { Coordinator(controller: controller) }
+    func makeCoordinator() -> Coordinator { Coordinator(controller: controller, model: model) }
 
     func makeUIViewController(context: Context) -> AVPlayerViewController {
         let vc = AVPlayerViewController()
@@ -60,10 +64,12 @@ private struct LiveSystemPlayer: UIViewControllerRepresentable {
 
     final class Coordinator: NSObject, AVPlayerViewControllerDelegate {
         private let controller: LiveController
+        private let model: AppModel
         private weak var viewController: AVPlayerViewController?
 
-        init(controller: LiveController) {
+        init(controller: LiveController, model: AppModel) {
             self.controller = controller
+            self.model = model
             super.init()
         }
 
@@ -93,8 +99,19 @@ private struct LiveSystemPlayer: UIViewControllerRepresentable {
                                                  state: server.id == controller.server?.id ? .on : .off) { [weak controller] _ in controller?.choose(server) }
                                     }))
             }
+            if controller.channel.event == nil { menus.append(favoriteAction()) }
             if controller.server != nil { menus.append(soundMenu()) }
             viewController.transportBarCustomMenuItems = menus
+        }
+
+        private func favoriteAction() -> UIAction {
+            let favorite = Library.isLiveFavorite(model.store.values, controller.channel)
+            return UIAction(title: favorite ? String(localized: "Retirer des favoris", bundle: L10n.bundle) : String(localized: "Favori", bundle: L10n.bundle),
+                            image: UIImage(systemName: favorite ? "star.fill" : "star")) { [weak self] _ in
+                guard let self else { return }
+                model.store.setAll(Library.toggleLiveFavorite(model.store.values, controller.channel))
+                refreshMenu()
+            }
         }
 
         /// Certaines chaînes envoient un son en avance ou en retard sur l'image.
@@ -147,27 +164,34 @@ private struct LiveWaiting: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        VStack(spacing: 28) {
-            LiveCard(channel: controller.channel)
+        // Deux vues distinctes : l'attente garderait le focus, et les boutons ne répondraient pas.
+        Group {
             if controller.phase == .failed {
-                Text(controller.unreadable ? "Cette chaîne n'envoie pas d'image lisible ici." : "Aucun serveur ne répond pour cette chaîne.")
-                    .font(Theme.body(30))
-                    .foregroundStyle(Theme.textMuted)
-                HStack(spacing: 24) {
-                    Button { controller.start() } label: { Text("Réessayer") }
-                        .buttonStyle(PillButtonStyle())
-                        .focused($focused)
-                    Button(action: onClose) { Text("Fermer") }.buttonStyle(PillButtonStyle())
+                VStack(spacing: 28) {
+                    LiveCard(channel: controller.channel)
+                    Text(controller.unreadable ? "Cette chaîne n'envoie pas d'image lisible ici." : "Aucun serveur ne répond pour cette chaîne.")
+                        .font(Theme.body(30))
+                        .foregroundStyle(Theme.textMuted)
+                    HStack(spacing: 24) {
+                        Button { controller.start() } label: { Text("Réessayer") }
+                            .buttonStyle(PillButtonStyle())
+                            .focused($focused)
+                        Button(action: onClose) { Text("Fermer") }.buttonStyle(PillButtonStyle())
+                    }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .onAppear { focused = true }
             } else {
-                ProgressView()
+                VStack(spacing: 28) {
+                    LiveCard(channel: controller.channel)
+                    ProgressView()
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .focusable()
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.black)
         .ignoresSafeArea()
-        .focusable(controller.phase != .failed)
         .onExitCommand(perform: onClose)
-        .onChange(of: controller.phase) { if controller.phase == .failed { focused = true } }
     }
 }

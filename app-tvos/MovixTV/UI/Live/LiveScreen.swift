@@ -29,12 +29,38 @@ struct LiveScreen: View {
         }
     }
 
+    /// Listes proposées : les favoris d'abord, s'il y en a.
+    private var tabs: [LiveCatalog] {
+        let favorites = catalog == .favorites || !Library.liveFavorites(model.store.values).isEmpty
+        return catalogs.isEmpty || !favorites ? catalogs : [.favorites] + catalogs
+    }
+
+    /// L'appui long ne se devine pas : dit tant qu'aucune chaîne n'est en favori.
+    private var showsFavoriteHint: Bool {
+        channels?.isEmpty == false && catalog?.isEvents == false && Library.liveFavorites(model.store.values).isEmpty
+    }
+
+    /// Genres de la liste ouverte, les plus fournis d'abord.
+    private var genres: [String] {
+        Dictionary(grouping: (channels ?? []).compactMap(\.genre), by: { $0 })
+            .sorted { ($0.value.count, $1.key) > ($1.value.count, $0.key) }.map(\.key)
+    }
+
+    /// Chaînes du genre choisi qui répondent à la recherche.
+    private var shown: [LiveChannel] {
+        var list = channels ?? []
+        // Retirée des favoris, une chaîne quitte leur liste aussitôt.
+        if catalog == .favorites { list = list.filter { Library.isLiveFavorite(model.store.values, $0) } }
+        return LiveTv.search(genre == nil ? list : list.filter { $0.genre == genre }, query)
+    }
+
+    /// Favoris à part, tant que rien ne filtre la liste.
+    private func favorites(in shown: [LiveChannel]) -> [LiveChannel] {
+        genre == nil && query.isEmpty && catalog != .favorites ? shown.filter { Library.isLiveFavorite(model.store.values, $0) } : []
+    }
+
     private var layout: some View {
-        let all = channels ?? []
-        let genres = Dictionary(grouping: all.compactMap(\.genre), by: { $0 }).sorted { ($0.value.count, $1.key) > ($1.value.count, $0.key) }.map(\.key)
-        let shown = LiveTv.search(genre == nil ? all : all.filter { $0.genre == genre }, query)
-        let plain = genre == nil && query.isEmpty
-        let favorites = plain ? shown.filter { Library.isLiveFavorite(model.store.values, $0) } : []
+        let all = channels ?? [], genres = genres, shown = shown, favorites = favorites(in: shown)
         return ScrollView(.vertical) {
             LazyVStack(alignment: .leading, spacing: 32) {
                 HStack(alignment: .center) {
@@ -47,8 +73,8 @@ struct LiveScreen: View {
                     }
                 }
                 .focusSection()
-                pills(catalogs.map { entry in (AnyHashable(entry), Text(verbatim: entry.label(model.language.locale)), entry == catalog) }, main: true) { index in
-                    open(catalogs[index])
+                pills(tabs.map { entry in (AnyHashable(entry), Text(verbatim: entry.label(model.language.locale)), entry == catalog) }, main: true) { index in
+                    open(tabs[index])
                 }
                 if genres.count > 1 {
                     pills([(AnyHashable(""), Text("Tout"), genre == nil)] + genres.map { (AnyHashable($0), LiveGenre.label($0), genre == $0) }) { index in
@@ -60,8 +86,13 @@ struct LiveScreen: View {
                 } else if channels == nil {
                     ProgressView().frame(maxWidth: .infinity, minHeight: 400)
                 } else if shown.isEmpty {
-                    Text(catalog?.isEvents == true ? "Aucune rencontre pour l'instant." : "Aucune chaîne.")
+                    Text(emptyMessage)
                         .font(Theme.body(30))
+                        .foregroundStyle(Theme.textMuted)
+                }
+                if showsFavoriteHint {
+                    Label("Appui long sur une chaîne pour l'ajouter aux favoris.", systemImage: "star")
+                        .font(Theme.body(24))
                         .foregroundStyle(Theme.textMuted)
                 }
                 if !favorites.isEmpty {
@@ -84,7 +115,7 @@ struct LiveScreen: View {
 
     private func grid(_ channels: [LiveChannel], in list: [LiveChannel]) -> some View {
         LazyVGrid(columns: columns, alignment: .leading, spacing: 40) {
-            ForEach(channels) { channel in LiveCardButton(channel: channel, list: list, catalog: catalog) }
+            ForEach(channels) { channel in LiveCardButton(channel: channel, list: list) }
         }
         .focusSection()
     }
@@ -104,6 +135,11 @@ struct LiveScreen: View {
         .focusSection()
     }
 
+    private var emptyMessage: LocalizedStringKey {
+        if catalog?.isEvents == true { return "Aucune rencontre pour l'instant." }
+        return catalog == .favorites && query.isEmpty ? "Aucune chaîne favorite." : "Aucune chaîne."
+    }
+
     private func open(_ next: LiveCatalog) {
         guard next != catalog else { return }
         channels = nil
@@ -119,10 +155,10 @@ struct LiveScreen: View {
             let found = try await model.movix.liveCatalogs(vip: model.vip.activeKey != nil)
             guard !Task.isCancelled else { return }
             catalogs = found
-            if catalog.map(found.contains) != true {
+            if catalog.map(tabs.contains) != true {
                 let home = model.language.locale.language.languageCode?.identifier == "en" ? "vavoo_united-kingdom" : "vavoo_france"
                 channels = nil
-                catalog = found.first { $0.id == lastCatalog } ?? found.first { $0.id == home } ?? found.first
+                catalog = tabs.first { $0.id == lastCatalog } ?? found.first { $0.id == home } ?? found.first
             }
             if found.isEmpty { failed = true }
         } catch {
@@ -130,10 +166,23 @@ struct LiveScreen: View {
         }
     }
 
+    /// Favoris avec leurs serveurs ; une liste injoignable n'empêche pas de montrer les siens.
+    private func favoriteChannels() async -> [LiveChannel] {
+        let movix = model.movix
+        let lists = Set(Library.liveFavorites(model.store.values).compactMap(\.catalog))
+        let found = await withTaskGroup(of: [LiveChannel].self) { group in
+            for id in lists { group.addTask { (try? await movix.liveChannels(LiveCatalog(id: id, name: id))) ?? [] } }
+            var all: [LiveChannel] = []
+            for await list in group { all += list }
+            return all
+        }
+        return Library.liveFavorites(model.store.values, in: found)
+    }
+
     private func loadChannels() async {
         guard let catalog else { return }
         do {
-            let found = try await model.movix.liveChannels(catalog)
+            let found = catalog == .favorites ? await favoriteChannels() : try await model.movix.liveChannels(catalog)
             guard !Task.isCancelled else { return }
             channels = found
             failed = false
@@ -147,7 +196,6 @@ struct LiveScreen: View {
 private struct LiveCardButton: View {
     let channel: LiveChannel
     let list: [LiveChannel]
-    let catalog: LiveCatalog?
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
 
@@ -163,7 +211,7 @@ private struct LiveCardButton: View {
         .contextMenu {
             if channel.event == nil {
                 Button {
-                    model.store.setAll(Library.toggleLiveFavorite(model.store.values, channel, catalog: catalog?.id))
+                    model.store.setAll(Library.toggleLiveFavorite(model.store.values, channel))
                 } label: {
                     Label(favorite ? "Retirer des favoris" : "Favori", systemImage: favorite ? "star.slash" : "star")
                 }
@@ -183,11 +231,7 @@ struct LiveCard: View {
         VStack(alignment: .leading, spacing: 12) {
             ZStack {
                 Theme.surface
-                if let logo = channel.logo.flatMap(URL.init(string:)) {
-                    RemoteImage(url: logo, maxPixel: 400, placeholder: .clear, fit: true).padding(26)
-                } else {
-                    Image(systemName: channel.event == nil ? "tv" : "sportscourt").font(.system(size: 48)).foregroundStyle(Theme.textMuted)
-                }
+                LiveLogo(channel: channel, size: 34, inset: 26)
             }
             .frame(width: Self.size.width, height: Self.size.height)
             .overlay(alignment: .topTrailing) {
@@ -209,6 +253,33 @@ struct LiveCard: View {
         .opacity(channel.playable ? 1 : 0.45)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(favorite ? Text("\(channel.name), favori") : Text(verbatim: channel.name))
+    }
+}
+
+/// Logo d'une chaîne ; sans logo, ou s'il est introuvable, son nom.
+struct LiveLogo: View {
+    let channel: LiveChannel
+    /// Corps du nom.
+    let size: CGFloat
+    let inset: CGFloat
+    /// Logo introuvable.
+    @State private var missing: URL?
+
+    var body: some View {
+        let logo = channel.logo.flatMap(URL.init(string:))
+        if let logo, logo != missing {
+            RemoteImage(url: logo, maxPixel: 400, placeholder: .clear, fit: true) { missing = logo }.padding(inset)
+        } else if channel.event != nil {
+            Image(systemName: "sportscourt").font(.system(size: size * 1.4)).foregroundStyle(Theme.textMuted)
+        } else {
+            Text(verbatim: channel.name)
+                .font(Theme.display(size))
+                .foregroundStyle(Theme.text.opacity(0.85))
+                .multilineTextAlignment(.center)
+                .lineLimit(3)
+                .minimumScaleFactor(0.6)
+                .padding(inset * 0.6)
+        }
     }
 }
 
@@ -235,7 +306,8 @@ private struct EventLine: View {
 
 extension LiveCatalog {
     func label(_ locale: Locale) -> String {
-        region.flatMap { locale.localizedString(forRegionCode: $0) } ?? name
+        if self == .favorites { return String(localized: "Favoris", bundle: L10n.bundle) }
+        return region.flatMap { locale.localizedString(forRegionCode: $0) } ?? name
     }
 }
 

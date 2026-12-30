@@ -241,6 +241,16 @@
         }
       }
     },
+    "Appui long sur une chaîne pour l'ajouter aux favoris." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Press and hold a channel to add it to favorites."
+          }
+        }
+      }
+    },
     "Art de vivre" : {
       "localizations" : {
         "en" : {
@@ -357,6 +367,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "None"
+          }
+        }
+      }
+    },
+    "Aucune chaîne favorite." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No favorite channels."
           }
         }
       }

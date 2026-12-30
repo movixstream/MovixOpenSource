@@ -66,10 +66,26 @@ struct LiveTvTests {
         var values = [Library.liveFavoritesKey: site]
         #expect(SyncMerge.isSynced(Library.liveFavoritesKey))
         #expect(Library.isLiveFavorite(values, channel))
-        values[Library.liveFavoritesKey] = try #require(Library.toggleLiveFavorite(values, channel, catalog: "vavoo_france")[Library.liveFavoritesKey] ?? nil)
+        values[Library.liveFavoritesKey] = try #require(Library.toggleLiveFavorite(values, channel)[Library.liveFavoritesKey] ?? nil)
         #expect(!Library.isLiveFavorite(values, channel))
         #expect(values[Library.liveFavoritesKey]?.contains("northlive:x") == true)
-        values[Library.liveFavoritesKey] = try #require(Library.toggleLiveFavorite(values, channel, catalog: "vavoo_france")[Library.liveFavoritesKey] ?? nil)
+        values[Library.liveFavoritesKey] = try #require(Library.toggleLiveFavorite(values, channel)[Library.liveFavoritesKey] ?? nil)
         #expect(Library.liveFavorites(values).map(\.id) == ["vavoo_2"])
+    }
+
+    @Test func favoritesOfEveryListComeBackWithTheirServers() throws {
+        var values: [String: String] = [:]
+        var french = LiveTv.group([LiveChannel(id: "vavoo_1", name: "TF1 (1)", catalog: "vavoo_france"),
+                                   LiveChannel(id: "vavoo_2", name: "TF1 FHD (7)", catalog: "vavoo_france")])[0]
+        let russian = LiveChannel(id: "vavoo_9", name: "TNT", catalog: "vavoo_russia")
+        for channel in [french, russian] {
+            values[Library.liveFavoritesKey] = try #require(Library.toggleLiveFavorite(values, channel)[Library.liveFavoritesKey] ?? nil)
+        }
+        #expect(Library.liveFavorites(values).map(\.catalog) == ["vavoo_russia", "vavoo_france"])
+        // Un autre serveur est passé devant depuis : la même chaîne quand même. TNT a disparu de sa liste.
+        french.id = "vavoo_1"
+        let found = Library.liveFavorites(values, in: [french])
+        #expect(found.map(\.id) == ["vavoo_9", "vavoo_1"])
+        #expect(found.map(\.variants.count) == [1, 2])
     }
 }

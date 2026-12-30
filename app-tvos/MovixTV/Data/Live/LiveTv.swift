@@ -5,6 +5,9 @@ nonisolated struct LiveCatalog: Sendable, Hashable, Identifiable {
     var id: String
     var name: String
 
+    /// Chaînes favorites de toutes les listes.
+    static let favorites = LiveCatalog(id: "favorites", name: "Favoris")
+
     /// Rencontres à heure fixe : le relais du serveur demande une clé VIP.
     var isEvents: Bool { id.hasPrefix("matches_") }
 
@@ -35,6 +38,8 @@ nonisolated struct LiveChannel: Sendable, Hashable, Identifiable {
     var genre: String?
     var variants: [Variant] = []
     var event: Event?
+    /// Liste d'où elle vient.
+    var catalog: String?
 
     struct Event: Sendable, Hashable {
         var start: Date?
@@ -89,7 +94,7 @@ nonisolated enum LiveTv {
                                          live: e._isLive ?? false, servers: e._serverCount ?? 0))
             }
         }
-        let channels = group(entries.map { LiveChannel(id: $0.id, name: $0.name, logo: $0.logo ?? $0.poster, genre: $0.description) })
+        let channels = group(entries.map { LiveChannel(id: $0.id, name: $0.name, logo: $0.logo ?? $0.poster, genre: $0.description, catalog: catalog.id) })
         // Les chaînes connues (avec un logo) d'abord, les canaux à la carte ensuite.
         return channels.filter { $0.logo != nil } + channels.filter { $0.logo == nil }
     }
@@ -249,11 +254,21 @@ nonisolated extension Library {
     static let liveFavoritesKey = "live_tv_favorite_channels"
 
     /// Chaînes favorites, la dernière ajoutée d'abord ; celles d'une source que l'appli ne lit pas sont ignorées.
-    static func liveFavorites(_ values: [String: String]) -> [(id: String, name: String, logo: String?)] {
+    static func liveFavorites(_ values: [String: String]) -> [LiveChannel] {
         array(values[liveFavoritesKey]).reversed().compactMap { element in
             guard let entry = element as? [String: Any], entry["source"] as? String == "vavoo", let id = entry["id"] as? String else { return nil }
-            return (id, entry["name"] as? String ?? "", entry["poster"] as? String)
+            return LiveChannel(id: id, name: entry["name"] as? String ?? id, logo: entry["poster"] as? String,
+                               variants: [.init(id: id, label: "", rank: 0, backup: false, limited: false)], catalog: entry["catalogId"] as? String)
         }
+    }
+
+    /// Les favoris avec tous leurs serveurs, repris dans les listes d'où ils viennent ;
+    /// une chaîne qui n'y est plus garde le serveur retenu.
+    static func liveFavorites(_ values: [String: String], in lists: [LiveChannel]) -> [LiveChannel] {
+        var seen: Set<String> = []
+        return liveFavorites(values).map { kept in
+            lists.first { $0.id == kept.id || $0.variants.contains { $0.id == kept.id } } ?? kept
+        }.filter { seen.insert($0.id).inserted }
     }
 
     /// Un favori vaut pour tous les serveurs de la chaîne, comme sur le site.
@@ -262,14 +277,14 @@ nonisolated extension Library {
         return ids.contains(channel.id) || channel.variants.contains { ids.contains($0.id) }
     }
 
-    static func toggleLiveFavorite(_ values: [String: String], _ channel: LiveChannel, catalog: String?, now: String = now()) -> [String: String?] {
+    static func toggleLiveFavorite(_ values: [String: String], _ channel: LiveChannel, now: String = now()) -> [String: String?] {
         var list = array(values[liveFavoritesKey])
         let keys = Set(([channel.id] + channel.variants.map(\.id)).map { "vavoo:\($0)" })
         let kept = list.filter { !keys.contains(($0 as? [String: Any])?["key"] as? String ?? "") }
         if kept.count == list.count {
             var entry: [String: Any] = ["key": "vavoo:\(channel.id)", "source": "vavoo", "id": channel.id, "name": channel.name,
                                         "poster": channel.logo ?? NSNull(), "addedAt": now, "kind": "channel"]
-            entry["catalogId"] = catalog
+            entry["catalogId"] = channel.catalog
             list.append(entry)
         } else {
             list = kept
