@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
-import { isSyncableStorageKey, MAX_SYNC_OPS_PER_REQUEST, splitObjectDelta, SYNC_OUTBOX_STORAGE_KEY, SYNC_RETRY_MS } from '../src/utils/syncStorage.ts';
+import { isSyncableStorageKey, MAX_SYNC_OPS_PER_REQUEST, SYNC_OUTBOX_STORAGE_KEY, SYNC_RETRY_MS } from '../src/utils/syncStorage.ts';
+import { computeObjectPatch, computeSyncOps } from '../src/utils/syncOps.ts';
 import { sourceEffect, sourceFunction } from './helpers/sourceFunction.mjs';
 
 type Op = { op: string; key: string; value?: { id: number } };
@@ -62,7 +63,7 @@ const setup = (t: { mock: typeof import('node:test').mock }) => {
     readLocalStorage: (key: string) => storage.getItem(key),
     serverMarkWrites: () => ({}),
     debugAppLog: noop,
-    axios, isPermanentSyncError, replayOutboxIfAny, isSyncableStorageKey, splitObjectDelta,
+    axios, isPermanentSyncError, replayOutboxIfAny, isSyncableStorageKey, computeObjectPatch, computeSyncOps,
     MAX_SYNC_OPS_PER_REQUEST, SYNC_OUTBOX_STORAGE_KEY, SYNC_RETRY_MS,
   })();
   const wait = async (ms: number) => {

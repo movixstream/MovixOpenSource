@@ -3,7 +3,7 @@ import { tmdbLang } from './i18n';
 import { Continue, continueWatching, progress, progressKey } from './library';
 import { HttpError, api, site } from './service';
 import * as store from './store';
-import { isSynced, merge, ops } from './syncMerge';
+import { isSent, isSynced, merge, ops } from './syncMerge';
 
 /** Compte relié, clé VIP, profils et synchronisation (ports de `AccountManager.kt` et `SyncManager.kt`). */
 export interface Account {
@@ -76,7 +76,7 @@ export async function pollLink(deviceCode: string): Promise<string> {
   if (r.vip && r.vip.active && r.vip.accessKey) store.setJson('tv_vip', { key: r.vip.accessKey, active: true, expiresAt: r.vip.expiresAt || null });
   // Ce qui a été regardé avant la liaison rejoint le compte.
   const all: Pending = {};
-  Object.keys(store.all()).filter(isSynced).forEach((k) => (all[k] = null));
+  Object.keys(store.all()).filter(isSent).forEach((k) => (all[k] = null));
   store.setJson(PENDING, all);
   sync().catch(() => {});
   return 'approved';
@@ -172,7 +172,7 @@ export const switchProfile = (p: Profile): Promise<void> =>
     await send();
     if (Object.keys(pending()).length) throw new Error('écritures en attente');
     const remote = await library(p.id);
-    if (!account()) return;
+    if (!isCurrent(a)) return;
     clearLibrary();
     Object.keys(remote).filter(isSynced).forEach((k) => store.set(k, remote[k], true));
     store.setJson('tv_account', { ...a, profileId: p.id, name: p.name, avatar: p.avatar, age: ageLimit(p.ageRestriction) });
@@ -194,7 +194,7 @@ const pending = (): Pending => {
 let timer: any = null;
 
 store.onWrite.call = (key, before) => {
-  if (!isSynced(key) || !account()) return;
+  if (!isSent(key) || !account()) return;
   const waiting = pending();
   if (!(key in waiting)) store.setJson(PENDING, { ...waiting, [key]: before });
   clearTimeout(timer);
@@ -209,6 +209,12 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
   return run;
 }
 
+/** Déconnexion ou autre compte pendant une requête : sa réponse ne concerne plus la télé. */
+const isCurrent = (a: Account) => {
+  const now = account();
+  return !!now && now.token === a.token && now.profileId === a.profileId;
+};
+
 export const push = (): Promise<void> => inTurn(send);
 /** Envoie ce que la télé a changé dans chaque clé en attente. */
 async function send(): Promise<void> {
@@ -222,9 +228,11 @@ async function send(): Promise<void> {
     sent[k] = store.get(k);
     all.push(...ops(k, sent[k], waiting[k]));
   });
-  for (let i = 0; i < all.length; i += 100)
+  for (let i = 0; i < all.length; i += 100) {
     await guarded(api('api/sync', { method: 'POST', headers: bearer(), body: { userType: a.userType, userId: a.userId, profileId: a.profileId, ops: all.slice(i, i + 100) } }));
-  if (!keys.length || !account()) return;
+    if (!isCurrent(a)) return;
+  }
+  if (!keys.length) return;
   // Une clé réécrite pendant l'envoi reste à envoyer, depuis ce que le serveur a maintenant.
   const left = pending();
   keys.forEach((k) => {
@@ -253,8 +261,7 @@ export const sync = (): Promise<void> =>
     const a = account();
     if (!a) return;
     const remote = await library(a.profileId);
-    const now = account();
-    if (!now || now.profileId !== a.profileId) return;
+    if (!isCurrent(a)) return;
     const waiting = pending();
     const { apply, send: toSend } = merge(store.all(), remote, waiting);
     for (const k of Object.keys(apply)) store.set(k, apply[k], true);

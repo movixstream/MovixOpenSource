@@ -279,23 +279,3 @@ export function formatStorageBytes(bytes: number) {
   const decimals = size >= 10 || unitIndex === 0 ? 0 : 1;
   return `${size.toFixed(decimals)} ${units[unitIndex]}`;
 }
-
-/** Changements par `objPatch` acceptés par le serveur (SYNC_LIMITS.maxDeltaProperties). */
-const MAX_DELTA_PROPERTIES = 200;
-
-/** Découpe un `objPatch` trop gros (longue série cochée d'un coup), que le serveur refuserait. */
-export function splitObjectDelta(delta: { set: Record<string, unknown>; remove: string[] }) {
-  const changes = [
-    ...Object.entries(delta.set).map((entry) => ({ entry, name: null })),
-    ...delta.remove.map((name) => ({ entry: null, name })),
-  ];
-  const parts: Array<{ set: Record<string, unknown>; remove: string[] }> = [];
-  for (let index = 0; index < changes.length; index += MAX_DELTA_PROPERTIES) {
-    const part = changes.slice(index, index + MAX_DELTA_PROPERTIES);
-    parts.push({
-      set: Object.fromEntries(part.flatMap(({ entry }) => (entry ? [entry] : []))),
-      remove: part.flatMap(({ name }) => (name === null ? [] : [name])),
-    });
-  }
-  return parts;
-}

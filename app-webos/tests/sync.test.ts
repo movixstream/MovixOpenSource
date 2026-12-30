@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import cases from '../../tests/fixtures/synchro.json';
 import * as account from '../src/app/lib/account';
 import * as store from '../src/app/lib/store';
-import { SyncOp, merge, ops, union } from '../src/app/lib/syncMerge';
+import { SyncOp } from '../../src/utils/syncOps';
+import { merge, ops, union } from '../src/app/lib/syncMerge';
 
 const raw = (o: any): any => {
   const out: any = {};
@@ -19,14 +20,10 @@ for (const c of cases.merge as any[])
     same(got, c.apply);
     same(r.send, c.send);
   });
-for (const c of cases.ops as any[])
-  test(`envoi : ${c.name}`, () => same(ops(c.key, c.value === null ? null : JSON.stringify(c.value), JSON.stringify(c.base)), c.ops));
-
-test('envoi : au plus 100 changements par opération, et ordre des champs sans effet', () => {
-  const seen: any = {};
-  for (let i = 1; i <= 1150; i++) seen[`S1E${i}`] = true;
-  eq(ops('watched_episodes_tv_9', JSON.stringify(seen), null).length, 12);
-  same(ops('watchlist_tv', '[{"id":1,"type":"tv"}]', '[{"type":"tv","id":1}]'), []);
+test('envoi : rien si rien n’a changé, reprise entière, clé supprimée', () => {
+  same(ops('watchlist_tv', '[]', '[]'), []);
+  same(ops('progress_1', '{"position":2}', '{"position":1}'), [{ op: 'set', key: 'progress_1', value: '{"position":2}' }]);
+  same(ops('progress_1', null, '{"position":1}'), [{ op: 'remove', key: 'progress_1' }]);
   eq(union('{"S1E2":true}', '{"S1E1":true}'), '{"S1E1":true,"S1E2":true}');
 });
 
