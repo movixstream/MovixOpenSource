@@ -230,6 +230,7 @@ import type {
   KisskhSubtitleTrack,
 } from '../types/kisskh';
 import { readLocalStorage, removeLocalStorage, writeLocalStorage } from '../utils/browserStorage';
+import { creditsStartOf, positionToSave } from '../utils/watchProgress';
 import { getTvmazeSeasonsOverride } from '../services/tvmazeEpisodeList';
 import { useHalloweenTheme } from '../hooks/useHalloweenTheme';
 import { HalloweenProgressPumpkin } from './halloween/HalloweenIcons';
@@ -428,29 +429,6 @@ function decideHlsVideoFallback({
   }
 
   return { action: 'switch-source' };
-}
-
-// Début du générique de fin : le plus tôt de la seconde moitié. TheIntroDB
-// marque aussi `credits` le générique d'ouverture (0 → 1 min).
-function creditsStartOf(starts: number[], duration: number): number | null {
-  if (!(duration > 0)) return null;
-  let start: number | null = null;
-  for (const s of starts) {
-    if (s >= duration / 2 && (start === null || s < start)) start = s;
-  }
-  return start;
-}
-
-// Position à enregistrer, ou null. Lecture finie (début du générique de fin
-// s'il est connu, 95 %, ou fin de la vidéo) : la durée, comme l'appli TV, pour que
-// le serveur marque le titre « Vu ». Sinon rien au début ni dans les 30
-// dernières secondes, donc rien du tout sous une minute : c'est un message
-// d'erreur filmé (« fichier supprimé »), pas le titre.
-function positionToSave(currentTime: number, duration: number, ended: boolean, creditsStart: number | null): number | null {
-  if (!(duration >= 60)) return null;
-  if (ended || (creditsStart !== null && currentTime >= creditsStart) || currentTime / duration >= 0.95) return duration;
-  if (currentTime < 30 || currentTime > duration - 30) return null;
-  return currentTime;
 }
 
 // Média que hls.js rattache (nouveau décodeur) : vide et à 0 jusqu'au retour à

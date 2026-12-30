@@ -4,6 +4,7 @@ import * as account from '../lib/account';
 import * as anime from '../lib/anime';
 import { allows, limit } from '../lib/age';
 import { t } from '../lib/i18n';
+import { creditsStartOf } from '../../../../src/utils/watchProgress';
 import * as library from '../lib/library';
 import * as select from '../lib/select';
 import * as service from '../lib/service';
@@ -813,8 +814,7 @@ export class Player {
   }
   /** Début du générique de fin, s'il est annoncé. */
   private get creditsStart(): number | null {
-    const outro = this.segments.filter((s) => this.isClosing(s))[0];
-    return outro ? outro.start : null;
+    return creditsStartOf(this.segments.filter((s) => this.isClosing(s)).map((s) => s.start), this.duration);
   }
   get segment(): Segment | null {
     return this.segments.filter((s) => this.position >= s.start && this.position < s.end - 1)[0] || null;

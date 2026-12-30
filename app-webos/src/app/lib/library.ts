@@ -1,3 +1,5 @@
+import { nextPointer, returningEpisode } from '../../../../API/Mainapi/utils/historyRules';
+import { positionToSave } from '../../../../src/utils/watchProgress';
 import { MediaType } from '../../shared/types';
 import * as store from './store';
 import { Item } from './tmdb';
@@ -23,8 +25,6 @@ export interface Continue {
   meta: Meta | null;
 }
 const FINISHED = 0.95;
-/** Plus court : une vidéo d'erreur, pas un titre (comme le site et le serveur). */
-const MIN_DURATION = 60;
 /** Fin d'un épisode : rien n'est enregistré dans les 30 dernières secondes (comme le site). */
 const END = 35;
 const CONTINUE = 'continueWatching';
@@ -38,12 +38,6 @@ export const ratio = (p: Progress | null) => (p && p.duration > 0 ? Math.min(1, 
 /** Réglage « désactiver l'historique » du site. */
 const historyDisabled = () => store.get('settings_disable_history') === 'true';
 
-/** Position à écrire, ou `null` : la durée dès que la lecture est finie (fin, générique ou 95 %). */
-export function positionToSave(position: number, duration: number, ended: boolean, creditsStart: number | null): number | null {
-  if (!(duration >= MIN_DURATION)) return null;
-  if (ended || (creditsStart !== null && position >= creditsStart) || position / duration >= FINISHED) return duration;
-  return position < 30 || duration - position < 30 ? null : position;
-}
 export function saveProgress(type: MediaType, id: number, s: number | undefined, e: number | undefined, position: number, duration: number, ended = false, creditsStart: number | null = null): void {
   const at = positionToSave(position, duration, ended, creditsStart);
   if (at === null) return;
@@ -134,12 +128,10 @@ export interface Aired {
 }
 /** Épisode après S[s]E[e], saison suivante comprise ; `null` s'il n'y en a pas ou s'il n'est pas encore diffusé. */
 export function nextEpisode({ seasons, lastAired }: Aired, s: number, e: number): { season: number; episode: number } | null {
-  const same = seasons.some((x) => x.number === s && e < x.count);
-  const later = seasons.filter((x) => x.number > s && x.count > 0).map((x) => x.number);
-  if (!same && !later.length) return null;
-  const next = same ? { season: s, episode: e + 1 } : { season: Math.min(...later), episode: 1 };
-  const aired = !lastAired || next.season < lastAired.season || (next.season === lastAired.season && next.episode <= lastAired.episode);
-  return aired ? next : null;
+  const known = seasons.map((x) => ({ season: x.number, episodes: x.count }));
+  if (lastAired) return returningEpisode({ season: s, episode: e, seasons: known, lastAired });
+  const next = nextPointer({ mediaType: 'tv', season: s, episode: e, finished: true, seasons: known });
+  return next.finished ? null : { season: next.season, episode: next.episode };
 }
 /** Dernier épisode regardé d'une série, ou le suivant s'il est fini. Sans [show] (fiche pas encore lue, mode anime) : le numéro suivant. */
 export function resume(id: number, show?: Aired | null): { season: number; episode: number } | null {

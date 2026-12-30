@@ -7,6 +7,7 @@ import * as library from '../src/app/lib/library';
 import * as store from '../src/app/lib/store';
 import { declaredHeight, pick, playable, toExtract } from '../src/app/lib/select';
 import { isGone } from '../src/app/player/controller';
+import { positionToSave } from '../../src/utils/watchProgress';
 import vu from '../../tests/fixtures/vu.json';
 import { langOf, parseSubtitles, textAt } from '../src/app/lib/subs';
 
@@ -51,7 +52,7 @@ test('reprise : dernier épisode touché, puis le suivant du même titre remplac
 });
 // Règles communes à toutes les plateformes : tests/fixtures/vu.json, à la racine du dépôt.
 test('vu et reprise : cas communs', () => {
-  for (const c of vu.save) eq(library.positionToSave(c.position, c.duration, c.ended, c.creditsStart), c.saved, c.name);
+  for (const c of vu.save) eq(positionToSave(c.position, c.duration, c.ended, c.creditsStart), c.saved, c.name);
   const p = (position: number | null, duration: number | null) => (position === null ? null : { position, duration: duration!, timestamp: '' });
   vu.mark.forEach((c, i) => {
     const id = 1000 + i;
