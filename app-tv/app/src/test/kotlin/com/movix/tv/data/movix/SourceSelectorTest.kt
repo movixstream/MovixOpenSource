@@ -1,8 +1,10 @@
 package com.movix.tv.data.movix
 
+import kotlinx.serialization.json.*
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.io.File
 
 class SourceSelectorTest {
     private fun src(
@@ -205,7 +207,7 @@ class SourceSelectorTest {
         // H.265 en 1080p, H.264 en 720p : on lira le 720p.
         val both = listOf(Variant(1080, listOf("hvc1.1.6.L120.90", "mp4a.40.2")), Variant(720, listOf("avc1.64001f", "mp4a.40.2")))
         assertEquals(SourceSelector.Rating(720), SourceSelector.rate(both, noHevc))
-        assertEquals(SourceSelector.Rating(1080), SourceSelector.rate(both) { true })
+        assertEquals(SourceSelector.Rating(1080), SourceSelector.rate(both, { true }))
         // Rien de lisible : on dit quoi.
         val hevc = listOf(Variant(1080, listOf("hev1.1.6.L120.90", "ec-3")))
         assertEquals(SourceSelector.Rating(1080, listOf("video/hevc", "audio/eac3")), SourceSelector.rate(hevc, noHevc))
@@ -289,5 +291,26 @@ class SourceSelectorTest {
         val hlsLow = hls(Provider.FSTREAM, "vidzy")
         val sorted = SourceSelector.byQuality(SourceSelector.playable(listOf(hlsLow, mp4)), r(hlsLow to 486))
         assertEquals(mp4, sorted.first())
+    }
+
+    /** Cas partagés avec le site, LG et l'Apple TV. */
+    @Test
+    fun qualityFollowsTheSharedCases() {
+        val cases = Json.parseToJsonElement(File("../../tests/fixtures/sources.json").readText()).jsonObject
+        fun JsonObject.text(key: String) = getValue(key).jsonPrimitive.content
+        for (case in cases.getValue("order").jsonArray.map { it.jsonObject }) {
+            val listed = case.getValue("sources").jsonArray.map { it.jsonObject }
+            val ids = listed.associate { "https://s/" + it.text("id") to it.text("id") }
+            val sources = listed.map { src(Provider.FSTREAM, Lang.valueOf(it.text("language")), stream = "https://s/" + it.text("id"), embed = null) }
+            val ratings = sources.zip(listed).associate { (s, c) ->
+                s.id to SourceSelector.Rating(c.getValue("height").jsonPrimitive.intOrNull, dead = c["dead"]?.jsonPrimitive?.boolean == true)
+            }
+            val sorted = SourceSelector.byQuality(sources, ratings, Lang.VF, case.text("quality"), case.text("max").toInt())
+            assertEquals(case.text("name"), case.getValue("expected").jsonArray.map { it.jsonPrimitive.content }, sorted.map { ids[it.streamUrl] })
+        }
+        for (case in cases.getValue("played").jsonArray.map { it.jsonObject }) {
+            val heights = case.getValue("heights").jsonArray.map { it.jsonPrimitive.int }
+            assertEquals(case.text("name"), case.text("expected").toInt(), SourceSelector.playedHeight(heights, case.text("max").toInt()))
+        }
     }
 }

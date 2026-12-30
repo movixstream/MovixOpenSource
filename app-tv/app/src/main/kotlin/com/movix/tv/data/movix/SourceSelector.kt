@@ -13,7 +13,8 @@ import com.movix.tv.player.Codecs
  * la route (Vodix, nos fichiers, puis FStream en tête, Coflix en dernier) ;
  * puis l'hébergeur.
  * Avant de lancer, [byQuality] fait passer devant, dans la langue choisie,
- * les flux en 720p ou plus que l'appareil sait décoder.
+ * les flux en 720p ou plus que l'appareil sait décoder ; ou, au choix, la
+ * meilleure ou la plus basse qualité, sans dépasser la qualité maximale.
  */
 object SourceSelector {
     /**
@@ -154,21 +155,37 @@ object SourceSelector {
     /**
      * Ce qu'on sait d'une source après lecture : hauteur de la meilleure
      * variante lisible, et types MIME que l'appareil ne sait pas décoder
-     * quand aucune variante n'est lisible.
+     * quand aucune variante n'est lisible. [dead] : le lien n'a pas répondu.
      */
-    data class Rating(val height: Int?, val unsupported: List<String> = emptyList()) {
+    data class Rating(val height: Int?, val unsupported: List<String> = emptyList(), val dead: Boolean = false) {
         val playableHere: Boolean get() = unsupported.isEmpty()
     }
+
+    /** Plus grande hauteur de la qualité maximale [limit] (0 = sans limite) : un « 1080p » peut mesurer 1088, on coupe à mi-chemin de la classe au-dessus. */
+    fun ceiling(limit: Int): Int = when (limit) {
+        1080 -> 1259
+        720 -> 899
+        480 -> 527
+        else -> Int.MAX_VALUE
+    }
+
+    /** Hauteur que le lecteur choisira parmi [heights] : la meilleure sous la limite, sinon la plus basse. */
+    fun playedHeight(heights: List<Int>, limit: Int): Int? =
+        heights.filter { it <= ceiling(limit) }.maxOrNull() ?: heights.minOrNull()
+
+    /** [s] dépasse-t-elle la qualité maximale ? Une hauteur inconnue ne la dépasse pas. */
+    fun overLimit(s: PlaybackSource, ratings: Map<String, Rating>, limit: Int): Boolean =
+        (ratings[s.id]?.height ?: declaredHeight(s) ?: 0) > ceiling(limit)
 
     /**
      * Note de [variants] pour un appareil qui lit les types MIME acceptés
      * par [supports]. Un codec inconnu est supposé lisible. `null` sans variante.
      */
-    fun rate(variants: List<Variant>, supports: (String) -> Boolean): Rating? {
+    fun rate(variants: List<Variant>, supports: (String) -> Boolean, limit: Int = 0): Rating? {
         if (variants.isEmpty()) return null
         fun missing(v: Variant) = v.codecs.mapNotNull(Codecs::mimeOf).filterNot(supports).distinct()
         val ok = variants.filter { missing(it).isEmpty() }
-        if (ok.isNotEmpty()) return Rating(ok.mapNotNull { it.height }.maxOrNull())
+        if (ok.isNotEmpty()) return Rating(playedHeight(ok.mapNotNull { it.height }, limit))
         val best = variants.maxBy { it.height ?: 0 }
         return Rating(best.height, missing(best))
     }
@@ -197,22 +214,35 @@ object SourceSelector {
      * d'abord, puis les inconnues, puis les autres de la meilleure à la pire,
      * puis celles que l'appareil ne sait pas décoder. Le reste de l'ordre
      * (catégorie, route, hébergeur) départage. La langue reste le premier critère.
+     *
+     * [quality] « best » ou « lowest » range toutes les hauteurs connues, de
+     * la plus haute à la plus basse ou l'inverse, avant les inconnues. Les
+     * sources au-dessus de [limit] passent après les autres, la plus basse d'abord.
      */
-    fun byQuality(playable: List<PlaybackSource>, ratings: Map<String, Rating>, prefer: Lang = Lang.VF): List<PlaybackSource> {
+    fun byQuality(playable: List<PlaybackSource>, ratings: Map<String, Rating>, prefer: Lang = Lang.VF, quality: String = "manual", limit: Int = 0): List<PlaybackSource> {
         fun height(s: PlaybackSource) = ratings[s.id]?.height ?: declaredHeight(s)
         val langs = langRank(prefer)
         return playable.sortedWith(compareBy(
             { langs[it.language] ?: 9 },
             {
                 val h = height(it)
+                val rating = ratings[it.id]
                 when {
-                    ratings[it.id]?.playableHere == false -> 3
+                    rating?.dead == true || rating?.playableHere == false -> 4
+                    overLimit(it, ratings, limit) -> 3
                     h == null -> 1
-                    h >= HD_HEIGHT -> 0
+                    quality != "manual" || h >= HD_HEIGHT -> 0
                     else -> 2
                 }
             },
-            { height(it)?.takeIf { h -> h < HD_HEIGHT }?.let { h -> -h } ?: 0 },
+            {
+                val h = height(it) ?: 0
+                when {
+                    overLimit(it, ratings, limit) || quality == "lowest" -> h
+                    quality == "best" || h < HD_HEIGHT -> -h
+                    else -> 0
+                }
+            },
         ))
     }
 }

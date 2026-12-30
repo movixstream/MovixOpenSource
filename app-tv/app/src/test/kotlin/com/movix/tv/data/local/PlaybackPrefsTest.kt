@@ -57,4 +57,13 @@ class PlaybackPrefsTest {
         assertEquals(listOf("fr", "fre", "fra"), PlaybackPrefs.audioLanguages("fr"))
         assertEquals(listOf("en"), PlaybackPrefs.audioLanguages("en"))
     }
+
+    @Test
+    fun maximumQualityBelongsToTheTvNotToTheProfile() {
+        val values = mapOf(UiKeys.MAX_QUALITY to "1080", UiPrefs.playbackKey("u1_p1") to UiPrefs.encode(PlaybackPrefs(quality = "best")))
+        assertEquals(1080, UiPrefs.maxQuality(values))
+        assertEquals("best", UiPrefs.playback(values, "u1_p1").quality)
+        assertEquals("manual", UiPrefs.playback(values, "u1_p2").quality)
+        assertEquals(0, UiPrefs.maxQuality(mapOf(UiKeys.MAX_QUALITY to "999")))
+    }
 }

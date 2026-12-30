@@ -56,6 +56,8 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.joinAll
@@ -255,6 +257,10 @@ class PlayerController(
 
     /** Version préférée (réglages de lecture) lue au chargement de l'épisode : ordre des sources. */
     private var preferredVersion = Lang.VF
+    /** Notes des sources lues avant le lancement, pour les bascules en cas de panne. */
+    private var ratings: Map<String, SourceSelector.Rating> = emptyMap()
+    /** Qualité maximale de cette télé, 0 = sans limite. */
+    private val maxQuality: Int get() = UiPrefs.maxQuality(container.store.values.value)
     /** Préférences retenues pendant cette séance, en attendant que le stockage les republie. */
     private var savedPrefs: PlaybackPrefs? = null
     /** Sous-titres choisis à la main depuis le lancement de la source : l'automatisme n'y touche plus. */
@@ -399,7 +405,7 @@ class PlayerController(
         extracted.clear(); inFlight.values.forEach { it.cancel() }; inFlight.clear(); extractingId = null; extractFailed = emptySet()
         sources = emptyList(); deviceSources = emptyList(); webSources = emptyList(); webSource = null; current = null
         searchedSubtitles = emptyList()
-        failed.clear(); intro = null; outroStartMs = null; segments = emptyList(); next = null; nextEpisode = null; episodeTitle = null
+        failed.clear(); ratings = emptyMap(); intro = null; outroStartMs = null; segments = emptyList(); next = null; nextEpisode = null; episodeTitle = null
         segmentsRequested = false; metaWritten = false; formatIssue = null; stillWatching = false
         // Nouvel épisode : les préférences décident à nouveau (un choix manuel ne vaut que pour l'épisode).
         subsManual = false; subsAutoDone = false
@@ -451,11 +457,18 @@ class PlayerController(
             // pour ne pas démarrer en 360p quand une source 720p+ existe.
             // L'ordre obtenu sert aussi aux bascules en cas de panne.
             // Les codecs aussi : H.265 ou son Dolby/DTS sans décodeur passent en dernier.
-            val variants = container.streamProbe.variants(SourceSelector.probeCandidates(ranked, req.isTv))
-            val ratings = withContext(Dispatchers.Default) {
-                variants.mapNotNull { (id, v) -> SourceSelector.rate(v, container.codecSupport::supports)?.let { id to it } }.toMap()
+            val quality = prefs().quality
+            val limit = maxQuality
+            val candidates = SourceSelector.probeCandidates(ranked, req.isTv)
+            ratings = if (quality == "manual" && limit == 0) {
+                val variants = container.streamProbe.variants(candidates)
+                withContext(Dispatchers.Default) {
+                    variants.mapNotNull { (id, v) -> SourceSelector.rate(v, container.codecSupport::supports)?.let { id to it } }.toMap()
+                }
+            } else {
+                probeAll(candidates, limit)
             }
-            sources = SourceSelector.byQuality(ranked, ratings, prefer)
+            sources = SourceSelector.byQuality(ranked, ratings, prefer, quality, limit)
             val first = SourceSelector.pick(sources, req.isTv)
             Log.i("MovixPlayer", "sources lues ${ratings.size} : " + sources.take(8).joinToString { s ->
                 val r = ratings[s.id]
@@ -471,14 +484,20 @@ class PlayerController(
                 phase = PlayerPhase.NO_SOURCE
                 return@launch
             }
-            // Version préférée choisie (VOSTFR, VO) absente du serveur mais à
-            // extraire sur la télé : une série d'extractions d'abord, sinon le
-            // serveur. Avec la VF par défaut, rien ne change.
-            if (prefer != Lang.VF && first.language != prefer &&
-                SourceSelector.deviceCandidates(deviceSources, prefer).any { it.language == prefer && it.id !in failed }
+            // Version préférée choisie (VOSTFR, VO) absente du serveur, ou
+            // seulement au-dessus de la qualité maximale, mais à extraire sur
+            // la télé : une série d'extractions d'abord, sinon le serveur.
+            // Avec la VF par défaut et sans limite, rien ne change.
+            val fromDevice = when {
+                prefer != Lang.VF && first.language != prefer -> prefer
+                SourceSelector.overLimit(first, ratings, limit) -> first.language
+                else -> null
+            }
+            if (fromDevice != null &&
+                SourceSelector.deviceCandidates(deviceSources, prefer).any { it.language == fromDevice && it.id !in failed }
             ) {
                 // Le serveur a de quoi lire : pas d'attente des lecteurs lents ici.
-                if (playFromDevice(start, only = prefer, maxBatches = 1, waitSlow = false)) {
+                if (playFromDevice(start, only = fromDevice, maxBatches = 1, waitSlow = false)) {
                     extractAllInBackground()
                     return@launch
                 }
@@ -488,6 +507,19 @@ class PlayerController(
             play(first, start)
             extractAllInBackground()
         }
+    }
+
+    /** Sonde pour choisir par qualité : un lien qui ne répond pas passe en dernier au lieu de rester inconnu. */
+    private suspend fun probeAll(candidates: List<PlaybackSource>, limit: Int): Map<String, SourceSelector.Rating> = coroutineScope {
+        candidates.map { s ->
+            async(Dispatchers.Default) {
+                when (val outcome = container.streamProbe.probe(s, QUALITY_LAUNCH_MS)) {
+                    ProbeOutcome.Unreachable -> SourceSelector.Rating(null, dead = true)
+                    ProbeOutcome.Unknown -> null
+                    is ProbeOutcome.Found -> SourceSelector.rate(outcome.variants, container.codecSupport::supports, limit)
+                }?.let { s.id to it }
+            }
+        }.awaitAll().filterNotNull().toMap()
     }
 
     /**
@@ -600,9 +632,12 @@ class PlayerController(
     private fun resetTracks() {
         selectedAudio = null
         selectedVideo = null
+        // Une piste choisie à la main passe outre ; seules des pistes trop grandes : la plus basse.
+        val ceiling = SourceSelector.ceiling(maxQuality)
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
             .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+            .setMaxVideoSize(if (ceiling == Int.MAX_VALUE) ceiling else ceiling * 16 / 9, ceiling)
             .setPreferredAudioLanguages(*PlaybackPrefs.audioLanguages(prefs().audio).toTypedArray())
             .build()
     }
@@ -666,7 +701,9 @@ class PlayerController(
         val s = current ?: return
         failed += s.id
         val position = at ?: player.currentPosition.takeIf { it > 0 } ?: pendingStartMs
-        val nextSource = sources.firstOrNull { it.id !in failed }
+        val left = sources.filter { it.id !in failed }
+        // Les lecteurs extraits pendant la lecture sont en fin de liste : ils passent avant une image trop grande.
+        val nextSource = left.firstOrNull { it.language == left.first().language && !SourceSelector.overLimit(it, ratings, maxQuality) } ?: left.firstOrNull()
         showNotice(com.movix.tv.R.string.player_source_failed)
         if (nextSource != null) {
             play(nextSource, position)
@@ -1459,6 +1496,8 @@ class PlayerController(
          * lancement), garde autour d'une extraction.
          */
         const val QUALITY_PROBES = 3
+        /** Sonde avant le lancement quand la qualité décide. */
+        const val QUALITY_LAUNCH_MS = 4_000L
         const val QUALITY_PROBE_MS = 16_000L
         const val EXTRACT_WAIT_MS = 15_000L
         /** Attente de l'URL d'une source à la demande, et avance minimale entre deux redemandes après erreur. */
