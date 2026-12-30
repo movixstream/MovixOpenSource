@@ -267,8 +267,11 @@ export class Party {
     this.status = 'connected';
     if (this.lostAt && Date.now() - this.lostAt > SHORT_CUT_MS) {
       // Fluide : il garde sa position. Synchro : aussi, si le salon a gardé sa place (`seat:returned`).
-      if (this.mode === 'pro') this.returning = true;
-      else this.placed = false;
+      if (this.mode === 'pro') {
+        this.returning = true;
+        // Coupé pendant son placement : ce saut-là ne vaut plus.
+        this.placing = 0;
+      } else this.placed = false;
     }
     if (this.apart) this.stepAside();
     this.emit('playback:getState');

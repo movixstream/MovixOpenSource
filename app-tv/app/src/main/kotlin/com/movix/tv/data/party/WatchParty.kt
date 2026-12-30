@@ -247,7 +247,11 @@ class WatchParty(
                 status = PartyStatus.CONNECTED
                 if (lostAt != 0L && now() - lostAt > SHORT_CUT_MS) {
                     // Fluide : il garde sa position. Synchro : aussi, si le salon a gardé sa place (`seat:returned`).
-                    if (mode == SyncMode.FLUID) returning = true else placed = false
+                    if (mode == SyncMode.FLUID) {
+                        returning = true
+                        // Coupé pendant son placement : ce saut-là ne vaut plus.
+                        placing = 0
+                    } else placed = false
                 }
                 if (apart) stepAside()
                 emit("playback:getState")
