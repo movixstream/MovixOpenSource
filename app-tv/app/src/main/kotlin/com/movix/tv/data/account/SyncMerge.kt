@@ -35,6 +35,7 @@ object SyncMerge {
         Regex("^watchlist_collections$"),
         Regex("^custom_lists$"),
         Regex("^live_tv_favorite_channels$"),
+        Regex("^episodeReleaseAlerts$"),
     )
 
     fun isSynced(key: String): Boolean = SYNCED.any { it.matches(key) }

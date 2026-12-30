@@ -1,0 +1,43 @@
+{
+  "discover": [
+    {"name": "Filtre vide : les films populaires", "now": "2026-05-01T12:00:00Z", "filter": {"type": "movie"}, "path": "/discover/movie", "params": {"sort_by": "popularity.desc", "include_adult": "false"}},
+    {"name": "Tous les filtres d'une série", "now": "2026-05-01T12:00:00Z", "filter": {"type": "tv", "genres": [18, 16], "sort": "rating", "years": [1990, 1999], "minRating": 7, "origin": "korean", "provider": 8}, "path": "/discover/tv", "params": {"sort_by": "vote_average.desc", "include_adult": "false", "with_genres": "16,18", "first_air_date.gte": "1990-01-01", "first_air_date.lte": "1999-12-31", "vote_average.gte": "7", "vote_count.gte": "100", "with_origin_country": "KR", "with_watch_providers": "8", "watch_region": "FR"}},
+    {"name": "Plus récents : rien après aujourd'hui", "now": "2026-05-01T12:00:00Z", "filter": {"type": "movie", "sort": "newest"}, "path": "/discover/movie", "params": {"sort_by": "primary_release_date.desc", "include_adult": "false", "primary_release_date.lte": "2026-05-01", "vote_count.gte": "5"}}
+  ],
+  "withType": [
+    {"name": "Films vers séries : l'horreur n'existe pas", "filter": {"type": "movie", "genres": [28, 18, 27]}, "type": "tv", "genres": [10759, 18]},
+    {"name": "Séries vers films", "filter": {"type": "tv", "genres": [10759, 18]}, "type": "movie", "genres": [28, 18]},
+    {"name": "Deux genres réunis en un seul", "filter": {"type": "movie", "genres": [28, 12]}, "type": "tv", "genres": [10759]}
+  ],
+  "sagaOrder": [
+    {"name": "Ordre de sortie, sans date à la fin", "parts": [{"id": 3, "release_date": ""}, {"id": 2, "release_date": "1980-05-20"}, {"id": 1, "release_date": "1977-05-25"}], "ids": [1, 2, 3]}
+  ],
+  "sagaProgress": [
+    {"name": "Un film vu : le suivant", "now": "2026-05-01T12:00:00Z", "films": [{"id": 1, "year": "2001"}, {"id": 2, "year": "2002"}, {"id": 3, "year": "2030"}], "values": {"watched_movie": "[{\"id\":1}]"}, "watched": [1], "next": 2},
+    {"name": "Fini dans le lecteur : vu", "now": "2026-05-01T12:00:00Z", "films": [{"id": 1, "year": "2001"}, {"id": 2, "year": "2002"}], "values": {"progress_1": "{\"position\":6000,\"duration\":6000,\"timestamp\":\"2026-04-30T20:00:00Z\"}"}, "watched": [1], "next": 2},
+    {"name": "Reste un film pas sorti : aucun prochain", "now": "2026-05-01T12:00:00Z", "films": [{"id": 1, "year": "2001"}, {"id": 3, "year": "2030"}, {"id": 4, "year": ""}], "values": {"watched_movie": "[{\"id\":1}]"}, "watched": [1], "next": null}
+  ],
+  "calendar": [
+    {"name": "Un titre une fois, titres suivis d'abord", "from": "2026-01-01", "to": "2026-01-31",
+      "lists": [[{"day": "2026-01-02", "type": "movie", "id": 1, "kind": "cinema", "mine": false}, {"day": "2026-01-01", "type": "movie", "id": 2, "kind": "cinema", "mine": false}, {"day": "2026-03-01", "type": "movie", "id": 9, "kind": "cinema", "mine": false}], [{"day": "2026-01-05", "type": "movie", "id": 1, "kind": "digital", "mine": false}, {"day": "2026-01-02", "type": "movie", "id": 3, "kind": "digital", "mine": true}]],
+      "days": [{"day": "2026-01-01", "ids": [2]}, {"day": "2026-01-02", "ids": [3, 1]}]},
+    {"name": "Deux épisodes d'une série le même jour", "from": "2026-01-01", "to": "2026-01-31",
+      "lists": [[{"day": "2026-01-02", "type": "tv", "id": 7, "kind": "episode", "season": 1, "episode": 1, "mine": true}, {"day": "2026-01-02", "type": "tv", "id": 7, "kind": "episode", "season": 1, "episode": 2, "mine": true}]],
+      "days": [{"day": "2026-01-02", "ids": [7, 7]}]}
+  ],
+  "toggleAlert": [
+    {"name": "Alerte posée, au format du site", "now": "2026-04-01T12:00:00.000Z", "before": {}, "show": {"id": 7, "title": "A"}, "season": 2, "episode": {"number": 3, "title": "Le Nom"}, "airDate": "2026-05-01",
+      "after": {"7_s2_e3": {"id": "7_s2_e3", "showId": "7", "showName": "A", "season": 2, "episode": 3, "airDate": "2026-05-01", "notifyBeforeDays": 0, "createdAt": "2026-04-01T12:00:00.000Z", "dismissed": false, "episodeName": "Le Nom"}}},
+    {"name": "Alerte déjà posée : retirée", "now": "2026-04-01T12:00:00.000Z", "before": {"7_s2_e3": {"id": "7_s2_e3", "airDate": "2026-05-01"}}, "show": {"id": 7, "title": "A"}, "season": 2, "episode": {"number": 3, "title": ""}, "airDate": "2026-05-01", "after": {}}
+  ],
+  "dueAlerts": [
+    {"name": "Le jour même : montrée ; plus tard : gardée ; déjà sortie : retirée", "now": "2026-05-01T12:00:00.000Z", "alerts": {"7_s1_e1": {"airDate": "2026-05-01"}, "8_s1_e1": {"airDate": "2026-05-03"}, "9_s1_e1": {"airDate": "2026-04-20"}}, "due": ["2026-05-01"], "kept": ["7_s1_e1", "8_s1_e1"]},
+    {"name": "Montrée il y a une heure : elle attend", "now": "2026-05-01T13:00:00.000Z", "alerts": {"7_s1_e1": {"airDate": "2026-05-01", "lastNotified": "2026-05-01T12:00:00.000Z"}}, "due": [], "kept": ["7_s1_e1"]},
+    {"name": "Prévenir deux jours avant", "now": "2026-05-01T12:00:00.000Z", "alerts": {"8_s1_e1": {"airDate": "2026-05-03", "notifyBeforeDays": 2}}, "due": ["2026-05-03"], "kept": ["8_s1_e1"]},
+    {"name": "Fermée pour de bon sur le site", "now": "2026-05-01T12:00:00.000Z", "alerts": {"7_s1_e1": {"airDate": "2026-05-01", "dismissed": true}}, "due": [], "kept": ["7_s1_e1"]}
+  ],
+  "followedShows": [
+    {"name": "Listes et alertes, une seule fois ; ni film, ni saga", "values": {"watchlist_tv": "[{\"id\":7}]", "watchlist_movie": "[{\"id\":1}]", "watchlist_collections": "[{\"id\":2}]", "favorites_tv": "[{\"id\":7},{\"id\":8}]", "episodeReleaseAlerts": "{\"9_s1_e1\":{\"showId\":\"9\"}}"}, "ids": [7, 8, 9]},
+    {"name": "Une liste laissée par une ancienne API vaut aucune alerte", "values": {"episodeReleaseAlerts": "[{\"showId\":\"9\"}]"}, "ids": []}
+  ]
+}

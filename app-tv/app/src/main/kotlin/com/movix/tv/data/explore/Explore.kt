@@ -1,0 +1,181 @@
+package com.movix.tv.data.explore
+
+import com.movix.tv.data.local.Library
+import com.movix.tv.data.local.Shelf
+import com.movix.tv.data.local.ShelfEntry
+import com.movix.tv.data.local.Shelves
+import com.movix.tv.data.local.iso
+import com.movix.tv.data.tmdb.GenrePage
+import com.movix.tv.data.tmdb.Genres
+import com.movix.tv.data.tmdb.MediaType
+import com.movix.tv.data.tmdb.RowSpec
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.put
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+
+enum class DiscoverSort { POPULAR, RATING, NEWEST, OLDEST, VOTES }
+
+/** Origine d'une œuvre, avec le paramètre TMDB qui la choisit. */
+enum class DiscoverOrigin(val param: String, val value: String) {
+    FRENCH("with_original_language", "fr"),
+    AMERICAN("with_origin_country", "US"),
+    BRITISH("with_origin_country", "GB"),
+    KOREAN("with_origin_country", "KR"),
+    JAPANESE("with_origin_country", "JP"),
+    CHINESE("with_origin_country", "CN"),
+    THAI("with_origin_country", "TH"),
+    TURKISH("with_origin_country", "TR"),
+    INDIAN("with_origin_country", "IN"),
+    SPANISH("with_original_language", "es"),
+    NORDIC("with_origin_country", "SE|DK|NO|FI|IS"),
+}
+
+/** [years] : première et dernière année ; [provider] : plateforme TMDB, en France. */
+data class DiscoverFilter(
+    val type: MediaType = MediaType.MOVIE,
+    val genres: Set<Int> = emptySet(),
+    val sort: DiscoverSort = DiscoverSort.POPULAR,
+    val years: Pair<Int, Int>? = null,
+    val minRating: Int = 0,
+    val origin: DiscoverOrigin? = null,
+    val provider: Int? = null,
+) : java.io.Serializable {
+    fun params(now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): Map<String, String> = buildMap {
+        val date = if (type == MediaType.MOVIE) "primary_release_date" else "first_air_date"
+        put("sort_by", when (sort) {
+            DiscoverSort.POPULAR -> "popularity.desc"
+            DiscoverSort.RATING -> "vote_average.desc"
+            DiscoverSort.NEWEST -> "$date.desc"
+            DiscoverSort.OLDEST -> "$date.asc"
+            DiscoverSort.VOTES -> "vote_count.desc"
+        })
+        put("include_adult", "false")
+        if (genres.isNotEmpty()) put("with_genres", genres.sorted().joinToString(","))
+        if (years != null) {
+            put("$date.gte", "${years.first}-01-01")
+            put("$date.lte", "${years.second}-12-31")
+        } else if (sort == DiscoverSort.NEWEST) {
+            put("$date.lte", Explore.day(now, zone))
+        }
+        if (minRating > 0) put("vote_average.gte", minRating.toString())
+        // Peu de votes : la moyenne ne veut rien dire, et le tri par date commence par des fiches vides.
+        if (minRating > 0 || sort == DiscoverSort.RATING) put("vote_count.gte", "100")
+        else if (sort == DiscoverSort.NEWEST || sort == DiscoverSort.OLDEST) put("vote_count.gte", "5")
+        origin?.let { put(it.param, it.value) }
+        provider?.let {
+            put("with_watch_providers", it.toString())
+            put("watch_region", "FR")
+        }
+    }
+
+    fun spec() = RowSpec(id = "discover", title = "", path = "/discover/${type.path}", fallbackType = type, tier = 1, params = { params() })
+
+    /** Même filtre pour l'autre type ; un genre sans équivalent est retiré. */
+    fun with(type: MediaType): DiscoverFilter {
+        val known = Genres.of(if (type == MediaType.MOVIE) GenrePage.MOVIES else GenrePage.SERIES)
+        val same = if (type == MediaType.MOVIE) TO_MOVIE else TO_TV
+        return copy(type = type, genres = genres.mapNotNull { if (it in known) it else same[it] }.toSet())
+    }
+
+    private companion object {
+        val TO_TV = mapOf(28 to 10759, 12 to 10759, 878 to 10765, 14 to 10765, 10752 to 10768)
+        val TO_MOVIE = mapOf(10759 to 28, 10765 to 878, 10768 to 10752, 10762 to 10751)
+    }
+}
+
+data class SagaProgress(val watched: List<Int>, val next: Int?)
+
+/** Sortie d'un jour (`AAAA-MM-JJ`) ; [mine] : titre de « Ma liste », des favoris, des alertes ou de « Reprendre ». */
+data class CalendarEvent(val day: String, val type: MediaType, val id: Int, val kind: Kind, val mine: Boolean, val season: Int? = null, val episode: Int? = null) {
+    enum class Kind { CINEMA, DIGITAL, SERIES, EPISODE }
+
+    val key: String get() = "${type.path}:$id" + if (kind == Kind.EPISODE) ":$season:$episode" else ""
+}
+
+/** Alerte de sortie d'un épisode. */
+data class EpisodeAlert(val id: String, val showName: String, val season: Int?, val episode: Int?, val airDate: String)
+
+/** Règles d'« Explorer » (cas communs : `tests/fixtures/explorer.json`). Fonctions pures. */
+object Explore {
+    const val CALENDAR_DAYS = 30L
+    const val ALERTS = "episodeReleaseAlerts"
+
+    fun day(at: Instant, zone: ZoneId = ZoneId.systemDefault()): String = at.atZone(zone).toLocalDate().toString()
+
+    /** Ordre de sortie ; sans date, à la fin. */
+    fun <T> sagaOrder(parts: List<T>, date: (T) -> String?): List<T> = parts.sortedBy { date(it)?.ifEmpty { null } ?: "9999" }
+
+    /** Films vus, et le prochain à voir parmi ceux qui sont sortis. [films] : identifiant et année. */
+    fun sagaProgress(films: List<Pair<Int, String?>>, values: Map<String, String>, year: Int): SagaProgress {
+        val watched = films.map { it.first }.filter { id ->
+            Shelves.has(values, Shelf.WATCHED, ShelfEntry(id, "movie", "", null)) ||
+                Library.progress(values, Library.movieProgressKey(id))?.let(Library::isFinished) == true
+        }
+        return SagaProgress(watched, films.firstOrNull { (id, y) -> id !in watched && (y?.toIntOrNull() ?: Int.MAX_VALUE) <= year }?.first)
+    }
+
+    /** Séries dont les prochains épisodes intéressent : reprise, listes et alertes. */
+    fun followedShows(values: Map<String, String>, hidden: Map<String, String> = emptyMap()): List<Int> {
+        val listed = listOf(Shelf.WATCHLIST, Shelf.FAVORITES).flatMap { Shelves.entries(values, it) }.filter { it.type == MediaType.TV.path }.map { it.id }
+        val alerted = alerts(values[ALERTS]).values.mapNotNull { (it as? JsonObject)?.text("showId")?.toIntOrNull() }
+        return (Library.continueWatching(values, hidden).filter { it.type == MediaType.TV }.map { it.id } + listed + alerted).distinct().take(60)
+    }
+
+    /** Un titre une seule fois (la première liste l'emporte), par jour, titres suivis d'abord. */
+    fun calendar(lists: List<List<CalendarEvent>>, from: String, to: String): List<Pair<String, List<CalendarEvent>>> =
+        lists.flatten().filter { it.day in from..to }.distinctBy { it.key }
+            .groupBy { it.day }.toSortedMap().map { (day, events) -> day to events.sortedByDescending { it.mine } }
+
+    fun alertId(show: Int, season: Int, episode: Int) = "${show}_s${season}_e$episode"
+
+    fun hasAlert(raw: String?, show: Int, season: Int, episode: Int) = alertId(show, season, episode) in alerts(raw)
+
+    /** Pose ou retire une alerte, au format du site. */
+    fun toggleAlert(raw: String?, show: Int, showName: String, season: Int, episode: Int, episodeName: String, airDate: String, now: Instant = Instant.now()): String {
+        val all = alerts(raw)
+        val id = alertId(show, season, episode)
+        if (id in all) return JsonObject(all - id).toString()
+        return JsonObject(all + (id to buildJsonObject {
+            put("id", id)
+            put("showId", show.toString())
+            put("showName", showName)
+            put("season", season)
+            put("episode", episode)
+            if (episodeName.isNotEmpty()) put("episodeName", episodeName)
+            put("airDate", airDate)
+            put("notifyBeforeDays", 0)
+            put("createdAt", iso(now))
+            put("dismissed", false)
+        })).toString()
+    }
+
+    /** Alertes à montrer, et la valeur à garder : un épisode déjà sorti part, une alerte montrée attend 12 h. */
+    fun dueAlerts(raw: String?, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): Pair<List<EpisodeAlert>, String> {
+        val due = mutableListOf<EpisodeAlert>()
+        val kept = linkedMapOf<String, JsonElement>()
+        for ((id, value) in alerts(raw).toSortedMap()) {
+            kept[id] = value
+            val alert = value as? JsonObject ?: continue
+            val airDate = alert.text("airDate")?.take(10) ?: continue
+            if (airDate < day(now, zone)) { kept -= id; continue }
+            val ready = day(now + Duration.ofDays(alert.text("notifyBeforeDays")?.toLongOrNull() ?: 0), zone) >= airDate
+            val recent = alert.text("lastNotified")?.let { it > iso(now - Duration.ofHours(12)) } == true
+            if (!ready || recent || alert.text("dismissed") == "true") continue
+            due += EpisodeAlert(id, alert.text("showName").orEmpty(), alert.text("season")?.toIntOrNull(), alert.text("episode")?.toIntOrNull(), airDate)
+            kept[id] = JsonObject(alert + ("lastNotified" to JsonPrimitive(iso(now))))
+        }
+        return due to JsonObject(kept).toString()
+    }
+
+    private fun alerts(raw: String?): Map<String, JsonElement> =
+        raw?.let { runCatching { Json.parseToJsonElement(it) }.getOrNull() } as? JsonObject ?: emptyMap()
+
+    private fun JsonObject.text(name: String): String? = (this[name] as? JsonPrimitive)?.contentOrNull
+}

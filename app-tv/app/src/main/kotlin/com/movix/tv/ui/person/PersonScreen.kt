@@ -56,6 +56,7 @@ import com.movix.tv.data.tmdb.PersonPage
 import com.movix.tv.data.tmdb.TmdbImage
 import com.movix.tv.ui.components.PillButton
 import com.movix.tv.ui.components.PivotBringIntoViewSpec
+import com.movix.tv.ui.components.LocalTitleMenu
 import com.movix.tv.ui.components.PosterCard
 import com.movix.tv.ui.components.TmdbImage
 import com.movix.tv.ui.theme.LocalLowRam
@@ -244,6 +245,7 @@ private fun CreditRow(
     onOpen: (PersonCredit) -> Unit,
 ) {
     val context = LocalContext.current
+    val menu = LocalTitleMenu.current
     var focused by remember { mutableStateOf<PersonCredit?>(null) }
     Column {
         Row(
@@ -269,6 +271,7 @@ private fun CreditRow(
                     imageUrl = TmdbImage.poster(c.item.posterPath),
                     onClick = { onOpen(c) },
                     onFocused = { focused = c },
+                    onHold = { menu(c.item) },
                     modifier = Modifier
                         .then(if (index == 0 && firstRequester != null) Modifier.focusRequester(firstRequester) else Modifier)
                         .then(if (c.item.key == restoreKey) Modifier.focusRequester(restoreRequester) else Modifier),

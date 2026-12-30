@@ -50,7 +50,7 @@ internal fun Section.genrePage(): GenrePage? = when (this) {
 }
 
 /** Nom affiché d'un genre TMDB (les mêmes identifiants pour les films et les séries quand ils existent des deux côtés). */
-private fun genreLabel(id: Int): Int? = when (id) {
+internal fun genreLabel(id: Int): Int? = when (id) {
     GENRE_ALL -> R.string.genre_all
     28 -> R.string.genre_28
     12 -> R.string.genre_12

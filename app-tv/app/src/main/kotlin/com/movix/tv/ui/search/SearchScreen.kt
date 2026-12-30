@@ -56,6 +56,7 @@ import com.movix.tv.data.tmdb.MediaItem
 import com.movix.tv.data.tmdb.TmdbImage
 import com.movix.tv.ui.components.MovixIcons
 import com.movix.tv.ui.components.PillButton
+import com.movix.tv.ui.components.LocalTitleMenu
 import com.movix.tv.ui.components.PosterCard
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
@@ -287,6 +288,7 @@ fun SearchScreen(onOpen: (MediaItem) -> Unit, modifier: Modifier = Modifier) {
                     if (message != null) {
                         Text(message, style = MovixType.Body, modifier = Modifier.padding(start = 12.dp, top = 12.dp))
                     }
+                    val menu = LocalTitleMenu.current
                     LazyVerticalGrid(
                         columns = GridCells.Adaptive(92.dp),
                         state = gridState,
@@ -304,6 +306,7 @@ fun SearchScreen(onOpen: (MediaItem) -> Unit, modifier: Modifier = Modifier) {
                                     onOpen(item)
                                 },
                                 onFocused = {},
+                                onHold = { menu(item) },
                                 modifier = if (i == focusIndex) Modifier.focusRequester(resultFocus) else Modifier,
                             )
                         }

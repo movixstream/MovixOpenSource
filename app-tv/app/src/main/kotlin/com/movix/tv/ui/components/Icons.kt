@@ -83,5 +83,13 @@ object MovixIcons {
     val Mouse = stroke("mouse", "M5 3l14 7-6 2-2 6z")
     val Mic = stroke("mic", "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z", "M19 10v2a7 7 0 0 1-14 0v-2", "M12 19v3")
     val History = stroke("history", "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5", "M12 7v5l4 2")
+    val Compass = stroke("compass", "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z", "M15.500 8.500l-2 5-5 2 2-5z")
+    val Trophy = stroke("trophy", "M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3")
+    val Layers = stroke("layers", "M12 3 3 8l9 5 9-5zM3 12l9 5 9-5M3 16l9 5 9-5")
+    val Calendar = stroke("calendar", "M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M8 3v4M16 3v4")
+    val Dice = stroke("dice", "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01")
+    val Swap = stroke("swap", "M8 4 4 8l4 4M4 8h16M16 12l4 4-4 4M20 16H4")
+    val Close = stroke("close", "M6 6l12 12M18 6 6 18")
+    val Bell = stroke("bell", "M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7M10 20a2 2 0 0 0 4 0")
     val Delete =stroke("delete", "M21 5H8l-6 7 6 7h13a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z", "M17 9l-6 6M11 9l6 6")
 }

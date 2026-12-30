@@ -27,7 +27,6 @@ class TmdbApi(
 ) {
     suspend fun list(path: String, params: Map<String, String>, page: Int = 1): TmdbPage =
         get<TmdbPage>(path, params + mapOf("page" to page.toString(), "include_adult" to (params["include_adult"] ?: "false")))
-            .let { if (it.parts.isEmpty()) it else it.copy(results = it.parts) }
 
     suspend fun details(type: MediaType, id: Int): TmdbDetails {
         val extra = if (type == MediaType.TV) "content_ratings" else "release_dates"
@@ -38,6 +37,12 @@ class TmdbApi(
     }
 
     suspend fun season(tvId: Int, season: Int): TmdbSeason = get("/tv/$tvId/season/$season", emptyMap())
+
+    suspend fun collection(id: Int): TmdbCollection = get("/collection/$id", emptyMap())
+
+    /** Plateformes proposées en France. */
+    suspend fun providers(type: MediaType): List<TmdbProvider> =
+        get<TmdbProviders>("/watch/providers/${type.path}", mapOf("watch_region" to "FR")).results
 
     suspend fun search(query: String): List<TmdbItem> =
         get<TmdbPage>("/search/multi", mapOf("query" to query, "include_adult" to "false"))

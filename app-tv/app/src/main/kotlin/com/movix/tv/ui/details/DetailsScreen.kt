@@ -27,6 +27,7 @@ import com.movix.tv.data.age.AgeRules
 import com.movix.tv.data.tmdb.CastMember
 import com.movix.tv.data.tmdb.VideoClip
 import com.movix.tv.data.youtube.YouTubeClient
+import com.movix.tv.ui.components.LocalTitleMenu
 import com.movix.tv.ui.components.PosterCard
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
@@ -80,7 +81,11 @@ import com.movix.tv.R
 import com.movix.tv.container
 import com.movix.tv.data.anime.AnimeMode
 import com.movix.tv.data.anime.AnimeWork
+import com.movix.tv.data.explore.Explore
 import com.movix.tv.data.local.Library
+import com.movix.tv.ui.explore.SagaRow
+import com.movix.tv.ui.explore.outOn
+import java.time.Instant
 import com.movix.tv.data.local.Shelf
 import com.movix.tv.data.local.Shelves
 import com.movix.tv.data.local.toShelfEntry
@@ -130,6 +135,8 @@ fun DetailsScreen(
     onOpen: (MediaItem) -> Unit = {},
     /** Acteur choisi dans la distribution : ouvre sa filmographie. */
     onPerson: (CastMember) -> Unit = {},
+    /** « Voir la saga ». */
+    onSaga: (Int) -> Unit = {},
 ) {
     val context = LocalContext.current
     val container = context.container
@@ -150,14 +157,14 @@ fun DetailsScreen(
                 stringResource(R.string.action_retry),
             ) { reload++ }
         } else if (shown != null) {
-            DetailsContent(shown, onPlay, onOpen, onPerson)
+            DetailsContent(shown, onPlay, onOpen, onPerson, onSaga)
         }
     }
 }
 
 @OptIn(ExperimentalComposeUiApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (MediaItem) -> Unit, onPerson: (CastMember) -> Unit) {
+private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (MediaItem) -> Unit, onPerson: (CastMember) -> Unit, onSaga: (Int) -> Unit) {
     val context = LocalContext.current
     // Bande-annonce ou bonus lu par-dessus la fiche, dans l'appli.
     var video by remember { mutableStateOf<VideoClip?>(null) }
@@ -409,6 +416,7 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
             d,
             onOpen = { openedCast = null; onOpen(it) },
             onVideo = { video = it },
+            onSaga = onSaga,
             cast = cast,
             castState = castState,
             castRequester = castRequester,
@@ -429,15 +437,21 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
             val watched = Library.watchedEpisodes(values, item.id)
             val done = "S${season}E${ep.number}" in watched
             val before = episodes.filter { it.number < ep.number }.map { it.number }
+            // Pas encore sorti : on peut demander à être prévenu, pas le marquer vu.
+            val airs = ep.airDate?.takeIf { it > Explore.day(Instant.now()) }
+            val alerted = Explore.hasAlert(values[Explore.ALERTS], item.id, season, ep.number)
             fun mark(label: Int, icon: ImageVector, on: Boolean, list: List<Int>) =
                 HoldAction(icon, context.getString(label)) { container.setEpisodes(item, season, list, on) }
             HoldMenu(
                 title = ep.title.takeIf { it.isNotBlank() && !spoiler.hides(spoiler.episodeNames, watched, season, ep.number) } ?: stringResource(R.string.episode_n, ep.number),
-                subtitle = item.title + " · " + stringResource(R.string.player_episode_short, season, ep.number),
+                subtitle = listOfNotNull(item.title, stringResource(R.string.player_episode_short, season, ep.number), airs?.let { outOn(context, it) }).joinToString(" · "),
                 imageUrl = if (spoiler.hides(spoiler.episodeImages, watched, season, ep.number)) null else TmdbImage.still(ep.stillPath) ?: TmdbImage.landscape(item.backdropPath).orEmpty(),
                 actions = listOfNotNull(
-                    if (done) mark(R.string.action_watched_remove, MovixIcons.EyeOff, false, listOf(ep.number)) else mark(R.string.action_watched_add, MovixIcons.Eye, true, listOf(ep.number)),
-                    if (before.isEmpty()) null else mark(R.string.action_watched_upto, MovixIcons.Check, true, before + ep.number),
+                    if (airs != null) HoldAction(MovixIcons.Bell, context.getString(if (alerted) R.string.alert_remove else R.string.alert_add)) {
+                        container.appScope.launch { container.store.update(Explore.ALERTS) { Explore.toggleAlert(it, item.id, item.title, season, ep.number, ep.title, airs) } }
+                    }
+                    else if (done) mark(R.string.action_watched_remove, MovixIcons.EyeOff, false, listOf(ep.number)) else mark(R.string.action_watched_add, MovixIcons.Eye, true, listOf(ep.number)),
+                    if (before.isEmpty() || airs != null) null else mark(R.string.action_watched_upto, MovixIcons.Check, true, before + ep.number),
                     mark(R.string.action_season_watched, MovixIcons.Check, true, episodes.map { it.number }),
                     mark(R.string.action_season_unwatched, MovixIcons.EyeOff, false, episodes.map { it.number }),
                 ),
@@ -473,6 +487,7 @@ private fun DetailsExtras(
     d: Details,
     onOpen: (MediaItem) -> Unit,
     onVideo: (VideoClip) -> Unit,
+    onSaga: (Int) -> Unit,
     cast: List<CastMember>,
     castState: LazyListState,
     castRequester: FocusRequester,
@@ -487,7 +502,9 @@ private fun DetailsExtras(
     @Composable
     fun Title(res: Int) = Text(stringResource(res), style = MovixType.Row, modifier = Modifier.padding(start = Start, top = 26.dp, bottom = 10.dp))
 
+    val menu = LocalTitleMenu.current
     CompositionLocalProvider(LocalBringIntoViewSpec provides rowSpec) {
+        d.saga?.let { SagaRow(it, onOpen, onSaga) }
         if (d.videos.isNotEmpty()) {
             Title(R.string.details_videos)
             LazyRow(
@@ -517,7 +534,7 @@ private fun DetailsExtras(
                 horizontalArrangement = Arrangement.spacedBy(18.dp),
             ) {
                 items(d.similar, key = { it.key }) { m ->
-                    PosterCard(imageUrl = TmdbImage.poster(m.posterPath), onClick = { onOpen(m) }, onFocused = {})
+                    PosterCard(imageUrl = TmdbImage.poster(m.posterPath), onClick = { onOpen(m) }, onFocused = {}, onHold = { menu(m) })
                 }
             }
         }

@@ -3,12 +3,12 @@ package com.movix.tv.ui.home
 import com.movix.tv.ui.components.MovixIcons
 import com.movix.tv.ui.components.HoldMenu
 import com.movix.tv.ui.components.HoldAction
-import com.movix.tv.data.setMarked
 import com.movix.tv.data.hideContinue
 import com.movix.tv.data.local.Library
-import com.movix.tv.data.local.Shelf
-import com.movix.tv.data.local.Shelves
-import com.movix.tv.data.local.toShelfEntry
+import com.movix.tv.data.local.ShelfEntry
+import com.movix.tv.ui.components.LocalTitleMenu
+import com.movix.tv.ui.components.shelfActions
+import com.movix.tv.ui.library.ListPicker
 import com.movix.tv.data.local.AntiSpoiler
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
@@ -458,6 +458,7 @@ private fun MediaRow(
     onSeeAll: (() -> Unit)? = null,
     onSeeAllFocus: () -> Unit = {},
 ) {
+    val menu = LocalTitleMenu.current
     Column {
         Text(title, style = MovixType.Row, modifier = Modifier.padding(start = ContentStart, bottom = 10.dp))
         LazyRow(
@@ -472,6 +473,7 @@ private fun MediaRow(
                     imageUrl = TmdbImage.poster(item.posterPath),
                     onClick = { onOpen(item) },
                     onFocused = { onFocus(item) },
+                    onHold = { menu(item) },
                     rank = if (layout == RowLayout.RANK) index + 1 else null,
                     modifier = Modifier
                         .then(if (index == 0 && firstRequester != null) Modifier.focusRequester(firstRequester) else Modifier)
@@ -506,7 +508,9 @@ private fun ContinueRow(
     val context = LocalContext.current
     // Carte dont le menu d'appui long est ouvert.
     var held by remember { mutableStateOf<ContinueEntry?>(null) }
-    held?.let { e -> ContinueMenu(e, onDetails) { held = null } }
+    var listing by remember { mutableStateOf<ShelfEntry?>(null) }
+    held?.let { e -> ContinueMenu(e, onDetails, { listing = it }) { held = null } }
+    listing?.let { ListPicker(it) { listing = null } }
     Column {
         Text(stringResource(R.string.row_continue), style = MovixType.Row, modifier = Modifier.padding(start = ContentStart, bottom = 10.dp))
         LazyRow(
@@ -558,30 +562,16 @@ private fun hides(e: ContinueEntry, context: android.content.Context, what: (Ant
 
 /** Appui long sur une carte « Reprendre ». */
 @Composable
-private fun ContinueMenu(e: ContinueEntry, onDetails: (MediaItem) -> Unit, onClose: () -> Unit) {
+private fun ContinueMenu(e: ContinueEntry, onDetails: (MediaItem) -> Unit, onLists: (ShelfEntry) -> Unit, onClose: () -> Unit) {
     val container = LocalContext.current.container
-    val values by container.store.values.collectAsStateWithLifecycle()
     val item = MediaItem(e.id, e.type, e.meta?.title.orEmpty(), null, e.meta?.backdropPath, "", e.meta?.rating, e.meta?.year)
-    val listed = Shelves.has(values, Shelf.WATCHLIST, item.toShelfEntry())
-    val seen = Library.isWatched(values, e.type, e.id)
-    // La carte n'a pas d'affiche : la fiche la donne, pour « Ma liste » et « Vu ».
-    fun withPoster(action: suspend (MediaItem) -> Unit) = container.appScope.launch {
-        action(runCatching { container.catalog.info(e.type, e.id).item }.getOrDefault(item))
-    }
     HoldMenu(
         title = item.title,
         subtitle = if (e.season != null) stringResource(R.string.player_episode_short, e.season, e.episode ?: 1) else stringResource(R.string.badge_movie),
         imageUrl = TmdbImage.landscape(e.meta?.backdropPath).orEmpty(),
-        actions = listOf(
-            HoldAction(MovixIcons.Info, stringResource(R.string.action_open)) { onDetails(item) },
-            HoldAction(if (listed) MovixIcons.Check else MovixIcons.Plus, stringResource(if (listed) R.string.action_watchlist_remove else R.string.action_watchlist_add)) {
-                withPoster { container.store.update(Shelf.WATCHLIST.key(it.type.path)!!) { raw -> Shelves.toggle(raw, it.toShelfEntry()) } }
-            },
-            HoldAction(if (seen) MovixIcons.EyeOff else MovixIcons.Eye, stringResource(if (seen) R.string.action_watched_remove else R.string.action_watched_add)) {
-                withPoster { container.setMarked(it, !seen) }
-            },
+        actions = listOf(HoldAction(MovixIcons.Info, stringResource(R.string.action_open)) { onDetails(item) }) +
+            shelfActions(item, onLists) +
             HoldAction(MovixIcons.Minus, stringResource(R.string.action_continue_remove)) { container.hideContinue(e.type, e.id) },
-        ),
         onClose = onClose,
     )
 }

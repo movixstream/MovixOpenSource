@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -92,6 +93,11 @@ fun PosterCard(
     onFocused: () -> Unit,
     modifier: Modifier = Modifier,
     rank: Int? = null,
+    /** Écart entre le rang et l'affiche. */
+    rankGap: Dp = 2.dp,
+    onHold: (() -> Unit)? = null,
+    /** Marque posée en haut à droite de l'affiche. */
+    corner: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     val (source, focused) = rememberFocusable(onFocused)
     val progress = focusProgress(focused)
@@ -103,7 +109,8 @@ fun PosterCard(
             Text(
                 rank.toString(),
                 style = MovixType.Hero.copy(fontFamily = Bricolage, fontSize = 64.sp, color = MovixColors.Line),
-                modifier = Modifier.padding(end = 2.dp),
+                maxLines = 1,
+                modifier = Modifier.padding(end = rankGap),
             )
         }
         Box(
@@ -111,12 +118,24 @@ fun PosterCard(
                 .pressScale(press)
                 .focusScale(progress)
                 .focusBrackets { progress.value }
-                .clickable(interactionSource = source, indication = null, onClick = onClick)
+                .combinedClickable(interactionSource = source, indication = null, onLongClick = onHold, onClick = onClick)
                 .size(92.dp, 138.dp)
                 .clip(RoundedCornerShape(7.dp)),
         ) {
             TmdbImage(imageUrl, 92.dp, 138.dp, Modifier.fillMaxSize())
+            corner?.invoke(this)
         }
+    }
+}
+
+/** Coche d'un titre vu, en haut à droite de son image. */
+@Composable
+fun BoxScope.SeenMark() {
+    Box(
+        Modifier.align(Alignment.TopEnd).padding(7.dp).size(18.dp).background(Color(0xB30A0A0A), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(rememberVectorPainter(MovixIcons.Check), null, Modifier.size(11.dp), colorFilter = ColorFilter.tint(MovixColors.Text))
     }
 }
 
@@ -158,14 +177,7 @@ fun LandscapeCard(
                     modifier = Modifier.padding(7.dp).background(Color(0xB30A0A0A), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
                 )
             }
-            if (watched) {
-                Box(
-                    Modifier.align(Alignment.TopEnd).padding(7.dp).size(18.dp).background(Color(0xB30A0A0A), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(rememberVectorPainter(MovixIcons.Check), null, Modifier.size(11.dp), colorFilter = ColorFilter.tint(MovixColors.Text))
-                }
-            }
+            if (watched) SeenMark()
             if (ratio != null) ProgressLine(ratio, Modifier.align(Alignment.BottomStart))
         }
         Spacer(Modifier.height(8.dp))
@@ -184,13 +196,15 @@ fun PillButton(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     selected: Boolean = false,
+    trailing: ImageVector? = null,
+    /** Fond hors focus. */
+    idle: Color = MovixColors.Chip,
 ) {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val bg = when {
         focused -> MovixColors.Text
-        selected -> MovixColors.Chip
-        else -> MovixColors.Chip
+        else -> idle
     }
     val fg = if (focused) MovixColors.Ink else MovixColors.Text
     val press = pressProgress(source)
@@ -209,6 +223,7 @@ fun PillButton(
             Image(rememberVectorPainter(icon), null, Modifier.size(16.dp), colorFilter = ColorFilter.tint(fg))
         }
         Text(text, style = MovixType.Button.copy(color = fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (trailing != null) Image(rememberVectorPainter(trailing), null, Modifier.size(12.dp), colorFilter = ColorFilter.tint(fg))
     }
 }
 

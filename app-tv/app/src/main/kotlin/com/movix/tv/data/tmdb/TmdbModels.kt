@@ -11,8 +11,6 @@ data class TmdbPage(
     val page: Int = 1,
     val results: List<TmdbItem> = emptyList(),
     @SerialName("total_pages") val totalPages: Int = 1,
-    /** Films d'une saga (`/collection/{id}`), à la place de `results`. */
-    val parts: List<TmdbItem> = emptyList(),
 )
 
 @Serializable
@@ -40,6 +38,26 @@ data class TmdbFind(
 
 @Serializable
 data class TmdbNamed(val id: Int = 0, val name: String = "")
+
+@Serializable
+data class TmdbCollection(
+    val name: String? = null,
+    val overview: String? = null,
+    @SerialName("poster_path") val posterPath: String? = null,
+    @SerialName("backdrop_path") val backdropPath: String? = null,
+    val parts: List<TmdbItem> = emptyList(),
+)
+
+@Serializable
+data class TmdbProvider(
+    @SerialName("provider_id") val id: Int,
+    @SerialName("provider_name") val name: String = "",
+    @SerialName("logo_path") val logo: String? = null,
+    @SerialName("display_priority") val rank: Int = 999,
+)
+
+@Serializable
+data class TmdbProviders(val results: List<TmdbProvider> = emptyList())
 
 @Serializable
 data class TmdbSeasonSummary(
@@ -121,6 +139,7 @@ data class TmdbDetails(
     val seasons: List<TmdbSeasonSummary> = emptyList(),
     val status: String? = null,
     @SerialName("last_episode_to_air") val lastEpisode: TmdbLastEpisode? = null,
+    @SerialName("belongs_to_collection") val collection: TmdbNamed? = null,
     val videos: TmdbVideos? = null,
     @SerialName("content_ratings") val contentRatings: TmdbRatings? = null,
     @SerialName("release_dates") val releaseDates: TmdbReleaseDates? = null,
@@ -196,6 +215,8 @@ data class Episode(
     val overview: String,
     val stillPath: String?,
     val runtime: Int?,
+    /** `AAAA-MM-JJ`. */
+    val airDate: String? = null,
 )
 
 @Immutable
@@ -226,6 +247,8 @@ data class Details(
     val lastAired: Pair<Int, Int>? = null,
     /** Série terminée ou annulée. */
     val ended: Boolean = false,
+    /** Saga d'un film. */
+    val saga: TmdbNamed? = null,
 )
 
 @Immutable
@@ -270,6 +293,7 @@ fun TmdbDetails.toDetails(type: MediaType): Details {
         animation = genres.any { it.id == ANIMATION_GENRE },
         episodeCounts = this.seasons.associate { it.seasonNumber to it.episodeCount },
         lastAired = lastEpisode?.takeIf { it.seasonNumber > 0 }?.let { it.seasonNumber to it.episodeNumber },
+        saga = collection,
         ended = status == "Ended" || status == "Canceled",
         // Recommandations TMDB, sinon titres « similaires » ; sans le titre lui-même.
         similar = (recommendations?.results.orEmpty().ifEmpty { similar?.results.orEmpty() })
@@ -300,6 +324,7 @@ fun TmdbEpisode.toEpisode() = Episode(
     overview = overview.orEmpty(),
     stillPath = stillPath,
     runtime = runtime,
+    airDate = airDate?.takeIf { it.isNotBlank() },
 )
 
 /** Tailles d'image TMDB : jamais `original` dans une liste (mémoire des petits appareils). */
