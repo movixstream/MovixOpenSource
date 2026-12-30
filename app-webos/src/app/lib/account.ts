@@ -3,6 +3,7 @@ import { tmdbLang } from './i18n';
 import { Continue, continueWatching, progress, progressKey } from './library';
 import { HttpError, api, site } from './service';
 import * as store from './store';
+import { isRefused } from '../../../../src/utils/syncOps';
 import { isSent, isSynced, merge, ops } from './syncMerge';
 
 /** Compte relié, clé VIP, profils et synchronisation (ports de `AccountManager.kt` et `SyncManager.kt`). */
@@ -96,6 +97,7 @@ async function guarded<T>(work: Promise<T>): Promise<T> {
 /** Vide la bibliothèque du compte ; clé VIP et réglages restent. */
 function forget(): void {
   clearLibrary();
+  store.set('tv_watch_meta', null);
   store.set(PENDING, null);
   store.set(CACHED, null);
   store.set('tv_account', null);
@@ -229,7 +231,10 @@ async function send(): Promise<void> {
     all.push(...ops(k, sent[k], waiting[k]));
   });
   for (let i = 0; i < all.length; i += 100) {
-    await guarded(api('api/sync', { method: 'POST', headers: bearer(), body: { userType: a.userType, userId: a.userId, profileId: a.profileId, ops: all.slice(i, i + 100) } }));
+    await guarded(api('api/sync', { method: 'POST', headers: bearer(), body: { userType: a.userType, userId: a.userId, profileId: a.profileId, ops: all.slice(i, i + 100) } })).catch((e) => {
+      // Refus définitif (profil supprimé…) : gardé, ce lot bloquerait la file et le changement de profil.
+      if (!(e instanceof HttpError && isRefused(e.status))) throw e;
+    });
     if (!isCurrent(a)) return;
   }
   if (!keys.length) return;

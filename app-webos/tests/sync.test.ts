@@ -1,11 +1,13 @@
 import './setup';
 import { deepStrictEqual as same, strictEqual as eq, rejects } from 'node:assert';
 import { test } from 'node:test';
+import deconnexion from '../../tests/fixtures/deconnexion.json';
+import refus from '../../tests/fixtures/refus.json';
 import cases from '../../tests/fixtures/synchro.json';
 import * as account from '../src/app/lib/account';
 import * as library from '../src/app/lib/library';
 import * as store from '../src/app/lib/store';
-import { SyncOp } from '../../src/utils/syncOps';
+import { SyncOp, isRefused } from '../../src/utils/syncOps';
 import { merge, ops, union } from '../src/app/lib/syncMerge';
 
 const raw = (o: any): any => {
@@ -31,11 +33,13 @@ test('envoi : rien si rien n’a changé, reprise entière, clé supprimée', ()
 // Faux serveur : une bibliothèque par profil, listes seulement.
 const server: { [profile: string]: { [k: string]: any } } = {};
 let down = false;
+let status = 200;
 let during: (() => void) | null = null;
 (globalThis as any).location = { search: '' };
 (globalThis as any).fetch = async (_: string, o: any) => {
   if (down) throw new Error('réseau coupé');
   const { url, body } = JSON.parse(o.body);
+  if (status !== 200 && url.endsWith('api/sync')) return { ok: true, json: async () => ({ status, body: '{}' }) };
   let out: any = {};
   if (url.endsWith('/data')) out = { data: raw(server[url.split('/').slice(-2)[0]]) };
   else if (url.endsWith('api/sync')) {
@@ -58,6 +62,7 @@ const mine = () => ids(store.json<any[]>('watchlist_movie', []));
 const write = (...list: number[]) => store.setJson('watchlist_movie', list.map(film));
 const link = async (list: number[]) => {
   down = false;
+  status = 200;
   server.a = { watchlist_movie: list.map(film) };
   server.b = { watchlist_movie: [film(50)] };
   await account.logout();
@@ -127,4 +132,28 @@ test('historique désactivé sur le compte : ni « Vu » ni « Reprendre » sur 
   await link([1]);
   same(play(), [true, [777]]);
   await account.logout();
+});
+for (const c of refus.refus)
+  test(`envoi refusé, changement de profil : ${c.name}`, async () => {
+    if (!c.status || c.status === 401) return eq(isRefused(c.status), c.dropped);
+    await link([1]);
+    write(1, 3);
+    status = c.status;
+    const change = account.switchProfile({ id: 'b', name: 'B', avatar: null });
+    await (c.dropped ? change : rejects(change));
+    eq(account.account()!.profileId, c.dropped ? 'b' : 'a');
+    same(mine(), c.dropped ? [50] : [1, 3]);
+    status = 200;
+    await account.logout();
+  });
+test('déconnexion hors ligne : tout est effacé de la télé, rien sur le compte', async () => {
+  await link([1]);
+  down = true;
+  store.set('ui_lang', 'fr');
+  deconnexion.logout.forEach((c) => store.setJson(c.key, c.value));
+  await account.logout();
+  for (const c of deconnexion.logout) eq(store.get(c.key), null, c.name);
+  eq(store.get('tv_pending'), null);
+  eq(store.get('ui_lang'), 'fr');
+  same(ids(server.a.watchlist_movie), [1]);
 });
