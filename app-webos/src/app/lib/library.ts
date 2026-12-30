@@ -107,10 +107,27 @@ function latest(): Last[] {
   }
   return Array.from(best.values()).sort((a, b) => (a.at < b.at ? 1 : -1));
 }
+/** Titres retirés de « Reprendre » sur cette télé, par profil : `movie:7` → date du retrait. */
+const hiddenKey = () => {
+  const a = store.json<any>('tv_account', null);
+  return a ? `tv_continue_hidden_${a.profileId}` : 'tv_continue_hidden';
+};
+/** Au-delà, les plus anciens retraits sont oubliés. */
+const MAX_HIDDEN = 200;
+export function hideLocally(type: MediaType, id: number, at = new Date().toISOString()): void {
+  const all = Object.entries({ ...store.json<{ [title: string]: string }>(hiddenKey(), {}), [`${type}:${id}`]: at });
+  store.setJson(hiddenKey(), Object.fromEntries(all.sort((a, b) => (a[1] < b[1] ? 1 : -1)).slice(0, MAX_HIDDEN)));
+}
+/** Retiré, et pas relu depuis : une lecture plus récente fait revenir le titre. */
+export function isHidden(type: MediaType, id: number, watchedAt: string): boolean {
+  const at = store.json<{ [title: string]: string }>(hiddenKey(), {})[`${type}:${id}`];
+  return !!at && !(Date.parse(watchedAt) > Date.parse(at));
+}
 /** Titres commencés, un par film ou série, du plus récent au plus ancien. */
 export function continueWatching(): Continue[] {
   const metas = store.json<{ [k: string]: Meta }>(META, {});
   return latest()
+    .filter((x) => !isHidden(x.type, x.id, x.at))
     .filter((x) => x.type === 'tv' || !finished(x.p))
     .map(({ type, id, s, e, p, at }) => {
       if (finished(p)) p = progress(progressKey(type, id, s, ++e!));

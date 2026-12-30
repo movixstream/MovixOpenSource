@@ -6,6 +6,7 @@ import { enter } from '../lib/focus';
 import { langName, t, uiLang } from '../lib/i18n';
 import * as nav from '../lib/nav';
 import { PAGES, ROWS } from '../lib/rows';
+import { antiSpoiler, setAntiSpoiler, toggleAntiSpoiler } from '../lib/spoiler';
 import * as store from '../lib/store';
 import { checkKey, image, list } from '../lib/tmdb';
 import { Age, bgImage, Button, Chip, F, Field, Icon, useLoad } from '../ui/parts';
@@ -41,10 +42,10 @@ export function Choice<T>({ label, options, value, onPick }: { label?: string; o
     </div>
   );
 }
-const Block = ({ title, body, children }: { title: string; body: string; children: ComponentChildren }) => (
+const Block = ({ title, body, children }: { title: string; body?: string; children: ComponentChildren }) => (
   <div class="blk">
     <div class="nmb">{title}</div>
-    <div class="mt">{body}</div>
+    {body && <div class="mt">{body}</div>}
     {children}
   </div>
 );
@@ -278,12 +279,26 @@ const RailPane = () => {
 const Playback = () => {
   const p = store.playback();
   const { autoplay } = store.prefs();
+  const spoiler = antiSpoiler();
   const a = account.account();
   const langs = (now?: string): Choices<string> => ['fr', 'en'].concat(now && ['fr', 'en', 'off'].indexOf(now) < 0 ? now : []).map((c) => [c, langName(c)] as [string, string]);
   return (
     <Scroll>
       <Head title={t('settings_section_playback')} />
       <Toggle title={t('playback_autoplay')} body={t('playback_autoplay_body')} on={autoplay} onOk={() => store.setPrefs({ autoplay: !autoplay })} />
+      <Toggle title={t('spoiler_title')} body={t('spoiler_body')} on={spoiler.enabled} onOk={toggleAntiSpoiler} />
+      {spoiler.enabled && (
+        <Block title={t('spoiler_what')}>
+          <div class="chips multi" data-row data-sx="0">
+            {(['episodeNames', 'episodeImages', 'episodeOverviews', 'nextEpisodeInfo'] as const).map((k) => (
+              <F key={k} class={spoiler[k] ? 'chip on' : 'chip'} onOk={() => setAntiSpoiler({ [k]: !spoiler[k] })}>
+                {spoiler[k] && <Icon name="check" />}
+                {t(`spoiler_${k}`)}
+              </F>
+            ))}
+          </div>
+        </Block>
+      )}
       <div style={{ height: '36px' }} />
       <Head title={t('playback_prefs_title')} body={a ? t('playback_prefs_profile', a.name) : t('playback_prefs_device')} />
       <Block title={t('playback_audio')} body={t('playback_audio_body')}>

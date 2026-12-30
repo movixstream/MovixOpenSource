@@ -1,6 +1,7 @@
 import { limit } from './age';
 import { tmdbLang } from './i18n';
-import { Continue, continueWatching, progress, progressKey } from './library';
+import { MediaType } from '../../shared/types';
+import { Continue, continueWatching, hideLocally, isHidden, progress, progressKey } from './library';
 import { HttpError, api, site } from './service';
 import * as store from './store';
 import { isSent, isSynced, merge, ops } from './syncMerge';
@@ -302,8 +303,14 @@ export async function continueRow(): Promise<Continue[]> {
     const fresh = local.filter((l) => (Date.parse(l.progress.timestamp) || 0) > newest);
     const ids = new Set(fresh.map((f) => `${f.type}:${f.id}`));
     const done = (s: Continue) => s.type === 'movie' && s.progress.duration > 0 && s.progress.position / s.progress.duration >= 0.95;
-    return fresh.concat(server.filter((s) => !ids.has(`${s.type}:${s.id}`) && !done(s)));
+    return fresh.concat(server.filter((s) => !isHidden(s.type, s.id, s.progress.timestamp) && !ids.has(`${s.type}:${s.id}`) && !done(s)));
   } catch (e) {
     return continueWatching();
   }
+}
+/** Retire un titre de « Reprendre », ici tout de suite et sur le compte ; il revient s'il est relu. */
+export function hideContinue(type: MediaType, id: number): void {
+  hideLocally(type, id);
+  const a = account();
+  if (a) guarded(api(`api/history/continue/${type}/${id}?profileId=${encodeURIComponent(a.profileId)}`, { method: 'DELETE', headers: bearer() })).catch(() => {});
 }

@@ -458,3 +458,31 @@ svg.fill { fill: currentColor; stroke: none; }
 .epc .nmb { margin-top: 16px; font-size: 26px; color: var(--muted); }
 .epc:focus .nmb { color: var(--text); }
 .fmtd { width: 1040px; margin: auto; padding: 56px; border-radius: 28px; background: var(--panel); }
+
+/* Pastilles rondes, Ma liste et listes perso */
+svg.full { fill: currentColor; fill-rule: evenodd; }
+.btn.round { padding: 0 20px; }
+.btn.round svg.i { margin: 0; }
+.btn.round .cut { display: none; margin-left: 16px; }
+.btn.round:focus { padding: 0 32px 0 24px; }
+.btn.round:focus .cut { display: block; }
+
+/* Appui long et anti-spoil */
+.seasons { position: relative; }
+.hint { position: absolute; right: 96px; top: 10px; display: none; align-items: center; font: 500 22px/28px Instrument, sans-serif; color: var(--muted); }
+.seasons:focus-within .hint { display: flex; }
+.hint b { padding: 4px 14px; margin: 0 12px; border-radius: 40px; background: var(--chip); color: var(--text); font: 700 20px/26px Instrument, sans-serif; }
+.menu { position: fixed; background: rgba(10,10,10,.8); justify-content: center; }
+.mn { width: 800px; padding: 36px; border-radius: 32px; background: var(--panel); }
+.mh { display: flex; align-items: center; margin-bottom: 24px; }
+.mh .im { flex: none; width: 214px; height: 120px; margin-right: 28px; border-radius: 12px; }
+.mh > div + div { min-width: 0; }
+.mi { display: flex; align-items: center; height: 80px; padding: 0 28px; border-radius: 20px; font: 600 27px/34px Instrument, sans-serif; }
+.mi svg.i { width: 32px; height: 32px; margin-right: 22px; }
+.mi:focus { background: var(--text); color: var(--ink); }
+.mask { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font: 500 22px/28px Instrument, sans-serif; color: var(--muted); }
+.mask svg.i { width: 44px; height: 44px; margin-bottom: 10px; }
+.mh .mask, .nx .mask { font-size: 18px; }
+.multi { padding: 14px 0 6px; }
+.multi .chip { display: flex; align-items: center; margin-right: 12px; }
+.multi .chip svg.i { width: 24px; height: 24px; margin-right: 12px; }

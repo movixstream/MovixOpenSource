@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { KEY, onKeys } from '../lib/focus';
 import { t } from '../lib/i18n';
 import * as library from '../lib/library';
+import { hides } from '../lib/spoiler';
 import { Episode, image, Item } from '../lib/tmdb';
 
 /** Mêmes tracés que `Icons.kt`, `PlayerIcons.kt` et `ProfileIcons`. */
@@ -27,12 +28,16 @@ const ICONS: { [name: string]: string } = {
   check: 'M5 12.5 10 17l9-10',
   history: 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M12 7v5l4 2',
   delete: 'M21 5H8l-6 7 6 7h13a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1zM17 9l-6 6M11 9l6 6',
+  eye: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
+  eyeoff: 'M9.9 5.2A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-2.2 3.1M6.6 6.6A16.6 16.6 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18',
+  minus: 'M5 12h14',
+  info: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM12 11v5M12 8v.01',
   eps: 'M3 10h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1zM5.500 6.500h12a1 1 0 0 1 1 1v9M8 3h13a1 1 0 0 1 1 1v9',
   pencil: 'M17 3a2.850 2.850 0 1 1 4 4L7.500 20.500 2 22l1.500-5.500ZM15 5l4 4',
   trash: 'M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2',
 };
-export const Icon = ({ name }: { name: string }) => (
-  <svg class={name === 'play' ? 'i fill' : 'i'} viewBox="0 0 24 24">
+export const Icon = ({ name, full }: { name: string; full?: boolean }) => (
+  <svg class={name === 'play' ? 'i fill' : full ? 'i full' : 'i'} viewBox="0 0 24 24">
     <path d={ICONS[name]} />
   </svg>
 );
@@ -41,6 +46,8 @@ export interface FocusProps {
   class?: string;
   onOk?: () => void;
   onFocus?: () => void;
+  /** Appui long sur OK. */
+  onHold?: () => void;
   /** Choisi d'office à l'ouverture. */
   auto?: boolean;
   current?: boolean;
@@ -48,8 +55,8 @@ export interface FocusProps {
   style?: any;
 }
 /** Tout ce que la télécommande peut choisir. */
-export const F = ({ onOk, onFocus, auto, current, children, ...rest }: FocusProps) => (
-  <div {...rest} data-f tabIndex={-1} data-auto={auto || undefined} data-current={current || undefined} onClick={onOk} onFocus={onFocus}>
+export const F = ({ onOk, onFocus, onHold, auto, current, children, ...rest }: FocusProps) => (
+  <div {...rest} data-f tabIndex={-1} data-auto={auto || undefined} data-current={current || undefined} data-hold={onHold && true} onContextMenu={onHold} onClick={onOk} onFocus={onFocus}>
     {children}
   </div>
 );
@@ -57,6 +64,13 @@ export const F = ({ onOk, onFocus, auto, current, children, ...rest }: FocusProp
 export const Button = ({ icon, label, on, class: extra, ...p }: FocusProps & { icon?: string; label: string; on?: boolean }) => (
   <F {...p} class={`btn ${on ? 'on' : ''} ${extra || ''}`}>
     {icon && <Icon name={icon} />}
+    <span class="cut">{label}</span>
+  </F>
+);
+/** Pastille ronde : son texte se montre quand elle a le focus ; [full] : icône pleine. */
+export const IconButton = ({ icon, label, full, ...p }: FocusProps & { icon: string; label: string; full?: boolean }) => (
+  <F {...p} class="btn round">
+    <Icon name={icon} full={full} />
     <span class="cut">{label}</span>
   </F>
 );
@@ -118,6 +132,13 @@ const Picture = ({ src, children }: { src: string; children?: ComponentChildren 
     <Brackets />
   </div>
 );
+/** À la place d'une image cachée par l'anti-spoil. */
+export const Masked = () => (
+  <span class="mask">
+    <Icon name="eyeoff" />
+    {t('spoiler_image')}
+  </span>
+);
 export const Bar = ({ ratio }: { ratio: number }) => (
   <div class="bar">
     <i style={{ width: `${ratio * 100}%` }} />
@@ -153,10 +174,12 @@ interface LandscapeProps extends FocusProps {
   kind: 'resume' | 'ep' | 'vid';
   badge?: string | null;
   watched?: boolean;
+  masked?: boolean;
 }
-export const Landscape = ({ src, title, sub, ratio, kind, badge, watched, ...p }: LandscapeProps) => (
+export const Landscape = ({ src, title, sub, ratio, kind, badge, watched, masked, ...p }: LandscapeProps) => (
   <F {...p} class={`card land ${kind}`}>
-    <Picture src={src}>
+    <Picture src={masked ? '' : src}>
+      {masked && <Masked />}
       {badge && <span class="n">{badge}</span>}
       {watched && (
         <span class="seen">
@@ -177,7 +200,7 @@ export const ContinueCard = ({ entry, item, ...p }: FocusProps & { entry: librar
   const known = entry.progress.duration > 0;
   const rest = left < 60 ? t('minutes_left', left) : t('hours_minutes_left', Math.floor(left / 60), left % 60);
   const ep = entry.type === 'tv' ? `S${entry.season} ${t('episode_short', entry.episode!)}` : '';
-  const name = entry.meta && entry.meta.episodeName;
+  const name = ep && !hides('episodeNames', entry.id, entry.season!, entry.episode!) && entry.meta ? entry.meta.episodeName : '';
   const sub = ep ? (known ? `${ep}, ${rest}` : [ep, placeholder(name) ? '' : name].filter(Boolean).join(' · ')) : known ? rest.charAt(0).toUpperCase() + rest.slice(1) : '';
   return (
     <Landscape
@@ -194,13 +217,16 @@ export const ContinueCard = ({ entry, item, ...p }: FocusProps & { entry: librar
 export const EpisodeCard = ({ ep, tvId, season, fallback, badge, ...p }: FocusProps & { ep: Episode; tvId: number; season: number; fallback: string | null; badge: boolean }) => {
   const seen = library.progress(library.progressKey('tv', tvId, season, ep.number));
   const done = library.watched(tvId, season, ep.number);
+  // Mode anime ([badge] absent) : le nom d'anime-sama est déjà un numéro.
+  const hide = (what: 'episodeNames' | 'episodeImages' | 'episodeOverviews') => badge && hides(what, tvId, season, ep.number);
   return (
     <Landscape
       {...p}
       kind="ep"
       src={image(ep.still || fallback, 'w500')}
-      title={ep.title || t('episode_short', ep.number)}
-      sub={[ep.runtime ? t('duration_min', ep.runtime) : '', ep.overview].filter(Boolean).join('. ')}
+      masked={hide('episodeImages')}
+      title={hide('episodeNames') ? t('episode_n', ep.number) : ep.title || t('episode_short', ep.number)}
+      sub={[ep.runtime ? t('duration_min', ep.runtime) : '', ep.overview && hide('episodeOverviews') ? t('spoiler_overview') : ep.overview].filter(Boolean).join('. ')}
       ratio={done || library.finished(seen) ? null : library.ratio(seen)}
       badge={badge ? t('episode_short', ep.number) : null}
       watched={done}
@@ -286,3 +312,41 @@ export function useLoad<T>(load: () => Promise<T>, deps: any[]): Loaded<T> {
   }, deps.concat(again));
   return { ...state, retry: () => setAgain((n) => n + 1) };
 }
+
+export interface Action {
+  icon: string;
+  label: string;
+  onOk: () => void;
+}
+/** Menu de l'appui long sur une carte ; Retour le ferme. */
+export const Menu = ({ title, sub, picture, actions, onClose }: { title: string; sub: string; picture: string | null; actions: Action[]; onClose: () => void }) => {
+  useEffect(() => onKeys((code) => code === KEY.back && (onClose(), true)), []);
+  return (
+    <div class="veil menu" data-layer>
+      <div class="mn">
+        <div class="mh">
+          <div class="im" style={picture ? bgImage(picture) : {}}>
+            {!picture && <Masked />}
+          </div>
+          <div>
+            <div class="pt cut">{title}</div>
+            <div class="mt cut">{sub}</div>
+          </div>
+        </div>
+        {actions.map((a) => (
+          <F
+            key={a.label}
+            class="mi"
+            onOk={() => {
+              onClose();
+              a.onOk();
+            }}
+          >
+            <Icon name={a.icon} />
+            <span>{a.label}</span>
+          </F>
+        ))}
+      </div>
+    </div>
+  );
+};

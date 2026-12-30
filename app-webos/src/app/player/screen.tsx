@@ -3,6 +3,7 @@ import { current, focus, KEY, keepFocus, onKeys } from '../lib/focus';
 import { clock, t } from '../lib/i18n';
 import * as nav from '../lib/nav';
 import { codecName, isAudio, quality } from '../lib/select';
+import { hides } from '../lib/spoiler';
 import { prefs, useStore } from '../lib/store';
 import { image } from '../lib/tmdb';
 import { Blocked } from '../screens/details';
@@ -179,7 +180,7 @@ export function PlayerScreen({ target }: { target: Target }) {
   const pct = (n: number) => `${p && p.duration ? Math.min(100, (n / p.duration) * 100) : 0}%`;
   const cur = p && p.current;
   const tv = target.type === 'tv';
-  const title = !p ? '' : !tv ? p.target.title : p.episodeTitle ? t('player_episode_title', p.target.season!, p.target.episode!, p.episodeTitle) : t('player_episode_short', p.target.season!, p.target.episode!);
+  const title = !p ? '' : !tv ? p.target.title : p.episodeTitle && (p.target.animeMode || !hides('episodeNames', p.target.id, p.target.season!, p.target.episode!)) ? t('player_episode_title', p.target.season!, p.target.episode!, p.episodeTitle) : t('player_episode_short', p.target.season!, p.target.episode!);
   const { sub } = prefs();
   const look = subStyle(42);
   const raised = sub.position === 'raised';

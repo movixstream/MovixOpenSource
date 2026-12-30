@@ -5,11 +5,13 @@ import * as anime from '../lib/anime';
 import { KEY, onKeys } from '../lib/focus';
 import { duration, t } from '../lib/i18n';
 import * as library from '../lib/library';
+import { aired, isMarked, setEpisodes, setMarked } from '../lib/marks';
 import * as nav from '../lib/nav';
 import { trailerUrl } from '../lib/service';
+import { hides } from '../lib/spoiler';
 import { useStore } from '../lib/store';
-import { Credit, Details, details, episodes, image, Item, keyOf, person } from '../lib/tmdb';
-import { bgImage, Button, CastCard, Chip, EpisodeCard, Landscape, Message, Poster, Strip, useLoad } from '../ui/parts';
+import { Credit, Details, details, Episode, episodes, image, Item, keyOf, person } from '../lib/tmdb';
+import { bgImage, Button, CastCard, Chip, EpisodeCard, IconButton, Landscape, Menu, Message, Poster, Strip, useLoad } from '../ui/parts';
 import { Badge, openItem, stars } from './browse';
 
 const VIDEO_TYPES: { [type: string]: string } = {
@@ -37,6 +39,8 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
   const [work, setWork] = useState<anime.AnimeWork | null | undefined>(undefined);
   const [mode, setMode] = useState(false);
   const [season, setSeason] = useState(0);
+  /** Épisode dont le menu est ouvert. */
+  const [held, setHeld] = useState<Episode | null>(null);
 
   useEffect(() => {
     if (!full || !tv) return;
@@ -85,6 +89,12 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
   const from = at || { season: seasons[0] ? seasons[0].number : 1, episode: 1 };
   const listed = library.inWatchlist(d);
   const video = d.videos[0];
+  const seen = isMarked(d);
+  /** Marques « Vu » d'épisodes de la saison affichée ; rien n'est marqué si TMDB ne répond pas. */
+  const mark = (list: Episode[], on: boolean) =>
+    aired(id).then((all) => all && setEpisodes(d, list.map((e) => ({ season, episode: e.number })), on, all));
+  const heldSeen = !!held && library.watched(id, season, held.number);
+  const before = held && eps.value ? eps.value.filter((e) => e.number < held.number) : [];
   return (
     <div class="scroll" data-sy="row" data-off="216">
       <div class="dbg" style={bgImage(image(d.backdrop, 'w1280'))} />
@@ -95,6 +105,7 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
         </div>
         <h1 class="tt clamp two">{d.title}</h1>
         <div class="meta">
+          {seen && <span class="mts">✓ {t('watched')}</span>}
           {d.rating > 0 && <span class="mts">{stars(d.rating)}</span>}
           {d.year && <span class="mt">{d.year}</span>}
           {seasons.length > 0 && <span class="mt">{seasons.length === 1 ? t('season_one') : t('seasons_count', seasons.length)}</span>}
@@ -111,6 +122,12 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
             onOk={() => (tv ? play(from.season, from.episode) : play())}
           />
           <Button icon={listed ? 'check' : 'plus'} label={t(listed ? 'action_watchlist_remove' : 'action_watchlist_add')} onOk={() => library.toggleWatchlist(d)} />
+          <IconButton
+            icon="eye"
+            full={seen}
+            label={t(seen ? 'action_watched_remove' : 'action_watched_add')}
+            onOk={() => (tv && !seen ? aired(id).then((all) => all && setMarked(d, true, all)) : setMarked(d, !seen))}
+          />
           {video && <Button icon="film" label={t('action_trailer')} onOk={() => nav.open('trailer', { video: video.key, name: video.name })} />}
           {work && (
             <Button
@@ -131,9 +148,10 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
               <Chip key={s.number} label={s.name} on={s.number === season} onFocus={() => setSeason(s.number)} onOk={() => setSeason(s.number)} />
             ))}
           </div>
+          {!inMode && <HoldHint />}
           <div class="strip" data-row data-pin data-sx="168" data-block data-off="284" key={`${mode}${season}`} style={{ marginTop: 0 }}>
             {(eps.value || []).map((e) => (
-              <EpisodeCard key={e.number} ep={e} tvId={id} season={season} fallback={d.backdrop} badge={!inMode} onOk={() => play(season, e.number)} />
+              <EpisodeCard key={e.number} ep={e} tvId={id} season={season} fallback={d.backdrop} badge={!inMode} onOk={() => play(season, e.number)} onHold={inMode ? undefined : () => setHeld(e)} />
             ))}
           </div>
         </div>
@@ -167,9 +185,35 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
         </Strip>
       )}
       <div style={{ height: '96px' }} />
+      {held && (
+        <Menu
+          title={hides('episodeNames', id, season, held.number) ? t('episode_n', held.number) : held.title || t('episode_n', held.number)}
+          sub={`${d.title} · ${t('player_episode_short', season, held.number)}`}
+          picture={hides('episodeImages', id, season, held.number) ? null : image(held.still || d.backdrop, 'w500')}
+          onClose={() => setHeld(null)}
+          actions={[
+            { icon: heldSeen ? 'eyeoff' : 'eye', label: t(heldSeen ? 'action_watched_remove' : 'action_watched_add'), onOk: () => mark([held], !heldSeen) },
+            ...(before.length ? [{ icon: 'check', label: t('action_watched_upto'), onOk: () => mark(before.concat(held), true) }] : []),
+            { icon: 'check', label: t('action_season_watched'), onOk: () => mark(eps.value!, true) },
+            { icon: 'eyeoff', label: t('action_season_unwatched'), onOk: () => mark(eps.value!, false) },
+          ]}
+        />
+      )}
     </div>
   );
 }
+
+/** « Maintenir OK pour les options », à côté des saisons. */
+const HoldHint = () => {
+  const [start, end] = t('hold_hint').split('OK');
+  return (
+    <div class="hint">
+      {start}
+      <b>OK</b>
+      {end}
+    </div>
+  );
+};
 
 /** Bande-annonce ou bonus YouTube, dans une page servie par le service local. */
 export function Trailer({ video, name }: { video: string; name: string }) {
