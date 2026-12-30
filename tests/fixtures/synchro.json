@@ -1,0 +1,23 @@
+{
+  "merge": [
+    {"name": "Reprise plus récente sur le serveur : reçue", "local": {"progress_1": {"position": 100, "timestamp": "2026-10-15T10:00:00Z"}}, "remote": {"progress_1": {"position": 500, "timestamp": "2026-10-15T11:00:00Z"}}, "pending": {}, "apply": {"progress_1": {"position": 500, "timestamp": "2026-10-15T11:00:00Z"}}, "send": []},
+    {"name": "Reprise plus récente sur la télé : envoyée", "local": {"progress_2": {"position": 900, "timestamp": "2026-10-15T12:00:00Z"}}, "remote": {"progress_2": {"position": 300, "timestamp": "2026-10-15T09:00:00Z"}}, "pending": {}, "apply": {}, "send": ["progress_2"]},
+    {"name": "Reprise supprimée ailleurs : supprimée ici", "local": {"progress_3": {"position": 3, "timestamp": "c"}}, "remote": {"watched_tv": []}, "pending": {}, "apply": {"progress_3": null, "watched_tv": []}, "send": []},
+    {"name": "Reprise pas encore envoyée : gardée et envoyée", "local": {"progress_1": {"position": 1, "timestamp": "a"}}, "remote": {"watched_tv": []}, "pending": {"progress_1": null}, "apply": {"watched_tv": []}, "send": ["progress_1"]},
+    {"name": "Profil entièrement vide (panne du serveur) : reprise gardée", "local": {"progress_1": {"position": 1, "timestamp": "a"}}, "remote": {}, "pending": {}, "apply": {}, "send": ["progress_1"]},
+    {"name": "Rien en attente : la liste du serveur gagne", "local": {"watchlist_movie": [{"id": 1, "type": "movie"}]}, "remote": {"watchlist_movie": [{"id": 2, "type": "movie"}]}, "pending": {}, "apply": {"watchlist_movie": [{"id": 2, "type": "movie"}]}, "send": []},
+    {"name": "Ajout ici et ajout ailleurs : les deux restent", "local": {"watchlist_movie": [{"id": 1, "type": "movie"}, {"id": 3, "type": "movie"}]}, "remote": {"watchlist_movie": [{"id": 1, "type": "movie"}, {"id": 2, "type": "movie"}]}, "pending": {"watchlist_movie": [{"id": 1, "type": "movie"}]}, "apply": {"watchlist_movie": [{"id": 1, "type": "movie"}, {"id": 3, "type": "movie"}, {"id": 2, "type": "movie"}]}, "send": ["watchlist_movie"]},
+    {"name": "Titre retiré ailleurs pendant un ajout ici : il ne revient pas", "local": {"watchlist_tv": [{"id": 1, "type": "tv"}, {"id": 3, "type": "tv"}]}, "remote": {"watchlist_tv": []}, "pending": {"watchlist_tv": [{"id": 1, "type": "tv"}]}, "apply": {"watchlist_tv": [{"id": 3, "type": "tv"}]}, "send": ["watchlist_tv"]},
+    {"name": "Titre ouvert des deux côtés : la dernière ouverture gagne", "local": {"continueWatching": {"movies": [{"id": 1, "lastAccessed": "2026-10-15"}], "tv": []}}, "remote": {"continueWatching": {"movies": [{"id": 1, "lastAccessed": "2026-10-20"}], "tv": [{"id": 9}]}}, "pending": {"continueWatching": null}, "apply": {"continueWatching": {"movies": [{"id": 1, "lastAccessed": "2026-10-20"}], "tv": [{"id": 9}]}}, "send": ["continueWatching"]},
+    {"name": "Historique désactivé sur le site : reçu, jamais renvoyé", "local": {}, "remote": {"settings_disable_history": true}, "pending": {}, "apply": {"settings_disable_history": true}, "send": []},
+    {"name": "Historique désactivé, profil entièrement vide (panne) : gardé", "local": {"settings_disable_history": true}, "remote": {}, "pending": {}, "apply": {}, "send": []},
+    {"name": "Clé hors synchronisation : ignorée", "local": {"tv_prefs": {}}, "remote": {"access_code": "VIP"}, "pending": {}, "apply": {}, "send": []}
+  ],
+  "ops": [
+    {"name": "Liste : un titre ajouté ailleurs entre-temps reste", "key": "watchlist_tv", "base": [{"id": 1}, {"id": 2}], "value": [{"id": 3}, {"id": 2}], "server": [{"id": 1}, {"id": 2}, {"id": 4}], "after": [{"id": 2}, {"id": 4}, {"id": 3}]},
+    {"name": "Reprendre : titre rouvert et titre retiré, celui d'un autre appareil reste", "key": "continueWatching", "base": {"movies": [{"id": 1, "lastAccessed": "a"}, {"id": 2}], "tv": []}, "value": {"movies": [{"id": 1, "lastAccessed": "b"}], "tv": []}, "server": {"movies": [{"id": 1, "lastAccessed": "a"}, {"id": 2}, {"id": 5}], "tv": [{"id": 9}]}, "after": {"movies": [{"id": 1, "lastAccessed": "b"}, {"id": 5}], "tv": [{"id": 9}]}},
+    {"name": "Ancien film sans identifiant : aucun ne se perd", "key": "continueWatching", "base": {"movies": [550]}, "value": {"movies": [{"id": 1}, 550]}, "server": {"movies": [550]}, "after": {"movies": [{"id": 1}, 550]}},
+    {"name": "Épisodes vus : un ajouté, un retiré, celui d'un autre appareil reste", "key": "watched_episodes_tv_9", "base": {"S1E1": true}, "value": {"S1E2": true}, "server": {"S1E1": true, "S1E3": true}, "after": {"S1E3": true, "S1E2": true}},
+    {"name": "Première synchro : la télé n'efface rien", "key": "watchlist_movie", "base": null, "value": [{"id": 1}], "server": [{"id": 2}], "after": [{"id": 2}, {"id": 1}]}
+  ]
+}
