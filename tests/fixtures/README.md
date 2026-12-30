@@ -6,11 +6,12 @@ Le site et LG partagent le même code. Kotlin et Swift réécrivent la règle et
 
 ## Synchronisation
 
-Cas partagés : `synchro.json`. Code du site et de LG : `src/utils/syncOps.ts`.
+Cas partagés : `synchro.json` et `refus.json`. Code du site et de LG : `src/utils/syncOps.ts`.
 
 - Une appli envoie seulement ce qui a changé, jamais une liste entière qui effacerait l'ajout d'un autre appareil.
-- Un envoi raté est gardé, puis renvoyé avant les suivants. Un refus définitif du serveur n'est pas renvoyé.
+- Un envoi raté est gardé, puis renvoyé avant les suivants. Un refus définitif du serveur (400, 403, 404, 413…) est abandonné. Une panne passagère, jamais.
 - Titre ouvert sur deux appareils : la dernière ouverture gagne.
 - Titre retiré ailleurs : il ne revient pas.
+- Se déconnecter d'une télé envoie d'abord ce qui attend, puis efface l'historique et les listes de la télé, jamais du compte (`deconnexion.json`).
 - Profil entièrement vide reçu du serveur : les reprises de l'appareil sont gardées.
 - « Historique désactivé » vient du compte. Les télés le suivent, sans le modifier.
