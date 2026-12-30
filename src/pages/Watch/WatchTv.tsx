@@ -37,7 +37,8 @@ import { serverResolveRequest } from '../../utils/serverResolveRequest';
 import { isExtensionAvailable } from '../../utils/extensionProxy';
 import { getTmdbLanguage } from '../../i18n';
 import { useProfile } from '../../context/ProfileContext';
-import { getClassificationLabel } from '../../utils/certificationUtils';
+import { getBlockedMessage, isContentAllowed } from '../../utils/certificationUtils';
+import { fetchTvCertification } from '../../components/details/tv/tvData';
 import { getCoflixPreferredUrl } from '../../utils/coflix';
 import {
   createHlsAutoFallbackGuard,
@@ -536,8 +537,8 @@ const WatchTv: React.FC = () => {
   const autoFallbackGuard = useMemo(() => createHlsAutoFallbackGuard(2), [id, seasonNumber, episodeNumber]);
 
   const [isLoading, setIsLoading] = useState(true);
-  const [contentCert] = useState<string>('');
-  const [isBlocked] = useState(false);
+  const [contentCert, setContentCert] = useState<string>('');
+  const [isBlocked, setIsBlocked] = useState(false);
   const [loadingText, setLoadingText] = useState(t('watch.loadingSources'));
   const [showTitle, setShowTitle] = useState<string>('');
   const [episodeTitle, setEpisodeTitle] = useState<string>('');
@@ -1292,6 +1293,17 @@ const WatchTv: React.FC = () => {
       radar.reset(TV_RADAR_SITES.filter((site) => site.id !== 'purstream' || canUseBravo));
       // Vidéos Vodix déjà là avant ce chargement : le reset vient de les effacer.
       radar.addLinks('movix', vodixRadarRef.current?.links() ?? []);
+
+      const profileAge = currentProfile?.ageRestriction ?? 0;
+      if (profileAge > 0) {
+        const cert = await fetchTvCertification(id);
+        if (!isContentAllowed(cert, profileAge)) {
+          setContentCert(cert);
+          setIsBlocked(true);
+          setIsLoading(false);
+          return;
+        }
+      }
 
       try {
         // Fetch show information and episode details
@@ -4117,7 +4129,7 @@ const WatchTv: React.FC = () => {
           </div>
           <h2 className="text-2xl font-bold text-white mb-3">{t('details.contentBlocked')}</h2>
           <p className="text-gray-400 mb-6">
-            {t('details.contentBlockedDesc', { rating: getClassificationLabel(contentCert, t), age: currentProfile?.ageRestriction ?? 0 })}
+            {getBlockedMessage(contentCert, currentProfile?.ageRestriction ?? 0, t)}
           </p>
           <button
             onClick={() => navigate(-1)}

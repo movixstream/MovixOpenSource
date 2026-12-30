@@ -1,9 +1,9 @@
 import { useTranslation } from 'react-i18next';
-import { getClassificationLabel } from '@/utils/certificationUtils';
+import { getBlockedMessage } from '@/utils/certificationUtils';
 import { AgeBlocked } from '../AgeBlocked';
 
 export interface DetailsAgeBlockedProps {
-  /** Classification du contenu (`FR` ou `US`). */
+  /** Classification du contenu (`FR` ou `US`), vide si aucune. */
   certification: string;
   /** Âge maximal autorisé par le profil courant. */
   ageRestriction: number;
@@ -15,7 +15,7 @@ export function DetailsAgeBlocked({ certification, ageRestriction }: DetailsAgeB
   return (
     <AgeBlocked
       title={t('details.contentBlocked')}
-      description={t('details.contentBlockedDesc', { rating: getClassificationLabel(certification, t), age: ageRestriction })}
+      description={getBlockedMessage(certification, ageRestriction, t)}
     />
   );
 }

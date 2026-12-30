@@ -7,7 +7,6 @@ import { rememberMedia } from '@/utils/mediaSearchIndex';
 import { shouldHideAnimeModeForId } from '@/utils/searchUtils';
 import { normalizeAlternateTitles, normalizeKeywords } from '@/utils/tmdbMetadata';
 import { groupDetailsCrew, type DetailsCastMember, type DetailsGroupedCrewMember } from '../credits';
-import type { DetailsCertifications } from '../certification';
 import type { DetailsVideo } from '../videos';
 import { useDetailCharacters } from '../useDetailCharacters';
 import { fetchTvShowData, type TVShow, type TvSeason } from './tvData';
@@ -57,7 +56,7 @@ export function useTvShowDetails(id: string | null) {
   const [tvShow, setTVShow] = useState<TVShow | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [certifications, setCertifications] = useState<DetailsCertifications>({});
+  const [certification, setCertification] = useState('');
   const [tmdbSeasonsDetails, setSeasonsDetails] = useState<Record<number, TvSeason>>({});
   const [videos, setVideos] = useState<DetailsVideo[]>([]);
   const [seasonVideos, setSeasonVideos] = useState<Record<number, DetailsVideo[]>>({});
@@ -91,7 +90,7 @@ export function useTvShowDetails(id: string | null) {
         } else {
           setTmdbEnglishName(data.show.name ?? null);
         }
-        setCertifications(data.certifications);
+        setCertification(data.certification);
         setVideos(data.videos);
         setSeasonsDetails(data.seasonsDetails);
         setSeasonVideos(data.seasonVideos);
@@ -184,7 +183,7 @@ export function useTvShowDetails(id: string | null) {
   }, [tvShow, id, tmdbEnglishName, alternateTitles, keywords, characters]);
 
   return {
-    tvShow, loading, error, certifications, tmdbSeasonsDetails, videos, seasonVideos, autoMultiLangVideos,
+    tvShow, loading, error, certification, tmdbSeasonsDetails, videos, seasonVideos, autoMultiLangVideos,
     tmdbEnglishName, tmdbAlternativeTitles, looksLikeAnime, cast, crew, recommendations, loadingSimilar,
     characters, charactersLoading, hasCharactersTab, keywords, alternateTitles,
   };

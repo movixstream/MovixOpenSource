@@ -1787,6 +1787,7 @@
     },
     "contentBlocked": "Contenu restreint",
     "contentBlockedDesc": "Ce contenu est classé {{rating}} et n'est pas disponible pour le profil actuel ({{age}}+).",
+    "contentUnratedDesc": "Ce contenu n'a pas de classification d'âge et n'est pas disponible pour le profil actuel ({{age}}+).",
     "goBack": "Retour"
   },
   "watch": {
