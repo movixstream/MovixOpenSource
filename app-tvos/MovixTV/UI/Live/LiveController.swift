@@ -174,16 +174,16 @@ final class LiveController {
             observe(item)
             player.replaceCurrentItem(with: item)
             player.play()
-            switch await watch(item, repaired: repaired, patient: delay != 0) {
+            switch await watch(item, repaired: repaired, patient: delay != 0,
+                              isOutOfSync: { repaired && !anySound && delay == 0 && LocalProxy.shared.lostSync(url) }) {
             case .picture:
-                if repaired, !anySound, delay == 0, LocalProxy.shared.lostSync(url) {
-                    log.info("le son ne suit pas l'image, serveur gardé en dernier recours")
-                    outOfSync.append(next)
-                    return await playNext()
-                }
                 phase = .playing
                 log.info("chaîne lancée\(repaired ? ", réparée" : "", privacy: .public)")
                 return
+            case .outOfSync:
+                log.info("le son ne suit pas l'image, serveur gardé en dernier recours")
+                outOfSync.append(next)
+                return await playNext()
             case .soundOnly, .stuck: unreadable = true
             case .refused:
                 log.warning("serveur en échec : \(Self.reason(item), privacy: .public)")
@@ -201,10 +201,10 @@ final class LiveController {
         await playNext()
     }
 
-    private enum Outcome { case picture, soundOnly, stuck, refused, nothing, replaced }
+    private enum Outcome { case picture, outOfSync, soundOnly, stuck, refused, nothing, replaced }
 
     /// Attend l'image.
-    private func watch(_ item: AVPlayerItem, repaired: Bool, patient: Bool) async -> Outcome {
+    private func watch(_ item: AVPlayerItem, repaired: Bool, patient: Bool, isOutOfSync: () -> Bool) async -> Outcome {
         let giveUp = repaired ? Self.patience : Self.blindness
         // Un son décalé demande plusieurs segments avant de partir.
         let isLast = patient || !servers.contains { !tried.contains($0.id) }
@@ -213,6 +213,7 @@ final class LiveController {
         while true {
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled, player.currentItem === item else { return .replaced }
+            if isOutOfSync() { return .outOfSync }
             if item.status == .failed { return .refused }
             let now = ContinuousClock.now
             if player.timeControlStatus == .playing {
