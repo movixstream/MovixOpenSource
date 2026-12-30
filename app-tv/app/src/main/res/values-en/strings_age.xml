@@ -46,4 +46,17 @@
     <string name="profiles_new_creating">Creating the profile…</string>
     <string name="profiles_new_name_empty">Give the profile a name.</string>
     <string name="profiles_new_refused">The server refused this profile: name not accepted, or five profiles already.</string>
+
+    <!-- Parental code of the TV (also read by the LG app). -->
+    <string name="parental_title">Parental code</string>
+    <string name="parental_create">Create a code</string>
+    <string name="parental_change">Change the code</string>
+    <string name="parental_remove">Remove the code</string>
+    <string name="parental_off">Without a code, a child can lift the limit or switch profiles.</string>
+    <string name="parental_on">Under an age limit, the code is required to lift it, switch to a less restricted profile, manage profiles, link an account or sign out. Forgot the code? Reinstall the app.</string>
+    <string name="parental_choose">Choose a 4-digit code</string>
+    <string name="parental_confirm">Confirm the code</string>
+    <string name="parental_wrong">That isn\'t the right code.</string>
+    <string name="parental_wait">Too many attempts: wait one minute.</string>
+    <string name="parental_differ">The two codes don\'t match. Start again.</string>
 </resources>

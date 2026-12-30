@@ -8,6 +8,7 @@ import * as nav from './lib/nav';
 import { connect, site } from './lib/service';
 import { ACCENTS, get, prefs, set, useStore } from './lib/store';
 import { PlayerScreen } from './player/screen';
+import { CodeScreen } from './screens/code';
 import { LinkScreen } from './screens/account';
 import { Browse, Collection, Watchlist } from './screens/browse';
 import { DetailsScreen, PersonScreen, Trailer } from './screens/details';
@@ -21,7 +22,7 @@ import './ui/style.css';
 
 const SCREENS: { [name: string]: (props: any) => any } = {
   search: SearchScreen, watchlist: Watchlist, settings: SettingsScreen, collection: Collection, details: DetailsScreen, person: PersonScreen, trailer: Trailer, player: PlayerScreen,
-  link: LinkScreen, profiles: ProfilesScreen,
+  code: CodeScreen, link: LinkScreen, profiles: ProfilesScreen,
 };
 
 const Rail = ({ page }: { page: string }) => {

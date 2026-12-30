@@ -1,6 +1,7 @@
 import { limit } from './age';
 import { tmdbLang } from './i18n';
 import { Continue, continueWatching, progress, progressKey } from './library';
+import { hasCode, limitAfterSignOut } from './parental';
 import { HttpError, api, site } from './service';
 import * as store from './store';
 import { isRefused } from '../../../../src/utils/syncOps';
@@ -96,6 +97,9 @@ async function guarded<T>(work: Promise<T>): Promise<T> {
 }
 /** Vide la bibliothèque du compte ; clé VIP et réglages restent. */
 function forget(): void {
+  const a = account();
+  // Avec un code parental, perdre le compte ne lève pas la limite.
+  if (a && hasCode()) store.setPrefs({ kids: limitAfterSignOut(a.age, store.prefs().kids) });
   clearLibrary();
   store.set('tv_watch_meta', null);
   store.set(PENDING, null);
