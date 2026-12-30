@@ -1,4 +1,4 @@
-// Assemble chaque tests/*.test.ts, puis les confie au lanceur de tests de Node.
+// Assemble chaque tests/*.test.ts, puis le joue avec le lanceur de tests de Node.
 import { build } from 'esbuild';
 import { spawnSync } from 'node:child_process';
 import { readdirSync, rmSync } from 'node:fs';
@@ -28,6 +28,13 @@ await build({
     },
   ],
 });
-// Le client du service garde une minuterie : sortie forcée une fois les tests finis.
-const run = spawnSync(process.execPath, ['--test', '--test-force-exit', ...files.map((f) => join(out, f.replace(/\.ts$/, '.cjs')))], { stdio: 'inherit' });
-process.exit(run.status ?? 1);
+let failed = false;
+for (const f of files) {
+  const run = spawnSync(process.execPath, ['--test-reporter=tap', join(out, f.replace(/\.ts$/, '.cjs'))], { encoding: 'utf8', stdio: ['inherit', 'pipe', 'inherit'] });
+  process.stdout.write(run.stdout);
+  // Un fichier arrêté en route n'écrit pas son bilan.
+  if (run.status === 0 && /^# tests [1-9]/m.test(run.stdout)) continue;
+  console.error(`${f} : échec, ou résultats incomplets`);
+  failed = true;
+}
+process.exit(failed ? 1 : 0);

@@ -110,10 +110,14 @@ object Library {
      * si l'historique est désactivé.
      */
     fun markOnFinish(values: Map<String, String>, tvId: Int, season: Int, episode: Int, position: Double, duration: Double): String? {
-        if (historyDisabled(values) || duration < MIN_MARKED_SECONDS || position / duration < FINISHED_RATIO) return null
-        if (progress(values, episodeProgressKey(tvId, season, episode))?.let(::isFinished) == true) return null
+        if (!crossesFinish(values, episodeProgressKey(tvId, season, episode), position, duration)) return null
         return markWatched(values, tvId, season, episode)
     }
+
+    /** La lecture de [key] passe la fin à cette sauvegarde : le titre devient « Vu » (film et épisode). */
+    fun crossesFinish(values: Map<String, String>, key: String, position: Double, duration: Double): Boolean =
+        !historyDisabled(values) && duration >= MIN_MARKED_SECONDS && position / duration >= FINISHED_RATIO &&
+            progress(values, key)?.let(::isFinished) != true
 
     /** Film ou série marqué « Vu » (`watched_movie`, `watched_tv`, tenus à jour par le site et le serveur). */
     fun isWatched(values: Map<String, String>, type: MediaType, id: Int): Boolean {
@@ -180,10 +184,12 @@ object Library {
      * progressions, sans durée minimum ni limite. Un seul épisode par série,
      * la plus récente d'abord (dernier accès ou dernière position). Film fini
      * (≥ 95 %) : absent. Épisode fini : l'entrée passe à l'épisode suivant de
-     * la même saison (le serveur gère le changement de saison). [hidden] :
-     * titres retirés à la main ([ContinueHidden]).
+     * la même saison (le serveur gère le changement de saison). Historique
+     * désactivé : rien, comme sur le site. [hidden] : titres retirés à la main
+     * ([ContinueHidden]).
      */
     fun continueWatching(values: Map<String, String>, hidden: Map<String, String> = emptyMap()): List<ContinueEntry> {
+        if (historyDisabled(values)) return emptyList()
         val meta = watchMeta(values)
         val best = LinkedHashMap<String, Pair<ContinueEntry, String>>()
         fun offer(e: ContinueEntry, recency: String) {
@@ -233,20 +239,27 @@ object Library {
     }
 
     /**
-     * Rangée du serveur corrigée par les positions locales : juste après une
-     * lecture, la télé connaît la position avant que la synchro ne l'ait
-     * envoyée et que la rangée ne soit relue (jusqu'à 30 s). Une progression
-     * locale plus récente que celle du serveur remplace la sienne ; un film que
-     * la télé sait fini (≥ 95 %) est retiré. Ordre et fiches du serveur gardés.
+     * Rangée du serveur, lue à [readAt], avec seulement ce que la télé a changé
+     * depuis : un titre commencé ou repris passe en tête, un titre fini laisse
+     * la place à l'épisode suivant (rien pour un film). Un titre que le serveur
+     * ne donne plus a été retiré, il ne revient pas. Une progression locale plus
+     * récente que celle du serveur remplace la sienne.
      */
-    fun overlayLocal(server: List<ContinueEntry>, values: Map<String, String>): List<ContinueEntry> =
-        server.mapNotNull { e ->
-            val local = progress(values, e.key) ?: return@mapNotNull e
-            val localAt = instantOrNull(local.timestamp) ?: return@mapNotNull e
-            val serverAt = instantOrNull(e.progress.timestamp)
-            if (serverAt != null && !localAt.isAfter(serverAt)) return@mapNotNull e
-            if (e.type == MediaType.MOVIE && isFinished(local)) null else e.copy(progress = local)
+    fun overlayLocal(server: List<ContinueEntry>, values: Map<String, String>, readAt: Instant, hidden: Map<String, String> = emptyMap()): List<ContinueEntry> {
+        val local = continueWatching(values, hidden)
+        fun same(a: ContinueEntry, b: ContinueEntry) = a.type == b.type && a.id == b.id
+        val newer = local.filter { instantOrNull(it.progress.timestamp)?.isAfter(readAt) == true }
+        return newer + server.filter { e -> newer.none { same(it, e) } }.mapNotNull { e ->
+            val mine = progress(values, e.key)?.takeIf { p ->
+                val at = instantOrNull(p.timestamp) ?: return@takeIf false
+                instantOrNull(e.progress.timestamp)?.let(at::isAfter) ?: true
+            }
+            // Retiré à la main, et pas relu depuis : caché sans attendre le serveur.
+            if (ContinueHidden.isHidden(hidden, e.type, e.id, (mine ?: e.progress).timestamp)) return@mapNotNull null
+            if (mine == null) return@mapNotNull e
+            if (isFinished(mine)) local.firstOrNull { same(it, e) } else e.copy(progress = mine)
         }
+    }
 
     // Le serveur écrit des millisecondes (`.000Z`), la télé non : comparer des instants, pas des chaînes.
     private fun instantOrNull(s: String): Instant? = runCatching { Instant.parse(s) }.getOrNull()
@@ -323,7 +336,8 @@ object Library {
     }
 
     fun watchedEpisodes(values: Map<String, String>, tvId: Int): Set<String> =
-        rawWatched(values, tvId).filterValues { it != JsonPrimitive(false) }.keys
+        // En majuscules : d'anciennes versions du site écrivaient « s1e3 ».
+        rawWatched(values, tvId).filterValues { it != JsonPrimitive(false) }.keys.mapTo(HashSet()) { it.uppercase() }
 
     /** Épisode terminé : sa position décide ; sans position (lecteur web du site), sa marque « Vu ». */
     fun isOver(p: Progress?, marked: Boolean) =

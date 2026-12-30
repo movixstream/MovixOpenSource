@@ -11,6 +11,7 @@ import {
   MAX_SYNC_OPS_PER_REQUEST,
   SYNC_OUTBOX_STORAGE_KEY
 } from '../utils/syncStorage';
+import { isRefused } from '../utils/syncOps';
 import { checkVipStatus } from '../utils/vipUtils';
 import {
   clearDeletedProfileSelectionIfStillActive,
@@ -65,10 +66,8 @@ function isSyncOutboxPayload(value: unknown): value is SyncOutboxPayload {
 //   5xx / network errors → server hiccup → transient → keep.
 export function isPermanentSyncError(error: unknown): boolean {
   const response = (error as { response?: { status?: number; data?: { error?: string } } })?.response;
-  const status = response?.status;
-  if (typeof status !== 'number' || status < 400 || status >= 500) return false;
-  if (status === 408 || status === 429) return false;
-  return !(status === 401 && response?.data?.error === 'Unauthorized');
+  if (response?.status === 401) return response.data?.error !== 'Unauthorized';
+  return isRefused(response?.status);
 }
 
 export async function replayOutboxIfAny(): Promise<void> {

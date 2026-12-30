@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 import { isSyncableStorageKey, MAX_SYNC_OPS_PER_REQUEST, SYNC_OUTBOX_STORAGE_KEY, SYNC_RETRY_MS } from '../src/utils/syncStorage.ts';
-import { computeObjectPatch, computeSyncOps } from '../src/utils/syncOps.ts';
+import { computeObjectPatch, computeSyncOps, isRefused } from '../src/utils/syncOps.ts';
 import { sourceEffect, sourceFunction } from './helpers/sourceFunction.mjs';
 
 type Op = { op: string; key: string; value?: { id: number } };
@@ -36,7 +36,7 @@ const setup = (t: { mock: typeof import('node:test').mock }) => {
       return { data: {} };
     },
   };
-  const isPermanentSyncError = sourceFunction('src/context/ProfileContext.tsx', 'isPermanentSyncError');
+  const isPermanentSyncError = sourceFunction('src/context/ProfileContext.tsx', 'isPermanentSyncError', { isRefused });
   const replayOutboxIfAny = sourceFunction('src/context/ProfileContext.tsx', 'replayOutboxIfAny', {
     axios, isPermanentSyncError, isSyncableStorageKey, MAX_SYNC_OPS_PER_REQUEST, SYNC_OUTBOX_STORAGE_KEY,
     SYNC_OUTBOX_MAX_AGE_MS: 7 * 24 * 3600 * 1000, API_URL: '',
