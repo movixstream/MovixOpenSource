@@ -11,8 +11,8 @@ for (let i = 0; i < localStorage.length; i++) {
   if (k.startsWith(PREFIX)) values[k.slice(PREFIX.length)] = localStorage.getItem(k)!;
 }
 
-/** Prévenu de chaque écriture faite sur la télé (la synchro s'y branche). */
-export const onWrite: { call: (key: string) => void } = { call: () => {} };
+/** Prévenu de chaque écriture faite sur la télé, avec la valeur d'avant (la synchro s'y branche). */
+export const onWrite: { call: (key: string, before: string | null) => void } = { call: () => {} };
 
 export function all(): Values {
   return values;
@@ -21,7 +21,8 @@ export function get(key: string): string | null {
   return key in values ? values[key] : null;
 }
 export function set(key: string, value: string | null, fromSync = false): void {
-  if (get(key) === value) return;
+  const before = get(key);
+  if (before === value) return;
   if (value === null) {
     delete values[key];
     localStorage.removeItem(PREFIX + key);
@@ -33,7 +34,7 @@ export function set(key: string, value: string | null, fromSync = false): void {
       console.warn('mémoire pleine', key);
     }
   }
-  if (!fromSync) onWrite.call(key);
+  if (!fromSync) onWrite.call(key, before);
   changed();
 }
 export function json<T>(key: string, fallback: T): T {
