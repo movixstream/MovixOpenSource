@@ -641,6 +641,16 @@
         }
       }
     },
+    "Contenu restreint" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restricted content"
+          }
+        }
+      }
+    },
     "Contour" : {
       "localizations" : {
         "en" : {
@@ -1717,16 +1727,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Install page"
-          }
-        }
-      }
-    },
-    "Pas pour ce profil" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not for this profile"
           }
         }
       }

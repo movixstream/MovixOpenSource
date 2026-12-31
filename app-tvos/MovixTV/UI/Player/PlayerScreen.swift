@@ -71,7 +71,7 @@ struct PlayerScreen: View {
             )
         case .blocked:
             PlayerMessage(
-                title: "Pas pour ce profil",
+                title: "Contenu restreint",
                 message: "Ce titre est au-delà de la restriction d'âge du profil qui regarde.",
                 siteURL: nil,
                 onClose: close

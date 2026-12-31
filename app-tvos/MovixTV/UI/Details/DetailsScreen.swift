@@ -28,7 +28,7 @@ struct DetailsScreen: View {
             }
 
             if case .blocked(let age, let limit)? = blocked {
-                MessageView(title: "Pas pour ce profil", message: blockedMessage(age: age, limit: limit), action: "Retour") {
+                MessageView(title: "Contenu restreint", message: blockedMessage(age: age, limit: limit), action: "Retour") {
                     if !router.path.isEmpty { router.path.removeLast() }
                 }
                 .padding(.leading, 120)

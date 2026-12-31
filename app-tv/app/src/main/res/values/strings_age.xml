@@ -2,7 +2,7 @@
 <!-- Profils enfant : restriction d'âge (comme sur le site). -->
 <resources>
     <!-- Fiche ou lecture d'un titre interdit au profil. -->
-    <string name="age_blocked_title">Ce contenu n\'est pas disponible pour ce profil</string>
+    <string name="age_blocked_title">Contenu restreint</string>
     <string name="age_blocked_rated">Il est classé %1$d+ et ce profil est limité aux titres %2$d+.</string>
     <string name="age_blocked_unrated">Ce contenu n\'a pas de classification d\'âge et n\'est pas disponible pour le profil actuel (%1$d+).</string>
     <string name="age_blocked_back">Retour</string>

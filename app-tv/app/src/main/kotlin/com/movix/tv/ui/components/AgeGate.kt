@@ -82,7 +82,7 @@ fun AgeBadge(limit: Int, modifier: Modifier = Modifier) {
 
 /**
  * Fiche ou lecteur de [type] [id] : affiché seulement si le profil peut voir
- * le titre. Sinon, « Ce contenu n'est pas disponible pour ce profil » et un
+ * le titre. Sinon, « Contenu restreint » et un
  * bouton Retour ; rien du titre (ni image ni lecteur) n'est montré avant la
  * vérification. Sans restriction : [content] tout de suite, sans requête.
  */
