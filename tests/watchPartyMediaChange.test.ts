@@ -351,17 +351,28 @@ test('sur la page de lecture, l’hôte voit comment envoyer le contenu ou reven
 
 test('l’hôte revenu attend le nouveau contenu, qui part du début', () => {
   // `media:updated` : le lecteur repart de 0, même si l'état reçu avant (l'ancien
-  // contenu) avait une position, et il peut s'afficher.
+  // contenu) avait une position, et il peut s'afficher. La place gardée par un hôte
+  // qui revient au salon est celle de l'ancien contenu : elle est oubliée.
   const calls: [string, unknown][] = [];
+  const resumePositionRef: { current: number | null } = { current: 42.8 };
   const onUpdated = sourceSocketHandler(ROOM, 'media:updated', {
     mounted: true,
     playerRef: { current: null },
     setRoomInfo: () => {},
     setLocalPlayerVisualState: (value: unknown) => { calls.push(['local', value]); },
     setAwaitingChosenMedia: (value: unknown) => { calls.push(['awaiting', value]); },
+    resumePositionRef,
+    syncModeRef: { current: 'pro' },
+    usesSyncEngine: () => true,
+    postSyncWorkerMessage: (value: unknown) => { calls.push(['worker', value]); },
   });
   onUpdated({ title: 'Série - S01E02' });
-  assert.deepEqual(calls, [['local', { isPlaying: false, position: 0 }], ['awaiting', false]]);
+  assert.equal(resumePositionRef.current, null);
+  assert.deepEqual(calls, [
+    ['local', { isPlaying: false, position: 0 }],
+    ['worker', { type: 'source-changed', sameMedia: false }],
+    ['awaiting', false],
+  ]);
 });
 
 test('changement refusé ou resté sans réponse : l’hôte retrouve le lecteur et est prévenu', () => {
