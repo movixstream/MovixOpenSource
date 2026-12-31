@@ -165,7 +165,7 @@ fun PartyPanel(
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f))) {
         Row(Modifier.align(Alignment.CenterEnd).fillMaxHeight()) {
             if (party != null && sub != null) {
-                val side = Modifier.width(320.dp).background(Color(0xF70E0E0E)).onPreviewKeyEvent { e ->
+                val side = Modifier.width(320.dp).background(MovixColors.Panel.copy(alpha = 0.97f)).onPreviewKeyEvent { e ->
                     if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                     when (e.key) {
                         Key.DirectionLeft -> { onPage(PartyPage.MAIN); true }
@@ -184,7 +184,7 @@ fun PartyPanel(
             SubPanel(
                 stringResource(R.string.party_together),
                 if (party == null) openings(context, onCreate) else actions(party, context, sub, invited, onInvite, onLeave, onPage),
-                Modifier.width(300.dp).background(Color(0xF7121212)).onPreviewKeyEvent { e ->
+                Modifier.width(300.dp).background(MovixColors.Panel.copy(alpha = 0.97f)).onPreviewKeyEvent { e ->
                     if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionLeft && sub == null) { onPage(null); true } else false
                 },
                 requester = opened, startKey = last?.name, keepFocus = sub == null,

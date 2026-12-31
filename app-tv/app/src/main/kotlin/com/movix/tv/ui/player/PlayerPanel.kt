@@ -298,7 +298,7 @@ private fun SourceRow(o: Option, modifier: Modifier) {
             o.icon?.let { Icon(it, fg, 16) }
             Text(o.title, style = MovixType.Button.copy(color = fg).let { if (o.large) it.copy(fontSize = 20.sp) else it }, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (o.selected) Icon(MovixIcons.Check, MovixColors.Red, 16)
-            if (o.more) Icon(MovixIcons.Chevron, if (focused) Color(0xFF444444) else MovixColors.Muted, 14)
+            if (o.more) Icon(MovixIcons.Chevron, if (focused) MovixColors.Ink.copy(alpha = 0.7f) else MovixColors.Muted, 14)
             o.switch?.let { Switch(it, focused) }
         }
         if (o.subtitle != null || o.badge != null) {
