@@ -72,7 +72,7 @@ Cas partagés : `explorer.json`.
 
 - Grille filtrée : les notes demandent assez de votes, et « Plus récents » s'arrête à aujourd'hui.
 - Passer des films aux séries garde les filtres. Un genre sans équivalent est retiré.
-- Saga : films dans l'ordre de sortie. Le prochain à voir est le premier film sorti et pas encore vu.
+- Saga : films dans l'ordre de sortie. Seule la marque « Vu » compte. Le prochain à voir est le premier film sorti et pas encore vu.
 - Calendrier : 30 jours, un titre une seule fois, les titres suivis en tête de chaque jour.
 - Alertes d'épisode : même clé et même format que le site. Une alerte passée est retirée.
 - Toutes les pages suivent la limite d'âge du profil.

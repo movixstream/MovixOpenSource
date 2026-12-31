@@ -14,7 +14,7 @@
   ],
   "sagaProgress": [
     {"name": "Un film vu : le suivant", "now": "2026-05-01T12:00:00Z", "films": [{"id": 1, "date": "2001-06-01"}, {"id": 2, "date": "2002-06-01"}, {"id": 3, "date": "2030-06-01"}], "values": {"watched_movie": "[{\"id\":1}]"}, "watched": [1], "next": 2},
-    {"name": "Fini dans le lecteur : vu", "now": "2026-05-01T12:00:00Z", "films": [{"id": 1, "date": "2001-06-01"}, {"id": 2, "date": "2002-06-01"}], "values": {"progress_1": "{\"position\":6000,\"duration\":6000,\"timestamp\":\"2026-04-30T20:00:00Z\"}"}, "watched": [1], "next": 2},
+    {"name": "Fini dans le lecteur, sans la marque « Vu » : pas compté", "now": "2026-05-01T12:00:00Z", "films": [{"id": 1, "date": "2001-06-01"}, {"id": 2, "date": "2002-06-01"}], "values": {"progress_1": "{\"position\":6000,\"duration\":6000,\"timestamp\":\"2026-04-30T20:00:00Z\"}"}, "watched": [], "next": 1},
     {"name": "Reste un film pas sorti : aucun prochain", "now": "2026-05-01T12:00:00Z", "films": [{"id": 1, "date": "2001-06-01"}, {"id": 3, "date": "2030-06-01"}, {"id": 4, "date": ""}], "values": {"watched_movie": "[{\"id\":1}]"}, "watched": [1], "next": null},
     {"name": "Sort plus tard cette année : pas encore à voir", "now": "2026-05-01T12:00:00Z", "films": [{"id": 1, "date": "2001-06-01"}, {"id": 2, "date": "2026-12-16"}], "values": {"watched_movie": "[{\"id\":1}]"}, "watched": [1], "next": null},
     {"name": "Sort aujourd'hui : à voir", "now": "2026-05-01T12:00:00Z", "films": [{"id": 1, "date": "2026-05-01"}], "values": {}, "watched": [], "next": 1}
