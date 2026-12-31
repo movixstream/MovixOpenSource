@@ -11,13 +11,13 @@ class Video extends EventTarget {
 }
 
 /** Salon Fluide qui joue, avec un invité ; [passe] avance l'horloge et la vidéo, un quart de seconde à la fois. */
-function salon(essai: (s: { party: any; video: Video; dit: (position: number) => void; attend: (ms: number) => void; passe: (secondes: number) => void }) => void) {
+function salon(essai: (s: { party: any; video: Video; dit: (position: number) => void; attend: (ms: number) => void; passe: (secondes: number) => void; envois: [string, any][] }) => void, change: any = {}) {
   (globalThis as any).document = { hidden: false };
   // Sans la place gardée par l'essai précédent.
   while (localStorage.length) localStorage.removeItem(localStorage.key(0)!);
   const target = { type: 'movie', id: 1, title: 'Film', backdrop: null };
   const media = { mediaType: 'movie', mediaId: '1', title: 'Film' };
-  const room = { hostId: 'hote', isPublic: false, syncMode: 'pro', chatEnabled: true, controlMode: 'host-only', coHosts: [], media };
+  const room = { hostId: 'hote', isPublic: false, syncMode: 'pro', chatEnabled: true, controlMode: 'host-only', coHosts: [], media, ...change };
   const video = new Video();
   const player = { target, phase: 'playing', sources: [], current: null, live: true, speed: 1, open() {} };
   const party: any = new Party({ roomId: 'r', roomCode: 'ABCDEF', token: 't', nickname: 'Paul' }, room as any, false, () => {}, () => {});
@@ -25,12 +25,15 @@ function salon(essai: (s: { party: any; video: Video; dit: (position: number) =>
   let clock = now();
   Date.now = () => clock;
   try {
+    const envois: [string, any][] = [];
     party.connect = () => {};
+    party.emit = (event: string, payload: any) => envois.push([event, payload]);
     party.start(player, video);
     party.onJoined('paul');
     essai({
       party,
       video,
+      envois,
       dit: (position) => party.follow({ isPlaying: true, position, updatedAt: clock, updatedBy: 'hote', playbackRate: 1 }),
       attend: (ms) => (clock += ms),
       passe: (secondes) => {
@@ -92,3 +95,24 @@ test('Retour après une coupure : le départ, reçu avec l’historique, s’aff
   eq(party.recent.map((m: any) => m.id).join(), 'départ,retour');
   party.leave();
 });
+
+test('Synchro : la télé donne son écart à l’hôte, toutes les 2 s', () =>
+  salon(({ dit, passe, envois }) => {
+    dit(0);
+    passe(6);
+    const ecarts = envois.filter(([event]) => event === 'sync:drift');
+    eq(ecarts.length, 3);
+    eq(Math.abs(ecarts[2][1].seconds) < 0.5, true);
+  }, { syncMode: 'lossless' }));
+
+test('Hôte passé à l’épisode suivant : sa place se reconnaît après un arrêt de l’appli', () =>
+  salon(({ party, passe }) => {
+    party.player.target = { type: 'tv', id: 1, season: 1, episode: 3, title: 'Série', backdrop: '/b.jpg', imdbId: 'tt1' };
+    passe(2);
+    const place = JSON.parse(localStorage.getItem('movix_party_seat')!);
+    const media = { mediaType: 'tv', mediaId: '1', seasonNumber: 1, episodeNumber: 3, title: 'Série' };
+    const room = { hostId: 'x', isPublic: false, syncMode: 'pro', chatEnabled: true, controlMode: 'host-only', coHosts: [], media };
+    const retour: any = new Party({ roomId: 'r', roomCode: 'ABCDEF', token: 't', nickname: 'Paul' }, room as any, false, () => {}, () => {});
+    eq(retour.resumeAt, place.position);
+    retour.leave();
+  }, { hostId: 'paul' }));

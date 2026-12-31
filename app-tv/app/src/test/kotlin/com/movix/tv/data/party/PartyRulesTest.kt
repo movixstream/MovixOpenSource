@@ -92,5 +92,12 @@ class PartyRulesTest {
             sync.addProbe(1000.0, 1000 + s.num("rttMs"), 1000 + s.num("offsetMs") + s.num("rttMs") / 2)
         }
         assertEquals(c.num("offsetMs"), sync.offsetMs, 1e-9)
+        assertEquals(c.str("typicalRttMs")?.toLong(), sync.trip)
+    }
+
+    /** Place gardée après un arrêt de l'appli : le titre se retrouve en texte. */
+    @Test fun `titre du lecteur comme celui du salon`() {
+        val lu = com.movix.tv.data.movix.PlayRequest(com.movix.tv.data.tmdb.MediaType.TV, 1, null, 3, imdbId = "tt1")
+        assertEquals(PartyMedia(mediaType = "tv", mediaId = "1", seasonNumber = 1, episodeNumber = 3).request.toString(), lu.shared.toString())
     }
 }

@@ -1,5 +1,5 @@
 import { PlaybackState, SyncMode } from '../../../../src/utils/watchparty';
-import { classicSyncThreshold } from '../../../../src/utils/watchpartySync';
+import { classicSyncThreshold, CLOCK_SAMPLE_WINDOW, medianRttMs } from '../../../../src/utils/watchpartySync';
 import { JsSyncEngine } from '../../../../src/utils/watchpartySyncEngine';
 import type { Target } from '../player/controller';
 
@@ -26,6 +26,9 @@ export function requestOf(m: PartyMedia): Pick<Target, 'type' | 'id' | 'season' 
   if (m.mediaType !== 'tv') return { type: 'movie', id };
   return { type: 'tv', id, season: m.seasonNumber || 1, episode: m.episodeNumber || 1, animeMode: !!m.isAnime };
 }
+/** Titre d'un lecteur, sous la forme que donne le salon : les deux se comparent aussi en texte. */
+export const sharedOf = ({ type, id, season, episode, animeMode }: Target) =>
+  requestOf({ title: '', mediaType: type, mediaId: `${id}`, seasonNumber: season, episodeNumber: episode, isAnime: animeMode });
 
 export interface Seen {
   at: number;
@@ -65,13 +68,19 @@ export interface Move {
 export class Follower {
   private readonly engine = new JsSyncEngine();
   private mode: SyncMode = 'classic';
+  private trips: number[] = [];
 
   setMode(mode: SyncMode): void {
     this.mode = mode;
     this.engine.set_mode(mode === 'classic' ? 'pro' : mode);
   }
   addProbe(sent: number, received: number, server: number): void {
+    this.trips = this.trips.concat(received - sent).slice(-CLOCK_SAMPLE_WINDOW);
     this.engine.update_clock_offset({ probeId: '', clientSentAt: sent, clientReceivedAt: received, serverReceivedAt: server, serverSentAt: server });
+  }
+  /** Aller-retour typique, en millisecondes ; `null` sans mesure. */
+  get trip(): number | null {
+    return medianRttMs(this.trips);
   }
   /** Heure du serveur moins celle de la télé, en millisecondes. */
   get offset(): number {

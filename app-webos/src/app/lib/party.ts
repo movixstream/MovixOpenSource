@@ -1,8 +1,8 @@
 import { PlaybackState, SyncMode } from '../../../../src/utils/watchparty';
-import { CALIBRATED_SAMPLES, isReadyToResume, isTimelineJump, LOSSLESS_READY_BUFFER_SECONDS, SYNC_RECALIBRATE_INTERVAL_MS } from '../../../../src/utils/watchpartySync';
+import { CALIBRATED_SAMPLES, DRIFT_REPORT_INTERVAL_MS, isReadyToResume, isTimelineJump, LOSSLESS_READY_BUFFER_SECONDS, SYNC_RECALIBRATE_INTERVAL_MS } from '../../../../src/utils/watchpartySync';
 import { Source } from '../../shared/types';
 import type { Target } from '../player/controller';
-import { Follower, gesture, Gesture, PartyMedia, requestOf, Seen } from './partyRules';
+import { Follower, gesture, Gesture, PartyMedia, requestOf, Seen, sharedOf } from './partyRules';
 import { PartySocket } from './partySocket';
 import { address, getJson, siteNow } from './service';
 
@@ -144,7 +144,6 @@ export class Party {
   private probes: { [id: string]: number } = {};
   private measures = 0;
   private lastProbe = 0;
-  private trip: number | null = null;
   private retries = 0;
   private timer: any = null;
   private retry: any = null;
@@ -170,6 +169,7 @@ export class Party {
   /** Synchro : quelqu'un a choisi de ne plus attendre ce lecteur, qui suit alors comme en Fluide. */
   private skipped = false;
   private savedAt = 0;
+  private driftToldAt = 0;
   private seen: Seen | null = null;
   private jumping = 0;
   /** Sauts encore permis : ce lecteur est à placer sur le salon. */
@@ -298,7 +298,8 @@ export class Party {
     // Les mesures restées sans réponse ne s'accumulent pas.
     Object.keys(this.probes).forEach((id) => now - this.probes[id] > 10000 && delete this.probes[id]);
     this.probes[probeId] = now;
-    this.emit('sync:probe', { probeId, clientSentAt: now, ...(this.trip === null ? {} : { rttMs: this.trip }) });
+    const rttMs = this.follower.trip;
+    this.emit('sync:probe', { probeId, clientSentAt: now, ...(rttMs === null ? {} : { rttMs }) });
   }
 
   private onMessage = (event: string, p: any) => {
@@ -333,7 +334,6 @@ export class Party {
         const sent = this.probes[p.probeId];
         if (!sent) return;
         delete this.probes[p.probeId];
-        this.trip = Date.now() - sent;
         this.measures++;
         this.follower.addProbe(sent, Date.now(), p.serverSentAt);
         return;
@@ -513,7 +513,7 @@ export class Party {
     }
     if (this.isHost && !this.leads && this.shared && !sameTitle(p.target, this.shared)) {
       // Épisode changé par l'hôte sur la télé : le salon suit une fois la vidéo lancée.
-      this.shared = p.target;
+      this.shared = sharedOf(p.target);
       this.leads = true;
       this.seen = null;
       return this.emit('media:change', mediaOf(p, 0));
@@ -662,6 +662,11 @@ export class Party {
     if (state.isPlaying && this.positionAt(state) > v.duration) state = { ...state, position: v.duration, updatedAt: this.serverNow };
     const m = this.follower.move(state, Date.now(), v.currentTime, !v.paused);
     if (!m) return;
+    // Écart de ce lecteur, pour le tableau de l'hôte.
+    if (mode === 'lossless' && Date.now() - this.driftToldAt >= DRIFT_REPORT_INTERVAL_MS) {
+      this.driftToldAt = Date.now();
+      this.emit('sync:drift', { seconds: Math.round(m.drift * 100) / 100 });
+    }
     // Encore à placer : un saut, puis la vitesse.
     if (Math.abs(m.drift) <= 1) this.placing = 0;
     const asks = m.action === 'ask' && !this.placing;

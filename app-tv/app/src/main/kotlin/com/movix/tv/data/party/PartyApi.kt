@@ -115,10 +115,13 @@ class PartyApi(
     }
 
     companion object {
+        /** Adresse du site tant que le domaine du moment n'est pas connu. */
+        const val SITE = "movix.online"
+
         /** Ce que le salon annonce du titre : sa fiche, et les flux que le site sait lire. */
-        fun media(request: PlayRequest, title: String, backdropPath: String?, sources: List<PlaybackSource>, position: Double): JsonObject {
+        fun media(request: PlayRequest, title: String, backdropPath: String?, sources: List<PlaybackSource>, position: Double, site: String?): JsonObject {
             // Page du titre sur le site, donnée aux invités quand aucun flux ne se partage.
-            val page = "https://movix.online/watch/" + if (request.isTv) "tv/${request.tmdbId}/s/${request.season ?: 1}/e/${request.episode ?: 1}" else "movie/${request.tmdbId}"
+            val page = "https://${site ?: SITE}/watch/" + if (request.isTv) "tv/${request.tmdbId}/s/${request.season ?: 1}/e/${request.episode ?: 1}" else "movie/${request.tmdbId}"
             // Une adresse à usage unique, liée à l'appareil ou à des en-têtes ne se lit pas chez les autres.
             val streams = sources.filter { it.streamUrl != null && it.headers.isEmpty() && !it.onDemand && !it.extracted && it.provider != Provider.VODIX }
                 .distinctBy { it.streamUrl }.take(12)

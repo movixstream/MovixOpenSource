@@ -17,7 +17,7 @@ import { useWrappedTracker } from '../hooks/useWrappedTracker';
 import { WATCHPARTY_API } from '../config/runtime';
 import WatchPartySyncInfoModal from '../components/WatchPartySyncInfoModal';
 import WatchPartySyncPanel, { type SyncPanelParticipant } from '../components/WatchPartySyncPanel';
-import { CLASSIC_HOST_INTERVAL_MS, CLOCK_SAMPLE_WINDOW, bufferedRangeStart, classicSyncThreshold, isOwnSeekInProgress, isReadyToResume, isTimelineJump, LocalPlayerSnapshot, LOSSLESS_READY_BUFFER_SECONDS, measureSeekLoad, SYNC_RECALIBRATE_INTERVAL_MS, usesSyncEngine, WatchPartySyncWorkerInput, WatchPartySyncWorkerOutput } from '../utils/watchpartySync';
+import { CLASSIC_HOST_INTERVAL_MS, CLOCK_SAMPLE_WINDOW, bufferedRangeStart, classicSyncThreshold, isOwnSeekInProgress, isReadyToResume, isTimelineJump, LocalPlayerSnapshot, LOSSLESS_READY_BUFFER_SECONDS, measureSeekLoad, medianRttMs, SYNC_RECALIBRATE_INTERVAL_MS, usesSyncEngine, WatchPartySyncWorkerInput, WatchPartySyncWorkerOutput } from '../utils/watchpartySync';
 import { enterPlayerFullscreen, exitPlayerFullscreen, getFullscreenElement } from '../utils/playerFullscreenPersistence';
 import { copyText } from '../utils/clipboard';
 import { loadVodixSources, vodixCodeFromPartyRef, type VodixSource } from '../services/vodixService';
@@ -50,15 +50,6 @@ const TEXT_ENTRY_SELECTOR = 'textarea, select, [contenteditable]:not([contentedi
 // Navigateur sans worker dans un salon Fluide ou Synchro : sans battement de
 // l'hôte, il redemande l'état du salon à ce rythme pour se recaler.
 const FALLBACK_STATE_POLL_MS = 2000;
-
-// Aller-retour typique de ce participant, transmis au serveur pour régler le
-// délai des ordres planifiés. La médiane ignore un aller-retour isolé très lent.
-const medianRttMs = (samples: number[]) => {
-  if (samples.length === 0) return null;
-  const sorted = [...samples].sort((a, b) => a - b);
-  const middle = Math.floor(sorted.length / 2);
-  return Math.round(sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2);
-};
 
 // « 45 s », « 1 min 20 », « 1 h 05 » : un écart se lit d'un coup d'œil.
 const formatGapDuration = (seconds: number) => {

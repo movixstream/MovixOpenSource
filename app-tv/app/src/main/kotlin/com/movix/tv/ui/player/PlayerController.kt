@@ -1413,7 +1413,7 @@ class PlayerController(
             target = PlayTarget(request, title, null)
             load()
         }
-        override fun media(position: Double) = PartyApi.media(target.request, target.title, target.backdropPath, listOfNotNull(current) + sources, position)
+        override fun media(position: Double) = PartyApi.media(target.request, target.title, target.backdropPath, listOfNotNull(current) + sources, position, container.apiHost.site)
     }
 
     // ---------- « Vérifier la qualité » ----------

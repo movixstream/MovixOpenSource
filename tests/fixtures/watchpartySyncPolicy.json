@@ -31,9 +31,9 @@
     {"name": "Synchro à 0,5× : 0,5 s de vidéo, soit 1 s réelle, le salon attend", "mode": "lossless", "roomRate": 0.5, "drift": 0.5, "roomPlaying": true, "localPlaying": true, "correcting": false, "zone": "behind", "rate": 0.5, "correctingAfter": false}
   ],
   "clock": [
-    {"name": "Aucune mesure : pas de décalage", "samples": [], "offsetMs": 0},
-    {"name": "La mesure la plus rapide l'emporte", "samples": [{"offsetMs": 120, "rttMs": 900}, {"offsetMs": 40, "rttMs": 80}, {"offsetMs": 60, "rttMs": 120}], "offsetMs": 40},
-    {"name": "Égalité : la première mesure", "samples": [{"offsetMs": 10, "rttMs": 50}, {"offsetMs": 30, "rttMs": 50}], "offsetMs": 10},
-    {"name": "Fenêtre de 8 : une ancienne mesure rapide est oubliée", "samples": [{"offsetMs": 999, "rttMs": 1}, {"offsetMs": 50, "rttMs": 300}, {"offsetMs": 52, "rttMs": 200}, {"offsetMs": 51, "rttMs": 150}, {"offsetMs": 49, "rttMs": 400}, {"offsetMs": 48, "rttMs": 500}, {"offsetMs": 53, "rttMs": 600}, {"offsetMs": 47, "rttMs": 700}, {"offsetMs": 46, "rttMs": 800}], "offsetMs": 51}
+    {"name": "Aucune mesure : pas de décalage", "samples": [], "offsetMs": 0, "typicalRttMs": null},
+    {"name": "La mesure la plus rapide l'emporte", "samples": [{"offsetMs": 120, "rttMs": 900}, {"offsetMs": 40, "rttMs": 80}, {"offsetMs": 60, "rttMs": 120}], "offsetMs": 40, "typicalRttMs": 120},
+    {"name": "Égalité : la première mesure", "samples": [{"offsetMs": 10, "rttMs": 50}, {"offsetMs": 30, "rttMs": 50}], "offsetMs": 10, "typicalRttMs": 50},
+    {"name": "Fenêtre de 8 : une ancienne mesure rapide est oubliée", "samples": [{"offsetMs": 999, "rttMs": 1}, {"offsetMs": 50, "rttMs": 300}, {"offsetMs": 52, "rttMs": 200}, {"offsetMs": 51, "rttMs": 150}, {"offsetMs": 49, "rttMs": 400}, {"offsetMs": 48, "rttMs": 500}, {"offsetMs": 53, "rttMs": 600}, {"offsetMs": 47, "rttMs": 700}, {"offsetMs": 46, "rttMs": 800}], "offsetMs": 51, "typicalRttMs": 450}
   ]
 }

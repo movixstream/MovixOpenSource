@@ -985,7 +985,7 @@ test('sondes d\'horloge : chacune donne la médiane des derniers allers-retours'
     socketRef: { current: { emit: (event, data) => sent.push([event, data]) } },
     usesSyncEngine,
     syncModeRef: { current: 'lossless' },
-    medianRttMs: sourceFunction(ROOM, 'medianRttMs'),
+    medianRttMs: sourceFunction('src/utils/watchpartySync.ts', 'medianRttMs'),
     syncRttSamplesRef,
     roomId: 'salon',
     syncProbeSequenceRef: { current: 0 },

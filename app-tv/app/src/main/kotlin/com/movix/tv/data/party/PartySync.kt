@@ -6,6 +6,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 /** Un seul nom par mode sur toutes les plateformes : Fluide, Synchro, Classique. */
 @Serializable
@@ -51,6 +52,10 @@ data class PartyMedia(
 fun PlayRequest.sameTitle(o: PlayRequest) =
     type == o.type && tmdbId == o.tmdbId && (!isTv || ((season ?: 1) == (o.season ?: 1) && (episode ?: 1) == (o.episode ?: 1) && isAnimeMode == o.isAnimeMode))
 
+/** Titre d'un lecteur, sous la forme que donne le salon : les deux se comparent aussi en texte. */
+val PlayRequest.shared: PlayRequest?
+    get() = PartyMedia(mediaType = if (isTv) "tv" else "movie", mediaId = "$tmdbId", seasonNumber = season, episodeNumber = episode, isAnime = isAnimeMode).request
+
 data class Seen(val at: Double, val position: Double, val playing: Boolean, val rate: Double)
 
 sealed interface Gesture {
@@ -79,6 +84,12 @@ class PartySync {
 
     /** Heure du serveur moins celle de la télé, en millisecondes. */
     var offsetMs = 0.0; private set
+    /** Aller-retour typique, en millisecondes : la médiane ignore une mesure isolée très lente. */
+    val trip: Long?
+        get() = samples.map { it.second }.sorted().let { t ->
+            val middle = t.size / 2
+            if (t.isEmpty()) null else (if (t.size % 2 == 1) t[middle] else (t[middle - 1] + t[middle]) / 2).roundToLong()
+        }
     val calibrated: Boolean get() = samples.size >= CALIBRATED_SAMPLES
 
     fun addProbe(sent: Double, received: Double, server: Double) {

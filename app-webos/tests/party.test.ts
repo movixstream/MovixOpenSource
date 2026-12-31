@@ -30,4 +30,5 @@ for (const c of policy.clock)
     const f = new rules.Follower();
     c.samples.forEach(({ offsetMs, rttMs }: any) => f.addProbe(1000, 1000 + rttMs, 1000 + offsetMs + rttMs / 2));
     same(f.offset, c.offsetMs);
+    same(f.trip, c.typicalRttMs);
   });

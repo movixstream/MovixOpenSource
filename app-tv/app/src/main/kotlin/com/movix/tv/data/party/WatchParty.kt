@@ -121,7 +121,6 @@ class WatchParty(
     private val sync = PartySync().apply { mode = room.mode }
     private val probes = HashMap<String, Long>()
     private var lastProbe = 0L
-    private var trip: Long? = null
     private var retries = 0
     private var job: Job? = null
     private var retry: Job? = null
@@ -148,6 +147,7 @@ class WatchParty(
     /** Synchro : quelqu'un a choisi de ne plus attendre ce lecteur, qui suit alors comme en Fluide. */
     private var skipped = false
     private var savedAt = 0L
+    private var driftToldAt = 0L
     private var seen: Seen? = null
     private var jumping = 0L
     /** Sauts encore permis : ce lecteur est à placer sur le salon. */
@@ -236,7 +236,7 @@ class WatchParty(
         probes.values.removeAll { at - it > 10_000 }
         val id = UUID.randomUUID().toString()
         probes[id] = at
-        emit("sync:probe", buildJsonObject { put("probeId", id); put("clientSentAt", at); trip?.let { put("rttMs", it) } })
+        emit("sync:probe", buildJsonObject { put("probeId", id); put("clientSentAt", at); sync.trip?.let { put("rttMs", it) } })
     }
 
     private fun receive(p: PartyPacket) {
@@ -291,7 +291,6 @@ class WatchParty(
             "sync:probeResult" -> {
                 val sent = probes.remove(str("probeId")) ?: return
                 val at = now()
-                trip = at - sent
                 sync.addProbe(sent.toDouble(), at.toDouble(), p.jsonObject.getValue("serverSentAt").jsonPrimitive.doubleOrNull ?: return)
             }
             // L'historique arrive après l'annonce de notre propre entrée.
@@ -438,7 +437,7 @@ class WatchParty(
         val told = shared
         if (isHost && !leads && told != null && !p.request.sameTitle(told)) {
             // Épisode changé par l'hôte sur la télé : le salon suit une fois la vidéo lancée.
-            shared = p.request
+            shared = p.request.shared
             leads = true
             seen = null
             return emit("media:change", p.media(0.0))
@@ -573,6 +572,11 @@ class WatchParty(
         val end = p.duration ?: Double.MAX_VALUE
         val state = if (roomState.isPlaying && roomState.positionAt(serverNow) > end) roomState.copy(position = end, updatedAt = serverNow) else roomState
         val m = sync.move(state, now().toDouble(), p.position, p.playing)
+        // Écart de ce lecteur, pour le tableau de l'hôte.
+        if (mode == SyncMode.SYNCHRO && now() - driftToldAt >= DRIFT_REPORT_MS) {
+            driftToldAt = now()
+            emit("sync:drift", buildJsonObject { put("seconds", (m.drift * 100).roundToInt() / 100.0) })
+        }
         // Encore à placer : un saut, puis la vitesse.
         if (abs(m.drift) <= 1) placing = 0
         val asks = m.action == PartyAction.ASK && placing == 0
@@ -648,6 +652,7 @@ class WatchParty(
     companion object {
         val EMOJIS = listOf("😂", "😍", "😮", "😢", "👏", "🔥")
         private const val TICK_MS = 250L
+        private const val DRIFT_REPORT_MS = 2000L
         private const val HEARTBEAT_MS = 1000L
         private const val JUMP_EVERY_MS = 6000L
         /** Sauts tentés pour placer le lecteur ; ensuite, la personne choisit. */

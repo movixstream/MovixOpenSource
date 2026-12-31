@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import com.movix.tv.R
+import com.movix.tv.data.party.PartyApi
 import com.movix.tv.data.party.PartyStatus
 import com.movix.tv.data.party.PartySync
 import com.movix.tv.data.party.SyncMode
@@ -115,7 +116,7 @@ fun PartyNotices(party: WatchParty, low: Boolean, invited: Boolean, site: String
         ) {
             Text(stringResource(R.string.party_together), style = MovixType.Panel)
             Box(Modifier.padding(vertical = 12.dp).size(150.dp).background(MovixColors.Text, RoundedCornerShape(12.dp)).padding(12.dp)) {
-                Qr("https://${site ?: SITE}/watchparty/join/${party.ticket.roomCode}", Modifier.fillMaxSize())
+                Qr("https://${site ?: PartyApi.SITE}/watchparty/join/${party.ticket.roomCode}", Modifier.fillMaxSize())
             }
             Text(party.ticket.roomCode, style = MovixType.Title.copy(fontSize = 30.sp, lineHeight = 34.sp, letterSpacing = 0.08.em))
             Text(stringResource(R.string.party_scan), style = MovixType.Meta.copy(lineHeight = 16.sp, textAlign = TextAlign.Center), modifier = Modifier.padding(top = 7.dp))
@@ -123,8 +124,6 @@ fun PartyNotices(party: WatchParty, low: Boolean, invited: Boolean, site: String
     }
 }
 
-/** Adresse du site tant que le domaine du moment n'est pas connu. */
-internal const val SITE = "movix.online"
 
 @Composable
 private fun Notice(text: AnnotatedString, color: Color = MovixColors.Text) = Text(

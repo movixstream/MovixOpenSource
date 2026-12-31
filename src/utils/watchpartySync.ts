@@ -54,6 +54,17 @@ export const SYNC_RECALIBRATE_INTERVAL_MS = 30000;
 /** Synchro : fréquence à laquelle chacun donne son écart au salon (tableau de l'hôte). */
 export const DRIFT_REPORT_INTERVAL_MS = 2000;
 
+/**
+ * Aller-retour typique de ce participant, transmis au serveur pour régler le
+ * délai des ordres planifiés. La médiane ignore un aller-retour isolé très lent.
+ */
+export const medianRttMs = (samples: number[]) => {
+  if (samples.length === 0) return null;
+  const sorted = [...samples].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return Math.round(sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2);
+};
+
 const HAVE_FUTURE_DATA = 3;
 const HAVE_ENOUGH_DATA = 4;
 
