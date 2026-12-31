@@ -186,6 +186,8 @@ svg.fill { fill: currentColor; stroke: none; }
 .seasons .chips { padding: 0 0 0 168px; }
 .seasons .strip, .extra .strip { margin-left: 0; padding-left: 168px; }
 .seasons .strip { margin-top: 0; min-height: 420px; }
+/* Au-dessus de l'image de fond, comme .det : sinon elle cache la droite des titres. */
+.seasons, .extra { position: relative; }
 .extra .rh { padding-top: 52px; }
 .cast { flex: none; width: 224px; margin-right: 44px; text-align: center; }
 .ph { width: 192px; height: 192px; margin: 0 auto 16px; border-radius: 50%; background: var(--chip) center / cover; border: 0 solid var(--text); display: flex; align-items: center; justify-content: center; font: 600 27px/34px Instrument, sans-serif; position: relative; }
