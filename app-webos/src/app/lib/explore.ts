@@ -63,10 +63,10 @@ export function sagaOrder<T extends { release_date?: string | null }>(parts: T[]
   return parts.slice().sort((a, b) => (at(a) < at(b) ? -1 : at(a) > at(b) ? 1 : 0));
 }
 /** Films vus, et le prochain à voir parmi ceux qui sont sortis. */
-export function sagaProgress(films: Array<{ id: number; year: string }>, now = new Date()): { watched: number[]; next: number | null } {
+export function sagaProgress(films: Array<{ id: number; date?: string }>, now = new Date()): { watched: number[]; next: number | null } {
   const seen = (id: number) => shelves.has('watched', { type: 'movie', id }) || library.finished(library.progress(library.progressKey('movie', id)));
   const watched = films.map((f) => f.id).filter(seen);
-  const next = films.filter((f) => f.year && Number(f.year) <= now.getFullYear() && watched.indexOf(f.id) < 0)[0];
+  const next = films.filter((f) => f.date && f.date <= toDateKey(now) && watched.indexOf(f.id) < 0)[0];
   return { watched, next: next ? next.id : null };
 }
 

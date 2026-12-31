@@ -117,7 +117,8 @@ fun DiscoverScreen(start: DiscoverFilter, session: String, onOpen: (MediaItem) -
         Part.SORT -> f.sort.takeIf { it != DiscoverSort.POPULAR }?.let { context.getString(it.label) }
         Part.YEARS -> f.years?.let(::years)
         Part.RATING -> f.minRating.takeIf { it > 0 }?.let { "★ $it+" }
-        Part.PROVIDER -> provider
+        // Absente de la liste de l'autre type : elle filtre toujours, « Effacer » doit rester.
+        Part.PROVIDER -> f.provider?.let { provider ?: context.getString(p.label) }
         Part.ORIGIN -> f.origin?.let { context.getString(it.label) }
     }
     fun any(on: Boolean, next: DiscoverFilter) = listOf(Choice(context.getString(R.string.filter_any), on, next))

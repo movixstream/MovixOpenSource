@@ -234,7 +234,8 @@ function shelfActions(item: Item): Action[] {
 export function TitleMenu({ item }: { item: Item }) {
   const tv = item.type === 'tv';
   const at = tv ? library.resume(item.id) : null;
-  const saved = tv ? at : library.progress(library.progressKey('movie', item.id));
+  const film = tv ? null : library.progress(library.progressKey('movie', item.id));
+  const saved = tv ? at : film && !library.finished(film);
   const { season, episode } = at || { season: 1, episode: 1 };
   return (
     <Menu

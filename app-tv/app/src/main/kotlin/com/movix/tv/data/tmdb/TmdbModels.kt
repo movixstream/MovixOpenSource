@@ -182,6 +182,8 @@ data class MediaItem(
     val year: String?,
     /** Titre marqué adulte par TMDB : 18 ans pour la restriction d'âge, sans requête. */
     val adult: Boolean = false,
+    /** Sortie, `AAAA-MM-JJ`. */
+    val date: String? = null,
 ) {
     /** Identifiant stable pour les `key` des listes : un film et une série peuvent partager un id TMDB. */
     val key: String get() = "${type.path}:$id"
@@ -205,6 +207,7 @@ fun TmdbItem.toMediaItem(fallback: MediaType): MediaItem? {
         rating = voteAverage?.takeIf { it > 0 },
         year = (releaseDate ?: firstAirDate)?.take(4)?.takeIf { it.length == 4 },
         adult = adult,
+        date = releaseDate ?: firstAirDate,
     )
 }
 

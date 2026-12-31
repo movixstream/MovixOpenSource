@@ -369,7 +369,8 @@ export function DiscoverScreen({ filter }: { filter?: Filter }) {
     sort: f.sort && f.sort !== 'popular' ? t(`sort_${f.sort}`) : '',
     years: f.years ? yearsName(f.years) : '',
     rating: f.minRating ? `★ ${f.minRating}+` : '',
-    provider: provider ? provider.name : '',
+    // Absente de la liste de l'autre type : elle filtre toujours, « Effacer » doit rester.
+    provider: provider ? provider.name : f.provider ? t('filter_provider') : '',
     origin: f.origin ? t(`origin_${f.origin}`) : '',
   };
   const none = (key: keyof Filter): Choice => ({ label: t('filter_any'), on: !f[key], set: { [key]: undefined } });
@@ -383,7 +384,7 @@ export function DiscoverScreen({ filter }: { filter?: Filter }) {
   };
   return (
     <div class="scroll sub disc" data-sy>
-      <h1 class="tt cut">{values.provider || names[0] || nameOf(f.type)}</h1>
+      <h1 class="tt cut">{(provider && provider.name) || names[0] || nameOf(f.type)}</h1>
       <div class="chips fil" data-row data-sx="24">
         <Button auto icon="swap" label={nameOf(f.type)} onOk={() => setF(withType(f, f.type === 'movie' ? 'tv' : 'movie'))} />
         {PARTS.map((p) => (

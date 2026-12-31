@@ -47,9 +47,9 @@ class ExploreTest {
 
     @Test
     fun `avancement d'une saga`() = cases.each("sagaProgress") { c ->
-        val films = c.list("films").map { it.jsonObject }.map { it.str("id")!!.toInt() to it.str("year") }
+        val films = c.list("films").map { it.jsonObject }.map { it.str("id")!!.toInt() to it.str("date") }
         val values = c.getValue("values").jsonObject.mapValues { it.value.jsonPrimitive.content }
-        assertEquals(SagaProgress(ints(c["watched"]), c.str("next")?.toInt()), Explore.sagaProgress(films, values, c.now.atZone(ZoneOffset.UTC).year))
+        assertEquals(SagaProgress(ints(c["watched"]), c.str("next")?.toInt()), Explore.sagaProgress(films, values, Explore.day(c.now, ZoneOffset.UTC)))
     }
 
     @Test

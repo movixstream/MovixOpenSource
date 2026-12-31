@@ -112,13 +112,13 @@ object Explore {
     /** Ordre de sortie ; sans date, à la fin. */
     fun <T> sagaOrder(parts: List<T>, date: (T) -> String?): List<T> = parts.sortedBy { date(it)?.ifEmpty { null } ?: "9999" }
 
-    /** Films vus, et le prochain à voir parmi ceux qui sont sortis. [films] : identifiant et année. */
-    fun sagaProgress(films: List<Pair<Int, String?>>, values: Map<String, String>, year: Int): SagaProgress {
+    /** Films vus, et le prochain à voir parmi ceux qui sont sortis. [films] : identifiant et date de sortie ; [today] : `AAAA-MM-JJ`. */
+    fun sagaProgress(films: List<Pair<Int, String?>>, values: Map<String, String>, today: String): SagaProgress {
         val watched = films.map { it.first }.filter { id ->
             Shelves.has(values, Shelf.WATCHED, ShelfEntry(id, "movie", "", null)) ||
                 Library.progress(values, Library.movieProgressKey(id))?.let(Library::isFinished) == true
         }
-        return SagaProgress(watched, films.firstOrNull { (id, y) -> id !in watched && (y?.toIntOrNull() ?: Int.MAX_VALUE) <= year }?.first)
+        return SagaProgress(watched, films.firstOrNull { (id, date) -> id !in watched && !date.isNullOrEmpty() && date <= today }?.first)
     }
 
     /** Séries dont les prochains épisodes intéressent : reprise, listes et alertes. */

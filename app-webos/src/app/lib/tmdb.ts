@@ -14,6 +14,8 @@ export interface Item {
   year: string;
   rating: number;
   adult?: boolean;
+  /** Sortie, `AAAA-MM-JJ`. */
+  date?: string;
 }
 export interface RowSpec {
   id: string;
@@ -52,7 +54,7 @@ export function toItem(r: any, fallback?: MediaType): Item | null {
   const date = r.release_date || r.first_air_date || '';
   return {
     id: r.id, type, title: r.title || r.name || r.original_title || r.original_name || '', overview: r.overview || '',
-    poster: r.poster_path || null, backdrop: r.backdrop_path || null, year: date.slice(0, 4), rating: r.vote_average || 0, adult: r.adult === true,
+    poster: r.poster_path || null, backdrop: r.backdrop_path || null, year: date.slice(0, 4), rating: r.vote_average || 0, adult: r.adult === true, date,
   };
 }
 export const keyOf = (i: { type: string; id: number }) => `${i.type}:${i.id}`;

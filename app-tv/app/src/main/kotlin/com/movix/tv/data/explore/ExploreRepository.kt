@@ -17,7 +17,6 @@ import com.movix.tv.data.tmdb.toMediaItem
 import java.io.IOException
 import java.time.Duration
 import java.time.Instant
-import java.time.Year
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -29,7 +28,7 @@ import kotlinx.serialization.json.JsonPrimitive
 /** [films] : dans l'ordre de sortie. */
 data class Saga(val id: Int, val name: String, val overview: String, val poster: String?, val backdrop: String?, val films: List<MediaItem>) {
     val entry get() = ShelfEntry(id, "collection", name, poster)
-    fun progress(values: Map<String, String>) = Explore.sagaProgress(films.map { it.id to it.year }, values, Year.now().value)
+    fun progress(values: Map<String, String>) = Explore.sagaProgress(films.map { it.id to it.date }, values, Explore.day(Instant.now()))
 }
 
 /** Sorties de [from] à [to], à fondre avec [Explore.calendar] ; [titles] : par `MediaItem.key`. */

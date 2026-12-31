@@ -13,9 +13,11 @@
     {"name": "Ordre de sortie, sans date à la fin", "parts": [{"id": 3, "release_date": ""}, {"id": 2, "release_date": "1980-05-20"}, {"id": 1, "release_date": "1977-05-25"}], "ids": [1, 2, 3]}
   ],
   "sagaProgress": [
-    {"name": "Un film vu : le suivant", "now": "2026-05-01T12:00:00Z", "films": [{"id": 1, "year": "2001"}, {"id": 2, "year": "2002"}, {"id": 3, "year": "2030"}], "values": {"watched_movie": "[{\"id\":1}]"}, "watched": [1], "next": 2},
-    {"name": "Fini dans le lecteur : vu", "now": "2026-05-01T12:00:00Z", "films": [{"id": 1, "year": "2001"}, {"id": 2, "year": "2002"}], "values": {"progress_1": "{\"position\":6000,\"duration\":6000,\"timestamp\":\"2026-04-30T20:00:00Z\"}"}, "watched": [1], "next": 2},
-    {"name": "Reste un film pas sorti : aucun prochain", "now": "2026-05-01T12:00:00Z", "films": [{"id": 1, "year": "2001"}, {"id": 3, "year": "2030"}, {"id": 4, "year": ""}], "values": {"watched_movie": "[{\"id\":1}]"}, "watched": [1], "next": null}
+    {"name": "Un film vu : le suivant", "now": "2026-05-01T12:00:00Z", "films": [{"id": 1, "date": "2001-06-01"}, {"id": 2, "date": "2002-06-01"}, {"id": 3, "date": "2030-06-01"}], "values": {"watched_movie": "[{\"id\":1}]"}, "watched": [1], "next": 2},
+    {"name": "Fini dans le lecteur : vu", "now": "2026-05-01T12:00:00Z", "films": [{"id": 1, "date": "2001-06-01"}, {"id": 2, "date": "2002-06-01"}], "values": {"progress_1": "{\"position\":6000,\"duration\":6000,\"timestamp\":\"2026-04-30T20:00:00Z\"}"}, "watched": [1], "next": 2},
+    {"name": "Reste un film pas sorti : aucun prochain", "now": "2026-05-01T12:00:00Z", "films": [{"id": 1, "date": "2001-06-01"}, {"id": 3, "date": "2030-06-01"}, {"id": 4, "date": ""}], "values": {"watched_movie": "[{\"id\":1}]"}, "watched": [1], "next": null},
+    {"name": "Sort plus tard cette année : pas encore à voir", "now": "2026-05-01T12:00:00Z", "films": [{"id": 1, "date": "2001-06-01"}, {"id": 2, "date": "2026-12-16"}], "values": {"watched_movie": "[{\"id\":1}]"}, "watched": [1], "next": null},
+    {"name": "Sort aujourd'hui : à voir", "now": "2026-05-01T12:00:00Z", "films": [{"id": 1, "date": "2026-05-01"}], "values": {}, "watched": [], "next": 1}
   ],
   "calendar": [
     {"name": "Un titre une fois, titres suivis d'abord", "from": "2026-01-01", "to": "2026-01-31",
