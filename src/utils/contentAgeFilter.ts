@@ -4,7 +4,7 @@ const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
 const TMDB_API_BASE_URL = 'https://api.themoviedb.org/3';
 const CACHE_PREFIX = 'movix_content_age_v1_';
 const VERIFIED_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-const UNKNOWN_CACHE_TTL_MS = 60 * 60 * 1000;
+const UNKNOWN_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_CONCURRENT_REQUESTS = 6;
 
 export type AgeClassifiableMediaType = 'movie' | 'tv';
@@ -88,7 +88,8 @@ const cacheAge = (key: string, age: number | null) => {
 const fetchContentAge = async (mediaType: AgeClassifiableMediaType, id: number): Promise<number | null> => {
   const resource = mediaType === 'movie' ? 'release_dates' : 'content_ratings';
   const response = await fetch(`${TMDB_API_BASE_URL}/${mediaType}/${id}/${resource}?api_key=${encodeURIComponent(TMDB_API_KEY)}`);
-  if (!response.ok) return null;
+  // Panne : une erreur, sinon le titre passerait pour « sans classification » et resterait masqué.
+  if (!response.ok) throw new Error(`TMDB ${response.status}`);
   const { results } = await response.json();
   const certification = mediaType === 'movie' ? pickMovieCertification(results) : pickTvCertification(results);
   return certification ? getNumericAge(certification) : null;
