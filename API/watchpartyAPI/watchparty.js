@@ -639,7 +639,6 @@ function moveSeat(room, from, to) {
 function forgetPosition(room, participantId) {
   if (!room.lossless) return;
   delete room.lossless.positions[participantId];
-  delete room.lossless.waitEndedAt[participantId];
   delete room.lossless.drifts[participantId];
 }
 
@@ -847,7 +846,8 @@ function losslessState(room) {
       waitingFor: room.syncMode === 'lossless' ? room.participants.filter(isWaitedAway).map((p) => p.id) : [],
       excludedTokens: [],   // jetons des participants que le salon n'attend plus (tient après un rechargement)
       positions: {},        // participantId -> { position, at, ready } : position d'arrêt, vidéo prête
-      waitEndedAt: {},      // participantId -> fin de sa dernière attente
+      waitEndedAt: {},      // jeton -> fin de sa dernière attente (tient après un rechargement)
+      furthest: 0,          // lecture la plus avancée depuis le dernier geste : borne le retour en arrière des invités
       pausedAt: 0,          // dernière pause ou dernier saut : les positions d'avant ne valent plus
       autoPaused: false,    // pause décidée par le serveur pour attendre quelqu'un
       resumeWhenReady: false, // lecture demandée pendant une attente
@@ -992,6 +992,7 @@ function noteLosslessPause(roomId, room, { auto }) {
   state.pausedAt = Date.now();
   state.autoPaused = auto;
   if (!auto) {
+    state.furthest = 0;
     state.resumeWhenReady = false;
     clearLosslessResume(roomId);
   }
@@ -1007,18 +1008,25 @@ function resumeLossless(roomId, room, actorId, actorPosition) {
   const now = Date.now();
   const state = losslessState(room);
   const roomPosition = playbackPositionAt(room.playbackState, now);
+  state.furthest = Math.max(state.furthest, roomPosition);
   const stops = [];
+  let commandStop = null;
   for (const participant of room.participants) {
     if (isLosslessExcluded(room, participant.id)) continue;
     const stop = participant.id === actorId && actorPosition !== null
       ? { position: actorPosition, at: now }
       : state.positions[participant.id];
     if (!stop || stop.position === null || stop.at < state.pausedAt) continue;
-    // Le salon s'arrête bien avant un tel retard : sans les commandes, personne ne le ramène plus loin en arrière.
-    if (roomPosition - stop.position > LOSSLESS_MAX_GUEST_REWIND_SECONDS && !canCommand(room, participant.id)) continue;
+    // Le salon s'arrête bien avant un tel retard : sans les commandes, personne ne
+    // le ramène plus loin en arrière, même en plusieurs attentes.
+    if (canCommand(room, participant.id)) commandStop = Math.min(commandStop ?? Infinity, stop.position);
+    else if (state.furthest - stop.position > LOSSLESS_MAX_GUEST_REWIND_SECONDS) continue;
     stops.push({ nickname: participant.nickname, position: stop.position });
   }
-  const start = stops.length > 0 ? Math.min(...stops.map((stop) => stop.position)) : roomPosition;
+  // Sans position de qui commande, les invités ne font pas non plus avancer le salon.
+  const start = Math.min(...stops.map((stop) => stop.position), ...(commandStop === null ? [roomPosition] : []));
+  // Un retard de qui commande déplace le salon pour de bon : la borne le suit.
+  if (commandStop !== null) state.furthest -= Math.max(0, roomPosition - commandStop);
   state.autoPaused = false;
   state.resumeWhenReady = false;
   clearLosslessResume(roomId);
@@ -1072,7 +1080,7 @@ function maybeResumeLossless(roomId, room) {
 function startLosslessWait(roomId, room, participantId, { away = false } = {}) {
   const state = losslessState(room);
   if (state.waitingFor.includes(participantId)) return;
-  if (!away && Date.now() - (state.waitEndedAt[participantId] || 0) < LOSSLESS_WAIT_COOLDOWN_MS) return;
+  if (!away && Date.now() - (state.waitEndedAt[tokenOf(participantId)] || 0) < LOSSLESS_WAIT_COOLDOWN_MS) return;
   state.waitingFor.push(participantId);
   // Compté avant l'envoi de l'état : son exigence d'avance chargée part avec.
   if (!away) noteLosslessWaitCaused(room, participantId);
@@ -1105,7 +1113,7 @@ function stopLosslessWait(roomId, room, participantId) {
   const index = state.waitingFor.indexOf(participantId);
   if (index === -1) return;
   state.waitingFor.splice(index, 1);
-  state.waitEndedAt[participantId] = Date.now();
+  state.waitEndedAt[tokenOf(participantId)] = Date.now();
   emitLosslessState(roomId, room);
   maybeResumeLossless(roomId, room);
 }
@@ -1369,6 +1377,7 @@ watchpartyIO.on('connection', (socket) => {
           // Les positions d'arrêt sont à redonner, et une reprise en attente
           // repart de ce saut : chacun a le temps d'y être prêt.
           lossless.positions = {};
+          lossless.furthest = 0;
           lossless.pausedAt = scheduledAt;
           if (losslessResumeTimers.has(roomId)) {
             clearLosslessResume(roomId);
