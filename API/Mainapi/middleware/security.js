@@ -74,7 +74,6 @@ function domainRestriction(req, res, next) {
     'movix.show',
     'movix.fun',
     'movix.men',
-    'movix.college',
     'movix.luxe',
     'vovu.tv',
     'movix.dog',

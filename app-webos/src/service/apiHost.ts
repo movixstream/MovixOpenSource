@@ -9,7 +9,7 @@ import { log } from './util';
  */
 const CANONICAL_DOMAIN = 'movix.men';
 const RESOLVER_HOSTS = ['movix.online'];
-const FALLBACK_DOMAINS = ['movix.miami', 'movix.dog', 'movix.luxe', 'movix.college', 'movix.men', 'movix.fun', 'movix.cash'];
+const FALLBACK_DOMAINS = ['movix.miami', 'movix.dog', 'movix.luxe', 'movix.men', 'movix.fun', 'movix.cash'];
 const PROBE_MS = 8000;
 
 export class ApiHostResolver implements UrlRewriter {

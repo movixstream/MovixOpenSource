@@ -26,8 +26,6 @@
 // @match        https://*.movix.show/*
 // @match        https://movix.men/*
 // @match        https://*.movix.men/*
-// @match        https://movix.college/*
-// @match        https://*.movix.college/*
 // @match        https://movix.luxe/*
 // @match        https://*.movix.luxe/*
 // @match        https://movix.dog/*
@@ -82,7 +80,6 @@
     "movix.fun",
     "movix.show",
     "movix.men",
-    "movix.college",
     "movix.luxe",
     "movix.dog",
     "movix.miami",

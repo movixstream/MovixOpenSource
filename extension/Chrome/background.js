@@ -52,7 +52,6 @@ const BUILTIN_SITE_DOMAINS = [
   "movix.fun",
   "movix.show",
   "movix.men",
-  "movix.college",
   "movix.luxe",
   "movix.dog",
   "movix.miami",

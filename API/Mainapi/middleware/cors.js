@@ -27,7 +27,6 @@ const STATIC_ALLOWED_DOMAINS = [
     'movix.show',
     'movix.fun',
     'movix.men',
-    'movix.college',
     'movix.luxe',
     'movix.dog',
     'movix.miami',

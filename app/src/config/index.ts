@@ -25,7 +25,6 @@ export const FALLBACK_CONFIG = {
   MIRRORS: [
     'https://movix.dog',
     'https://movix.luxe',
-    'https://movix.college',
     'https://movix.men',
     'https://movix.fun',
     'https://movix.show',
