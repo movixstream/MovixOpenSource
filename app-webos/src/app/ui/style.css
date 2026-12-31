@@ -594,6 +594,8 @@ svg.full { fill: currentColor; fill-rule: evenodd; }
 .sagp .cs, .sagr .cs { margin-top: 14px; }
 .sub > .none { margin: 60px 0 0 168px; }
 .sub > .msg { left: 168px; }
+.sub > .msg .tt { font-size: 34px; line-height: 42px; font-weight: 700; letter-spacing: 0; }
+.sub > .msg .body, .sub > .msg .btn { margin-top: 24px; }
 .sbar { width: 420px; height: 6px; margin-top: 18px; border-radius: 3px; background: var(--rail); overflow: hidden; }
 .sbar i { display: block; height: 100%; background: var(--red); }
 .sagr .btns { padding: 12px 0 0 168px; }
