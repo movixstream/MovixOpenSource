@@ -232,10 +232,11 @@ fun PlayerScreen(target: PlayTarget, onExit: () -> Unit, seat: PartySeat? = null
     val holding = c.party?.takeIf { away == null && it.skippable.isNotEmpty() }
     val cornerLabel = when {
         away != null -> stringResource(R.string.party_rejoin)
+        holding != null && holding.waitingFor.size > 1 -> stringResource(R.string.party_stop_waiting_for, holding.skippable.first().nickname)
         holding != null -> stringResource(R.string.party_stop_waiting)
         else -> segment?.let { stringResource(skipLabel(it.kind)) }
     }
-    fun corner() = away?.rejoin() ?: holding?.stopWaiting() ?: c.skipSegment(onExit)
+    fun corner() = away?.rejoin() ?: holding?.run { stopWaiting(skippable.first()) } ?: c.skipSegment(onExit)
 
     fun back() {
         when {
@@ -278,8 +279,8 @@ fun PlayerScreen(target: PlayTarget, onExit: () -> Unit, seat: PartySeat? = null
         if (panel == null && partyPage == null && c.formatIssue == null && !overlay) runCatching {
             when {
                 !controls || c.phase != PlayerPhase.PLAYING -> rootRequester.requestFocus()
-                // Ce que propose le salon est choisi d'abord.
-                away != null || holding != null -> cornerRequester.requestFocus()
+                // Ce que propose le salon est choisi d'abord ; en pause, OK relance plutôt la vidéo.
+                holding != null || (away != null && c.isPlaying) -> cornerRequester.requestFocus()
                 else -> playRequester.requestFocus()
             }
         }

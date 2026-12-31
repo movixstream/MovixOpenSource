@@ -126,6 +126,47 @@ test('Synchro : en pause pour soi, une coupure ne relance pas la vidéo', () =>
     eq(Math.abs(video.currentTime - party.positionAt(party.playback)) < 1.1, true, 'Lecture : retour sur le salon');
   }, { syncMode: 'lossless' }));
 
+for (const syncMode of ['pro', 'lossless']) {
+  test(`En pause pour soi, « Rejoindre » est proposé et ramène au salon (${syncMode})`, () =>
+    salon(({ party, video, dit, passe }) => {
+      dit(100);
+      passe(1);
+      video.dispatchEvent(new Event('seeked'));
+      passe(4);
+      eq(party.gap, null, 'avec le salon, rien à rejoindre');
+      video.pause();
+      passe(12);
+      eq(party.gap, 12);
+      eq(video.paused, true, 'la pause reste à lui');
+      party.rejoin();
+      passe(1);
+      eq(video.paused, false);
+      eq(Math.abs(video.currentTime - party.positionAt(party.playback)) < 1.1, true, 'sur l’image du salon');
+      eq(party.gap, null);
+    }, { syncMode }));
+}
+
+test('Pause du salon en Fluide : en avance, il s’arrête sans reculer', () =>
+  salon(({ party, video, dit, passe }) => {
+    dit(100);
+    passe(1);
+    video.dispatchEvent(new Event('seeked'));
+    passe(4);
+    const place = video.currentTime;
+    party.follow({ isPlaying: false, position: place - 1, updatedAt: Date.now(), updatedBy: 'hote', playbackRate: 1 });
+    party.tick();
+    eq(video.paused, true);
+    eq(video.currentTime, place);
+  }));
+
+test('« Ne plus attendre » : une personne à la fois', () =>
+  salon(({ party, envois }) => {
+    party.room = { ...party.room, hostId: 'paul' };
+    party.waitingFor = [{ id: 'a', nickname: 'Léa' }, { id: 'b', nickname: 'Tom' }];
+    party.stopWaiting(party.skippable[0]);
+    eq(JSON.stringify(envois.filter(([nom]) => nom === 'lossless:skip')), JSON.stringify([['lossless:skip', { participantId: 'a' }]]));
+  }, { syncMode: 'lossless' }));
+
 test('Hôte passé à l’épisode suivant : sa place se reconnaît après un arrêt de l’appli', () =>
   salon(({ party, passe }) => {
     party.player.target = { type: 'tv', id: 1, season: 1, episode: 3, title: 'Série', backdrop: '/b.jpg', imdbId: 'tt1' };

@@ -55,6 +55,7 @@
     <string name="party_lost">Room connection lost, retrying…</string>
     <string name="party_waiting">The room is waiting for %1$s</string>
     <string name="party_stop_waiting">Stop waiting</string>
+    <string name="party_stop_waiting_for">Stop waiting for %1$s</string>
     <string name="party_awaiting">Waiting for the room</string>
     <string name="party_behind">You are %1$s behind the room</string>
     <string name="party_ahead">You are %1$s ahead of the room</string>

@@ -169,10 +169,15 @@ export function PlayerScreen({ target, seat }: { target: Target; seat?: Seat }) 
   const segment = playing && !guided ? p!.segment : null;
   const ending = playing && !guided && (p!.nearEnd || (p!.ended && !!p!.next)) && !dismissed;
   const gap = playing && together ? together.gap : null;
-  const skips = playing && !!together && together.skippable.length > 0;
+  const skipped = playing && together ? together.skippable[0] : undefined;
   const partyOffer = gap !== null
     ? { label: t('party_rejoin'), run: together!.rejoin }
-    : skips ? { label: t('party_stop_waiting'), run: together!.stopWaiting } : null;
+    : skipped ? {
+      label: together!.waitingFor.length > 1 ? t('party_stop_waiting_for', skipped.nickname) : t('party_stop_waiting'),
+      run: () => together!.stopWaiting(skipped),
+    } : null;
+  /** En pause, OK relance la vidéo : « Rejoindre » se choisit, sans prendre la sélection. */
+  const optional = gap !== null && p!.paused;
   /** Bouton du coin : ce que propose le salon, sinon passer le passage en cours. */
   const offer = partyOffer
     ? partyOffer
@@ -216,7 +221,7 @@ export function PlayerScreen({ target, seat }: { target: Target; seat?: Seat }) 
       if (code === KEY.ok) p.toggle();
       else if (code !== KEY.up && code !== KEY.down) return false;
       // Ce que propose le salon est choisi d'abord.
-      setTimeout(() => focus(document.querySelector<HTMLElement>(partyOffer ? '.corner .btn' : '.cb.big')), 30);
+      setTimeout(() => focus(document.querySelector<HTMLElement>(partyOffer && !optional ? '.corner .btn' : '.cb.big')), 30);
     } else {
       wake();
       if (!el || !el.classList.contains('prog') || !arrows[code]) return false;
@@ -336,7 +341,7 @@ export function PlayerScreen({ target, seat }: { target: Target; seat?: Seat }) 
                   <Icon name="back" />
                   <b>10</b>
                 </F>
-                <F class="cb big" auto={!offer && !ending} current onOk={() => p!.toggle()}>
+                <F class="cb big" auto={(!offer || optional) && !ending} current onOk={() => p!.toggle()}>
                   <Icon name={p!.paused && !(together && together.awaiting) ? 'play' : 'pause'} />
                 </F>
                 <F class="cb" onOk={() => nudge(1)}>
@@ -388,7 +393,7 @@ export function PlayerScreen({ target, seat }: { target: Target; seat?: Seat }) 
       )}
       {!ending && !peek && offer && controls && (
         <div class="corner">
-          <Button auto label={offer.label} onOk={offer.run} />
+          <Button auto={!optional} label={offer.label} onOk={offer.run} />
         </div>
       )}
       {!ending && offer && !controls && playing && !barOnly && (

@@ -413,7 +413,7 @@ export class Party {
   };
   setChat = (enabled: boolean) => this.emit('room:toggleChat', { enabled });
   shareControl = (everyone: boolean) => this.emit('control:setMode', { mode: everyone ? 'democratic' : 'host-only' });
-  stopWaiting = () => this.skippable.forEach((w) => this.emit('lossless:skip', { participantId: w.id }));
+  stopWaiting = (member: Member) => this.emit('lossless:skip', { participantId: member.id });
   askControl = () => this.emit('control:request');
   answer = (participantId: string, yes: boolean) => this.emit(yes ? 'control:approve' : 'control:deny', { participantId });
 
@@ -539,8 +539,8 @@ export class Party {
     const g = gesture(before!, now);
     if (g) this.done(g);
     else if (this.playback && !this.apart) this.keepUp(this.playback);
-    // Saut pour soi : la personne voit où est le salon, et peut le rejoindre.
-    else this.setGap(this.playback && this.apart && now.playing ? this.positionAt(this.playback) - now.position : null);
+    // Saut ou pause pour soi : la personne voit où est le salon, et peut le rejoindre.
+    else this.setGap(this.playback && this.apart ? this.positionAt(this.playback) - now.position : null);
     if (this.room.syncMode === 'classic' && this.isHost && Date.now() - this.lastBeat >= HEARTBEAT_MS) {
       this.lastBeat = Date.now();
       this.tell('heartbeat');

@@ -345,7 +345,7 @@ class WatchParty(
     }
     fun setChat(on: Boolean) = emit("room:toggleChat", buildJsonObject { put("enabled", on) })
     fun shareControl(on: Boolean) = emit("control:setMode", buildJsonObject { put("mode", if (on) "democratic" else "host-only") })
-    fun stopWaiting() = skippable.forEach { emit("lossless:skip", buildJsonObject { put("participantId", it.id) }) }
+    fun stopWaiting(member: PartyMember) = emit("lossless:skip", buildJsonObject { put("participantId", member.id) })
     fun askControl() = emit("control:request")
     fun answer(participantId: String, yes: Boolean) =
         emit(if (yes) "control:approve" else "control:deny", buildJsonObject { put("participantId", participantId) })
@@ -468,8 +468,8 @@ class WatchParty(
         when {
             gesture != null -> done(p, gesture)
             state != null && !apart -> keepUp(p, state)
-            // Saut pour soi : la personne voit où est le salon, et peut le rejoindre.
-            else -> gap = if (state != null && current.playing) (state.positionAt(serverNow) - current.position).roundToInt().takeIf { it != 0 } else null
+            // Saut ou pause pour soi : la personne voit où est le salon, et peut le rejoindre.
+            else -> gap = if (state != null) (state.positionAt(serverNow) - current.position).roundToInt().takeIf { it != 0 } else null
         }
         if (room.mode == SyncMode.CLASSIC && isHost && now() - lastBeat >= HEARTBEAT_MS) {
             lastBeat = now()

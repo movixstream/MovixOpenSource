@@ -56,6 +56,7 @@
     <string name="party_lost">Connexion au salon perdue, nouvel essai…</string>
     <string name="party_waiting">Le salon attend %1$s</string>
     <string name="party_stop_waiting">Ne plus attendre</string>
+    <string name="party_stop_waiting_for">Ne plus attendre %1$s</string>
     <string name="party_awaiting">En attente du salon</string>
     <string name="party_behind">Vous êtes à %1$s du salon (en retard)</string>
     <string name="party_ahead">Vous êtes à %1$s du salon (en avance)</string>
