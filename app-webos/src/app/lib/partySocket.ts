@@ -6,8 +6,8 @@ const PONG = '3';
 const LEAVE = `41${NAMESPACE},`;
 
 export type Packet =
-  /** Silence au-delà duquel la connexion est perdue, en millisecondes. */
-  | { kind: 'open'; silence: number }
+  /** Silence au-delà duquel la connexion est perdue, et temps entre deux pings, en millisecondes. */
+  | { kind: 'open'; silence: number; interval: number }
   | { kind: 'ping' | 'closed' | 'refused' }
   | { kind: 'joined'; id: string }
   | { kind: 'event'; event: string; payload: any }
