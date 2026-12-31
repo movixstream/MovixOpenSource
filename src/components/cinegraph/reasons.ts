@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 import type { CineMap, MapItem, PersonRef, Reason, WorkRef } from '@/services/cineGraph/types';
-import { directsPartners, joinNames } from './zones';
+import { directsPartners } from './zones';
+import { joinNames } from '@/utils/joinNames';
 
 /** Ligne du panneau « Pourquoi c'est là ? ». */
 export interface ReasonLine {

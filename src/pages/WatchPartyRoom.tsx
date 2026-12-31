@@ -20,6 +20,7 @@ import WatchPartySyncPanel, { type SyncPanelParticipant } from '../components/Wa
 import { CLASSIC_HOST_INTERVAL_MS, CLOCK_SAMPLE_WINDOW, bufferedRangeStart, classicSyncThreshold, isOwnSeekInProgress, isReadyToResume, isTimelineJump, LocalPlayerSnapshot, LOSSLESS_READY_BUFFER_SECONDS, measureSeekLoad, medianRttMs, SYNC_RECALIBRATE_INTERVAL_MS, usesSyncEngine, WatchPartySyncWorkerInput, WatchPartySyncWorkerOutput } from '../utils/watchpartySync';
 import { enterPlayerFullscreen, exitPlayerFullscreen, getFullscreenElement } from '../utils/playerFullscreenPersistence';
 import { copyText } from '../utils/clipboard';
+import { joinNames } from '../utils/joinNames';
 import { loadVodixSources, vodixCodeFromPartyRef, type VodixSource } from '../services/vodixService';
 import { FROM_ROOM_STATE_KEY, findNextEpisode, hasChosenMedia, startMediaChange, takeMediaChange, watchPathFor, type MediaChangeTarget, type NextEpisode } from '../utils/watchPartyMediaChange';
 
@@ -2514,7 +2515,7 @@ const WatchPartyRoom: React.FC = () => {
                       <p>
                         {othersWaitedFor.length < losslessWaitingFor.length
                           ? t('watchParty.losslessWaitingForYou')
-                          : t('watchParty.losslessWaitingFor', { names: losslessWaitingFor.map((waited) => waited.nickname).join(', ') })}
+                          : t('watchParty.losslessWaitingFor', { names: joinNames(t, losslessWaitingFor.map((waited) => waited.nickname)) })}
                       </p>
                       {canControlPlayback && othersWaitedFor.map((waited) => (
                         <button
