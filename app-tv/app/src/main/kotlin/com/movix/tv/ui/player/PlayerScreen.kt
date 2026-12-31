@@ -569,7 +569,7 @@ private fun Controls(
 
         // Bouton « Rejoindre » ou « Passer… » juste au-dessus de la barre, à droite (Haut depuis la barre).
         if (cornerLabel != null) {
-            PillButton(cornerLabel, onCorner, Modifier.focusRequester(cornerRequester).align(Alignment.BottomEnd).padding(end = 48.dp, bottom = SKIP_BOTTOM))
+            PillButton(cornerLabel, onCorner, Modifier.focusRequester(cornerRequester).align(Alignment.BottomEnd).padding(end = 48.dp, bottom = SKIP_BOTTOM), background = MovixColors.Ink.copy(alpha = 0.85f))
         }
 
         // Haut depuis les boutons : la barre prend le focus, Gauche/Droite déplacent la lecture.
