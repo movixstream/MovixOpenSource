@@ -105,6 +105,27 @@ test('Synchro : la télé donne son écart à l’hôte, toutes les 2 s', () =>
     eq(Math.abs(ecarts[2][1].seconds) < 0.5, true);
   }, { syncMode: 'lossless' }));
 
+test('Synchro : en pause pour soi, une coupure ne relance pas la vidéo', () =>
+  salon(({ party, video, dit, attend, passe }) => {
+    dit(100);
+    passe(1);
+    video.dispatchEvent(new Event('seeked'));
+    passe(4);
+    video.pause();
+    passe(2);
+    const place = video.currentTime;
+    party.onLost(0);
+    attend(10000);
+    party.onJoined('paul2');
+    dit(120);
+    passe(4);
+    eq(video.paused, true, 'toujours en pause');
+    eq(video.currentTime, place, 'au même endroit');
+    video.play();
+    passe(1);
+    eq(Math.abs(video.currentTime - party.positionAt(party.playback)) < 1.1, true, 'Lecture : retour sur le salon');
+  }, { syncMode: 'lossless' }));
+
 test('Hôte passé à l’épisode suivant : sa place se reconnaît après un arrêt de l’appli', () =>
   salon(({ party, passe }) => {
     party.player.target = { type: 'tv', id: 1, season: 1, episode: 3, title: 'Série', backdrop: '/b.jpg', imdbId: 'tt1' };
