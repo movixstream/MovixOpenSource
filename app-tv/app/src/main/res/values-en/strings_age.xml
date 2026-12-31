@@ -4,7 +4,7 @@
     <!-- Details or playback of a title the profile may not watch. -->
     <string name="age_blocked_title">This title isn\'t available for this profile</string>
     <string name="age_blocked_rated">It is rated %1$d+ and this profile is limited to %2$d+ titles.</string>
-    <string name="age_blocked_unrated">Its age rating couldn\'t be verified, so it is hidden for this profile (%1$d+).</string>
+    <string name="age_blocked_unrated">This content has no age rating and is not available for the current profile (%1$d+).</string>
     <string name="age_blocked_back">Back</string>
 
     <!-- Lists left empty because the profile hides everything. -->

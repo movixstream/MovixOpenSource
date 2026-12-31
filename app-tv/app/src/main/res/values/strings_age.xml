@@ -4,7 +4,7 @@
     <!-- Fiche ou lecture d'un titre interdit au profil. -->
     <string name="age_blocked_title">Ce contenu n\'est pas disponible pour ce profil</string>
     <string name="age_blocked_rated">Il est classé %1$d+ et ce profil est limité aux titres %2$d+.</string>
-    <string name="age_blocked_unrated">Sa classification d\'âge n\'a pas pu être vérifiée : il est masqué pour ce profil (%1$d+).</string>
+    <string name="age_blocked_unrated">Ce contenu n\'a pas de classification d\'âge et n\'est pas disponible pour le profil actuel (%1$d+).</string>
     <string name="age_blocked_back">Retour</string>
 
     <!-- Listes vides parce que le profil masque tout. -->

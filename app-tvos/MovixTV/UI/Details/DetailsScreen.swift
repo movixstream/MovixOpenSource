@@ -244,7 +244,7 @@ struct DetailsScreen: View {
         if let age {
             "Ce titre est classé \(age)+ : au-delà de la limite de ce profil (\(limit) ans)."
         } else {
-            "Ce titre n'a pas de classification vérifiée : il est masqué pour les profils limités aux \(limit) ans."
+            "Ce contenu n'a pas de classification d'âge et n'est pas disponible pour le profil actuel (\(limit)+)."
         }
     }
 

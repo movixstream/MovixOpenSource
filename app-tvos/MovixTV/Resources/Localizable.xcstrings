@@ -361,12 +361,12 @@
         }
       }
     },
-    "Ce titre n'a pas de classification vérifiée : il est masqué pour les profils limités aux %lld ans." : {
+    "Ce contenu n'a pas de classification d'âge et n'est pas disponible pour le profil actuel (%lld+)." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This title has no verified rating, so it is hidden for profiles limited to %lld."
+            "value" : "This content has no age rating and is not available for the current profile (%lld+)."
           }
         }
       }
