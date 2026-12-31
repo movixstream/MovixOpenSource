@@ -101,11 +101,11 @@ const Watched = ({ s, watched }: { s: Saga; watched: number[] }) => <span>{t('sa
 export function SagasScreen() {
   store.useStore();
   const l = useLoad(sagas, [limit()]);
-  if (l.error) return <Failed title="sagas_error" onOk={l.retry} />;
   return (
     <div class="scroll sub" data-sy>
       <h1 class="tt">{t('sagas_title')}</h1>
-      {!l.value && <Spinner />}
+      {!l.value && !l.error && <Spinner />}
+      {l.error && <Failed title="sagas_error" onOk={l.retry} />}
       <div class="grid named">
         {(l.value || []).map((s, n) => (
           <div class="nc" key={s.id}>
@@ -141,7 +141,7 @@ export function SagaScreen({ id }: { id: number }) {
   store.useStore();
   const l = useLoad(() => saga(id), [id, limit()]);
   const s = l.value;
-  if (l.error) return <Failed title="saga_error" onOk={l.retry} />;
+  if (l.error) return <div class="scroll sub"><Failed title="saga_error" onOk={l.retry} /></div>;
   if (!s) return <Spinner />;
   const { watched, next } = sagaProgress(s.films);
   const film = s.films.filter((f) => f.id === next)[0];
