@@ -69,10 +69,10 @@ struct PlayerScreen: View {
                 siteURL: siteURL(controller.target.request),
                 onClose: close
             )
-        case .blocked:
+        case .blocked(let age, let limit):
             PlayerMessage(
                 title: "Contenu restreint",
-                message: "Ce titre est au-delà de la restriction d'âge du profil qui regarde.",
+                message: .blocked(age: age, limit: limit),
                 siteURL: nil,
                 onClose: close
             )

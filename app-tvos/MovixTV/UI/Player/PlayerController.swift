@@ -17,7 +17,7 @@ final class PlayerController {
         /// Toutes les sources ont échoué.
         case failed
         /// Titre hors de la restriction d'âge du profil.
-        case blocked
+        case blocked(age: Int?, limit: Int)
         /// Restriction d'âge invérifiable (réseau coupé) : rien n'est lancé.
         case unchecked
     }
@@ -171,7 +171,8 @@ final class PlayerController {
         // Même vérification que la fiche : une reprise lancée de l'accueil n'y passe pas.
         let access = try? await model.catalog.access(type: request.type, id: request.tmdbId)
         guard access == .allowed else {
-            if request == target.request, !Task.isCancelled { phase = access == nil ? .unchecked : .blocked }
+            guard request == target.request, !Task.isCancelled else { return }
+            if case .blocked(let age, let limit)? = access { phase = .blocked(age: age, limit: limit) } else { phase = .unchecked }
             return
         }
         // Reprise lancée de l'accueil : saisons et titre viennent de la fiche.

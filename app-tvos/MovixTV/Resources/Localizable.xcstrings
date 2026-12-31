@@ -341,22 +341,12 @@
         }
       }
     },
-    "Ce titre est au-delà de la restriction d'âge du profil qui regarde." : {
+    "Ce contenu est classé %lld+ et n'est pas disponible pour le profil actuel (%lld+)." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This title is above the age limit of the current profile."
-          }
-        }
-      }
-    },
-    "Ce titre est classé %lld+ : au-delà de la limite de ce profil (%lld ans)." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This title is rated %lld+, above this profile's limit (%lld)."
+            "value" : "This content is rated %lld+ and is not available for the current profile (%lld+)."
           }
         }
       }
