@@ -1277,6 +1277,9 @@ const WatchPartyRoom: React.FC = () => {
         // Un nouveau contenu part du début, comme le serveur l'annonce : le lecteur
         // monté ensuite ne doit pas reprendre la position de l'ancien.
         setLocalPlayerVisualState({ isPlaying: false, position: 0 });
+        // La place gardée pour un retour vaut seulement pour l'ancien contenu.
+        resumePositionRef.current = null;
+        if (usesSyncEngine(syncModeRef.current)) postSyncWorkerMessage({ type: 'source-changed', sameMedia: false });
         setAwaitingChosenMedia(false);
         // Reset player to new source
         if (playerRef.current) {
