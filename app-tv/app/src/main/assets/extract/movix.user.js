@@ -30,8 +30,6 @@
 // @match        https://*.movix.show/*
 // @match        https://movix.men/*
 // @match        https://*.movix.men/*
-// @match        https://movix.college/*
-// @match        https://*.movix.college/*
 // @match        https://movix.luxe/*
 // @match        https://*.movix.luxe/*
 // @grant        GM_xmlhttpRequest
@@ -5581,7 +5579,6 @@
             "movix.fun",
             "movix.show",
             "movix.men",
-            "movix.college",
             "movix.luxe",
           ],
           resourceTypes: [
@@ -6183,8 +6180,6 @@
         currentHostname.endsWith(".movix.show") ||
         currentHostname === "movix.men" ||
         currentHostname.endsWith(".movix.men") ||
-        currentHostname === "movix.college" ||
-        currentHostname.endsWith(".movix.college") ||
         currentHostname === "movix.luxe" ||
         currentHostname.endsWith(".movix.luxe") ||
         currentHostname.endsWith(".movix.golf")
