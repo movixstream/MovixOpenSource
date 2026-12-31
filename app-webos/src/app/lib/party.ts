@@ -65,14 +65,12 @@ const PLACEMENT_ATTEMPTS = 3;
 const ANSWER_MS = 3000;
 /** Coupure trop courte pour être une absence (même délai que le serveur). */
 const SHORT_CUT_MS = 5000;
-/** Fluide : à une pause du salon, qui est en avance de moins de 2 s recule jusqu'à l'image. */
-const MAX_REWIND = 2;
 /** Le serveur garde un salon vide cinq minutes. */
 const MAX_RETRIES = 20;
 const MAX_MESSAGE = 500;
 const FRESH_MS = 20000;
 const SHOWN_MS = 8000;
-export const EMOJIS = ['😂', '😍', '😮', '😢', '👏', '🔥'];
+export const EMOJIS = ['😂', '❤️', '🔥', '👏', '😍', '🥳'];
 
 /** Page du titre sur le site, donnée aux invités quand aucun flux ne se partage. */
 const pageOf = ({ type, id, season, episode }: Target) =>
@@ -675,8 +673,7 @@ export class Party {
       this.setPlaying(false);
       this.report(false);
       // Chacun s'arrête où il est ; en Synchro, le serveur échelonne la reprise.
-      const rewinds = mode === 'pro' && m.drift < -0.3 && m.drift > -MAX_REWIND;
-      if (this.placing || (mode === 'classic' ? Math.abs(m.drift) > 0.5 : rewinds)) this.align(state, true);
+      if (this.placing || (mode === 'classic' && Math.abs(m.drift) > 0.5)) this.align(state, true);
       return;
     }
     if (v.paused) {

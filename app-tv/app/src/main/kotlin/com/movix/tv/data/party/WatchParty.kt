@@ -585,8 +585,7 @@ class WatchParty(
             setPlaying(p, false)
             report(p, waiting = false)
             // Chacun s'arrête où il est ; en Synchro, le serveur échelonne la reprise.
-            val rewinds = mode == SyncMode.FLUID && m.drift < -0.3 && m.drift > -MAX_REWIND
-            if (placing > 0 || if (mode == SyncMode.CLASSIC) abs(m.drift) > 0.5 else rewinds) align(state, exactly = true)
+            if (placing > 0 || (mode == SyncMode.CLASSIC && abs(m.drift) > 0.5)) align(state, exactly = true)
             return
         }
         if (!p.playing) {
@@ -650,7 +649,7 @@ class WatchParty(
     }
 
     companion object {
-        val EMOJIS = listOf("😂", "😍", "😮", "😢", "👏", "🔥")
+        val EMOJIS = listOf("😂", "❤️", "🔥", "👏", "😍", "🥳")
         private const val TICK_MS = 250L
         private const val DRIFT_REPORT_MS = 2000L
         private const val HEARTBEAT_MS = 1000L
@@ -660,8 +659,6 @@ class WatchParty(
         private const val ANSWER_MS = 3000L
         /** Coupure trop courte pour être une absence (même délai que le serveur). */
         private const val SHORT_CUT_MS = 5000L
-        /** Fluide : à une pause du salon, qui est en avance de moins de 2 s recule jusqu'à l'image. */
-        private const val MAX_REWIND = 2.0
         private const val REACTION_MS = 2500L
         /** Le serveur garde un salon vide cinq minutes. */
         private const val MAX_RETRIES = 20

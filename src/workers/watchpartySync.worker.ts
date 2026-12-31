@@ -37,9 +37,6 @@ interface WasmEngineModule {
 
 /** Fluide : un lecteur qui charge mal n'est pas replacé indéfiniment, il rejoindra à la demande. */
 const FLUID_PLACEMENT_ATTEMPTS = 3;
-/** Fluide : à la pause, qui est en avance recule jusqu'à l'image de la pause (rien n'est perdu). */
-const FLUID_PAUSE_REWIND_MIN_SECONDS = 0.05;
-const FLUID_PAUSE_REWIND_MAX_SECONDS = 2;
 /** Un état du salon reçu si peu après un geste local répond à ce geste. */
 const REFUSED_GESTURE_WINDOW_MS = 2000;
 
@@ -401,13 +398,8 @@ const handleFluidSchedule = (event: ScheduledPlaybackEvent) => {
       if (!snapshot?.ended) postCommand({ type: 'command', action: 'play' });
       return;
     }
-    // Pause : chacun s'arrête là où il est. En avance, il recule jusqu'à l'image
-    // de la pause : il reverra une fraction de seconde, sans rien perdre.
+    // Pause : chacun s'arrête là où il est, un écart ne fait pas sauter la vidéo.
     postCommand({ type: 'command', action: 'pause' });
-    const ahead = snapshot ? snapshot.currentTime - event.position : 0;
-    if (ahead > FLUID_PAUSE_REWIND_MIN_SECONDS && ahead < FLUID_PAUSE_REWIND_MAX_SECONDS) {
-      postCommand({ type: 'command', action: 'seek', value: event.position, force: true });
-    }
   });
 };
 

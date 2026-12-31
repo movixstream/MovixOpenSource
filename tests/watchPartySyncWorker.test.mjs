@@ -192,7 +192,7 @@ test(`Fluide : lecture planifiée, chacun repart à l'heure prévue d'où il est
   assert.deepEqual(commands(outputs), [{ type: 'command', action: 'play' }]);
 });
 
-test(`pause planifiée : en Fluide, qui est en avance recule jusqu'à l'image, les autres restent ; en Synchro, chacun s'arrête où il en est`, async () => {
+test(`pause planifiée : en Fluide comme en Synchro, chacun s'arrête où il en est, même en avance`, async () => {
   const ahead = await placedFluid(50);
   const behind = await placedFluid(50);
   const synchroAhead = await losslessWorker();
@@ -206,10 +206,7 @@ test(`pause planifiée : en Fluide, qui est en avance recule jusqu'à l'image, l
     send({ type: 'schedule', event: { action: 'pause', position: 50.2, scheduledAt: Date.now(), serverNow: Date.now(), updatedBy: 'hote' } });
   }
   await sleep(20);
-  assert.deepEqual(commands(ahead.outputs), [
-    { type: 'command', action: 'pause' },
-    { type: 'command', action: 'seek', value: 50.2, force: true },
-  ]);
+  assert.deepEqual(commands(ahead.outputs), [{ type: 'command', action: 'pause' }]);
   assert.deepEqual(commands(behind.outputs), [{ type: 'command', action: 'pause' }]);
   assert.deepEqual(commands(synchroAhead.outputs), [{ type: 'command', action: 'pause' }]);
 });
