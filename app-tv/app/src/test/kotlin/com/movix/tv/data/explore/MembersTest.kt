@@ -40,6 +40,12 @@ class MembersTest {
     }
 
     @Test
+    fun `vote d'un titre`() = Fixtures("votes").each("tap") { c ->
+        val vote = Vote.of(c.str("vote"))!!
+        assertEquals(Votes.of(c.getValue("to").jsonObject), Votes.of(c.getValue("from").jsonObject).tap(vote))
+    }
+
+    @Test
     fun `rang en top`() = cases.each("topPercent") { c -> assertEquals(c.str("top")?.toInt(), YearReview.topPercent(c.str("percentile")?.toInt())) }
 
     @Test

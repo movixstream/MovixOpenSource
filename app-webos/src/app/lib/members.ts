@@ -117,7 +117,31 @@ export async function tastes(): Promise<Tastes> {
 /** Note sur dix, cinquante votes d'un même côté au moins : même calcul que `calculateLikeDislikeRating` du site, dans un fichier React. */
 export const votesRating = ({ likes, dislikes }: { likes: number; dislikes: number }): number | null =>
   likes < 50 && dislikes < 50 ? null : Math.floor((likes * 100) / (likes + dislikes)) / 10;
-export const movixRating = async (type: MediaType, id: number) => votesRating(await api(`api/likes/${type}/${id}`));
+export type Vote = 'like' | 'dislike';
+/** `userVote` : le vote du compte, le même pour tous ses profils. */
+export interface Votes {
+  likes: number;
+  dislikes: number;
+  userVote: Vote | null;
+}
+/** OK sur son propre vote le retire, comme sur le site (`LikeDislikeButton`). */
+export function tapVote({ likes, dislikes, userVote }: Votes, vote: Vote): Votes {
+  const next = vote === userVote ? null : vote;
+  const count = (n: number, of: Vote) => Math.max(0, n + (next === of ? 1 : 0) - (userVote === of ? 1 : 0));
+  return { likes: count(likes, 'like'), dislikes: count(dislikes, 'dislike'), userVote: next };
+}
+const toVotes = (x: any): Votes => {
+  if (num(x.likes) === null) throw new Error('votes illisibles');
+  return { likes: x.likes, dislikes: num(x.dislikes) || 0, userVote: x.userVote || null };
+};
+export const votes = async (type: MediaType, id: number): Promise<Votes> => {
+  const a = account();
+  const path = `api/likes/${type}/${id}`;
+  return toVotes(await (a ? guarded(api(`${path}?profileId=${encodeURIComponent(a.profileId)}`, { headers: bearer() })) : api(path)));
+};
+/** `null` retire le vote. */
+export const sendVote = async (type: MediaType, id: number, voteType: Vote | null): Promise<Votes> =>
+  toVotes(await guarded(api('api/likes', { method: 'POST', headers: bearer(), body: { contentType: type, contentId: String(id), voteType, profileId: account()!.profileId } })));
 
 // ---------- Demandes (« Greenlight » du site, `wishboardRoutes.js`) ----------
 

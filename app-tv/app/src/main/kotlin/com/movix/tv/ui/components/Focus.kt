@@ -148,6 +148,16 @@ class PivotBringIntoViewSpec(private val startPx: Float) : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = offset - startPx
 }
 
+/** Ne glisse que si l'élément choisi dépasse : il reste entier, à [startPx] du bord gauche et [endPx] du bord droit au moins. */
+@Stable
+class WholeBringIntoViewSpec(private val startPx: Float, private val endPx: Float) : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = when {
+        offset < startPx -> offset - startPx
+        offset + size > containerSize - endPx -> offset + size - (containerSize - endPx)
+        else -> 0f
+    }
+}
+
 /**
  * Défilement vertical d'une page qui s'ouvre sur un en-tête (fiche). Sur une
  * télé, Compose place par défaut l'élément choisi à 30 % de la hauteur : le

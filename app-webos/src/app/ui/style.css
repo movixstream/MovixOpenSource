@@ -198,7 +198,9 @@ svg.fill { fill: currentColor; stroke: none; }
 .det .tt { margin: 24px 0; padding-bottom: 2px; }
 .det .meta { width: 1120px; }
 .det .body { margin-top: 20px; }
-.det .btns { margin-top: 32px; width: 1500px; }
+/* Toute la largeur de l'écran : la rangée glisse si elle dépasse. */
+.det .btns { margin: 32px 0 0 -168px; width: 1920px; padding-left: 168px; overflow: hidden; }
+.det .btns::after { content: ""; flex: none; width: 76px; }
 .seasons { padding-top: 20px; }
 .seasons .chips { padding: 0 0 0 168px; }
 .seasons .strip, .extra .strip { margin-left: 0; padding-left: 168px; }
@@ -524,6 +526,10 @@ svg.full { fill: currentColor; fill-rule: evenodd; }
 .btn.round .cut { display: none; margin-left: 16px; }
 .btn.round:focus { padding: 0 32px 0 24px; }
 .btn.round:focus .cut { display: block; }
+.btn.round.cnt { padding: 0 24px; }
+.btn.round b { margin-left: 12px; font-weight: 600; }
+.btn.round:focus b { margin-left: 16px; opacity: .65; }
+.btn.flip svg.i { transform: rotate(180deg); }
 
 /* Appui long et anti-spoil */
 .seasons { position: relative; }

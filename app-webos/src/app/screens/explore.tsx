@@ -435,7 +435,7 @@ export function DiscoverScreen({ filter }: { filter?: Filter }) {
   );
 }
 
-const BANNER_MS = 8000;
+export const BANNER_MS = 8000;
 /** Alertes à montrer aujourd’hui, affichées quelques secondes ; jamais par-dessus une lecture ou le choix du profil. */
 export function AlertBanner() {
   store.useStore();

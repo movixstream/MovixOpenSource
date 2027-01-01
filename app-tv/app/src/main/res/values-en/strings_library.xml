@@ -8,6 +8,10 @@
     <string name="action_favorite_add">Favorite</string>
     <string name="action_favorite_remove">Remove from favorites</string>
     <string name="action_lists">Lists</string>
+    <string name="vote_like">Like</string>
+    <string name="vote_dislike">Dislike</string>
+    <string name="vote_account">Log in to vote.</string>
+    <string name="vote_failed">Your vote didn\'t go through. Try again.</string>
 
     <string name="list_new">New list</string>
     <string name="list_rename">Rename</string>

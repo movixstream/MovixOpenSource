@@ -6,6 +6,7 @@
  * `[data-sx]` / `[data-sy]` : zones qui défilent pour suivre le focus ; avec
  * `[data-pin]`, la carte choisie reste calée à gauche, et la bande jamais visitée s'ouvre sur sa première carte. `data-sy` : `row` (le
  * bloc `[data-block]` se cale à `data-off` px du haut) ou un nombre (la carte).
+ * `[data-edge]` : la bande ne glisse que pour montrer l'élément entier, à tant de px du bord droit.
  * `[data-memo]` : colonne qui se souvient de son dernier élément ;
  * `[data-left]` / `[data-right]` : où aller en sortant de ce côté.
  * `[data-col]` : colonne dont Haut et Bas ne sortent pas.
@@ -59,7 +60,10 @@ function scrollFor(el: HTMLElement): void {
     // La carte choisie reste entière à l'écran, avec la suivante visible.
     if (sx.hasAttribute('data-pin')) glide(sx, 'scrollLeft', want);
     else if (x - pad < sx.scrollLeft) glide(sx, 'scrollLeft', want);
-    else if (x + r.width * 2 > sx.scrollLeft + box.width) glide(sx, 'scrollLeft', x + r.width * 2 - box.width);
+    else {
+      const end = x + r.width + (Number(sx.dataset.edge) || r.width) - box.width;
+      if (end > sx.scrollLeft) glide(sx, 'scrollLeft', end);
+    }
   }
   const sy = el.closest<HTMLElement>('[data-sy]');
   if (sy) {

@@ -1,5 +1,10 @@
 package com.movix.tv.ui.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.draw.rotate
 import android.net.ConnectivityManager
 import android.content.Context
 import androidx.compose.foundation.combinedClickable
@@ -259,26 +264,35 @@ fun PillButton(
     }
 }
 
-/** Bouton rond : son nom apparaît au focus, pour garder la place des autres. */
+/**
+ * Bouton rond : son nom apparaît au focus, pour garder la place des autres.
+ * [count] : nombre toujours affiché ; [flipped] : icône retournée.
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun IconPill(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun IconPill(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, count: Int? = null, flipped: Boolean = false) {
+    val whole = remember { BringIntoViewRequester() }
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val press = pressProgress(source)
     val fg = if (focused) MovixColors.Ink else MovixColors.Text
+    // Le nom élargit le bouton après coup : la rangée glisse pour le montrer entier.
+    LaunchedEffect(focused) { if (focused) { withFrameNanos { }; whole.bringIntoView() } }
     Row(
         modifier
+            .bringIntoViewRequester(whole)
             .pressScale(press)
             .clip(RoundedCornerShape(999.dp))
             .background(if (focused) MovixColors.Text else MovixColors.Chip)
             .clickable(interactionSource = source, indication = null, onClick = onClick)
             .height(36.dp)
-            .padding(start = if (focused) 12.dp else 10.dp, end = if (focused) 16.dp else 10.dp),
+            .padding(start = if (focused || count != null) 12.dp else 10.dp, end = if (count != null) 12.dp else if (focused) 16.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (focused) 8.dp else 6.dp),
     ) {
-        Image(rememberVectorPainter(icon), label, Modifier.size(16.dp), colorFilter = ColorFilter.tint(fg))
+        Image(rememberVectorPainter(icon), label, Modifier.size(16.dp).rotate(if (flipped) 180f else 0f), colorFilter = ColorFilter.tint(fg))
         if (focused) Text(label, style = MovixType.Button.copy(color = fg), maxLines = 1)
+        if (count != null) Text("$count", style = MovixType.Button.copy(color = if (focused) fg.copy(alpha = 0.65f) else fg), maxLines = 1)
     }
 }
 

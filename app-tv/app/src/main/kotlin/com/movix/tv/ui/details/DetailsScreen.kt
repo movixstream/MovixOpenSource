@@ -1,5 +1,15 @@
 package com.movix.tv.ui.details
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.offset
+import com.movix.tv.data.explore.Vote
+import com.movix.tv.data.explore.Votes
+import com.movix.tv.ui.components.WholeBringIntoViewSpec
+import com.movix.tv.ui.explore.BANNER_MS
+import com.movix.tv.ui.explore.Banner
+import com.movix.tv.ui.explore.asMember
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.zIndex
 import com.movix.tv.ui.components.failureText
 import com.movix.tv.data.local.TitleHistory
@@ -212,7 +222,39 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
             null
         }
     }
-    val movix by produceState<Double?>(null, item.key) { value = runCatching { container.members.rating(item.type, item.id) }.getOrNull() }
+    // `null` : nombres pas reçus, les pouces restent seuls.
+    var votes by remember(item.key, profileId) { mutableStateOf<Votes?>(null) }
+    var voting by remember(item.key, profileId) { mutableStateOf(false) }
+    var notice by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(item.key, profileId) {
+        val found = runCatching { container.members.votes(item.type, item.id, container.accounts.current) }.getOrNull()
+        if (!voting && votes == null) votes = found
+    }
+    LaunchedEffect(notice) { if (notice != null) { delay(BANNER_MS); notice = null } }
+    fun vote(vote: Vote) {
+        val who = container.accounts.current ?: run { notice = R.string.vote_account; return }
+        if (voting) return
+        voting = true
+        notice = null
+        val before = votes
+        // Mené au bout même si la fiche se ferme.
+        scope.launch {
+            withContext(NonCancellable) {
+                try {
+                    // Renvoyer le vote déjà compté le retirerait : il faut d'abord le connaître.
+                    val next = (before ?: container.members.votes(item.type, item.id, who)).tap(vote)
+                    votes = next
+                    votes = container.asMember { container.members.vote(who, item.type, item.id, next.mine) }
+                } catch (e: Exception) {
+                    votes = before
+                    notice = R.string.vote_failed
+                } finally {
+                    voting = false
+                }
+            }
+        }
+    }
+    val movix = votes?.rating
     val entry = item.toShelfEntry()
     val inList = Shelves.has(values, Shelf.WATCHLIST, entry)
     val liked = Shelves.has(values, Shelf.FAVORITES, entry)
@@ -314,6 +356,7 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
 
     if (pickingList) ListPicker(entry, onClose = { pickingList = false })
     Box(Modifier.fillMaxSize()) {
+        notice?.let { Banner(stringResource(it), Modifier.align(Alignment.TopCenter).zIndex(1f)) }
         // L'image monte avec la page : fixe, elle restait derrière les rangées du bas.
         Box(Modifier.align(Alignment.TopEnd).width(640.dp).height(400.dp).graphicsLayer { translationY = -scroll.value.toFloat() }) {
             TmdbImage(TmdbImage.backdrop(item.backdropPath), 640.dp, 400.dp, Modifier.fillMaxSize())
@@ -373,8 +416,13 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
                 Text(if (secret) stringResource(R.string.spoiler_overview) else item.overview, style = MovixType.Body, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.height(16.dp))
-            // Plus large que le texte : les boutons vont jusqu'au bord de l'écran.
-            Row(Modifier.wrapContentWidth(Alignment.Start, unbounded = true).widthIn(max = 828.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Plus large que le texte : toute la largeur de l'écran, et la rangée glisse si elle dépasse.
+            val buttons = with(LocalDensity.current) { remember(this) { WholeBringIntoViewSpec(Start.toPx(), 48.dp.toPx()) } }
+            CompositionLocalProvider(LocalBringIntoViewSpec provides buttons) {
+            Row(
+                Modifier.wrapContentWidth(Alignment.Start, unbounded = true).offset(x = -Start).width(960.dp).horizontalScroll(rememberScrollState()).padding(start = Start, end = 48.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 val playLabel = when {
                     resume != null -> stringResource(R.string.resume_episode, resume.first, resume.second)
                     item.type == MediaType.MOVIE && Library.progress(values, Library.movieProgressKey(item.id))?.let { !Library.isFinished(it) } == true -> stringResource(R.string.action_resume)
@@ -403,6 +451,8 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
                 )
                 IconPill(if (inCustomList) MovixIcons.MarkFull else MovixIcons.Mark, stringResource(R.string.action_lists), { pickingList = true })
                 if (rememberAgeLimit() == 0) IconPill(MovixIcons.Graph, stringResource(R.string.cinegraph_title), { onCineGraph(item.title) })
+                IconPill(if (votes?.mine == Vote.LIKE) MovixIcons.ThumbFull else MovixIcons.Thumb, stringResource(R.string.vote_like), { vote(Vote.LIKE) }, count = votes?.likes)
+                IconPill(if (votes?.mine == Vote.DISLIKE) MovixIcons.ThumbFull else MovixIcons.Thumb, stringResource(R.string.vote_dislike), { vote(Vote.DISLIKE) }, count = votes?.dislikes, flipped = true)
                 // Comme le site : revenir aux saisons TMDB si des épisodes manquent.
                 if (animeWork != null) {
                     PillButton(
@@ -412,6 +462,7 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
                         selected = animeMode,
                     )
                 }
+            }
             }
         }
 

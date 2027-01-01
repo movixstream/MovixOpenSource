@@ -9,6 +9,10 @@
     <string name="action_favorite_add">Favori</string>
     <string name="action_favorite_remove">Retirer des favoris</string>
     <string name="action_lists">Listes</string>
+    <string name="vote_like">J\'aime</string>
+    <string name="vote_dislike">Je n\'aime pas</string>
+    <string name="vote_account">Connecte-toi pour voter.</string>
+    <string name="vote_failed">Ton vote n\'est pas passé. Réessaie.</string>
 
     <string name="list_new">Nouvelle liste</string>
     <string name="list_rename">Renommer</string>

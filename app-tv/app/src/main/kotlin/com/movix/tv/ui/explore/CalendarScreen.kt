@@ -1,5 +1,6 @@
 package com.movix.tv.ui.explore
 
+import androidx.compose.ui.graphics.vector.ImageVector
 import android.content.Context
 import android.text.format.DateFormat
 import androidx.compose.foundation.Image
@@ -150,7 +151,7 @@ fun CalendarScreen(openedAt: Long, onOpen: (MediaItem) -> Unit, modifier: Modifi
     }
 }
 
-private const val BANNER_MS = 8_000L
+internal const val BANNER_MS = 8_000L
 
 /** Alertes à montrer aujourd’hui, affichées quelques secondes ; [active] : ni lecture, ni choix du profil à l'écran. */
 @Composable
@@ -184,12 +185,16 @@ fun AlertBanner(active: Boolean, modifier: Modifier = Modifier) {
         1 -> stringResource(R.string.alert_due_one, a.showName, a.season ?: 1, a.episode ?: 1, out)
         else -> stringResource(R.string.alert_due_more, a.showName, a.season ?: 1, a.episode ?: 1, out, more)
     }
-    Row(
-        modifier.padding(top = 24.dp).height(40.dp).background(MovixColors.Panel, CircleShape).padding(horizontal = 18.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(9.dp),
-    ) {
-        Image(rememberVectorPainter(MovixIcons.Bell), null, Modifier.size(16.dp), colorFilter = ColorFilter.tint(MovixColors.Red))
-        Text(text, style = MovixType.Button, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
+    Banner(text, modifier, MovixIcons.Bell)
+}
+
+/** Message bref, en haut de l'écran. */
+@Composable
+internal fun Banner(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null) = Row(
+    modifier.padding(top = 24.dp).height(40.dp).background(MovixColors.Panel, CircleShape).padding(horizontal = 18.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(9.dp),
+) {
+    if (icon != null) Image(rememberVectorPainter(icon), null, Modifier.size(16.dp), colorFilter = ColorFilter.tint(MovixColors.Red))
+    Text(text, style = MovixType.Button, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }

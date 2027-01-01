@@ -14,14 +14,14 @@ import * as nav from '../lib/nav';
 import { trailerUrl } from '../lib/service';
 import * as shelves from '../lib/shelves';
 import { start } from '../lib/start';
-import { movixRating } from '../lib/members';
+import { sendVote, tapVote, Vote, Votes, votes as readVotes, votesRating } from '../lib/members';
 import { antiSpoiler, hides } from '../lib/spoiler';
 import { setJson, useStore } from '../lib/store';
 import { Credit, Details, details, Episode, episodes, image, Item, keyOf, person } from '../lib/tmdb';
 import { CineButton } from './cinegraph';
 import { bgImage, Button, CastCard, Chip, EpisodeCard, IconButton, Landscape, Menu, Message, Spinner, Strip, useLoad } from '../ui/parts';
 import { Badge, openItem, TitlePoster } from './browse';
-import { outOn, SagaRow } from './explore';
+import { BANNER_MS, outOn, SagaRow } from './explore';
 
 const VIDEO_TYPES: { [type: string]: string } = {
   Trailer: 'video_trailer', Teaser: 'video_teaser', Clip: 'video_clip', Featurette: 'video_featurette', 'Behind the Scenes': 'video_behind', Bloopers: 'video_behind',
@@ -51,7 +51,42 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
   /** Épisode dont le menu est ouvert. */
   const [held, setHeld] = useState<Episode | null>(null);
   const history = useLoad(() => (tv ? account.titleHistory('tv', id) : Promise.resolve(null)), [type, id]).value || null;
-  const note = useLoad(() => movixRating(type, id), [type, id]).value;
+  const me = (account.account() || { profileId: '' }).profileId;
+  /** `null` : nombres pas reçus, les pouces restent seuls. */
+  const [votes, setVotes] = useState<Votes | null>(null);
+  const voting = useRef(false);
+  const [notice, setNotice] = useState('');
+  useEffect(() => {
+    let alive = true;
+    setVotes(null);
+    readVotes(type, id).then((v) => alive && !voting.current && setVotes((now) => now || v), () => {});
+    return () => {
+      alive = false;
+    };
+  }, [type, id, me]);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(''), BANNER_MS);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  const vote = async (v: Vote) => {
+    if (!account.account()) return setNotice('vote_account');
+    if (voting.current) return;
+    voting.current = true;
+    setNotice('');
+    const before = votes;
+    try {
+      // Renvoyer le vote déjà compté le retirerait : il faut d'abord le connaître.
+      const next = tapVote(before || (await readVotes(type, id)), v);
+      setVotes(next);
+      setVotes(await sendVote(type, id, next.userVote));
+    } catch {
+      setVotes(before);
+      setNotice('vote_failed');
+    }
+    voting.current = false;
+  };
+  const note = votes && votesRating(votes);
   const [opened] = useState(Date.now());
 
   useEffect(() => {
@@ -156,7 +191,7 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
           {d.status && <span class="mt">{showStatus(d.status)}</span>}
         </div>
         {d.overview && <p class="body clamp three">{secret ? t('spoiler_overview') : d.overview}</p>}
-        <div class="btns" data-row>
+        <div class="btns" data-row data-sx="168" data-edge="96">
           <Button
             auto
             icon="play"
@@ -174,6 +209,8 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
           />
           <IconButton icon="mark" full={shelves.lists().some((l) => shelves.inList(l, d))} label={t('action_lists')} onOk={() => nav.open('lists', { item: d })} />
           <CineButton center={d} />
+          <IconButton icon="thumb" full={!!votes && votes.userVote === 'like'} label={t('vote_like')} count={votes ? votes.likes : undefined} onOk={() => vote('like')} />
+          <IconButton class="flip" icon="thumb" full={!!votes && votes.userVote === 'dislike'} label={t('vote_dislike')} count={votes ? votes.dislikes : undefined} onOk={() => vote('dislike')} />
           {work && (
             <Button
               icon={mode ? 'check' : 'spark'}
@@ -252,6 +289,7 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
           ]}
         />
       )}
+      {notice && <div class="alrt">{t(notice)}</div>}
     </div>
   );
 }

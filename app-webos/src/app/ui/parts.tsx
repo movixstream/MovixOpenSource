@@ -99,11 +99,12 @@ export const Button = ({ icon, label, on, busy, class: extra, ...p }: FocusProps
     <span class="cut">{label}</span>
   </F>
 );
-/** Pastille ronde : son texte se montre quand elle a le focus ; [full] : icône pleine. */
-export const IconButton = ({ icon, label, full, ...p }: FocusProps & { icon: string; label: string; full?: boolean }) => (
-  <F {...p} class="btn round">
+/** Pastille ronde : son texte se montre quand elle a le focus ; [full] : icône pleine ; [count] : nombre toujours affiché. */
+export const IconButton = ({ icon, label, full, count, ...p }: FocusProps & { icon: string; label: string; full?: boolean; count?: number }) => (
+  <F {...p} class={`btn round ${count === undefined ? '' : 'cnt'} ${p.class || ''}`}>
     <Icon name={icon} full={full} />
     <span class="cut">{label}</span>
+    {count !== undefined && <b>{count}</b>}
   </F>
 );
 /** `TabPill` : genre, saison, choix d'un réglage. */

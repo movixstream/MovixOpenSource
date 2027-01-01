@@ -14,12 +14,16 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
 import okhttp3.HttpUrl
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import java.text.Normalizer
 import java.util.Calendar
@@ -234,6 +238,29 @@ data class TasteGroup(val key: String, val name: String, val items: List<MediaIt
 /** Cinquante votes d'un même côté au moins : même calcul que `calculateLikeDislikeRating` du site. */
 internal fun votesRating(likes: Int, dislikes: Int): Double? = if (likes < 50 && dislikes < 50) null else (likes * 100L / (likes + dislikes)) / 10.0
 
+enum class Vote(val key: String) {
+    LIKE("like"), DISLIKE("dislike");
+
+    companion object { fun of(key: String?) = entries.firstOrNull { it.key == key } }
+}
+
+/** « J'aime » et « Je n'aime pas » d'un titre ; [mine] : le vote du compte, le même pour tous ses profils. */
+data class Votes(val likes: Int, val dislikes: Int, val mine: Vote?) {
+    /** OK sur son propre vote le retire, comme sur le site (`LikeDislikeButton`). */
+    fun tap(vote: Vote): Votes {
+        val next = vote.takeIf { it != mine }
+        fun count(n: Int, of: Vote) = maxOf(0, n + (if (next == of) 1 else 0) - (if (mine == of) 1 else 0))
+        return Votes(count(likes, Vote.LIKE), count(dislikes, Vote.DISLIKE), next)
+    }
+
+    /** Note Movix, sur dix ; `null` : pas assez de votes. */
+    val rating: Double? get() = votesRating(likes, dislikes)
+
+    companion object {
+        fun of(x: JsonObject) = Votes(x.int("likes") ?: throw IOException("votes illisibles"), x.int("dislikes") ?: 0, Vote.of(x.text("userVote")))
+    }
+}
+
 class MembersApi(private val client: OkHttpClient, private val json: Json, private val baseUrl: HttpUrl) {
     suspend fun year(account: Account, year: Int): YearAnswer =
         YearAnswer.of(get("api/wrapped/generate/$year", mapOf("profileId" to account.profileId), account.token))
@@ -245,16 +272,27 @@ class MembersApi(private val client: OkHttpClient, private val json: Json, priva
     suspend fun requests(sort: TitleRequest.Sort, status: TitleRequest.Status?, profileId: String?, page: Int): RequestPage =
         RequestPage.of(get("api/wishboard", mapOf("page" to "$page", "limit" to "30", "sort" to sort.key, "status" to status?.key, "profileId" to profileId), null))
 
-    /** Note Movix d'un titre, sur dix ; `null` : pas assez de votes. */
-    suspend fun rating(type: MediaType, id: Int): Double? = get("api/likes/${type.path}/$id", emptyMap(), null).let { votesRating(it.int("likes") ?: 0, it.int("dislikes") ?: 0) }
+    suspend fun votes(type: MediaType, id: Int, account: Account?): Votes =
+        Votes.of(get("api/likes/${type.path}/$id", mapOf("profileId" to account?.profileId), account?.token))
+
+    /** [vote] : `null` retire le vote. */
+    suspend fun vote(account: Account, type: MediaType, id: Int, vote: Vote?): Votes = Votes.of(
+        get("api/likes", emptyMap(), account.token, buildJsonObject {
+            put("contentType", type.path)
+            put("contentId", "$id")
+            put("voteType", vote?.key)
+            put("profileId", account.profileId)
+        }),
+    )
 
     /** Demandes du profil, ou celles pour lesquelles il a voté. */
     suspend fun ownRequests(account: Account, voted: Boolean): RequestPage =
         RequestPage.of(get("api/wishboard/user/${if (voted) "votes" else "requests"}", mapOf("profileId" to account.profileId), account.token)).copy(more = false)
 
-    private suspend fun get(path: String, query: Map<String, String?>, token: String?): JsonObject = withContext(Dispatchers.IO) {
+    /** [body] : envoyé en POST. */
+    private suspend fun get(path: String, query: Map<String, String?>, token: String?, body: JsonObject? = null): JsonObject = withContext(Dispatchers.IO) {
         val url = baseUrl.newBuilder().addPathSegments(path).apply { query.forEach { (k, v) -> if (v != null) addQueryParameter(k, v) } }.build()
-        val req = Request.Builder().url(url).apply { if (token != null) header("Authorization", "Bearer $token") }.build()
+        val req = Request.Builder().url(url).apply { if (token != null) header("Authorization", "Bearer $token"); if (body != null) post(body.toString().toRequestBody("application/json".toMediaType())) }.build()
         client.newCall(req).execute().use { res ->
             if (res.code == 401 && token != null) throw SessionRevokedException()
             if (!res.isSuccessful) throw IOException("$path ${res.code}")
