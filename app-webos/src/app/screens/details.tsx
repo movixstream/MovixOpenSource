@@ -16,7 +16,7 @@ import { hides } from '../lib/spoiler';
 import { setJson, useStore } from '../lib/store';
 import { Credit, Details, details, Episode, episodes, image, Item, keyOf, person } from '../lib/tmdb';
 import { CineButton } from './cinegraph';
-import { bgImage, Button, CastCard, Chip, EpisodeCard, IconButton, Landscape, Menu, Message, Strip, useLoad } from '../ui/parts';
+import { bgImage, Button, CastCard, Chip, EpisodeCard, IconButton, Landscape, Menu, Message, Spinner, Strip, useLoad } from '../ui/parts';
 import { Badge, TitlePoster } from './browse';
 import { outOn, SagaRow } from './explore';
 
@@ -88,7 +88,7 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
   // Sous une limite d'âge, rien n'est montré avant de connaître celle du titre.
   const d = full || (preview && !limit() ? stub(preview) : null);
   if (l.error) return <Message title={t('error_title')} body={t('error_body')} action={t('action_retry')} onOk={l.retry} />;
-  if (!d) return null;
+  if (!d) return <Spinner />;
   if (full && !allows(limit(), full.age)) return <Blocked age={full.age} />;
 
   const at = tv ? library.resume(id, inMode ? null : full) : null;

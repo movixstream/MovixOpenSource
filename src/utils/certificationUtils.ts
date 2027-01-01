@@ -67,6 +67,9 @@ export const pickTvCertification = (ratings: Array<{ iso_3166_1?: string; rating
   return '';
 };
 
+/** Classification qui compte pour l'âge : un titre marqué « pour adultes » vaut 18 ans, même classé plus bas. */
+export const ageCertification = (certification: string, adult: boolean | undefined): string => (adult === true ? '18' : certification);
+
 /** Texte de l'écran « Contenu restreint », pour un titre classé ou non. */
 export const getBlockedMessage = (certification: string, age: number, t: (key: string, options?: Record<string, unknown>) => string): string =>
   certification

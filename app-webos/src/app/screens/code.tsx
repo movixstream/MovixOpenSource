@@ -48,9 +48,10 @@ export function CodeScreen({ create, current, then }: { create?: boolean; curren
     if (code.length < parental.LENGTH) return;
     const key = nav.top()!.key;
     // Le dernier point se voit avant la réponse.
-    setTimeout(() => {
+    // Points pleins jusqu'à la réponse : un second code ne part pas pendant la vérification.
+    setTimeout(async () => {
+      if (nav.top()!.key === key) await submit(code);
       setTyped('');
-      if (nav.top()!.key === key) submit(code);
     }, 150);
   };
   return (

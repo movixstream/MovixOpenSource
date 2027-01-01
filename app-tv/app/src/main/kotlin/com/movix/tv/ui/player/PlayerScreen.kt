@@ -8,7 +8,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -93,6 +92,7 @@ import com.movix.tv.data.party.PartyStatus
 import com.movix.tv.data.party.SyncMode
 import com.movix.tv.data.party.WatchParty
 import com.movix.tv.data.tmdb.TmdbImage
+import com.movix.tv.ui.components.Spinner
 import com.movix.tv.ui.components.MovixIcons
 import com.movix.tv.ui.embed.EmbedView
 import com.movix.tv.ui.components.PillButton
@@ -523,20 +523,6 @@ private fun Waiting(target: PlayTarget, message: String, action: String? = null,
                 Spinner()
             }
         }
-    }
-}
-
-@Composable
-internal fun Spinner(modifier: Modifier = Modifier) {
-    val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "spin")
-    val angle by transition.animateFloat(
-        0f, 360f,
-        androidx.compose.animation.core.infiniteRepeatable(tween(900, easing = androidx.compose.animation.core.LinearEasing)),
-        label = "angle",
-    )
-    Canvas(modifier.size(36.dp)) {
-        drawArc(MovixColors.Track, 0f, 360f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
-        drawArc(MovixColors.Text, angle, 90f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
     }
 }
 

@@ -25,7 +25,7 @@ import { getTmdbLanguage } from '../i18n';
 import { getLanguages } from '../data/languages';
 import { areSoundEffectsEnabled } from '../utils/soundSettings';
 import { filterContentByAge } from '../utils/contentAgeFilter';
-import { useProfile } from '../context/ProfileContext';
+import { useAgeLimit } from '../hooks/useAgeUnrestricted';
 import { resolveTmdbKeywordId } from '../utils/tmdbKeywords';
 
 const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
@@ -635,8 +635,7 @@ const InlineSlotMachine: React.FC<{
 // ─── Main page ──────────────────────────────────────────────────────────────
 const RoulettePage: React.FC = () => {
   const { t, i18n } = useTranslation();
-  const { currentProfile } = useProfile();
-  const profileAgeRestriction = currentProfile?.ageRestriction || 0;
+  const profileAgeRestriction = useAgeLimit();
 
   // Filters
   const [mediaFilter, setMediaFilter] = useState<RouletteMediaFilter>('all');

@@ -43,9 +43,15 @@ sealed interface BrowseStatus {
     data object Ready : BrowseStatus
     /** Tout a été chargé, mais la restriction d'âge du profil masque chaque rangée. */
     data object OnlyHidden : BrowseStatus
+    /** Restriction d'âge du profil impossible à lire : rien n'est montré, et la page dit pourquoi. */
+    data object UnknownLimit : BrowseStatus
+}
 
-    /** Restriction d'âge du profil illisible (serveur injoignable) : rien n'est montré. */
-    data object AgeUnknown : BrowseStatus
+/** Pourquoi une page n'a aucune rangée, d'après les réponses reçues. */
+internal fun emptyStatus(results: Collection<Result<*>>, limit: Int?): BrowseStatus = when {
+    results.any { it.exceptionOrNull() is AgeLimitUnknownException } -> BrowseStatus.UnknownLimit
+    (limit ?: 0) > 0 && results.isNotEmpty() && results.none { it.isFailure } -> BrowseStatus.OnlyHidden
+    else -> BrowseStatus.Error
 }
 
 /** [limit] : restriction d'âge avec laquelle ces rangées ont été filtrées (l'écran n'en montre pas d'autres). */
@@ -304,9 +310,7 @@ class BrowseViewModel(private val container: AppContainer, private var specs: Li
      */
     private fun settled(rows: List<CatalogRow>, limit: Int?): BrowseState = when {
         rows.isNotEmpty() -> BrowseState(BrowseStatus.Ready, rows, limit)
-        (limit ?: 0) > 0 && fetched.isNotEmpty() && fetched.values.none { it.isFailure } -> BrowseState(BrowseStatus.OnlyHidden, limit = limit)
-        fetched.values.any { it.exceptionOrNull() is AgeLimitUnknownException } -> BrowseState(BrowseStatus.AgeUnknown, limit = limit)
-        else -> BrowseState(BrowseStatus.Error, limit = limit)
+        else -> BrowseState(emptyStatus(fetched.values, limit), limit = limit)
     }
 
     private companion object {

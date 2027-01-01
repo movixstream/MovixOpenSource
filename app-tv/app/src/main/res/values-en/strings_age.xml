@@ -7,6 +7,10 @@
     <string name="age_blocked_unrated">This content has no age rating and is not available for the current profile (%1$d+).</string>
     <string name="age_blocked_back">Back</string>
 
+    <!-- The profile's restriction can't be read (server unreachable). -->
+    <string name="age_unknown_title">Unknown age limit</string>
+    <string name="age_unknown_body">The Movix server isn\'t responding: this profile\'s age limit can\'t be checked, so nothing is shown.</string>
+
     <!-- Lists left empty because the profile hides everything. -->
     <string name="age_grid_empty">Nothing for this profile here.</string>
     <string name="age_page_empty_title">Nothing for this profile here</string>
@@ -56,7 +60,7 @@
     <string name="parental_remove">Remove the code</string>
     <string name="parental_off">Without a code, a child can lift the limit or switch profiles.</string>
     <string name="parental_on">Under an age limit, the code is required to lift it, switch to a less restricted profile, manage profiles, link an account or log out. Forgot the code? Reinstall the app.</string>
-    <string name="parental_on_account">Under an age limit, the code is required to lift it, switch to a less restricted profile, manage profiles, link an account or log out. It applies to every device on the account.</string>
+    <string name="parental_on_account">The code is required to lift an age limit, or to add or delete a profile. Under a limit, it is also required to switch to a less restricted profile, manage profiles, link an account or log out. It applies to every device on the account.</string>
     <string name="parental_forgot">Forgot the code? Choose a new one on the Movix website, in “Manage profiles”.</string>
     <string name="parental_choose">Choose a 4-digit code</string>
     <string name="parental_confirm">Confirm the code</string>

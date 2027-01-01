@@ -33,6 +33,7 @@ export interface TvSeason {
 }
 
 export interface TVShow {
+  adult?: boolean;
   id?: string | number;
   name: string;
   original_name?: string;

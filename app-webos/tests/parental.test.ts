@@ -4,6 +4,7 @@ import { beforeEach, test } from 'node:test';
 import cases from '../../tests/fixtures/parental.json';
 import * as account from '../src/app/lib/account';
 import { limit } from '../src/app/lib/age';
+import { Player } from '../src/app/player/controller';
 import * as parental from '../src/app/lib/parental';
 import * as store from '../src/app/lib/store';
 
@@ -158,4 +159,39 @@ test('liste des profils demandée avant la création du code : sa réponse en re
   await Promise.all([late, created]);
   parental.noteAccountCode(false, parental.version() - 1);
   eq(parental.ofAccount(), true);
+});
+
+test('limite reçue pendant une vidéo : arrêtée seulement si le titre n’est plus permis', () => {
+  const opened = (age: number | null): any => {
+    const p: any = Object.create(Player.prototype);
+    return Object.assign(p, { phase: 'playing', info: { age }, run: 1, playing: 1, stopped: 0, save() {}, changed() {}, stop() { p.stopped++; } });
+  };
+  link(12);
+  const allowed = opened(12);
+  allowed.limitChanged();
+  eq(allowed.phase, 'playing');
+  // Fiche jamais reçue : le titre est rouvert, donc revérifié, au lieu de continuer.
+  const unknown: any = Object.assign(opened(12), { info: null, target: { id: 7 }, reopened: 0, open() { unknown.reopened++; } });
+  unknown.limitChanged();
+  eq(unknown.reopened, 1);
+  for (const age of [16, null]) {
+    const refused = opened(age);
+    refused.limitChanged();
+    eq(refused.phase, 'blocked');
+    eq(refused.stopped, 1);
+  }
+});
+
+test('fiche injoignable sous une limite : « Catalogue injoignable », jamais « pas de classification »', () => {
+  const p: any = Object.assign(Object.create(Player.prototype), { changed() {} });
+  link(12);
+  p.info = null;
+  eq(p.refused(), 'unchecked');
+  p.info = { age: null };
+  eq(p.refused(), 'blocked');
+  p.info = { age: 12 };
+  eq(p.refused(), null);
+  link(0);
+  p.info = null;
+  eq(p.refused(), null);
 });

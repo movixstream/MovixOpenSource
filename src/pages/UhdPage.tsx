@@ -13,6 +13,8 @@ import { UhdHero } from '@/components/uhd/UhdHero';
 import { UhdSoonGrid } from '@/components/uhd/UhdSoonGrid';
 import { UhdPosterGrid } from '@/components/uhd/UhdPosterGrid';
 import { UhdSkeleton } from '@/components/uhd/UhdSkeleton';
+import { useAgeRestrictedContent } from '@/hooks/useAgeRestrictedContent';
+import { uhdTitle } from '@/components/uhd/uhdPaths';
 import { useUhdBoard } from '@/components/uhd/useUhdBoard';
 import { UhdQualitySwitch } from '@/components/uhd/UhdQualitySwitch';
 import { bindUhdQuality, UhdQualityProvider, uhdQualityFrom } from '@/components/uhd/uhdQuality';
@@ -20,6 +22,7 @@ import type { UhdQuality } from '@/services/uhdService';
 
 // La recherche n'apparaît qu'à partir de quelques rangées d'affiches.
 const SEARCH_FROM = 13;
+const HERO_CANDIDATES = 20;
 
 // Sans accents ni majuscules : « pokemon » trouve « Pokémon ».
 const fold = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
@@ -45,8 +48,11 @@ const UhdPage: React.FC = () => {
   const [query, setQuery] = useState('');
   const sizing = useDetailsImageSizing();
 
-  const upcoming = useMemo(() => board?.upcoming ?? [], [board]);
+  const { items: upcoming, isFiltering: checkingSoon } = useAgeRestrictedContent(board?.upcoming, uhdTitle);
   const available = useMemo(() => board?.available ?? [], [board]);
+  // La grande image : le premier des derniers arrivés permis à ce profil.
+  const newest = useMemo(() => available.slice(0, HERO_CANDIDATES), [available]);
+  const { items: heroes, isFiltering: checkingHero } = useAgeRestrictedContent(newest, uhdTitle);
 
   const setQuality = useCallback((next: UhdQuality) => {
     setParams((current) => {
@@ -82,11 +88,12 @@ const UhdPage: React.FC = () => {
 
   // Pas encore de liste : la page de la grande image passe sous l'en-tête, le
   // chargement et l'erreur gardent donc eux-mêmes la marge du haut.
-  if (!board) {
+  const checking = checkingHero || checkingSoon;
+  if (!board || (checking && !heroes.length)) {
     return (
       <div className="min-h-screen bg-black text-white">
         {seo}
-        {failed ? (
+        {failed && !board ? (
           <div className={cn(DETAILS_GRID, 'flex flex-col items-start gap-4 pt-32')}>
             {qualitySwitch}
             <h1 className="text-2xl font-bold md:text-3xl">{t('uhd.title')}</h1>
@@ -101,7 +108,7 @@ const UhdPage: React.FC = () => {
   }
 
   // À la une : le dernier arrivé ; tant que rien n'est prêt, le titre le plus avancé.
-  const latest = available[0] ?? null;
+  const latest = heroes[0] ?? null;
   const next = latest ? null : upcoming[0] ?? null;
   const hero = latest ?? next;
 

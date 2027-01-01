@@ -172,6 +172,15 @@ class SyncManagerTest {
     }
 
     @Test
+    fun `une restriction changée ailleurs s'applique sans quitter l'appli`() = runBlocking {
+        link("p1")
+        assertEquals(0, accounts.current?.ageRestriction)
+        people = """[{"id":"p1","name":"A","ageRestriction":12},{"id":"p2","name":"B"}]"""
+        sync.refresh()
+        assertEquals(12, accounts.current?.ageRestriction)
+    }
+
+    @Test
     fun `un ajout de la télé garde ceux faits ailleurs entre-temps`() = runBlocking {
         p1[LIST] = list(1, 2)
         link("p1")

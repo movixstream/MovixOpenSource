@@ -1,5 +1,6 @@
 import { airedEpisodeCount, SeasonSummary, seasonStarted, shownSeasons } from '../../../../src/utils/tvSeasons';
 import { MediaType } from '../../shared/types';
+import { mixLists } from '../../../../src/utils/kidCatalog';
 import * as age from './age';
 import { fold, words } from './found';
 import { known, tmdbLang } from './i18n';
@@ -127,9 +128,7 @@ export async function list(spec: RowSpec, page = 1): Promise<Page> {
       }));
     }),
   );
-  const mixed: Item[] = [];
-  for (let i = 0; i < Math.max(...found.map((f) => f.items.length)); i++) found.forEach((f) => f.items[i] && mixed.push(f.items[i]));
-  const items = await allowed(unique(mixed));
+  const items = await allowed(mixLists(found.map((f) => f.items), keyOf));
   return { items: spec.rank ? items.slice(0, 10) : items, more: found.some((f) => f.more) };
 }
 

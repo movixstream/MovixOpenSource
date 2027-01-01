@@ -9,6 +9,7 @@ import { DetailsButton } from '@/components/details/DetailsButton';
 import { useImageQuality } from '@/hooks/useImageQuality';
 import { getTmdbImageProps } from '@/utils/tmdbImages';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
+import { useAgeRestrictedContent } from '@/hooks/useAgeRestrictedContent';
 import { useWrappedTracker } from '@/hooks/useWrappedTracker';
 import {
   fetchAnimeCatalogue,
@@ -39,6 +40,9 @@ type Lang = '' | 'vf' | 'vostfr';
 type Kind = '' | 'tv' | 'movie';
 type Status = '' | 'ongoing' | 'finished';
 type Sort = 'recent' | 'added' | 'name';
+
+/** Sans fiche TMDB : pas d'âge, donc masqué sous une limite. */
+const asTitle = (item: AnimeCatalogueItem) => ({ id: item.tmdb?.id ?? NaN, media_type: item.tmdb?.type });
 
 const pick = <T extends string>(value: string | null, allowed: readonly T[], fallback: T): T =>
   (allowed as readonly string[]).includes(value ?? '') ? (value as T) : fallback;
@@ -243,7 +247,8 @@ const AnimeCatalogPage: React.FC = () => {
     ...(query ? { q: query } : {}),
   }), [genre, kind, lang, query, sort, status]);
 
-  const [items, setItems] = useState<AnimeCatalogueItem[]>([]);
+  const [loaded, setItems] = useState<AnimeCatalogueItem[]>([]);
+  const { items, isFiltering } = useAgeRestrictedContent(loaded, asTitle);
   const [total, setTotal] = useState<number | null>(null);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
@@ -288,13 +293,13 @@ const AnimeCatalogPage: React.FC = () => {
   const sentinel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const node = sentinel.current;
-    if (!node || !hasMore || typeof IntersectionObserver === 'undefined') return undefined;
+    if (!node || !hasMore || isFiltering || typeof IntersectionObserver === 'undefined') return undefined;
     const observer = new IntersectionObserver((entries) => {
       if (entries.some((entry) => entry.isIntersecting)) loadMore();
     }, { rootMargin: '900px 0px' });
     observer.observe(node);
     return () => observer.disconnect();
-  }, [hasMore, loadMore]);
+  }, [hasMore, isFiltering, loadMore]);
 
   const hasFilters = Boolean(genre || lang || kind || status || query);
   const clearFilters = () => {
@@ -453,9 +458,9 @@ const AnimeCatalogPage: React.FC = () => {
                 {t('animeCatalog.retry')}
               </DetailsButton>
             </div>
-          ) : items.length === 0 && loading ? (
+          ) : items.length === 0 && (loading || isFiltering) ? (
             <GridSkeleton count={18} />
-          ) : items.length === 0 ? (
+          ) : items.length === 0 && !hasMore ? (
             <div className="flex flex-col items-start gap-4 py-10">
               <p className="text-white/70">{t('animeCatalog.empty')}</p>
               {hasFilters && (

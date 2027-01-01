@@ -69,6 +69,7 @@ import {
   setDefaultEpisodeListSource,
   type EpisodeListSource,
 } from '../utils/tvmazeEpisodes';
+import { useAgeUnrestricted } from '../hooks/useAgeUnrestricted';
 import {
   isAdultAdsEnabled,
   setAdultAdsEnabled,
@@ -464,6 +465,7 @@ const SettingsPage: React.FC = () => {
   };
 
   // Toggle publicités +18.
+  const ageUnrestricted = useAgeUnrestricted();
   const [adultAds, setAdultAdsState] = useState<boolean>(() => isAdultAdsEnabled());
   useEffect(() => subscribeToAdultAdsChanges(setAdultAdsState), []);
   const handleAdultAdsToggle = () => {
@@ -3222,21 +3224,24 @@ const SettingsPage: React.FC = () => {
                 </div>
               </motion.div>
 
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.05 }}
-                className="flex items-center justify-between p-4 mt-4 bg-gray-800/30 rounded-xl border border-gray-700/40 hover:border-gray-600/50 transition-colors group"
-              >
-                <div className="flex-1 mr-4">
-                  <div className="flex items-center gap-2 mb-0.5">
-                    <AlertTriangle className="w-3.5 h-3.5 text-rose-400" />
-                    <h4 className="font-medium text-white text-sm">{t('settings.adPopup.adultTitle')}</h4>
+              {/* Profil limité : jamais de pub +18, le réglage n'a pas d'effet. */}
+              {ageUnrestricted && (
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.05 }}
+                  className="flex items-center justify-between p-4 mt-4 bg-gray-800/30 rounded-xl border border-gray-700/40 hover:border-gray-600/50 transition-colors group"
+                >
+                  <div className="flex-1 mr-4">
+                    <div className="flex items-center gap-2 mb-0.5">
+                      <AlertTriangle className="w-3.5 h-3.5 text-rose-400" />
+                      <h4 className="font-medium text-white text-sm">{t('settings.adPopup.adultTitle')}</h4>
+                    </div>
+                    <p className="text-xs text-gray-500 leading-relaxed">{t('settings.adPopup.adultDesc')}</p>
                   </div>
-                  <p className="text-xs text-gray-500 leading-relaxed">{t('settings.adPopup.adultDesc')}</p>
-                </div>
-                {renderToggle(adultAds, handleAdultAdsToggle)}
-              </motion.div>
+                  {renderToggle(adultAds, handleAdultAdsToggle)}
+                </motion.div>
+              )}
             </section>
 
             {/* ════════════════════════════════════════════════════════ */}

@@ -9,6 +9,9 @@ export function loosens(current: number | null, target: number): boolean {
   return current === null || (current > 0 && (target <= 0 || target > current));
 }
 
+/** « Gérer les profils » sous une limite : le code d'abord, comme sur les télés. */
+export const manageLocked = (hasCode: boolean, limit: number | null): boolean => hasCode && limit !== 0;
+
 /** Limite du profil ouvert ; aucun profil : inconnue (`null`). */
 export const limitOf = (profile: { ageRestriction?: number } | null): number | null =>
   profile ? profile.ageRestriction ?? 0 : null;

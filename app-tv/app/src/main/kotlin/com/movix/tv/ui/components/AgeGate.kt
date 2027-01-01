@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -110,8 +111,8 @@ fun AgeGate(type: MediaType, id: Int, onBack: () -> Unit, content: @Composable (
     Box(Modifier.fillMaxSize().background(MovixColors.Ink)) {
         val access = result?.getOrNull()
         when {
-            // Vérification en cours : écran vide, rien du titre.
-            result == null -> Unit
+            // Vérification en cours : l'attente seule, rien du titre.
+            result == null -> Spinner(Modifier.align(Alignment.Center))
             access == null -> Message(
                 title = stringResource(R.string.error_title),
                 body = stringResource(R.string.error_body),

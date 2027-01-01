@@ -10,7 +10,7 @@ import { ChristmasThemeToggleIcon } from './christmas/ChristmasIcons';
 import { MovixWordmark } from './brand/MovixWordmark';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
-import { isHiddenOnTv } from '@/routing/registry';
+import { isClosedToAgeLimit, isHiddenOnTv } from '@/routing/registry';
 import { Film, Search, X, Star, Tv2, Users, Clapperboard, Bell, Tv, Lightbulb, Network, List, Radio, Unlock, ChevronDown, ExternalLink, LayoutGrid, Settings, Dices, Sparkles, HelpCircle, Github, CalendarDays, Puzzle, Smartphone, MonitorPlay, Gift } from 'lucide-react';
 import { defaultWrappedYear } from '@/utils/wrappedExperiment';
 import { wrappedHeaderButtonYear } from '@/utils/wrappedPromo';
@@ -177,7 +177,7 @@ const Header: React.FC = () => {
       // Tout ce qui implique d'autres utilisateurs — Watch Party compris.
       title: t('nav.groupCommunity'),
       items: [
-        ...(ageUnrestricted ? [{ name: t('nav.watchParty'), path: '/watchparty/list', icon: <Users size={18} />, desc: t('nav.watchPartyDesc') }] : []),
+        { name: t('nav.watchParty'), path: '/watchparty/list', icon: <Users size={18} />, desc: t('nav.watchPartyDesc') },
         { name: t('nav.sharedLists'), path: '/list-catalog', icon: <List size={18} />, desc: t('nav.sharedListsDesc') },
         { name: t('nav.greenlight'), path: '/wishboard', icon: <Lightbulb size={18} />, desc: t('nav.greenlightDesc') },
       ]
@@ -186,8 +186,8 @@ const Header: React.FC = () => {
       // Ce qui passe en ce moment, puis ce qui arrive bientôt.
       title: t('nav.groupLive'),
       items: [
-        ...(ageUnrestricted ? [{ name: t('nav.liveTV'), path: '/live-tv', icon: <Tv size={18} />, desc: t('nav.liveTVDesc') }] : []),
-        ...(isVip && ageUnrestricted ? [{ name: t('nav.francetv'), path: '/ftv', icon: <Radio size={18} />, desc: t('nav.francetvDesc') }] : []),
+        { name: t('nav.liveTV'), path: '/live-tv', icon: <Tv size={18} />, desc: t('nav.liveTVDesc') },
+        ...(isVip ? [{ name: t('nav.francetv'), path: '/ftv', icon: <Radio size={18} />, desc: t('nav.francetvDesc') }] : []),
         { name: t('nav.calendar'), path: '/calendar', icon: <CalendarDays size={18} />, desc: t('nav.calendarDesc') },
       ]
     },
@@ -213,8 +213,9 @@ const Header: React.FC = () => {
     },
   ]
     // Sur TV, les entrées hors périmètre V1 (CinéGraph, Watch Party) mèneraient
-    // à <NotFound /> : on les retire, puis on écarte les groupes vidés.
-    .map(g => ({ ...g, items: g.items.filter(item => !isHiddenOnTv(item.path)) }))
+    // à <NotFound /> ; sous une limite d'âge, les pages fermées non plus ne se
+    // proposent pas. On les retire, puis on écarte les groupes vidés.
+    .map(g => ({ ...g, items: g.items.filter(item => !isHiddenOnTv(item.path)).filter(item => ageUnrestricted || !isClosedToAgeLimit(item.path)) }))
     .filter(g => g.items.length > 0), [t, isVip, wrappedEntry, ageUnrestricted]);
 
   // Auth
@@ -500,7 +501,7 @@ const Header: React.FC = () => {
                   <MovixWordmark className="h-[30px] w-auto md:h-9" />
                 </span>
               </Link>
-              {wrappedHeaderYear !== null && (
+              {wrappedHeaderYear !== null && ageUnrestricted && (
                 <WrappedHeaderButton year={wrappedHeaderYear} variant="chip" className="-mt-px md:hidden" />
               )}
               </div>
@@ -566,7 +567,7 @@ const Header: React.FC = () => {
                 </button>
 
                 {/* Wrapped, pendant la campagne : bien en vue, à côté d'Explorer. */}
-                {wrappedHeaderYear !== null && (
+                {wrappedHeaderYear !== null && ageUnrestricted && (
                   <WrappedHeaderButton year={wrappedHeaderYear} variant="pill" className="ml-1.5" />
                 )}
               </nav>
@@ -603,7 +604,7 @@ const Header: React.FC = () => {
               {/* Right section */}
               <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
                 {/* Tablette : le bouton Wrapped passe ici (la ligne n'a pas de menu). */}
-                {wrappedHeaderYear !== null && (
+                {wrappedHeaderYear !== null && ageUnrestricted && (
                   <WrappedHeaderButton year={wrappedHeaderYear} variant="pill" className="mr-1 hidden md:inline-flex lg:hidden" />
                 )}
                 {isAprilFoolsAdminVisible && (

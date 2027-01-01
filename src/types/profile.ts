@@ -9,6 +9,8 @@ export interface Profile {
 
 export interface ProfileContextType {
   currentProfile: Profile | null;
+  /** Limite d'âge en vigueur ; 0 : aucune ; `null` : pas encore connue. À lire par `useAgeLimit`. */
+  ageLimit: number | null;
   profiles: Profile[];
   selectProfile: (profileId: string) => Promise<boolean>;
   /** Ces trois actions répondent `false` si le code parental a été demandé puis refusé. */
@@ -16,4 +18,6 @@ export interface ProfileContextType {
   updateProfile: (profileId: string, updates: Partial<Profile>) => Promise<boolean>;
   deleteProfile: (profileId: string) => Promise<boolean>;
   isLoading: boolean;
+  /** Relit les profils après une panne. */
+  reloadProfiles: () => void;
 }

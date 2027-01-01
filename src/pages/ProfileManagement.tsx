@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../context/ProfileContext';
+import { useParentalCode } from '../context/ParentalCodeContext';
+import { manageLocked } from '../utils/parentalCode';
 import AvatarSelector from '../components/AvatarSelector';
 import { Edit, Crown, Plus, ShieldCheck } from 'lucide-react';
 import ReusableModal from '@/components/ui/reusable-modal';
@@ -11,7 +13,30 @@ import ConfirmDialog from '@/components/ui/confirm-dialog';
 import { Select } from '@/components/ui/select';
 import ParentalCodePanel from '../components/ParentalCodePanel';
 
+/** Sous une limite, le code est demandé avant de montrer les profils : sinon un enfant change ceux des autres. */
 const ProfileManagement: React.FC = () => {
+  const navigate = useNavigate();
+  const { ageLimit } = useProfile();
+  const { hasCode, askCode } = useParentalCode();
+  const [unlocked, setUnlocked] = useState(false);
+  const locked = !unlocked && manageLocked(hasCode, ageLimit);
+
+  useEffect(() => {
+    if (!locked) return undefined;
+    let left = false;
+    void askCode().then((code) => {
+      if (left) return;
+      if (code !== null) setUnlocked(true);
+      else if (window.history.state?.idx > 0) navigate(-1);
+      else navigate('/');
+    });
+    return () => { left = true; };
+  }, [locked, askCode, navigate]);
+
+  return locked ? <div className="min-h-screen bg-black" /> : <ProfileManagementPage />;
+};
+
+const ProfileManagementPage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { profiles, currentProfile, updateProfile, deleteProfile, createProfile, isLoading } = useProfile();

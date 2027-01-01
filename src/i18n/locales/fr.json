@@ -3891,9 +3891,19 @@
   },
   "ageBlocked": {
     "title": "Pas pour ce profil",
+    "library": "Les titres de ta liste ne sont pas disponibles pour ce profil.",
+    "unknownTitle": "Restriction d'âge inconnue",
+    "unknown": "Le serveur Movix ne répond pas : la restriction d'âge de ce profil ne peut pas être vérifiée, rien n'est affiché.",
+    "uncheckedTitle": "Catalogue injoignable",
+    "unchecked": "La restriction d'âge de ce titre n'a pas pu être vérifiée. Vérifie ta connexion, puis réessaie.",
+    "retry": "Réessayer",
     "watchParty": "WatchParty réunit des inconnus : elle est masquée pour les profils limités.",
     "liveTV": "La TV en direct n'a pas de restriction d'âge : elle est masquée pour les profils limités.",
-    "franceTV": "France TV n'a pas de restriction d'âge : elle est masquée pour les profils limités."
+    "franceTV": "France TV n'a pas de restriction d'âge : elle est masquée pour les profils limités.",
+    "cinegraph": "CinéGraph n'a pas de restriction d'âge : il est masqué pour les profils limités.",
+    "sharedLists": "Les listes partagées n'ont pas de restriction d'âge : elles sont masquées pour les profils limités.",
+    "requests": "Les demandes n'ont pas de restriction d'âge : elles sont masquées pour les profils limités.",
+    "wrapped": "Le bilan de l'année n'a pas de restriction d'âge : il est masqué pour les profils limités."
   },
   "watchParty": {
     "title": "Watch Party",

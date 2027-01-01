@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import axios from 'axios';
 import { useTranslation } from 'react-i18next';
 import HeroSlider from '../components/HeroSlider';
 import EmblaCarousel from '../components/EmblaCarousel';
@@ -17,6 +16,8 @@ import { getMinimumCarouselCategoryItems, makeExclusiveCategories } from '../uti
 import { genreName } from '@/utils/genreNames';
 import { genreSearchHref } from '@/utils/genreSearchLink';
 import { pickGenrePosters } from '@/utils/genreTiles';
+import { useAgeLimit } from '../hooks/useAgeUnrestricted';
+import { ageCacheSuffix, getGenrePosterCandidates, getTmdbList } from '../utils/tmdbList';
 
 // Nombre de sections à charger immédiatement
 const IMMEDIATE_LOAD_COUNT = 2;
@@ -217,6 +218,7 @@ const normalizeTVCategory = (category: Category): Category => ({
 });
 
 const TVShows: React.FC = () => {
+  const ageLimit = useAgeLimit();
   const { t } = useTranslation();
   const [tvShows, setTVShows] = useState<TVShow[]>([]);
   const [featuredShows, setFeaturedShows] = useState<TVShow[]>([]);
@@ -326,8 +328,8 @@ const TVShows: React.FC = () => {
       setLoading(true);
 
       // Check for cached data first
-      const cachedData = readSessionStorage('movix_tvshows_data');
-      const cacheTimestamp = readSessionStorage('movix_tvshows_data_timestamp');
+      const cachedData = readSessionStorage(`movix_tvshows_data${ageCacheSuffix(ageLimit)}`);
+      const cacheTimestamp = readSessionStorage(`movix_tvshows_data${ageCacheSuffix(ageLimit)}_timestamp`);
 
       // Use cache if it exists and is less than 15 minutes old
       if (cachedData && cacheTimestamp) {
@@ -357,7 +359,7 @@ const TVShows: React.FC = () => {
       }
 
       // Obtenir les séries avec un focus sur celles avec production élevée / adaptations cinéma
-      const tmdbResponse = await axios.get(`https://api.themoviedb.org/3/discover/tv`, {
+      const tmdbResponse = await getTmdbList(`https://api.themoviedb.org/3/discover/tv`, {
         params: {
           api_key: TMDB_API_KEY,
           language: getTmdbLanguage(),
@@ -368,13 +370,13 @@ const TVShows: React.FC = () => {
           'vote_count.gte': 100, // Avoir un nombre minimum de votes
           include_adult: false
         }
-      });
+      }, ageLimit);
 
       // Obtenir plus de variété pour les genres
       const genreRequests = [
         // Séries comédie (pages 1-3)
         ...Array.from({ length: 3 }, (_, i) =>
-          axios.get(`https://api.themoviedb.org/3/discover/tv`, {
+          getTmdbList(`https://api.themoviedb.org/3/discover/tv`, {
             params: {
               api_key: TMDB_API_KEY,
               language: getTmdbLanguage(),
@@ -383,11 +385,11 @@ const TVShows: React.FC = () => {
               with_genres: '35', // Comédie
               include_adult: false
             }
-          })
+          }, ageLimit)
         ),
         // Séries science-fiction et fantastique (pages 1-3)
         ...Array.from({ length: 3 }, (_, i) =>
-          axios.get(`https://api.themoviedb.org/3/discover/tv`, {
+          getTmdbList(`https://api.themoviedb.org/3/discover/tv`, {
             params: {
               api_key: TMDB_API_KEY,
               language: getTmdbLanguage(),
@@ -396,11 +398,11 @@ const TVShows: React.FC = () => {
               with_genres: '10765', // Science-Fiction & Fantastique
               include_adult: false
             }
-          })
+          }, ageLimit)
         ),
         // Séries crime (pages 1-3)
         ...Array.from({ length: 3 }, (_, i) =>
-          axios.get(`https://api.themoviedb.org/3/discover/tv`, {
+          getTmdbList(`https://api.themoviedb.org/3/discover/tv`, {
             params: {
               api_key: TMDB_API_KEY,
               language: getTmdbLanguage(),
@@ -409,11 +411,11 @@ const TVShows: React.FC = () => {
               with_genres: '80', // Crime
               include_adult: false
             }
-          })
+          }, ageLimit)
         ),
         // Séries documentaires (pages 1-3)
         ...Array.from({ length: 3 }, (_, i) =>
-          axios.get(`https://api.themoviedb.org/3/discover/tv`, {
+          getTmdbList(`https://api.themoviedb.org/3/discover/tv`, {
             params: {
               api_key: TMDB_API_KEY,
               language: getTmdbLanguage(),
@@ -422,11 +424,11 @@ const TVShows: React.FC = () => {
               with_genres: '99', // Documentaire
               include_adult: false
             }
-          })
+          }, ageLimit)
         ),
         // Séries dramatiques (pages 1-3)
         ...Array.from({ length: 3 }, (_, i) =>
-          axios.get(`https://api.themoviedb.org/3/discover/tv`, {
+          getTmdbList(`https://api.themoviedb.org/3/discover/tv`, {
             params: {
               api_key: TMDB_API_KEY,
               language: getTmdbLanguage(),
@@ -435,11 +437,11 @@ const TVShows: React.FC = () => {
               with_genres: '18', // Drame
               include_adult: false
             }
-          })
+          }, ageLimit)
         ),
         // Séries mystère (pages 1-3)
         ...Array.from({ length: 3 }, (_, i) =>
-          axios.get(`https://api.themoviedb.org/3/discover/tv`, {
+          getTmdbList(`https://api.themoviedb.org/3/discover/tv`, {
             params: {
               api_key: TMDB_API_KEY,
               language: getTmdbLanguage(),
@@ -448,7 +450,7 @@ const TVShows: React.FC = () => {
               with_genres: '9648', // Mystère
               include_adult: false
             }
-          })
+          }, ageLimit)
         ),
       ];
 
@@ -489,12 +491,12 @@ const TVShows: React.FC = () => {
 
         // Get trending TV shows for today
         try {
-          const trendingResponse = await axios.get(`https://api.themoviedb.org/3/trending/tv/day`, {
+          const trendingResponse = await getTmdbList(`https://api.themoviedb.org/3/trending/tv/day`, {
             params: {
               api_key: TMDB_API_KEY,
               language: getTmdbLanguage()
             }
-          });
+          }, ageLimit);
 
           // Filtrer les séries pour exclure celles qui ne sont pas encore sorties et les séries chinoises
           const today = new Date();
@@ -570,8 +572,8 @@ const TVShows: React.FC = () => {
         categories: [] // Categories will be regenerated from tvShows
       };
 
-      if (writeSessionStorage('movix_tvshows_data', JSON.stringify(cacheData))) {
-        writeSessionStorage('movix_tvshows_data_timestamp', Date.now().toString());
+      if (writeSessionStorage(`movix_tvshows_data${ageCacheSuffix(ageLimit)}`, JSON.stringify(cacheData))) {
+        writeSessionStorage(`movix_tvshows_data${ageCacheSuffix(ageLimit)}_timestamp`, Date.now().toString());
       }
     } catch (error) {
       console.error('Error fetching TV shows:', error);
@@ -583,15 +585,18 @@ const TVShows: React.FC = () => {
 
   useEffect(() => {
     fetchTVShows();
-  }, []);
+  }, [ageLimit]);
 
   // Affiches des tuiles de genre (deux par genre, sans doublon), gardées 24 h
   useEffect(() => {
-    const cacheKey = 'movix_tv_genre_posters';
-    const cacheTsKey = 'movix_tv_genre_posters_ts';
+    const cacheKey = `movix_tv_genre_posters${ageCacheSuffix(ageLimit)}`;
+    const cacheTsKey = `movix_tv_genre_posters${ageCacheSuffix(ageLimit)}_ts`;
     const cached = readSessionStorage(cacheKey);
     const cachedTs = readSessionStorage(cacheTsKey);
     const oneDayMs = 24 * 60 * 60 * 1000;
+    // Limite changée : ni les affiches de l'ancienne, ni un chargement resté en route.
+    let cancelled = false;
+    setGenreItems((items) => items.map((g) => ({ ...g, posters: undefined })));
     const load = async () => {
       if (cached && cachedTs && (Date.now() - parseInt(cachedTs)) < oneDayMs) {
         try {
@@ -607,21 +612,19 @@ const TVShows: React.FC = () => {
       try {
         const candidates = await Promise.all(genreItems.map(async (g) => {
           try {
-            const resp = await axios.get('https://api.themoviedb.org/3/discover/tv', {
-              params: {
-                api_key: TMDB_API_KEY,
-                language: getTmdbLanguage(),
-                with_genres: g.id,
-                sort_by: 'popularity.desc',
-                include_adult: false,
-                page: 1
-              }
-            });
-            return Array.isArray(resp.data?.results) ? resp.data.results : [];
+            return await getGenrePosterCandidates('tv', {
+              api_key: TMDB_API_KEY,
+              language: getTmdbLanguage(),
+              with_genres: g.id,
+              sort_by: 'popularity.desc',
+              include_adult: false,
+              page: 1
+            }, ageLimit);
           } catch (_) {
             return [];
           }
         }));
+        if (cancelled) return;
         const posters = pickGenrePosters(candidates);
         const updated = genreItems.map((g, index) => ({ ...g, posters: posters[index] }));
         setGenreItems(updated);
@@ -633,8 +636,11 @@ const TVShows: React.FC = () => {
       }
     };
     load();
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [ageLimit]);
 
   useEffect(() => {
     // Simple title for TV Shows page

@@ -129,8 +129,9 @@ private fun CodePad(request: ParentalGate.Request, onApproved: (String) -> Unit)
         scope.launch {
             // Le dernier point se voit avant la réponse.
             delay(150)
-            typed = ""
+            // Points pleins jusqu'à la réponse : un second code ne part pas pendant la vérification.
             submit(code)
+            typed = ""
         }
     }
 

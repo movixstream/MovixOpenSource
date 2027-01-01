@@ -1,8 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import axios from 'axios';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
+import { useAgeLimit } from '../hooks/useAgeUnrestricted';
+import { useAgeRestrictedContent } from '../hooks/useAgeRestrictedContent';
+import { filterContentByAge } from '../utils/contentAgeFilter';
 import { encodeId } from '../utils/idEncoder';
 import { ArrowLeft, Shuffle, ClipboardList, Sparkles, RefreshCw, ArrowRight, Star, Users, Calendar, Film, Tv, ChevronLeft, ChevronRight } from 'lucide-react';
 import { getTmdbLanguage } from '../i18n';
@@ -100,7 +103,11 @@ const SuggestionPage: React.FC = () => {
   const [mode, setMode] = useState<'initial' | 'random' | 'questionnaire'>('initial');
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [answers, setAnswers] = useState<Record<string, any>>({});
-  const [suggestion, setSuggestion] = useState<any>(null);
+  const ageRestriction = useAgeLimit();
+  const [picked, setSuggestion] = useState<any>(null);
+  // Revérifié si la limite du profil change, page ouverte.
+  const pickedList = useMemo(() => (picked ? [picked] : []), [picked]);
+  const suggestion = useAgeRestrictedContent<any>(pickedList).items[0] ?? null;
   const [loading, setLoading] = useState(false);
   // We'll fetch genres for the UI display
   const [, setGenreCache] = useState<Record<number, string>>({});
@@ -194,6 +201,10 @@ const SuggestionPage: React.FC = () => {
     return true;
   };
 
+  /** Titres permis par la limite d'âge du profil. */
+  const allowedTitles = (titles: any[], mediaType: 'movie' | 'tv') =>
+    filterContentByAge(titles, ageRestriction, (title) => ({ ...title, media_type: mediaType }));
+
   const fetchRandomSuggestion = async (isTV = false) => {
     setLoading(true);
     try {
@@ -214,7 +225,7 @@ const SuggestionPage: React.FC = () => {
         );
         
         // Filtrer les résultats pour ne garder que les contenus valides
-        const validResults = response.data.results.filter(isValidContent);
+        const validResults = await allowedTitles(response.data.results.filter(isValidContent), mediaType);
         
         if (validResults.length > 0) {
           // Get a random item from filtered results
@@ -253,9 +264,10 @@ const SuggestionPage: React.FC = () => {
           `https://api.themoviedb.org/3/${mediaType}/top_rated?api_key=${API_KEY}&language=${getTmdbLanguage()}&page=1`
         );
         
-        if (fallbackResponse.data.results.length > 0) {
-          const randomIndex = Math.floor(Math.random() * Math.min(10, fallbackResponse.data.results.length));
-          const randomItem = fallbackResponse.data.results[randomIndex];
+        const bestRated = await allowedTitles(fallbackResponse.data.results, mediaType);
+        if (bestRated.length > 0) {
+          const randomIndex = Math.floor(Math.random() * Math.min(10, bestRated.length));
+          const randomItem = bestRated[randomIndex];
           
           const detailsResponse = await axios.get(
             `https://api.themoviedb.org/3/${mediaType}/${randomItem.id}?api_key=${API_KEY}&language=${getTmdbLanguage()}`
@@ -353,7 +365,7 @@ const SuggestionPage: React.FC = () => {
         );
         
         // Filtrer les résultats pour ne garder que les contenus valides
-        const validResults = response.data.results.filter(isValidContent);
+        const validResults = await allowedTitles(response.data.results.filter(isValidContent), mediaType);
         
         if (validResults.length > 0) {
           // Pick a random result from filtered results
@@ -394,7 +406,7 @@ const SuggestionPage: React.FC = () => {
             `https://api.themoviedb.org/3/discover/${mediaType}?api_key=${API_KEY}&language=${getTmdbLanguage()}&sort_by=popularity.desc&include_adult=false&vote_count.gte=100&with_genres=${singleGenre}&page=1${runtimeFilter}${yearFilter}`
           );
           
-          const validResults = singleGenreResponse.data.results.filter(isValidContent);
+          const validResults = await allowedTitles(singleGenreResponse.data.results.filter(isValidContent), mediaType);
           
           if (validResults.length > 0) {
             const randomIndex = Math.floor(Math.random() * validResults.length);

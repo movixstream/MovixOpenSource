@@ -315,7 +315,7 @@ fun BrowseScreen(
                 action = stringResource(R.string.action_retry),
                 onAction = vm::load,
             )
-            BrowseStatus.AgeUnknown -> Message(
+            BrowseStatus.UnknownLimit -> Message(
                 title = stringResource(R.string.age_unknown_title),
                 body = stringResource(R.string.age_unknown_body),
                 action = stringResource(R.string.action_retry),

@@ -40,9 +40,6 @@ import { isUserVip, getVipHeaders } from '../../utils/authUtils';
 import { serverResolveRequest } from '../../utils/serverResolveRequest';
 import { isExtensionAvailable } from '../../utils/extensionProxy';
 import { getTmdbLanguage } from '../../i18n';
-import { useProfile } from '../../context/ProfileContext';
-import { getBlockedMessage, isContentAllowed } from '../../utils/certificationUtils';
-import { fetchTvCertification } from '../../components/details/tv/tvData';
 import { getCoflixPreferredUrl } from '../../utils/coflix';
 import {
   createHlsAutoFallbackGuard,
@@ -532,7 +529,6 @@ const WatchTv: React.FC = () => {
   const { tmdbid: encodedId, season: seasonParam, episode: episodeParam } = useParams<{ tmdbid: string; season: string; episode: string }>();
   const id = encodedId ? getTmdbId(encodedId) : null;
   const navigate = useNavigate(); // Hook for navigation
-  const { currentProfile } = useProfile();
 
   const { t } = useTranslation();
 
@@ -542,8 +538,6 @@ const WatchTv: React.FC = () => {
   const autoFallbackGuard = useMemo(() => createHlsAutoFallbackGuard(Infinity), [id, seasonNumber, episodeNumber]);
 
   const [isLoading, setIsLoading] = useState(true);
-  const [contentCert, setContentCert] = useState<string>('');
-  const [isBlocked, setIsBlocked] = useState(false);
   const [loadingText, setLoadingText] = useState(t('watch.loadingSources'));
   const [showTitle, setShowTitle] = useState<string>('');
   const [episodeTitle, setEpisodeTitle] = useState<string>('');
@@ -1239,17 +1233,6 @@ const WatchTv: React.FC = () => {
       radar.reset(TV_RADAR_SITES.filter((site) => site.id !== 'purstream' || canUseBravo));
       // Vidéos Vodix déjà là avant ce chargement : le reset vient de les effacer.
       radar.addLinks('movix', vodixRadarRef.current?.links() ?? []);
-
-      const profileAge = currentProfile?.ageRestriction ?? 0;
-      if (profileAge > 0) {
-        const cert = await fetchTvCertification(id);
-        if (!isContentAllowed(cert, profileAge)) {
-          setContentCert(cert);
-          setIsBlocked(true);
-          setIsLoading(false);
-          return;
-        }
-      }
 
       try {
         // Fetch show information and episode details
@@ -3613,31 +3596,6 @@ const WatchTv: React.FC = () => {
   // viendrait jamais — écran noir.
   if (adPopupTriggered && !shouldLoadIframe && !hasClickedAd && !loadingScreenOpen) {
     return <AdWaitingScreen />;
-  }
-
-  // Age restriction blocking screen
-  if (isBlocked) {
-    return (
-      <div className="min-h-screen bg-gradient-to-b from-gray-900 to-black flex items-center justify-center px-4">
-        <div className="text-center max-w-md">
-          <div className="w-20 h-20 bg-red-600/20 rounded-full flex items-center justify-center mx-auto mb-6">
-            <svg className="w-10 h-10 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-            </svg>
-          </div>
-          <h2 className="text-2xl font-bold text-white mb-3">{t('details.contentBlocked')}</h2>
-          <p className="text-gray-400 mb-6">
-            {getBlockedMessage(contentCert, currentProfile?.ageRestriction ?? 0, t)}
-          </p>
-          <button
-            onClick={() => navigate(-1)}
-            className="px-6 py-3 bg-red-600 hover:bg-red-700 text-white rounded-[14px] transition-colors font-medium"
-          >
-            {t('details.goBack')}
-          </button>
-        </div>
-      </div>
-    );
   }
 
   const preMidSourceDetail = (() => {

@@ -1,8 +1,8 @@
-import { getNumericAge, pickMovieCertification, pickTvCertification } from './certificationUtils';
+import { ageCertification, getNumericAge, pickMovieCertification, pickTvCertification } from './certificationUtils';
 
 const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
 const TMDB_API_BASE_URL = 'https://api.themoviedb.org/3';
-const CACHE_PREFIX = 'movix_content_age_v1_';
+const CACHE_PREFIX = 'movix_content_age_v2_';
 const VERIFIED_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const UNKNOWN_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_CONCURRENT_REQUESTS = 6;
@@ -85,13 +85,18 @@ const cacheAge = (key: string, age: number | null) => {
   }
 };
 
-const fetchContentAge = async (mediaType: AgeClassifiableMediaType, id: number): Promise<number | null> => {
+/** Classification d'un film ou d'une série, drapeau « pour adultes » compris ; vide si aucune. Échoue si TMDB ne répond pas. */
+export const fetchAgeCertification = async (mediaType: AgeClassifiableMediaType, id: number | string): Promise<string> => {
   const resource = mediaType === 'movie' ? 'release_dates' : 'content_ratings';
-  const response = await fetch(`${TMDB_API_BASE_URL}/${mediaType}/${id}/${resource}?api_key=${encodeURIComponent(TMDB_API_KEY)}`);
-  // Panne : une erreur, sinon le titre passerait pour « sans classification » et resterait masqué.
+  const response = await fetch(`${TMDB_API_BASE_URL}/${mediaType}/${id}?api_key=${encodeURIComponent(TMDB_API_KEY)}&append_to_response=${resource}`);
   if (!response.ok) throw new Error(`TMDB ${response.status}`);
-  const { results } = await response.json();
-  const certification = mediaType === 'movie' ? pickMovieCertification(results) : pickTvCertification(results);
+  const details = await response.json();
+  const results = details[resource]?.results;
+  return ageCertification(mediaType === 'movie' ? pickMovieCertification(results) : pickTvCertification(results), details.adult);
+};
+
+const fetchContentAge = async (mediaType: AgeClassifiableMediaType, id: number): Promise<number | null> => {
+  const certification = await fetchAgeCertification(mediaType, id);
   return certification ? getNumericAge(certification) : null;
 };
 
@@ -141,19 +146,22 @@ export const isContentAllowedForAge = (age: number | null, ageRestriction: numbe
   return age <= ageRestriction;
 };
 
-export const filterContentByAge = async <T extends AgeClassifiableContent>(
+/** `classify` donne le titre TMDB d'un élément qui n'en a pas la forme. */
+export const filterContentByAge = async <T>(
   content: readonly T[],
   ageRestriction: number,
+  classify: (item: T) => AgeClassifiableContent = (item) => item as unknown as AgeClassifiableContent,
 ): Promise<T[]> => {
   if (!ageRestriction || ageRestriction <= 0) return [...content];
 
   const checks = await Promise.all(content.map(async (item) => {
+    const title = classify(item);
     // TMDB provides no classification endpoint for collections and other
     // groupings. For a minor profile, hide an unclassifiable card rather than
     // risking an adult collection artwork or title. Collection pages that have
     // their movie parts available classify those parts individually instead.
-    if (!getContentMediaType(item)) return ageRestriction >= 18 && item.adult !== true;
-    const age = await getContentAge(item);
+    if (!getContentMediaType(title)) return ageRestriction >= 18 && title.adult !== true;
+    const age = await getContentAge(title);
     return isContentAllowedForAge(age, ageRestriction);
   }));
 

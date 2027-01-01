@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import axios from 'axios';
 import { useTranslation } from 'react-i18next';
 import HeroSlider from '../components/HeroSlider';
 import EmblaCarousel from '../components/EmblaCarousel';
@@ -17,6 +16,8 @@ import { getMinimumCarouselCategoryItems, makeExclusiveCategories } from '../uti
 import { genreName } from '@/utils/genreNames';
 import { genreSearchHref } from '@/utils/genreSearchLink';
 import { pickGenrePosters } from '@/utils/genreTiles';
+import { useAgeLimit } from '../hooks/useAgeUnrestricted';
+import { ageCacheSuffix, getGenrePosterCandidates, getTmdbList } from '../utils/tmdbList';
 
 // Nombre de sections à charger immédiatement
 const IMMEDIATE_LOAD_COUNT = 2;
@@ -215,6 +216,7 @@ const normalizeMovieCategory = (category: Category): Category => ({
 });
 
 const Movies: React.FC = () => {
+  const ageLimit = useAgeLimit();
   const { t } = useTranslation();
   const [movies, setMovies] = useState<Movie[]>([]);
   const [featuredMovies, setFeaturedMovies] = useState<Movie[]>([]);
@@ -273,8 +275,8 @@ const Movies: React.FC = () => {
 
       // Check for cached data first (only for first page)
       if (pageNumber === 1) {
-        const cachedData = readSessionStorage('movix_movies_data');
-        const cacheTimestamp = readSessionStorage('movix_movies_data_timestamp');
+        const cachedData = readSessionStorage(`movix_movies_data${ageCacheSuffix(ageLimit)}`);
+        const cacheTimestamp = readSessionStorage(`movix_movies_data${ageCacheSuffix(ageLimit)}_timestamp`);
 
         // Use cache if it exists and is less than 15 minutes old
         if (cachedData && cacheTimestamp) {
@@ -305,7 +307,7 @@ const Movies: React.FC = () => {
       }
 
       // Obtenir les films directement depuis TMDB avec filtre des sorties en salle
-      const tmdbResponse = await axios.get(`https://api.themoviedb.org/3/discover/movie`, {
+      const tmdbResponse = await getTmdbList(`https://api.themoviedb.org/3/discover/movie`, {
         params: {
           api_key: TMDB_API_KEY,
           language: getTmdbLanguage(),
@@ -314,7 +316,7 @@ const Movies: React.FC = () => {
           with_release_type: '2|3', // Filter for theatrical (3) and limited theatrical (2) releases
           include_adult: false
         }
-      });
+      }, ageLimit);
 
       // Get additional data for the first page to create meaningful categories
       let additionalData: Movie[] = [];
@@ -323,18 +325,18 @@ const Movies: React.FC = () => {
         const genreRequests = [
           // Get top rated movies (pages 1-2)
           ...Array.from({ length: 2 }, (_, i) =>
-            axios.get(`https://api.themoviedb.org/3/movie/top_rated`, {
+            getTmdbList(`https://api.themoviedb.org/3/movie/top_rated`, {
               params: {
                 api_key: TMDB_API_KEY,
                 language: getTmdbLanguage(),
                 page: i + 1
               }
-            })
+            }, ageLimit)
           ),
 
           // Get action movies (pages 1-3)
           ...Array.from({ length: 3 }, (_, i) =>
-            axios.get(`https://api.themoviedb.org/3/discover/movie`, {
+            getTmdbList(`https://api.themoviedb.org/3/discover/movie`, {
               params: {
                 api_key: TMDB_API_KEY,
                 language: getTmdbLanguage(),
@@ -342,12 +344,12 @@ const Movies: React.FC = () => {
                 sort_by: 'popularity.desc',
                 page: i + 1
               }
-            })
+            }, ageLimit)
           ),
 
           // Get comedy movies (pages 1-3)
           ...Array.from({ length: 3 }, (_, i) =>
-            axios.get(`https://api.themoviedb.org/3/discover/movie`, {
+            getTmdbList(`https://api.themoviedb.org/3/discover/movie`, {
               params: {
                 api_key: TMDB_API_KEY,
                 language: getTmdbLanguage(),
@@ -355,12 +357,12 @@ const Movies: React.FC = () => {
                 sort_by: 'popularity.desc',
                 page: i + 1
               }
-            })
+            }, ageLimit)
           ),
 
           // Get drama movies (pages 1-3)
           ...Array.from({ length: 3 }, (_, i) =>
-            axios.get(`https://api.themoviedb.org/3/discover/movie`, {
+            getTmdbList(`https://api.themoviedb.org/3/discover/movie`, {
               params: {
                 api_key: TMDB_API_KEY,
                 language: getTmdbLanguage(),
@@ -368,14 +370,14 @@ const Movies: React.FC = () => {
                 sort_by: 'popularity.desc',
                 page: i + 1
               }
-            })
+            }, ageLimit)
           ),
 
           // Genres supplémentaires
 
           // Films d'horreur (pages 1-3)
           ...Array.from({ length: 3 }, (_, i) =>
-            axios.get(`https://api.themoviedb.org/3/discover/movie`, {
+            getTmdbList(`https://api.themoviedb.org/3/discover/movie`, {
               params: {
                 api_key: TMDB_API_KEY,
                 language: getTmdbLanguage(),
@@ -383,12 +385,12 @@ const Movies: React.FC = () => {
                 sort_by: 'popularity.desc',
                 page: i + 1
               }
-            })
+            }, ageLimit)
           ),
 
           // Films de science-fiction (pages 1-3)
           ...Array.from({ length: 3 }, (_, i) =>
-            axios.get(`https://api.themoviedb.org/3/discover/movie`, {
+            getTmdbList(`https://api.themoviedb.org/3/discover/movie`, {
               params: {
                 api_key: TMDB_API_KEY,
                 language: getTmdbLanguage(),
@@ -396,12 +398,12 @@ const Movies: React.FC = () => {
                 sort_by: 'popularity.desc',
                 page: i + 1
               }
-            })
+            }, ageLimit)
           ),
 
           // Films d'aventure (pages 1-3)
           ...Array.from({ length: 3 }, (_, i) =>
-            axios.get(`https://api.themoviedb.org/3/discover/movie`, {
+            getTmdbList(`https://api.themoviedb.org/3/discover/movie`, {
               params: {
                 api_key: TMDB_API_KEY,
                 language: getTmdbLanguage(),
@@ -409,12 +411,12 @@ const Movies: React.FC = () => {
                 sort_by: 'popularity.desc',
                 page: i + 1
               }
-            })
+            }, ageLimit)
           ),
 
           // Films d'animation (pages 1-3)
           ...Array.from({ length: 3 }, (_, i) =>
-            axios.get(`https://api.themoviedb.org/3/discover/movie`, {
+            getTmdbList(`https://api.themoviedb.org/3/discover/movie`, {
               params: {
                 api_key: TMDB_API_KEY,
                 language: getTmdbLanguage(),
@@ -422,12 +424,12 @@ const Movies: React.FC = () => {
                 sort_by: 'popularity.desc',
                 page: i + 1
               }
-            })
+            }, ageLimit)
           ),
 
           // Films de thriller (pages 1-3)
           ...Array.from({ length: 3 }, (_, i) =>
-            axios.get(`https://api.themoviedb.org/3/discover/movie`, {
+            getTmdbList(`https://api.themoviedb.org/3/discover/movie`, {
               params: {
                 api_key: TMDB_API_KEY,
                 language: getTmdbLanguage(),
@@ -435,12 +437,12 @@ const Movies: React.FC = () => {
                 sort_by: 'popularity.desc',
                 page: i + 1
               }
-            })
+            }, ageLimit)
           ),
 
           // Films de crime (pages 1-3)
           ...Array.from({ length: 3 }, (_, i) =>
-            axios.get(`https://api.themoviedb.org/3/discover/movie`, {
+            getTmdbList(`https://api.themoviedb.org/3/discover/movie`, {
               params: {
                 api_key: TMDB_API_KEY,
                 language: getTmdbLanguage(),
@@ -448,12 +450,12 @@ const Movies: React.FC = () => {
                 sort_by: 'popularity.desc',
                 page: i + 1
               }
-            })
+            }, ageLimit)
           ),
 
           // Films de famille (pages 1-3)
           ...Array.from({ length: 3 }, (_, i) =>
-            axios.get(`https://api.themoviedb.org/3/discover/movie`, {
+            getTmdbList(`https://api.themoviedb.org/3/discover/movie`, {
               params: {
                 api_key: TMDB_API_KEY,
                 language: getTmdbLanguage(),
@@ -461,7 +463,7 @@ const Movies: React.FC = () => {
                 sort_by: 'popularity.desc',
                 page: i + 1
               }
-            })
+            }, ageLimit)
           )
         ];
 
@@ -488,12 +490,12 @@ const Movies: React.FC = () => {
 
         // Get trending movies for today
         try {
-          const trendingResponse = await axios.get(`https://api.themoviedb.org/3/trending/movie/day`, {
+          const trendingResponse = await getTmdbList(`https://api.themoviedb.org/3/trending/movie/day`, {
             params: {
               api_key: TMDB_API_KEY,
               language: getTmdbLanguage()
             }
-          });
+          }, ageLimit);
 
           // Filtrer les films pour exclure les films chinois et ceux qui ne sont pas encore sortis
           const today = new Date();
@@ -589,8 +591,8 @@ const Movies: React.FC = () => {
           categories: [] // Categories will be regenerated from movies
         };
 
-        if (writeSessionStorage('movix_movies_data', JSON.stringify(cacheData))) {
-          writeSessionStorage('movix_movies_data_timestamp', Date.now().toString());
+        if (writeSessionStorage(`movix_movies_data${ageCacheSuffix(ageLimit)}`, JSON.stringify(cacheData))) {
+          writeSessionStorage(`movix_movies_data${ageCacheSuffix(ageLimit)}_timestamp`, Date.now().toString());
         }
       }
     } catch (error) {
@@ -604,15 +606,18 @@ const Movies: React.FC = () => {
 
   useEffect(() => {
     fetchMovies(1);
-  }, []);
+  }, [ageLimit]);
 
   // Affiches des tuiles de genre (deux par genre, sans doublon), gardées 1 jour
   useEffect(() => {
-    const cacheKey = 'movix_movie_genre_posters';
-    const cacheTsKey = 'movix_movie_genre_posters_ts';
+    const cacheKey = `movix_movie_genre_posters${ageCacheSuffix(ageLimit)}`;
+    const cacheTsKey = `movix_movie_genre_posters${ageCacheSuffix(ageLimit)}_ts`;
     const cached = readSessionStorage(cacheKey);
     const cachedTs = readSessionStorage(cacheTsKey);
     const oneDayMs = 24 * 60 * 60 * 1000;
+    // Limite changée : ni les affiches de l'ancienne, ni un chargement resté en route.
+    let cancelled = false;
+    setGenreItems((items) => items.map((g) => ({ ...g, posters: undefined })));
     const load = async () => {
       if (cached && cachedTs && (Date.now() - parseInt(cachedTs)) < oneDayMs) {
         try {
@@ -628,21 +633,19 @@ const Movies: React.FC = () => {
       try {
         const candidates = await Promise.all(genreItems.map(async (g) => {
           try {
-            const resp = await axios.get('https://api.themoviedb.org/3/discover/movie', {
-              params: {
-                api_key: TMDB_API_KEY,
-                language: getTmdbLanguage(),
-                with_genres: g.id,
-                sort_by: 'popularity.desc',
-                include_adult: false,
-                page: 1
-              }
-            });
-            return Array.isArray(resp.data?.results) ? resp.data.results : [];
+            return await getGenrePosterCandidates('movie', {
+              api_key: TMDB_API_KEY,
+              language: getTmdbLanguage(),
+              with_genres: g.id,
+              sort_by: 'popularity.desc',
+              include_adult: false,
+              page: 1
+            }, ageLimit);
           } catch (_) {
             return [];
           }
         }));
+        if (cancelled) return;
         const posters = pickGenrePosters(candidates);
         const updated = genreItems.map((g, index) => ({ ...g, posters: posters[index] }));
         setGenreItems(updated);
@@ -654,8 +657,11 @@ const Movies: React.FC = () => {
       }
     };
     load();
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [ageLimit]);
 
   useEffect(() => {
     if (currentPage > 1) {

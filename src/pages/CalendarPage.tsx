@@ -6,6 +6,8 @@ import {
   ArrowLeft, CalendarDays, CalendarPlus, ChevronLeft, ChevronRight,
   Clock, Loader2, ListOrdered, LayoutGrid, Search, SlidersHorizontal, X,
 } from 'lucide-react';
+import { useAgeRestrictedContent } from '@/hooks/useAgeRestrictedContent';
+import { getTmdbId } from '../utils/idEncoder';
 import SEO from '../components/SEO';
 import { Button } from '../components/ui/button';
 import { SquareBackground } from '../components/ui/square-background';
@@ -57,6 +59,12 @@ const secondaryLabel = (item: CalendarOccurrence): string | undefined =>
 const COMBINING_MARKS = new RegExp('[\\u0300-\\u036f]', 'g');
 const searchable = (value: string): string =>
   value.normalize('NFD').replace(COMBINING_MARKS, '').toLowerCase();
+
+/** Titre TMDB d'un événement, lu dans le lien vers sa fiche ; sans lien, il est masqué sous une limite d'âge. */
+const linkedTitle = ({ href }: CalendarOccurrence) => {
+  const [, mediaType, id] = /^\/(movie|tv)\/([^/?#]+)/.exec(href ?? '') ?? [];
+  return { id: Number(id ? getTmdbId(id) ?? NaN : NaN), media_type: mediaType };
+};
 
 /**
  * Ce que voit quelqu'un qui ouvre la page sans rien avoir réglé.
@@ -131,7 +139,8 @@ const CalendarPage: React.FC = () => {
 
   const [prefs, setPrefs] = useState<CalendarPreferences>(readPrefs);
   const [cursor, setCursor] = useState(() => { const now = new Date(); return { year: now.getFullYear(), month: now.getMonth() }; });
-  const [auto, setAuto] = useState<CalendarOccurrence[]>([]);
+  const [found, setAuto] = useState<CalendarOccurrence[]>([]);
+  const { items: auto, isFiltering } = useAgeRestrictedContent(found, linkedTitle);
   const [entries, setEntries] = useState<UserCalendarEntry[]>(() => readCalendarEntries());
   const [loading, setLoading] = useState(true);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -445,7 +454,7 @@ const CalendarPage: React.FC = () => {
 
             <Button variant="outline" size="sm" onClick={goToday}>{t('calendar.today')}</Button>
 
-            {loading && <Loader2 className="h-4 w-4 animate-spin text-red-400" />}
+            {(loading || isFiltering) && <Loader2 className="h-4 w-4 animate-spin text-red-400" />}
 
             {/* Recherche — filtre les événements affichés, toutes vues confondues. */}
             <div className="relative min-w-[10rem] flex-1 sm:max-w-xs">
@@ -729,7 +738,7 @@ const CalendarPage: React.FC = () => {
           ) : (
             /* ── Agenda ──────────────────────────────────────────────── */
             <div className="space-y-6">
-              {agendaDays.length === 0 && !loading && (
+              {agendaDays.length === 0 && !loading && !isFiltering && (
                 <div className="rounded-2xl border border-white/10 bg-black/40 py-16 text-center">
                   <CalendarDays className="mx-auto mb-4 h-10 w-10 text-white opacity-20" />
                   {/* Un mois vidé par une recherche, par un filtre ou réellement

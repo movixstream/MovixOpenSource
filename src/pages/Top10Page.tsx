@@ -8,6 +8,7 @@ import {
   BarChart3, ChevronDown, TrendingUp, Timer, Star, Hash,
   Activity, Flame, CalendarDays
 } from 'lucide-react';
+import { useAgeRestrictedContent } from '@/hooks/useAgeRestrictedContent';
 import { SquareBackground } from '../components/ui/square-background';
 import BlurText from '../components/ui/blur-text';
 import ShinyText from '../components/ui/shiny-text';
@@ -87,6 +88,9 @@ const tabs: { id: TabType; labelKey: string }[] = [
   { id: 'tv', labelKey: 'top10.tvShows' },
   { id: 'anime', labelKey: 'top10.anime' },
 ];
+
+const asMovie = (entry: Top10Entry) => ({ id: Number(entry.contentId), media_type: 'movie' });
+const asSeries = (entry: Top10Entry) => ({ id: Number(entry.contentId), media_type: 'tv' });
 
 type PeriodType = 'day' | 'week' | 'month' | 'year' | 'all';
 type AlgoType = 'viewers' | 'hours' | 'sessions';
@@ -359,10 +363,10 @@ const Top10Page: React.FC = () => {
     };
   }, [activeTab, loadedTabs, fetchOverview, period, algo]);
 
-  const currentData = top10Data[activeTab];
+  const { items: currentData, isFiltering } = useAgeRestrictedContent(top10Data[activeTab], activeTab === 'movies' ? asMovie : asSeries);
   const currentStats = statsByTab[activeTab];
   const currentError = errorsByTab[activeTab];
-  const isCurrentTabLoading = loadingTabs[activeTab] && !loadedTabs[activeTab];
+  const isCurrentTabLoading = isFiltering || (loadingTabs[activeTab] && !loadedTabs[activeTab]);
   const lastUpdated = updatedAtByTab[activeTab];
 
   // Compute average vote from current tab's data

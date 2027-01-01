@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, memo } from 'react';
+import { LIVE_TV_LAST_CATALOG_KEY, startCatalog, withoutFavorites } from '@/utils/liveTvPrefs';
 import ReactCountryFlag from 'react-country-flag';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useWindowVirtualizer } from '@tanstack/react-virtual';
@@ -84,6 +85,8 @@ interface LiveTVFavorite {
 const LIVE_TV_FAVORITES_STORAGE_KEY = 'live_tv_favorite_channels';
 
 const buildLiveTvFavoriteKey = (source: string, id: string | number): string => `${source}:${String(id)}`;
+
+const channelServerIds = (channel: Channel): string[] => channel._vavooVariants?.map((variant) => variant.id) || [channel.id];
 
 // Les anciens favoris de la source IPTV Web (retirée) sont ignorés à la lecture.
 const readLiveTvFavorites = (): LiveTVFavorite[] => {
@@ -557,6 +560,16 @@ const LiveTV: React.FC = () => {
     return isLiveTvSourceEnabled(srcKey as LiveTvSourceKey);
   });
 
+  /** Liste choisie à la main : retrouvée à la prochaine ouverture. */
+  const openCatalog = (id: string) => {
+    setSelectedCatalog(id);
+    try {
+      localStorage.setItem(LIVE_TV_LAST_CATALOG_KEY, id);
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
   // Get unique sources from catalogs
   const availableSources = [...new Set(catalogs.map(c => getSourceKey(c.id)))]
     .filter(s => s !== 'other')
@@ -617,8 +630,7 @@ const LiveTV: React.FC = () => {
   }, []);
 
   const getFavoriteVariantId = useCallback((source: string, channel: Channel): string | null => {
-    const channelIds = channel._vavooVariants?.map((variant) => variant.id) || [channel.id];
-    return channelIds.find((id) => favoriteChannelKeys.has(buildLiveTvFavoriteKey(source, id))) || null;
+    return channelServerIds(channel).find((id) => favoriteChannelKeys.has(buildLiveTvFavoriteKey(source, id))) || null;
   }, [favoriteChannelKeys]);
 
   const isFavoriteDisplayChannel = useCallback((source: string, channel: Channel): boolean => (
@@ -634,6 +646,8 @@ const LiveTV: React.FC = () => {
       poster?: string | null;
       kind: 'channel';
       catalogId?: string;
+      /** Tous les serveurs de la chaîne. */
+      serverIds: string[];
     }
   ) => {
     event.preventDefault();
@@ -643,7 +657,7 @@ const LiveTV: React.FC = () => {
     const exists = favoriteChannelKeys.has(favoriteKey);
 
     if (exists) {
-      const nextFavorites = favoriteChannels.filter((favorite) => favorite.key !== favoriteKey);
+      const nextFavorites = withoutFavorites(favoriteChannels, payload.serverIds.map((id) => buildLiveTvFavoriteKey(payload.source, id)));
       persistFavoriteChannels(nextFavorites);
       toast.success(`${payload.name} ${t('liveTV.removedFromFavoritesToast')}`, { duration: 2000 });
       return;
@@ -741,9 +755,12 @@ const LiveTV: React.FC = () => {
         // Auto-select source and catalog. northlive (free) wins for everyone so
         // the page works with no extension/VIP; else the first available catalog.
         if (filteredCatalogs.length > 0) {
-          const preferred =
-            filteredCatalogs.find(c => getSourceKey(c.id) === 'northlive') ||
-            filteredCatalogs[0];
+          const preferred = startCatalog(
+            filteredCatalogs,
+            localStorage.getItem(LIVE_TV_LAST_CATALOG_KEY),
+            (id) => isSourceAccessible(getSourceKey(id)) && isLiveTvSourceEnabled(getSourceKey(id) as LiveTvSourceKey),
+            (id) => getSourceKey(id) === 'northlive',
+          )!;
           setSelectedCatalog(preferred.id);
           setSelectedSource(getSourceKey(preferred.id));
         }
@@ -1101,7 +1118,7 @@ const LiveTV: React.FC = () => {
 
     setSelectedSource(newSource);
     const firstCatalog = catalogs.find(c => getSourceKey(c.id) === newSource);
-    if (firstCatalog) setSelectedCatalog(firstCatalog.id);
+    if (firstCatalog) openCatalog(firstCatalog.id);
   };
 
   // Skeleton loader component
@@ -1193,6 +1210,7 @@ const LiveTV: React.FC = () => {
               poster: channel.poster,
               kind: 'channel',
               catalogId: selectedCatalog,
+              serverIds: channelServerIds(channel),
             })}
           />
           {!isNoImage && channel.poster ? (
@@ -1397,7 +1415,7 @@ const LiveTV: React.FC = () => {
                   return (
                     <button
                       key={catalog.id}
-                      onClick={() => setSelectedCatalog(catalog.id)}
+                      onClick={() => openCatalog(catalog.id)}
                       className={cn(
                         'group/icon flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm whitespace-nowrap transition-all duration-200 border shrink-0',
                         active

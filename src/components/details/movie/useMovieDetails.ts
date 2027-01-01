@@ -18,6 +18,7 @@ import { useDetailCharacters } from '../useDetailCharacters';
 const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
 
 export interface MovieExtended {
+  adult?: boolean;
   title: string;
   overview: string;
   poster_path: string;

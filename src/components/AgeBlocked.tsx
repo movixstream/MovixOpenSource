@@ -3,8 +3,15 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { DetailsButton } from './details/DetailsButton';
 
+interface AgeBlockedProps {
+  title: string;
+  description: string;
+  /** Âge pas vérifié, faute de réponse : « Réessayer » remplace « Retour ». */
+  onRetry?: () => void;
+}
+
 /** Écran qui remplace une page interdite au profil courant. Sans image : il remet lui-même la marge haute (`pt-20`). */
-export function AgeBlocked({ title, description }: { title: string; description: string }): JSX.Element {
+export function AgeBlocked({ title, description, onRetry }: AgeBlockedProps): JSX.Element {
   const { t } = useTranslation();
   const navigate = useNavigate();
   // Lien ouvert directement : aucune page précédente dans le site.
@@ -17,8 +24,8 @@ export function AgeBlocked({ title, description }: { title: string; description:
         </div>
         <h2 className="mb-3 text-2xl font-bold text-white">{title}</h2>
         <p className="mb-6 text-white/60">{description}</p>
-        <DetailsButton variant="primary" size="compact" onClick={goBack}>
-          {t('details.goBack')}
+        <DetailsButton variant="primary" size="compact" onClick={onRetry ?? goBack}>
+          {t(onRetry ? 'ageBlocked.retry' : 'details.goBack')}
         </DetailsButton>
       </div>
     </div>

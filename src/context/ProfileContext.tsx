@@ -23,8 +23,11 @@ import { toast } from 'sonner';
 import { replaceProfileStorage } from '../utils/profileStorage';
 import { getResolvedAccountContext } from '../utils/accountAuth';
 import { loosens } from '../utils/parentalCode';
+import { AGE_LIMIT_STORAGE_KEY, resolveAgeLimit } from '../utils/ageLimit';
 import { useParentalCode } from './ParentalCodeContext';
 import { markProfileHasData, readKnownProfileData } from '../utils/knownProfileData';
+import { setAdultAdsProfileLimit } from '../utils/adAdultMode';
+import { createProfileRefresh, refreshedProfile } from '../utils/profileRefresh';
 
 // Clé VIP : partagée par tous les profils du compte (voir loadProfileData).
 const VIP_STORAGE_KEYS = ['access_code', 'access_code_expires', 'is_vip'] as const;
@@ -755,6 +758,58 @@ export const ProfileProvider: React.FC<ProfileProviderProps> = ({ children }) =>
     }
   }, [isWatchRoute]);
 
+  // Limite d'âge ou code parental changés ailleurs : relus sans toucher aux
+  // données du profil. Profil supprimé ailleurs : le chargement complet en choisit un autre.
+  const refreshProfiles = async () => {
+    const authToken = localStorage.getItem('auth_token');
+    if (!authToken || !currentProfile || loadProfilesInFlightRef.current) return;
+    try {
+      const { data } = await axios.get(`${API_URL}/api/profiles`, { headers: { Authorization: `Bearer ${authToken}` } });
+      // Compte ou profil changé pendant la lecture : cette réponse ne compte plus.
+      if (!data.success || localStorage.getItem('auth_token') !== authToken
+        || localStorage.getItem('selected_profile_id') !== currentProfile.id) return;
+      const fresh = refreshedProfile<Profile>(currentProfile, data.profiles);
+      if (!fresh) { void loadProfilesRef.current(); return; }
+      setProfiles(data.profiles);
+      setHasCode(data.parentalCode === true);
+      setCurrentProfile((open) => (open?.id === fresh.id ? fresh : open));
+    } catch (error) {
+      console.warn('Profiles refresh failed, next one in a few minutes:', error);
+    }
+  };
+  const refreshProfilesRef = useRef(refreshProfiles);
+  useEffect(() => {
+    refreshProfilesRef.current = refreshProfiles;
+  });
+  useEffect(() => {
+    const { tick, onReturn } = createProfileRefresh({
+      refresh: () => { void refreshProfilesRef.current(); },
+      isVisible: () => document.visibilityState === 'visible',
+    });
+    const timer = window.setInterval(tick, 30_000);
+    document.addEventListener('visibilitychange', onReturn);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onReturn);
+    };
+  }, []);
+
+  const ageLimit = resolveAgeLimit({
+    profile: currentProfile,
+    hasAccount: Boolean(localStorage.getItem('auth_token')),
+    selectedId: localStorage.getItem('selected_profile_id'),
+    remembered: localStorage.getItem(AGE_LIMIT_STORAGE_KEY),
+  });
+  useEffect(() => {
+    if (!currentProfile) return;
+    try {
+      localStorage.setItem(AGE_LIMIT_STORAGE_KEY, JSON.stringify({ id: currentProfile.id, limit: currentProfile.ageRestriction ?? 0 }));
+    } catch { /* mémoire pleine : la limite sera relue au prochain chargement */ }
+  }, [currentProfile]);
+  useEffect(() => {
+    setAdultAdsProfileLimit(ageLimit);
+  }, [ageLimit]);
+
   // Listen for auth changes to reload profiles — montage unique (perf)
   useEffect(() => {
     const handleAuthChange = () => {
@@ -782,14 +837,16 @@ export const ProfileProvider: React.FC<ProfileProviderProps> = ({ children }) =>
   // because its loadProfiles effect depends on `isWatchRoute`. — perf
   const value = useMemo<ProfileContextType>(() => ({
     currentProfile,
+    ageLimit,
     profiles,
     selectProfile,
     createProfile,
     updateProfile,
     deleteProfile,
-    isLoading
+    isLoading,
+    reloadProfiles: () => { void loadProfilesRef.current(); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [currentProfile, profiles, isLoading, hasCode]);
+  }), [currentProfile, ageLimit, profiles, isLoading, hasCode]);
 
   return (
     <ProfileContext.Provider value={value}>

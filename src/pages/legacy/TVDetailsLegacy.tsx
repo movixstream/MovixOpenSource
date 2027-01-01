@@ -45,8 +45,8 @@ import LazySection from '@/components/LazySection';
 import SEO from '@/components/SEO';
 import { getTmdbLanguage } from '@/i18n';
 import i18n from '@/i18n';
-import { useProfile } from '@/context/ProfileContext';
-import { getBlockedMessage, getClassificationLabel as getClassificationLabelUtil, isContentAllowed, pickTvCertification } from '@/utils/certificationUtils';
+import { useAgeLimit } from '@/hooks/useAgeUnrestricted';
+import { getBlockedMessage, getClassificationLabel as getClassificationLabelUtil, ageCertification, isContentAllowed, pickTvCertification } from '@/utils/certificationUtils';
 import { useTvAiringSchedule } from '@/hooks/useTvAiringSchedule';
 import {
   EPISODE_LIST_SOURCE_EVENT,
@@ -79,6 +79,7 @@ const MAIN_API = import.meta.env.VITE_MAIN_API;
 const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
 
 interface TVShow {
+  adult?: boolean;
   id?: string | number;
   name: string;
   overview: string;
@@ -1005,7 +1006,7 @@ const TVDetails: React.FC = () => {
   const { id: encodedId } = useParams<{ id: string }>();
   const id = encodedId ? getTmdbId(encodedId) : null;
   const navigate = useNavigate();
-  const { currentProfile } = useProfile();
+  const ageLimit = useAgeLimit();
 
   // Track page visit for Movix Wrapped
   useWrappedTracker({
@@ -2694,8 +2695,8 @@ const TVDetails: React.FC = () => {
   if (!tvShow) return <div className="text-center">{t('details.tvNotFound')}</div>;
 
   // Age restriction check
-  const profileAgeRestriction = currentProfile?.ageRestriction ?? 0;
-  if (!isContentAllowed(contentCert, profileAgeRestriction)) {
+  const blockingCert = ageCertification(contentCert, tvShow?.adult);
+  if (!isContentAllowed(blockingCert, ageLimit)) {
     return (
       <div className="min-h-screen bg-gradient-to-b from-gray-900 to-black flex items-center justify-center px-4">
         <div className="text-center max-w-md">
@@ -2706,7 +2707,7 @@ const TVDetails: React.FC = () => {
           </div>
           <h2 className="text-2xl font-bold text-white mb-3">{t('details.contentBlocked')}</h2>
           <p className="text-gray-400 mb-6">
-            {getBlockedMessage(contentCert, profileAgeRestriction, t)}
+            {getBlockedMessage(blockingCert, ageLimit, t)}
           </p>
           <button
             onClick={() => navigate(-1)}
@@ -3528,20 +3529,22 @@ const TVDetails: React.FC = () => {
                 )}
 
                 {/* Bouton Commentaires (scroll vers la section) */}
-                <motion.button
-                  onClick={() => {
-                    // Scroll vers les commentaires
-                    commentsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                  }}
-                  className="px-6 py-3 font-medium text-sm flex-shrink-0 text-gray-400 hover:text-white"
-                  whileHover={{ backgroundColor: "rgba(255,255,255,0.05)" }}
-                  whileTap={{ backgroundColor: "rgba(255,255,255,0.1)" }}
-                >
-                  <div className="flex items-center gap-2">
-                    <MessageSquare className="w-4 h-4" />
-                    {t('details.commentsTab')}
-                  </div>
-                </motion.button>
+                {ageLimit === 0 && (
+                  <motion.button
+                    onClick={() => {
+                      // Scroll vers les commentaires
+                      commentsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }}
+                    className="px-6 py-3 font-medium text-sm flex-shrink-0 text-gray-400 hover:text-white"
+                    whileHover={{ backgroundColor: "rgba(255,255,255,0.05)" }}
+                    whileTap={{ backgroundColor: "rgba(255,255,255,0.1)" }}
+                  >
+                    <div className="flex items-center gap-2">
+                      <MessageSquare className="w-4 h-4" />
+                      {t('details.commentsTab')}
+                    </div>
+                  </motion.button>
+                )}
               </div>
               {isTabsScrollable && (
                 <div className="absolute right-0 top-0 h-full w-12 bg-gradient-to-l from-black to-transparent pointer-events-none flex items-center justify-end pr-2">
@@ -5612,23 +5615,25 @@ const TVDetails: React.FC = () => {
       {/* Section Commentaires - Lazy loaded when approaching viewport.
           Le ref est ancré sur le wrapper (toujours rendu) pour que le bouton
           "Commentaires" puisse scroller même avant le chargement lazy. */}
-      <div ref={commentsRef} id="comments-section">
-        <LazySection
-          index={1}
-          immediateLoadCount={0}
-          rootMargin="200px"
-          minHeight="400px"
-          className="mt-20 mb-20"
-        >
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
+      {ageLimit === 0 && (
+        <div ref={commentsRef} id="comments-section">
+          <LazySection
+            index={1}
+            immediateLoadCount={0}
+            rootMargin="200px"
+            minHeight="400px"
+            className="mt-20 mb-20"
           >
-            <CommentsSection contentType="tv" contentId={id!} />
-          </motion.div>
-        </LazySection>
-      </div>
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.2 }}
+            >
+              <CommentsSection contentType="tv" contentId={id!} />
+            </motion.div>
+          </LazySection>
+        </div>
+      )}
 
       {showSimilarModal && (
         <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">

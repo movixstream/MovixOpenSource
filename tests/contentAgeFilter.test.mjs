@@ -26,9 +26,9 @@ const setup = (answers) => {
     sessionStorage: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) },
     fetch: async () => { const [status, body] = answers[Math.min(calls++, answers.length - 1)]; return { ok: status === 200, status, json: async () => body }; },
   });
-  return { age: () => ages.getContentAge({ id: 1, media_type: 'movie' }), later: (ms) => { now += ms; }, calls: () => calls };
+  return { ...ages, age: () => ages.getContentAge({ id: 1, media_type: 'movie' }), later: (ms) => { now += ms; }, calls: () => calls };
 };
-const rated = { results: [{ iso_3166_1: 'FR', release_dates: [{ certification: '12', type: 3 }] }] };
+const rated = { adult: false, release_dates: { results: [{ iso_3166_1: 'FR', release_dates: [{ certification: '12', type: 3 }] }] } };
 
 test('panne de TMDB : rien n’est retenu, le titre revient dès la demande suivante', async () => {
   const s = setup([[500, {}], [200, rated]]);
@@ -37,7 +37,7 @@ test('panne de TMDB : rien n’est retenu, le titre revient dès la demande suiv
 });
 
 test('titre sans classification : retenu 24 heures, comme sur les télés', async () => {
-  const s = setup([[200, { results: [] }]]);
+  const s = setup([[200, { release_dates: { results: [] } }]]);
   assert.equal(await s.age(), null);
   s.later(23 * HOUR);
   assert.equal(await s.age(), null);
@@ -45,4 +45,21 @@ test('titre sans classification : retenu 24 heures, comme sur les télés', asyn
   s.later(2 * HOUR);
   await s.age();
   assert.equal(s.calls(), 2);
+});
+
+test('titre « pour adultes » : 18 ans, même classé plus bas', () => {
+  const { isContentAllowed, ageCertification } = compile('../src/utils/certificationUtils.ts', {}, {});
+  assert.equal(ageCertification('12', true), '18');
+  assert.equal(ageCertification('', true), '18');
+  assert.equal(ageCertification('12', false), '12');
+  assert.equal(isContentAllowed(ageCertification('12', true), 16), false);
+});
+
+test('une liste d’une autre forme passe par la même règle', async () => {
+  const s = setup([[200, rated]]);
+  const items = [{ kind: 'movie', tmdb: 5 }, { kind: 'autre', tmdb: 6 }];
+  const asTitle = (item) => ({ id: item.tmdb, media_type: item.kind });
+  assert.deepEqual(await s.filterContentByAge(items, 12, asTitle), [items[0]]);
+  assert.deepEqual(await s.filterContentByAge(items, 7, asTitle), []);
+  assert.deepEqual(await s.filterContentByAge(items, 0, asTitle), items);
 });

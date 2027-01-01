@@ -25,7 +25,11 @@ import { readLocalStorage } from '../utils/browserStorage';
 import { isHalloweenSeason } from '../hooks/useHalloweenTheme';
 import { isChristmasSeason } from '../hooks/useChristmasTheme';
 import { isHiddenOnTv } from '../routing/registry';
+import { useAgeUnrestricted } from '../hooks/useAgeUnrestricted';
 import { WRAPPED_HOME_BANNER_KEY, wrappedHomeBannerYear } from '../utils/wrappedPromo';
+import { useAgeLimit } from '../hooks/useAgeUnrestricted';
+import { useAgeRestrictedContent } from '../hooks/useAgeRestrictedContent';
+import { ageCacheSuffix, getTmdbList } from '../utils/tmdbList';
 
 // Rangée « Spécial Halloween » : téléchargée seulement quand elle s'affiche
 // (en octobre, ou thème actif). Un échec réseau laisse simplement l'accueil
@@ -64,6 +68,7 @@ const CONTINUE_WATCHING_RELOAD_MS = 30 * 1000;
 
 // « La sélection de l'équipe » : Le Problème à 3 corps (TMDB tv/108545).
 const FEATURED_SERIES_TMDB_ID = 108545;
+const FEATURED_SERIES = [{ id: FEATURED_SERIES_TMDB_ID, media_type: 'tv' }];
 
 type FeaturedSeriesDetails = {
   next_episode_to_air?: { air_date?: string; season_number?: number; episode_number?: number } | null;
@@ -111,8 +116,8 @@ const setTmdbDetailsCacheEntry = (key: string, value: { data: unknown; ts: numbe
   }
 };
 
-const getHomeCacheKeys = (language: string) => {
-  const suffix = language.toLowerCase();
+const getHomeCacheKeys = (language: string, ageLimit: number) => {
+  const suffix = language.toLowerCase() + ageCacheSuffix(ageLimit);
   return {
     data: `movix_home_data_${suffix}`,
     timestamp: `movix_home_data_${suffix}_timestamp`,
@@ -348,6 +353,7 @@ const normalizePersonalizedReco = (reco: PersonalizedRecommendations | null): Pe
 };
 
 const Home: React.FC = () => {
+  const ageLimit = useAgeLimit();
   const { t } = useTranslation();
   const tmdbLanguage = getTmdbLanguage();
   // « Spécial Halloween » : en octobre seulement, pour tout le monde, thème
@@ -355,6 +361,7 @@ const Home: React.FC = () => {
   const showHalloweenRow = isHalloweenSeason();
   // « Spécial Noël » : même règle, en décembre.
   const showChristmasRow = isChristmasSeason();
+  const ageUnrestricted = useAgeUnrestricted();
   // Bannière du Wrapped : décembre, compte connecté, collecte active, hors TV.
   const [wrappedBannerYear] = useState(() => wrappedHomeBannerYear({
     now: new Date(),
@@ -371,6 +378,7 @@ const Home: React.FC = () => {
   const [categories, setCategories] = useState<Category[]>([]);
   const [sagaCollections, setSagaCollections] = useState<any[]>([]);
   const [featuredSeries, setFeaturedSeries] = useState<any>(null);
+  const featuredAllowed = useAgeRestrictedContent(FEATURED_SERIES).items.length > 0;
   const [streamingPlatformsHidden, setStreamingPlatformsHidden] = useState(() => {
     return readLocalStorage('settings_hide_streaming_platforms') === 'true';
   });
@@ -445,7 +453,7 @@ const Home: React.FC = () => {
       setLoading(true);
 
       // Check for cached data first — localStorage pour survivre aux F5/nouveaux onglets (perf)
-      const homeCacheKeys = getHomeCacheKeys(tmdbLanguage);
+      const homeCacheKeys = getHomeCacheKeys(tmdbLanguage, ageLimit);
       const cachedData = readLocalStorage(homeCacheKeys.data);
       const cacheTimestamp = readLocalStorage(homeCacheKeys.timestamp);
 
@@ -512,7 +520,7 @@ const Home: React.FC = () => {
 
           const responses = await Promise.all(
             batch.map(req =>
-              axios.get(req.url, { params: req.params, signal: controller.signal })
+              getTmdbList(req.url, { params: req.params, signal: controller.signal }, ageLimit)
                 .catch(error => {
                   if (axios.isCancel(error)) {
                     console.log('Request canceled:', error.message);
@@ -773,7 +781,7 @@ const Home: React.FC = () => {
       fetchControllerRef.current?.abort();
       fetchControllerRef.current = null;
     };
-  }, [tmdbLanguage]);
+  }, [tmdbLanguage, ageLimit]);
 
   useEffect(() => {
     const remainingTime = SCHEDULED_HOME_MOVIE_END_AT - Date.now();
@@ -1235,7 +1243,7 @@ const Home: React.FC = () => {
               </div>
             )}
 
-            {wrappedBannerYear !== null && (
+            {wrappedBannerYear !== null && ageUnrestricted && (
               <Suspense fallback={null}>
                 <WrappedHomeBanner year={wrappedBannerYear} />
               </Suspense>
@@ -1417,7 +1425,7 @@ const Home: React.FC = () => {
                     onLoad={fetchFeaturedSeries}
                     showLoadingDuringFetch={true}
                   >
-                  {featuredSeries && (
+                  {featuredSeries && featuredAllowed && (
                     <motion.div
                       initial={{ opacity: 0, y: 20 }}
                       whileInView={{ opacity: 1, y: 0 }}
