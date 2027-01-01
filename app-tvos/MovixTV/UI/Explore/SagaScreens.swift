@@ -176,6 +176,7 @@ struct SagaScreen: View {
     private func buttons(_ saga: Saga, _ progress: SagaProgress) -> some View {
         let listed = Library.sagas(model.store.values, .watchlist).contains { $0.id == saga.id }
         let favorite = Library.sagas(model.store.values, .favorites).contains { $0.id == saga.id }
+        let inList = model.customLists.contains { $0.items.contains { $0.id == saga.listItem.id && $0.type == saga.listItem.type } }
         return HStack(spacing: Theme.Layout.buttonSpacing) {
             if let next = progress.next {
                 Button {
@@ -194,7 +195,7 @@ struct SagaScreen: View {
             IconAction(title: favorite ? "Retirer des favoris" : "Favori", icon: favorite ? "heart.fill" : "heart") {
                 model.store.setAll(Library.toggleSaga(model.store.values, .favorites, saga))
             }
-            IconAction(title: "Listes", icon: "bookmark") { router.overlay = .lists(saga.listItem) }
+            IconAction(title: "Listes", icon: inList ? "bookmark.fill" : "bookmark") { router.overlay = .lists(saga.listItem) }
         }
         .focusSection()
     }
@@ -205,6 +206,8 @@ struct SagaFilms: View {
     let films: [MediaItem]
     let progress: SagaProgress
     var runtimes: [Int: Int] = [:]
+    /// Film de la fiche ouverte.
+    var current: Int?
     @Environment(Router.self) private var router
     @Environment(\.locale) private var locale
 
@@ -214,7 +217,7 @@ struct SagaFilms: View {
                 ForEach(films, id: \.key) { film in
                     Button { router.open(film) } label: {
                         VStack(alignment: .leading, spacing: 12) {
-                            PosterCard(item: film, watched: progress.watched.contains(film.id), next: film.id == progress.next?.id)
+                            PosterCard(item: film, watched: progress.watched.contains(film.id), next: film.id == progress.next?.id, current: film.id == current)
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(verbatim: film.title).font(Theme.body(22, weight: .medium)).foregroundStyle(Theme.text)
                                 Text(verbatim: facts(film)).font(Theme.body(20)).foregroundStyle(Theme.textMuted)
@@ -246,16 +249,26 @@ struct SagaFilms: View {
 /// Rangée « saga » de la fiche d'un film.
 struct SagaRow: View {
     let saga: Saga
+    /// Film de la fiche.
+    let current: Int
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
     @State private var loaded: Saga?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Layout.rowTitleSpacing) {
-            RowTitle(text: Text(verbatim: saga.title))
-                .padding(.leading, -Theme.Layout.contentLeading)
-            if let loaded, loaded.films.count > 1 {
-                SagaFilms(films: loaded.films, progress: SagaProgress(loaded.films, values: model.store.values))
+            let progress = loaded.map { SagaProgress($0.films, values: model.store.values) }
+            HStack(alignment: .firstTextBaseline, spacing: 24) {
+                RowTitle(text: Text(verbatim: saga.title))
+                    .padding(.leading, -Theme.Layout.contentLeading)
+                if let loaded, let progress, !loaded.films.isEmpty {
+                    Text("\(progress.watched.count) / \(loaded.films.count) vus")
+                        .font(Theme.body(27, weight: .medium))
+                        .foregroundStyle(Theme.textMuted)
+                }
+            }
+            if let loaded, let progress, loaded.films.count > 1 {
+                SagaFilms(films: loaded.films, progress: progress, current: current)
             }
             Button { router.path.append(.explore(.saga(loaded ?? saga))) } label: { Label("Voir la saga", systemImage: "square.stack.3d.up") }
                 .buttonStyle(PillButtonStyle())

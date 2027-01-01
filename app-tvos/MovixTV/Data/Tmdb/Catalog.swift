@@ -32,6 +32,8 @@ nonisolated struct SearchResults: Sendable, Equatable {
 actor Catalog {
     static let minRowItems = 8
     static let hideBelow = 6
+    /// Un classement court reste utile.
+    static let hideRankBelow = 3
 
     private let api: TmdbClient
     /// Client TMDB, pour les listes de `Data/Explore`.
@@ -204,7 +206,11 @@ actor Catalog {
             return out.sorted { $0.0 < $1.0 }
         }
         let found = KidCatalog.interleave(pages.map(\.1)) { $0.key }
-        let kept = await Catalog.allowed(found, limit: limit, ages: ages)
+        let today = RowSpec.isoDay(Date())
+        let released = spec.path.hasPrefix("/trending/") ? found.filter { !Catalog.upcoming($0, today: today) } : found
+        // Filtres d'Explorer : une fiche sans résumé n'a rien à montrer, comme sur le site.
+        let out = spec.id == DiscoverFilter.rowID ? released.filter { !$0.overview.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } : released
+        let kept = await Catalog.allowed(out, limit: limit, ages: ages)
         return (kept, pages.contains { $0.2 })
     }
 
@@ -439,19 +445,26 @@ actor Catalog {
             .joined(separator: " ")
     }
 
+    /// Film dont la sortie est annoncée pour plus tard.
+    static func upcoming(_ item: MediaItem, today: String) -> Bool {
+        item.type == .movie && (item.releasedOn ?? "") > today
+    }
+
     /// Assemble les rangées dans l'ordre d'affichage (voir `CatalogRepository.assemble` côté Android) :
     /// - titres sans affiche écartés ;
     /// - un titre déjà montré plus haut est retiré, mais une rangée garde au moins
     ///   `minRowItems` titres (les doublons reviennent) ;
     /// - une rangée exemptée (`dedupe == false`, un classement) garde ses rangs ;
-    /// - une rangée de moins de `hideBelow` titres, ou en erreur, disparaît.
-    static func assemble(_ specs: [RowSpec], _ fetched: [String: Result<[MediaItem], Error>]) -> [CatalogRow] {
+    /// - une rangée de moins de `hideBelow` titres (`hideRankBelow` pour un classement), ou en erreur, disparaît ;
+    /// - des tendances, les films pas encore sortis sont écartés.
+    static func assemble(_ specs: [RowSpec], _ fetched: [String: Result<[MediaItem], Error>], today: String = RowSpec.isoDay(Date())) -> [CatalogRow] {
         var seen = Set<String>()
         var rows: [CatalogRow] = []
         for spec in specs {
             guard case .success(let all)? = fetched[spec.id] else { continue }
+            let trending = spec.path.hasPrefix("/trending/")
             var unique = Set<String>()
-            let withPoster = all.filter { $0.posterPath != nil && unique.insert($0.key).inserted }
+            let withPoster = all.filter { $0.posterPath != nil && !(trending && upcoming($0, today: today)) && unique.insert($0.key).inserted }
             var items: [MediaItem]
             if !spec.dedupe {
                 items = withPoster
@@ -466,7 +479,7 @@ actor Catalog {
             }
             if let limit = spec.limit { items = Array(items.prefix(limit)) }
             items.forEach { seen.insert($0.key) }
-            if items.count >= hideBelow { rows.append(CatalogRow(spec: spec, items: items)) }
+            if items.count >= (spec.layout == .rank ? hideRankBelow : hideBelow) { rows.append(CatalogRow(spec: spec, items: items)) }
         }
         return rows
     }

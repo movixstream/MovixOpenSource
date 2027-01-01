@@ -26,7 +26,7 @@ struct SubtitleStyleTests {
         let style = SubtitleStyle.decode(#"{"size":"big","color":"cyan","extra":1}"#)
         #expect(style.size == 100)
         #expect(style.color == "cyan")
-        #expect(style.background == 45)
+        #expect(style.background == 40)
         #expect(style.position == "bottom")
         #expect(!style.outline)
         #expect(style.font == "standard")

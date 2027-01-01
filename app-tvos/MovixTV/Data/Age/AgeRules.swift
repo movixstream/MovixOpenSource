@@ -122,7 +122,7 @@ nonisolated enum AgeRules {
     }
 
     private static func ordered<T>(_ all: [T], _ preferred: [String], country: (T) -> String?) -> [T] {
-        let first = preferred.compactMap { code in all.first { country($0) == code } }
+        let first = preferred.flatMap { code in all.filter { country($0) == code } }
         return first + all.filter { item in !preferred.contains(country(item) ?? "") }
     }
 }

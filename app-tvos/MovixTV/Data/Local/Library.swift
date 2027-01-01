@@ -24,6 +24,8 @@ nonisolated struct WatchMeta: Codable, Sendable, Equatable {
     var overview: String?
     var rating: Double?
     var year: String?
+    /// Langue TMDB du titre et du nom de l'épisode ; `nil` : gardés par une version qui ne la notait pas.
+    var language: String?
 }
 
 nonisolated struct ContinueEntry: Sendable, Identifiable, Equatable {
@@ -36,6 +38,10 @@ nonisolated struct ContinueEntry: Sendable, Identifiable, Equatable {
     var meta: WatchMeta?
     /// Numéros d'anime-sama et non de TMDB, d'après le serveur ; `nil` : entrée de la télé, inconnu.
     var animeMode: Bool?
+    /// Dernière ouverture, même sans nouvelle position ; `nil` : celle de la position.
+    var openedAt: String?
+    /// Numéro qui suit un épisode fini, d'après la télé seule : il n'existe peut-être pas.
+    var guessed = false
 
     var ratio: Double { progress.duration > 0 ? progress.position / progress.duration : 0 }
     var remainingSeconds: Int { max(0, Int(progress.duration - progress.position)) }
@@ -161,7 +167,17 @@ nonisolated enum Library {
     /// En majuscules : d'anciennes versions du site écrivaient « s1e3 ».
     static func watchedEpisodes(_ values: [String: String], _ tvId: Int) -> Set<String> {
         let map = json(values[watchedEpisodesKey(tvId)]) as? [String: Any] ?? [:]
-        return Set(map.filter { $0.value as? Bool != false }.keys.map { $0.uppercased() })
+        return Set(map.filter { isTrue($0.value) }.keys.map { $0.uppercased() })
+    }
+
+    /// Vide, 0, `null` ou `false` : pas vu, comme sur le site.
+    private static func isTrue(_ value: Any) -> Bool {
+        switch value {
+        case is NSNull: false
+        case let text as String: !text.isEmpty
+        case let number as NSNumber: number.doubleValue != 0
+        default: true
+        }
     }
 
     /// Vrai seulement quand la lecture passe 95 % : déjà finie, chaque sauvegarde
@@ -187,16 +203,15 @@ nonisolated enum Library {
     static let watchMetaMax = 400
 
     /// Range les infos de la carte « Reprendre » de `key`. Au-delà de
-    /// `watchMetaMax`, les infos sans progression partent d'abord.
+    /// `watchMetaMax`, les plus anciennes partent d'abord, et celles de la rangée en dernier.
     static func putWatchMeta(_ values: [String: String], key: String, meta: WatchMeta) -> String {
         var current = watchMeta(values)
         current[key] = meta
         if current.count > watchMetaMax {
-            let orphans = current.keys.filter { $0 != key && values[$0] == nil }.sorted()
-            for victim in orphans.prefix(current.count - watchMetaMax) { current[victim] = nil }
-            for victim in current.keys.filter({ $0 != key }).sorted().prefix(max(0, current.count - watchMetaMax)) {
-                current[victim] = nil
-            }
+            let shown = Set(continueWatching(values).map(\.key))
+            let age = Dictionary(uniqueKeysWithValues: current.keys.map { ($0, (shown.contains($0) ? 1 : 0, progress(values, $0)?.timestamp ?? "", $0)) })
+            let oldest = current.keys.filter { $0 != key }.sorted { age[$0]! < age[$1]! }
+            for victim in oldest.prefix(current.count - watchMetaMax) { current[victim] = nil }
         }
         return encode(current)
     }
@@ -268,7 +283,8 @@ nonisolated enum Library {
             if let p, isFinished(p) {
                 let next = episodeProgressKey(id, season: s, episode: e + 1)
                 offer(ContinueEntry(key: next, id: id, type: .tv, season: s, episode: e + 1,
-                                    progress: progress(values, next) ?? Progress(position: 0, duration: 0, timestamp: recency), meta: meta[next]), recency)
+                                    progress: progress(values, next) ?? Progress(position: 0, duration: 0, timestamp: recency), meta: meta[next],
+                                    guessed: progress(values, next) == nil), recency)
             } else {
                 let key = episodeProgressKey(id, season: s, episode: e)
                 offer(ContinueEntry(key: key, id: id, type: .tv, season: s, episode: e,
@@ -296,13 +312,22 @@ nonisolated enum Library {
             let recency = max(s.lastAccessed, p?.timestamp ?? "")
             offer(ContinueEntry(key: key, id: s.id, type: .movie, progress: p ?? Progress(position: 0, duration: 0, timestamp: recency), meta: meta[key]), recency)
         }
-        return best.values.sorted { $0.recency > $1.recency }.map(\.entry)
+        return best.values.sorted { $0.recency > $1.recency }.map { found in
+            var entry = found.entry
+            entry.openedAt = found.recency
+            return entry
+        }
     }
 
-    /// Rangée « Reprendre » du serveur, lue à `readAt`, avec ce que la télé a changé depuis.
-    static func continueWatching(_ values: [String: String], server: [ContinueEntry], readAt: String) -> [ContinueEntry] {
+    /// Rangée « Reprendre » du serveur, lue à `readAt`, avec ce que la télé a changé depuis ou
+    /// n'a pas encore envoyé (`pending` : clés en attente).
+    static func continueWatching(_ values: [String: String], server: [ContinueEntry], readAt: String, pending: Set<String> = []) -> [ContinueEntry] {
         let local = continueWatching(values)
-        let newer = local.filter { $0.progress.timestamp > readAt }
+        let unsent = Set(pending.compactMap { key -> String? in
+            if let m = key.wholeMatch(of: tvKeyPattern) { return "tv:\(m.1)" }
+            return key.wholeMatch(of: movieKeyPattern).map { "movie:\($0.1)" }
+        })
+        let newer = local.filter { $0.progress.timestamp > readAt || unsent.contains($0.mediaKey) }
         let changed = Set(newer.map(\.mediaKey))
         return newer + server.filter { !changed.contains($0.mediaKey) }.compactMap { entry in
             // Position de la télé plus récente que celle du serveur, même d'avant la lecture : la synchro ne l'a pas encore envoyée.

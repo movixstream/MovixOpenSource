@@ -11,6 +11,8 @@ struct ParentalRequest: Identifiable {
     var current: String?
     /// Serveur muet : le dernier code donné sur la télé suffit.
     var trustingCopy = false
+    /// Pour passer sur un profil moins limité : la feuille le dit.
+    var lessLimited = false
     let action: (String) -> Void
 }
 
@@ -47,6 +49,7 @@ private struct ParentalGate: ViewModifier {
         }) { request in
             ParentalCodeSheet(request: request) { code in approval.grant(request, code: code, open: self.request) }
                 .dialogBox()
+                .followsReducedMotion()
                 // La demande s'efface dès l'appui sur Retour, sans attendre la fin de l'animation.
                 .onExitCommand { self.request = nil }
         }
@@ -61,6 +64,7 @@ private struct ParentalCodeSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var typed = ""
+    @FocusState private var key: Int?
     /// Premier code saisi, à confirmer (`create`).
     @State private var first: String?
     @State private var problem: LocalizedStringKey?
@@ -73,6 +77,11 @@ private struct ParentalCodeSheet: View {
                 .font(Theme.display(44))
                 .foregroundStyle(Theme.text)
                 .padding(.bottom, 6)
+            if request.kind == .verify {
+                Text(request.lessLimited ? "Ce profil est moins limité. Demande le code à un parent." : "Entre le code parental pour continuer.")
+                    .font(Theme.body(27))
+                    .foregroundStyle(Theme.textSoft)
+            }
             HStack(spacing: 28) {
                 ForEach(0..<ParentalRules.length, id: \.self) { index in
                     Circle()
@@ -84,7 +93,7 @@ private struct ParentalCodeSheet: View {
             .accessibilityLabel(Text("\(typed.count) chiffres sur \(ParentalRules.length)"))
             // Place gardée : le pavé ne bouge pas quand un message arrive.
             (problem.map { Text($0) } ?? Text(verbatim: " "))
-                .font(Theme.body(26))
+                .font(Theme.body(27))
                 .foregroundStyle(Theme.error)
             Grid(horizontalSpacing: 16, verticalSpacing: 16) {
                 ForEach([1, 4, 7], id: \.self) { start in
@@ -103,10 +112,11 @@ private struct ParentalCodeSheet: View {
                 }
             }
             .focusSection()
+            .defaultFocus($key, 1)
             if request.kind == .verify, lock.ofAccount {
                 Text("Code oublié ? Choisis-en un nouveau sur le site Movix, dans « Gérer les profils ».")
-                    .font(Theme.body(26))
-                    .foregroundStyle(Theme.textMuted)
+                    .font(Theme.body(27))
+                    .foregroundStyle(Theme.textSoft)
             }
         }
         .frame(maxWidth: .infinity)
@@ -123,6 +133,7 @@ private struct ParentalCodeSheet: View {
     private func digit(_ value: Int) -> some View {
         Button { type(value) } label: { Text(verbatim: "\(value)") }
             .buttonStyle(CodeKeyStyle())
+            .focused($key, equals: value)
     }
 
     private func type(_ value: Int) {
@@ -162,11 +173,21 @@ private struct ParentalCodeSheet: View {
             onApproved(code)
             dismiss()
             return
-        case .wrong: problem = "Ce n'est pas le bon code."
-        case .wait: problem = "Trop d'essais : attends une minute."
-        case .offline: problem = "Le serveur Movix ne répond pas. Rien n'a changé : réessaie dans un instant."
+        default: problem = outcome.problem
         }
         first = nil
+    }
+}
+
+extension ParentalLock.Outcome {
+    /// Pourquoi le code n'a pas été pris ou retiré.
+    var problem: LocalizedStringKey? {
+        switch self {
+        case .ok: nil
+        case .wrong: "Ce n'est pas le bon code."
+        case .wait: "Trop d'essais : attends une minute."
+        case .offline: "Le serveur Movix ne répond pas. Rien n'a changé : réessaie dans un instant."
+        }
     }
 }
 
@@ -186,7 +207,7 @@ private struct CodeKeyStyle: ButtonStyle {
                 .foregroundStyle(focused ? Theme.background : Theme.text)
                 .frame(width: 148, height: 88)
                 .background(RoundedRectangle(cornerRadius: 16).fill(focused ? Theme.text : Theme.chip))
-                .scaleEffect(configuration.isPressed ? 0.95 : (focused ? 1.04 : 1))
+                .scaleEffect(configuration.isPressed ? 0.93 : 1)
                 .animation(.spring(response: 0.25, dampingFraction: 0.7), value: focused)
         }
     }

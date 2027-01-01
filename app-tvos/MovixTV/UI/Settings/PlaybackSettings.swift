@@ -105,7 +105,7 @@ struct PlaybackSettingsView: View {
     }
 
     private func heading(_ detail: LocalizedStringKey) -> some View {
-        SettingsHeading(title: "Préférences de lecture", detail: detail).padding(.top, 20)
+        SettingsHeading(title: "Préférences de lecture", detail: detail).padding(.top, 20).padding(.bottom, 8)
     }
 
     private func pill(_ label: Text, selected: Bool, action: @escaping () -> Void) -> some View {

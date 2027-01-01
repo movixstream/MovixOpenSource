@@ -122,6 +122,8 @@ final class Router {
     /// Code parental donné pour ouvrir « Gérer les profils » : le serveur le redemande à chaque changement.
     var manageCode: String?
     var overlay: Overlay?
+    /// Les paramètres s'ouvrent sur « Clé VIP » (écran de liaison).
+    var opensVip = false
     /// Chaque hausse recrée le rail (voir `focusSearch`).
     private(set) var railResets = 0
     /// Page choisie dans le menu : le focus y reste jusqu'à ce que la personne en sorte, comme sur Android TV et LG.

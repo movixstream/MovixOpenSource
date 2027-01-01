@@ -8,6 +8,8 @@ struct PosterCard: View {
     var watched = false
     /// « À suivre » : le prochain film d'une saga.
     var next = false
+    /// « Actuel » : le film de la fiche ouverte.
+    var current = false
     @Environment(\.cardState) private var state
     /// Affiche annoncée, mais illisible.
     @State private var missing = false
@@ -27,10 +29,12 @@ struct PosterCard: View {
                         .padding(14)
                 }
             }
-            .overlay(alignment: .topTrailing) { if watched { WatchedBadge().padding(12) } else if next { NextBadge().padding(12) } }
+            .overlay(alignment: .topTrailing) {
+                if current { CornerBadge(text: "Actuel").padding(12) } else if watched { WatchedBadge().padding(12) } else if next { CornerBadge(text: "À suivre").padding(12) }
+            }
             .clipShape(RoundedRectangle(cornerRadius: Theme.Layout.cornerRadius))
             .cardFocusEffect(state)
-            .accessibilityLabel(watched ? Text("\(item.title), vu") : next ? Text("\(item.title), à suivre") : Text(verbatim: item.title))
+            .accessibilityLabel(current ? Text("\(item.title), actuel") : watched ? Text("\(item.title), vu") : next ? Text("\(item.title), à suivre") : Text(verbatim: item.title))
     }
 }
 
@@ -38,7 +42,7 @@ struct PosterCard: View {
 struct RankCard: View {
     let item: MediaItem
     let rank: Int
-    var size: CGFloat = 170
+    var size: CGFloat = 128
     /// Négatif : l'affiche recouvre un peu le chiffre.
     var gap: CGFloat = -18
     @Environment(\.cardState) private var state
@@ -52,7 +56,7 @@ struct RankCard: View {
                 // Avec le retrait du bas : le pied du chiffre au ras de l'affiche, à toute taille.
                 .padding(.bottom, 28 - size * 0.165)
                 .fixedSize()
-                .foregroundStyle(Color(hex: 0x2A2A2A))
+                .foregroundStyle(Theme.line)
                 .padding(.bottom, -28)
                 .zIndex(-1)
                 .animation(.easeOut(duration: 0.15), value: state.focused)
@@ -70,6 +74,8 @@ struct ContinueCard: View {
     let entry: ContinueEntry
     let title: String
     let backdropPath: String?
+    /// Nom de l'épisode, sauf si l'anti-spoil le cache.
+    var episodeTitle: String?
     @Environment(\.cardState) private var state
 
     var body: some View {
@@ -86,7 +92,8 @@ struct ContinueCard: View {
                 Text(verbatim: title)
                     .font(Theme.body(26, weight: .semibold))
                     .foregroundStyle(Theme.text)
-                Text(Format.continueSubtitle(entry))
+                // Une place même vide : toutes les cartes gardent la même hauteur.
+                Text(verbatim: Format.continueSubtitle(entry, title: episodeTitle) ?? " ")
                     .font(Theme.body(23))
                     .foregroundStyle(Theme.textMuted)
             }
@@ -103,15 +110,28 @@ struct EpisodeCard: View {
     let episode: Episode
     let watched: Bool
     let ratio: Double?
-    /// Image de la série en mode anime : anime-sama n'en a pas par épisode, et son nom est déjà un numéro.
-    var animeBackdrop: URL?
+    /// Image de la série, quand l'épisode n'en a pas.
+    var show: URL?
+    /// L'anti-spoil cache son image.
+    var hidesImage = false
+    var hidesOverview = false
+    /// Mode anime : anime-sama n'a pas d'image par épisode, et son nom est déjà un numéro.
     var anime = false
     @Environment(\.cardState) private var state
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             ZStack {
-                RemoteImage(url: anime ? animeBackdrop : TmdbImage.still(episode.stillPath), maxPixel: 800)
+                if hidesImage {
+                    Theme.surface
+                    VStack(spacing: 10) {
+                        Image(systemName: "eye.slash").font(.system(size: 36))
+                        Text("Image masquée").font(Theme.body(22, weight: .medium))
+                    }
+                    .foregroundStyle(Theme.textMuted)
+                } else {
+                    RemoteImage(url: (anime ? nil : TmdbImage.still(episode.stillPath)) ?? show, maxPixel: 800)
+                }
                 VStack {
                     HStack(alignment: .top) {
                         if !anime {
@@ -128,7 +148,7 @@ struct EpisodeCard: View {
                     Spacer()
                 }
                 .padding(16)
-                if let ratio, ratio > 0, !watched {
+                if let ratio, ratio > 0, ratio < Library.finishedRatio, !watched {
                     VStack { Spacer(); ProgressBar(ratio: ratio) }
                 }
             }
@@ -141,7 +161,7 @@ struct EpisodeCard: View {
                     .font(Theme.body(26, weight: .semibold))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
-                Text(verbatim: Format.episodeSummary(episode))
+                Text(verbatim: Format.episodeSummary(episode, hidden: hidesOverview))
                     .font(Theme.body(22))
                     .foregroundStyle(Theme.textMuted)
                     .lineLimit(2, reservesSpace: true)
@@ -151,9 +171,11 @@ struct EpisodeCard: View {
     }
 }
 
-private struct NextBadge: View {
+private struct CornerBadge: View {
+    let text: LocalizedStringKey
+
     var body: some View {
-        Text("À suivre")
+        Text(text)
             .font(Theme.body(20, weight: .bold))
             .foregroundStyle(Theme.text)
             .padding(.horizontal, 14)
@@ -194,18 +216,18 @@ struct SeeAllCard: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            Image(systemName: "arrow.right")
+            Image(systemName: "chevron.right")
                 .font(.system(size: 30, weight: .semibold))
                 .foregroundStyle(state.focused ? Theme.background : Theme.text)
                 .frame(width: 68, height: 68)
-                .background(Circle().fill(state.focused ? Theme.text : .clear))
-                .overlay(Circle().strokeBorder(state.focused ? .clear : Theme.text.opacity(0.3), lineWidth: 2))
+                .background(Circle().fill(state.focused ? Theme.text : Theme.chip))
             Text("Voir tout")
                 .font(Theme.body(26, weight: .semibold))
         }
         .foregroundStyle(Theme.text)
         .frame(width: Theme.Layout.poster.width, height: Theme.Layout.poster.height)
         .background(RoundedRectangle(cornerRadius: Theme.Layout.cornerRadius).fill(Theme.surface))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Layout.cornerRadius).strokeBorder(Theme.line, lineWidth: 2))
         .cardFocusEffect(state)
     }
 }

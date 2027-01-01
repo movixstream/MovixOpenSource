@@ -39,6 +39,7 @@ extension AppModel {
     /// Écrit « Reprendre » du profil en cours pour le Top Shelf (restriction
     /// d'âge comprise), et prévient le système s'il a changé.
     func publishTopShelf() async {
+        await verifyNext()
         let all = continueWatching
         let entries = accounts.ageLimit == 0
             ? all

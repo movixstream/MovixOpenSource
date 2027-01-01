@@ -141,6 +141,7 @@ struct DetailsDecodingTests {
      "content_ratings": {"results": [{"iso_3166_1": "US", "rating": "TV-MA"}, {"iso_3166_1": "FR", "rating": "16"}]},
      "videos": {"results": [{"key": "clip", "site": "YouTube", "type": "Clip"}, {"key": "trailer", "site": "YouTube", "type": "Trailer"}]},
      "recommendations": {"results": [{"id": 1399, "name": "Game of Thrones", "poster_path": "/got.jpg"}, {"id": 94997, "name": "Soi-même", "poster_path": "/p.jpg"}, {"id": 7, "name": "Sans affiche"}]},
+     "created_by": [{"id": 1, "name": "A"}, {"id": 4, "name": "C"}],
      "credits": {"cast": [{"id": 2, "name": "B", "order": 1}, {"id": 1, "name": "A", "order": 0}, {"id": 3, "name": ""}]}}
     """
 
@@ -155,7 +156,16 @@ struct DetailsDecodingTests {
         #expect(details.runtime == 60)
         #expect(details.trailerKey == "trailer")
         #expect(details.similar.map(\.id) == [1399])
-        #expect(details.cast.map(\.name) == ["A", "B"])
+        #expect(details.cast.map(\.name) == ["A", "C", "B"]) // créateurs d'abord, une fois chacun
+        #expect(details.makers == ["A", "C"])
+    }
+
+    /// Mêmes valeurs que `calculateLikeDislikeRating` du site.
+    @Test func movixRatingFollowsTheSite() {
+        #expect(MovixVotes(likes: 49, dislikes: 49).rating == nil)
+        #expect(MovixVotes(likes: 50, dislikes: 0).rating == 10)
+        #expect(MovixVotes(likes: 103, dislikes: 3).rating == 9.7)
+        #expect(MovixVotes(likes: 0, dislikes: 50).rating == 0)
     }
 
     /// Cas communs : `tests/fixtures/saisons.json`.

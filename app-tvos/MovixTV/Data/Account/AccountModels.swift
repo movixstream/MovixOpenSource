@@ -8,6 +8,8 @@ nonisolated enum AccountError: Error, Equatable {
     /// Refus au sujet du code parental : `code` de la réponse.
     case parental(String)
     case badResponse
+    /// Salon complet : le serveur répond 400, comme pour une demande mal écrite.
+    case partyFull
 }
 
 /// Réponse de `POST /api/tv/link/start`.
@@ -198,5 +200,16 @@ nonisolated struct LenientString: Decodable, Sendable {
         } else {
             throw DecodingError.dataCorruptedError(in: c, debugDescription: "ni chaîne ni nombre")
         }
+    }
+}
+
+nonisolated struct MovixVotes: Decodable, Sendable {
+    var likes: Int
+    var dislikes: Int
+
+    /// Calcul du site (`calculateLikeDislikeRating`) : rien sous 50 votes d'un même côté, puis coupé à un chiffre, jamais arrondi vers le haut.
+    var rating: Double? {
+        guard max(likes, dislikes) >= 50 else { return nil }
+        return Double(likes * 100 / (likes + dislikes)) / 10
     }
 }

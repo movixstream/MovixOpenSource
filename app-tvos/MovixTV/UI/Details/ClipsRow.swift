@@ -10,7 +10,7 @@ struct ClipsRow: View {
             RowTitle(text: Text("Bandes-annonces et bonus"))
                 .padding(.leading, -Theme.Layout.contentLeading)
             ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: 36) {
+                LazyHStack(alignment: .top, spacing: 52) {
                     ForEach(clips) { clip in
                         Button { onPlay(clip) } label: { ClipCard(clip: clip) }
                             .buttonStyle(CardButtonStyle())
@@ -32,7 +32,7 @@ private struct ClipCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             RemoteImage(url: clip.thumbnail, maxPixel: 800)
-                .frame(width: Theme.Layout.still.width, height: Theme.Layout.still.height)
+                .frame(width: Theme.Layout.clip.width, height: Theme.Layout.clip.height)
                 .clipShape(RoundedRectangle(cornerRadius: Theme.Layout.cornerRadius))
                 .cardFocusEffect(state)
             VStack(alignment: .leading, spacing: 4) {
@@ -44,7 +44,7 @@ private struct ClipCard: View {
                     .foregroundStyle(Theme.textMuted)
             }
             .lineLimit(1)
-            .frame(width: Theme.Layout.still.width, alignment: .leading)
+            .frame(width: Theme.Layout.clip.width, alignment: .leading)
             .offset(y: state.focused ? 14 : 0)
             .animation(.easeOut(duration: 0.15), value: state.focused)
         }

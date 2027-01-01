@@ -9,7 +9,7 @@ import Foundation
 nonisolated struct SubtitleStyle: Codable, Equatable, Hashable, Sendable {
     var size = 100
     var color = "white"
-    var background = 45
+    var background = 40
     var position = "bottom"
     var outline = false
     var font = "standard"
@@ -18,7 +18,7 @@ nonisolated struct SubtitleStyle: Codable, Equatable, Hashable, Sendable {
 
     static let sizes = [75, 100, 125, 150, 200]
     static let colors = ["white", "yellow", "cyan", "green"]
-    static let backgrounds = [0, 25, 45, 75]
+    static let backgrounds = [0, 25, 40, 75]
     static let positions = ["bottom", "raised"]
     /// Polices proposées, dans l'ordre des listes.
     static let fonts = ["standard", "atkinson", "lexend", "opendyslexic", "system", "serif", "monospace"]

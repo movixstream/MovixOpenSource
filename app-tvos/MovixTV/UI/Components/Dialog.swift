@@ -52,6 +52,7 @@ private struct DialogCover<Box: View>: ViewModifier {
                 isPresented = false
             }
             .dialogBox()
+            .followsReducedMotion()
             .onExitCommand { if dismissible { isPresented = false } }
         }
     }
@@ -72,7 +73,7 @@ private struct DialogQuestion: View {
             Text(message)
                 .font(Theme.body(27))
                 .lineSpacing(8)
-                .foregroundStyle(Color(hex: 0xD2D2CE))
+                .foregroundStyle(Theme.textSoft)
                 .padding(.top, 32)
             HStack(spacing: Theme.Layout.buttonSpacing) {
                 ForEach(actions.indices, id: \.self) { index in

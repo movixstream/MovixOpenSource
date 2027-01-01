@@ -77,6 +77,22 @@ struct LibraryTests {
         #expect(row.map(\.key) == ["progress_4", "progress_1", "progress_tv_3_s1_e2"])
     }
 
+    @Test func unsentPositionWinsOverTheServerRow() {
+        func entry(_ id: Int, _ position: Double) -> ContinueEntry {
+            ContinueEntry(key: "progress_\(id)", id: id, type: .movie, progress: Progress(position: position, duration: 1000, timestamp: "2026-12-20T00:00:00.000Z"), meta: nil)
+        }
+        // Regardé hors connexion, avant la dernière lecture du serveur.
+        let values = ["progress_1": #"{"position":700,"duration":1000,"timestamp":"2026-12-10T00:00:00.000Z"}"#]
+        let read = "2026-12-21T00:00:00.000Z"
+        #expect(Library.continueWatching(values, server: [entry(2, 100)], readAt: read).map(\.id) == [2])
+        #expect(Library.continueWatching(values, server: [entry(2, 100)], readAt: read, pending: ["progress_1"]).map(\.id) == [1, 2])
+    }
+
+    @Test func emptyWatchedValuesDoNotCount() {
+        let values = ["watched_episodes_tv_9": #"{"S1E1":true,"S1E2":"","S1E3":0,"S1E4":null,"S1E5":1}"#]
+        #expect(Library.watchedEpisodes(values, 9) == ["S1E1", "S1E5"])
+    }
+
     @Test func incompleteWatchlistEntryDoesNotEmptyTheList() {
         // Entrées sans titre ni date, ou avec des champs que la télé ignore.
         let values = ["watchlist_movie": #"[{"id":1,"type":"movie"},{"id":"2","note":"x"}]"#]
@@ -103,6 +119,8 @@ struct LibraryTests {
         let entries = Library.continueWatching(values)
         #expect(entries.map(\.key) == ["progress_tv_30_s2_e6", "progress_tv_20_s1_e2", "progress_10"])
         #expect(entries.first?.episode == 6)
+        // Numéro suivant deviné ; une position réelle ne l'est pas.
+        #expect(entries.map(\.guessed) == [true, false, false])
     }
 
     @Test func siteContinueListIsMerged() {

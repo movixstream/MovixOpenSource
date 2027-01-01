@@ -25,7 +25,7 @@ struct SearchScreen: View {
     private enum Status { case idle, searching, done, missingKey, failed }
 
     var body: some View {
-        SystemSearch(text: $query, prompt: String(localized: "Films, séries, animés", bundle: L10n.bundle),
+        SystemSearch(text: $query, prompt: String(localized: "Tape un titre", bundle: L10n.bundle),
                      suggestions: suggestions, onSuggestion: pick) {
             // Hébergés par UIKit : l'environnement ne traverse pas, on le redonne.
             PosterGrid(items: results) {

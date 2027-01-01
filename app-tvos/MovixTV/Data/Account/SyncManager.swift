@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import os
 import UIKit
 
@@ -24,6 +25,8 @@ final class SyncManager {
     private var base: [String: String]
     private var flushTask: Task<Void, Never>?
     private var periodicTask: Task<Void, Never>?
+    private var retryTask: Task<Void, Never>?
+    private let network = NWPathMonitor()
     private var lastPullAt: Date?
     /// Envois réussis : un tirage commencé avant l'un d'eux est à refaire.
     private var flushCount = 0
@@ -41,6 +44,10 @@ final class SyncManager {
     static let pullThrottle: TimeInterval = 30
     static let flushDelay: Duration = .seconds(5)
     static let periodicPull: Duration = .seconds(300)
+    /// Envoi raté : nouvel essai, comme sur le site.
+    static let retryDelay: Duration = .seconds(60)
+    /// Attente au plus avant de se déconnecter quand même.
+    static let signOutFlush: Duration = .seconds(15)
     static let profilesRefresh: Duration = .seconds(60)
 
     init(store: LocalStore, accounts: AccountManager) {
@@ -52,6 +59,15 @@ final class SyncManager {
         accounts.onSignedOut = { [weak self] in self?.forget() }
         // Télé reliée avant que le propriétaire ne soit gardé, ou cache vidé par tvOS.
         if accounts.account != nil { claimLibrary() }
+        network.pathUpdateHandler = { [weak self] path in
+            guard path.status == .satisfied else { return }
+            Task { @MainActor in
+                // Retour du réseau : ce qui attendait part, sans attendre la minute.
+                guard let self, self.retryTask != nil else { return }
+                await self.flush()
+            }
+        }
+        network.start(queue: DispatchQueue(label: "movix.sync.network"))
     }
 
     /// Clés en attente d'envoi (tests).
@@ -119,8 +135,31 @@ final class SyncManager {
     func signOut() async {
         flushTask?.cancel()
         periodicTask?.cancel()
-        await flush()
+        // Serveur muet : la télé se déconnecte quand même.
+        await Self.atMost(Self.signOutFlush) { await self.flush() }
+        retryTask?.cancel()
+        retryTask = nil
         await accounts.logout()
+    }
+
+    /// Attend `work`, `limit` au plus ; il continue ensuite seul.
+    static func atMost(_ limit: Duration, _ work: @escaping @MainActor () async -> Void) async {
+        let (first, done) = AsyncStream<Void>.makeStream()
+        let job = Task { await work(); done.finish() }
+        let clock = Task { try? await Task.sleep(for: limit); done.finish() }
+        for await _ in first {}
+        clock.cancel()
+        _ = job
+    }
+
+    private func retryLater() {
+        guard retryTask == nil else { return }
+        retryTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.retryDelay)
+            guard !Task.isCancelled, let self else { return }
+            self.retryTask = nil
+            await self.flush()
+        }
     }
 
     /// Compte quitté : bibliothèque effacée de la télé, jamais du compte ; les réglages restent.
@@ -178,6 +217,8 @@ final class SyncManager {
                 let done = Set(sent.filter { now[$0] == values[$0] })
                 for key in sent { base[key] = values[key] }
                 setOutbox(outbox.filter { !done.contains($0) })
+                retryTask?.cancel()
+                retryTask = nil
                 onSynced?()
             } catch AccountError.sessionRevoked {
                 guard isCurrent(account) else { return }
@@ -185,6 +226,7 @@ final class SyncManager {
                 accounts.signOutLocally()
             } catch {
                 log.warning("envoi reporté : \(error.localizedDescription, privacy: .public)")
+                retryLater()
             }
         }
     }
@@ -197,8 +239,10 @@ final class SyncManager {
     /// du moment juste avant l'envoi, sinon un titre ajouté ailleurs serait perdu.
     private func refreshCustomLists(_ account: Account) async throws {
         let key = Library.customListsKey
-        let remote = try await accounts.api.profileData(token: account.token, profileId: account.profileId)[key]
-        guard isCurrent(account) else { return }
+        let profile = try await accounts.api.profileData(token: account.token, profileId: account.profileId)
+        // Profil entièrement vide : le serveur n'a pas pu lire son fichier. Sans sa base, un retrait ne partirait plus.
+        guard isCurrent(account), !profile.isEmpty else { return }
+        let remote = profile[key]
         let result = SyncMerge.merge(local: store.values.filter { $0.key == key }, remote: remote.map { [key: $0] } ?? [:],
                                      pending: [key], base: base)
         store.setAll(result.applyLocal, notify: false)

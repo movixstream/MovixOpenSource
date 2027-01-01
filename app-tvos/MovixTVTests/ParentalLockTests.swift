@@ -64,6 +64,15 @@ struct ParentalLockTests {
         #expect(!ParentalLock(defaults: defaults).hasCode)
     }
 
+    @Test func mistakesAreForgottenAfterADay() async {
+        await ParentalLock(defaults: defaults).set("4821")
+        for _ in 0..<(ParentalLock.maxFailures - 1) {
+            #expect(await ParentalLock(defaults: defaults, now: { Date(timeIntervalSince1970: 1_000_000) }).check("1111") == .wrong)
+        }
+        let later = ParentalLock(defaults: defaults, now: { Date(timeIntervalSince1970: 1_000_000 + ParentalLock.memory + 1) })
+        #expect(await later.check("1111") == .wrong)
+    }
+
     /// Essais ratés et pause, appli relancée à chaque essai.
     @Test func sharedAttempts() async throws {
         for c in try ParentalCases.load().attempts {

@@ -12,6 +12,11 @@ import Foundation
 nonisolated enum VipProfileRule {
     enum Action: Equatable { case none, importKey, share, erase }
 
+    /// Clé tapée : lettres sans accent, chiffres, tiret et souligné, comme sur les autres télés.
+    static func typed(_ raw: String) -> String {
+        raw.filter { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }
+    }
+
     /// Clé du profil telle que rangée par le site (texte brut, parfois entre guillemets).
     static func profileKey(_ raw: String?) -> String? {
         guard var key = raw?.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }

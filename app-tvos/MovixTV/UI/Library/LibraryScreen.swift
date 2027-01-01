@@ -79,7 +79,7 @@ struct LibraryScreen: View {
             if let list { model.renameList(list.id, name) }
         }
         .dialog("Supprimer cette liste ?",
-                message: "« \(list?.name ?? "") » sera supprimée, sur la télé comme sur le site.",
+                message: "« \(list?.name ?? "") » sera supprimée partout.",
                 isPresented: $deleting,
                 actions: [
                     DialogAction(label: "Annuler"),
@@ -120,7 +120,7 @@ struct LibraryScreen: View {
     // MARK: En-tête
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: Theme.Layout.titleGap - 12) {
             ScreenTitle(text: title(tab))
                 .lineLimit(1)
             ScrollView(.horizontal) {

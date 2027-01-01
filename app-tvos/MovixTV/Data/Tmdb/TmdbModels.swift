@@ -198,6 +198,8 @@ nonisolated struct TmdbDetails: Decodable, Sendable {
     var contentRatings: TmdbResults<TmdbRating>?
     var releaseDates: TmdbResults<TmdbReleaseCountry>?
     var credits: TmdbCreditsList?
+    /// Créateurs d'une série.
+    var createdBy: [TmdbCrew]?
     var recommendations: TmdbPage?
     var similar: TmdbPage?
     /// Film : `imdb_id` direct ; série : dans `external_ids`.
@@ -206,6 +208,7 @@ nonisolated struct TmdbDetails: Decodable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case id, title, name, overview, adult, status, runtime, genres, networks, seasons, videos, credits, recommendations, similar
+        case createdBy = "created_by"
         case lastEpisode = "last_episode_to_air"
         case nextEpisode = "next_episode_to_air"
         case imdbId = "imdb_id"
@@ -260,9 +263,15 @@ nonisolated struct TmdbDetails: Decodable, Sendable {
         let similarItems = pool
             .compactMap { $0.toMediaItem(fallback: type) }
             .filter { $0.id != id && $0.posterPath != nil && seenSimilar.insert($0.key).inserted }
+        // Qui a fait le titre d'abord, puis les acteurs, comme sur les autres télés ; une personne n'est là qu'une fois.
+        var people = Set<Int>()
+        let role = type == .movie ? String(localized: "Réalisation", bundle: L10n.bundle) : String(localized: "Création", bundle: L10n.bundle)
+        let makers = (type == .movie ? (credits?.crew ?? []).filter { $0.job == "Director" } : createdBy ?? [])
+            .filter { !($0.name ?? "").isEmpty && people.insert($0.id ?? 0).inserted }
+            .map { CastMember(id: $0.id ?? 0, name: $0.name ?? "", character: role, profilePath: $0.profilePath) }
         let cast = (credits?.cast ?? [])
             .sorted { ($0.order ?? 999) < ($1.order ?? 999) }
-            .filter { !($0.name ?? "").isEmpty }
+            .filter { !($0.name ?? "").isEmpty && people.insert($0.id ?? 0).inserted }
             .prefix(20)
             .map { CastMember(id: $0.id ?? 0, name: $0.name ?? "", character: $0.character.flatMap { $0.isEmpty ? nil : $0 }, profilePath: $0.profilePath) }
         return Details(
@@ -275,7 +284,8 @@ nonisolated struct TmdbDetails: Decodable, Sendable {
             certification: certification.flatMap { $0.isEmpty ? nil : $0 },
             trailerKey: trailer,
             similar: Array(similarItems.prefix(20)),
-            cast: Array(cast),
+            cast: makers + cast,
+            makers: makers.map(\.name),
             age: age(type: type),
             imdbId: [imdbId, externalIds?.imdbId].compactMap { $0 }.first { !$0.isEmpty },
             animation: (genres ?? []).contains { $0.id == 16 },
@@ -323,8 +333,21 @@ extension TmdbDetails {
     }
 }
 
+nonisolated struct TmdbCrew: Decodable, Sendable {
+    var id: Int?
+    var name: String?
+    var job: String?
+    var profilePath: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, job
+        case profilePath = "profile_path"
+    }
+}
+
 nonisolated struct TmdbCreditsList: Decodable, Sendable {
     var cast: [TmdbCast]?
+    var crew: [TmdbCrew]?
 }
 
 nonisolated struct TmdbEpisode: Decodable, Sendable {
@@ -399,6 +422,8 @@ nonisolated struct Details: Sendable {
     var trailerKey: String?
     var similar: [MediaItem]
     var cast: [CastMember]
+    /// Réalisateurs d'un film, créateurs d'une série.
+    var makers: [String] = []
     /// Âge du titre (profils enfant) ; `nil` : sans classification lisible.
     var age: Int? = nil
     /// Identifiant IMDb (« tt… »), pour les sous-titres d'OpenSubtitles.

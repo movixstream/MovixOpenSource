@@ -16,6 +16,7 @@ struct ProfilePickerScreen: View {
     let onDone: () -> Void
 
     @Environment(AppModel.self) private var model
+    @Environment(Router.self) private var router
     @State private var profiles: [LinkedProfile] = []
     @State private var loading = true
     @State private var failed = false
@@ -79,7 +80,7 @@ struct ProfilePickerScreen: View {
                 }
             } else if step == .signedOut {
                 // Sans menu à gauche : le message garde la même place que sur les autres pages.
-                MessageView(title: "Plus de compte relié", message: "La télé n'est plus reliée à ton compte. Relie-la depuis les paramètres.",
+                MessageView(title: "Plus de compte relié", message: "La session de cette télé a été supprimée depuis le site : elle n'est plus reliée au compte. Reconnecte-la dans Paramètres › Compte.",
                             action: "Fermer", perform: onDone)
                     .padding(.leading, Theme.Layout.railWidth)
                     .focused($focus, equals: .close)
@@ -119,7 +120,7 @@ struct ProfilePickerScreen: View {
         case .signedOut: EmptyView()
         case .list: managing ? Text("Gérer les profils") : Text("Qui regarde ?")
         case .editor, .avatars: draft?.original == nil ? Text("Nouveau profil") : Text("Modifier le profil")
-        case .confirmDelete: Text("Supprimer « \(draft?.original?.name ?? "") » ?")
+        case .confirmDelete: EmptyView()
         }
     }
 
@@ -141,7 +142,7 @@ struct ProfilePickerScreen: View {
             if draft?.original == nil {
                 Text("Choisis son avatar, son nom et sa limite d'âge.")
             } else {
-                Text("Les changements valent aussi sur le site et sur tes autres appareils.")
+                Text("Avatar, nom et limite d'âge. Les changements valent aussi sur le site et sur tes autres appareils.")
             }
         case .confirmDelete:
             EmptyView()
@@ -200,11 +201,11 @@ struct ProfilePickerScreen: View {
     @ViewBuilder
     private var list: some View {
         if profiles.isEmpty && loading {
-            Waiting()
+            Waiting(text: "Chargement des profils…")
         } else if profiles.isEmpty {
             VStack(spacing: 40) {
-                Text("Impossible de charger les profils. Vérifie la connexion de la télé.")
-                    .font(Theme.body(30))
+                Text("Le serveur Movix ne répond pas. Vérifie la connexion.")
+                    .font(Theme.body(27))
                     .foregroundStyle(Theme.error)
                     .multilineTextAlignment(.center)
                 Button { attempt += 1 } label: { Text("Réessayer") }
@@ -351,7 +352,7 @@ struct ProfilePickerScreen: View {
         }
         let limit = AgeRules.profileLimit(profile.ageRestriction)
         if model.accounts.parental.guards(from: model.accounts.ageLimit, to: limit) {
-            parentalRequest = ParentalRequest(kind: .verify) { _ in switchTo(profile) }
+            parentalRequest = ParentalRequest(kind: .verify, lessLimited: true) { _ in switchTo(profile) }
         } else {
             switchTo(profile)
         }
@@ -382,6 +383,8 @@ struct ProfilePickerScreen: View {
             let ok = await model.sync.switchProfile(profile)
             switchingTo = nil
             if ok {
+                // La page ouverte peut être interdite à ce profil : il part de l'accueil, comme sur le site.
+                router.show(.home)
                 onDone()
             } else if !signedOut {
                 switchFailed = true
@@ -412,7 +415,7 @@ struct ProfilePickerScreen: View {
         guard switchingTo == nil, busy == nil, profiles.count < ProfileRules.maxProfiles else { return }
         failure = nil
         editorEntry = .open
-        draft = .new(name: String(localized: "Enfant", bundle: L10n.bundle), others: profiles)
+        draft = .new(others: profiles)
     }
 
     /// Ferme l'éditeur sans rien enregistrer ; le focus revient sur la tuile qui l'a ouvert.
@@ -435,10 +438,6 @@ struct ProfilePickerScreen: View {
 
     private func save() {
         guard let editing = draft, busy == nil else { return }
-        guard ProfileRules.profileName(editing.name) != nil else {
-            failure = .nameEmpty
-            return
-        }
         failure = nil
         busy = editing.original == nil ? .creating : .saving
         let accounts = model.accounts

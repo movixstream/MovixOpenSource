@@ -111,8 +111,7 @@ struct PersonScreen: View {
                 if !page.madeFirst, !page.made.isEmpty { made(page) }
             }
         } else if failed {
-            state(message: Text("Impossible de charger la filmographie. Vérifie la connexion de la télé, puis réessaie."),
-                  action: "Réessayer") { Task { await load() } }
+            LoadFailure("Filmographie injoignable") { Task { await load() } }
         } else {
             Waiting()
         }

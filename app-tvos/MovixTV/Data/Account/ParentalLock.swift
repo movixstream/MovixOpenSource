@@ -51,10 +51,13 @@ final class ParentalLock {
     static let codeKey = "movix_tv_parental_code"
     static let failuresKey = "movix_tv_parental_failures"
     static let blockedKey = "movix_tv_parental_blocked_until"
+    static let failedAtKey = "movix_tv_parental_failed_at"
     /// Le compte relié a un code.
     static let accountKey = "movix_tv_parental_account"
     static let maxFailures = 5
     static let pause: TimeInterval = 60
+    /// Erreurs oubliées après un jour, comme pour le code du compte.
+    static let memory: TimeInterval = 24 * 60 * 60
 
     private(set) var hasCode: Bool
     /// Le compte relié a un code.
@@ -145,8 +148,11 @@ final class ParentalLock {
             forgetFailures()
             return .ok
         }
-        let failures = defaults.integer(forKey: Self.failuresKey) + 1
+        let at = now().timeIntervalSince1970
+        let recent = at - defaults.double(forKey: Self.failedAtKey) < Self.memory
+        let failures = (recent ? defaults.integer(forKey: Self.failuresKey) : 0) + 1
         defaults.set(failures, forKey: Self.failuresKey)
+        defaults.set(at, forKey: Self.failedAtKey)
         guard failures >= Self.maxFailures else { return .wrong }
         defaults.set(now().addingTimeInterval(Self.pause).timeIntervalSince1970, forKey: Self.blockedKey)
         return .wait
@@ -160,6 +166,7 @@ final class ParentalLock {
 
     private func forgetFailures() {
         defaults.removeObject(forKey: Self.failuresKey)
+        defaults.removeObject(forKey: Self.failedAtKey)
         defaults.removeObject(forKey: Self.blockedKey)
     }
 

@@ -50,6 +50,8 @@ nonisolated struct DiscoverFilter: Hashable, Sendable {
     /// Animés, comme sur le site : le genre Animation seul compte aussi les dessins animés d'ailleurs.
     var anime = false
 
+    static let rowID = "discover"
+
     /// Mot-clé TMDB « anime ».
     private static let animeKeyword = "210024"
 
@@ -82,7 +84,7 @@ nonisolated struct DiscoverFilter: Hashable, Sendable {
             p["with_watch_providers"] = String(provider)
             p["watch_region"] = "FR"
         }
-        return RowSpec(id: "discover", title: "", path: "/discover/\(type.path)", type: type, params: p)
+        return RowSpec(id: Self.rowID, title: "", path: "/discover/\(type.path)", type: type, params: p)
     }
 
     /// Genre TMDB équivalent de l'autre type ; `nil` s'il n'existe pas.
@@ -136,7 +138,8 @@ nonisolated enum GenreNames {
         "familial": 10751, "family": 10751, "mystere": 9648, "mystery": 9648, "documentaire": 99, "documentary": 99, "guerre": 10752, "war": 10752,
         "histoire": 36, "history": 36, "musique": 10402, "music": 10402, "western": 37, "actionadventure": 10759, "actionaventure": 10759,
         "scififantasy": 10765, "sciencefictionfantastique": 10765, "kids": 10762, "reality": 10764, "soap": 10766, "warpolitics": 10768,
-        "guerrepolitique": 10768, "news": 10763, "talk": 10767, "telefilm": 10770, "tvmovie": 10770,
+        "guerrepolitique": 10768, "policier": 80, "famille": 10751, "actionetaventure": 10759, "sfetfantastique": 10765, "jeunesse": 10762,
+        "telerealite": 10764, "feuilleton": 10766, "guerreetpolitique": 10768, "actualites": 10763, "talkshow": 10767, "news": 10763, "talk": 10767, "telefilm": 10770, "tvmovie": 10770,
     ]
 
     /// Un genre absent de la table garde le nom de TMDB.

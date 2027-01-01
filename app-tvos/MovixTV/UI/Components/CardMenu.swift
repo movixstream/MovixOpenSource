@@ -54,7 +54,7 @@ private struct ContinueMenu: ViewModifier {
             }
             ShelfButtons(item: item)
             Button(role: .destructive) { model.hideFromContinue(entry) } label: {
-                Label("Retirer de « Reprendre »", systemImage: "eye.slash")
+                Label("Retirer de « Reprendre »", systemImage: "minus.circle")
             }
         }
     }

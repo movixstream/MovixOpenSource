@@ -166,7 +166,7 @@ struct ContinueRow: View {
         VStack(alignment: .leading, spacing: Theme.Layout.rowTitleSpacing) {
             RowTitle(text: Text("Reprendre (rangée)"))
             ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: 48) {
+                LazyHStack(alignment: .top, spacing: Theme.Layout.rowSpacing) {
                     ForEach(Array(entries.enumerated()), id: \.element.mediaKey) { index, entry in
                         ContinueItem(entry: entry)
                             .focused(focus, equals: "\(Self.rowID)|\(entry.mediaKey)")
@@ -191,19 +191,24 @@ private struct ContinueItem: View {
     @Environment(Router.self) private var router
     @State private var details: Details?
 
+    /// Infos gardées dans la langue de l'appli.
+    private var translated: Bool { entry.meta?.language == model.language.tmdbCode }
+    private var title: String { (translated ? entry.meta?.title : nil) ?? details?.item.title ?? entry.meta?.title ?? "" }
+
     var body: some View {
         Button {
             // Reprise directe dans le lecteur, comme sur Android TV.
             let request = PlayRequest(type: entry.type, tmdbId: entry.id, season: entry.season, episode: entry.episode)
             router.launch(PlayTarget(request: request,
-                                   title: entry.meta?.title ?? details?.item.title ?? "",
+                                   title: title,
                                    backdropPath: entry.meta?.backdropPath ?? details?.item.backdropPath,
-                                   episodeTitle: entry.meta?.episodeName,
+                                   episodeTitle: translated ? entry.meta?.episodeName : nil,
                                    seasons: details?.seasonNumbers ?? []), model: model)
         } label: {
             ContinueCard(entry: entry,
-                         title: entry.meta?.title ?? details?.item.title ?? "",
-                         backdropPath: entry.meta?.backdropPath ?? details?.item.backdropPath)
+                         title: title,
+                         backdropPath: entry.meta?.backdropPath ?? details?.item.backdropPath,
+                         episodeTitle: translated ? entry.episodeTitle(values: model.store.values) : nil)
         }
         .buttonStyle(CardButtonStyle())
         .continueMenu(entry, item: details?.item ?? MediaItem(
@@ -211,7 +216,7 @@ private struct ContinueItem: View {
             backdropPath: entry.meta?.backdropPath, overview: "", rating: nil, year: nil))
         // L'épisode suivant prend la même carte : sans infos gardées, la fiche est à demander à ce moment-là.
         .task(id: entry.key) {
-            guard entry.meta?.title == nil || entry.meta?.backdropPath == nil else { return }
+            guard !translated || entry.meta?.title == nil || entry.meta?.backdropPath == nil else { return }
             details = try? await model.catalog.details(type: entry.type, id: entry.id)
         }
     }

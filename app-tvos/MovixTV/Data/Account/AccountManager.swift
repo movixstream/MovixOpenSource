@@ -329,10 +329,11 @@ final class AccountManager {
     /// « Se déconnecter » : supprime aussi la session sur le serveur.
     func logout() async {
         guard let current = account else { return }
-        signOutLocally()
         if let sessionId = current.sessionId {
-            await api.deleteSession(token: current.token, sessionId: sessionId)
+            await SyncManager.atMost(.seconds(5)) { await self.api.deleteSession(token: current.token, sessionId: sessionId) }
         }
+        guard account?.token == current.token else { return }
+        signOutLocally()
     }
 
     /// Session morte (supprimée sur le site) : on oublie le compte. Avec un code

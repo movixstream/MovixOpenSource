@@ -40,7 +40,7 @@ struct HomeRowsSettingsView: View {
         let titles = Dictionary(registry.homeChoices.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         // Paresseuse : dessinées d'un coup, les rangées figent l'écran et ↓ saute une section.
         LazyVStack(alignment: .leading, spacing: 16) {
-            SettingsHeading(title: "Rangées de l'accueil", detail: "OK affiche ou cache une rangée ; ▲ et ▼ changent sa place.")
+            SettingsHeading(title: "Rangées de l'accueil", detail: "OK affiche ou cache une rangée ; ▲ et ▼ changent sa place.").padding(.bottom, 8)
             ForEach(Array(order.enumerated()), id: \.element) { index, id in
                 let shown = visible.contains(id)
                 HStack(spacing: 12) {
@@ -95,7 +95,7 @@ struct RailSettingsView: View {
             }
             if refused {
                 Text("Il faut garder au moins une entrée.")
-                    .font(Theme.body(24))
+                    .font(Theme.body(27))
                     .foregroundStyle(Theme.error)
             }
         }

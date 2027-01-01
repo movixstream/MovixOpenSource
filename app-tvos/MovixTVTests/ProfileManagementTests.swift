@@ -127,10 +127,13 @@ struct ProfileRulesTests {
 }
 
 struct ProfileDraftTests {
-    @Test func newDraftHasNoAgeLimitAndAFreeAvatar() {
+    @Test func newDraftHasAnEmptyNameNoAgeLimitAndAFreeAvatar() {
         let others = [LinkedProfile(id: "p1", name: "A", avatar: ProfileRules.newProfileAvatars[0])]
-        let draft = ProfileDraft.new(name: "Enfant", others: others)
+        let draft = ProfileDraft.new(others: others)
         #expect(draft.original == nil)
+        #expect(draft.name == "")
+        // Vide : refusé tant que personne ne l'a rempli.
+        #expect(ProfileRules.profileName(draft.name) == nil)
         #expect(draft.limit == 0)
         #expect(draft.avatar == ProfileRules.newProfileAvatars[1])
         #expect(draft.choices == [0, 7, 12, 16])
@@ -173,6 +176,13 @@ struct AvatarCatalogTests {
 @MainActor
 @Suite(.serialized)
 struct ProfileManagementTests {
+    /// Une adresse « //api/… » n'existe pas pour le serveur.
+    @Test func ratingIsReadAtTheRightAddress() async {
+        let api = ProfileStubServer.api()
+        ProfileStubServer.reset { _, path in path == "/api/likes/movie/693134" ? (200, #"{"likes":103,"dislikes":3,"userVote":null}"#) : (404, "{}") }
+        #expect(await api.movixRating(type: .movie, id: 693134) == 9.7)
+    }
+
     static let account = Account(token: "jeton", userType: "oauth", userId: "42", profileId: "p1",
                                  profileName: "Camille", avatar: "/avatars/pixar/pixar_avatar_1.png", sessionId: "s", ageRestriction: 0)
     static let profiles = [

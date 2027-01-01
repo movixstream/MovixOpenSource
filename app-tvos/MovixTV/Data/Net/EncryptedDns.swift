@@ -34,6 +34,8 @@ final class EncryptedDns {
         }
     }
 
+    /// La télé a un réseau.
+    private(set) var online = true
     @ObservationIgnored private var monitor: NWPathMonitor?
     @ObservationIgnored private var check: Task<Void, Never>?
     @ObservationIgnored private let log = Logger(subsystem: "com.movix.tvos", category: "dns")
@@ -53,8 +55,11 @@ final class EncryptedDns {
         if wanted { apply(true) }
         let monitor = NWPathMonitor()
         monitor.pathUpdateHandler = { [weak self] path in
-            guard path.status == .satisfied else { return }
-            Task { @MainActor in self?.refresh() }
+            let online = path.status == .satisfied
+            Task { @MainActor in
+                self?.online = online
+                if online { self?.refresh() }
+            }
         }
         monitor.start(queue: DispatchQueue(label: "movix.dns"))
         self.monitor = monitor

@@ -426,8 +426,14 @@ final class AppModel {
             if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
             guard !Task.isCancelled else { return }
             let readAt = Library.now()
-            let entries = try? await accounts.api.continueWatching(token: account.token, profileId: account.profileId,
-                                                                   language: language.tmdbCode)
+            var entries: [ContinueEntry]?
+            do {
+                entries = try await accounts.api.continueWatching(token: account.token, profileId: account.profileId,
+                                                                  language: language.tmdbCode)
+            } catch {
+                // Session supprimée sur le site : la télé se déconnecte sans attendre la synchro suivante.
+                accounts.leaveIfRevoked(error, token: account.token)
+            }
             guard !Task.isCancelled else { return }
             continueTask = nil
             guard let entries, accounts.account?.profileId == account.profileId else { return }
@@ -439,11 +445,48 @@ final class AppModel {
         _ = continueHiddenRevision
         let hidden = ContinueHidden.load(scope: PlaybackSettings.scope(accounts.account))
         let all = if let row = serverContinue, row.profileId == accounts.account?.profileId {
-            Library.continueWatching(store.values, server: row.entries, readAt: row.readAt)
+            Library.continueWatching(store.values, server: row.entries, readAt: row.readAt, pending: Set(sync.pendingKeys))
         } else {
             Library.continueWatching(store.values)
         }
-        return all.filter { !ContinueHidden.isHidden($0, in: hidden) }
+        return all.compactMap { entry in
+            guard entry.guessed else { return entry }
+            // Pas encore vérifié, ou pas d'épisode suivant : rien plutôt qu'un numéro qui n'existe pas.
+            return nextEpisodes[entry.key].flatMap { (next: NextEpisode?) -> ContinueEntry? in
+                guard let next else { return nil }
+                guard next.season != entry.season || next.episode != entry.episode else { return entry }
+                var moved = entry
+                (moved.season, moved.episode) = (next.season, next.episode)
+                moved.key = Library.episodeProgressKey(entry.id, season: next.season, episode: next.episode)
+                moved.meta = Library.watchMeta(store.values)[moved.key]
+                return moved
+            }
+        }.filter { !ContinueHidden.isHidden($0, in: hidden) }
+    }
+
+    nonisolated struct NextEpisode: Equatable, Sendable { var season: Int, episode: Int }
+    /// Suite réelle des épisodes finis sur la télé, d'après la fiche ; valeur `nil` : aucune.
+    private var nextEpisodes: [String: NextEpisode?] = [:]
+
+    /// Suites encore à vérifier.
+    var unverifiedNext: [ContinueEntry] {
+        Library.continueWatching(store.values).filter { $0.guessed && nextEpisodes[$0.key] == nil }
+    }
+
+    /// Cherche l'épisode qui suit vraiment : même règle que le bouton de la fiche.
+    func verifyNext() async {
+        for entry in unverifiedNext {
+            guard let season = entry.season, let episode = entry.episode,
+                  let details = try? await catalog.details(type: .tv, id: entry.id) else { continue }
+            guard !Task.isCancelled else { return }
+            // Numéros d'anime-sama : la fiche TMDB ne les connaît pas.
+            if details.animation, AnimeMode.onByDefault(entry.id) || details.episodeCounts.isEmpty {
+                nextEpisodes.updateValue(NextEpisode(season: season, episode: episode), forKey: entry.key)
+                continue
+            }
+            let next = Library.nextEpisode(details.episodeCounts, lastAired: details.lastAired, season: season, episode: episode - 1)
+            nextEpisodes.updateValue(next.map { NextEpisode(season: $0.season, episode: $0.episode) }, forKey: entry.key)
+        }
     }
 
     /// Retire le titre de « Reprendre » sur la télé, et sur le site pour un compte relié.

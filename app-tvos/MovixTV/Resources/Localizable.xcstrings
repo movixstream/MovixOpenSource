@@ -31,6 +31,16 @@
         }
       }
     },
+    "Actuel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current"
+          }
+        }
+      }
+    },
     "Aucune clé VIP." : {
       "localizations" : {
         "en" : {
@@ -61,12 +71,222 @@
         }
       }
     },
+    "Autres chaînes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other channels"
+          }
+        }
+      }
+    },
+    "Avatar, nom et limite d'âge. Les changements valent aussi sur le site et sur tes autres appareils." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avatar, name and age limit. Changes also apply on the site and your other devices."
+          }
+        }
+      }
+    },
+    "Balkans" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balkans"
+          }
+        }
+      }
+    },
+    "Bilan en cours · jusqu'au %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Year in progress · through %@"
+          }
+        }
+      }
+    },
+    "Ce film n'est pas encore sorti. %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This movie isn't out yet. %@."
+          }
+        }
+      }
+    },
+    "Ce profil est moins limité. Demande le code à un parent." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This profile is less restricted. Ask a parent for the code."
+          }
+        }
+      }
+    },
+    "Ce qui est masqué" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What is hidden"
+          }
+        }
+      }
+    },
+    "Épisode %lld introuvable dans la saison %lld." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Episode %1$lld not found in season %2$lld."
+          }
+        }
+      }
+    },
+    "Cet épisode n'est pas encore sorti. %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This episode isn't out yet. %@."
+          }
+        }
+      }
+    },
+    "Saison %lld introuvable." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Season %lld not found."
+          }
+        }
+      }
+    },
+    "Les lecteurs de cet épisode ne répondent pas pour le moment. Réessaie dans une minute." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This episode's players are not responding right now. Try again in a minute."
+          }
+        }
+      }
+    },
+    "✓ Vu" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "✓ Watched"
+          }
+        }
+      }
+    },
+    "Limite le contenu visible selon la classification d'âge." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restricts visible content based on age classification."
+          }
+        }
+      }
+    },
+    "Chargement des profils…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading profiles…"
+          }
+        }
+      }
+    },
+    "Chargement…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading…"
+          }
+        }
+      }
+    },
+    "Co-hôte" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Co-host"
+          }
+        }
+      }
+    },
+    "Entre le code parental pour continuer." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter the parental code to continue."
+          }
+        }
+      }
+    },
+    "Extraction du lecteur sur la télé…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extracting the player on the TV…"
+          }
+        }
+      }
+    },
     "Facultatif : l'appli a déjà la clé du site. Mets ta propre clé v3 de themoviedb.org seulement si le catalogue ne charge plus." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Optional: the app already has the website's key. Only enter your own v3 key from themoviedb.org if the catalog stops loading."
+          }
+        }
+      }
+    },
+    "Filmographie injoignable" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filmography unavailable"
+          }
+        }
+      }
+    },
+    "France Sport" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "France Sport"
+          }
+        }
+      }
+    },
+    "Hôte" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Host"
           }
         }
       }
@@ -81,12 +301,102 @@
         }
       }
     },
+    "Image masquée" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Image hidden"
+          }
+        }
+      }
+    },
     "La clé de Movix est de nouveau utilisée." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Movix's key is in use again."
+          }
+        }
+      }
+    },
+    "La session de cette télé a été supprimée depuis le site : elle n'est plus reliée au compte. Reconnecte-la dans Paramètres › Compte." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This TV's session was removed from the site: it is no longer linked to the account. Link it again in Settings › Account."
+          }
+        }
+      }
+    },
+    "Le chat est désactivé" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chat is disabled"
+          }
+        }
+      }
+    },
+    "Le salon garde sa lecture : seuls l'hôte et ses co-hôtes la commandent." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The room keeps playing: only the host and co-hosts control it."
+          }
+        }
+      }
+    },
+    "Le salon ne t'attend plus : ton lecteur se recale sur les autres." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The room is no longer waiting for you: your player is catching up with the others."
+          }
+        }
+      }
+    },
+    "Les affiches et les fiches viennent de TMDB. Crée une clé gratuite sur themoviedb.org, puis entre-la dans les paramètres." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posters and details come from TMDB. Create a free key on themoviedb.org, then enter it in Settings."
+          }
+        }
+      }
+    },
+    "Les titres de cette page dépassent la restriction d'âge du profil (%lld+)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The titles on this page are above the profile's age restriction (%lld+)."
+          }
+        }
+      }
+    },
+    "Maintenir OK pour les options" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold OK for options"
+          }
+        }
+      }
+    },
+    "Mode : %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mode: %@"
           }
         }
       }
@@ -121,6 +431,46 @@
         }
       }
     },
+    "%@ et %lld autres" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ and %2$lld others"
+          }
+        }
+      }
+    },
+    "%@ et 1 autre" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ and 1 other"
+          }
+        }
+      }
+    },
+    "%@ · co-hôte" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · co-host"
+          }
+        }
+      }
+    },
+    "%@, actuel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, current"
+          }
+        }
+      }
+    },
     "18+ : tout le catalogue est proposé." : {
       "localizations" : {
         "en" : {
@@ -147,6 +497,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This setting belongs to the profile %@. It also applies on the website and your other devices."
+          }
+        }
+      }
+    },
+    "Participants maximum" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maximum participants"
+          }
+        }
+      }
+    },
+    "Pas de connexion internet. Vérifie la connexion de la télé, puis réessaie." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No internet connection. Check the TV's connection, then try again."
+          }
+        }
+      }
+    },
+    "Pays arabes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arabic"
+          }
+        }
+      }
+    },
+    "Participants (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Participants (%@)"
           }
         }
       }
@@ -331,6 +721,26 @@
         }
       }
     },
+    "Qualité" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quality"
+          }
+        }
+      }
+    },
+    "Rechercher une chaîne…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search a channel…"
+          }
+        }
+      }
+    },
     "Relie la télé à ton compte : reprise, historique et « À voir » suivent sur le site, et ton VIP est importé." : {
       "localizations" : {
         "en" : {
@@ -351,12 +761,12 @@
         }
       }
     },
-    "Restriction d'âge du profil en cours de vérification." : {
+    "Restriction d'âge du profil pas encore connue : rien n'est affiché en attendant." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Checking the profile's age restriction."
+            "value" : "The profile's age restriction isn't known yet: nothing is shown in the meantime."
           }
         }
       }
@@ -377,6 +787,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Digital release"
+          }
+        }
+      }
+    },
+    "Synchro des sous-titres : %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subtitle sync: %@"
+          }
+        }
+      }
+    },
+    "Tirage impossible" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't pick a title"
           }
         }
       }
@@ -994,16 +1424,6 @@
         }
       }
     },
-    "Aucun titre de cette page n'est classé pour l'âge de ce profil." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No title on this page is rated for this profile's age."
-          }
-        }
-      }
-    },
     "Aucun titre ici pour l'instant." : {
       "localizations" : {
         "en" : {
@@ -1541,16 +1961,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Switching profile…"
-          }
-        }
-      }
-    },
-    "Changer de clé" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Change key"
           }
         }
       }
@@ -2265,16 +2675,6 @@
         }
       }
     },
-    "Donne un nom au profil." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Give the profile a name."
-          }
-        }
-      }
-    },
     "Drame" : {
       "localizations" : {
         "en" : {
@@ -2477,16 +2877,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Play next episode automatically"
-          }
-        }
-      }
-    },
-    "Enfant" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kid"
           }
         }
       }
@@ -2742,12 +3132,12 @@
         }
       }
     },
-    "Films, séries, animés" : {
+    "Tape un titre" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Movies, shows, anime"
+            "value" : "Type a title"
           }
         }
       }
@@ -2989,16 +3379,6 @@
         }
       }
     },
-    "Il faut avoir regardé un peu plus de titres sur le site cette année-là." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You need to have watched a few more titles on the website that year."
-          }
-        }
-      }
-    },
     "Il faut garder au moins une entrée." : {
       "localizations" : {
         "en" : {
@@ -3045,26 +3425,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The catalog couldn't load"
-          }
-        }
-      }
-    },
-    "Impossible de charger la filmographie. Vérifie la connexion de la télé, puis réessaie." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The filmography couldn't load. Check the TV's connection, then try again."
-          }
-        }
-      }
-    },
-    "Impossible de charger les profils. Vérifie la connexion de la télé." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn't load the profiles. Check the TV's connection."
           }
         }
       }
@@ -3249,16 +3609,6 @@
         }
       }
     },
-    "La clé VIP de ton compte Movix, telle qu'elle apparaît sur le site." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The VIP key of your Movix account, as shown on the website."
-          }
-        }
-      }
-    },
     "La langue de l'appli et celle des titres et résumés." : {
       "localizations" : {
         "en" : {
@@ -3309,16 +3659,6 @@
         }
       }
     },
-    "La télé n'est plus reliée à ton compte. Relie-la depuis les paramètres." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This TV is no longer linked to your account. Link it again from Settings."
-          }
-        }
-      }
-    },
     "Lancement de %@…" : {
       "localizations" : {
         "en" : {
@@ -3365,16 +3705,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "TV language"
-          }
-        }
-      }
-    },
-    "Le catalogue vient de TMDB. Crée une clé gratuite sur themoviedb.org, puis saisis-la dans les paramètres." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The catalog comes from TMDB. Create a free key on themoviedb.org, then enter it in Settings."
           }
         }
       }
@@ -3524,7 +3854,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Movix server is not responding. Try again in a moment."
+            "value" : "The Movix server isn't responding. Try again in a moment."
           }
         }
       }
@@ -3629,16 +3959,6 @@
         }
       }
     },
-    "Les changements valent aussi sur le site et sur tes autres appareils." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Changes also apply on the site and your other devices."
-          }
-        }
-      }
-    },
     "Les deux codes sont différents. Recommence." : {
       "localizations" : {
         "en" : {
@@ -3729,12 +4049,12 @@
         }
       }
     },
-    "Limite d'âge" : {
+    "Restriction d'âge" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Age limit"
+            "value" : "Age restriction"
           }
         }
       }
@@ -3934,7 +4254,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Press Menu to go back to the title"
+            "value" : "Press Menu to return"
           }
         }
       }
@@ -5720,16 +6040,6 @@
         }
       }
     },
-    "Saisir une clé VIP" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enter a VIP key"
-          }
-        }
-      }
-    },
     "Saison %lld" : {
       "localizations" : {
         "en" : {
@@ -5907,6 +6217,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Server"
+          }
+        }
+      }
+    },
+    "Serveur %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server %@"
           }
         }
       }
@@ -6844,16 +7164,6 @@
         }
       }
     },
-    "VIP" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VIP"
-          }
-        }
-      }
-    },
     "Visible dans les salons publics" : {
       "localizations" : {
         "en" : {
@@ -7004,16 +7314,6 @@
         }
       }
     },
-    "Vérifie la connexion, puis réessaie." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Check your connection, then try again."
-          }
-        }
-      }
-    },
     "Vérifier et enregistrer" : {
       "localizations" : {
         "en" : {
@@ -7084,12 +7384,12 @@
         }
       }
     },
-    "« %@ » sera supprimée, sur la télé comme sur le site." : {
+    "« %@ » sera supprimée partout." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@” will be deleted, on the TV and on the website."
+            "value" : "“%@” will be deleted everywhere."
           }
         }
       }

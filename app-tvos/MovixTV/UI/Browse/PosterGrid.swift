@@ -13,11 +13,16 @@ struct PosterGrid<Header: View>: View {
     var onReachEnd: (() -> Void)?
     /// Chargement en échec : « Réessayer », à la place de la grille vide ou sous les titres déjà là.
     var onRetry: (() -> Void)?
+    /// La suite arrive : dit sous les titres déjà là.
+    var loadingMore = false
     /// Page à onglets : elle s'ouvre sur son onglet, pas sur la première affiche.
     var tabbed = false
     /// Affiche qui a le focus.
     var onFocus: ((MediaItem) -> Void)?
     @ViewBuilder var header: () -> Header
+
+    /// Trois lignes d'avance : la suite est là avant d'arriver au bout.
+    private static var ahead: Int { 21 }
 
     @FocusState private var focused: String?
     @Environment(Router.self) private var router
@@ -46,7 +51,7 @@ struct PosterGrid<Header: View>: View {
         let cells = cells
         ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 44) {
-                header()
+                if Header.self != EmptyView.self { VStack(alignment: .leading, spacing: Theme.Layout.titleGap) { header() } }
                 // Vide, la grille garderait le focus venu du rail sans rien à qui le donner.
                 if !cells.isEmpty {
                     LazyVGrid(columns: Theme.Layout.posterColumns, alignment: .leading, spacing: Theme.Layout.gridLineSpacing) {
@@ -57,7 +62,7 @@ struct PosterGrid<Header: View>: View {
                                     Button { router.open(item) } label: { PosterCard(item: item) }
                                         .titleMenu(item)
                                         .onAppear {
-                                            if index >= items.count - 8 { onReachEnd?() }
+                                            if index >= items.count - Self.ahead { onReachEnd?() }
                                         }
                                 case .saga(let saga):
                                     Button { router.path.append(.explore(.saga(saga))) } label: { PosterCard(item: saga.poster) }
@@ -83,6 +88,11 @@ struct PosterGrid<Header: View>: View {
                     }
                     .frame(maxWidth: .infinity)
                     .focusSection()
+                } else if loadingMore {
+                    Text("Chargement…")
+                        .font(Theme.body(30))
+                        .foregroundStyle(Theme.textMuted)
+                        .frame(maxWidth: .infinity)
                 }
             }
             .padding(.leading, Theme.Layout.contentLeading)
@@ -98,11 +108,12 @@ struct PosterGrid<Header: View>: View {
 /// Titre d'écran (Ma liste, collection, recherche).
 struct ScreenTitle: View {
     let text: Text
+    var size: CGFloat = 80
 
     var body: some View {
         text
-            .font(Theme.display(80, extraBold: true))
-            .tracking(-80 * 0.02)
+            .font(Theme.display(size, extraBold: true))
+            .tracking(-size * 0.02)
             .foregroundStyle(Theme.text)
     }
 }
@@ -121,7 +132,7 @@ struct CollectionScreen: View {
                 // Les affiches passées s'effacent sous le titre.
                 .mask { Color.black.padding(.top, 206).ignoresSafeArea() }
             VStack(alignment: .leading, spacing: 10) {
-                ScreenTitle(text: spec.name)
+                ScreenTitle(text: spec.name, size: 60)
                 // Les affiches n'ont pas de nom : celui du titre choisi, son année et sa note.
                 Text(verbatim: chosen.map { item in
                     [item.title, item.year, item.rating.map { "★ " + Format.rating($0, locale: locale) }].compactMap { $0 }.joined(separator: " · ")
@@ -130,7 +141,7 @@ struct CollectionScreen: View {
                 .foregroundStyle(Theme.textMuted)
                 .lineLimit(1)
             }
-            .padding(.top, 60)
+            .padding(.top, 80)
             .padding(.leading, Theme.Layout.railWidth + Theme.Layout.contentLeading)
         }
         .ignoresSafeArea()
@@ -165,7 +176,8 @@ struct PagedGrid<Header: View>: View {
         ZStack {
             background.ignoresSafeArea()
             PosterGrid(items: items, onReachEnd: { Task { await loadMore() } },
-                       onRetry: failed ? { Task { await loadMore() } } : nil, onFocus: onFocus) {
+                       onRetry: failed ? { Task { await loadMore() } } : nil,
+                       loadingMore: loading && !items.isEmpty, onFocus: onFocus) {
                 header()
                 if items.isEmpty, !failed {
                     if loading || hasMore {

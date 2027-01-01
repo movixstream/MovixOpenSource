@@ -182,7 +182,7 @@ private struct AvatarTile: View {
                     .overlay(Circle().stroke(Theme.background, lineWidth: 4))
             }
         }
-        .cardFocusEffect(state, scale: 1.1)
+        .cardFocusEffect(state)
         .accessibilityLabel(Text(verbatim: (path as NSString).lastPathComponent))
     }
 }

@@ -63,6 +63,8 @@ final class AccountSettings {
         defaults.removeObject(forKey: Self.deviceKey)
         guard let followed else { return }
         self.followed = nil
+        // Relié de nouveau, le compte reprend ce qui aura été réglé ici entre-temps.
+        defaults.set((defaults.stringArray(forKey: Self.settledKey) ?? []).filter { $0 != followed }, forKey: Self.settledKey)
         let last = PlaybackSettings.prefs(scope: followed, defaults: defaults)
         var own = PlaybackSettings.prefs(scope: nil, defaults: defaults)
         (own.quality, own.version) = (last.quality, last.version)

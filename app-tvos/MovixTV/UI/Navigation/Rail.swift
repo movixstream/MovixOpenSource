@@ -37,14 +37,21 @@ struct Rail: View {
                 .padding(.bottom, 48)
         }
         .frame(width: expanded ? 440 : Theme.Layout.railWidth, alignment: .leading)
-        .frame(maxHeight: .infinity)
+        // Tout l'écran : selon la page, la hauteur proposée s'arrête aux marges du système et « Paramètres » remontait.
+        .frame(height: 1080)
         .background(alignment: .leading) {
-            LinearGradient(
-                colors: [Theme.background, Theme.background.opacity(0.92), Theme.background.opacity(0)],
-                startPoint: .leading, endPoint: .trailing
-            )
-            .frame(width: 620)
-            .opacity(expanded ? 1 : 0)
+            ZStack(alignment: .leading) {
+                // Fermé, un voile léger : les icônes restent lisibles sur une image claire.
+                LinearGradient(colors: [Theme.background.opacity(0.92), Theme.background.opacity(0)], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: Theme.Layout.railWidth)
+                    .opacity(expanded ? 0 : 1)
+                LinearGradient(
+                    colors: [Theme.background, Theme.background.opacity(0.92), Theme.background.opacity(0)],
+                    startPoint: .leading, endPoint: .trailing
+                )
+                .frame(width: 620)
+                .opacity(expanded ? 1 : 0)
+            }
             .allowsHitTesting(false)
         }
         .animation(.easeOut(duration: 0.2), value: expanded)

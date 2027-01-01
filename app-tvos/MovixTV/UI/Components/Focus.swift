@@ -57,10 +57,10 @@ extension View {
             ZStack {
                 BracketShape(side: .left)
                     .fill(Theme.accent, style: FillStyle(eoFill: true))
-                    .offset(x: visible ? 0 : -12)
+                    .offset(x: visible ? 0 : -24)
                 BracketShape(side: .right)
                     .fill(Theme.accent, style: FillStyle(eoFill: true))
-                    .offset(x: visible ? 0 : 12)
+                    .offset(x: visible ? 0 : 24)
             }
             .scaleEffect(x: 1, y: visible ? 1 : 1.1)
             .opacity(visible ? 1 : 0)
@@ -128,7 +128,7 @@ extension View {
     func cardFocusEffect(_ state: CardState, scale: CGFloat = 1.06) -> some View {
         self
             .focusBrackets(state.focused)
-            .scaleEffect(state.pressed ? 0.95 : (state.focused ? scale : 1))
+            .scaleEffect(state.pressed ? 0.986 : (state.focused ? scale : 1))
             .animation(.spring(response: 0.25, dampingFraction: 0.7), value: state)
     }
 }

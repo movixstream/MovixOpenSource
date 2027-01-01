@@ -11,7 +11,7 @@ struct CastRow: View {
             RowTitle(text: Text(title))
                 .padding(.leading, -Theme.Layout.contentLeading)
             ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: 36) {
+                LazyHStack(alignment: .top, spacing: 44) {
                     ForEach(unique, id: \.id) { person in
                         Button { router.open(person) } label: { CastCard(person: person) }
                             .buttonStyle(CardButtonStyle())
@@ -40,14 +40,12 @@ struct CastCard: View {
     var body: some View {
         VStack(spacing: 16) {
             PersonPhoto(name: person.name, path: person.profilePath, size: Self.photo)
-                .scaleEffect(state.pressed ? 0.95 : (state.focused ? 1.08 : 1))
-                .overlay(Circle().stroke(Theme.text, lineWidth: state.focused ? 4 : 0).scaleEffect(state.focused ? 1.08 : 1))
-                .animation(.spring(response: 0.25, dampingFraction: 0.7), value: state)
+                .cardFocusEffect(state)
             VStack(spacing: 4) {
                 Text(verbatim: person.name)
                     .font(Theme.body(24, weight: .semibold))
                     .foregroundStyle(state.focused ? Theme.text : Theme.text.opacity(0.85))
-                    .lineLimit(2)
+                    .lineLimit(1)
                 if let character = person.character {
                     Text(verbatim: character)
                         .font(Theme.body(22))
@@ -57,7 +55,7 @@ struct CastCard: View {
             }
             .multilineTextAlignment(.center)
             .frame(width: Self.photo + 32)
-            .offset(y: state.focused ? 8 : 0)
+            .offset(y: state.focused ? 14 : 0)
             .animation(.easeOut(duration: 0.15), value: state.focused)
         }
         .accessibilityElement(children: .combine)
