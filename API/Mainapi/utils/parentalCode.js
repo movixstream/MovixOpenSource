@@ -17,7 +17,7 @@ const FAILURES_SECONDS = 24 * 60 * 60;
 const REFUSALS = {
   required: [403, 'PARENTAL_CODE_REQUIRED', 'Code parental requis'],
   wrong: [403, 'PARENTAL_CODE_WRONG', 'Code parental incorrect'],
-  wait: [429, 'PARENTAL_CODE_WAIT', 'Trop d’essais, réessayez dans une minute'],
+  wait: [429, 'PARENTAL_CODE_WAIT', 'Trop d’essais, réessaie dans une minute'],
   unavailable: [503, 'PARENTAL_CODE_UNAVAILABLE', 'Vérification du code parental indisponible'],
 };
 

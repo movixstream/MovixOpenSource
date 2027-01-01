@@ -325,7 +325,7 @@ const TVDetails = ({ onRetry }: { onRetry: () => void }): JSX.Element => {
   const tvSocialImage = tvShow.backdrop_path || tvShow.poster_path
     ? `https://image.tmdb.org/t/p/original${tvShow.backdrop_path || tvShow.poster_path}`
     : undefined;
-  const tvDescription = tvShow.overview?.trim() || `Découvrez ${tvShow.name} sur Movix.`;
+  const tvDescription = tvShow.overview?.trim() || `Découvre ${tvShow.name} sur Movix.`;
 
   const hero = detailsHeroImages(sizing, {
     backdrop: tvShow.backdrop_path, bestBackdrop: media.bestBackdrop?.file_path, poster: tvShow.poster_path, logo: logoUrl,

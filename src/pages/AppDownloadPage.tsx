@@ -37,7 +37,7 @@ const features = [
   {
     icon: <Wifi className="w-6 h-6" />,
     title: 'Toujours connecté',
-    desc: 'Accédez à vos films, séries et animés en un clic depuis votre écran d\'accueil.',
+    desc: 'Accède à tes films, séries et animés en un clic depuis ton écran d\'accueil.',
     color: '#ef4444',
   },
   {
@@ -49,7 +49,7 @@ const features = [
   {
     icon: <Smartphone className="w-6 h-6" />,
     title: 'Optimisé mobile',
-    desc: 'Interface pensée pour le tactile, lecture vidéo adaptée à votre appareil.',
+    desc: 'Interface pensée pour le tactile, lecture vidéo adaptée à ton appareil.',
     color: '#ef4444',
   },
 ];
@@ -57,23 +57,23 @@ const features = [
 const androidSteps = [
   {
     step: 1,
-    title: 'Téléchargez le fichier APK',
-    desc: 'Cliquez sur le bouton de téléchargement ci-dessous pour récupérer movix-android.apk.',
+    title: 'Télécharge le fichier APK',
+    desc: 'Clique sur le bouton de téléchargement ci-dessous pour récupérer movix-android.apk.',
   },
   {
     step: 2,
-    title: 'Autorisez l\'installation',
-    desc: 'Dans les paramètres Android, autorisez l\'installation depuis des sources inconnues pour votre navigateur.',
+    title: 'Autorise l\'installation',
+    desc: 'Dans les paramètres Android, autorise l\'installation depuis des sources inconnues pour ton navigateur.',
   },
   {
     step: 3,
-    title: 'Ouvrez le fichier téléchargé',
-    desc: 'Depuis vos téléchargements ou la notification, appuyez sur l\'APK pour lancer l\'installation.',
+    title: 'Ouvre le fichier téléchargé',
+    desc: 'Depuis tes téléchargements ou la notification, appuie sur l\'APK pour lancer l\'installation.',
   },
   {
     step: 4,
-    title: 'Profitez de Movix',
-    desc: 'L\'icône Movix apparaît sur votre écran d\'accueil, prête à être utilisée.',
+    title: 'Profite de Movix',
+    desc: 'L\'icône Movix apparaît sur ton écran d\'accueil, prête à être utilisée.',
   },
 ];
 
@@ -115,7 +115,7 @@ const AppDownloadPage: React.FC = () => {
             </div>
             <h1 className="flex flex-col gap-2 text-4xl md:text-6xl font-black tracking-tight mb-4 pb-4">
               <ShinyText
-                text="Movix dans votre poche"
+                text="Movix dans ta poche"
                 speed={3}
                 color="#ffffff"
                 shineColor="#ef4444"
@@ -130,7 +130,7 @@ const AppDownloadPage: React.FC = () => {
               />
             </h1>
             <BlurText
-              text="Téléchargez l'application Movix et profitez de tous vos contenus préférés directement depuis votre smartphone."
+              text="Télécharge l'application Movix et profite de tous tes contenus préférés directement depuis ton smartphone."
               delay={150}
               className="text-lg text-white/60 max-w-2xl mx-auto justify-center"
             />
@@ -162,7 +162,7 @@ const AppDownloadPage: React.FC = () => {
                 </div>
               </div>
               <p className="text-white/55 text-sm leading-relaxed mb-6">
-                Installez Movix sur votre appareil Android en téléchargeant directement
+                Installe Movix sur ton appareil Android en téléchargeant directement
                 le fichier APK officiel. Rapide, léger et sans compte obligatoire.
               </p>
               <div className="flex flex-wrap gap-2 mb-6">
@@ -274,7 +274,7 @@ const AppDownloadPage: React.FC = () => {
                 </h3>
                 <p className="text-white/55 text-sm sm:text-base leading-relaxed">
                   Pas besoin d'installer quoi que ce soit en plus : l'extension est
-                  embarquée nativement dans l'app Android pour vous offrir une
+                  embarquée nativement dans l'app Android pour t'offrir une
                   expérience décuplée.
                 </p>
               </div>
@@ -313,7 +313,7 @@ const AppDownloadPage: React.FC = () => {
               Pourquoi utiliser l'application ?
             </h2>
             <p className="text-white/50 max-w-2xl mx-auto">
-              Une expérience optimisée pour votre appareil mobile, avec toutes les
+              Une expérience optimisée pour ton appareil mobile, avec toutes les
               fonctionnalités de Movix à portée de main.
             </p>
           </div>
@@ -357,7 +357,7 @@ const AppDownloadPage: React.FC = () => {
               Comment installer sur Android ?
             </h2>
             <p className="text-white/50 max-w-xl mx-auto">
-              Suivez ces quelques étapes simples pour installer Movix sur votre appareil.
+              Suis ces quelques étapes simples pour installer Movix sur ton appareil.
             </p>
           </div>
 
@@ -395,7 +395,7 @@ const AppDownloadPage: React.FC = () => {
                 Télécharger movix-android.apk
               </a>
               <p className="mt-3 text-xs text-white/30 text-center">
-                Si votre navigateur bloque le téléchargement, autorisez-le manuellement
+                Si ton navigateur bloque le téléchargement, autorise-le manuellement
                 dans les paramètres.
               </p>
             </div>
@@ -416,8 +416,8 @@ const AppDownloadPage: React.FC = () => {
             <Smartphone className="w-10 h-10 text-red-500 mx-auto mb-4" />
             <h3 className="text-xl font-bold text-white mb-2">Prêt à installer Movix ?</h3>
             <p className="text-white/50 text-sm mb-6 max-w-md mx-auto">
-              Téléchargez l'application Android dès maintenant et profitez d'une
-              expérience optimale sur votre smartphone.
+              Télécharge l'application Android dès maintenant et profite d'une
+              expérience optimale sur ton smartphone.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
               <a

@@ -1680,7 +1680,7 @@ const AdminWishboard: React.FC = () => {
                     <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg p-3">
                         <p className="text-sm text-blue-200">
                             <MessageSquare className="h-4 w-4 inline mr-2" />
-                            Une seule note est autorisée par demande. Si vous ajoutez une note, elle remplacera l'existante.
+                            Une seule note est autorisée par demande. Si tu ajoutes une note, elle remplacera l'existante.
                         </p>
                     </div>
 

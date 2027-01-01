@@ -163,7 +163,7 @@ const VipKeysManager: React.FC = () => {
       if (editMode === 'date') {
         // Date précise : envoyer expires_at directement
         if (!editExpiresAt) {
-          toast.error(t('admin.pleaseSelectDate', 'Veuillez sélectionner une date'));
+          toast.error(t('admin.pleaseSelectDate', 'Sélectionne une date'));
           return;
         }
         const d = new Date(editExpiresAt);

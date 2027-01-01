@@ -1308,7 +1308,7 @@ const SettingsPage: React.FC = () => {
 
     const authToken = localStorage.getItem('auth_token');
     if (!authToken) {
-      setLinkActionError('Session introuvable. Reconnectez-vous puis réessayez.');
+      setLinkActionError('Session introuvable. Reconnecte-toi puis réessaie.');
       return;
     }
 
@@ -2360,7 +2360,7 @@ const SettingsPage: React.FC = () => {
                     <BgColorPickerPanel
                       committedHex={bgAccentCustomHex}
                       inputLabel={t('settings.bgAccentCustom', 'Custom')}
-                      hint={t('settings.bgAccentCustomHint', 'Glissez la pipette pour ajuster, ou tapez l\'hex. La couleur est appliquée à cette page en preview.')}
+                      hint={t('settings.bgAccentCustomHint', 'Glisse la pipette pour ajuster, ou tape l\'hex. La couleur est appliquée à cette page en preview.')}
                       onCommit={handleBgAccentCustomChange}
                     />
 
@@ -2861,7 +2861,7 @@ const SettingsPage: React.FC = () => {
                 </div>
                 <div>
                   <h2 className="text-xl font-semibold text-white">{t('settings.linkedAccountsTitle', 'Comptes liés')}</h2>
-                  <p className="text-sm text-gray-500">{t('settings.linkedAccountsDesc', 'Choisissez quels moyens de connexion doivent ouvrir ce compte Movix.')}</p>
+                  <p className="text-sm text-gray-500">{t('settings.linkedAccountsDesc', 'Choisis quels moyens de connexion doivent ouvrir ce compte Movix.')}</p>
                 </div>
               </div>
 
@@ -2887,11 +2887,11 @@ const SettingsPage: React.FC = () => {
                           ? t('settings.linkedAccountsRedirectSummary', {
                             method: authMethodLabel,
                             provider: accountProviderLabel,
-                            defaultValue: `Vous êtes connecté avec ${authMethodLabel}, mais Movix vous a redirigé vers ce compte ${accountProviderLabel}.`,
+                            defaultValue: `Tu es connecté avec ${authMethodLabel}, mais Movix t'a redirigé vers ce compte ${accountProviderLabel}.`,
                           })
                           : t('settings.linkedAccountsSessionNoLongerLinkedSummary', {
                               method: authMethodLabel,
-                              defaultValue: `Vous êtes connecté avec ${authMethodLabel} pour cette session, mais aucune redirection ${authMethodLabel} n'est active actuellement. Une prochaine connexion ${authMethodLabel} rouvrira son propre compte Movix.`,
+                              defaultValue: `Tu es connecté avec ${authMethodLabel} pour cette session, mais aucune redirection ${authMethodLabel} n'est active actuellement. Une prochaine connexion ${authMethodLabel} rouvrira son propre compte Movix.`,
                             })
                         : t('settings.linkedAccountsDirectSummary', {
                             provider: accountProviderLabel,
@@ -2907,7 +2907,7 @@ const SettingsPage: React.FC = () => {
                   <p className="text-xs leading-relaxed text-amber-100/90">
                     {t('settings.linkedAccountsManageHint', {
                       provider: getProviderLabel(currentManagementProvider),
-                      defaultValue: `Pour modifier les liaisons de ce compte, reconnectez-vous avec ${getProviderLabel(currentManagementProvider)}.`,
+                      defaultValue: `Pour modifier les liaisons de ce compte, reconnecte-toi avec ${getProviderLabel(currentManagementProvider)}.`,
                     })}
                   </p>
                 </div>
@@ -2936,26 +2936,26 @@ const SettingsPage: React.FC = () => {
                       : t('settings.linkedAccountsTargetRedirectedDescription', {
                           provider: providerLabel,
                           method: currentAuthLabel,
-                          defaultValue: `C'est le compte Movix ${providerLabel} actuellement ouvert. Vous êtes arrivé ici via ${currentAuthLabel}, car ce moyen est redirigé vers ce compte.`,
+                          defaultValue: `C'est le compte Movix ${providerLabel} actuellement ouvert. Tu es arrivé ici via ${currentAuthLabel}, car ce moyen est redirigé vers ce compte.`,
                         })
                     : status.linked
                       ? isCurrentMethod
                         ? t('settings.linkedAccountsCurrentMethodRedirectDescription', {
                             provider: providerLabel,
-                            defaultValue: `Vous êtes connecté avec ${providerLabel}. Comme il est lié à ce compte, Movix vous a redirigé ici.`,
+                            defaultValue: `Tu es connecté avec ${providerLabel}. Comme il est lié à ce compte, Movix t'a redirigé ici.`,
                           })
                         : t('settings.linkedAccountsLinkedDescription', {
                             provider: providerLabel,
-                            defaultValue: `Quand vous vous connecterez avec ${providerLabel}, Movix vous redirigera vers ce compte.`,
+                            defaultValue: `Quand tu te connecteras avec ${providerLabel}, Movix te redirigera vers ce compte.`,
                           })
                       : isCurrentMethod
                         ? t('settings.linkedAccountsCurrentMethodInactiveDescription', {
                             provider: providerLabel,
-                            defaultValue: `Vous êtes connecté avec ${providerLabel} pour cette session, mais aucune redirection n'est active actuellement. Une prochaine connexion ${providerLabel} rouvrira son propre compte Movix.`,
+                            defaultValue: `Tu es connecté avec ${providerLabel} pour cette session, mais aucune redirection n'est active actuellement. Une prochaine connexion ${providerLabel} rouvrira son propre compte Movix.`,
                           })
                         : t('settings.linkedAccountsInactiveDescription', {
                           provider: providerLabel,
-                          defaultValue: `Aucune redirection active. Vous pouvez lier ${providerLabel} à ce compte pour que les prochaines connexions arrivent ici.`,
+                          defaultValue: `Aucune redirection active. Tu peux lier ${providerLabel} à ce compte pour que les prochaines connexions arrivent ici.`,
                         });
                   const linkedProviderId = status.providerUserId
                     ? t('settings.linkedAccountsLinkedId', {
@@ -3580,11 +3580,11 @@ const SettingsPage: React.FC = () => {
               {linkModal.action === 'link'
                 ? t('settings.linkedAccountsModalLinkDescription', {
                     provider: getProviderLabel(linkModal.provider),
-                    defaultValue: `Quand vous vous connecterez avec ${getProviderLabel(linkModal.provider)}, Movix vous redirigera vers ce compte. Si vous désactivez plus tard cette liaison, ${getProviderLabel(linkModal.provider)} rouvrira son propre compte Movix.`,
+                    defaultValue: `Quand tu te connecteras avec ${getProviderLabel(linkModal.provider)}, Movix te redirigera vers ce compte. Si tu désactives plus tard cette liaison, ${getProviderLabel(linkModal.provider)} rouvrira son propre compte Movix.`,
                   })
                 : t('settings.linkedAccountsModalUnlinkDescription', {
                     provider: getProviderLabel(linkModal.provider),
-                    defaultValue: `Si vous désactivez cette liaison, une future connexion avec ${getProviderLabel(linkModal.provider)} ne redirigera plus vers ce compte. Elle rouvrira le compte Movix propre à ${getProviderLabel(linkModal.provider)}.`,
+                    defaultValue: `Si tu désactives cette liaison, une future connexion avec ${getProviderLabel(linkModal.provider)} ne redirigera plus vers ce compte. Elle rouvrira le compte Movix propre à ${getProviderLabel(linkModal.provider)}.`,
                   })}
               {linkActionError && (
                 <div role="alert" className="mt-4 px-4 py-3 rounded-xl bg-white/10 border border-white/10 text-sm text-red-400">

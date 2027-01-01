@@ -1814,7 +1814,7 @@ function generateSlides(data) {
                 subtitle: 'Ton année lui appartient',
                 texts: [
                     `${topShowDurationLabel} dessus. C'est plus du visionnage, c'est une colocation.`,
-                    `${topShowDurationLabel} passées ensemble. Vous devriez officialiser, là.`,
+                    `${topShowDurationLabel} passées ensemble. Tu devries officialiser, là.`,
                     `${topShowDurationLabel} sur ce titre. Tu pourrais doubler les personnages de mémoire.`
                 ],
                 subtext: 'Iconique. Légèrement inquiétant. Surtout iconique.'
@@ -1833,7 +1833,7 @@ function generateSlides(data) {
                 condition: topShowHours > 50,
                 subtitle: 'Ton grand gagnant',
                 texts: [
-                    `${topShowDurationLabel} ensemble. Vous êtes officiellement en couple.`,
+                    `${topShowDurationLabel} ensemble. Tu es officiellement en couple.`,
                     `${topShowDurationLabel} dessus. Le genre de fidélité qui se fait rare.`,
                     `${topShowDurationLabel} passées dessus. Coup de cœur confirmé, et largement assumé.`
                 ],

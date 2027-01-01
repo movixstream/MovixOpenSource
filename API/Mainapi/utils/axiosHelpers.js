@@ -250,7 +250,7 @@ async function axiosDarkinoRequest(config) {
   const cd403Ms = await proxyManager.getDarkinoCooldownRemainingMs('403');
   if (cd403Ms > 0) {
     const remainingMin = Math.ceil(cd403Ms / 60000);
-    const error = new Error(`Darkino en cooldown (403 Cloudflare). R\u00e9essayez dans ${remainingMin} minute(s).`);
+    const error = new Error(`Darkino en cooldown (403 Cloudflare). R\u00e9essaie dans ${remainingMin} minute(s).`);
     error.isDarkinoCooldown = true;
     error.response = { status: 403 };
     throw error;
@@ -260,7 +260,7 @@ async function axiosDarkinoRequest(config) {
   const cd429Ms = await proxyManager.getDarkinoCooldownRemainingMs('429');
   if (cd429Ms > 0) {
     const remainingMin = Math.ceil(cd429Ms / 60000);
-    const error = new Error(`Darkino en cooldown (rate limit 429). R\u00e9essayez dans ${remainingMin} minute(s).`);
+    const error = new Error(`Darkino en cooldown (rate limit 429). R\u00e9essaie dans ${remainingMin} minute(s).`);
     error.isDarkinoCooldown = true;
     error.response = { status: 429 };
     throw error;
@@ -270,7 +270,7 @@ async function axiosDarkinoRequest(config) {
   const cd5xxMs = await proxyManager.getDarkinoCooldownRemainingMs('5xx');
   if (cd5xxMs > 0) {
     const remainingMin = Math.ceil(cd5xxMs / 60000);
-    const error = new Error(`Darkino en cooldown (erreur serveur). R\u00e9essayez dans ${remainingMin} minute(s).`);
+    const error = new Error(`Darkino en cooldown (erreur serveur). R\u00e9essaie dans ${remainingMin} minute(s).`);
     error.isDarkinoCooldown = true;
     error.response = { status: 503 };
     throw error;
@@ -283,7 +283,7 @@ async function axiosDarkinoRequest(config) {
   const cdNeterrMs = await proxyManager.getDarkinoCooldownRemainingMs('neterr');
   if (cdNeterrMs > 0) {
     const remainingMin = Math.ceil(cdNeterrMs / 60000);
-    const error = new Error(`Darkino en cooldown (trop de timeouts). Réessayez dans ${remainingMin} minute(s).`);
+    const error = new Error(`Darkino en cooldown (trop de timeouts). Réessaie dans ${remainingMin} minute(s).`);
     error.isDarkinoCooldown = true;
     error.response = { status: 504 };
     throw error;

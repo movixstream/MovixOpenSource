@@ -241,7 +241,7 @@ export default function SessionsTab() {
         title={t('profilePage.sessions.confirmTitle', 'Déconnecter cette session ?')}
         message={t('profilePage.sessions.confirmMessage', {
           device: pending ? deviceLabel(pending) : '',
-          defaultValue: 'L’appareil « {{device}} » devra se reconnecter pour accéder à votre compte.',
+          defaultValue: 'L’appareil « {{device}} » devra se reconnecter pour accéder à ton compte.',
         })}
         confirmLabel={t('profilePage.sessions.disconnect', 'Déconnecter')}
         cancelLabel={t('profilePage.alerts.cancel')}

@@ -39,7 +39,7 @@ const authRateLimit = rateLimit({
   legacyHeaders: false,      // Désactive X-RateLimit-*
   message: {
     success: false,
-    error: 'Trop de tentatives de connexion. Réessayez dans 15 minutes.'
+    error: 'Trop de tentatives de connexion. Réessaie dans 15 minutes.'
   },
   keyGenerator: (req) => req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for']?.split(',')[0].trim() || ipKeyGenerator(req.ip),
   validate: { xForwardedForHeader: false, ip: false }
@@ -268,7 +268,7 @@ async function ensureLinkManagementAccess(auth) {
     return {
       allowed: false,
       status: 403,
-      error: 'Impossible de déterminer le provider principal de ce compte. Reconnectez-vous avec le compte d’origine.',
+      error: 'Impossible de déterminer le provider principal de ce compte. Reconnecte-toi avec le compte d’origine.',
     };
   }
 
@@ -276,7 +276,7 @@ async function ensureLinkManagementAccess(auth) {
     return {
       allowed: false,
       status: 403,
-      error: `Reconnectez-vous avec ${getProviderLabel(accountProvider)} pour gérer les liaisons de ce compte.`,
+      error: `Reconnecte-toi avec ${getProviderLabel(accountProvider)} pour gérer les liaisons de ce compte.`,
     };
   }
 
@@ -750,7 +750,7 @@ router.post('/parental/reset', authRateLimit, authorizeAuthWrite, ...authBodyPar
       return res.status(401).json({ success: false, error: 'Non autorisé' });
     }
     if (auth.authMethod === 'tv') {
-      return res.status(403).json({ success: false, error: 'Réinitialisez le code depuis le site.' });
+      return res.status(403).json({ success: false, error: 'Réinitialise le code depuis le site.' });
     }
     const { provider, code } = req.body || {};
     if (!isSupportedProvider(provider) || !parental.isValid(code)) {
@@ -775,7 +775,7 @@ router.post('/parental/reset', authRateLimit, authorizeAuthWrite, ...authBodyPar
     if (auth.userType !== userType || String(auth.userId) !== userId) {
       return res.status(403).json({
         success: false,
-        error: 'Reconnectez-vous avec le moyen de connexion d’origine de ce compte.',
+        error: 'Reconnecte-toi avec le moyen de connexion d’origine de ce compte.',
         code: 'PARENTAL_RESET_OTHER_ACCOUNT',
       });
     }

@@ -65,7 +65,7 @@ const historyRateLimit = rateLimit({
   legacyHeaders: false,
   message: {
     success: false,
-    error: 'Trop de requêtes sur l’historique. Réessayez dans une minute.'
+    error: 'Trop de requêtes sur l’historique. Réessaie dans une minute.'
   },
   keyGenerator: (req) => req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for']?.split(',')[0].trim() || ipKeyGenerator(req.ip),
   validate: { xForwardedForHeader: false, ip: false }

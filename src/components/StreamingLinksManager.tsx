@@ -789,24 +789,24 @@ const StreamingLinksManager: React.FC = () => {
               >
               <ul className="list-inside list-disc space-y-2 overflow-hidden pt-3 text-sm text-amber-100/90">
                 <li>
-                  <strong>Pas de doublons :</strong> ne réuploadez pas un lien déjà présent dans la
+                  <strong>Pas de doublons :</strong> ne réuploade pas un lien déjà présent dans la
                   liste, ni la même version (même hébergeur + même langue + même qualité) deux fois.
                 </li>
                 <li>
                   <strong>Pas de chevauchement de versions :</strong> si un lien couvre déjà une
-                  langue (ex. MULTI ou VF+VOSTFR), n'ajoutez pas en plus le même hébergeur en VF
+                  langue (ex. MULTI ou VF+VOSTFR), n'ajoute pas en plus le même hébergeur en VF
                   seul. Une version par hébergeur / qualité suffit.
                 </li>
                 <li>
-                  <strong>Remplacez les CAM :</strong> dès qu'une meilleure qualité (HD / WEB /
-                  BluRay) est disponible, supprimez vos liens CAM / TS / basse qualité.
+                  <strong>Remplace les CAM :</strong> dès qu'une meilleure qualité (HD / WEB /
+                  BluRay) est disponible, supprime tes liens CAM / TS / basse qualité.
                 </li>
                 <li>
-                  <strong>Testez avant de poster :</strong> le lien doit lire le bon film / épisode,
+                  <strong>Teste avant de poster :</strong> le lien doit lire le bon film / épisode,
                   sans lien mort, redirection pub, survey ou .exe.
                 </li>
                 <li>
-                  <strong>Nettoyez :</strong> supprimez vos propres liens morts ou périmés.
+                  <strong>Nettoie :</strong> supprime tes propres liens morts ou périmés.
                 </li>
                 <li>
                   <strong>Une question / un doute ?</strong> MP&nbsp;: Discord{' '}

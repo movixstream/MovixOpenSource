@@ -181,7 +181,7 @@ const MovieDetails = ({ onRetry }: { onRetry: () => void }): JSX.Element => {
   const movieSocialImage = movie.backdrop_path || movie.poster_path
     ? `https://image.tmdb.org/t/p/original${movie.backdrop_path || movie.poster_path}`
     : undefined;
-  const movieDescription = movie.overview?.trim() || `Découvrez ${movie.title} sur Movix.`;
+  const movieDescription = movie.overview?.trim() || `Découvre ${movie.title} sur Movix.`;
 
   const hero = detailsHeroImages(sizing, {
     backdrop: movie.backdrop_path, bestBackdrop: bestBackdrop?.file_path, poster: movie.poster_path, logo: logoUrl,

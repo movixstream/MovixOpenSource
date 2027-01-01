@@ -371,7 +371,7 @@ const LikeDislikeButton: React.FC<LikeDislikeButtonProps> = ({ contentType, cont
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
           </svg>
-          On vérifie que vous n'êtes pas un robot...
+          On vérifie que tu n'es pas un robot...
         </motion.div>
       )}
       <div className={`flex items-center ${compact ? 'gap-2' : 'gap-3'}`}>

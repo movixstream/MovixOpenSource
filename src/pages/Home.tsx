@@ -664,7 +664,7 @@ const Home: React.FC = () => {
         "target": `${SITE_URL}/search?q={search_term_string}`,
         "query-input": "required name=search_term_string"
       },
-      "description": "Movix - Plateforme de streaming gratuite proposant des films et séries en français. Regardez en ligne sans inscription."
+      "description": "Movix - Plateforme de streaming gratuite proposant des films et séries en français. Regarde en ligne sans inscription."
     };
 
     // Add structured data to head

@@ -88,7 +88,7 @@ const syncRateLimit = rateLimit({
   legacyHeaders: false,
   message: {
     success: false,
-    error: 'Trop de synchronisations en peu de temps. Reessayez dans une minute.'
+    error: 'Trop de synchronisations en peu de temps. Reessaie dans une minute.'
   },
   keyGenerator: (req) => req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for']?.split(',')[0].trim() || ipKeyGenerator(req.ip),
   validate: { xForwardedForHeader: false, ip: false }
@@ -103,7 +103,7 @@ const statsRateLimit = rateLimit({
   legacyHeaders: false,
   message: {
     success: false,
-    error: 'Trop de requetes de statistiques. Reessayez dans une minute.'
+    error: 'Trop de requetes de statistiques. Reessaie dans une minute.'
   },
   keyGenerator: (req) => req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for']?.split(',')[0].trim() || ipKeyGenerator(req.ip),
   validate: { xForwardedForHeader: false, ip: false }

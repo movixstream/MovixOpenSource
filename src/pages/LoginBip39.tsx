@@ -95,7 +95,7 @@ const LoginBip39: React.FC<LoginBip39Props> = ({ mode = 'login' }) => {
   useEffect(() => {
     if (!isLinkMode) return;
     if (hasLinkSession) return;
-    setError(t('auth.bip39.linkSessionMissing', 'Session de liaison introuvable. Retournez dans Paramètres et recommencez.'));
+    setError(t('auth.bip39.linkSessionMissing', 'Session de liaison introuvable. Retourne dans Paramètres et recommence.'));
   }, [hasLinkSession, isLinkMode, t]);
 
   const handleBack = () => {
@@ -112,12 +112,12 @@ const LoginBip39: React.FC<LoginBip39Props> = ({ mode = 'login' }) => {
     }
 
     if (isTurnstileEnabled && !turnstileToken) {
-      setError(t('auth.captchaRequired', 'Veuillez compléter la vérification de sécurité'));
+      setError(t('auth.captchaRequired', 'Complète la vérification de sécurité'));
       return;
     }
 
     if (isLinkMode && !hasLinkSession) {
-      setError(t('auth.bip39.linkSessionMissing', 'Session de liaison introuvable. Retournez dans Paramètres et recommencez.'));
+      setError(t('auth.bip39.linkSessionMissing', 'Session de liaison introuvable. Retourne dans Paramètres et recommence.'));
       return;
     }
 
@@ -129,7 +129,7 @@ const LoginBip39: React.FC<LoginBip39Props> = ({ mode = 'login' }) => {
         const authToken = localStorage.getItem('auth_token');
         if (!authToken) {
           clearPendingAuthAction();
-          throw new Error(t('auth.bip39.linkSessionMissing', 'Session de liaison introuvable. Retournez dans Paramètres et recommencez.'));
+          throw new Error(t('auth.bip39.linkSessionMissing', 'Session de liaison introuvable. Retourne dans Paramètres et recommence.'));
         }
 
         const linkResponse = await fetch(`${API_URL}/api/auth/links/bip39`, {
@@ -211,7 +211,7 @@ const LoginBip39: React.FC<LoginBip39Props> = ({ mode = 'login' }) => {
           </h1>
           <p className="text-gray-400">
             {isLinkMode
-              ? t('auth.bip39.linkDescription', 'Vérifiez votre phrase secrète pour lier ce compte BIP39.')
+              ? t('auth.bip39.linkDescription', 'Vérifie ta phrase secrète pour lier ce compte BIP39.')
               : t('auth.connectWithSecretPhrase')}
           </p>
         </div>
@@ -222,7 +222,7 @@ const LoginBip39: React.FC<LoginBip39Props> = ({ mode = 'login' }) => {
               <Shield className="w-8 h-8 text-red-400 mx-auto mb-2" />
               <p className="text-gray-300 text-sm text-center mb-3">
                 {isLinkMode
-                  ? t('auth.bip39.enter12WordsToLink', 'Entrez vos 12 mots pour lier ce compte BIP39.')
+                  ? t('auth.bip39.enter12WordsToLink', 'Entre tes 12 mots pour lier ce compte BIP39.')
                   : t('auth.bip39.enter12WordsToAccess')}
               </p>
               <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-3">
@@ -299,7 +299,7 @@ const LoginBip39: React.FC<LoginBip39Props> = ({ mode = 'login' }) => {
             {!isLinkMode && (
               <div className="space-y-3">
                 <p className="text-center text-xs text-gray-500">
-                  {t('auth.dontHaveAccount', "Vous n'avez pas de compte ?")}
+                  {t('auth.dontHaveAccount', "Tu n'as pas de compte ?")}
                 </p>
                 <motion.button
                   whileHover={{ scale: 1.02 }}
@@ -317,7 +317,7 @@ const LoginBip39: React.FC<LoginBip39Props> = ({ mode = 'login' }) => {
             {isLinkMode && (
               <div className="space-y-3">
                 <p className="text-center text-xs text-gray-500">
-                  {t('auth.bip39.noAccountYet', 'Pas encore de compte BIP39 ? Vous pouvez en créer un puis le lier directement.')}
+                  {t('auth.bip39.noAccountYet', 'Pas encore de compte BIP39 ? Tu peux en créer un puis le lier directement.')}
                 </p>
                 <motion.button
                   whileHover={{ scale: 1.02 }}

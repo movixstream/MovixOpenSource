@@ -112,7 +112,7 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
 
   useEffect(() => {
     if (!isLinkMode || hasLinkSession) return;
-    toast.error(t('auth.bip39.linkSessionMissing', 'Session de liaison introuvable. Retournez dans Paramètres et recommencez.'));
+    toast.error(t('auth.bip39.linkSessionMissing', 'Session de liaison introuvable. Retourne dans Paramètres et recommence.'));
     navigate('/settings#accounts', { replace: true });
   }, [hasLinkSession, isLinkMode, navigate, t]);
 
@@ -201,7 +201,7 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
     }
 
     if (isTurnstileEnabled && !turnstileToken) {
-      toast.error(t('auth.captchaRequired', 'Veuillez compléter la vérification de sécurité'));
+      toast.error(t('auth.captchaRequired', 'Complète la vérification de sécurité'));
       return;
     }
 
@@ -210,7 +210,7 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
       const currentAuthToken = isLinkMode ? localStorage.getItem('auth_token') : null;
       if (isLinkMode && !currentAuthToken) {
         clearPendingAuthAction();
-        throw new Error(t('auth.bip39.linkSessionMissing', 'Session de liaison introuvable. Retournez dans Paramètres et recommencez.'));
+        throw new Error(t('auth.bip39.linkSessionMissing', 'Session de liaison introuvable. Retourne dans Paramètres et recommence.'));
       }
 
       const response = await fetch(`${API_URL}/api/auth/bip39/create`, {
@@ -549,7 +549,7 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
           </h1>
           <p className="text-gray-400">
             {isLinkMode
-              ? t('auth.bip39.linkCreateDescription', 'Générez une phrase secrète puis liez ce nouveau compte BIP39 à votre compte actuel.')
+              ? t('auth.bip39.linkCreateDescription', 'Génère une phrase secrète puis lie ce nouveau compte BIP39 à ton compte actuel.')
               : t('auth.bip39.secureConnectionDesc')}
           </p>
         </div>

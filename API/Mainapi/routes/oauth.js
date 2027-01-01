@@ -73,7 +73,7 @@ const oauthPreviewLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   validate: { xForwardedForHeader: false, ip: false },
-  message: { error: 'too_many_requests', error_description: 'Trop de requêtes OAuth, réessayez dans un instant.' },
+  message: { error: 'too_many_requests', error_description: 'Trop de requêtes OAuth, réessaie dans un instant.' },
 });
 
 const oauthTokenLimiter = rateLimit({
@@ -85,7 +85,7 @@ const oauthTokenLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   validate: { xForwardedForHeader: false, ip: false },
-  message: { error: 'too_many_requests', error_description: 'Trop de requêtes de token, réessayez dans un instant.' },
+  message: { error: 'too_many_requests', error_description: 'Trop de requêtes de token, réessaie dans un instant.' },
 });
 
 // Même plafond que la route publique /vip/invoices/:publicId/check : chaque
@@ -100,7 +100,7 @@ const oauthInvoiceCheckLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   validate: { xForwardedForHeader: false, ip: false },
-  message: { error: 'too_many_requests', error_description: 'Trop de vérifications de facture, réessayez plus tard.' },
+  message: { error: 'too_many_requests', error_description: 'Trop de vérifications de facture, réessaie plus tard.' },
 });
 
 const OAUTH_SCOPE_IMPLICATIONS = {
@@ -521,7 +521,7 @@ router.get('/authorize/preview', oauthPreviewLimiter, async (req, res) => {
       return res.status(400).json({
         success: false,
         error: 'invalid_grant',
-        error_description: 'Cette demande OAuth a déjà été utilisée. Regénérez une nouvelle demande depuis Movix Translate.',
+        error_description: 'Cette demande OAuth a déjà été utilisée. Regénère une nouvelle demande depuis Movix Translate.',
         client: getOAuthClientPublicMetadata(authorizeRequest.client),
       });
     }
