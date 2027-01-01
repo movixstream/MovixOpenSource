@@ -5,6 +5,7 @@ import com.movix.tv.data.tmdb.MediaType
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
@@ -44,7 +45,7 @@ data class PartyMedia(
         get() {
             val id = mediaId?.takeIf { it.isNotEmpty() && it.all { c -> c in '0'..'9' } }?.toIntOrNull() ?: return null
             if (mediaType != "tv") return PlayRequest(MediaType.MOVIE, id)
-            return PlayRequest(MediaType.TV, id, seasonNumber?.takeIf { it > 0 } ?: 1, episodeNumber?.takeIf { it > 0 } ?: 1, anime = isAnime == true)
+            return PlayRequest(MediaType.TV, id, seasonNumber ?: 1, episodeNumber?.takeIf { it > 0 } ?: 1, anime = isAnime == true)
         }
 }
 
@@ -161,6 +162,12 @@ class PartySync {
                 else -> "${minutes / 60} h %02d".format(minutes % 60)
             }
         }
+
+        /** Durée ronde écrite sans ses secondes : « 2 min ». */
+        fun lengthText(seconds: Int): String = gapText(seconds.toDouble()).removeSuffix(" 00")
+
+        /** Secondes restantes avant [end], à l'heure du serveur [now]. */
+        fun secondsLeft(end: Double, now: Double): Int = ceil((end - now) / 1000).toInt().coerceAtLeast(0)
 
         /** Code du salon, tapé seul ou dans l'adresse d'invitation. */
         fun codeIn(typed: String): String? = typed.trim().split('?', '#').first().substringAfterLast('/').uppercase()

@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useTranslation } from 'react-i18next';
 import { WATCHPARTY_API } from '../config/runtime';
-import { getRoomSeat, storeRoomToken } from '../utils/watchparty';
+import { getRoomSeat, partyProblem, storeRoomToken } from '../utils/watchparty';
 
 const MAIN_API = WATCHPARTY_API;
 
@@ -102,11 +102,11 @@ const WatchPartyJoin: React.FC = () => {
           }
         });
       } else {
-        setError(response.data.message || t('watchParty.cannotJoin'));
+        setError(t(partyProblem(null)));
       }
     } catch (err: any) {
       console.error('Error joining watch party:', err);
-      setError(err.response?.data?.message || t('watchParty.errorOccurred'));
+      setError(t(partyProblem(err)));
     } finally {
       setIsJoining(false);
     }

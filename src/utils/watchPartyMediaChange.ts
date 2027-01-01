@@ -1,6 +1,8 @@
 import type { NavigateFunction } from 'react-router-dom';
+import { fetchAnimeByTmdb } from '../services/animeSamaService';
 import { findNextEpisode } from '../services/nextEpisode';
 import { encodeId } from './idEncoder';
+import { getAnimeMatcherForId } from './searchUtils';
 
 /**
  * Changement de contenu d'une watch party.
@@ -20,6 +22,8 @@ export interface MediaChangeTarget {
   mediaId: string;
   seasonNumber?: number;
   episodeNumber?: number;
+  /** Numérotation de la page anime : ses saisons ne sont pas celles de TMDB. */
+  isAnime?: boolean;
 }
 
 interface PendingMediaChange {
@@ -50,9 +54,10 @@ const write = (pending: PendingMediaChange | null): void => {
 export const startMediaChange = (roomId: string, target: MediaChangeTarget): void =>
   write({ roomId, target, startedAt: Date.now() });
 
-export const watchPathFor = ({ mediaType, mediaId, seasonNumber, episodeNumber }: MediaChangeTarget): string =>
+export const watchPathFor = ({ mediaType, mediaId, seasonNumber, episodeNumber, isAnime }: MediaChangeTarget): string =>
   mediaType === 'movie'
     ? `/watch/movie/${encodeId(mediaId)}`
+    : isAnime ? `/watch/anime/${encodeId(mediaId)}/season/${seasonNumber}/episode/${episodeNumber}`
     : `/watch/tv/${encodeId(mediaId)}/s/${seasonNumber}/e/${episodeNumber}`;
 
 // État de navigation que le salon pose sur la page de lecture où il envoie l'hôte.
@@ -128,4 +133,17 @@ export const findRoomNextEpisode = async (showId: string, season: number, episod
   if (!found?.aired) return null;
   const { name, overview, still_path, vote_average } = found.details;
   return { seasonNumber: found.season, episodeNumber: found.episode, name, overview, still_path, vote_average };
+};
+
+/** Même règle dans la numérotation de la page anime. Œuvre pas reliée à TMDB : rien à proposer. */
+export const findNextAnimeEpisode = async (showId: string, season: number, episode: number): Promise<NextEpisode | null> => {
+  // La page de lecture choisit ces œuvres-là par leur nom, pas par leur fiche TMDB.
+  if (getAnimeMatcherForId(showId)) return null;
+  const works = await fetchAnimeByTmdb<{ seasons?: { episodes?: { name?: string }[] }[] }>('tv', showId);
+  const work = works.find(({ seasons }) => seasons?.length);
+  for (const [seasonNumber, episodeNumber] of [[season, episode + 1], [season + 1, 1]]) {
+    const found = work?.seasons?.[seasonNumber - 1]?.episodes?.[episodeNumber - 1];
+    if (found) return { seasonNumber, episodeNumber, name: found.name };
+  }
+  return null;
 };

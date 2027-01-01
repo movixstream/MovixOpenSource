@@ -52,6 +52,7 @@ test('Synchro : tout le monde prêt, le salon repart du plus en retard et annonc
   assert.equal(event.position, 0.2, 'repart de la position du plus en retard');
   assert.ok(event.serverNow - pause.serverNow >= 1000 - TIMER_SLACK_MS, 'laisse le temps à chacun de donner sa position d’arrêt');
   assert.equal((await message).text, '▶️ Reprise : tout le monde est prêt. Paul tout de suite, Hôte dans 1,5 s.');
+  assert.equal((await message).textEn, '▶️ Resuming: everyone is ready. Paul right away, Hôte in 1.5 s.');
 });
 
 test('Synchro : une position donnée avant un saut ne retarde pas la reprise', { skip }, async (t) => {
@@ -340,7 +341,7 @@ test('Synchro, mode démocratique : à trois, même ordre pour tous, auteur comp
   await sleep(100);
 
   const texts = [];
-  host.on('room:chat', (message) => { if (message.type === 'system') texts.push(message.text); });
+  host.on('room:chat', (message) => { if (message.type === 'system') { texts.push(message.text); assert.ok(message.textEn, message.text); } });
   const toHost = scheduled(host, 'play');
   const toPaul = scheduled(paul, 'play');
   paul.emit('playback:update', { isPlaying: true, position: 100, reason: 'play' }, ack);

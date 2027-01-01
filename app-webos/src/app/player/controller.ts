@@ -723,6 +723,11 @@ export class Player {
     this.open({ ...this.target, ...this.next });
   }
 
+  /** hls.js réduit `maxMaxBufferLength` quand la mémoire de la télé est pleine. */
+  get bufferTarget(): number | null {
+    return this.hls ? Math.min(this.hls.config.maxBufferLength, this.hls.config.maxMaxBufferLength) : null;
+  }
+
   // ---------- pistes ----------
 
   /** Qualité maximale : le choix automatique ne la dépasse pas, un choix à la main passe outre. */
@@ -966,10 +971,11 @@ export class Player {
     this.autoSkipped[s.start] = true;
     this.seek(/outro|credits/.test(s.kind) && this.duration - s.end < 5 ? this.duration : s.end);
   }
-  skip(): boolean {
+  /** [onward] : un générique de fin lance la suite ; sinon, il se passe seulement. */
+  skip(onward = true): boolean {
     const s = this.segment;
     if (!s) return false;
-    if (this.isClosing(s) && this.duration - s.end < 5 && this.next) this.playNext(true);
+    if (this.isClosing(s) && this.duration - s.end < 5 && this.next && onward) this.playNext(true);
     else this.seek(s.end);
     return true;
   }

@@ -75,7 +75,7 @@ import com.movix.tv.ui.home.ContentStart
 import com.movix.tv.ui.home.RailWidth
 import com.movix.tv.ui.nav.ExplorePage
 import com.movix.tv.ui.nav.Route
-import com.movix.tv.ui.player.Spinner
+import com.movix.tv.ui.components.Spinner
 import com.movix.tv.ui.theme.LocalLowRam
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType

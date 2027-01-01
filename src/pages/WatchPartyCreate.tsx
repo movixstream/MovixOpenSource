@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { motion } from 'framer-motion';
-import { SyncMode, storeRoomToken } from '../utils/watchparty';
+import { SyncMode, partyProblem, storeRoomToken } from '../utils/watchparty';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select } from '@/components/ui/select';
@@ -236,11 +236,11 @@ const WatchPartyCreate: React.FC = () => {
           }
         });
       } else {
-        setError(response.data.message || 'Failed to create watch party');
+        setError(t(partyProblem(null)));
       }
     } catch (err) {
       console.error('Error creating watch party:', err);
-      setError('An error occurred while creating watch party');
+      setError(t(partyProblem(err)));
     } finally {
       setIsCreating(false);
     }

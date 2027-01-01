@@ -167,6 +167,26 @@ test('« Ne plus attendre » : une personne à la fois', () =>
     eq(JSON.stringify(envois.filter(([nom]) => nom === 'lossless:skip')), JSON.stringify([['lossless:skip', { participantId: 'a' }]]));
   }, { syncMode: 'lossless' }));
 
+for (const [mode, place] of [['pro', 160], ['lossless', 500]] as const) {
+  test(`« Réessayer » en ${mode} : la vidéo a continué sans le salon, elle ne revient pas à la coupure`, () =>
+    salon(({ party, video, dit, passe }) => {
+      dit(100);
+      passe(2);
+      const { ticket, room, player } = party;
+      party.leave();
+      video.currentTime = 160;
+      const retour: any = new Party(ticket, room, false, () => {}, () => {}, true);
+      eq(Math.round(retour.resumeAt) < 110, true, 'la place gardée est celle de la coupure');
+      retour.connect = retour.emit = () => {};
+      retour.start(player, video);
+      retour.onJoined('paul');
+      retour.follow({ isPlaying: true, position: 500, updatedAt: Date.now(), updatedBy: 'hote', playbackRate: 1 });
+      retour.tick();
+      eq(Math.round(video.currentTime), place);
+      retour.leave();
+    }, { syncMode: mode }));
+}
+
 test('Hôte passé à l’épisode suivant : sa place se reconnaît après un arrêt de l’appli', () =>
   salon(({ party, passe }) => {
     party.player.target = { type: 'tv', id: 1, season: 1, episode: 3, title: 'Série', backdrop: '/b.jpg', imdbId: 'tt1' };
@@ -178,3 +198,117 @@ test('Hôte passé à l’épisode suivant : sa place se reconnaît après un ar
     eq(retour.resumeAt, place.position);
     retour.leave();
   }, { hostId: 'paul' }));
+
+test('Hôte sur un épisode spécial : le salon reçoit la saison 0', () =>
+  salon(({ party, envois, passe }) => {
+    party.player.target = { type: 'tv', id: 1, season: 0, episode: 2, title: 'Série', backdrop: null };
+    passe(2);
+    const changes = envois.filter(([nom]) => nom === 'media:change');
+    eq(changes.length, 1);
+    eq(changes[0][1].seasonNumber, 0);
+  }, { hostId: 'paul' }));
+
+for (const [qui, change, attendu] of [['l’hôte', { hostId: 'paul' }, 1], ['un co-hôte', { coHosts: ['paul'] }, 0]] as const) {
+  test(`Fin de la vidéo chez ${qui} : annoncée ${attendu} fois`, () =>
+    salon(({ party, video, dit, passe, envois }) => {
+      dit(100);
+      passe(1);
+      video.dispatchEvent(new Event('seeked'));
+      passe(4);
+      video.ended = video.paused = true;
+      passe(3);
+      eq(envois.filter(([nom, p]) => nom === 'playback:update' && p.reason === 'ended').length, attendu);
+      eq(envois.filter(([nom, p]) => nom === 'playback:update' && p.reason === 'pause').length, 0);
+    }, change));
+}
+
+for (const [syncMode, attendu] of [['lossless', 100], ['pro', 104]] as const) {
+  test(`Saut vers le salon : place visée après un chargement de 4 s (${syncMode})`, () =>
+    salon(({ party, video, dit }) => {
+      dit(100);
+      party.lead = 4;
+      party.tick();
+      eq(Math.round(video.currentTime), attendu);
+    }, { syncMode }));
+}
+
+/** L'heure du serveur est celle de la télé. */
+const alHeure = (party: any) => party.follower.addProbe(Date.now(), Date.now(), Date.now());
+
+test('Pause demandée : un seul vote, et le temps restant', () =>
+  salon(({ party, envois, passe }) => {
+    alHeure(party);
+    party.onMessage('vote:started', { requestedByNickname: 'Noé', requestedDuration: 120, endTime: Date.now() + 20000 });
+    eq(party.voteLeft, 20);
+    passe(6);
+    party.count();
+    eq(party.voteLeft, 14);
+    party.castVote(true);
+    party.castVote(false);
+    eq(JSON.stringify(envois.filter(([nom]) => nom === 'vote:cast')), JSON.stringify([['vote:cast', { vote: true }]]));
+    party.onMessage('vote:ended', {});
+    eq(party.voteLeft, 0);
+  }));
+
+for (const [qui, change, attendu] of [['l’hôte', { hostId: 'paul' }, true], ['un co-hôte', { coHosts: ['paul'] }, true], ['un invité', {}, false], ['un invité, tout le monde commande', { controlMode: 'democratic' }, false]] as const) {
+  test(`Pause minutée : ${attendu ? 'annulée' : 'pas annulée'} par ${qui}`, () =>
+    salon(({ party, attend }) => {
+      alHeure(party);
+      party.onMessage('pause:timerStarted', { endTime: Date.now() + 90000 });
+      eq(party.pauseLeft, 90);
+      eq(party.canCancelPause, attendu);
+      attend(90000);
+      party.count();
+      eq(party.pauseLeft, 0);
+      eq(party.canCancelPause, false);
+    }, change));
+}
+
+test('Pause annulée pendant une coupure : rien ne reste à l’écran', () =>
+  salon(({ party }) => {
+    alHeure(party);
+    party.onMessage('pause:timerStarted', { endTime: Date.now() + 90000 });
+    party.onLost();
+    clearTimeout(party.retry);
+    party.onJoined('paul');
+    party.count();
+    eq(party.pauseLeft, 0);
+  }));
+
+test('Synchro : le lecteur en avance dit quand il repart', () =>
+  salon(({ party, video, dit, passe }) => {
+    dit(100);
+    passe(1);
+    video.dispatchEvent(new Event('seeked'));
+    passe(1);
+    video.currentTime += 3;
+    video.paused = true;
+    party.seen = party.look();
+    party.tick();
+    eq(party.resumeIn, 3);
+    passe(5);
+    eq(party.resumeIn, 0);
+    eq(video.paused, false);
+  }, { syncMode: 'lossless' }));
+
+test('Réseau perdu trop longtemps : le salon n’est pas dit fermé', () =>
+  salon(({ party }) => {
+    for (let i = 0; i <= 20; i++) {
+      party.onLost();
+      clearTimeout(party.retry);
+    }
+    eq(party.ending, 'dropped');
+  }));
+
+for (const [nom, reserve, pret] of [['pleine à 10 s', 10, true], ['qui peut encore grandir', 40, false]] as const) {
+  test(`Synchro : 24 s d’avance exigées, réserve ${nom}`, () =>
+    salon(({ party, video, envois, attend }) => {
+      party.player.bufferTarget = reserve;
+      (video as any).buffered = { length: 1, start: () => 0, end: () => video.currentTime + 12 };
+      party.onMessage('lossless:state', { waitingFor: [], readyBuffers: { paul: 24 } });
+      attend(10000);
+      party.placing = 0;
+      party.report(false);
+      eq(envois.filter(([n]) => n === 'lossless:report').pop()![1].ready, pret);
+    }, { syncMode: 'lossless' }));
+}

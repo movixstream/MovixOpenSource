@@ -58,7 +58,7 @@ import com.movix.tv.ui.components.PivotBringIntoViewSpec
 import com.movix.tv.ui.components.TmdbImage
 import com.movix.tv.ui.home.ContentStart
 import com.movix.tv.ui.person.requestFocusSoon
-import com.movix.tv.ui.player.Spinner
+import com.movix.tv.ui.components.Spinner
 import com.movix.tv.ui.profiles.NameField
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType

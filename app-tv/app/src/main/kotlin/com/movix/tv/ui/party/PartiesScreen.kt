@@ -116,12 +116,17 @@ private fun Rooms(onJoin: (PlayTarget, PartySeat) -> Unit, modifier: Modifier) {
     }
     LaunchedEffect(tries) {
         failed = false
-        try {
-            rooms = container.party.publicRooms()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            failed = true
+        while (true) {
+            try {
+                rooms = container.party.publicRooms()
+                failed = false
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Liste déjà là : elle reste jusqu'à la prochaine lecture.
+                failed = rooms == null
+            }
+            delay(LIST_REFRESH_MS)
         }
     }
 
@@ -189,6 +194,8 @@ private fun Rooms(onJoin: (PlayTarget, PartySeat) -> Unit, modifier: Modifier) {
     }
 }
 
+/** Liste des salons publics relue pendant que l'écran est ouvert, comme sur le site. */
+private const val LIST_REFRESH_MS = 30_000L
 /** Longueur acceptée par le serveur. */
 private const val MAX_NAME = 32
 

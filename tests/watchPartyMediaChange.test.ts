@@ -19,7 +19,7 @@ const transpile = (path: string) => ts.transpileModule(readFileSync(new URL(`../
 
 // Charge le module transpilé avec un faux sessionStorage, une fausse série TMDB
 // (`show`, dont chaque épisode annoncé a sa fiche) et une éventuelle liste TVmaze.
-function load({ show = null as Show | null, tvmaze = null as Seasons | null, now = () => 1_000_000 } = {}) {
+function load({ show = null as Show | null, anime = [] as unknown[], tvmaze = null as Seasons | null, now = () => 1_000_000 } = {}) {
   const storage: Record<string, string> = {};
   const sessionStorage = {
     getItem: (key: string) => (key in storage ? storage[key] : null),
@@ -40,6 +40,8 @@ function load({ show = null as Show | null, tvmaze = null as Seasons | null, now
     'components/profile/storage': { fetchTmdb },
     'services/tvmazeEpisodeList': { getTvmazeSeasonsOverride: async () => tvmaze },
     'utils/idEncoder': { encodeId: (id: string) => String(id) },
+    'services/animeSamaService': { fetchAnimeByTmdb: async () => anime },
+    'utils/searchUtils': { getAnimeMatcherForId: () => null },
   };
   const real = ['services/nextEpisode', 'utils/nextEpisode', 'utils/tvAiring', 'utils/dateParts', 'utils/episodeDates'];
   const run = (path: string, date: unknown): unknown => {
@@ -116,6 +118,16 @@ test('un épisode annoncé mais pas encore diffusé n’est pas proposé au salo
   const { mod, tmdbCalls } = load({ show: SHOW });
   assert.equal(await mod.findRoomNextEpisode('200', 3, 1), null);
   assert.ok(tmdbCalls.includes('/tv/200/season/3/episode/2'));
+});
+
+test('animé : épisode suivant de la page anime, et sa page de lecture', async () => {
+  const work = { seasons: [{ episodes: [{ name: 'A' }, { name: 'B' }] }, { episodes: [{ name: 'C' }] }] };
+  const { mod: api } = load({ anime: [work] });
+  assert.deepEqual(await api.findNextAnimeEpisode('200', 1, 1), { seasonNumber: 1, episodeNumber: 2, name: 'B' });
+  assert.deepEqual(await api.findNextAnimeEpisode('200', 1, 2), { seasonNumber: 2, episodeNumber: 1, name: 'C' });
+  assert.equal(await api.findNextAnimeEpisode('200', 2, 1), null);
+  assert.equal(await load().mod.findNextAnimeEpisode('200', 1, 1), null);
+  assert.equal(api.watchPathFor({ mediaType: 'tv', mediaId: '200', seasonNumber: 2, episodeNumber: 1, isAnime: true }), '/watch/anime/200/season/2/episode/1');
 });
 
 test('la liste TVmaze active remplace TMDB', async () => {
@@ -304,18 +316,22 @@ test('parcours complet : l’épisode suivant part du salon et revient avec ses 
   assert.equal(media.isAnime, false);
 });
 
-test('pas d’épisode suivant TMDB pour un invité ni pour un salon créé depuis la page anime', () => {
+test('épisode suivant : jamais pour un invité, dans la numérotation anime pour un animé', () => {
   const asked: unknown[][] = [];
-  const run = (currentMedia: Record<string, unknown>, isCurrentUserHost = true) => sourceEffect(ROOM, 'findRoomNextEpisode(currentMedia.mediaId', {
+  const askedAnime: unknown[][] = [];
+  const run = (currentMedia: Record<string, unknown>, isCurrentUserHost = true) => sourceEffect(ROOM, 'findNextAnimeEpisode : findRoomNextEpisode', {
     isCurrentUserHost,
     currentMedia,
     setNextEpisode: () => {},
     findRoomNextEpisode: (...args: unknown[]) => { asked.push(args); return Promise.resolve(null); },
+    findNextAnimeEpisode: (...args: unknown[]) => { askedAnime.push(args); return Promise.resolve(null); },
   })();
   const episode = { mediaType: 'tv', mediaId: '200', seasonNumber: 2, episodeNumber: 5 };
   run({ ...episode, isAnime: true });
   run({ ...episode, isAnime: false }, false);
+  run({ ...episode, isAnime: true }, false);
   assert.deepEqual(asked, []);
+  assert.deepEqual(askedAnime, [['200', 2, 5]]);
   run({ ...episode, isAnime: false });
   assert.deepEqual(asked, [['200', 2, 5]]);
 });

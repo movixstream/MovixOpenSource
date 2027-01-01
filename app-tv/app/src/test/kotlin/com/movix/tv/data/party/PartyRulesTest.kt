@@ -86,6 +86,10 @@ class PartyRulesTest {
 
     @Test fun `ecart affiche`() = cases.each("gap") { c -> assertEquals(c.str("text"), PartySync.gapText(c.num("seconds"))) }
 
+    @Test fun `duree affichee`() = cases.each("length") { c -> assertEquals(c.str("text"), PartySync.lengthText(c.num("seconds").toInt())) }
+
+    @Test fun `secondes restantes`() = cases.each("left") { c -> assertEquals(c.num("seconds").toInt(), PartySync.secondsLeft(c.num("end"), c.num("now"))) }
+
     @Test fun `horloge`() = Fixtures("watchpartySyncPolicy").each("clock") { c ->
         val sync = PartySync()
         c.list("samples").map { it.jsonObject }.forEach { s ->
@@ -93,6 +97,20 @@ class PartyRulesTest {
         }
         assertEquals(c.num("offsetMs"), sync.offsetMs, 1e-9)
         assertEquals(c.str("typicalRttMs")?.toLong(), sync.trip)
+    }
+
+    @Test fun `episode special reconnu`() {
+        val special = PlayRequest(MediaType.TV, 1, 0, 2)
+        val room = PartyMedia(mediaType = "tv", mediaId = "1", seasonNumber = 0, episodeNumber = 2).request!!
+        assertEquals(true, special.sameTitle(room))
+        assertEquals(false, special.sameTitle(PlayRequest(MediaType.TV, 1, 1, 2)))
+    }
+
+    @Test fun `message du systeme dans la langue de l'appli`() {
+        val m = PartyMessage("1", text = "Paul a rejoint", textEn = "Paul joined", type = "system")
+        assertEquals("Paul joined", m.textIn("en"))
+        assertEquals("Paul a rejoint", m.textIn("fr"))
+        assertEquals("Paul a rejoint", m.copy(textEn = null).textIn("en"))
     }
 
     /** Place gardée après un arrêt de l'appli : le titre se retrouve en texte. */

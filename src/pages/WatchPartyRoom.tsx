@@ -5,13 +5,15 @@ import axios from 'axios';
 import io, { Socket } from 'socket.io-client';
 import { Copy, Share2, MessageSquare, Users, X, Send, Clipboard, Check, AlertTriangle, Loader2, Trash2, UserX, Maximize, Minimize, Hand, Clock, CheckCircle2, XCircle, RefreshCw, Settings, Info } from 'lucide-react';
 import ChangeMediaModal from '../components/ChangeMediaModal';
+import ReusableModal from '../components/ui/reusable-modal';
 import EmojiAutocomplete from '../components/EmojiAutocomplete';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import { useSafeRemarkGfm } from '../utils/markdownPlugins';
 import remarkEmoji from 'remark-emoji';
 import { useTranslation } from 'react-i18next';
+import { getTmdbLanguage } from '../i18n';
 import HLSPlayer, { HLSPlayerRef } from '../components/HLSPlayer';
-import { SocketState, ChatMessage, Participant, PlaybackState, WatchPartyRoom as RoomInfo, getShareLink, ControlRequest, ControlState, PauseTimer, ParticipantSyncStatus, ScheduledPlaybackEvent, SyncMode, SyncProbeResult, getRoomToken, storeRoomToken, clearRoomToken, getRoomSeat, saveRoomSeat } from '../utils/watchparty';
+import { SocketState, ChatMessage, Participant, PlaybackState, WatchPartyRoom as RoomInfo, getShareLink, ControlRequest, ControlState, PauseTimer, ParticipantSyncStatus, ScheduledPlaybackEvent, SyncMode, SyncProbeResult, getRoomToken, storeRoomToken, clearRoomToken, getRoomSeat, saveRoomSeat, partyProblem } from '../utils/watchparty';
 import { FloatingReactionsContainer, REACTION_EMOJIS, extractReactionEmojis } from '../components/FloatingReaction';
 import { useWrappedTracker } from '../hooks/useWrappedTracker';
 import { WATCHPARTY_API } from '../config/runtime';
@@ -21,8 +23,8 @@ import { CLASSIC_HOST_INTERVAL_MS, CLOCK_SAMPLE_WINDOW, bufferedRangeStart, clas
 import { enterPlayerFullscreen, exitPlayerFullscreen, getFullscreenElement } from '../utils/playerFullscreenPersistence';
 import { copyText } from '../utils/clipboard';
 import { joinNames } from '../utils/joinNames';
-import { loadVodixSources, vodixCodeFromPartyRef, type VodixSource } from '../services/vodixService';
-import { FROM_ROOM_STATE_KEY, findRoomNextEpisode, hasChosenMedia, startMediaChange, takeMediaChange, watchPathFor, type MediaChangeTarget, type NextEpisode } from '../utils/watchPartyMediaChange';
+import { loadVodixSources, isTitlePage, vodixCodeFromPartyRef, type VodixSource } from '../services/vodixService';
+import { FROM_ROOM_STATE_KEY, findNextAnimeEpisode, findRoomNextEpisode, hasChosenMedia, startMediaChange, takeMediaChange, watchPathFor, type MediaChangeTarget, type NextEpisode } from '../utils/watchPartyMediaChange';
 
 const MAIN_API = WATCHPARTY_API;
 const SYNC_WORKER_STARTUP_TIMEOUT_MS = 5000;
@@ -236,7 +238,7 @@ const ChatMessageItem = React.memo<ChatMessageItemProps>(
           )}
 
           <div className={`text-sm break-words ${message.type === 'system' ? 'italic' : ''}`}>
-            {message.type === 'system' ? message.text : (
+            {message.type === 'system' ? (getTmdbLanguage().startsWith('en') && message.textEn) || message.text : (
               <ReactMarkdown remarkPlugins={remarkPlugins} components={CHAT_MD_COMPONENTS}>
                 {message.text}
               </ReactMarkdown>
@@ -382,6 +384,8 @@ const WatchPartyRoom: React.FC = () => {
   const initialFetchDoneRef = useRef(false);
   const continuousSyncIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const attemptReconnectRef = useRef<NodeJS.Timeout | null>(null);
+  // Sortie décidée par le serveur : la déconnexion qui suit n'en efface pas la raison.
+  const endedRef = useRef(false);
   // Connexion en cours : une connexion lancée avant un démontage ne doit plus s'ouvrir.
   const connectAttemptRef = useRef(0);
   const lastKnownMainMediaIdentity = useRef<string | null>(null); // Ref to track main media identity
@@ -459,7 +463,8 @@ const WatchPartyRoom: React.FC = () => {
   const roomMedia = roomInfo?.media;
   const needsVodix = Boolean(
     roomMedia?.mediaId && (
-      vodixCodeFromPartyRef(roomMedia.src) !== null
+      isTitlePage(roomMedia.src)
+      || vodixCodeFromPartyRef(roomMedia.src) !== null
       || (roomMedia.mp4Sources || []).some((source) => vodixCodeFromPartyRef(source.url) !== null)
     ),
   );
@@ -490,6 +495,10 @@ const WatchPartyRoom: React.FC = () => {
   const vodixReady = vodixState.key === vodixKey && !vodixState.loading;
 
   const mp4Sources = useMemo(() => {
+    // Aucun flux partagé : ce participant regarde les versions Vodix qu'il a ouvertes lui-même.
+    if (isTitlePage(roomInfo?.media?.src)) {
+      return vodixState.sources.map(({ url, label, language, quality, code }) => ({ url, label, language, quality, vodix: true, vodixCode: code }));
+    }
     const localVodix = new Map(vodixState.key === vodixKey ? vodixState.sources.map((source) => [source.code, source]) : []);
     return (roomInfo?.media?.mp4Sources || []).flatMap((source) => {
       const code = vodixCodeFromPartyRef(source.url);
@@ -502,7 +511,7 @@ const WatchPartyRoom: React.FC = () => {
       const label = source.label?.toLowerCase() || '';
       return !isBravoByUrl && !label.includes('bravo') ? [source] : [];
     });
-  }, [roomInfo?.media?.mp4Sources, bravoSources, vodixState, vodixKey]);
+  }, [roomInfo?.media?.src, roomInfo?.media?.mp4Sources, bravoSources, vodixState, vodixKey]);
 
   // SwiftFlux passe par un CDN qui redirige vers un autre domaine : en mode CORS
   // le navigateur refuse de suivre la 302. On ne retire `crossOrigin` que quand
@@ -513,7 +522,7 @@ const WatchPartyRoom: React.FC = () => {
   // puis la première autre source du salon.
   const playableMediaSrc = useMemo(() => {
     const code = vodixCodeFromPartyRef(currentMediaSrc);
-    if (code === null) return currentMediaSrc;
+    if (code === null && !isTitlePage(currentMediaSrc)) return currentMediaSrc;
     if (!vodixReady) return null;
     const local = vodixState.sources.find((source) => source.code === code) ?? vodixState.sources[0];
     if (local) return local.url;
@@ -528,7 +537,8 @@ const WatchPartyRoom: React.FC = () => {
   useEffect(() => {
     playerPlacedRef.current = false;
   }, [playableMediaSrc]);
-  const vodixUnavailable = vodixCodeFromPartyRef(currentMediaSrc) !== null && vodixReady && !playableMediaSrc;
+  const nothingShared = isTitlePage(currentMediaSrc);
+  const vodixUnavailable = (nothingShared || vodixCodeFromPartyRef(currentMediaSrc) !== null) && vodixReady && !playableMediaSrc;
 
   const activeSourceFollowsRedirect = useMemo(
     () => mp4Sources.some((source) => 'followsRedirect' in source && source.followsRedirect && source.url === playableMediaSrc),
@@ -725,7 +735,7 @@ const WatchPartyRoom: React.FC = () => {
       return;
     }
 
-    // Fluide : bandeau « Vous êtes à … du salon ».
+    // Fluide : bandeau « Tu es à … du salon ».
     if (payload.type === 'gap') {
       setFluidGap(payload.seconds);
       return;
@@ -1141,6 +1151,7 @@ const WatchPartyRoom: React.FC = () => {
     const mounted = true;
     initialFetchDoneRef.current = false;
     setError(null); // Clear previous errors on new connection attempt
+    endedRef.current = false;
     setSocketState(SocketState.CONNECTING);
 
     // Le serveur exige un token de room (délivré par /create ou /join) pour lire
@@ -1240,7 +1251,7 @@ const WatchPartyRoom: React.FC = () => {
       });
 
       socket.on('disconnect', (reason) => {
-        if (!mounted) return;
+        if (!mounted || endedRef.current) return;
         lostAt = Math.min(Date.now(), lastPingAt + pingGapMs);
         setSocketState(SocketState.DISCONNECTED);
         console.log('Socket disconnected:', reason);
@@ -1265,11 +1276,10 @@ const WatchPartyRoom: React.FC = () => {
       socket.on('error', (err) => { // Generic socket error
         if (!mounted) return;
         console.error('Generic socket error event:', err);
-        // Avoid overriding specific disconnect/connect_error messages unless it's a new error
-        if (!error) {
-          setError(err.message || t('watchParty.serverCommError'));
-          setSocketState(SocketState.ERROR);
-        }
+        // Salon disparu, jeton refusé ou salon plein : se reconnecter n'y changerait rien.
+        endedRef.current = true;
+        setError(t('watchParty.roomRefused'));
+        setSocketState(SocketState.ERROR);
       });
 
       socket.on('room:info', (updatedRoomInfo: RoomInfo) => {
@@ -1493,10 +1503,11 @@ const WatchPartyRoom: React.FC = () => {
         console.log('[WatchPartyRoom] Control revoked - user is no longer co-host');
       });
 
-      socket.on('room:closed', (reason: string) => {
+      socket.on('room:closed', () => {
         if (!mounted) return;
-        setError(t('watchParty.partyEnded', { reason }));
-        setSocketState(SocketState.DISCONNECTED);
+        endedRef.current = true;
+        setError(t('watchParty.roomClosed'));
+        setSocketState(SocketState.ERROR);
         if (socketRef.current) socketRef.current.disconnect();
         setTimeout(() => navigate('/'), 5000);
       });
@@ -1513,8 +1524,8 @@ const WatchPartyRoom: React.FC = () => {
         initialFetchDoneRef.current = true;
         return;
       }
-      const errorMessage = err instanceof Error ? err.message : t('watchParty.unableToJoinRoom');
-      setError(errorMessage);
+      endedRef.current = axios.isAxiosError(err) && err.response?.status === 404;
+      setError(t(endedRef.current ? 'watchParty.roomRefused' : partyProblem(err)));
       setSocketState(SocketState.ERROR);
       initialFetchDoneRef.current = true; // Mark fetch as done even if erroring to allow error display
     }
@@ -1941,6 +1952,7 @@ const WatchPartyRoom: React.FC = () => {
   useEffect(() => {
     if (socketRef.current) {
       socketRef.current.on('room:kicked', () => {
+        endedRef.current = true;
         setError(t('watchParty.kickedByHost'));
         setSocketState(SocketState.ERROR);
         // Le serveur a révoqué le token : inutile de le garder côté client.
@@ -2083,9 +2095,9 @@ const WatchPartyRoom: React.FC = () => {
   }, [roomId, isCurrentUserHost, socketState, navigate]);
 
   const handleNextEpisode = useCallback((seasonNumber: number, episodeNumber: number) => {
-    const mediaId = roomInfo?.media?.mediaId;
-    if (mediaId) handleChangeMedia({ mediaType: 'tv', mediaId, seasonNumber, episodeNumber });
-  }, [roomInfo?.media?.mediaId, handleChangeMedia]);
+    const { mediaId, isAnime } = roomInfo?.media ?? {};
+    if (mediaId) handleChangeMedia({ mediaType: 'tv', mediaId, seasonNumber, episodeNumber, isAnime });
+  }, [roomInfo?.media, handleChangeMedia]);
 
   // Retour de la page de lecture : l'hôte envoie à tous le contenu choisi. Seul
   // le serveur sait s'il est encore l'hôte (sa place a pu expirer) : s'il refuse,
@@ -2125,10 +2137,10 @@ const WatchPartyRoom: React.FC = () => {
   const currentMedia = roomInfo?.media;
   useEffect(() => {
     setNextEpisode(null);
-    if (!isCurrentUserHost || currentMedia?.mediaType !== 'tv' || currentMedia.isAnime || !currentMedia.mediaId
+    if (!isCurrentUserHost || currentMedia?.mediaType !== 'tv' || !currentMedia.mediaId
       || currentMedia.seasonNumber == null || !currentMedia.episodeNumber) return;
     let cancelled = false;
-    findRoomNextEpisode(currentMedia.mediaId, currentMedia.seasonNumber, currentMedia.episodeNumber)
+    (currentMedia.isAnime ? findNextAnimeEpisode : findRoomNextEpisode)(currentMedia.mediaId, currentMedia.seasonNumber, currentMedia.episodeNumber)
       .then((episode) => { if (!cancelled) setNextEpisode(episode); })
       .catch(() => undefined);
     return () => { cancelled = true; };
@@ -2333,9 +2345,7 @@ const WatchPartyRoom: React.FC = () => {
   }
 
   if (error && socketState === SocketState.ERROR) {
-    // Allow retry only if the error is not a room closure type error
-    const canRetry = !error.toLowerCase().includes("terminée") && !error.toLowerCase().includes("closed");
-    return <ErrorDisplay message={error} onRetry={canRetry ? connectSocket : undefined} />;
+    return <ErrorDisplay message={error} onRetry={endedRef.current ? undefined : connectSocket} />;
   }
 
   if (!roomInfo) { // Should ideally be covered by initialFetchDone or error state
@@ -2501,7 +2511,7 @@ const WatchPartyRoom: React.FC = () => {
                 />
               ) : (
                 <div className="w-full h-full flex items-center justify-center text-gray-400">
-                  {vodixUnavailable ? t('watchParty.mediaSourceNotAvailable') :
+                  {vodixUnavailable ? t(nothingShared ? 'watchParty.sourceNotShared' : 'watchParty.mediaSourceNotAvailable') :
                     !playableMediaSrc ? t('watchParty.loadingMediaSource') :
                     !roomInfo?.media.src ? t('watchParty.mediaSourceNotAvailable') :
                       t('watchParty.waitingForPlaybackState')}
@@ -2573,7 +2583,8 @@ const WatchPartyRoom: React.FC = () => {
                   >
                     <div className="text-6xl md:text-8xl font-bold text-white mb-4">{pauseCountdown}</div>
                     <p className="text-xl text-gray-300 mb-4">⏸️ {t('watchParty.pauseInProgress')}</p>
-                    {canControlPlayback && (
+                    {/* Même en démocratique, le serveur ne l'accepte que d'eux. */}
+                    {(isCurrentUserHost || coHosts.includes(userId)) && (
                       <button
                         onClick={handleCancelPauseTimer}
                         className="px-4 py-2 bg-red-600 hover:bg-red-700 rounded-lg text-white"
@@ -2834,99 +2845,85 @@ const WatchPartyRoom: React.FC = () => {
         </AnimatePresence>
 
         {/* Participants Panel - modal overlay */}
-        <AnimatePresence>
-          {showParticipantsPanel && roomInfo && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-              onClick={() => setShowParticipantsPanel(false)}
-            >
-              <motion.div
-                initial={{ scale: 0.9, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0.9, opacity: 0 }}
-                className="bg-black/90 border border-white/10 shadow-2xl rounded-xl max-w-md w-full p-5 md:p-6 backdrop-blur-md"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <div className="flex items-center justify-between mb-5">
-                  <h3 className="text-lg font-semibold">{t('watchParty.participants')} ({participants.length}/{roomInfo.maxParticipants})</h3>
-                  <button onClick={() => setShowParticipantsPanel(false)} className="p-1.5 hover:bg-white/10 rounded-full text-white/50 hover:text-white group/icon">
-                    <X className="text-white opacity-50 group-hover/icon:opacity-100" size={20} />
+        {roomInfo && (
+          <ReusableModal
+            isOpen={showParticipantsPanel}
+            onClose={() => setShowParticipantsPanel(false)}
+            title={`${t('watchParty.participants')} (${participants.length}/${roomInfo.maxParticipants})`}
+            className="max-w-md"
+          >
+            <div className="mb-6">
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-sm font-medium text-gray-200">{t('watchParty.inviteFriends')}</p>
+                <div className="flex items-center gap-2">
+                  <button onClick={handleCopyInviteLink} className="p-2 bg-gray-700 hover:bg-gray-600 rounded-md flex items-center gap-1.5 text-xs text-gray-300 hover:text-white">
+                    {linkCopied ? <><Check size={16} className="text-green-400" /> {t('watchParty.copiedLabel')}</> : <><Clipboard size={15} /> {t('watchParty.copyLabel')}</>}
+                  </button>
+                  <button
+                    onClick={() => {
+                      if (navigator.share && roomInfo) {
+                        navigator.share({
+                          title: t('watchParty.shareTitle', { title: roomInfo.media.title }),
+                          text: t('watchParty.shareText', { code: roomInfo.code }),
+                          url: getShareLink(roomInfo.code)
+                        }).catch(err => console.warn("Share API error:", err));
+                      } else { handleCopyInviteLink(); }
+                    }}
+                    className="p-2 bg-gray-700 hover:bg-gray-600 rounded-md text-gray-300 hover:text-white"
+                    title={t('watchParty.webShareApi')}
+                  >
+                    <Share2 size={15} />
                   </button>
                 </div>
-                <div className="mb-6">
-                  <div className="flex items-center justify-between mb-2">
-                    <p className="text-sm font-medium text-gray-200">{t('watchParty.inviteFriends')}</p>
-                    <div className="flex items-center gap-2">
-                      <button onClick={handleCopyInviteLink} className="p-2 bg-gray-700 hover:bg-gray-600 rounded-md flex items-center gap-1.5 text-xs text-gray-300 hover:text-white">
-                        {linkCopied ? <><Check size={16} className="text-green-400" /> {t('watchParty.copiedLabel')}</> : <><Clipboard size={15} /> {t('watchParty.copyLabel')}</>}
-                      </button>
-                      <button
-                        onClick={() => {
-                          if (navigator.share && roomInfo) {
-                            navigator.share({
-                              title: t('watchParty.shareTitle', { title: roomInfo.media.title }),
-                              text: t('watchParty.shareText', { code: roomInfo.code }),
-                              url: getShareLink(roomInfo.code)
-                            }).catch(err => console.warn("Share API error:", err));
-                          } else { handleCopyInviteLink(); }
-                        }}
-                        className="p-2 bg-gray-700 hover:bg-gray-600 rounded-md text-gray-300 hover:text-white"
-                        title={t('watchParty.webShareApi')}
-                      >
-                        <Share2 size={15} />
-                      </button>
-                    </div>
+              </div>
+              <div className="bg-white/5 p-2.5 rounded-lg flex items-center justify-between border border-white/10">
+                <code className="font-mono font-bold text-red-400 text-sm tracking-wider">{roomInfo.code}</code>
+                <span className="text-xs text-gray-400">{t('watchParty.invitationCode')}</span>
+              </div>
+            </div>
+            <div className="space-y-2 max-h-60 overflow-y-auto custom-scrollbar pr-1">
+              {participants.map((participant) => (
+                <div key={participant.id} className={`py-2.5 px-3.5 rounded-lg flex items-center justify-between transition-colors ${participant.id === userId ? 'bg-white/10 border border-white/10' : 'bg-transparent hover:bg-white/5'}`}>
+                  <div className="flex items-center gap-2.5">
+                    {/* Connection status indicator */}
+                    <div className={`w-2.5 h-2.5 rounded-full ${participant.isActive ? 'bg-green-500 ring-green-400' : 'bg-gray-500 ring-gray-600'} ring-1 ring-offset-1 ring-offset-gray-800`}></div>
+                    <span className={`font-medium text-sm ${participant.id === roomInfo.hostId ? 'text-yellow-400' : coHosts.includes(participant.id) ? 'text-blue-400' : 'text-gray-100'}`}>
+                      {participant.nickname}
+                      {participant.id === userId && <span className="text-xs text-gray-400"> {t('watchParty.youLabel')}</span>}
+                    </span>
                   </div>
-                  <div className="bg-white/5 p-2.5 rounded-lg flex items-center justify-between border border-white/10">
-                    <code className="font-mono font-bold text-red-400 text-sm tracking-wider">{roomInfo.code}</code>
-                    <span className="text-xs text-gray-400">{t('watchParty.invitationCode')}</span>
-                  </div>
-                </div>
-                <div className="space-y-2 max-h-60 overflow-y-auto custom-scrollbar pr-1">
-                  {participants.map((participant) => (
-                    <div key={participant.id} className={`py-2.5 px-3.5 rounded-lg flex items-center justify-between transition-colors ${participant.id === userId ? 'bg-white/10 border border-white/10' : 'bg-transparent hover:bg-white/5'}`}>
-                      <div className="flex items-center gap-2.5">
-                        {/* Connection status indicator */}
-                        <div className={`w-2.5 h-2.5 rounded-full ${participant.isActive ? 'bg-green-500 ring-green-400' : 'bg-gray-500 ring-gray-600'} ring-1 ring-offset-1 ring-offset-gray-800`}></div>
-                        <span className={`font-medium text-sm ${participant.id === roomInfo.hostId ? 'text-yellow-400' : coHosts.includes(participant.id) ? 'text-blue-400' : 'text-gray-100'}`}>
-                          {participant.nickname}
-                          {participant.id === userId && <span className="text-xs text-gray-400"> {t('watchParty.youLabel')}</span>}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        {/* Role badges and actions */}
-                        {participant.id === roomInfo.hostId ? (
-                          <span className="text-xs bg-yellow-500/30 text-yellow-300 px-2 py-0.5 rounded-full font-semibold tracking-wide">{t('watchParty.hostRole')}</span>
-                        ) : coHosts.includes(participant.id) ? (
-                          <div className="flex items-center gap-1">
-                            <span className="text-xs bg-blue-500/30 text-blue-300 px-1.5 py-0.5 rounded text-[10px]">{t('watchParty.coHostRole')}</span>
-                            {isCurrentUserHost && (
-                              <button
-                                onClick={() => handleRevokeControl(participant.id)}
-                                className="p-1 text-gray-400 hover:text-red-400 rounded transition-colors"
-                                title={t('watchParty.revokeControl')}
-                              >
-                                <XCircle size={14} />
-                              </button>
-                            )}
-                          </div>
-                        ) : isCurrentUserHost && participant.id !== userId && (
+                  <div className="flex items-center gap-1.5">
+                    {/* Role badges and actions */}
+                    {participant.id === roomInfo.hostId ? (
+                      <span className="text-xs bg-yellow-500/30 text-yellow-300 px-2 py-0.5 rounded-full font-semibold tracking-wide">{t('watchParty.hostRole')}</span>
+                    ) : coHosts.includes(participant.id) ? (
+                      <div className="flex items-center gap-1">
+                        <span className="text-xs bg-blue-500/30 text-blue-300 px-1.5 py-0.5 rounded text-[10px]">{t('watchParty.coHostRole')}</span>
+                        {isCurrentUserHost && (
                           <button
-                            onClick={() => handleKickParticipant(participant.id)}
-                            className="p-1.5 text-gray-400 hover:text-red-400 hover:bg-gray-700/60 rounded-full transition-colors"
-                            title={t('watchParty.kickFromParty')}
+                            onClick={() => handleRevokeControl(participant.id)}
+                            className="p-1 text-gray-400 hover:text-red-400 rounded transition-colors"
+                            title={t('watchParty.revokeControl')}
                           >
-                            <UserX size={16} />
+                            <XCircle size={14} />
                           </button>
                         )}
                       </div>
-                    </div>
-                  ))}
+                    ) : isCurrentUserHost && participant.id !== userId && (
+                      <button
+                        onClick={() => handleKickParticipant(participant.id)}
+                        className="p-1.5 text-gray-400 hover:text-red-400 hover:bg-gray-700/60 rounded-full transition-colors"
+                        title={t('watchParty.kickFromParty')}
+                      >
+                        <UserX size={16} />
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </motion.div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+              ))}
+            </div>
+          </ReusableModal>
+        )}
       </div>
 
       {/* Floating chat button - shown when chat is hidden */}
@@ -2958,54 +2955,38 @@ const WatchPartyRoom: React.FC = () => {
       )}
 
       {/* Pause Timer Modal */}
-      <AnimatePresence>
-        {showPauseTimerModal && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-            onClick={() => setShowPauseTimerModal(false)}
-          >
-            <motion.div
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
-              className="bg-black/90 border border-white/10 shadow-2xl rounded-xl max-w-sm w-full p-6 backdrop-blur-md"
-              onClick={(e) => e.stopPropagation()}
+      <ReusableModal
+        isOpen={showPauseTimerModal}
+        onClose={() => setShowPauseTimerModal(false)}
+        title={<span className="flex items-center gap-2"><Clock size={20} /> {canControlPlayback ? t('watchParty.pauseTimerTitle') : t('watchParty.requestPause')}</span>}
+        className="max-w-sm"
+      >
+        <p className="text-gray-400 text-sm mb-4">
+          {canControlPlayback
+            ? t('watchParty.pauseHostDesc')
+            : t('watchParty.pauseVoteDesc')}
+        </p>
+        <div className="grid grid-cols-3 gap-2 mb-4">
+          {[30, 60, 120, 180, 300, 600].map(seconds => (
+            <button
+              key={seconds}
+              onClick={() => canControlPlayback ? handleStartPauseTimer(seconds) : handleRequestPauseVote(seconds)}
+              className="p-3 bg-gray-700 hover:bg-red-700 rounded-lg text-center transition-colors"
             >
-              <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
-                <Clock size={20} /> {canControlPlayback ? t('watchParty.pauseTimerTitle') : t('watchParty.requestPause')}
-              </h3>
-              <p className="text-gray-400 text-sm mb-4">
-                {canControlPlayback
-                  ? t('watchParty.pauseHostDesc')
-                  : t('watchParty.pauseVoteDesc')}
-              </p>
-              <div className="grid grid-cols-3 gap-2 mb-4">
-                {[30, 60, 120, 180, 300, 600].map(seconds => (
-                  <button
-                    key={seconds}
-                    onClick={() => canControlPlayback ? handleStartPauseTimer(seconds) : handleRequestPauseVote(seconds)}
-                    className="p-3 bg-gray-700 hover:bg-red-700 rounded-lg text-center transition-colors"
-                  >
-                    <div className="text-lg font-bold">{seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m`}</div>
-                    <div className="text-xs text-gray-400">
-                      {seconds < 60 ? t('watchParty.secondsLabel') : seconds >= 60 && seconds < 120 ? t('watchParty.minuteLabel') : t('watchParty.minutesLabel')}
-                    </div>
-                  </button>
-                ))}
+              <div className="text-lg font-bold">{seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m`}</div>
+              <div className="text-xs text-gray-400">
+                {seconds < 60 ? t('watchParty.secondsLabel') : seconds >= 60 && seconds < 120 ? t('watchParty.minuteLabel') : t('watchParty.minutesLabel')}
               </div>
-              <button
-                onClick={() => setShowPauseTimerModal(false)}
-                className="w-full p-2 bg-gray-700 hover:bg-gray-600 rounded-lg"
-              >
-                {t('watchParty.cancel')}
-              </button>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            </button>
+          ))}
+        </div>
+        <button
+          onClick={() => setShowPauseTimerModal(false)}
+          className="w-full p-2 bg-gray-700 hover:bg-gray-600 rounded-lg"
+        >
+          {t('watchParty.cancel')}
+        </button>
+      </ReusableModal>
 
       {/* Control Request Approval Panel (Host only) */}
       <AnimatePresence>
@@ -3047,230 +3028,212 @@ const WatchPartyRoom: React.FC = () => {
       </AnimatePresence>
 
       {/* Settings Panel */}
-      <AnimatePresence>
-        {showSettingsPanel && roomInfo && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-            onClick={() => setShowSettingsPanel(false)}
-          >
-            <motion.div
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
-              className="bg-black/90 border border-white/10 shadow-2xl rounded-2xl max-w-md w-full p-6 backdrop-blur-md max-h-[80vh] overflow-y-auto custom-scrollbar overscroll-contain"
-              data-lenis-prevent
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between mb-5">
-                <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                  <Settings size={20} /> {t('watchParty.settings')}
-                </h2>
-                <button onClick={() => setShowSettingsPanel(false)} className="p-1 hover:bg-white/10 rounded-lg">
-                  <X size={20} />
+      {roomInfo && (
+        <ReusableModal
+          isOpen={showSettingsPanel}
+          onClose={() => setShowSettingsPanel(false)}
+          title={<span className="flex items-center gap-2"><Settings size={20} /> {t('watchParty.settings')}</span>}
+          className="max-w-md"
+        >
+          <div className="space-y-4">
+            {/* Room info */}
+            <div className="p-4 rounded-xl bg-white/5 border border-white/10">
+              <p className="text-xs text-white/40 uppercase tracking-wider mb-2">{t('watchParty.invitationCode')}</p>
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-xl font-bold text-white tracking-widest flex-1">{roomInfo.code}</span>
+                <button onClick={() => { handleCopyInviteLink(); }} className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-sm transition-colors">
+                  {linkCopied ? <Check size={16} className="text-green-400" /> : <Copy size={16} />}
                 </button>
               </div>
+            </div>
 
-              <div className="space-y-4">
-                {/* Room info */}
-                <div className="p-4 rounded-xl bg-white/5 border border-white/10">
-                  <p className="text-xs text-white/40 uppercase tracking-wider mb-2">{t('watchParty.invitationCode')}</p>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xl font-bold text-white tracking-widest flex-1">{roomInfo.code}</span>
-                    <button onClick={() => { handleCopyInviteLink(); }} className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-sm transition-colors">
-                      {linkCopied ? <Check size={16} className="text-green-400" /> : <Copy size={16} />}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Host-only controls */}
-                {isCurrentUserHost && (
-                  <>
-                    {/* Change media */}
-                    <button
-                      onClick={() => { setShowSettingsPanel(false); setShowChangeMediaModal(true); }}
-                      className="w-full flex items-center gap-3 p-4 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 hover:border-red-500/30 transition-all text-left"
-                    >
-                      <RefreshCw size={20} className="text-red-400 flex-shrink-0" />
-                      <div>
-                        <p className="text-sm font-medium text-white">{t('watchParty.changeMedia')}</p>
-                        <p className="text-xs text-white/40">{t('watchParty.changeMediaDesc')}</p>
-                      </div>
-                    </button>
-
-                    {/* Control mode */}
-                    <div className="p-4 rounded-xl bg-white/5 border border-white/10">
-                      <p className="text-xs text-white/40 uppercase tracking-wider mb-3">{t('watchParty.controlModeLabel')}</p>
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => { if (controlMode !== 'host-only') handleToggleControlMode(); }}
-                          className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all ${controlMode === 'host-only' ? 'bg-red-600 text-white' : 'bg-white/5 text-white/50 hover:bg-white/10'}`}
-                        >
-                          {t('watchParty.hostOnlyMode')}
-                        </button>
-                        <button
-                          onClick={() => { if (controlMode !== 'democratic') handleToggleControlMode(); }}
-                          className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all ${controlMode === 'democratic' ? 'bg-red-600 text-white' : 'bg-white/5 text-white/50 hover:bg-white/10'}`}
-                        >
-                          🎮 {t('watchParty.democraticMode')}
-                        </button>
-                      </div>
-                    </div>
-                  </>
-                )}
-
-                <div className="p-4 rounded-xl bg-white/5 border border-white/10">
-                  <div className="mb-3 flex items-start justify-between gap-3">
-                    <div>
-                      <p className="text-xs text-white/40 uppercase tracking-wider">{t('watchParty.syncModeLabel')}</p>
-                      <p className="mt-1 text-sm text-white/70">{syncStatusLabel}</p>
-                    </div>
-                    <button
-                      onClick={() => setShowSyncInfoModal(true)}
-                      className="inline-flex items-center gap-2 rounded-lg bg-white/5 px-3 py-2 text-xs text-white/70 transition-colors hover:bg-white/10 hover:text-white group/icon"
-                    >
-                      <Info className="text-white opacity-70 group-hover/icon:opacity-100 transition-[color,opacity]" size={14} />
-                      {t('watchParty.helpLabel')}
-                    </button>
-                  </div>
-
-                  {isCurrentUserHost ? (
-                    <div className="grid gap-2 md:grid-cols-2">
-                      <button
-                        onClick={() => { if (syncMode !== 'pro') handleSetSyncMode('pro'); }}
-                        className={`rounded-lg px-3 py-3 text-left text-sm font-medium transition-all ${syncMode === 'pro' ? 'bg-red-600 text-white' : 'bg-white/5 text-white/60 hover:bg-white/10'}`}
-                      >
-                        <p>{t('watchParty.syncModePro')}</p>
-                        <p className="mt-1 text-xs text-current/80">{t('watchParty.syncModeProDesc')}</p>
-                      </button>
-                      <button
-                        onClick={() => { if (syncMode !== 'lossless') handleSetSyncMode('lossless'); }}
-                        className={`rounded-lg px-3 py-3 text-left text-sm font-medium transition-all ${syncMode === 'lossless' ? 'bg-red-600 text-white' : 'bg-white/5 text-white/60 hover:bg-white/10'}`}
-                      >
-                        <p>{t('watchParty.syncModeLossless')}</p>
-                        <p className="mt-1 text-xs text-current/80">{t('watchParty.syncModeLosslessDesc')}</p>
-                      </button>
-                    </div>
-                  ) : (
-                    <div className={`inline-flex items-center rounded-full border px-3 py-2 text-sm ${syncStatusClasses}`}>
-                      {syncModeName}
-                    </div>
-                  )}
-
-                  {canSeeSyncPanel && (
-                    <WatchPartySyncPanel
-                      participants={syncPanel}
-                      selfId={userId}
-                      canSkip={isCurrentUserHost}
-                      onSkip={handleStopWaitingFor}
-                    />
-                  )}
-                </div>
-
-                {/* Pause timer */}
+            {/* Host-only controls */}
+            {isCurrentUserHost && (
+              <>
+                {/* Change media */}
                 <button
-                  onClick={() => { setShowSettingsPanel(false); setShowPauseTimerModal(true); }}
-                  className="w-full flex items-center gap-3 p-4 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 transition-all text-left"
+                  onClick={() => { setShowSettingsPanel(false); setShowChangeMediaModal(true); }}
+                  className="w-full flex items-center gap-3 p-4 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 hover:border-red-500/30 transition-all text-left"
                 >
-                  <Clock size={20} className="text-red-400 flex-shrink-0" />
+                  <RefreshCw size={20} className="text-red-400 flex-shrink-0" />
                   <div>
-                    <p className="text-sm font-medium text-white">
-                      {canControlPlayback ? t('watchParty.launchTimedPause') : t('watchParty.requestPauseVote')}
-                    </p>
-                    <p className="text-xs text-white/40">{t('watchParty.pauseDesc')}</p>
+                    <p className="text-sm font-medium text-white">{t('watchParty.changeMedia')}</p>
+                    <p className="text-xs text-white/40">{t('watchParty.changeMediaDesc')}</p>
                   </div>
                 </button>
 
-                {/* Visibility toggle (host) */}
-                {isCurrentUserHost && (
-                  <div className="p-4 rounded-xl bg-white/5 border border-white/10">
-                    <p className="text-xs text-white/40 uppercase tracking-wider mb-3">{t('watchParty.visibility')}</p>
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => socketRef.current?.emit('room:setVisibility', { isPublic: false })}
-                        className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all ${!roomInfo.isPublic ? 'bg-red-600 text-white' : 'bg-white/5 text-white/50 hover:bg-white/10'}`}
-                      >
-                        🔒 {t('watchParty.private')}
-                      </button>
-                      <button
-                        onClick={() => socketRef.current?.emit('room:setVisibility', { isPublic: true })}
-                        className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all ${roomInfo.isPublic ? 'bg-green-600 text-white' : 'bg-white/5 text-white/50 hover:bg-white/10'}`}
-                      >
-                        🌐 {t('watchParty.public')}
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {/* Chat toggle (host) */}
-                {isCurrentUserHost && (
-                  <div className="p-4 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between">
-                    <div>
-                      <p className="text-sm font-medium text-white">{t('watchParty.chatToggle')}</p>
-                      <p className="text-xs text-white/40">{t('watchParty.chatToggleDesc')}</p>
-                    </div>
+                {/* Control mode */}
+                <div className="p-4 rounded-xl bg-white/5 border border-white/10">
+                  <p className="text-xs text-white/40 uppercase tracking-wider mb-3">{t('watchParty.controlModeLabel')}</p>
+                  <div className="flex gap-2">
                     <button
-                      onClick={() => socketRef.current?.emit('room:toggleChat', { enabled: !chatEnabled })}
-                      className={`relative w-12 h-6 rounded-full transition-colors ${chatEnabled ? 'bg-green-600' : 'bg-white/10'}`}
+                      onClick={() => { if (controlMode !== 'host-only') handleToggleControlMode(); }}
+                      className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all ${controlMode === 'host-only' ? 'bg-red-600 text-white' : 'bg-white/5 text-white/50 hover:bg-white/10'}`}
                     >
-                      <div className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${chatEnabled ? 'translate-x-6' : 'translate-x-0.5'}`} />
+                      {t('watchParty.hostOnlyMode')}
+                    </button>
+                    <button
+                      onClick={() => { if (controlMode !== 'democratic') handleToggleControlMode(); }}
+                      className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all ${controlMode === 'democratic' ? 'bg-red-600 text-white' : 'bg-white/5 text-white/50 hover:bg-white/10'}`}
+                    >
+                      🎮 {t('watchParty.democraticMode')}
                     </button>
                   </div>
-                )}
+                </div>
+              </>
+            )}
 
-                {/* Max participants (host) */}
-                {isCurrentUserHost && (
-                  <div className="p-4 rounded-xl bg-white/5 border border-white/10">
-                    <p className="text-xs text-white/40 uppercase tracking-wider mb-3">{t('watchParty.maxParticipants')}</p>
-                    <div className="flex items-center gap-3">
-                      <input
-                        type="range"
-                        min={2}
-                        max={50}
-                        value={roomInfo.maxParticipants || 10}
-                        onChange={(e) => socketRef.current?.emit('room:setMaxParticipants', { max: Number(e.target.value) })}
-                        className="flex-1 accent-red-500"
-                      />
-                      <span className="min-w-[3rem] px-2 py-1 bg-white/5 border border-white/10 rounded-xl text-center font-mono text-sm text-white">
-                        {roomInfo.maxParticipants || 10}
-                      </span>
-                    </div>
-                    <p className="text-[10px] text-white/30 mt-1">{participants.length} {t('watchParty.currentlyConnected')}</p>
-                  </div>
-                )}
-
-                {/* Muted users */}
-                {mutedUsers.size > 0 && (
-                  <div className="p-4 rounded-xl bg-white/5 border border-white/10">
-                    <p className="text-xs text-white/40 uppercase tracking-wider mb-3">{t('watchParty.mutedUsers')}</p>
-                    <div className="space-y-2">
-                      {Array.from(mutedUsers).map(id => {
-                        const p = participants.find(p => p.id === id);
-                        return (
-                          <div key={id} className="flex items-center justify-between">
-                            <span className="text-sm text-white/70">{p?.nickname || id.slice(0, 8)}</span>
-                            <button onClick={() => toggleMuteUser(id)}
-                              className="px-3 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-xs text-white/50 transition-colors">
-                              {t('watchParty.unmute')}
-                            </button>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {/* Leave / End party */}
+            <div className="p-4 rounded-xl bg-white/5 border border-white/10">
+              <div className="mb-3 flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-xs text-white/40 uppercase tracking-wider">{t('watchParty.syncModeLabel')}</p>
+                  <p className="mt-1 text-sm text-white/70">{syncStatusLabel}</p>
+                </div>
                 <button
-                  onClick={() => { window.history.back(); }}
-                  className="w-full py-3 rounded-xl bg-red-600/20 border border-red-500/30 hover:bg-red-600/30 text-red-400 text-sm font-medium transition-all"
+                  onClick={() => setShowSyncInfoModal(true)}
+                  className="inline-flex items-center gap-2 rounded-lg bg-white/5 px-3 py-2 text-xs text-white/70 transition-colors hover:bg-white/10 hover:text-white group/icon"
                 >
-                  {t('watchParty.quitLabel')}
+                  <Info className="text-white opacity-70 group-hover/icon:opacity-100 transition-[color,opacity]" size={14} />
+                  {t('watchParty.helpLabel')}
                 </button>
               </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+
+              {isCurrentUserHost ? (
+                <div className="grid gap-2 md:grid-cols-2">
+                  <button
+                    onClick={() => { if (syncMode !== 'pro') handleSetSyncMode('pro'); }}
+                    className={`rounded-lg px-3 py-3 text-left text-sm font-medium transition-all ${syncMode === 'pro' ? 'bg-red-600 text-white' : 'bg-white/5 text-white/60 hover:bg-white/10'}`}
+                  >
+                    <p>{t('watchParty.syncModePro')}</p>
+                    <p className="mt-1 text-xs text-current/80">{t('watchParty.syncModeProDesc')}</p>
+                  </button>
+                  <button
+                    onClick={() => { if (syncMode !== 'lossless') handleSetSyncMode('lossless'); }}
+                    className={`rounded-lg px-3 py-3 text-left text-sm font-medium transition-all ${syncMode === 'lossless' ? 'bg-red-600 text-white' : 'bg-white/5 text-white/60 hover:bg-white/10'}`}
+                  >
+                    <p>{t('watchParty.syncModeLossless')}</p>
+                    <p className="mt-1 text-xs text-current/80">{t('watchParty.syncModeLosslessDesc')}</p>
+                  </button>
+                </div>
+              ) : (
+                <div className={`inline-flex items-center rounded-full border px-3 py-2 text-sm ${syncStatusClasses}`}>
+                  {syncModeName}
+                </div>
+              )}
+
+              {canSeeSyncPanel && (
+                <WatchPartySyncPanel
+                  participants={syncPanel}
+                  selfId={userId}
+                  canSkip={isCurrentUserHost}
+                  onSkip={handleStopWaitingFor}
+                />
+              )}
+            </div>
+
+            {/* Pause timer */}
+            <button
+              onClick={() => { setShowSettingsPanel(false); setShowPauseTimerModal(true); }}
+              className="w-full flex items-center gap-3 p-4 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 transition-all text-left"
+            >
+              <Clock size={20} className="text-red-400 flex-shrink-0" />
+              <div>
+                <p className="text-sm font-medium text-white">
+                  {canControlPlayback ? t('watchParty.launchTimedPause') : t('watchParty.requestPauseVote')}
+                </p>
+                <p className="text-xs text-white/40">{t('watchParty.pauseDesc')}</p>
+              </div>
+            </button>
+
+            {/* Visibility toggle (host) */}
+            {isCurrentUserHost && (
+              <div className="p-4 rounded-xl bg-white/5 border border-white/10">
+                <p className="text-xs text-white/40 uppercase tracking-wider mb-3">{t('watchParty.visibility')}</p>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => socketRef.current?.emit('room:setVisibility', { isPublic: false })}
+                    className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all ${!roomInfo.isPublic ? 'bg-red-600 text-white' : 'bg-white/5 text-white/50 hover:bg-white/10'}`}
+                  >
+                    🔒 {t('watchParty.private')}
+                  </button>
+                  <button
+                    onClick={() => socketRef.current?.emit('room:setVisibility', { isPublic: true })}
+                    className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all ${roomInfo.isPublic ? 'bg-green-600 text-white' : 'bg-white/5 text-white/50 hover:bg-white/10'}`}
+                  >
+                    🌐 {t('watchParty.public')}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Chat toggle (host) */}
+            {isCurrentUserHost && (
+              <div className="p-4 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-white">{t('watchParty.chatToggle')}</p>
+                  <p className="text-xs text-white/40">{t('watchParty.chatToggleDesc')}</p>
+                </div>
+                <button
+                  onClick={() => socketRef.current?.emit('room:toggleChat', { enabled: !chatEnabled })}
+                  className={`relative w-12 h-6 rounded-full transition-colors ${chatEnabled ? 'bg-green-600' : 'bg-white/10'}`}
+                >
+                  <div className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${chatEnabled ? 'translate-x-6' : 'translate-x-0.5'}`} />
+                </button>
+              </div>
+            )}
+
+            {/* Max participants (host) */}
+            {isCurrentUserHost && (
+              <div className="p-4 rounded-xl bg-white/5 border border-white/10">
+                <p className="text-xs text-white/40 uppercase tracking-wider mb-3">{t('watchParty.maxParticipants')}</p>
+                <div className="flex items-center gap-3">
+                  <input
+                    type="range"
+                    min={2}
+                    max={50}
+                    value={roomInfo.maxParticipants || 10}
+                    onChange={(e) => socketRef.current?.emit('room:setMaxParticipants', { max: Number(e.target.value) })}
+                    className="flex-1 accent-red-500"
+                  />
+                  <span className="min-w-[3rem] px-2 py-1 bg-white/5 border border-white/10 rounded-xl text-center font-mono text-sm text-white">
+                    {roomInfo.maxParticipants || 10}
+                  </span>
+                </div>
+                <p className="text-[10px] text-white/30 mt-1">{participants.length} {t('watchParty.currentlyConnected')}</p>
+              </div>
+            )}
+
+            {/* Muted users */}
+            {mutedUsers.size > 0 && (
+              <div className="p-4 rounded-xl bg-white/5 border border-white/10">
+                <p className="text-xs text-white/40 uppercase tracking-wider mb-3">{t('watchParty.mutedUsers')}</p>
+                <div className="space-y-2">
+                  {Array.from(mutedUsers).map(id => {
+                    const p = participants.find(p => p.id === id);
+                    return (
+                      <div key={id} className="flex items-center justify-between">
+                        <span className="text-sm text-white/70">{p?.nickname || id.slice(0, 8)}</span>
+                        <button onClick={() => toggleMuteUser(id)}
+                          className="px-3 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-xs text-white/50 transition-colors">
+                          {t('watchParty.unmute')}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Leave / End party */}
+            <button
+              onClick={() => { window.history.back(); }}
+              className="w-full py-3 rounded-xl bg-red-600/20 border border-red-500/30 hover:bg-red-600/30 text-red-400 text-sm font-medium transition-all"
+            >
+              {t('watchParty.quitLabel')}
+            </button>
+          </div>
+        </ReusableModal>
+      )}
 
       {/* Change media modal (host only) — gated on isOpen so the modal's
           internal state, debounced search, etc. don't live inside the React

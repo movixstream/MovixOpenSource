@@ -57,7 +57,7 @@ import com.movix.tv.ui.components.stars
 import com.movix.tv.ui.home.ContentStart
 import com.movix.tv.ui.library.ListPicker
 import com.movix.tv.ui.player.PlayTarget
-import com.movix.tv.ui.player.Spinner
+import com.movix.tv.ui.components.Spinner
 import com.movix.tv.ui.theme.MovixType
 import com.movix.tv.ui.theme.titleLine
 import kotlinx.coroutines.launch

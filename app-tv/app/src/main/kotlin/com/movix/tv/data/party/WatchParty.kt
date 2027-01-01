@@ -23,6 +23,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.util.UUID
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /** Ce que le salon lit et commande du lecteur, sur le fil principal. */
@@ -38,6 +39,8 @@ interface PartyPlayer {
     val duration: Double?
     /** Secondes déjà chargées devant la lecture. */
     val ahead: Double
+    /** Réserve pleine : le lecteur ne charge plus rien. */
+    val full: Boolean
     /** Lecture voulue, même pendant un chargement. */
     val playing: Boolean
     val rate: Double
@@ -57,10 +60,13 @@ data class PartyMessage(
     val senderId: String? = null,
     val senderNickname: String = "",
     val text: String = "",
+    /** Message du système en anglais ; absent d'un ancien serveur. */
+    val textEn: String? = null,
     val type: String? = null,
     val timestamp: Double = 0.0,
 ) {
     val isSystem: Boolean get() = type == "system"
+    fun textIn(language: String) = if (language == "en") textEn ?: text else text
 }
 
 @Serializable
@@ -69,7 +75,11 @@ data class ControlRequest(val participantId: String, val nickname: String = "")
 data class PartyReaction(val id: String, val emoji: String, val nickname: String)
 
 enum class PartyStatus { CONNECTING, CONNECTED, RECONNECTING, ENDED }
-enum class PartyEnding { REMOVED, CLOSED, REFUSED }
+/** `DROPPED` : réseau perdu trop longtemps ; le salon existe peut-être encore. */
+enum class PartyEnding { REMOVED, CLOSED, REFUSED, LIMITED, DROPPED }
+
+/** Pause demandée par un invité. */
+data class PartyVote(val nickname: String, val seconds: Int, val endTime: Double, val voted: Boolean = false)
 
 /**
  * Salon en cours : chacun lit sa source, seule la position est commune. Même
@@ -88,6 +98,8 @@ class WatchParty(
     private val allowed: () -> Boolean,
     /** Geste refusé : seul l'hôte commande. */
     private val refused: () -> Unit,
+    /** Nouvel essai : la vidéo a continué sans le salon, sa place est celle du lecteur. */
+    private var stays: Boolean = false,
 ) {
     var room by mutableStateOf(room); private set
     var status by mutableStateOf(PartyStatus.CONNECTING); private set
@@ -105,11 +117,24 @@ class WatchParty(
     var reaction by mutableStateOf<PartyReaction?>(null); private set
     /** Retard en secondes, quand la personne peut choisir de rejoindre le salon ; négatif : avance. */
     var gap by mutableStateOf<Int?>(null); private set
+    var vote by mutableStateOf<PartyVote?>(null); private set
+    /** Secondes restantes pour voter, puis avant la fin de la pause minutée ; 0 : rien à montrer. */
+    var voteLeft by mutableStateOf(0); private set
+    var pauseLeft by mutableStateOf(0); private set
+    /** Synchro : ce lecteur, en avance, repart dans tant de secondes. */
+    var resumeIn by mutableStateOf(0); private set
     private var me by mutableStateOf<String?>(null)
     private var leads by mutableStateOf(leads)
 
     val isHost: Boolean get() = me != null && room.hostId == me
-    val canControl: Boolean get() = isHost || room.controlMode == "democratic" || me in room.coHosts
+    val canControl: Boolean get() = isHost || room.controlMode == "democratic" || inControl(me)
+    fun inControl(id: String?): Boolean = id in room.coHosts
+    /** Le salon attend la vidéo de ce lecteur. */
+    val waitedFor: Boolean get() = waitingFor.any { it.id == me }
+    /** Le serveur ne laisse annuler une pause qu'à l'hôte et aux co-hôtes. */
+    val canCancelPause: Boolean get() = pauseLeft > 0 && (isHost || inControl(me))
+    /** Les autres personnes du salon. */
+    val others: List<PartyMember> get() = members.filter { it.id != me }
     /** Ceux que le salon attend, et que cette personne peut choisir de ne plus attendre. */
     val skippable: List<PartyMember> get() = if (canControl) waitingFor.filter { it.id != me } else emptyList()
     val canChat: Boolean get() = room.chatEnabled || isHost
@@ -146,6 +171,7 @@ class WatchParty(
     private var returning = false
     /** Synchro : quelqu'un a choisi de ne plus attendre ce lecteur, qui suit alors comme en Fluide. */
     private var skipped = false
+    private var pauseEnd = 0.0
     private var savedAt = 0L
     private var driftToldAt = 0L
     private var seen: Seen? = null
@@ -170,7 +196,7 @@ class WatchParty(
     }
 
     fun start(player: PartyPlayer) {
-        if (!allowed()) return finish(PartyEnding.REFUSED)
+        if (!allowed()) return finish(PartyEnding.LIMITED)
         this.player = player
         connect()
         job = scope.launch {
@@ -178,6 +204,7 @@ class WatchParty(
                 if (socket?.silent == true) socket?.lose()
                 if (now() - lastProbe >= if (sync.calibrated) 30_000 else 1000) probe()
                 tick()
+                count()
                 delay(TICK_MS)
             }
         }
@@ -214,7 +241,7 @@ class WatchParty(
         seen = null
         unanswered = 0
         if (status == PartyStatus.CONNECTED) lostAt = now() - ago
-        if (++retries > MAX_RETRIES) return finish(PartyEnding.CLOSED)
+        if (++retries > MAX_RETRIES) return finish(PartyEnding.DROPPED)
         status = PartyStatus.RECONNECTING
         retry = scope.launch {
             delay(minOf(15L, 1L shl minOf(retries - 1, 4)) * 1000)
@@ -245,6 +272,9 @@ class WatchParty(
                 me = p.id
                 retries = 0
                 status = PartyStatus.CONNECTED
+                // Finis pendant la coupure, ils resteraient ; le serveur renvoie la pause en cours.
+                vote = null
+                pauseEnd = 0.0
                 if (lostAt != 0L && now() - lostAt > SHORT_CUT_MS) {
                     // Fluide : il garde sa position. Synchro : aussi, si le salon a gardé sa place (`seat:returned`) ou s’il est en pause pour lui seul.
                     if (mode == SyncMode.FLUID) {
@@ -320,6 +350,13 @@ class WatchParty(
                 reaction = next
                 scope.launch { delay(REACTION_MS); if (reaction === next) reaction = null }
             }
+            "vote:started" -> {
+                vote = PartyVote(str("requestedByNickname").orEmpty(), str("requestedDuration")!!.toDouble().roundToInt(), str("endTime")!!.toDouble())
+                count()
+            }
+            "vote:ended" -> { vote = null; count() }
+            "pause:timerStarted" -> { pauseEnd = str("endTime")!!.toDouble(); count() }
+            "pause:timerCancelled" -> { pauseEnd = 0.0; count() }
             "room:kicked" -> finish(PartyEnding.REMOVED)
             "room:closed" -> finish(PartyEnding.CLOSED)
             // Salon disparu, jeton refusé ou salon plein : se reconnecter n'y changerait rien.
@@ -346,6 +383,14 @@ class WatchParty(
     fun setChat(on: Boolean) = emit("room:toggleChat", buildJsonObject { put("enabled", on) })
     fun shareControl(on: Boolean) = emit("control:setMode", buildJsonObject { put("mode", if (on) "democratic" else "host-only") })
     fun stopWaiting(member: PartyMember) = emit("lossless:skip", buildJsonObject { put("participantId", member.id) })
+    fun castVote(yes: Boolean) {
+        val open = vote?.takeUnless { it.voted } ?: return
+        emit("vote:cast", buildJsonObject { put("vote", yes) })
+        vote = open.copy(voted = true)
+    }
+    fun cancelPause() = emit("pause:cancel")
+    fun takeBack(participantId: String) = emit("control:revoke", buildJsonObject { put("participantId", participantId) })
+    fun remove(participantId: String) = emit("participant:kick", buildJsonObject { put("participantId", participantId) })
     fun askControl() = emit("control:request")
     fun answer(participantId: String, yes: Boolean) =
         emit(if (yes) "control:approve" else "control:deny", buildJsonObject { put("participantId", participantId) })
@@ -363,6 +408,7 @@ class WatchParty(
         playback = null
         planned = null
         resumeAt = null
+        stays = false
         placed = false
         apart = false
         awaiting = false
@@ -373,6 +419,14 @@ class WatchParty(
 
     private fun now() = System.currentTimeMillis()
     private val serverNow: Double get() = now() + sync.offsetMs
+
+    /** Comptes à rebours affichés. */
+    private fun count() {
+        // L'heure du serveur n'est pas encore connue.
+        if (sync.trip == null) return
+        voteLeft = vote?.let { PartySync.secondsLeft(it.endTime, serverNow) } ?: 0
+        pauseLeft = PartySync.secondsLeft(pauseEnd, serverNow)
+    }
 
     private fun follow(state: PartyPlayback) {
         val wait = state.updatedAt - serverNow
@@ -424,10 +478,11 @@ class WatchParty(
     private fun tick() {
         val p = player ?: return
         // La limite peut arriver ou changer en cours de salon.
-        if (!allowed()) return finish(PartyEnding.REFUSED)
+        if (!allowed()) return finish(PartyEnding.LIMITED)
         if (status != PartyStatus.CONNECTED || !p.ready) {
             seen = null
             gap = null
+            resumeIn = 0
             // En veille, le salon l'attend (Synchro) comme tout lecteur en retard.
             val state = playback
             if (p.away && placed && !apart && state?.isPlaying == true && state.positionAt(serverNow) - p.position >= 1) report(p, waiting = true)
@@ -465,6 +520,7 @@ class WatchParty(
         if (!placed) { if (state != null) place(p, state); return }
         save(current.position)
         val gesture = PartySync.gesture(before ?: return, current)
+        if (gesture != null || apart) resumeIn = 0
         when {
             gesture != null -> done(p, gesture)
             state != null && !apart -> keepUp(p, state)
@@ -480,13 +536,15 @@ class WatchParty(
     /** Lecteur à placer : sur le salon, ou là où il en était s'il revient. */
     private fun place(p: PartyPlayer, state: PartyPlayback) {
         placed = true
-        val back = resumeAt.takeIf { mode == SyncMode.FLUID || (mode == SyncMode.SYNCHRO && kept) }
+        val stay = stays && mode == SyncMode.FLUID
+        val back = if (stay) p.position else resumeAt.takeIf { !stays && (mode == SyncMode.FLUID || (mode == SyncMode.SYNCHRO && kept)) }
         resumeAt = null
+        stays = false
         placing = if (back == null) PLACEMENT_ATTEMPTS else 0
         if (back == null) return align(state, exactly = true)
         setPlaying(p, state.isPlaying)
         setRate(p, state.rate)
-        jumpTo(p, back)
+        if (!stay) jumpTo(p, back)
     }
     private fun save(position: Double) {
         if (now() - savedAt < 1000) return
@@ -535,7 +593,8 @@ class WatchParty(
         }
         when {
             gesture is Gesture.Speed -> if (room.mode != SyncMode.CLASSIC) emit("playback:setRate", buildJsonObject { put("rate", gesture.rate) })
-            gesture == Gesture.Pause && end -> { if (!endTold) tell(p, "ended"); endTold = true }
+            // Une version plus courte chez un co-hôte n'arrête pas le salon.
+            gesture == Gesture.Pause && p.ended -> { if (isHost && !endTold) tell(p, "ended"); endTold = true }
             else -> tell(p, when (gesture) { Gesture.Play -> "play"; Gesture.Pause -> "pause"; else -> "seek" })
         }
     }
@@ -581,6 +640,9 @@ class WatchParty(
         if (abs(m.drift) <= 1) placing = 0
         val asks = m.action == PartyAction.ASK && placing == 0
         gap = if (asks) m.drift.roundToInt() else null
+        // Synchro : en avance, le lecteur attend que le salon le rejoigne.
+        val holds = mode == SyncMode.SYNCHRO && state.isPlaying && !p.playing && m.drift < -0.1 && placing == 0
+        resumeIn = if (holds) ceil(-m.drift / state.rate).toInt() else 0
         if (!state.isPlaying) {
             setPlaying(p, false)
             report(p, waiting = false)
@@ -589,8 +651,7 @@ class WatchParty(
             return
         }
         if (!p.playing) {
-            // Synchro : en avance, le lecteur attend que le salon le rejoigne.
-            if (mode == SyncMode.SYNCHRO && m.drift < -0.1 && placing == 0) return report(p, waiting = false)
+            if (holds) return report(p, waiting = false)
             if (!atEnd(p)) { if (placing > 0 || mode == SyncMode.CLASSIC) align(state, exactly = false) else setPlaying(p, true) }
             return
         }
@@ -625,7 +686,8 @@ class WatchParty(
         if (abs(target - p.position) <= if (exactly && !state.isPlaying) 0.3 else 1.0) return
         if (placing > 0) placing--
         measuring = state.isPlaying
-        jumpTo(p, target + if (state.isPlaying) lead else 0.0)
+        // Synchro : l'image exacte, pour ne rien faire manquer à qui charge lentement.
+        jumpTo(p, target + if (state.isPlaying && mode != SyncMode.SYNCHRO) lead else 0.0)
     }
     private fun jumpTo(p: PartyPlayer, position: Double) {
         jumpedAt = now()
@@ -640,7 +702,8 @@ class WatchParty(
         // Pas encore placé : sa position n'est pas celle d'où il repartira.
         if (placing > 0) return emitReport(waiting = false, position = null, ready = false)
         val rest = (p.duration ?: Double.MAX_VALUE) - p.position
-        val ready = p.ended || (!p.buffering && p.ahead >= minOf(needed, rest - 0.1))
+        // Une vidéo lourde remplit la mémoire de la télé avant `needed` : elle ne serait jamais prête.
+        val ready = p.ended || (!p.buffering && (p.ahead >= minOf(needed, rest - 0.1) || (p.full && p.ahead >= READY_AHEAD)))
         emitReport(waiting, p.position, ready)
     }
     private fun emitReport(waiting: Boolean, position: Double?, ready: Boolean, apart: Boolean = false) {

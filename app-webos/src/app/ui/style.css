@@ -301,8 +301,10 @@ svg.fill { fill: currentColor; stroke: none; }
 .sw svg.i { width: 40px; height: 40px; }
 .prev { position: relative; height: 300px; margin-bottom: 24px; border-radius: 20px; overflow: hidden; background: linear-gradient(180deg, #3a4a5c, #1c232b, #2b2118); background-size: cover; background-position: center; }
 .prev .subt { left: 32px; right: 32px; line-height: 1.25; }
-.field { display: block; width: 100%; height: 92px; border-radius: 20px; border: 4px solid var(--line); background: var(--panel); color: var(--text); font: 600 30px/40px Instrument, sans-serif; padding: 0 28px; margin: 24px 0; outline: 0; }
-.field:focus { border-color: var(--text); }
+.field { display: flex; align-items: center; width: 100%; height: 92px; border-radius: 20px; border: 4px solid var(--line); background: var(--panel); font: 600 30px/40px Instrument, sans-serif; padding: 0 28px; margin: 24px 0; }
+.field.on { border-color: var(--text); }
+.field input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; }
+.field .mt { flex: none; margin-left: 16px; }
 .agebadge { flex: none; font: 600 22px/28px Instrument, sans-serif; color: #fff; background: #dc2626; border-radius: 40px; padding: 4px 14px; }
 
 /* Liaison */
@@ -437,6 +439,8 @@ svg.fill { fill: currentColor; stroke: none; }
 .subt { position: absolute; left: 160px; right: 160px; text-align: center; font-weight: 600; line-height: 1.333; white-space: pre-line; }
 .subt span { padding: 4px 20px; border-radius: 8px; -webkit-box-decoration-break: clone; }
 .corner { position: absolute; right: 96px; bottom: 248px; z-index: 6; }
+.corner[data-row] { display: flex; }
+.corner .btn + .btn { margin-left: 16px; }
 .corner .btn { margin: 0; background: rgba(10,10,10,.85); }
 .corner .btn:focus { background: var(--text); }
 .okh { display: flex; align-items: center; padding: 14px 32px 14px 14px; border-radius: 60px; background: rgba(10,10,10,.85); font: 600 27px/34px Instrument, sans-serif; }
@@ -568,7 +572,7 @@ svg.full { fill: currentColor; fill-rule: evenodd; }
 .party > .body { width: 1240px; margin-top: 20px; }
 .party .ent { display: flex; align-items: center; margin-top: 44px; }
 .party .ent .field { width: 480px; margin: 0 24px 0 0; }
-.party .ent .btn { height: 92px; border-radius: 46px; padding: 0 44px; }
+.party > h2 ~ .body { margin-top: 28px; }
 .party > .btn { display: inline-flex; margin-top: 28px; }
 .party > h2 { font: 700 34px/42px Bricolage, sans-serif; margin: 60px 0 0; }
 .party .grid { margin: 0 -96px 0 -24px; padding: 28px 24px 0; }

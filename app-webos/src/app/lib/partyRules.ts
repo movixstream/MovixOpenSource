@@ -24,7 +24,7 @@ export function requestOf(m: PartyMedia): Pick<Target, 'type' | 'id' | 'season' 
   if (!m.mediaId || !/^\d+$/.test(m.mediaId)) return null;
   const id = Number(m.mediaId);
   if (m.mediaType !== 'tv') return { type: 'movie', id };
-  return { type: 'tv', id, season: m.seasonNumber || 1, episode: m.episodeNumber || 1, animeMode: !!m.isAnime };
+  return { type: 'tv', id, season: m.seasonNumber ?? 1, episode: m.episodeNumber || 1, animeMode: !!m.isAnime };
 }
 /** Titre d'un lecteur, sous la forme que donne le salon : les deux se comparent aussi en texte. */
 export const sharedOf = ({ type, id, season, episode, animeMode }: Target) =>
@@ -56,6 +56,11 @@ export function gapText(seconds: number): string {
   const minutes = Math.floor(total / 60);
   return minutes < 60 ? `${minutes} min ${two(total % 60)}` : `${Math.floor(minutes / 60)} h ${two(minutes % 60)}`;
 }
+
+/** Durée ronde écrite sans ses secondes : « 2 min ». */
+export const lengthText = (seconds: number): string => gapText(seconds).replace(/ 00$/, '');
+/** Secondes restantes avant [end], à l'heure du serveur [now]. */
+export const secondsLeft = (end: number, now: number): number => Math.max(0, Math.ceil((end - now) / 1000));
 
 export interface Move {
   /** `hold` : en avance, attendre sur place ; `wait` : en retard, demander au salon d'attendre ; `ask` : loin, la vitesse corrige et la personne peut rejoindre. */
