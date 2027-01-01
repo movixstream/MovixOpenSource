@@ -8,7 +8,7 @@
 
     <!-- Profile editor -->
     <string name="profiles_edit_title">Edit profile</string>
-    <string name="profiles_edit_body">Avatar, name and age limit. Changes also apply on the website and your other devices.</string>
+    <string name="profiles_edit_body">Avatar, name and age restriction. Changes also apply on the website and your other devices.</string>
     <string name="profiles_avatar_change">Change avatar</string>
     <string name="profiles_name_placeholder">Profile name</string>
     <string name="profiles_name_hint">Press OK to edit</string>

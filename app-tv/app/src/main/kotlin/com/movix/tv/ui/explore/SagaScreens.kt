@@ -203,10 +203,10 @@ fun SagaRow(saga: TmdbNamed, film: Int, onOpen: (MediaItem) -> Unit, onSaga: (In
     val s = rememberLoad("saga", saga.id, rememberAgeLimit()) { saga(saga.id) }.value
     val progress = s?.progress(values)
     val watched = progress?.watched.orEmpty()
-    Row(Modifier.padding(start = ContentStart, end = 48.dp, top = 26.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    Row(Modifier.padding(start = ContentStart, end = 48.dp, top = 18.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(Explore.sagaName(s?.name ?: saga.name), style = MovixType.Row, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         if (s != null) Text(stringResource(R.string.saga_watched, watched.size, s.films.size), style = MovixType.Meta)
     }
     if (s != null && s.films.size > 1) SagaFilms(s.films, watched, progress?.next, onOpen, current = film)
-    PillButton(stringResource(R.string.saga_open), { onSaga(saga.id) }, Modifier.padding(start = ContentStart, top = 6.dp), icon = MovixIcons.Layers)
+    PillButton(stringResource(R.string.saga_open), { onSaga(saga.id) }, Modifier.padding(start = ContentStart, top = 6.dp, bottom = 8.dp), icon = MovixIcons.Layers)
 }

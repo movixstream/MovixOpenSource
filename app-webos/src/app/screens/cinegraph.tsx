@@ -31,7 +31,10 @@ const Card = ({ e, sub, color, auto, onOk, onFocus }: { e: { type: string; title
   <div class="cg">
     {e.type === 'person' ? (
       <F class="cast" auto={auto} onOk={onOk} onFocus={onFocus}>
-        <Picture e={e} />
+        <div class="fw">
+          <Picture e={e} />
+          <Brackets />
+        </div>
       </F>
     ) : (
       <F class="card post" auto={auto} onOk={onOk} onFocus={onFocus}>

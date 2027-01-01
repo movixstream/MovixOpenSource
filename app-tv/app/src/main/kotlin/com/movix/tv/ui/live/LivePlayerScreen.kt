@@ -264,7 +264,7 @@ private fun <T> SidePanel(
     val start = current.coerceAtLeast(0)
     val state = rememberLazyListState((start - 3).coerceAtLeast(0))
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f))) {
-        Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(300.dp).background(MovixColors.Panel.copy(alpha = 0.97f)).padding(top = 28.dp)) {
+        Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(300.dp).background(MovixColors.Panel).padding(top = 28.dp)) {
             Text(title, style = MovixType.Panel, modifier = Modifier.padding(start = 22.dp, bottom = 10.dp))
             LazyColumn(state = state, contentPadding = PaddingValues(start = 22.dp, end = 22.dp, bottom = 28.dp)) {
                 itemsIndexed(items, key = { _, it -> key(it) }) { i, item ->
@@ -278,7 +278,7 @@ private fun <T> SidePanel(
                                     (i == 0 && e.key == Key.DirectionUp) || (i == items.lastIndex && e.key == Key.DirectionDown))
                             }
                             .fillMaxWidth().padding(bottom = 4.dp).height(35.dp)
-                            .background(if (focused) MovixColors.Text else if (i == current) Color.White.copy(alpha = 0.08f) else Color.Transparent, RoundedCornerShape(10.dp))
+                            .background(if (focused) MovixColors.Text else if (i == current) MovixColors.Chip else Color.Transparent, RoundedCornerShape(10.dp))
                             .clickable(interactionSource = source, indication = null) { onPick(item) }
                             .padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,

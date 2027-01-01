@@ -200,12 +200,13 @@ export function ProfilesScreen({ manage, code: given }: { manage?: boolean; code
         <p class="body">{t(old ? 'profiles_edit_body' : 'profiles_new_body')}</p>
         <div class="zone edit">
           <F class="av" auto={aim === 'avatar'} onOk={() => !busy && show('avatars', '')}>
-            <div class="ring">
-              <Face id={old ? old.id : draft.name} name={draft.name} avatar={draft.avatar} />
+            <div class="ring fw">
+              <Face id={old ? old.id : 'new'} name={draft.name} avatar={draft.avatar} />
               <div class="pen">
                 <Icon name="pencil" />
               </div>
               <AgeMark n={draft.limit} />
+              <Brackets />
             </div>
             <div class="nmb">{t('profiles_avatar_change')}</div>
           </F>
@@ -324,7 +325,10 @@ const Avatars = ({ now, onPick }: { now: string | null; onPick: (path: string) =
               <div class="strip" data-row data-pin data-sx="20">
                 {s.avatars.map(([path, hash]) => (
                   <F class={path === now ? 'avt on' : 'avt'} key={path} auto={path === now && group === start} onFocus={() => set([group, n])} onOk={() => onPick(path)}>
-                    <Tile hash={hash} />
+                    <div class="fw">
+                      <Tile hash={hash} />
+                      <Brackets />
+                    </div>
                     {path === now && <Icon name="check" />}
                   </F>
                 ))}

@@ -67,7 +67,7 @@ fun HoldMenu(title: String, subtitle: String, imageUrl: String?, actions: List<H
                         if (imageUrl == null) MaskedImage(small = true) else TmdbImage(imageUrl, 107.dp, 60.dp, Modifier.fillMaxSize())
                     }
                     Column(Modifier.weight(1f)) {
-                        Text(title, style = MovixType.Panel.copy(fontSize = 18.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(title, style = MovixType.Panel, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(subtitle, style = MovixType.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }

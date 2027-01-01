@@ -351,7 +351,8 @@ fun BrowseScreen(
                         Modifier.fillMaxSize().padding(top = 252.dp),
                         state = listState,
                         contentPadding = PaddingValues(bottom = 120.dp),
-                        verticalArrangement = Arrangement.spacedBy(22.dp),
+                        // 22 entre le bas des images et le titre suivant, avec les 8 de la rangée.
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         // Genre choisi : sa grille paginée remplace les rangées.
                         if (showGrid) posterGrid(

@@ -285,8 +285,11 @@ export const EpisodeCard = ({ ep, tvId, season, fallback, badge, online, ...p }:
 const initials = (name: string) => name.split(' ').map((w) => w.charAt(0).toUpperCase()).filter(Boolean).slice(0, 2).join('');
 export const CastCard = ({ person, ...p }: FocusProps & { person: { name: string; role: string; photo: string | null } }) => (
   <F {...p} class="cast">
-    <div class="ph" style={bgImage(image(person.photo, 'w185'))}>
-      {!person.photo && initials(person.name)}
+    <div class="fw">
+      <div class="ph" style={bgImage(image(person.photo, 'w185'))}>
+        {!person.photo && initials(person.name)}
+      </div>
+      <Brackets />
     </div>
     <div class="nm cut">{person.name}</div>
     <div class="ro cut">{person.role}</div>

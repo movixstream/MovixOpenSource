@@ -221,7 +221,7 @@ private const val MADE = "made|"
 /** Photo ronde (comme la carte de la distribution), nom, dates et lieu de naissance, biographie. */
 @Composable
 private fun PersonHeader(name: String, profilePath: String?, page: PersonPage?, onCineGraph: (String) -> Unit) {
-    Row(Modifier.padding(start = Start, end = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(start = Start, end = 48.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(112.dp).clip(CircleShape).background(MovixColors.Chip), contentAlignment = Alignment.Center) {
             if (profilePath != null) {
                 // Même taille d'image que la carte de la fiche : déjà en cache, affichée aussitôt.
@@ -274,7 +274,7 @@ private fun CreditRow(
     var focused by remember { mutableStateOf<PersonCredit?>(null) }
     Column {
         Row(
-            Modifier.padding(start = Start, end = 48.dp, top = 26.dp, bottom = 6.dp),
+            Modifier.padding(start = Start, end = 48.dp, top = 18.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {

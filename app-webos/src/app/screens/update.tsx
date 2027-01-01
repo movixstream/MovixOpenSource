@@ -44,8 +44,8 @@ export function UpdateRow() {
   return (
     <div style={{ marginTop: '24px' }}>
       <div class="btns" data-row>
-        {m && <Button label={t('update_show')} onOk={() => nav.open('update')} />}
         <Button label={t(state === 'checking' ? 'update_checking' : 'update_check')} onOk={search} />
+        {m && <Button label={t('update_show')} onOk={() => nav.open('update')} />}
       </div>
       {note && <p class={state === 'err_network' ? 'body err' : 'body light'} style={{ marginTop: '20px' }}>{note}</p>}
     </div>

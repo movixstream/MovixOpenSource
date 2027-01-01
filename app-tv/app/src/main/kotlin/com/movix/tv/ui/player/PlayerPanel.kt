@@ -159,7 +159,7 @@ fun PlayerPanel(c: PlayerController, page: PanelPage, onPage: (PanelPage) -> Uni
             if (page != PanelPage.MAIN) {
                 SubPanel(
                     context.getString(page.title), options(c, page, context, onClose, onPage, style),
-                    Modifier.width(320.dp).background(MovixColors.Panel.copy(alpha = 0.97f))
+                    Modifier.width(320.dp).background(MovixColors.Panel)
                         .onPreviewKeyEvent { e ->
                             if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                             when (e.key) {
@@ -173,7 +173,7 @@ fun PlayerPanel(c: PlayerController, page: PanelPage, onPage: (PanelPage) -> Uni
             }
             MainPanel(
                 c, page, onPage, requesters, style,
-                Modifier.width(300.dp).background(MovixColors.Panel.copy(alpha = 0.97f))
+                Modifier.width(300.dp).background(MovixColors.Panel)
                     .onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionLeft && page == PanelPage.MAIN) { onClose(); true } else false },
             )
         }
@@ -218,7 +218,7 @@ private fun OptRow(title: String, value: String, selected: Boolean, onClick: () 
     val focused by source.collectIsFocusedAsState()
     val bg = when {
         focused -> MovixColors.Text
-        selected -> Color.White.copy(alpha = 0.1f)
+        selected -> MovixColors.Chip
         else -> Color.Transparent
     }
     Row(
@@ -283,7 +283,7 @@ private fun SourceRow(o: Option, modifier: Modifier) {
     val focused by source.collectIsFocusedAsState()
     val bg = when {
         focused -> MovixColors.Text
-        o.selected || o.opened -> Color.White.copy(alpha = 0.08f)
+        o.selected || o.opened -> MovixColors.Chip
         else -> Color.Transparent
     }
     val fg = when {

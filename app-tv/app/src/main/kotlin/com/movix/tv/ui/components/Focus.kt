@@ -35,8 +35,9 @@ fun Modifier.focusBrackets(visible: () -> Float): Modifier = drawWithCache {
     val t = 5.dp.toPx()
     val top = -gap
     val h = size.height + gap * 2
-    val left = bracketPath(outerX = -gap - t, inward = 1f, top = top, h = h, t = t, arm = t + gap - 1.dp.toPx())
-    val right = bracketPath(outerX = size.width + gap + t, inward = -1f, top = top, h = h, t = t, arm = t + gap - 1.dp.toPx())
+    // Construits à la première visée : une grille d'avatars en a des dizaines.
+    val left by lazy(LazyThreadSafetyMode.NONE) { bracketPath(outerX = -gap - t, inward = 1f, top = top, h = h, t = t, arm = t + gap - 1.dp.toPx()) }
+    val right by lazy(LazyThreadSafetyMode.NONE) { bracketPath(outerX = size.width + gap + t, inward = -1f, top = top, h = h, t = t, arm = t + gap - 1.dp.toPx()) }
     val reach = GRAB_REACH.toPx()
     onDrawWithContent {
         drawContent()

@@ -8,7 +8,7 @@
 
     <!-- Éditeur d'un profil -->
     <string name="profiles_edit_title">Modifier le profil</string>
-    <string name="profiles_edit_body">Avatar, nom et limite d\'âge. Les changements valent aussi sur le site et sur tes autres appareils.</string>
+    <string name="profiles_edit_body">Avatar, nom et restriction d\'âge. Les changements valent aussi sur le site et sur tes autres appareils.</string>
     <string name="profiles_avatar_change">Changer l\'avatar</string>
     <string name="profiles_name_placeholder">Nom du profil</string>
     <string name="profiles_name_hint">OK pour modifier</string>

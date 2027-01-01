@@ -67,6 +67,7 @@ import com.movix.tv.R
 import com.movix.tv.data.account.AvatarCatalog
 import com.movix.tv.data.account.AvatarCategory
 import com.movix.tv.ui.components.TabPill
+import com.movix.tv.ui.components.focusBrackets
 import com.movix.tv.ui.home.ContentStart
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
@@ -86,7 +87,7 @@ private val TileGap = 12.dp
 private val RowStart = 12.dp
 
 /** Zoom d'une case au focus, et son enfoncement tant que OK est tenu. */
-private const val FOCUS_ZOOM = 1.15f
+private const val FOCUS_ZOOM = 1.06f
 private const val PRESS_SINK = 0.07f
 
 /** Repos sur une pastille avant que ses rangées remplacent les précédentes. */
@@ -320,7 +321,7 @@ private fun AvatarRow(
 }
 
 /**
- * Case ronde d'un avatar : anneau d'accent et zoom au focus, anneau clair et
+ * Case ronde d'un avatar : crochets et zoom au focus, anneau clair et
  * coche s'il est l'avatar choisi.
  *
  * Un seul élément : fond, vignette et anneaux sont dessinés ensemble, et le
@@ -363,13 +364,11 @@ private fun AvatarTile(
                 val radius = outer - ImageInset.toPx()
                 val brush = thumb.value?.let { thumbBrush(it, radius, Offset(size.width / 2f, size.height / 2f)) }
                 val chosenRing = Stroke(2.dp.toPx())
-                val focusRing = Stroke(3.dp.toPx())
                 onDrawBehind {
                     drawCircle(MovixColors.Panel, radius)
                     if (brush != null) drawCircle(brush, radius)
                     val focus = glow.focus(id).coerceIn(0f, 1f)
                     if (selected && focus < 1f) drawCircle(MovixColors.Text, outer - chosenRing.width / 2f, style = chosenRing)
-                    if (focus > 0f) drawCircle(MovixColors.Red, outer - focusRing.width / 2f, alpha = focus, style = focusRing)
                 }
             },
     ) {
@@ -385,6 +384,7 @@ private fun AvatarTile(
                 )
             }
         }
+        Box(Modifier.matchParentSize().padding(ImageInset).focusBrackets { glow.focus(id) })
         if (selected) CheckBadge(Modifier.align(Alignment.BottomEnd))
     }
 }

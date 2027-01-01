@@ -69,11 +69,11 @@ fun UpdateSection() {
     }
     Spacer(Modifier.height(12.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (manifest != null) PrimaryButton(state, updates)
         PillButton(
             stringResource(if (state.phase == UpdatePhase.CHECKING) R.string.update_checking else R.string.update_check),
             { updates.check() },
         )
+        if (manifest != null) PrimaryButton(state, updates)
     }
 }
 
@@ -95,7 +95,7 @@ fun UpdateBanner(modifier: Modifier = Modifier) {
     Column(
         modifier
             .width(280.dp)
-            .background(MovixColors.Panel.copy(alpha = 0.94f), RoundedCornerShape(12.dp))
+            .background(MovixColors.Panel, RoundedCornerShape(12.dp))
             .border(1.dp, MovixColors.Line, RoundedCornerShape(12.dp))
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {

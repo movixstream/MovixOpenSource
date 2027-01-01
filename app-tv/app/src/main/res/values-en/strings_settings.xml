@@ -60,8 +60,8 @@
     <string name="subs_bg_none">None</string>
     <string name="subs_pos_bottom">Bottom</string>
     <string name="subs_pos_raised">Higher</string>
-    <string name="subs_yes">On</string>
-    <string name="subs_no">Off</string>
+    <string name="subs_yes">Yes</string>
+    <string name="subs_no">No</string>
     <string name="subs_preview_line">See you tomorrow at dawn.\nAnd this time, don\'t be late.</string>
     <string name="subs_reset">Reset to default style</string>
 
@@ -116,9 +116,9 @@
     <string name="playback_max_none">No limit</string>
     <string name="playback_subs">Subtitles</string>
     <string name="playback_subs_body">Per version, looked for in the source, in the stream, then online. Auto: French by default on a VOSTFR or an original version that has them.</string>
-    <string name="playback_subs_vo">In VO</string>
+    <string name="playback_subs_vo">In original version</string>
     <string name="playback_subs_vostfr">In VOSTFR</string>
-    <string name="playback_subs_vf">In VF</string>
+    <string name="playback_subs_vf">In VF (French dub)</string>
     <string name="playback_subs_auto">Auto</string>
     <string name="playback_subs_off">Off</string>
     <string name="playback_remember">Remember my last choices</string>

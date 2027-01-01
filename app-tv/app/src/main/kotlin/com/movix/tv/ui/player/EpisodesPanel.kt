@@ -1,10 +1,10 @@
 package com.movix.tv.ui.player
 
+import androidx.compose.ui.zIndex
 import com.movix.tv.ui.components.MaskedImage
 import com.movix.tv.data.local.AntiSpoiler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -62,6 +62,9 @@ import com.movix.tv.data.tmdb.TmdbImage
 import com.movix.tv.ui.components.MovixIcons
 import com.movix.tv.ui.components.ProgressLine
 import com.movix.tv.ui.components.TmdbImage
+import com.movix.tv.ui.components.focusBrackets
+import com.movix.tv.ui.components.focusProgress
+import com.movix.tv.ui.components.focusScale
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
 import kotlinx.coroutines.delay
@@ -123,7 +126,7 @@ fun EpisodesPanel(c: PlayerController, onClose: () -> Unit) {
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f))) {
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(420.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.94f)))))
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(420.dp).background(Brush.verticalGradient(0f to MovixColors.Ink.copy(alpha = 0f), 0.4f to MovixColors.Ink.copy(alpha = 0.94f), 1f to MovixColors.Ink.copy(alpha = 0.94f))))
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(bottom = 36.dp).onFocusChanged { hasFocus = it.hasFocus }) {
             Text(c.target.title, style = MovixType.Kicker, modifier = Modifier.padding(start = 48.dp))
             Spacer(Modifier.height(2.dp))
@@ -233,7 +236,7 @@ private fun SeasonPill(text: String, selected: Boolean, onFocused: () -> Unit, m
     )
 }
 
-/** Vignette d'épisode : image, numéro, titre, durée, progression ; contour blanc au focus. */
+/** Vignette d'épisode : image, numéro, titre, durée, progression. */
 @Composable
 private fun EpisodeCard(
     ep: Episode,
@@ -253,12 +256,14 @@ private fun EpisodeCard(
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     LaunchedEffect(focused) { if (focused) onFocused() }
-    Column(Modifier.width(CARD_W)) {
+    val progress = focusProgress(focused)
+    Column(Modifier.zIndex(if (focused) 1f else 0f).width(CARD_W)) {
         Box(
             modifier
+                .focusScale(progress)
+                .focusBrackets { progress.value }
                 .size(CARD_W, CARD_H)
                 .clip(RoundedCornerShape(7.dp))
-                .border(if (focused) 3.dp else 0.dp, if (focused) MovixColors.Text else Color.Transparent, RoundedCornerShape(7.dp))
                 .clickable(interactionSource = source, indication = null, onClick = onClick),
         ) {
             if (imageHidden) MaskedImage() else TmdbImage(imageUrl, CARD_W, CARD_H, Modifier.fillMaxSize())
@@ -288,7 +293,7 @@ private fun EpisodeCard(
             if (nameHidden || ep.title.isBlank()) context.getString(R.string.episode_n, ep.number)
             else if (anime) ep.title
             else context.getString(R.string.player_eps_number, ep.number, ep.title),
-            style = MovixType.CardTitle.copy(fontSize = 13.sp, color = if (focused || current) MovixColors.Text else MovixColors.Soft),
+            style = MovixType.CardTitle.copy(fontSize = 13.sp, color = if (focused) MovixColors.Text else MovixColors.Muted),
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         val sub = listOfNotNull(EpisodeDates.label(context, ep.airDate), ep.runtime?.let { context.getString(R.string.duration_min, it) })

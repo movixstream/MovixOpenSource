@@ -8,7 +8,7 @@ import { hides } from '../lib/spoiler';
 import * as store from '../lib/store';
 import { langOf } from '../lib/subs';
 import { Episode, image } from '../lib/tmdb';
-import { Bar, bgImage, Chip, F, Icon, Masked } from '../ui/parts';
+import { Bar, bgImage, Brackets, Chip, F, Icon, Masked } from '../ui/parts';
 import { setSub, SUB_CHOICES } from '../screens/settings';
 import { Player } from './controller';
 
@@ -116,16 +116,19 @@ export function Episodes({ player: p, onClose }: { player: Player; onClose: () =
                     if (!now) p.go(season, e.number);
                   }}
                 >
-                  <div class="im" style={hide('episodeImages') ? {} : bgImage(image(e.still || p.target.backdrop, 'w500'))}>
-                    {hide('episodeImages') && <Masked />}
-                    {!p.target.animeMode && <span class="num">{t('episode_short', e.number)}</span>}
-                    {now && <span class="now">{t('player_eps_now')}</span>}
-                    {done && !now && (
-                      <span class="seen">
-                        <Icon name="check" />
-                      </span>
-                    )}
-                    {!done && !library.finished(seen) && !!library.ratio(seen) && <Bar ratio={library.ratio(seen)} />}
+                  <div class="fw">
+                    <div class="im" style={hide('episodeImages') ? {} : bgImage(image(e.still || p.target.backdrop, 'w500'))}>
+                      {hide('episodeImages') && <Masked />}
+                      {!p.target.animeMode && <span class="num">{t('episode_short', e.number)}</span>}
+                      {now && <span class="now">{t('player_eps_now')}</span>}
+                      {done && !now && (
+                        <span class="seen">
+                          <Icon name="check" />
+                        </span>
+                      )}
+                      {!done && !library.finished(seen) && !!library.ratio(seen) && <Bar ratio={library.ratio(seen)} />}
+                    </div>
+                    <Brackets />
                   </div>
                   <div class="nmb cut">{hide('episodeNames') || !e.title ? t('episode_n', e.number) : p.target.animeMode ? e.title : t('player_eps_number', e.number, e.title)}</div>
                   <div class="mt">{[scheduled(e.airDate), e.runtime > 0 ? t('duration_min', e.runtime) : ''].filter(Boolean).join(' · ')}</div>

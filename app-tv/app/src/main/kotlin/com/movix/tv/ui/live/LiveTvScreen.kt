@@ -301,7 +301,7 @@ private fun ChannelCard(c: LiveChannel, liked: Boolean, onClick: () -> Unit, onH
             } else {
                 AsyncImage(c.logo, null, Modifier.fillMaxSize().padding(10.dp), contentScale = ContentScale.Fit, onError = { missing = true })
             }
-            if (liked) Image(rememberVectorPainter(MovixIcons.StarFull), null, Modifier.align(Alignment.TopEnd).padding(7.dp).size(13.dp), colorFilter = ColorFilter.tint(MovixColors.Star))
+            if (liked) Image(rememberVectorPainter(MovixIcons.StarFull), null, Modifier.align(Alignment.TopEnd).padding(6.dp).size(13.dp), colorFilter = ColorFilter.tint(MovixColors.Star))
         }
         Spacer(Modifier.height(8.dp))
         Text(c.name, style = MovixType.CardTitle.copy(color = if (focused) MovixColors.Text else MovixColors.Muted), maxLines = if (c.event != null) 2 else 1, overflow = TextOverflow.Ellipsis)

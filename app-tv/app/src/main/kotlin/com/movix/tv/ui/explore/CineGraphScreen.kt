@@ -4,7 +4,6 @@ import com.movix.tv.ui.components.failureText
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -85,6 +84,9 @@ import com.movix.tv.ui.components.PillButton
 import com.movix.tv.ui.components.PivotBringIntoViewSpec
 import com.movix.tv.ui.components.PosterCard
 import com.movix.tv.ui.components.TmdbImage
+import com.movix.tv.ui.components.focusBrackets
+import com.movix.tv.ui.components.focusProgress
+import com.movix.tv.ui.components.focusScale
 import com.movix.tv.ui.components.pressProgress
 import com.movix.tv.ui.components.pressScale
 import com.movix.tv.ui.components.stars
@@ -152,12 +154,13 @@ private fun CineCard(e: CineEntity, sub: String, onClick: () -> Unit, modifier: 
         if (e.kind == CineKind.PERSON) {
             val source = remember { MutableInteractionSource() }
             val focused by source.collectIsFocusedAsState()
+            val progress = focusProgress(focused)
             LaunchedEffect(focused) { if (focused) onFocused() }
             Portrait(
                 e, 96.dp,
                 Modifier.padding(vertical = 21.dp).then(modifier).pressScale(pressProgress(source))
-                    .clickable(interactionSource = source, indication = null, onClick = onClick)
-                    .border(3.dp, if (focused) MovixColors.Text else Color.Transparent, CircleShape),
+                    .focusScale(progress).focusBrackets { progress.value }
+                    .clickable(interactionSource = source, indication = null, onClick = onClick),
             )
         } else {
             PosterCard(TmdbImage.poster(e.image), onClick, onFocused, modifier)

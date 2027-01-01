@@ -44,4 +44,4 @@ export function Face({ id, name, avatar, children }: { id: string; name: string;
   );
 }
 export const AgeMark = ({ n }: { n: number }) => (n > 0 ? <Age n={n} /> : null);
-export const Tile = ({ hash }: { hash: string }) => <div style={bgImage(thumb(hash))} />;
+export const Tile = ({ hash }: { hash: string }) => <div class="tl" style={bgImage(thumb(hash))} />;

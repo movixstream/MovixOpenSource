@@ -12,6 +12,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -151,9 +152,10 @@ fun YearScreen(openedAt: Long, onOpen: (MediaItem) -> Unit, modifier: Modifier =
 private fun LazyListScope.review(r: YearReview, year: Int, focus: ReturnFocus, onOpen: (MediaItem) -> Unit) {
     item(key = "facts") {
         val context = LocalContext.current
-        Row(Modifier.padding(start = ContentStart, top = 22.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.padding(end = 20.dp)) {
-                Text(context.time(r.minutes), style = MovixType.Title.copy(fontSize = 55.sp, lineHeight = 58.sp, color = MovixColors.Red), maxLines = 1)
+        // Un très long total passe les cartes à la ligne, au lieu de les sortir de l'écran.
+        FlowRow(Modifier.padding(start = ContentStart, end = 48.dp, top = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.padding(end = 20.dp).align(Alignment.CenterVertically)) {
+                Text(context.time(r.minutes), style = MovixType.Title.copy(fontSize = 36.sp, lineHeight = 40.sp, color = MovixColors.Red), maxLines = 1)
                 Text(stringResource(R.string.year_watched, year), style = MovixType.Meta, maxLines = 1)
                 if (year == Year.now().value) Text(stringResource(R.string.year_current, DateFormat.getDateInstance(DateFormat.LONG, context.resources.configuration.locales[0]).format(Date())), style = MovixType.Meta, maxLines = 1)
             }

@@ -108,8 +108,8 @@ private fun StatusPill(status: Status, modifier: Modifier = Modifier, large: Boo
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(rememberVectorPainter(look.icon), null, Modifier.size(if (large) 13.dp else 10.dp), colorFilter = ColorFilter.tint(look.text))
-        val size = if (large) 13 else 10
-        Text(stringResource(look.label), style = MovixType.Button.copy(fontSize = size.sp, lineHeight = (size * 1.3f).sp, color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val size = if (large) 12 else 10
+        Text(stringResource(look.label), style = MovixType.Button.copy(fontSize = size.sp, lineHeight = (if (large) 15 else 13).sp, color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

@@ -1,5 +1,6 @@
 package com.movix.tv.ui.details
 
+import androidx.compose.ui.zIndex
 import com.movix.tv.ui.components.failureText
 import com.movix.tv.data.local.TitleHistory
 import com.movix.tv.data.account.SessionRevokedException
@@ -8,6 +9,9 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import com.movix.tv.ui.components.focusBrackets
+import com.movix.tv.ui.components.focusProgress
+import com.movix.tv.ui.components.focusScale
 import com.movix.tv.ui.components.showStatus
 import com.movix.tv.ui.components.episodesText
 import com.movix.tv.ui.components.stars
@@ -22,7 +26,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -30,7 +33,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.style.TextAlign
@@ -437,7 +439,7 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
                     LazyRow(
                         Modifier.fillMaxWidth().focusRestorer(),
                         contentPadding = PaddingValues(start = Start, end = 48.dp, top = 8.dp, bottom = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(26.dp),
+                        horizontalArrangement = Arrangement.spacedBy(18.dp),
                     ) {
                         items(episodes, key = { "$animeMode:$season:${it.number}" }, contentType = { "episode" }) { ep ->
                             val p = Library.progress(values, Library.episodeProgressKey(item.id, season, ep.number))
@@ -468,7 +470,7 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
                     }
                 }
             }
-        }
+        } else Spacer(Modifier.height(8.dp))
         DetailsExtras(
             d,
             onOpen = { openedCast = null; onOpen(it) },
@@ -567,8 +569,9 @@ private fun DetailsExtras(
     val context = LocalContext.current
     val density = LocalDensity.current
     val rowSpec = remember(density) { PivotBringIntoViewSpec(with(density) { Start.toPx() }) }
+    // 26 au-dessus d'un titre, avec les 8 de la rangée précédente.
     @Composable
-    fun Title(res: Int) = Text(stringResource(res), style = MovixType.Row, modifier = Modifier.padding(start = Start, top = 26.dp, bottom = 10.dp))
+    fun Title(res: Int) = Text(stringResource(res), style = MovixType.Row, modifier = Modifier.padding(start = Start, top = 18.dp, bottom = 10.dp))
 
     val menu = LocalTitleMenu.current
     CompositionLocalProvider(LocalBringIntoViewSpec provides rowSpec) {
@@ -629,19 +632,19 @@ private fun DetailsExtras(
 /** Clé d'un acteur dans la rangée (un même acteur peut tenir deux rôles). */
 private val CastMember.rowKey: String get() = "$id"
 
-/** Acteur : photo ronde, nom, rôle. OK ouvre sa filmographie ; anneau blanc au focus. */
+/** Acteur : photo ronde, nom, rôle. OK ouvre sa filmographie. */
 @Composable
 internal fun CastCard(c: CastMember, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val press = pressProgress(source)
+    val progress = focusProgress(focused)
     Column(
-        modifier.width(112.dp).pressScale(press).clickable(interactionSource = source, indication = null, onClick = onClick),
+        modifier.zIndex(if (focused) 1f else 0f).width(112.dp).pressScale(press).clickable(interactionSource = source, indication = null, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            Modifier.size(96.dp).clip(CircleShape).background(MovixColors.Chip)
-                .border(if (focused) 3.dp else 0.dp, if (focused) MovixColors.Text else Color.Transparent, CircleShape),
+            Modifier.focusScale(progress).focusBrackets { progress.value }.size(96.dp).clip(CircleShape).background(MovixColors.Chip),
             contentAlignment = Alignment.Center,
         ) {
             if (c.profilePath != null) {

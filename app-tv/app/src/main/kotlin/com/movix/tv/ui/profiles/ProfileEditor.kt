@@ -62,6 +62,7 @@ import com.movix.tv.data.account.ProfileRules
 import com.movix.tv.data.age.AgeRules
 import com.movix.tv.ui.components.AgeBadge
 import com.movix.tv.ui.components.PillButton
+import com.movix.tv.ui.components.focusBrackets
 import com.movix.tv.ui.components.focusProgress
 import com.movix.tv.ui.components.focusScale
 import com.movix.tv.ui.components.pressProgress
@@ -210,11 +211,11 @@ private fun EditorAvatar(url: String?, name: String, colorKey: String, limit: In
     val progress = focusProgress(focused)
     val press = pressProgress(source)
     Column(modifier.width(150.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.pressScale(press).focusScale(progress, max = 1.08f)) {
+        Box(Modifier.pressScale(press).focusScale(progress).focusBrackets { progress.value }) {
             Box(
                 Modifier
                     .size(140.dp)
-                    .border(3.dp, if (focused) MovixColors.Red else MovixColors.Line, CircleShape)
+                    .border(3.dp, MovixColors.Line, CircleShape)
                     .clickable(interactionSource = source, indication = null, onClick = onClick)
                     .padding(8.dp),
             ) {
