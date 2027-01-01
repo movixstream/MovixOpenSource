@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import {
   AppState,
   StatusBar,
-  Alert,
   NativeModules,
   Platform,
 } from 'react-native';
@@ -11,11 +10,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import BrowserScreen from './screens/BrowserScreen';
 import UpdateScreen from './screens/UpdateScreen';
+import { DialogProvider, showDialog } from './components/Dialog';
 import UpdateDialog from './components/UpdateDialog';
 import { useAppUpdate } from './hooks/useAppUpdate';
 import { AddressProvider, useAddress } from './context/AddressContext';
 import { loadNetworkJournalPreference } from './services/networkJournal';
 import { t, locale } from './i18n';
+import { COLORS } from './theme';
 
 const { DnsModule } = NativeModules;
 
@@ -45,7 +46,7 @@ async function enableDnsFromPrompt(): Promise<void> {
       const dnsActivated = await DnsModule.enable('1.1.1.1', '1.0.0.1');
       await AsyncStorage.setItem('dns_enabled', dnsActivated ? 'true' : 'false');
       if (!dnsActivated) {
-        Alert.alert(
+        showDialog(
           t('Activation DNS requise'),
           t('La configuration est installée. Active-la manuellement dans Réglages > Général > VPN et gestion de l’appareil > DNS.'),
           [{ text: t('Compris') }],
@@ -70,7 +71,7 @@ async function enableDnsFromPrompt(): Promise<void> {
 // Se résout une fois le choix appliqué (VPN monté compris).
 function promptDns(): Promise<void> {
   return new Promise(resolve => {
-    Alert.alert(
+    showDialog(
       'DNS Cloudflare 1.1.1.1',
       t('Activer le DNS Cloudflare pour une navigation plus rapide et sécurisée ?\n\n(Recommandé)'),
       [
@@ -93,7 +94,7 @@ function promptDns(): Promise<void> {
       ],
       // Fermée sans choix (retour, toucher à côté) : rien n'est enregistré,
       // la question reviendra au prochain lancement.
-      { cancelable: true, onDismiss: () => resolve() },
+      resolve,
     );
   });
 }
@@ -171,14 +172,17 @@ export default function App() {
     return () => subscription.remove();
   }, []);
 
-  if (!ready) return null;
-
   return (
-    <SafeAreaProvider>
-      <StatusBar barStyle="light-content" backgroundColor="#0a0a0a" />
-      <AddressProvider>
-        <AppShell dnsSettled={dnsSettled} />
-      </AddressProvider>
+    // Sans ce fond, le blanc du système se voit tant que l'appli n'est pas prête.
+    <SafeAreaProvider style={{ backgroundColor: COLORS.background }}>
+      <StatusBar barStyle="light-content" backgroundColor={COLORS.background} />
+      <DialogProvider>
+        {ready && (
+          <AddressProvider>
+            <AppShell dnsSettled={dnsSettled} />
+          </AddressProvider>
+        )}
+      </DialogProvider>
     </SafeAreaProvider>
   );
 }

@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NativeGlassSurface } from './ios/NativeGlassSurface';
 import { t } from '../i18n';
+import { COLORS } from '../theme';
 
 type Props = {
   onPress: () => void;
@@ -63,6 +64,6 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     backgroundColor: Platform.OS === 'ios'
       ? PlatformColor('secondaryLabelColor')
-      : '#333333',
+      : COLORS.fillPressed,
   },
 });

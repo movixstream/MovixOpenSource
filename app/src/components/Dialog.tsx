@@ -1,196 +1,141 @@
-import React, { ReactNode, useEffect, useRef, useState } from 'react';
-import {
-  Animated,
-  Easing,
-  Modal,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import React, { ReactNode, useEffect, useState } from 'react';
+import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import AppButton from './AppButton';
+import { IconClose } from './icons/ToolbarIcons';
+import { useReduceMotion } from '../hooks/useReduceMotion';
+import { t } from '../i18n';
+import { COLORS, RADIUS } from '../theme';
 
-export type DialogButtonStyle = 'default' | 'cancel' | 'destructive';
+// iOS refuse d'ouvrir une fenêtre pendant que l'autre se ferme.
+const CLOSE_MS = 300;
 
 export interface DialogAction {
   text: string;
-  style?: DialogButtonStyle;
+  style?: 'default' | 'cancel' | 'destructive';
   onPress?: () => void;
 }
 
-export interface DialogOptions {
+interface DialogOptions {
   title: string;
   body?: string;
-  actions?: DialogAction[];
+  actions: DialogAction[];
+  /** Fermée sans choix : croix, retour ou appui à côté. */
+  onDismiss?: () => void;
 }
 
-type Setter = (opts: DialogOptions | null) => void;
-let currentSetter: Setter | null = null;
+type WindowProps = {
+  visible: boolean;
+  title: string;
+  actions: DialogAction[];
+  /** Absent : la fenêtre ne se ferme qu'avec un bouton. */
+  onClose?: () => void;
+  children?: ReactNode;
+};
 
+/** La fenêtre de Movix : titre, croix, contenu, boutons en bas à droite. */
+export function DialogWindow({ visible, title, actions, onClose, children }: WindowProps) {
+  const reduceMotion = useReduceMotion();
+
+  return (
+    <Modal
+      transparent
+      visible={visible}
+      animationType={reduceMotion ? 'none' : 'fade'}
+      onRequestClose={onClose ?? (() => {})}
+      statusBarTranslucent>
+      <View style={styles.overlay}>
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={onClose}
+          accessible={false}
+          importantForAccessibility="no"
+        />
+        <View style={styles.card} accessibilityViewIsModal accessibilityRole="alert">
+          <View style={styles.header}>
+            <Text style={styles.title}>{title}</Text>
+            {onClose && (
+              <Pressable
+                onPress={onClose}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={t('Fermer')}
+                style={({ pressed }) => [styles.close, pressed && styles.closePressed]}>
+                <IconClose size={20} color={COLORS.textMuted} />
+              </Pressable>
+            )}
+          </View>
+          {children}
+          <View style={styles.actions}>
+            {actions.map(action => (
+              <AppButton
+                key={action.text}
+                title={action.text}
+                onPress={() => action.onPress?.()}
+                variant={
+                  action.style === 'cancel'
+                    ? 'secondary'
+                    : action.style === 'destructive' ? 'destructive' : 'primary'
+                }
+                style={Platform.OS === 'ios' && styles.buttonIOS}
+              />
+            ))}
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+// La dernière fenêtre hôte montée répond : sur iOS, une fenêtre ne s'ouvre pas
+// par-dessus une page elle-même en fenêtre (réglages, journal), sauf depuis
+// cette page. Chacune a donc son `DialogProvider`.
+const hosts: Array<(options: DialogOptions) => void> = [];
+
+/** Remplace l'alerte du téléphone. */
 export function showDialog(
   title: string,
   body?: string,
-  actions?: DialogAction[],
+  actions: DialogAction[] = [{ text: 'OK' }],
+  onDismiss?: () => void,
 ): void {
-  const opts: DialogOptions = {
-    title,
-    body,
-    actions: actions && actions.length > 0 ? actions : [{ text: 'OK' }],
-  };
-  if (currentSetter) {
-    currentSetter(opts);
-  } else {
-    console.warn('[Dialog] showDialog called before DialogProvider mounted');
-  }
-}
-
-export function hideDialog(): void {
-  currentSetter?.(null);
+  hosts[hosts.length - 1]?.({ title, body, actions, onDismiss });
 }
 
 export function DialogProvider({ children }: { children: ReactNode }) {
-  const [options, setOptions] = useState<DialogOptions | null>(null);
-  const overlayOpacity = useRef(new Animated.Value(0)).current;
-  const cardOpacity = useRef(new Animated.Value(0)).current;
-  const cardScale = useRef(new Animated.Value(0.92)).current;
+  // Le contenu reste pendant le fondu de fermeture.
+  const [options, setOptions] = useState<DialogOptions>({ title: '', actions: [] });
+  const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    currentSetter = setOptions;
+    const show = (next: DialogOptions) => {
+      setOptions(next);
+      setVisible(true);
+    };
+    hosts.push(show);
     return () => {
-      if (currentSetter === setOptions) currentSetter = null;
+      hosts.splice(hosts.indexOf(show), 1);
     };
   }, []);
 
-  // Les animations natives (useNativeDriver) s'enchaînent en parallèle : le
-  // backdrop fait un fade simple, le card combine fade + scale avec un
-  // léger overshoot pour un effet "pop" discret.
-  useEffect(() => {
-    if (options) {
-      overlayOpacity.setValue(0);
-      cardOpacity.setValue(0);
-      cardScale.setValue(0.92);
-      Animated.parallel([
-        Animated.timing(overlayOpacity, {
-          toValue: 1,
-          duration: 180,
-          easing: Easing.out(Easing.quad),
-          useNativeDriver: true,
-        }),
-        Animated.timing(cardOpacity, {
-          toValue: 1,
-          duration: 180,
-          easing: Easing.out(Easing.quad),
-          useNativeDriver: true,
-        }),
-        Animated.timing(cardScale, {
-          toValue: 1,
-          duration: 240,
-          easing: Easing.out(Easing.back(1.4)),
-          useNativeDriver: true,
-        }),
-      ]).start();
-    }
-  }, [options, overlayOpacity, cardOpacity, cardScale]);
-
-  const runAction = (action: DialogAction | undefined) => {
-    // Fade out rapide avant de démonter le Modal, puis on déclenche l'action.
-    Animated.parallel([
-      Animated.timing(overlayOpacity, {
-        toValue: 0,
-        duration: 140,
-        easing: Easing.in(Easing.quad),
-        useNativeDriver: true,
-      }),
-      Animated.timing(cardOpacity, {
-        toValue: 0,
-        duration: 140,
-        easing: Easing.in(Easing.quad),
-        useNativeDriver: true,
-      }),
-      Animated.timing(cardScale, {
-        toValue: 0.96,
-        duration: 140,
-        easing: Easing.in(Easing.quad),
-        useNativeDriver: true,
-      }),
-    ]).start(() => {
-      setOptions(null);
-      action?.onPress?.();
-    });
+  const close = (then?: () => void) => {
+    setVisible(false);
+    if (then) setTimeout(then, CLOSE_MS);
   };
-
-  const onRequestClose = () => {
-    const actions = options?.actions ?? [];
-    const cancel = actions.find(a => a.style === 'cancel');
-    runAction(cancel ?? actions[0]);
-  };
-
-  const actions = options?.actions ?? [];
-  const horizontal = actions.length <= 2;
 
   return (
     <>
       {children}
-      <Modal
-        transparent
-        visible={!!options}
-        animationType="none"
-        onRequestClose={onRequestClose}
-        statusBarTranslucent
-      >
-        <Animated.View style={[styles.overlay, { opacity: overlayOpacity }]}>
-          <Animated.View
-            style={[
-              styles.card,
-              { opacity: cardOpacity, transform: [{ scale: cardScale }] },
-            ]}
-            accessibilityViewIsModal
-            accessibilityRole="alert">
-            {options && (
-              <>
-                <Text style={styles.title}>{options.title}</Text>
-                {!!options.body && (
-                  <Text style={styles.body}>{options.body}</Text>
-                )}
-                <View
-                  style={[
-                    styles.actions,
-                    horizontal ? styles.actionsRow : styles.actionsColumn,
-                  ]}>
-                  {actions.map((action, i) => {
-                    const style = action.style ?? 'default';
-                    return (
-                      <AppButton
-                        key={`${action.text}-${i}`}
-                        title={action.text}
-                        onPress={() => runAction(action)}
-                        variant={
-                          style === 'cancel'
-                            ? 'secondary'
-                            : style === 'destructive'
-                              ? 'destructive'
-                              : 'primary'
-                        }
-                        style={horizontal && styles.buttonHorizontal}
-                        fallbackStyle={[
-                          styles.button,
-                          style === 'cancel' && styles.buttonCancel,
-                          style === 'destructive' && styles.buttonDestructive,
-                          style === 'default' && styles.buttonDefault,
-                        ]}
-                        fallbackTextStyle={[
-                          styles.buttonText,
-                          style === 'cancel' && styles.buttonTextCancel,
-                        ]}
-                      />
-                    );
-                  })}
-                </View>
-              </>
-            )}
-          </Animated.View>
-        </Animated.View>
-      </Modal>
+      <DialogWindow
+        visible={visible}
+        title={options.title}
+        actions={options.actions.map(action => ({
+          ...action,
+          onPress: () => close(action.onPress),
+        }))}
+        onClose={() => close(options.onDismiss)}>
+        {!!options.body && <Text style={styles.body}>{options.body}</Text>}
+      </DialogWindow>
     </>
   );
 }
@@ -198,71 +143,59 @@ export function DialogProvider({ children }: { children: ReactNode }) {
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    backgroundColor: 'rgba(0, 0, 0, 0.8)',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 24,
   },
   card: {
     width: '100%',
-    maxWidth: 360,
-    backgroundColor: '#151515',
-    borderRadius: 16,
+    maxWidth: 420,
+    backgroundColor: COLORS.window,
+    borderRadius: RADIUS.window,
     padding: 20,
     borderWidth: 1,
-    borderColor: '#1f1f1f',
+    borderColor: COLORS.border,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 12,
+    marginBottom: 8,
   },
   title: {
-    color: '#ffffff',
+    flex: 1,
+    color: COLORS.text,
     fontSize: 18,
     fontWeight: '600',
-    marginBottom: 10,
+    lineHeight: 26,
   },
-  body: {
-    color: '#c4c4c4',
-    fontSize: 15,
-    lineHeight: 22,
-    marginBottom: 20,
-  },
-  actions: {
-    marginTop: 4,
-  },
-  actionsRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  actionsColumn: {
-    flexDirection: 'column',
-    gap: 8,
-  },
-  button: {
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 10,
+  close: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    marginTop: -3,
+    marginRight: -6,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonHorizontal: {
-    flex: 1,
+  closePressed: {
+    backgroundColor: COLORS.fill,
   },
-  buttonDefault: {
-    backgroundColor: '#dc2626',
-  },
-  buttonCancel: {
-    backgroundColor: 'transparent',
-    borderWidth: 1,
-    borderColor: '#333333',
-  },
-  buttonDestructive: {
-    backgroundColor: '#ef4444',
-  },
-  buttonText: {
-    color: '#ffffff',
+  body: {
+    color: COLORS.textMuted,
     fontSize: 15,
-    fontWeight: '600',
+    lineHeight: 22,
   },
-  buttonTextCancel: {
-    color: '#c4c4c4',
-    fontWeight: '500',
+  actions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    gap: 10,
+    marginTop: 20,
+  },
+  buttonIOS: {
+    flex: 1,
   },
 });

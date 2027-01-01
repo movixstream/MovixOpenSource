@@ -6,7 +6,6 @@ import {
   Switch,
   StyleSheet,
   ScrollView,
-  Alert,
   NativeModules,
   Platform,
   Linking,
@@ -14,6 +13,9 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import AppButton from '../components/AppButton';
+import { DialogProvider, showDialog } from '../components/Dialog';
+import { useReduceMotion } from '../hooks/useReduceMotion';
+import { COLORS, RADIUS } from '../theme';
 import { CONFIG } from '../config';
 import { useBrowserUIPrefs } from '../hooks/useBrowserUIPrefs';
 import { useAddress } from '../context/AddressContext';
@@ -33,11 +35,11 @@ const { DnsModule } = NativeModules;
 // seule la couleur active est fixée, sans forcer le pouce ni le rail éteint.
 function switchColors(value: boolean) {
   if (Platform.OS === 'ios') {
-    return { trackColor: { false: undefined, true: '#dc2626' } };
+    return { trackColor: { false: undefined, true: COLORS.red } };
   }
   return {
-    trackColor: { false: '#333333', true: '#dc2626' },
-    thumbColor: value ? '#ffffff' : '#888888',
+    trackColor: { false: '#3f3f43', true: COLORS.red },
+    thumbColor: COLORS.text,
   };
 }
 
@@ -61,6 +63,7 @@ const buildDefaultExtractionPrefs = (): ExtractionPrefs => ({
 export default function SettingsScreen() {
   const { config } = useAddress();
   const primaryUrl = config?.primaryUrl ?? CONFIG.SITE_URL;
+  const reduceMotion = useReduceMotion();
   const [dnsEnabled, setDnsEnabled] = useState(false);
   const [dnsStatus, setDnsStatus] = useState<'off' | 'connecting' | 'active' | 'error'>('off');
   const [appVersion, setAppVersion] = useState<string>('—');
@@ -95,7 +98,7 @@ export default function SettingsScreen() {
     try {
       await shareDiagnostics();
     } catch {
-      Alert.alert(t('Journal réseau'), t('Impossible de partager le fichier. Tu peux utiliser « Copier les logs ».'));
+      showDialog(t('Journal réseau'), t('Impossible de partager le fichier. Tu peux utiliser « Copier les logs ».'));
     } finally {
       setExportingJournal(false);
     }
@@ -104,9 +107,9 @@ export default function SettingsScreen() {
   const copyJournal = useCallback(async (includeNetwork = true) => {
     try {
       await copyDiagnostics(includeNetwork);
-      Alert.alert(t('Diagnostic Movix'), t('Les logs sont copiés dans le presse-papiers.'));
+      showDialog(t('Diagnostic Movix'), t('Les logs sont copiés dans le presse-papiers.'));
     } catch {
-      Alert.alert(t('Diagnostic Movix'), t('Copie impossible. Essaie de partager le fichier .txt.'));
+      showDialog(t('Diagnostic Movix'), t('Copie impossible. Essaie de partager le fichier .txt.'));
     }
   }, []);
 
@@ -180,7 +183,7 @@ export default function SettingsScreen() {
 
   const toggleDns = useCallback(async (value: boolean) => {
     if (!DnsModule) {
-      Alert.alert(
+      showDialog(
         t('Module DNS indisponible'),
         t("Le module natif DNS n'est pas disponible sur cette plateforme."),
       );
@@ -197,7 +200,7 @@ export default function SettingsScreen() {
           setDnsStatus('off');
           setDnsEnabled(false);
           await AsyncStorage.setItem('dns_enabled', 'false');
-          Alert.alert(
+          showDialog(
             t('Activation DNS requise'),
             t('La configuration est installée. Active-la manuellement dans Réglages > Général > VPN et gestion de l’appareil > DNS.'),
             [{ text: t('Compris') }],
@@ -209,7 +212,7 @@ export default function SettingsScreen() {
       } catch (err: any) {
         setDnsStatus('error');
         setDnsEnabled(false);
-        Alert.alert(t('Erreur DNS'), err?.message || t("Impossible d'activer le DNS"));
+        showDialog(t('Erreur DNS'), err?.message || t("Impossible d'activer le DNS"));
       }
     } else {
       try {
@@ -217,16 +220,16 @@ export default function SettingsScreen() {
         setDnsStatus('off');
         await AsyncStorage.setItem('dns_enabled', 'false');
       } catch (err: any) {
-        Alert.alert(t('Erreur DNS'), err?.message || t('Impossible de désactiver le DNS'));
+        showDialog(t('Erreur DNS'), err?.message || t('Impossible de désactiver le DNS'));
       }
     }
   }, []);
 
   const statusColor = {
-    off: '#666666',
-    connecting: '#f59e0b',
-    active: '#22c55e',
-    error: '#ef4444',
+    off: COLORS.textMuted,
+    connecting: COLORS.warning,
+    active: COLORS.success,
+    error: COLORS.error,
   }[dnsStatus];
 
   const statusLabel = {
@@ -399,8 +402,6 @@ export default function SettingsScreen() {
             compact
             onPress={() => copyJournal(false)}
             style={{ marginTop: 12 }}
-            fallbackStyle={styles.linkButton}
-            fallbackTextStyle={styles.linkText}
           />
         </View>
 
@@ -427,8 +428,6 @@ export default function SettingsScreen() {
                 compact
                 onPress={openJournal}
                 style={{ marginTop: 12 }}
-                fallbackStyle={styles.linkButton}
-                fallbackTextStyle={styles.linkText}
               />
               <AppButton
                 title={exportingJournal ? t('Préparation du partage…') : t('Partager le fichier .txt')}
@@ -437,8 +436,6 @@ export default function SettingsScreen() {
                 onPress={shareJournal}
                 disabled={exportingJournal}
                 style={{ marginTop: 8 }}
-                fallbackStyle={styles.linkButton}
-                fallbackTextStyle={styles.linkText}
               />
               <AppButton
                 title={t('Copier les logs')}
@@ -446,8 +443,6 @@ export default function SettingsScreen() {
                 compact
                 onPress={() => copyJournal()}
                 style={{ marginTop: 8 }}
-                fallbackStyle={styles.linkButton}
-                fallbackTextStyle={styles.linkText}
               />
               <AppButton
                 title={t('Vider le journal')}
@@ -459,8 +454,6 @@ export default function SettingsScreen() {
                   setJournalEntries([]);
                 }}
                 style={{ marginTop: 8 }}
-                fallbackStyle={styles.linkButton}
-                fallbackTextStyle={styles.linkText}
               />
             </View>
           )}
@@ -473,56 +466,53 @@ export default function SettingsScreen() {
 
       <Modal
         visible={journalVisible}
-        animationType="slide"
+        animationType={reduceMotion ? 'none' : 'slide'}
         onRequestClose={() => setJournalVisible(false)}>
-        <View style={styles.container}>
-          <View style={styles.journalHeader}>
-            <Text style={styles.sectionTitle}>
-              {t('Journal réseau')} ({journalEntries.length})
-            </Text>
-            <AppButton
-              title={t('Fermer')}
-              compact
-              onPress={() => setJournalVisible(false)}
-              style={Platform.OS === 'ios' ? { width: 100 } : undefined}
-              fallbackTextStyle={styles.linkText}
-            />
-          </View>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 20 }}>
-            <AppButton
-              title={t('Copier les logs')}
-              systemImage="doc.on.doc"
-              compact
-              onPress={() => copyJournal()}
-              style={[{ marginTop: 12 }, Platform.OS === 'ios' && { flex: 1 }]}
-              fallbackStyle={styles.linkButton}
-              fallbackTextStyle={styles.linkText}
-            />
-            <AppButton
-              title={exportingJournal ? t('Préparation…') : t('Partager le fichier .txt')}
-              systemImage="square.and.arrow.up"
-              compact
-              onPress={shareJournal}
-              disabled={exportingJournal}
-              style={[{ marginTop: 12 }, Platform.OS === 'ios' && { flex: 1 }]}
-              fallbackStyle={styles.linkButton}
-              fallbackTextStyle={styles.linkText}
-            />
-          </View>
-          <ScrollView contentContainerStyle={styles.content} horizontal={false}>
-            {journalEntries.length === 0 ? (
-              <Text style={styles.hint}>
-                {t('Aucune requête enregistrée. Lance une lecture, puis rouvre cet écran.')}
+        <DialogProvider>
+          <View style={styles.container}>
+            <View style={styles.journalHeader}>
+              <Text style={styles.sectionTitle}>
+                {t('Journal réseau')} ({journalEntries.length})
               </Text>
-            ) : (
-              journalEntries.map((entry, index) => (
-                <Text key={index} selectable style={styles.journalEntry}>
-                  {entry}
+              <AppButton
+                title={t('Fermer')}
+                compact
+                onPress={() => setJournalVisible(false)}
+                style={Platform.OS === 'ios' ? { width: 100 } : undefined}
+              />
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 20 }}>
+              <AppButton
+                title={t('Copier les logs')}
+                systemImage="doc.on.doc"
+                compact
+                onPress={() => copyJournal()}
+                style={[{ marginTop: 12 }, Platform.OS === 'ios' && { flex: 1 }]}
+              />
+              <AppButton
+                title={exportingJournal ? t('Préparation…') : t('Partager le fichier .txt')}
+                systemImage="square.and.arrow.up"
+                compact
+                onPress={shareJournal}
+                disabled={exportingJournal}
+                style={[{ marginTop: 12 }, Platform.OS === 'ios' && { flex: 1 }]}
+              />
+            </View>
+            <ScrollView contentContainerStyle={styles.content} horizontal={false}>
+              {journalEntries.length === 0 ? (
+                <Text style={styles.hint}>
+                  {t('Aucune requête enregistrée. Lance une lecture, puis rouvre cet écran.')}
                 </Text>
-              ))
-            )}
-          </ScrollView>
-        </View>
+              ) : (
+                journalEntries.map((entry, index) => (
+                  <Text key={index} selectable style={styles.journalEntry}>
+                    {entry}
+                  </Text>
+                ))
+              )}
+            </ScrollView>
+          </View>
+        </DialogProvider>
       </Modal>
 
       {/* About Section */}
@@ -550,8 +540,6 @@ export default function SettingsScreen() {
           accessibilityRole="link"
           onPress={() => Linking.openURL(primaryUrl)}
           style={{ marginTop: 12 }}
-          fallbackStyle={styles.linkButton}
-          fallbackTextStyle={styles.linkText}
         />
       </View>
     </ScrollView>
@@ -561,7 +549,7 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0a0a0a',
+    backgroundColor: COLORS.background,
   },
   content: {
     padding: 16,
@@ -571,7 +559,7 @@ const styles = StyleSheet.create({
     marginBottom: 28,
   },
   sectionTitle: {
-    color: '#f87171',
+    color: COLORS.textMuted,
     fontSize: 13,
     fontWeight: '600',
     textTransform: 'uppercase',
@@ -580,11 +568,11 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
   card: {
-    backgroundColor: '#151515',
-    borderRadius: 12,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.card,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#1f1f1f',
+    borderColor: COLORS.border,
   },
   row: {
     flexDirection: 'row',
@@ -596,12 +584,12 @@ const styles = StyleSheet.create({
     marginRight: 12,
   },
   rowTitle: {
-    color: '#ffffff',
+    color: COLORS.text,
     fontSize: 16,
     fontWeight: '600',
   },
   rowSubtitle: {
-    color: '#888888',
+    color: COLORS.textMuted,
     fontSize: 13,
     marginTop: 2,
   },
@@ -622,7 +610,7 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: 1,
-    backgroundColor: '#1f1f1f',
+    backgroundColor: COLORS.border,
     marginVertical: 12,
   },
   infoBlock: {
@@ -631,16 +619,16 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   infoLabel: {
-    color: '#888888',
+    color: COLORS.textMuted,
     fontSize: 14,
   },
   infoValue: {
-    color: '#ffffff',
+    color: COLORS.text,
     fontSize: 14,
     fontWeight: '500',
   },
   hint: {
-    color: '#666666',
+    color: COLORS.textMuted,
     fontSize: 12,
     marginTop: 8,
     marginLeft: 4,
@@ -652,21 +640,12 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   badgeActive: {
-    backgroundColor: '#22c55e20',
+    backgroundColor: 'rgba(34, 197, 94, 0.2)',
   },
   badgeText: {
-    color: '#22c55e',
+    color: COLORS.success,
     fontSize: 13,
     fontWeight: '600',
-  },
-  linkButton: {
-    alignItems: 'center',
-    paddingVertical: 10,
-  },
-  linkText: {
-    color: '#f87171',
-    fontSize: 14,
-    fontWeight: '500',
   },
   journalHeader: {
     flexDirection: 'row',
@@ -676,7 +655,7 @@ const styles = StyleSheet.create({
     paddingTop: 16,
   },
   journalEntry: {
-    color: '#d4d4d4',
+    color: COLORS.textSoft,
     fontFamily: Platform.OS === 'android' ? 'monospace' : 'Menlo',
     fontSize: 11,
     lineHeight: 15,

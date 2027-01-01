@@ -12,6 +12,9 @@ import {
 } from 'react-native';
 
 import AppButton from '../components/AppButton';
+import StatusIcon from '../components/StatusIcon';
+import { useReduceMotion } from '../hooks/useReduceMotion';
+import { COLORS, RADIUS } from '../theme';
 import type { DownloadProgress } from '../services/updateDownloader';
 import type {
   UpdateError,
@@ -72,6 +75,7 @@ export default function UpdateScreen({
   onOpenSettings,
   onRetry,
 }: Props) {
+  const reduceMotion = useReduceMotion();
   const barAnim = useRef(new Animated.Value(0)).current;
   const lastTick = useRef<{ t: number; b: number } | null>(null);
   const [bps, setBps] = useState(0);
@@ -135,11 +139,11 @@ export default function UpdateScreen({
   useEffect(() => {
     Animated.timing(barAnim, {
       toValue: percent,
-      duration: 400,
+      duration: reduceMotion ? 0 : 400,
       easing: Easing.out(Easing.quad),
       useNativeDriver: false,
     }).start();
-  }, [percent, barAnim]);
+  }, [percent, barAnim, reduceMotion]);
 
   const notes =
     manifest.releaseNotes[locale] || manifest.releaseNotes.fr || '';
@@ -203,11 +207,13 @@ export default function UpdateScreen({
   return (
     <View style={styles.container}>
       <View style={styles.inner}>
-        <Image
-          source={require('../../android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png')}
-          style={styles.icon}
-          resizeMode="contain"
-        />
+        {stage === 'error' ? <StatusIcon icon={error === 'network' ? 'wifi-off' : 'error'} /> : (
+          <Image
+            source={require('../../android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png')}
+            style={styles.icon}
+            resizeMode="contain"
+          />
+        )}
         <Text style={styles.title}>
           {stage === 'error'
             ? t('Échec de la mise à jour')
@@ -311,8 +317,6 @@ function UpdateButton({
       systemImage={systemImage}
       accessibilityRole={link ? 'link' : 'button'}
       style={styles.buttonLayout}
-      fallbackStyle={[styles.button, primary ? styles.buttonPrimary : styles.buttonSecondary]}
-      fallbackTextStyle={primary ? styles.buttonTextPrimary : styles.buttonTextSecondary}
     />
   );
 }
@@ -320,7 +324,7 @@ function UpdateButton({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0a0a0a',
+    backgroundColor: COLORS.background,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
@@ -337,7 +341,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
   },
   title: {
-    color: '#ffffff',
+    color: COLORS.text,
     fontSize: 22,
     fontWeight: '700',
     marginBottom: 16,
@@ -345,15 +349,15 @@ const styles = StyleSheet.create({
   },
   notesCard: {
     width: '100%',
-    backgroundColor: '#151515',
-    borderRadius: 12,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.card,
     borderWidth: 1,
-    borderColor: '#1f1f1f',
+    borderColor: COLORS.border,
     padding: 14,
     marginBottom: 24,
   },
   notesTitle: {
-    color: '#c4c4c4',
+    color: COLORS.textMuted,
     fontSize: 13,
     fontWeight: '600',
     marginBottom: 6,
@@ -364,43 +368,43 @@ const styles = StyleSheet.create({
     maxHeight: 120,
   },
   notes: {
-    color: '#d0d0d0',
+    color: COLORS.textSoft,
     fontSize: 14,
     lineHeight: 20,
   },
   barOuter: {
     width: '100%',
     height: 10,
-    backgroundColor: '#1c1c1c',
+    backgroundColor: COLORS.fill,
     borderRadius: 5,
     overflow: 'hidden',
     marginBottom: 10,
   },
   barInner: {
     height: '100%',
-    backgroundColor: '#dc2626',
+    backgroundColor: COLORS.red,
     borderRadius: 5,
   },
   progressPercent: {
-    color: '#ffffff',
+    color: COLORS.text,
     fontSize: 16,
     fontWeight: '600',
     marginBottom: 8,
   },
   progressDetail: {
-    color: '#8a8a8a',
+    color: COLORS.textMuted,
     fontSize: 13,
     marginBottom: 4,
   },
   statusText: {
-    color: '#c4c4c4',
+    color: COLORS.textMuted,
     fontSize: 15,
     marginTop: 16,
     marginBottom: 16,
     textAlign: 'center',
   },
   errorText: {
-    color: '#ff6b6b',
+    color: COLORS.error,
     fontSize: 15,
     marginTop: 16,
     marginBottom: 24,
@@ -409,30 +413,5 @@ const styles = StyleSheet.create({
   buttonLayout: {
     width: '100%',
     marginTop: 12,
-  },
-  button: {
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  buttonPrimary: {
-    backgroundColor: '#dc2626',
-  },
-  buttonSecondary: {
-    backgroundColor: 'transparent',
-    borderWidth: 1,
-    borderColor: '#333333',
-  },
-  buttonTextPrimary: {
-    color: '#ffffff',
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  buttonTextSecondary: {
-    color: '#c4c4c4',
-    fontSize: 15,
-    fontWeight: '500',
   },
 });
