@@ -318,7 +318,9 @@ test('Synchro : la reprise laisse au moins deux fois le délai des ordres après
   await measured;
   await startPlaying(host, paul);
   const { pause } = await waitForPaul(host, paul);
-  assert.equal(pause.scheduledAt - pause.serverNow, 850);
+  // Un ordre donné dans la même milliseconde que le précédent part 1 ms après lui.
+  const pauseDelay = pause.scheduledAt - pause.serverNow;
+  assert.ok(pauseDelay === 850 || pauseDelay === 851, `pause planifiée à ${pauseDelay} ms`);
 
   const resume = scheduled(host, 'play', 4000);
   host.emit('lossless:report', { waiting: false, position: 0.2 });
