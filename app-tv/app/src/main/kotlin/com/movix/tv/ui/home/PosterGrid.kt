@@ -94,7 +94,7 @@ internal fun LazyListScope.posterGrid(
     // Les titres ne font que s'ajouter à la fin : une ligne garde sa clé et son contenu.
     items(count = rows, key = { "grid:$it" }, contentType = { "grid" }) { r ->
         Row(
-            Modifier.fillMaxWidth().padding(start = ContentStart, top = 8.dp, bottom = 8.dp),
+            Modifier.fillMaxWidth().padding(start = ContentStart, top = 14.dp, bottom = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(GridGap),
         ) {
             for (i in r * columns until minOf((r + 1) * columns, list.size)) {

@@ -128,7 +128,7 @@ fun LibraryScreen(onOpen: (MediaItem) -> Unit, onOpenSaga: (ShelfEntry) -> Unit,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(top = 22.dp, bottom = 60.dp, start = 12.dp, end = 48.dp),
                     horizontalArrangement = Arrangement.spacedBy(22.dp),
-                    verticalArrangement = Arrangement.spacedBy(26.dp),
+                    verticalArrangement = Arrangement.spacedBy(28.dp),
                 ) {
                     items(items, key = { it.key }) { raw ->
                         val e = filled[raw.key] ?: raw

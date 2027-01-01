@@ -12,6 +12,20 @@
   "sagaOrder": [
     {"name": "Ordre de sortie, sans date à la fin", "parts": [{"id": 3, "release_date": ""}, {"id": 2, "release_date": "1980-05-20"}, {"id": 1, "release_date": "1977-05-25"}], "ids": [1, 2, 3]}
   ],
+  "sagaName": [
+    { "name": "Nom de saga : « - Saga »", "full": "Harry Potter - Saga", "shown": "Harry Potter" },
+    { "name": "Nom de saga : tiret long", "full": "Alien – Saga", "shown": "Alien" },
+    { "name": "Nom de saga : « Collection », en anglais", "full": "Harry Potter Collection", "shown": "Harry Potter" },
+    { "name": "Nom de saga : deux-points et « collection »", "full": "Star Wars : collection", "shown": "Star Wars" },
+    { "name": "Nom de saga : le mot au milieu reste", "full": "La Saga des étoiles", "shown": "La Saga des étoiles" },
+    { "name": "Nom de saga : rien d'autre que le suffixe", "full": "- Saga", "shown": "- Saga" }
+  ],
+  "sagaFacts": [
+    { "name": "Infos d'une saga : première et dernière année, moyenne", "films": [{ "date": "2001-11-16", "rating": 8 }, { "date": "2011-07-13", "rating": 7 }], "years": "2001 – 2011", "rating": 7.5 },
+    { "name": "Infos d'une saga : une seule année", "films": [{ "date": "2001-11-16", "rating": 8 }], "years": "2001", "rating": 8 },
+    { "name": "Infos d'une saga : film sans date ni note, pas compté", "films": [{ "date": "2001-11-16", "rating": 8 }, { "date": "", "rating": 0 }], "years": "2001", "rating": 8 },
+    { "name": "Infos d'une saga : rien de connu", "films": [{ "date": "", "rating": 0 }], "years": null, "rating": null }
+  ],
   "sagaProgress": [
     {"name": "Un film vu : le suivant", "now": "2026-05-01T12:00:00Z", "films": [{"id": 1, "date": "2001-06-01"}, {"id": 2, "date": "2002-06-01"}, {"id": 3, "date": "2030-06-01"}], "values": {"watched_movie": "[{\"id\":1}]"}, "watched": [1], "next": 2},
     {"name": "Fini dans le lecteur, sans la marque « Vu » : pas compté", "now": "2026-05-01T12:00:00Z", "films": [{"id": 1, "date": "2001-06-01"}, {"id": 2, "date": "2002-06-01"}], "values": {"progress_1": "{\"position\":6000,\"duration\":6000,\"timestamp\":\"2026-04-30T20:00:00Z\"}"}, "watched": [], "next": 1},

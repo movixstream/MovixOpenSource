@@ -14,6 +14,14 @@
     <string name="seasons_count">%d seasons</string>
     <string name="rating_all_ages">All ages</string>
     <string name="season_one">1 season</string>
+    <string name="episode_one">1 episode</string>
+    <string name="episodes_count">%d episodes</string>
+    <string name="show_ongoing">Series ongoing</string>
+    <string name="show_ended">Ended</string>
+    <string name="show_canceled">Cancelled</string>
+    <string name="show_in_production">In production</string>
+    <string name="show_planned">Planned</string>
+    <string name="show_pilot">Pilot</string>
     <string name="season_n">Season %d</string>
     <string name="season_upcoming">%s · Upcoming</string>
     <string name="scheduled_date">Scheduled for %s</string>

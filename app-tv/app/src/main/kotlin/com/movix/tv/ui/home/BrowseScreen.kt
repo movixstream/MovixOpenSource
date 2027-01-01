@@ -1,5 +1,6 @@
 package com.movix.tv.ui.home
 
+import com.movix.tv.ui.components.stars
 import android.os.SystemClock
 import com.movix.tv.ui.components.MovixIcons
 import com.movix.tv.ui.components.HoldMenu
@@ -98,7 +99,6 @@ import com.movix.tv.ui.theme.MovixType
 import com.movix.tv.ui.update.UpdateBanner
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.util.Locale
 
 /** Ce que montre la bannière : le titre sélectionné, ou une carte « Reprendre ». */
 @Immutable
@@ -464,11 +464,11 @@ private fun Hero(info: HeroInfo?, details: Details?, trailer: BannerTrailer) {
                 Text(h.title, style = MovixType.Hero, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    h.rating?.let { Text("★ " + String.format(Locale.FRANCE, "%.1f", it), style = MovixType.MetaStrong) }
-                    h.year?.let { Text(it, style = MovixType.Meta) }
+                    h.rating?.let { Text(stars(context, it), style = MovixType.MetaStrong, modifier = Modifier.alignByBaseline()) }
+                    h.year?.let { Text(it, style = MovixType.Meta, modifier = Modifier.alignByBaseline()) }
                     details?.takeIf { it.item.type == h.type && it.item.id == h.id }?.let { d ->
-                        lengthText(context, h.type, (d.seasonNumbers - d.upcomingSeasons).size, d.runtime)?.let { Text(it, style = MovixType.Meta) }
-                        if (d.genres.isNotEmpty()) Text(genresText(genreNames(d.genres)), style = MovixType.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        lengthText(context, h.type, (d.seasonNumbers - d.upcomingSeasons).size, d.runtime)?.let { Text(it, style = MovixType.Meta, modifier = Modifier.alignByBaseline()) }
+                        if (d.genres.isNotEmpty()) Text(genresText(genreNames(d.genres)), style = MovixType.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.alignByBaseline())
                     }
                 }
                 Spacer(Modifier.height(10.dp))

@@ -109,6 +109,20 @@ object Explore {
 
     fun day(at: Instant, zone: ZoneId = ZoneId.systemDefault()): String = at.atZone(zone).toLocalDate().toString()
 
+    private val sagaSuffix = Regex("""\s*(?:[-–—:]\s*(?:saga|collection)|\s+collection)\s*$""", RegexOption.IGNORE_CASE)
+
+    /** Nom à afficher, sans le suffixe de TMDB (`stripSagaSuffix` du site) ; les listes gardent le nom complet. */
+    fun sagaName(name: String): String = name.replace(sagaSuffix, "").trim().ifEmpty { name }
+
+    /** « 2001 – 2011 », « 2001 » pour une seule année, `null` sans date connue. */
+    fun sagaYears(dates: List<String?>): String? {
+        val years = dates.mapNotNull { it?.take(4)?.toIntOrNull() }.filter { it > 0 }
+        return if (years.isEmpty()) null else setOf(years.min(), years.max()).joinToString(" – ")
+    }
+
+    /** Note moyenne ; un film sans note (pas encore sorti) ne la tire pas vers le bas. */
+    fun sagaRating(ratings: List<Double?>): Double? = ratings.filterNotNull().filter { it > 0 }.takeIf { it.isNotEmpty() }?.average()
+
     /** Ordre de sortie ; sans date, à la fin. */
     fun <T> sagaOrder(parts: List<T>, date: (T) -> String?): List<T> = parts.sortedBy { date(it)?.ifEmpty { null } ?: "9999" }
 

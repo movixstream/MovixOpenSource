@@ -90,6 +90,7 @@ fun CalendarScreen(openedAt: Long, onOpen: (MediaItem) -> Unit, modifier: Modifi
     val days = remember(load.value, scope) { load.value?.let { r -> Explore.calendar(r.lists.map { it.filter(scope.keep) }, r.from, r.to) } }
     val menu = LocalTitleMenu.current
     val focus = rememberReturnFocus()
+    val retry = rememberRetryFocus(load.failed, focus, "${Scope.ALL}")
     LazyColumn(modifier, contentPadding = PaddingValues(bottom = 60.dp)) {
         item(key = "title") { PageTitle(stringResource(R.string.calendar_title)) }
         item(key = "filters") {
@@ -99,14 +100,14 @@ fun CalendarScreen(openedAt: Long, onOpen: (MediaItem) -> Unit, modifier: Modifi
         }
         val r = load.value
         when {
-            load.failed -> item(key = "failed") { Failed(R.string.calendar_error, load.retry) }
+            load.failed -> item(key = "failed") { Failed(R.string.calendar_error, load.retry, retry) }
             r == null || days == null -> item(key = "loading") { Note(stringResource(R.string.grid_loading)) }
             days.isEmpty() -> item(key = "empty") { Note(stringResource(R.string.calendar_empty)) }
             else -> items(days, key = { it.first }) { (day, events) ->
                 Text(
-                    dayName(context, day, weekday = true).replaceFirstChar { it.uppercase() },
+                    if (day == r.from) stringResource(R.string.calendar_today) else dayName(context, day, weekday = true).replaceFirstChar { it.uppercase() },
                     style = MovixType.Row.copy(color = if (day == r.from) MovixColors.Red else MovixColors.Text),
-                    modifier = Modifier.padding(start = ContentStart, top = 12.dp, bottom = 2.dp),
+                    modifier = Modifier.padding(start = ContentStart, top = 14.dp, bottom = 10.dp),
                 )
                 Strip(18.dp) {
                     items(events, key = { it.key }) { e ->

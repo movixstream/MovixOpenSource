@@ -50,7 +50,7 @@ fun UpdateSection() {
     val manifest = state.manifest
 
     Text(stringResource(R.string.update_title), style = MovixType.Panel)
-    Spacer(Modifier.height(6.dp))
+    Spacer(Modifier.height(4.dp))
     Text(stringResource(R.string.update_current, BuildConfig.VERSION_NAME), style = MovixType.Body.copy(color = MovixColors.Text))
     statusText(state)?.let {
         Spacer(Modifier.height(4.dp))

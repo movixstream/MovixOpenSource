@@ -70,6 +70,7 @@ import com.movix.tv.ui.components.focusScale
 import com.movix.tv.ui.components.pressProgress
 import com.movix.tv.ui.components.pressScale
 import com.movix.tv.ui.components.rememberAgeLimit
+import com.movix.tv.ui.components.stars
 import com.movix.tv.ui.home.ContentStart
 import com.movix.tv.ui.home.RailWidth
 import com.movix.tv.ui.nav.ExplorePage
@@ -77,7 +78,6 @@ import com.movix.tv.ui.nav.Route
 import com.movix.tv.ui.theme.LocalLowRam
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
-import java.util.Locale
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -180,7 +180,7 @@ fun ExploreScreen(onOpen: (Route) -> Unit, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Section(title: Int) = Text(stringResource(title), style = MovixType.Row, modifier = Modifier.padding(start = ContentStart, top = 12.dp, bottom = 2.dp))
+private fun Section(title: Int) = Text(stringResource(title), style = MovixType.Row, modifier = Modifier.padding(start = ContentStart, top = 14.dp, bottom = 10.dp))
 
 private val TopKind.label: Int
     get() = when (this) { TopKind.MOVIES -> R.string.nav_movies; TopKind.TV -> R.string.nav_series; TopKind.ANIME -> R.string.nav_anime }
@@ -201,6 +201,7 @@ fun TopTenScreen(openedAt: Long, onOpen: (MediaItem) -> Unit, modifier: Modifier
     val menu = LocalTitleMenu.current
     // Prêt avec la première réponse : au retour d'une fiche, elle est déjà là.
     val focus = rememberReturnFocus()
+    val retry = rememberRetryFocus(top.failed, focus, "${TopKind.MOVIES}")
     LazyColumn(modifier, contentPadding = PaddingValues(bottom = 60.dp)) {
         item(key = "title") { PageTitle(stringResource(R.string.topten_title)) }
         item(key = "filters") {
@@ -212,11 +213,11 @@ fun TopTenScreen(openedAt: Long, onOpen: (MediaItem) -> Unit, modifier: Modifier
         }
         val titles = top.value
         when {
-            top.failed -> item(key = "failed") { Failed(R.string.topten_error, top.retry) }
+            top.failed -> item(key = "failed") { Failed(R.string.topten_error, top.retry, retry) }
             titles == null -> item(key = "loading") { Note(stringResource(R.string.grid_loading)) }
             titles.isEmpty() -> item(key = "empty") { Note(stringResource(R.string.topten_empty)) }
             else -> items(titles.withIndex().chunked(5), key = { row -> row.first().index }) { row ->
-                Row(Modifier.padding(start = ContentStart - 12.dp, top = 12.dp, bottom = 10.dp)) {
+                Row(Modifier.padding(start = ContentStart - 12.dp, top = 14.dp, bottom = 14.dp)) {
                     row.forEach { (n, item) ->
                         Box(Modifier.width(170.dp), contentAlignment = Alignment.BottomEnd) {
                             PosterCard(TmdbImage.poster(item.posterPath), { onOpen(item) }, {}, focus.at(item.key), rank = n + 1, rankGap = 13.dp, onHold = { menu(item) })
@@ -307,7 +308,7 @@ fun SurpriseScreen(session: String, onOpen: (MediaItem) -> Unit, modifier: Modif
                 Badge(stringResource(if (pick.type == MediaType.TV) R.string.badge_tv else R.string.badge_movie))
                 Text(pick.title, style = MovixType.Hero, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp, bottom = 10.dp).width(560.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    pick.rating?.let { Text("★ " + String.format(Locale.FRANCE, "%.1f", it), style = MovixType.MetaStrong) }
+                    pick.rating?.let { Text(stars(LocalContext.current, it), style = MovixType.MetaStrong) }
                     pick.year?.let { Text(it, style = MovixType.Meta) }
                 }
                 Text(pick.overview, style = MovixType.Body, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp).width(380.dp))

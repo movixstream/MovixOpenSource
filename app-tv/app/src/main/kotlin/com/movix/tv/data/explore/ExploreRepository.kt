@@ -67,6 +67,9 @@ class ExploreRepository(private val api: TmdbApi, private val catalog: CatalogRe
         emptyList()
     }
 
+    /** Durée de tous les films, en minutes ; un film injoignable ou sans durée ne compte pas. */
+    suspend fun sagaRuntime(films: List<MediaItem>): Int = each(films, 5) { catalog.info(MediaType.MOVIE, it.id).runtime ?: 0 }.sum()
+
     suspend fun sagas(): List<Saga> {
         val found = each(SAGAS, 8) { saga(it) }
         if (found.isEmpty()) throw IOException("aucune saga")

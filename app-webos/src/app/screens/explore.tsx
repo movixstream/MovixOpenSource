@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { parseDateKey, toDateKey } from '../../../../src/utils/calendarEntries';
+import { getSagaRating, getSagaYears, stripSagaSuffix } from '../../../../src/utils/sagaInfo';
 import { MediaType } from '../../shared/types';
 import { account } from '../lib/account';
 import { limit } from '../lib/age';
 import { Alert, ALERTS, alerts, calendar, discover, dueAlerts, Filter, GENRES, ORIGINS, sagaProgress, shows, SORTS, withType } from '../lib/explore';
-import { t, tmdbLang } from '../lib/i18n';
+import { duration, stars, t, tmdbLang } from '../lib/i18n';
 import * as nav from '../lib/nav';
-import { providers, Release, releases, Saga, saga, sagas, TOP_KINDS, TOP_PERIODS, topTen } from '../lib/releases';
+import { providers, Release, releases, Saga, saga, sagaRuntime, sagas, TOP_KINDS, TOP_PERIODS, topTen } from '../lib/releases';
 import * as shelves from '../lib/shelves';
 import * as store from '../lib/store';
 import { image, Item, keyOf, list } from '../lib/tmdb';
-import { bgImage, Brackets, Button, Chip, F, Icon, IconButton, Message, Poster, Spinner, Strip, useLoad } from '../ui/parts';
-import { Badge, openItem, PosterGrid, stars, TitlePoster, usePages } from './browse';
+import { bgImage, Brackets, Button, Chip, F, Icon, IconButton, Message, Poster, Spinner, Strip, useFirstCard, useLoad } from '../ui/parts';
+import { Badge, openItem, PosterGrid, TitlePoster, usePages } from './browse';
 
 const PAGES: Array<[string, string]> = [['topten', 'trophy'], ['sagas', 'layers'], ['calendar', 'cal'], ['surprise', 'dice'], ['discover', 'sliders'],
   ['cinegraph', 'graph'], ['shared', 'people'], ['year', 'chart'], ['requests', 'listplus']];
@@ -75,6 +76,7 @@ export function TopTenScreen() {
   const [kind, setKind] = useState('movies');
   const [period, setPeriod] = useState('week');
   const l = useLoad(() => topTen(kind, period), [kind, period, limit()]);
+  useFirstCard(!!l.error);
   return (
     <div class="scroll sub" data-sy="row" data-off="240">
       <h1 class="tt">{t('topten_title')}</h1>
@@ -112,7 +114,7 @@ export function SagasScreen() {
         {(l.value || []).map((s, n) => (
           <div class="nc" key={s.id}>
             <Poster item={s} auto={n === 0} onOk={() => nav.open('saga', { id: s.id })} />
-            <div class="ct clamp two">{s.name}</div>
+            <div class="ct clamp two">{stripSagaSuffix(s.name)}</div>
             <div class="cs">
               <Watched s={s} watched={sagaProgress(s.films).watched} />
             </div>
@@ -143,6 +145,7 @@ export function SagaScreen({ id }: { id: number }) {
   store.useStore();
   const l = useLoad(() => saga(id), [id, limit()]);
   const s = l.value;
+  const minutes = useLoad(async () => (s ? sagaRuntime(s.films) : 0), [s]).value;
   if (l.error) return <div class="scroll sub"><Failed title="saga_error" onOk={l.retry} /></div>;
   if (!s) return <Spinner />;
   const { watched, next } = sagaProgress(s.films);
@@ -150,6 +153,8 @@ export function SagaScreen({ id }: { id: number }) {
   const entry: shelves.Entry = { id, type: 'collection', title: s.name, poster: s.poster };
   const listed = shelves.has('watchlist', entry);
   const liked = shelves.has('favorites', entry);
+  const years = getSagaYears(s.films.map((f) => ({ release_date: f.date })));
+  const rating = getSagaRating(s.films.map((f) => ({ vote_average: f.rating })));
   return (
     <div class="scroll sagp" data-sy="row" data-off="216">
       <div class="dbg" style={bgImage(image(s.backdrop, 'w1280'))} />
@@ -157,9 +162,14 @@ export function SagaScreen({ id }: { id: number }) {
         <div class="line">
           <span class="badge">{t('saga_badge')}</span>
         </div>
-        <h1 class="tt clamp two">{s.name}</h1>
+        <h1 class="tt clamp two">{stripSagaSuffix(s.name)}</h1>
         {s.films.length > 0 && (
           <div>
+            <div class="meta mt">
+              {[t(s.films.length > 1 ? 'saga_films' : 'saga_film_one', s.films.length), years, minutes ? t('saga_total', duration(minutes)) : '', rating ? t('saga_average', stars(rating)) : '']
+                .filter(Boolean)
+                .map((x) => <span key={x}>{x}</span>)}
+            </div>
             <div class="mt">
               <Watched s={s} watched={watched} />
             </div>
@@ -183,7 +193,7 @@ export function SagaScreen({ id }: { id: number }) {
           <IconButton icon="mark" full={shelves.lists().some((x) => shelves.inList(x, entry))} label={t('action_lists')} onOk={() => nav.open('lists', { item: entry })} />
         </div>
       </div>
-      <div style={{ height: '56px' }} />
+      <div style={{ height: '28px' }} />
       <SagaFilms films={s.films} watched={watched} />
     </div>
   );
@@ -195,7 +205,7 @@ export function SagaRow({ id, name }: { id: number; name: string }) {
   return (
     <div class="row extra sagr" data-block>
       <div class="rh">
-        <h2>{s ? s.name : name}</h2>
+        <h2>{stripSagaSuffix(s ? s.name : name)}</h2>
         {s && (
           <span class="mt">
             <Watched s={s} watched={watched} />
@@ -227,6 +237,7 @@ const SCOPES: { [scope: string]: [string, (e: Release) => boolean] } = {
 export function CalendarScreen() {
   const [scope, setScope] = useState('all');
   const l = useLoad(() => releases(), [limit()]);
+  useFirstCard(!!l.error);
   const r = l.value;
   const days = r ? calendar(r.lists.map((x) => x.filter(SCOPES[scope][1])), r.from, r.to) : [];
   return (
@@ -241,7 +252,7 @@ export function CalendarScreen() {
       {l.error && <Failed title="calendar_error" onOk={l.retry} />}
       {r && !days.length && <p class="body none">{t('calendar_empty')}</p>}
       {days.map(({ day, events }) => {
-        const name = dayName(day, 'long');
+        const name = day === r!.from ? t('calendar_today') : dayName(day, 'long');
         return (
           <div class="row day" key={day} data-block>
             <div class="rh">

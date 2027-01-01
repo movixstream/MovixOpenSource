@@ -1,5 +1,9 @@
 package com.movix.tv.ui.player
 
+import com.movix.tv.data.movix.SourceSelector
+import java.text.DecimalFormatSymbols
+import java.text.DecimalFormat
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -187,7 +191,7 @@ private fun MainPanel(c: PlayerController, page: PanelPage, onPage: (PanelPage) 
         PanelPage.AUDIO to (c.selectedAudio?.display(context, audioFallback(c)) ?: context.getString(R.string.player_auto)),
         PanelPage.SUBTITLES to subtitleLabel(c, context),
         PanelPage.SUBTITLE_STYLE to "${percentLabel(style.size, context)}, ${colorLabel(style.color, context)}",
-        PanelPage.OFFSET to offsetLabel(c.subtitleOffsetMs),
+        PanelPage.OFFSET to offsetLabel(c.subtitleOffsetMs, context),
         PanelPage.SPEED to speedLabel(c.speed, context),
         PanelPage.FORMAT to context.getString(formatLabel(c.format)),
     )
@@ -254,7 +258,7 @@ internal fun SubPanel(
     val keys = options.mapIndexed { i, o -> o.key ?: "$i:${o.title}" }
         .let { k -> if (k.toSet().size == k.size) k else options.indices.map { "$it:${options[it].title}" } }
     Column(modifier.fillMaxHeight().onFocusChanged { hasFocus = it.hasFocus }.padding(top = 28.dp)) {
-        Text(title, style = MovixType.Panel, modifier = Modifier.padding(start = 22.dp, bottom = 10.dp))
+        Text(title, style = MovixType.Panel, modifier = Modifier.padding(start = 22.dp, bottom = 16.dp))
         LazyColumn(state = state, contentPadding = PaddingValues(start = 22.dp, end = 22.dp, bottom = 28.dp)) {
             itemsIndexed(options, key = { i, _ -> keys[i] }) { i, o ->
                 Column {
@@ -296,7 +300,7 @@ private fun SourceRow(o: Option, modifier: Modifier) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             o.icon?.let { Icon(it, fg, 16) }
-            Text(o.title, style = MovixType.Button.copy(color = fg).let { if (o.large) it.copy(fontSize = 20.sp) else it }, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(o.title, style = MovixType.Button.copy(color = fg, lineHeight = 17.sp, lineHeightStyle = MovixType.FullLine).let { if (o.large) it.copy(fontSize = 20.sp, lineHeight = TextUnit.Unspecified) else it }, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (o.selected) Icon(MovixIcons.Check, MovixColors.Red, 16)
             if (o.more) Icon(MovixIcons.Chevron, if (focused) MovixColors.Ink.copy(alpha = 0.7f) else MovixColors.Muted, 14)
             o.switch?.let { Switch(it, focused) }
@@ -360,7 +364,7 @@ private fun options(
         val deviceList = c.deviceRows()
         listOf(qualityCheckOption(c, results, context)) + serverSources.mapIndexed { i, s ->
             Option(
-                s.label, sourceSubtitle(s, context.getString(R.string.player_native), results[s.id], context), selected = s.id == c.current?.id,
+                s.label, sourceSubtitle(s, context.getString(R.string.player_native), results[s.id], context, c.qualityText.takeIf { s.id == c.current?.id }), selected = s.id == c.current?.id,
                 group = if (i == 0) server else null,
                 key = "server:${s.id}",
                 badge = bestBadge.takeIf { s.id in best },
@@ -377,7 +381,7 @@ private fun options(
                 },
             )
             Option(
-                s.label, sourceSubtitle(s, note, results[s.id].takeUnless { extracting }, context), selected = s.id == c.current?.id, group = if (i == 0) device else null,
+                s.label, sourceSubtitle(s, note, results[s.id].takeUnless { extracting }, context, c.qualityText.takeIf { s.id == c.current?.id }), selected = s.id == c.current?.id, group = if (i == 0) device else null,
                 key = "device:${s.id}",
                 badge = bestBadge.takeIf { s.id in best },
                 onClick = { c.selectSource(s); if (s.playable) onClose() },
@@ -440,7 +444,7 @@ private fun options(
             com.movix.tv.data.subs.SubtitleTranslator.TARGETS.map { code ->
                 Option(langName(code, context), selected = c.translateTo == code, onClick = { c.setTranslation(code); onPage(PanelPage.SUBTITLES) })
             }
-    PanelPage.OFFSET -> OFFSETS.map { v -> Option(offsetLabel(v), selected = c.subtitleOffsetMs == v, onClick = { c.changeOffset(v - c.subtitleOffsetMs) }) }
+    PanelPage.OFFSET -> OFFSETS.map { v -> Option(offsetLabel(v, context), selected = c.subtitleOffsetMs == v, onClick = { c.changeOffset(v - c.subtitleOffsetMs) }) }
     PanelPage.SPEED -> SPEEDS.map { v -> Option(speedLabel(v, context), selected = c.speed == v, onClick = { c.changeSpeed(v) }) }
     PanelPage.FORMAT -> VideoFormat.entries.map { f -> Option(context.getString(formatLabel(f)), selected = c.format == f, onClick = { c.changeFormat(f) }) }
     // Style : chaque choix s'applique tout de suite aux sous-titres affichés derrière le panneau.
@@ -489,9 +493,9 @@ private fun outlineLabel(on: Boolean, context: android.content.Context): String 
  * qualité mesurée (« 1080p », même étiquette que le lecteur) remplace celle
  * annoncée par le serveur, et l'état de la sonde remplace [tail].
  */
-private fun sourceSubtitle(s: PlaybackSource, tail: String, result: QualityResult? = null, context: android.content.Context? = null): String {
+private fun sourceSubtitle(s: PlaybackSource, tail: String, result: QualityResult? = null, context: android.content.Context? = null, playing: String? = null): String {
     val rating = (result as? QualityResult.Measured)?.rating
-    val quality = rating?.height?.let { qualityLabel(0, it) } ?: s.quality?.takeIf { it.isNotBlank() }
+    val quality = playing ?: (rating?.height ?: SourceSelector.declaredHeight(s))?.let { qualityLabel(0, it) } ?: s.quality?.takeIf { it.isNotBlank() }
     val note = if (context == null) null else when {
         result == QualityResult.Checking -> context.getString(R.string.player_quality_pending)
         result == QualityResult.Unavailable -> context.getString(R.string.player_quality_down)
@@ -547,14 +551,14 @@ private fun TrackOption.display(context: android.content.Context, fallback: Lang
 /** Langue de la source pour nommer une piste audio sans langue, seulement si elle est seule. */
 private fun audioFallback(c: PlayerController): Lang? = c.current?.language?.takeIf { c.audioTracks.size == 1 }
 
-/** 1 500 → « +1,5 s » ; 0 → « 0,0 s » (virgule française). */
-internal fun offsetLabel(ms: Long): String {
-    val v = String.format(Locale.FRANCE, "%.1f s", ms / 1000.0)
+/** 1 500 → « +1,5 s » ; 0 → « 0,0 s » ; un point en anglais. */
+private fun offsetLabel(ms: Long, context: android.content.Context): String {
+    val v = String.format(context.resources.configuration.locales[0], "%.1f s", ms / 1000.0)
     return if (ms > 0) "+$v" else v
 }
 
 private fun speedLabel(v: Float, context: android.content.Context): String =
-    if (v == 1f) context.getString(R.string.player_normal) else String.format(Locale.FRANCE, "×%s", if (v % 1f == 0f) v.toInt().toString() else v.toString().replace('.', ','))
+    if (v == 1f) context.getString(R.string.player_normal) else "×" + DecimalFormat("0.##", DecimalFormatSymbols(context.resources.configuration.locales[0])).format(v)
 
 private fun formatLabel(f: VideoFormat): Int = when (f) {
     VideoFormat.FIT -> R.string.player_format_fit

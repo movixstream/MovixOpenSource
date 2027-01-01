@@ -9,7 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { stripSagaSuffix } from './sagaFormat';
+import { stripSagaSuffix } from '@/utils/sagaInfo';
 import type { SagaSummary } from './types';
 
 export interface SagaActionHandlers {

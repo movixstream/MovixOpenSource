@@ -20,7 +20,8 @@ import { SagaSection } from '@/components/sagas/SagaSection';
 import { SagaDetailSkeleton } from '@/components/sagas/SagaSkeletons';
 import { SagaStats } from '@/components/sagas/SagaStats';
 import { SagaViewToggle } from '@/components/sagas/SagaViewToggle';
-import { getSagaYears, hasProductionData } from '@/components/sagas/sagaFormat';
+import { hasProductionData } from '@/components/sagas/sagaFormat';
+import { getSagaRating, getSagaYears } from '@/utils/sagaInfo';
 import { useCompactSagaActions } from '@/components/sagas/useCompactSagaActions';
 import { useSagaLibrary } from '@/components/sagas/useSagaLibrary';
 import type { SagaSummary, SagaViewMode } from '@/components/sagas/types';
@@ -213,14 +214,13 @@ const CollectionDetails: React.FC = () => {
     // Une moyenne ne compte que les films qui ont la donnée : un film pas
     // encore sorti (note, budget et recettes à 0) ne doit pas la tirer vers le bas.
     const ratedMovies = movies.filter(movie => movie.vote_average > 0);
-    const totalRating = ratedMovies.reduce((sum, movie) => sum + movie.vote_average, 0);
     const moviesWithBudget = moviesWithData.filter(movie => (movie.budget || 0) > 0).length;
     const moviesWithRevenue = moviesWithData.filter(movie => (movie.revenue || 0) > 0).length;
 
     const stats: CollectionStats = {
       totalBudget,
       totalRevenue,
-      averageRating: ratedMovies.length > 0 ? totalRating / ratedMovies.length : 0,
+      averageRating: getSagaRating(movies) ?? 0,
       totalRuntime,
       totalMovies: movies.length,
       ratedMovies: ratedMovies.length,

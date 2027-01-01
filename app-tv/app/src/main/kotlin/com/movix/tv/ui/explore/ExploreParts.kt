@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -57,6 +58,7 @@ import com.movix.tv.ui.person.requestFocusSoon
 import com.movix.tv.ui.profiles.NameField
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
+import com.movix.tv.ui.theme.titleLine
 import java.text.NumberFormat
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -108,6 +110,9 @@ internal class ReturnFocus(private val last: MutableState<String?>) {
         .then(if (default) Modifier.focusRequester(first) else Modifier)
         .onFocusChanged { if (it.hasFocus) { landed = true; last.value = key } }
 
+    /** « Réessayer » s'en va avec le message : la page rechargée choisit de nouveau sa première carte. */
+    fun again(retry: () -> Unit): () -> Unit = { landed = false; retry() }
+
     suspend fun arrive() {
         if (target != null) back.requestFocusSoon { landed }
         if (!landed) first.requestFocusSoon { landed }
@@ -123,20 +128,33 @@ internal fun rememberReturnFocus(ready: Boolean = true): ReturnFocus {
     return focus
 }
 
+/** Chaque ligne occupe exactement `lineHeight`, comme sur LG : sinon Compose garde la hauteur naturelle de la police au bord du texte et décale la suite. */
+internal fun TextStyle.exactLines() = copy(lineHeightStyle = MovixType.FullLine)
+
 @Composable
 internal fun PageTitle(text: String) =
-    Text(text, style = MovixType.Title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = ContentStart, end = 48.dp, top = 40.dp, bottom = 14.dp))
+    Text(text, style = MovixType.Title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = ContentStart, end = 48.dp, top = 40.dp, bottom = 6.dp).titleLine())
+
+/** Page à onglets en panne dès l'ouverture : « Réessayer » prend la sélection au premier onglet [opening], comme sur une page sans onglets. */
+@Composable
+internal fun rememberRetryFocus(failed: Boolean, focus: ReturnFocus, opening: String): Modifier {
+    val retry = remember { FocusRequester() }
+    LaunchedEffect(failed) {
+        if (failed && focus.restoreKey in setOf(null, opening, "retry")) retry.requestFocusSoon { focus.restoreKey == "retry" }
+    }
+    return Modifier.focusRequester(retry).then(focus.at("retry"))
+}
 
 /** Rangée horizontale dont l'élément choisi vient au bord gauche du contenu ; [start] : ce qui reste caché sous le menu. */
 @OptIn(ExperimentalComposeUiApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-internal fun Strip(gap: Dp, start: Dp = 0.dp, inset: Dp = ContentStart - start, modifier: Modifier = Modifier, content: LazyListScope.() -> Unit) {
+internal fun Strip(gap: Dp, start: Dp = 0.dp, inset: Dp = ContentStart - start, modifier: Modifier = Modifier, vertical: Dp = 8.dp, content: LazyListScope.() -> Unit) {
     val density = LocalDensity.current
     val pivot = remember(density, inset) { PivotBringIntoViewSpec(with(density) { inset.toPx() }) }
     CompositionLocalProvider(LocalBringIntoViewSpec provides pivot) {
         LazyRow(
             modifier.fillMaxWidth().padding(start = start).focusRestorer(),
-            contentPadding = PaddingValues(start = inset, end = 48.dp, top = 8.dp, bottom = 8.dp),
+            contentPadding = PaddingValues(start = inset, end = 48.dp, top = vertical, bottom = vertical),
             horizontalArrangement = Arrangement.spacedBy(gap),
             content = content,
         )
@@ -146,11 +164,12 @@ internal fun Strip(gap: Dp, start: Dp = 0.dp, inset: Dp = ContentStart - start, 
 @Composable
 internal fun Note(text: String) = Text(text, style = MovixType.Body, modifier = Modifier.padding(start = ContentStart, top = 24.dp))
 
+/** [top] : complète l'écart déjà laissé par l'élément du dessus jusqu'à 44 px. */
 @Composable
-internal fun Failed(title: Int, onRetry: () -> Unit, modifier: Modifier = Modifier, start: Dp = ContentStart) {
-    Column(Modifier.padding(start = start, top = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+internal fun Failed(title: Int, onRetry: () -> Unit, modifier: Modifier = Modifier, start: Dp = ContentStart, top: Dp = 14.dp) {
+    Column(Modifier.padding(start = start, top = top), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(title), style = MovixType.Panel)
-        Text(stringResource(R.string.error_body), style = MovixType.Body)
+        Text(stringResource(R.string.error_body), style = MovixType.Body.exactLines())
         PillButton(stringResource(R.string.action_retry), onRetry, modifier)
     }
 }

@@ -8,7 +8,8 @@ import { useMediaColor } from '@/hooks/useMediaColor';
 import { getTmdbImageProps } from '@/utils/tmdbImages';
 import { DetailsHeroBackdrop } from '@/components/details/DetailsHeroBackdrop';
 import { SagaProgressBar } from './SagaProgressBar';
-import { formatRating, formatRuntime, stripSagaSuffix } from './sagaFormat';
+import { stripSagaSuffix } from '@/utils/sagaInfo';
+import { formatRating, formatRuntime } from './sagaFormat';
 
 export interface SagaHeroCta {
   href: string;

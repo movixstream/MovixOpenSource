@@ -55,6 +55,15 @@ export function lengthText(type: string, seasons: number, minutes: number): stri
   if (type === 'tv') return seasons === 1 ? t('season_one') : seasons ? t('seasons_count', seasons) : '';
   return minutes > 0 ? duration(minutes) : '';
 }
+/** « 19 épisodes » ; vide si aucun n'est sorti. */
+export const episodesText = (count: number) => (count === 1 ? t('episode_one') : count ? t('episodes_count', count) : '');
+/** Une virgule en français, un point en anglais. */
+export const comma = (n: number | string) => (uiLang() === 'fr' ? String(n).replace('.', ',') : String(n));
+/** « ★ 8,3 ». */
+export const stars = (rating: number) => `★ ${comma(rating.toFixed(1))}`;
+const STATUS: { [status: string]: string } = { 'Returning Series': 'show_ongoing', Ended: 'show_ended', Canceled: 'show_canceled', 'In Production': 'show_in_production', Planned: 'show_planned', Pilot: 'show_pilot' };
+/** Statut TMDB d'une série, avec les mots du site ; un statut inconnu reste tel quel. */
+export const showStatus = (status: string) => (STATUS[status] ? t(STATUS[status]) : status);
 /** Texte [key], ou [name] si l'appli ne le traduit pas. */
 export const known = (key: string, name: string) => (t(key) === key ? name : t(key));
 /** Deux genres au plus : « Drame, Policier ». */

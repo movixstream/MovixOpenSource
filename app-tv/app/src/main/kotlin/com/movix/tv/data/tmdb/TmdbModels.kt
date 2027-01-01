@@ -271,6 +271,10 @@ data class Details(
     val saga: TmdbNamed? = null,
     /** Saisons montrées dont le premier épisode n'est pas sorti : pas comptées. */
     val upcomingSeasons: Set<Int> = emptySet(),
+    /** Épisodes sortis d'une série, hors épisodes spéciaux ([Seasons.airedEpisodes]). */
+    val airedEpisodes: Int = 0,
+    /** Statut TMDB d'une série (« Ended »…). */
+    val status: String? = null,
 )
 
 @Immutable
@@ -316,6 +320,8 @@ fun TmdbDetails.toDetails(type: MediaType, language: String = "fr"): Details {
         episodeCounts = seasons.associate { it.seasonNumber to it.episodeCount },
         lastAired = lastEpisode?.takeIf { it.seasonNumber > 0 }?.let { it.seasonNumber to it.episodeNumber },
         saga = collection,
+        airedEpisodes = if (type == MediaType.TV) Seasons.airedEpisodes(this) else 0,
+        status = status?.takeIf { type == MediaType.TV && it.isNotBlank() },
         ended = status == "Ended" || status == "Canceled",
         // Recommandations TMDB, sinon titres « similaires » ; sans le titre lui-même.
         similar = (recommendations?.results.orEmpty().ifEmpty { similar?.results.orEmpty() })

@@ -2,8 +2,6 @@ package com.movix.tv.ui.explore
 
 import android.content.Context
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
@@ -161,7 +159,6 @@ fun DiscoverScreen(start: DiscoverFilter, session: String, onOpen: (MediaItem) -
                 }
             }
         }
-        item(key = "space") { Spacer(Modifier.height(8.dp)) }
         posterGrid(
             titles = state.titlesFor(grid),
             columns = columns,

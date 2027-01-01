@@ -53,11 +53,16 @@
     <string name="saga_badge">Saga</string>
     <string name="saga_open">View saga</string>
     <string name="saga_watched">%1$d / %2$d watched</string>
+    <string name="saga_film_one">1 movie</string>
+    <string name="saga_films">%d movies</string>
+    <string name="saga_total">%s in total</string>
+    <string name="saga_average">%s on average</string>
     <string name="saga_play">Watch %s</string>
     <string name="sagas_error">List unreachable</string>
     <string name="saga_error">Page unreachable</string>
     <string name="calendar_all">All</string>
     <string name="calendar_mine">My titles</string>
+    <string name="calendar_today">Today</string>
     <string name="calendar_cinema">In theaters</string>
     <string name="calendar_digital">Digital release</string>
     <string name="calendar_series">New series</string>

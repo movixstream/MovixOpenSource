@@ -1,5 +1,13 @@
 package com.movix.tv.ui.details
 
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import com.movix.tv.ui.components.showStatus
+import com.movix.tv.ui.components.episodesText
+import com.movix.tv.ui.components.stars
 import com.movix.tv.ui.components.IconPill
 import com.movix.tv.ui.components.HoldMenu
 import com.movix.tv.ui.components.HoldAction
@@ -121,7 +129,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import java.util.Locale
 
 private val Start = 84.dp
 
@@ -261,6 +268,7 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
     val scroll = rememberScrollState()
     val pageDensity = LocalDensity.current
     var headerHeight by remember { mutableIntStateOf(0) }
+    var sagaRow by remember { mutableStateOf(IntRange.EMPTY) }
     val defaultSpec = LocalBringIntoViewSpec.current
     val pageSpec = remember(defaultSpec, scroll, pageDensity) {
         val top = with(pageDensity) { Top.roundToPx() }
@@ -268,6 +276,8 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
             rows = defaultSpec,
             scroll = { Snapshot.withoutReadObservation { scroll.value } },
             headerBottom = { Snapshot.withoutReadObservation { top + headerHeight } },
+            block = { Snapshot.withoutReadObservation { sagaRow } },
+            blockTop = with(pageDensity) { 108.dp.toPx() },
         )
     }
 
@@ -297,12 +307,14 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
             Spacer(Modifier.height(12.dp))
             Text(item.title, style = MovixType.Title, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                if (seen) Text("✓ " + stringResource(R.string.watched), style = MovixType.MetaStrong)
-                item.rating?.let { Text("★ " + String.format(Locale.FRANCE, "%.1f", it), style = MovixType.MetaStrong) }
-                item.year?.let { Text(it, style = MovixType.Meta) }
-                val counted = if (animeMode) seasonNumbers.size else (seasonNumbers - d.upcomingSeasons).size
-                lengthText(context, item.type, counted, d.runtime)?.let { Text(it, style = MovixType.Meta) }
+            // Mêmes infos et même ordre que la fiche du site ; plus large que le résumé, comme sur LG.
+            Row(Modifier.wrapContentWidth(Alignment.Start, unbounded = true).widthIn(max = 560.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                val line = Modifier.alignByBaseline()
+                if (seen) Row(line, horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Image(rememberVectorPainter(MovixIcons.Check), null, Modifier.size(11.dp), colorFilter = ColorFilter.tint(MovixColors.Text))
+                    Text(stringResource(R.string.watched), style = MovixType.MetaStrong)
+                }
+                item.year?.let { Text(it, style = MovixType.Meta, modifier = line) }
                 d.certification?.let {
                     // « U » ou « TP » ne parlent à personne : on écrit « Tous publics ».
                     val label = when {
@@ -310,9 +322,15 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
                         it.all(Char::isDigit) -> "$it+"
                         else -> it
                     }
-                    Text(label, style = MovixType.Meta, maxLines = 1)
+                    Text(label, style = MovixType.Meta, maxLines = 1, modifier = line)
                 }
-                if (d.genres.isNotEmpty()) Text(genresText(genreNames(d.genres)), style = MovixType.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                item.rating?.let { Text(stars(context, it), style = MovixType.MetaStrong, modifier = line) }
+                val counted = if (animeMode) seasonNumbers.size else (seasonNumbers - d.upcomingSeasons).size
+                lengthText(context, item.type, counted, d.runtime)?.let { Text(it, style = MovixType.Meta, modifier = line) }
+                val aired = if (animeMode) animeWork.seasons.sumOf { it.episodes.size } else d.airedEpisodes
+                episodesText(context, aired)?.let { Text(it, style = MovixType.Meta, modifier = line) }
+                if (d.genres.isNotEmpty()) Text(genresText(genreNames(d.genres)), style = MovixType.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = line.weight(1f, fill = false))
+                d.status?.let { Text(showStatus(context, it), style = MovixType.Meta, maxLines = 1, modifier = line) }
             }
             if (item.overview.isNotBlank()) {
                 Spacer(Modifier.height(10.dp))
@@ -420,6 +438,10 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
             onOpen = { openedCast = null; onOpen(it) },
             onVideo = { video = it },
             onSaga = onSaga,
+            saga = Modifier.onGloballyPositioned {
+                val y = it.positionInRoot().y.toInt() + scroll.value
+                sagaRow = y until y + it.size.height
+            },
             cast = cast,
             castState = castState,
             castRequester = castRequester,
@@ -491,6 +513,8 @@ private fun DetailsExtras(
     onOpen: (MediaItem) -> Unit,
     onVideo: (VideoClip) -> Unit,
     onSaga: (Int) -> Unit,
+    /** Posé sur la rangée de la saga. */
+    saga: Modifier,
     cast: List<CastMember>,
     castState: LazyListState,
     castRequester: FocusRequester,
@@ -507,7 +531,7 @@ private fun DetailsExtras(
 
     val menu = LocalTitleMenu.current
     CompositionLocalProvider(LocalBringIntoViewSpec provides rowSpec) {
-        d.saga?.let { SagaRow(it, onOpen, onSaga) }
+        d.saga?.let { Column(saga) { SagaRow(it, onOpen, onSaga) } }
         if (d.videos.isNotEmpty()) {
             Title(R.string.details_videos)
             LazyRow(

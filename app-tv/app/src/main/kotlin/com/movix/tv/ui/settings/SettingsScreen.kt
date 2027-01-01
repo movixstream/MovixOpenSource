@@ -1,5 +1,6 @@
 package com.movix.tv.ui.settings
 
+import com.movix.tv.BuildConfig
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
@@ -85,6 +86,8 @@ private enum class Pane(val label: Int) {
     PLAYBACK(R.string.settings_section_playback),
     VIP(R.string.settings_vip_title),
     TMDB(R.string.settings_tmdb_title),
+    LANGUAGE(R.string.settings_language),
+    UPDATE(R.string.update_title),
     ABOUT(R.string.settings_about),
 }
 
@@ -184,13 +187,12 @@ fun SettingsScreen(
                         Pane.PLAYBACK -> PlaybackPane()
                         Pane.VIP -> VipPane()
                         Pane.TMDB -> TmdbPane()
-                        Pane.ABOUT -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                            // Version installée et mise à jour depuis l'appli.
-                            UpdateSection()
-                            Spacer(Modifier.height(24.dp))
+                        Pane.LANGUAGE -> Column {
+                            PaneHeader(stringResource(R.string.settings_language))
                             LanguageRow()
-                            Spacer(Modifier.height(40.dp))
                         }
+                        Pane.UPDATE -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { UpdateSection() }
+                        Pane.ABOUT -> PaneHeader(stringResource(R.string.settings_about), stringResource(R.string.settings_version, BuildConfig.VERSION_NAME))
                     }
                 }
             }
@@ -226,7 +228,7 @@ private fun AccountPane(
     )
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text(stringResource(R.string.settings_account_title), style = MovixType.Panel)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         val linked = account
         if (linked == null) {
             Text(stringResource(R.string.settings_account_none), style = MovixType.Body)
@@ -295,7 +297,7 @@ private fun VipPane() {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text(stringResource(R.string.settings_vip_title), style = MovixType.Panel)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         Text(stringResource(R.string.settings_vip_body), style = MovixType.Body)
         Spacer(Modifier.height(12.dp))
         // Clé VIP : lettres, chiffres et tirets (`VIP-…`).
@@ -345,7 +347,7 @@ private fun TmdbPane() {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text(stringResource(R.string.settings_tmdb_title), style = MovixType.Panel)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         Text(stringResource(R.string.settings_tmdb_body), style = MovixType.Body)
         Spacer(Modifier.height(12.dp))
         KeyField(key, { key = it.filter { c -> c.isLetterOrDigit() } }, ::save)

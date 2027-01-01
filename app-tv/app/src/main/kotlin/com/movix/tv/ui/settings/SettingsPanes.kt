@@ -94,7 +94,7 @@ internal fun AppearancePane() {
     val current = UiPrefs.accent(values)
     var focusedColor by remember { mutableStateOf<AccentColor?>(null) }
     Column(PaneScroll.verticalScroll(rememberScrollState())) {
-        PaneHeader(stringResource(R.string.settings_accent_title), stringResource(R.string.settings_accent_body))
+        PaneHeader(stringResource(R.string.settings_section_appearance), stringResource(R.string.settings_accent_body))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AccentColor.entries.forEach { accent ->
                 ColorSwatch(
@@ -121,6 +121,7 @@ internal fun SubtitlesPane() {
     fun save(next: SubtitleStyle) = write(UiKeys.SUBTITLE_STYLE, if (next == SubtitleStyle()) null else UiPrefs.encode(next))
 
     Column(Modifier.fillMaxSize()) {
+        PaneHeader(stringResource(R.string.settings_section_subtitles))
         // L'aperçu reste en place pendant qu'on descend dans les réglages.
         SubtitlePreview(style)
         Spacer(Modifier.height(12.dp))
@@ -218,7 +219,7 @@ private fun SubtitlePreview(style: SubtitleStyle) {
 internal fun LanguageRow() {
     val (values, write) = rememberUiValues()
     ChoiceRow(
-        stringResource(R.string.settings_language),
+        "",
         listOf(null to stringResource(R.string.lang_auto), "fr" to "Français", "en" to "English"),
         UiPrefs.language(values),
         { write(UiKeys.LANGUAGE, it) },
@@ -226,6 +227,9 @@ internal fun LanguageRow() {
 }
 
 // ---------------------------------------------------------------- Accueil
+
+/** Avec les 8 dp entre deux lignes de la section : 12 dp sous le titre. */
+private val HeaderGap = 4.dp
 
 @Composable
 internal fun HomePane() {
@@ -249,6 +253,7 @@ internal fun HomePane() {
     }
 
     Column(PaneScroll.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        PaneHeader(stringResource(R.string.settings_section_home), bottom = HeaderGap)
         ToggleRow(
             stringResource(R.string.home_banner_video),
             UiPrefs.flag(values, UiKeys.BANNER_VIDEO),
@@ -267,7 +272,7 @@ internal fun HomePane() {
             )
         }
         Spacer(Modifier.height(10.dp))
-        PaneHeader(stringResource(R.string.home_rows_title), stringResource(R.string.home_rows_body))
+        PaneHeader(stringResource(R.string.home_rows_title), stringResource(R.string.home_rows_body), bottom = HeaderGap)
         order.forEachIndexed { index, id ->
             // key : la ligne déplacée garde son focus (on peut appuyer plusieurs fois sur ▲).
             key(id) {
@@ -306,7 +311,7 @@ internal fun RailPane() {
     val hidden = railHiddenSections(values)
     var refused by remember { mutableStateOf(false) }
     Column(PaneScroll.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        PaneHeader(stringResource(R.string.settings_section_rail), stringResource(R.string.rail_body))
+        PaneHeader(stringResource(R.string.settings_section_rail), stringResource(R.string.rail_body), bottom = HeaderGap)
         RailHideable.forEach { section ->
             val shown = section !in hidden
             ToggleRow(
@@ -345,7 +350,7 @@ internal fun PlaybackPane() {
         write(UiPrefs.playbackKey(scope), if (scope == null && next == PlaybackPrefs()) null else UiPrefs.encode(next))
 
     Column(PaneScroll.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        PaneHeader(stringResource(R.string.settings_section_playback))
+        PaneHeader(stringResource(R.string.settings_section_playback), bottom = HeaderGap)
         val autoplay = UiPrefs.flag(values, UiKeys.AUTOPLAY_NEXT)
         ToggleRow(
             stringResource(R.string.playback_autoplay),
@@ -382,6 +387,7 @@ internal fun PlaybackPane() {
         PaneHeader(
             stringResource(R.string.playback_prefs_title),
             account?.let { stringResource(R.string.playback_prefs_profile, it.profileName) } ?: stringResource(R.string.playback_prefs_device),
+            bottom = HeaderGap,
         )
         PrefBlock(stringResource(R.string.playback_audio), stringResource(R.string.playback_audio_body)) {
             ChoiceRow("", languageChoices(prefs.audio), prefs.audio, { save(prefs.copy(audio = it)) })

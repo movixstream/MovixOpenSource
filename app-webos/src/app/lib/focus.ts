@@ -1,7 +1,8 @@
 /**
  * Télécommande : les flèches vont à l'élément `[data-f]` le plus proche dans
  * la direction demandée, dans la dernière couche `[data-layer]` ouverte.
- * `[data-row]` : bande horizontale qui se souvient de son dernier élément.
+ * `[data-row]` : bande horizontale qui se souvient de son dernier élément ; avec
+ * `[data-wrap]`, elle peut passer à la ligne : Haut et Bas vont d'une ligne à l'autre.
  * `[data-sx]` / `[data-sy]` : zones qui défilent pour suivre le focus ; avec
  * `[data-pin]`, la carte choisie reste calée à gauche. `data-sy` : `row` (le
  * bloc `[data-block]` se cale à `data-off` px du haut) ou un nombre (la carte).
@@ -150,7 +151,7 @@ export function move(code: number): boolean {
   for (const e of usable(top)) {
     if (e === cur || !!e.closest('[data-rail]') !== !!rail) continue;
     const sameRow = !!row && e.closest('[data-row]') === row;
-    if (row && sameRow !== horizontal) continue;
+    if (row && sameRow !== horizontal && !(sameRow && row.hasAttribute('data-wrap'))) continue;
     if ((side && !side.contains(e)) || (col && !col.contains(e))) continue;
     const r = e.getBoundingClientRect();
     let gap: number;

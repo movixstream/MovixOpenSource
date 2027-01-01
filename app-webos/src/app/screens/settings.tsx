@@ -37,7 +37,7 @@ export function Choice<T>({ label, options, value, onPick }: { label?: string; o
   return (
     <div class="cho">
       {label && <span class="kick">{label}</span>}
-      <div class="chips" data-row data-sx="0">
+      <div class="chips" data-row data-wrap data-sx="0">
         {options.map(([v, name]) => (
           <Chip key={String(v)} label={name} on={v === value} onOk={() => onPick(v)} />
         ))}
@@ -193,7 +193,7 @@ const Appearance = () => {
   const [at, setAt] = useState('');
   return (
     <Scroll>
-      <Head title={t('settings_accent_title')} body={t('settings_accent_body')} />
+      <Head title={t('settings_section_appearance')} body={t('settings_accent_body')} />
       <div class="sws" data-row>
         {Object.keys(store.ACCENTS).map((id) => (
           <F class="sw" key={id} current={id === accent} onFocus={() => setAt(id)} onOk={() => store.setPrefs({ accent: id })}>
@@ -234,12 +234,13 @@ const Subtitles = () => {
   );
   return (
     <div>
+      <Head title={t('settings_section_subtitles')} />
       <div class="prev" style={l.value ? bgImage(image(l.value.backdrop, 'w1280')) : {}}>
         <div class="subt" style={{ ...style.box, bottom: sub.position === 'raised' ? '80px' : '24px' }}>
           <span style={{ ...style.text, display: 'inline-block', padding: '6px 16px' }}>{t('subs_preview_line')}</span>
         </div>
       </div>
-      <Scroll top={324}>
+      <Scroll top={390}>
         {(['size', 'color', 'font', 'background', 'position', 'outline'] as const).map(row)}
         <div class="btns" style={{ marginTop: '24px' }}>
           <Button label={t('subs_reset')} onOk={() => store.setPrefs({ sub: store.SUB_STYLE })} />
@@ -265,6 +266,7 @@ const Home = () => {
   };
   return (
     <Scroll>
+      <Head title={t('settings_section_home')} />
       <Toggle title={t('home_banner_video')} body={t('home_banner_video_body')} on={p.banner} onOk={() => store.setPrefs({ banner: !p.banner })} />
       <Block title={t('home_screensaver')} body={t('home_screensaver_body')}>
         <Choice
@@ -464,21 +466,25 @@ const TmdbPane = () => {
   );
 };
 
-const About = () => (
+const Language = () => (
   <Scroll>
-    <Head title={t('settings_about')} body={t('settings_version', __VERSION__)} />
+    <Head title={t('settings_language')} />
     <Choice
-      label={t('settings_language')}
       options={[['', t('lang_auto')], ['fr', 'Français'], ['en', 'English']] as Choices<store.Prefs['lang']>}
       value={store.prefs().lang}
       onPick={(lang) => store.setPrefs({ lang })}
     />
   </Scroll>
 );
+const About = () => (
+  <Scroll>
+    <Head title={t('settings_about')} body={t('settings_version', __VERSION__)} />
+  </Scroll>
+);
 
 const TABS: Array<[string, () => any]> = [
   ['settings_account_title', Account], ['kids_title', Kids], ['settings_section_appearance', Appearance], ['settings_section_subtitles', Subtitles], ['settings_section_home', Home],
-  ['settings_section_rail', RailPane], ['settings_section_playback', Playback], ['settings_vip_title', VipPane], ['settings_tmdb_title', TmdbPane], ['settings_about', About],
+  ['settings_section_rail', RailPane], ['settings_section_playback', Playback], ['settings_vip_title', VipPane], ['settings_tmdb_title', TmdbPane], ['settings_language', Language], ['settings_about', About],
 ];
 
 export function SettingsScreen() {

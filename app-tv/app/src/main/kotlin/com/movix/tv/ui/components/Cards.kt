@@ -307,5 +307,26 @@ fun lengthText(context: Context, type: MediaType, seasons: Int, minutes: Int?): 
     else -> context.getString(R.string.duration_hm, minutes / 60, minutes % 60)
 }
 
+/** « ★ 8,3 » ; un point en anglais. */
+fun stars(context: Context, rating: Double): String = "★ " + String.format(context.resources.configuration.locales[0], "%.1f", rating)
+
+/** « 19 épisodes » ; null si aucun n'est sorti. */
+fun episodesText(context: Context, count: Int): String? = when (count) {
+    0 -> null
+    1 -> context.getString(R.string.episode_one)
+    else -> context.getString(R.string.episodes_count, count)
+}
+
+/** Statut TMDB d'une série, avec les mots du site ; un statut inconnu reste tel quel. */
+fun showStatus(context: Context, status: String): String = when (status) {
+    "Returning Series" -> R.string.show_ongoing
+    "Ended" -> R.string.show_ended
+    "Canceled" -> R.string.show_canceled
+    "In Production" -> R.string.show_in_production
+    "Planned" -> R.string.show_planned
+    "Pilot" -> R.string.show_pilot
+    else -> null
+}?.let(context::getString) ?: status
+
 /** Deux genres au plus : « Drame, Policier ». */
 fun genresText(names: List<String>): String = names.take(2).joinToString(", ")

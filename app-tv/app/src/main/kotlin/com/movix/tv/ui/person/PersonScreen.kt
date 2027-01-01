@@ -149,7 +149,7 @@ fun PersonScreen(
                 TmdbImage(TmdbImage.backdrop(backdrop), 640.dp, 400.dp, Modifier.fillMaxSize())
                 Box(
                     Modifier.fillMaxSize().background(
-                        Brush.horizontalGradient(0f to MovixColors.Ink, 0.35f to MovixColors.Ink.copy(alpha = 0.7f), 0.75f to MovixColors.Ink.copy(alpha = 0.15f)),
+                        Brush.horizontalGradient(0f to MovixColors.Ink, 0.55f to MovixColors.Ink.copy(alpha = 0.9f), 0.8f to MovixColors.Ink.copy(alpha = 0.35f), 1f to MovixColors.Ink.copy(alpha = 0.15f)),
                     ),
                 )
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to MovixColors.Ink.copy(alpha = 0f), 0.98f to MovixColors.Ink)))

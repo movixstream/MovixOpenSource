@@ -3,10 +3,10 @@ import { ZONE_COLORS } from '../../../../src/components/cinegraph/zones';
 import { CineMap, MapEntity, MapItem, MapZone, ZoneKind } from '../../../../src/services/cineGraph/types';
 import { limit } from '../lib/age';
 import { aboutOf, Center, chipOf, cineMap, cineSearch, cineTrending, Hit, titleOf, trail, whyOf } from '../lib/cinegraph';
-import { t } from '../lib/i18n';
+import { stars, t } from '../lib/i18n';
 import * as nav from '../lib/nav';
 import { bgImage, Brackets, Button, F, Field, Icon, IconButton, Message, Spinner, useFirstCard, useLoad } from '../ui/parts';
-import { Badge, stars } from './browse';
+import { Badge } from './browse';
 
 const ICONS: Record<ZoneKind, string> = { team: 'people', saga: 'layers', director: 'clapper', cast: 'masks', mood: 'spark', roles: 'masks', crew: 'clapper', partners: 'people', directors: 'camera' };
 /** Chemin TMDB d'une image complète. */

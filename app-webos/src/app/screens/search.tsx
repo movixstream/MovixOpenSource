@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { stripSagaSuffix } from '../../../../src/utils/sagaInfo';
 import { limit } from '../lib/age';
 import { sagaProgress } from '../lib/explore';
 import { current, focus, onKeys } from '../lib/focus';
@@ -210,7 +211,7 @@ export function SearchScreen() {
                   {sagas.map((s) => (
                     <div class="nc" key={s.id}>
                       <Poster item={s} onOk={() => choose(() => nav.open('saga', { id: s.id }))} />
-                      <div class="ct clamp two">{s.name}</div>
+                      <div class="ct clamp three">{stripSagaSuffix(s.name)}</div>
                       <div class="cs">
                         <Watched s={s} watched={sagaProgress(s.films).watched} />
                       </div>

@@ -142,7 +142,7 @@ private fun TmdbPersonCredit.toRole(personName: String): Role? {
         rating = voteAverage?.takeIf { it > 0 },
         year = date.year(),
     )
-    return Role(item, character?.replace(VOICE_MENTION, "")?.trim()?.takeIf { it.isNotEmpty() }, votes, popularity ?: 0.0, episodeCount)
+    return Role(item, character?.replace(VOICE_MENTION, "")?.trim()?.takeIf { it.any(Char::isLetterOrDigit) }, votes, popularity ?: 0.0, episodeCount)
 }
 
 private fun String?.year(): String? = this?.take(4)?.takeIf { it.length == 4 && it.all(Char::isDigit) }

@@ -5,7 +5,7 @@ import { allows, certificationAge, limit } from '../lib/age';
 import * as anime from '../lib/anime';
 import { alertId, ALERTS, alerts, toggleAlert } from '../lib/explore';
 import { KEY, onKeys } from '../lib/focus';
-import { genresText, lengthText, seasonName, t } from '../lib/i18n';
+import { episodesText, genresText, lengthText, seasonName, showStatus, stars, t } from '../lib/i18n';
 import * as library from '../lib/library';
 import { aired, isMarked, setEpisodes, setMarked } from '../lib/marks';
 import * as nav from '../lib/nav';
@@ -16,7 +16,7 @@ import { setJson, useStore } from '../lib/store';
 import { Credit, Details, details, Episode, episodes, image, Item, keyOf, person } from '../lib/tmdb';
 import { CineButton } from './cinegraph';
 import { bgImage, Button, CastCard, Chip, EpisodeCard, IconButton, Landscape, Menu, Message, Strip, useLoad } from '../ui/parts';
-import { Badge, stars, TitlePoster } from './browse';
+import { Badge, TitlePoster } from './browse';
 import { outOn, SagaRow } from './explore';
 
 const VIDEO_TYPES: { [type: string]: string } = {
@@ -33,7 +33,7 @@ export const Blocked = ({ age }: { age: number | null }) => (
 );
 const certification = (raw: string) => (certificationAge(raw) === 0 ? t('rating_all_ages') : /^\d+$/.test(raw) ? `${raw}+` : raw);
 /** Fiche provisoire, le temps que la vraie arrive. */
-const stub = (i: Item): Details => ({ ...i, runtime: 0, genres: [], animation: false, imdb: null, seasons: [], lastAired: null, saga: null, cast: [], videos: [], similar: [], age: null, studio: '', rated: '' });
+const stub = (i: Item): Details => ({ ...i, runtime: 0, genres: [], animation: false, imdb: null, seasons: [], aired: 0, status: '', lastAired: null, saga: null, cast: [], videos: [], similar: [], age: null, studio: '', rated: '' });
 
 export function DetailsScreen({ type, id, preview }: { type: MediaType; id: number; preview?: Item }) {
   useStore();
@@ -97,6 +97,7 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
   const liked = shelves.has('favorites', d);
   const video = d.videos[0];
   const length = lengthText(type, counted, d.runtime);
+  const count = inMode ? inMode.seasons.reduce((n, s) => n + s.episodes.length, 0) : d.aired;
   const seen = isMarked(d);
   /** Marques « Vu » d'épisodes de la saison affichée ; rien n'est marqué si TMDB ne répond pas. */
   const mark = (list: Episode[], on: boolean) =>
@@ -117,11 +118,14 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
         <h1 class="tt clamp two">{d.title}</h1>
         <div class="meta">
           {seen && <span class="mts">✓ {t('watched')}</span>}
-          {d.rating > 0 && <span class="mts">{stars(d.rating)}</span>}
+          {/* Mêmes infos et même ordre que la fiche du site. */}
           {d.year && <span class="mt">{d.year}</span>}
-          {length && <span class="mt">{length}</span>}
           {d.rated && <span class="mt">{certification(d.rated)}</span>}
+          {d.rating > 0 && <span class="mts">{stars(d.rating)}</span>}
+          {length && <span class="mt">{length}</span>}
+          {count > 0 && <span class="mt">{episodesText(count)}</span>}
           {d.genres.length > 0 && <span class="mt cut">{genresText(d.genres)}</span>}
+          {d.status && <span class="mt">{showStatus(d.status)}</span>}
         </div>
         {d.overview && <p class="body clamp three">{d.overview}</p>}
         <div class="btns" data-row>

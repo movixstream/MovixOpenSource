@@ -63,7 +63,7 @@ fun YearScreen(openedAt: Long, onOpen: (MediaItem) -> Unit, modifier: Modifier =
     LazyColumn(modifier, contentPadding = PaddingValues(bottom = 48.dp)) {
         item(key = "title") { PageTitle(stringResource(R.string.year_title)) }
         item(key = "years") {
-            Strip(6.dp, inset = ContentStart - 12.dp) {
+            Strip(6.dp, inset = ContentStart - 12.dp, vertical = 0.dp) {
                 items(YearReview.years(), key = { it }) { y -> TabPill("$y", y == year, { year = y }, modifier = focus.at("$y", default = y == year)) }
             }
         }
@@ -87,7 +87,7 @@ fun YearScreen(openedAt: Long, onOpen: (MediaItem) -> Unit, modifier: Modifier =
 private fun LazyListScope.review(r: YearReview, year: Int, focus: ReturnFocus, onOpen: (MediaItem) -> Unit) {
     item(key = "facts") {
         val context = LocalContext.current
-        Row(Modifier.padding(start = ContentStart, top = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = ContentStart, top = 22.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.padding(end = 20.dp)) {
                 Text(context.time(r.minutes), style = MovixType.Title.copy(fontSize = 55.sp, lineHeight = 58.sp, color = MovixColors.Red), maxLines = 1)
                 Text(stringResource(R.string.year_watched, year), style = MovixType.Meta, maxLines = 1)

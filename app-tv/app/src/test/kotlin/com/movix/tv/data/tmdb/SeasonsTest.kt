@@ -12,21 +12,28 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.io.File
 
-/** Règle commune à toutes les plateformes : `tests/fixtures/saisons.json`, à la racine du dépôt. */
+/** Règles communes à toutes les plateformes : `saisons.json` et `episodes-sortis.json`, dans `tests/fixtures/`, à la racine du dépôt. */
 class SeasonsTest {
-    @Test
-    fun `saisons - cas communs`() {
-        val file = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "tests/fixtures/saisons.json") }.first { it.exists() }
-        Json.parseToJsonElement(file.readText()).jsonArray.map { it.jsonObject }.forEach { c ->
-            val name = c.getValue("name").jsonPrimitive.content
-            val today = c.getValue("today").jsonPrimitive.content
-            fun numbers(key: String) = c.getValue(key).jsonArray.map { it.jsonPrimitive.int }
+    private fun cases(file: String, check: (name: String, case: JsonObject, show: TmdbDetails, today: String) -> Unit) {
+        val found = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "tests/fixtures/$file") }.first { it.exists() }
+        Json.parseToJsonElement(found.readText()).jsonArray.map { it.jsonObject }.forEach { c ->
             val show = Json.decodeFromJsonElement<TmdbDetails>(
                 JsonObject(c.getValue("show").jsonObject + mapOf("id" to JsonPrimitive(1), "seasons" to c.getValue("seasons"))),
             )
-            val shown = Seasons.shown(show)
-            assertEquals(name, numbers("tabs"), shown.map { it.seasonNumber })
-            assertEquals(name, numbers("counted"), shown.filter { Seasons.started(it, show, today) }.map { it.seasonNumber })
+            check(c.getValue("name").jsonPrimitive.content, c, show, c.getValue("today").jsonPrimitive.content)
         }
+    }
+
+    @Test
+    fun `saisons - cas communs`() = cases("saisons.json") { name, c, show, today ->
+        fun numbers(key: String) = c.getValue(key).jsonArray.map { it.jsonPrimitive.int }
+        val shown = Seasons.shown(show)
+        assertEquals(name, numbers("tabs"), shown.map { it.seasonNumber })
+        assertEquals(name, numbers("counted"), shown.filter { Seasons.started(it, show, today) }.map { it.seasonNumber })
+    }
+
+    @Test
+    fun `épisodes sortis - cas communs`() = cases("episodes-sortis.json") { name, c, show, today ->
+        assertEquals(name, c.getValue("aired").jsonPrimitive.int, Seasons.airedEpisodes(show, today))
     }
 }

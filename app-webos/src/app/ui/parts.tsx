@@ -344,7 +344,7 @@ export function useLoad<T>(load: () => Promise<T>, deps: any[]): Loaded<T> {
   return { ...state, retry: () => setAgain((n) => n + 1) };
 }
 
-/** Les cartes arrivent après le champ ou le bouton du haut : le focus les rejoint si personne n'a encore bougé. */
+/** Les cartes, ou « Réessayer », arrivent après le haut de la page : le focus les rejoint si personne n'a encore bougé. */
 export function useFirstCard(filled: boolean): void {
   const opened = useRef(Date.now());
   useEffect(() => {

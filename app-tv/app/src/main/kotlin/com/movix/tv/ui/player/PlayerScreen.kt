@@ -811,7 +811,7 @@ private fun NextEpisodeCard(c: PlayerController, seconds: Int?, modifier: Modifi
 private fun StillWatching(c: PlayerController, onContinue: () -> Unit, onStop: () -> Unit) {
     val requester = remember { FocusRequester() }
     var hasFocus by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxSize().background(MovixColors.Ink.copy(alpha = 0.86f))) {
+    Box(Modifier.fillMaxSize().background(MovixColors.Ink.copy(alpha = 0.8f))) {
         Column(Modifier.align(Alignment.CenterStart).padding(start = 84.dp).width(520.dp)) {
             Text(stringResource(R.string.player_still_title), style = MovixType.Title)
             Spacer(Modifier.height(12.dp))

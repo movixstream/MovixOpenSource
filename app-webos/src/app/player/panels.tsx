@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Source } from '../../shared/types';
 import { current, focus, focusDefault, KEY, onKeys } from '../lib/focus';
-import { LANGUAGE_CODES, langName, scheduled, t, uiLang } from '../lib/i18n';
+import { comma, LANGUAGE_CODES, langName, scheduled, t, uiLang } from '../lib/i18n';
 import * as library from '../lib/library';
 import { codecName, declaredHeight, quality } from '../lib/select';
 import { hides } from '../lib/spoiler';
@@ -158,7 +158,6 @@ const TITLES: { [page: string]: string } = {
   'style/position': 'player_st_position', 'style/outline': 'player_st_outline',
 };
 const ROOTS = ['source', 'quality', 'audio', 'subs', 'style', 'offset', 'speed', 'format'];
-const comma = (n: number | string) => (uiLang() === 'fr' ? String(n).replace('.', ',') : String(n));
 const speedName = (n: number) => (n === 1 ? t('player_normal') : `×${comma(n)}`);
 const offsetName = (n: number) => `${n > 0 ? '+' : ''}${comma(n.toFixed(1))} s`;
 const styleName = (key: string, v: any): string => {

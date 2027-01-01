@@ -20,4 +20,24 @@ object Seasons {
         if (show.lastEpisode != null && season.seasonNumber <= show.lastEpisode.seasonNumber) return true
         return date == null && (show.status == "Ended" || show.status == "Canceled")
     }
+
+    /**
+     * Épisodes sortis, hors épisodes spéciaux : une saison finie compte en entier ; celle en cours s'arrête au dernier
+     * diffusé, ou au prochain dès le jour de sa sortie. Cas communs : `tests/fixtures/episodes-sortis.json`.
+     */
+    fun airedEpisodes(show: TmdbDetails, today: String = LocalDate.now().toString()): Int {
+        val shown = shown(show)
+        return shown.filter { started(it, show, today) }.sumOf { season ->
+            val size = season.episodeCount
+            // Certaines séries numérotent sans repartir à 1 : One Piece, saison 23, épisode 1180.
+            val before = shown.filter { it.seasonNumber < season.seasonNumber }.sumOf { it.episodeCount }
+            fun rank(episode: Int) = if (episode > size) episode - before else episode
+            val last = show.lastEpisode?.takeIf { it.seasonNumber == season.seasonNumber }?.let { rank(it.episodeNumber) }
+            val next = show.nextEpisode?.takeIf { it.seasonNumber == season.seasonNumber }
+                ?.let { rank(it.episodeNumber) - if (!it.airDate.isNullOrBlank() && it.airDate <= today) 0 else 1 }
+            val aired = maxOf(last ?: 0, next ?: 0)
+            // Rien de connu sur cette saison, ou un numéro qui ne va pas avec elle : la saison entière.
+            if (aired in 1 until size) aired else size
+        }
+    }
 }

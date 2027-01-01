@@ -16,6 +16,14 @@
     <string name="seasons_count">%d saisons</string>
     <string name="rating_all_ages">Tous publics</string>
     <string name="season_one">1 saison</string>
+    <string name="episode_one">1 épisode</string>
+    <string name="episodes_count">%d épisodes</string>
+    <string name="show_ongoing">Série en cours</string>
+    <string name="show_ended">Terminée</string>
+    <string name="show_canceled">Annulée</string>
+    <string name="show_in_production">En production</string>
+    <string name="show_planned">Planifié</string>
+    <string name="show_pilot">Pilote</string>
     <string name="season_n">Saison %d</string>
     <string name="season_upcoming">%s · À venir</string>
     <string name="scheduled_date">Diffusion prévue le %s</string>

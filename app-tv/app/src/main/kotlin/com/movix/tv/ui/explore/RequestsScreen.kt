@@ -170,7 +170,7 @@ fun RequestsScreen(openedAt: Long, onOpen: (TitleRequest) -> Unit, modifier: Mod
     LazyColumn(modifier, contentPadding = PaddingValues(bottom = 48.dp)) {
         item(key = "title") { PageTitle(stringResource(R.string.requests_title)) }
         item(key = "scope") {
-            Strip(6.dp, inset = ContentStart - 12.dp) {
+            Strip(6.dp, inset = ContentStart - 12.dp, vertical = 0.dp) {
                 if (member != null) {
                     items(RequestScope.entries, key = { it }) { s -> TabPill(stringResource(s.label), s == scope, { chosen = s }, modifier = focus.at("$s", default = s == RequestScope.ALL)) }
                     item(key = "gap") { Spacer(Modifier.width(12.dp)) }
@@ -181,7 +181,7 @@ fun RequestsScreen(openedAt: Long, onOpen: (TitleRequest) -> Unit, modifier: Mod
             }
         }
         if (scope == RequestScope.ALL) item(key = "status") {
-            Strip(6.dp, inset = ContentStart - 12.dp) {
+            Strip(6.dp, inset = ContentStart - 12.dp, modifier = Modifier.padding(top = 10.dp), vertical = 0.dp) {
                 items(listOf(null) + Status.entries, key = { it?.key ?: "any" }) { s ->
                     TabPill(stringResource(s?.look?.label ?: R.string.requests_any), s == status, { status = s }, modifier = focus.at("status:$s"))
                 }
@@ -195,7 +195,7 @@ fun RequestsScreen(openedAt: Long, onOpen: (TitleRequest) -> Unit, modifier: Mod
             else -> {
                 val all = feed.items
                 items(all.chunked(columns), key = { "row:${it.first().id}" }, contentType = { "row" }) { row ->
-                    Row(Modifier.padding(start = ContentStart, top = 12.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    Row(Modifier.padding(start = ContentStart, top = 22.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                         row.forEach { r ->
                             key(r.id) {
                                 RequestCard(r, focus.at("request:${r.id}"), { onOpen(r) }) {

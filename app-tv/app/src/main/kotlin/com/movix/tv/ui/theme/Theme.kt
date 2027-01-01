@@ -4,7 +4,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -83,8 +87,11 @@ fun subtitleFontLabel(id: String): Int = when (id) {
  * 1080p (densité xhdpi), 1 px de maquette = 1 dp.
  */
 object MovixType {
+    /** Une ligne prend sa hauteur demandée, comme sur LG : sinon Compose garde celle de la police. */
+    val FullLine = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
+
     val Hero = TextStyle(fontFamily = Bricolage, fontWeight = FontWeight.ExtraBold, fontSize = 42.sp, lineHeight = 44.sp, letterSpacing = (-0.02).em, color = MovixColors.Text)
-    val Title = TextStyle(fontFamily = Bricolage, fontWeight = FontWeight.ExtraBold, fontSize = 40.sp, lineHeight = 42.sp, letterSpacing = (-0.02).em, color = MovixColors.Text)
+    val Title = TextStyle(fontFamily = Bricolage, fontWeight = FontWeight.ExtraBold, fontSize = 40.sp, lineHeight = 42.sp, lineHeightStyle = FullLine, letterSpacing = (-0.02).em, color = MovixColors.Text)
     val Panel = TextStyle(fontFamily = Bricolage, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = MovixColors.Text)
     val Row = TextStyle(fontFamily = Bricolage, fontWeight = FontWeight.Bold, fontSize = 15.sp, letterSpacing = (-0.01).em, color = MovixColors.Text)
     val Body = TextStyle(fontFamily = Instrument, fontSize = 13.5.sp, lineHeight = 21.sp, color = MovixColors.Soft)
@@ -95,6 +102,17 @@ object MovixType {
     val CardTitle = TextStyle(fontFamily = Instrument, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = MovixColors.Text)
     val CardSub = TextStyle(fontFamily = Instrument, fontSize = 11.sp, lineHeight = 15.sp, color = MovixColors.Muted)
     val Badge = TextStyle(fontFamily = Instrument, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = MovixColors.Text)
+}
+
+/**
+ * Retire autour d'un texte [MovixType.Title] les 6 points que Compose garde pour la hauteur naturelle de la police
+ * (48 au lieu de 42, même avec [MovixType.FullLine]) : le titre et la suite tombent à la même hauteur que sur LG.
+ * À poser après les marges.
+ */
+fun Modifier.titleLine(): Modifier = layout { measurable, constraints ->
+    val text = measurable.measure(constraints)
+    val extra = 6.dp.roundToPx()
+    layout(text.width, text.height - extra) { text.place(0, -extra / 2) }
 }
 
 /**

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { account, continueRow, hideContinue } from '../lib/account';
 import { limit } from '../lib/age';
 import { focusDefault, untouched } from '../lib/focus';
-import { genresText, lengthText, t, uiLang } from '../lib/i18n';
+import { genresText, lengthText, stars, t, uiLang } from '../lib/i18n';
 import * as library from '../lib/library';
 import { aired, isMarked, setMarked } from '../lib/marks';
 import * as nav from '../lib/nav';
@@ -42,7 +42,6 @@ function genreSpec(page: string, genre: number): RowSpec {
   return { id: `genre-${page}-${genre}`, fr: name, en: name, path: tv ? '/discover/tv' : '/discover/movie', type: tv ? 'tv' : 'movie', params };
 }
 
-export const stars = (rating: number) => `★ ${rating.toFixed(1).replace('.', ',')}`;
 export const Badge = ({ type }: { type: string }) => <span class="badge">{t(type === 'tv' ? 'badge_tv' : 'badge_movie')}</span>;
 
 interface HeroInfo {

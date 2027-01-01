@@ -140,7 +140,7 @@ svg.fill { fill: currentColor; stroke: none; }
 .grid { display: flex; flex-wrap: wrap; }
 .grid .card { margin-right: 44px; }
 .rows .grid { padding: 16px 0 240px 168px; }
-.rows .grid .card { margin-bottom: 76px; }
+.rows .grid .card { margin-bottom: 56px; }
 .note { padding: 0 0 60px; }
 .rows .note { padding-left: 168px; }
 .note .btn { margin-top: 20px; display: inline-flex; }
@@ -153,8 +153,8 @@ svg.fill { fill: currentColor; stroke: none; }
 .collg .note { padding-left: 168px; }
 .page { position: absolute; left: 168px; top: 80px; right: 0; bottom: 0; }
 .wish { position: absolute; left: -24px; right: 0; top: 104px; bottom: 0; overflow: hidden; }
-.wish .grid { padding: 40px 0 96px 48px; }
-.wish .grid .card { margin: 0 55px 52px 0; }
+.wish .grid { padding: 32px 0 96px 48px; }
+.wish .grid .card { margin: 0 55px 56px 0; }
 
 /* Boutons, messages, questions */
 .btns { display: flex; }
@@ -165,7 +165,7 @@ svg.fill { fill: currentColor; stroke: none; }
 .msg .tt { font-size: 64px; line-height: 68px; }
 .msg .body { margin-top: 28px; }
 .msg .btn { display: inline-flex; margin-top: 44px; }
-.veil { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(10,10,10,.86); z-index: 20; display: flex; align-items: center; }
+.veil { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(10,10,10,.8); z-index: 20; display: flex; align-items: center; }
 .ask, .fmtd { width: 1040px; margin: auto; padding: 56px; border-radius: 28px; background: var(--panel); }
 .ask .tt { font: 700 44px/54px Bricolage, sans-serif; letter-spacing: 0; }
 .ask .body { margin-top: 32px; }
@@ -182,9 +182,10 @@ svg.fill { fill: currentColor; stroke: none; }
 /* Fiche, personne */
 .dbg { position: absolute; top: 0; right: 0; width: 1280px; height: 800px; background-size: cover; background-position: center; }
 .dbg::after { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: linear-gradient(90deg, #0a0a0a, rgba(10,10,10,.6) 35%, rgba(10,10,10,0) 70%), linear-gradient(180deg, rgba(10,10,10,0) 50%, #0a0a0a 98%); }
-.dbg.who::after { background: linear-gradient(90deg, #0a0a0a, rgba(10,10,10,.7) 35%, rgba(10,10,10,.15) 75%), linear-gradient(180deg, rgba(10,10,10,0) 40%, #0a0a0a 98%); }
+.dbg.who::after { background: linear-gradient(90deg, #0a0a0a, rgba(10,10,10,.9) 55%, rgba(10,10,10,.35) 80%, rgba(10,10,10,.15)), linear-gradient(180deg, rgba(10,10,10,0) 40%, #0a0a0a 98%); }
 .det { position: relative; padding-top: 104px; margin-left: 168px; width: 920px; }
 .det .tt { margin: 24px 0; padding-bottom: 2px; }
+.det .meta { width: 1120px; }
 .det .body { margin-top: 20px; }
 .det .btns { margin-top: 32px; width: 1500px; }
 .seasons { padding-top: 36px; }
@@ -236,7 +237,7 @@ svg.fill { fill: currentColor; stroke: none; }
 .found .in { position: absolute; left: -24px; right: 0; top: 0; bottom: 0; overflow: hidden; padding: 0 96px 60px 48px; }
 .found .in.with { top: 72px; }
 .found .grid { padding-top: 28px; margin-right: -96px; }
-.found .grid .card { margin: 0 67px 52px 0; }
+.found .grid .card { margin: 0 67px 56px 0; }
 .sugg { display: flex; padding-left: 24px; overflow: hidden; }
 .sugg .btn { max-width: 600px; }
 .found .rec { padding: 8px 0 0 24px; }
@@ -260,6 +261,7 @@ svg.fill { fill: currentColor; stroke: none; }
 .pane .pt { margin-bottom: 8px; }
 .pane .body + .btns, .pane .body + .tog { margin-top: 24px; }
 .ph2 { margin-bottom: 24px; }
+.pane .ph2 .pt:last-child { margin-bottom: 0; }
 .tog, .blk { border-radius: 24px; background: var(--panel); padding: 20px 28px; margin-bottom: 16px; }
 .tog { display: flex; align-items: center; min-height: 86px; }
 .tog > div { flex: 1; min-width: 0; }
@@ -276,9 +278,10 @@ svg.fill { fill: currentColor; stroke: none; }
 .blk { padding: 16px 28px; }
 .cho { display: flex; align-items: center; min-height: 80px; }
 .cho > .kick { flex: none; width: 220px; }
-.cho .chips { flex: 1; }
+/* Une liste trop longue (les polices) passe à la ligne : aucun choix n'est coupé. */
+.cho .chips { flex: 1; flex-wrap: wrap; }
 .cho .chips::after { width: 20px; }
-.cho .chip { margin-right: 8px; }
+.cho .chip { margin: 4px 8px 4px 0; }
 .arr svg.i { width: 32px; height: 32px; }
 .arr { flex: none; width: 72px; height: 72px; border-radius: 20px; background: var(--panel); display: flex; align-items: center; justify-content: center; margin: 0 0 16px 12px; }
 .arr.dis { color: var(--dim); }
@@ -517,7 +520,7 @@ svg.full { fill: currentColor; fill-rule: evenodd; }
 .lib .chip svg.i { width: 28px; height: 28px; margin-right: 12px; }
 .lib .btns { position: absolute; left: 0; top: 200px; }
 .lib .wish { top: 184px; }
-.lib.own .wish { top: 276px; }
+.lib.own .wish { top: 284px; }
 .lib .wish .body { padding: 40px 0 0 24px; }
 .picker { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .picker .body { width: 1040px; margin-top: 12px; }
@@ -592,28 +595,30 @@ svg.full { fill: currentColor; fill-rule: evenodd; }
 .side .opt .l1 svg.i:first-child + .nmb { flex: 1; } .side .opt.ico .l2 { margin-left: 52px; } .side .opt.bad .l1 svg.i:first-child { color: var(--red); }
 
 /* Explorer */
-.expl > .tt { margin: 80px 0 24px 168px; }
+.expl > .tt { margin: 80px 0 12px 168px; }
 .expl .strip, .day .strip, .sagp .strip, .sagr .strip { margin-left: 0; padding-left: 168px; }
-.expl .row { margin-top: 40px; }
+.expl .row { margin-top: 28px; }
 .expl .btn { margin-right: 16px; }
 .xt .im { width: 300px; height: 190px; padding: 28px; display: flex; flex-direction: column; justify-content: space-between; font: 600 28px/34px Instrument, sans-serif; white-space: nowrap; }
 .xt .im svg.i { width: 48px; height: 48px; color: var(--red); }
 .prov .im { width: 140px; height: 140px; border-radius: 28px; }
 .sep { flex: none; width: 40px; }
 .sub > .tt { margin: 80px 0 28px 168px; }
-.sub > .chips { padding: 4px 0 4px 24px; margin-left: 120px; }
+.sub > .chips { padding: 4px 0 4px 24px; margin: -4px 0 0 120px; }
 .sub .grid { padding: 40px 0 96px 168px; }
-.tops .card { width: 316px; margin: 0 24px 44px 0; justify-content: flex-end; }
+.tops .card { width: 316px; margin: 0 24px 56px 0; justify-content: flex-end; }
 .tops .no { font-size: 130px; line-height: 128px; padding-right: 26px; }
-.named .nc { width: 184px; margin: 0 36px 44px 0; }
+.sub > .named { padding-top: 0; }
+.named .nc { width: 184px; margin: 0 44px 44px 0; }
 .named .card { margin: 0; }
 .nc .ct, .day .ct { margin-top: 18px; }
-.named .ct { height: 60px; }
-.day { margin-top: 36px; }
+.day { margin-top: 28px; }
+.chips + .day { margin-top: 40px; }
 .mine { position: absolute; right: 12px; top: 10px; color: var(--red); }
 .strip .nc { flex: none; width: 184px; margin-right: 36px; }
 .strip .nc .card { margin: 0; }
 .sagp .cs, .sagr .cs { margin-top: 14px; }
+.sagp .meta + .mt { margin-top: 12px; }
 .sub > p.none { margin: 60px 0 0 168px; }
 /* Sous les boutons, qui prennent une ou deux rangées ; sans titre au-dessus, à la hauteur commune. */
 .sub > .msg { position: relative; left: 0; top: 0; margin: 44px 0 0 168px; }
@@ -625,16 +630,18 @@ svg.full { fill: currentColor; fill-rule: evenodd; }
 .sagr .btns { padding: 12px 0 0 168px; }
 .surp .bg { height: 1080px; }
 .sub > .body { margin: -8px 0 0 168px; width: 1500px; }
-.sub > .field { width: 900px; margin: 28px 0 0 168px; }
-.sub > h2 { font: 700 30px/36px Bricolage, sans-serif; margin: 40px 0 -8px 168px; }
+.sub > .field { width: 800px; margin: 28px 0 0 168px; }
+.sub > h2 { font: 700 30px/36px Bricolage, sans-serif; margin: 40px 0 -4px 168px; }
 
 /* CinéGraph */
 .cg { flex: none; width: 184px; margin: 0 36px 44px 0; text-align: center; }
+.grid .cg { margin-right: 44px; }
 .strip .cg { margin-bottom: 0; }
 .cg .card { margin: 0; }
 .cg .cast { width: 184px; margin: 0; }
-.cg .ph { width: 184px; height: 184px; margin: 46px auto; }
-.cg .ct { margin-top: 18px; }
+.cg .ph { margin: 42px -4px; }
+/* Le bord déborde : sur un texte centré, les points de suspension sortent un peu de la ligne. */
+.cg .ct { margin: 18px -12px 0; padding: 0 12px; }
 .cg .cs { margin-top: 4px; font-weight: 500; line-height: 28px; }
 .cgt { position: relative; display: flex; align-items: center; padding: 96px 96px 0 168px; }
 .cgt > .im { flex: none; width: 200px; height: 300px; margin-right: 48px; }
@@ -642,6 +649,7 @@ svg.full { fill: currentColor; fill-rule: evenodd; }
 .cgt .in { width: 1160px; }
 .cgt .tt { margin: 14px 0 16px; padding-bottom: 2px; }
 .cgt .btns { margin-top: 28px; }
+.cgt .line > * + *, .cgw .line > * + * { margin-left: 28px; }
 .cgz { position: relative; margin-top: 64px; }
 .cgz::before { content: ""; position: absolute; left: 128px; top: 4px; bottom: 0; width: 6px; border-radius: 3px; background: currentColor; opacity: .35; }
 .cgz:focus-within::before { opacity: 1; }
@@ -670,8 +678,8 @@ svg.full { fill: currentColor; fill-rule: evenodd; }
 /* Listes partagées */
 .shl { display: flex; align-items: center; margin-left: 168px; }
 .shl .field { width: 800px; margin: 0 28px 0 0; }
-.shg { display: flex; flex-wrap: wrap; padding: 48px 0 96px 168px; }
-.shg > div { width: 516px; margin: 0 54px 56px 0; }
+.shg { display: flex; flex-wrap: wrap; padding: 44px 0 96px 168px; }
+.shg > div { width: 516px; margin: 0 54px 44px 0; }
 .shg > div:nth-child(3n) { margin-right: 0; }
 .shg .card { margin: 0; }
 .shg .im { display: flex; width: 516px; height: 188px; background: none; }
@@ -691,10 +699,11 @@ svg.full { fill: currentColor; fill-rule: evenodd; }
 .surp > .btns { position: absolute; left: 168px; bottom: 136px; align-items: center; }
 .sub > .fil { padding-left: 48px; }
 .fil .btn { margin-right: 16px; }
-.fil .btn span + svg.i { width: 24px; height: 24px; margin: 0 0 0 12px; }
+.fil .btn span + svg.i { width: 24px; height: 24px; margin: 0 0 0 16px; }
 .fil .set:not(:focus) { background: rgba(255,255,255,.28); }
 .sub > .cho2 { margin-top: 20px; }
 .disc .grid .card, .lst .grid .card { margin-bottom: 56px; }
+.lst > .grid { padding-top: 44px; }
 .alrt { position: absolute; z-index: 30; top: 48px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; height: 80px; padding: 0 36px; border-radius: 40px; background: var(--panel); font: 600 28px/34px Instrument, sans-serif; white-space: nowrap; }
 .alrt svg.i { color: var(--red); margin-right: 18px; }
 

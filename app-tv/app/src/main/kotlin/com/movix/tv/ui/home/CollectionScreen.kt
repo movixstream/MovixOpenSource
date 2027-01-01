@@ -1,5 +1,6 @@
 package com.movix.tv.ui.home
 
+import com.movix.tv.ui.components.stars
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
@@ -45,7 +46,6 @@ import com.movix.tv.ui.components.PivotBringIntoViewSpec
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.appLanguage
 import com.movix.tv.ui.theme.MovixType
-import java.util.Locale
 import kotlinx.coroutines.delay
 
 /**
@@ -150,6 +150,6 @@ private fun FocusedLine(item: MediaItem?) {
         Spacer(Modifier.width(10.dp))
         Text(item.title, style = MovixType.MetaStrong, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         item.year?.let { Text("  ·  $it", style = MovixType.Meta, maxLines = 1) }
-        item.rating?.let { Text("  ·  ★ " + String.format(Locale.FRANCE, "%.1f", it), style = MovixType.Meta, maxLines = 1) }
+        item.rating?.let { Text("  ·  " + stars(LocalContext.current, it), style = MovixType.Meta, maxLines = 1) }
     }
 }

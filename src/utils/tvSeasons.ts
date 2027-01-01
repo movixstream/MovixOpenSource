@@ -1,7 +1,6 @@
 // Saisons montrées et comptées. Module commun au site et à l'appli LG
 // (`app-webos`) : sans import ni DOM. Android TV a la même règle dans
-// `Seasons.kt`. Cas communs : `tests/fixtures/saisons.json`.
-// Le nombre d'épisodes sortis n'est affiché que par le site.
+// `Seasons.kt`. Cas communs : `tests/fixtures/saisons.json` et `episodes-sortis.json`.
 
 export interface SeasonSummary {
   season_number: number;
