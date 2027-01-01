@@ -131,6 +131,7 @@ svg.fill { fill: currentColor; stroke: none; }
 .bar i { display: block; height: 100%; background: var(--red); }
 .im .n { position: absolute; left: 14px; top: 14px; font: 700 22px/28px Instrument, sans-serif; background: rgba(10,10,10,.7); padding: 4px 12px; border-radius: 8px; }
 .im .seen { position: absolute; right: 14px; top: 14px; width: 36px; height: 36px; border-radius: 50%; background: rgba(10,10,10,.7); display: flex; align-items: center; justify-content: center; }
+.im .next { position: absolute; right: 12px; top: 12px; padding: 4px 14px; border-radius: 40px; background: var(--red); color: #fff; font: 700 20px/28px Instrument, sans-serif; }
 .im .seen svg.i { width: 22px; height: 22px; }
 
 /* Genres, pastilles, grilles */
@@ -148,23 +149,25 @@ svg.fill { fill: currentColor; stroke: none; }
 .note { padding: 0 0 60px; }
 .rows .note { padding-left: 168px; }
 .note .btn { margin-top: 20px; display: inline-flex; }
-.coll { position: absolute; left: 168px; top: 68px; right: 96px; }
+.coll { position: absolute; left: 168px; top: 80px; right: 96px; }
 .coll h1 { font: 800 60px/68px Bricolage, sans-serif; letter-spacing: -.02em; }
 .coll .line { height: 48px; margin-top: 20px; }
-.collg { position: absolute; left: 0; right: 0; top: 212px; bottom: 0; overflow: hidden; }
+.collg { position: absolute; left: 0; right: 0; top: 224px; bottom: 0; overflow: hidden; }
 .collg .grid { padding: 24px 0 120px 168px; }
 .collg .grid .card { margin-bottom: 56px; }
 .collg .note { padding-left: 168px; }
 .page { position: absolute; left: 168px; top: 80px; right: 0; bottom: 0; }
-.wish { position: absolute; left: -24px; right: 0; top: 104px; bottom: 0; overflow: hidden; }
+.wish { position: absolute; left: -48px; right: 0; top: 104px; bottom: 0; overflow: hidden; }
 .wish .grid { padding: 32px 0 96px 48px; }
-.wish .grid .card { margin: 0 55px 56px 0; }
+.wish .grid .card { margin: 0 44px 56px 0; }
 
 /* Boutons, messages, questions */
 .btns { display: flex; }
 .btn { flex: none; display: flex; align-items: center; height: 72px; padding: 0 32px; margin-right: 20px; border-radius: 40px; font: 600 27px/34px Instrument, sans-serif; background: var(--chip); color: var(--text); white-space: nowrap; }
 .btn svg.i { width: 32px; height: 32px; margin-right: 16px; }
 .btn:focus { background: var(--text); color: var(--ink); }
+/* Sans effet pour l'instant : grisé, mais la télécommande passe toujours dessus. */
+.btn.no { color: var(--dim); }
 .msg { position: absolute; left: 280px; top: 300px; width: 1040px; z-index: 2; }
 .msg .tt { font-size: 64px; line-height: 68px; }
 .msg .body { margin-top: 28px; }
@@ -245,13 +248,13 @@ svg.fill { fill: currentColor; stroke: none; }
 .found .in { position: absolute; left: -24px; right: 0; top: 0; bottom: 0; overflow: hidden; padding: 0 96px 60px 48px; }
 .found .in.with { top: 72px; }
 .found .grid { padding-top: 28px; margin-right: -96px; }
-.found .grid .card { margin: 0 67px 56px 0; }
+.found .grid .card { margin: 0 44px 56px 0; }
 .sugg { display: flex; padding-left: 24px; overflow: hidden; }
 .sugg .btn { max-width: 600px; }
 .found .rec { padding: 8px 0 0 24px; }
 .found h2 { font: 700 30px/36px Bricolage, sans-serif; margin-bottom: 28px; }
 .found .in h2 { margin: 28px 0 0; }
-.found .named .nc { margin: 0 67px 20px 0; }
+.found .named .nc { margin: 0 44px 20px 0; }
 .found .named .card { margin: 0; }
 .found .named .ct { height: auto; margin-top: 14px; }
 .found .strip { margin: 0 -96px 0 -48px; padding: 24px 0 24px 32px; }
@@ -365,13 +368,10 @@ svg.fill { fill: currentColor; stroke: none; }
 .edit .field { margin: 12px 0 36px; }
 .edit .btns { margin-top: 40px; }
 .edit .say { margin: 24px 0 0; height: 88px; }
-.gone { width: 1120px; display: flex; flex-direction: column; align-items: center; }
-.gone .face { width: 224px; height: 224px; font-size: 94px; }
-.gone .body { margin: 36px 0 44px; color: var(--text); }
-.gone .say { margin-top: 28px; }
-.avs { position: absolute; left: 112px; top: 72px; right: 0; bottom: 0; }
-.avs .body { margin: 12px 0 28px; }
-.avl { position: absolute; left: 0; right: 0; top: 232px; bottom: 0; overflow: hidden; }
+.avs { position: absolute; left: 168px; top: 80px; right: 0; bottom: 0; }
+.avs .body { margin: 28px 0; }
+.avs .chips { margin-left: -24px; }
+.avl { position: absolute; left: -20px; right: 0; top: 272px; bottom: 0; overflow: hidden; }
 .avr { height: 240px; }
 .avr h2 { font: 700 30px/36px Bricolage, sans-serif; padding: 12px 0 0 20px; }
 .avr .strip { margin: 0; padding: 20px 0 20px 20px; }
@@ -527,13 +527,13 @@ svg.full { fill: currentColor; fill-rule: evenodd; }
 .multi .chip { display: flex; align-items: center; margin-right: 12px; }
 .multi .chip svg.i { width: 24px; height: 24px; margin-right: 12px; }
 .lib .tt { padding-right: 96px; }
-.lib .chips { position: absolute; left: -24px; right: 0; top: 108px; padding: 4px 0 4px 24px; }
+.lib .chips { position: absolute; left: -48px; right: 0; top: 108px; padding: 4px 0 4px 24px; }
 .lib .chip { display: flex; align-items: center; }
 .lib .chip svg.i { width: 28px; height: 28px; margin-right: 12px; }
 .lib .btns { position: absolute; left: 0; top: 196px; }
 .lib .wish { top: 180px; }
 .lib.own .wish { top: 280px; }
-.lib .wish .body { padding: 40px 0 0 24px; }
+.lib .wish .body { padding: 32px 0 0 48px; }
 .picker { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .picker .body { width: 1040px; margin-top: 12px; }
 .picker .ls { width: 840px; max-height: 560px; margin: 40px 0 20px; padding: 0 20px; overflow: hidden; text-align: left; }
@@ -546,20 +546,20 @@ svg.full { fill: currentColor; fill-rule: evenodd; }
 .tick svg.i { width: 24px; height: 24px; stroke-width: 3; }
 
 /* TV en direct */
-.livep { position: absolute; top: 0; left: 120px; right: 0; bottom: 0; padding: 64px 0 120px; overflow: hidden; }
+.livep { position: absolute; top: 0; left: 120px; right: 0; bottom: 0; padding: 76px 0 120px; overflow: hidden; }
 .livep .hd { display: flex; align-items: center; justify-content: space-between; padding: 0 96px 0 48px; min-height: 92px; }
-.livep .field { width: 520px; height: 76px; margin: 0; font-size: 27px; }
+.livep .field { width: 520px; margin: 0; }
 .livep .chips { margin-top: 20px; padding: 4px 0 4px 24px; }
-.livep .small { margin-top: 12px; }
-.livep h2 { font: 700 30px/36px Bricolage, sans-serif; margin: 28px 0 0 48px; }
-.livep .grid { padding: 28px 0 0 48px; }
-.livep .say { margin: 40px 96px 0 48px; }
+/* 28 entre deux lignes d'onglets ; 44 dessous et entre les rangées, 36 sous le titre d'une rangée. */
+.livep h2 { font: 700 30px/36px Bricolage, sans-serif; margin: 0 0 36px 48px; }
+.livep .grid { padding: 0 0 0 48px; }
+.livep .say { margin: 0 96px 44px 48px; }
+.livep .chips + :not(.chips) { margin-top: 40px; }
 .livep .say h2 { margin: 0 0 12px; }
 .livep .say .btn { display: inline-flex; margin-top: 28px; }
-.livep .say.line { margin-top: 20px; }
 .livep .say svg.i { width: 26px; height: 26px; }
 .livep .say svg.i + span { margin-left: 14px; }
-.tvc { width: 296px; margin: 0 44px 36px 0; }
+.tvc { width: 296px; margin: 0 44px 44px 0; }
 .tvc .im { width: 296px; height: 166px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px; }
 .tvc img { max-width: 100%; max-height: 100%; }
 .tvc b { font: 800 36px/40px Bricolage, sans-serif; }
@@ -573,11 +573,14 @@ svg.full { fill: currentColor; fill-rule: evenodd; }
 .side .opt .l1 .tag { margin: 0 0 0 16px; }
 /* WatchParty */
 .party { position: absolute; top: 0; left: 144px; right: 0; bottom: 0; padding: 80px 96px 120px 24px; overflow: hidden; }
-.party > .body { width: 1240px; margin-top: 20px; }
+.party > .body { width: 1240px; margin-top: 28px; }
 .party .ent { display: flex; align-items: center; margin-top: 44px; }
 .party .ent .field { width: 480px; margin: 0 24px 0 0; }
 .party > h2 ~ .body { margin-top: 28px; }
-.party > .btn { display: inline-flex; margin-top: 28px; }
+.party .down { margin-top: 28px; }
+.party .down h3 { font: 700 34px/42px Bricolage, sans-serif; margin: 0; }
+.party .down .body { margin-top: 24px; }
+.party .down .btn { display: inline-flex; margin-top: 24px; }
 .party > h2 { font: 700 34px/42px Bricolage, sans-serif; margin: 60px 0 0; }
 .party .grid { margin: 0 -96px 0 -24px; padding: 28px 24px 0; }
 .prm { width: 500px; margin: 0 44px 40px 0; }
@@ -599,6 +602,9 @@ svg.full { fill: currentColor; fill-rule: evenodd; }
 .side .emo { font-size: 40px; line-height: 48px; }
 .side.s .field { margin-top: 0; }
 .side.s .btn { display: inline-flex; }
+.last p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: break-word; margin: 0 24px 22px; font: 500 27px/38px Instrument, sans-serif; }
+.last b { margin-right: 14px; color: var(--red); font-weight: 600; }
+.last .me { color: var(--dim); }
 .side .bad .nmb { color: var(--err); }
 .side .bad:focus .nmb { color: inherit; }
 
@@ -628,19 +634,19 @@ svg.full { fill: currentColor; fill-rule: evenodd; }
 .mine { position: absolute; right: 12px; top: 10px; color: var(--red); }
 .strip .nc { flex: none; width: 184px; margin-right: 36px; }
 .strip .nc .card { margin: 0; }
-.sagp .cs, .sagr .cs { margin-top: 14px; }
+.sagp .ct + .cs, .sagr .ct + .cs { margin-top: 4px; }
 .sagp .meta + .mt { margin-top: 12px; }
 .sub > p.none { margin: 60px 0 0 168px; }
 /* Sous les boutons, qui prennent une ou deux rangées ; sans titre au-dessus, à la hauteur commune. */
 .sub > .msg { position: relative; left: 0; top: 0; margin: 44px 0 0 168px; }
-.sub > .msg:first-child { margin-top: 300px; }
 .sub > .msg .tt { font-size: 34px; line-height: 42px; font-weight: 700; letter-spacing: 0; }
 .sub > .msg .body, .sub > .msg .btn { margin-top: 24px; }
 .sbar { width: 420px; height: 6px; margin-top: 18px; border-radius: 3px; background: var(--rail); overflow: hidden; }
 .sbar i { display: block; height: 100%; background: var(--red); }
 .sagr .btns { padding: 12px 0 0 168px; }
 .surp .bg { height: 1080px; }
-.sub > .body { margin: -8px 0 0 168px; width: 1500px; }
+.surp .pst { position: absolute; right: 168px; top: 168px; width: 480px; height: 720px; border-radius: 14px; background-size: cover; }
+.sub > .body { margin: 0 0 0 168px; width: 1500px; }
 .sub > .field { width: 800px; margin: 28px 0 0 168px; }
 .sub > h2 { font: 700 30px/36px Bricolage, sans-serif; margin: 40px 0 -4px 168px; }
 
@@ -722,17 +728,18 @@ svg.full { fill: currentColor; fill-rule: evenodd; }
 .sub .yst, .sub .yp { display: flex; align-items: center; margin: 40px 0 0 168px; }
 .yh { margin-right: 68px; white-space: nowrap; }
 .yst .big { font: 800 110px/116px Bricolage, sans-serif; letter-spacing: -.02em; color: var(--red); }
-.yf { width: 258px; height: 188px; margin-right: 28px; padding: 24px; border-radius: 14px; background: var(--panel); }
-.yf b { display: block; margin-bottom: 8px; font: 700 52px/60px Bricolage, sans-serif; }
+.yf { min-width: 258px; height: 188px; margin-right: 28px; padding: 24px; border-radius: 14px; background: var(--panel); }
+.yf b { display: block; white-space: nowrap; margin-bottom: 8px; font: 700 52px/60px Bricolage, sans-serif; }
 .yf span { font: 500 24px/30px Instrument, sans-serif; color: var(--muted); }
 .yp > span { margin-right: 28px; font-size: 60px; line-height: 72px; }
 .yp h2, .yno h2 { font: 700 38px/46px Bricolage, sans-serif; }
 .yst ~ .row { margin-top: 48px; }
 .yst ~ .row .strip { margin-left: 0; padding-left: 168px; }
-.yend { display: flex; margin: 24px 56px 0 128px; padding: 32px 40px; border-radius: 14px; }
-.yend:focus { background: var(--panel); }
+/* Comme un champ : le panneau reste, son bord dit qu'il est choisi. */
+.yend { display: flex; margin: 44px 96px 0 168px; padding: 28px 36px; border: 4px solid transparent; border-radius: 14px; background: var(--panel); }
+.yend:focus { border-color: var(--text); }
 .yend h2 { font: 700 30px/36px Bricolage, sans-serif; margin-bottom: 24px; }
-.ygr { position: relative; width: 1040px; height: 340px; margin-right: 80px; }
+.ygr { position: relative; width: 1016px; height: 340px; margin-right: 80px; }
 .yt { position: absolute; left: 0; right: 0; height: 2px; background: var(--line); }
 .yt span { position: absolute; right: 100%; margin-right: -72px; bottom: 4px; width: 72px; font: 500 20px/24px Instrument, sans-serif; color: var(--muted); }
 .yb { position: absolute; left: 80px; right: 0; bottom: 0; display: flex; align-items: flex-end; }

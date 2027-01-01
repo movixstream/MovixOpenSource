@@ -43,7 +43,7 @@ import { getTmdbLanguage } from '../i18n';
 import { parseDateKey, toDateKey, todayKey } from '../utils/calendarEntries';
 import { readContinueWatchingShows, readWatchlist } from '../utils/calendarSources';
 import { calendarCacheKey, readCalendarWindow, writeCalendarWindow } from '../utils/calendarCache';
-import { AIRING_GENRES_EXCLUDED, airingShows, animeReleaseAt, hasLatinTitle } from '../utils/calendarRules';
+import { AIRING_GENRES_EXCLUDED, airingShows, animeReleaseAt, hasLatinTitle, NEW_SHOW_GENRES_EXCLUDED, releaseRegion } from '../utils/calendarRules';
 import { encodeId } from '../utils/idEncoder';
 import i18n from '../i18n';
 import type { CalendarCategory, CalendarOccurrence, CalendarSource } from '../types/calendar';
@@ -122,8 +122,6 @@ interface TmdbDiscoverResult {
 /** Identifiants de genres TMDB dont on tire la catégorie d'une sortie. */
 const GENRE_ANIMATION = 16;
 const GENRE_DOCUMENTARY = 99;
-/** Talk-shows et journaux télévisés : du bruit dans un calendrier de sorties. */
-const TV_GENRES_EXCLUDED = '10763,10767';
 
 /**
  * Pages de `/discover` parcourues par requête, à vingt résultats la page.
@@ -204,18 +202,14 @@ const tmdbGet = async <T>(
       params: { api_key: TMDB_API_KEY, language: getTmdbLanguage(), ...params },
     });
     return response.data;
-  } catch {
-    networkFailures += 1;
+  } catch (error) {
+    // Une fiche retirée de TMDB n'est pas une panne : réessayer n'y changerait rien.
+    if (!axios.isAxiosError(error) || error.response?.status !== 404) networkFailures += 1;
     return null;
   }
 };
 
-/**
- * Pays des sorties, déduit de la langue TMDB (`fr-FR` → `FR`). Une date de
- * sortie n'a de sens que rapportée à un pays : « Dune 3 » ne sort pas le même
- * jour à Paris et à Los Angeles.
- */
-const tmdbRegion = (): string => getTmdbLanguage().split('-')[1] || 'FR';
+const tmdbRegion = (): string => releaseRegion(getTmdbLanguage());
 
 interface TmdbPage {
   results?: TmdbDiscoverResult[];
@@ -477,7 +471,7 @@ const newReleasesOf = async (fromKey: string, toKey: string): Promise<CalendarOc
     discoverAll('/discover/tv', {
       'first_air_date.gte': fromKey,
       'first_air_date.lte': toKey,
-      without_genres: TV_GENRES_EXCLUDED,
+      without_genres: NEW_SHOW_GENRES_EXCLUDED,
       ...common,
     }),
     discoverAll('/discover/tv', {
@@ -694,6 +688,12 @@ export interface BuildCalendarOptions {
   sources: CalendarSource[];
 }
 
+export interface CalendarBuild {
+  occurrences: CalendarOccurrence[];
+  /** Une requête a échoué : il manque peut-être des sorties. */
+  partial: boolean;
+}
+
 /** Clé de cache de la fenêtre, langue comprise : les titres en dépendent. */
 const windowKey = ({ fromKey, toKey, sources }: BuildCalendarOptions): string =>
   calendarCacheKey(fromKey, toKey, sources, getTmdbLanguage());
@@ -717,11 +717,11 @@ export const readCachedCalendarOccurrences = (
  */
 export const buildCalendarOccurrences = async (
   options: BuildCalendarOptions,
-): Promise<CalendarOccurrence[]> => {
+): Promise<CalendarBuild> => {
   const { fromKey, toKey, sources } = options;
   const cacheKey = windowKey(options);
   const cached = readCalendarWindow(cacheKey);
-  if (cached?.fresh) return cached.occurrences;
+  if (cached?.fresh) return { occurrences: cached.occurrences, partial: false };
 
   const failuresBefore = networkFailures;
   const wanted = new Set(sources);
@@ -851,10 +851,11 @@ export const buildCalendarOccurrences = async (
   // Seule une construction complète est figée. Sans clé TMDB, ou dès qu'une
   // requête a échoué, le résultat est lacunaire : le garder une demi-heure
   // afficherait un mois troué alors que le réseau est revenu.
-  if (TMDB_API_KEY && networkFailures === failuresBefore) {
+  const partial = networkFailures !== failuresBefore;
+  if (TMDB_API_KEY && !partial) {
     writeCalendarWindow(cacheKey, occurrences);
   }
-  return occurrences;
+  return { occurrences, partial };
 };
 
 /** Fenêtre couvrant le mois affiché, débords compris, pour la grille. */

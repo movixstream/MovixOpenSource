@@ -243,6 +243,9 @@ export class Party {
   inControl(id: string | null): boolean {
     return !!id && (this.room.coHosts || []).indexOf(id) >= 0;
   }
+  isMine(m: Message): boolean {
+    return m.senderId === this.me;
+  }
   /** Les autres personnes du salon. */
   get others(): Member[] {
     return this.members.filter((m) => m.id !== this.me);
@@ -442,7 +445,7 @@ export class Party {
 
   /** Seul dans le salon, il n'y a que sa propre arrivée à lire ; l'historique, lui, est déjà vieux. */
   private show(m: Message): void {
-    if (this.members.length < 2 || m.senderId === this.me || this.serverNow - m.timestamp > FRESH_MS) return;
+    if (this.members.length < 2 || this.isMine(m) || this.serverNow - m.timestamp > FRESH_MS) return;
     this.recent = this.recent.concat(m).sort((a, b) => a.timestamp - b.timestamp).slice(-4);
     setTimeout(() => {
       this.recent = this.recent.filter((x) => x !== m);

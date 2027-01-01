@@ -553,7 +553,7 @@ test('mots-clés traduits en français seulement', () => {
   assert.equal(keywordLabel('political intrigue ', 'en-US'), 'political intrigue');
 });
 
-test('recherche : œuvres et artistes, sans contenu adulte', () => {
+test('recherche : œuvres et artistes, une seule fois, sans contenu adulte', () => {
   const hits = toSearchHits([
     {
       id: 6193,
@@ -566,6 +566,7 @@ test('recherche : œuvres et artistes, sans contenu adulte', () => {
     { id: 1396, media_type: 'tv', name: 'Breaking Bad', first_air_date: '2008-01-20', vote_average: 0 },
     { id: 9, media_type: 'movie', title: 'Adulte', adult: true },
     { id: 10, media_type: 'collection', name: 'Collection' },
+    { id: 27205, media_type: 'movie', title: 'Inception', vote_average: 8.4 },
   ], options);
   assert.deepEqual(hits, [
     { type: 'person', id: 6193, title: 'Leonardo DiCaprio', img: 'https://img.test/w185/leo.jpg', knownFor: 'Inception, Titanic' },

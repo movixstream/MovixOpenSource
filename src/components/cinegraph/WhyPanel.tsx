@@ -121,7 +121,7 @@ export default function WhyPanel({ map, itemKey, docked, onClose, onSelect, onEx
   const entity: MapEntity | undefined = isRoot ? map.root : item;
   if (!entity) return null;
 
-  const color = item ? ZONE_META[item.zone].color : '#e50914';
+  const color = item ? ZONE_META[item.zone].color : 'rgb(var(--movix-red-600))';
   const zone = item ? map.zones.find((candidate) => candidate.kind === item.zone) : undefined;
   const lines = item ? reasonLines(t, item, map) : [];
   const related = (item?.related ?? []).map((key) => map.items[key]).filter((entry): entry is MapItem => Boolean(entry));

@@ -128,7 +128,7 @@ fun TrailerOverlay(clip: VideoClip, onClose: () -> Unit) {
                 Text(
                     clip.name, style = MovixType.Button,
                     modifier = Modifier.align(Alignment.TopStart).padding(start = 48.dp, top = 32.dp)
-                        .background(MovixColors.Ink.copy(alpha = 0.7f), RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
+                        .background(MovixColors.Ink.copy(alpha = 0.85f), RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
                 )
             }
         }

@@ -29,7 +29,6 @@ import com.movix.tv.container
 import com.movix.tv.data.account.ParentalLock
 import com.movix.tv.data.account.ProfileChange
 import com.movix.tv.data.age.AgeRules
-import com.movix.tv.ui.components.MovixIcons
 import com.movix.tv.ui.components.PillButton
 import com.movix.tv.ui.components.rememberAgeLimit
 import com.movix.tv.ui.components.rememberParentalGate
@@ -156,7 +155,6 @@ internal fun KidsPane(
                 stringResource(if (hasCode) R.string.parental_change else R.string.parental_create),
                 { codeError = false; gate.ask(hasCode) { gate.create(it) } },
                 Modifier.focusRequester(codeRequester),
-                icon = MovixIcons.Lock,
             )
             if (hasCode) PillButton(stringResource(R.string.parental_remove), { gate.ask(true, ::removeCode) })
         }

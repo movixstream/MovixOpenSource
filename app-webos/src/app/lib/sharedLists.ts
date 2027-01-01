@@ -9,22 +9,26 @@ export interface SharedList {
   author: string;
   avatar: string | null;
   likes: number;
+  /** Jour de publication, en millisecondes. */
+  at: number;
   items: shelves.Entry[];
 }
 
 // Contenu écrit par d'autres membres : seules les affiches de TMDB et les avatars de Movix sont chargés.
+const text = (v: unknown) => (typeof v === 'string' ? v : '');
 const posterOf = (v: unknown) => (typeof v === 'string' && /^\/[\w-]+\.(jpg|jpeg|png|webp|svg)$/.test(v) ? v : null);
 const avatarOf = (v: unknown) => (typeof v === 'string' && /^\/avatars\/[^"\\<>?#\ud800-\udfff]+\.(png|jpg|jpeg|webp|gif|svg)$/i.test(v) && v.indexOf('..') < 0 ? v : null);
 
 export function toShared(r: any): SharedList {
   const items = (Array.isArray(r.items) ? r.items : [])
     .filter((x: any) => x && Number(x.id) && ['movie', 'tv', 'collection'].indexOf(x.type) >= 0)
-    .map((x: any) => ({ id: Number(x.id), type: x.type, title: x.title || x.name || '', poster: posterOf(x.poster_path) }));
-  return { code: String(r.shareCode), name: r.listName || '', author: r.username || '', avatar: avatarOf(r.avatar), likes: Number(r.likesCount) || 0, items };
+    .map((x: any) => ({ id: Number(x.id), type: x.type, title: text(x.title) || text(x.name), poster: posterOf(x.poster_path) }));
+  return { code: String(r.shareCode), name: text(r.listName), author: text(r.username), avatar: avatarOf(r.avatar), likes: Number(r.likesCount) || 0, at: Number(r.sharedAt) || 0, items };
 }
-/** Les plus récentes d'abord ; une liste vide n'est pas montrée. */
-export const sharedLists = async (): Promise<SharedList[]> =>
-  ((await api('api/shared-lists/catalog?limit=60')).lists || []).filter((r: any) => r && r.shareCode).map(toShared).filter((l: SharedList) => l.items.length);
+/** La liste publiée en dernier d'abord ; une liste vide n'est pas montrée. */
+export const catalog = (all: any[]): SharedList[] =>
+  all.filter((r, n) => r && r.shareCode && all.findIndex((x) => x && x.shareCode === r.shareCode) === n).map(toShared).filter((l) => l.items.length).sort((a, b) => b.at - a.at);
+export const sharedLists = async (): Promise<SharedList[]> => catalog((await api('api/shared-lists/catalog?limit=60')).lists || []);
 export const sharedList = async (code: string) => toShared(await api(`api/shared-lists/list/${encodeURIComponent(code)}`));
 
 /** Films, séries et sagas de la liste, une fois chacun. */
@@ -34,10 +38,10 @@ export function titles(l: SharedList): shelves.Entry[] {
 }
 
 const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
-/** Par nom de liste ou par membre. */
+/** Par nom de liste, membre, code ou titre contenu. */
 export const matching = (all: SharedList[], query: string) => {
   const q = fold(query);
-  return all.filter((l) => fold(l.name).indexOf(q) >= 0 || fold(l.author).indexOf(q) >= 0);
+  return all.filter((l) => [l.name, l.author, l.code].concat(l.items.map((i) => i.title)).some((x) => fold(x).indexOf(q) >= 0));
 };
 /** Code dans ce qui est tapé : le code seul, ou l'adresse `…/list/<code>`. */
 export function codeIn(text: string): string | null {

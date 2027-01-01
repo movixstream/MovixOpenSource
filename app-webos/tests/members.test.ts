@@ -1,4 +1,5 @@
 import './setup';
+import { wrappedTopPercent } from '../../src/utils/wrappedRank';
 import { deepStrictEqual as same } from 'node:assert';
 import { test } from 'node:test';
 import cases from '../../tests/fixtures/annee-demandes.json';
@@ -13,3 +14,4 @@ const checks: { [rule: string]: (c: any) => void } = {
   requests: (c) => same(members.toRequests(c.answer), { items: c.items, more: c.more }),
 };
 for (const rule of Object.keys(checks)) for (const c of (cases as any)[rule]) test(c.name, () => checks[rule](c));
+for (const c of cases.topPercent) test(c.name, () => same(wrappedTopPercent(c.percentile), c.top));

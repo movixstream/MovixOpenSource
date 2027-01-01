@@ -86,7 +86,7 @@ class PartyRulesTest {
 
     @Test fun `ecart affiche`() = cases.each("gap") { c -> assertEquals(c.str("text"), PartySync.gapText(c.num("seconds"))) }
 
-    @Test fun `duree affichee`() = cases.each("length") { c -> assertEquals(c.str("text"), PartySync.lengthText(c.num("seconds").toInt())) }
+    @Test fun `duree affichee`() = cases.each("length") { c -> assertEquals(c.str("text"), PartySync.gapText(c.num("seconds"))) }
 
     @Test fun `secondes restantes`() = cases.each("left") { c -> assertEquals(c.num("seconds").toInt(), PartySync.secondsLeft(c.num("end"), c.num("now"))) }
 

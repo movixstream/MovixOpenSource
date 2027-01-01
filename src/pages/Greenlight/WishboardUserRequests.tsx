@@ -365,7 +365,7 @@ const WishboardUserRequests: React.FC = () => {
                                                         <><Tv className="h-3 w-3 mr-1" /> {t('greenlight.seriesType')}</>
                                                     )}
                                                 </Badge>
-                                                {request.season_number && (
+                                                {!!request.season_number && (
                                                     <Badge variant="outline">
                                                         <Calendar className="h-3 w-3 mr-1" /> {t('greenlight.seasonLabel')} {request.season_number}
                                                     </Badge>

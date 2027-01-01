@@ -59,10 +59,10 @@ const statusLabels: Record<string, string> = {
 };
 
 const statusColors: Record<string, string> = {
-    pending: 'bg-yellow-500',
-    not_found: 'bg-red-500',
+    pending: 'bg-amber-500',
+    not_found: 'bg-orange-500',
     not_found_recent: 'bg-orange-500',
-    searching: 'bg-red-600',
+    searching: 'bg-blue-500',
     added: 'bg-green-500',
     rejected: 'bg-red-500',
 };
@@ -127,7 +127,7 @@ const WishboardDetailsModal: React.FC<WishboardDetailsModalProps> = ({
     const formatDate = (date: string) => {
         return new Date(date).toLocaleDateString(i18n.language, {
             day: 'numeric',
-            month: 'short',
+            month: 'long',
             year: 'numeric',
         });
     };
@@ -185,7 +185,7 @@ const WishboardDetailsModal: React.FC<WishboardDetailsModalProps> = ({
                             <span className="inline-flex items-center gap-1 rounded-md bg-pantone-100/10 px-2 py-1 text-xs font-medium text-pantone-100/70">
                                 {request.media_type === 'movie' ? <Film className="h-3 w-3 text-pantone-100 opacity-70" /> : <Tv className="h-3 w-3 text-pantone-100 opacity-70" />}
                                 {request.media_type === 'movie' ? t('admin.movie') : t('admin.tvShow')}
-                                {request.season_number && ` • S${request.season_number}`}
+                                {!!request.season_number && ` • S${request.season_number}`}
                             </span>
                         </div>
 
@@ -290,10 +290,7 @@ const WishboardDetailsModal: React.FC<WishboardDetailsModalProps> = ({
                         {request.statusHistory && request.statusHistory.length > 0 ? (
                             request.statusHistory.map((step, idx) => (
                                 <div key={idx} className="relative flex items-start gap-3">
-                                    <div className={`relative z-10 h-3 w-3 flex-shrink-0 rounded-full mt-1 ${step.status === 'pending' ? 'bg-amber-600' :
-                                        step.status === 'rejected' ? 'bg-red-500' :
-                                            statusColors[step.status] || 'bg-pantone-100'
-                                        }`}></div>
+                                    <div className={`relative z-10 h-3 w-3 flex-shrink-0 rounded-full mt-1 ${statusColors[step.status] || 'bg-pantone-100'}`}></div>
                                     <div className="flex-1 min-w-0">
                                         <p className="text-sm font-medium text-white">{t(statusLabels[step.status]) || step.status}</p>
                                         <p className="text-xs text-pantone-100/50">{formatDate(step.changed_at)}</p>
@@ -307,7 +304,7 @@ const WishboardDetailsModal: React.FC<WishboardDetailsModalProps> = ({
                             ))
                         ) : (
                             <div className="relative flex items-start gap-3">
-                                <div className="relative z-10 h-3 w-3 flex-shrink-0 rounded-full mt-1 bg-amber-600"></div>
+                                <div className={`relative z-10 h-3 w-3 flex-shrink-0 rounded-full mt-1 ${statusColors.pending}`}></div>
                                 <div className="flex-1 min-w-0">
                                     <p className="text-sm font-medium text-white">{t('greenlight.pending')}</p>
                                     <p className="text-xs text-pantone-100/50">{formatDate(request.created_at)}</p>

@@ -99,7 +99,7 @@
     <string name="playback_dolby_always">Toujours</string>
     <string name="playback_dolby_never">Jamais</string>
     <string name="playback_prefs_title">Préférences de lecture</string>
-    <string name="playback_prefs_profile">Propres au profil %1$s sur cette télé.</string>
+    <string name="playback_prefs_profile">Propres au profil %1$s.</string>
     <string name="playback_prefs_device">Propres à cette télé.</string>
     <string name="playback_audio">Langue audio</string>
     <string name="playback_audio_body">Piste choisie d\'office quand la source en propose plusieurs.</string>
@@ -124,6 +124,6 @@
     <string name="playback_remember_body">Sous-titres, langue audio et version choisis pendant la lecture deviennent les préférences.</string>
     <string name="playback_prefs_reset">Rétablir les préférences par défaut</string>
     <string name="playback_prefs_reset_title">Rétablir les préférences de lecture ?</string>
-    <string name="playback_prefs_reset_body">Audio, version, qualité et sous-titres reviennent aux choix de départ pour ce profil sur cette télé.</string>
+    <string name="playback_prefs_reset_body">Audio, version, qualité et sous-titres reviennent aux choix de départ pour ce profil.</string>
     <string name="playback_prefs_reset_do">Rétablir</string>
 </resources>

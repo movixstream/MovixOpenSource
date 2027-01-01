@@ -20,6 +20,8 @@ data class SharedList(
     val avatar: String?,
     val likes: Int,
     val items: List<ShelfEntry>,
+    /** Jour de publication, en millisecondes. */
+    val at: Long = 0,
 ) {
     /** Films, séries et sagas, une fois chacun. */
     val titles: List<ShelfEntry> get() = items.distinctBy { it.key }
@@ -51,14 +53,19 @@ data class SharedList(
                     poster(x["poster_path"]),
                 )
             },
+            at = (r["sharedAt"] as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()?.toLong() ?: 0,
         )
+
+        /** La liste publiée en dernier d'abord ; une liste vide n'est pas montrée. */
+        fun catalog(all: List<JsonElement>): List<SharedList> =
+            all.filterIsInstance<JsonObject>().mapNotNull(::of).filter { it.items.isNotEmpty() }.distinctBy { it.code }.sortedByDescending { it.at }
 
         private fun fold(s: String) = MARKS.replace(Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD), "").trim()
 
-        /** Par nom de liste ou par membre. */
+        /** Par nom de liste, membre, code ou titre contenu. */
         fun matching(all: List<SharedList>, query: String): List<SharedList> {
             val q = fold(query)
-            return all.filter { q in fold(it.name) || q in fold(it.author) }
+            return all.filter { l -> (listOf(l.name, l.author, l.code) + l.items.map { it.title }).any { q in fold(it) } }
         }
 
         /** Code dans ce qui est tapé : le code seul, ou l'adresse `…/list/<code>`. */
@@ -74,8 +81,7 @@ class SharedLists(private val movix: MovixApi, private val json: Json) {
         json.parseToJsonElement(movix.getSource(path, query)?.body?.ifEmpty { null } ?: throw IOException("$path absent")).jsonObject
 
     /** Les plus récentes d'abord ; une liste vide n'est pas montrée. */
-    suspend fun all(): List<SharedList> = (get("api/shared-lists/catalog", mapOf("limit" to "60"))["lists"] as? JsonArray).orEmpty()
-        .filterIsInstance<JsonObject>().mapNotNull(SharedList::of).filter { it.items.isNotEmpty() }.distinctBy { it.code }
+    suspend fun all(): List<SharedList> = SharedList.catalog((get("api/shared-lists/catalog", mapOf("limit" to "60"))["lists"] as? JsonArray).orEmpty())
 
     /** [code] : validé par [SharedList.codeIn]. */
     suspend fun one(code: String): SharedList = SharedList.of(get("api/shared-lists/list/$code")) ?: throw IOException("liste illisible")

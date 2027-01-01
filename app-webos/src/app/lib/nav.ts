@@ -14,6 +14,12 @@ export function railHidden(): string[] {
   return hidden.length >= MENU.length - 1 ? [] : hidden;
 }
 
+/** Première page du menu à l'écran, l'accueil s'il n'est pas caché ; [without] : pages que ce profil n'a pas. */
+export function first(without: string[] = []): string {
+  const hidden = railHidden().concat(without);
+  return MENU.map((m) => m[0]).filter((m) => m !== 'search' && hidden.indexOf(m) < 0).concat('search')[0];
+}
+
 let seq = 0;
 let stack: Route[] = [];
 export const routes = () => stack;

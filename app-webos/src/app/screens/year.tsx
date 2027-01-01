@@ -1,7 +1,8 @@
 import { useState } from 'preact/hooks';
+import { wrappedTopPercent } from '../../../../src/utils/wrappedRank';
 import { account } from '../lib/account';
 import { duration, known, t, tmdbLang, uiLang } from '../lib/i18n';
-import { amount, axis, defaultYear, review, Review, years } from '../lib/members';
+import { amount, axis, collectionOn, defaultYear, review, Review, years } from '../lib/members';
 import { Chip, F, Message, Poster, Spinner, useLoad } from '../ui/parts';
 import { openItem } from './browse';
 
@@ -41,7 +42,7 @@ const Months = ({ months }: { months: number[] }) => {
 };
 
 const Content = ({ r, year }: { r: Review; year: number }) => {
-  const facts: Array<[number | null, string, string]> = [[r.titles, 'year_titles', ''], [r.days, 'year_days', ''], [r.streak, 'year_streak', ''], [r.rank, 'year_rank', ' %']];
+  const facts: Array<[number | null, string]> = [[r.titles, 'year_titles'], [r.days, 'year_days'], [r.streak, 'year_streak'], [wrappedTopPercent(r.rank), 'year_rank']];
   const months = r.months.some((m) => m > 0);
   return (
     <div>
@@ -50,9 +51,9 @@ const Content = ({ r, year }: { r: Review; year: number }) => {
           <div class="big">{time(r.minutes)}</div>
           <div class="mt">{t('year_watched', year)}</div>
         </div>
-        {facts.filter(([n]) => n !== null).map(([n, label, unit]) => (
+        {facts.filter(([n]) => n !== null).map(([n, label]) => (
           <div class="yf" key={label}>
-            <b>{count(n!) + unit}</b>
+            <b>{label === 'year_rank' ? t('year_top_percent', n!) : count(n!)}</b>
             <span>{t(label)}</span>
           </div>
         ))}
@@ -130,7 +131,13 @@ export function YearScreen() {
       {a && !r && !l.error && <Spinner />}
       {l.error && <Message title={t('year_error')} body={t('error_body')} action={t('action_retry')} onOk={l.retry} />}
       {r && r.review && <Content r={r.review} year={year} />}
-      {r && !r.review && (
+      {r && !r.review && !collectionOn() && (
+        <div class="yno">
+          <h2>{t('year_off')}</h2>
+          <p class="body">{t('year_off_body')}</p>
+        </div>
+      )}
+      {r && !r.review && collectionOn() && (
         <div class="yno">
           <h2>{t('year_empty')}</h2>
           <p class="body">{t('year_empty_body')}</p>

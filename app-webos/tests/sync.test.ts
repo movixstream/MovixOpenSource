@@ -48,6 +48,10 @@ let during: (() => void) | null = null;
   if (status !== 200 && /api\/sync$|\/a\/data$|api\/check-vip$/.test(url)) return { ok: true, json: async () => ({ status, body: '{}' }) };
   let out: any = {};
   if (url.endsWith('api/check-vip')) out = { vip: o.body.indexOf('CLE-') >= 0, expiresAt: '2030-01-01', reason: o.body.indexOf('finie') >= 0 ? 'key_expired' : undefined };
+  else if (url.endsWith('api/verify-access-code')) {
+    if (JSON.parse(body).code !== 'C1E-TV') return { ok: true, json: async () => ({ status: 404, body: '{"success":false}' }) };
+    out = { success: true, data: { key: 'CLE-TV' } };
+  }
   else if (url.endsWith('/data')) {
     const data = server[url.split('/').slice(-2)[0]];
     out = { data: raw(data) };
@@ -198,6 +202,12 @@ test('clé VIP : tapée sur la télé, elle rejoint le profil ; refusée, non', 
   eq(server.a.access_code, undefined);
   eq(await account.submitVip('CLE-TV'), '');
   same([server.a.access_code, server.a.access_code_expires, server.a.is_vip], ['CLE-TV', '2030-01-01T00:00:00.000Z', 'true']);
+});
+test('clé VIP : une lettre confondue est corrigée par le serveur, et la vraie clé est gardée', async () => {
+  await link([1]);
+  store.set('tv_vip', null);
+  eq(await account.submitVip('C1E-TV'), '');
+  same([account.vipKey(), server.a.access_code], ['CLE-TV', 'CLE-TV']);
 });
 test('clé VIP : un profil sans clé reçoit celle de la télé, une autre clé n’est pas écrasée', async () => {
   await link([1]);

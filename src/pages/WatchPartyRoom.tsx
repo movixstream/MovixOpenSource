@@ -1,4 +1,4 @@
-import { Button, EmptyState, Spinner } from '@/components/profile/ui';
+import { EmptyState, Spinner } from '@/components/profile/ui';
 import React, { useEffect, useLayoutEffect, useState, useRef, useCallback, useMemo, memo } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -7,6 +7,11 @@ import io, { Socket } from 'socket.io-client';
 import { Copy, Share2, MessageSquare, Users, X, Send, Clipboard, Check, AlertTriangle, Trash2, UserX, Maximize, Minimize, Hand, Clock, CheckCircle2, XCircle, RefreshCw, Settings, Info } from 'lucide-react';
 import ChangeMediaModal from '../components/ChangeMediaModal';
 import ReusableModal from '../components/ui/reusable-modal';
+import { Badge } from '../components/ui/badge';
+import { Button } from '../components/ui/button';
+import { SmoothRange } from '../components/ui/SmoothRange';
+import { Switch } from '../components/ui/switch';
+import { Textarea } from '../components/ui/textarea';
 import EmojiAutocomplete from '../components/EmojiAutocomplete';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import { useSafeRemarkGfm } from '../utils/markdownPlugins';
@@ -60,8 +65,8 @@ const formatGapDuration = (seconds: number) => {
   const total = Math.round(Math.abs(seconds));
   if (total < 60) return `${total} s`;
   const minutes = Math.floor(total / 60);
-  if (minutes < 60) return `${minutes} min ${String(total % 60).padStart(2, '0')}`;
-  return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`;
+  const [whole, rest] = minutes < 60 ? [`${minutes} min`, total % 60] : [`${Math.floor(minutes / 60)} h`, minutes % 60];
+  return rest ? `${whole} ${String(rest).padStart(2, '0')}` : whole;
 };
 
 interface LocationState {
@@ -115,8 +120,8 @@ const ErrorDisplay: React.FC<{ message: string | null; onRetry?: () => void }> =
   <div className="min-h-screen bg-black flex flex-col items-center justify-center text-white p-4">
     <EmptyState icon={<AlertTriangle />} title={message || t('errors.serverSilent')}>
       <div className="mt-6 flex flex-wrap justify-center gap-3">
-        {onRetry && <Button variant="default" onClick={onRetry}>{t('watchParty.retryBtn')}</Button>}
-        <Button onClick={() => { window.location.href = '/'; }}>{t('common.backToHome')}</Button>
+        {onRetry && <Button onClick={onRetry}>{t('watchParty.retryBtn')}</Button>}
+        <Button variant="secondary" onClick={() => { window.location.href = '/'; }}>{t('common.backToHome')}</Button>
       </div>
     </EmptyState>
   </div>
@@ -195,7 +200,7 @@ const ChatMessageItem = React.memo<ChatMessageItemProps>(
             <div className="absolute -right-1 -top-1 opacity-0 group-hover:opacity-100 transition-opacity flex gap-0.5">
               <button
                 onClick={() => onToggleMute(message.senderId)}
-                className="p-1 bg-gray-800 rounded-full text-orange-400 hover:text-orange-300 hover:bg-gray-700"
+                className="p-1 bg-neutral-900 rounded-full text-orange-400 hover:text-orange-300 hover:bg-white/10"
                 title={isMutedSender ? t('watchParty.unmute') : t('watchParty.mute')}
               >
                 {isMutedSender ? <MessageSquare size={12} /> : <X size={12} />}
@@ -203,7 +208,7 @@ const ChatMessageItem = React.memo<ChatMessageItemProps>(
               {isCurrentUserHost && (
                 <button
                   onClick={() => onDeleteMessage(message.id)}
-                  className="p-1 bg-gray-800 rounded-full text-red-400 hover:text-red-300 hover:bg-gray-700"
+                  className="p-1 bg-neutral-900 rounded-full text-red-400 hover:text-red-300 hover:bg-white/10"
                   title={t('watchParty.deleteMessage')}
                 >
                   <Trash2 size={12} />
@@ -214,8 +219,7 @@ const ChatMessageItem = React.memo<ChatMessageItemProps>(
 
           {message.type !== 'system' && (
             <div className="flex justify-between items-center mb-0.5">
-              <span className={`text-xs font-medium opacity-90 ${isHostMessage ? 'text-yellow-300' : 'text-blue-300'
-                }`}>
+              <span className="text-xs font-medium text-white/80">
                 {message.senderNickname}
                 {isHostMessage && ` ${t('watchParty.hostTag')}`}
               </span>
@@ -2294,6 +2298,8 @@ const WatchPartyRoom: React.FC = () => {
     return () => clearInterval(interval);
   }, [pauseTimer]);
 
+  const maxOutputRef = useRef<HTMLSpanElement>(null);
+
   // Mute/unmute a user (local only)
   // useCallback so ChatMessageItem (memoized) keeps a stable reference. — perf
   const toggleMuteUser = useCallback((userId: string) => {
@@ -2367,14 +2373,10 @@ const WatchPartyRoom: React.FC = () => {
         <div className="flex items-center min-w-0">
           <h1 className="text-lg md:text-xl font-bold truncate max-w-[180px] md:max-w-full" title={roomInfo.media?.title}>{roomInfo.media?.title}</h1>
           {isCurrentUserHost && (
-            <span className="ml-2 px-2 py-0.5 bg-green-600 rounded-full text-xs font-medium whitespace-nowrap flex-shrink-0 inline-flex items-center justify-center">
-              {t('watchParty.hostRole')}
-            </span>
+            <Badge variant="secondary" className="ml-2 whitespace-nowrap flex-shrink-0">{t('watchParty.hostRole')}</Badge>
           )}
           {!isCurrentUserHost && coHosts.includes(userId) && (
-            <span className="ml-2 px-2 py-0.5 bg-red-600 rounded-full text-xs font-medium whitespace-nowrap flex-shrink-0 inline-flex items-center justify-center">
-              {t('watchParty.coHostRole')}
-            </span>
+            <Badge variant="secondary" className="ml-2 whitespace-nowrap flex-shrink-0">{t('watchParty.coHostRole')}</Badge>
           )}
           {controlMode === 'democratic' && (
             <span className="hidden sm:inline-flex ml-2 px-2 py-0.5 bg-red-600 rounded-full text-xs font-medium whitespace-nowrap flex-shrink-0 items-center justify-center">
@@ -2391,21 +2393,21 @@ const WatchPartyRoom: React.FC = () => {
           {!canControlPlayback && controlMode === 'host-only' && !hasRequestedControl && (
             <button
               onClick={handleRequestControl}
-              className="p-1.5 bg-yellow-600 hover:bg-yellow-700 rounded-md"
+              className="p-1.5 bg-white/10 hover:bg-white/20 rounded-[10px]"
               title={t('watchParty.requestControl')}
             >
               <Hand size={16} />
             </button>
           )}
           {hasRequestedControl && (
-            <span className="px-2 py-1 bg-yellow-600/50 rounded-md text-xs animate-pulse">
+            <span className="px-2 py-1 bg-white/10 rounded-full text-xs text-white/80 animate-pulse">
               {t('watchParty.waitingEllipsis')}
             </span>
           )}
 
           <div className="hidden md:flex items-center">
             <span className="text-sm mr-2 text-white/70">{t('watchParty.code')}: <span className="font-mono font-bold text-white">{roomInfo.code}</span></span>
-            <button onClick={handleCopyInviteLink} className="p-1.5 bg-white/10 hover:bg-white/20 rounded-md" title={t('watchParty.copyInviteLink')}>
+            <button onClick={handleCopyInviteLink} className="p-1.5 bg-white/10 hover:bg-white/20 rounded-[10px]" title={t('watchParty.copyInviteLink')}>
               {linkCopied ? <Check size={18} className="text-green-400" /> : <Copy size={18} />}
             </button>
           </div>
@@ -2413,12 +2415,12 @@ const WatchPartyRoom: React.FC = () => {
           {/* Settings button */}
           <button
             onClick={() => setShowSettingsPanel(true)}
-            className="p-1.5 bg-white/10 hover:bg-white/20 rounded-md"
+            className="p-1.5 bg-white/10 hover:bg-white/20 rounded-[10px]"
             title={t('watchParty.settings')}
           >
             <Settings size={18} />
           </button>
-          <button onClick={() => setShowParticipantsPanel(true)} className="p-1.5 bg-white/10 hover:bg-white/20 rounded-md relative">
+          <button onClick={() => setShowParticipantsPanel(true)} className="p-1.5 bg-white/10 hover:bg-white/20 rounded-[10px] relative">
             <Users size={18} />
             {participants.length > 0 && (
               <span className="absolute -top-1.5 -right-1.5 bg-red-600 text-xs h-5 w-5 flex items-center justify-center rounded-full border-2 border-black">
@@ -2426,13 +2428,13 @@ const WatchPartyRoom: React.FC = () => {
               </span>
             )}
           </button>
-          <button onClick={() => setShowChatPanel(!showChatPanel)} className="p-1.5 bg-white/10 hover:bg-white/20 rounded-md md:hidden">
+          <button onClick={() => setShowChatPanel(!showChatPanel)} className="p-1.5 bg-white/10 hover:bg-white/20 rounded-[10px] md:hidden">
             <MessageSquare size={18} />
           </button>
-          <button onClick={togglePageFullscreen} className="p-1.5 bg-white/10 hover:bg-white/20 rounded-md" title={isPageFullscreen ? t('watchParty.exitFullscreen') : t('watchParty.fullscreen')}>
+          <button onClick={togglePageFullscreen} className="p-1.5 bg-white/10 hover:bg-white/20 rounded-[10px]" title={isPageFullscreen ? t('watchParty.exitFullscreen') : t('watchParty.fullscreen')}>
             {isPageFullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
           </button>
-          <button onClick={leaveRoom} className="p-1.5 bg-red-600 hover:bg-red-700 rounded-md" title={t('watchParty.quitLabel')}>
+          <button onClick={leaveRoom} className="p-1.5 bg-red-600 hover:bg-red-700 rounded-[10px]" title={t('watchParty.quitLabel')}>
             <X size={18} />
           </button>
         </div>
@@ -2495,7 +2497,7 @@ const WatchPartyRoom: React.FC = () => {
                   onNextEpisode={nextEpisode ? handleNextEpisode : undefined}
                 />
               ) : (
-                <div className="w-full h-full flex items-center justify-center text-gray-400">
+                <div className="w-full h-full flex items-center justify-center text-white/60">
                   {vodixUnavailable ? t(nothingShared ? 'watchParty.sourceNotShared' : 'watchParty.mediaSourceNotAvailable') :
                     !playableMediaSrc ? t('watchParty.loadingMediaSource') :
                     !roomInfo?.media.src ? t('watchParty.mediaSourceNotAvailable') :
@@ -2518,12 +2520,7 @@ const WatchPartyRoom: React.FC = () => {
                   {showFluidBanner && (
                     <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-xl bg-black/80 px-4 py-2 text-center text-sm text-white shadow-lg backdrop-blur">
                       <p>{fluidBannerText}</p>
-                      <button
-                        onClick={rejoinRoom}
-                        className="rounded-lg bg-red-600 px-3 py-1 text-xs font-medium text-white hover:bg-red-700"
-                      >
-                        {t('watchParty.fluidRejoin')}
-                      </button>
+                      <Button size="sm" onClick={rejoinRoom}>{t('watchParty.fluidRejoin')}</Button>
                     </div>
                   )}
                   {showLosslessBanner && losslessWaitingFor.length > 0 && (
@@ -2534,15 +2531,11 @@ const WatchPartyRoom: React.FC = () => {
                           : t('watchParty.losslessWaitingFor', { names: joinNames(t, losslessWaitingFor.map((waited) => waited.nickname)) })}
                       </p>
                       {canControlPlayback && othersWaitedFor.map((waited) => (
-                        <button
-                          key={waited.id}
-                          onClick={() => handleStopWaitingFor(waited.id)}
-                          className="rounded-lg bg-red-600 px-3 py-1 text-xs font-medium text-white hover:bg-red-700"
-                        >
+                        <Button key={waited.id} size="sm" onClick={() => handleStopWaitingFor(waited.id)}>
                           {losslessWaitingFor.length > 1
                             ? t('watchParty.losslessStopWaiting', { name: waited.nickname })
                             : t('watchParty.syncPanelStopWaiting')}
-                        </button>
+                        </Button>
                       ))}
                     </div>
                   )}
@@ -2567,15 +2560,10 @@ const WatchPartyRoom: React.FC = () => {
                     className="text-center"
                   >
                     <div className="text-6xl md:text-8xl font-bold text-white mb-4">{pauseCountdown}</div>
-                    <p className="text-xl text-gray-300 mb-4">⏸️ {t('watchParty.pauseInProgress')}</p>
+                    <p className="text-xl text-white/80 mb-4">⏸️ {t('watchParty.pauseInProgress')}</p>
                     {/* Même en démocratique, le serveur ne l'accepte que d'eux. */}
                     {(isCurrentUserHost || coHosts.includes(userId)) && (
-                      <button
-                        onClick={handleCancelPauseTimer}
-                        className="px-4 py-2 bg-red-600 hover:bg-red-700 rounded-lg text-white"
-                      >
-                        {t('watchParty.cancelPause')}
-                      </button>
+                      <Button onClick={handleCancelPauseTimer}>{t('watchParty.cancelPause')}</Button>
                     )}
                   </motion.div>
                 </div>
@@ -2642,54 +2630,44 @@ const WatchPartyRoom: React.FC = () => {
                     initial={{ height: 0, opacity: 0 }}
                     animate={{ height: 'auto', opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
-                    className="border-b border-gray-700 overflow-hidden"
+                    className="border-b border-white/10 overflow-hidden"
                   >
                     <div className="p-3 bg-white/5 border-b border-white/10">
                       <div className="flex items-center justify-between mb-2">
                         <span className="text-xs font-semibold text-white/80 uppercase tracking-wide">🗳️ {t('watchParty.voteLabel')}</span>
-                        <span className="text-xs text-orange-400 font-bold">⏱️ {voteCountdown}s</span>
+                        <span className="text-xs text-white/80 font-bold">⏱️ {voteCountdown}s</span>
                       </div>
-                      <p className="text-sm text-gray-200 mb-3">
-                        <span className="text-yellow-400 font-semibold">{activeVote.requestedByNickname}</span> {t('watchParty.requestsPauseOf', { nickname: '', duration: activeVote.requestedDuration })}
+                      <p className="text-sm text-white/80 mb-3">
+                        <span className="text-white font-semibold">{activeVote.requestedByNickname}</span> {t('watchParty.requestsPauseOf', { nickname: '', duration: activeVote.requestedDuration })}
                       </p>
 
                       {/* Vote progress bar */}
-                      <div className="flex gap-1 mb-2 h-2 rounded overflow-hidden bg-gray-700">
+                      <div className="flex gap-1 mb-2 h-2 rounded overflow-hidden bg-white/10">
                         <div
-                          className="bg-green-500 transition-all duration-300"
+                          className="bg-red-600 transition-all duration-300"
                           style={{ width: `${activeVote.totalParticipants > 0 ? (voteProgress.yesVotes / activeVote.totalParticipants) * 100 : 0}%` }}
                         />
                         <div
-                          className="bg-red-500 transition-all duration-300"
+                          className="bg-white/40 transition-all duration-300"
                           style={{ width: `${activeVote.totalParticipants > 0 ? (voteProgress.noVotes / activeVote.totalParticipants) * 100 : 0}%` }}
                         />
                       </div>
 
                       {/* Vote counts */}
-                      <div className="flex justify-between text-xs text-gray-400 mb-3">
-                        <span className="text-green-400">✓ {voteProgress.yesVotes}</span>
+                      <div className="flex justify-between text-xs text-white/60 mb-3">
+                        <span className="text-white/80">✓ {voteProgress.yesVotes}</span>
                         <span>{voteProgress.totalVotes}/{activeVote.totalParticipants} {t('watchParty.votesLabel')}</span>
-                        <span className="text-red-400">✗ {voteProgress.noVotes}</span>
+                        <span className="text-white/80">✗ {voteProgress.noVotes}</span>
                       </div>
 
                       {/* Vote buttons */}
                       {!hasVoted ? (
                         <div className="flex gap-2">
-                          <button
-                            onClick={() => handleCastVote(true)}
-                            className="flex-1 py-2 bg-green-600 hover:bg-green-700 rounded-lg font-semibold text-sm transition-colors"
-                          >
-                            ✓ {t('watchParty.voteYes')}
-                          </button>
-                          <button
-                            onClick={() => handleCastVote(false)}
-                            className="flex-1 py-2 bg-red-600 hover:bg-red-700 rounded-lg font-semibold text-sm transition-colors"
-                          >
-                            ✗ {t('watchParty.voteNo')}
-                          </button>
+                          <Button className="flex-1" onClick={() => handleCastVote(true)}>{t('watchParty.voteYes')}</Button>
+                          <Button variant="secondary" className="flex-1" onClick={() => handleCastVote(false)}>{t('watchParty.voteNo')}</Button>
                         </div>
                       ) : (
-                        <div className="py-2 bg-gray-700/50 rounded-lg text-center text-sm text-gray-300">
+                        <div className="py-2 bg-white/5 rounded-lg text-center text-sm text-white/80">
                           ✓ {t('watchParty.votedWaiting')}
                         </div>
                       )}
@@ -2706,7 +2684,7 @@ const WatchPartyRoom: React.FC = () => {
               >
                 {messages.length === 0 ? (
                   <div className="flex items-center justify-center h-full">
-                    <p className="text-gray-400 text-center text-sm">
+                    <p className="text-white/60 text-center text-sm">
                       {t('watchParty.noMessagesBeFirst')}
                     </p>
                   </div>
@@ -2741,7 +2719,7 @@ const WatchPartyRoom: React.FC = () => {
                     <button
                       key={emoji}
                       onClick={() => handleSendReaction(emoji)}
-                      className="p-1.5 hover:bg-gray-700 rounded-md transition-colors text-lg"
+                      className="p-1.5 hover:bg-white/10 rounded-md transition-colors text-lg"
                       title={t('watchParty.sendEmoji', { emoji })}
                     >
                       {emoji}
@@ -2797,7 +2775,7 @@ const WatchPartyRoom: React.FC = () => {
                   </div>
                 )}
                 <form onSubmit={sendChatMessageWithReactions} className="flex items-end gap-2">
-                  <textarea
+                  <Textarea
                     ref={chatInputRef}
                     value={newMessage}
                     onChange={(e) => setNewMessage(e.target.value)}
@@ -2810,12 +2788,12 @@ const WatchPartyRoom: React.FC = () => {
                     placeholder={!chatEnabled && !isCurrentUserHost ? t('watchParty.chatDisabled') : t('watchParty.yourMessage')}
                     disabled={socketState !== SocketState.CONNECTED || (!chatEnabled && !isCurrentUserHost)}
                     rows={2}
-                    className="flex-1 bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-red-500 placeholder-white/30 text-white disabled:opacity-50 resize-y min-h-[42px] max-h-32 overflow-y-auto"
+                    className="flex-1 min-h-[42px] max-h-32 overflow-y-auto resize-y"
                   />
                   <button
                     type="submit"
                     disabled={!newMessage.trim() || socketState !== SocketState.CONNECTED}
-                    className={`p-2.5 rounded-xl transition-colors ${newMessage.trim() && socketState === SocketState.CONNECTED
+                    className={`p-2.5 rounded-[14px] transition-colors ${newMessage.trim() && socketState === SocketState.CONNECTED
                       ? 'bg-red-600 hover:bg-red-700'
                       : 'bg-white/5 text-white/20 cursor-not-allowed'
                       }`}
@@ -2839,9 +2817,9 @@ const WatchPartyRoom: React.FC = () => {
           >
             <div className="mb-6">
               <div className="flex items-center justify-between mb-2">
-                <p className="text-sm font-medium text-gray-200">{t('watchParty.inviteFriends')}</p>
+                <p className="text-sm font-medium text-white/80">{t('watchParty.inviteFriends')}</p>
                 <div className="flex items-center gap-2">
-                  <button onClick={handleCopyInviteLink} className="p-2 bg-gray-700 hover:bg-gray-600 rounded-md flex items-center gap-1.5 text-xs text-gray-300 hover:text-white">
+                  <button onClick={handleCopyInviteLink} className="p-2 bg-white/10 hover:bg-white/20 rounded-[10px] flex items-center gap-1.5 text-xs text-white/80 hover:text-white">
                     {linkCopied ? <><Check size={16} className="text-green-400" /> {t('watchParty.copiedLabel')}</> : <><Clipboard size={15} /> {t('watchParty.copyLabel')}</>}
                   </button>
                   <button
@@ -2854,7 +2832,7 @@ const WatchPartyRoom: React.FC = () => {
                         }).catch(err => console.warn("Share API error:", err));
                       } else { handleCopyInviteLink(); }
                     }}
-                    className="p-2 bg-gray-700 hover:bg-gray-600 rounded-md text-gray-300 hover:text-white"
+                    className="p-2 bg-white/10 hover:bg-white/20 rounded-[10px] text-white/80 hover:text-white"
                     title={t('watchParty.webShareApi')}
                   >
                     <Share2 size={15} />
@@ -2863,7 +2841,7 @@ const WatchPartyRoom: React.FC = () => {
               </div>
               <div className="bg-white/5 p-2.5 rounded-lg flex items-center justify-between border border-white/10">
                 <code className="font-mono font-bold text-red-400 text-sm tracking-wider">{roomInfo.code}</code>
-                <span className="text-xs text-gray-400">{t('watchParty.invitationCode')}</span>
+                <span className="text-xs text-white/60">{t('watchParty.invitationCode')}</span>
               </div>
             </div>
             <div className="space-y-2 max-h-60 overflow-y-auto custom-scrollbar pr-1">
@@ -2871,23 +2849,23 @@ const WatchPartyRoom: React.FC = () => {
                 <div key={participant.id} className={`py-2.5 px-3.5 rounded-lg flex items-center justify-between transition-colors ${participant.id === userId ? 'bg-white/10 border border-white/10' : 'bg-transparent hover:bg-white/5'}`}>
                   <div className="flex items-center gap-2.5">
                     {/* Connection status indicator */}
-                    <div className={`w-2.5 h-2.5 rounded-full ${participant.isActive ? 'bg-green-500 ring-green-400' : 'bg-gray-500 ring-gray-600'} ring-1 ring-offset-1 ring-offset-gray-800`}></div>
-                    <span className={`font-medium text-sm ${participant.id === roomInfo.hostId ? 'text-yellow-400' : coHosts.includes(participant.id) ? 'text-blue-400' : 'text-gray-100'}`}>
+                    <div className={`w-2.5 h-2.5 rounded-full ${participant.isActive ? 'bg-green-500 ring-green-400' : 'bg-white/40 ring-white/20'} ring-1 ring-offset-1 ring-offset-black`}></div>
+                    <span className="font-medium text-sm text-white">
                       {participant.nickname}
-                      {participant.id === userId && <span className="text-xs text-gray-400"> {t('watchParty.youLabel')}</span>}
+                      {participant.id === userId && <span className="text-xs text-white/60"> {t('watchParty.youLabel')}</span>}
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     {/* Role badges and actions */}
                     {participant.id === roomInfo.hostId ? (
-                      <span className="text-xs bg-yellow-500/30 text-yellow-300 px-2 py-0.5 rounded-full font-semibold tracking-wide">{t('watchParty.hostRole')}</span>
+                      <Badge variant="secondary">{t('watchParty.hostRole')}</Badge>
                     ) : coHosts.includes(participant.id) ? (
                       <div className="flex items-center gap-1">
-                        <span className="text-xs bg-blue-500/30 text-blue-300 px-1.5 py-0.5 rounded text-[10px]">{t('watchParty.coHostRole')}</span>
+                        <Badge variant="secondary">{t('watchParty.coHostRole')}</Badge>
                         {isCurrentUserHost && (
                           <button
                             onClick={() => handleRevokeControl(participant.id)}
-                            className="p-1 text-gray-400 hover:text-red-400 rounded transition-colors"
+                            className="p-1 text-white/60 hover:text-red-400 rounded transition-colors"
                             title={t('watchParty.revokeControl')}
                           >
                             <XCircle size={14} />
@@ -2897,7 +2875,7 @@ const WatchPartyRoom: React.FC = () => {
                     ) : isCurrentUserHost && participant.id !== userId && (
                       <button
                         onClick={() => handleKickParticipant(participant.id)}
-                        className="p-1.5 text-gray-400 hover:text-red-400 hover:bg-gray-700/60 rounded-full transition-colors"
+                        className="p-1.5 text-white/60 hover:text-red-400 hover:bg-white/10 rounded-full transition-colors"
                         title={t('watchParty.kickFromParty')}
                       >
                         <UserX size={16} />
@@ -2946,7 +2924,7 @@ const WatchPartyRoom: React.FC = () => {
         title={<span className="flex items-center gap-2"><Clock size={20} /> {canControlPlayback ? t('watchParty.pauseTimerTitle') : t('watchParty.requestPause')}</span>}
         className="max-w-sm"
       >
-        <p className="text-gray-400 text-sm mb-4">
+        <p className="text-white/60 text-sm mb-4">
           {canControlPlayback
             ? t('watchParty.pauseHostDesc')
             : t('watchParty.pauseVoteDesc')}
@@ -2956,21 +2934,16 @@ const WatchPartyRoom: React.FC = () => {
             <button
               key={seconds}
               onClick={() => canControlPlayback ? handleStartPauseTimer(seconds) : handleRequestPauseVote(seconds)}
-              className="p-3 bg-gray-700 hover:bg-red-700 rounded-lg text-center transition-colors"
+              className="p-3 bg-white/10 hover:bg-white/20 rounded-[14px] text-center transition-colors"
             >
               <div className="text-lg font-bold">{seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m`}</div>
-              <div className="text-xs text-gray-400">
+              <div className="text-xs text-white/60">
                 {seconds < 60 ? t('watchParty.secondsLabel') : seconds >= 60 && seconds < 120 ? t('watchParty.minuteLabel') : t('watchParty.minutesLabel')}
               </div>
             </button>
           ))}
         </div>
-        <button
-          onClick={() => setShowPauseTimerModal(false)}
-          className="w-full p-2 bg-gray-700 hover:bg-gray-600 rounded-lg"
-        >
-          {t('watchParty.cancel')}
-        </button>
+        <Button variant="secondary" className="w-full" onClick={() => setShowPauseTimerModal(false)}>{t('watchParty.cancel')}</Button>
       </ReusableModal>
 
       {/* Control Request Approval Panel (Host only) */}
@@ -2982,24 +2955,24 @@ const WatchPartyRoom: React.FC = () => {
             exit={{ x: 300, opacity: 0 }}
             className="fixed bottom-4 right-4 z-[46] bg-black/90 border border-white/10 rounded-xl shadow-2xl p-4 max-w-xs w-full backdrop-blur-md"
           >
-            <h4 className="text-sm font-semibold mb-3 flex items-center gap-2 text-yellow-400">
+            <h4 className="text-sm font-semibold mb-3 flex items-center gap-2 text-white">
               <Hand size={16} /> {t('watchParty.controlRequests')}
             </h4>
             <div className="space-y-2 max-h-40 overflow-y-auto">
               {pendingRequests.map(request => (
-                <div key={request.participantId} className="flex items-center justify-between bg-gray-700/50 p-2 rounded-lg">
+                <div key={request.participantId} className="flex items-center justify-between bg-white/5 p-2 rounded-lg">
                   <span className="text-sm font-medium truncate">{request.nickname}</span>
                   <div className="flex gap-1">
                     <button
                       onClick={() => handleApproveControl(request.participantId)}
-                      className="p-1.5 bg-green-600 hover:bg-green-700 rounded-md"
+                      className="p-1.5 bg-red-600 hover:bg-red-700 rounded-[10px]"
                       title={t('watchParty.approveLabel')}
                     >
                       <CheckCircle2 size={14} />
                     </button>
                     <button
                       onClick={() => handleDenyControl(request.participantId)}
-                      className="p-1.5 bg-red-600 hover:bg-red-700 rounded-md"
+                      className="p-1.5 bg-white/10 hover:bg-white/20 rounded-[10px]"
                       title={t('watchParty.denyLabel')}
                     >
                       <XCircle size={14} />
@@ -3026,7 +2999,7 @@ const WatchPartyRoom: React.FC = () => {
               <p className="text-xs text-white/40 uppercase tracking-wider mb-2">{t('watchParty.invitationCode')}</p>
               <div className="flex items-center gap-2">
                 <span className="font-mono text-xl font-bold text-white tracking-widest flex-1">{roomInfo.code}</span>
-                <button onClick={() => { handleCopyInviteLink(); }} className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-sm transition-colors">
+                <button onClick={() => { handleCopyInviteLink(); }} className="px-3 py-1.5 rounded-[10px] bg-white/10 hover:bg-white/20 text-sm transition-colors">
                   {linkCopied ? <Check size={16} className="text-green-400" /> : <Copy size={16} />}
                 </button>
               </div>
@@ -3053,13 +3026,13 @@ const WatchPartyRoom: React.FC = () => {
                   <div className="flex gap-2">
                     <button
                       onClick={() => { if (controlMode !== 'host-only') handleToggleControlMode(); }}
-                      className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all ${controlMode === 'host-only' ? 'bg-red-600 text-white' : 'bg-white/5 text-white/50 hover:bg-white/10'}`}
+                      className={`flex-1 py-2 rounded-[14px] text-sm font-medium transition-all ${controlMode === 'host-only' ? 'bg-red-600 text-white' : 'bg-white/5 text-white/50 hover:bg-white/10'}`}
                     >
                       {t('watchParty.hostOnlyMode')}
                     </button>
                     <button
                       onClick={() => { if (controlMode !== 'democratic') handleToggleControlMode(); }}
-                      className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all ${controlMode === 'democratic' ? 'bg-red-600 text-white' : 'bg-white/5 text-white/50 hover:bg-white/10'}`}
+                      className={`flex-1 py-2 rounded-[14px] text-sm font-medium transition-all ${controlMode === 'democratic' ? 'bg-red-600 text-white' : 'bg-white/5 text-white/50 hover:bg-white/10'}`}
                     >
                       🎮 {t('watchParty.democraticMode')}
                     </button>
@@ -3076,7 +3049,7 @@ const WatchPartyRoom: React.FC = () => {
                 </div>
                 <button
                   onClick={() => setShowSyncInfoModal(true)}
-                  className="inline-flex items-center gap-2 rounded-lg bg-white/5 px-3 py-2 text-xs text-white/70 transition-colors hover:bg-white/10 hover:text-white group/icon"
+                  className="inline-flex items-center gap-2 rounded-[10px] bg-white/5 px-3 py-2 text-xs text-white/70 transition-colors hover:bg-white/10 hover:text-white group/icon"
                 >
                   <Info className="text-white opacity-70 group-hover/icon:opacity-100 transition-[color,opacity]" size={14} />
                   {t('watchParty.helpLabel')}
@@ -3087,14 +3060,14 @@ const WatchPartyRoom: React.FC = () => {
                 <div className="grid gap-2 md:grid-cols-2">
                   <button
                     onClick={() => { if (syncMode !== 'pro') handleSetSyncMode('pro'); }}
-                    className={`rounded-lg px-3 py-3 text-left text-sm font-medium transition-all ${syncMode === 'pro' ? 'bg-red-600 text-white' : 'bg-white/5 text-white/60 hover:bg-white/10'}`}
+                    className={`rounded-[14px] px-3 py-3 text-left text-sm font-medium transition-all ${syncMode === 'pro' ? 'bg-red-600 text-white' : 'bg-white/5 text-white/60 hover:bg-white/10'}`}
                   >
                     <p>{t('watchParty.syncModePro')}</p>
                     <p className="mt-1 text-xs text-current/80">{t('watchParty.syncModeProDesc')}</p>
                   </button>
                   <button
                     onClick={() => { if (syncMode !== 'lossless') handleSetSyncMode('lossless'); }}
-                    className={`rounded-lg px-3 py-3 text-left text-sm font-medium transition-all ${syncMode === 'lossless' ? 'bg-red-600 text-white' : 'bg-white/5 text-white/60 hover:bg-white/10'}`}
+                    className={`rounded-[14px] px-3 py-3 text-left text-sm font-medium transition-all ${syncMode === 'lossless' ? 'bg-red-600 text-white' : 'bg-white/5 text-white/60 hover:bg-white/10'}`}
                   >
                     <p>{t('watchParty.syncModeLossless')}</p>
                     <p className="mt-1 text-xs text-current/80">{t('watchParty.syncModeLosslessDesc')}</p>
@@ -3137,13 +3110,13 @@ const WatchPartyRoom: React.FC = () => {
                 <div className="flex gap-2">
                   <button
                     onClick={() => socketRef.current?.emit('room:setVisibility', { isPublic: false })}
-                    className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all ${!roomInfo.isPublic ? 'bg-red-600 text-white' : 'bg-white/5 text-white/50 hover:bg-white/10'}`}
+                    className={`flex-1 py-2 rounded-[14px] text-sm font-medium transition-all ${!roomInfo.isPublic ? 'bg-red-600 text-white' : 'bg-white/5 text-white/50 hover:bg-white/10'}`}
                   >
                     🔒 {t('watchParty.private')}
                   </button>
                   <button
                     onClick={() => socketRef.current?.emit('room:setVisibility', { isPublic: true })}
-                    className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all ${roomInfo.isPublic ? 'bg-green-600 text-white' : 'bg-white/5 text-white/50 hover:bg-white/10'}`}
+                    className={`flex-1 py-2 rounded-[14px] text-sm font-medium transition-all ${roomInfo.isPublic ? 'bg-red-600 text-white' : 'bg-white/5 text-white/50 hover:bg-white/10'}`}
                   >
                     🌐 {t('watchParty.public')}
                   </button>
@@ -3158,12 +3131,11 @@ const WatchPartyRoom: React.FC = () => {
                   <p className="text-sm font-medium text-white">{t('watchParty.chatToggle')}</p>
                   <p className="text-xs text-white/40">{t('watchParty.chatToggleDesc')}</p>
                 </div>
-                <button
-                  onClick={() => socketRef.current?.emit('room:toggleChat', { enabled: !chatEnabled })}
-                  className={`relative w-12 h-6 rounded-full transition-colors ${chatEnabled ? 'bg-green-600' : 'bg-white/10'}`}
-                >
-                  <div className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${chatEnabled ? 'translate-x-6' : 'translate-x-0.5'}`} />
-                </button>
+                <Switch
+                  checked={chatEnabled}
+                  onCheckedChange={(enabled) => socketRef.current?.emit('room:toggleChat', { enabled })}
+                  aria-label={t('watchParty.chatToggle')}
+                />
               </div>
             )}
 
@@ -3172,15 +3144,18 @@ const WatchPartyRoom: React.FC = () => {
               <div className="p-4 rounded-xl bg-white/5 border border-white/10">
                 <p className="text-xs text-white/40 uppercase tracking-wider mb-3">{t('watchParty.maxParticipants')}</p>
                 <div className="flex items-center gap-3">
-                  <input
-                    type="range"
+                  <SmoothRange
+                    label={t('watchParty.maxParticipants')}
                     min={2}
                     max={50}
+                    step={1}
                     value={roomInfo.maxParticipants || 10}
-                    onChange={(e) => socketRef.current?.emit('room:setMaxParticipants', { max: Number(e.target.value) })}
-                    className="flex-1 accent-red-500"
+                    outputRef={maxOutputRef}
+                    onPreview={() => {}}
+                    onCommit={(max) => socketRef.current?.emit('room:setMaxParticipants', { max })}
+                    className="flex-1"
                   />
-                  <span className="min-w-[3rem] px-2 py-1 bg-white/5 border border-white/10 rounded-xl text-center font-mono text-sm text-white">
+                  <span ref={maxOutputRef} className="min-w-[3rem] px-2 py-1 bg-white/5 border border-white/10 rounded-lg text-center font-mono text-sm text-white">
                     {roomInfo.maxParticipants || 10}
                   </span>
                 </div>
@@ -3199,7 +3174,7 @@ const WatchPartyRoom: React.FC = () => {
                       <div key={id} className="flex items-center justify-between">
                         <span className="text-sm text-white/70">{p?.nickname || id.slice(0, 8)}</span>
                         <button onClick={() => toggleMuteUser(id)}
-                          className="px-3 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-xs text-white/50 transition-colors">
+                          className="px-3 py-1 rounded-[10px] bg-white/5 hover:bg-white/10 text-xs text-white/50 transition-colors">
                           {t('watchParty.unmute')}
                         </button>
                       </div>
@@ -3210,12 +3185,9 @@ const WatchPartyRoom: React.FC = () => {
             )}
 
             {/* Leave / End party */}
-            <button
-              onClick={() => { window.history.back(); }}
-              className="w-full py-3 rounded-xl bg-red-600/20 border border-red-500/30 hover:bg-red-600/30 text-red-400 text-sm font-medium transition-all"
-            >
+            <Button variant="destructive" className="w-full" onClick={() => { window.history.back(); }}>
               {t('watchParty.quitLabel')}
-            </button>
+            </Button>
           </div>
         </ReusableModal>
       )}

@@ -9,7 +9,7 @@
     <string name="party_join">Rejoindre</string>
     <string name="party_public">Salons publics</string>
     <string name="party_none">Aucun salon public en ce moment.</string>
-    <string name="party_unreachable">Salons injoignables. Réessayer</string>
+    <string name="party_unreachable">Salons injoignables</string>
     <string name="party_full">Complet</string>
     <string name="party_seats">%1$d sur %2$d</string>
     <string name="party_episode">S%1$d É%2$d</string>
@@ -45,6 +45,8 @@
     <string name="party_write">Écrire un message</string>
     <string name="party_message">Message</string>
     <string name="party_send">Envoyer</string>
+    <string name="party_last">Derniers messages</string>
+    <string name="party_you">Toi</string>
     <string name="party_settings">Paramètres du salon</string>
     <string name="party_mode">Mode</string>
     <string name="party_shared">Tout le monde commande</string>

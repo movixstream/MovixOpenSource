@@ -5,11 +5,11 @@ import { motion } from 'framer-motion';
 import axios from 'axios';
 import { ArrowLeft, Users, Play, Film, Tv, Hash, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { useTranslation } from 'react-i18next';
 import { WATCHPARTY_API } from '../config/runtime';
 import { getRoomSeat, partyProblem, storeRoomToken } from '../utils/watchparty';
-import { Input } from '@/components/ui/input';
 
 const MAIN_API = WATCHPARTY_API;
 
@@ -205,7 +205,7 @@ const WatchPartyJoin: React.FC = () => {
                 type="submit"
                 disabled={isJoining || !roomCode || !nickname}
                 className={`
-                  w-full h-12 text-base rounded-lg transition-all shadow-lg hover:shadow-red-600/20 hover:scale-[1.02]
+                  w-full h-12 text-base transition-all shadow-lg hover:shadow-red-600/20 hover:scale-[1.02]
                   ${isJoining || !roomCode || !nickname ? 'bg-white/10 text-white/50 cursor-not-allowed' : 'bg-red-600 hover:bg-red-700 text-white border-0'}
                 `}
               >

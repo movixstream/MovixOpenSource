@@ -98,7 +98,7 @@ fun CollectionScreen(
     }
 
     Column(modifier.background(MovixColors.Ink)) {
-        Column(Modifier.fillMaxWidth().padding(start = ContentStart, end = 48.dp, top = 34.dp)) {
+        Column(Modifier.fillMaxWidth().padding(start = ContentStart, end = 48.dp, top = 40.dp)) {
             Text(
                 spec?.titleIn(appLanguage()).orEmpty(),
                 style = MovixType.Title.copy(fontSize = 30.sp, lineHeight = 34.sp),

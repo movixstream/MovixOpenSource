@@ -10,6 +10,7 @@ import {
 import { useAgeRestrictedContent } from '@/hooks/useAgeRestrictedContent';
 import { getTmdbId } from '../utils/idEncoder';
 import SEO from '../components/SEO';
+import { LoadFailure } from '@/components/LoadFailure';
 import { Button } from '../components/ui/button';
 import { SquareBackground } from '../components/ui/square-background';
 import CalendarEntryDialog from '../components/calendar/CalendarEntryDialog';
@@ -145,6 +146,8 @@ const CalendarPage: React.FC = () => {
   const { items: auto, isFiltering } = useAgeRestrictedContent(found, linkedTitle);
   const [entries, setEntries] = useState<UserCalendarEntry[]>(() => readCalendarEntries());
   const [loading, setLoading] = useState(true);
+  const [partial, setPartial] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
@@ -187,14 +190,15 @@ const CalendarPage: React.FC = () => {
     const cached = readCachedCalendarOccurrences(options);
     setAuto(cached ?? []);
     setLoading(cached === null);
+    setPartial(false);
 
     buildCalendarOccurrences(options)
-      .then((result) => { if (!stale) setAuto(result); })
-      .catch(() => { if (!stale && cached === null) setAuto([]); })
+      .then((result) => { if (!stale) { setAuto(result.occurrences); setPartial(result.partial); } })
+      .catch(() => { if (!stale) { setPartial(true); if (cached === null) setAuto([]); } })
       .finally(() => { if (!stale) setLoading(false); });
 
     return () => { stale = true; };
-  }, [fromKey, toKey, prefs.sources]);
+  }, [fromKey, toKey, prefs.sources, attempt]);
 
   const refreshEntries = useCallback(() => setEntries(readCalendarEntries()), []);
 
@@ -666,6 +670,10 @@ const CalendarPage: React.FC = () => {
             </div>
           )}
 
+          {partial && !loading && (found.length === 0
+            ? <LoadFailure title={t('calendar.unreachable')} onRetry={() => setAttempt((n) => n + 1)} />
+            : <p role="status" className="mb-4 text-sm text-white/70">{t('calendar.partial')}</p>)}
+
           {/* ── Grille mensuelle ────────────────────────────────────── */}
           {prefs.view === 'month' ? (
             <div className="overflow-hidden rounded-2xl border border-white/10 bg-black/40">
@@ -741,7 +749,7 @@ const CalendarPage: React.FC = () => {
           ) : (
             /* ── Agenda ──────────────────────────────────────────────── */
             <div className="space-y-6">
-              {agendaDays.length === 0 && !loading && !isFiltering && (
+              {agendaDays.length === 0 && !loading && !isFiltering && !(partial && found.length === 0) && (
                 <EmptyState
                   icon={<CalendarDays />}
                   // Un mois vidé par une recherche, par un filtre ou réellement

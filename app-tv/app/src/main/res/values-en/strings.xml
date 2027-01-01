@@ -36,8 +36,7 @@
     <string name="upcoming_continue">Continue anyway</string>
     <string name="episode_short">E%d</string>
     <string name="episode_n">Episode %d</string>
-    <string name="minutes_left">%d min left</string>
-    <string name="hours_minutes_left">%1$d h %2$02d left</string>
+    <string name="time_left">%s left</string>
     <string name="resume_episode">Resume S%1$d E%2$d</string>
     <string name="resume_kicker">Resume season %1$d, episode %2$d</string>
     <string name="action_play">Watch</string>
@@ -140,6 +139,8 @@
     <string name="settings_vip_body">Your Movix VIP key (VIP-…). The TV plays every source, with or without a key.</string>
     <string name="settings_vip_save">Check and save</string>
     <string name="settings_vip_remove">Remove key</string>
+    <string name="settings_vip_remove_title">Remove the VIP key?</string>
+    <string name="settings_vip_remove_body">It is removed from this TV and from your profile. Keep a copy if you want to enter it again.</string>
     <string name="settings_vip_until">VIP active until %s.</string>
     <string name="settings_vip_lifetime">VIP active, no end date.</string>
     <string name="settings_vip_none">No VIP key.</string>

@@ -150,8 +150,8 @@ internal fun ListNameDialog(name: String, onClose: () -> Unit, onSave: (String) 
         Spacer(Modifier.height(18.dp))
         // Bas depuis le champ : « Enregistrer », et non le bouton le plus au centre.
         Row(Modifier.focusRestorer(save).focusGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PillButton(stringResource(R.string.list_save), { if (value.isNotBlank()) { onSave(value); onClose() } }, Modifier.focusRequester(save))
             PillButton(stringResource(R.string.list_cancel), onClose)
+            PillButton(stringResource(R.string.list_save), { if (value.isNotBlank()) { onSave(value); onClose() } }, Modifier.focusRequester(save))
         }
     }
     FocusOnOpen(field)

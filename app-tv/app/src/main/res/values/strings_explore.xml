@@ -46,13 +46,14 @@
     <string name="period_year">Année</string>
     <string name="period_all">Depuis toujours</string>
     <string name="topten_error">Classement injoignable</string>
-    <string name="topten_empty">Aucun titre à montrer pour cette période.</string>
+    <string name="topten_empty">Pas encore de données disponibles pour cette catégorie. Le classement se remplit au fur et à mesure que la communauté regarde du contenu.</string>
     <string name="surprise_again">Relancer</string>
     <string name="surprise_anime">Animé</string>
     <string name="surprise_error">Tirage impossible. Vérifie la connexion.</string>
     <string name="saga_badge">Saga</string>
     <string name="saga_open">Voir la saga</string>
     <string name="saga_watched">%1$d / %2$d vus</string>
+    <string name="saga_next">À suivre</string>
     <string name="saga_film_one">1 film</string>
     <string name="saga_films">%d films</string>
     <string name="saga_total">%s au total</string>
@@ -71,6 +72,7 @@
     <string name="calendar_empty">Rien de prévu dans les trente prochains jours.</string>
     <string name="calendar_empty_filter">Rien à afficher avec ces filtres.</string>
     <string name="calendar_error">Calendrier injoignable</string>
+    <string name="calendar_partial">Certaines sorties n\'ont pas pu être chargées.</string>
     <string name="alert_add">Me prévenir de la sortie</string>
     <string name="alert_remove">Ne plus me prévenir</string>
     <string name="alert_tomorrow">sort demain</string>

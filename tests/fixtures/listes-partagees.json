@@ -8,6 +8,7 @@
   ],
   "read": [
     {"name": "Films, séries et sagas une seule fois, dans l'ordre, sans entrée abîmée", "list": {"shareCode": "abcd1234", "listName": "Soirée", "username": "Camille", "avatar": null, "likesCount": 3, "items": [{"id": 1, "type": "movie", "title": "Un", "poster_path": "/1.jpg"}, {"id": 1, "type": "movie", "title": "Un"}, {"id": 1, "type": "tv", "name": "Série un"}, {"id": 9, "type": "collection", "title": "Saga"}, null, {"type": "movie"}]}, "items": 4, "titles": ["movie:1", "tv:1", "collection:9"], "likes": 3},
+    {"name": "Textes d'un autre type : lus comme vides", "list": {"shareCode": "abcd1234", "listName": {}, "username": 12, "items": [{"id": 1, "type": "movie", "title": {"a": 1}, "name": ["b"]}]}, "items": 1, "titles": ["movie:1"], "likes": 0, "texts": ["", "", ""]},
     {"name": "Champs absents", "list": {"shareCode": "abcd1234"}, "items": 0, "titles": [], "likes": 0}
   ],
   "images": [
@@ -18,10 +19,19 @@
     {"name": "Caractère coupé en deux : l'écran ne doit pas se bloquer", "poster": null, "avatar": "/avatars/\ud800.png", "keptPoster": null, "keptAvatar": null},
     {"name": "Valeurs d'un autre type", "poster": 12, "avatar": {}, "keptPoster": null, "keptAvatar": null}
   ],
+  "copy": [
+    {"name": "Copie faite", "list": "Soirée", "copied": true},
+    {"name": "Liste sans nom : rien n'est copié, et la page le dit", "list": "  ", "copied": false}
+  ],
   "search": [
-    {"name": "Par nom, sans les accents", "query": "soiree", "codes": ["a"]},
-    {"name": "Par membre", "query": "NOÉ", "codes": ["b"]},
-    {"name": "Rien de tapé : tout", "query": "  ", "codes": ["a", "b"]},
+    {"name": "Par nom, sans les accents", "query": "soiree", "codes": ["codea"]},
+    {"name": "Par membre", "query": "NOÉ", "codes": ["codeb"]},
+    {"name": "Rien de tapé : tout", "query": "  ", "codes": ["codea", "codeb"]},
+    {"name": "Par titre contenu", "query": "matrix", "codes": ["codeb"]},
+    {"name": "Par code", "query": "codea", "codes": ["codea"]},
     {"name": "Rien trouvé", "query": "zzz", "codes": []}
+  ],
+  "order": [
+    {"name": "La liste publiée en dernier d'abord ; ni liste vide, ni liste en double", "lists": [{"shareCode": "vieux", "sharedAt": 1, "items": [{"id": 1, "type": "movie"}]}, {"shareCode": "vide", "sharedAt": 9, "items": []}, {"shareCode": "neuf", "sharedAt": 5, "items": [{"id": 1, "type": "movie"}]}, {"shareCode": "neuf", "sharedAt": 5, "items": [{"id": 1, "type": "movie"}]}, {"shareCode": "sans", "items": [{"id": 1, "type": "movie"}]}], "codes": ["neuf", "vieux", "sans"]}
   ]
 }

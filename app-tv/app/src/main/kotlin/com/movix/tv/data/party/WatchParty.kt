@@ -133,6 +133,7 @@ class WatchParty(
     val waitedFor: Boolean get() = waitingFor.any { it.id == me }
     /** Le serveur ne laisse annuler une pause qu'à l'hôte et aux co-hôtes. */
     val canCancelPause: Boolean get() = pauseLeft > 0 && (isHost || inControl(me))
+    fun isMine(m: PartyMessage) = m.senderId == me
     /** Les autres personnes du salon. */
     val others: List<PartyMember> get() = members.filter { it.id != me }
     /** Ceux que le salon attend, et que cette personne peut choisir de ne plus attendre. */
@@ -366,7 +367,7 @@ class WatchParty(
 
     /** Seul dans le salon, il n'y a que sa propre arrivée à lire ; l'historique, lui, est déjà vieux. */
     private fun show(m: PartyMessage) {
-        if (members.size < 2 || m.senderId == me || serverNow - m.timestamp > FRESH_MS) return
+        if (members.size < 2 || isMine(m) || serverNow - m.timestamp > FRESH_MS) return
         recent = (recent + m).sortedBy { it.timestamp }.takeLast(4)
         scope.launch { delay(SHOWN_MS); recent = recent - m }
     }

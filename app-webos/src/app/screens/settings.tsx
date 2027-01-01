@@ -140,7 +140,7 @@ const Parental = () => {
     <div style={{ margin: '40px 0 60px' }}>
       <Head title={t('parental_title')} body={t(!has ? 'parental_off' : parental.ofAccount() ? 'parental_on_account' : 'parental_on')} />
       <div class="btns" data-row>
-        <Button class="pcode" icon="lock" label={t(has ? 'parental_change' : 'parental_create')} onOk={() => withCode(has, create)} />
+        <Button class="pcode" label={t(has ? 'parental_change' : 'parental_create')} onOk={() => withCode(has, create)} />
         {has && <Button label={t('parental_remove')} onOk={() => withCode(true, remove)} />}
       </div>
       {problem && (
@@ -417,6 +417,9 @@ const VipPane = () => {
     if (!key || busy) return;
     setBusy(true);
     const problem = await account.submitVip(key);
+    // Le serveur a pu corriger la clé tapée.
+    const saved = account.vip();
+    if (!problem && saved) setKey(saved.key);
     setBad(problem && t(problem));
     setBusy(false);
   };
@@ -429,15 +432,28 @@ const VipPane = () => {
       <p class="body">{t('settings_vip_body')}</p>
       <Field hidden value={key} onInput={(s) => setKey(s.replace(/[^\w-]/g, ''))} />
       <div class="btns">
-        <Button label={t('settings_vip_save')} onOk={save} />
+        <Button label={t('settings_vip_save')} class={key ? '' : 'no'} onOk={save} />
         {v && (
           <Button
             label={t('settings_vip_remove')}
-            onOk={() => {
-              setKey('');
-              setBad('');
-              account.removeVip();
-            }}
+            onOk={() =>
+              nav.open('ask', {
+                title: t('settings_vip_remove_title'),
+                body: t('settings_vip_remove_body'),
+                actions: [
+                  { label: t('list_cancel'), onOk: () => nav.close() },
+                  {
+                    label: t('settings_vip_remove'),
+                    onOk: () => {
+                      nav.close();
+                      setKey('');
+                      setBad('');
+                      account.removeVip();
+                    },
+                  },
+                ],
+              })
+            }
           />
         )}
       </div>

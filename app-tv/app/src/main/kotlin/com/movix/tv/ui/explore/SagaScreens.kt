@@ -51,12 +51,14 @@ import com.movix.tv.ui.components.MovixIcons
 import com.movix.tv.ui.components.PillButton
 import com.movix.tv.ui.components.PosterCard
 import com.movix.tv.ui.components.ProgressLine
+import com.movix.tv.ui.components.NextMark
 import com.movix.tv.ui.components.SeenMark
 import com.movix.tv.ui.components.Spinner
 import com.movix.tv.ui.components.rememberAgeLimit
 import com.movix.tv.ui.components.lengthText
 import com.movix.tv.ui.components.stars
 import com.movix.tv.ui.home.ContentStart
+import com.movix.tv.ui.home.Message
 import com.movix.tv.ui.library.ListPicker
 import com.movix.tv.ui.player.PlayTarget
 import com.movix.tv.ui.theme.MovixType
@@ -102,9 +104,9 @@ private fun WatchedCount(s: Saga, values: Map<String, String>) =
 
 /** Nombre de films, années, durée totale et note moyenne, comme sur le site. */
 @Composable
-private fun SagaFacts(s: Saga) {
+private fun SagaFacts(s: Saga, runtimes: Map<Int, Int>?) {
     val context = LocalContext.current
-    val minutes = rememberLoad("sagaRuntime", s.id, s.films.size) { sagaRuntime(s.films) }.value
+    val minutes = runtimes?.values?.sum()
     val facts = listOfNotNull(
         if (s.films.size > 1) stringResource(R.string.saga_films, s.films.size) else stringResource(R.string.saga_film_one),
         Explore.sagaYears(s.films.map { it.date }),
@@ -114,15 +116,19 @@ private fun SagaFacts(s: Saga) {
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) { facts.forEach { Text(it, style = MovixType.Meta, maxLines = 1, modifier = Modifier.alignByBaseline()) } }
 }
 
-/** Films d'une saga dans l'ordre de sortie, cochés s'ils sont vus. */
+/** Films d'une saga dans l'ordre de sortie : cochés s'ils sont vus, et le prochain à voir. */
 @Composable
-private fun SagaFilms(films: List<MediaItem>, watched: List<Int>, onOpen: (MediaItem) -> Unit, at: (MediaItem) -> Modifier = { Modifier }) {
+private fun SagaFilms(films: List<MediaItem>, watched: List<Int>, next: Int?, onOpen: (MediaItem) -> Unit, runtimes: Map<Int, Int>? = null, at: (MediaItem) -> Modifier = { Modifier }) {
+    val context = LocalContext.current
     val menu = LocalTitleMenu.current
     Strip(18.dp) {
         items(films, key = { it.key }) { f ->
-            Column {
-                PosterCard(TmdbImage.poster(f.posterPath), { onOpen(f) }, {}, at(f), onHold = { menu(f) }, title = f.title, corner = if (f.id in watched) ({ SeenMark() }) else null)
-                Text(f.year ?: "—", style = MovixType.CardSub, modifier = Modifier.padding(top = 7.dp))
+            Column(Modifier.width(92.dp)) {
+                PosterCard(TmdbImage.poster(f.posterPath), { onOpen(f) }, {}, at(f), onHold = { menu(f) }, title = f.title, corner = if (f.id in watched) ({ SeenMark() }) else if (f.id == next) ({ NextMark() }) else null)
+                Text(f.title, style = MovixType.CardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 9.dp))
+                val facts = listOfNotNull(f.year, lengthText(context, MediaType.MOVIE, 0, runtimes?.get(f.id)))
+                Text(facts.joinToString(" · ").ifEmpty { "—" }, style = MovixType.CardSub, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
+                f.rating?.let { Text(stars(context, it), style = MovixType.CardSub, maxLines = 1) }
             }
         }
     }
@@ -138,12 +144,13 @@ fun SagaScreen(id: Int, onOpen: (MediaItem) -> Unit, onPlay: (PlayTarget) -> Uni
     var listing by remember { mutableStateOf(false) }
     Box(modifier) {
         val s = load.value
-        if (load.failed) Column(Modifier.padding(top = 150.dp)) { Failed(R.string.saga_error, focus.again(load.retry), focus.at("retry", default = true), top = 0.dp) }
+        if (load.failed) Message(stringResource(R.string.saga_error), stringResource(R.string.error_body), stringResource(R.string.action_retry), onAction = focus.again(load.retry))
         if (s == null) {
             if (!load.failed) Spinner(Modifier.align(Alignment.Center))
             return@Box
         }
         val (watched, next) = s.progress(values)
+        val runtimes = rememberLoad("sagaRuntimes", s.id, s.films.size) { sagaRuntimes(s.films) }.value
         val film = s.films.firstOrNull { it.id == next }
         val listed = Shelves.has(values, Shelf.WATCHLIST, s.entry)
         val liked = Shelves.has(values, Shelf.FAVORITES, s.entry)
@@ -156,7 +163,7 @@ fun SagaScreen(id: Int, onOpen: (MediaItem) -> Unit, onPlay: (PlayTarget) -> Uni
                 Badge(stringResource(R.string.saga_badge))
                 Text(Explore.sagaName(s.name), style = MovixType.Title, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp, bottom = 13.dp).titleLine())
                 if (s.films.isNotEmpty()) {
-                    SagaFacts(s)
+                    SagaFacts(s, runtimes)
                     Text(stringResource(R.string.saga_watched, watched.size, s.films.size), style = MovixType.Meta, modifier = Modifier.padding(top = 6.dp, bottom = 9.dp))
                     ProgressLine(watched.size.toFloat() / s.films.size, Modifier.width(210.dp).clip(RoundedCornerShape(2.dp)))
                 }
@@ -182,7 +189,7 @@ fun SagaScreen(id: Int, onOpen: (MediaItem) -> Unit, onPlay: (PlayTarget) -> Uni
                 IconPill(if (inList) MovixIcons.MarkFull else MovixIcons.Mark, stringResource(R.string.action_lists), { listing = true }, focus.at("lists"))
             }
             Spacer(Modifier.height(14.dp))
-            if (s.films.isNotEmpty()) SagaFilms(s.films, watched, onOpen) { focus.at(it.key) }
+            if (s.films.isNotEmpty()) SagaFilms(s.films, watched, next, onOpen, runtimes) { focus.at(it.key) }
             else if (limit != null) Note(stringResource(R.string.age_grid_empty))
         }
     }
@@ -193,11 +200,12 @@ fun SagaScreen(id: Int, onOpen: (MediaItem) -> Unit, onPlay: (PlayTarget) -> Uni
 fun SagaRow(saga: TmdbNamed, onOpen: (MediaItem) -> Unit, onSaga: (Int) -> Unit) {
     val values by LocalContext.current.container.store.values.collectAsStateWithLifecycle()
     val s = rememberLoad("saga", saga.id, rememberAgeLimit()) { saga(saga.id) }.value
-    val watched = s?.progress(values)?.watched.orEmpty()
+    val progress = s?.progress(values)
+    val watched = progress?.watched.orEmpty()
     Row(Modifier.padding(start = ContentStart, end = 48.dp, top = 26.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(Explore.sagaName(s?.name ?: saga.name), style = MovixType.Row, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         if (s != null) Text(stringResource(R.string.saga_watched, watched.size, s.films.size), style = MovixType.Meta)
     }
-    if (s != null && s.films.size > 1) SagaFilms(s.films, watched, onOpen)
+    if (s != null && s.films.size > 1) SagaFilms(s.films, watched, progress?.next, onOpen)
     PillButton(stringResource(R.string.saga_open), { onSaga(saga.id) }, Modifier.padding(start = ContentStart, top = 6.dp), icon = MovixIcons.Layers)
 }

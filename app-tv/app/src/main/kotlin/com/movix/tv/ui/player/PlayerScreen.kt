@@ -467,7 +467,7 @@ private fun FormatDialog(issue: FormatIssue, onChange: () -> Unit, onClose: () -
         issue.video != null -> stringResource(R.string.player_format_video, issue.video)
         else -> stringResource(R.string.player_format_audio, issue.audio ?: "?")
     }
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(MovixColors.Ink.copy(alpha = 0.8f)), contentAlignment = Alignment.Center) {
         Column(
             Modifier.width(520.dp).background(MovixColors.Panel, RoundedCornerShape(14.dp)).padding(28.dp),
         ) {

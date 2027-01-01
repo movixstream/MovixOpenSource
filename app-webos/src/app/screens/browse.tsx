@@ -182,16 +182,17 @@ export function usePages(spec: RowSpec | null) {
     busy.current = true;
     setState('loading');
     try {
-      // Sous une limite d'âge, une page peut ne rien laisser : on en lit quelques-unes.
+      // Sous une limite d'âge, une page peut ne rien laisser : cinq de suite au plus, comme sur Android TV.
       let fresh: Item[] = [];
       let left = true;
-      for (let i = 0; i < 4 && left && fresh.length < 12; i++) {
+      for (let i = 0; i < 5 && left && fresh.length < 12; i++) {
         const p = await list(spec, page.current + 1);
         if (mine !== run.current) return;
         page.current++;
         fresh = fresh.concat(p.items);
         left = p.more;
       }
+      if (!fresh.length) left = false;
       if (!left) page.current = -1;
       setItems((old) => {
         const seen = new Set(old.map(keyOf));
@@ -326,6 +327,7 @@ const Links = ({ row, auto, onFocus }: { row: Row; auto: boolean; onFocus: () =>
 );
 /** Un groupe recommandé peut être court : le serveur en donne trois titres au moins. */
 const enough = (r: RowSpec) => (r.rank || r.kind ? 3 : 6);
+const linksOf = (cards: Row | null) => cards && (cards.providers || cards.sagas);
 async function load(s: RowSpec): Promise<Row> {
   const none = { items: [], more: false };
   if (s.kind === 'sagas') return { ...none, sagas: await sagas(HOME_SAGAS) };
@@ -366,7 +368,9 @@ export function Browse({ page }: { page: string }) {
   const linked = account();
   const scope = [chosen.join(), limit(), uiLang(), linked ? linked.profileId : '', again].join('|');
 
+  const opened = useRef(0);
   useEffect(() => {
+    opened.current = Date.now();
     asked.current = {};
     setRows({});
     setHero(null);
@@ -415,12 +419,6 @@ export function Browse({ page }: { page: string }) {
       alive = false;
     };
   }, [scope, front]);
-
-  // La reprise arrive après les autres rangées : l'accueil s'ouvre quand même dessus.
-  const opened = useRef(Date.now());
-  useEffect(() => {
-    if (resume.length && front && untouched(opened.current)) focusDefault();
-  }, [resume.length > 0]);
 
   // Rangées chargées à l'approche du focus.
   useEffect(() => {
@@ -477,6 +475,16 @@ export function Browse({ page }: { page: string }) {
     });
   }, [rows, scope, specs]);
 
+  // Les rangées arrivent dans le désordre : tant que rien n'est touché, la page s'ouvre sur la plus haute.
+  const highest = shown.filter(({ spec, items, cards }) => {
+    const links = linksOf(cards);
+    return links ? links.length : items && items.length >= enough(spec);
+  })[0];
+  const top = resume.length ? 'resume' : highest && highest.spec.id;
+  useEffect(() => {
+    if (top && front && untouched(opened.current)) focusDefault();
+  }, [top]);
+
   if (shown.every((r) => r.error)) return <Message title={t('error_title')} body={t('error_body')} action={t('action_retry')} onOk={() => setAgain(again + 1)} />;
   if (shown.every((r) => r.items && !r.items.length && !r.cards.sagas && !r.cards.providers))
     return <Message title={t('age_page_empty_title')} body={t('age_page_empty_body', limit())} action={t('action_retry')} onOk={() => setAgain(again + 1)} />;
@@ -527,7 +535,7 @@ export function Browse({ page }: { page: string }) {
         )}
         {!genre &&
           shown.map(({ spec, items, error, cards }, n) => {
-            const links = cards && (cards.providers || cards.sagas);
+            const links = linksOf(cards);
             if (error || (links ? !links.length : items && items.length < enough(spec))) return null;
             // Rangées loin du focus : cases vides, pour ménager la mémoire de la télé.
             const near = Math.abs(n - at) <= 3;

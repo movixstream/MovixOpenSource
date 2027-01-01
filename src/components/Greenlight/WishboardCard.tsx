@@ -160,7 +160,7 @@ export const WishboardCard: React.FC<WishboardCardProps> = ({
                             )}
                         </Badge>
 
-                        {seasonNumber && (
+                        {!!seasonNumber && (
                             <Badge variant="default">
                                 <Calendar className="w-3 h-3 mr-1" /> {t('greenlight.season')} {seasonNumber}
                             </Badge>

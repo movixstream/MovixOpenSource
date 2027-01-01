@@ -128,6 +128,12 @@ type RouletteMediaFilter = 'all' | 'movie' | 'tv' | 'anime';
 const getRouletteItemKey = (item: Pick<RouletteItem, 'id' | 'media_type'>) =>
   `${item.media_type}:${item.id}`;
 
+/** L'affiche, sinon la grande image recadrée. */
+const rouletteImage = (item: RouletteItem) => {
+  const path = item.poster_path || item.backdrop_path;
+  return path ? `https://image.tmdb.org/t/p/${item.poster_path ? 'w342' : 'w780'}${path}` : POSTER_FALLBACK;
+};
+
 // ─── Confetti (canvas-confetti) ──────────────────────────────────────────────
 const fireConfetti = async () => {
   const confetti = await loadConfetti();
@@ -265,7 +271,7 @@ const SpinningReel: React.FC<{
         {repeatedItems.map((item, i) => (
           <div key={`${item.id}-${i}`} className="flex-shrink-0 rounded-xl overflow-hidden" style={{ width: CARD_WIDTH, height: POSTER_HEIGHT }}>
             <img
-              src={item.poster_path ? `https://image.tmdb.org/t/p/w342${item.poster_path}` : POSTER_FALLBACK}
+              src={rouletteImage(item)}
               alt={item.title || item.name || ''}
               className="w-full h-full object-cover rounded-xl"
               onError={(e) => { (e.target as HTMLImageElement).onerror = null; (e.target as HTMLImageElement).src = POSTER_FALLBACK; }}
@@ -359,7 +365,7 @@ const VerticalReel: React.FC<{
             style={{ width: posterW, height: posterH }}
           >
             <img
-              src={item.poster_path ? `https://image.tmdb.org/t/p/w342${item.poster_path}` : POSTER_FALLBACK}
+              src={rouletteImage(item)}
               alt=""
               className="w-full h-full object-cover"
               onError={(e) => {
@@ -586,7 +592,7 @@ const InlineSlotMachine: React.FC<{
                 style={{ width: dims.posterW, height: dims.posterH, flexShrink: 0 }}
               >
                 <img
-                  src={item.poster_path ? `https://image.tmdb.org/t/p/w342${item.poster_path}` : POSTER_FALLBACK}
+                  src={rouletteImage(item)}
                   alt={item.title || item.name || ''}
                   className="w-full h-full object-cover"
                 />
@@ -617,7 +623,7 @@ const InlineSlotMachine: React.FC<{
                 style={{ width: dims.posterW, height: dims.posterH, flexShrink: 0 }}
               >
                 <img
-                  src={item.poster_path ? `https://image.tmdb.org/t/p/w342${item.poster_path}` : POSTER_FALLBACK}
+                  src={rouletteImage(item)}
                   alt={item.title || item.name || ''}
                   className="w-full h-full object-cover"
                 />
@@ -633,6 +639,9 @@ const InlineSlotMachine: React.FC<{
   );
 };
 
+/** Comme les télés : d'office, rien de mal noté. Le réglage reste libre. */
+const DEFAULT_MIN_RATING = 6;
+
 // ─── Main page ──────────────────────────────────────────────────────────────
 const RoulettePage: React.FC = () => {
   const { t, i18n } = useTranslation();
@@ -641,8 +650,8 @@ const RoulettePage: React.FC = () => {
   // Filters
   const [mediaFilter, setMediaFilter] = useState<RouletteMediaFilter>('all');
   const [selectedGenres, setSelectedGenres] = useState<string[]>([]);
-  const [minRating, setMinRating] = useState(0);
-  const [localMinRating, setLocalMinRating] = useState(0);
+  const [minRating, setMinRating] = useState(DEFAULT_MIN_RATING);
+  const [localMinRating, setLocalMinRating] = useState(DEFAULT_MIN_RATING);
   const [yearMin, setYearMin] = useState('');
   const [yearMax, setYearMax] = useState('');
   const [selectedLangs, setSelectedLangs] = useState<string[]>([]);
@@ -717,7 +726,7 @@ const RoulettePage: React.FC = () => {
             page,
             sort_by: 'popularity.desc',
             include_adult: false,
-            'vote_count.gte': 50,
+            'vote_count.gte': 100,
           };
           if (type === 'movie') params['primary_release_date.lte'] = today;
           else params['first_air_date.lte'] = today;
@@ -750,7 +759,7 @@ const RoulettePage: React.FC = () => {
         const responses = await Promise.all(requests);
         responses.forEach(res => {
           const items = res.data.results
-            .filter((item: any) => item.poster_path && item.overview)
+            .filter((item: any) => (item.poster_path || item.backdrop_path) && item.overview?.trim())
             .map((item: any) => ({ ...item, media_type: type, is_anime: isAnimeFilter }));
           allResults.push(...items);
         });
@@ -1248,7 +1257,7 @@ const RoulettePage: React.FC = () => {
                   {/* Poster */}
                   <div className="flex-shrink-0">
                     <img
-                      src={winner.poster_path ? `https://image.tmdb.org/t/p/w342${winner.poster_path}` : POSTER_FALLBACK}
+                      src={rouletteImage(winner)}
                       alt={winner.title || winner.name}
                       className="w-32 sm:w-40 rounded-xl shadow-lg"
                     />

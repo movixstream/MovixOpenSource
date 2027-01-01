@@ -2,6 +2,7 @@ package com.movix.tv.ui.explore
 
 import android.content.Context
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -28,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -39,6 +42,7 @@ import androidx.tv.material3.Text
 import com.movix.tv.R
 import com.movix.tv.container
 import com.movix.tv.data.explore.YearReview
+import com.movix.tv.data.local.TvKeys
 import com.movix.tv.data.tmdb.MediaItem
 import com.movix.tv.data.tmdb.MediaType
 import com.movix.tv.data.tmdb.TmdbImage
@@ -100,6 +104,7 @@ fun YearScreen(openedAt: Long, onOpen: (MediaItem) -> Unit, modifier: Modifier =
     val container = LocalContext.current.container
     val account by container.accounts.state.collectAsStateWithLifecycle()
     var year by rememberSaveable { mutableIntStateOf(YearReview.defaultYear()) }
+    val values by container.store.values.collectAsStateWithLifecycle()
     val focus = rememberReturnFocus()
     val load = account?.let { a -> rememberLoad("year", openedAt, year, a.profileId) { container.asMember { container.members.year(a, year) } } }
     LazyColumn(modifier, contentPadding = PaddingValues(bottom = 48.dp)) {
@@ -115,6 +120,12 @@ fun YearScreen(openedAt: Long, onOpen: (MediaItem) -> Unit, modifier: Modifier =
             load.failed -> item(key = "failed") { Failed(R.string.year_error, load.retry) }
             answer == null -> item(key = "loading") { Loading() }
             answer.review != null -> review(answer.review, year, focus, onOpen)
+            values[TvKeys.DATA_COLLECTION] == "false" -> item(key = "off") {
+                Column(Modifier.padding(start = ContentStart, top = 30.dp)) {
+                    Text(stringResource(R.string.year_off), style = MovixType.Panel.copy(fontSize = 19.sp))
+                    Text(stringResource(R.string.year_off_body), style = MovixType.Body, modifier = Modifier.padding(top = 8.dp))
+                }
+            }
             else -> item(key = "empty") {
                 Column(Modifier.padding(start = ContentStart, top = 30.dp)) {
                     Text(stringResource(R.string.year_empty), style = MovixType.Panel.copy(fontSize = 19.sp))
@@ -145,7 +156,7 @@ private fun LazyListScope.review(r: YearReview, year: Int, focus: ReturnFocus, o
             Fact(context.count(r.titles), R.string.year_titles)
             r.days?.let { Fact(context.count(it), R.string.year_days) }
             r.streak?.let { Fact(context.count(it), R.string.year_streak) }
-            r.rank?.let { Fact("$it %", R.string.year_rank) }
+            YearReview.topPercent(r.rank)?.let { Fact(stringResource(R.string.year_top_percent, it), R.string.year_rank) }
         }
     }
     r.persona?.let { p ->
@@ -180,7 +191,7 @@ private fun LazyListScope.review(r: YearReview, year: Int, focus: ReturnFocus, o
 }
 
 @Composable
-private fun Fact(value: String, label: Int) = Column(Modifier.size(129.dp, 94.dp).background(MovixColors.Panel, RoundedCornerShape(7.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+private fun Fact(value: String, label: Int) = Column(Modifier.widthIn(min = 129.dp).height(94.dp).background(MovixColors.Panel, RoundedCornerShape(7.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
     Text(value, style = MovixType.Panel.copy(fontSize = 26.sp, lineHeight = 30.sp), maxLines = 1)
     Text(stringResource(label), style = MovixType.Meta.copy(fontSize = 12.sp, lineHeight = 15.sp), maxLines = 2)
 }
@@ -191,10 +202,12 @@ private fun MonthsAndGenres(r: YearReview, months: Boolean, modifier: Modifier) 
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     Row(
-        Modifier.padding(start = ContentStart - 20.dp, end = 28.dp, top = 12.dp)
+        Modifier.padding(start = ContentStart, end = 48.dp, top = 22.dp)
             .fillMaxWidth()
             .then(modifier)
-            .background(if (focused) MovixColors.Panel else MovixColors.Ink, RoundedCornerShape(7.dp))
+            .background(MovixColors.Panel, RoundedCornerShape(7.dp))
+            // Comme un champ : le panneau reste, son bord dit qu'il est choisi.
+            .border(2.dp, if (focused) MovixColors.Text else Color.Transparent, RoundedCornerShape(7.dp))
             .focusable(interactionSource = source)
             .padding(horizontal = 20.dp, vertical = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(40.dp),
@@ -225,7 +238,8 @@ private fun Months(months: List<Int>) {
     val ticks = YearReview.axis(months)
     val small = MovixType.CardSub.copy(fontSize = 10.sp, lineHeight = 12.sp)
     fun at(minutes: Int) = PlotHeight * (minutes / (ticks.last() * 60f))
-    Box(Modifier.size(520.dp, PlotHeight + 32.dp)) {
+    // Sous le graphique, les mois (20) ; au-dessus, la ligne du haut et son heure (1 + 2 + 12) : plus court, le trait disparaît.
+    Box(Modifier.size(508.dp, PlotHeight + 35.dp)) {
         ticks.forEach { h ->
             Column(Modifier.align(Alignment.BottomStart).padding(bottom = 20.dp + at(h * 60))) {
                 Text("${context.count(h)} h", style = small, modifier = Modifier.padding(bottom = 2.dp))

@@ -156,15 +156,10 @@ class PartySync {
         fun gapText(seconds: Double): String {
             val total = abs(seconds).roundToInt()
             val minutes = total / 60
-            return when {
-                total < 60 -> "$total s"
-                minutes < 60 -> "$minutes min %02d".format(total % 60)
-                else -> "${minutes / 60} h %02d".format(minutes % 60)
-            }
+            if (total < 60) return "$total s"
+            val (whole, rest) = if (minutes < 60) "$minutes min" to total % 60 else "${minutes / 60} h" to minutes % 60
+            return if (rest == 0) whole else "$whole %02d".format(rest)
         }
-
-        /** Durée ronde écrite sans ses secondes : « 2 min ». */
-        fun lengthText(seconds: Int): String = gapText(seconds.toDouble()).removeSuffix(" 00")
 
         /** Secondes restantes avant [end], à l'heure du serveur [now]. */
         fun secondsLeft(end: Double, now: Double): Int = ceil((end - now) / 1000).toInt().coerceAtLeast(0)

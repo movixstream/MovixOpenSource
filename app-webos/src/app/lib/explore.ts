@@ -20,8 +20,8 @@ const ORIGIN_GENRES: { [origin: string]: number } = { korean: 18 };
 /** Mot-clé TMDB « anime » : le genre Animation seul prend aussi les productions occidentales. */
 export const ANIME_KEYWORD = 210024;
 export const GENRES: { [type in MediaType]: number[] } = {
-  movie: [28, 12, 16, 35, 80, 99, 18, 10751, 14, 36, 27, 10402, 9648, 10749, 878, 53, 10752, 37],
-  tv: [10759, 16, 35, 80, 99, 18, 10751, 10762, 9648, 10764, 10765, 10766, 10768, 37],
+  movie: [28, 12, 16, 35, 80, 99, 18, 10751, 14, 36, 27, 10402, 9648, 10749, 878, 10770, 53, 10752, 37],
+  tv: [10759, 16, 35, 80, 99, 18, 10751, 10762, 9648, 10763, 10764, 10765, 10766, 10767, 10768, 37],
 };
 const SAME_GENRE: { [type in MediaType]: { [genre: number]: number } } = {
   tv: { 28: 10759, 12: 10759, 878: 10765, 14: 10765, 10752: 10768 },
@@ -67,6 +67,14 @@ export function discover(f: Filter, now = new Date()): RowSpec {
 export function withType(f: Filter, type: MediaType): Filter {
   const genres = (f.genres || []).map((g) => (GENRES[type].indexOf(g) >= 0 ? g : SAME_GENRE[type][g])).filter((g, n, all) => g && all.indexOf(g) === n);
   return { ...f, type, genres };
+}
+
+/** Titres à tirer « Au hasard » ; une page en panne vaut `null`. Un résumé et une image, affiche ou grande image. Sans titre : la panne d'abord, sinon rien n'est permis à ce profil. */
+export function lucky<T extends { type: string; id: number; overview: string; poster: string | null; backdrop: string | null }>(pages: Array<T[] | null>): { pool: T[]; error: 'down' | 'none' | null } {
+  const seen = new Set<string>();
+  const all = pages.reduce<T[]>((l, p) => l.concat(p || []), []);
+  const pool = all.filter((i) => i.overview.trim() && (i.poster || i.backdrop) && !seen.has(`${i.type}:${i.id}`) && seen.add(`${i.type}:${i.id}`));
+  return { pool, error: pool.length ? null : pages.some((p) => !p) ? 'down' : 'none' };
 }
 
 /** Films marqués « Vu », et le prochain à voir parmi ceux qui sont sortis. */
@@ -196,6 +204,5 @@ export function dueAlerts(all: Alerts, now = new Date()): { due: Alert[]; next: 
   return { due, next };
 }
 
-/** Page ouverte à ce profil : ces pages n'ont pas de restriction d'âge côté serveur, et le bilan demande un compte. */
-export const shows = (page: string, age: number, linked: boolean) =>
-  ['cinegraph', 'shared', 'requests'].indexOf(page) >= 0 ? !age : page === 'year' ? !age && linked : true;
+/** Page ouverte à ce profil : ces pages n'ont pas de restriction d'âge côté serveur. */
+export const shows = (page: string, age: number) => !age || ['cinegraph', 'shared', 'year', 'requests'].indexOf(page) < 0;

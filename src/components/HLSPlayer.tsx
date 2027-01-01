@@ -12288,7 +12288,7 @@ const [, setIsBuffering] = useState(false);
             className="absolute inset-0 flex items-center justify-end pr-[15%] z-50 pointer-events-none"
           >
             <motion.div
-              className="bg-black rounded-3xl p-5 md:p-6 flex flex-col items-center shadow-2xl border border-white/30 min-w-[110px] md:min-w-[130px]"
+              className="bg-gray-800 rounded-2xl p-5 md:p-6 flex flex-col items-center shadow-2xl border border-white/10 min-w-[110px] md:min-w-[130px]"
               animate={{
                 scale: [1, 1.05, 1],
               }}
@@ -12331,7 +12331,7 @@ const [, setIsBuffering] = useState(false);
             className="absolute inset-0 flex items-center justify-start pl-[15%] z-50 pointer-events-none"
           >
             <motion.div
-              className="bg-black rounded-3xl p-5 md:p-6 flex flex-col items-center shadow-2xl border border-white/30 min-w-[110px] md:min-w-[130px]"
+              className="bg-gray-800 rounded-2xl p-5 md:p-6 flex flex-col items-center shadow-2xl border border-white/10 min-w-[110px] md:min-w-[130px]"
               animate={{
                 scale: [1, 1.05, 1],
               }}

@@ -62,6 +62,7 @@ import com.movix.tv.ui.components.focusScale
 import com.movix.tv.ui.components.pressProgress
 import com.movix.tv.ui.components.pressScale
 import com.movix.tv.ui.components.rememberParentalGate
+import com.movix.tv.ui.library.ConfirmDialog
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
 import kotlinx.coroutines.NonCancellable
@@ -69,7 +70,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Ce que montre l'écran ; Retour remonte d'un cran (avatars → éditeur → liste). */
-private enum class PickerView { LIST, EDITOR, AVATARS, CONFIRM_DELETE, SIGNED_OUT }
+private enum class PickerView { LIST, EDITOR, AVATARS, SIGNED_OUT }
 
 /** Élément de la liste qui reprend le focus quand elle revient à l'écran. */
 private sealed interface ListFocus {
@@ -132,7 +133,6 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
     val view = when {
         signedOut -> PickerView.SIGNED_OUT
         draft != null && pickingAvatar -> PickerView.AVATARS
-        draft != null && confirmingDelete -> PickerView.CONFIRM_DELETE
         draft != null -> PickerView.EDITOR
         else -> PickerView.LIST
     }
@@ -295,13 +295,6 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
         }
     }
 
-    fun keepProfile() {
-        if (busy != null) return
-        confirmingDelete = false
-        error = null
-        editorFocus = EditorFocus.DELETE
-    }
-
     BackHandler {
         when (view) {
             PickerView.SIGNED_OUT -> onBack()
@@ -310,7 +303,6 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
                 pickingAvatar = false
                 editorFocus = EditorFocus.AVATAR
             }
-            PickerView.CONFIRM_DELETE -> keepProfile()
             // Rien n'est enregistré ; le focus revient sur la tuile qui a ouvert l'éditeur.
             PickerView.EDITOR -> if (busy == null) closeEditor(draft?.original?.let { ListFocus.Tile(it.id) } ?: ListFocus.Add)
             PickerView.LIST -> when {
@@ -319,6 +311,16 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
                 else -> onBack()
             }
         }
+    }
+
+    // L'attente et l'échec se disent ensuite sous le formulaire, resté derrière.
+    draft?.original?.takeIf { confirmingDelete }?.let { target ->
+        ConfirmDialog(
+            stringResource(R.string.profiles_delete_title, target.name), stringResource(R.string.profiles_delete_body), stringResource(R.string.profiles_delete_confirm),
+            onClose = { confirmingDelete = false },
+            cancelLabel = stringResource(R.string.profiles_delete_keep),
+            onConfirm = ::delete,
+        )
     }
 
     Box(
@@ -346,14 +348,12 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
                 PickerView.LIST -> stringResource(if (managing) R.string.profiles_manage else R.string.profiles_title)
                 PickerView.EDITOR, PickerView.AVATARS ->
                     stringResource(if (editing?.original == null) R.string.profiles_new_title else R.string.profiles_edit_title)
-                PickerView.CONFIRM_DELETE -> stringResource(R.string.profiles_delete_title, editing?.original?.name.orEmpty())
                 PickerView.SIGNED_OUT -> stringResource(R.string.profiles_signed_out_title)
             }
             val body = when (view) {
                 PickerView.LIST -> stringResource(if (managing) R.string.profiles_manage_body else if (gone) R.string.profiles_gone else R.string.profiles_body)
                 PickerView.EDITOR, PickerView.AVATARS ->
                     stringResource(if (editing?.original == null) R.string.profiles_new_body else R.string.profiles_edit_body)
-                PickerView.CONFIRM_DELETE -> null
                 PickerView.SIGNED_OUT -> stringResource(R.string.profiles_signed_out)
             }
             Text(title, style = MovixType.Hero, textAlign = TextAlign.Center, modifier = Modifier.width(820.dp))
@@ -370,16 +370,6 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
                         withFrameNanos { }
                         closeRequester.tryFocus()
                     }
-                }
-                PickerView.CONFIRM_DELETE -> editing?.original?.let { target ->
-                    DeleteConfirm(
-                        profile = target,
-                        siteHost = siteHost,
-                        status = busy,
-                        error = error,
-                        onKeep = ::keepProfile,
-                        onConfirm = ::delete,
-                    )
                 }
                 PickerView.EDITOR, PickerView.AVATARS -> if (editing != null) {
                     // Jamais le profil en cours ni le dernier : le serveur en recréerait un, historique perdu.

@@ -26,11 +26,11 @@ const typeOptions = [
 const statusOptions = [
     { value: 'all', label: 'greenlight.allStatuses' },
     { value: 'pending', label: 'greenlight.underReview' },
-    { value: 'not_found', label: 'greenlight.notFoundStatus' },
-    { value: 'not_found_recent', label: 'greenlight.tooRecent' },
     { value: 'searching', label: 'greenlight.scouting2' },
     { value: 'added', label: 'greenlight.greenlighted' },
     { value: 'rejected', label: 'greenlight.rejectedStatus' },
+    { value: 'not_found', label: 'greenlight.notFoundStatus' },
+    { value: 'not_found_recent', label: 'greenlight.tooRecent' },
 ];
 
 const sortOptions = [

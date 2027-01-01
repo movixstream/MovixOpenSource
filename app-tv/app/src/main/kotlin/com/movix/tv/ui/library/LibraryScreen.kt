@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -49,9 +48,11 @@ import com.movix.tv.ui.components.PosterCard
 import com.movix.tv.ui.components.TabPill
 import com.movix.tv.ui.components.rememberAgeAllowed
 import com.movix.tv.ui.components.rememberAgeLimit
+import com.movix.tv.ui.home.PosterCells
 import com.movix.tv.ui.profiles.ProfileIcons
 import com.movix.tv.ui.profiles.tryFocus
 import com.movix.tv.ui.theme.MovixType
+import com.movix.tv.ui.theme.titleLine
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -97,8 +98,9 @@ fun LibraryScreen(onOpen: (MediaItem) -> Unit, onOpenSaga: (ShelfEntry) -> Unit,
     val tabs = rememberLazyListState()
     val menu = LocalTitleMenu.current
 
-    Column(modifier.padding(start = 24.dp, top = 40.dp)) {
-        Text(own?.name ?: stringResource(shelf!!.title), style = MovixType.Title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(end = 48.dp, bottom = 14.dp))
+    // Le menu prend 60 dp : titre, texte des onglets et affiches partent de la marge commune, 84 dp.
+    Column(modifier.padding(start = 12.dp, top = 40.dp)) {
+        Text(own?.name ?: stringResource(shelf!!.title), style = MovixType.Title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp, end = 48.dp, bottom = 14.dp).titleLine())
         LazyRow(Modifier.focusRestorer(tab), tabs, contentPadding = PaddingValues(end = 48.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(Shelf.entries, key = { it.name }) { s ->
                 TabPill(stringResource(s.title), s == shelf, { chosen = s.name }, modifier = if (s == shelf) Modifier.focusRequester(tab) else Modifier)
@@ -109,7 +111,7 @@ fun LibraryScreen(onOpen: (MediaItem) -> Unit, onOpenSaga: (ShelfEntry) -> Unit,
             item(key = "new") { TabPill(stringResource(R.string.list_new), false, { naming = true }, icon = MovixIcons.Plus) }
         }
         if (own != null) {
-            Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.padding(start = 12.dp, top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PillButton(stringResource(R.string.list_rename), { renaming = true }, icon = ProfileIcons.Pencil)
                 PillButton(stringResource(R.string.list_delete), { deleting = true }, icon = ProfileIcons.Trash)
             }
@@ -118,13 +120,13 @@ fun LibraryScreen(onOpen: (MediaItem) -> Unit, onOpenSaga: (ShelfEntry) -> Unit,
             items == null -> Loading()
             items.isEmpty() -> Text(
                 stringResource(if (all.isNotEmpty()) R.string.age_watchlist_hidden else shelf?.empty ?: R.string.library_empty_list),
-                style = MovixType.Body, modifier = Modifier.padding(top = 24.dp),
+                style = MovixType.Body, modifier = Modifier.padding(start = 12.dp, top = 22.dp),
             )
             // Chaque onglet a sa position de défilement.
             else -> key(chosen) {
                 val target = items.firstOrNull { it.key == openedKey } ?: items.first()
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(92.dp),
+                    columns = PosterCells,
                     state = rememberLazyGridState(),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(top = 22.dp, bottom = 60.dp, start = 12.dp, end = 48.dp),
@@ -150,12 +152,12 @@ fun LibraryScreen(onOpen: (MediaItem) -> Unit, onOpenSaga: (ShelfEntry) -> Unit,
         }
     }
 
-    // Arrivée sur la page : la carte ouverte avant, sinon la première, sinon l'onglet.
+    // Arrivée sur la page : l'onglet choisi, ou la carte ouverte avant.
     val ready = items != null
     LaunchedEffect(ready) {
         if (!ready) return@LaunchedEffect
         delay(32)
-        if (!card.tryFocus()) tab.tryFocus()
+        if (openedKey == null || !card.tryFocus()) tab.tryFocus()
     }
 
     if (naming) {

@@ -4030,8 +4030,8 @@ const WatchTv: React.FC = () => {
                 transition={{ duration: 0.3, ease: 'easeOut' }}
                 className="fixed inset-0 z-[10001] bg-black/60 flex justify-end pointer-events-auto"
               >
-                <div className="bg-black border-l border-gray-800 shadow-2xl w-full max-w-md h-full overflow-y-auto z-[10002]">
-                  <div className="flex justify-between items-center p-4 border-b border-gray-700/60 sticky top-0 bg-black z-10" data-source-panel-header>
+                <div className="bg-gray-800 border-l border-white/10 shadow-2xl w-full max-w-md h-full overflow-y-auto z-[10002]">
+                  <div className="flex justify-between items-center p-4 border-b border-white/10 sticky top-0 bg-gray-800 z-10" data-source-panel-header>
                     <h3 className="text-white text-lg font-bold">{t('watch.changeSource')}</h3>
                     <button
                       onClick={() => setShowEmbedQuality(false)}
@@ -4170,8 +4170,8 @@ const WatchTv: React.FC = () => {
                 transition={{ duration: 0.3, ease: 'easeOut' }}
                 className="fixed inset-0 z-[10001] bg-black/60 flex justify-end pointer-events-auto"
               >
-                <div className="bg-black border-l border-gray-800 shadow-2xl w-full max-w-md h-full overflow-y-auto z-[10002]">
-                  <div className="flex justify-between items-center p-4 border-b border-gray-700/60 sticky top-0 bg-black z-10" data-source-panel-header>
+                <div className="bg-gray-800 border-l border-white/10 shadow-2xl w-full max-w-md h-full overflow-y-auto z-[10002]">
+                  <div className="flex justify-between items-center p-4 border-b border-white/10 sticky top-0 bg-gray-800 z-10" data-source-panel-header>
                     <h3 className="text-white text-lg font-bold">{t('watch.changeSource')}</h3>
                     <button
                       onClick={() => setShowEmbedQuality(false)}

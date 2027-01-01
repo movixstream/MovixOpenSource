@@ -100,18 +100,18 @@ fun CalendarScreen(openedAt: Long, onOpen: (MediaItem) -> Unit, modifier: Modifi
     val days = remember(load.value, scope) { load.value?.let { r -> Explore.calendar(r.lists.map { it.filter(scope.keep) }, r.from, r.to) } }
     val menu = LocalTitleMenu.current
     val focus = rememberReturnFocus()
-    val card = rememberCardFocus(load.failed || !days.isNullOrEmpty(), focus, "${Scope.ALL}")
-    val firstCard = days?.firstOrNull()?.let { (day, events) -> "$day ${events.first().key}" }
+    val retry = rememberRetryFocus(load.failed, load.value != null, focus, "$scope")
     LazyColumn(modifier, contentPadding = PaddingValues(bottom = 60.dp)) {
         item(key = "title") { PageTitle(stringResource(R.string.calendar_title)) }
         item(key = "filters") {
             Strip(6.dp, inset = ContentStart - 12.dp) {
-                items(Scope.entries, key = { it }) { s -> TabPill(stringResource(s.label), s == scope, { scope = s }, modifier = focus.at("$s", default = s == Scope.ALL)) }
+                items(Scope.entries, key = { it }) { s -> TabPill(stringResource(s.label), s == scope, { scope = s }, modifier = focus.at("$s", default = s == scope)) }
             }
         }
         val r = load.value
+        if (r?.partial == true) item(key = "partial") { Note(stringResource(R.string.calendar_partial)) }
         when {
-            load.failed -> item(key = "failed") { Failed(R.string.calendar_error, load.retry, card("retry")) }
+            load.failed -> item(key = "failed") { Failed(R.string.calendar_error, load.retry, retry) }
             r == null || days == null -> item(key = "loading") { Loading() }
             days.isEmpty() -> item(key = "empty") { Note(stringResource(if (scope == Scope.ALL) R.string.calendar_empty else R.string.calendar_empty_filter)) }
             else -> items(days, key = { it.first }) { (day, events) ->
@@ -125,7 +125,7 @@ fun CalendarScreen(openedAt: Long, onOpen: (MediaItem) -> Unit, modifier: Modifi
                         val item = r.titles.getValue("${e.type.path}:${e.id}")
                         Column(Modifier.width(92.dp)) {
                             PosterCard(
-                                TmdbImage.poster(item.posterPath), { onOpen(item) }, {}, "$day ${e.key}".let { if (it == firstCard) card(it) else focus.at(it) }, onHold = { menu(item) },
+                                TmdbImage.poster(item.posterPath), { onOpen(item) }, {}, focus.at("$day ${e.key}"), onHold = { menu(item) },
                                 corner = if (!e.mine) null else ({
                                     Image(rememberVectorPainter(MovixIcons.MarkFull), null, Modifier.align(Alignment.TopEnd).padding(5.dp).size(16.dp), colorFilter = ColorFilter.tint(MovixColors.Red))
                                 }),

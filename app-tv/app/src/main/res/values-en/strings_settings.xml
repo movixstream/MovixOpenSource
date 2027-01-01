@@ -99,7 +99,7 @@
     <string name="playback_dolby_always">Always</string>
     <string name="playback_dolby_never">Never</string>
     <string name="playback_prefs_title">Playback preferences</string>
-    <string name="playback_prefs_profile">For the %1$s profile on this TV.</string>
+    <string name="playback_prefs_profile">For the %1$s profile.</string>
     <string name="playback_prefs_device">For this TV.</string>
     <string name="playback_audio">Audio language</string>
     <string name="playback_audio_body">Track picked by default when the source has several.</string>
@@ -124,6 +124,6 @@
     <string name="playback_remember_body">Subtitles, audio language and version picked during playback become the preferences.</string>
     <string name="playback_prefs_reset">Reset playback preferences</string>
     <string name="playback_prefs_reset_title">Reset playback preferences?</string>
-    <string name="playback_prefs_reset_body">Audio, version, quality and subtitles go back to the defaults for this profile on this TV.</string>
+    <string name="playback_prefs_reset_body">Audio, version, quality and subtitles go back to the defaults for this profile.</string>
     <string name="playback_prefs_reset_do">Reset</string>
 </resources>

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -33,6 +34,7 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.tv.material3.Text
@@ -58,6 +60,15 @@ internal const val SEE_ALL_KEY = "see-all"
 private val PosterWidth = 92.dp
 private val GridGap = 22.dp
 private val GridEnd = 48.dp
+
+/** Colonnes de la largeur d'une affiche : l'écart reste le même partout, la dernière prend la place qui reste. */
+internal object PosterCells : GridCells {
+    override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> {
+        val poster = PosterWidth.roundToPx()
+        val count = ((availableSize + spacing) / (poster + spacing)).coerceAtLeast(1)
+        return List(count) { if (it < count - 1) poster else availableSize - it * (poster + spacing) }
+    }
+}
 
 /** Affiches par ligne de grille : sept sur une télé (960 dp de large), sans déborder à droite. */
 @Composable

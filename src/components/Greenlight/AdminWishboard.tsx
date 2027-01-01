@@ -1509,7 +1509,7 @@ const AdminWishboard: React.FC = () => {
                                                         <><Tv className="h-3 w-3 mr-1" /> {t('admin.tvShow')}</>
                                                     )}
                                                 </Badge>
-                                                {request.season_number && (() => {
+                                                {!!request.season_number && (() => {
                                                     // Parse season_number which can be: "1", "[1,2,3]", "[0]" (all seasons)
                                                     try {
                                                         if (request.season_number.startsWith('[')) {

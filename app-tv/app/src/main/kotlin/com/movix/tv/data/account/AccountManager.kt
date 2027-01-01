@@ -382,7 +382,7 @@ class AccountManager(
         if (removed != null && removed != key) store.set(TvKeys.VIP_REMOVED, null)
         when (VipProfileRule.action(vip.state.value, key, removed)) {
             VipProfileRule.Action.REMOVE -> sendVip(account, VipProfileRule.removeOps)
-            VipProfileRule.Action.IMPORT -> runCatching { vip.submit(key!!, ::same) }
+            VipProfileRule.Action.IMPORT -> runCatching { vip.submit(key!!, wanted = ::same) }
             VipProfileRule.Action.SHARE -> shareVip()
             VipProfileRule.Action.NONE -> Unit
         }
@@ -390,7 +390,7 @@ class AccountManager(
 
     /** Clé tapée dans les réglages : vérifiée, puis rangée dans le profil pour tout le compte. */
     suspend fun submitVip(raw: String): VipSubmitResult {
-        val result = vip.submit(raw)
+        val result = vip.submit(raw, typed = true)
         if (result == VipSubmitResult.OK) {
             store.set(TvKeys.VIP_REMOVED, null)
             shareVip()

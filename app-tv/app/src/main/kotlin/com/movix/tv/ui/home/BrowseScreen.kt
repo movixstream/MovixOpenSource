@@ -275,11 +275,13 @@ fun BrowseScreen(
 
     // Position des rangées (ou de la grille) gardée au retour d'une fiche.
     val listState = rememberLazyListState()
-    // « Reprendre » arrive parfois après les autres rangées : la liste garde sa place, il naîtrait
-    // au-dessus de l'écran. Rien touché depuis l'ouverture : la page s'ouvre quand même dessus, comme sur LG.
-    val openedAt = remember { if (focusedOnce) null else android.os.SystemClock.uptimeMillis() }
-    LaunchedEffect(continueRow.isEmpty()) {
-        if (openedAt == null || continueRow.isEmpty() || !Screensaver.untouched(openedAt)) return@LaunchedEffect
+    // « Reprendre », les plateformes ou les recommandations arrivent parfois après les autres rangées : la liste garde
+    // sa place, elles naîtraient au-dessus de l'écran. Rien touché depuis l'ouverture : la page s'ouvre quand même sur
+    // la plus haute, comme sur LG. Compté depuis l'arrivée des rangées : « Réessayer » est aussi une touche.
+    val openedAt = remember(state.status) { if (focusedOnce) null else SystemClock.uptimeMillis() }
+    val topRow = if (continueRow.isNotEmpty()) "continue" else state.rows.firstOrNull()?.spec?.id
+    LaunchedEffect(topRow) {
+        if (openedAt == null || topRow == null || showGrid || !Screensaver.untouched(openedAt)) return@LaunchedEffect
         focusedOnce = false
         listState.scrollToItem(0)
         delay(32)
@@ -588,7 +590,7 @@ private fun LinksRow(
         Text(title, style = MovixType.Row, modifier = Modifier.padding(start = ContentStart, bottom = 10.dp))
         Strip(18.dp, RailWidth, first = first) {
             itemsIndexed(row.providers, key = { _, p -> p.id }) { i, p ->
-                Tile(70.dp, 70.dp, 14.dp, { onRoute(Route.Discover(DiscoverFilter(provider = p.id))) }, card(i, p.id)) {
+                Tile(70.dp, 70.dp, 7.dp, { onRoute(Route.Discover(DiscoverFilter(provider = p.id))) }, card(i, p.id)) {
                     TmdbImage(p.logo?.let { "https://image.tmdb.org/t/p/w185$it" }, 70.dp, 70.dp, Modifier.fillMaxSize())
                 }
             }
@@ -624,9 +626,7 @@ private fun ContinueRow(
             items(entries, key = { it.card }, contentType = { "continue" }) { e ->
                 val title = e.meta?.title ?: ""
                 val named = !hides(e, context) { it.episodeNames }
-                val remaining = e.remainingSeconds / 60
-                val left = if (remaining >= 60) context.getString(R.string.hours_minutes_left, remaining / 60, remaining % 60)
-                else context.getString(R.string.minutes_left, remaining.coerceAtLeast(1))
+                val left = context.getString(R.string.time_left, lengthText(context, MediaType.MOVIE, 0, (e.remainingSeconds / 60).coerceAtLeast(1)))
                 // Progression inconnue (titre ouvert sur le site sans position enregistrée) : pas de temps restant.
                 val known = e.progress.duration > 0
                 val sub = when {

@@ -55,6 +55,30 @@ class VipManagerTest {
     }
 
     @Test
+    fun aTypedLookalikeIsCorrectedAndTheExactKeyIsStored() = runTest {
+        server.enqueue(MockResponse.Builder().body("""{"vip":false,"reason":null}""").build())
+        server.enqueue(MockResponse.Builder().body("""{"success":true,"data":{"key":"VIP-ESSAI","expiresAt":null}}""").build())
+        server.enqueue(MockResponse.Builder().body("""{"vip":true,"expiresAt":null}""").build())
+        val vip = manager(backgroundScope)
+        assertEquals(VipSubmitResult.OK, vip.submit("VIP-ESSAl", typed = true))
+        assertEquals("/api/check-vip", server.takeRequest().url.encodedPath)
+        val entry = server.takeRequest()
+        assertEquals("/api/verify-access-code", entry.url.encodedPath)
+        assertEquals("""{"code":"VIP-ESSAl"}""", entry.body?.utf8())
+        assertEquals("VIP-ESSAI", server.takeRequest().headers["x-access-key"])
+        assertEquals("VIP-ESSAI", stored)
+        assertEquals("VIP-ESSAI", vip.activeKey)
+    }
+
+    @Test
+    fun aTypedKeyTheServerCannotCorrectStaysUnknown() = runTest {
+        server.enqueue(MockResponse.Builder().body("""{"vip":false,"reason":null}""").build())
+        server.enqueue(MockResponse.Builder().code(404).body("""{"success":false}""").build())
+        assertEquals(VipSubmitResult.UNKNOWN, manager(backgroundScope).submit("VIP-bad", typed = true))
+        assertNull(stored)
+    }
+
+    @Test
     fun theServerReasonIsKept() = runTest {
         val vip = manager(backgroundScope)
         for ((body, expected) in listOf(

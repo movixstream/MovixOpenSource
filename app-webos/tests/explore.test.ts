@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import cases from '../../tests/fixtures/explorer.json';
 import * as explore from '../src/app/lib/explore';
 import { getSagaRating, getSagaYears, sagaOrder, stripSagaSuffix } from '../../src/utils/sagaInfo';
-import { airingShows, hasLatinTitle } from '../../src/utils/calendarRules';
+import { airingShows, hasLatinTitle, releaseRegion } from '../../src/utils/calendarRules';
 import * as store from '../src/app/lib/store';
 
 const fill = (values: { [key: string]: string }) => {
@@ -44,7 +44,13 @@ const checks: { [rule: string]: (c: any) => void } = {
     fill(c.values);
     same(explore.alertEvents().map(({ day, id, season, episode }) => ({ day, id, season, episode })), c.events);
   },
-  pages: (c) => same(['topten', 'sagas', 'calendar', 'surprise', 'cinegraph', 'shared', 'year', 'requests'].filter((p) => explore.shows(p, c.age, c.linked)), c.pages),
+  pages: (c) => same(['topten', 'sagas', 'calendar', 'surprise', 'cinegraph', 'shared', 'year', 'requests'].filter((p) => explore.shows(p, c.age)), c.pages),
+  lucky: (c) => {
+    const r = explore.lucky<any>(c.pages.map((p: any) => p && p.map((i: any) => ({ poster: i.backdrop || i.bare ? null : '/p.jpg', backdrop: null, ...i, type: 'movie' }))));
+    same([r.pool.map((i) => i.id), r.error], [c.ids, c.error]);
+  },
+  filterGenres: (c) => same(explore.GENRES[c.type as 'movie' | 'tv'].slice().sort((a, b) => a - b), c.ids),
+  region: (c) => same(releaseRegion(c.language), c.region),
   airingShows: (c) => same(airingShows(c.today, c.week, c.airing, c.known), c.ids),
   readableTitle: (c) => same(hasLatinTitle(c.title), c.readable),
   animeReleases: (c) =>

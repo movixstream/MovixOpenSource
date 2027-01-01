@@ -21,14 +21,16 @@ const Votes = ({ r }: { r: Request }) => (
   </span>
 );
 /** Le serveur ne rend que l'identifiant : l'affiche et le titre viennent de TMDB. */
-const useTitle = (r: Request): Item =>
-  useLoad(() => details(r.type, r.tmdbId), [r.type, r.tmdbId]).value || { id: r.tmdbId, type: r.type, title: '', poster: null, backdrop: null, overview: '', year: '', rating: 0 };
+const useTitle = (r: Request): Item => {
+  const l = useLoad(() => details(r.type, r.tmdbId), [r.type, r.tmdbId]);
+  return l.value || { id: r.tmdbId, type: r.type, title: l.error ? t('title_unknown') : '', poster: null, backdrop: null, overview: '', year: '', rating: 0 };
+};
 
-const Card = ({ r, auto, onFocus }: { r: Request; auto: boolean; onFocus: () => void }) => {
+const Card = ({ r, onFocus }: { r: Request; onFocus: () => void }) => {
   const item = useTitle(r);
   return (
     <div class="nc">
-      <Poster item={item} auto={auto} onOk={() => nav.open('request', { r })} onFocus={onFocus} />
+      <Poster item={item} onOk={() => nav.open('request', { r })} onFocus={onFocus} />
       <Status status={r.status} />
       <div class="cs">
         <Votes r={r} />
@@ -55,7 +57,7 @@ export function RequestsScreen() {
     busy.current = false;
   }, [first]);
   const rest = next && next.of === first ? next : null;
-  useFirstCard(!!first || l.error);
+  useFirstCard(l.error);
   const all = first ? first.items.concat(rest ? rest.items : []) : [];
   const more = async () => {
     if (busy.current || !first || !(rest ? rest.more : first.more)) return;
@@ -86,10 +88,10 @@ export function RequestsScreen() {
       )}
       {!first && !l.error && <Spinner />}
       {l.error && <Message title={t('requests_error')} body={t('error_body')} action={t('action_retry')} onOk={l.retry} />}
-      {first && !all.length && <p class="body none">{t('requests_empty')}</p>}
+      {first && !all.length && <p class="body none">{t(scope === 'all' && status ? 'requests_no_match' : 'requests_empty')}</p>}
       <div class="grid named rqg">
         {all.map((r, n) => (
-          <Card key={r.id} r={r} auto={n === 0} onFocus={() => n > all.length - 15 && more()} />
+          <Card key={r.id} r={r} onFocus={() => n > all.length - 15 && more()} />
         ))}
       </div>
     </div>

@@ -259,6 +259,6 @@ class CineGraph(private val words: CineKeywords, private val language: String) {
             if (r.mediaType != "person") return@mapNotNull r.kind()?.let(r::entity)
             val known = r.knownFor.map { it.entity(it.kind() ?: CineKind.MOVIE).title }.filter { it.isNotEmpty() }.take(2)
             CineEntity(CineKind.PERSON, r.id, r.name.orEmpty(), r.profilePath, knownFor = known.joinToString(", ").ifEmpty { null })
-        }
+        }.distinctBy { it.key }
     }
 }

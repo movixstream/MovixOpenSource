@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -84,6 +86,7 @@ import com.movix.tv.ui.profiles.NameField
 import com.movix.tv.ui.profiles.tryFocus
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
+import com.movix.tv.ui.theme.titleLine
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -93,17 +96,19 @@ import kotlinx.coroutines.launch
 
 /** Cinq cartes de front sur une télé, comme sur LG. */
 private const val COLUMNS = 5
+/** Le texte du premier onglet part de la marge, comme le titre. */
+private val TabStart = (-12).dp
 private val CardWidth = 148.dp
 private val CardHeight = 83.dp
 
 /** TV en direct ; masquée pour un profil limité, les chaînes n'ont pas d'âge. */
 @Composable
-fun LiveTvScreen(onOpen: (List<LiveChannel>, LiveChannel) -> Unit, modifier: Modifier = Modifier) {
+fun LiveTvScreen(onOpen: (List<LiveChannel>, LiveChannel) -> Unit, onHome: () -> Unit, modifier: Modifier = Modifier) {
     val limit = rememberAgeLimit()
     if (limit == 0) return Channels(onOpen, modifier)
     if (limit == null) return UnknownAgeLimit()
     Box(modifier) {
-        Message(stringResource(R.string.live_blocked_title), stringResource(R.string.live_blocked_body), start = 80.dp)
+        Message(stringResource(R.string.live_blocked_title), stringResource(R.string.live_blocked_body), stringResource(R.string.age_blocked_back), start = 80.dp, onAction = onHome)
     }
 }
 
@@ -120,6 +125,7 @@ private fun Channels(onOpen: (List<LiveChannel>, LiveChannel) -> Unit, modifier:
     var openedKey by rememberSaveable { mutableStateOf<String?>(null) }
     val grid = rememberLazyGridState()
     val card = remember { FocusRequester() }
+    val tab = remember { FocusRequester() }
 
     LaunchedEffect(vip.vip) { vm.loadCatalogs(vip.vip) }
     val favorites = values[LiveRules.KEY]
@@ -162,24 +168,26 @@ private fun Channels(onOpen: (List<LiveChannel>, LiveChannel) -> Unit, modifier:
         )
     }
 
-    // Sous le titre et les onglets : à l'arrivée sur la première chaîne, ils restent entiers.
+    // Sous le titre et les onglets : sur la première rangée de chaînes, ils restent entiers.
     val density = LocalDensity.current
     val pivot = remember(density) { PivotBringIntoViewSpec(with(density) { 200.dp.toPx() }) }
     CompositionLocalProvider(LocalBringIntoViewSpec provides pivot) {
         LazyVerticalGrid(
             GridCells.Fixed(COLUMNS), modifier.fillMaxSize(), grid,
-            contentPadding = PaddingValues(start = 24.dp, end = 48.dp, top = 32.dp, bottom = 60.dp),
+            contentPadding = PaddingValues(start = 24.dp, end = 48.dp, top = 38.dp, bottom = 60.dp),
             horizontalArrangement = Arrangement.spacedBy(22.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             line("title") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.nav_live), style = MovixType.Title, modifier = Modifier.weight(1f))
+                // Hauteur du champ, présent ou non : le titre reste à 40 dp du haut.
+                Row(Modifier.heightIn(min = 46.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.nav_live), style = MovixType.Title, modifier = Modifier.weight(1f).titleLine())
                     if (all.isNotEmpty()) Box(Modifier.width(260.dp)) { NameField(query, { query = it }, stringResource(R.string.live_search)) }
                 }
             }
+            // 14 dp entre deux lignes ; 22 sous les onglets et entre les rangées, 18 sous le titre d'une rangée.
             line("catalogs") {
-                LazyRow(Modifier.focusRestorer(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                LazyRow(Modifier.offset(x = TabStart).padding(bottom = if (genres.size > 1) 0.dp else 8.dp).focusRestorer(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(tabs, key = { it.id }) { c ->
                         TabPill(catalogName(context, c.id, c.name), c.id == at, onClick = {
                             if (c.id != at) {
@@ -188,12 +196,12 @@ private fun Channels(onOpen: (List<LiveChannel>, LiveChannel) -> Unit, modifier:
                                 // Clé propre à la télé : la synchro n'a pas à la voir.
                                 container.appScope.launch { container.store.writeAll(mapOf(TvKeys.LIVE_CATALOG to c.id)) }
                             }
-                        })
+                        }, modifier = if (c.id == at) Modifier.focusRequester(tab) else Modifier)
                     }
                 }
             }
             if (genres.size > 1) line("genres") {
-                LazyRow(Modifier.focusRestorer(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                LazyRow(Modifier.offset(x = TabStart).padding(bottom = 8.dp).focusRestorer(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(listOf<String?>(null) + genres, key = { it.orEmpty() }) { g ->
                         TabPill(if (g == null) stringResource(R.string.live_genre_all) else genreName(context, g), g == genre, { genre = g })
                     }
@@ -216,28 +224,28 @@ private fun Channels(onOpen: (List<LiveChannel>, LiveChannel) -> Unit, modifier:
                 }
             }
             if (all.isNotEmpty() && liked.isEmpty() && at != null && !LiveRules.isEvents(at)) line("hint") {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Image(rememberVectorPainter(MovixIcons.Star), null, Modifier.size(13.dp), colorFilter = ColorFilter.tint(MovixColors.Muted))
                     Text(stringResource(R.string.live_hint), style = MovixType.Meta)
                 }
             }
             if (first.isNotEmpty()) {
-                line("favorites") { Text(stringResource(R.string.live_favorites), style = MovixType.Row) }
+                line("favorites") { Text(stringResource(R.string.live_favorites), style = MovixType.Row, modifier = Modifier.padding(bottom = 4.dp)) }
                 cards(first, FAVORITE)
-                line("all") { Text(stringResource(R.string.live_all), style = MovixType.Row) }
+                line("all") { Text(stringResource(R.string.live_all), style = MovixType.Row, modifier = Modifier.padding(bottom = 4.dp)) }
             }
             cards(shown, "")
         }
     }
 
-    // Première liste affichée, ou retour d'une chaîne : le focus va sur sa carte.
-    val ready = shown.isNotEmpty()
+    // À l'arrivée, l'onglet choisi ; au retour d'une chaîne, sa carte.
+    val ready = if (openedKey == null) tabs.isNotEmpty() else shown.isNotEmpty()
     var focused by remember { mutableStateOf(false) }
     LaunchedEffect(ready) {
         if (!ready || focused) return@LaunchedEffect
         focused = true
         delay(32)
-        card.tryFocus()
+        if (openedKey == null || !card.tryFocus()) tab.tryFocus()
     }
 }
 
@@ -264,7 +272,7 @@ private fun ChannelCard(c: LiveChannel, liked: Boolean, onClick: () -> Unit, onH
     val progress = focusProgress(focused)
     val press = pressProgress(source)
     var missing by remember(c.logo) { mutableStateOf(c.logo == null) }
-    Column(modifier.zIndex(if (focused) 1f else 0f).width(CardWidth).alpha(if (c.playable) 1f else 0.45f)) {
+    Column(modifier.zIndex(if (focused) 1f else 0f).padding(bottom = 8.dp).width(CardWidth).alpha(if (c.playable) 1f else 0.45f)) {
         Box(
             Modifier.pressScale(press).focusScale(progress).focusBrackets { progress.value }
                 .combinedClickable(

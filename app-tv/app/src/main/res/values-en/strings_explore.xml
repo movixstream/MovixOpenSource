@@ -46,13 +46,14 @@
     <string name="period_year">Year</string>
     <string name="period_all">All time</string>
     <string name="topten_error">Chart unavailable</string>
-    <string name="topten_empty">Nothing to show for this period.</string>
+    <string name="topten_empty">No data available yet for this category. The ranking fills up as the community watches content.</string>
     <string name="surprise_again">Spin again</string>
     <string name="surprise_anime">Anime</string>
     <string name="surprise_error">Couldn\'t pick a title. Check your connection.</string>
     <string name="saga_badge">Saga</string>
     <string name="saga_open">View the saga</string>
     <string name="saga_watched">%1$d / %2$d watched</string>
+    <string name="saga_next">Up next</string>
     <string name="saga_film_one">1 movie</string>
     <string name="saga_films">%d movies</string>
     <string name="saga_total">%s in total</string>
@@ -71,6 +72,7 @@
     <string name="calendar_empty">Nothing scheduled in the next thirty days.</string>
     <string name="calendar_empty_filter">Nothing to show with these filters.</string>
     <string name="calendar_error">Calendar unavailable</string>
+    <string name="calendar_partial">Some releases couldn\'t be loaded.</string>
     <string name="alert_add">Notify me when it\'s out</string>
     <string name="alert_remove">Stop notifying me</string>
     <string name="alert_tomorrow">out tomorrow</string>

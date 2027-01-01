@@ -428,7 +428,7 @@ const WishboardNewRequest: React.FC = () => {
 
                                 {/* Credits - Show on mobile/tablet next to back button */}
                                 {limitStatus && (
-                                    <div className="lg:hidden flex items-center gap-2 text-xs font-medium text-red-400 bg-white/10 px-3 py-1.5 rounded-full border border-white/10 pointer-events-auto">
+                                    <div className="lg:hidden flex items-center gap-2 text-xs font-medium text-white/80 bg-white/10 px-3 py-1.5 rounded-full border border-white/10 pointer-events-auto">
                                         <Zap className="h-3 w-3" />
                                         {limitStatus.remaining} {t('greenlight.credits')}
                                     </div>
@@ -438,7 +438,7 @@ const WishboardNewRequest: React.FC = () => {
                             <div className="hidden lg:flex lg:col-span-5 xl:col-span-4 items-center justify-end">
                                 {/* Credits - Show on desktop */}
                                 {limitStatus && (
-                                    <div className="flex items-center gap-2 text-xs font-medium text-red-400 bg-white/10 px-3 py-1.5 rounded-full border border-white/10 pointer-events-auto">
+                                    <div className="flex items-center gap-2 text-xs font-medium text-white/80 bg-white/10 px-3 py-1.5 rounded-full border border-white/10 pointer-events-auto">
                                         <Zap className="h-3 w-3" />
                                         {limitStatus.remaining} {t('greenlight.credits')}
                                     </div>
@@ -480,7 +480,7 @@ const WishboardNewRequest: React.FC = () => {
                                                 <BlurText
                                                     text={t('greenlight.newProjectQuestion')}
                                                     delay={50}
-                                                    className="text-lg text-white/60 max-w-xl mx-auto"
+                                                    className="justify-center text-center text-lg text-white/60 max-w-xl mx-auto"
                                                 />
                                             </div>
 
@@ -494,7 +494,7 @@ const WishboardNewRequest: React.FC = () => {
                                                 >
                                                     <div className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium border ${limitStatus.remaining === 0
                                                         ? 'bg-white/10 border-white/10 text-red-400'
-                                                        : 'bg-green-500/10 border-green-500/50 text-green-400 shadow-[0_0_20px_-5px_rgba(34,197,94,0.3)]'
+                                                        : 'bg-white/10 border-white/10 text-white/80'
                                                         }`}>
                                                         <Zap className="w-4 h-4" />
                                                         <span>{t('greenlight.creditsRemaining', { remaining: limitStatus.remaining, limit: limitStatus.limit })}</span>
@@ -1046,7 +1046,8 @@ const WishboardNewRequest: React.FC = () => {
                                                     (step === 2 && (!selectedContent || (contentType === 'season' && selectedSeasons.length === 0))) ||
                                                     (step === 3 && submitting)
                                                 }
-                                                className="w-full h-12 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold disabled:opacity-30 disabled:cursor-not-allowed"
+                                                size="lg"
+                                                className="w-full"
                                             >
                                                 {step === 3 ? (
                                                     submitting ? <Loader2 className="h-5 w-5 animate-spin" /> : t('greenlight.postProject')
@@ -1090,7 +1091,8 @@ const WishboardNewRequest: React.FC = () => {
                             (step === 2 && (!selectedContent || (contentType === 'season' && selectedSeasons.length === 0))) ||
                             (step === 3 && submitting)
                         }
-                        className="w-full h-12 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold disabled:opacity-30 shadow-lg shadow-red-900/20"
+                        size="lg"
+                        className="w-full"
                     >
                         {step === 3 ? (
                             submitting ? <Loader2 className="h-5 w-5 animate-spin" /> : t('greenlight.postProject')

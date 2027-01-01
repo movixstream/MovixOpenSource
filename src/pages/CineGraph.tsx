@@ -172,7 +172,7 @@ function SearchBox({ query, results, searching, failed, open, compact, container
           >
             {searching && results.length === 0 ? (
               <div className="cg-search-state">
-                <Loader size={20} className="animate-spin" style={{ color: '#e50914' }} aria-hidden="true" />
+                <Loader size={20} className="animate-spin" style={{ color: 'rgb(var(--movix-red-600))' }} aria-hidden="true" />
               </div>
             ) : failed ? (
               <LoadFailure title={t('cinegraph.catalogUnreachable')} onRetry={onRetry} />
@@ -227,7 +227,6 @@ const CineGraphPage: React.FC = () => {
 
   const [map, setMap] = useState<CineMap | null>(null);
   const [loading, setLoading] = useState(false);
-  const [loadingText, setLoadingText] = useState('');
   const [error, setError] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
   const [trail, setTrail] = useState<TrailStep[]>([]);
@@ -297,18 +296,6 @@ const CineGraphPage: React.FC = () => {
       });
     return () => controller.abort();
   }, [mapType, mapId, reloadToken]);
-
-  useEffect(() => {
-    if (!loading) return;
-    const phrases = [t('cinegraph.mappingCinematicUniverse'), t('cinegraph.discoveringCreativeNetwork')];
-    let index = 0;
-    setLoadingText(phrases[0]);
-    const timer = window.setInterval(() => {
-      index = (index + 1) % phrases.length;
-      setLoadingText(phrases[index]);
-    }, 2000);
-    return () => window.clearInterval(timer);
-  }, [loading, t]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -565,7 +552,7 @@ const CineGraphPage: React.FC = () => {
         {loading && (
           <motion.div className="cg-stage-loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <div className="cinegraph-loading-orb" />
-            <div className="cinegraph-loading-text">{loadingText}</div>
+            <div className="cinegraph-loading-text">{t('cinegraph.discoveringCreativeNetwork')}</div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -588,7 +575,7 @@ const CineGraphPage: React.FC = () => {
   }, [hasMap, view, isFullscreen, trail.length, map]);
 
   return (
-    <SquareBackground squareSize={48} borderColor="rgba(229, 9, 20, 0.10)" className="cinegraph-page">
+    <SquareBackground squareSize={48} borderColor="rgba(220, 38, 38, 0.10)" className="cinegraph-page">
       <div className="cinegraph-header">
         <div className="cinegraph-title-container">
           {(hasMap || mapType) && (
@@ -687,7 +674,7 @@ const CineGraphPage: React.FC = () => {
       {!map && loading && (
         <div className="cinegraph-loading">
           <div className="cinegraph-loading-orb" />
-          <div className="cinegraph-loading-text">{loadingText}</div>
+          <div className="cinegraph-loading-text">{t('cinegraph.discoveringCreativeNetwork')}</div>
         </div>
       )}
 

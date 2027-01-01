@@ -1,6 +1,7 @@
 package com.movix.tv.data.explore
 
 import com.movix.tv.Fixtures
+import com.movix.tv.data.tmdb.Genres
 import com.movix.tv.data.tmdb.MediaType
 import com.movix.tv.data.tmdb.TmdbItem
 import com.movix.tv.list
@@ -42,6 +43,24 @@ class ExploreTest {
     @Test
     fun `genres de l'autre type`() = cases.each("withType") { c ->
         assertEquals(ints(c["genres"]).toSet(), filter(c.getValue("filter").jsonObject).with(type(c.str("type"))).genres)
+    }
+
+    private fun lucky(o: JsonObject) = card(o.str("id")!!.toInt(), MediaType.MOVIE).copy(
+        overview = o.str("overview")!!, backdropPath = o.str("backdrop"), posterPath = if (o.str("backdrop") != null || o.str("bare") != null) null else "/p.jpg",
+    )
+
+    @Test
+    fun `genres du filtre`() = cases.each("filterGenres") { c -> assertEquals(ints(c["ids"]), Genres.filters(type(c.str("type"))).sorted()) }
+
+    @Test
+    fun `pays des dates de sortie`() = cases.each("region") { c -> assertEquals(c.str("region"), Explore.region(c.str("language")!!)) }
+
+    @Test
+    fun `tirage au hasard`() = cases.each("lucky") { c ->
+        val pages = c.list("pages").map { p -> (p as? JsonArray)?.map { lucky(it.jsonObject) } }
+        val (pool, error) = Explore.lucky(pages)
+        assertEquals(ints(c["ids"]), pool.map { it.id })
+        assertEquals(c.str("error"), error?.name?.lowercase())
     }
 
     @Test
@@ -86,7 +105,7 @@ class ExploreTest {
 
     @Test
     fun `pages ouvertes au profil`() = cases.each("pages") { c ->
-        val shown = ExplorePage.entries.filter { exploreShows(it, c.str("age")!!.toInt(), c.str("linked") == "true") }
+        val shown = ExplorePage.entries.filter { exploreShows(it, c.str("age")!!.toInt()) }
         assertEquals(c.list("pages").map { it.jsonPrimitive.content }, shown.map { it.name.lowercase() })
     }
 

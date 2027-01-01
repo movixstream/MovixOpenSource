@@ -1,11 +1,12 @@
 import { toDateKey } from '../../../../src/utils/calendarEntries';
 import { MediaType } from '../../shared/types';
 import { sagaOrder } from '../../../../src/utils/sagaInfo';
-import { AIRING_GENRES_EXCLUDED, airingShows, hasLatinTitle } from '../../../../src/utils/calendarRules';
+import { AIRING_GENRES_EXCLUDED, airingShows, hasLatinTitle, NEW_SHOW_GENRES_EXCLUDED, releaseRegion } from '../../../../src/utils/calendarRules';
 import { alertEvents, animeEvents, CALENDAR_DAYS, Event, followedShows } from './explore';
 import { api } from './service';
 import { PROVIDERS, SAGAS } from './rows';
 import * as shelves from './shelves';
+import { tmdbLang } from './i18n';
 import { allowed, Item, keyOf, tmdb, toItem } from './tmdb';
 
 /** Données d'« Explorer », lues sur TMDB et la Main API ; un titre refusé par la limite d'âge n'en sort jamais. */
@@ -32,9 +33,9 @@ async function each<A, B>(all: A[], size: number, work: (a: A) => Promise<B>): P
   for (let i = 0; i < all.length; i += size) out = out.concat(await Promise.all(all.slice(i, i + size).map((a) => work(a).catch(() => null))));
   return out;
 }
-/** Durée de tous les films, en minutes ; un film injoignable ou sans durée ne compte pas. */
-export const sagaRuntime = async (films: Item[]): Promise<number> =>
-  (await each(films, 5, (f) => tmdb(`/movie/${f.id}`))).reduce((sum: number, d: any) => sum + ((d && d.runtime) || 0), 0);
+/** Durée de chaque film, en minutes ; un film injoignable ou sans durée n'y est pas. */
+export const sagaRuntimes = async (films: Item[]): Promise<{ [id: number]: number }> =>
+  (await each(films, 5, (f) => tmdb(`/movie/${f.id}`))).reduce((all: { [id: number]: number }, d: any) => (d && d.runtime ? { ...all, [d.id]: d.runtime } : all), {});
 export async function sagas(count = SAGAS.length): Promise<Saga[]> {
   const found = (await each(SAGAS.slice(0, count), 8, saga)).filter(Boolean) as Saga[];
   if (!found.length) throw new Error('sagas');
@@ -113,8 +114,8 @@ async function airing(from: string, to: string): Promise<Release[]> {
     Promise.all(Array.from({ length: pages }, (_x, n) => tmdb(path, { ...params, page: String(n + 1) }))).then((all) => all.reduce<any[]>((l, r) => l.concat(r.results || []), []));
   const dates = { 'air_date.gte': from, 'air_date.lte': to, without_genres: AIRING_GENRES_EXCLUDED };
   const [today, week, popular, known] = await Promise.all([
-    list('/tv/airing_today', 1, { region: 'FR' }),
-    list('/tv/on_the_air', 1, { region: 'FR' }),
+    list('/tv/airing_today', 1, { region: releaseRegion(tmdbLang()) }),
+    list('/tv/on_the_air', 1, { region: releaseRegion(tmdbLang()) }),
     list('/discover/tv', 2, { ...dates, sort_by: 'popularity.desc' }),
     list('/discover/tv', 2, { ...dates, sort_by: 'vote_count.desc' }),
   ]);
@@ -140,23 +141,23 @@ async function released(path: string, params: { [k: string]: string }, kind: Eve
   return permitted(out);
 }
 /** Trente prochains jours : épisodes suivis, cinéma, plateformes, nouvelles séries, épisodes du moment, animés. Listes à fondre avec `calendar`. */
-export async function releases(now = new Date()): Promise<{ from: string; to: string; lists: Release[][] }> {
+export async function releases(now = new Date()): Promise<{ from: string; to: string; lists: Release[][]; partial: boolean }> {
   const from = toDateKey(now);
   const to = toDateKey(new Date(now.getTime() + CALENDAR_DAYS * 86400000));
-  const movies = { region: 'FR', 'release_date.gte': from, 'release_date.lte': to };
-  // Les deux dernières sources complètent : en panne, il manque seulement leurs lignes.
-  const extra = (work: Promise<Release[]>) => work.catch(() => [] as Release[]);
+  const movies = { region: releaseRegion(tmdbLang()), 'release_date.gte': from, 'release_date.lte': to };
+  // Une source en panne ne retire que ses lignes ; la page le dit.
+  let partial = false;
+  const extra = (work: Promise<Release[]>) => work.catch(() => ((partial = true), [] as Release[]));
   const [mine, all, more] = await Promise.all([
     upcoming(from, to),
     Promise.all([
       released('/discover/movie', { ...movies, with_release_type: '3|2' }, 'cinema', 3),
       released('/discover/movie', { ...movies, with_release_type: '4|5' }, 'digital', 2),
-      // Sans les journaux, talk-shows et feuilletons quotidiens.
-      released('/discover/tv', { 'first_air_date.gte': from, 'first_air_date.lte': to, without_genres: '10763,10766,10767' }, 'series', 2),
-    ]).catch(() => null),
+      released('/discover/tv', { 'first_air_date.gte': from, 'first_air_date.lte': to, without_genres: NEW_SHOW_GENRES_EXCLUDED }, 'series', 2),
+    ]).catch(() => ((partial = true), null)),
     Promise.all([extra(airing(from, to)), extra(animes(from, to, now))]),
   ]);
   if (!all && !mine.length) throw new Error('calendrier');
   const followed = new Set(shelves.entries('watchlist').map(keyOf));
-  return { from, to, lists: [mine].concat((all || ([] as Release[][])).concat(more).map((l) => l.map((e) => ({ ...e, mine: followed.has(keyOf(e)) })))) };
+  return { from, to, partial, lists: [mine].concat((all || ([] as Release[][])).concat(more).map((l) => l.map((e) => ({ ...e, mine: followed.has(keyOf(e)) })))) };
 }

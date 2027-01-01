@@ -76,8 +76,11 @@ class VipManager(
         _state.value = VipState(key, check.vip, check.expiresAtText, checked = true)
     }
 
-    /** [wanted] : relu après la réponse, pour ne pas ranger la clé d'un compte déconnecté entre-temps. */
-    suspend fun submit(raw: String, wanted: () -> Boolean = { true }): VipSubmitResult {
+    /**
+     * [typed] : clé tapée, dont le serveur peut corriger une lettre confondue.
+     * [wanted] : relu après la réponse, pour ne pas ranger la clé d'un compte déconnecté entre-temps.
+     */
+    suspend fun submit(raw: String, typed: Boolean = false, wanted: () -> Boolean = { true }): VipSubmitResult {
         val key = raw.trim()
         if (key.isEmpty()) return VipSubmitResult.UNKNOWN
         val check = runCatching { api.checkVip(key) }.getOrElse {
@@ -86,7 +89,10 @@ class VipManager(
         if (!check.vip) return when (check.reason) {
             "key_expired" -> VipSubmitResult.EXPIRED
             "key_inactive" -> VipSubmitResult.INACTIVE
-            else -> VipSubmitResult.UNKNOWN
+            else -> {
+                val exact = if (typed) runCatching { api.exactVipKey(key) }.getOrNull() else null
+                if (exact != null && exact != key) submit(exact, wanted = wanted) else VipSubmitResult.UNKNOWN
+            }
         }
         if (!wanted()) return VipSubmitResult.UNKNOWN
         write(key)

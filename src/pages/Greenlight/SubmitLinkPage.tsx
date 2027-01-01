@@ -503,7 +503,7 @@ const SubmitLinkPage: React.FC = () => {
                         text={t('greenlight.submitLinkTitle')}
                         delay={50}
                         animateBy="words"
-                        className="text-3xl sm:text-4xl font-black tracking-tight text-center"
+                        className="text-3xl sm:text-4xl font-black tracking-tight justify-center text-center"
                     />
 
                     <p className="text-center text-white/50 mt-2 max-w-lg mx-auto">
@@ -536,14 +536,14 @@ const SubmitLinkPage: React.FC = () => {
                     {/* Limits badge */}
                     {limitStatus && (
                         <div className="flex flex-wrap justify-center gap-3 mt-4">
-                            <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${limitStatus.movies.remaining > 0 ? 'bg-green-500/10 text-green-400 border border-green-500/20' : 'bg-white/10 text-red-400 border border-white/10'}`}>
+                            <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${limitStatus.movies.remaining > 0 ? 'bg-white/10 text-white/80 border border-white/10' : 'bg-white/10 text-red-400 border border-white/10'}`}>
                                 <Film className="w-3 h-3" />
                                 {limitStatus.movies.remaining > 0
                                     ? t('greenlight.moviesRemaining', { remaining: limitStatus.movies.remaining, limit: limitStatus.movies.limit })
                                     : t('greenlight.moviesLimitReached')
                                 }
                             </span>
-                            <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${limitStatus.series.remaining > 0 ? 'bg-green-500/10 text-green-400 border border-green-500/20' : 'bg-white/10 text-red-400 border border-white/10'}`}>
+                            <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${limitStatus.series.remaining > 0 ? 'bg-white/10 text-white/80 border border-white/10' : 'bg-white/10 text-red-400 border border-white/10'}`}>
                                 <Tv className="w-3 h-3" />
                                 {limitStatus.series.remaining > 0
                                     ? t('greenlight.seriesRemaining', { remaining: limitStatus.series.remaining, limit: limitStatus.series.limit })
@@ -882,7 +882,7 @@ const SubmitLinkPage: React.FC = () => {
                                                                     placeholder={epName ? t('greenlight.linkForEpisode', { name: epName }) : t('greenlight.linkEpisodeNum', { num: epNum })}
                                                                 />
                                                                 {(episodeUrls[epNum] || '').toLowerCase().includes('uqload.') && (
-                                                                    <Sparkles className="absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-emerald-400" />
+                                                                    <Sparkles className="absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-green-400" />
                                                                 )}
                                                             </div>
                                                         </div>
@@ -995,7 +995,7 @@ const SubmitLinkPage: React.FC = () => {
                                         <motion.p
                                             initial={{ opacity: 0, y: -5 }}
                                             animate={{ opacity: 1, y: 0 }}
-                                            className="text-xs text-emerald-400 mb-4 flex items-center gap-1"
+                                            className="text-xs text-green-400 mb-4 flex items-center gap-1"
                                         >
                                             <Sparkles className="w-3 h-3" /> {t('greenlight.uqloadDetected')}
                                         </motion.p>
@@ -1281,7 +1281,7 @@ const LinkInputForm: React.FC<LinkInputFormProps> = ({
                     <motion.p
                         initial={{ opacity: 0, y: -5 }}
                         animate={{ opacity: 1, y: 0 }}
-                        className="text-xs text-emerald-400 mt-1.5 flex items-center gap-1"
+                        className="text-xs text-green-400 mt-1.5 flex items-center gap-1"
                     >
                         <Sparkles className="w-3 h-3" /> {t('greenlight.uqloadDetected')}
                     </motion.p>

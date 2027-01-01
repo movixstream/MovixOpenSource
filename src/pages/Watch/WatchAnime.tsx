@@ -39,6 +39,7 @@ import {
 import { markEpisodeHandoff } from '../../utils/playerFullscreenPersistence';
 import { useEnterResume } from '../../hooks/useEnterResume';
 import { safeEmbedUrl } from '../../utils/safeEmbedUrl';
+import { CHOICE_BADGE, CHOICE_OFF, CHOICE_ON } from '../../components/playerChoice';
 
 const MAIN_API = import.meta.env.VITE_MAIN_API;
 const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
@@ -1415,10 +1416,10 @@ const WatchAnime: React.FC = () => {
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: 300 }}
                   transition={{ duration: 0.3, ease: 'easeOut' }}
-                  className="bg-black border-l border-gray-800 shadow-2xl w-full max-w-md h-full overflow-y-auto pointer-events-auto"
+                  className="bg-gray-800 border-l border-white/10 shadow-2xl w-full max-w-md h-full overflow-y-auto pointer-events-auto"
                   data-lenis-prevent
                 >
-                  <div className="flex justify-between items-center p-4 border-b border-gray-700/60 sticky top-0 bg-black z-10" data-source-panel-header>
+                  <div className="flex justify-between items-center p-4 border-b border-white/10 sticky top-0 bg-gray-800 z-10" data-source-panel-header>
                     <h3 className="text-white text-lg font-bold">{t('watch.sourcesAndLanguages')}</h3>
                     <button
                       onClick={() => setShowEmbedQuality(false)}
@@ -1430,7 +1431,7 @@ const WatchAnime: React.FC = () => {
 
                   <div className="p-4">
                     {/* Current info */}
-                    <div className="bg-gray-800/60 rounded-lg p-4 mb-6">
+                    <div className="bg-white/5 rounded-lg p-4 mb-6">
                       <h4 className="text-white text-md font-medium mb-1">{showDetails?.name}</h4>
                       <p className="text-gray-400 text-sm">
                         {t('watch.seasonEpisodeShort', { season: season, episode: episode })} {episodeDetails?.name ? `- ${episodeDetails.name}` : ''}
@@ -1450,10 +1451,7 @@ const WatchAnime: React.FC = () => {
                           {availableLanguages.map(lang => (
                             <div
                               key={lang}
-                              className={`relative flex items-center rounded-lg transition-all duration-200 ${selectedLanguage === lang
-                                ? 'bg-gray-800 border-l-4 border-red-600 pl-3 font-medium'
-                                : 'bg-gray-900/60 hover:bg-gray-800/80 text-gray-200 hover:text-white'
-                                }`}
+                              className={`relative flex items-center rounded-lg transition-all duration-200 ${selectedLanguage === lang ? CHOICE_ON : CHOICE_OFF}`}
                             >
                               <button
                                 className="flex-1 px-3 py-2 flex items-center justify-center"
@@ -1488,7 +1486,7 @@ const WatchAnime: React.FC = () => {
 
                       {/* Current Selected Source Info */}
                       {selectedSource && (
-                        <div className="bg-gray-800/60 rounded-lg p-3 mb-4 border-l-4 border-red-600">
+                        <div className="bg-white/5 rounded-lg p-3 mb-4 border-l-4 border-red-600">
                           <div className="flex items-center justify-between">
                             <div>
                               <p className="text-red-400 text-sm font-medium">{t('watch.currentSource')}</p>
@@ -1524,13 +1522,10 @@ const WatchAnime: React.FC = () => {
                                 ease: "easeOut"
                               }}
                               onClick={() => handleSelectSource(source)}
-                              className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg mb-2 flex justify-between items-center ${selectedSource?.id === source.id
-                                ? 'bg-gray-800 border-l-4 border-red-600 pl-3'
-                                : 'bg-gray-900/60 text-white'
-                                }`}
+                              className={`w-full px-4 py-3 text-sm text-left rounded-lg mb-2 flex justify-between items-center ${selectedSource?.id === source.id ? CHOICE_ON : CHOICE_OFF}`}
                             >
                               <div className="flex flex-col">
-                                <span className={selectedSource?.id === source.id ? 'text-red-600 font-medium' : 'text-white'}>
+                                <span>
                                   {source.player}
                                 </span>
                                 <span className="text-xs text-gray-400">
@@ -1539,7 +1534,7 @@ const WatchAnime: React.FC = () => {
                                 </span>
                               </div>
                               {selectedSource?.id === source.id && (
-                                <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>
+                                <span className={CHOICE_BADGE}>{t('watch.active')}</span>
                               )}
                             </motion.button>
                           ))}

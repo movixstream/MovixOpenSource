@@ -1,4 +1,11 @@
 {
+  "topPercent": [
+    {"name": "82 % ont moins regardé : top 18 %", "percentile": 82, "top": 18},
+    {"name": "Jamais top 0 %", "percentile": 100, "top": 1},
+    {"name": "Tout juste dans la meilleure moitié", "percentile": 50, "top": 50},
+    {"name": "Dans l'autre moitié : rien", "percentile": 49, "top": null},
+    {"name": "Classement absent", "percentile": null, "top": null}
+  ],
  "defaultYear": [
   {
    "name": "en janvier : l'année qui vient de finir",

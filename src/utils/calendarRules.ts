@@ -4,6 +4,12 @@ import { toDateKey } from './calendarEntries';
 /** Journaux (10763), talk-shows (10767), téléréalité (10764), feuilletons (10766) : diffusés chaque jour, ils noieraient le reste. */
 export const AIRING_GENRES_EXCLUDED = '10763,10767,10764,10766';
 
+/** Une nouvelle série sort une fois : seuls les journaux et les talk-shows sont écartés. */
+export const NEW_SHOW_GENRES_EXCLUDED = '10763,10767';
+
+/** Pays des dates de sortie, selon la langue (`fr-FR` → `FR`) : un film ne sort pas partout le même jour. */
+export const releaseRegion = (language: string): string => language.split('-')[1] || 'FR';
+
 /** Chaque série coûte deux requêtes : au-delà, le calendrier met trop longtemps à s'afficher. */
 const MAX_AIRING_SHOWS = 40;
 

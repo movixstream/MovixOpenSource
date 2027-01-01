@@ -18,7 +18,7 @@ interface Draft {
 }
 /** Proposés d'office à un nouveau profil : le premier que les autres n'ont pas. */
 const STARTERS = ['pixar/pixar_avatar_1', 'mickey/mickey_avatar_1', 'pixar/pixar_avatar_2', 'mickey/mickey_avatar_2', 'pixar/pixar_avatar_3'].map((p) => `/avatars/${p}.png`);
-type View = 'list' | 'edit' | 'avatars' | 'delete';
+type View = 'list' | 'edit' | 'avatars';
 
 /** « Qui regarde ? », et la gestion des profils (port de `ProfilePickerScreen.kt`). */
 export function ProfilesScreen({ from, manage, code: given }: { from?: string; manage?: boolean; code?: string }) {
@@ -65,10 +65,9 @@ export function ProfilesScreen({ from, manage, code: given }: { from?: string; m
   useEffect(
     () =>
       onKeys((code) => {
-        if (code !== KEY.back || !account.account()) return false;
+        if (code !== KEY.back || !account.account() || nav.top()!.name !== 'profiles') return false;
         if (busy) return true;
         if (view === 'avatars') show('edit', 'avatar');
-        else if (view === 'delete') show('edit', 'delete');
         else if (view === 'edit') cancel();
         else if (managing && !manage) stopManaging();
         else return false;
@@ -165,6 +164,24 @@ export function ProfilesScreen({ from, manage, code: given }: { from?: string; m
       toList(rest.length ? rest[Math.max(0, at - 1)].id : 'add');
     });
   };
+  /** L'attente et l'échec se disent ensuite sous le formulaire, resté derrière. */
+  const askDelete = (old: account.Profile) => {
+    setError('');
+    nav.open('ask', {
+      title: t('profiles_delete_title', old.name),
+      body: t('profiles_delete_body'),
+      actions: [
+        { label: t('profiles_delete_keep'), onOk: () => nav.close() },
+        {
+          label: t('profiles_delete_confirm'),
+          onOk: () => {
+            nav.close();
+            remove();
+          },
+        },
+      ],
+    });
+  };
   const say = <div class={error ? 'say body err' : 'say mt'}>{error || busy}</div>;
 
   if (view === 'avatars' && draft)
@@ -176,21 +193,6 @@ export function ProfilesScreen({ from, manage, code: given }: { from?: string; m
           show('edit', 'avatar');
         }}
       />
-    );
-  if (view === 'delete' && draft && draft.original)
-    return (
-      <div class="pick" key="delete">
-        <h1 class="hh">{t('profiles_delete_title', draft.original.name)}</h1>
-        <div class="zone gone">
-          <Face id={draft.original.id} name={draft.original.name} avatar={draft.original.avatar} />
-          <p class="body">{t('profiles_delete_body')}</p>
-          <div class="btns" data-row>
-            <Button auto label={t('profiles_delete_keep')} onOk={() => !busy && show('edit', 'delete')} />
-            <Button icon="trash" label={t('profiles_delete_confirm')} onOk={remove} />
-          </div>
-          {say}
-        </div>
-      </div>
     );
   if (view === 'edit' && draft) {
     const old = draft.original;
@@ -219,7 +221,7 @@ export function ProfilesScreen({ from, manage, code: given }: { from?: string; m
             <div class="btns" data-row>
               <Button auto={aim === 'save'} label={t(old ? 'profiles_save' : 'profiles_new_create')} onOk={save} />
               <Button label={t('profiles_new_cancel')} onOk={() => !busy && cancel()} />
-              {old && !blocked && <Button auto={aim === 'delete'} icon="trash" label={t('profiles_delete')} onOk={() => !busy && show('delete', '')} />}
+              {old && !blocked && <Button icon="trash" label={t('profiles_delete')} onOk={() => !busy && askDelete(old)} />}
             </div>
             {blocked && (
               <div class="mt" style={{ marginTop: '20px' }}>

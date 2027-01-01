@@ -88,6 +88,7 @@ import com.movix.tv.ui.components.pressProgress
 import com.movix.tv.ui.components.pressScale
 import com.movix.tv.ui.components.stars
 import com.movix.tv.ui.home.ContentStart
+import com.movix.tv.ui.home.Message
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
 import com.movix.tv.ui.theme.titleLine
@@ -192,7 +193,7 @@ fun CineGraphScreen(openedAt: Long, onOpen: (CineEntity) -> Unit, modifier: Modi
             item(key = "top", span = { GridItemSpan(maxLineSpan) }) {
                 Column(Modifier.padding(top = 40.dp, bottom = if (typed.isEmpty()) 18.dp else 22.dp)) {
                     Text(stringResource(R.string.cinegraph_title), style = MovixType.Title, modifier = Modifier.titleLine())
-                    Text(stringResource(R.string.cinegraph_hint), style = MovixType.Body.exactLines(), modifier = Modifier.padding(top = 10.dp, bottom = 14.dp))
+                    Text(stringResource(R.string.cinegraph_hint), style = MovixType.Body.exactLines(), modifier = Modifier.padding(top = 14.dp, bottom = 14.dp))
                     SearchField(query, { query = it }, R.string.cinegraph_search, ready = hits != null || load.failed, focus.at("field", default = hits?.isEmpty() == true))
                     if (typed.isEmpty()) Text(stringResource(R.string.cinegraph_trending), style = MovixType.Row, modifier = Modifier.padding(top = 20.dp))
                 }
@@ -201,7 +202,7 @@ fun CineGraphScreen(openedAt: Long, onOpen: (CineEntity) -> Unit, modifier: Modi
                 load.failed -> item(key = "failed", span = { GridItemSpan(maxLineSpan) }) { Failed(R.string.catalog_error, focus.again(load.retry), focus.at("retry", default = true), start = 0.dp, top = 0.dp) }
                 hits == null -> item(key = "loading", span = { GridItemSpan(maxLineSpan) }) { Loading() }
                 hits.isEmpty() -> item(key = "none", span = { GridItemSpan(maxLineSpan) }) { Text(stringResource(R.string.cinegraph_none), style = MovixType.Body) }
-                else -> items(hits.distinctBy { it.key }, key = { it.key }) { e ->
+                else -> items(hits, key = { it.key }) { e ->
                     Box(Modifier.padding(bottom = 22.dp)) { CineCard(e, hitText(e), { onOpen(e) }, focus.at(e.key, default = e == hits.first())) }
                 }
             }
@@ -221,7 +222,7 @@ private fun Meta(e: CineEntity, genres: List<String> = emptyList(), modifier: Mo
         Badge(stringResource(when (e.kind) { CineKind.PERSON -> R.string.cinegraph_artist; CineKind.TV -> R.string.badge_tv; CineKind.MOVIE -> R.string.badge_movie }))
         e.year?.let { Text(it, style = MovixType.Meta) }
         e.rating?.let { Text(stars(LocalContext.current, it), style = MovixType.MetaStrong) }
-        if (genres.isNotEmpty()) Text(genres.take(3).joinToString(", "), style = MovixType.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (genres.isNotEmpty()) Text(genres.take(2).joinToString(", "), style = MovixType.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 
 /** Page qui reste en haut tant que le focus est dans [header], puis cale la vignette choisie toujours à la même hauteur. */
@@ -260,7 +261,7 @@ fun CineMapScreen(kind: CineKind, id: Int, trail: List<String>, onOpen: (CineEnt
     val focus = rememberReturnFocus(ready = load.value != null || load.failed)
     Box(modifier) {
         val map = load.value
-        if (load.failed) Column(Modifier.padding(top = 150.dp)) { Failed(R.string.cinegraph_error, focus.again(load.retry), focus.at("retry", default = true), top = 0.dp) }
+        if (load.failed) Message(stringResource(R.string.cinegraph_error), stringResource(R.string.error_body), stringResource(R.string.action_retry), onAction = focus.again(load.retry))
         else if (map == null) {
             Loading()
             Text(stringResource(R.string.cinegraph_loading), style = MovixType.Meta, modifier = Modifier.align(Alignment.Center).offset(y = 45.dp))
@@ -361,7 +362,7 @@ fun CineWhyScreen(map: CineMap, start: String, onExplore: (CineEntity) -> Unit, 
                         }
                     }
                     Row(Modifier.padding(top = 22.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        PillButton(stringResource(R.string.cinegraph_explore), { onExplore(e) }, focus.at("explore", default = true), icon = MovixIcons.Graph)
+                        PillButton(stringResource(R.string.cinegraph_explore), { onExplore(e) }, focus.at("explore", default = true))
                         PillButton(stringResource(openLabel(e)), { onOpen(e) }, focus.at("open"))
                     }
                 }

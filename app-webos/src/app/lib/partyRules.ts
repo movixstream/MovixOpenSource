@@ -51,14 +51,12 @@ export function gesture(seen: Seen, now: Seen): Gesture | null {
 /** Écart avec le salon, écrit comme sur le site. */
 export function gapText(seconds: number): string {
   const total = Math.round(Math.abs(seconds));
-  const two = (n: number) => (n < 10 ? `0${n}` : `${n}`);
   if (total < 60) return `${total} s`;
   const minutes = Math.floor(total / 60);
-  return minutes < 60 ? `${minutes} min ${two(total % 60)}` : `${Math.floor(minutes / 60)} h ${two(minutes % 60)}`;
+  const [whole, rest] = minutes < 60 ? [`${minutes} min`, total % 60] : [`${Math.floor(minutes / 60)} h`, minutes % 60];
+  return rest ? `${whole} ${rest < 10 ? '0' : ''}${rest}` : whole;
 }
 
-/** Durée ronde écrite sans ses secondes : « 2 min ». */
-export const lengthText = (seconds: number): string => gapText(seconds).replace(/ 00$/, '');
 /** Secondes restantes avant [end], à l'heure du serveur [now]. */
 export const secondsLeft = (end: number, now: number): number => Math.max(0, Math.ceil((end - now) / 1000));
 

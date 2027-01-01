@@ -24,7 +24,6 @@ import com.movix.tv.container
 import com.movix.tv.data.explore.DiscoverFilter
 import com.movix.tv.data.explore.DiscoverOrigin
 import com.movix.tv.data.explore.DiscoverSort
-import com.movix.tv.data.tmdb.GenrePage
 import com.movix.tv.data.tmdb.Genres
 import com.movix.tv.data.tmdb.MediaItem
 import com.movix.tv.data.tmdb.MediaType
@@ -45,7 +44,7 @@ private val MediaType.label: Int get() = if (this == MediaType.MOVIE) R.string.n
 /** Genres (identifiant, nom) par ordre alphabétique, dans la langue de l'appli. */
 internal fun Context.sortedGenres(type: MediaType): List<Pair<Int, String>> {
     val order = Collator.getInstance(resources.configuration.locales[0])
-    return Genres.of(if (type == MediaType.MOVIE) GenrePage.MOVIES else GenrePage.SERIES)
+    return Genres.filters(type)
         .mapNotNull { id -> genreLabel(id)?.let { id to getString(it) } }
         .sortedWith { a, b -> order.compare(a.second, b.second) }
 }

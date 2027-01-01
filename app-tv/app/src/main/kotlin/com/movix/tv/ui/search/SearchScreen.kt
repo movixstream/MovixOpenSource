@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
@@ -72,6 +71,7 @@ import com.movix.tv.ui.components.LocalTitleMenu
 import com.movix.tv.ui.components.PosterCard
 import com.movix.tv.ui.details.CastCard
 import com.movix.tv.ui.explore.SagaCard
+import com.movix.tv.ui.home.PosterCells
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
 import kotlin.coroutines.cancellation.CancellationException
@@ -333,7 +333,7 @@ fun SearchScreen(onOpen: (MediaItem) -> Unit, onSaga: (Int) -> Unit, onPerson: (
                     }
                     val at = { key: String -> if (key == target) Modifier.focusRequester(resultFocus) else Modifier }
                     LazyVerticalGrid(
-                        columns = GridCells.Adaptive(92.dp),
+                        columns = PosterCells,
                         state = gridState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(top = 14.dp, bottom = 60.dp, start = GridStart, end = GridEnd),

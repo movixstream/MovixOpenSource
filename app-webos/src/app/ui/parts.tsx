@@ -1,7 +1,7 @@
 import { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { focusDefault, KEY, onKeys, untouched } from '../lib/focus';
-import { scheduled, t } from '../lib/i18n';
+import { duration, scheduled, t } from '../lib/i18n';
 import * as library from '../lib/library';
 import { hides } from '../lib/spoiler';
 import { Episode, image, Item } from '../lib/tmdb';
@@ -26,7 +26,6 @@ const ICONS: { [name: string]: string } = {
   next: 'M5 5v14l10-7zM19 5v14',
   cc: 'M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM10 10.5a2 2 0 1 0 0 3M17 10.5a2 2 0 1 0 0 3',
   audio: 'M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14',
-  lock: 'M6 11h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2zM8 11V7a4 4 0 0 1 8 0v4',
   check: 'M5 12.5 10 17l9-10',
   history: 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M12 7v5l4 2',
   delete: 'M21 5H8l-6 7 6 7h13a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1zM17 9l-6 6M11 9l6 6',
@@ -243,7 +242,7 @@ export const placeholder = (name?: string | null) => !name || /^[ÉéEe]pisode\s
 export const ContinueCard = ({ entry, item, far, ...p }: FocusProps & { entry: library.Continue; item: Item | null; /** Loin du focus : pas d'image, pour ménager la mémoire. */ far?: boolean }) => {
   const left = Math.max(1, Math.floor((entry.progress.duration - entry.progress.position) / 60));
   const known = entry.progress.duration > 0;
-  const rest = left < 60 ? t('minutes_left', left) : t('hours_minutes_left', Math.floor(left / 60), left % 60);
+  const rest = t('time_left', duration(left));
   const ep = entry.type === 'tv' ? `S${entry.season} ${t('episode_short', entry.episode!)}` : '';
   const name = ep && !hides('episodeNames', entry.id, entry.season!, entry.episode!) && entry.meta ? entry.meta.episodeName : '';
   const sub = ep ? (known ? `${ep}, ${rest}` : [ep, placeholder(name) ? '' : name].filter(Boolean).join(' · ')) : known ? rest.charAt(0).toUpperCase() + rest.slice(1) : '';
@@ -361,7 +360,10 @@ export function useLoad<T>(load: () => Promise<T>, deps: any[], every = 0): Load
   return { ...state, retry: () => setAgain((n) => n + 1) };
 }
 
-/** Les cartes, ou « Réessayer », arrivent après le haut de la page : le focus les rejoint si personne n'a encore bougé. */
+/**
+ * La première carte (`auto`), ou « Réessayer », arrive après le haut de la page : le focus la rejoint si personne n'a encore bougé.
+ * Une page à onglets reste sur son onglet choisi : elle ne s'en sert que pour une panne.
+ */
 export function useFirstCard(filled: boolean): void {
   const opened = useRef(Date.now());
   useEffect(() => {

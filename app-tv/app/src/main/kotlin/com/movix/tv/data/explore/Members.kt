@@ -53,6 +53,9 @@ data class YearReview(
     data class Genre(val id: Int, val name: String, val percent: Int)
 
     companion object {
+        /** « Top 18 % » quand 82 % des membres ont moins regardé ; rien hors de la meilleure moitié. */
+        fun topPercent(rank: Int?): Int? = rank?.let { maxOf(1, 100 - it) }?.takeIf { it <= 50 }
+
         private const val FIRST_YEAR = 2024
         private val STEPS = listOf(1, 2, 5, 10, 20, 50, 100, 200)
 

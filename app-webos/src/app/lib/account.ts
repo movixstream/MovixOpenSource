@@ -344,6 +344,11 @@ function profileVip(a: Account, remote: { [k: string]: string }): void {
 export async function submitVip(key: string): Promise<string> {
   const a = account();
   const problem = await checkVip(key, () => !a || isCurrent(a)).catch((e) => (e instanceof HttpError ? 'settings_vip_unavailable' : 'settings_vip_network'));
+  if (problem === 'settings_vip_unknown') {
+    // Route de saisie du site : corrige une lettre confondue (« l » pour « I ») et rend la clé exacte. L'en-tête empêche la clé de suivre une redirection.
+    const exact = await api('api/verify-access-code', { method: 'POST', headers: { 'x-access-key': key }, body: { code: key } }).then((r) => r.data && r.data.key, () => '');
+    if (exact && exact !== key) return submitVip(exact);
+  }
   if (!problem) store.set(REMOVED, null);
   if (!problem && a && isCurrent(a)) {
     const end = expiry(vip()!);

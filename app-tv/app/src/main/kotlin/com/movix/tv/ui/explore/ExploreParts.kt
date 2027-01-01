@@ -139,9 +139,25 @@ internal fun PageTitle(text: String) =
     Text(text, style = MovixType.Title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = ContentStart, end = 48.dp, top = 40.dp, bottom = 6.dp).titleLine())
 
 /**
- * Page à onglets : la première carte, ou « Réessayer », prend la sélection au premier onglet [opening]
- * quand elle arrive, si personne n'a encore bougé. À poser sur elle, avec sa clé.
+ * Page à onglets : elle s'ouvre sur son onglet choisi. Si la première réponse est une panne, « Réessayer » prend
+ * la sélection, sauf si on a déjà bougé ; une fois choisi, il la rend à l'onglet en partant. À poser sur « Réessayer ».
  */
+@Composable
+internal fun rememberRetryFocus(failed: Boolean, loaded: Boolean, focus: ReturnFocus, opening: String): Modifier {
+    val retry = remember { FocusRequester() }
+    var opened by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(failed, loaded) {
+        if (!failed && focus.restoreKey == RETRY) focus.first.requestFocusSoon { focus.restoreKey != RETRY }
+        if (!failed && !loaded) return@LaunchedEffect
+        if (failed && !opened && focus.restoreKey.let { it == null || it == opening }) retry.requestFocusSoon { focus.restoreKey == RETRY }
+        opened = true
+    }
+    return Modifier.focusRequester(retry).then(focus.at(RETRY))
+}
+
+private const val RETRY = "retry"
+
+/** Page sans onglets : la première carte prend la sélection du bouton [opening] quand elle arrive, si personne n'a encore bougé. À poser sur elle, avec sa clé. */
 @Composable
 internal fun rememberCardFocus(ready: Boolean, focus: ReturnFocus, opening: String): (String) -> Modifier {
     val card = remember { FocusRequester() }
@@ -151,7 +167,7 @@ internal fun rememberCardFocus(ready: Boolean, focus: ReturnFocus, opening: Stri
     LaunchedEffect(ready) {
         if (!ready) return@LaunchedEffect
         val key = focus.restoreKey
-        if (key == "retry" || (!opened && (key == null || key == opening))) {
+        if (!opened && (key == null || key == opening)) {
             landed = false
             card.requestFocusSoon { landed }
         }

@@ -33,8 +33,8 @@ const Logo = ({ channel }: { channel: Channel }) => {
   if (channel.logo && !missing) return <img src={channel.logo} onError={() => setMissing(true)} />;
   return <b class="clamp three">{channel.name}</b>;
 };
-const ChannelCard = ({ channel: c, auto, onOk, onFocus }: { channel: Channel; auto: boolean; onOk: () => void; onFocus: () => void }) => (
-  <F class={c.playable ? 'card tvc' : 'card tvc lost'} auto={auto} onOk={() => c.playable && onOk()} onHold={c.event ? undefined : () => live.toggleFavorite(c)} onFocus={onFocus}>
+const ChannelCard = ({ channel: c, onOk, onFocus }: { channel: Channel; onOk: () => void; onFocus: () => void }) => (
+  <F class={c.playable ? 'card tvc' : 'card tvc lost'} onOk={() => c.playable && onOk()} onHold={c.event ? undefined : () => live.toggleFavorite(c)} onFocus={onFocus}>
     <div class="fw">
       <div class="im">
         <Logo channel={c} />
@@ -56,7 +56,7 @@ const ChannelCard = ({ channel: c, auto, onOk, onFocus }: { channel: Channel; au
 );
 
 export function LiveScreen() {
-  return limit() ? <Message title={t('live_blocked_title')} body={t('live_blocked_body')} /> : <Channels />;
+  return limit() ? <Message title={t('live_blocked_title')} body={t('live_blocked_body')} action={t('age_blocked_back')} onOk={() => nav.root(nav.first(['live', 'party']))} /> : <Channels />;
 }
 function Channels() {
   store.useStore();
@@ -92,16 +92,15 @@ function Channels() {
   // Favoris à part, tant que rien ne filtre la liste.
   const liked = !genre && !query && at !== FAVORITES ? shown.filter(live.isFavorite) : [];
   const opened = useRef(Date.now());
-  const filled = shown.length > 0;
-  // Les chaînes arrivent après les onglets : le focus les rejoint si personne n'a encore bougé.
+  const filled = tabs.length > 0;
+  // Les onglets arrivent après la page : le focus va sur celui choisi si personne n'a encore bougé.
   useEffect(() => {
     if (filled && untouched(opened.current)) focusDefault();
   }, [filled]);
-  const card = (c: Channel, n: number, auto: boolean, prefix = '') => (
+  const card = (c: Channel, n: number, prefix = '') => (
     <ChannelCard
       key={prefix + c.id}
       channel={c}
-      auto={auto && n === 0}
       onOk={() => nav.open('channel', { channels: shown.filter((x) => x.playable), channel: c })}
       onFocus={() => !prefix && n > count - 15 && count < shown.length && setCount(count + STEP)}
     />
@@ -125,7 +124,7 @@ function Channels() {
         ))}
       </div>
       {genres.length > 1 && (
-        <div class="chips small" data-row data-sx="24">
+        <div class="chips" data-row data-sx="24">
           {[''].concat(genres).map((g) => (
             <Chip key={g} label={g ? genreName(g) : t('live_genre_all')} on={g === genre} onOk={() => setGenre(g)} />
           ))}
@@ -154,9 +153,9 @@ function Channels() {
         </p>
       )}
       {liked.length > 0 && <h2>{t('live_favorites')}</h2>}
-      {liked.length > 0 && <div class="grid">{liked.map((c, n) => card(c, n, true, 'favori:'))}</div>}
+      {liked.length > 0 && <div class="grid">{liked.map((c, n) => card(c, n, 'favori:'))}</div>}
       {liked.length > 0 && <h2>{t('live_all')}</h2>}
-      <div class="grid">{shown.slice(0, count).map((c, n) => card(c, n, !liked.length))}</div>
+      <div class="grid">{shown.slice(0, count).map((c, n) => card(c, n))}</div>
     </div>
   );
 }

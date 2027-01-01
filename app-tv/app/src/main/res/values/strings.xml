@@ -38,8 +38,7 @@
     <string name="upcoming_continue">Continuer quand même</string>
     <string name="episode_short">É%d</string>
     <string name="episode_n">Épisode %d</string>
-    <string name="minutes_left">il reste %d min</string>
-    <string name="hours_minutes_left">il reste %1$d h %2$02d</string>
+    <string name="time_left">il reste %s</string>
     <string name="resume_episode">Reprendre S%1$d É%2$d</string>
     <string name="resume_kicker">Reprendre saison %1$d, épisode %2$d</string>
     <string name="action_play">Regarder</string>
@@ -142,6 +141,8 @@
     <string name="settings_vip_body">Ta clé VIP Movix (VIP-…). La télé lit toutes les sources, avec ou sans clé.</string>
     <string name="settings_vip_save">Vérifier et enregistrer</string>
     <string name="settings_vip_remove">Supprimer la clé</string>
+    <string name="settings_vip_remove_title">Supprimer la clé VIP ?</string>
+    <string name="settings_vip_remove_body">Elle est retirée de cette télé et de ton profil. Garde-la si tu veux la saisir de nouveau.</string>
     <string name="settings_vip_until">VIP actif jusqu\'au %s.</string>
     <string name="settings_vip_lifetime">VIP actif, sans date de fin.</string>
     <string name="settings_vip_none">Aucune clé VIP.</string>

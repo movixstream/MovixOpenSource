@@ -1717,7 +1717,7 @@ const SettingsPage: React.FC = () => {
                   <li key={id}>
                     <button
                       onClick={() => scrollToSection(id)}
-                      className={`relative w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors duration-200 border focus:outline-none ${isActive
+                      className={`relative w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors duration-200 border focus-visible:-outline-offset-2 ${isActive
                         ? 'text-white border-transparent'
                         : 'border-transparent text-gray-400 hover:text-gray-200 hover:bg-gray-800/40'
                         }`}

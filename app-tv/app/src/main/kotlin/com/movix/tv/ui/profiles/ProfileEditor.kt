@@ -98,8 +98,6 @@ internal enum class EditorFocus {
     ENTRY,
     /** Retour du choix de l'avatar. */
     AVATAR,
-    /** Retour de la confirmation de suppression (« Garder le profil » ou Retour). */
-    DELETE,
 }
 
 /**
@@ -127,7 +125,6 @@ internal fun ProfileEditor(
 ) {
     val avatarRequester = remember { FocusRequester() }
     val primaryRequester = remember { FocusRequester() }
-    val deleteRequester = remember { FocusRequester() }
     val creating = draft.original == null
 
     Row(horizontalArrangement = Arrangement.spacedBy(44.dp)) {
@@ -165,7 +162,7 @@ internal fun ProfileEditor(
                 )
                 PillButton(stringResource(R.string.profiles_new_cancel), onCancel)
                 if (!creating && deleteBlocked == null) {
-                    PillButton(stringResource(R.string.profiles_delete), onDelete, Modifier.focusRequester(deleteRequester), icon = ProfileIcons.Trash)
+                    PillButton(stringResource(R.string.profiles_delete), onDelete, icon = ProfileIcons.Trash)
                 }
             }
             if (!creating && deleteBlocked != null) {
@@ -181,7 +178,6 @@ internal fun ProfileEditor(
         val target = when (entryFocus) {
             EditorFocus.ENTRY -> if (creating) primaryRequester else avatarRequester
             EditorFocus.AVATAR -> avatarRequester
-            EditorFocus.DELETE -> if (deleteBlocked == null) deleteRequester else primaryRequester
         }
         if (!target.tryFocus()) {
             withFrameNanos { }
@@ -328,45 +324,5 @@ internal fun NameField(value: String, onChange: (String) -> Unit, placeholder: S
         refocusBox = false
         withFrameNanos { }
         boxRequester.tryFocus()
-    }
-}
-
-/**
- * Deuxième temps de la suppression : ce qui sera perdu, puis « Garder le
- * profil » (le focus y arrive : un double appui ne supprime rien) ou
- * « Supprimer définitivement ».
- */
-@Composable
-internal fun DeleteConfirm(profile: LinkedProfile, siteHost: String?, status: Int?, error: Int?, onKeep: () -> Unit, onConfirm: () -> Unit) {
-    val keepRequester = remember { FocusRequester() }
-    Column(Modifier.width(560.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        AvatarFace(avatarUrl(profile.avatar, siteHost), profile.name, profile.id, 112.dp)
-        Spacer(Modifier.height(18.dp))
-        Text(
-            stringResource(R.string.profiles_delete_body),
-            style = MovixType.Body.copy(color = MovixColors.Text, textAlign = TextAlign.Center),
-        )
-        Spacer(Modifier.height(22.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PillButton(stringResource(R.string.profiles_delete_keep), onKeep, Modifier.focusRequester(keepRequester))
-            PillButton(stringResource(R.string.profiles_delete_confirm), onConfirm, icon = ProfileIcons.Trash)
-        }
-        Spacer(Modifier.height(14.dp))
-        Box(Modifier.height(44.dp), contentAlignment = Alignment.TopCenter) {
-            when {
-                status != null -> Text(stringResource(status), style = MovixType.Meta)
-                error != null -> Text(
-                    stringResource(error),
-                    style = MovixType.Body.copy(color = MovixColors.Error, textAlign = TextAlign.Center),
-                    maxLines = 2,
-                )
-            }
-        }
-    }
-    LaunchedEffect(Unit) {
-        if (!keepRequester.tryFocus()) {
-            withFrameNanos { }
-            keepRequester.tryFocus()
-        }
     }
 }

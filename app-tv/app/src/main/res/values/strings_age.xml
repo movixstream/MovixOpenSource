@@ -45,7 +45,7 @@
     <string name="profiles_new_default_name">Enfant</string>
     <string name="profiles_new_name">Nom</string>
     <string name="profiles_new_age">Limite d\'âge</string>
-    <string name="profiles_new_none">Aucune</string>
+    <string name="profiles_new_none">Aucune restriction</string>
     <string name="profiles_new_create">Créer le profil</string>
     <string name="profiles_new_cancel">Annuler</string>
     <string name="profiles_new_creating">Création du profil…</string>

@@ -2,13 +2,12 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { parseDateKey, toDateKey } from '../../../../src/utils/calendarEntries';
 import { getSagaRating, getSagaYears, stripSagaSuffix } from '../../../../src/utils/sagaInfo';
 import { MediaType } from '../../shared/types';
-import { account } from '../lib/account';
 import { limit } from '../lib/age';
-import { Alert, ALERTS, alerts, ANIME_KEYWORD, calendar, discover, dueAlerts, Filter, GENRES, ORIGINS, sagaProgress, shows, SORTS, withType } from '../lib/explore';
+import { Alert, ALERTS, alerts, ANIME_KEYWORD, calendar, discover, dueAlerts, Filter, GENRES, ORIGINS, sagaProgress, shows, SORTS, withType, lucky } from '../lib/explore';
 import { current, focus } from '../lib/focus';
 import { duration, stars, t, tmdbLang } from '../lib/i18n';
 import * as nav from '../lib/nav';
-import { providers, Release, releases, Saga, saga, sagaRuntime, sagas, TOP_KINDS, TOP_PERIODS, topTen } from '../lib/releases';
+import { providers, Release, releases, Saga, saga, sagaRuntimes, sagas, TOP_KINDS, TOP_PERIODS, topTen } from '../lib/releases';
 import * as shelves from '../lib/shelves';
 import { start } from '../lib/start';
 import * as store from '../lib/store';
@@ -33,7 +32,7 @@ export function ExploreScreen() {
     <div class="scroll expl" data-sy="row" data-off="200">
       <h1 class="tt">{t('nav_explore')}</h1>
       <div class="strip" data-row data-pin data-sx="168" data-block>
-        {PAGES.filter(([name]) => shows(name, limit(), !!account())).map(([name, icon], n) => (
+        {PAGES.filter(([name]) => shows(name, limit())).map(([name, icon], n) => (
           <F key={name} class="card xt" auto={n === 0} onOk={() => nav.open(name)}>
             <div class="fw">
               <div class="im">
@@ -73,7 +72,7 @@ export function TopTenScreen() {
   const [kind, setKind] = useState('movies');
   const [period, setPeriod] = useState('week');
   const l = useLoad(() => topTen(kind, period), [kind, period, limit()]);
-  useFirstCard(!!l.value || l.error);
+  useFirstCard(l.error);
   return (
     <div class="scroll sub" data-sy="row" data-off="240">
       <h1 class="tt">{t('topten_title')}</h1>
@@ -88,10 +87,10 @@ export function TopTenScreen() {
       </div>
       {!l.value && !l.error && <Spinner />}
       {l.error && <Failed title="topten_error" onOk={l.retry} />}
-      {l.value && !l.value.length && <p class="body none">{t('topten_empty')}</p>}
+      {l.value && !l.value.length && <p class="body none">{t(limit() ? 'age_grid_empty' : 'topten_empty')}</p>}
       <div class="grid tops">
         {(l.value || []).map((i, n) => (
-          <TitlePoster key={keyOf(i)} item={i} rank={n + 1} auto={n === 0} />
+          <TitlePoster key={keyOf(i)} item={i} rank={n + 1} />
         ))}
       </div>
     </div>
@@ -115,8 +114,8 @@ export function SagasScreen() {
     </div>
   );
 }
-/** Films d'une saga dans l'ordre de sortie, cochés s'ils sont vus. */
-const SagaFilms = ({ films, watched }: { films: Item[]; watched: number[] }) => (
+/** Films d'une saga dans l'ordre de sortie : cochés s'ils sont vus, et le prochain à voir. */
+const SagaFilms = ({ films, watched, next, runtimes }: { films: Item[]; watched: number[]; next: number | null; runtimes?: { [id: number]: number } | null }) => (
   <div class="strip" data-row data-pin data-sx="168" data-block>
     {films.map((f) => (
       <div class="nc" key={f.id}>
@@ -126,8 +125,11 @@ const SagaFilms = ({ films, watched }: { films: Item[]; watched: number[] }) => 
               <Icon name="check" />
             </span>
           )}
+          {f.id === next && <span class="next">{t('saga_next')}</span>}
         </TitlePoster>
-        <div class="cs">{f.year || '—'}</div>
+        <div class="ct cut">{f.title}</div>
+        <div class="cs">{[f.year, runtimes && runtimes[f.id] ? duration(runtimes[f.id]) : ''].filter(Boolean).join(' · ') || '—'}</div>
+        {f.rating > 0 && <div class="cs">{stars(f.rating)}</div>}
       </div>
     ))}
   </div>
@@ -136,8 +138,9 @@ export function SagaScreen({ id }: { id: number }) {
   store.useStore();
   const l = useLoad(() => saga(id), [id, limit()]);
   const s = l.value;
-  const minutes = useLoad(async () => (s ? sagaRuntime(s.films) : 0), [s]).value;
-  if (l.error) return <div class="scroll sub"><Failed title="saga_error" onOk={l.retry} /></div>;
+  const runtimes = useLoad(async (): Promise<{ [id: number]: number }> => (s ? sagaRuntimes(s.films) : {}), [s]).value;
+  const minutes = runtimes ? Object.keys(runtimes).reduce((sum, id) => sum + runtimes[+id], 0) : 0;
+  if (l.error) return <Failed title="saga_error" onOk={l.retry} />;
   if (!s) return <Spinner />;
   const { watched, next } = sagaProgress(s.films);
   const film = s.films.filter((f) => f.id === next)[0];
@@ -185,14 +188,14 @@ export function SagaScreen({ id }: { id: number }) {
         </div>
       </div>
       <div style={{ height: '28px' }} />
-      {s.films.length ? <SagaFilms films={s.films} watched={watched} /> : limit() ? <p class="body none">{t('age_grid_empty')}</p> : null}
+      {s.films.length ? <SagaFilms films={s.films} watched={watched} next={next} runtimes={runtimes} /> : limit() ? <p class="body none">{t('age_grid_empty')}</p> : null}
     </div>
   );
 }
 /** Rangée de la saga sur la fiche d'un film. */
 export function SagaRow({ id, name }: { id: number; name: string }) {
   const s = useLoad(() => saga(id), [id, limit()]).value;
-  const watched = s ? sagaProgress(s.films).watched : [];
+  const { watched, next } = s ? sagaProgress(s.films) : { watched: [], next: null };
   return (
     <div class="row extra sagr" data-block>
       <div class="rh">
@@ -203,7 +206,7 @@ export function SagaRow({ id, name }: { id: number; name: string }) {
           </span>
         )}
       </div>
-      {s && s.films.length > 1 && <SagaFilms films={s.films} watched={watched} />}
+      {s && s.films.length > 1 && <SagaFilms films={s.films} watched={watched} next={next} />}
       <div class="btns" data-row>
         <Button icon="layers" label={t('saga_open')} onOk={() => nav.open('saga', { id })} />
       </div>
@@ -234,7 +237,7 @@ const eventText = (e: Release) => {
 export function CalendarScreen() {
   const [scope, setScope] = useState('all');
   const l = useLoad(() => releases(), [limit()]);
-  useFirstCard(!!l.value || l.error);
+  useFirstCard(l.error);
   const r = l.value;
   const days = r ? calendar(r.lists.map((x) => x.filter(SCOPES[scope][1])), r.from, r.to) : [];
   return (
@@ -247,8 +250,9 @@ export function CalendarScreen() {
       </div>
       {!r && !l.error && <Spinner />}
       {l.error && <Failed title="calendar_error" onOk={l.retry} />}
+      {r && r.partial && <p class="body none">{t('calendar_partial')}</p>}
       {r && !days.length && <p class="body none">{t(scope === 'all' ? 'calendar_empty' : 'calendar_empty_filter')}</p>}
-      {days.map(({ day, events }, d) => {
+      {days.map(({ day, events }) => {
         const name = day === r!.from ? t('calendar_today') : dayName(day, 'long');
         return (
           <div class="row day" key={day} data-block>
@@ -256,9 +260,9 @@ export function CalendarScreen() {
               <h2 class={day === r!.from ? 'red' : ''}>{name.charAt(0).toUpperCase() + name.slice(1)}</h2>
             </div>
             <div class="strip" data-row data-pin data-sx="168">
-              {events.map((e, n) => (
+              {events.map((e) => (
                 <div class="nc" key={`${keyOf(e.item)}${e.season}${e.episode}${e.label}${e.lang}`}>
-                  <TitlePoster item={e.item} auto={!d && !n}>
+                  <TitlePoster item={e.item}>
                     {e.mine && (
                       <span class="mine">
                         <Icon name="mark" full />
@@ -288,28 +292,33 @@ const shuffled = <T,>(all: T[]): T[] => all.map((x) => ({ x, at: Math.random() }
 export function SurpriseScreen() {
   const [kind, setKind] = useState('movie');
   const [pick, setPick] = useState<Item | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<'down' | 'none' | null>(null);
   const pool = useRef<{ [from: string]: Item[] }>({});
   const run = useRef(0);
   // Une réserve par limite d'âge : la changer efface le titre affiché et en tire un autre.
   const from = `${kind}:${limit()}`;
+  store.useStore();
+  const listed = !!pick && shelves.has('watchlist', pick);
   const draw = async () => {
     const mine = ++run.current;
-    setFailed(false);
+    setFailed(null);
+    let error: typeof failed = null;
     if (!(pool.current[from] || []).length) {
       const spec = discover(LUCKY[kind][1]);
-      let found: Item[] = [];
+      const found: Array<Item[] | null> = [];
       // Pages au hasard parmi les vingt premières ; un profil limité en a moins, d'où la première en secours.
       for (const page of shuffled(Array.from({ length: 19 }, (_x, n) => n + 2)).slice(0, 2).concat(1)) {
-        found = found.concat(await list(spec, page).then((p) => p.items, () => []));
+        found.push(await list(spec, page).then((p) => p.items, () => null));
         if (mine !== run.current) return;
-        if (found.length >= 30) break;
+        if (lucky(found).pool.length >= 30) break;
       }
-      pool.current[from] = shuffled(found.filter((i) => i.overview && i.backdrop));
+      const got = lucky(found);
+      error = got.error;
+      pool.current[from] = shuffled(got.pool);
     }
     const next = pool.current[from].pop();
     if (next) setPick(next);
-    else setFailed(true);
+    else setFailed(error);
   };
   useEffect(() => {
     setPick(null);
@@ -322,7 +331,7 @@ export function SurpriseScreen() {
     <div class="surp">
       {pick && (
         <div class="bg">
-          <div class="pic fade" key={pick.id} style={bgImage(image(pick.backdrop, 'w1280'))} />
+          {pick.backdrop ? <div class="pic fade" key={pick.id} style={bgImage(image(pick.backdrop, 'w1280'))} /> : <div class="pst fade" key={pick.id} style={bgImage(image(pick.poster, 'w500'))} />}
         </div>
       )}
       {!pick && !failed && <Spinner />}
@@ -340,11 +349,12 @@ export function SurpriseScreen() {
             <p class="body clamp two">{pick.overview}</p>
           </div>
         )}
-        {failed && <p class="body">{t('surprise_error')}</p>}
+        {failed && <p class="body">{t(failed === 'down' ? 'surprise_error' : 'age_grid_empty')}</p>}
       </div>
       <div class="btns" data-row>
         <Button auto icon="dice" label={t('surprise_again')} onOk={draw} />
         {pick && <Button icon="info" label={t('action_open')} onOk={() => openItem(pick)} />}
+        {pick && <Button icon={listed ? 'check' : 'plus'} label={t(listed ? 'action_watchlist_remove' : 'action_watchlist_add')} onOk={() => shelves.toggle('watchlist', pick)} />}
         <i class="sep" />
         {Object.keys(LUCKY).map((k) => (
           <Chip key={k} label={t(LUCKY[k][0])} on={k === kind} onOk={() => setKind(k)} />
@@ -377,7 +387,7 @@ export function DiscoverScreen({ filter }: { filter?: Filter }) {
     setF({ type: f.type });
   };
   const genres = f.genres || [];
-  const names = genres.map((g) => t(`genre_${g}`));
+  const names = genresOf(f.type).filter((g) => genres.indexOf(g.id) >= 0).map((g) => g.name);
   const provider = all.filter((p) => p.id === f.provider)[0];
   /** Valeur choisie, écrite sur le bouton ; vide quand elle ne filtre rien. */
   const values: { [part: string]: string } = {

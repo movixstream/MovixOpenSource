@@ -75,7 +75,8 @@ const SharedListsCatalogPage: React.FC = () => {
         const response = await fetch(`${API_URL}/api/shared-lists/catalog?limit=60`);
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = await response.json();
-        setLists(Array.isArray(data?.lists) ? data.lists : []);
+        // Une liste vide n'est pas montrée, comme sur les télés.
+        setLists(Array.isArray(data?.lists) ? data.lists.filter((list: CatalogList) => list.itemCount > 0) : []);
       } catch (error) {
         console.error('Erreur chargement catalogue:', error);
         setFailed(true);

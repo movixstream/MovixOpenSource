@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -154,6 +156,15 @@ fun BoxScope.SeenMark() {
     }
 }
 
+/** « À suivre » : le prochain film d'une saga. */
+@Composable
+fun BoxScope.NextMark() = Text(
+    stringResource(R.string.saga_next),
+    style = MovixType.CardSub.copy(fontSize = 10.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, color = MovixColors.Text),
+    maxLines = 1,
+    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).background(MovixColors.Red, CircleShape).padding(horizontal = 7.dp, vertical = 2.dp),
+)
+
 @Composable
 fun LandscapeCard(
     imageUrl: String?,
@@ -214,6 +225,8 @@ fun PillButton(
     trailing: ImageVector? = null,
     /** Fond hors focus. */
     idle: Color = MovixColors.Chip,
+    /** Faux : grisé et sans effet, mais la télécommande passe toujours dessus. */
+    enabled: Boolean = true,
 ) {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
@@ -221,14 +234,14 @@ fun PillButton(
         focused -> MovixColors.Text
         else -> idle
     }
-    val fg = if (focused) MovixColors.Ink else MovixColors.Text
+    val fg = if (!enabled) MovixColors.Dim else if (focused) MovixColors.Ink else MovixColors.Text
     val press = pressProgress(source)
     Row(
         modifier
             .pressScale(press)
             .clip(RoundedCornerShape(999.dp))
             .background(bg)
-            .clickable(interactionSource = source, indication = null, onClick = onClick)
+            .clickable(interactionSource = source, indication = null, onClick = { if (enabled) onClick() })
             .height(36.dp)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,

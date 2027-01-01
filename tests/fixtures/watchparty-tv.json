@@ -58,7 +58,8 @@
   "gap": [
     {"name": "Écart en secondes", "seconds": -11.6, "text": "12 s"},
     {"name": "Écart en minutes", "seconds": 65, "text": "1 min 05"},
-    {"name": "Écart en heures", "seconds": 3725, "text": "1 h 02"}
+    {"name": "Écart en heures", "seconds": 3725, "text": "1 h 02"},
+    {"name": "Heure ronde", "seconds": 3600, "text": "1 h"}
   ],
   "length": [
     {"name": "Durée ronde", "seconds": 120, "text": "2 min"},

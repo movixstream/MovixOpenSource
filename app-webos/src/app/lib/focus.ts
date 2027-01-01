@@ -216,7 +216,7 @@ function press(el: HTMLElement): void {
 }
 
 let pressed = 0;
-/** Aucune touche depuis [time] : l'écran peut encore choisir où se pose le focus. */
+/** Ni touche, ni pointeur, ni molette depuis [time] : l'écran peut encore choisir où se pose le focus. */
 export const untouched = (time: number) => pressed < time;
 
 export function install(back: () => void): void {
@@ -279,11 +279,13 @@ export function install(back: () => void): void {
     hover(e.target as Element);
   });
   window.addEventListener('mousemove', (e) => {
+    if (e.clientX !== x || e.clientY !== y) pressed = Date.now();
     x = e.clientX;
     y = e.clientY;
   });
   // Molette : la zone sous le pointeur défile, puis la ligne arrivée dessous est choisie.
   window.addEventListener('wheel', (e) => {
+    pressed = Date.now();
     const from = e.target as Element;
     if (!layer().contains(from)) return;
     const step = e.deltaMode ? 100 : 1;

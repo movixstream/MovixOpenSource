@@ -50,6 +50,10 @@ import androidx.tv.material3.Text
 import com.movix.tv.R
 import com.movix.tv.container
 import com.movix.tv.data.explore.DiscoverFilter
+import com.movix.tv.data.explore.Explore
+import com.movix.tv.data.local.Shelf
+import com.movix.tv.data.local.Shelves
+import com.movix.tv.data.local.toShelfEntry
 import com.movix.tv.data.explore.DiscoverOrigin
 import com.movix.tv.data.explore.TopKind
 import com.movix.tv.data.explore.TopPeriod
@@ -117,10 +121,9 @@ private val PAGES: List<Triple<ExplorePage?, ImageVector, Int>> = listOf(
     Triple(ExplorePage.REQUESTS, MovixIcons.ListPlus, R.string.requests_title),
 )
 
-/** Page ouverte à ce profil : ces pages n'ont pas de restriction d'âge côté serveur, et le bilan demande un compte. */
-internal fun exploreShows(page: ExplorePage?, ageLimit: Int?, linked: Boolean): Boolean = when (page) {
-    ExplorePage.CINEGRAPH, ExplorePage.SHARED, ExplorePage.REQUESTS -> ageLimit == 0
-    ExplorePage.YEAR -> ageLimit == 0 && linked
+/** Page ouverte à ce profil : ces pages n'ont pas de restriction d'âge côté serveur. */
+internal fun exploreShows(page: ExplorePage?, ageLimit: Int?): Boolean = when (page) {
+    ExplorePage.CINEGRAPH, ExplorePage.SHARED, ExplorePage.YEAR, ExplorePage.REQUESTS -> ageLimit == 0
     else -> true
 }
 
@@ -131,8 +134,7 @@ fun ExploreScreen(onOpen: (Route) -> Unit, modifier: Modifier = Modifier) {
     // Sans clé ou sans réseau, les pages du haut restent ouvertes.
     val providers = rememberLoad("providers", MediaType.MOVIE) { providers() }.value.orEmpty()
     val ageLimit = rememberAgeLimit()
-    val account by context.container.accounts.state.collectAsStateWithLifecycle()
-    val pages = PAGES.filter { exploreShows(it.first, ageLimit, account != null) }
+    val pages = PAGES.filter { exploreShows(it.first, ageLimit) }
     val focus = rememberReturnFocus()
     val genres = remember(context) { MediaType.entries.associateWith { context.sortedGenres(it) } }
     fun open(filter: DiscoverFilter) = onOpen(Route.Discover(filter))
@@ -199,30 +201,32 @@ private val TopPeriod.label: Int
 fun TopTenScreen(openedAt: Long, onOpen: (MediaItem) -> Unit, modifier: Modifier = Modifier) {
     var kind by rememberSaveable { mutableStateOf(TopKind.MOVIES) }
     var period by rememberSaveable { mutableStateOf(TopPeriod.WEEK) }
-    val top = rememberLoad("topten", openedAt, kind, period, rememberAgeLimit()) { topTen(kind, period) }
+    val limit = rememberAgeLimit()
+    val limited = limit != null && limit > 0
+    val top = rememberLoad("topten", openedAt, kind, period, limit) { topTen(kind, period) }
     val menu = LocalTitleMenu.current
     // Prêt avec la première réponse : au retour d'une fiche, elle est déjà là.
     val focus = rememberReturnFocus()
-    val card = rememberCardFocus(top.failed || !top.value.isNullOrEmpty(), focus, "${TopKind.MOVIES}")
+    val retry = rememberRetryFocus(top.failed, top.value != null, focus, "$kind")
     LazyColumn(modifier, contentPadding = PaddingValues(bottom = 60.dp)) {
         item(key = "title") { PageTitle(stringResource(R.string.topten_title)) }
         item(key = "filters") {
             Strip(6.dp, inset = ContentStart - 12.dp) {
-                items(TopKind.entries, key = { it }) { k -> TabPill(stringResource(k.label), k == kind, { kind = k }, modifier = focus.at("$k", default = k == TopKind.MOVIES)) }
+                items(TopKind.entries, key = { it }) { k -> TabPill(stringResource(k.label), k == kind, { kind = k }, modifier = focus.at("$k", default = k == kind)) }
                 item(key = "gap") { Spacer(Modifier.width(14.dp)) }
                 items(TopPeriod.entries, key = { "p$it" }) { p -> TabPill(stringResource(p.label), p == period, { period = p }, modifier = focus.at("p$p")) }
             }
         }
         val titles = top.value
         when {
-            top.failed -> item(key = "failed") { Failed(R.string.topten_error, top.retry, card("retry")) }
+            top.failed -> item(key = "failed") { Failed(R.string.topten_error, top.retry, retry) }
             titles == null -> item(key = "loading") { Loading() }
-            titles.isEmpty() -> item(key = "empty") { Note(stringResource(R.string.topten_empty)) }
+            titles.isEmpty() -> item(key = "empty") { Note(stringResource(if (limited) R.string.age_grid_empty else R.string.topten_empty)) }
             else -> items(titles.withIndex().chunked(5), key = { row -> row.first().index }) { row ->
                 Row(Modifier.padding(start = ContentStart - 12.dp, top = 14.dp, bottom = 14.dp)) {
                     row.forEach { (n, item) ->
                         Box(Modifier.width(170.dp), contentAlignment = Alignment.BottomEnd) {
-                            PosterCard(TmdbImage.poster(item.posterPath), { onOpen(item) }, {}, if (n == 0) card(item.key) else focus.at(item.key), rank = n + 1, rankGap = 13.dp, onHold = { menu(item) })
+                            PosterCard(TmdbImage.poster(item.posterPath), { onOpen(item) }, {}, focus.at(item.key), rank = n + 1, rankGap = 13.dp, onHold = { menu(item) })
                         }
                     }
                 }
@@ -243,7 +247,7 @@ private class SurpriseViewModel(private val catalog: CatalogRepository) : ViewMo
         private set
     var pick by mutableStateOf<MediaItem?>(null)
         private set
-    var failed by mutableStateOf(false)
+    var failed by mutableStateOf<Explore.LuckyError?>(null)
         private set
     private val pools = HashMap<Lucky, List<MediaItem>>()
     private var session: String? = null
@@ -264,35 +268,38 @@ private class SurpriseViewModel(private val catalog: CatalogRepository) : ViewMo
 
     fun draw() {
         job?.cancel()
-        failed = false
+        failed = null
         job = viewModelScope.launch {
-            val pool = pools[kind].orEmpty().ifEmpty { fill(kind.filter) }
+            val (pool, error) = pools[kind]?.takeIf { it.isNotEmpty() }?.let { it to null } ?: fill(kind.filter)
             pools[kind] = pool.drop(1)
-            if (pool.isEmpty()) failed = true else pick = pool.first()
+            if (pool.isEmpty()) failed = error else pick = pool.first()
         }
     }
 
     /** Pages au hasard parmi les vingt premières ; un profil limité en a moins, d'où la première en secours. */
-    private suspend fun fill(filter: DiscoverFilter): List<MediaItem> {
-        val found = ArrayList<MediaItem>()
+    private suspend fun fill(filter: DiscoverFilter): Pair<List<MediaItem>, Explore.LuckyError?> {
+        val found = ArrayList<List<MediaItem>?>()
         for (page in (2..20).shuffled().take(2) + 1) {
             try {
-                found += catalog.page(filter.spec(), page).items
+                found.add(catalog.page(filter.spec(), page).items)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 android.util.Log.w("MovixExplore", "tirage, page $page : $e")
+                found.add(null)
             }
-            if (found.size >= 30) break
+            if (Explore.lucky(found).first.size >= 30) break
         }
-        return found.filter { it.overview.isNotBlank() && it.backdropPath != null }.shuffled()
+        return Explore.lucky(found).let { (pool, error) -> pool.shuffled() to error }
     }
 }
 
 /** Un titre tiré parmi les populaires, à ouvrir ou à relancer. */
 @Composable
 fun SurpriseScreen(session: String, onOpen: (MediaItem) -> Unit, modifier: Modifier = Modifier) {
-    val catalog = LocalContext.current.container.catalog
+    val container = LocalContext.current.container
+    val catalog = container.catalog
+    val values by container.store.values.collectAsStateWithLifecycle()
     val vm: SurpriseViewModel = viewModel(key = "surprise") { SurpriseViewModel(catalog) }
     remember(session) { vm.open(session) }
     val focus = rememberReturnFocus()
@@ -300,12 +307,13 @@ fun SurpriseScreen(session: String, onOpen: (MediaItem) -> Unit, modifier: Modif
     Box(modifier) {
         Crossfade(pick, animationSpec = tween(if (LocalLowRam.current) 0 else 220), label = "surprise") { m ->
             if (m != null) Box(Modifier.fillMaxSize()) {
-                TmdbImage(TmdbImage.backdrop(m.backdropPath), 960.dp, 540.dp, Modifier.fillMaxSize())
+                if (m.backdropPath != null) TmdbImage(TmdbImage.backdrop(m.backdropPath), 960.dp, 540.dp, Modifier.fillMaxSize())
                 Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0.04f to MovixColors.Ink, 0.30f to MovixColors.Ink.copy(alpha = 0.85f), 0.66f to MovixColors.Ink.copy(alpha = 0.10f))))
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to MovixColors.Ink.copy(alpha = 0f), 1f to MovixColors.Ink)))
+                if (m.backdropPath == null) TmdbImage(TmdbImage.poster(m.posterPath), 240.dp, 360.dp, Modifier.align(Alignment.TopEnd).padding(top = 84.dp, end = 84.dp).size(240.dp, 360.dp).clip(RoundedCornerShape(7.dp)))
             }
         }
-        if (pick == null && !vm.failed) Spinner(Modifier.align(Alignment.Center))
+        if (pick == null && vm.failed == null) Spinner(Modifier.align(Alignment.Center))
         Column(Modifier.align(Alignment.BottomStart).padding(start = ContentStart, bottom = 68.dp)) {
             if (pick != null) {
                 Badge(stringResource(if (pick.type == MediaType.TV) R.string.badge_tv else R.string.badge_movie))
@@ -316,12 +324,23 @@ fun SurpriseScreen(session: String, onOpen: (MediaItem) -> Unit, modifier: Modif
                 }
                 Text(pick.overview, style = MovixType.Body, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp).width(380.dp))
             }
-            if (vm.failed) Text(stringResource(R.string.surprise_error), style = MovixType.Body, modifier = Modifier.padding(top = 10.dp))
+            vm.failed?.let { Text(stringResource(if (it == Explore.LuckyError.DOWN) R.string.surprise_error else R.string.age_grid_empty), style = MovixType.Body, modifier = Modifier.padding(top = 10.dp)) }
             Spacer(Modifier.height(26.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 PillButton(stringResource(R.string.surprise_again), vm::draw, focus.at("again", default = true), icon = MovixIcons.Dice)
                 Spacer(Modifier.width(10.dp))
                 if (pick != null) PillButton(stringResource(R.string.action_open), { onOpen(pick) }, focus.at("open"), icon = MovixIcons.Info)
+                if (pick != null) {
+                    val entry = pick.toShelfEntry()
+                    val listed = Shelves.has(values, Shelf.WATCHLIST, entry)
+                    Spacer(Modifier.width(10.dp))
+                    PillButton(
+                        stringResource(if (listed) R.string.action_watchlist_remove else R.string.action_watchlist_add),
+                        { container.appScope.launch { container.store.update(Shelf.WATCHLIST.key(entry.type)!!) { Shelves.toggle(it, entry) } } },
+                        focus.at("list"),
+                        icon = if (listed) MovixIcons.Check else MovixIcons.Plus,
+                    )
+                }
                 Spacer(Modifier.width(28.dp))
                 Lucky.entries.forEach { k ->
                     TabPill(stringResource(k.label), k == vm.kind, { vm.select(k) }, modifier = focus.at("$k"))

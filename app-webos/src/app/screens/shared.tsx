@@ -26,7 +26,7 @@ const Card = ({ l, auto }: { l: SharedList; auto: boolean }) => (
     <div class="by1">
       <Face id={l.author} name={l.author} avatar={l.avatar} />
       <span class="cut">{l.author}</span>
-      <span>{t('shared_count', l.items.length)}</span>
+      <span>{l.items.length > 1 ? t('shared_count', l.items.length) : t('shared_count_one')}</span>
       {l.likes > 0 && <span class="line"><Icon name="thumb" />{l.likes}</span>}
     </div>
   </div>
@@ -38,21 +38,15 @@ export function SharedListsScreen() {
   const [query, setQuery] = useState('');
   const [state, setState] = useState<'' | 'opening' | 'unknown'>('');
   useEffect(() => setState(''), [query]);
-  useFirstCard(!!l.value);
+  useFirstCard(!!l.value || l.error);
   const shown = matching(l.value || [], query);
-  const code = l.value && !shown.length ? codeIn(query) : null;
+  // Un code reçu s'ouvre même quand le catalogue est en panne.
+  const code = (l.value || l.error) && !shown.length ? codeIn(query) : null;
   const find = () => {
     if (state === 'opening') return;
     setState('opening');
     sharedList(code!).then((x) => (setQuery(''), open(x)), () => setState('unknown'));
   };
-  if (l.error)
-    return (
-      <div class="scroll sub">
-        <h1 class="tt">{t('shared_title')}</h1>
-        <Message title={t('shared_error')} body={t('error_body')} action={t('action_retry')} onOk={l.retry} />
-      </div>
-    );
   return (
     <div class="scroll sub" data-sy>
       <h1 class="tt">{t('shared_title')}</h1>
@@ -61,7 +55,8 @@ export function SharedListsScreen() {
         {code && <Button label={t('shared_open')} onOk={find} />}
       </div>
       {state === 'unknown' && <p class="body none err">{t('shared_unknown')}</p>}
-      {!l.value && <Spinner />}
+      {!l.value && !l.error && <Spinner />}
+      {l.error && <Message title={t('shared_error')} body={t('error_body')} action={t('action_retry')} onOk={l.retry} />}
       {l.value && !shown.length && state !== 'unknown' && <p class="body none">{t('shared_empty')}</p>}
       <div class="shg">
         {shown.map((x, n) => (
@@ -72,6 +67,13 @@ export function SharedListsScreen() {
   );
 }
 
+/** « 6 titres · 4 films · 1 série · 1 saga » : un type absent n'est pas écrit. */
+const counts = (all: shelves.Entry[]) => {
+  const of = (type: string) => all.filter((i) => i.type === type).length;
+  const say = (n: number, one: string, many: string) => (n > 1 ? t(many, n) : n ? t(one) : '');
+  return [say(all.length, 'shared_count_one', 'shared_count'), say(of('movie'), 'saga_film_one', 'saga_films'), say(of('tv'), 'shared_tv_one', 'shared_tv'), say(of('collection'), 'shared_saga_one', 'shared_saga')].filter(Boolean).join(' · ');
+};
+
 export function SharedListScreen({ list }: { list: SharedList }) {
   // La limite d'âge peut changer pendant que la liste est ouverte.
   const l = useLoad(async () => {
@@ -81,21 +83,23 @@ export function SharedListScreen({ list }: { list: SharedList }) {
     return all.filter((i) => ok.has(keyOf(i)));
   }, [list.code, limit()]);
   useFirstCard(!!l.value);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<boolean | null>(null);
   return (
     <div class="scroll sub lst" data-sy>
-      <h1 class="tt cut">{list.name}</h1>
+      <h1 class="tt clamp two">{list.name}</h1>
       <div class="by1 big" data-row>
         <Face id={list.author} name={list.author} avatar={list.avatar} />
         <span>{t('shared_by', list.author)}</span>
+        {l.value && l.value.length > 0 && <span>{counts(l.value)}</span>}
         <Button
           icon={copied ? 'check' : 'plus'}
           label={t(copied ? 'shared_copied' : 'shared_copy')}
           onOk={() => {
-            if (!copied && shelves.createList(list.name, list.items)) setCopied(true);
+            if (!copied) setCopied(!!shelves.createList(list.name, list.items));
           }}
         />
       </div>
+      {copied === false && <p class="body none err">{t('shared_copy_failed')}</p>}
       {!l.value && <Spinner />}
       {l.value && !l.value.length && <p class="body none">{t('shared_no_titles')}</p>}
       <div class="grid">

@@ -4,6 +4,7 @@ import axios from 'axios';
 import { motion } from 'framer-motion';
 import { SyncMode, partyProblem, storeRoomToken } from '../utils/watchparty';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Select } from '@/components/ui/select';
 import { Users, Lock, Globe, Film, Tv, Play, Info } from 'lucide-react';
@@ -11,7 +12,6 @@ import { useTranslation } from 'react-i18next';
 import { WATCHPARTY_API } from '../config/runtime';
 import WatchPartySyncInfoModal from '../components/WatchPartySyncInfoModal';
 import { vodixCodeFromPartyRef } from '../services/vodixService';
-import { Input } from '@/components/ui/input';
 
 const MAIN_API = WATCHPARTY_API;
 

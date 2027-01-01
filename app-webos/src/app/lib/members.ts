@@ -91,8 +91,10 @@ export const toTastes = (r: any): Tastes => ({
   genres: list(r.topGenres).filter((g) => g.genreName).map((g) => ({ key: String(g.genreId), name: g.genreName, items: tasteItems(g.items) })),
   also: [{ key: '', name: '', items: tasteItems(r.usersAlsoWatched) }],
 });
+/** Réglage du site ; pas encore reçu, il vaut « allumée ». */
+export const collectionOn = () => get('privacy_data_collection') !== 'false';
 /** Coupées avec leur réglage du site ou avec la collecte des données. */
-export const tastesOn = () => get('settings_disable_recommendations') !== 'true' && get('privacy_data_collection') !== 'false';
+export const tastesOn = () => get('settings_disable_recommendations') !== 'true' && collectionOn();
 /** Sans compte, coupées ou en panne : rien. */
 export async function tastes(): Promise<Tastes> {
   const a = account();
