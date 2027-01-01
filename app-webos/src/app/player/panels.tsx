@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Source } from '../../shared/types';
 import { current, focus, focusDefault, KEY, onKeys } from '../lib/focus';
-import { LANGUAGE_CODES, langName, t, uiLang } from '../lib/i18n';
+import { LANGUAGE_CODES, langName, scheduled, t, uiLang } from '../lib/i18n';
 import * as library from '../lib/library';
 import { codecName, declaredHeight, quality } from '../lib/select';
 import { hides } from '../lib/spoiler';
@@ -127,7 +127,7 @@ export function Episodes({ player: p, onClose }: { player: Player; onClose: () =
                     {!done && !library.finished(seen) && !!library.ratio(seen) && <Bar ratio={library.ratio(seen)} />}
                   </div>
                   <div class="nmb cut">{hide('episodeNames') ? t('episode_n', e.number) : t('player_eps_number', e.number, e.title)}</div>
-                  {e.runtime > 0 && <div class="mt">{t('duration_min', e.runtime)}</div>}
+                  <div class="mt">{[scheduled(e.airDate), e.runtime > 0 ? t('duration_min', e.runtime) : ''].filter(Boolean).join(' · ')}</div>
                 </F>
               );
             })}

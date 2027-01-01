@@ -7,13 +7,12 @@ import { Entry, Shelf, SHELVES } from '../lib/shelves';
 import { useStore } from '../lib/store';
 import { allowed, Item, keyOf, tmdb } from '../lib/tmdb';
 import { Button, Chip, F, Field, Icon, Poster, useLoad } from '../ui/parts';
-import { openItem } from './browse';
+import { TitlePoster } from './browse';
 
 const TITLES: { [s in Shelf]: string } = { watchlist: 'nav_watchlist', favorites: 'library_favorites', watched: 'library_watched' };
 const EMPTY: { [s in Shelf]: string } = { watchlist: 'empty_watchlist', favorites: 'library_empty_favorites', watched: 'library_empty_watched' };
 const isSaga = (i: Entry) => i.type === 'collection';
 const toCard = (e: Entry) => ({ id: e.id, type: e.type, title: e.title, poster: e.poster, overview: '', backdrop: null, year: '', rating: 0 }) as Item;
-const openSaga = (e: Entry) => nav.open('collection', { spec: { id: `saga-${e.id}`, fr: e.title, en: e.title, path: `/collection/${e.id}`, type: 'movie', params: {} } });
 
 /** Titres et affiches qui manquent (marques posées par le serveur), lus sur TMDB quelques fiches à la fois. */
 function useFilled(list: Entry[]): { [key: string]: Entry } {
@@ -101,7 +100,7 @@ export function LibraryScreen() {
         <div class="grid">
           {(shown || []).map((e, n) => {
             const i = filled[keyOf(e)] || e;
-            return <Poster key={keyOf(i)} item={i} auto={n === 0} onOk={() => (isSaga(i) ? openSaga(i) : openItem(toCard(i)))} />;
+            return isSaga(i) ? <Poster key={keyOf(i)} item={i} auto={n === 0} onOk={() => nav.open('saga', { id: i.id })} /> : <TitlePoster key={keyOf(i)} item={toCard(i)} auto={n === 0} />;
           })}
         </div>
         {shown && !shown.length && <p class="body">{t(all.length ? 'age_watchlist_hidden' : own ? 'library_empty_list' : EMPTY[shelf!])}</p>}
@@ -111,7 +110,7 @@ export function LibraryScreen() {
 }
 
 /** « Ajouter à une liste » : les listes perso avec une coche, et « Nouvelle liste ». */
-export function ListPicker({ item }: { item: Item }) {
+export function ListPicker({ item }: { item: Entry }) {
   useStore();
   const entry: Entry = { id: item.id, type: item.type, title: item.title, poster: item.poster };
   const lists = shelves.lists();

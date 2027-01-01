@@ -75,11 +75,11 @@ object Shelves {
     }
 
     /** Nouvelle liste, à la fin ; un nom vide ne change rien. */
-    fun createList(raw: String?, name: String, entry: ShelfEntry?, now: Instant = Instant.now()): String =
+    fun createList(raw: String?, name: String, entries: List<ShelfEntry>, now: Instant = Instant.now()): String =
         JsonArray(if (name.isBlank()) array(raw) else array(raw) + buildJsonObject {
             put("id", newListId(now))
             put("name", name.trim())
-            put("items", JsonArray(listOfNotNull(entry?.let { saved(it, now) })))
+            put("items", JsonArray(entries.map { saved(it, now) }))
             put("createdAt", iso(now))
         }).toString()
 

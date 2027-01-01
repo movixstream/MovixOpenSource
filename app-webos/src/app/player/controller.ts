@@ -4,7 +4,7 @@ import { playedHeight } from '../../../../src/utils/qualityRule';
 import * as account from '../lib/account';
 import * as anime from '../lib/anime';
 import { allows, limit } from '../lib/age';
-import { t } from '../lib/i18n';
+import { seasonName, t } from '../lib/i18n';
 import { creditsStartOf } from '../../../../src/utils/watchProgress';
 import * as library from '../lib/library';
 import * as select from '../lib/select';
@@ -323,7 +323,7 @@ export class Player {
   /** Saisons proposées, dans la numérotation en cours. */
   seasons(): Array<{ number: number; name: string }> {
     if (this.target.animeMode && this.work) return this.work.seasons.map((s, i) => ({ number: i + 1, name: s.name || t('season_n', i + 1) }));
-    return this.info ? this.info.seasons.map((s) => ({ number: s.number, name: t('season_n', s.number) })) : [];
+    return this.info ? this.info.seasons.map((s) => ({ number: s.number, name: seasonName(s.number, s.upcoming) })) : [];
   }
   async episodes(season: number): Promise<tmdb.Episode[]> {
     if (this.target.animeMode && this.work) return this.work.seasons[season - 1] ? anime.modeEpisodes(this.work.seasons[season - 1]) : [];

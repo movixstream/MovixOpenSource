@@ -113,12 +113,17 @@ export interface Playback {
   remember: boolean;
 }
 export const PLAYBACK: Playback = { audio: 'fr', version: 'VF', quality: 'manual', subtitles: {}, remember: true };
-const playbackKey = () => {
+/** Clé propre au profil relié ; sans compte, celle de la télé. */
+const scoped = (key: string) => {
   const a = json<any>('tv_account', null);
-  return a ? `tv_playback_${a.userId}_${a.profileId}` : 'tv_playback';
+  return a ? `${key}_${a.userId}_${a.profileId}` : key;
 };
-export const playback = (): Playback => ({ ...PLAYBACK, ...json<Partial<Playback>>('tv_playback', {}), ...json<Partial<Playback>>(playbackKey(), {}) });
-export const setPlayback = (p: Partial<Playback>) => setJson(playbackKey(), { ...playback(), ...p });
+export const playback = (): Playback => ({ ...PLAYBACK, ...json<Partial<Playback>>('tv_playback', {}), ...json<Partial<Playback>>(scoped('tv_playback'), {}) });
+export const setPlayback = (p: Partial<Playback>) => setJson(scoped('tv_playback'), { ...playback(), ...p });
+
+/** Recherches récentes, la dernière d'abord ; un profil ne voit pas celles des autres. */
+export const recent = () => json<string[]>(scoped('tv_searches'), []);
+export const setRecent = (list: string[]) => set(scoped('tv_searches'), list.length ? JSON.stringify(list) : null);
 
 export function deviceId(): string {
   let id = get('tv_device');

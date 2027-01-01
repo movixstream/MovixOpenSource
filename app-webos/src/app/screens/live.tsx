@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { vipKey } from '../lib/account';
 import { limit } from '../lib/age';
 import { focusDefault, untouched } from '../lib/focus';
-import { t, tmdbLang, uiLang } from '../lib/i18n';
+import { known, t, tmdbLang, uiLang } from '../lib/i18n';
 import * as live from '../lib/live';
 import { Channel, FAVORITES } from '../lib/live';
 import * as nav from '../lib/nav';
@@ -14,8 +14,6 @@ const LAST = 'tv_live_catalog';
 /** Cartes ajoutées à l'approche du focus : une liste compte des centaines de chaînes. */
 const STEP = 60;
 
-/** Texte de [key], ou [name] quand le serveur envoie un nom que l'appli ne connaît pas. */
-const known = (key: string, name: string) => (t(key) === key ? name : t(key));
 export const genreName = (g: string) => known(`live_genre_${g === 'Sports' ? 'sport' : g.toLowerCase()}`, g);
 const catalogName = (c: live.Catalog) => (c.id === FAVORITES ? t('live_favorites') : known(`live_country_${c.id.replace('vavoo_', '').replace(/-/g, '_')}`, c.name));
 /** « France · Sport ». */

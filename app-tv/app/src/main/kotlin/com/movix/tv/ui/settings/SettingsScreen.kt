@@ -65,6 +65,7 @@ import com.movix.tv.ui.components.rememberAgeLimit
 import com.movix.tv.ui.components.rememberParentalGate
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
+import com.movix.tv.ui.theme.appLanguage
 import com.movix.tv.ui.update.UpdateSection
 import kotlinx.coroutines.launch
 import java.time.OffsetDateTime
@@ -185,6 +186,8 @@ fun SettingsScreen(
                         Pane.ABOUT -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                             // Version installée et mise à jour depuis l'appli.
                             UpdateSection()
+                            Spacer(Modifier.height(24.dp))
+                            LanguageRow()
                             Spacer(Modifier.height(40.dp))
                         }
                     }
@@ -301,7 +304,7 @@ private fun VipPane() {
         Spacer(Modifier.height(10.dp))
         val vipStatus = when {
             vipMessage != null -> stringResource(vipMessage!!)
-            vip.vip && vip.expiresAt != null -> stringResource(R.string.settings_vip_until, formatDate(vip.expiresAt!!))
+            vip.vip && vip.expiresAt != null -> stringResource(R.string.settings_vip_until, formatDate(vip.expiresAt!!, Locale.forLanguageTag(appLanguage())))
             vip.vip -> stringResource(R.string.settings_vip_lifetime)
             else -> stringResource(R.string.settings_vip_none)
         }
@@ -373,12 +376,12 @@ private fun KeyField(value: String, onChange: (String) -> Unit, onDone: () -> Un
  * Date du serveur → « 1 janv. 2027 » : ISO, ou millisecondes (`access_keys.expires_at`
  * est un BIGINT) ; la chaîne brute si elle ne se lit pas.
  */
-private fun formatDate(iso: String): String = runCatching {
+private fun formatDate(iso: String, locale: Locale): String = runCatching {
     // La base garde `expires_at` en secondes ou en millisecondes selon la clé :
     // sous 10^12, c'est des secondes (sinon la date tombe en janvier 1970).
     val date = iso.toLongOrNull()
         ?.let { if (it < 1_000_000_000_000L) it * 1000 else it }
         ?.let { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate() }
         ?: OffsetDateTime.parse(iso).toLocalDate()
-    date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault()))
+    date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
 }.getOrDefault(iso.take(10))

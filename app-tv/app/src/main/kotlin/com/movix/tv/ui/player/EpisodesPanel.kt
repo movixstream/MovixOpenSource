@@ -57,6 +57,7 @@ import com.movix.tv.R
 import com.movix.tv.container
 import com.movix.tv.data.local.Library
 import com.movix.tv.data.tmdb.Episode
+import com.movix.tv.data.tmdb.EpisodeDates
 import com.movix.tv.data.tmdb.TmdbImage
 import com.movix.tv.ui.components.MovixIcons
 import com.movix.tv.ui.components.ProgressLine
@@ -142,7 +143,8 @@ fun EpisodesPanel(c: PlayerController, onClose: () -> Unit) {
             ) {
                 itemsIndexed(seasons, key = { _, n -> n }) { i, n ->
                     SeasonPill(
-                        c.seasonLabels[n] ?: context.getString(R.string.season_n, n), selected = n == season,
+                        c.seasonLabels[n] ?: context.getString(R.string.season_n, n).let { if (n in c.upcomingSeasons) context.getString(R.string.season_upcoming, it) else it },
+                        selected = n == season,
                         onFocused = { season = n },
                         modifier = Modifier.focusRequester(seasonRequesters.getValue(n))
                             .stopAtRowEnds(first = i == 0, last = i == seasons.lastIndex),
@@ -289,8 +291,9 @@ private fun EpisodeCard(
             style = MovixType.CardTitle.copy(fontSize = 13.sp, color = if (focused || current) MovixColors.Text else MovixColors.Soft),
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
-        ep.runtime?.let {
-            Text(context.getString(R.string.duration_min, it), style = MovixType.CardSub, modifier = Modifier.padding(top = 2.dp))
+        val sub = listOfNotNull(EpisodeDates.label(context, ep.airDate), ep.runtime?.let { context.getString(R.string.duration_min, it) })
+        if (sub.isNotEmpty()) {
+            Text(sub.joinToString(" · "), style = MovixType.CardSub, modifier = Modifier.padding(top = 2.dp))
         }
     }
 }

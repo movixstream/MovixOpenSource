@@ -9,6 +9,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
+import com.movix.tv.data.cinegraph.CineEntity
+import com.movix.tv.data.cinegraph.CineKind
+import com.movix.tv.data.tmdb.MediaType
+import com.movix.tv.ui.explore.CineMapScreen
+import com.movix.tv.ui.explore.CineWhyScreen
+import com.movix.tv.ui.explore.SharedListScreen
 import com.movix.tv.ui.theme.LocalLowRam
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -37,12 +43,11 @@ import com.movix.tv.data.local.TvKeys
 import com.movix.tv.data.local.UiKeys
 import com.movix.tv.data.local.UiPrefs
 import com.movix.tv.data.movix.PlayRequest
-import com.movix.tv.data.tmdb.MediaType
-import com.movix.tv.data.tmdb.RowSpec
 import com.movix.tv.ui.account.LinkScreen
 import com.movix.tv.ui.components.AgeGate
 import com.movix.tv.ui.components.Rail
 import com.movix.tv.ui.components.ageKey
+import com.movix.tv.ui.theme.appLanguage
 import com.movix.tv.ui.components.firstVisibleSection
 import com.movix.tv.ui.components.railHiddenSections
 import com.movix.tv.ui.profiles.ProfilePickerScreen
@@ -55,6 +60,28 @@ import com.movix.tv.ui.home.CollectionScreen
 import com.movix.tv.ui.library.LibraryScreen
 import com.movix.tv.ui.live.LivePlayerScreen
 import com.movix.tv.ui.live.LiveTvScreen
+import com.movix.tv.ui.explore.AlertBanner
+import com.movix.tv.ui.explore.CalendarScreen
+import com.movix.tv.ui.explore.CineGraphScreen
+import com.movix.tv.ui.explore.RequestScreen
+import com.movix.tv.ui.explore.RequestsScreen
+import com.movix.tv.ui.explore.SharedListsScreen
+import com.movix.tv.ui.explore.YearScreen
+import com.movix.tv.ui.explore.exploreShows
+import com.movix.tv.ui.explore.DiscoverScreen
+import com.movix.tv.ui.explore.ExploreScreen
+import com.movix.tv.ui.explore.SagaScreen
+import com.movix.tv.ui.explore.SagasScreen
+import com.movix.tv.ui.explore.SurpriseScreen
+import com.movix.tv.ui.explore.TopTenScreen
+import com.movix.tv.ui.components.LocalTitleMenu
+import com.movix.tv.ui.components.TitleMenu
+import com.movix.tv.ui.library.ListPicker
+import com.movix.tv.ui.nav.ExplorePage
+import com.movix.tv.data.local.ShelfEntry
+import com.movix.tv.data.tmdb.MediaItem
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
 import com.movix.tv.ui.nav.Navigator
 import com.movix.tv.ui.nav.Route
 import com.movix.tv.ui.nav.Section
@@ -85,9 +112,10 @@ fun MovixRoot(onExit: () -> Unit) {
     val railChosen = railHiddenSections(values)
     // Restriction d'âge du profil : les écrans de titres en dépendent. Une autre
     // restriction (autre profil, réglage changé sur le site) leur donne un état
-    // neuf : aucune carte, grille ni recherche de l'ancien profil ne reste.
+    // neuf : aucune carte, grille ni recherche de l'ancien profil ne reste. Une
+    // autre langue aussi : les titres viennent de TMDB dans celle de l'appli.
     val ageLimit by container.catalog.ageLimit.collectAsStateWithLifecycle()
-    val age = ageKey(ageLimit)
+    val age = "${ageKey(ageLimit)}|${appLanguage()}"
     // La TV en direct n'a pas d'âge et un salon réunit des inconnus : masqués pour un profil limité.
     val railHidden = if (ageLimit == 0) railChosen else railChosen + Section.LIVE + Section.PARTY
 
@@ -116,6 +144,12 @@ fun MovixRoot(onExit: () -> Unit) {
     // léger zoom. Toutes les sections partagent une clé : changer de section ne
     // recrée pas le rail (il perdrait le focus). Mode léger : fondu seul.
     val lowRam = LocalLowRam.current
+    // Appui long sur une affiche, de n'importe quel écran.
+    var held by remember { mutableStateOf<MediaItem?>(null) }
+    var listing by remember { mutableStateOf<ShelfEntry?>(null) }
+    held?.let { m -> TitleMenu(m, onPlay = { nav.push(Route.Player(it)) }, onLists = { listing = it }, onClose = { held = null }) }
+    listing?.let { ListPicker(it) { listing = null } }
+    CompositionLocalProvider(LocalTitleMenu provides { held = it }) {
     if (!started) {
         Box(Modifier.fillMaxSize().background(MovixColors.Ink))
     } else if (picker != null) {
@@ -130,6 +164,13 @@ fun MovixRoot(onExit: () -> Unit) {
                 is Route.Collection -> "collection:${r.rowId}:${r.openedAt}"
                 is Route.Player -> "player"
                 is Route.Channel -> "channel"
+                is Route.Explore -> "explore:${r.openedAt}"
+                is Route.Saga -> "saga:${r.id}"
+                is Route.CineMap -> "cinemap:${r.openedAt}"
+                is Route.CineWhy -> "cinewhy:${r.openedAt}"
+                is Route.Shared -> "shared:${r.list.code}"
+                is Route.Request -> "request:${r.request.id}"
+                is Route.Discover -> "discover:${r.openedAt}"
                 Route.Link -> "link"
             }
         },
@@ -150,7 +191,12 @@ fun MovixRoot(onExit: () -> Unit) {
                 // Réglages : sans titre, leur état ne dépend pas du profil.
                 saveable.SaveableStateProvider(if (route.section == Section.SETTINGS) route.section.name else "${route.section.name}|$age") {
                     when (route.section) {
-                        Section.SEARCH -> SearchScreen(onOpen = { nav.push(Route.Details(it.type, it.id, it)) }, modifier = contentModifier.padding(start = 60.dp))
+                        Section.SEARCH -> SearchScreen(
+                            onOpen = { nav.push(Route.Details(it.type, it.id, it)) },
+                            onSaga = { if (nav.current == route) nav.push(Route.Saga(it)) },
+                            onPerson = { if (nav.current == route) nav.push(Route.Person(it.id, it.name, it.profilePath)) },
+                            modifier = contentModifier.padding(start = 60.dp),
+                        )
                         Section.SETTINGS -> SettingsScreen(
                             onLinkAccount = { nav.push(Route.Link) },
                             modifier = contentModifier.padding(start = 60.dp),
@@ -159,9 +205,11 @@ fun MovixRoot(onExit: () -> Unit) {
                         )
                         Section.WATCHLIST -> LibraryScreen(
                             onOpen = { nav.push(Route.Details(it.type, it.id, it)) },
-                            onOpenSaga = { nav.push(Route.Collection("saga-${it.id}", saga = RowSpec("saga-${it.id}", it.title, "/collection/${it.id}", MediaType.MOVIE, tier = 0))) },
+                            onOpenSaga = { nav.push(Route.Saga(it.id)) },
                             modifier = contentModifier.padding(start = 60.dp),
                         )
+                        // Ignoré si un écran est déjà par-dessus (double appui sur OK pendant le fondu).
+                        Section.EXPLORE -> ExploreScreen(onOpen = { if (nav.current == route) nav.push(it) }, modifier = contentModifier)
                         Section.LIVE -> LiveTvScreen(onOpen = { list, channel -> nav.push(Route.Channel(list, channel)) }, modifier = contentModifier.padding(start = 60.dp))
                         Section.PARTY -> PartiesScreen(
                             onJoin = { target, seat -> if (nav.current == route) nav.push(Route.Player(target, seat)) },
@@ -200,6 +248,10 @@ fun MovixRoot(onExit: () -> Unit) {
                         modifier = Modifier.fillMaxSize(),
                         onOpen = { nav.push(Route.Details(it.type, it.id, it)) },
                         onPerson = { if (nav.current == route) nav.push(Route.Person(it.id, it.name, it.profilePath)) },
+                        onSaga = { if (nav.current == route) nav.push(Route.Saga(it)) },
+                        onCineGraph = { title ->
+                            if (nav.current == route) nav.push(Route.CineMap(if (route.type == MediaType.TV) CineKind.TV else CineKind.MOVIE, route.id, title))
+                        },
                     )
                 }
             }
@@ -216,6 +268,7 @@ fun MovixRoot(onExit: () -> Unit) {
                         else nav.push(Route.Details(m.type, m.id, m))
                     },
                     onBack = { if (nav.current == route) nav.pop() },
+                    onCineGraph = { name -> if (nav.current == route) nav.push(Route.CineMap(CineKind.PERSON, route.id, name)) },
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -226,8 +279,56 @@ fun MovixRoot(onExit: () -> Unit) {
                     session = "${route.rowId}:${route.openedAt}|$age",
                     onOpen = { nav.push(Route.Details(it.type, it.id, it)) },
                     modifier = Modifier.fillMaxSize(),
-                    saga = route.saga,
                 )
+            }
+            // Limite d'âge arrivée pendant que la page est ouverte (réglage changé sur le site) : elle se ferme.
+            is Route.Explore if !exploreShows(route.page, ageLimit, linked = true) -> LaunchedEffect(route) { if (nav.current == route) nav.pop() }
+            is Route.Request if ageLimit != 0 -> LaunchedEffect(route) { if (nav.current == route) nav.pop() }
+            is Route.Explore -> saveable.SaveableStateProvider("explore:${route.openedAt}|$age") {
+                val open = { m: MediaItem -> if (nav.current == route) nav.push(Route.Details(m.type, m.id, m)) }
+                when (route.page) {
+                    ExplorePage.TOPTEN -> TopTenScreen(route.openedAt, open, Modifier.fillMaxSize())
+                    ExplorePage.SAGAS -> SagasScreen({ if (nav.current == route) nav.push(Route.Saga(it)) }, Modifier.fillMaxSize())
+                    ExplorePage.CALENDAR -> CalendarScreen(route.openedAt, open, Modifier.fillMaxSize())
+                    ExplorePage.SURPRISE -> SurpriseScreen("${route.openedAt}|$age", open, Modifier.fillMaxSize())
+                    ExplorePage.CINEGRAPH -> CineGraphScreen(route.openedAt, { if (nav.current == route) nav.push(Route.CineMap(it.kind, it.id, it.title)) }, Modifier.fillMaxSize())
+                    ExplorePage.SHARED -> SharedListsScreen(route.openedAt, { if (nav.current == route) nav.push(Route.Shared(it)) }, Modifier.fillMaxSize())
+                    ExplorePage.YEAR -> YearScreen(route.openedAt, open, Modifier.fillMaxSize())
+                    ExplorePage.REQUESTS -> RequestsScreen(route.openedAt, { if (nav.current == route) nav.push(Route.Request(it)) }, Modifier.fillMaxSize())
+                }
+            }
+            is Route.Saga -> saveable.SaveableStateProvider("saga:${route.id}|$age") {
+                SagaScreen(route.id, onOpen = { if (nav.current == route) nav.push(Route.Details(it.type, it.id, it)) }, onPlay = { nav.push(Route.Player(it)) }, modifier = Modifier.fillMaxSize())
+            }
+            is Route.CineMap if ageLimit != 0 -> LaunchedEffect(route) { if (nav.current == route) nav.pop() }
+            is Route.CineWhy if ageLimit != 0 -> LaunchedEffect(route) { if (nav.current == route) nav.pop() }
+            is Route.Shared if ageLimit != 0 -> LaunchedEffect(route) { if (nav.current == route) nav.pop() }
+            is Route.CineMap -> saveable.SaveableStateProvider("cinemap:${route.openedAt}|$age") {
+                CineMapScreen(
+                    route.kind, route.id, remember { nav.cineTrail() },
+                    onOpen = { if (nav.current == route) nav.push(it.page) },
+                    onWhy = { map, start -> if (nav.current == route) nav.push(Route.CineWhy(map, start)) },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            is Route.CineWhy -> saveable.SaveableStateProvider("cinewhy:${route.openedAt}|$age") {
+                // La page choisie prend la place du panneau : Retour ramène à la carte.
+                val go = { next: Route -> if (nav.current == route) { nav.pop(); nav.push(next) } }
+                CineWhyScreen(
+                    route.map, route.start,
+                    onExplore = { go(Route.CineMap(it.kind, it.id, it.title)) },
+                    onOpen = { go(it.page) },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            is Route.Shared -> saveable.SaveableStateProvider("shared:${route.list.code}|$age") {
+                SharedListScreen(route.list, onOpen = { if (nav.current == route) nav.push(Route.Details(it.type, it.id, it)) }, modifier = Modifier.fillMaxSize())
+            }
+            is Route.Request -> saveable.SaveableStateProvider("request:${route.request.id}|$age") {
+                RequestScreen(route.request, onOpen = { if (nav.current == route) nav.push(Route.Details(it.type, it.id, it)) }, modifier = Modifier.fillMaxSize())
+            }
+            is Route.Discover -> saveable.SaveableStateProvider("discover:${route.openedAt}|$age") {
+                DiscoverScreen(route.filter, "${route.openedAt}|$age", onOpen = { if (nav.current == route) nav.push(Route.Details(it.type, it.id, it)) }, modifier = Modifier.fillMaxSize())
             }
             // Limite d'âge arrivée pendant la lecture (réglage changé sur le site) : la chaîne se ferme.
             is Route.Channel -> if (ageLimit == 0) {
@@ -251,6 +352,9 @@ fun MovixRoot(onExit: () -> Unit) {
         }
         }
     }
+    }
+    val quiet = when (nav.current) { is Route.Player, is Route.Channel, Route.Link -> true; else -> false }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { AlertBanner(active = started && picker == null && !quiet) }
 
     // Premier lancement sans compte : l'écran de connexion est proposé une fois.
     LaunchedEffect(Unit) {
@@ -295,3 +399,7 @@ private enum class ProfilePickerFrom { LAUNCH, SETTINGS }
 
 /** Attente de la restriction d'âge au lancement (compte relié par une ancienne version), au plus. */
 private const val RESTRICTION_WAIT_MS = 8_000L
+
+/** Fiche du titre, ou page de l'artiste. */
+private val CineEntity.page: Route
+    get() = item?.let { Route.Details(it.type, it.id, it) } ?: Route.Person(id, title, image)

@@ -41,7 +41,7 @@ function load({ show = null as Show | null, tvmaze = null as Seasons | null, now
     'services/tvmazeEpisodeList': { getTvmazeSeasonsOverride: async () => tvmaze },
     'utils/idEncoder': { encodeId: (id: string) => String(id) },
   };
-  const real = ['services/nextEpisode', 'utils/nextEpisode', 'utils/tvAiring', 'utils/dateParts'];
+  const real = ['services/nextEpisode', 'utils/nextEpisode', 'utils/tvAiring', 'utils/dateParts', 'utils/episodeDates'];
   const run = (path: string, date: unknown): unknown => {
     const exports = {};
     const require = (name: string): unknown => {

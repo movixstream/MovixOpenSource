@@ -57,6 +57,7 @@ private val Entries = listOf(
     RailEntry(Section.MOVIES, MovixIcons.Film, R.string.nav_movies),
     RailEntry(Section.SERIES, MovixIcons.Tv, R.string.nav_series),
     RailEntry(Section.ANIME, MovixIcons.Spark, R.string.nav_anime),
+    RailEntry(Section.EXPLORE, MovixIcons.Compass, R.string.nav_explore),
     RailEntry(Section.LIVE, MovixIcons.Live, R.string.nav_live),
     RailEntry(Section.PARTY, MovixIcons.People, R.string.nav_party),
     RailEntry(Section.WATCHLIST, MovixIcons.Plus, R.string.nav_watchlist),
@@ -128,7 +129,7 @@ fun Rail(
         Image(
             painterResource(R.drawable.ic_movix_mark),
             contentDescription = null,
-            modifier = Modifier.padding(start = 13.dp, bottom = 12.dp).size(34.dp),
+            modifier = Modifier.padding(start = 13.dp, bottom = 24.dp).size(34.dp),
         )
         // key : une entrée cachée ou remontrée ne déplace pas l'état (focus) des autres.
         Entries.filter { it.section !in hidden }.forEach { e -> key(e.section) {

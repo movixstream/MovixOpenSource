@@ -5,6 +5,7 @@ import com.movix.tv.list
 import com.movix.tv.raw
 import com.movix.tv.str
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -42,7 +43,7 @@ class ShelvesTest {
     fun `titre ajouté ou retiré d'une liste`() = edits("toggleInList") { Shelves.toggleInList(it.raw("before"), it.str("list")!!, it.item!!, it.now) }
 
     @Test
-    fun `nouvelle liste`() = edits("createList") { Shelves.createList(it.raw("before"), it.str("input")!!, it.item, it.now) }
+    fun `nouvelle liste`() = edits("createList") { Shelves.createList(it.raw("before"), it.str("input")!!, listOfNotNull(it.item) + (it["items"] as? JsonArray).orEmpty().map(::entry), it.now) }
 
     @Test
     fun `liste renommée`() = edits("renameList") { Shelves.renameList(it.raw("before"), it.str("list")!!, it.str("input")!!) }

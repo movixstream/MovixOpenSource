@@ -16,6 +16,7 @@ enum class RowLayout { POSTER, STILL, RANK }
 /**
  * Rangée TMDB. `params` est une fonction : les dates « récents » se recalculent à chaque chargement.
  *
+ * @property titleEn titre anglais, le même que sur LG et Apple TV.
  * @property fallbackType type supposé des résultats quand TMDB ne renvoie pas `media_type`.
  * @property tier 1 = affiché au premier écran, 2 = chargé après le premier rendu.
  * @property limit tronque la rangée à ce nombre de titres. Un Top 10 qui en montre vingt
@@ -32,6 +33,7 @@ enum class RowLayout { POSTER, STILL, RANK }
 data class RowSpec(
     val id: String,
     val title: String,
+    val titleEn: String,
     val path: String,
     val fallbackType: MediaType,
     val tier: Int,
@@ -41,4 +43,7 @@ data class RowSpec(
     val dedupe: Boolean = true,
     val collection: Boolean = false,
     val source: RowSource = RowSource.TMDB,
-)
+) {
+    /** Titre dans la langue de l'appli : l'anglais, sinon le français. */
+    fun titleIn(language: String): String = if (language == "en") titleEn else title
+}

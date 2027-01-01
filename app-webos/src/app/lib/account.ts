@@ -87,9 +87,9 @@ export async function pollLink(deviceCode: string): Promise<string> {
   return 'approved';
 }
 
-const bearer = () => ({ Authorization: `Bearer ${account()!.token}` });
+export const bearer = () => ({ Authorization: `Bearer ${account()!.token}` });
 
-async function guarded<T>(work: Promise<T>): Promise<T> {
+export async function guarded<T>(work: Promise<T>): Promise<T> {
   try {
     return await work;
   } catch (e) {

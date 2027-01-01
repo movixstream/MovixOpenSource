@@ -43,6 +43,7 @@ import com.movix.tv.data.tmdb.MediaType
 import com.movix.tv.data.tmdb.TmdbImage
 import com.movix.tv.ui.components.MovixIcons
 import com.movix.tv.ui.components.PillButton
+import com.movix.tv.ui.components.LocalTitleMenu
 import com.movix.tv.ui.components.PosterCard
 import com.movix.tv.ui.components.TabPill
 import com.movix.tv.ui.components.rememberAgeAllowed
@@ -93,6 +94,7 @@ fun LibraryScreen(onOpen: (MediaItem) -> Unit, onOpenSaga: (ShelfEntry) -> Unit,
     val card = remember { FocusRequester() }
     val tab = remember { FocusRequester() }
     val tabs = rememberLazyListState()
+    val menu = LocalTitleMenu.current
 
     Column(modifier.padding(start = 24.dp, top = 40.dp)) {
         Text(own?.name ?: stringResource(shelf!!.title), style = MovixType.Title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(end = 48.dp, bottom = 14.dp))
@@ -137,6 +139,7 @@ fun LibraryScreen(onOpen: (MediaItem) -> Unit, onOpenSaga: (ShelfEntry) -> Unit,
                                 e.toMediaItem()?.let(onOpen) ?: onOpenSaga(e)
                             },
                             onFocused = {},
+                            onHold = e.toMediaItem()?.let { { menu(it) } },
                             modifier = if (raw == target) Modifier.focusRequester(card) else Modifier,
                         )
                     }
@@ -157,7 +160,7 @@ fun LibraryScreen(onOpen: (MediaItem) -> Unit, onOpenSaga: (ShelfEntry) -> Unit,
         ListNameDialog("", onClose = { naming = false }) { name ->
             val now = Instant.now()
             chosen = Shelves.newListId(now)
-            container.appScope.launch { container.store.update(Shelves.LISTS) { Shelves.createList(it, name, null, now) } }
+            container.appScope.launch { container.store.update(Shelves.LISTS) { Shelves.createList(it, name, emptyList(), now) } }
         }
     }
     if (own != null && renaming) {

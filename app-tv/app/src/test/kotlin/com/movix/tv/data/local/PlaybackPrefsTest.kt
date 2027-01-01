@@ -53,6 +53,14 @@ class PlaybackPrefsTest {
     }
 
     @Test
+    fun appLanguageFollowsTheTvUntilChosen() {
+        assertNull(UiPrefs.language(emptyMap()))
+        assertEquals("en", UiPrefs.language(mapOf(UiKeys.LANGUAGE to "en")))
+        // Valeur inconnue : la langue de la télé, pas un écran sans texte.
+        assertNull(UiPrefs.language(mapOf(UiKeys.LANGUAGE to "xx")))
+    }
+
+    @Test
     fun frenchAudioKeepsTheThreeCodesOfBefore() {
         assertEquals(listOf("fr", "fre", "fra"), PlaybackPrefs.audioLanguages("fr"))
         assertEquals(listOf("en"), PlaybackPrefs.audioLanguages("en"))

@@ -32,7 +32,8 @@ const read = (key: string) => array(store.json<any>(key, []));
 /** Le site garde parfois un simple numéro. */
 const idOf = (x: any) => Number(x && typeof x === 'object' ? x.id : x) || 0;
 const toEntry = (x: any, type: EntryType): Entry => ({ id: idOf(x), type, title: (x && (x.title || x.name)) || '', poster: (x && x.poster_path) || null });
-const saved = (i: Entry, now: Date) => ({ id: i.id, type: i.type, title: i.title, poster_path: i.poster, addedAt: now.toISOString() });
+/** Le site lit le nom d'une saga dans `name`. */
+const saved = (i: Entry, now: Date) => ({ id: i.id, type: i.type, title: i.title, ...(i.type === 'collection' ? { name: i.title } : {}), poster_path: i.poster, addedAt: now.toISOString() });
 
 /** Titres d'une étagère, le dernier ajouté d'abord. */
 export function entries(shelf: Shelf): Entry[] {
@@ -42,10 +43,10 @@ export function entries(shelf: Shelf): Entry[] {
   );
   return all.sort((a, b) => (a.at === b.at ? 0 : a.at < b.at ? 1 : -1)).map((x) => x.entry);
 }
-export const has = (shelf: Shelf, i: { type: MediaType; id: number }) => read(KEYS[shelf][i.type]).some((x) => idOf(x) === i.id);
+export const has = (shelf: Shelf, i: { type: EntryType; id: number }) => read(KEYS[shelf][i.type]!).some((x) => idOf(x) === i.id);
 /** Ajoute en tête, ou retire. */
-export function toggle(shelf: Shelf, i: Entry & { type: MediaType }, now = new Date()): void {
-  const key = KEYS[shelf][i.type];
+export function toggle(shelf: Shelf, i: Entry, now = new Date()): void {
+  const key = KEYS[shelf][i.type]!;
   const rest = read(key).filter((x) => idOf(x) !== i.id);
   store.setJson(key, has(shelf, i) ? rest : [saved(i, now)].concat(rest));
 }
@@ -73,10 +74,10 @@ export function toggleInList(id: string, i: Entry, now = new Date()): void {
   });
 }
 /** Nouvelle liste, à la fin ; rend son identifiant, ou `null` si le nom est vide. */
-export function createList(name: string, i?: Entry, now = new Date()): string | null {
+export function createList(name: string, i?: Entry | Entry[], now = new Date()): string | null {
   if (!name.trim()) return null;
   const id = String(now.getTime());
-  store.setJson(LISTS, read(LISTS).concat({ id, name: name.trim(), items: i ? [saved(i, now)] : [], createdAt: now.toISOString() }));
+  store.setJson(LISTS, read(LISTS).concat({ id, name: name.trim(), items: (i ? ([] as Entry[]).concat(i) : []).map((x) => saved(x, now)), createdAt: now.toISOString() }));
   return id;
 }
 export function renameList(id: string, name: string): void {

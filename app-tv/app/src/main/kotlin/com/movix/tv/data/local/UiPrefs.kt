@@ -8,6 +8,8 @@ import kotlinx.serialization.json.Json
  * synchronisés avec le site). Un réglage absent vaut sa valeur par défaut.
  */
 object UiKeys {
+    /** Langue de l'appli et des titres : "fr" ou "en" ; absente : celle de la télé. */
+    const val LANGUAGE = "movix_tv_language"
     /** Couleur d'accent : [AccentColor.id]. */
     const val ACCENT = "movix_tv_accent"
     /** Style des sous-titres : JSON de [SubtitleStyle]. */
@@ -122,6 +124,9 @@ data class PlaybackPrefs(
 
 object UiPrefs {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+    /** Langue choisie, ou `null` : celle de la télé. */
+    fun language(values: Map<String, String>): String? = values[UiKeys.LANGUAGE]?.takeIf { it == "fr" || it == "en" }
 
     fun accent(values: Map<String, String>): AccentColor = AccentColor.of(values[UiKeys.ACCENT])
 

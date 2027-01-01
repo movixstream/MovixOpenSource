@@ -117,6 +117,25 @@
         }
       ]
     },
+    {
+      "name": "Nouvelle liste : copie de tous les titres d'une autre, dans le même ordre",
+      "input": "Copie",
+      "item": null,
+      "items": [{ "id": 7, "type": "movie", "title": "La Rivière du Nord", "poster": "/7.jpg" }, { "id": 8, "type": "tv", "title": "Le Phare", "poster": "/8.jpg" }],
+      "now": "2026-12-30T10:00:00.000Z",
+      "before": [],
+      "expected": [
+        {
+          "id": "1798624800000",
+          "name": "Copie",
+          "items": [
+            { "id": 7, "type": "movie", "title": "La Rivière du Nord", "poster_path": "/7.jpg", "addedAt": "2026-12-30T10:00:00.000Z" },
+            { "id": 8, "type": "tv", "title": "Le Phare", "poster_path": "/8.jpg", "addedAt": "2026-12-30T10:00:00.000Z" }
+          ],
+          "createdAt": "2026-12-30T10:00:00.000Z"
+        }
+      ]
+    },
     { "name": "Nouvelle liste : nom vide refusé", "input": "   ", "item": null, "now": "2026-12-30T10:00:00.000Z", "before": [], "expected": [] }
   ],
   "renameList": [

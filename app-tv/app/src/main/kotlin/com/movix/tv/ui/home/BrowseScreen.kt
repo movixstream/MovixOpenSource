@@ -4,12 +4,12 @@ import android.os.SystemClock
 import com.movix.tv.ui.components.MovixIcons
 import com.movix.tv.ui.components.HoldMenu
 import com.movix.tv.ui.components.HoldAction
-import com.movix.tv.data.setMarked
 import com.movix.tv.data.hideContinue
 import com.movix.tv.data.local.Library
-import com.movix.tv.data.local.Shelf
-import com.movix.tv.data.local.Shelves
-import com.movix.tv.data.local.toShelfEntry
+import com.movix.tv.data.local.ShelfEntry
+import com.movix.tv.ui.components.LocalTitleMenu
+import com.movix.tv.ui.components.shelfActions
+import com.movix.tv.ui.library.ListPicker
 import com.movix.tv.data.local.AntiSpoiler
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
@@ -74,6 +74,7 @@ import androidx.tv.material3.Text
 import com.movix.tv.R
 import com.movix.tv.container
 import com.movix.tv.data.local.ContinueEntry
+import com.movix.tv.data.tmdb.Details
 import com.movix.tv.data.tmdb.Genres
 import com.movix.tv.data.tmdb.MediaItem
 import com.movix.tv.data.tmdb.MediaType
@@ -87,6 +88,9 @@ import com.movix.tv.ui.components.PivotBringIntoViewSpec
 import com.movix.tv.ui.components.PosterCard
 import com.movix.tv.ui.components.TmdbImage
 import com.movix.tv.ui.components.ageKey
+import com.movix.tv.ui.components.genresText
+import com.movix.tv.ui.components.lengthText
+import com.movix.tv.ui.theme.appLanguage
 import com.movix.tv.ui.components.rememberAgeLimit
 import com.movix.tv.ui.nav.Section
 import com.movix.tv.ui.theme.MovixColors
@@ -141,13 +145,15 @@ fun BrowseScreen(
     val homeRows = if (section == Section.HOME) UiPrefs.homeRows(values) else null
     val specs = remember(section, homeRows) {
         when (section) {
-            Section.MOVIES -> RowRegistry.movies.take(RowRegistry.DEFAULT_VISIBLE_ROWS)
-            Section.SERIES -> RowRegistry.series.take(RowRegistry.DEFAULT_VISIBLE_ROWS)
-            Section.ANIME -> RowRegistry.anime.take(RowRegistry.DEFAULT_VISIBLE_ROWS)
+            Section.MOVIES -> RowRegistry.movies
+            Section.SERIES -> RowRegistry.series
+            Section.ANIME -> RowRegistry.anime
             else -> RowRegistry.homeRows(homeRows?.order.orEmpty(), homeRows?.hidden.orEmpty())
         }
     }
-    val vm: BrowseViewModel = viewModel(key = "browse:${section.name}") {
+    // Autre langue : rangées rechargées dans cette langue.
+    val language = appLanguage()
+    val vm: BrowseViewModel = viewModel(key = "browse:${section.name}:$language") {
         BrowseViewModel(context.container, specs, withContinue = section == Section.HOME)
     }
     LaunchedEffect(specs) { vm.setSpecs(specs) }
@@ -168,7 +174,7 @@ fun BrowseScreen(
     }
     // Ouverte avant la première lecture de l'état : jamais une image de la grille
     // d'un autre genre, ni d'un autre profil (la restriction fait partie de la session).
-    val genreSession = "${section.name}:$genre|${ageKey(ageLimit)}"
+    val genreSession = "${section.name}:$genre|${ageKey(ageLimit)}|$language"
     remember(genreSession) {
         if (genrePage != null && genre != GENRE_ALL) genreVm?.open(genreSession, Genres.spec(genrePage, genre))
     }
@@ -180,24 +186,26 @@ fun BrowseScreen(
     // vite ne doit pas lancer le chargement d'une image de fond par carte.
     var focusedHero by remember { mutableStateOf<HeroInfo?>(null) }
     var hero by remember { mutableStateOf<HeroInfo?>(null) }
+    // À part de [hero] : l'arrivée de la fiche ne doit pas refaire le fondu de l'image.
+    var heroDetails by remember { mutableStateOf<Details?>(null) }
     LaunchedEffect(focusedHero) {
         if (hero == null) hero = focusedHero else { delay(HERO_DEBOUNCE_MS); hero = focusedHero }
-        // Arrêté sur un titre : sa fiche se charge en avance. Un titre du catalogue
-        // anime n'a ni image de fond ni résumé : la fiche les donne au bandeau.
-        focusedHero?.let { f ->
-            delay(250)
-            if (f.backdropPath != null || f.kicker != null) {
-                context.container.catalog.prefetchDetails(f.type, f.id)
-                return@let
-            }
-            val d = runCatching { context.container.catalog.info(f.type, f.id) }.getOrNull() ?: return@let
-            hero = f.copy(
-                title = d.item.title.ifBlank { f.title },
-                backdropPath = d.item.backdropPath,
-                overview = d.item.overview,
-                rating = d.item.rating,
-            )
-        }
+    }
+    // Titre affiché, choisi ou non : sa fiche donne la durée et les genres. Un titre du
+    // catalogue anime n'a ni image de fond ni résumé : elle les donne aussi.
+    LaunchedEffect(hero) {
+        val h = hero ?: return@LaunchedEffect
+        delay(250)
+        val d = runCatching { context.container.catalog.info(h.type, h.id) }.getOrNull() ?: return@LaunchedEffect
+        heroDetails = d
+        if (h.backdropPath != null || h.kicker != null) return@LaunchedEffect
+        hero = h.copy(
+            title = d.item.title.ifBlank { h.title },
+            backdropPath = d.item.backdropPath,
+            overview = d.item.overview,
+            rating = d.item.rating,
+            year = d.item.year ?: h.year,
+        )
     }
 
     // Carte arrêtée 2 s : sa bande-annonce, muette, remplace l'image du bandeau.
@@ -311,7 +319,7 @@ fun BrowseScreen(
                 onAction = vm::load,
             )
             else -> {
-                Hero(hero, trailer)
+                Hero(hero, heroDetails, trailer)
                 val density = LocalDensity.current
                 // La carte sélectionnée se cale sous le titre de sa rangée (≈ 36 dp), jamais dessus.
                 val columnSpec = remember(density) { PivotBringIntoViewSpec(with(density) { 36.dp.toPx() }) }
@@ -363,7 +371,7 @@ fun BrowseScreen(
                         if (!showGrid) itemsIndexed(state.rows, key = { _, r -> r.spec.id }, contentType = { _, r -> r.spec.layout }) { index, row ->
                             CompositionLocalProvider(LocalBringIntoViewSpec provides rowSpec) {
                                 MediaRow(
-                                    title = row.spec.title,
+                                    title = row.spec.titleIn(language),
                                     items = row.items,
                                     layout = row.spec.layout,
                                     firstRequester = if (index == 0 && continueRow.isEmpty() && !focusedOnce) firstCard else null,
@@ -409,7 +417,8 @@ fun BrowseScreen(
 }
 
 @Composable
-private fun Hero(info: HeroInfo?, trailer: BannerTrailer) {
+private fun Hero(info: HeroInfo?, details: Details?, trailer: BannerTrailer) {
+    val context = LocalContext.current
     // Mode léger : changement sec, jamais deux fonds plein écran en mémoire à la fois.
     val lowRam = com.movix.tv.ui.theme.LocalLowRam.current
     Crossfade(targetState = info, animationSpec = tween(if (lowRam) 0 else 220), label = "hero") { h ->
@@ -457,6 +466,10 @@ private fun Hero(info: HeroInfo?, trailer: BannerTrailer) {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     h.rating?.let { Text("★ " + String.format(Locale.FRANCE, "%.1f", it), style = MovixType.MetaStrong) }
                     h.year?.let { Text(it, style = MovixType.Meta) }
+                    details?.takeIf { it.item.type == h.type && it.item.id == h.id }?.let { d ->
+                        lengthText(context, h.type, (d.seasonNumbers - d.upcomingSeasons).size, d.runtime)?.let { Text(it, style = MovixType.Meta) }
+                        if (d.genres.isNotEmpty()) Text(genresText(genreNames(d.genres)), style = MovixType.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(h.overview, style = MovixType.Body, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(380.dp))
@@ -479,6 +492,7 @@ private fun MediaRow(
     onSeeAll: (() -> Unit)? = null,
     onSeeAllFocus: () -> Unit = {},
 ) {
+    val menu = LocalTitleMenu.current
     Column {
         Text(title, style = MovixType.Row, modifier = Modifier.padding(start = ContentStart, bottom = 10.dp))
         LazyRow(
@@ -493,6 +507,7 @@ private fun MediaRow(
                     imageUrl = TmdbImage.poster(item.posterPath),
                     onClick = { onOpen(item) },
                     onFocused = { onFocus(item) },
+                    onHold = { menu(item) },
                     rank = if (layout == RowLayout.RANK) index + 1 else null,
                     modifier = Modifier
                         .then(if (index == 0 && firstRequester != null) Modifier.focusRequester(firstRequester) else Modifier)
@@ -527,7 +542,9 @@ private fun ContinueRow(
     val context = LocalContext.current
     // Carte dont le menu d'appui long est ouvert.
     var held by remember { mutableStateOf<ContinueEntry?>(null) }
-    held?.let { e -> ContinueMenu(e, onDetails) { held = null } }
+    var listing by remember { mutableStateOf<ShelfEntry?>(null) }
+    held?.let { e -> ContinueMenu(e, onDetails, { listing = it }) { held = null } }
+    listing?.let { ListPicker(it) { listing = null } }
     Column {
         Text(stringResource(R.string.row_continue), style = MovixType.Row, modifier = Modifier.padding(start = ContentStart, bottom = 10.dp))
         LazyRow(
@@ -584,30 +601,16 @@ private fun hides(e: ContinueEntry, context: android.content.Context, what: (Ant
 
 /** Appui long sur une carte « Reprendre ». */
 @Composable
-private fun ContinueMenu(e: ContinueEntry, onDetails: (MediaItem) -> Unit, onClose: () -> Unit) {
+private fun ContinueMenu(e: ContinueEntry, onDetails: (MediaItem) -> Unit, onLists: (ShelfEntry) -> Unit, onClose: () -> Unit) {
     val container = LocalContext.current.container
-    val values by container.store.values.collectAsStateWithLifecycle()
     val item = MediaItem(e.id, e.type, e.meta?.title.orEmpty(), null, e.meta?.backdropPath, "", e.meta?.rating, e.meta?.year)
-    val listed = Shelves.has(values, Shelf.WATCHLIST, item.toShelfEntry())
-    val seen = Library.isWatched(values, e.type, e.id)
-    // La carte n'a pas d'affiche : la fiche la donne, pour « Ma liste » et « Vu ».
-    fun withPoster(action: suspend (MediaItem) -> Unit) = container.appScope.launch {
-        action(runCatching { container.catalog.info(e.type, e.id).item }.getOrDefault(item))
-    }
     HoldMenu(
         title = item.title,
         subtitle = if (e.season != null) stringResource(R.string.player_episode_short, e.season, e.episode ?: 1) else stringResource(R.string.badge_movie),
         imageUrl = TmdbImage.landscape(e.meta?.backdropPath).orEmpty(),
-        actions = listOf(
-            HoldAction(MovixIcons.Info, stringResource(R.string.action_open)) { onDetails(item) },
-            HoldAction(if (listed) MovixIcons.Check else MovixIcons.Plus, stringResource(if (listed) R.string.action_watchlist_remove else R.string.action_watchlist_add)) {
-                withPoster { container.store.update(Shelf.WATCHLIST.key(it.type.path)!!) { raw -> Shelves.toggle(raw, it.toShelfEntry()) } }
-            },
-            HoldAction(if (seen) MovixIcons.EyeOff else MovixIcons.Eye, stringResource(if (seen) R.string.action_watched_remove else R.string.action_watched_add)) {
-                withPoster { container.setMarked(it, !seen) }
-            },
+        actions = listOf(HoldAction(MovixIcons.Info, stringResource(R.string.action_open)) { onDetails(item) }) +
+            shelfActions(item, onLists) +
             HoldAction(MovixIcons.Minus, stringResource(R.string.action_continue_remove)) { container.hideContinue(e.type, e.id) },
-        ),
         onClose = onClose,
     )
 }

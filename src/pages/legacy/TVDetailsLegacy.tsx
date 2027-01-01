@@ -72,6 +72,7 @@ import { mergeEpisode, seedEpisodeProgress, serverEpisodeMap, seriesResume } fro
 import { settleStoredSeries } from '@/components/profile/seriesMarks';
 import { applyValues, unmarkEpisode, unmarkTitle } from '@/components/profile/watchMarks';
 import { genreSearchHref } from '@/utils/genreSearchLink';
+import { airedEpisodeCount, countedSeasons, hasEpisodes, seasonStarted } from '@/utils/tvSeasons';
 import { readStoredArray, readStoredRecord } from '@/components/profile/storage';
 
 const MAIN_API = import.meta.env.VITE_MAIN_API;
@@ -1192,9 +1193,14 @@ const TVDetails: React.FC = () => {
   const seasonCards = useMemo<Array<{ season_number: number } & Record<string, any>>>(
     () => episodeListKind === 'netflix' && netflixSeasons
       ? Object.keys(netflixSeasons).map((season) => ({ season_number: Number(season) }))
-      : tvShow?.seasons ?? [],
-    [episodeListKind, netflixSeasons, tvShow],
+      // TVmaze peut déjà avoir les épisodes d'une saison encore vide chez TMDB.
+      : (tvShow?.seasons ?? []).filter((season) => hasEpisodes(season)
+        || (episodeListKind === 'tvmaze' && Boolean(tvmazeSeasons?.[season.season_number]?.length))),
+    [episodeListKind, netflixSeasons, tvmazeSeasons, tvShow],
   );
+  const numberedSeasons = countedSeasons(tvShow ?? {});
+  const seasonTotal = numberedSeasons.length;
+  const episodeTotal = airedEpisodeCount(tvShow ?? {});
   const availableEpisodes = useMemo<Episode[]>(() => Object.entries(seasonsDetails).flatMap(([season, details]) =>
     (details.episodes ?? []).filter((episode: { episode_number: number; air_date?: string | null }) =>
       resolveEpisodeAiring({ ...episode, season_number: Number(season) }, airingSchedule, airingNow).kind === 'aired',
@@ -3656,15 +3662,19 @@ const TVDetails: React.FC = () => {
                     transition={{ delay: 0.2 }}
                   >
                     {/* Nombre de saisons */}
-                    <div>
-                      <h3 className="text-lg font-semibold mb-2">{t('details.seasonsLabel')}</h3>
-                      <p className="text-gray-300">{tvShow.number_of_seasons || 0}</p>
-                    </div>
+                    {seasonTotal > 0 && (
+                      <div>
+                        <h3 className="text-lg font-semibold mb-2">{t('details.seasonsLabel')}</h3>
+                        <p className="text-gray-300">{seasonTotal}</p>
+                      </div>
+                    )}
                     {/* Nombre d'épisodes */}
-                    <div>
-                      <h3 className="text-lg font-semibold mb-2">{t('details.episodesLabel')}</h3>
-                      <p className="text-gray-300">{tvShow.number_of_episodes || 0}</p>
-                    </div>
+                    {episodeTotal > 0 && (
+                      <div>
+                        <h3 className="text-lg font-semibold mb-2">{t('details.episodesLabel')}</h3>
+                        <p className="text-gray-300">{episodeTotal}</p>
+                      </div>
+                    )}
                     {/* Notes */}
                     <div className="md:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
@@ -3883,7 +3893,11 @@ const TVDetails: React.FC = () => {
                           {shouldHide('episodeNames') ? getMaskedContent(getSeasonDisplayName(season, t, details?.name), 'episodeNames') : getSeasonDisplayName(season, t, details?.name)}
                                     </h3>
                                     <div className="flex items-center gap-2 mt-1">
-                                      <span className="text-xs text-gray-300">{details?.air_date ? new Date(details.air_date).getFullYear() : ''}</span>
+                                      <span className="whitespace-nowrap text-xs text-gray-300">
+                                        {season > 0 && tvShow && !seasonStarted(seasonMeta, tvShow)
+                                          ? t('details.airing.upcoming')
+                                          : details?.air_date ? new Date(details.air_date).getFullYear() : ''}
+                                      </span>
                                       <span className="text-xs text-gray-400 ml-auto">{details?.episodes?.length ?? details?.episode_count ?? 0} {t('details.episodes')}</span>
                                     </div>
                                   </div>
@@ -4301,20 +4315,22 @@ const TVDetails: React.FC = () => {
                     </h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       {/* Nombre de saisons */}
-                      <motion.div
-                        className="bg-gray-800 p-3 rounded-lg border border-gray-700"
-                        whileHover={{
-                          backgroundColor: "rgba(75,85,99, 0.8)",
-                          y: -2,
-                          borderColor: "rgba(107,114,128, 0.8)",
-                          transition: { duration: 0.2 }
-                        }}
-                      >
-                        <h4 className="text-gray-400 text-sm mb-1">{t('details.numberOfSeasons')}</h4>
-                        <p className="text-gray-200 font-semibold">
-                          {tvShow.number_of_seasons || t('details.notAvailableData')}
-                        </p>
-                      </motion.div>
+                      {seasonTotal > 0 && (
+                        <motion.div
+                          className="bg-gray-800 p-3 rounded-lg border border-gray-700"
+                          whileHover={{
+                            backgroundColor: "rgba(75,85,99, 0.8)",
+                            y: -2,
+                            borderColor: "rgba(107,114,128, 0.8)",
+                            transition: { duration: 0.2 }
+                          }}
+                        >
+                          <h4 className="text-gray-400 text-sm mb-1">{t('details.numberOfSeasons')}</h4>
+                          <p className="text-gray-200 font-semibold">
+                            {seasonTotal}
+                          </p>
+                        </motion.div>
+                      )}
 
                       {/* Nombre d'épisodes */}
                       <motion.div
@@ -4328,7 +4344,7 @@ const TVDetails: React.FC = () => {
                       >
                         <h4 className="text-gray-400 text-sm mb-1">{t('details.numberOfEpisodes')}</h4>
                         <p className="text-gray-200 font-semibold">
-                          {tvShow.number_of_episodes || t('details.notAvailableData')}
+                          {episodeTotal || t('details.notAvailableData')}
                         </p>
                       </motion.div>
 
@@ -4553,18 +4569,18 @@ const TVDetails: React.FC = () => {
                             <div className="bg-gray-900 p-2 rounded-lg">
                               <div className="flex justify-between items-center">
                                 <span className="text-sm text-gray-300">{t('details.profitabilityStatus')}</span>
-                                <span className={`text-sm font-semibold ${tvShow.number_of_seasons && tvShow.vote_average &&
+                                <span className={`text-sm font-semibold ${seasonTotal && tvShow.vote_average &&
                                   (
-                                    (tvShow.vote_average >= 7.5 && tvShow.number_of_seasons >= 1) ||
-                                    (tvShow.vote_average >= 6.5 && tvShow.number_of_seasons >= 2) ||
-                                    (tvShow.number_of_seasons >= 3)
+                                    (tvShow.vote_average >= 7.5 && seasonTotal >= 1) ||
+                                    (tvShow.vote_average >= 6.5 && seasonTotal >= 2) ||
+                                    (seasonTotal >= 3)
                                   ) ? 'text-green-400' : 'text-yellow-400'
                                   }`}>
-                                  {tvShow.number_of_seasons && tvShow.vote_average &&
+                                  {seasonTotal && tvShow.vote_average &&
                                     (
-                                      (tvShow.vote_average >= 7.5 && tvShow.number_of_seasons >= 1) ||
-                                      (tvShow.vote_average >= 6.5 && tvShow.number_of_seasons >= 2) ||
-                                      (tvShow.number_of_seasons >= 3)
+                                      (tvShow.vote_average >= 7.5 && seasonTotal >= 1) ||
+                                      (tvShow.vote_average >= 6.5 && seasonTotal >= 2) ||
+                                      (seasonTotal >= 3)
                                     ) ? t('details.probablyProfitable') : t('details.uncertainProfitability')}
                                 </span>
                               </div>
@@ -4625,18 +4641,18 @@ const TVDetails: React.FC = () => {
 
                                   <div className="flex justify-between items-center">
                                     <span className="text-xs text-gray-400">{t('details.currentProfitabilityStatus')}</span>
-                                    <span className={`text-xs font-semibold ${tvShow.number_of_seasons && tvShow.vote_average &&
+                                    <span className={`text-xs font-semibold ${seasonTotal && tvShow.vote_average &&
                                       (
-                                        (tvShow.vote_average >= 7.5 && tvShow.number_of_seasons >= 1) ||
-                                        (tvShow.vote_average >= 6.5 && tvShow.number_of_seasons >= 2) ||
-                                        (tvShow.number_of_seasons >= 3)
+                                        (tvShow.vote_average >= 7.5 && seasonTotal >= 1) ||
+                                        (tvShow.vote_average >= 6.5 && seasonTotal >= 2) ||
+                                        (seasonTotal >= 3)
                                       ) ? 'text-green-400' : 'text-yellow-400'
                                       }`}>
-                                      {tvShow.number_of_seasons && tvShow.vote_average &&
+                                      {seasonTotal && tvShow.vote_average &&
                                         (
-                                          (tvShow.vote_average >= 7.5 && tvShow.number_of_seasons >= 1) ||
-                                          (tvShow.vote_average >= 6.5 && tvShow.number_of_seasons >= 2) ||
-                                          (tvShow.number_of_seasons >= 3)
+                                          (tvShow.vote_average >= 7.5 && seasonTotal >= 1) ||
+                                          (tvShow.vote_average >= 6.5 && seasonTotal >= 2) ||
+                                          (seasonTotal >= 3)
                                         ) ? t('details.probablyProfitable') : t('details.uncertainProfitability')}
                                     </span>
                                   </div>
@@ -4724,7 +4740,7 @@ const TVDetails: React.FC = () => {
                             <div>{t('details.estimatedBudgetLabel')}</div>
                           </div>
                           <div className="space-y-2 max-h-60 overflow-y-auto">
-                            {Array.from({ length: tvShow.number_of_seasons || 0 }, (_, i) => i + 1).map(season => (
+                            {numberedSeasons.map(({ season_number: season }) => (
                               <div key={season} className="grid grid-cols-3 gap-2 text-sm">
                                 <div className="text-gray-200">{getSeasonDisplayName(season, t, `${t('details.season')} ${season}`)}</div>
                                 <div className="text-gray-200">

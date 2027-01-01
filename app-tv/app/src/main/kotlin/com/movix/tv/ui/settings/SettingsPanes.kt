@@ -59,6 +59,7 @@ import com.movix.tv.ui.components.railLabel
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
 import com.movix.tv.ui.theme.subtitleFontFamily
+import com.movix.tv.ui.theme.appLanguage
 import com.movix.tv.ui.theme.subtitleFontLabel
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -210,12 +211,27 @@ private fun SubtitlePreview(style: SubtitleStyle) {
     }
 }
 
+// ---------------------------------------------------------------- Langue
+
+/** Langue de l'appli et des titres, au même endroit que sur LG (« À propos »). */
+@Composable
+internal fun LanguageRow() {
+    val (values, write) = rememberUiValues()
+    ChoiceRow(
+        stringResource(R.string.settings_language),
+        listOf(null to stringResource(R.string.lang_auto), "fr" to "Français", "en" to "English"),
+        UiPrefs.language(values),
+        { write(UiKeys.LANGUAGE, it) },
+    )
+}
+
 // ---------------------------------------------------------------- Accueil
 
 @Composable
 internal fun HomePane() {
     val (values, write) = rememberUiValues()
-    val choices = remember { RowRegistry.homeChoices() }
+    val language = appLanguage()
+    val choices = remember(language) { RowRegistry.homeChoices().map { it.id to it.titleIn(language) } }
     val titles = remember(choices) { choices.toMap() }
     val rows = UiPrefs.homeRows(values)
     // Ordre complet affiché : celui du réglage, puis les autres dans l'ordre par défaut.

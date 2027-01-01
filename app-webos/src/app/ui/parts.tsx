@@ -1,7 +1,7 @@
 import { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { KEY, onKeys } from '../lib/focus';
-import { t } from '../lib/i18n';
+import { focusDefault, KEY, onKeys, untouched } from '../lib/focus';
+import { scheduled, t } from '../lib/i18n';
 import * as library from '../lib/library';
 import { hides } from '../lib/spoiler';
 import { Episode, image, Item } from '../lib/tmdb';
@@ -13,6 +13,7 @@ const ICONS: { [name: string]: string } = {
   film: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM7 3v18M17 3v18M3 8h4M3 16h4M17 8h4M17 16h4',
   tv: 'M4 6h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM8 2l4 4 4-4',
   spark: 'M12 3l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4z',
+  compass: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM15.500 8.500l-2 5-5 2 2-5z',
   plus: 'M12 5v14M5 12h14',
   gear: 'M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
   play: 'M7 4.5v15l12.5-7.5z',
@@ -46,6 +47,23 @@ const ICONS: { [name: string]: string } = {
   exit: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
   list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
   eps: 'M3 10h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1zM5.500 6.500h12a1 1 0 0 1 1 1v9M8 3h13a1 1 0 0 1 1 1v9',
+  trophy: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3',
+  layers: 'M12 3 3 8l9 5 9-5zM3 12l9 5 9-5M3 16l9 5 9-5',
+  cal: 'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M8 3v4M16 3v4',
+  dice: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01',
+  graph: 'M17 16h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM3 16h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM10 2h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3M12 12V8',
+  chart: 'M6 20v-4M12 20V10M18 20V4',
+  listplus: 'M11 12H3M16 6H3M16 18H3M18 9v6M21 12h-6',
+  clapper: 'M20.200 6 3 11l-.900-2.400c-.300-1.100.300-2.200 1.300-2.500l13.500-4c1.100-.300 2.200.300 2.500 1.300ZM6.200 5.300l3.100 3.900M12.400 3.400l3.100 4M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z',
+  masks: 'M10 11h.01M14 6h.01M18 6h.01M6.500 13.100h.01M22 5c0 9-4 12-6 12s-6-3-6-12c0-2 2-3 6-3s6 1 6 3M17.400 9.900c-.800.800-2 .800-2.800 0M10.100 7.100C9 7.200 7.700 7.700 6 8.600c-3.500 2-4.700 3.900-3.700 5.600 4.500 7.800 9.500 8.400 11.200 7.400.900-.500 1.900-2.100 1.900-4.700M9.100 16.500c.300-1.100 1.400-1.700 2.400-1.400',
+  camera: 'm16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.870a.5.5 0 0 0-.752-.432L16 10.500M4 6h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z',
+  thumb: 'M7 10v12M15 5.880 14 10h5.830a2 2 0 0 1 1.920 2.560l-2.330 8A2 2 0 0 1 17.500 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.760a2 2 0 0 0 1.790-1.110L12 2a3.130 3.130 0 0 1 3 3.880Z',
+  clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM12 7v5l3.500 2',
+  question: 'M8.500 9a3.500 3.500 0 0 1 7 0c0 2.500-3.500 3-3.500 5.500M12 19v.01',
+  hourglass: 'M5 22h14M5 2h14M17 22v-4.170a2 2 0 0 0-.590-1.420L12 12l-4.410 4.410A2 2 0 0 0 7 17.830V22M7 2v4.170a2 2 0 0 0 .590 1.420L12 12l4.410-4.410A2 2 0 0 0 17 6.170V2',
+  swap: 'M8 4 4 8l4 4M4 8h16M16 12l4 4-4 4M20 16H4',
+  x: 'M6 6l12 12M18 6 6 18',
+  bell: 'M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7M10 20a2 2 0 0 0 4 0',
   pencil: 'M17 3a2.850 2.850 0 1 1 4 4L7.500 20.500 2 22l1.500-5.500ZM15 5l4 4',
   trash: 'M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2',
 };
@@ -158,10 +176,10 @@ export const Bar = ({ ratio }: { ratio: number }) => (
   </div>
 );
 
-export const Poster = ({ item, rank, ...p }: FocusProps & { item: { poster: string | null }; rank?: number }) => (
+export const Poster = ({ item, rank, children, ...p }: FocusProps & { item: { poster: string | null }; rank?: number }) => (
   <F {...p} class={rank ? 'card post rank' : 'card post'}>
     {rank && <span class="no">{rank}</span>}
-    <Picture src={image(item.poster, 'w342')} />
+    <Picture src={image(item.poster, 'w342')}>{children}</Picture>
   </F>
 );
 /** Dernière carte d'une rangée : ouvre la liste entière. */
@@ -239,7 +257,7 @@ export const EpisodeCard = ({ ep, tvId, season, fallback, badge, ...p }: FocusPr
       src={image(ep.still || fallback, 'w500')}
       masked={hide('episodeImages')}
       title={hide('episodeNames') ? t('episode_n', ep.number) : ep.title || t('episode_short', ep.number)}
-      sub={[ep.runtime ? t('duration_min', ep.runtime) : '', ep.overview && hide('episodeOverviews') ? t('spoiler_overview') : ep.overview].filter(Boolean).join('. ')}
+      sub={[scheduled(ep.airDate), ep.runtime ? t('duration_min', ep.runtime) : '', ep.overview && hide('episodeOverviews') ? t('spoiler_overview') : ep.overview].filter(Boolean).join('. ')}
       ratio={done || library.finished(seen) ? null : library.ratio(seen)}
       badge={badge ? t('episode_short', ep.number) : null}
       watched={done}
@@ -324,6 +342,14 @@ export function useLoad<T>(load: () => Promise<T>, deps: any[]): Loaded<T> {
     };
   }, deps.concat(again));
   return { ...state, retry: () => setAgain((n) => n + 1) };
+}
+
+/** Les cartes arrivent après le champ ou le bouton du haut : le focus les rejoint si personne n'a encore bougé. */
+export function useFirstCard(filled: boolean): void {
+  const opened = useRef(Date.now());
+  useEffect(() => {
+    if (filled && untouched(opened.current)) focusDefault();
+  }, [filled]);
 }
 
 export interface Action {

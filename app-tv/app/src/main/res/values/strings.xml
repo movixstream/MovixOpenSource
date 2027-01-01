@@ -17,6 +17,8 @@
     <string name="rating_all_ages">Tous publics</string>
     <string name="season_one">1 saison</string>
     <string name="season_n">Saison %d</string>
+    <string name="season_upcoming">%s · À venir</string>
+    <string name="scheduled_date">Diffusion prévue le %s</string>
     <string name="episode_short">É%d</string>
     <string name="episode_n">Épisode %d</string>
     <string name="minutes_left">il reste %d min</string>
@@ -71,6 +73,11 @@
     <string name="search_voice">Recherche vocale</string>
     <string name="search_voice_prompt">Dis le titre d\'un film ou d\'une série</string>
     <string name="search_loading">Recherche…</string>
+    <string name="search_people">Personnes</string>
+    <string name="search_titles">Films et séries</string>
+    <string name="search_job_actress">Actrice</string>
+    <string name="search_job_actor">Acteur</string>
+    <string name="search_job_directing">Réalisation</string>
     <string name="search_recent">Recherches récentes</string>
     <string name="search_recent_clear">Effacer l\'historique</string>
     <string name="search_start">Tape un titre avec le clavier. Les lettres accentuées sont dans l\'onglet « àéç », les chiffres et symboles dans « 123 &amp;? ».</string>
@@ -82,6 +89,8 @@
     <string name="settings_tmdb_ok">Clé acceptée.</string>
     <string name="settings_tmdb_bad">TMDB refuse cette clé. Vérifie-la puis réessaie.</string>
     <string name="settings_tmdb_network">TMDB ne répond pas. Vérifie la connexion.</string>
+    <string name="settings_language">Langue</string>
+    <string name="lang_auto">Langue de la télé</string>
     <string name="settings_about">À propos</string>
     <string name="settings_version">Version %s</string>
 

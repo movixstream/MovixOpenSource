@@ -13,6 +13,7 @@ private const val EYE = "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"
 private const val PUPIL = "M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"
 private const val HEART = "M20.8 5.6a5.5 5.5 0 0 0-7.8 0L12 6.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 22l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"
 private const val MARK = "M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z"
+private const val THUMB = "M7 10v12M15 5.880 14 10h5.830a2 2 0 0 1 1.920 2.560l-2.330 8A2 2 0 0 1 17.500 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.760a2 2 0 0 0 1.790-1.110L12 2a3.130 3.130 0 0 1 3 3.880Z"
 private const val STAR = "M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"
 
 /**
@@ -84,5 +85,24 @@ object MovixIcons {
     val Mic = stroke("mic", "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z", "M19 10v2a7 7 0 0 1-14 0v-2", "M12 19v3")
     val History = stroke("history", "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5", "M12 7v5l4 2")
     val Lock = stroke("lock", "M6 11h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2z", "M8 11V7a4 4 0 0 1 8 0v4")
+    val Compass = stroke("compass", "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z", "M15.500 8.500l-2 5-5 2 2-5z")
+    val Trophy = stroke("trophy", "M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3")
+    val Layers = stroke("layers", "M12 3 3 8l9 5 9-5zM3 12l9 5 9-5M3 16l9 5 9-5")
+    val Calendar = stroke("calendar", "M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M8 3v4M16 3v4")
+    val Dice = stroke("dice", "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01")
+    val Graph = stroke("graph", "M17 16h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM3 16h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM10 2h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3M12 12V8")
+    val Chart = stroke("chart", "M6 20v-4M12 20V10M18 20V4")
+    val ListPlus = stroke("listPlus", "M11 12H3M16 6H3M16 18H3M18 9v6M21 12h-6")
+    val Swap = stroke("swap", "M8 4 4 8l4 4M4 8h16M16 12l4 4-4 4M20 16H4")
+    val Close = stroke("close", "M6 6l12 12M18 6 6 18")
+    val Clock = stroke("clock", "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM12 7v5l3.500 2")
+    val Question = stroke("question", "M8.500 9a3.500 3.500 0 0 1 7 0c0 2.500-3.500 3-3.500 5.500M12 19v.01")
+    val Hourglass = stroke("hourglass", "M5 22h14M5 2h14M17 22v-4.170a2 2 0 0 0-.590-1.420L12 12l-4.410 4.410A2 2 0 0 0 7 17.830V22M7 2v4.170a2 2 0 0 0 .590 1.420L12 12l4.410-4.410A2 2 0 0 0 17 6.170V2")
+    val Thumb = stroke("thumb", THUMB)
+    val ThumbFull = stroke("thumb-full", THUMB, filled = true)
+    val Clapper = stroke("clapper", "M20.200 6 3 11l-.900-2.400c-.300-1.100.300-2.200 1.300-2.500l13.500-4c1.100-.300 2.200.300 2.500 1.300ZM6.200 5.300l3.100 3.900M12.400 3.400l3.100 4M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z")
+    val Masks = stroke("masks", "M10 11h.01M14 6h.01M18 6h.01M6.500 13.100h.01M22 5c0 9-4 12-6 12s-6-3-6-12c0-2 2-3 6-3s6 1 6 3M17.400 9.900c-.800.800-2 .800-2.800 0M10.100 7.100C9 7.200 7.700 7.700 6 8.600c-3.500 2-4.700 3.900-3.700 5.600 4.500 7.800 9.500 8.400 11.200 7.400.900-.500 1.900-2.100 1.900-4.700M9.100 16.500c.300-1.100 1.400-1.700 2.400-1.400")
+    val Camera = stroke("camera", "m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.870a.5.5 0 0 0-.752-.432L16 10.500M4 6h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z")
+    val Bell = stroke("bell", "M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7M10 20a2 2 0 0 0 4 0")
     val Delete =stroke("delete", "M21 5H8l-6 7 6 7h13a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z", "M17 9l-6 6M11 9l6 6")
 }

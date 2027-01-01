@@ -15,6 +15,8 @@
     <string name="rating_all_ages">All ages</string>
     <string name="season_one">1 season</string>
     <string name="season_n">Season %d</string>
+    <string name="season_upcoming">%s · Upcoming</string>
+    <string name="scheduled_date">Scheduled for %s</string>
     <string name="episode_short">E%d</string>
     <string name="episode_n">Episode %d</string>
     <string name="minutes_left">%d min left</string>
@@ -69,6 +71,11 @@
     <string name="search_voice">Voice search</string>
     <string name="search_voice_prompt">Say the title of a movie or show</string>
     <string name="search_loading">Searching…</string>
+    <string name="search_people">People</string>
+    <string name="search_titles">Movies and TV shows</string>
+    <string name="search_job_actress">Actress</string>
+    <string name="search_job_actor">Actor</string>
+    <string name="search_job_directing">Directing</string>
     <string name="search_recent">Recent searches</string>
     <string name="search_recent_clear">Clear history</string>
     <string name="search_start">Type a title with the keyboard. Accented letters are in the “àéç” tab, numbers and symbols in “123 &amp;?”.</string>
@@ -80,6 +87,8 @@
     <string name="settings_tmdb_ok">Key accepted.</string>
     <string name="settings_tmdb_bad">TMDB rejected this key. Check it and try again.</string>
     <string name="settings_tmdb_network">TMDB isn\'t responding. Check the connection.</string>
+    <string name="settings_language">Language</string>
+    <string name="lang_auto">TV language</string>
     <string name="settings_about">About</string>
     <string name="settings_version">Version %s</string>
 

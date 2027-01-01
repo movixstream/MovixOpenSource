@@ -1,6 +1,7 @@
+import { SeasonSummary, seasonStarted, shownSeasons } from '../../../../src/utils/tvSeasons';
 import { MediaType } from '../../shared/types';
 import * as age from './age';
-import { tmdbLang } from './i18n';
+import { known, tmdbLang } from './i18n';
 import { api, getJson, HttpError } from './service';
 import { prefs } from './store';
 
@@ -14,6 +15,8 @@ export interface Item {
   year: string;
   rating: number;
   adult?: boolean;
+  /** Sortie, `AAAA-MM-JJ`. */
+  date?: string;
 }
 export interface RowSpec {
   id: string;
@@ -52,7 +55,7 @@ export function toItem(r: any, fallback?: MediaType): Item | null {
   const date = r.release_date || r.first_air_date || '';
   return {
     id: r.id, type, title: r.title || r.name || r.original_title || r.original_name || '', overview: r.overview || '',
-    poster: r.poster_path || null, backdrop: r.backdrop_path || null, year: date.slice(0, 4), rating: r.vote_average || 0, adult: r.adult === true,
+    poster: r.poster_path || null, backdrop: r.backdrop_path || null, year: date.slice(0, 4), rating: r.vote_average || 0, adult: r.adult === true, date,
   };
 }
 export const keyOf = (i: { type: string; id: number }) => `${i.type}:${i.id}`;
@@ -141,9 +144,12 @@ export interface Details extends Item {
   genres: string[];
   animation: boolean;
   imdb: string | null;
-  seasons: Array<{ number: number; name: string; count: number }>;
+  /** `upcoming` : premier épisode pas sorti ; montrée, pas comptée. */
+  seasons: Array<{ number: number; name: string; count: number; upcoming: boolean }>;
   /** Dernier épisode diffusé, hors épisodes spéciaux ; `null` : inconnu. */
   lastAired: { season: number; episode: number } | null;
+  /** Saga d'un film. */
+  saga: { id: number; name: string } | null;
   cast: Array<{ id: number; name: string; role: string; photo: string | null }>;
   videos: Array<{ key: string; name: string; type: string }>;
   similar: Item[];
@@ -152,7 +158,10 @@ export interface Details extends Item {
   /** Classification française telle quelle (« 12 », « TP »). */
   rated: string;
 }
-export async function details(type: MediaType, id: number): Promise<Details> {
+/** Genres de TMDB, avec le nom que Movix leur donne partout ; un genre inconnu garde celui de TMDB. */
+export const namedGenres = (genres: { id: number; name: string }[] = []) => genres.map((g) => ({ id: g.id, name: known(`genre_${g.id}`, g.name) }));
+/** `related` à faux : sans les titres similaires, ni leur vérification d'âge (bandeau). */
+export async function details(type: MediaType, id: number, related = true): Promise<Details> {
   const extra = type === 'movie' ? 'release_dates' : 'content_ratings';
   const d = await tmdb(`/${type}/${id}`, { append_to_response: `videos,external_ids,credits,recommendations,similar,${extra}`, include_video_language: 'fr,en,null' });
   const item = toItem(d, type)!;
@@ -161,7 +170,7 @@ export async function details(type: MediaType, id: number): Promise<Details> {
   const order = ['Trailer', 'Teaser', 'Clip', 'Featurette', 'Behind the Scenes', 'Bloopers'];
   const rank = (v: any) => ((order.indexOf(v.type) + 7) % 7 || (v.type === 'Trailer' ? 0 : 6)) * 4 + (v.iso_639_1 === tmdbLang().slice(0, 2) ? 0 : 2) + (v.official ? 0 : 1);
   const results = (l: any) => (l && l.results) || [];
-  const related = results(d.recommendations).length ? results(d.recommendations) : results(d.similar);
+  const close = !related ? [] : results(d.recommendations).length ? results(d.recommendations) : results(d.similar);
   const french = results(d[extra]).filter((r: any) => r.iso_3166_1 === 'FR')[0] || {};
   const last = d.last_episode_to_air;
   const seen = new Set<string>();
@@ -169,17 +178,18 @@ export async function details(type: MediaType, id: number): Promise<Details> {
   return {
     ...item,
     runtime: d.runtime || (d.episode_run_time && d.episode_run_time[0]) || 0,
-    genres: (d.genres || []).map((g: any) => g.name),
+    genres: namedGenres(d.genres).map((g) => g.name),
     animation: (d.genres || []).some((g: any) => g.id === 16),
     imdb: d.imdb_id || (d.external_ids && d.external_ids.imdb_id) || null,
-    seasons: (d.seasons || []).filter((s: any) => s.season_number > 0 && s.episode_count > 0).map((s: any) => ({ number: s.season_number, name: s.name, count: s.episode_count })),
+    seasons: shownSeasons<SeasonSummary & { name?: string }>(d.seasons).map((s) => ({ number: s.season_number, name: s.name || '', count: s.episode_count || 0, upcoming: !seasonStarted(s, d) })),
     lastAired: last && last.season_number > 0 ? { season: last.season_number, episode: last.episode_number } : null,
+    saga: d.belongs_to_collection ? { id: d.belongs_to_collection.id, name: d.belongs_to_collection.name || '' } : null,
     cast: ((d.credits && d.credits.cast) || [])
       .filter((c: any) => c.name && !credited.has(c.name + c.character) && credited.add(c.name + c.character))
       .slice(0, 20)
       .map((c: any) => ({ id: c.id, name: c.name, role: c.character || '', photo: c.profile_path })),
     videos: results(d.videos).filter((v: any) => v.site === 'YouTube' && v.key && !seen.has(v.key) && seen.add(v.key)).sort((x: any, y: any) => rank(x) - rank(y)).slice(0, 12),
-    similar: await allowed(unique(related.map((x: any) => toItem(x, type)).filter((i: Item | null) => i && i.poster && i.id !== id) as Item[]).slice(0, 20)),
+    similar: await allowed(unique(close.map((x: any) => toItem(x, type)).filter((i: Item | null) => i && i.poster && i.id !== id) as Item[]).slice(0, 20)),
     age: a,
     studio: ((d.networks && d.networks[0]) || (d.production_companies && d.production_companies[0]) || {}).name || '',
     rated: type === 'movie' ? ((french.release_dates || []).filter((r: any) => (r.certification || '').trim())[0] || {}).certification || '' : french.rating || '',

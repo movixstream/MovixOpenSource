@@ -27,7 +27,7 @@ for (const c of cases.lists as any[])
   });
 const edits: { [rule: string]: (c: any) => void } = {
   toggleInList: (c) => shelves.toggleInList(c.list, c.item, new Date(c.now)),
-  createList: (c) => shelves.createList(c.input, c.item || undefined, new Date(c.now)),
+  createList: (c) => shelves.createList(c.input, c.items || c.item || undefined, new Date(c.now)),
   renameList: (c) => shelves.renameList(c.list, c.input),
   deleteList: (c) => shelves.deleteList(c.list),
 };

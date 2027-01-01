@@ -116,7 +116,7 @@ fun ListPicker(entry: ShelfEntry, onClose: () -> Unit) {
         FocusOnOpen(first)
         if (naming) {
             ListNameDialog("", onClose = { naming = false }) { name ->
-                container.appScope.launch { container.store.update(Shelves.LISTS) { Shelves.createList(it, name, entry) } }
+                container.appScope.launch { container.store.update(Shelves.LISTS) { Shelves.createList(it, name, listOf(entry)) } }
             }
         }
     }

@@ -195,9 +195,10 @@ class CatalogRepository(
     }
 
     private suspend fun rawDetails(type: MediaType, id: Int): Details {
-        val key = "${type.path}:$id"
+        val language = api.language()
+        val key = "$language:${type.path}:$id"
         synchronized(detailsCache) { detailsCache[key] }?.let { return it }
-        return api.details(type, id).toDetails(type).also {
+        return api.details(type, id).toDetails(type, language.take(2)).also {
             synchronized(detailsCache) { detailsCache[key] = it }
             // La fiche porte déjà les classifications : âge gardé pour les listes, sans requête.
             ages?.learn(type, id, it.age)
@@ -217,10 +218,6 @@ class CatalogRepository(
      * vérification d'âge à payer quand la liste n'est pas affichée.
      */
     suspend fun info(type: MediaType, id: Int): Details = rawDetails(type, id).copy(similar = emptyList())
-
-    suspend fun prefetchDetails(type: MediaType, id: Int) {
-        runCatching { rawDetails(type, id) }
-    }
 
     /**
      * Fiche ou lecture de [type] [id] permise au profil qui regarde ? Âge lu
@@ -250,8 +247,8 @@ class CatalogRepository(
 
     // Acteurs récents en mémoire : revenir d'une fiche ouverte depuis la
     // filmographie ne recharge rien, et le focus retrouve aussitôt son titre.
-    private val personCache = object : LinkedHashMap<Int, PersonPage>(8, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, PersonPage>?) = size > 12
+    private val personCache = object : LinkedHashMap<String, PersonPage>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, PersonPage>?) = size > 12
     }
 
     /** Écran « personne » : biographie et filmographie déjà triée (voir [toPersonPage]), filtrée pour le profil. */
@@ -269,11 +266,12 @@ class CatalogRepository(
     }
 
     private suspend fun rawPerson(id: Int): PersonPage {
-        synchronized(personCache) { personCache[id] }?.let { return it }
+        val key = "${api.language()}:$id"
+        synchronized(personCache) { personCache[key] }?.let { return it }
         // Hors du fil principal : réponse lourde pour un acteur prolifique
         // (centaines de rôles et biographies traduites), lue puis triée ici.
         return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { api.person(id).toPersonPage() }
-            .also { synchronized(personCache) { personCache[id] = it } }
+            .also { synchronized(personCache) { personCache[key] = it } }
     }
 
     /**
@@ -341,11 +339,12 @@ class CatalogRepository(
     }
 
     private suspend fun fromImdb(imdbId: String): TmdbItem? {
-        synchronized(imdbCache) { if (imdbCache.containsKey(imdbId)) return imdbCache[imdbId] }
+        val key = "${api.language()}:$imdbId"
+        synchronized(imdbCache) { if (imdbCache.containsKey(key)) return imdbCache[key] }
         val found = api.findImdb(imdbId)
         val item = (found.movies.map { it.copy(mediaType = "movie") } + found.tv.map { it.copy(mediaType = "tv") })
             .firstOrNull { !it.adult && it.posterPath != null }
-        synchronized(imdbCache) { imdbCache[imdbId] = item }
+        synchronized(imdbCache) { imdbCache[key] = item }
         return item
     }
 
@@ -387,7 +386,7 @@ class CatalogRepository(
         }
 
         /** « Spider-Man » et « spider man », « L'Été » et « l'ete » : même forme. */
-        private fun fold(text: String): String =
+        internal fun fold(text: String): String =
             Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFD)
                 .replace(MARKS, "").replace(NON_WORD, " ").trim()
 

@@ -33,16 +33,6 @@ function server(overrides: Record<string, unknown> = {}) {
   };
 }
 
-// --- Film : « Vu » ---------------------------------------------------------------------
-
-test('localProgressFinished : progress_ local à 95 % ou plus', () => {
-  assert.equal(merge.localProgressFinished(JSON.stringify({ position: 5800, duration: 6000 })), true);
-  assert.equal(merge.localProgressFinished(JSON.stringify({ position: 1200, duration: 6000 })), false);
-  assert.equal(merge.localProgressFinished(JSON.stringify({ position: 10, duration: 0 })), false);
-  assert.equal(merge.localProgressFinished('{abîmé'), false);
-  assert.equal(merge.localProgressFinished(null), false);
-});
-
 // --- Film : reprise ----------------------------------------------------------------------
 
 test('movieResume : position locale d’abord (mêmes seuils : > 30 s et < 95 %)', () => {

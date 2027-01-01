@@ -17,7 +17,9 @@ export class AlertService {
   static getAllAlerts(): AlertStorage {
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
-      return stored ? JSON.parse(stored) : {};
+      const alerts = stored ? JSON.parse(stored) : {};
+      // Une liste vient de l'API OAuth : une alerte ajoutée dedans serait perdue à l'enregistrement.
+      return Array.isArray(alerts) ? {} : alerts;
     } catch (error) {
       console.error('Error reading alerts from localStorage:', error);
       return {};

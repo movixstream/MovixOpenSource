@@ -1,0 +1,14 @@
+import './setup';
+import { deepStrictEqual as same } from 'node:assert';
+import { test } from 'node:test';
+import cases from '../../tests/fixtures/annee-demandes.json';
+import * as members from '../src/app/lib/members';
+
+const checks: { [rule: string]: (c: any) => void } = {
+  defaultYear: (c) => same(members.defaultYear(new Date(c.now)), c.year),
+  amount: (c) => same(members.amount(c.minutes), [c.value, c.unit]),
+  axis: (c) => same(members.axis(c.minutes), c.ticks),
+  review: (c) => same(members.toReview(c.answer), { review: c.review, percent: c.percent }),
+  requests: (c) => same(members.toRequests(c.answer), { items: c.items, more: c.more }),
+};
+for (const rule of Object.keys(checks)) for (const c of (cases as any)[rule]) test(c.name, () => checks[rule](c));

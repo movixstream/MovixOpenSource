@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import profileAlerts from '../API/Mainapi/utils/profileAlerts.js';
 import { computeSyncOps } from '../src/utils/syncOps.ts';
 import { sourceFunction } from './helpers/sourceFunction.mjs';
 
 const { ops: cases } = JSON.parse(readFileSync(new URL('./fixtures/synchro.json', import.meta.url), 'utf8'));
 // Les opérations passent dans le vrai code du serveur.
 const applySyncOperation = sourceFunction('API/Mainapi/routes/sync.js', 'applySyncOperation', {
+  ...profileAlerts,
   getArrayItemIdentity: sourceFunction('API/Mainapi/routes/sync.js', 'getArrayItemIdentity'),
   safeParseStoredValue: (raw: string | undefined, fallback: unknown) => (raw ? JSON.parse(raw) : fallback),
 });
