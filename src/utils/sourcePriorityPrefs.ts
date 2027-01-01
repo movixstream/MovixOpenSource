@@ -1,7 +1,7 @@
 // src/utils/sourcePriorityPrefs.ts
 import { QUALITY_SORTS } from './qualityRule';
 import {
-  TOP_LEVEL_SOURCE_IDS, BUILTIN_HOSTER_IDS, LANGUAGE_IDS,
+  TOP_LEVEL_SOURCE_IDS, BUILTIN_HOSTER_IDS, LANGUAGE_IDS, MOVIE_LANGUAGE_IDS,
   DEPRECATED_SOURCE_IDS, DEPRECATED_HOSTER_IDS,
   type TopLevelSourceId, type HosterId, type LanguageId,
   type SourcePriorityPrefs, type PriorityCategory,
@@ -117,7 +117,7 @@ export function buildDefaults(): SourcePriorityPrefs {
     // plusieurs versions (fstream/wiflix/viper). VF + VOSTFR activés par
     // défaut (les autres restent dispo si le backend les renvoie, mais
     // désactivés pour éviter une auto-sélection d'une langue rare).
-    languageOrder: LANGUAGE_IDS.map((id) => ({
+    languageOrder: MOVIE_LANGUAGE_IDS.map((id) => ({
       id,
       enabled: id === 'vf' || id === 'vostfr',
     })),

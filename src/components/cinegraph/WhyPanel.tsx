@@ -244,16 +244,16 @@ export default function WhyPanel({ map, itemKey, docked, onClose, onSelect, onEx
           {entity.overview && <p className="cg-why-overview">{entity.overview}</p>}
 
           <div className="cg-why-actions">
-            <button type="button" className="cinegraph-detail-link primary" onClick={() => onOpen(entity)}>
-              {isPerson ? <User size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
-              {t(isPerson ? 'cinegraph.viewProfile' : 'cinegraph.viewRecord')}
-            </button>
             {!isRoot && (
-              <button type="button" className="cinegraph-detail-link secondary" onClick={() => onExplore(entity)}>
+              <button type="button" className="cinegraph-detail-link primary" onClick={() => onExplore(entity)}>
                 <Network size={16} aria-hidden="true" />
                 {t('cinegraph.exploreFromHere')}
               </button>
             )}
+            <button type="button" className={`cinegraph-detail-link ${isRoot ? 'primary' : 'secondary'}`} onClick={() => onOpen(entity)}>
+              {isPerson ? <User size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+              {t(isPerson ? 'cinegraph.viewProfile' : 'cinegraph.viewRecord')}
+            </button>
           </div>
         </div>
       </motion.aside>

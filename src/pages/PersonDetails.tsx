@@ -10,6 +10,7 @@ import { buildSiteUrl } from '@/config/runtime';
 import { useAgeRestrictedContent } from '@/hooks/useAgeRestrictedContent';
 import { useSagaProgress } from '@/hooks/useSagaProgress';
 import { cn } from '@/lib/utils';
+import { personInitials } from '@/utils/personInitials';
 import {
   DETAILS_FOCUS, DETAILS_GRID,
   DetailsActionButton, DetailsActionRow, DetailsBarIconButton, DetailsButton, DetailsFacts, DetailsHero, DetailsLoadError,
@@ -52,14 +53,14 @@ function externalLinks(personId: number, ids: PersonExternalIds, imdbId: string 
   ].filter((link): link is { key: string; label: string; href: string } => Boolean(link));
 }
 
-/** Portrait du haut de page ; sans photo, l'initiale. */
+/** Portrait du haut de page ; sans photo, ses initiales. */
 function PersonPortrait({ name, url }: { name: string; url: string | null }) {
   const [failed, setFailed] = useState(false);
   const box = 'block aspect-[4/5] w-[104px] flex-none overflow-hidden rounded-2xl shadow-[0_18px_48px_rgb(0_0_0/0.55)] ring-1 ring-inset ring-white/15 md:w-[160px] 2xl:w-[184px]';
   if (!url || failed) {
     return (
       <span aria-hidden="true" className={cn(box, 'flex items-center justify-center bg-white/10 text-4xl font-semibold text-white md:text-6xl')}>
-        {name.trim().charAt(0).toUpperCase()}
+        {personInitials(name)}
       </span>
     );
   }

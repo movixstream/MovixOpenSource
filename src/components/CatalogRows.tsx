@@ -1,10 +1,11 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Film, WifiOff } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { getResolvedAppLanguage } from '@/i18n';
 import { useAgeLimit } from '@/hooks/useAgeUnrestricted';
 import { loadRow, type CatalogItem } from '@/services/catalogRows';
-import { PAGES, ROWS, rowTitle, withoutRepeats, type CatalogPage } from '@/utils/catalogRows';
+import { PAGES, ROWS, hasMoreTitles, rowTitle, withoutRepeats, type CatalogPage } from '@/utils/catalogRows';
 import EmblaCarousel from './EmblaCarousel';
 import LazySection from './LazySection';
 import { EmptyState } from './profile/ui';
@@ -23,12 +24,13 @@ interface CatalogRowsProps {
 
 const Rows = ({ page, rowClassName, custom = {}, after = {}, ageLimit }: CatalogRowsProps & { ageLimit: number }) => {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [loaded, setLoaded] = useState<Record<string, CatalogItem[] | undefined>>({});
   const ids = PAGES[page];
   const shown = useMemo(() => withoutRepeats(ids, loaded), [ids, loaded]);
   const loadable = ids.filter((id) => !(id in custom));
   const [failed, setFailed] = useState(false);
-  const empty = loadable.every((id) => loaded[id]?.length === 0);
+  const empty = loadable.every((id) => shown[id]?.length === 0);
 
   const load = async (id: string) => {
     // En panne, il manque seulement cette rangée.
@@ -54,7 +56,14 @@ const Rows = ({ page, rowClassName, custom = {}, after = {}, ageLimit }: Catalog
           showLoadingDuringFetch
         >
           {items && (
-            <EmblaCarousel title={rowTitle(id, getResolvedAppLanguage())} items={items} mediaType={id} showRanking={ROWS[id]?.rank} ageChecked />
+            <EmblaCarousel
+              title={rowTitle(id, getResolvedAppLanguage())}
+              items={items}
+              mediaType={id}
+              showRanking={ROWS[id]?.rank}
+              onViewAll={hasMoreTitles(ROWS[id]) ? () => navigate(`/row/${id}`) : undefined}
+              ageChecked
+            />
           )}
         </LazySection>
       </div>

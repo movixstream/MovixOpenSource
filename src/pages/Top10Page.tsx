@@ -407,7 +407,6 @@ const Top10Page: React.FC = () => {
             </div>
             <h1 className="text-4xl md:text-6xl font-black tracking-tight mb-4 pb-4 flex flex-col items-center gap-1">
               <ShinyText text={t('top10.pageTitle')} speed={3} color="#ffffff" shineColor="#ef4444" className="py-2 leading-tight" />
-              <ShinyText text={t('top10.ranking')} speed={2} color="#ef4444" shineColor="#ffffff" className="py-2 leading-tight" />
             </h1>
             <BlurText
               text={t('top10.description')}

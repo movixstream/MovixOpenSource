@@ -6,6 +6,7 @@ import type { EmblaOptionsType } from 'embla-carousel';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import { Play, Info, Star, Calendar, Pause } from 'lucide-react';
 import { motion, AnimatePresence, useMotionValue } from 'framer-motion';
+import { useTitleFacts } from '@/hooks/useTitleFacts';
 import { useTranslation } from 'react-i18next';
 import { encodeId } from '../utils/idEncoder';
 import ShinyText from './ui/shiny-text';
@@ -144,6 +145,17 @@ const HeroSlideMetadata: React.FC<HeroSlideMetadataProps> = ({ item, image, colo
     {children(displayLogo)}
   </>;
 };
+
+/** Durée ou saisons, et genres : seule la diapositive affichée les demande. */
+const HeroFacts: React.FC<{ item: Media; enabled: boolean }> = ({ item, enabled }) => (
+  <>
+    {useTitleFacts(item.media_type === 'tv' ? 'tv' : 'movie', item.id, enabled).map((fact) => (
+      <span key={fact} className="inline-flex items-center px-2.5 sm:px-3 py-1 rounded-full bg-white/10 border border-white/10 text-white/80 text-[10px] sm:text-xs font-medium">
+        {fact}
+      </span>
+    ))}
+  </>
+);
 
 // Inner component holds the heavy logic (Embla, timers, image fetches). When
 // the user disables the hero in Settings, the outer wrapper unmounts this
@@ -440,6 +452,7 @@ const HeroSliderInner: React.FC<HeroSliderInnerProps> = ({ items, promos }) => {
                           {year}
                         </span>
                       )}
+                      <HeroFacts item={item} enabled={isActive} />
                       {rating && (
                         <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-yellow-500/25 border border-yellow-500/30 text-yellow-300 text-[10px] sm:text-xs font-semibold">
                           <Star className="w-3 h-3 fill-current" />

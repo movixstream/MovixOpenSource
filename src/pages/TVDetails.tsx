@@ -457,6 +457,7 @@ const TVDetails = ({ onRetry }: { onRetry: () => void }): JSX.Element => {
       : standardEpisodes.slice(0, episodeLimit).map((episode) => toTvEpisodeItem(episode, {
         id,
         showName: tvShow.name,
+        showImage: tvShow.backdrop_path,
         season: selectedSeason ?? 0,
         selectedEpisode,
         watchState: watchStates.get(episode.episode_number)!,

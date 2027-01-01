@@ -225,4 +225,7 @@ Liste unique : `src/data/rows.json`, lue par toutes les applis. Une rangée ajou
 - `month` : la rangée n'existe que ce mois-là.
 - `kind` : rangée qui ne vient pas d'une demande TMDB. `providers` : plateformes de la liste `providers` (identifiants TMDB). `sagas` : les vingt premières de la liste `sagas`. `because`, `genres` et `also` : recommandations du profil, données par le serveur ; `each` est le titre de chaque groupe.
 - Une rangée sans données ne s'affiche pas. La limite d'âge s'applique à toutes.
+- Un titre déjà montré dans une rangée plus haute, Top 10 compris, n'est pas répété. Sous 8 titres, la rangée se complète avec les titres retirés ; un Top 10 garde les siens.
+- Sous 6 titres, une rangée est cachée ; un Top 10 ou une rangée personnelle (`kind`) reste dès 3.
+- « Voir tout » ouvre la suite de la rangée, sauf pour un Top 10 et une rangée personnelle.
 - `homeExtras` : rangées qu'une télé peut ajouter à son accueil.

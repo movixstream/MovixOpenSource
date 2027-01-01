@@ -41,6 +41,7 @@ export const ROUTES: RouteEntry[] = [
   { path: '/anime',                   loader: lz(() => import('../pages/Anime')),                   fallback: <CatalogSkeleton variant="anime" /> },
   { path: '/anime/catalogue',         loader: lz(() => import('../pages/AnimeCatalogPage')) },
   { path: '/tv-shows',                loader: lz(() => import('../pages/TVShows')),                 fallback: <CatalogSkeleton variant="tv" /> },
+  { path: '/row/:id',                 loader: lz(() => import('../pages/RowPage')) },
   { path: '/collections',             loader: lz(() => import('../pages/Collections')) },
   { path: '/list-catalog',            loader: lz(() => import('../pages/SharedListsCatalogPage')), guard: 'ageUnrestricted', ageReason: 'sharedLists' },
   { path: '/watchparty/list',         loader: lz(() => import('../pages/WatchPartyList')), tvExcluded: true, guard: 'ageUnrestricted', ageReason: 'watchParty' },

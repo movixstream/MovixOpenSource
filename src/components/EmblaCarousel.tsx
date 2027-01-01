@@ -1,12 +1,13 @@
 import { formatRating } from '@/components/sagas/sagaFormat';
 import i18n from '@/i18n';
 import { useLightMode } from '@/context/LightModeContext';
+import { formatDuration } from '@/utils/duration';
 import React, { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import useEmblaCarousel, {
   reInitMountedEmblaKeepingLocation,
   watchMountedEmblaResize,
 } from '@/hooks/useFlexGapEmblaCarousel';
-import { Star, Calendar, Trash, Trash2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Star, Calendar, Minus, Trash2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
@@ -351,6 +352,11 @@ export const CarouselCard = React.memo<{
             {t('watch.seasonEpisodeShort', { season: item.currentEpisode.season, episode: item.currentEpisode.episode })}
           </span>
         )}
+        {isHistory && progressData.duration > 0 && (
+          <span className="absolute bottom-3 left-2 z-10 px-2 py-1 rounded-full bg-black/75 text-[10px] font-semibold text-white/80 pointer-events-none md:transition-opacity md:group-hover:opacity-0 md:group-has-[:focus-visible]:opacity-0">
+            {t('home.timeLeft', { time: formatDuration(Math.max(1, Math.floor((progressData.duration - progressData.position) / 60)), i18n.language) })}
+          </span>
+        )}
 
         {/* Top-right action: remove (history) or watchlist (normal) — natif <button>
             avec title= pour le tooltip (zéro overhead vs Radix Tooltip qui mountait
@@ -367,7 +373,7 @@ export const CarouselCard = React.memo<{
             aria-label={t('home.removeFromHistory')}
             className="absolute top-2 right-2 z-20 p-2 rounded-full bg-red-600 hover:bg-red-600 active:scale-[0.85] text-white transition-[colors,transform] duration-150"
           >
-            <Trash className="w-3.5 h-3.5" />
+            <Minus className="w-3.5 h-3.5" />
           </button>
         ) : (
           <WatchlistAction

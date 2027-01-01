@@ -33,13 +33,17 @@ test('titres et dates', () => {
   assert.deepEqual(rows.datedParams({ a: '-0', b: '-30', c: '28', d: '2009-12-31' }, now), { a: '2026-12-31', b: '2026-12-01', c: '28', d: '2009-12-31' });
 });
 
-test('un titre ne revient pas dans les rangées suivantes, sauf Top 10 ou rangée trop courte', () => {
-  const twenty = Array.from({ length: 20 }, (_, i) => film(i));
-  const shown = rows.withoutRepeats(['films-selection', 'films-top10', 'films', 'action', 'comedies'], {
-    'films-selection': twenty.slice(0, 10), 'films-top10': twenty.slice(0, 10), films: twenty, action: twenty.slice(5, 15),
+test('un titre ne revient pas dans les rangées suivantes ; trop courte, une rangée se complète ou se cache', () => {
+  const films = (from, count) => Array.from({ length: count }, (_, i) => film(from + i));
+  const ids = ['films-selection', 'films-top10', 'films', 'action', 'comedies', 'thrillers', 'series-top10', 'horreur'];
+  const shown = rows.withoutRepeats(ids, {
+    'films-selection': films(0, 10), 'films-top10': films(5, 10), films: films(0, 25), action: films(20, 8), thrillers: films(50, 5), 'series-top10': films(60, 3),
   });
-  assert.equal(shown['films-top10'].length, 10);
-  assert.deepEqual(shown.films.map((f) => f.id), [10, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
-  assert.equal(shown.action.length, 10);
-  assert.equal(shown.comedies, undefined);
+  const shownIds = (id) => shown[id].map((item) => item.id);
+  assert.equal(shown['films-top10'].length, 10, 'un Top 10 reste entier');
+  assert.deepEqual(shownIds('films'), [15, 16, 17, 18, 19, 20, 21, 22, 23, 24], 'ceux du Top 10 sont déjà montrés');
+  assert.deepEqual(shownIds('action'), [20, 21, 22, 23, 24, 25, 26, 27], 'complétée jusqu’à huit, dans l’ordre');
+  assert.equal(shown.comedies, undefined, 'pas encore chargée');
+  assert.deepEqual(shownIds('thrillers'), [], 'cachée sous six titres');
+  assert.equal(shown['series-top10'].length, 3, 'un Top 10 reste dès trois titres');
 });

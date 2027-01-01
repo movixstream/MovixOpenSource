@@ -2,14 +2,12 @@ import { EmptyState } from '@/components/profile/ui';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
-import { ChevronDown, Film, Search, X, WifiOff } from 'lucide-react';
+import { ChevronDown, Search, X, WifiOff } from 'lucide-react';
 import SEO from '../components/SEO';
 import { cn } from '@/lib/utils';
-import { DETAILS_FOCUS, DETAILS_GRID, DETAILS_IMAGE_EDGE } from '@/components/details/layout';
+import { DETAILS_FOCUS, DETAILS_GRID } from '@/components/details/layout';
+import { POSTER_GRID, PosterGridCard, PosterGridSkeleton } from '@/components/PosterGrid';
 import { DetailsButton } from '@/components/details/DetailsButton';
-import { useImageQuality } from '@/hooks/useImageQuality';
-import { getTmdbImageProps } from '@/utils/tmdbImages';
-import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import { useAgeRestrictedContent } from '@/hooks/useAgeRestrictedContent';
 import { useWrappedTracker } from '@/hooks/useWrappedTracker';
 import {
@@ -36,7 +34,6 @@ const GENRES_CACHE_KEY = 'movix_anime_catalog_genres_v1';
 const GENRES_CACHE_TTL_MS = 60 * 60 * 1000;
 const SEARCH_DELAY_MS = 300;
 
-const POSTER_GRID = 'grid grid-cols-3 gap-x-2.5 gap-y-4 md:grid-cols-4 md:gap-x-3.5 md:gap-y-5 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7';
 
 type Lang = '' | 'vf' | 'vostfr';
 type Kind = '' | 'tv' | 'movie';
@@ -58,81 +55,6 @@ const readCachedGenres = (): AnimeSamaGenre[] | null => {
   }
   return null;
 };
-
-const detailsPath = (item: AnimeCatalogueItem) => (item.tmdb ? `/${item.tmdb.type}/${item.tmdb.id}` : '/anime');
-
-function Poster({ item }: { item: AnimeCatalogueItem }) {
-  const { effectiveImageQuality: quality } = useImageQuality();
-  // Affiche TMDB d'abord, celle d'anime-sama ensuite, puis une case vide.
-  const sources = useMemo(() => {
-    const list: Array<React.ImgHTMLAttributes<HTMLImageElement>> = [];
-    if (item.posterPath) {
-      list.push(getTmdbImageProps(item.posterPath, {
-        kind: 'poster', quality, role: 'card',
-        sizes: '(min-width: 1536px) 13vw, (min-width: 1280px) 15vw, (min-width: 1024px) 18vw, (min-width: 768px) 23vw, 31vw',
-      }));
-    }
-    if (item.image) list.push({ src: item.image });
-    return list;
-  }, [item.posterPath, item.image, quality]);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => { setAttempt(0); }, [sources]);
-
-  const source = sources[attempt];
-  if (!source) {
-    return (
-      <span aria-hidden="true" className="flex aspect-[2/3] items-center justify-center rounded-[10px] bg-white/[.06]">
-        <Film className="size-5 text-white opacity-25" />
-      </span>
-    );
-  }
-  return (
-    <img
-      {...source}
-      alt=""
-      loading="lazy"
-      decoding="async"
-      onError={() => setAttempt((current) => current + 1)}
-      className="block aspect-[2/3] w-full rounded-[10px] bg-white/[.06] object-cover transition-[filter] duration-200 group-hover:brightness-110 motion-reduce:transition-none"
-    />
-  );
-}
-
-function CatalogCard({ item }: { item: AnimeCatalogueItem }) {
-  const { t } = useTranslation();
-  const dubbed = item.languages.includes('vf');
-  const kind = item.tmdb?.type === 'movie' ? t('animeCatalog.card.movie') : null;
-  const meta = [item.year, kind].filter(Boolean).join(', ');
-  return (
-    <li>
-      <Link to={detailsPath(item)} className={cn('group block rounded-[10px]', DETAILS_FOCUS)}>
-        <span className={cn('relative block rounded-[10px]', DETAILS_IMAGE_EDGE)}>
-          <Poster item={item} />
-          {dubbed && (
-            <span className="absolute left-1.5 top-1.5 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white backdrop-blur-sm">
-              VF
-            </span>
-          )}
-        </span>
-        <span className="mt-2 block truncate text-[13px] font-medium text-white/90 md:text-sm">{item.name}</span>
-        {meta && <span className="mt-0.5 block truncate text-xs text-white/45">{meta}</span>}
-      </Link>
-    </li>
-  );
-}
-
-function GridSkeleton({ count }: { count: number }) {
-  return (
-    <ul className={POSTER_GRID} aria-hidden="true">
-      {Array.from({ length: count }, (_, index) => (
-        <li key={index}>
-          <span className="block aspect-[2/3] animate-pulse-soft rounded-[10px] bg-white/[.06]" />
-          <span className="mt-2 block h-3.5 w-3/4 animate-pulse-soft rounded bg-white/[.06]" />
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 /** Groupe de choix exclusifs (langue, format, statut), en petites pastilles. */
 function Segmented<T extends string>({
@@ -458,7 +380,7 @@ const AnimeCatalogPage: React.FC = () => {
               <EmptyState icon={<WifiOff />} title={t('animeCatalog.error')} action={{ label: t('animeCatalog.retry'), onClick: () => load(1) }} />
             </div>
           ) : items.length === 0 && (loading || isFiltering) ? (
-            <GridSkeleton count={18} />
+            <PosterGridSkeleton count={18} />
           ) : items.length === 0 && !hasMore ? (
             <EmptyState
               icon={<Search />}
@@ -468,7 +390,17 @@ const AnimeCatalogPage: React.FC = () => {
           ) : (
             <>
               <ul className={POSTER_GRID}>
-                {items.map((item) => <CatalogCard key={item.slug} item={item} />)}
+                {items.map((item) => (
+                  <PosterGridCard
+                    key={item.slug}
+                    href={item.tmdb ? `/${item.tmdb.type}/${item.tmdb.id}` : '/anime'}
+                    title={item.name}
+                    meta={[item.year, item.tmdb?.type === 'movie' ? t('animeCatalog.card.movie') : null].filter(Boolean).join(', ')}
+                    posterPath={item.posterPath}
+                    image={item.image}
+                    dubbed={item.languages.includes('vf')}
+                  />
+                ))}
               </ul>
               <div ref={sentinel} aria-hidden="true" />
               {hasMore && (

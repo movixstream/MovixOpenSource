@@ -564,7 +564,7 @@ export default function CustomListsTab({ lists, saveLists, loading }: CustomList
     <ConfirmDialog
       isOpen={!!pendingDelete}
       title={t('profilePage.lists.deleteTitle', 'Supprimer cette liste ?')}
-      message={t('profilePage.lists.deleteMessage', '« {{name}} » et tout son contenu seront supprimés. Cette action est définitive.', { name: pendingDelete?.name ?? '' })}
+      message={t('profilePage.lists.deleteMessage', '« {{name}} » sera supprimée partout.', { name: pendingDelete?.name ?? '' })}
       confirmLabel={t('profilePage.sharing.delete')}
       variant="destructive"
       onConfirm={confirmDelete}

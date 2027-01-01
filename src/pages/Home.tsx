@@ -28,6 +28,7 @@ import { isHiddenOnTv } from '../routing/registry';
 import { useAgeUnrestricted } from '../hooks/useAgeUnrestricted';
 import { WRAPPED_HOME_BANNER_KEY, wrappedHomeBannerYear } from '../utils/wrappedPromo';
 import { useHeroTitles } from '../hooks/useHeroTitles';
+import type { TitlesRequest } from '../services/catalogRows';
 import { ROWS, rowTitle } from '../utils/catalogRows';
 import { useAgeRestrictedContent } from '../hooks/useAgeRestrictedContent';
 
@@ -342,7 +343,7 @@ const Home: React.FC = () => {
     closedYear: readLocalStorage(WRAPPED_HOME_BANNER_KEY),
     tv: isHiddenOnTv('/wrapped'),
   }));
-  const { titles: heroTitles } = useHeroTitles(ROWS.tendances!, tmdbLanguage);
+  const { titles: heroTitles } = useHeroTitles(ROWS.tendances as TitlesRequest, tmdbLanguage);
   const [heroItems, setHeroItems] = useState<Media[] | null>(null);
   const [featuredSeries, setFeaturedSeries] = useState<any>(null);
   const featuredAllowed = useAgeRestrictedContent(FEATURED_SERIES).items.length > 0;

@@ -205,6 +205,13 @@ export const changeLanguage = async (lang: SupportedLanguage): Promise<void> => 
   await applyLanguage(lang, revision);
 };
 
+/** « Automatique » : oublie le choix et reprend la langue devinée à la première visite. */
+export const resetLanguage = async (): Promise<void> => {
+  languageChoiceRevision++;
+  localStorage.removeItem('user_language');
+  await detectInitialLanguage();
+};
+
 /** Maps country codes to the most commonly spoken language supported by the app */
 const COUNTRY_TO_LANG: Record<string, string> = {
   FR: 'fr', BE: 'fr', CH: 'fr', LU: 'fr', MC: 'fr', // French

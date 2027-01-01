@@ -34,6 +34,8 @@ export type HosterId = BuiltinHosterId | string; // string = custom_...
 
 /** Langues supportées par les animes (anime-sama). */
 export const LANGUAGE_IDS = ['vf', 'vostfr', 'vj', 'va', 'vkr', 'vcn'] as const;
+/** Versions d'un film ou d'une série : la VO en plus. */
+export const MOVIE_LANGUAGE_IDS = ['vf', 'vostfr', 'vo', 'vj', 'va', 'vkr', 'vcn'] as const;
 export type LanguageId = typeof LANGUAGE_IDS[number] | string;
 
 export interface PinSnapshot<T extends string> {

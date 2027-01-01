@@ -25,8 +25,13 @@ export const PAGES: Record<CatalogPage, string[]> = catalog.pages;
 export const SAGA_IDS: number[] = catalog.sagas;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** Sous ce nombre de titres nouveaux, une rangée garde aussi ceux déjà vus plus haut. */
+/** Sous ce nombre de titres nouveaux, une rangée se complète avec ceux déjà vus plus haut. */
 const MIN_NEW_TITLES = 8;
+/** Une rangée plus courte est cachée ; un Top 10 ou une rangée personnelle reste dès 3 titres. */
+const minTitles = (spec: RowSpec | undefined) => (spec?.rank || spec?.kind ? 3 : 6);
+
+/** « Voir tout » : pas pour un Top 10 ni une rangée personnelle, qui n'ont pas de suite. */
+export const hasMoreTitles = (spec: RowSpec | undefined): spec is RowSpec => Boolean(spec && !spec.rank && !spec.kind);
 
 type Labels = { fr: string; en: string };
 const labelOf = (labels: Labels, language: string) => (language.startsWith('en') ? labels.en : labels.fr);
@@ -47,7 +52,7 @@ export const datedParams = (params: Record<string, string> = {}, now = Date.now(
     /^-\d+$/.test(value) ? new Date(now + Number(value) * DAY_MS).toISOString().slice(0, 10) : value,
   ]));
 
-/** Un titre ne se montre que dans la première rangée où il apparaît, sauf dans un Top 10. */
+/** Un titre ne se montre que dans la première rangée où il apparaît, sauf dans un Top 10. Trop courte : rangée vide. */
 export function withoutRepeats<T extends { id: number; media_type?: string }>(
   ids: readonly string[],
   loaded: Record<string, T[] | undefined>,
@@ -56,10 +61,12 @@ export function withoutRepeats<T extends { id: number; media_type?: string }>(
   const keyOf = (item: T) => `${item.media_type}:${item.id}`;
   return Object.fromEntries(ids.map((id) => {
     const items = loaded[id];
-    if (!items || ROWS[id]?.rank) return [id, items];
-    const fresh = items.filter((item) => !seen.has(keyOf(item)));
-    const shown = fresh.length < MIN_NEW_TITLES ? items : fresh;
+    if (!items) return [id, items];
+    const isNew = (item: T) => !seen.has(keyOf(item));
+    const missing = ROWS[id]?.rank ? items.length : MIN_NEW_TITLES - items.filter(isNew).length;
+    const refill = new Set(items.filter((item) => !isNew(item)).slice(0, Math.max(0, missing)));
+    const shown = items.filter((item) => isNew(item) || refill.has(item));
     shown.forEach((item) => seen.add(keyOf(item)));
-    return [id, shown];
+    return [id, shown.length < minTitles(ROWS[id]) ? [] : shown];
   }));
 }

@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
-import { loadTitles, type CatalogTitle } from '@/services/catalogRows';
-import type { RowSpec } from '@/utils/catalogRows';
+import { loadTitles, type CatalogTitle, type TitlesRequest } from '@/services/catalogRows';
 import { useAgeLimit } from './useAgeUnrestricted';
 
 const HERO_SIZE = 8;
 
 /** Titres du grand bandeau d'une page. `null` pendant le chargement. `spec` : une constante. */
-export function useHeroTitles(spec: Pick<RowSpec, 'path' | 'type' | 'params'>, language: string) {
+export function useHeroTitles(spec: TitlesRequest, language: string) {
   const ageLimit = useAgeLimit();
   const [state, setState] = useState<{ titles: CatalogTitle[] | null; failed: boolean }>({ titles: null, failed: false });
 

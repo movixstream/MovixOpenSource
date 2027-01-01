@@ -20,6 +20,7 @@ import { Switch } from '../ui/switch';
 export const LANGUAGE_FLAGS: Record<string, string> = {
   vf: 'VF',
   vostfr: 'VOSTFR',
+  vo: 'VO',
   vj: 'VJ',
   va: 'VA',
   vkr: 'VKR',
