@@ -92,10 +92,10 @@ export const F = ({ onOk, onFocus, onHold, auto, current, children, ...rest }: F
     {children}
   </div>
 );
-/** `PillButton` ; [on] : choix actif. */
-export const Button = ({ icon, label, on, class: extra, ...p }: FocusProps & { icon?: string; label: string; on?: boolean }) => (
+/** `PillButton` ; [on] : choix actif ; [busy] : l'action est en route. */
+export const Button = ({ icon, label, on, busy, class: extra, ...p }: FocusProps & { icon?: string; label: string; on?: boolean; busy?: boolean }) => (
   <F {...p} class={`btn ${on ? 'on' : ''} ${extra || ''}`}>
-    {icon && <Icon name={icon} />}
+    {busy ? <div class="spin mini" /> : icon && <Icon name={icon} />}
     <span class="cut">{label}</span>
   </F>
 );

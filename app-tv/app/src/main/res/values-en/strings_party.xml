@@ -48,13 +48,16 @@
     <string name="party_you">You</string>
     <string name="party_settings">Room settings</string>
     <string name="party_mode">Mode</string>
+    <string name="party_max">Maximum participants: %1$d</string>
     <string name="party_shared">Everyone has control</string>
     <string name="party_visible">Listed in public rooms</string>
     <string name="party_chat">Chat open</string>
+    <string name="party_chat_off">Chat is disabled</string>
     <string name="party_ask">Ask for the controls</string>
     <string name="party_asked">Request sent to the host</string>
     <string name="party_leave">Leave the room</string>
     <string name="party_guided">The room keeps playing: only the host controls it.</string>
+    <string name="party_guided_cohosts">The room keeps playing: only the host and co-hosts control it.</string>
     <string name="party_lost">Room connection lost, retrying…</string>
     <string name="party_waiting">The room is waiting for %1$s</string>
     <string name="party_stop_waiting">Stop waiting</string>
@@ -67,6 +70,7 @@
     <string name="party_dropped">Room connection lost. The video keeps playing for you.</string>
     <string name="party_retry">Try again</string>
     <string name="party_waiting_you">The room is waiting for your video to load…</string>
+    <string name="party_excluded">The room is no longer waiting for you: your player is catching up with the others.</string>
     <string name="party_resume_in">Resuming in %1$d s</string>
     <string name="party_vote">%1$s asks for a %2$s break · %3$d s left</string>
     <string name="party_yes">Yes</string>
@@ -74,7 +78,9 @@
     <string name="party_pause_left">Break: resuming in %1$s</string>
     <string name="party_cancel_pause">Cancel the break</string>
     <string name="party_people">People</string>
-    <string name="party_in_control">%1$s · has the controls</string>
+    <string name="party_people_count">People (%1$d of %2$d)</string>
+    <string name="party_cohost">Co-host</string>
+    <string name="party_host">Host</string>
     <string name="party_take_back">Take back the controls</string>
     <string name="party_remove">Remove from the room</string>
     <string name="party_remove_ask">Remove %1$s from the room?</string>

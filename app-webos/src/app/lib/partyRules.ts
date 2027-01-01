@@ -57,6 +57,15 @@ export function gapText(seconds: number): string {
   return rest ? `${whole} ${rest < 10 ? '0' : ''}${rest}` : whole;
 }
 
+/** Message du site sans ses signes de mise en forme (gras, lien, code…), que les télés n'affichent pas. */
+export const plain = (text: string): string =>
+  text
+    .replace(/`+([^`]*)`+/g, '$1')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/(\*\*|__|~~)(\S(?:.*?\S)?)\1/g, '$2')
+    .replace(/(^|[^\w*_])([*_])(\S(?:.*?\S)?)\2(?![\w*_])/g, '$1$3')
+    .replace(/^[ ]{0,3}(?:#{1,6}|>)[ ]+/gm, '');
+
 /** Secondes restantes avant [end], à l'heure du serveur [now]. */
 export const secondsLeft = (end: number, now: number): number => Math.max(0, Math.ceil((end - now) / 1000));
 

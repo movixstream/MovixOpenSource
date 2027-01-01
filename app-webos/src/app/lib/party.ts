@@ -25,6 +25,7 @@ export interface Room {
   hostId: string | null;
   isPublic: boolean;
   syncMode: SyncMode;
+  maxParticipants: number;
   chatEnabled: boolean;
   controlMode: string;
   coHosts: string[];
@@ -82,6 +83,11 @@ const MAX_RETRIES = 20;
 const MAX_MESSAGE = 500;
 const FRESH_MS = 20000;
 const SHOWN_MS = 8000;
+const REACTION_MS = 3000;
+/** Une réaction par seconde au plus, comme sur le site. */
+const REACT_EVERY_MS = 1000;
+/** Places d'un salon, comme sur le site et le serveur. */
+const SEATS = [2, 50];
 export const EMOJIS = ['😂', '❤️', '🔥', '👏', '😍', '🥳'];
 
 /** Page du titre sur le site, donnée aux invités quand aucun flux ne se partage. */
@@ -107,6 +113,8 @@ const lastSeat = (): LastSeat | null => {
 
 const post = (path: string, body: any) => getJson(SERVICE + path, { method: 'POST', body });
 export const publicRooms = async (): Promise<PublicRoom[]> => (await getJson(`${SERVICE}public`)).rooms || [];
+/** Ce que passe le salon [code], avant d'y entrer. */
+export const roomInfo = async (code: string): Promise<{ title: string; mediaType?: string }> => (await getJson(`${SERVICE}info/${code}`)).room;
 export const join = (roomCode: string, nickname: string): Promise<Ticket> => post('join', { roomCode, nickname, token: (lastSeat() || ({} as any)).token });
 export const create = (nickname: string, media: any, syncMode: SyncMode, isPublic: boolean): Promise<Ticket> =>
   post('create', { nickname, media, syncMode, isPublic, maxParticipants: 10 });
@@ -146,7 +154,9 @@ export class Party {
   awaiting = false;
   /** Retard en secondes, quand la personne peut choisir de rejoindre le salon ; négatif : avance. */
   gap: number | null = null;
-  reaction: { id: string; emoji: string; nickname: string } | null = null;
+  reactions: Array<{ id: string; emoji: string; nickname: string }> = [];
+  /** Synchro : le salon vient de cesser d'attendre ce lecteur ; dit un instant. */
+  excluded = false;
   vote: Vote | null = null;
   /** Secondes restantes pour voter, puis avant la fin de la pause minutée ; 0 : rien à montrer. */
   voteLeft = 0;
@@ -199,6 +209,9 @@ export class Party {
   private needed = LOSSLESS_READY_BUFFER_SECONDS;
   private lastBeat = 0;
   private endTold = false;
+  /** Hôte : le prochain titre est annoncé, sa vidéo pas encore lancée. */
+  private preparing = false;
+  private reactedAt = 0;
   private shared: ReturnType<typeof requestOf>;
 
   /** [leads] : salon ouvert depuis ce lecteur, qui donne la première lecture. */
@@ -399,7 +412,15 @@ export class Party {
       case 'lossless:state': {
         this.waitingFor = p.waitingFor || [];
         this.delaying = this.waitingFor.some((w) => w.id === this.me);
-        this.skipped = (p.excluded || []).indexOf(this.me) >= 0;
+        const skipped = (p.excluded || []).indexOf(this.me) >= 0;
+        if (skipped && !this.skipped) {
+          this.excluded = true;
+          setTimeout(() => {
+            this.excluded = false;
+            this.changed();
+          }, SHOWN_MS);
+        }
+        this.skipped = skipped;
         this.follower.setMode(this.mode);
         this.needed = (this.me && (p.readyBuffers || {})[this.me]) || LOSSLESS_READY_BUFFER_SECONDS;
         break;
@@ -409,12 +430,12 @@ export class Party {
         if (this.lostAt) this.placed = true;
         return;
       case 'reaction:received': {
-        const next = (this.reaction = { id: p.id, emoji: p.emoji, nickname: p.senderNickname });
+        const next = { id: p.id, emoji: p.emoji, nickname: p.senderNickname };
+        this.reactions = this.reactions.concat(next).slice(-4);
         setTimeout(() => {
-          if (this.reaction !== next) return;
-          this.reaction = null;
+          this.reactions = this.reactions.filter((r) => r !== next);
           this.changed();
-        }, 2500);
+        }, REACTION_MS);
         break;
       }
       case 'vote:started':
@@ -459,12 +480,22 @@ export class Party {
     const clean = text.trim().slice(0, MAX_MESSAGE);
     if (clean) this.emit('chat:message', { text: clean });
   }
-  react = (emoji: string) => this.emit('reaction:send', { emoji });
+  react = (emoji: string) => {
+    if (Date.now() - this.reactedAt < REACT_EVERY_MS) return;
+    this.reactedAt = Date.now();
+    this.emit('reaction:send', { emoji });
+  };
   setMode = (mode: SyncMode) => this.emit('sync:setMode', { mode });
   setPublic = (isPublic: boolean) => {
     this.emit('room:setVisibility', { isPublic });
     // Le serveur ne le confirme pas à l'hôte.
     this.room = { ...this.room, isPublic };
+    this.changed();
+  };
+  setSeats = (wanted: number) => {
+    const max = Math.max(SEATS[0], this.members.length, Math.min(SEATS[1], wanted));
+    this.emit('room:setMaxParticipants', { max });
+    this.room = { ...this.room, maxParticipants: max };
     this.changed();
   };
   setChat = (enabled: boolean) => this.emit('room:toggleChat', { enabled });
@@ -489,10 +520,17 @@ export class Party {
     const wanted = requestOf(this.room.media);
     if (!wanted || !this.player || (this.shared && sameTitle(wanted, this.shared))) return;
     this.shared = wanted;
+    this.forgetLoading();
     if (sameTitle(this.player.target, wanted)) return;
     this.playback = this.planned = this.resumeAt = null;
     this.placed = this.apart = this.awaiting = this.stays = false;
     this.player.open({ ...wanted, title: this.room.media.title, backdrop: null });
+  }
+
+  /** Autre vidéo : elle ne charge pas comme la précédente. */
+  private forgetLoading(): void {
+    this.lead = 0;
+    this.measuring = false;
   }
 
   // ---------- lecture ----------
@@ -578,6 +616,12 @@ export class Party {
   private tick(): void {
     const p = this.player;
     const v = this.video;
+    const moved = !!p && this.isHost && !this.leads && !!this.shared && !sameTitle(p.target, this.shared);
+    // L'hôte ouvre un autre titre : les autres le savent avant que sa vidéo se lance.
+    if (moved && !this.preparing && this.status === 'connected' && p!.phase === 'loading') {
+      this.preparing = true;
+      this.emit('media:preparing');
+    }
     // Appli en veille : la pause n'est pas un geste.
     if (!p || !v || this.status !== 'connected' || p.phase !== 'playing' || !p.live || document.hidden) {
       this.seen = null;
@@ -591,10 +635,12 @@ export class Party {
       this.adopt(this.planned);
       this.planned = null;
     }
-    if (this.isHost && !this.leads && this.shared && !sameTitle(p.target, this.shared)) {
+    if (moved) {
       // Épisode changé par l'hôte sur la télé : le salon suit une fois la vidéo lancée.
       this.shared = sharedOf(p.target);
+      this.forgetLoading();
       this.leads = true;
+      this.preparing = false;
       this.seen = null;
       return this.emit('media:change', mediaOf(p, 0));
     }
@@ -694,9 +740,8 @@ export class Party {
     }
     this.awaiting = false;
     if (!this.canControl) {
-      if (g.kind === 'pause') this.apart = !end;
-      else if (g.kind === 'play') this.apart = false;
-      if (g.kind !== 'pause' && !this.apart && this.playback) this.align(this.playback, true);
+      // Classique : la pause ne vaut pas non plus pour lui seul, la lecture repart aussitôt, comme sur le site.
+      if (this.playback && !(g.kind === 'pause' && end)) this.align(this.playback, true);
       if (g.kind !== 'play' && !end) this.refused();
       return;
     }
@@ -826,7 +871,8 @@ export class Party {
     if (Date.now() - this.lastBeat < HEARTBEAT_MS) return;
     this.lastBeat = Date.now();
     // Jamais plus que ce que ce lecteur sait charger : il ne serait jamais prêt.
-    const needed = Math.min(this.needed, this.player!.bufferTarget ?? LOSSLESS_READY_BUFFER_SECONDS);
+    // Au-delà de 1×, l'avance chargée se consomme plus vite.
+    const needed = Math.min(this.needed * Math.max(1, (this.playback && this.playback.playbackRate) || 1), this.player!.bufferTarget ?? LOSSLESS_READY_BUFFER_SECONDS);
     // Pas encore placé : sa position n'est pas celle d'où il repartira.
     this.emitReport(this.placing ? { waiting: false, position: null, ready: false } : { waiting, position: this.video!.currentTime, ready: isReadyToResume(this.video!, needed) });
   }

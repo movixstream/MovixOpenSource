@@ -66,6 +66,7 @@ import com.movix.tv.ui.profiles.NameField
 import com.movix.tv.ui.profiles.tryFocus
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
+import kotlin.math.abs
 import kotlinx.coroutines.delay
 
 /** Pages de « Regarder ensemble » ; Retour ramène à [parent], ou ferme. */
@@ -105,7 +106,8 @@ fun PlayerNotices(text: String?, party: WatchParty?, low: Boolean, invited: Bool
             if (party.resumeIn > 0) Notice(AnnotatedString(stringResource(R.string.party_resume_in, party.resumeIn)))
             if (party.waitedFor) Notice(AnnotatedString(stringResource(R.string.party_waiting_you)))
             else if (party.waitingFor.isNotEmpty()) Notice(AnnotatedString(stringResource(R.string.party_waiting, context.names(party.waitingFor.map { it.nickname }))))
-            party.reaction?.let { r ->
+            if (party.excluded) Notice(AnnotatedString(stringResource(R.string.party_excluded)))
+            party.reactions.forEach { r ->
                 Notice(buildAnnotatedString { withStyle(SpanStyle(fontSize = 18.sp)) { append(r.emoji) }; append("  ${r.nickname}") })
             }
             if (party.isHost) party.requests.firstOrNull()?.let { Notice(AnnotatedString(stringResource(R.string.party_wants, it.nickname))) }
@@ -113,7 +115,7 @@ fun PlayerNotices(text: String?, party: WatchParty?, low: Boolean, invited: Bool
                 if (m.isSystem) Notice(AnnotatedString(m.textIn(context.resources.configuration.locales[0].language)), MovixColors.Muted)
                 else Notice(buildAnnotatedString {
                     withStyle(SpanStyle(color = MovixColors.Red, fontWeight = FontWeight.SemiBold)) { append(m.senderNickname) }
-                    append("  ${m.text}")
+                    append("  ${PartySync.plain(m.text)}")
                 })
             }
         }
@@ -163,11 +165,9 @@ fun PartyPanel(
     val sub = page.takeIf {
         party != null && when (it) {
             PartyPage.MAIN -> false
-            PartyPage.REACT -> true
+            PartyPage.REACT, PartyPage.PEOPLE, PartyPage.SETTINGS -> true
             PartyPage.WRITE -> party.canChat
-            PartyPage.PEOPLE -> party.isHost && party.others.isNotEmpty()
             PartyPage.REMOVE -> party.isHost && leaving != null
-            PartyPage.SETTINGS -> party.isHost
         }
     }
     var last by remember { mutableStateOf<PartyPage?>(null) }
@@ -193,7 +193,11 @@ fun PartyPanel(
                         onPage(PartyPage.MAIN)
                     }
                 } else SubPanel(
-                    if (sub == PartyPage.REMOVE) stringResource(sub.title, leaving!!.nickname) else stringResource(sub.title),
+                    when (sub) {
+                        PartyPage.REMOVE -> stringResource(sub.title, leaving!!.nickname)
+                        PartyPage.PEOPLE -> stringResource(R.string.party_people_count, party.members.size, party.room.maxParticipants)
+                        else -> stringResource(sub.title)
+                    },
                     when (sub) {
                         PartyPage.REACT -> reactions(party)
                         PartyPage.PEOPLE -> people(party, context) { removing = it; onPage(PartyPage.REMOVE) }
@@ -235,7 +239,7 @@ private fun Write(party: WatchParty, draft: String, onChange: (String) -> Unit, 
             Text(
                 buildAnnotatedString {
                     withStyle(SpanStyle(color = if (mine) MovixColors.Dim else MovixColors.Red, fontWeight = FontWeight.SemiBold)) { append(if (mine) stringResource(R.string.party_you) else m.senderNickname) }
-                    append("  ${m.text}")
+                    append("  ${PartySync.plain(m.text)}")
                 },
                 maxLines = 3, overflow = TextOverflow.Ellipsis,
                 style = MovixType.Button.copy(fontWeight = FontWeight.Medium, lineHeight = 19.sp, color = MovixColors.Text), modifier = Modifier.padding(horizontal = 12.dp),
@@ -251,10 +255,11 @@ private fun openings(context: Context, onCreate: (SyncMode) -> Unit) = listOf(Sy
 
 private fun reactions(party: WatchParty) = WatchParty.EMOJIS.map { e -> Option(e, large = true, onClick = { party.react(e) }) }
 
-private fun people(party: WatchParty, context: Context, onRemove: (String) -> Unit) = party.others.flatMap { m ->
+private fun people(party: WatchParty, context: Context, onRemove: (String) -> Unit) = party.members.flatMap { m ->
     val inControl = party.inControl(m.id)
-    val name = if (inControl) context.getString(R.string.party_in_control, m.nickname) else m.nickname
-    listOfNotNull(
+    val role = (if (m.id == party.room.hostId) R.string.party_host else if (inControl) R.string.party_cohost else null)?.let(context::getString)
+    val name = listOfNotNull(m.nickname, role).joinToString(" · ")
+    if (!party.isHost || party.isMe(m)) listOf(Option(m.nickname, role, key = m.id)) else listOfNotNull(
         if (inControl) Option(context.getString(R.string.party_take_back), key = "back:${m.id}", group = name, onClick = { party.takeBack(m.id) }) else null,
         Option(context.getString(R.string.party_remove), key = "out:${m.id}", danger = true, group = name.takeUnless { inControl }, onClick = { onRemove(m.id) }),
     )
@@ -264,11 +269,17 @@ private fun settings(party: WatchParty, context: Context): List<Option> {
     val shared = party.room.controlMode == "democratic"
     fun switch(title: Int, on: Boolean, group: String? = null, set: (Boolean) -> Unit) =
         Option(context.getString(title), switch = on, group = group, onClick = { set(!on) })
-    return listOf(SyncMode.FLUID, SyncMode.SYNCHRO, SyncMode.CLASSIC).mapIndexed { i, m ->
+    // Classique n'est plus proposé : il reste le secours, montré quand le salon y est.
+    val now = party.room.mode
+    val modes = if (!party.isHost) listOf(now) else listOf(SyncMode.FLUID, SyncMode.SYNCHRO) + listOf(SyncMode.CLASSIC).filter { it == now }
+    val seats = party.room.maxParticipants
+    return modes.mapIndexed { i, m ->
         Option(
-            context.getString(m.label), context.getString(m.hint), selected = m == party.room.mode,
-            group = if (i == 0) context.getString(R.string.party_mode) else null, onClick = { party.setMode(m) },
+            context.getString(m.label), context.getString(m.hint), selected = m == now,
+            group = if (i == 0) context.getString(R.string.party_mode) else null, onClick = { if (party.isHost && m != now) party.setMode(m) },
         )
+    } + if (!party.isHost) emptyList() else listOf(-5, -1, 1, 5).mapIndexed { i, n ->
+        Option("${if (n > 0) "+" else "−"}${abs(n)}", group = if (i == 0) context.getString(R.string.party_max, seats) else null, key = "seats:$n", onClick = { party.setSeats(seats + n) })
     } + listOf(
         switch(R.string.party_shared, shared, "", party::shareControl),
         switch(R.string.party_visible, party.room.isPublic, set = party::setPublic),
@@ -290,8 +301,9 @@ private fun actions(
     }
     more(PartyPage.REACT, MovixIcons.Smile, "".takeIf { requests.isNotEmpty() })
     if (party.canChat) more(PartyPage.WRITE, MovixIcons.Bubble)
-    if (party.isHost && party.others.isNotEmpty()) more(PartyPage.PEOPLE, MovixIcons.People)
-    if (party.isHost) more(PartyPage.SETTINGS, MovixIcons.Sliders)
+    else add(Option(context.getString(R.string.party_chat_off), enabled = false, key = "chat", icon = MovixIcons.Bubble))
+    more(PartyPage.PEOPLE, MovixIcons.People)
+    more(PartyPage.SETTINGS, MovixIcons.Sliders)
     if (!party.canControl) {
         add(Option(context.getString(if (party.asked) R.string.party_asked else R.string.party_ask), key = "ask", icon = MovixIcons.Hand, onClick = { if (!party.asked) party.askControl() }))
     }

@@ -49,13 +49,16 @@
     <string name="party_you">Toi</string>
     <string name="party_settings">Paramètres du salon</string>
     <string name="party_mode">Mode</string>
+    <string name="party_max">Participants maximum : %1$d</string>
     <string name="party_shared">Tout le monde commande</string>
     <string name="party_visible">Visible dans les salons publics</string>
     <string name="party_chat">Chat ouvert</string>
+    <string name="party_chat_off">Le chat est désactivé</string>
     <string name="party_ask">Demander les commandes</string>
     <string name="party_asked">Demande envoyée à l\'hôte</string>
     <string name="party_leave">Quitter le salon</string>
     <string name="party_guided">Le salon garde sa lecture : seul l\'hôte la commande.</string>
+    <string name="party_guided_cohosts">Le salon garde sa lecture : seuls l\'hôte et ses co-hôtes la commandent.</string>
     <string name="party_lost">Connexion au salon perdue, nouvel essai…</string>
     <string name="party_waiting">Le salon attend %1$s</string>
     <string name="party_stop_waiting">Ne plus attendre</string>
@@ -68,6 +71,7 @@
     <string name="party_dropped">Connexion au salon perdue. La vidéo continue pour toi.</string>
     <string name="party_retry">Réessayer</string>
     <string name="party_waiting_you">Le salon attend que ta vidéo charge…</string>
+    <string name="party_excluded">Le salon ne t\'attend plus : ton lecteur se recale sur les autres.</string>
     <string name="party_resume_in">Reprise dans %1$d s</string>
     <string name="party_vote">%1$s demande une pause de %2$s · encore %3$d s</string>
     <string name="party_yes">Oui</string>
@@ -75,7 +79,9 @@
     <string name="party_pause_left">Pause : reprise dans %1$s</string>
     <string name="party_cancel_pause">Annuler la pause</string>
     <string name="party_people">Personnes</string>
-    <string name="party_in_control">%1$s · a les commandes</string>
+    <string name="party_people_count">Personnes (%1$d sur %2$d)</string>
+    <string name="party_cohost">Co-hôte</string>
+    <string name="party_host">Hôte</string>
     <string name="party_take_back">Reprendre les commandes</string>
     <string name="party_remove">Retirer du salon</string>
     <string name="party_remove_ask">Retirer %1$s du salon ?</string>

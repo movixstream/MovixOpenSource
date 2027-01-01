@@ -1,5 +1,12 @@
 package com.movix.tv.ui.party
 
+import com.movix.tv.ui.components.Spinner
+import com.movix.tv.data.party.PartyMedia
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.runtime.produceState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -80,9 +87,9 @@ import kotlinx.coroutines.launch
 internal suspend fun AppContainer.partyName(): String = UiPrefs.partyName(store.snapshot())
     ?: accounts.current?.let { a -> accounts.cachedProfiles().firstOrNull { it.id == a.profileId }?.name }.orEmpty()
 
-/** Pourquoi le salon ne s'ouvre pas. */
-internal fun partyProblem(e: Throwable): Int = when ((e as? MovixHttpException)?.code) {
-    400 -> R.string.party_error_400
+/** Pourquoi le salon ne s'ouvre pas. [joining] : en entrant, 400 veut dire « complet » ; à la création, jamais. */
+internal fun partyProblem(e: Throwable, joining: Boolean = false): Int = when ((e as? MovixHttpException)?.code) {
+    400 -> if (joining) R.string.party_error_400 else R.string.party_error
     404 -> R.string.party_error_404
     429 -> R.string.party_error_429
     503 -> R.string.party_error_503
@@ -112,6 +119,12 @@ private fun Rooms(onJoin: (PlayTarget, PartySeat) -> Unit, modifier: Modifier) {
     var failed by remember { mutableStateOf(false) }
     var tries by remember { mutableIntStateOf(0) }
     val field = remember { FocusRequester() }
+    val typed = PartySync.codeIn(code)
+    /** Ce que passe le salon dont le code est tapé. */
+    val found by produceState<PartyMedia?>(null, typed) {
+        value = null
+        if (typed != null) value = try { container.party.info(typed) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+    }
 
     LaunchedEffect(Unit) {
         if (name.isEmpty()) name = container.partyName()
@@ -151,13 +164,14 @@ private fun Rooms(onJoin: (PlayTarget, PartySeat) -> Unit, modifier: Modifier) {
                 val request = room.media.request
                 if (request == null) wrong = R.string.party_error_title
                 else {
-                    container.store.save(FollowedSettings(partyName = nickname))
+                    // Un nom tapé est gardé ; celui du profil suit le profil.
+                    if (nickname != container.partyName()) container.store.save(FollowedSettings(partyName = nickname))
                     onJoin(PlayTarget(request, room.media.title, null), PartySeat(ticket, room))
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                wrong = partyProblem(e)
+                wrong = partyProblem(e, joining = true)
             } finally {
                 joining = null
             }
@@ -180,9 +194,18 @@ private fun Rooms(onJoin: (PlayTarget, PartySeat) -> Unit, modifier: Modifier) {
         line("entry") {
             Column(Modifier.padding(top = 8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.width(240.dp).focusRequester(field).focusGroup()) { NameField(code, { code = it }, stringResource(R.string.party_code), KeyboardCapitalization.Characters) }
+                    Box(Modifier.width(240.dp).focusRequester(field).focusGroup()) { NameField(code, { code = it.uppercase() }, stringResource(R.string.party_code), KeyboardCapitalization.Characters) }
                     Box(Modifier.width(240.dp)) { NameField(name, { name = it.take(MAX_NAME) }, stringResource(R.string.party_name)) }
-                    PillButton(stringResource(R.string.party_join), { enter(PartySync.codeIn(code)) })
+                    PillButton(stringResource(R.string.party_join), { enter(typed) }, busy = joining != null && joining == typed)
+                }
+                found?.let {
+                    Text(
+                        buildAnnotatedString {
+                            append(stringResource(if (it.mediaType == "tv") R.string.badge_tv else R.string.badge_movie) + " · ")
+                            withStyle(SpanStyle(color = MovixColors.Text, fontWeight = FontWeight.SemiBold)) { append(it.title) }
+                        },
+                        style = MovixType.Body, modifier = Modifier.padding(top = 10.dp),
+                    )
                 }
                 wrong?.let { Text(stringResource(it), style = MovixType.Body.copy(color = MovixColors.Error), modifier = Modifier.padding(top = 10.dp)) }
             }
@@ -208,20 +231,23 @@ private fun RoomCard(room: PublicParty, joining: Boolean, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val progress = focusProgress(focused)
-    Column(
-        Modifier.zIndex(if (focused) 1f else 0f).alpha(if (joining) 0.45f else 1f)
-            .focusScale(progress).focusBrackets { progress.value }
-            .clickable(interactionSource = source, indication = null, onClick = onClick)
-            .size(250.dp, 85.dp).clip(RoundedCornerShape(7.dp)).background(MovixColors.Panel)
-            .padding(horizontal = 14.dp, vertical = 13.dp),
-    ) {
-        Text(room.title, style = MovixType.Button.copy(lineHeight = 17.sp), minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Row(Modifier.padding(top = 9.dp).height(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Image(rememberVectorPainter(MovixIcons.People), null, Modifier.padding(end = 7.dp).size(14.dp), colorFilter = ColorFilter.tint(MovixColors.Red))
-            Text(if (room.isFull) stringResource(R.string.party_full) else stringResource(R.string.party_seats, room.participantCount, room.maxParticipants), style = MovixType.Meta)
-            if (room.seasonNumber != null && room.episodeNumber != null) {
-                Text(stringResource(R.string.party_episode, room.seasonNumber, room.episodeNumber), style = MovixType.Meta, modifier = Modifier.padding(start = 12.dp))
+    Box(Modifier.zIndex(if (focused) 1f else 0f), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.alpha(if (joining) 0.45f else 1f)
+                .focusScale(progress).focusBrackets { progress.value }
+                .clickable(interactionSource = source, indication = null, onClick = onClick)
+                .size(250.dp, 85.dp).clip(RoundedCornerShape(7.dp)).background(MovixColors.Panel)
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+        ) {
+            Text(room.title, style = MovixType.Button.copy(lineHeight = 17.sp), minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row(Modifier.padding(top = 9.dp).height(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Image(rememberVectorPainter(MovixIcons.People), null, Modifier.padding(end = 7.dp).size(14.dp), colorFilter = ColorFilter.tint(MovixColors.Red))
+                Text(if (room.isFull) stringResource(R.string.party_full) else stringResource(R.string.party_seats, room.participantCount, room.maxParticipants), style = MovixType.Meta)
+                if (room.seasonNumber != null && room.episodeNumber != null) {
+                    Text(stringResource(R.string.party_episode, room.seasonNumber, room.episodeNumber), style = MovixType.Meta, modifier = Modifier.padding(start = 12.dp))
+                }
             }
         }
+        if (joining) Spinner()
     }
 }

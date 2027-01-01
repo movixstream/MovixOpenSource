@@ -51,7 +51,7 @@ data class PartyMedia(
 
 /** Le même film, ou le même épisode dans la même numérotation. */
 fun PlayRequest.sameTitle(o: PlayRequest) =
-    type == o.type && tmdbId == o.tmdbId && (!isTv || ((season ?: 1) == (o.season ?: 1) && (episode ?: 1) == (o.episode ?: 1) && isAnimeMode == o.isAnimeMode))
+    type == o.type && tmdbId == o.tmdbId && (!isTv || ((season ?: 1) == (o.season ?: 1) && (episode ?: 1).coerceAtLeast(1) == (o.episode ?: 1).coerceAtLeast(1) && isAnimeMode == o.isAnimeMode))
 
 /** Titre d'un lecteur, sous la forme que donne le salon : les deux se comparent aussi en texte. */
 val PlayRequest.shared: PlayRequest?
@@ -151,6 +151,15 @@ class PartySync {
             val elapsed = if (before.isPlaying) (after.updatedAt - before.updatedAt) / 1000 * before.rate else 0.0
             return abs(after.position - (before.position + elapsed)) > 1
         }
+
+        private val CODE = Regex("`+([^`]*)`+")
+        private val LINK = Regex("""!?\[([^\]]*)\]\([^)]*\)""")
+        private val STRONG = Regex("""(\*\*|__|~~)(\S(?:.*?\S)?)\1""")
+        private val SLANTED = Regex("""(^|[^\w*_])([*_])(\S(?:.*?\S)?)\2(?![\w*_])""")
+        private val LINE = Regex("""^ {0,3}(?:#{1,6}|>) +""", RegexOption.MULTILINE)
+        /** Message du site sans ses signes de mise en forme (gras, lien, code…), que les télés n'affichent pas. */
+        fun plain(text: String): String =
+            text.replace(CODE, "$1").replace(LINK, "$1").replace(STRONG, "$2").replace(SLANTED, "$1$3").replace(LINE, "")
 
         /** Écart avec le salon, écrit comme sur le site. */
         fun gapText(seconds: Double): String {

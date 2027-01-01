@@ -51,6 +51,7 @@ data class PartyRoom(
     val hostId: String? = null,
     val isPublic: Boolean = false,
     val syncMode: String? = null,
+    val maxParticipants: Int = 10,
     val chatEnabled: Boolean = true,
     val controlMode: String? = null,
     val coHosts: List<String> = emptyList(),
@@ -76,6 +77,9 @@ class PartyApi(
 
     suspend fun publicRooms(): List<PublicParty> =
         json.decodeFromJsonElement(kotlinx.serialization.builtins.ListSerializer(PublicParty.serializer()), call("public")["rooms"] ?: JsonArray(emptyList()))
+
+    /** Ce que passe le salon [code], avant d'y entrer. */
+    suspend fun info(code: String): PartyMedia = json.decodeFromJsonElement(PartyMedia.serializer(), call("info/$code").getValue("room"))
 
     suspend fun join(code: String, nickname: String): PartyTicket =
         ticket(call("join", buildJsonObject { put("roomCode", code); put("nickname", nickname); lastSeat?.let { put("token", it.token) } }), "token", code, nickname)

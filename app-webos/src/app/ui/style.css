@@ -490,6 +490,7 @@ svg.fill { fill: currentColor; stroke: none; }
 .orow:focus, .opt:focus { background: var(--text); color: var(--ink); }
 .orow:focus .v, .orow:focus svg.i { color: rgba(10,10,10,.7); }
 .opt:focus small { color: rgba(10,10,10,.7); }
+.opt.off .nmb, .opt.off svg.i { color: var(--dim); }
 .lost { opacity: .45; }
 .grp { padding: 28px 24px 12px; font: 600 23px/30px Instrument, sans-serif; color: var(--dim); }
 .side .chips { padding: 0 0 12px 12px; }
@@ -509,6 +510,8 @@ svg.fill { fill: currentColor; stroke: none; }
 
 /* Pastilles rondes, Ma liste et listes perso */
 svg.full { fill: currentColor; fill-rule: evenodd; }
+/* Dans un bouton ; il prend la couleur du texte, lisible avec ou sans focus. */
+.spin.mini { width: 32px; height: 32px; margin-right: 16px; border-width: 4px; border-color: rgba(128,128,128,.5); border-top-color: currentColor; }
 .btn.round { padding: 0 20px; }
 .btn.round svg.i { margin: 0; }
 .btn.round .cut { display: none; margin-left: 16px; }

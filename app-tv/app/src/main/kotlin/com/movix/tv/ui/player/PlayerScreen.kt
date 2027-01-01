@@ -1,5 +1,6 @@
 package com.movix.tv.ui.player
 
+import androidx.compose.runtime.snapshotFlow
 import com.movix.tv.ui.components.MaskedImage
 import com.movix.tv.data.local.Library
 import com.movix.tv.data.local.AntiSpoiler
@@ -135,7 +136,7 @@ fun PlayerScreen(target: PlayTarget, onExit: () -> Unit, seat: PartySeat? = null
         val made = WatchParty(
             place.ticket, place.room, leads, container.party, scope,
             allowed = { container.catalog.ageLimit.value == 0 },
-            refused = { c.showNotice(R.string.party_guided) },
+            refused = { c.showNotice(if (c.party?.room?.coHosts.isNullOrEmpty()) R.string.party_guided else R.string.party_guided_cohosts) },
             stays = stays,
         )
         c.party = made
@@ -204,8 +205,12 @@ fun PlayerScreen(target: PlayTarget, onExit: () -> Unit, seat: PartySeat? = null
     }
     // « Réessayer » n'est proposé qu'un moment, et pour ce titre.
     LaunchedEffect(lost) { if (lost != null) { delay(RETRY_MS); lost = null } }
-    // Quelqu'un est venu : l'invitation a servi. Oubliée, elle ne reste pas sur l'image.
-    LaunchedEffect(party?.members?.size) { if ((party?.members?.size ?: 0) > 1) invited = false }
+    // Quelqu'un est venu : l'invitation a servi. Un départ ne la ferme pas.
+    LaunchedEffect(party) {
+        var before = 0
+        snapshotFlow { party?.members?.size ?: 0 }.collect { n -> if (n > 1 && n > before) invited = false; before = n }
+    }
+    // Oubliée, elle ne reste pas sur l'image.
     LaunchedEffect(invited) { if (invited) { delay(INVITE_MS); invited = false } }
     var lastKey by remember { mutableLongStateOf(0L) }
     var seekFlash by remember { mutableLongStateOf(0L) }

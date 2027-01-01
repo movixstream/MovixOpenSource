@@ -312,3 +312,46 @@ for (const [nom, reserve, pret] of [['pleine à 10 s', 10, true], ['qui peut enc
       eq(envois.filter(([n]) => n === 'lossless:report').pop()![1].ready, pret);
     }, { syncMode: 'lossless' }));
 }
+
+test('Classique : la pause d’un invité ne tient pas, la lecture repart', () =>
+  salon(({ party, video, dit, passe }) => {
+    dit(100);
+    party.tick();
+    video.dispatchEvent(new Event('seeked'));
+    passe(2);
+    video.pause();
+    passe(1);
+    eq(video.paused, false);
+  }, { syncMode: 'classic' }));
+
+test('Réactions : une par seconde envoyée, plusieurs à l’écran', () =>
+  salon(({ party, envois, attend }) => {
+    party.react('🔥');
+    party.react('🔥');
+    attend(1000);
+    party.react('🔥');
+    eq(envois.filter(([e]) => e === 'reaction:send').length, 2);
+    for (const id of ['a', 'b']) party.onMessage('reaction:received', { id, emoji: '🔥', senderNickname: 'Léa' });
+    eq(party.reactions.length, 2);
+  }));
+
+test('Places du salon : de 2 à 50, jamais moins que les personnes présentes', () =>
+  salon(({ party, envois }) => {
+    party.members = ['a', 'b', 'c'].map((id) => ({ id, nickname: id }));
+    for (const n of [0, 60, 12]) party.setSeats(n);
+    eq(envois.filter(([e]) => e === 'room:setMaxParticipants').map(([, p]) => p.max).join(), '3,50,12');
+    eq(party.room.maxParticipants, 12);
+  }));
+
+test('Hôte qui ouvre un autre titre : annoncé une fois pendant le chargement', () =>
+  salon(({ party, envois }) => {
+    party.room = { ...party.room, hostId: 'paul' };
+    party.player.target = { type: 'movie', id: 2, title: 'Autre', backdrop: null };
+    party.player.phase = 'loading';
+    party.tick();
+    party.tick();
+    eq(envois.filter(([e]) => e === 'media:preparing').length, 1);
+    party.player.phase = 'playing';
+    party.tick();
+    eq(envois.filter(([e]) => e === 'media:change').length, 1);
+  }));

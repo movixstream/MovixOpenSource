@@ -227,6 +227,8 @@ fun PillButton(
     idle: Color = MovixColors.Chip,
     /** Faux : grisé et sans effet, mais la télécommande passe toujours dessus. */
     enabled: Boolean = true,
+    /** L'action est en route. */
+    busy: Boolean = false,
 ) {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
@@ -247,7 +249,8 @@ fun PillButton(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (icon != null) {
+        if (busy) Spinner(diameter = 16.dp, color = fg)
+        else if (icon != null) {
             Image(rememberVectorPainter(icon), null, Modifier.size(16.dp), colorFilter = ColorFilter.tint(fg))
         }
         Text(text, style = MovixType.Button.copy(color = fg), maxLines = 1, overflow = TextOverflow.Ellipsis)

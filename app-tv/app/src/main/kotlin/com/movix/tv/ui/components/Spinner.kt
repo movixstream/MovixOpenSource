@@ -15,28 +15,31 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import com.movix.tv.ui.theme.MovixColors
 
 /** Roue d'attente. */
 @Composable
-fun Spinner(modifier: Modifier = Modifier) {
+fun Spinner(modifier: Modifier = Modifier, diameter: Dp = 36.dp, color: Color = MovixColors.Text) {
     val transition = rememberInfiniteTransition(label = "spin")
     val angle by transition.animateFloat(
         0f, 360f,
         infiniteRepeatable(tween(900, easing = LinearEasing)),
         label = "angle",
     )
-    Canvas(modifier.size(36.dp)) {
-        drawArc(MovixColors.Track, 0f, 360f, false, style = Stroke(3.dp.toPx()))
-        drawArc(MovixColors.Text, angle, 90f, false, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+    Canvas(modifier.size(diameter)) {
+        val width = (diameter / 12).toPx()
+        drawArc(color.copy(alpha = 0.25f), 0f, 360f, false, style = Stroke(width))
+        drawArc(color, angle, 90f, false, style = Stroke(width, cap = StrokeCap.Round))
     }
 }
 

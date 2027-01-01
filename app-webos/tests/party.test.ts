@@ -18,6 +18,7 @@ for (const c of cases.gesture) test(c.name, () => same(rules.gesture(c.seen, { a
 for (const c of cases.roomJump) test(c.name, () => same(isTimelineJump(c.before as any, c.after as any), c.jump));
 for (const c of cases.gap) test(c.name, () => same(rules.gapText(c.seconds), c.text));
 for (const c of cases.length) test(c.name, () => same(rules.gapText(c.seconds), c.text));
+for (const c of cases.plain) test(c.name, () => same(rules.plain(c.text), c.plain));
 for (const c of cases.left) test(c.name, () => same(rules.secondsLeft(c.end, c.now), c.seconds));
 for (const c of cases.move)
   test(c.name, () => {

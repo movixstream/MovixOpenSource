@@ -11,7 +11,7 @@ import { prefs, useStore } from '../lib/store';
 import { image } from '../lib/tmdb';
 import { qr } from '../screens/account';
 import { Blocked } from '../screens/details';
-import { partyName, Notices, PartyPanel, problem, rememberName, Seat } from '../screens/party';
+import { partyName, Notices, PartyPanel, problem, Seat } from '../screens/party';
 import { subStyle } from '../screens/settings';
 import { bgImage, Button, Dialog, F, Icon, Message, Spinner } from '../ui/parts';
 import { Player, Target } from './controller';
@@ -110,7 +110,7 @@ export function PlayerScreen({ target, seat }: { target: Target; seat?: Seat }) 
         }
         redraw((n) => n + 1);
       },
-      () => player.current!.say(t('party_guided')),
+      () => player.current!.say(t(made.room.coHosts && made.room.coHosts.length ? 'party_guided_cohosts' : 'party_guided')),
       stays,
     );
     party.current = made;
@@ -129,7 +129,6 @@ export function PlayerScreen({ target, seat }: { target: Target; seat?: Seat }) 
       const room = await roomOf(ticket);
       // Lecteur quitté pendant l'ouverture : le salon vide se ferme tout seul.
       if (!video.current) return;
-      rememberName(name);
       sit({ ticket, room }, true);
       setInvited(true);
       setPanel(null);
@@ -144,9 +143,11 @@ export function PlayerScreen({ target, seat }: { target: Target; seat?: Seat }) 
   /** Salon conduit par quelqu'un d'autre : épisodes, passages et suite viennent de lui. */
   const guided = !!together && together.guided;
   const company = together ? together.members.length : 0;
-  // Quelqu'un est venu : l'invitation a servi.
+  const before = useRef(0);
+  // Quelqu'un est venu : l'invitation a servi. Un départ ne la ferme pas.
   useEffect(() => {
-    if (company > 1) setInvited(false);
+    if (company > 1 && company > before.current) setInvited(false);
+    before.current = company;
   }, [company]);
   useEffect(() => {
     if (!invited) return;

@@ -114,7 +114,9 @@ class WatchParty(
     var waitingFor by mutableStateOf<List<PartyMember>>(emptyList()); private set
     /** Invité : lecture demandée alors que le salon est en pause ; elle partira avec lui. */
     var awaiting by mutableStateOf(false); private set
-    var reaction by mutableStateOf<PartyReaction?>(null); private set
+    var reactions by mutableStateOf<List<PartyReaction>>(emptyList()); private set
+    /** Synchro : le salon vient de cesser d'attendre ce lecteur ; dit un instant. */
+    var excluded by mutableStateOf(false); private set
     /** Retard en secondes, quand la personne peut choisir de rejoindre le salon ; négatif : avance. */
     var gap by mutableStateOf<Int?>(null); private set
     var vote by mutableStateOf<PartyVote?>(null); private set
@@ -134,6 +136,7 @@ class WatchParty(
     /** Le serveur ne laisse annuler une pause qu'à l'hôte et aux co-hôtes. */
     val canCancelPause: Boolean get() = pauseLeft > 0 && (isHost || inControl(me))
     fun isMine(m: PartyMessage) = m.senderId == me
+    fun isMe(m: PartyMember) = m.id == me
     /** Les autres personnes du salon. */
     val others: List<PartyMember> get() = members.filter { it.id != me }
     /** Ceux que le salon attend, et que cette personne peut choisir de ne plus attendre. */
@@ -187,6 +190,9 @@ class WatchParty(
     private var needed = READY_AHEAD
     private var lastBeat = 0L
     private var endTold = false
+    /** Hôte : le prochain titre est annoncé, sa vidéo pas encore lancée. */
+    private var preparing = false
+    private var reactedAt = 0L
     private var shared = room.media.request
 
     /** Mode que suit ce lecteur. */
@@ -341,15 +347,17 @@ class WatchParty(
             "lossless:state" -> {
                 waitingFor = p.jsonObject["waitingFor"]?.let { api.json.decodeFromJsonElement(ListSerializer(PartyMember.serializer()), it) }.orEmpty()
                 delaying = waitingFor.any { it.id == me }
-                skipped = (p.jsonObject["excluded"] as? JsonArray)?.any { it.jsonPrimitive.contentOrNull == me } == true
+                val out = (p.jsonObject["excluded"] as? JsonArray)?.any { it.jsonPrimitive.contentOrNull == me } == true
+                if (out && !skipped) { excluded = true; scope.launch { delay(SHOWN_MS); excluded = false } }
+                skipped = out
                 sync.mode = mode
                 needed = (p.jsonObject["readyBuffers"] as? JsonObject)?.get(me ?: "")?.jsonPrimitive?.doubleOrNull ?: READY_AHEAD
             }
             "seat:returned" -> { kept = true; if (lostAt != 0L) placed = true }
             "reaction:received" -> {
                 val next = PartyReaction(str("id")!!, str("emoji")!!, str("senderNickname").orEmpty())
-                reaction = next
-                scope.launch { delay(REACTION_MS); if (reaction === next) reaction = null }
+                reactions = (reactions + next).takeLast(4)
+                scope.launch { delay(REACTION_MS); reactions = reactions.filter { it !== next } }
             }
             "vote:started" -> {
                 vote = PartyVote(str("requestedByNickname").orEmpty(), str("requestedDuration")!!.toDouble().roundToInt(), str("endTime")!!.toDouble())
@@ -375,7 +383,16 @@ class WatchParty(
     // ---------- actions ----------
 
     fun say(text: String) = text.trim().take(MAX_MESSAGE).let { if (it.isNotEmpty()) emit("chat:message", buildJsonObject { put("text", it) }) }
-    fun react(emoji: String) = emit("reaction:send", buildJsonObject { put("emoji", emoji) })
+    fun react(emoji: String) {
+        if (now() - reactedAt < REACT_EVERY_MS) return
+        reactedAt = now()
+        emit("reaction:send", buildJsonObject { put("emoji", emoji) })
+    }
+    fun setSeats(wanted: Int) {
+        val max = maxOf(wanted.coerceIn(SEATS), members.size)
+        emit("room:setMaxParticipants", buildJsonObject { put("max", max) })
+        room = room.copy(maxParticipants = max)
+    }
     fun setMode(mode: SyncMode) = emit("sync:setMode", buildJsonObject { put("mode", mode.id) })
     fun setPublic(on: Boolean) {
         emit("room:setVisibility", buildJsonObject { put("isPublic", on) })
@@ -405,6 +422,7 @@ class WatchParty(
         if (!allowed()) return finish(PartyEnding.REFUSED)
         if (shared?.sameTitle(wanted) == true) return
         shared = wanted
+        forgetLoading()
         if (p.request.sameTitle(wanted)) return
         playback = null
         planned = null
@@ -414,6 +432,12 @@ class WatchParty(
         apart = false
         awaiting = false
         p.open(wanted, room.media.title)
+    }
+
+    /** Autre vidéo : elle ne charge pas comme la précédente. */
+    private fun forgetLoading() {
+        lead = 0.0
+        measuring = false
     }
 
     // ---------- lecture ----------
@@ -480,6 +504,13 @@ class WatchParty(
         val p = player ?: return
         // La limite peut arriver ou changer en cours de salon.
         if (!allowed()) return finish(PartyEnding.LIMITED)
+        val told = shared
+        val moved = isHost && !leads && told != null && !p.request.sameTitle(told)
+        // L'hôte ouvre un autre titre : les autres le savent avant que sa vidéo se lance.
+        if (moved && !preparing && status == PartyStatus.CONNECTED && !p.ready && !p.away) {
+            preparing = true
+            emit("media:preparing")
+        }
         if (status != PartyStatus.CONNECTED || !p.ready) {
             seen = null
             gap = null
@@ -490,11 +521,12 @@ class WatchParty(
             return
         }
         planned?.takeIf { it.updatedAt <= serverNow + 20 }?.let { adopt(it); planned = null }
-        val told = shared
-        if (isHost && !leads && told != null && !p.request.sameTitle(told)) {
+        if (moved) {
             // Épisode changé par l'hôte sur la télé : le salon suit une fois la vidéo lancée.
             shared = p.request.shared
+            forgetLoading()
             leads = true
+            preparing = false
             seen = null
             return emit("media:change", p.media(0.0))
         }
@@ -587,8 +619,8 @@ class WatchParty(
         }
         awaiting = false
         if (!canControl) {
-            if (gesture == Gesture.Pause) apart = !end else if (gesture == Gesture.Play) apart = false
-            if (gesture != Gesture.Pause && !apart) playback?.let { align(it, exactly = true) }
+            // Classique : la pause ne vaut pas non plus pour lui seul, la lecture repart aussitôt, comme sur le site.
+            if (gesture != Gesture.Pause || !end) playback?.let { align(it, exactly = true) }
             if (gesture != Gesture.Play && !end) refused()
             return
         }
@@ -704,7 +736,9 @@ class WatchParty(
         if (placing > 0) return emitReport(waiting = false, position = null, ready = false)
         val rest = (p.duration ?: Double.MAX_VALUE) - p.position
         // Une vidéo lourde remplit la mémoire de la télé avant `needed` : elle ne serait jamais prête.
-        val ready = p.ended || (!p.buffering && (p.ahead >= minOf(needed, rest - 0.1) || (p.full && p.ahead >= READY_AHEAD)))
+        // Au-delà de 1×, l'avance chargée se consomme plus vite.
+        val ahead = needed * maxOf(1.0, playback?.rate ?: 1.0)
+        val ready = p.ended || (!p.buffering && (p.ahead >= minOf(ahead, rest - 0.1) || (p.full && p.ahead >= READY_AHEAD)))
         emitReport(waiting, p.position, ready)
     }
     private fun emitReport(waiting: Boolean, position: Double?, ready: Boolean, apart: Boolean = false) {
@@ -723,7 +757,11 @@ class WatchParty(
         private const val ANSWER_MS = 3000L
         /** Coupure trop courte pour être une absence (même délai que le serveur). */
         private const val SHORT_CUT_MS = 5000L
-        private const val REACTION_MS = 2500L
+        private const val REACTION_MS = 3000L
+        /** Une réaction par seconde au plus, comme sur le site. */
+        private const val REACT_EVERY_MS = 1000L
+        /** Places d'un salon, comme sur le site et le serveur. */
+        private val SEATS = 2..50
         /** Le serveur garde un salon vide cinq minutes. */
         private const val MAX_RETRIES = 20
         const val MAX_MESSAGE = 500
