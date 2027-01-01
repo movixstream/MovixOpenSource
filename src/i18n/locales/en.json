@@ -1778,6 +1778,7 @@
     },
     "contentBlocked": "Restricted content",
     "contentBlockedDesc": "This content is rated {{rating}} and is not available for the current profile ({{age}}+).",
+    "contentUnratedDesc": "This content has no age rating and is not available for the current profile ({{age}}+).",
     "goBack": "Go back"
   },
   "watch": {
@@ -3889,6 +3890,12 @@
   },
   "introAnimation": {
     "skip": "Skip"
+  },
+  "ageBlocked": {
+    "title": "Not for this profile",
+    "watchParty": "WatchParty brings strangers together, so it's hidden for restricted profiles.",
+    "liveTV": "Live TV has no age ratings, so it's hidden for restricted profiles.",
+    "franceTV": "France TV has no age ratings, so it's hidden for restricted profiles."
   },
   "watchParty": {
     "title": "Watch Party",

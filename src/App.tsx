@@ -7,6 +7,8 @@ import Home from './pages/Home';
 import DnsBlockBanner from './components/DnsBlockBanner';
 import DomainMovedNotice from './components/DomainMovedNotice';
 import WatchPartyMediaChangeNotice from './components/WatchPartyMediaChangeNotice';
+import { AgeBlocked } from './components/AgeBlocked';
+import { useAgeUnrestricted } from './hooks/useAgeUnrestricted';
 import { AdFreePopupProvider } from './context/AdFreePopupContext';
 import { SearchProvider } from './context/SearchContext';
 import { AuthProvider } from './context/AuthContext';
@@ -501,6 +503,13 @@ const IOSHomeScreenHandler = () => {
   return null;
 };
 
+const AgeUnrestrictedRoute = ({ reason, children }: { reason: 'liveTV' | 'franceTV' | 'watchParty'; children: React.ReactNode }) => {
+  const { t } = useTranslation();
+  return useAgeUnrestricted()
+    ? children
+    : <AgeBlocked title={t('ageBlocked.title')} description={t(`ageBlocked.${reason}`)} />;
+};
+
 const PrivateRoute = ({ children }: { children: React.ReactNode }) => {
   const isDiscordAuth = readLocalStorage('discord_auth') === 'true';
   const isGoogleAuth = readLocalStorage('google_auth') === 'true';
@@ -590,6 +599,8 @@ const renderRouteEntry = (entry: RouteEntry) => {
   );
   if (entry.guard === 'private') {
     element = <PrivateRoute>{element}</PrivateRoute>;
+  } else if (entry.guard === 'ageUnrestricted') {
+    element = <AgeUnrestrictedRoute reason={entry.path === '/live-tv' ? 'liveTV' : entry.path.startsWith('/ftv') ? 'franceTV' : 'watchParty'}>{element}</AgeUnrestrictedRoute>;
   }
   return <Route key={entry.path} path={entry.path} element={element} />;
 };

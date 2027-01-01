@@ -3,15 +3,17 @@ import { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import * as account from '../lib/account';
 import { limit } from '../lib/age';
-import { enter } from '../lib/focus';
+import { enter, focus } from '../lib/focus';
 import { langName, t, uiLang } from '../lib/i18n';
 import * as nav from '../lib/nav';
+import * as parental from '../lib/parental';
 import { PAGES, ROWS } from '../lib/rows';
 import { antiSpoiler, setAntiSpoiler, toggleAntiSpoiler } from '../lib/spoiler';
 import * as store from '../lib/store';
 import { checkKey, image, list } from '../lib/tmdb';
 import { Age, bgImage, Button, Chip, F, Field, Icon, useLoad } from '../ui/parts';
 import { homeChoices, homeRows } from './browse';
+import { withCode } from './code';
 
 const Head = ({ title, body }: { title: string; body?: string }) => (
   <div class="ph2">
@@ -55,10 +57,11 @@ const Scroll = ({ top, children }: { top?: number; children: ComponentChildren }
     {children}
   </div>
 );
+const manage = () => withCode(parental.locked(), () => nav.open('profiles', { from: 'settings', manage: true }));
 const Profiles = () => (
   <div class="btns">
     <Button label={t('settings_account_switch')} onOk={() => nav.open('profiles', { from: 'settings' })} />
-    <Button label={t('profiles_manage')} onOk={() => nav.open('profiles', { from: 'settings', manage: true })} />
+    <Button label={t('profiles_manage')} onOk={manage} />
   </div>
 );
 
@@ -71,7 +74,7 @@ const Account = () => {
       {!a && <p class="body">{t('settings_account_none')}</p>}
       {!a && (
         <div class="btns">
-          <Button label={t('settings_account_link')} onOk={() => nav.open('link')} />
+          <Button label={t('settings_account_link')} onOk={() => withCode(parental.locked(), () => nav.open('link'))} />
         </div>
       )}
       {a && (
@@ -86,8 +89,8 @@ const Account = () => {
           <p class="body">{t('settings_account_synced')}</p>
           <div class="btns" style={{ margin: '24px 0 32px' }}>
             <Button label={t('settings_account_switch')} onOk={() => nav.open('profiles', { from: 'settings' })} />
-            <Button label={t('profiles_manage')} onOk={() => nav.open('profiles', { from: 'settings', manage: true })} />
-            <Button label={t('settings_account_logout')} onOk={() => account.logout()} />
+            <Button label={t('profiles_manage')} onOk={manage} />
+            <Button label={t('settings_account_logout')} onOk={() => withCode(parental.locked(), () => account.logout())} />
           </div>
           <Toggle title={t('settings_account_prompt')} body={t('settings_account_prompt_body')} on={prompt} onOk={() => store.setPrefs({ prompt: !prompt })} />
         </div>
@@ -101,20 +104,38 @@ export const ageChoices = (now: number, none: string): Choices<number> =>
   [0, 7, 12, 16].concat([0, 7, 12, 16].indexOf(now) < 0 ? now : []).sort((x, y) => x - y).map((n) => [n, n ? t('age_badge', n) : none] as [number, string]);
 export const ageState = (n: number) => (n <= 0 ? t('kids_state_off') : n >= 18 ? t('kids_state_adult') : t('kids_state_on', n));
 
+const Parental = () => {
+  const has = parental.hasCode();
+  const create = () => nav.open('code', { create: true });
+  // « Retirer le code » disparaît avec le code : le focus passe d'abord sur son voisin.
+  const remove = () =>
+    setTimeout(() => {
+      focus(document.querySelector<HTMLElement>('.pane .pcode'));
+      parental.removeCode();
+    }, 0);
+  return (
+    <div style={{ margin: '40px 0 60px' }}>
+      <Head title={t('parental_title')} body={t(has ? 'parental_on' : 'parental_off')} />
+      <div class="btns" data-row>
+        <Button class="pcode" icon="lock" label={t(has ? 'parental_change' : 'parental_create')} onOk={() => withCode(has, create)} />
+        {has && <Button label={t('parental_remove')} onOk={() => withCode(true, remove)} />}
+      </div>
+    </div>
+  );
+};
+
 const Kids = () => {
   const a = account.account();
   const now = limit();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const choose = async (n: number) => {
-    if (busy || n === now) return;
+  const choose = (n: number) => !busy && n !== now && withCode(parental.guards(n), () => apply(n));
+  const apply = async (n: number) => {
     setError('');
     if (!a) return store.setPrefs({ kids: n });
     setBusy(true);
     try {
       await account.updateProfile(a.profileId, { ageRestriction: n });
-      // Le réglage du profil remplace celui de la télé.
-      store.setPrefs({ kids: 0 });
     } catch (e) {
       setError(t(`kids_error_${account.failure(e)}`));
     }
@@ -135,6 +156,7 @@ const Kids = () => {
         </p>
       )}
       {a && <Profiles />}
+      <Parental />
     </Scroll>
   );
 };

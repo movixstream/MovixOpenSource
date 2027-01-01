@@ -40,11 +40,10 @@ export function allows(limit: number, age: number | null): boolean {
   return age === null ? limit >= 18 : age <= limit;
 }
 
-/** Limite en vigueur : la plus stricte entre le profil et le mode enfant de la télé. `0` : aucune. */
+/** Limite en vigueur : celle du profil relié, sinon le mode enfant de la télé. `0` : aucune. */
 export function limit(): number {
   const account = store.json<any>('tv_account', null);
-  const both = [account ? Number(account.age) || 0 : 0, store.prefs().kids].filter((n) => n > 0);
-  return both.length ? Math.min(...both) : 0;
+  return account ? Number(account.age) || 0 : store.prefs().kids;
 }
 
 const KEY = 'tv_ages';

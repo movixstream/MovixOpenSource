@@ -63,6 +63,8 @@ class AccountManager(
     private val vip: VipManager,
     private val json: Json,
 ) : AgeLimits {
+    val parental = ParentalLock(store)
+
     private val _state = MutableStateFlow<Account?>(null)
     val state: StateFlow<Account?> = _state.asStateFlow()
     val current: Account? get() = _state.value
@@ -95,6 +97,7 @@ class AccountManager(
     }
 
     suspend fun restore() {
+        parental.restore()
         localLimit = AgeRules.storedLimit(store.read(TvKeys.KID_LIMIT))
         val saved = store.read(TvKeys.ACCOUNT)?.let { runCatching { json.decodeFromString(Account.serializer(), it) }.getOrNull() }
         // Compte enregistré sans la restriction : celle des profils gardés sur la télé, s'ils la donnent.
@@ -228,8 +231,7 @@ class AccountManager(
         val value = AgeRules.profileLimit(limit)
         val account = current
         if (account == null) {
-            store.writeAll(mapOf(TvKeys.KID_LIMIT to value.takeIf { it > 0 }?.toString()))
-            localLimit = value
+            saveLocalLimit(value)
             // Un compte relié entre-temps garde la restriction de son profil.
             if (current == null) _limit.value = value
             return ProfileChange.OK
@@ -397,13 +399,20 @@ class AccountManager(
      * « Se déconnecter ») ; sinon la session est déjà morte (supprimée sur le site).
      * La bibliothèque (reprise, listes, vus) est effacée de la télé, jamais du
      * compte ; les réglages restent.
+     * Avec un code parental, la limite du profil reste aussi : perdre le compte ne la lève pas.
      */
     suspend fun logout(remote: Boolean) {
         val account = current ?: return
         if (remote) account.sessionId?.let { api.deleteSession(account.token, it) }
+        if (parental.hasCode.value) saveLocalLimit(ParentalRules.limitAfterSignOut(account.ageRestriction, localLimit))
         store.writeAll(SyncManager.libraryKeys(store.snapshot()).plus(listOf(TvKeys.ACCOUNT, PROFILES_CACHE)).associateWith { null })
         publish(null)
         onSignedOut()
+    }
+
+    private suspend fun saveLocalLimit(value: Int) {
+        store.writeAll(mapOf(TvKeys.KID_LIMIT to value.takeIf { it > 0 }?.toString()))
+        localLimit = value
     }
 
     private val profileList = ListSerializer(LinkedProfile.serializer())

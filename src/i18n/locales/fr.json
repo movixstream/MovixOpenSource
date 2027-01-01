@@ -1787,6 +1787,7 @@
     },
     "contentBlocked": "Contenu restreint",
     "contentBlockedDesc": "Ce contenu est classé {{rating}} et n'est pas disponible pour le profil actuel ({{age}}+).",
+    "contentUnratedDesc": "Ce contenu n'a pas de classification d'âge et n'est pas disponible pour le profil actuel ({{age}}+).",
     "goBack": "Retour"
   },
   "watch": {
@@ -3898,6 +3899,12 @@
   },
   "introAnimation": {
     "skip": "Passer"
+  },
+  "ageBlocked": {
+    "title": "Pas pour ce profil",
+    "watchParty": "WatchParty réunit des inconnus : elle est masquée pour les profils limités.",
+    "liveTV": "La TV en direct n'a pas de restriction d'âge : elle est masquée pour les profils limités.",
+    "franceTV": "France TV n'a pas de restriction d'âge : elle est masquée pour les profils limités."
   },
   "watchParty": {
     "title": "Watch Party",

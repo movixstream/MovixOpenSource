@@ -91,3 +91,13 @@ Cas partagés : `temps-regarde.json`. Code du site et de LG : `src/utils/wrapped
 - Le serveur ne crédite jamais plus que le temps réel d'un profil, même sur deux appareils à la fois.
 
 Dans `tracker`, les étapes se jouent dans l'ordre : `wait` avance l'horloge, en secondes ; `tick` est l'envoi périodique.
+
+## Code parental
+
+Cas partagés : `parental.json`. Télés seulement : le code reste sur chaque télé.
+
+- Quatre chiffres, facultatif, gardé haché.
+- Profil limité : le code est demandé pour lever la limite, passer sur un profil moins limité, gérer les profils, relier un compte ou se déconnecter. Un profil sans limite ne le demande pas, même au lancement.
+- Compte délié alors qu'un code existe : la limite la plus stricte reste sur la télé.
+- Cinq erreurs : pause de 60 secondes, puis une nouvelle pause à chaque erreur. Relancer l'appli n'y change rien.
+- Code oublié : désinstaller puis réinstaller l'appli.

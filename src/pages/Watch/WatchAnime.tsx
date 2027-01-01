@@ -29,7 +29,8 @@ import { PinButton } from '../../components/ui/PinButton';
 import { useWrappedTracker } from '../../hooks/useWrappedTracker';
 import { getTmdbLanguage } from '../../i18n';
 import { useProfile } from '../../context/ProfileContext';
-import { isContentAllowed, getClassificationLabel } from '../../utils/certificationUtils';
+import { getBlockedMessage, isContentAllowed } from '../../utils/certificationUtils';
+import { fetchTvCertification } from '../../components/details/tv/tvData';
 import {
   createHlsAutoFallbackGuard,
   syncHlsActiveSource,
@@ -421,26 +422,12 @@ const WatchAnime: React.FC = () => {
 
         // Age restriction check
         const profileAge = currentProfile?.ageRestriction ?? 0;
-        if (profileAge > 0) {
-          try {
-            const certResponse = await axios.get(`https://api.themoviedb.org/3/tv/${id}/content_ratings`, {
-              params: { api_key: TMDB_API_KEY },
-            });
-            const ratings = certResponse.data.results;
-            let cert = '';
-            const fr = ratings.find((r: any) => r.iso_3166_1 === 'FR');
-            if (fr?.rating) cert = fr.rating;
-            if (!cert) {
-              const us = ratings.find((r: any) => r.iso_3166_1 === 'US');
-              if (us?.rating) cert = us.rating;
-            }
-            if (cert && !isContentAllowed(cert, profileAge)) {
-              setContentCert(cert);
-              setIsBlocked(true);
-              return;
-            }
-          } catch (e) {
-            console.log('Could not fetch certifications for age check');
+        if (id && profileAge > 0) {
+          const cert = await fetchTvCertification(id);
+          if (!isContentAllowed(cert, profileAge)) {
+            setContentCert(cert);
+            setIsBlocked(true);
+            return;
           }
         }
 
@@ -1326,7 +1313,7 @@ const WatchAnime: React.FC = () => {
           </div>
           <h2 className="text-2xl font-bold text-white mb-3">{t('details.contentBlocked')}</h2>
           <p className="text-gray-400 mb-6">
-            {t('details.contentBlockedDesc', { rating: getClassificationLabel(contentCert, t), age: currentProfile?.ageRestriction ?? 0 })}
+            {getBlockedMessage(contentCert, currentProfile?.ageRestriction ?? 0, t)}
           </p>
           <button
             onClick={() => navigate(-1)}

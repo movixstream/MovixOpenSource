@@ -33,7 +33,7 @@ import { serverResolveRequest } from '../../utils/serverResolveRequest';
 import { isExtensionAvailable } from '../../utils/extensionProxy';
 import { getTmdbLanguage } from '../../i18n';
 import { useProfile } from '../../context/ProfileContext';
-import { isContentAllowed, getClassificationLabel } from '../../utils/certificationUtils';
+import { getBlockedMessage, isContentAllowed, pickMovieCertification } from '../../utils/certificationUtils';
 import { getCoflixPreferredUrl } from '../../utils/coflix';
 import { KisskhServiceError, resolveKisskhMovie } from '../../services/kisskhService';
 import { loadVodixSources, type VodixSource } from '../../services/vodixService';
@@ -938,32 +938,20 @@ const WatchMovie: React.FC = () => {
       // Age restriction check
       const profileAge = currentProfile?.ageRestriction ?? 0;
       if (profileAge > 0) {
+        let cert = '';
         try {
           const certResponse = await axios.get(`https://api.themoviedb.org/3/movie/${id}/release_dates`, {
             params: { api_key: TMDB_API_KEY },
           });
-          const results = certResponse.data.results;
-          let cert = '';
-          const frRelease = results.find((r: any) => r.iso_3166_1 === 'FR');
-          if (frRelease?.release_dates) {
-            const theatrical = frRelease.release_dates.find((rd: any) => rd.type === 3 || rd.type === 2);
-            if (theatrical?.certification) cert = theatrical.certification;
-          }
-          if (!cert) {
-            const usRelease = results.find((r: any) => r.iso_3166_1 === 'US');
-            if (usRelease?.release_dates) {
-              const found = usRelease.release_dates.find((rd: any) => rd.certification !== '');
-              if (found?.certification) cert = found.certification;
-            }
-          }
-          if (cert && !isContentAllowed(cert, profileAge)) {
-            setContentCert(cert);
-            setIsBlocked(true);
-            setIsLoading(false);
-            return;
-          }
+          cert = pickMovieCertification(certResponse.data.results);
         } catch (e) {
           console.log('Could not fetch certifications for age check');
+        }
+        if (!isContentAllowed(cert, profileAge)) {
+          setContentCert(cert);
+          setIsBlocked(true);
+          setIsLoading(false);
+          return;
         }
       }
 
@@ -3053,7 +3041,7 @@ const WatchMovie: React.FC = () => {
           </div>
           <h2 className="text-2xl font-bold text-white mb-3">{t('details.contentBlocked')}</h2>
           <p className="text-gray-400 mb-6">
-            {t('details.contentBlockedDesc', { rating: getClassificationLabel(contentCert, t), age: currentProfile?.ageRestriction ?? 0 })}
+            {getBlockedMessage(contentCert, currentProfile?.ageRestriction ?? 0, t)}
           </p>
           <button
             onClick={() => navigate(-1)}

@@ -353,6 +353,15 @@ svg.fill { fill: currentColor; stroke: none; }
 .avt:focus { border: 6px solid var(--red); padding: 4px; transform: scale(1.15); }
 .avt svg.i { position: absolute; right: -4px; bottom: -4px; width: 44px; height: 44px; padding: 9px; border-radius: 50%; background: var(--red); color: #fff; }
 
+/* Code parental */
+.pin .dots { display: flex; margin: 56px 0 28px; }
+.pin .dots i { width: 32px; height: 32px; margin: 0 14px; border-radius: 50%; background: var(--chip); }
+.pin .dots i.on { background: var(--text); }
+.pin .pad { width: 480px; margin-top: 28px; }
+.pin .kl { margin-bottom: 16px; }
+.pin .key { height: 88px; margin-right: 16px; }
+.pin .key.none { background: none; }
+
 /* Écran de veille */
 .saver { position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 40; background: #000; overflow: hidden; animation: fade .8s linear; }
 .saver .sl { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background-size: cover; background-position: center; animation: fade 1.2s linear, burns 10.4s linear forwards; }
