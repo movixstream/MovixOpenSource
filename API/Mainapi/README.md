@@ -88,7 +88,7 @@ Démarrer ou redémarrer Main API après l’installation des fichiers. Sans ces
 
 - auth et profils : `routes/authRoutes.js`, `routes/sessions.js`, `routes/profiles.js`
 - persistance frontend : `routes/sync.js`, historique et progression : `routes/history.js`
-- recherche et catalogues : `routes/search.js`, `routes/tmdb.js`
+- recherche et catalogues : `routes/search.js`, `routes/tmdb.js`, et `routes/titleSuggestions.js` (titres dès le début d'un mot)
 - scraping / lecture : `routes/cpasmal.js`, `routes/fstream.js`, `routes/wiflix.js`, `liveTvRoutes.js`
 - Ibdov (films, spectacles, documentaires ; domaine changeable par `IBDOV_BASE_URL`) : `routes/ibdov.js`, `GET /api/ibdov/movie/<id TMDB>`
 - communautaire : `commentsRoutes.js`, `likesRoutes.js`, `sharedListsRoutes.js`, `wishboardRoutes.js`, `linkSubmissionsRoutes.js`

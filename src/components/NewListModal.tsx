@@ -35,6 +35,7 @@ const NewListModal: React.FC<NewListModalProps> = ({ onClose, onCreateList }) =>
           value={listName}
           onChange={(e) => setListName(e.target.value)}
           placeholder={t('lists.listNamePlaceholder')}
+          maxLength={100}
           className="w-full p-3 bg-gray-700 rounded-xl text-white placeholder-gray-400 focus:ring-2 focus:ring-white outline-none transition-colors border border-gray-600"
           autoFocus
         />

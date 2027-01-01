@@ -93,6 +93,8 @@ const asMovie = (entry: Top10Entry) => ({ id: Number(entry.contentId), media_typ
 const asSeries = (entry: Top10Entry) => ({ id: Number(entry.contentId), media_type: 'tv' });
 
 type PeriodType = 'day' | 'week' | 'month' | 'year' | 'all';
+/** Période à l'ouverture, la même que sur les télés. */
+const DEFAULT_PERIOD: PeriodType = 'week';
 type AlgoType = 'viewers' | 'hours' | 'sessions';
 
 const periodOptions: { id: PeriodType; labelKey: string }[] = [
@@ -136,7 +138,7 @@ const methodologyItems = [
 const Top10Page: React.FC = () => {
   const { t, i18n } = useTranslation();
   const [activeTab, setActiveTab] = useState<TabType>('movies');
-  const [period, setPeriod] = useState<PeriodType>('week');
+  const [period, setPeriod] = useState<PeriodType>(DEFAULT_PERIOD);
   const [algo, setAlgo] = useState<AlgoType>('viewers');
   const [top10Data, setTop10Data] = useState<Record<TabType, Top10Entry[]>>(emptyTop10ByTab);
   const [statsByTab, setStatsByTab] = useState<Record<TabType, GlobalStats | null>>(emptyStatsByTab);
@@ -345,7 +347,7 @@ const Top10Page: React.FC = () => {
     // Prefetch des autres onglets seulement sur le combo par défaut (cache
     // serveur chaud). Avec des filtres actifs, chaque combo est potentiellement
     // froid : précharger 2 onglets = 2 gros agrégats SQL en plus pour rien.
-    if (period !== 'week' || algo !== 'viewers') return;
+    if (period !== DEFAULT_PERIOD || algo !== 'viewers') return;
 
     const remainingTabs = tabIds.filter(tab => tab !== activeTab && !loadedTabs[tab]);
     if (remainingTabs.length === 0) return;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate, Navigate } from 'react-router-dom';
-import { Bookmark, Check, Download, Film, Heart, ListPlus, Play, Share, Star, Video } from 'lucide-react';
+import { Bookmark, Check, Download, Film, Heart, ListPlus, Network, Play, Share, Star, Video } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { MotionConfig } from 'framer-motion';
 import AddToListMenu from '../components/AddToListMenu';
@@ -36,7 +36,7 @@ import {
   DetailsMetaLine, DetailsMovixRatingValue, DETAILS_CAROUSEL_ALIGN, DETAILS_CAROUSEL_TITLE,
   DetailsPeopleList, DetailsPeopleRow, DetailsPill, DetailsSection, DetailsSectionHeader, DetailsSectionNav,
   DetailsStickyBar, DetailsSynopsis, DetailsSynopsisBlock, DetailsTitle, DetailsTmdbNote, DetailsVideoGallery, sortDetailsVideos,
-  DetailsVideoModal,
+  DetailsVideoModal, DetailsLoadError,
   detailsClassificationPill, detailsHeroImages, detailsImageStats, formatDetailsClock, formatDetailsCompactMoney,
   formatDetailsCount, formatDetailsLongDate, formatDetailsRating, toDetailsPeople,
   useDetailsImageSizing, useDetailsModal, useExpandableSections,
@@ -66,7 +66,7 @@ const SECTION = {
 const PREVIEW_CAST_COUNT = 8;
 const PREVIEW_VIDEO_COUNT = 3;
 
-const MovieDetails = (): JSX.Element => {
+const MovieDetails = ({ onRetry }: { onRetry: () => void }): JSX.Element => {
   const { t } = useTranslation();
   const sizing = useDetailsImageSizing();
   const { id: encodedId } = useParams<{ id: string }>();
@@ -155,7 +155,7 @@ const MovieDetails = (): JSX.Element => {
   if (loading) {
     return <DetailsSkeleton />;
   }
-  if (error) return <div className="min-h-screen bg-black px-4 pt-32 text-center text-red-500">{error}</div>;
+  if (error) return <DetailsLoadError message={error} onRetry={onRetry} />;
   if (!movie) return <div className="min-h-screen bg-black px-4 pt-32 text-center text-white">{t('details.movieNotFound')}</div>;
 
   // Restriction d'âge du profil
@@ -385,7 +385,7 @@ const MovieDetails = (): JSX.Element => {
             </div>
           )}
           secondaryActions={(
-            <DetailsActionRow>
+            <DetailsActionRow columns={6}>
               <DetailsActionButton
                 icon={Bookmark}
                 label={t('details.toWatchBtn')}
@@ -415,6 +415,11 @@ const MovieDetails = (): JSX.Element => {
                 shortLabel={t('details.listShort')}
                 aria-haspopup="dialog"
                 onClick={() => setShowAddToList(true)}
+              />
+              <DetailsActionButton
+                icon={Network}
+                label={t('nav.cinegraph')}
+                onClick={() => navigate(`/cinegraph?type=movie&id=${id}`)}
               />
               <ShareButtons
                 title={movie.title || ''}
@@ -812,9 +817,11 @@ const MovieDetails = (): JSX.Element => {
 // Ancien ID TMDB supprimé (ex. Avengers Endgame: Encore) → fiche du film parent.
 const MovieDetailsRoute = (): JSX.Element => {
   const { id: encodedId } = useParams<{ id: string }>();
+  const [attempt, setAttempt] = useState(0);
   const retired = getVersionForRetiredId(encodedId ? getTmdbId(encodedId) : null);
   if (retired) return <Navigate replace to={`/movie/${encodeId(retired.tmdbId)}`} />;
-  return <MovieDetails />;
+  // Nouvelle clé : toute la fiche repart de zéro, vidéos et générique compris.
+  return <MovieDetails key={attempt} onRetry={() => setAttempt((count) => count + 1)} />;
 };
 
 export default MovieDetailsRoute;

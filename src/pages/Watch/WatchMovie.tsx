@@ -936,7 +936,6 @@ const WatchMovie: React.FC = () => {
         });
       }
 
-
       // Initialize loading states for individual sources
       setLoadingDarkino(true);
       setLoadingCoflix(true);

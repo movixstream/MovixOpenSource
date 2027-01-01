@@ -57,7 +57,7 @@ export {
 } from './DetailsPeopleRow';
 export { DetailsMediaRow, DetailsVideoTile, type DetailsMediaRowProps, type DetailsVideoTileProps } from './DetailsVideoTile';
 export { DetailsVideoGallery, type DetailsVideoGalleryProps, type DetailsVideoGroup } from './DetailsVideoGallery';
-export { describeDetailsVideo, detailsVideoThumbnail, sortDetailsVideos, type DetailsVideo } from './videos';
+export { describeDetailsVideo, detailsVideoThumbnail, pickTrailer, sortDetailsVideos, type DetailsVideo } from './videos';
 export {
   DetailsImagesGallery,
   type DetailsImageSet, type DetailsImagesGalleryProps, type DetailsTmdbImage,
@@ -84,6 +84,7 @@ export { readStoredMediaList, updateStoredMediaList, type DetailsStoredMedia } f
 export { useExpandableSections, type DetailsExpandableSection } from './useExpandableSections';
 export { useDetailsModal } from './useDetailsModal';
 export { useDetailCharacters } from './useDetailCharacters';
+export { DetailsLoadError } from './DetailsLoadError';
 export { DetailsAgeBlocked, type DetailsAgeBlockedProps } from './DetailsAgeBlocked';
 export {
   DetailsInlineLinks, DetailsMovixRatingValue, DetailsSynopsisBlock, DetailsTmdbNote,

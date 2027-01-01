@@ -33,6 +33,7 @@ import { useIsDesktopNav } from '../hooks/useIsDesktopNav';
 import { APRIL_FOOLS_ADMIN_PATH, isAprilFoolsAdminEnabled } from '../utils/aprilFools';
 import { getOverlayPortalRoot } from '../utils/overlayPortal';
 import { useAgeRestrictedContent } from '../hooks/useAgeRestrictedContent';
+import { rememberSearch } from '../utils/recentSearches';
 import { useAgeUnrestricted } from '../hooks/useAgeUnrestricted';
 import { readLocalStorage } from '../utils/browserStorage';
 import CommunityMenu from './header/CommunityMenu';
@@ -430,6 +431,7 @@ const Header: React.FC = () => {
   };
 
   const handleSelectAutocomplete = (item: any) => {
+    rememberSearch(headerQuery);
     clearAutocompleteSuggestions();
     setShowAutocomplete(false);
     setHeaderQuery('');

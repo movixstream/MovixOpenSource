@@ -42,6 +42,16 @@ export function sortDetailsVideos<T extends DetailsVideo>(videos: readonly T[]):
   ));
 }
 
+/**
+ * Vidéo du bouton « Bande-annonce » : bande-annonce dans la langue du site,
+ * puis en anglais, puis un teaser. Jamais un extrait.
+ */
+export function pickTrailer<T extends DetailsVideo>(localized: readonly T[], english: readonly T[]): T | undefined {
+  const first = (videos: readonly T[], type: string) => sortDetailsVideos(videos).find((video) => video.type === type);
+  return first(localized, 'Trailer') ?? first(english, 'Trailer')
+    ?? first(localized, 'Teaser') ?? first(english, 'Teaser');
+}
+
 const VIDEO_TYPE_KEYS: Record<string, string> = {
   Trailer: 'details.videoTrailer',
   Clip: 'details.videoClip',

@@ -1,0 +1,25 @@
+{
+  "groups": [
+    {
+      "name": "Un groupe par titre regardé et par genre, dans l'ordre reçu",
+      "answer": {
+        "success": true,
+        "becauseYouWatched": [
+          {"title": "Dune", "sourceId": 438631, "sourceType": "movie", "items": [{"id": 1, "title": "A", "mediaType": "movie", "posterPath": "/a.jpg"}, {"id": 2, "title": "B", "mediaType": "tv", "posterPath": "/b.jpg"}]},
+          {"title": "Dark", "sourceId": 70523, "sourceType": "tv", "items": [{"id": 3, "title": "C", "mediaType": "tv", "posterPath": "/c.jpg"}]}
+        ],
+        "topGenres": [{"genreId": 878, "genreName": "Science-Fiction", "items": [{"id": 4, "title": "D", "mediaType": "movie", "posterPath": "/d.jpg"}]}],
+        "usersAlsoWatched": [{"id": 5, "title": "E", "mediaType": "movie", "posterPath": "/e.jpg"}]
+      },
+      "because": [{"key": "movie-438631", "title": "Dune", "items": ["movie:1", "tv:2"]}, {"key": "tv-70523", "title": "Dark", "items": ["tv:3"]}],
+      "genres": [{"key": "878", "title": "Science-Fiction", "items": ["movie:4"]}],
+      "also": ["movie:5"]
+    },
+    {"name": "Profil sans rien de regardé", "answer": {"success": true, "becauseYouWatched": [], "topGenres": [], "trendingForYou": [], "usersAlsoWatched": [], "profileSummary": null}, "because": [], "genres": [], "also": []}
+  ],
+  "enabled": [
+    {"name": "Rien de réglé", "values": {}, "enabled": true},
+    {"name": "Recommandations coupées sur le site", "values": {"settings_disable_recommendations": "true"}, "enabled": false},
+    {"name": "Collecte des données coupée", "values": {"privacy_data_collection": "false"}, "enabled": false}
+  ]
+}

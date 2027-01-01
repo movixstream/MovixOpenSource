@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Search as SearchIcon, Loader, Filter, Star, Calendar, User, Film, Award, X, LayoutGrid, List, ExternalLink, Globe, Tag, Sparkles, Tv, ArrowUpDown, ChevronDown, ChevronUp } from 'lucide-react';
+import { Search as SearchIcon, Loader, Filter, Star, Calendar, User, Film, Award, X, LayoutGrid, List, ExternalLink, Globe, Tag, Sparkles, Tv, ArrowUpDown, ChevronDown, ChevronUp, WifiOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useSearch, SortByOption, MIN_VOTE_COUNT_WHEN_RATING_MATTERS } from '../context/SearchContext';
 import { hasUsefulContent, isReleased } from '../utils/searchResultFilters';
@@ -19,6 +19,11 @@ import { SmoothRange } from '../components/ui/SmoothRange';
 import { SearchGridCard, SearchListCard } from '../components/SearchCard';
 import ReactCountryFlag from 'react-country-flag';
 import { useAgeRestrictedContent } from '../hooks/useAgeRestrictedContent';
+import { RecentSearches } from '../components/search/RecentSearches';
+import { SearchExtras } from '../components/search/SearchExtras';
+import { useSearchExtras } from '../hooks/useSearchExtras';
+import { rememberSearch } from '../utils/recentSearches';
+import { EmptyState } from '../components/profile/ui';
 
 type ViewType = 'grid' | 'list';
 
@@ -125,6 +130,7 @@ const Search: React.FC = () => {
         results,
         loading,
         performSearch,
+        error,
         showFilters,
         setShowFilters,
         loadingGenres,
@@ -399,6 +405,7 @@ const Search: React.FC = () => {
 
     // Handle selecting an item from autocomplete
     const handleSelectAutocomplete = (item: SearchResult) => {
+        rememberSearch(query);
         clearAutocompleteSuggestions();
         setShowAutocomplete(false);
         navigate(`/${item.media_type}/${encodeId(item.id)}`);
@@ -491,6 +498,9 @@ const Search: React.FC = () => {
             performSearch(selectedPage, true);
         }
     };
+
+    // Relance la page demandée, celle de l'adresse.
+    const retrySearch = () => performSearch(parseInt(new URLSearchParams(location.search).get('page') || '1', 10), true);
 
     // Clear all filters
     const clearAllFilters = () => {
@@ -641,7 +651,11 @@ const Search: React.FC = () => {
         document.title = `${t('search.title')} - Movix`;
     }, []);
 
-    const filtersActive = showFilters || selectedGenres.length > 0 || director || actor || year || selectedKeywords.length > 0 || selectedLanguage || selectedCountry || selectedProviders.length > 0;
+    const extras = useSearchExtras(query);
+    const hasCriteria = Boolean(selectedGenres.length > 0 || director || actor || year || selectedKeywords.length > 0 || selectedLanguage || selectedCountry || selectedProviders.length > 0);
+    // La grille s'ouvre sur la première page : `page` vaut déjà 2 une fois celle-ci chargée.
+    const showExtras = page <= 2 && !hasCriteria && (extras.sagas.length > 0 || extras.people.length > 0);
+    const filtersActive = showFilters || hasCriteria;
 
     return (
         <SquareBackground squareSize={48} borderColor="rgba(239, 68, 68, 0.10)" className="w-full min-h-screen bg-black text-white">
@@ -1312,6 +1326,9 @@ const Search: React.FC = () => {
                     animate={{ opacity: 1 }}
                     transition={{ delay: 0.7 }}
                     className="px-4 md:px-6"
+                    onClickCapture={(event) => {
+                        if ((event.target as Element).closest('a[href]')) rememberSearch(query);
+                    }}
                 >
                     {loading || isFilteringResultsByAge ? (
                         <motion.div
@@ -1323,7 +1340,18 @@ const Search: React.FC = () => {
                         >
                             <SearchResultsSkeleton gridClassName={getGridClasses()} viewType={viewType} count={results.length || 20} />
                         </motion.div>
-                    ) : ageFilteredResults.length === 0 ? (
+                    ) : error && results.length === 0 ? (
+                        <div className="container mx-auto px-4 py-8" role="alert">
+                            <EmptyState
+                                icon={<WifiOff />}
+                                title={error}
+                                description={t('common.checkConnection')}
+                                action={{ label: t('common.retry'), onClick: retrySearch }}
+                            />
+                        </div>
+                    ) : !query && !hasCriteria && results.length === 0 ? (
+                        <RecentSearches onSelect={(text) => navigate(`/search?q=${encodeURIComponent(text)}`)} />
+                    ) : ageFilteredResults.length === 0 && !showExtras ? (
                         <div className="flex flex-col items-center justify-center py-20">
                             <Film className="w-16 h-16 text-white opacity-10 mb-4" />
                             <p className="text-white/40">{t('search.noResults')}</p>
@@ -1349,12 +1377,22 @@ const Search: React.FC = () => {
                             exit={{ opacity: 0 }}
                             className="container mx-auto px-4 py-8"
                         >
+                            {error && (
+                                <div className="mb-6" role="alert">
+                                    <EmptyState
+                                        icon={<WifiOff />}
+                                        title={t('search.moreError')}
+                                        description={t('common.checkConnection')}
+                                        action={{ label: t('common.retry'), onClick: retrySearch }}
+                                    />
+                                </div>
+                            )}
                             {maxPages > 0 && (
                                 <>
                                     {/* Results controls bar */}
                                     <div className="flex items-center justify-between flex-wrap gap-4 mb-6">
                                         <p className="text-sm text-white/40">
-                                            {t('search.pageXOfY', { current: Math.max(page > 1 ? page - 1 : 1, 1), total: maxPages })} ({ageFilteredResults.length} {t('search.results')})
+                                            {t('search.pageXOfY', { current: Math.max(page > 1 ? page - 1 : 1, 1), total: maxPages })} ({t('search.resultsCount', { count: ageFilteredResults.length })})
                                             {totalPages > 500 && <span className="text-xs ml-2">({t('search.limitedToPages')})</span>}
                                         </p>
 
@@ -1393,6 +1431,8 @@ const Search: React.FC = () => {
                                     <PaginationBar currentPage={page} maxPages={maxPages} onSelect={handlePageSelect} />
                                 </>
                             )}
+
+                            {showExtras && <SearchExtras {...extras} />}
 
                             {/* Grid View */}
                             {viewType === 'grid' && (

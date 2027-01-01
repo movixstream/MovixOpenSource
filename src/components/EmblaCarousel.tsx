@@ -19,9 +19,8 @@ import { useImageQuality } from '@/hooks/useImageQuality';
 import { getTmdbImageProps } from '@/utils/tmdbImages';
 import { useEmblaScrollSuppress } from '../hooks/useEmblaScrollSuppress';
 import { useAgeRestrictedContent } from '../hooks/useAgeRestrictedContent';
+import { posterFallback } from '../utils/posterFallback';
 import './EmblaCarousel.css';
-
-const POSTER_FALLBACK = `data:image/svg+xml,${encodeURIComponent('<svg width="500" height="750" xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" fill="#111"/><text x="50%" y="50%" fill="#444" font-size="36" font-family="sans-serif" text-anchor="middle" dy=".3em">MOVIX</text></svg>')}`;
 
 // Stable frozen constant for non-history carousel items — prevents fresh object
 // identity inside limitedItems.map() from defeating CarouselCard memo. — perf
@@ -75,6 +74,8 @@ interface EmblaCarouselProps {
   items: Media[] | ContinueWatching[];
   mediaType: string;
   isHistory?: boolean;
+  /** Titres déjà filtrés par la limite d'âge. */
+  ageChecked?: boolean;
   onRemoveItem?: (itemId: number, mediaType: string) => void;
   onRemoveAll?: () => void;
   showRanking?: boolean;
@@ -253,7 +254,7 @@ export const CarouselCard = React.memo<{
   // était en `language=fr-FR`).
   const posterSrc = preview?.posterSrc ?? posterUrl ?? (item.poster_path
     ? `https://image.tmdb.org/t/p/w342${item.poster_path}`
-    : POSTER_FALLBACK);
+    : posterFallback(title));
   const { loadedSource, onSourceLoad } = useMediaImageSource(posterSrc);
   const cataloguePalette = useMediaColor('cards', preview ? null : posterSrc, !preview && renderContent, isInViewport || hasFocus, loadedSource);
   const palette = preview ? preview.palette : cataloguePalette;
@@ -345,7 +346,7 @@ export const CarouselCard = React.memo<{
         {/* Episode badge for history TV items */}
         {isHistory && 'currentEpisode' in item && item.currentEpisode && item.media_type === 'tv' && (
           <span data-card-episode-badge className="absolute top-9 left-2 z-10 px-2 py-1 rounded-lg bg-red-600 text-[10px] font-semibold tracking-wider text-white">
-            S{item.currentEpisode.season}:E{item.currentEpisode.episode}
+            {t('watch.seasonEpisodeShort', { season: item.currentEpisode.season, episode: item.currentEpisode.episode })}
           </span>
         )}
 
@@ -360,8 +361,8 @@ export const CarouselCard = React.memo<{
               e.stopPropagation();
               onRemoveItem(item.id, item.media_type);
             }}
-            title={t('common.deleteAll')}
-            aria-label={t('common.deleteAll')}
+            title={t('home.removeFromHistory')}
+            aria-label={t('home.removeFromHistory')}
             className="absolute top-2 right-2 z-20 p-2 rounded-full bg-red-600/95 hover:bg-red-600 active:scale-[0.85] text-white transition-[colors,transform] duration-150"
           >
             <Trash className="w-3.5 h-3.5" />
@@ -405,7 +406,7 @@ export const CarouselCard = React.memo<{
             {...posterImage}
             alt={title || t('common.poster')}
             className="rounded-xl w-full h-full"
-            placeholder={POSTER_FALLBACK}
+            placeholder={posterFallback(title)}
             priority={priority}
             customImage={preview?.customImage}
             requireImageCors={preview?.requireImageCors}
@@ -514,6 +515,7 @@ const EmblaCarousel: React.FC<EmblaCarouselProps> = ({
   items,
   mediaType: _mediaType,
   isHistory = false,
+  ageChecked = false,
   onRemoveItem,
   onRemoveAll,
   showRanking = false,
@@ -546,7 +548,8 @@ const EmblaCarousel: React.FC<EmblaCarouselProps> = ({
   });
   const [canScrollPrev, setCanScrollPrev] = useState(false);
   const [canScrollNext, setCanScrollNext] = useState(false);
-  const { items: allowedItems } = useAgeRestrictedContent<Media | ContinueWatching>(items);
+  const checked = useAgeRestrictedContent<Media | ContinueWatching>(ageChecked ? null : items);
+  const allowedItems: Array<Media | ContinueWatching> = ageChecked ? items : checked.items;
 
   // Retain only membership IDs, not a full copy of every watchlist per row.
   const starredItems = useMemo(() => {

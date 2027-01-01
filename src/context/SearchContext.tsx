@@ -2,6 +2,8 @@ import React, { createContext, useContext, useState, useEffect, useMemo, useRef,
 import axios from 'axios';
 import i18n from '../i18n';
 import { searchIndexedMedia, type IndexedMedia } from '../utils/mediaSearchIndex';
+import { fetchPopularTitles } from '../services/popularTitles';
+import { popularFirst } from '../utils/popularFirst';
 import { getTmdbLanguage } from '../i18n';
 import { TmdbKeyword, fetchTmdbMediaKeywordIds, searchTmdbKeywords } from '../utils/tmdbKeywords';
 import { hasUsefulContent, isReleased } from '../utils/searchResultFilters';
@@ -394,9 +396,10 @@ export const SearchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         sort_by: 'popularity.desc'
       };
 
-      const [response, altResults] = await Promise.all([
+      const [response, altResults, popular] = await Promise.all([
         axios.get(`https://api.themoviedb.org/3/search/multi`, { params }),
-        fetchAltLanguageResults(`https://api.themoviedb.org/3/search/multi`, params)
+        fetchAltLanguageResults(`https://api.themoviedb.org/3/search/multi`, params),
+        fetchPopularTitles(searchQuery)
       ]);
 
       let rawResults = mergeAltOverviews(response.data.results, altResults)
@@ -427,9 +430,9 @@ export const SearchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         rawResults = [...movieResults, ...tvResults].filter((item: any) => item.poster_path);
       }
 
-      const suggestions = rawResults
-        // Tri par popularité décroissante pour afficher d'abord les plus populaires
-        .sort((a: any, b: any) => b.popularity - a.popularity)
+      // Tri par popularité décroissante pour afficher d'abord les plus populaires
+      rawResults.sort((a: any, b: any) => b.popularity - a.popularity);
+      const suggestions = popularFirst(popular, rawResults)
         .slice(0, 5); // Limit to 5 suggestions
 
       setAutocompleteSuggestions(suggestions);
@@ -568,8 +571,10 @@ export const SearchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setError(null);
 
     try {
+      const popularTitles = query && !hasFilters && pageNum === 1 ? fetchPopularTitles(query) : null;
       let searchResults: SearchResult[] = [];
       let tmdbInitialResults: any[] = [];
+      let tmdbFailure: unknown = null;
       let currentTotalPages = 0;
 
       // Filtres que TMDB n'applique pas sur `search/*` : vérifiés côté client.
@@ -778,6 +783,7 @@ export const SearchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           console.log('Initial TMDB results count:', tmdbInitialResults.length);
         } catch (error) {
           console.error('Error getting initial TMDB results:', error);
+          tmdbFailure = error;
         }
 
         tmdbInitialResults = tmdbInitialResults.filter(matchesQueryFilters);
@@ -924,6 +930,8 @@ export const SearchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         }
       }
 
+      if (popularTitles) searchResults = popularFirst((await popularTitles).filter(matchesQueryFilters), searchResults);
+
       // Le catalogue local prolonge TMDB là où il est aveugle : mots-clés,
       // titres alternatifs, thèmes et personnages des fiches déjà ouvertes.
       // Uniquement en première page, et derrière les résultats de TMDB — ce
@@ -941,6 +949,12 @@ export const SearchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         searchResults = [...searchResults, ...fromIndex];
       }
 
+      // Le catalogue local peut répondre quand TMDB est en panne : on montre ce qu'il a.
+      if (tmdbFailure) {
+        if (searchResults.length === 0) throw tmdbFailure;
+        setError(i18n.t('search.searchError'));
+      }
+
       if (isNewSearch) {
         setResults(searchResults);
       } else {
@@ -951,6 +965,11 @@ export const SearchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     } catch (error) {
       console.error('Error searching:', error);
       setError(i18n.t('search.searchError'));
+      // Page suivante en panne : les titres déjà affichés restent.
+      if (pageNum === 1) {
+        setResults([]);
+        setTotalPages(0);
+      }
     } finally {
       setLoading(false);
       setIsLoading(false);

@@ -2,10 +2,9 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { useTranslation } from 'react-i18next';
 import HeroSlider from '../components/HeroSlider';
-import EmblaCarousel from '../components/EmblaCarousel';
+import CatalogRows from '../components/CatalogRows';
 import CatalogSkeleton from '../components/skeletons/CatalogSkeleton';
 import EmblaCarouselGenres from '../components/EmblaCarouselGenres';
-import LazySection from '../components/LazySection';
 import TelegramPromotion from '../components/TelegramPromotion';
 import { useWrappedTracker } from '../hooks/useWrappedTracker';
 import { getTmdbLanguage } from '../i18n';
@@ -14,7 +13,6 @@ import { resolveTmdbKeywordId } from '../utils/tmdbKeywords';
 import {
   fetchAnimeCatalogue,
   fetchAnimeHome,
-  type AnimeCatalogueItem,
   type AnimeHomePayload,
   type AnimeHomeShow,
 } from '../services/animeSamaService';
@@ -22,25 +20,13 @@ import { pickGenrePosters } from '@/utils/genreTiles';
 import { ANIME_GENRE_TILES, animeCatalogHref, animeGenreLabel } from '@/utils/animeSamaGenres';
 
 const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
-const IMMEDIATE_LOAD_COUNT = 2;
 const DATA_CACHE_TTL_MS = 15 * 60 * 1000;
 const MATURE_ANIME_AGE_THRESHOLD = 17;
 const CONTENT_RATING_REGION_PRIORITY = ['FR', 'US', 'JP', 'GB', 'CA'] as const;
 const CONTENT_RATING_CACHE_PREFIX = 'movix_anime_content_rating_';
 const CONTENT_RATING_CONCURRENCY = 12;
-// Rangées tirées du catalogue de la source anime : œuvres demandées au
-// catalogue, puis œuvres gardées une fois triées par popularité.
-const SITE_ROW_FETCH_LIMIT = 40;
-const SITE_ROW_SIZE = 15;
-const SITE_ROW_MIN_ITEMS = 5;
 
 type AnimeShow = AnimeHomeShow;
-
-interface Category {
-  id: string;
-  title: string;
-  items: AnimeShow[];
-}
 
 // Genres TMDB du repli (`loadAnimeShowsFromTmdb`) : listes et rangées par genre.
 const ANIME_GENRE_CONFIG = [
@@ -60,26 +46,11 @@ const TILE_POSTER_FETCH_LIMIT = 8;
 // Tuile « Tous les animes » : affiches du genre Animation de la page.
 const ALL_ANIME_TILE = { id: 'all', color: '#0e7490' } as const;
 
-const CATEGORY_PRIORITY = [10759, 10765, 35, 18, 9648, 10751, 10762];
-
-const pageStyles = `
-
-`;
-
 const uniqueById = (items: AnimeShow[]) =>
   items.filter((item, index, self) => index === self.findIndex((candidate) => candidate.id === item.id));
 
 const isValidAnimeShow = (show: AnimeShow) =>
   Boolean(show?.id && show?.name && show?.poster_path && show?.overview?.trim());
-
-const getAnimeReleaseTimestamp = (show: AnimeShow) => {
-  if (!show.first_air_date) {
-    return 0;
-  }
-
-  const timestamp = new Date(show.first_air_date).getTime();
-  return Number.isNaN(timestamp) ? 0 : timestamp;
-};
 
 const compareAnimeTitles = (left: AnimeShow, right: AnimeShow) =>
   left.name.localeCompare(right.name, undefined, { sensitivity: 'base', numeric: true });
@@ -101,15 +72,6 @@ const compareAnimeByPopularity = (left: AnimeShow, right: AnimeShow) => {
   }
 
   return compareAnimeTitles(left, right);
-};
-
-const compareAnimeByRecent = (left: AnimeShow, right: AnimeShow) => {
-  const dateDiff = getAnimeReleaseTimestamp(right) - getAnimeReleaseTimestamp(left);
-  if (dateDiff !== 0) {
-    return dateDiff;
-  }
-
-  return compareAnimeByPopularity(left, right);
 };
 
 const buildAnimeDiscoverParams = (
@@ -200,99 +162,6 @@ const filterMatureAnime = async (items: AnimeShow[]) => {
   }
 
   return results;
-};
-
-interface SiteShows {
-  /** En cours de diffusion, lisibles sur le site. */
-  airing: AnimeShow[];
-  /** Récents, doublés en français. */
-  dubbed: AnimeShow[];
-}
-
-const NO_SITE_SHOWS: SiteShows = { airing: [], dubbed: [] };
-
-interface TmdbTvDetails {
-  name?: string;
-  overview?: string;
-  poster_path?: string | null;
-  backdrop_path?: string | null;
-  vote_average?: number;
-  vote_count?: number;
-  popularity?: number;
-  first_air_date?: string;
-  genres?: Array<{ id: number }>;
-  content_ratings?: { results?: Array<{ iso_3166_1?: string; rating?: string }> };
-}
-
-/**
- * Fiche TMDB d'une œuvre du catalogue. Le catalogue dit ce qui est lisible sur
- * le site ; TMDB donne le titre traduit, l'affiche, le synopsis et la
- * classification d'âge. `null` pour une œuvre réservée aux adultes, sans
- * affiche, ou que TMDB ne rend pas.
- */
-const fetchSiteShow = async (showId: number, language: string): Promise<AnimeShow | null> => {
-  try {
-    const { data } = await axios.get<TmdbTvDetails>(`https://api.themoviedb.org/3/tv/${showId}`, {
-      params: { api_key: TMDB_API_KEY, language, append_to_response: 'content_ratings' },
-    });
-    const certification = getPreferredContentCertification(data.content_ratings?.results ?? []);
-    const age = certification ? getNumericAge(certification) : 0;
-    setCachedContentAge(showId, age);
-    if (age >= MATURE_ANIME_AGE_THRESHOLD || !data.name || !data.poster_path) {
-      return null;
-    }
-
-    return {
-      id: showId,
-      name: data.name,
-      overview: data.overview ?? '',
-      poster_path: data.poster_path,
-      backdrop_path: data.backdrop_path ?? '',
-      vote_average: data.vote_average ?? 0,
-      vote_count: data.vote_count,
-      popularity: data.popularity,
-      first_air_date: data.first_air_date ?? '',
-      genre_ids: (data.genres ?? []).map((genre) => genre.id),
-      media_type: 'tv',
-    };
-  } catch {
-    return null;
-  }
-};
-
-/**
- * Rangées du catalogue de la source anime (index tenu par le Main API) : tout
- * ce qui s'y trouve a des épisodes lisibles sur le site. Rangées vides si
- * l'index ne répond pas : la page s'affiche alors sans elles.
- */
-const loadSiteShows = async (language: string): Promise<SiteShows> => {
-  const [airing, dubbed] = await Promise.all([
-    fetchAnimeCatalogue({ type: 'tv', linked: true, status: 'ongoing', sort: 'recent', limit: SITE_ROW_FETCH_LIMIT }),
-    fetchAnimeCatalogue({ type: 'tv', linked: true, lang: 'vf', sort: 'recent', limit: SITE_ROW_FETCH_LIMIT }),
-  ]);
-
-  const idsOf = (items: AnimeCatalogueItem[]) =>
-    items.flatMap((item) => (item.tmdb?.type === 'tv' ? [item.tmdb.id] : []));
-  const ids = [...new Set([...idsOf(airing.items), ...idsOf(dubbed.items)])];
-
-  const shows = new Map<number, AnimeShow>();
-  for (let index = 0; index < ids.length; index += CONTENT_RATING_CONCURRENCY) {
-    const chunk = ids.slice(index, index + CONTENT_RATING_CONCURRENCY);
-    const fetched = await Promise.all(chunk.map((showId) => fetchSiteShow(showId, language)));
-    fetched.forEach((show) => {
-      if (show) {
-        shows.set(show.id, show);
-      }
-    });
-  }
-
-  const rowOf = (items: AnimeCatalogueItem[]) =>
-    [...new Set(idsOf(items))]
-      .flatMap((showId) => shows.get(showId) ?? [])
-      .sort(compareAnimeByPopularity)
-      .slice(0, SITE_ROW_SIZE);
-
-  return { airing: rowOf(airing.items), dubbed: rowOf(dubbed.items) };
 };
 
 /**
@@ -390,13 +259,9 @@ const writeHomeCache = (key: string, home: AnimeHomePayload) => {
 const Anime: React.FC = () => {
   const { t, i18n } = useTranslation();
   const tmdbLanguage = getTmdbLanguage();
-  const [animeShows, setAnimeShows] = useState<AnimeShow[]>([]);
   const [featuredShows, setFeaturedShows] = useState<AnimeShow[]>([]);
-  const [topContent, setTopContent] = useState<AnimeShow[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
   const [genreImages, setGenreImages] = useState<Record<number, string[] | undefined>>({});
   const [tilePosters, setTilePosters] = useState<Record<string, string[] | undefined>>({});
-  const [siteShows, setSiteShows] = useState<SiteShows>(NO_SITE_SHOWS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -406,10 +271,6 @@ const Anime: React.FC = () => {
     mode: 'page',
     pageData: { pageName: 'anime' },
   });
-
-  const getGenreLabel = useCallback((genreId: number) => {
-    return t(`genres.id_${genreId}`, { defaultValue: `Genre ${genreId}` });
-  }, [t]);
 
   const genreItems = useMemo(() => [
     {
@@ -439,84 +300,9 @@ const Anime: React.FC = () => {
     };
   }, [loading]);
 
-  const organizeContentByCategories = useCallback((items: AnimeShow[]) => {
-    const filteredItems = uniqueById(items).filter(isValidAnimeShow);
-    const genreMap: Record<number, AnimeShow[]> = {};
-
-    filteredItems.forEach((item) => {
-      item.genre_ids?.forEach((genreId) => {
-        if (genreId === 16) {
-          return;
-        }
-
-        if (!genreMap[genreId]) {
-          genreMap[genreId] = [];
-        }
-
-        if (!genreMap[genreId].some((show) => show.id === item.id)) {
-          genreMap[genreId].push(item);
-        }
-      });
-    });
-
-    const priorityMap = new Map(CATEGORY_PRIORITY.map((id, index) => [id, index]));
-    const rawGenreCategories = Object.entries(genreMap)
-      .map(([genreId, genreItems]) => {
-        const sortedItems = [...genreItems].sort(compareAnimeByPopularity);
-        const priorityIndex = priorityMap.get(Number(genreId));
-        const priorityBoost = priorityIndex === undefined ? 0 : (CATEGORY_PRIORITY.length - priorityIndex) * 5;
-
-        return {
-          id: genreId,
-          title: getGenreLabel(Number(genreId)),
-          items: sortedItems.slice(0, 15),
-          score: sortedItems.length + priorityBoost,
-        };
-      })
-      .filter((category) => category.items.length >= 3)
-      .sort((left, right) => right.score - left.score);
-
-    const usedShowIds = new Set<number>();
-    const genreCategories = rawGenreCategories
-      .map(({ id, title, items }) => {
-        const distinctItems = items
-          .filter((item) => !usedShowIds.has(item.id))
-          .slice(0, 15);
-
-        distinctItems.forEach((item) => {
-          usedShowIds.add(item.id);
-        });
-
-        return { id, title, items: distinctItems };
-      })
-      .filter((category) => category.items.length >= 4)
-      .slice(0, 6)
-      .map(({ id, title, items }) => ({ id, title, items }));
-
-    const recentShows = filteredItems
-      .filter((item) => Boolean(item.first_air_date))
-      .sort(compareAnimeByRecent)
-      .slice(0, 15);
-
-    const nextCategories: Category[] = [];
-    if (recentShows.length >= 5) {
-      nextCategories.push({
-        id: 'recent-anime',
-        title: t('animePage.recentAnime'),
-        items: recentShows,
-      });
-    }
-
-    nextCategories.push(...genreCategories);
-    setCategories(nextCategories);
-  }, [getGenreLabel, t]);
-
   const applyShows = useCallback((shows: AnimeShow[]) => {
     setFeaturedShows(shows.filter((show) => show.backdrop_path && show.overview).slice(0, 8));
-    setTopContent(shows.slice(0, 15));
-    setAnimeShows(shows);
-    organizeContentByCategories(shows);
-  }, [organizeContentByCategories]);
+  }, []);
 
   // Une seule demande au serveur, qui a déjà interrogé TMDB pour tout le monde.
   // S'il n'a pas encore la page, elle est construite ici depuis TMDB.
@@ -526,7 +312,6 @@ const Anime: React.FC = () => {
     const applyHome = (home: AnimeHomePayload) => {
       applyShows(home.shows);
       setGenreImages(home.genrePosters);
-      setSiteShows(home.siteRows);
     };
 
     const load = async () => {
@@ -551,8 +336,6 @@ const Anime: React.FC = () => {
         return;
       }
 
-      // Les rangées du catalogue n'attendent pas : la page s'affiche sans elles.
-      const siteRowsTask = loadSiteShows(tmdbLanguage);
       try {
         const { shows, genrePosters } = await loadAnimeShowsFromTmdb(tmdbLanguage);
         if (cancelled) {
@@ -562,12 +345,7 @@ const Anime: React.FC = () => {
         setGenreImages(genrePosters);
         setLoading(false);
 
-        const siteRows = await siteRowsTask;
-        if (cancelled) {
-          return;
-        }
-        setSiteShows(siteRows);
-        writeHomeCache(homeCacheKey, { language: tmdbLanguage, updatedAt: Date.now(), shows, genrePosters, siteRows });
+        writeHomeCache(homeCacheKey, { language: tmdbLanguage, updatedAt: Date.now(), shows, genrePosters });
       } catch (fetchError) {
         if (cancelled) {
           return;
@@ -584,11 +362,6 @@ const Anime: React.FC = () => {
     };
   }, [applyShows, homeCacheKey, t, tmdbLanguage]);
 
-  const siteRows = useMemo<Category[]>(() => [
-    { id: 'anime-airing-on-site', title: t('animePage.airingOnSite'), items: siteShows.airing },
-    { id: 'anime-recent-dubbed', title: t('animePage.recentDubbed'), items: siteShows.dubbed },
-  ].filter((row) => row.items.length >= SITE_ROW_MIN_ITEMS), [siteShows, t]);
-
   useEffect(() => {
     document.title = `${t('animePage.title')} - Movix`;
   }, [i18n.language, t]);
@@ -603,7 +376,7 @@ const Anime: React.FC = () => {
     );
   }
 
-  if (loading && animeShows.length === 0) {
+  if (loading) {
     return (
       <CatalogSkeleton variant="anime" />
     );
@@ -611,8 +384,6 @@ const Anime: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-black text-white">
-      <style>{pageStyles}</style>
-
       <div className="relative w-full pt-16 md:pt-20 lg:pt-24">
         {featuredShows.length > 0 && (
           <HeroSlider
@@ -630,42 +401,7 @@ const Anime: React.FC = () => {
       </div>
 
       <div className="pb-12 -mt-4 relative z-[20]">
-        {topContent.length > 0 && (
-          <div className="px-4 md:px-8">
-            <LazySection index={0} immediateLoadCount={IMMEDIATE_LOAD_COUNT}>
-              <EmblaCarousel
-                title={<span><span className="text-red-600 mr-2">🔥</span><span>{t('animePage.trending')}</span></span>}
-                items={topContent.map((item) => ({
-                  ...item,
-                  media_type: 'tv',
-                  poster_path: item.poster_path || '',
-                  backdrop_path: item.backdrop_path || '',
-                  overview: item.overview || '',
-                }))}
-                mediaType="anime-trending"
-                showRanking={true}
-              />
-            </LazySection>
-          </div>
-        )}
-
-        {[...siteRows, ...categories].map((category, index) => (
-          <div key={`wrap-${category.id}`} className="px-4 md:px-8">
-            <LazySection key={category.id} index={1 + index} immediateLoadCount={IMMEDIATE_LOAD_COUNT}>
-              <EmblaCarousel
-                title={category.title}
-                items={category.items.map((item) => ({
-                  ...item,
-                  media_type: 'tv',
-                  poster_path: item.poster_path || '',
-                  backdrop_path: item.backdrop_path || '',
-                  overview: item.overview || '',
-                }))}
-                mediaType={category.id}
-              />
-            </LazySection>
-          </div>
-        ))}
+        <CatalogRows page="anime" rowClassName="px-4 md:px-8" />
 
         <TelegramPromotion />
       </div>

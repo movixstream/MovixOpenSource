@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, memo } from 'react';
-import { LIVE_TV_LAST_CATALOG_KEY, startCatalog, withoutFavorites } from '@/utils/liveTvPrefs';
+import { favoritesFirstRecent, genresByCount, LIVE_TV_FAVORITES_TAB, LIVE_TV_LAST_CATALOG_KEY, startCatalog, withoutFavorites } from '@/utils/liveTvPrefs';
 import ReactCountryFlag from 'react-country-flag';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useWindowVirtualizer } from '@tanstack/react-virtual';
-import { Tv, Radio, Search, Crown, Puzzle, Lock, Globe, Wifi, Star, Smartphone } from 'lucide-react';
+import { Tv, Radio, Search, Crown, Puzzle, Lock, Globe, Wifi, WifiOff, Star, Smartphone } from 'lucide-react';
+import { EmptyState } from '../components/profile/ui';
 import { toast } from 'sonner';
 
 
@@ -42,6 +43,8 @@ interface Channel {
   name: string;
   poster: string;
   genres?: string[];
+  /** Genre d’une chaîne Vavoo : « Sports », « News »… */
+  description?: string;
   // Match-specific fields
   _timestamp?: number;
   _timeText?: string;
@@ -82,9 +85,14 @@ interface LiveTVFavorite {
   catalogId?: string;
 }
 
+/** Rencontres d'une page laissée ouverte : « En direct » et le score suivent l'heure, avec le même délai que sur les télés. */
+const EVENTS_REFRESH_MS = 60_000;
+
 const LIVE_TV_FAVORITES_STORAGE_KEY = 'live_tv_favorite_channels';
 
 const buildLiveTvFavoriteKey = (source: string, id: string | number): string => `${source}:${String(id)}`;
+
+const isTimedEventChannel = ({ id }: { id: string }) => id.startsWith('match_') || id.startsWith('streamed_');
 
 const channelServerIds = (channel: Channel): string[] => channel._vavooVariants?.map((variant) => variant.id) || [channel.id];
 
@@ -160,12 +168,20 @@ const sourceDisplayNames: { [key: string]: string } = {
 
 // Get source key from catalog ID
 const getSourceKey = (catalogId: string): string => {
+  if (catalogId === LIVE_TV_FAVORITES_TAB) return LIVE_TV_FAVORITES_TAB;
   if (catalogId.startsWith('northlive_')) return 'northlive';
   if (catalogId.startsWith('vavoo_')) return 'vavoo';
   if (catalogId.startsWith('matches_')) return 'fctv';
   if (catalogId.startsWith('streamed_')) return 'streamed';
   return 'other';
 };
+
+/** Source d'une chaîne, d'après son identifiant : l'onglet « Favoris » mêle les sources. */
+const channelSource = (channel: { id: string }): string =>
+  channel.id.startsWith('match_') ? 'fctv' : getSourceKey(channel.id);
+
+const channelFavoriteKeys = (channel: Channel): string[] =>
+  channelServerIds(channel).map((id) => buildLiveTvFavoriteKey(channelSource(channel), id));
 
 // Format time remaining for upcoming matches with HH:MM:SS format
 //
@@ -398,8 +414,12 @@ interface LiveTVPlaybackHandle {
 
 // Le lecteur et le popup partagent un état isolé de la grille : ouvrir ou
 // fermer une surcouche ne doit pas recalculer toutes les cartes derrière.
-const LiveTVPlayback = React.forwardRef<LiveTVPlaybackHandle>(
-  (_props, ref) => {
+const LiveTVPlayback = React.forwardRef<LiveTVPlaybackHandle, {
+  /** Chaînes à parcourir sans fermer le lecteur. */
+  channels: Channel[];
+  onPick: (channel: Channel) => void;
+}>(
+  ({ channels, onPick }, ref) => {
     const [pendingChannel, setPendingChannel] = useState<Channel | null>(null);
     const [selectedChannel, setSelectedChannel] = useState<Channel | null>(null);
     const closingPlayerRef = useRef(false);
@@ -486,6 +506,8 @@ const LiveTVPlayback = React.forwardRef<LiveTVPlaybackHandle>(
               channelName={selectedChannel.name}
               channelPoster={selectedChannel.poster}
               vavooVariants={selectedChannel._vavooVariants}
+              channels={channels}
+              onPick={onPick}
               onClose={handleClosePlayer}
             />
           )}
@@ -544,6 +566,11 @@ const LiveTV: React.FC = () => {
   const [loadingChannels, setLoadingChannels] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [pickedGenre, setPickedGenre] = useState({ catalog: '', genre: '' });
+  // « Réessayer » relit seulement ce qui manque : la liste choisie et la recherche restent.
+  const [manifestAttempt, setManifestAttempt] = useState(0);
+  const [channelsAttempt, setChannelsAttempt] = useState(0);
+  const retry = () => (catalogs.length === 0 ? setManifestAttempt : setChannelsAttempt)((n) => n + 1);
   // Countdown ticking is now per-card via the <TimeRemaining/> component above.
 
   const [favoriteChannels, setFavoriteChannels] = useState<LiveTVFavorite[]>(() => readLiveTvFavorites());
@@ -582,10 +609,14 @@ const LiveTV: React.FC = () => {
   const hasExtension = isExtensionAvailable();
   const hasFullAccess = isVip || hasExtension;
 
-  const isSourceFree = (source: string) => source === 'northlive' || source === 'vavoo' || source === 'streamed';
+  const isSourceFree = (source: string) => source === LIVE_TV_FAVORITES_TAB || source === 'northlive' || source === 'vavoo' || source === 'streamed';
   const isSourceAccessible = (source: string) =>
     isSourceFree(source) ? true : hasFullAccess;
   const hasAccess = isSourceAccessible(selectedSource);
+  /** Favoris des sources ouvertes à cette personne. */
+  const usableFavorites = favoriteChannels.filter(({ source }) =>
+    availableSources.includes(source) && isSourceAccessible(source));
+  const showFavoritesTab = usableFavorites.length > 0 || selectedSource === LIVE_TV_FAVORITES_TAB;
 
   const groupedChannels = useMemo(() => {
     if (selectedSource !== 'vavoo') return channels;
@@ -603,6 +634,15 @@ const LiveTV: React.FC = () => {
     const shown = groupedChannels.filter(({ name }) => !/^#.*#$/.test(name.trim()));
     return searchChannels<Channel>(shown, searchQuery, (channel) => channel._vavooVariants?.map((variant) => variant.originalName) ?? []);
   }, [groupedChannels, searchQuery]);
+
+  // Genre des chaînes Vavoo ; une chaîne groupée prend celui du premier serveur qui en a un.
+  const genreOf = useMemo(() => {
+    const genres = new Map(channels.map((channel) => [channel.id, channel.description]));
+    return (channel: Channel) => (channelSource(channel) === 'vavoo' ? channelServerIds(channel).map((id) => genres.get(id)).find(Boolean) : undefined);
+  }, [channels]);
+  const genres = useMemo(() => genresByCount(groupedChannels.map(genreOf)), [groupedChannels, genreOf]);
+  // Un genre choisi ne vaut que pour sa liste.
+  const genre = pickedGenre.catalog === selectedCatalog && genres.includes(pickedGenre.genre) ? pickedGenre.genre : '';
 
   const favoriteChannelKeys = useMemo(
     () => new Set(favoriteChannels.map((favorite) => favorite.key)),
@@ -710,11 +750,25 @@ const LiveTV: React.FC = () => {
     return Array.isArray(data?.metas) ? data.metas : [];
   }, [API_BASE, t]);
 
+  /** Favoris de toutes les listes. Une liste injoignable n'empêche pas de les montrer. */
+  const fetchFavorites = async (): Promise<Channel[]> => {
+    const ids = [...new Set(usableFavorites.map(({ catalogId }) => catalogId).filter((id): id is string => Boolean(id)))];
+    const lists = await Promise.all(ids.map(async (id) => {
+      const found = await fetchCatalogChannelsById(id).catch((): Channel[] => []);
+      return getSourceKey(id) === 'vavoo' ? groupVavooChannels(found) : found;
+    }));
+    return favoritesFirstRecent<LiveTVFavorite, Channel>(usableFavorites, lists.flat(), channelFavoriteKeys, ({ id, name, poster }) => (
+      // Une rencontre disparue est finie ; une chaîne garde le serveur retenu.
+      isTimedEventChannel({ id }) ? null : { id, type: 'tv', name, poster: poster ?? '' }
+    ));
+  };
+
   // Fetch catalogs from manifest
   useEffect(() => {
     const fetchManifest = async () => {
       try {
         setLoadingCatalogs(true);
+        setError(null);
         // 1. Toujours récupérer le manifest local (qui contient Linkzy)
         let localCatalogs: Catalog[] = [];
         try {
@@ -754,7 +808,10 @@ const LiveTV: React.FC = () => {
 
         // Auto-select source and catalog. northlive (free) wins for everyone so
         // the page works with no extension/VIP; else the first available catalog.
-        if (filteredCatalogs.length > 0) {
+        if (localStorage.getItem(LIVE_TV_LAST_CATALOG_KEY) === LIVE_TV_FAVORITES_TAB && favoriteChannels.length > 0) {
+          setSelectedCatalog(LIVE_TV_FAVORITES_TAB);
+          setSelectedSource(LIVE_TV_FAVORITES_TAB);
+        } else if (filteredCatalogs.length > 0) {
           const preferred = startCatalog(
             filteredCatalogs,
             localStorage.getItem(LIVE_TV_LAST_CATALOG_KEY),
@@ -773,7 +830,7 @@ const LiveTV: React.FC = () => {
     };
 
     fetchManifest();
-  }, [hasFullAccess]);
+  }, [hasFullAccess, manifestAttempt]);
 
   useEffect(() => {
     if (!launchTarget || catalogs.length === 0) return;
@@ -804,39 +861,40 @@ const LiveTV: React.FC = () => {
   useEffect(() => {
     if (!selectedCatalog || !hasAccess) return;
 
-    const fetchChannels = async () => {
+    let cancelled = false;
+    /** `quiet` : relecture d'une page ouverte ; une panne garde la liste affichée. */
+    const fetchChannels = async (quiet: boolean) => {
       try {
-        setLoadingChannels(true);
-        setError(null);
-        let data;
-
-        if (isExtensionAvailable() && !selectedCatalog.startsWith('northlive_') && !selectedCatalog.startsWith('vavoo_') && !selectedCatalog.startsWith('streamed_')) {
-          data = await fetchFromExtension('GET_CATALOG', { type: 'tv', id: selectedCatalog });
-        } else {
-          const response = await fetch(`${API_BASE}/api/livetv/catalog/tv/${selectedCatalog}`);
-          if (!response.ok) {
-            throw new Error(t('liveTV.loadChannelsError'));
-          }
-          data = await response.json();
+        if (!quiet) {
+          setLoadingChannels(true);
+          setError(null);
         }
-
-        setChannels(data.metas || []);
+        const found = await (selectedCatalog === LIVE_TV_FAVORITES_TAB ? fetchFavorites() : fetchCatalogChannelsById(selectedCatalog));
+        if (cancelled) return;
+        setChannels(found);
+        setError(null);
       } catch (err) {
         console.error('Error fetching channels:', err);
+        if (cancelled || quiet) return;
         setError(t('liveTV.loadChannelsError'));
         setChannels([]);
       } finally {
-        setLoadingChannels(false);
+        if (!cancelled && !quiet) setLoadingChannels(false);
       }
     };
 
-    fetchChannels();
-  }, [selectedCatalog, hasAccess]);
+    void fetchChannels(false);
+    const hasEvents = selectedCatalog.startsWith('matches_') || selectedCatalog.startsWith('streamed_');
+    const timer = hasEvents ? window.setInterval(() => void fetchChannels(true), EVENTS_REFRESH_MS) : undefined;
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [selectedCatalog, hasAccess, channelsAttempt]);
 
   const playbackRef = useRef<LiveTVPlaybackHandle>(null);
   const openPlayer = useCallback((channel: Channel) => playbackRef.current?.openPlayer(channel), []);
 
-  const isTimedEventChannel = (channel: Channel) => channel.id.startsWith('match_') || channel.id.startsWith('streamed_');
 
   // Imminent = le coup d'envoi est dans moins de cinq minutes. Le test ne
   // portait que sur la borne haute : une heure déjà passée donnait un écart
@@ -853,16 +911,27 @@ const LiveTV: React.FC = () => {
   const isPlayableEventChannel = (channel: Channel) =>
     !isTimedEventChannel(channel) || (channel._serverCount || 0) > 0;
 
-  const displayedChannels = filteredChannels;
+  const displayedChannels = useMemo(
+    () => (genre ? filteredChannels.filter((channel) => genreOf(channel) === genre) : filteredChannels),
+    [filteredChannels, genre, genreOf]
+  );
 
+  // Dans l'onglet « Favoris », une chaîne retirée quitte la liste aussitôt.
+  const inFavorites = selectedSource === LIVE_TV_FAVORITES_TAB;
   const favoriteDisplayedChannels = useMemo(
-    () => displayedChannels.filter((channel) => isFavoriteDisplayChannel(selectedSource, channel)),
-    [displayedChannels, isFavoriteDisplayChannel, selectedSource]
+    () => (inFavorites ? [] : displayedChannels.filter((channel) => isFavoriteDisplayChannel(channelSource(channel), channel))),
+    [displayedChannels, inFavorites, isFavoriteDisplayChannel]
   );
 
   const regularDisplayedChannels = useMemo(
-    () => displayedChannels.filter((channel) => !isFavoriteDisplayChannel(selectedSource, channel)),
-    [displayedChannels, isFavoriteDisplayChannel, selectedSource]
+    () => displayedChannels.filter((channel) => isFavoriteDisplayChannel(channelSource(channel), channel) === inFavorites),
+    [displayedChannels, inFavorites, isFavoriteDisplayChannel]
+  );
+
+  /** Chaînes que le lecteur parcourt, dans l'ordre affiché. */
+  const playableChannels = useMemo(
+    () => [...favoriteDisplayedChannels, ...regularDisplayedChannels].filter(isPlayableEventChannel),
+    [favoriteDisplayedChannels, regularDisplayedChannels]
   );
 
   const handleChannelClick = useCallback((channel: Channel) => {
@@ -901,7 +970,7 @@ const LiveTV: React.FC = () => {
 
     const prioritizedCatalogIds = [
       target.catalogId,
-      selectedCatalog,
+      inFavorites ? undefined : selectedCatalog,
       ...sourceCatalogs.map((catalog) => catalog.id),
     ].filter((catalogId, index, array): catalogId is string => Boolean(catalogId) && array.indexOf(catalogId) === index);
 
@@ -930,7 +999,7 @@ const LiveTV: React.FC = () => {
     }
 
     return null;
-  }, [catalogs, channels, fetchCatalogChannelsById, selectedCatalog]);
+  }, [catalogs, channels, fetchCatalogChannelsById, inFavorites, selectedCatalog]);
 
   useEffect(() => {
     // Une demande reçue dès le montage attend le manifeste avant résolution.
@@ -1109,6 +1178,7 @@ const LiveTV: React.FC = () => {
   };
 
   const sourceIcons: Record<string, React.ReactNode> = {
+    [LIVE_TV_FAVORITES_TAB]: <Star className="w-3.5 h-3.5" />,
     'fctv': <span className="text-sm leading-none">⚽</span>,
     'streamed': <span className="text-sm leading-none">🏟️</span>,
   };
@@ -1117,6 +1187,10 @@ const LiveTV: React.FC = () => {
     if (!isSourceAccessible(newSource)) return;
 
     setSelectedSource(newSource);
+    if (newSource === LIVE_TV_FAVORITES_TAB) {
+      openCatalog(LIVE_TV_FAVORITES_TAB);
+      return;
+    }
     const firstCatalog = catalogs.find(c => getSourceKey(c.id) === newSource);
     if (firstCatalog) openCatalog(firstCatalog.id);
   };
@@ -1155,9 +1229,10 @@ const LiveTV: React.FC = () => {
     'grid gap-3 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6';
 
   const renderChannelCard = (channel: Channel, index: number) => {
-    const isMatch = selectedCatalog.startsWith('matches_') || selectedCatalog.startsWith('streamed_');
-    const isNorthlive = selectedCatalog.startsWith('northlive_');
-    const isVavoo = selectedCatalog.startsWith('vavoo_');
+    const source = channelSource(channel);
+    const isMatch = isTimedEventChannel(channel);
+    const isNorthlive = source === 'northlive';
+    const isVavoo = source === 'vavoo';
     const vavooServers = Array.from(new Set(
       channel._vavooVariants?.map((variant) => variant.server).filter(Boolean) || []
     ));
@@ -1169,7 +1244,7 @@ const LiveTV: React.FC = () => {
     const isMatchLive = Boolean(channel._isLive);
     // timeRemaining display is rendered via <TimeRemaining/> below.
     const isClickableMatch = !isEventCard || isPlayableEventChannel(channel);
-    const favoriteVariantId = getFavoriteVariantId(selectedSource, channel);
+    const favoriteVariantId = getFavoriteVariantId(source, channel);
     const isFavorite = favoriteVariantId !== null;
     // Le libellé suit le statut réel de la rencontre, pas le fait qu'elle soit
     // cliquable : un match programmé pour demain mais pourvu d'un serveur
@@ -1204,7 +1279,7 @@ const LiveTV: React.FC = () => {
             activeLabel={t('liveTV.removeFromFavorites')}
             inactiveLabel={t('liveTV.addToFavorites')}
             onToggle={(event) => toggleFavoriteChannel(event, {
-              source: selectedSource,
+              source,
               id: favoriteVariantId || channel.id,
               name: channel.name,
               poster: channel.poster,
@@ -1334,10 +1409,10 @@ const LiveTV: React.FC = () => {
             {/* ── SOURCE PILL TABS ── */}
             {!loadingCatalogs && availableSources.length > 0 && (
               <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none -mx-1 px-1">
-                {availableSources.map((source) => {
+                {(showFavoritesTab ? [LIVE_TV_FAVORITES_TAB, ...availableSources] : availableSources).map((source) => {
                   const isLocked = !isSourceAccessible(source);
                   const isActive = selectedSource === source;
-                  const label = sourceDisplayNames[source] || source;
+                  const label = source === LIVE_TV_FAVORITES_TAB ? t('liveTV.favorites') : sourceDisplayNames[source] || source;
 
                   return (
                     <motion.button
@@ -1430,6 +1505,25 @@ const LiveTV: React.FC = () => {
                 })}
               </div>
             ) : null}
+            {genres.length > 1 && !loadingChannels && (
+              <div className="mt-2 flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+                {['', ...genres].map((g) => (
+                  <button
+                    key={g}
+                    aria-pressed={g === genre}
+                    onClick={() => setPickedGenre({ catalog: selectedCatalog, genre: g })}
+                    className={cn(
+                      'px-3.5 py-1.5 rounded-lg text-sm whitespace-nowrap transition-all duration-200 border shrink-0',
+                      g === genre
+                        ? 'bg-white/10 text-white border-white/15 font-medium'
+                        : 'bg-white/[0.02] text-white/50 border-transparent hover:bg-white/[0.05] hover:text-white/70'
+                    )}
+                  >
+                    {t(`liveTV.genres.${g === 'Sports' ? 'sport' : g.toLowerCase() || 'all'}`, { defaultValue: g })}
+                  </button>
+                ))}
+              </div>
+            )}
           </motion.div>
         )}
 
@@ -1437,16 +1531,15 @@ const LiveTV: React.FC = () => {
         {loadingCatalogs && <ChannelSkeleton />}
 
         {/* ── ERROR STATE ── */}
-        {error && !loadingCatalogs && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col items-center justify-center py-24 gap-4">
-            <div className="p-4 rounded-2xl bg-red-500/[0.06] border border-red-500/10">
-              <Wifi className="w-8 h-8 text-red-400 opacity-60" />
-            </div>
-            <p className="text-white/50 text-sm max-w-xs text-center">{error}</p>
-            <Button variant="outline" size="sm" onClick={() => window.location.reload()} className="text-xs">
-              {t('liveTV.retry')}
-            </Button>
-          </motion.div>
+        {error && !loadingCatalogs && !loadingChannels && (
+          <div className="py-8" role="alert">
+            <EmptyState
+              icon={<WifiOff />}
+              title={error}
+              description={t('common.checkConnection')}
+              action={{ label: t('common.retry'), onClick: retry }}
+            />
+          </div>
         )}
 
         {/* ── NO ACCESS ── */}
@@ -1486,7 +1579,7 @@ const LiveTV: React.FC = () => {
         )}
 
         {/* ── CHANNELS GRID ── */}
-        {!loadingCatalogs && hasAccess && (
+        {!loadingCatalogs && hasAccess && (loadingChannels || !error) && (
           <div className="pb-12">
             {loadingChannels ? (
               <ChannelSkeleton />
@@ -1494,7 +1587,7 @@ const LiveTV: React.FC = () => {
               <div className="flex flex-col items-center justify-center py-24 gap-3">
                 <Radio className="w-10 h-10 text-white opacity-10" />
                 <p className="text-white/40 text-sm">
-                  {searchQuery ? t('liveTV.noChannelMatch') : t('liveTV.noChannelInCategory')}
+                  {searchQuery ? t('liveTV.noChannelMatch') : inFavorites ? t('liveTV.noFavorites') : t('liveTV.noChannelInCategory')}
                 </p>
               </div>
             ) : (
@@ -1544,7 +1637,7 @@ const LiveTV: React.FC = () => {
       </div>
 
       <LiveTVLaunchRequest onLaunch={setLaunchTarget} />
-      <LiveTVPlayback ref={playbackRef} />
+      <LiveTVPlayback ref={playbackRef} channels={playableChannels} onPick={handleChannelClick} />
     </div>
   );
 };

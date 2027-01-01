@@ -14,6 +14,7 @@ import { useMediaColorSettings } from '@/hooks/useMediaColorSettings';
 import { useImageQuality } from '@/hooks/useImageQuality';
 import { useImageSlot } from '@/hooks/useImageSlot';
 import { getTmdbImageProps } from '@/utils/tmdbImages';
+import { posterFallback } from '../utils/posterFallback';
 
 interface SearchResult {
     id: number;
@@ -27,8 +28,6 @@ interface SearchResult {
     vote_average: number;
     overview?: string;
 }
-
-const POSTER_FALLBACK = `data:image/svg+xml,${encodeURIComponent('<svg width="500" height="750" xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" fill="#111"/><text x="50%" y="50%" fill="#444" font-size="36" font-family="sans-serif" text-anchor="middle" dy=".3em">MOVIX</text></svg>')}`;
 
 // Module-level watchlist id cache, keyed by media_type. Previously each
 // SearchGridCard / SearchListCard ran `JSON.parse(localStorage[...])` inside
@@ -131,7 +130,7 @@ export const SearchGridCard: React.FC<GridCardProps> = React.memo(({ item, index
     const { items: allowedItems } = useAgeRestrictedContent([item]);
     const [starred, setStarred] = useState(() => getWatchlistIds(item.media_type).has(item.id));
     const { ref: cardRef, isNearViewport, isInViewport } = useNearViewport<HTMLDivElement>(false, allowedItems.length > 0);
-    const posterSrc = item.poster_path ? `https://image.tmdb.org/t/p/w342${item.poster_path}` : POSTER_FALLBACK;
+    const posterSrc = item.poster_path ? `https://image.tmdb.org/t/p/w342${item.poster_path}` : posterFallback(item.title || item.name);
     const { loadedSource, imageRef, onLoad } = useMediaImageSource(posterSrc);
     const palette = useMediaColor('cards', posterSrc, isNearViewport && allowedItems.length > 0, isInViewport, loadedSource);
     const { cardsBaseGradient } = useMediaColorSettings();
@@ -213,7 +212,7 @@ export const SearchGridCard: React.FC<GridCardProps> = React.memo(({ item, index
                 loading="lazy"
                 decoding="async"
                 className="w-full aspect-[2/3] object-cover"
-                onError={(e) => { e.currentTarget.removeAttribute('srcset'); e.currentTarget.onerror = null; e.currentTarget.src = POSTER_FALLBACK; }}
+                onError={(e) => { e.currentTarget.removeAttribute('srcset'); e.currentTarget.onerror = null; e.currentTarget.src = posterFallback(item.title || item.name); }}
             />
 
             {/* Voile sombre de survol (lisibilité) */}
@@ -276,7 +275,7 @@ export const SearchListCard: React.FC<ListCardProps> = React.memo(({ item, index
     const { items: allowedItems } = useAgeRestrictedContent([item]);
     const [starred, setStarred] = useState(() => getWatchlistIds(item.media_type).has(item.id));
     const { ref: cardRef, isNearViewport, isInViewport } = useNearViewport<HTMLDivElement>(false, allowedItems.length > 0);
-    const posterSrc = item.poster_path ? `https://image.tmdb.org/t/p/w185${item.poster_path}` : POSTER_FALLBACK;
+    const posterSrc = item.poster_path ? `https://image.tmdb.org/t/p/w185${item.poster_path}` : posterFallback(item.title || item.name);
     const { loadedSource, imageRef, onLoad } = useMediaImageSource(posterSrc);
     const palette = useMediaColor('cards', posterSrc, isNearViewport && allowedItems.length > 0, isInViewport, loadedSource);
     const { effectiveImageQuality } = useImageQuality();
@@ -325,7 +324,7 @@ export const SearchListCard: React.FC<ListCardProps> = React.memo(({ item, index
                         alt={item.title || item.name}
                         loading="lazy"
                         decoding="async"
-                        onError={(e) => { e.currentTarget.removeAttribute('srcset'); e.currentTarget.onerror = null; e.currentTarget.src = POSTER_FALLBACK; }}
+                        onError={(e) => { e.currentTarget.removeAttribute('srcset'); e.currentTarget.onerror = null; e.currentTarget.src = posterFallback(item.title || item.name); }}
                     />
                 </div>
                 <div className="flex-1 min-w-0 flex flex-col justify-between">

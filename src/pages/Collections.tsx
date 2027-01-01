@@ -15,6 +15,7 @@ import { SagaViewToggle } from '@/components/sagas/SagaViewToggle';
 import { useCompactSagaActions } from '@/components/sagas/useCompactSagaActions';
 import { useSagaLibrary } from '@/components/sagas/useSagaLibrary';
 import type { SagaSummary, SagaViewMode } from '@/components/sagas/types';
+import { hasAdultFilm } from '../utils/searchExtras';
 
 interface Collection {
   id: number;
@@ -426,7 +427,7 @@ const Collections: React.FC = () => {
               const detailData = await detailResponse.json();
               // Filtrer seulement si on a des images et au moins 2 films avec images
               if ((detailData.backdrop_path || detailData.poster_path) &&
-                  detailData.parts &&
+                  detailData.parts && !hasAdultFilm(detailData.parts) &&
                   detailData.parts.filter((movie: TmdbCollectionPart) => movie.poster_path).length >= 2) {
                 return detailData;
               }

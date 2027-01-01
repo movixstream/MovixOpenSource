@@ -1,13 +1,14 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, lazy, Suspense, type ReactNode } from 'react';
 import axios from 'axios';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
-import { Info, Star, Loader2, History, Flame, Users, Sparkles, Target, Tv } from 'lucide-react';
+import { Info, Star } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import CatalogSkeleton from '../components/skeletons/CatalogSkeleton';
 
 import TelegramPromotion from '../components/TelegramPromotion';
 import HeroSlider from '../components/HeroSlider';
+import CatalogRows from '../components/CatalogRows';
 import EmblaCarousel from '../components/EmblaCarousel';
 import EmblaCarouselPlatforms from '../components/EmblaCarouselPlatforms';
 import { useWrappedTracker } from '../hooks/useWrappedTracker';
@@ -18,7 +19,6 @@ import { getTmdbLanguage } from '../i18n';
 import { encodeId } from '../utils/idEncoder';
 import { getPersonalizedRecommendations, isRecommendationsEnabled, PersonalizedRecommendations } from '../services/recommendationService';
 import { fetchContinueWatching, hideAllContinueWatching, hideContinueWatching, lastContinueRow, mergeRecentLocal, toHomeItem, type HomeContinueItem } from '../services/historyService';
-import CarouselTitle from '../components/CarouselTitle';
 import ConfirmDialog from '../components/ui/confirm-dialog';
 import ContentRowSkeleton from '../components/skeletons/ContentRowSkeleton';
 import { readLocalStorage } from '../utils/browserStorage';
@@ -27,9 +27,9 @@ import { isChristmasSeason } from '../hooks/useChristmasTheme';
 import { isHiddenOnTv } from '../routing/registry';
 import { useAgeUnrestricted } from '../hooks/useAgeUnrestricted';
 import { WRAPPED_HOME_BANNER_KEY, wrappedHomeBannerYear } from '../utils/wrappedPromo';
-import { useAgeLimit } from '../hooks/useAgeUnrestricted';
+import { useHeroTitles } from '../hooks/useHeroTitles';
+import { ROWS, rowTitle } from '../utils/catalogRows';
 import { useAgeRestrictedContent } from '../hooks/useAgeRestrictedContent';
-import { ageCacheSuffix, getTmdbList } from '../utils/tmdbList';
 
 // Rangée « Spécial Halloween » : téléchargée seulement quand elle s'affiche
 // (en octobre, ou thème actif). Un échec réseau laisse simplement l'accueil
@@ -62,6 +62,8 @@ const WrappedHomeBanner = lazy(async () => {
 
 // Nombre de sections à charger immédiatement (les premières sont prioritaires)
 const IMMEDIATE_LOAD_COUNT = 3;
+
+const HOME_ROW = 'home-section px-4 md:px-8';
 
 // Rechargement de « Reprendre » après une synchro : au plus une fois par 30 s.
 const CONTINUE_WATCHING_RELOAD_MS = 30 * 1000;
@@ -114,14 +116,6 @@ const setTmdbDetailsCacheEntry = (key: string, value: { data: unknown; ts: numbe
     if (oldestKey === undefined) break;
     tmdbDetailsCache.delete(oldestKey);
   }
-};
-
-const getHomeCacheKeys = (language: string, ageLimit: number) => {
-  const suffix = language.toLowerCase() + ageCacheSuffix(ageLimit);
-  return {
-    data: `movix_home_data_${suffix}`,
-    timestamp: `movix_home_data_${suffix}_timestamp`,
-  };
 };
 
 const hydrateTmdbDetailsCache = () => {
@@ -289,12 +283,6 @@ const getHomeHeroItems = (items: Media[], announcement: string): Media[] => {
   return [scheduledMovie, ...regularItems].slice(0, 5);
 };
 
-interface Category {
-  id: string;
-  title: string;
-  items: Media[];
-}
-
 interface ContinueWatching {
   id: number;
   title?: string;
@@ -330,11 +318,6 @@ const normalizeHomeItem = (item: any) => ({
   title: item.title || item.name || '',
 });
 
-const normalizeHomeCategory = (category: Category): Category => ({
-  ...category,
-  items: category.items.map(normalizeHomeItem) as any,
-});
-
 const normalizePersonalizedReco = (reco: PersonalizedRecommendations | null): PersonalizedRecommendations | null => {
   if (!reco) return reco;
   return {
@@ -348,19 +331,12 @@ const normalizePersonalizedReco = (reco: PersonalizedRecommendations | null): Pe
       items: (g.items || []).map(normalizeHomeItem),
     })),
     usersAlsoWatched: (reco.usersAlsoWatched || []).map(normalizeHomeItem),
-    trendingForYou: (reco.trendingForYou || []).map(normalizeHomeItem),
   } as any;
 };
 
 const Home: React.FC = () => {
-  const ageLimit = useAgeLimit();
   const { t } = useTranslation();
   const tmdbLanguage = getTmdbLanguage();
-  // « Spécial Halloween » : en octobre seulement, pour tout le monde, thème
-  // allumé ou non.
-  const showHalloweenRow = isHalloweenSeason();
-  // « Spécial Noël » : même règle, en décembre.
-  const showChristmasRow = isChristmasSeason();
   const ageUnrestricted = useAgeUnrestricted();
   // Bannière du Wrapped : décembre, compte connecté, collecte active, hors TV.
   const [wrappedBannerYear] = useState(() => wrappedHomeBannerYear({
@@ -370,13 +346,8 @@ const Home: React.FC = () => {
     closedYear: readLocalStorage(WRAPPED_HOME_BANNER_KEY),
     tv: isHiddenOnTv('/wrapped'),
   }));
-  const [loading, setLoading] = useState(true);
-  const [heroItems, setHeroItems] = useState<Media[]>([]);
-  const [trending, setTrending] = useState<Media[]>([]);
-  const [popularMovies, setPopularMovies] = useState<Media[]>([]);
-  const [topContent, setTopContent] = useState<Media[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [sagaCollections, setSagaCollections] = useState<any[]>([]);
+  const { titles: heroTitles } = useHeroTitles(ROWS.tendances!, tmdbLanguage);
+  const [heroItems, setHeroItems] = useState<Media[] | null>(null);
   const [featuredSeries, setFeaturedSeries] = useState<any>(null);
   const featuredAllowed = useAgeRestrictedContent(FEATURED_SERIES).items.length > 0;
   const [streamingPlatformsHidden, setStreamingPlatformsHidden] = useState(() => {
@@ -385,9 +356,7 @@ const Home: React.FC = () => {
 
   const [continueWatching, setContinueWatching] = useState<ContinueWatching[]>([]);
   const [continueWatchingRemoval, setContinueWatchingRemoval] = useState<ContinueWatchingRemoval | null>(null);
-  const [recommendations, setRecommendations] = useState<Media[]>([]);
   const [personalizedReco, setPersonalizedReco] = useState<PersonalizedRecommendations | null>(null);
-  const fetchControllerRef = useRef<AbortController | null>(null);
 
   // Track page visit for Movix Wrapped
   useWrappedTracker({
@@ -415,387 +384,32 @@ const Home: React.FC = () => {
     };
   }, []);
 
-  const fetchRecommendations = async (watchHistory: ContinueWatching[]) => {
-    if (!isRecommendationsEnabled()) {
-      setRecommendations([]);
-      setPersonalizedReco(null);
-      return;
-    }
-
+  const fetchRecommendations = async () => {
     const token = readLocalStorage('auth_token');
-    const profileData = readLocalStorage('auth');
-    let profileId: string | null = null;
-    if (profileData) {
-      try {
-        const parsed = JSON.parse(profileData);
-        profileId = parsed?.selectedProfileId || parsed?.userProfile?.id || null;
-      } catch {}
-    }
-
-    if (token && profileId) {
+    const profileId = readLocalStorage('selected_profile_id');
+    if (token && profileId && isRecommendationsEnabled()) {
       const lang = getTmdbLanguage();
       const reco = await getPersonalizedRecommendations(profileId, lang);
       const normalizedReco = normalizePersonalizedReco(reco);
       setPersonalizedReco(normalizedReco);
-      setRecommendations((normalizedReco?.trendingForYou || []) as any[]);
     } else {
-      setRecommendations([]);
       setPersonalizedReco(null);
     }
   };
 
-  const fetchData = async () => {
-    fetchControllerRef.current?.abort();
-    const controller = new AbortController();
-    fetchControllerRef.current = controller;
-
-    try {
-      setLoading(true);
-
-      // Check for cached data first — localStorage pour survivre aux F5/nouveaux onglets (perf)
-      const homeCacheKeys = getHomeCacheKeys(tmdbLanguage, ageLimit);
-      const cachedData = readLocalStorage(homeCacheKeys.data);
-      const cacheTimestamp = readLocalStorage(homeCacheKeys.timestamp);
-
-      // Use cache if it exists and is less than 15 minutes old
-      if (cachedData && cacheTimestamp) {
-        const isRecent = (Date.now() - parseInt(cacheTimestamp)) < 15 * 60 * 1000; // 15 minutes
-
-        if (isRecent) {
-          const parsedData = JSON.parse(cachedData);
-          setHeroItems(getHomeHeroItems(
-            parsedData.heroItems || [],
-            t('home.hero.specialEventAnnouncement'),
-          ));
-          setTrending(parsedData.trending || []);
-          setPopularMovies(parsedData.popularMovies || []);
-
-          // Set topContent from cache or use trending as fallback
-          const cachedTopContent = parsedData.topContent || [];
-          const topContentFromCache = cachedTopContent.length > 0
-            ? cachedTopContent
-            : (parsedData.trending || []).filter((item: Media) => item.poster_path && item.overview).slice(0, 10);
-          setTopContent((topContentFromCache || []).map(normalizeHomeItem) as any);
-
-          organizeContentByCategories(parsedData.allItems || []);
-          setLoading(false);
-
-          // Recommendations are fetched by loadContinueWatching
-          return;
-        }
-      }
-
-      // Split API requests into batches to prevent overwhelming the browser
-      const batch1 = [
-        { url: 'https://api.themoviedb.org/3/trending/all/day', params: { api_key: TMDB_API_KEY, language: tmdbLanguage } },
-        { url: 'https://api.themoviedb.org/3/movie/popular', params: { api_key: TMDB_API_KEY, language: tmdbLanguage, page: 1 } },
-        { url: 'https://api.themoviedb.org/3/tv/popular', params: { api_key: TMDB_API_KEY, language: tmdbLanguage, page: 1 } },
-      ];
-
-      const batch2 = [
-        { url: 'https://api.themoviedb.org/3/movie/upcoming', params: { api_key: TMDB_API_KEY, language: tmdbLanguage, page: 1 } },
-        { url: 'https://api.themoviedb.org/3/movie/top_rated', params: { api_key: TMDB_API_KEY, language: tmdbLanguage, page: 1 } },
-        { url: 'https://api.themoviedb.org/3/tv/top_rated', params: { api_key: TMDB_API_KEY, language: tmdbLanguage, page: 1 } },
-      ];
-
-      const batch3 = [
-        { url: 'https://api.themoviedb.org/3/discover/movie', params: { api_key: TMDB_API_KEY, language: tmdbLanguage, with_genres: '28', page: 1 } }, // Action Movies
-        { url: 'https://api.themoviedb.org/3/discover/tv', params: { api_key: TMDB_API_KEY, language: tmdbLanguage, with_genres: '10759', page: 1 } }, // Action & Adventure TV
-      ];
-
-      const batch4 = [
-        { url: 'https://api.themoviedb.org/3/discover/movie', params: { api_key: TMDB_API_KEY, language: tmdbLanguage, with_genres: '16', page: 1 } }, // Animation Movies
-        { url: 'https://api.themoviedb.org/3/discover/tv', params: { api_key: TMDB_API_KEY, language: tmdbLanguage, with_genres: '16', page: 1 } }, // Animation TV
-      ];
-
-      const batch5 = [
-        { url: 'https://api.themoviedb.org/3/discover/movie', params: { api_key: TMDB_API_KEY, language: tmdbLanguage, with_genres: '35', page: 1 } }, // Comedy Movies
-        { url: 'https://api.themoviedb.org/3/discover/tv', params: { api_key: TMDB_API_KEY, language: tmdbLanguage, with_genres: '35', page: 1 } }, // Comedy TV
-      ];
-
-      // Helper function to process batch
-      const processBatch = async (batch: { url: string; params: any }[]) => {
-        try {
-          if (controller.signal.aborted) return [];
-
-          const responses = await Promise.all(
-            batch.map(req =>
-              getTmdbList(req.url, { params: req.params, signal: controller.signal }, ageLimit)
-                .catch(error => {
-                  if (axios.isCancel(error)) {
-                    console.log('Request canceled:', error.message);
-                  } else {
-                    console.error(`Error fetching ${req.url}:`, error);
-                  }
-                  return null;
-                })
-            )
-          );
-
-          return responses.filter(res => res !== null);
-        } catch (error) {
-          console.error('Error processing batch:', error);
-          return [];
-        }
-      };
-
-      // Tous les batches partent en parallèle (perf : supprime le waterfall batch1 → batch2-5) ;
-      // batch1 est traité dès qu'il arrive pour la mise à jour progressive du hero/trending.
-      const batch1Promise = processBatch(batch1);
-      const remainingBatchesPromise = Promise.all([
-        processBatch(batch2),
-        processBatch(batch3),
-        processBatch(batch4),
-        processBatch(batch5)
-      ]);
-
-      const batch1Responses = await batch1Promise;
-      if (controller.signal.aborted) return;
-      if (batch1Responses.length === 0) {
-        setLoading(false);
-        return;
-      }
-
-      // Set initial data from first batch to improve perceived performance
-      const processTMDBResponses = (responses: any[], mediaType: 'movie' | 'tv' | 'all') => {
-        return responses.flatMap(response =>
-          response.data.results
-            .filter((item: any) =>
-              item.poster_path &&
-              item.overview &&
-              item.overview.trim() !== ''
-            )
-            .map((item: any) => ({
-              ...item,
-              media_type: mediaType === 'all' ? item.media_type || (item.first_air_date ? 'tv' : 'movie') : mediaType
-            }))
-        );
-      };
-
-      const trendingItems = processTMDBResponses(batch1Responses[0] ? [batch1Responses[0]] : [], 'all');
-      const popularMovies = processTMDBResponses(batch1Responses[1] ? [batch1Responses[1]] : [], 'movie');
-      const popularTV = processTMDBResponses(batch1Responses[2] ? [batch1Responses[2]] : [], 'tv');
-
-      // Update UI with initial data
-      setTrending(trendingItems);
-      setPopularMovies(popularMovies);
-      setHeroItems(getHomeHeroItems(
-        trendingItems,
-        t('home.hero.specialEventAnnouncement'),
-      ));
-
-      // Les batches restants ont été lancés en même temps que batch1
-      const [batch2Responses, batch3Responses, batch4Responses, batch5Responses] = await remainingBatchesPromise;
-      if (controller.signal.aborted) return;
-
-      // Process all responses
-      const upcomingMovies = batch2Responses[0] ? processTMDBResponses([batch2Responses[0]], 'movie') : [];
-      const topRatedMovies = batch2Responses[1] ? processTMDBResponses([batch2Responses[1]], 'movie') : [];
-      const topRatedTV = batch2Responses[2] ? processTMDBResponses([batch2Responses[2]], 'tv') : [];
-
-      const actionMovies = batch3Responses[0] ? processTMDBResponses([batch3Responses[0]], 'movie') : [];
-      const actionTV = batch3Responses[1] ? processTMDBResponses([batch3Responses[1]], 'tv') : [];
-
-      const animationMovies = batch4Responses[0] ? processTMDBResponses([batch4Responses[0]], 'movie') : [];
-      const animationTV = batch4Responses[1] ? processTMDBResponses([batch4Responses[1]], 'tv') : [];
-
-      const comedyMovies = batch5Responses[0] ? processTMDBResponses([batch5Responses[0]], 'movie') : [];
-      const comedyTV = batch5Responses[1] ? processTMDBResponses([batch5Responses[1]], 'tv') : [];
-
-      // Combine and deduplicate all items
-      const allItems = [
-        ...trendingItems,
-        ...popularMovies,
-        ...popularTV,
-        ...upcomingMovies,
-        ...topRatedMovies,
-        ...topRatedTV,
-        ...actionMovies,
-        ...actionTV,
-        ...animationMovies,
-        ...animationTV,
-        ...comedyMovies,
-        ...comedyTV
-      ];
-
-      // Déduplication en O(n) via Map (l'ancien reduce + find était O(n²)) — perf
-      const uniqueItemsMap = new Map<string, Media>();
-      for (const current of allItems) {
-        const key = `${current.media_type}_${current.id}`;
-        if (!uniqueItemsMap.has(key)) {
-          uniqueItemsMap.set(key, current);
-        }
-      }
-      const uniqueItems = Array.from(uniqueItemsMap.values());
-
-      // Filter items with overview and poster_path for categories
-      const filteredItems = uniqueItems.filter((item: Media) => item.overview && item.poster_path);
-
-      // Update state with all data
-      const homeHeroItems = getHomeHeroItems(
-        filteredItems,
-        t('home.hero.specialEventAnnouncement'),
-      );
-      setHeroItems(homeHeroItems);
-      setTrending(filteredItems.slice(5));
-      setPopularMovies(popularMovies);
-
-      // Set topContent - use upcomingMovies if available, otherwise use trending as fallback
-      const topContentData = upcomingMovies.length > 0
-        ? upcomingMovies.slice(0, 10)
-        : trendingItems.filter((item: Media) => item.poster_path && item.overview).slice(0, 10);
-      setTopContent((topContentData || []).map(normalizeHomeItem) as any);
-      console.log('Top content loaded:', topContentData.length, 'items');
-
-      // Cache the data
-      const cacheData = {
-        heroItems: filteredItems.slice(0, 5),
-        trending: filteredItems.slice(5),
-        popularMovies,
-        topRatedMovies,
-        topRatedTVShows: topRatedTV,
-        popularTVShows: popularTV,
-        topContent: upcomingMovies.length > 0
-          ? upcomingMovies.slice(0, 10)
-          : trendingItems.filter((item: Media) => item.poster_path && item.overview).slice(0, 10),
-        allItems: filteredItems
-      };
-
-      // Écriture du cache différée à l'idle : le JSON.stringify d'un gros corpus est synchrone
-      // et n'a pas besoin de bloquer l'affichage du contenu (perf)
-      const persistHomeCache = () => {
-        try {
-          localStorage.setItem(homeCacheKeys.data, JSON.stringify(cacheData));
-          localStorage.setItem(homeCacheKeys.timestamp, Date.now().toString());
-        } catch {
-          // Quota plein : cache best-effort, la page fonctionne sans
-        }
-      };
-      if ('requestIdleCallback' in window) {
-        (window as Window & { requestIdleCallback: (cb: () => void) => void }).requestIdleCallback(persistHomeCache);
-      } else {
-        setTimeout(persistHomeCache, 200);
-      }
-
-      // Organize content into categories
-      organizeContentByCategories(filteredItems);
-
-      // Recommendations are fetched by loadContinueWatching
-
-    } catch (error) {
-      if (axios.isCancel(error)) {
-        console.log('Data fetching canceled:', error.message);
-      } else {
-        console.error('Error fetching data:', error);
-      }
-    } finally {
-      if (fetchControllerRef.current === controller) setLoading(false);
-    }
-  };
-
-  // Fetch curated TMDB collections for the "Les sagas incontournables" section
-  // Déclenché par le LazySection de la section (onLoad) et non plus au mount de Home :
-  // ça retire 20 requêtes TMDB du chargement initial (perf)
-  const fetchSagaCollections = useCallback(async () => {
-    try {
-      const cacheKey = `movix_sagas_data_${tmdbLanguage.toLowerCase()}`;
-      const cacheTsKey = `movix_sagas_data_${tmdbLanguage.toLowerCase()}_ts`;
-      const cached = readLocalStorage(cacheKey);
-      const cachedTs = readLocalStorage(cacheTsKey);
-      const oneDayMs = 24 * 60 * 60 * 1000;
-      if (cached && cachedTs && (Date.now() - parseInt(cachedTs)) < oneDayMs) {
-        setSagaCollections(JSON.parse(cached));
-        return;
-      }
-
-      const popularCollectionIds = [
-        10,      // Star Wars
-        1241,    // Harry Potter
-        531241,  // Spider-Man (Avengers)
-        623,     // X-Men
-        2344,    // The Matrix
-        8091,    // Alien
-        8250,    // Fast & Furious
-        9485,    // The Fast and the Furious
-        86311,   // The Avengers
-        131295,  // Iron Man
-        131296,  // Thor
-        131292,  // Captain America
-        748,     // The Lord of the Rings
-        121938,  // The Hobbit
-        1570,    // Die Hard
-        528,     // The Terminator
-        945,     // Jurassic Park
-        295,     // Pirates of the Caribbean
-        87359,   // Mission: Impossible
-        8917     // Shrek
-      ];
-
-      const responses = await Promise.all(
-        popularCollectionIds.map(id =>
-          axios.get(`https://api.themoviedb.org/3/collection/${id}`, {
-            params: { api_key: TMDB_API_KEY, language: tmdbLanguage }
-          }).then(r => r.data).catch(() => null)
-        )
-      );
-
-      const mapped = responses
-        .filter(Boolean)
-        .map((c: any) => {
-          const poster = c.poster_path || (c.parts?.find((p: any) => p.poster_path)?.poster_path) || null;
-          if (!poster) return null;
-          const avg = c.parts && c.parts.length > 0
-            ? Number((c.parts.reduce((s: number, m: any) => s + (m.vote_average || 0), 0) / c.parts.length).toFixed(1))
-            : undefined;
-          return {
-            id: c.id,
-            title: c.name,
-            name: c.name,
-            poster_path: poster,
-            backdrop_path: c.backdrop_path || (c.parts?.[0]?.backdrop_path || null),
-            overview: c.overview || '',
-            vote_average: avg,
-            media_type: 'collection'
-          };
-        })
-        .filter(Boolean)
-        .slice(0, 20);
-
-      setSagaCollections(mapped as any[]);
-      try {
-        localStorage.setItem(cacheKey, JSON.stringify(mapped));
-        localStorage.setItem(cacheTsKey, Date.now().toString());
-      } catch {
-        // Quota plein : cache best-effort
-      }
-    } catch (e) {
-      // Fail silently; the rest of the home page still works
-    }
-  }, [tmdbLanguage]);
-
   useEffect(() => {
-    fetchData();
+    if (!heroTitles) {
+      setHeroItems(null);
+      return undefined;
+    }
+    const update = () => setHeroItems(getHomeHeroItems(heroTitles, t('home.hero.specialEventAnnouncement')));
+    update();
 
-    // Cleanup function to cancel request on component unmount
-    return () => {
-      fetchControllerRef.current?.abort();
-      fetchControllerRef.current = null;
-    };
-  }, [tmdbLanguage, ageLimit]);
-
-  useEffect(() => {
     const remainingTime = SCHEDULED_HOME_MOVIE_END_AT - Date.now();
-    if (remainingTime <= 0) return;
-
-    const expirationTimer = window.setTimeout(() => {
-      setHeroItems(currentItems => getHomeHeroItems(
-        currentItems,
-        t('home.hero.specialEventAnnouncement'),
-      ));
-    }, remainingTime);
-
+    if (remainingTime <= 0) return undefined;
+    const expirationTimer = window.setTimeout(update, remainingTime);
     return () => window.clearTimeout(expirationTimer);
-  }, [t]);
+  }, [heroTitles, t]);
 
   // Fetch featured series (team selection) — différé via le LazySection de la section (perf)
   const fetchFeaturedSeries = useCallback(async () => {
@@ -952,9 +566,7 @@ const Home: React.FC = () => {
       if (cancelled) return;
       setContinueWatching(validItems.map(normalizeHomeItem) as any);
 
-      if (withRecommendations && validItems.length > 0) {
-        await fetchRecommendations(validItems);
-      }
+      if (withRecommendations) await fetchRecommendations();
     };
 
     loadContinueWatching(true);
@@ -987,87 +599,6 @@ const Home: React.FC = () => {
   // NOTE perf : l'ancien setInterval de rotation du hero a été supprimé — il pilotait un state
   // (currentHeroIndex) utilisé nulle part et re-rendait tout Home toutes les 6s.
   // HeroSlider gère déjà son propre autoplay en interne.
-
-  // Organize content by genres
-  const organizeContentByCategories = (items: Media[]) => {
-    const categoriesMap: { [key: string]: Media[] } = {};
-    // Set d'ids par genre pour une déduplication en O(1) (l'ancien .some() était O(n²)) — perf
-    const seenIdsByGenre: { [key: string]: Set<number> } = {};
-
-    // 1. Group by genre
-    items.forEach(item => {
-      if (item.genre_ids && item.genre_ids.length > 0) {
-        item.genre_ids.forEach(genreId => {
-          if (!categoriesMap[genreId]) {
-            categoriesMap[genreId] = [];
-            seenIdsByGenre[genreId] = new Set();
-          }
-          // Only add if not already in the array
-          if (!seenIdsByGenre[genreId].has(item.id)) {
-            seenIdsByGenre[genreId].add(item.id);
-            categoriesMap[genreId].push(item);
-          }
-        });
-      }
-    });
-
-    // 2. Convert map to Category array, filter, sort, and limit
-    const newCategories: Category[] = Object.entries(categoriesMap)
-      .map(([genreId, items]) => ({
-        id: genreId,
-        title: t(`genres.id_${genreId}`, { defaultValue: `Category ${genreId}` }),
-        items: items.slice(0, 15) // Réduit de 20 à 15 items par catégorie pour de meilleures performances
-      }))
-      .filter(category => category.items.length >= 5) // Only keep categories with at least 5 items
-      .sort((a, b) => b.items.length - a.items.length) // Sort by number of items
-      .slice(0, 8); // Réduit de 10 à 8 catégories pour de meilleures performances
-
-    // 3. Add dynamic categories (e.g., recently added, top rated)
-    const recentMovies = items
-      .filter(item => item.media_type === 'movie' && item.release_date)
-      .sort((a, b) => {
-        const dateA = a.release_date ? new Date(a.release_date).getTime() : 0;
-        const dateB = b.release_date ? new Date(b.release_date).getTime() : 0;
-        return dateB - dateA;
-      })
-      .slice(0, 15); // Réduit de 20 à 15 pour de meilleures performances
-
-    const recentTVShows = items
-      .filter(item => item.media_type === 'tv' && item.first_air_date)
-      .sort((a, b) => {
-        const dateA = a.first_air_date ? new Date(a.first_air_date).getTime() : 0;
-        const dateB = b.first_air_date ? new Date(b.first_air_date).getTime() : 0;
-        return dateB - dateA;
-      })
-      .slice(0, 15); // Réduit de 20 à 15 pour de meilleures performances
-
-    if (recentMovies.length >= 5) {
-      newCategories.unshift({
-        id: 'recent-movies',
-        title: t('home.recentMovies'),
-        items: recentMovies
-      });
-    }
-
-    if (recentTVShows.length >= 5) {
-      newCategories.unshift({
-        id: 'recent-tv',
-        title: t('home.recentShows'),
-        items: recentTVShows
-      });
-    }
-
-    const topRated = [...items]
-      .sort((a, b) => b.vote_average - a.vote_average)
-      .slice(0, 15); // Réduit de 20 à 15 pour de meilleures performances
-
-    if (topRated.length >= 5) {
-      newCategories.push({ id: 'top-rated', title: t('home.bestRated'), items: topRated });
-    }
-
-    // Limit total categories
-    setCategories(newCategories.slice(0, 10).map(normalizeHomeCategory)); // Réduit de 12 à 10 catégories max
-  };
 
   const deleteContinueWatchingItem = useCallback((itemId: number, mediaType: 'movie' | 'tv') => {
     const storedContinueWatching = JSON.parse(localStorage.getItem('continueWatching') || '{"movies": [], "tv": []}');
@@ -1158,45 +689,6 @@ const Home: React.FC = () => {
   // Removed the visibility change handler that was causing unnecessary logo refreshes
 
   // Memoized carousel titles — must be before any early return (Rules of Hooks)
-  const yourHistoryTitle = useMemo(
-    () => <CarouselTitle icon={History} iconClass="text-red-500" label={t('home.yourHistory')} />,
-    [t]
-  );
-
-  const trendingTodayTitle = useMemo(
-    () => <CarouselTitle icon={Flame} iconClass="text-red-600" label={t('home.trendingToday')} />,
-    [t]
-  );
-
-  const usersAlsoWatchedTitle = useMemo(
-    () => <CarouselTitle icon={Users} iconClass="text-green-500" label={t('home.usersAlsoWatched')} />,
-    [t]
-  );
-
-  const becauseYouWatchedTitles = useMemo(
-    () => (personalizedReco?.becauseYouWatched || []).map((group) =>
-      <CarouselTitle icon={Sparkles} iconClass="text-red-500" label={t('home.becauseYouWatched', { title: group.title })} />
-    ),
-    [personalizedReco?.becauseYouWatched, t]
-  );
-
-  const topGenresTitles = useMemo(
-    () => (personalizedReco?.topGenres || []).map((group) =>
-      <CarouselTitle icon={Target} iconClass="text-yellow-500" label={t('home.popularInGenre', { genre: group.genreName })} />
-    ),
-    [personalizedReco?.topGenres, t]
-  );
-
-  const trendingCustomTitle = useMemo(
-    () => <span className="text-white relative z-20">{t('home.trending')}</span>,
-    [t]
-  );
-
-  const platformsTitle = useMemo(
-    () => <CarouselTitle icon={Tv} iconClass="text-white" label={t('home.streamingPlatforms')} />,
-    [t]
-  );
-
   const platformsItems = useMemo(() => [
     { id: 8, src: "https://u.cubeupload.com/mystic/8df6ce62504c1ab31aab.png", video: "https://media.tenor.com/hd7jyV_dMS8AAAPo/netflix-media-services-provider.mp4", alt: "Netflix", route: "/provider/8", label: t('home.filmsAndSeries', { count: 2817 }) },
     { id: 119, src: "https://u.cubeupload.com/mystic/b222691607d658c2fa52.png", video: "https://media.tenor.com/T7L_NCdPIvAAAAPo/prime-video.mp4", alt: "Prime Video", route: "/provider/119", label: t('home.filmsAndSeries', { count: 2799 }) },
@@ -1209,7 +701,134 @@ const Home: React.FC = () => {
     { id: 356, src: "https://u.cubeupload.com/mystic/2Tc1P3Ac8M479naPp1kY.png", video: "https://media.tenor.com/ag74wyAzYkMAAAPo/dc-comics-dceu.mp4", alt: "DC Comics", route: "/provider/356", label: t('home.filmsAndSeries', { count: 98 }) },
   ], [t]);
 
-  if (loading) {
+  const personalRow = (key: string | number, title: string, items: Media[]) => (
+    <div key={key} className={HOME_ROW}>
+      <LazySection index={IMMEDIATE_LOAD_COUNT} immediateLoadCount={IMMEDIATE_LOAD_COUNT}>
+        <EmblaCarousel title={title} items={items} mediaType="mixed" />
+      </LazySection>
+    </div>
+  );
+  const seasonRow = (row: ReactNode) => (
+    <div className={HOME_ROW}>
+      <LazySection index={IMMEDIATE_LOAD_COUNT} immediateLoadCount={IMMEDIATE_LOAD_COUNT}>
+        <Suspense fallback={<ContentRowSkeleton />}>{row}</Suspense>
+      </LazySection>
+    </div>
+  );
+
+  // Rangées de la liste commune que la page dessine elle-même.
+  const alsoWatched = (personalizedReco?.usersAlsoWatched ?? []) as Media[];
+  const customRows = {
+    plateformes: !streamingPlatformsHidden && (
+      <div className="home-section w-full relative z-0 px-4 md:px-8">
+        <div className="w-full overflow-hidden">
+          <EmblaCarouselPlatforms title={rowTitle('plateformes', tmdbLanguage)} items={platformsItems} />
+        </div>
+      </div>
+    ),
+    'parce-que': personalizedReco?.becauseYouWatched?.map((group) =>
+      personalRow(`${group.sourceType}-${group.sourceId}`, rowTitle('parce-que', tmdbLanguage, group.title), group.items as Media[])),
+    'genre-prefere': personalizedReco?.topGenres?.map((group) =>
+      personalRow(group.genreId, rowTitle('genre-prefere', tmdbLanguage, group.genreName), group.items as Media[])),
+    'memes-gouts': alsoWatched.length > 0 && personalRow('memes-gouts', rowTitle('memes-gouts', tmdbLanguage), alsoWatched),
+    noel: isChristmasSeason() && seasonRow(<ChristmasSpecialRow language={tmdbLanguage} />),
+    halloween: isHalloweenSeason() && seasonRow(<HalloweenSpecialRow language={tmdbLanguage} />),
+  };
+
+  const teamSelection = (
+    <LazySection
+      key={`featured-${tmdbLanguage}`}
+      index={5}
+      immediateLoadCount={IMMEDIATE_LOAD_COUNT}
+      onLoad={fetchFeaturedSeries}
+      showLoadingDuringFetch={true}
+    >
+    {featuredSeries && featuredAllowed && (
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true }}
+        transition={{ duration: 0.6 }}
+        className="home-section w-full relative px-4 md:px-6"
+        style={{ zIndex: 11 }}
+      >
+        <div
+          className="w-full min-h-[400px] h-[65svh] max-h-[700px] bg-cover bg-no-repeat relative rounded-3xl overflow-hidden border border-white/10 shadow-2xl"
+          style={{
+            backgroundImage: featuredSeries.backdrop_path
+              ? `url("https://image.tmdb.org/t/p/w1280${featuredSeries.backdrop_path}")`
+              : undefined,
+            backgroundPosition: 'center 30%'
+          }}
+        >
+          <div className="absolute inset-0 pointer-events-none z-10 bg-gradient-to-b from-black/60 via-transparent to-black/90"></div>
+          <div
+            className="absolute inset-0 z-[2] pointer-events-none"
+            style={{
+              backgroundImage: `linear-gradient(
+                to right,
+                rgba(15, 23, 42, 0.92) 0%,
+                rgba(15, 23, 42, 0.58) 28%,
+                rgba(15, 23, 42, 0.10) 56%,
+                rgba(15, 23, 42, 0.40) 78%,
+                rgba(15, 23, 42, 0.84) 100%
+              )`,
+            }}
+          ></div>
+          <div className="flex items-start justify-center flex-col h-full z-20 relative gap-5 px-6 md:px-12 py-10">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-600/90 border border-red-500/40 text-white text-xs font-semibold uppercase tracking-wider">
+              🔥 {t('home.teamSelection')}
+            </span>
+            <span className="text-white text-4xl sm:text-5xl font-bold leading-tight">
+              {featuredSeries.name}
+            </span>
+            <div className="flex flex-row gap-2 items-center flex-wrap">
+              {featuredBadges?.release && (
+                <span className="inline-flex items-center px-3 py-1 rounded-full bg-red-600/20 border border-red-500/40 text-red-200 text-xs font-semibold">
+                  {featuredBadges.release.season
+                    ? t('home.featuredSpotlightRelease', { season: featuredBadges.release.season, date: featuredBadges.release.date })
+                    : t('home.featuredSpotlightNextEpisode', { date: featuredBadges.release.date })}
+                </span>
+              )}
+              {featuredBadges?.age && (
+                <span className="inline-flex items-center px-3 py-1 rounded-full bg-white/10 border border-white/20 text-white/90 text-xs font-medium">
+                  {featuredBadges.age}
+                </span>
+              )}
+              {typeof featuredSeries.vote_average === 'number' && featuredSeries.vote_average > 0 && (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-yellow-500/15 border border-yellow-500/30 text-yellow-300 text-xs font-semibold">
+                  <Star className="w-3 h-3 fill-current" />
+                  {featuredSeries.vote_average.toLocaleString(tmdbLanguage, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}/10
+                </span>
+              )}
+              {(featuredSeries.genres ?? []).slice(0, 3).map((genre: { id: number; name: string }) => (
+                <span key={genre.id} className="inline-flex items-center px-3 py-1 rounded-full bg-white/10 border border-white/10 text-white/80 text-xs font-medium">
+                  {genre.name}
+                </span>
+              ))}
+            </div>
+            {featuredSeries.overview && (
+              <p className="text-white/80 my-0 w-full lg:w-2/3 xl:w-1/2 line-clamp-4 leading-relaxed">
+                {featuredSeries.overview}
+              </p>
+            )}
+            <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
+              <Link
+                to={`/tv/${encodeId(FEATURED_SERIES_TMDB_ID)}`}
+                className="inline-flex items-center gap-2 bg-white hover:bg-white/90 text-black px-6 md:px-7 py-3 rounded-2xl font-semibold transition-colors shadow-lg"
+              >
+                <Info className="w-5 h-5" />
+                {t('home.viewDetails')}
+              </Link>
+            </motion.div>
+          </div>
+        </div>
+      </motion.div>
+    )}
+    </LazySection>
+  );
+
+  if (!heroItems) {
     return (
       <SquareBackground squareSize={48} borderColor="rgba(239, 68, 68, 0.10)" className="w-full min-h-screen bg-black text-white">
         <style dangerouslySetInnerHTML={{ __html: homeStyles }} />
@@ -1227,316 +846,44 @@ const Home: React.FC = () => {
         className="w-full overflow-hidden content-wrapper relative z-10"
       >
         <style dangerouslySetInnerHTML={{ __html: homeStyles }} />
-        {loading ? (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="flex items-center justify-center min-h-screen"
-          >
-            <Loader2 className="w-12 h-12 text-red-600 animate-spin" />
-          </motion.div>
-        ) : (
-          <>
-            {heroItems.length > 0 && (
-              <div className="relative w-full pt-16 md:pt-20 lg:pt-24">
-                <HeroSlider items={heroItems} promoPage="home" />
-              </div>
-            )}
-
-            {wrappedBannerYear !== null && ageUnrestricted && (
-              <Suspense fallback={null}>
-                <WrappedHomeBanner year={wrappedBannerYear} />
-              </Suspense>
-            )}
-
-            {!streamingPlatformsHidden && (
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.3 }}
-                className="home-section w-full relative z-0 px-4 md:px-8"
-              >
-                <div className="w-full overflow-hidden">
-                  <EmblaCarouselPlatforms
-                    title={platformsTitle}
-                    items={platformsItems}
-                  />
-                </div>
-              </motion.div>
-            )}
-
-            <div>
-              {/* Section "Reprendre votre lecture" - Section prioritaire (index 0) */}
-              {continueWatching.length > 0 && (
-                <div className="home-section content-row-container px-4 md:px-8">
-                  <LazySection index={0} immediateLoadCount={IMMEDIATE_LOAD_COUNT}>
-                    <EmblaCarousel
-                      title={yourHistoryTitle}
-                      items={continueWatching as any[]}
-                      mediaType="history"
-                      isHistory={true}
-                      onRemoveItem={removeFromContinueWatching}
-                      onRemoveAll={removeAllContinueWatching}
-                    />
-                  </LazySection>
-                </div>
-              )}
-
-              {/* Spécial Halloween, juste après la reprise. */}
-              {showHalloweenRow && (
-                <div className="home-section content-row-container px-4 md:px-8">
-                  <LazySection index={1} immediateLoadCount={IMMEDIATE_LOAD_COUNT}>
-                    <Suspense fallback={<ContentRowSkeleton />}>
-                      <HalloweenSpecialRow language={tmdbLanguage} />
-                    </Suspense>
-                  </LazySection>
-                </div>
-              )}
-
-              {/* Spécial Noël, à la même place en décembre. */}
-              {showChristmasRow && (
-                <div className="home-section content-row-container px-4 md:px-8">
-                  <LazySection index={1} immediateLoadCount={IMMEDIATE_LOAD_COUNT}>
-                    <Suspense fallback={<ContentRowSkeleton />}>
-                      <ChristmasSpecialRow language={tmdbLanguage} />
-                    </Suspense>
-                  </LazySection>
-                </div>
-              )}
-
-              {/* Personalized: "Because you watched X" */}
-              {personalizedReco?.becauseYouWatched?.map((group, idx) => (
-                <div key={`byw-${group.sourceId}`} className="home-section content-row-container px-4 md:px-8">
-                  <LazySection index={idx + 2} immediateLoadCount={IMMEDIATE_LOAD_COUNT}>
-                    <EmblaCarousel
-                      title={becauseYouWatchedTitles[idx]}
-                      items={group.items}
-                      mediaType="mixed"
-                    />
-                  </LazySection>
-                </div>
-              ))}
-
-              {/* Personalized: "Popular in [genre]" */}
-              {personalizedReco?.topGenres?.map((group, idx) => (
-                <div key={`genre-${group.genreId}`} className="home-section content-row-container px-4 md:px-8">
-                  <LazySection index={idx + 5} immediateLoadCount={IMMEDIATE_LOAD_COUNT}>
-                    <EmblaCarousel
-                      title={topGenresTitles[idx]}
-                      items={group.items}
-                      mediaType="mixed"
-                    />
-                  </LazySection>
-                </div>
-              ))}
-
-              {/* Personalized: "Users also watched" (collaborative filtering) */}
-              {personalizedReco?.usersAlsoWatched && personalizedReco.usersAlsoWatched.length > 0 && (
-                <div className="home-section content-row-container px-4 md:px-8">
-                  <LazySection index={8} immediateLoadCount={IMMEDIATE_LOAD_COUNT}>
-                    <EmblaCarousel
-                      title={usersAlsoWatchedTitle}
-                      items={personalizedReco.usersAlsoWatched}
-                      mediaType="mixed"
-                    />
-                  </LazySection>
-                </div>
-              )}
-
-              {/* Section "Tendances du jour" - Section prioritaire (index 1) */}
-              {topContent.length > 0 && (
-                <div className="home-section content-row-container px-4 md:px-8">
-                  <LazySection index={1} immediateLoadCount={IMMEDIATE_LOAD_COUNT}>
-                    <EmblaCarousel
-                      title={trendingTodayTitle}
-                      items={topContent}
-                      mediaType="top10"
-                      showRanking={true}
-                    />
-                  </LazySection>
-                </div>
-              )}
-            </div>
-
-            {/* Recommandations - Section prioritaire (index 2).
-                `px-4 md:px-8` comme les autres rangées : c'était la seule
-                sans retrait horizontal, donc décalée de 2rem. */}
-            {!personalizedReco && recommendations.length > 0 && (
-              <div className="home-section px-4 md:px-8">
-                <LazySection index={2} immediateLoadCount={IMMEDIATE_LOAD_COUNT}>
-                  <EmblaCarousel
-                    title={t('home.recommendationsForYou')}
-                    items={recommendations}
-                    mediaType="recommendations"
-                  />
-                </LazySection>
-              </div>
-            )}
-
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.8 }}
-              className="relative pb-16"
-            >
-              {!loading && (
-                <div>
-                  <div className="home-section">
-                    <TelegramPromotion />
-                  </div>
-
-                  {/* Tendances - Lazy loaded (index 3) */}
-                  <div className="home-section px-4 md:px-8">
-                    <LazySection index={3} immediateLoadCount={IMMEDIATE_LOAD_COUNT}>
-                      <EmblaCarousel
-                        title={trendingCustomTitle}
-                        items={trending}
-                        mediaType="trending"
-                      />
-                    </LazySection>
-                  </div>
-
-                  {/* Sagas - Lazy loaded (index 4) — le fetch des 20 collections TMDB est
-                      déclenché par onLoad à l'approche du viewport, plus au mount de Home (perf) */}
-                  <div className="home-section px-4 md:px-8">
-                    <LazySection
-                      key={`sagas-${tmdbLanguage}`}
-                      index={4}
-                      immediateLoadCount={IMMEDIATE_LOAD_COUNT}
-                      onLoad={fetchSagaCollections}
-                      showLoadingDuringFetch={true}
-                    >
-                      {sagaCollections.length > 0 && (
-                        <EmblaCarousel
-                          title={t('home.legendaryCollections')}
-                          items={sagaCollections as any}
-                          mediaType="collections"
-                        />
-                      )}
-                    </LazySection>
-                  </div>
-
-                  {/* Featured Series - Team Selection — fetch + image différés via LazySection,
-                      image en w1280 au lieu de original (perf) */}
-                  <LazySection
-                    key={`featured-${tmdbLanguage}`}
-                    index={5}
-                    immediateLoadCount={IMMEDIATE_LOAD_COUNT}
-                    onLoad={fetchFeaturedSeries}
-                    showLoadingDuringFetch={true}
-                  >
-                  {featuredSeries && featuredAllowed && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 20 }}
-                      whileInView={{ opacity: 1, y: 0 }}
-                      viewport={{ once: true }}
-                      transition={{ duration: 0.6 }}
-                      className="home-section w-full relative px-4 md:px-6"
-                      style={{ zIndex: 11 }}
-                    >
-                      <div
-                        className="w-full min-h-[400px] h-[65svh] max-h-[700px] bg-cover bg-no-repeat relative rounded-3xl overflow-hidden border border-white/10 shadow-2xl"
-                        style={{
-                          backgroundImage: featuredSeries.backdrop_path
-                            ? `url("https://image.tmdb.org/t/p/w1280${featuredSeries.backdrop_path}")`
-                            : undefined,
-                          backgroundPosition: 'center 30%'
-                        }}
-                      >
-                        <div className="absolute inset-0 pointer-events-none z-10 bg-gradient-to-b from-black/60 via-transparent to-black/90"></div>
-                        <div
-                          className="absolute inset-0 z-[2] pointer-events-none"
-                          style={{
-                            backgroundImage: `linear-gradient(
-                              to right,
-                              rgba(15, 23, 42, 0.92) 0%,
-                              rgba(15, 23, 42, 0.58) 28%,
-                              rgba(15, 23, 42, 0.10) 56%,
-                              rgba(15, 23, 42, 0.40) 78%,
-                              rgba(15, 23, 42, 0.84) 100%
-                            )`,
-                          }}
-                        ></div>
-                        <div className="flex items-start justify-center flex-col h-full z-20 relative gap-5 px-6 md:px-12 py-10">
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-600/90 border border-red-500/40 text-white text-xs font-semibold uppercase tracking-wider">
-                            🔥 {t('home.teamSelection')}
-                          </span>
-                          <span className="text-white text-4xl sm:text-5xl font-bold leading-tight">
-                            {featuredSeries.name}
-                          </span>
-                          <div className="flex flex-row gap-2 items-center flex-wrap">
-                            {featuredBadges?.release && (
-                              <span className="inline-flex items-center px-3 py-1 rounded-full bg-red-600/20 border border-red-500/40 text-red-200 text-xs font-semibold">
-                                {featuredBadges.release.season
-                                  ? t('home.featuredSpotlightRelease', { season: featuredBadges.release.season, date: featuredBadges.release.date })
-                                  : t('home.featuredSpotlightNextEpisode', { date: featuredBadges.release.date })}
-                              </span>
-                            )}
-                            {featuredBadges?.age && (
-                              <span className="inline-flex items-center px-3 py-1 rounded-full bg-white/10 border border-white/20 text-white/90 text-xs font-medium">
-                                {featuredBadges.age}
-                              </span>
-                            )}
-                            {typeof featuredSeries.vote_average === 'number' && featuredSeries.vote_average > 0 && (
-                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-yellow-500/15 border border-yellow-500/30 text-yellow-300 text-xs font-semibold">
-                                <Star className="w-3 h-3 fill-current" />
-                                {featuredSeries.vote_average.toLocaleString(tmdbLanguage, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}/10
-                              </span>
-                            )}
-                            {(featuredSeries.genres ?? []).slice(0, 3).map((genre: { id: number; name: string }) => (
-                              <span key={genre.id} className="inline-flex items-center px-3 py-1 rounded-full bg-white/10 border border-white/10 text-white/80 text-xs font-medium">
-                                {genre.name}
-                              </span>
-                            ))}
-                          </div>
-                          {featuredSeries.overview && (
-                            <p className="text-white/80 my-0 w-full lg:w-2/3 xl:w-1/2 line-clamp-4 leading-relaxed">
-                              {featuredSeries.overview}
-                            </p>
-                          )}
-                          <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
-                            <Link
-                              to={`/tv/${encodeId(FEATURED_SERIES_TMDB_ID)}`}
-                              className="inline-flex items-center gap-2 bg-white hover:bg-white/90 text-black px-6 md:px-7 py-3 rounded-2xl font-semibold transition-colors shadow-lg"
-                            >
-                              <Info className="w-5 h-5" />
-                              {t('home.viewDetails')}
-                            </Link>
-                          </motion.div>
-                        </div>
-                      </div>
-                    </motion.div>
-                  )}
-                  </LazySection>
-
-                  {/* Films Populaires - Lazy loaded (index 5) */}
-                  <div className="home-section px-4 md:px-8">
-                    <LazySection index={5} immediateLoadCount={IMMEDIATE_LOAD_COUNT}>
-                      <EmblaCarousel
-                        title={t('home.popularMovies')}
-                        items={popularMovies}
-                        mediaType="popularMovies"
-                      />
-                    </LazySection>
-                  </div>
-
-                  {/* Category Genre Rows - Lazy loaded (index 6+) */}
-                  {categories.map((category, catIndex) => (
-                    <div key={category.id} className="home-section px-4 md:px-8">
-                      <LazySection index={6 + catIndex} immediateLoadCount={IMMEDIATE_LOAD_COUNT}>
-                        <EmblaCarousel
-                          title={category.title}
-                          items={category.items}
-                          mediaType={category.id}
-                        />
-                      </LazySection>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </motion.div>
-          </>
+        {heroItems.length > 0 && (
+          <div className="relative w-full pt-16 md:pt-20 lg:pt-24">
+            <HeroSlider items={heroItems} promoPage="home" />
+          </div>
         )}
+
+        {wrappedBannerYear !== null && ageUnrestricted && (
+          <Suspense fallback={null}>
+            <WrappedHomeBanner year={wrappedBannerYear} />
+          </Suspense>
+        )}
+
+        {continueWatching.length > 0 && (
+          <div className="home-section content-row-container px-4 md:px-8">
+            <LazySection index={0} immediateLoadCount={IMMEDIATE_LOAD_COUNT}>
+              <EmblaCarousel
+                title={t('home.yourHistory')}
+                items={continueWatching as any[]}
+                mediaType="history"
+                isHistory={true}
+                onRemoveItem={removeFromContinueWatching}
+                onRemoveAll={removeAllContinueWatching}
+              />
+            </LazySection>
+          </div>
+        )}
+
+        <div className="pb-16">
+          <CatalogRows
+            page="home"
+            rowClassName={HOME_ROW}
+            custom={customRows}
+            after={{
+              tendances: <div className="home-section"><TelegramPromotion /></div>,
+              sagas: teamSelection,
+            }}
+          />
+        </div>
       </motion.div>
       <ConfirmDialog
         isOpen={continueWatchingRemoval !== null}

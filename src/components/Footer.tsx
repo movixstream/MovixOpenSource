@@ -165,6 +165,8 @@ const Footer = () => {
               }}
             />
           </p>
+          <p className="mt-2">{t('footer.tmdbNotice')}</p>
+          <p className="mt-2">{t('footer.license')}</p>
           <p className="mt-2 font-semibold">
             <span className="footer-vibe-text" data-animated={effectivePrefs.bgAnimations}>
               ✨ {t('footer.vibeCoded')} ✨

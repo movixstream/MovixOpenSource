@@ -200,3 +200,15 @@ Cas partagés : `annee-demandes.json`.
 - La TV en direct n'a pas de fiche : elle ne figure pas dans les titres de l'année.
 - Demandes : un état inconnu se lit « En attente », la saison 0 veut dire toute la série, une ligne abîmée est écartée.
 - Demander un titre et voter restent sur le site, qui vérifie que ce n'est pas un robot.
+
+## Rangées de l'accueil et des pages
+
+Liste unique : `src/data/rows.json`, lue par toutes les applis. Une rangée ajoutée, déplacée ou renommée l'est dans ce fichier seulement.
+
+- « Reprendre » vient toujours en premier, avant la liste `home`.
+- `params` : demande TMDB. Une valeur comme `-120` est la date d'il y a 120 jours.
+- `rank` : Top 10, dix titres numérotés. `anime` : catalogue des animés, par le serveur.
+- `month` : la rangée n'existe que ce mois-là.
+- `kind` : rangée qui ne vient pas d'une demande TMDB. `providers` : plateformes de la liste `providers` (identifiants TMDB). `sagas` : les vingt premières de la liste `sagas`. `because`, `genres` et `also` : recommandations du profil, données par le serveur ; `each` est le titre de chaque groupe.
+- Une rangée sans données ne s'affiche pas. La limite d'âge s'applique à toutes.
+- `homeExtras` : rangées qu'une télé peut ajouter à son accueil.
