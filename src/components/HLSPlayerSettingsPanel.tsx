@@ -1,3 +1,4 @@
+import { formatSpeed } from '../utils/playerText';
 import React, {
   useCallback, useEffect, useMemo, useRef, useState,
 } from 'react';
@@ -2052,70 +2053,17 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                         {t(canChangePlaybackSpeed ? 'watch.roomSpeedShared' : 'watch.roomSpeedLocked')}
                       </p>
                     )}
-                    <button
-                      disabled={!canChangePlaybackSpeed}
-                      onClick={() => handlePlaybackSpeedChange(0.25)}
-                      className={`w-full px-4 py-3 text-sm text-left rounded-lg mb-2 disabled:cursor-not-allowed disabled:opacity-50 flex justify-between items-center ${playbackSpeed === 0.25 ? CHOICE_ON : CHOICE_OFF}`}
-                    >
-                      <span>0.25×</span>
-                      {playbackSpeed === 0.25 && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
-                    </button>
-                    <button
-                      disabled={!canChangePlaybackSpeed}
-                      onClick={() => handlePlaybackSpeedChange(0.5)}
-                      className={`w-full px-4 py-3 text-sm text-left rounded-lg mb-2 disabled:cursor-not-allowed disabled:opacity-50 flex justify-between items-center ${playbackSpeed === 0.5 ? CHOICE_ON : CHOICE_OFF}`}
-                    >
-                      <span>0.5×</span>
-                      {playbackSpeed === 0.5 && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
-                    </button>
-                    <button
-                      disabled={!canChangePlaybackSpeed}
-                      onClick={() => handlePlaybackSpeedChange(0.75)}
-                      className={`w-full px-4 py-3 text-sm text-left rounded-lg mb-2 disabled:cursor-not-allowed disabled:opacity-50 flex justify-between items-center ${playbackSpeed === 0.75 ? CHOICE_ON : CHOICE_OFF}`}
-                    >
-                      <span>0.75×</span>
-                      {playbackSpeed === 0.75 && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
-                    </button>
-                    <button
-                      disabled={!canChangePlaybackSpeed}
-                      onClick={() => handlePlaybackSpeedChange(1)}
-                      className={`w-full px-4 py-3 text-sm text-left rounded-lg mb-2 disabled:cursor-not-allowed disabled:opacity-50 flex justify-between items-center ${playbackSpeed === 1 ? CHOICE_ON : CHOICE_OFF}`}
-                    >
-                      <span>{t('watch.normalSpeedLabel')}</span>
-                      {playbackSpeed === 1 && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
-                    </button>
-                    <button
-                      disabled={!canChangePlaybackSpeed}
-                      onClick={() => handlePlaybackSpeedChange(1.25)}
-                      className={`w-full px-4 py-3 text-sm text-left rounded-lg mb-2 disabled:cursor-not-allowed disabled:opacity-50 flex justify-between items-center ${playbackSpeed === 1.25 ? CHOICE_ON : CHOICE_OFF}`}
-                    >
-                      <span>1.25×</span>
-                      {playbackSpeed === 1.25 && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
-                    </button>
-                    <button
-                      disabled={!canChangePlaybackSpeed}
-                      onClick={() => handlePlaybackSpeedChange(1.5)}
-                      className={`w-full px-4 py-3 text-sm text-left rounded-lg mb-2 disabled:cursor-not-allowed disabled:opacity-50 flex justify-between items-center ${playbackSpeed === 1.5 ? CHOICE_ON : CHOICE_OFF}`}
-                    >
-                      <span>1.5×</span>
-                      {playbackSpeed === 1.5 && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
-                    </button>
-                    <button
-                      disabled={!canChangePlaybackSpeed}
-                      onClick={() => handlePlaybackSpeedChange(1.75)}
-                      className={`w-full px-4 py-3 text-sm text-left rounded-lg mb-2 disabled:cursor-not-allowed disabled:opacity-50 flex justify-between items-center ${playbackSpeed === 1.75 ? CHOICE_ON : CHOICE_OFF}`}
-                    >
-                      <span>1.75×</span>
-                      {playbackSpeed === 1.75 && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
-                    </button>
-                    <button
-                      disabled={!canChangePlaybackSpeed}
-                      onClick={() => handlePlaybackSpeedChange(2)}
-                      className={`w-full px-4 py-3 text-sm text-left rounded-lg mb-2 disabled:cursor-not-allowed disabled:opacity-50 flex justify-between items-center ${playbackSpeed === 2 ? CHOICE_ON : CHOICE_OFF}`}
-                    >
-                      <span>2×</span>
-                      {playbackSpeed === 2 && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
-                    </button>
+                    {[0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((speed) => (
+                      <button
+                        key={speed}
+                        disabled={!canChangePlaybackSpeed}
+                        onClick={() => handlePlaybackSpeedChange(speed)}
+                        className={`w-full px-4 py-3 text-sm text-left rounded-lg mb-2 disabled:cursor-not-allowed disabled:opacity-50 flex justify-between items-center ${playbackSpeed === speed ? CHOICE_ON : CHOICE_OFF}`}
+                      >
+                        <span>{speed === 1 ? t('watch.normalSpeedLabel') : formatSpeed(speed, preferredSubtitleLang)}</span>
+                        {playbackSpeed === speed && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
+                      </button>
+                    ))}
                   </motion.div>
                 )}
 

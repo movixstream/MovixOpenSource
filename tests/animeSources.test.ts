@@ -80,5 +80,5 @@ test('la qualité décide dans une langue, sans jamais passer devant elle', () =
   rememberHeight('muet', 0);
   assert.deepEqual(urls(orderAnimeSources(sources, 'vostfr', 'best')), ['q1080', 'q480', 'muet', 'q4k']);
   assert.deepEqual(urls(orderAnimeSources(sources, 'vostfr', 'lowest')), ['q480', 'q1080', 'muet', 'q4k']);
-  assert.deepEqual(urls(orderAnimeSources(sources, 'vostfr')), ['q480', 'q1080', 'muet', 'q4k']);
+  assert.deepEqual(urls(orderAnimeSources(sources, 'vostfr')), ['q1080', 'q480', 'muet', 'q4k']);
 });

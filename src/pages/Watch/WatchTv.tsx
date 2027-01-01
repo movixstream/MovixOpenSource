@@ -56,6 +56,7 @@ import {
   type SwiftfluxEntry,
   type SwiftfluxPlayback,
 } from '../../services/swiftfluxService';
+import { numberedEpisode } from '../../utils/playerText';
 import { isHevcPlayable } from '../../utils/videoCodecSupport';
 import type { KisskhSource, KisskhSubtitleTrack } from '../../types/kisskh';
 import { markEpisodeHandoff } from '../../utils/playerFullscreenPersistence';
@@ -3966,7 +3967,7 @@ const WatchTv: React.FC = () => {
                           <h5 className="text-sm text-white font-medium line-clamp-1">
                             {shouldHide('episodeNames', isSeen(selectedSeasonNumber, episode.episode_number))
                               ? getMaskedContent(episode.name, 'episodeNames', undefined, episode.episode_number)
-                              : `${episode.episode_number}. ${episode.name}`}
+                              : numberedEpisode(episode.episode_number, episode.name, t)}
                           </h5>
                         </div>
                       </button>

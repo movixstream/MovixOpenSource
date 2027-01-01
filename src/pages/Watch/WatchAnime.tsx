@@ -18,6 +18,9 @@ import { registerServerResolvedSources } from '../../utils/extractM3u8';
 import { fetchAnimeByTmdb, fetchAnimeEpisodeLinks, hasPendingAnimeLinks } from '../../services/animeSamaService';
 import { runExtractionPass } from '../../utils/runExtractionPass';
 import { playerNotice } from '../../utils/playerNotice';
+import { isLanguageMissing } from '../../utils/missingLanguage';
+import type { MissingLanguage } from '../../utils/sourceAutoSelect';
+import { useMissingLanguageNotice } from '../../hooks/useMissingLanguageNotice';
 import { measureDirectSources } from '../../utils/sourceQualitySort';
 import { nextAnimeSource, orderAnimeSources } from '../../utils/animeSources';
 import { pickAutoSelectedLanguage, sortHostersByPriority } from '../../utils/sourceAutoSelect';
@@ -331,6 +334,9 @@ const WatchAnime: React.FC = () => {
   const askedEpisodeLinksRef = useRef<Set<string>>(new Set());
   const settledEpisodeLinksRef = useRef<Set<string>>(new Set());
   const [episodeLinksVersion, setEpisodeLinksVersion] = useState(0);
+
+  const [missingLanguage, setMissingLanguage] = useState<MissingLanguage | null>(null);
+  useMissingLanguageNotice(missingLanguage, !loading && !loadingScreenOpen);
 
   useEnterResume(id, Boolean(embedUrl) && !showHLSPlayer && !loading, Number(season), Number(episode));
 
@@ -930,7 +936,13 @@ const WatchAnime: React.FC = () => {
 
   const selectBestSource = useCallback(() => {
     const [best] = orderAnimeSources(videoSources, selectedLanguage, animeQualitySort());
-    if (best) acceptAnimeSource(best);
+    if (!best) return;
+    acceptAnimeSource(best);
+    const wanted = getSourcePriorityPrefs().categories.anime.languageOrder.find(({ enabled }) => enabled)?.id.toUpperCase();
+    const launched = best.language.toUpperCase();
+    if (wanted && isLanguageMissing(wanted, launched, videoSources.map(({ language }) => language.toUpperCase()))) {
+      setMissingLanguage({ wanted, launched });
+    }
   }, [acceptAnimeSource, videoSources, selectedLanguage]);
 
   // Sélection automatique du premier lecteur disponible (seulement au chargement initial)
@@ -1576,6 +1588,7 @@ const WatchAnime: React.FC = () => {
               onNextEpisode={handleNextEpisodeFromPlayer}
               onPreviousEpisode={handlePreviousEpisode}
               onShowEpisodesMenu={() => setShowEpisodesMenu(!showEpisodesMenu)}
+              episodesMenuOpen={showEpisodesMenu}
               onShowSources={() => setShowEmbedQuality(true)}
               isAnime={true}
               nextEpisode={

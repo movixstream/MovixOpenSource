@@ -60,8 +60,7 @@ function playerFixture({ setTimeout = noop } = {}) {
   const requestHlsFallback = sourceFunction('src/components/HLSPlayer.tsx', 'requestHlsFallback', {
     useCallback: callback => callback, src, resolvedAutoFallbackGuard: guard,
     playerAutoFallbackOwnerRef: { current: owner }, handleHlsErrorRef: { current: handleHlsError },
-    setIsLoading: noop, setIsBuffering: noop, setHasFatalPlaybackError: noop,
-    onShowSourcesRef: { current: noop },
+    openSourcesMenu: noop,
   });
   class Hls extends EventEmitter {
     static Events = new Proxy({}, { get: (_, name) => name });
@@ -525,4 +524,15 @@ test('une source illisible jusqu’au bout change de serveur au lieu de faire d�
     assert.equal(fixture.video.currentTime, 6172, 'dix sauts au plus');
     assert.equal(fixture.changes.length, 1);
   } finally { fixture.cleanup(); }
+});
+
+test('plus aucune source : le menu des sources s’ouvre quand la page ne gère pas l’erreur', () => {
+  const opened = [];
+  const run = onError => sourceFunction('src/components/HLSPlayer.tsx', 'handleHlsError', {
+    fallbackSources: [], nextFallbackSource: () => null, resolvedAutoFallbackGuard: {},
+    onError, openSourcesMenu: () => opened.push('menu'),
+  })();
+  assert.equal(run(undefined), false);
+  assert.equal(run(() => opened.push('page')), false);
+  assert.deepEqual(opened, ['menu', 'page']);
 });

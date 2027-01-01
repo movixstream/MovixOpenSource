@@ -1,7 +1,7 @@
 // src/components/watch/loading/WatchNotFoundScreen.tsx
 //
-// Écran « pas encore sorti » de la page d'un épisode (date de diffusion dans
-// le futur), dans le style de l'écran de chargement : même fond (image floue +
+// Écran « pas encore sorti » d'un épisode (date de diffusion dans le futur) ou
+// d'un film sans source, dans le style de l'écran de chargement : même fond (image floue +
 // lueur de sa couleur), même cadre 16:9 entre les crochets, mais l'image est
 // éteinte. À droite (en dessous sur téléphone), la date et le bouton qui lance
 // quand même les lecteurs.
@@ -29,11 +29,12 @@ interface WatchNotFoundScreenProps {
   onChooseVo: () => void;
   /** Date de sortie (AAAA-MM-JJ). */
   releaseDate?: string | null;
+  movie?: boolean;
 }
 
 const WatchNotFoundScreen: React.FC<WatchNotFoundScreenProps> = ({
   backdropUrl, logoUrl, title, meta, subtitle, genres, rating, onBack, onChooseVo,
-  releaseDate,
+  releaseDate, movie = false,
 }) => {
   const { t, i18n } = useTranslation();
   const [logoFailed, setLogoFailed] = useState(false);
@@ -141,7 +142,7 @@ const WatchNotFoundScreen: React.FC<WatchNotFoundScreenProps> = ({
                 {t('watch.loadingScreen.notReleased.kicker')}
               </div>
               <h2 className="text-balance text-[28px] font-semibold leading-[1.1] tracking-tight md:text-[34px]">
-                {t('watch.loadingScreen.notReleased.title')}
+                {t(movie ? 'watch.loadingScreen.notReleased.movieTitle' : 'watch.loadingScreen.notReleased.title')}
               </h2>
               <p className="max-w-[44ch] text-pretty text-[15px] leading-relaxed text-stone-300">
                 {description}

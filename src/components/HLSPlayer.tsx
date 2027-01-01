@@ -224,6 +224,8 @@ import { translateSubtitleTexts } from '../services/subtitles/translate.ts';
 import { getEmbeddedSubtitleContent, getEmbeddedSubtitleTracks, type EmbeddedSubtitleTrack } from '../utils/embeddedSubtitles.ts';
 import { audioLanguageOf, pickAutoEmbeddedSubtitle } from '../utils/autoEmbeddedSubtitle.ts';
 import { type AutoTrack, pickAutoAudio, pickAutoSubtitle } from '../utils/autoTracks.ts';
+import { numberedEpisode, formatSpeed } from '../utils/playerText.ts';
+import { getPlaybackLanguages, wantedSubtitle } from '../utils/playbackLanguages.ts';
 import { isVostfrSource } from '../utils/sourceQuality.ts';
 import { displayLanguageName, resolveLanguageCode } from '../utils/languageAliases.ts';
 import { bitmapCueUrl, bitmapCuesToWebVtt, nextBitmapFrame } from '../utils/bitmapSubtitles.ts';
@@ -1071,6 +1073,8 @@ interface HLSPlayerProps {
   fullscreenTarget?: 'player' | 'page';
 
   onShowSources?: () => void; // Callback to show sources menu
+  /** Liste d'épisodes de la page ouverte : le décompte « À suivre » s'arrête. */
+  episodesMenuOpen?: boolean;
   autoFallbackGuard?: HlsAutoFallbackGuard;
 
   /**
@@ -1314,6 +1318,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   onPlayerSeeked,
   onPlayerEnded,
   onShowSources,
+  episodesMenuOpen = false,
   priorityCategory,
   autoFallbackGuard,
 }, ref) => {
@@ -1589,6 +1594,18 @@ const [, setIsBuffering] = useState(false);
   const sourceTimeoutRef = useRef<NodeJS.Timeout | null>(null); // Timeout ref for automatic source switching
   const [showSettings, setShowSettings] = useState(false);
   const [settingsTab, setSettingsTab] = useState<'quality' | 'subtitles' | 'audio' | 'style' | 'format' | 'speed' | 'progression' | 'enhancer' | 'oled'>('quality'); // Add 'progression', 'enhancer', 'oled'
+  /** Plus rien à essayer : la personne choisit elle-même. */
+  const openSourcesMenu = useCallback(() => {
+    setIsLoading(false);
+    setIsBuffering(false);
+    setHasFatalPlaybackError(true);
+    if (onShowSourcesRef.current) {
+      onShowSourcesRef.current();
+    } else {
+      setSettingsTab('quality');
+      setShowSettings(true);
+    }
+  }, []);
   const requestHlsFallback = useCallback((
     performFallback?: () => void,
     originatingSource = src,
@@ -1599,15 +1616,7 @@ const [, setIsBuffering] = useState(false);
     );
     if (decision === 'stale') return decision;
     if (decision === 'limit-reached') {
-      setIsLoading(false);
-      setIsBuffering(false);
-      setHasFatalPlaybackError(true);
-      if (onShowSourcesRef.current) {
-        onShowSourcesRef.current();
-      } else {
-        setSettingsTab('quality');
-        setShowSettings(true);
-      }
+      openSourcesMenu();
       return decision;
     }
 
@@ -1617,7 +1626,7 @@ const [, setIsBuffering] = useState(false);
       handleHlsErrorRef.current?.();
     }
     return decision;
-  }, [resolvedAutoFallbackGuard, src]);
+  }, [openSourcesMenu, resolvedAutoFallbackGuard, src]);
 
   useEffect(() => {
     if (src.trim()) {
@@ -3951,7 +3960,7 @@ const [, setIsBuffering] = useState(false);
       video.addEventListener('error', handleNativeError);
       const cleanupAudio = observeNativeAudioTracks(
         video,
-        () => hlsAudioPreferences.get(contentQualityKey) ?? null,
+        () => hlsAudioPreferences.get(contentQualityKey) ?? (playingVostfrRef.current ? null : { language: getPlaybackLanguages().audio, name: '' }),
         (tracks, selectedIndex) => {
           audioTracksSrcRef.current = src;
           setAudioTracks(tracks);
@@ -4221,10 +4230,10 @@ const [, setIsBuffering] = useState(false);
         setAudioTracks(audioTracksList);
 
         const rememberedAudio = hlsAudioPreferences.get(contentQualityKey) || null;
-        // Sans choix fait à la main, seule une VOSTFR change le son du flux : elle garde celui d'origine.
-        const restoredAudioIndex = !rememberedAudio && playingVostfrRef.current
-          ? pickAutoAudio(tracks.map(track => audioLanguageOf(track.lang)), 'fr', true)
-          : selectAudioTrackIndex(tracks, rememberedAudio);
+        // Sans choix fait à la main : la langue réglée ; une VOSTFR garde le son d'origine.
+        const restoredAudioIndex = rememberedAudio
+          ? selectAudioTrackIndex(tracks, rememberedAudio)
+          : pickAutoAudio(tracks.map(track => audioLanguageOf(track.lang)), getPlaybackLanguages().audio, playingVostfrRef.current);
         if (restoredAudioIndex >= 0) {
           hls.audioTrack = restoredAudioIndex;
           setCurrentAudioTrack(restoredAudioIndex);
@@ -5266,6 +5275,12 @@ const [, setIsBuffering] = useState(false);
       }
     }
     setLoadingSubtitle(true);
+    // Répliques prêtes pour le <video> ; un fichier sans réplique ne s'affiche pas.
+    const showText = (trackEl: HTMLTrackElement, text: string) => {
+      const vtt = subtitleTextToWebVtt(text);
+      if (!vtt.includes('-->')) throw new Error('Empty subtitle file');
+      trackEl.src = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' }));
+    };
     try {
       const video = videoRef.current;
 
@@ -5289,11 +5304,8 @@ const [, setIsBuffering] = useState(false);
       // Le registre de providers garantit une URL non vide sur chaque piste.
       const downloadLink = sub.url;
       if (embeddedContent) {
-        trackEl.src = URL.createObjectURL(
-          new Blob([subtitleTextToWebVtt(embeddedContent)], { type: 'text/vtt' }),
-        );
+        showText(trackEl, embeddedContent);
       } else if (downloadLink) {
-        try {
           // Download and extract the .gz file locally using PAKO
           // Uqload sert ses VTT en CORS simple : un en-tête ajouté forcerait
           // une requête OPTIONS que son serveur ne gère pas.
@@ -5316,9 +5328,7 @@ const [, setIsBuffering] = useState(false);
           if (sub.encoding !== 'gzip' || buffer.length < 2 || buffer[0] !== 0x1f || buffer[1] !== 0x8b) {
             // Texte direct : conversion deleguee au helper partage.
             const srtContent = new TextDecoder('utf-8', { fatal: false }).decode(buffer);
-            trackEl.src = URL.createObjectURL(
-              new Blob([subtitleTextToWebVtt(srtContent)], { type: 'text/vtt' }),
-            );
+            showText(trackEl, srtContent);
             break subtitleDecoding;
           }
 
@@ -5371,21 +5381,8 @@ const [, setIsBuffering] = useState(false);
           // Conversion SRT -> WebVTT deleguee au helper partage : il gere le
           // BOM, les retours chariot Windows, les octets nuls, les numeros de
           // cue et l'echappement des lignes de controle WebVTT.
-          srtContent = srtContent.replace(/\r\n/g, '\n').trim();
-          const vttContent = subtitleTextToWebVtt(srtContent);
-
-          const blob = new Blob([vttContent], { type: 'text/vtt' });
-          const objUrl = URL.createObjectURL(blob);
-          trackEl.src = objUrl;
-
-          console.log('Successfully extracted and converted subtitle using PAKO');
+          showText(trackEl, srtContent);
           }
-        } catch (err) {
-          console.error('Failed to fetch/extract external subtitle with PAKO:', err);
-          // Repli : pointer le <track> directement sur l'URL d'origine
-          // (peut etre bloque par CORS).
-          trackEl.src = downloadLink;
-        }
       }
 
       if (!wanted()) return;
@@ -5440,6 +5437,10 @@ const [, setIsBuffering] = useState(false);
       setTimeout(poll, 150);
     } catch (err) {
       console.error('Error loading external subtitle', err);
+      if (wanted()) {
+        handleSubtitleChange('off');
+        playerNotice(t('watch.subtitleLoadFailed'));
+      }
     } finally {
       setLoadingSubtitle(false);
     }
@@ -5459,7 +5460,7 @@ const [, setIsBuffering] = useState(false);
   // (son étranger → français complets). Uqload : sa piste « default ».
   const autoEmbeddedSubtitle = (): EmbeddedSubtitleTrack | null => {
     const audioAware = embeddedSubtitleTracks.some(track => track.provider === 'vodix');
-    return pickAutoEmbeddedSubtitle(embeddedSubtitleTracks, audioAware ? playingAudioLanguageRef.current : null, playingVostfr);
+    return pickAutoEmbeddedSubtitle(embeddedSubtitleTracks, audioAware ? playingAudioLanguageRef.current : null, playingVostfr, wantedSubtitle(playingAudioLanguageRef.current, playingVostfr));
   };
 
   // Pistes du lecteur de l'hébergeur (Uqload, Vodix) : toutes ajoutées comme
@@ -5578,7 +5579,7 @@ const [, setIsBuffering] = useState(false);
       return index < 0 ? [] : [{ lang: audioLanguageOf(track.lang || track.name), forced: track.forced, isDefault: track.default, selection: `internal:${index}` }];
     });
     const found = pickAutoSubtitle<Candidate>({
-      wanted: subtitlesTurnedOff ? 'off' : null,
+      wanted: subtitlesTurnedOff ? 'off' : wantedSubtitle(playingAudioLanguage, playingVostfr),
       audio: playingAudioLanguage,
       vostfr: playingVostfr,
       source: stream,
@@ -9066,7 +9067,7 @@ const [, setIsBuffering] = useState(false);
       switch (key) {
         case '>': // Shift+> = Accélérer
           e.preventDefault();
-          handlePlaybackSpeedChange(Math.min(3, playbackSpeed + 0.25));
+          handlePlaybackSpeedChange(Math.min(2, playbackSpeed + 0.25));
           return;
         case '<': // Shift+< = Ralentir
           e.preventDefault();
@@ -9074,7 +9075,7 @@ const [, setIsBuffering] = useState(false);
           return;
         case '+': // Accélérer
           e.preventDefault();
-          handlePlaybackSpeedChange(Math.min(3, playbackSpeed + 0.25));
+          handlePlaybackSpeedChange(Math.min(2, playbackSpeed + 0.25));
           return;
         case '-': // Ralentir
           e.preventDefault();
@@ -9290,6 +9291,10 @@ const [, setIsBuffering] = useState(false);
       : null
   ), [nextEpisode, t]);
 
+  // Sans titre, « S1 É2 » le remplace au lieu de laisser une ligne vide.
+  const nextEpisodeTitle = nextEpisode?.name || nextEpisodeEyebrow || '';
+  const nextEpisodeKicker = nextEpisode?.name ? nextEpisodeEyebrow : null;
+
   const nextEpisodeMeta = useMemo(() => (
     nextEpisode?.vote_average ? `${formatRating(nextEpisode.vote_average, i18n.language)}/10` : null
   ), [nextEpisode?.vote_average, i18n.language]);
@@ -9380,7 +9385,8 @@ const [, setIsBuffering] = useState(false);
   const handleHlsError = (): boolean => {
     const next = nextFallbackSource(fallbackSources, resolvedAutoFallbackGuard.hasFailed);
     if (!next) {
-      onError?.();
+      if (onError) onError();
+      else openSourcesMenu();
       return false;
     }
     playerNotice(t('watch.sourceFailed'));
@@ -13390,13 +13396,13 @@ const [, setIsBuffering] = useState(false);
       {nextEpisodePromptVisible && nextEpisode && (
         <UpNextPanel
           // Cachée pendant qu'on choisit un autre épisode ; le décompte repart du début ensuite, comme sur les télés.
-          visible={!showInternalEpisodesMenu}
+          visible={!showInternalEpisodesMenu && !episodesMenuOpen}
           display={nextPrefs.display}
           autoplaySeconds={nextPrefs.autoplaySeconds}
           paused={!isPlaying}
           showKeyboardHint={!isMobile}
-          eyebrow={nextEpisodeEyebrow}
-          title={nextEpisode.name || ''}
+          eyebrow={nextEpisodeKicker}
+          title={nextEpisodeTitle}
           overview={nextEpisode.overview}
           imageUrl={nextEpisodeImageUrl}
           logoUrl={showLogoUrl}
@@ -13414,8 +13420,8 @@ const [, setIsBuffering] = useState(false);
 
       {stillWatching && nextEpisode && (
         <StillWatchingPrompt
-          eyebrow={nextEpisodeEyebrow}
-          title={(nextEpisodeSpoiler?.hideTitle && nextEpisodeSpoiler.maskedTitle) || nextEpisode.name || ''}
+          eyebrow={nextEpisodeKicker}
+          title={(nextEpisodeSpoiler?.hideTitle && nextEpisodeSpoiler.maskedTitle) || nextEpisodeTitle}
           imageUrl={nextEpisodeSpoiler?.hideImage || nextEpisodeSpoiler?.hideAll ? null : nextEpisodeImageUrl}
           onContinue={playNextEpisode}
           onStop={() => { if (tvShowId) navigate(`/tv/${encodeId(tvShowId)}`); else dismissStillWatching(); }}
@@ -13784,7 +13790,7 @@ const [, setIsBuffering] = useState(false);
                         <h5 className="text-sm text-white font-medium line-clamp-1">
                           {shouldHide('episodeNames', isSeen(selectedSeasonNumber, episode.episode_number))
                             ? getMaskedContent(episode.name, 'episodeNames', undefined, episode.episode_number)
-                            : `${episode.episode_number}. ${episode.name}`}
+                            : numberedEpisode(episode.episode_number, episode.name, t)}
                         </h5>
                       </div>
                     </button>
@@ -13852,7 +13858,7 @@ const [, setIsBuffering] = useState(false);
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-400">{t('watch.speed')}</span>
-                    <span>{playbackSpeed}x</span>
+                    <span>{formatSpeed(playbackSpeed, i18n.language)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-400">{t('watch.volume')}</span>

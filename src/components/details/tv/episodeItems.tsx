@@ -1,3 +1,4 @@
+import { numberedEpisode } from '@/utils/playerText';
 import type { TFunction } from 'i18next';
 import AlertButton from '@/components/AlertButton';
 import type { useAntiSpoilerSettings } from '@/hooks/useAntiSpoilerSettings';
@@ -91,7 +92,7 @@ export function toTvEpisodeItem(episode: TvEpisode, context: EpisodeItemContext)
     number: episode.episode_number,
     title: hideNames
       ? antiSpoiler.getMaskedContent(episode.name, 'episodeNames', undefined, episode.episode_number)
-      : `${episode.episode_number}. ${episode.name}`,
+      : numberedEpisode(episode.episode_number, episode.name, t),
     imageUrl: still && thumbCssWidth !== null
       ? getTmdbImageUrl(still, { kind: 'still', quality: sizing.quality, width: stillWidth(thumbCssWidth), role: 'card' })
       : null,

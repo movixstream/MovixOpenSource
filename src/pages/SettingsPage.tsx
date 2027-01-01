@@ -106,6 +106,7 @@ import {
   type SessionDeviceInfo,
   type SessionDeviceType,
 } from '../utils/sessionDevice';
+import PlaybackLanguageSettings from '@/components/PlaybackLanguageSettings';
 import { useMovieReleaseWarnings } from '@/hooks/useMovieReleaseWarnings';
 import { setMovieReleaseWarningsEnabled } from '@/utils/movieReleasePreferences';
 import { parseVipExpiry } from '@/utils/vipUtils';
@@ -3169,6 +3170,8 @@ const SettingsPage: React.FC = () => {
                 </div>
                 {renderToggle(rememberLastPlayer, handleRememberLastPlayerToggle)}
               </motion.div>
+
+              <PlaybackLanguageSettings />
 
               <div className="rounded-xl border border-white/10 bg-white/5 p-5">
                 <SourcePriorityPanel />

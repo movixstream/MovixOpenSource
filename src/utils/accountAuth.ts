@@ -461,7 +461,8 @@ export function endSession(): void {
   if (isSynced) {
     clearLibrary();
     // Choix du compte sans copie sur l'appareil, comme sur les télés ; les autres réglages restent.
-    ['anti_spoiler', 'watchPartyNickname'].forEach((key) => localStorage.removeItem(key));
+    // `movix_continue_hidden` nomme des titres vus.
+    ['anti_spoiler', 'watchPartyNickname', 'movix_continue_hidden'].forEach((key) => localStorage.removeItem(key));
   }
   // La clé reste sur le compte ; un visiteur garde celle qu'il a saisie ici.
   if (hasAccount) clearVip();

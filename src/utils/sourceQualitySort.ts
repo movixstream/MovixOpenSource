@@ -2,11 +2,12 @@ import { detectHoster } from './hosterRegistry';
 import { loadHlsModule } from './loadHlsModule';
 import { sortHostersByPriority } from './sourceAutoSelect';
 import { getSourcePriorityPrefs } from './sourcePriorityPrefs';
-import { isHeightMeasured, playedHeight, rememberHeight, type QualityItem } from './sourceQuality';
+import { isHeightMeasured, isQualityActive, playedHeight, rememberHeight, type QualityItem } from './sourceQuality';
 import { isHevcPlayable } from './videoCodecSupport';
 import type { TopLevelSourceId } from '../types/sourcePriority';
 
-const TIMEOUT_MS = 5000;
+/** Même attente au plus que sur les télés. */
+const TIMEOUT_MS = 4000;
 
 /** Un film en 1920×800 est un 1080p dont on a retiré les bandes noires. */
 const equivalentHeight = (width = 0, height = 0): number =>
@@ -121,7 +122,7 @@ export async function sortSourcesByQuality<
  * décide du lancement. Le réglage est celui des films et séries, comme sur les télés.
  */
 export async function measureDirectSources(sources: Array<{ url: string; isM3u8?: boolean }>): Promise<void> {
-  if (getSourcePriorityPrefs().categories.moviesTv.qualitySort === 'manual') return;
+  if (!isQualityActive(getSourcePriorityPrefs().categories.moviesTv.qualitySort)) return;
   await measureHeights(sources
     .filter(({ isM3u8 }) => isM3u8)
     .map(({ url }) => ({ url, isFile: !/\.m3u8(\?|$)/i.test(url) })));

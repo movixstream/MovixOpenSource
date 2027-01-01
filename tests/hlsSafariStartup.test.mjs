@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events';
 import test from 'node:test';
 import { sourceEffect, sourceFunction } from './helpers/sourceFunction.mjs';
 import { getLocalPlaybackInitPolicy } from '../src/utils/castLocalPlaybackRecovery.ts';
+import { pickAutoAudio } from '../src/utils/autoTracks.ts';
 import { observeNativeAudioTracks } from '../src/utils/nativeAudioTracks.ts';
 
 const silentConsole = { log() {}, warn() {}, error() {} };
@@ -65,7 +66,8 @@ function playerFixture({ hlsSupported = true, autoPlay = false } = {}) {
     setIsAirPlayLoading: value => { bindings.isAirPlayLoading = value; },
     setAirPlayError: value => { bindings.airPlayError = value; },
     setAirPlayAvailable: noop, setIsAirPlaying: noop, setShowCastMenu: noop, t: key => key,
-    observeNativeAudioTracks, setCurrentAudioTrack: noop,
+    observeNativeAudioTracks, setCurrentAudioTrack: noop, pickAutoAudio, audioLanguageOf: lang => lang,
+    getPlaybackLanguages: () => ({ audio: 'auto' }), playingVostfrRef: { current: false },
     safePlay: media => media.play(), autoPlayVideo: media => Promise.resolve(media.play()), autoPlayingRef: { current: false },
     postCastPlaybackSuppressedRef: { current: false }, getLocalPlaybackInitPolicy,
     bufferingTimeoutRef: { current: null }, sourceTimeoutRef: { current: null },

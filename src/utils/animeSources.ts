@@ -12,7 +12,7 @@ export interface AnimeSource {
 /**
  * Sources à essayer, la meilleure d'abord : la langue voulue, puis la VF, puis
  * le reste ; dans une langue, celles que Movix lit lui-même avant les pages
- * d'hébergeurs ; puis la hauteur, si la qualité décide. À égalité, l'ordre reçu
+ * d'hébergeurs ; puis la hauteur, selon la règle des films (`compareHeights`). À égalité, l'ordre reçu
  * reste : c'est celui réglé par la personne.
  */
 export function orderAnimeSources<T extends AnimeSource>(sources: T[], language: string, qualitySort: QualitySort = 'manual'): T[] {
@@ -21,8 +21,7 @@ export function orderAnimeSources<T extends AnimeSource>(sources: T[], language:
     const own = source.language?.toLowerCase();
     return (own === wanted ? 0 : own === 'vf' ? 2 : 4) + (source.isM3u8 ? 0 : 1);
   };
-  return [...sources].sort((a, b) => rank(a) - rank(b)
-    || (qualitySort === 'manual' ? 0 : compareHeights(a, b, qualitySort)));
+  return [...sources].sort((a, b) => rank(a) - rank(b) || compareHeights(a, b, qualitySort));
 }
 
 /** Source suivante quand une source casse, sans revenir sur celles déjà en panne. */

@@ -178,8 +178,10 @@ test('déconnexion : tout part au compte, puis l’historique et les listes sont
     s.list(1, 2);
     await sendPendingSync();
     assert.deepEqual(s.received(), ['arrayAdd 2']);
+    s.storage.setItem('movix_continue_hidden', '{"p1:tv:1399":1}');
     endSession();
     await s.wait(20_000);
+    assert.equal(s.storage.getItem('movix_continue_hidden'), null);
     assert.deepEqual(kept(s.storage, library), []);
     assert.deepEqual(kept(s.storage, settings), Object.keys(settings));
     assert.deepEqual(kept(s.storage, vip), []);
