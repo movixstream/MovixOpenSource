@@ -70,7 +70,7 @@
  ],
  "review": [
   {
-   "name": "bilan : champs lus, TV en direct sans fiche, animé rangé en série, lignes abîmées écartées",
+   "name": "bilan : champs lus, TV en direct sans fiche, animé rangé en série, lignes abîmées écartées, genres reconnus à leur nom",
    "answer": {
     "success": true,
     "wrapped": {
@@ -85,7 +85,8 @@
      "persona": {
       "title": "Le Voyageur",
       "emoji": "🚀",
-      "subtitle": "Tu vis mieux dans d'autres mondes"
+      "subtitle": "Tu vis mieux dans d'autres mondes",
+      "id": "scifi"
      },
      "topContent": [
       {
@@ -110,6 +111,18 @@
        "percent": 27
       },
       {
+       "name": "Crime",
+       "percent": 20
+      },
+      {
+       "name": "Science-Fiction & Fantastique",
+       "percent": 12
+      },
+      {
+       "name": "Inconnu",
+       "percent": 3
+      },
+      {
        "name": "Sans part"
       }
      ],
@@ -129,6 +142,7 @@
     "streak": 9,
     "rank": 82,
     "persona": {
+     "id": "scifi",
      "title": "Le Voyageur",
      "emoji": "🚀",
      "subtitle": "Tu vis mieux dans d'autres mondes"
@@ -144,8 +158,24 @@
     ],
     "genres": [
      {
+      "id": 18,
       "name": "Drame",
       "percent": 27
+     },
+     {
+      "id": 80,
+      "name": "Crime",
+      "percent": 20
+     },
+     {
+      "id": 10765,
+      "name": "Science-Fiction & Fantastique",
+      "percent": 12
+     },
+     {
+      "id": 0,
+      "name": "Inconnu",
+      "percent": 3
      }
     ],
     "months": [
@@ -163,7 +193,8 @@
      0
     ]
    },
-   "percent": 0
+   "percent": 0,
+   "needs": []
   },
   {
    "name": "bilan sans les chiffres facultatifs",
@@ -201,19 +232,62 @@
      0
     ]
    },
-   "percent": 0
+   "percent": 0,
+   "needs": []
   },
   {
-   "name": "année pas assez remplie : avancement",
+   "name": "année pas assez remplie : avancement, et ce qu'il manque",
    "answer": {
     "success": true,
     "wrapped": null,
     "progress": {
-     "completionPercent": 35
+     "completionPercent": 35,
+     "current": {
+      "minutes": 45,
+      "uniqueTitles": 2,
+      "sessions": 1,
+      "activeDays": 1
+     },
+     "requirements": {
+      "minutes": 120,
+      "uniqueTitles": 3,
+      "sessions": 5,
+      "activeDays": 2
+     }
     }
    },
    "review": null,
-   "percent": 35
+   "percent": 35,
+   "needs": [
+    {
+     "have": 45,
+     "want": 120
+    },
+    {
+     "have": 2,
+     "want": 3
+    },
+    {
+     "have": 1,
+     "want": 5
+    },
+    {
+     "have": 1,
+     "want": 2
+    }
+   ]
+  },
+  {
+   "name": "avancement sans détail",
+   "answer": {
+    "wrapped": null,
+    "progress": {
+     "completionPercent": 10
+    }
+   },
+   "review": null,
+   "percent": 10,
+   "needs": []
   }
  ],
  "requests": [
@@ -309,6 +383,54 @@
     }
    ],
    "more": true
+  }
+ ],
+ "refusal": [
+  {
+   "name": "demande refusée : la dernière raison",
+   "request": {
+    "id": 1,
+    "tmdb_id": 5,
+    "media_type": "movie",
+    "status": "rejected",
+    "statusHistory": [
+     {
+      "status": "rejected",
+      "reason": "Déjà au catalogue"
+     },
+     {
+      "status": "pending"
+     },
+     {
+      "status": "rejected",
+      "reason": "Titre introuvable"
+     }
+    ]
+   },
+   "reason": "Titre introuvable"
+  },
+  {
+   "name": "demande reprise depuis : plus de raison",
+   "request": {
+    "id": 1,
+    "tmdb_id": 5,
+    "media_type": "movie",
+    "status": "searching",
+    "statusHistory": [
+     {
+      "status": "rejected",
+      "reason": "Déjà au catalogue"
+     },
+     {
+      "status": "pending"
+     },
+     {
+      "status": "rejected",
+      "reason": "Titre introuvable"
+     }
+    ]
+   },
+   "reason": null
   }
  ]
 }

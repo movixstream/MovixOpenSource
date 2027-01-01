@@ -524,9 +524,9 @@ const SharedListPage: React.FC = () => {
               </div>
             )}
             {stats.tv > 0 && (
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-green-500/30 bg-green-500/10">
-                <Tv className="w-4 h-4 text-green-400" />
-                <span className="text-green-300 text-sm font-medium">{t('lists.seriesCount', { count: stats.tv })}</span>
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-white/20 bg-white/10">
+                <Tv className="w-4 h-4 text-red-400" />
+                <span className="text-white/80 text-sm font-medium">{t('lists.seriesCount', { count: stats.tv })}</span>
               </div>
             )}
             {stats.collections > 0 && (

@@ -2,8 +2,6 @@ package com.movix.tv.data.explore
 
 import com.movix.tv.data.local.ShelfEntry
 import com.movix.tv.data.movix.MovixApi
-import com.movix.tv.data.tmdb.MediaItem
-import com.movix.tv.data.tmdb.MediaType
 import java.io.IOException
 import java.text.Normalizer
 import kotlinx.serialization.json.Json
@@ -23,10 +21,8 @@ data class SharedList(
     val likes: Int,
     val items: List<ShelfEntry>,
 ) {
-    /** Films et séries, une fois chacun ; les sagas n'ont pas de fiche ici. */
-    val titles: List<MediaItem>
-        get() = items.filter { it.type != "collection" }.distinctBy { it.key }
-            .map { MediaItem(it.id, if (it.type == "movie") MediaType.MOVIE else MediaType.TV, it.title, it.poster, null, "", null, null) }
+    /** Films, séries et sagas, une fois chacun. */
+    val titles: List<ShelfEntry> get() = items.distinctBy { it.key }
 
     companion object {
         // Contenu écrit par d'autres membres : seules les affiches de TMDB et les avatars de Movix sont chargés.

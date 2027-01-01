@@ -2,10 +2,12 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
 import {
     ArrowLeft, Popcorn, Film, Tv, Calendar, Check, X, Clock,
     Search, AlertCircle, Loader2, MessageSquare, ArrowBigUp
 } from 'lucide-react';
+import { LoadFailure } from '@/components/LoadFailure';
 import { Button } from '../../components/ui/button';
 import { Badge } from '../../components/ui/badge';
 import { Tabs } from '../../components/ui/Tabs';
@@ -59,6 +61,7 @@ const WishboardUserRequests: React.FC = () => {
     const [myRequests, setMyRequests] = useState<WishboardRequest[]>([]);
     const [upvotedRequests, setUpvotedRequests] = useState<WishboardRequest[]>([]);
     const [loading, setLoading] = useState(true);
+    const [failed, setFailed] = useState(false);
     const [activeTab, setActiveTab] = useState<TabType>('mine');
     const [expandedNotes, setExpandedNotes] = useState<number | null>(null);
     const [selectedRequestId, setSelectedRequestId] = useState<number | null>(null);
@@ -92,6 +95,7 @@ const WishboardUserRequests: React.FC = () => {
     // Fetch user's requests
     const fetchUserRequests = useCallback(async () => {
         setLoading(true);
+        setFailed(false);
         try {
             const authToken = localStorage.getItem('auth_token');
             const profileId = localStorage.getItem('selected_profile_id');
@@ -112,29 +116,28 @@ const WishboardUserRequests: React.FC = () => {
                 },
             });
 
-            if (myResponse.ok) {
-                const myData = await myResponse.json();
-                const myWithTmdb = await Promise.all(
-                    myData.requests.map(async (req: WishboardRequest) => {
-                        const tmdbData = await fetchTmdbData(req.tmdb_id, req.media_type);
-                        return { ...req, ...tmdbData };
-                    })
-                );
-                setMyRequests(myWithTmdb);
-            }
+            if (!myResponse.ok || !upvotedResponse.ok) throw new Error(`HTTP ${myResponse.status} / ${upvotedResponse.status}`);
 
-            if (upvotedResponse.ok) {
-                const upvotedData = await upvotedResponse.json();
-                const upvotedWithTmdb = await Promise.all(
-                    upvotedData.requests.map(async (req: WishboardRequest) => {
-                        const tmdbData = await fetchTmdbData(req.tmdb_id, req.media_type);
-                        return { ...req, ...tmdbData };
-                    })
-                );
-                setUpvotedRequests(upvotedWithTmdb);
-            }
+            const myData = await myResponse.json();
+            const myWithTmdb = await Promise.all(
+                myData.requests.map(async (req: WishboardRequest) => {
+                    const tmdbData = await fetchTmdbData(req.tmdb_id, req.media_type);
+                    return { ...req, ...tmdbData };
+                })
+            );
+            setMyRequests(myWithTmdb);
+
+            const upvotedData = await upvotedResponse.json();
+            const upvotedWithTmdb = await Promise.all(
+                upvotedData.requests.map(async (req: WishboardRequest) => {
+                    const tmdbData = await fetchTmdbData(req.tmdb_id, req.media_type);
+                    return { ...req, ...tmdbData };
+                })
+            );
+            setUpvotedRequests(upvotedWithTmdb);
         } catch (error) {
             console.error('Error fetching user requests:', error);
+            setFailed(true);
         } finally {
             setLoading(false);
         }
@@ -160,33 +163,33 @@ const WishboardUserRequests: React.FC = () => {
 
             resetTurnstile();
 
-            if (response.ok) {
-                // Update local state
-                const updateRequest = (req: WishboardRequest) => {
-                    if (req.id === requestId) {
-                        return { ...req, vote_count: req.vote_count + 1, has_voted: true };
-                    }
-                    return req;
-                };
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            // Update local state
+            const updateRequest = (req: WishboardRequest) => {
+                if (req.id === requestId) {
+                    return { ...req, vote_count: req.vote_count + 1, has_voted: true };
+                }
+                return req;
+            };
 
-                setMyRequests(prev => prev.map(updateRequest));
-                setUpvotedRequests(prev => {
-                    // Check if it's already in upvoted (it shouldn't be if we are voting, but logic safety)
-                    const existing = prev.find(r => r.id === requestId);
-                    if (existing) return prev.map(updateRequest);
-                    // If not in upvoted, we might need to add it, but we don't have the full object if it was only in myRequests
-                    // Simpler to just re-fetch or just update if it exists. 
-                    // For now, let's update if exists. If the user votes on their own request, it should appear in upvoted? 
-                    // Usually "upvoted" tab is for things I voted on.
-                    // If I vote on my own request (if allowed), it should be in both.
-                    return prev.map(updateRequest);
-                });
+            setMyRequests(prev => prev.map(updateRequest));
+            setUpvotedRequests(prev => {
+                // Check if it's already in upvoted (it shouldn't be if we are voting, but logic safety)
+                const existing = prev.find(r => r.id === requestId);
+                if (existing) return prev.map(updateRequest);
+                // If not in upvoted, we might need to add it, but we don't have the full object if it was only in myRequests
+                // Simpler to just re-fetch or just update if it exists. 
+                // For now, let's update if exists. If the user votes on their own request, it should appear in upvoted? 
+                // Usually "upvoted" tab is for things I voted on.
+                // If I vote on my own request (if allowed), it should be in both.
+                return prev.map(updateRequest);
+            });
 
-                // If it wasn't in upvoted, we might want to refresh to get it there, or just ignore for now until refresh.
-                // But generally, handleVote is called when has_voted is false.
-            }
+            // If it wasn't in upvoted, we might want to refresh to get it there, or just ignore for now until refresh.
+            // But generally, handleVote is called when has_voted is false.
         } catch (error) {
             console.error('Error voting:', error);
+            toast.error(t('greenlight.voteFailed'));
         }
     };
 
@@ -210,29 +213,29 @@ const WishboardUserRequests: React.FC = () => {
 
             resetTurnstile();
 
-            if (response.ok) {
-                // Update local state
-                const updateRequest = (req: WishboardRequest) => {
-                    if (req.id === requestId) {
-                        return { ...req, vote_count: Math.max(0, req.vote_count - 1), has_voted: false };
-                    }
-                    return req;
-                };
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            // Update local state
+            const updateRequest = (req: WishboardRequest) => {
+                if (req.id === requestId) {
+                    return { ...req, vote_count: Math.max(0, req.vote_count - 1), has_voted: false };
+                }
+                return req;
+            };
 
-                setMyRequests(prev => prev.map(updateRequest));
+            setMyRequests(prev => prev.map(updateRequest));
 
-                // For upvoted requests, if we unvote, it should effectively be removed from the list or just marked unvoted?
-                // The user said "ne plus voter", implying removing the vote.
-                // If I am in "upvoted" tab, and I unvote, it should probably disappear or stay there until refresh?
-                // UX-wise, staying there but marked unvoted is better than disappearing instantly often.
-                // But since it's "Mes projets soutenus", if I don't soutiens anymore, it should go.
-                // However, instant removal can be jarring. Let's just update state for now.
-                setUpvotedRequests(prev => prev.map(updateRequest).filter(r => r.id !== requestId ? true : false /* maintain filter if we want to remove? let's keep it simple first: just update, and maybe filter out if we want instant removal */));
-                // Actually, let's remove it from upvotedRequests if it was there, because "upvotedRequests" implies has_voted should be true.
-                setUpvotedRequests(prev => prev.filter(req => req.id !== requestId));
-            }
+            // For upvoted requests, if we unvote, it should effectively be removed from the list or just marked unvoted?
+            // The user said "ne plus voter", implying removing the vote.
+            // If I am in "upvoted" tab, and I unvote, it should probably disappear or stay there until refresh?
+            // UX-wise, staying there but marked unvoted is better than disappearing instantly often.
+            // But since it's "Mes projets soutenus", if I don't soutiens anymore, it should go.
+            // However, instant removal can be jarring. Let's just update state for now.
+            setUpvotedRequests(prev => prev.map(updateRequest).filter(r => r.id !== requestId ? true : false /* maintain filter if we want to remove? let's keep it simple first: just update, and maybe filter out if we want instant removal */));
+            // Actually, let's remove it from upvotedRequests if it was there, because "upvotedRequests" implies has_voted should be true.
+            setUpvotedRequests(prev => prev.filter(req => req.id !== requestId));
         } catch (error) {
             console.error('Error unvoting:', error);
+            toast.error(t('greenlight.voteFailed'));
         }
     };
 
@@ -314,6 +317,8 @@ const WishboardUserRequests: React.FC = () => {
                     <div className="flex items-center justify-center py-20">
                         <Loader2 className="h-8 w-8 animate-spin text-red-500" />
                     </div>
+                ) : failed ? (
+                    <LoadFailure title={t('greenlight.unreachable')} onRetry={fetchUserRequests} />
                 ) : displayedRequests.length === 0 ? (
                     <motion.div
                         initial={{ opacity: 0 }}

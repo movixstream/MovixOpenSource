@@ -2,6 +2,7 @@ package com.movix.tv.data.explore
 
 import com.movix.tv.Fixtures
 import com.movix.tv.data.tmdb.MediaType
+import com.movix.tv.data.tmdb.TmdbItem
 import com.movix.tv.list
 import com.movix.tv.raw
 import com.movix.tv.str
@@ -11,6 +12,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -27,7 +29,7 @@ class ExploreTest {
     private fun filter(o: JsonObject) = DiscoverFilter(
         type(o.str("type")), ints(o["genres"]).toSet(), DiscoverSort.valueOf((o.str("sort") ?: "popular").uppercase()),
         ints(o["years"]).takeIf { it.isNotEmpty() }?.let { it[0] to it[1] }, o.str("minRating")?.toInt() ?: 0,
-        o.str("origin")?.let { DiscoverOrigin.valueOf(it.uppercase()) }, o.str("provider")?.toInt(),
+        o.str("origin")?.let { DiscoverOrigin.valueOf(it.uppercase()) }, o.str("provider")?.toInt(), o.str("keyword")?.toInt(),
     )
 
     @Test
@@ -65,6 +67,24 @@ class ExploreTest {
     }
 
     @Test
+    fun `séries du moment`() = cases.each("airingShows") { c ->
+        fun shows(name: String) = c.list(name).map { it.jsonObject }.map { TmdbItem(it.str("id")!!.toInt(), popularity = it.str("popularity")!!.toDouble(), genreIds = it["genre_ids"]?.let(::ints).orEmpty()) }
+        assertEquals(ints(c["ids"]), Explore.airingShows(shows("today"), shows("week"), shows("airing"), shows("known")))
+    }
+
+    @Test
+    fun `titre lisible`() = cases.each("readableTitle") { c -> assertEquals(c.str("readable") == "true", Explore.readable(c.str("title")!!)) }
+
+    @Test
+    fun `sorties d'animés`() = cases.each("animeReleases") { c ->
+        val got = Json { ignoreUnknownKeys = true }.decodeFromJsonElement<AnimePlanning>(c).events(c.str("from")!!, c.str("to")!!, ZoneOffset.UTC).map { it.first }
+        assertEquals(c.list("events").map { it.jsonObject }.map { e ->
+            CalendarEvent(e.str("day")!!, type(e.str("type")), e.str("id")!!.toInt(), CalendarEvent.Kind.ANIME, false,
+                anime = AnimeRelease(e.str("time"), e.str("label")!!, e.str("lang")!!, e.str("delayed") == "true", e.str("estimated") == "true"))
+        }, got)
+    }
+
+    @Test
     fun `pages ouvertes au profil`() = cases.each("pages") { c ->
         val shown = ExplorePage.entries.filter { exploreShows(it, c.str("age")!!.toInt(), c.str("linked") == "true") }
         assertEquals(c.list("pages").map { it.jsonPrimitive.content }, shown.map { it.name.lowercase() })
@@ -75,16 +95,30 @@ class ExploreTest {
         val lists = c.list("lists").map { l ->
             (l as JsonArray).map { it.jsonObject }.map {
                 CalendarEvent(it.str("day")!!, type(it.str("type")), it.str("id")!!.toInt(), CalendarEvent.Kind.valueOf(it.str("kind")!!.uppercase()),
-                    it.str("mine") == "true", it.str("season")?.toInt(), it.str("episode")?.toInt())
+                    it.str("mine") == "true", it.str("season")?.toInt(), it.str("episode")?.toInt(),
+                    anime = it.str("lang")?.let { lang -> AnimeRelease(null, it.str("label")!!, lang, delayed = false, estimated = false) })
             }
         }
         val expected = c.list("days").map { it.jsonObject }.map { it.str("day") to ints(it["ids"]) }
-        assertEquals(expected, Explore.calendar(lists, c.str("from")!!, c.str("to")!!).map { (day, events) -> day to events.map { it.id } })
+        val days = Explore.calendar(lists, c.str("from")!!, c.str("to")!!)
+        assertEquals(expected, days.map { (day, events) -> day to events.map { it.id } })
+        c.list("days").map { it.jsonObject }.zip(days).filter { "episodes" in it.first }.forEach { (want, got) ->
+            assertEquals(want.list("episodes").map(::ints), got.second.map { listOfNotNull(it.episode, it.last) })
+        }
     }
 
     @Test
     fun `séries suivies`() = cases.each("followedShows") { c ->
         assertEquals(ints(c["ids"]), Explore.followedShows(c.getValue("values").jsonObject.mapValues { it.value.jsonPrimitive.content }))
+    }
+
+    @Test
+    fun `une alerte vaut pour son épisode`() = cases.each("alertEvents") { c ->
+        val found = Explore.alertEvents(c.getValue("values").jsonObject.mapValues { it.value.jsonPrimitive.content })
+        assertEquals(
+            c.list("events").map { it.jsonObject }.map { e -> listOf(e.str("day"), e.str("id"), e.str("season"), e.str("episode")) },
+            found.map { listOf(it.day, "${it.id}", "${it.season}", "${it.episode}") },
+        )
     }
 
     @Test

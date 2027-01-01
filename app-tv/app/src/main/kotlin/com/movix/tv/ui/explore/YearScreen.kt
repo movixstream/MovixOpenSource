@@ -40,17 +40,58 @@ import com.movix.tv.R
 import com.movix.tv.container
 import com.movix.tv.data.explore.YearReview
 import com.movix.tv.data.tmdb.MediaItem
+import com.movix.tv.data.tmdb.MediaType
 import com.movix.tv.data.tmdb.TmdbImage
 import com.movix.tv.ui.components.PosterCard
 import com.movix.tv.ui.components.ProgressLine
 import com.movix.tv.ui.components.TabPill
+import com.movix.tv.ui.components.lengthText
 import com.movix.tv.ui.home.ContentStart
+import com.movix.tv.ui.home.genreLabel
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
 import java.time.Month
 import java.time.format.TextStyle
 
 private fun Context.time(minutes: Int): String = YearReview.amount(minutes).let { (n, unit) -> "${count(n)} $unit" }
+
+/** Dans l'ordre de `YearAnswer.needs`. */
+private val NEEDS = listOf(R.string.year_need_minutes, R.string.year_need_titles, R.string.year_need_sessions, R.string.year_need_days)
+
+private fun personaLabel(id: String): Int = when (id) {
+    "horror" -> R.string.year_persona_horror
+    "thriller" -> R.string.year_persona_thriller
+    "romance" -> R.string.year_persona_romance
+    "comedy" -> R.string.year_persona_comedy
+    "scifi" -> R.string.year_persona_scifi
+    "documentary" -> R.string.year_persona_documentary
+    "action" -> R.string.year_persona_action
+    "drama" -> R.string.year_persona_drama
+    "animation" -> R.string.year_persona_animation
+    "legend" -> R.string.year_persona_legend
+    "marathon" -> R.string.year_persona_marathon
+    "elite-1pct" -> R.string.year_persona_elite_1pct
+    "night-owl" -> R.string.year_persona_night_owl
+    "early-bird" -> R.string.year_persona_early_bird
+    "weeb-supreme" -> R.string.year_persona_weeb_supreme
+    "otaku" -> R.string.year_persona_otaku
+    "critic" -> R.string.year_persona_critic
+    "cinephile" -> R.string.year_persona_cinephile
+    "binger" -> R.string.year_persona_binger
+    "series-addict" -> R.string.year_persona_series_addict
+    "explorer-elite" -> R.string.year_persona_explorer_elite
+    "explorer" -> R.string.year_persona_explorer
+    "snacker" -> R.string.year_persona_snacker
+    "streak-machine" -> R.string.year_persona_streak_machine
+    "superfan" -> R.string.year_persona_superfan
+    "comfort-watcher" -> R.string.year_persona_comfort_watcher
+    "omnivore" -> R.string.year_persona_omnivore
+    "anime-fan" -> R.string.year_persona_anime_fan
+    "movie-lover" -> R.string.year_persona_movie_lover
+    "tv-enthusiast" -> R.string.year_persona_tv_enthusiast
+    "live-watcher" -> R.string.year_persona_live_watcher
+    else -> R.string.year_persona_default
+}
 
 /** « Mon année » : le bilan du site, sans son récit animé. */
 @Composable
@@ -63,7 +104,7 @@ fun YearScreen(openedAt: Long, onOpen: (MediaItem) -> Unit, modifier: Modifier =
     LazyColumn(modifier, contentPadding = PaddingValues(bottom = 48.dp)) {
         item(key = "title") { PageTitle(stringResource(R.string.year_title)) }
         item(key = "years") {
-            Strip(6.dp, inset = ContentStart - 12.dp, vertical = 0.dp) {
+            Strip(6.dp, inset = ContentStart - 12.dp, modifier = Modifier.padding(top = 8.dp), vertical = 0.dp) {
                 items(YearReview.years(), key = { it }) { y -> TabPill("$y", y == year, { year = y }, modifier = focus.at("$y", default = y == year)) }
             }
         }
@@ -77,7 +118,15 @@ fun YearScreen(openedAt: Long, onOpen: (MediaItem) -> Unit, modifier: Modifier =
                 Column(Modifier.padding(start = ContentStart, top = 30.dp)) {
                     Text(stringResource(R.string.year_empty), style = MovixType.Panel.copy(fontSize = 19.sp))
                     Text(stringResource(R.string.year_empty_body), style = MovixType.Body, modifier = Modifier.padding(top = 8.dp, bottom = 14.dp))
-                    ProgressLine(answer.percent / 100f, Modifier.width(210.dp))
+                    ProgressLine(answer.percent / 100f, Modifier.width(300.dp).padding(bottom = 14.dp))
+                    val context = LocalContext.current
+                    answer.needs.forEachIndexed { i, n ->
+                        val say: (Int) -> String = { v -> if (i > 0) context.count(v) else lengthText(context, MediaType.MOVIE, 0, v) ?: context.getString(R.string.duration_min, 0) }
+                        Row(Modifier.width(300.dp).padding(top = 7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(stringResource(NEEDS[i]), style = MovixType.Meta.copy(fontSize = 13.sp, color = MovixColors.Text))
+                            Text("${say(n.have)} / ${say(n.want)}", style = MovixType.Meta.copy(fontSize = 13.sp))
+                        }
+                    }
                 }
             }
         }
@@ -100,13 +149,12 @@ private fun LazyListScope.review(r: YearReview, year: Int, focus: ReturnFocus, o
     }
     r.persona?.let { p ->
         item(key = "persona") {
-            // Le serveur n'écrit ce profil qu'en français.
-            if (LocalContext.current.resources.configuration.locales[0].language != "fr") return@item
             Row(Modifier.padding(start = ContentStart, top = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(p.emoji, fontSize = 30.sp, lineHeight = 36.sp)
                 Column {
-                    Text(p.title, style = MovixType.Panel.copy(fontSize = 19.sp))
-                    Text(p.subtitle, style = MovixType.Meta)
+                    Text(stringResource(personaLabel(p.id)), style = MovixType.Panel.copy(fontSize = 19.sp))
+                    // Le serveur n'écrit cette phrase qu'en français.
+                    if (LocalContext.current.resources.configuration.locales[0].language == "fr") Text(p.subtitle, style = MovixType.Meta)
                 }
             }
         }
@@ -158,7 +206,7 @@ private fun MonthsAndGenres(r: YearReview, months: Boolean, modifier: Modifier) 
             Text(stringResource(R.string.year_genres), style = MovixType.Row, modifier = Modifier.padding(bottom = 12.dp))
             r.genres.forEach { g ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(g.name, style = MovixType.Meta.copy(fontSize = 13.sp, color = MovixColors.Text), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Text(genreLabel(g.id)?.takeIf { g.id != 0 }?.let { stringResource(it) } ?: g.name, style = MovixType.Meta.copy(fontSize = 13.sp, color = MovixColors.Text), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     Text("${g.percent} %", style = MovixType.Meta.copy(fontSize = 13.sp))
                 }
                 ProgressLine(g.percent / 100f, Modifier.padding(top = 4.dp, bottom = 10.dp))

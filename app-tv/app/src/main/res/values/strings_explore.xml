@@ -66,7 +66,10 @@
     <string name="calendar_cinema">Au cinéma</string>
     <string name="calendar_digital">En numérique</string>
     <string name="calendar_series">Nouvelle série</string>
+    <string name="calendar_delayed">Reporté</string>
+    <string name="calendar_estimated">Prévu</string>
     <string name="calendar_empty">Rien de prévu dans les trente prochains jours.</string>
+    <string name="calendar_empty_filter">Rien à afficher avec ces filtres.</string>
     <string name="calendar_error">Calendrier injoignable</string>
     <string name="alert_add">Me prévenir de la sortie</string>
     <string name="alert_remove">Ne plus me prévenir</string>

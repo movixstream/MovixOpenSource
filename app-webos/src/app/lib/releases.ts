@@ -1,6 +1,8 @@
 import { toDateKey } from '../../../../src/utils/calendarEntries';
 import { MediaType } from '../../shared/types';
-import { CALENDAR_DAYS, Event, followedShows, sagaOrder } from './explore';
+import { SAGA_IDS, sagaOrder } from '../../../../src/utils/sagaInfo';
+import { AIRING_GENRES_EXCLUDED, airingShows, hasLatinTitle } from '../../../../src/utils/calendarRules';
+import { alertEvents, animeEvents, CALENDAR_DAYS, Event, followedShows } from './explore';
 import { api } from './service';
 import * as shelves from './shelves';
 import { allowed, Item, keyOf, tmdb, toItem } from './tmdb';
@@ -15,10 +17,6 @@ export interface Saga {
   /** Dans l'ordre de sortie. */
   films: Item[];
 }
-/** Sagas toujours proposées, celles du site. */
-const SAGAS = [
-  10, 1241, 531241, 748, 2344, 8091, 9485, 86311, 131295, 131296, 131292, 119, 121938, 1570, 528, 328, 295, 87359, 2150, 645, 230, 1575, 84, 2806, 10194, 86066, 8354, 33514, 131635, 404609, 556, 263, 448150, 173710,
-];
 export async function saga(id: number): Promise<Saga> {
   const c = await tmdb(`/collection/${id}`);
   const films = sagaOrder((c.parts || []) as any[]).map((x) => toItem(x, 'movie')).filter(Boolean) as Item[];
@@ -34,7 +32,7 @@ async function each<A, B>(all: A[], size: number, work: (a: A) => Promise<B>): P
 export const sagaRuntime = async (films: Item[]): Promise<number> =>
   (await each(films, 5, (f) => tmdb(`/movie/${f.id}`))).reduce((sum: number, d: any) => sum + ((d && d.runtime) || 0), 0);
 export async function sagas(): Promise<Saga[]> {
-  const found = (await each(SAGAS, 8, saga)).filter(Boolean) as Saga[];
+  const found = (await each(SAGA_IDS.slice(), 8, saga)).filter(Boolean) as Saga[];
   if (!found.length) throw new Error('sagas');
   return found.filter((s) => s.films.length);
 }
@@ -68,24 +66,55 @@ async function permitted(list: Release[]): Promise<Release[]> {
   const ok = new Set((await allowed(list.map((e) => e.item))).map(keyOf));
   return list.filter((e) => ok.has(keyOf(e.item)));
 }
-/** Prochains épisodes des séries suivies ; une série illisible est ignorée. */
-async function upcoming(from: string, to: string): Promise<Release[]> {
-  const found = await each(followedShows(), 6, async (id) => {
+/** Épisodes retenus par série et par saison : une quotidienne remplirait la page. */
+const MAX_EPISODES = 12;
+/** Prochains épisodes de [shows] ; une série illisible est ignorée. */
+async function episodes(shows: number[], from: string, to: string, mine: boolean): Promise<Release[]> {
+  const found = await each(shows, 6, async (id) => {
     const d = await tmdb(`/tv/${id}`);
     const item = toItem(d, 'tv');
     const last = Math.max(0, ...((d.seasons || []) as any[]).filter((s) => s.episode_count > 0).map((s) => s.season_number));
-    if (!item || !last || d.status === 'Ended' || d.status === 'Canceled') return [];
+    if (!item || (!mine && !hasLatinTitle(item.title)) || !last || d.status === 'Ended' || d.status === 'Canceled') return [];
     // La prochaine saison existe souvent sans épisode daté : l'avant-dernière peut être en cours.
     const seasons = await Promise.all([last, last - 1].filter((n) => n > 0).map((n) => tmdb(`/tv/${id}/season/${n}`).catch(() => null)));
     const out: Release[] = [];
     seasons.forEach((s) =>
-      ((s && s.episodes) || []).forEach((e: any) => {
-        if (e.air_date >= from && e.air_date <= to) out.push({ day: e.air_date, type: 'tv', id, item, kind: 'episode', season: e.season_number || s.season_number, episode: e.episode_number, mine: true });
-      }),
+      (((s && s.episodes) || []) as any[])
+        .filter((e) => e.air_date >= from && e.air_date <= to)
+        .slice(0, MAX_EPISODES)
+        .forEach((e) => out.push({ day: e.air_date, type: 'tv', id, item, kind: 'episode', season: e.season_number || s.season_number, episode: e.episode_number, mine })),
     );
     return out;
   });
-  return permitted(found.reduce<Release[]>((all, l) => all.concat(l || []), []));
+  return found.reduce<Release[]>((all, l) => all.concat(l || []), []);
+}
+/** Prochains épisodes des séries suivies, et ceux qui ont une alerte. */
+async function upcoming(from: string, to: string): Promise<Release[]> {
+  const found = await episodes(followedShows(), from, to, true);
+  const alerted = await each(alertEvents().filter((e) => e.day >= from && e.day <= to), 6, async (e) => {
+    const item = toItem(await tmdb(`/tv/${e.id}`), 'tv');
+    return item ? [{ ...e, item }] : [];
+  });
+  return permitted(alerted.reduce<Release[]>((all, l) => all.concat(l || []), found));
+}
+/** Épisodes des séries du moment, même non suivies : TMDB ne cherche que les séries, pas leurs épisodes. */
+async function airing(from: string, to: string): Promise<Release[]> {
+  const list = (path: string, pages: number, params: { [k: string]: string }) =>
+    Promise.all(Array.from({ length: pages }, (_x, n) => tmdb(path, { ...params, page: String(n + 1) }))).then((all) => all.reduce<any[]>((l, r) => l.concat(r.results || []), []));
+  const dates = { 'air_date.gte': from, 'air_date.lte': to, without_genres: AIRING_GENRES_EXCLUDED };
+  const [today, week, popular, known] = await Promise.all([
+    list('/tv/airing_today', 1, { region: 'FR' }),
+    list('/tv/on_the_air', 1, { region: 'FR' }),
+    list('/discover/tv', 2, { ...dates, sort_by: 'popularity.desc' }),
+    list('/discover/tv', 2, { ...dates, sort_by: 'vote_count.desc' }),
+  ]);
+  return permitted(await episodes(airingShows(today, week, popular, known), from, to, false));
+}
+/** Sorties d'animés, avec l'heure ; le planning range chaque sortie au jour de la France, d'où un jour de marge. */
+async function animes(from: string, to: string, now: Date): Promise<Release[]> {
+  const near = (days: number) => toDateKey(new Date(now.getTime() + days * 86400000));
+  const r = await api(`anime/planning?from=${near(-1)}&to=${near(CALENDAR_DAYS + 1)}`);
+  return permitted(animeEvents(r.entries || [], from, to).map(({ title, poster, ...e }) => ({ ...e, item: { id: e.id, type: e.type, title, poster, backdrop: null, overview: '', year: '', rating: 0 } })));
 }
 async function released(path: string, params: { [k: string]: string }, kind: Event['kind'], pages: number): Promise<Release[]> {
   const out: Release[] = [];
@@ -94,18 +123,20 @@ async function released(path: string, params: { [k: string]: string }, kind: Eve
     ((r.results || []) as any[]).forEach((x) => {
       const item = toItem(x, path === '/discover/tv' ? 'tv' : 'movie');
       const day = x.release_date || x.first_air_date;
-      if (item && item.poster && day) out.push({ day, type: item.type, id: item.id, item, kind, mine: false });
+      if (item && item.poster && day && hasLatinTitle(item.title)) out.push({ day, type: item.type, id: item.id, item, kind, mine: false });
     });
     if (page >= (r.total_pages || 0)) break;
   }
   return permitted(out);
 }
-/** Trente prochains jours : épisodes suivis, cinéma, plateformes, nouvelles séries. Listes à fondre avec `calendar`. */
+/** Trente prochains jours : épisodes suivis, cinéma, plateformes, nouvelles séries, épisodes du moment, animés. Listes à fondre avec `calendar`. */
 export async function releases(now = new Date()): Promise<{ from: string; to: string; lists: Release[][] }> {
   const from = toDateKey(now);
   const to = toDateKey(new Date(now.getTime() + CALENDAR_DAYS * 86400000));
   const movies = { region: 'FR', 'release_date.gte': from, 'release_date.lte': to };
-  const [mine, all] = await Promise.all([
+  // Les deux dernières sources complètent : en panne, il manque seulement leurs lignes.
+  const extra = (work: Promise<Release[]>) => work.catch(() => [] as Release[]);
+  const [mine, all, more] = await Promise.all([
     upcoming(from, to),
     Promise.all([
       released('/discover/movie', { ...movies, with_release_type: '3|2' }, 'cinema', 3),
@@ -113,8 +144,9 @@ export async function releases(now = new Date()): Promise<{ from: string; to: st
       // Sans les journaux, talk-shows et feuilletons quotidiens.
       released('/discover/tv', { 'first_air_date.gte': from, 'first_air_date.lte': to, without_genres: '10763,10766,10767' }, 'series', 2),
     ]).catch(() => null),
+    Promise.all([extra(airing(from, to)), extra(animes(from, to, now))]),
   ]);
   if (!all && !mine.length) throw new Error('calendrier');
-  const followed = new Set(shelves.entries('watchlist').concat(shelves.entries('favorites')).map(keyOf));
-  return { from, to, lists: [mine].concat((all || []).map((l) => l.map((e) => ({ ...e, mine: followed.has(keyOf(e)) })))) };
+  const followed = new Set(shelves.entries('watchlist').map(keyOf));
+  return { from, to, lists: [mine].concat((all || ([] as Release[][])).concat(more).map((l) => l.map((e) => ({ ...e, mine: followed.has(keyOf(e)) })))) };
 }

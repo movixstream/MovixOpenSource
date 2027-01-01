@@ -1,10 +1,12 @@
 import { useState } from 'preact/hooks';
 import { account } from '../lib/account';
-import { t, tmdbLang, uiLang } from '../lib/i18n';
+import { duration, known, t, tmdbLang, uiLang } from '../lib/i18n';
 import { amount, axis, defaultYear, review, Review, years } from '../lib/members';
 import { Chip, F, Message, Poster, Spinner, useLoad } from '../ui/parts';
 import { openItem } from './browse';
 
+/** Dans l'ordre de `needs`. */
+const NEEDS = ['year_need_minutes', 'year_need_titles', 'year_need_sessions', 'year_need_days'];
 const count = (n: number) => n.toLocaleString(tmdbLang());
 const time = (minutes: number) => {
   const [n, unit] = amount(minutes);
@@ -55,13 +57,13 @@ const Content = ({ r, year }: { r: Review; year: number }) => {
           </div>
         ))}
       </div>
-      {/* Le serveur n'écrit ce profil qu'en français. */}
-      {r.persona && uiLang() === 'fr' && (
+      {r.persona && (
         <div class="yp">
           <span>{r.persona.emoji}</span>
           <div>
-            <h2>{r.persona.title}</h2>
-            <div class="mt">{r.persona.subtitle}</div>
+            <h2>{known(`year_persona_${r.persona.id.replace(/-/g, '_')}`, t('year_persona_default'))}</h2>
+            {/* Le serveur n'écrit cette phrase qu'en français. */}
+            {uiLang() === 'fr' && <div class="mt">{r.persona.subtitle}</div>}
           </div>
         </div>
       )}
@@ -96,7 +98,7 @@ const Content = ({ r, year }: { r: Review; year: number }) => {
               {r.genres.map((g) => (
                 <div key={g.name}>
                   <div class="ygn">
-                    <span class="cut">{g.name}</span>
+                    <span class="cut">{known(`genre_${g.id}`, g.name)}</span>
                     <span class="mt">{g.percent} %</span>
                   </div>
                   <Line percent={g.percent} />
@@ -117,7 +119,7 @@ export function YearScreen() {
   const l = useLoad(async () => (a ? review(year) : null), [year, a && a.profileId]);
   const r = l.value;
   return (
-    <div class="scroll sub" data-sy="row" data-off="240">
+    <div class="scroll sub" data-sy="row" data-off="260">
       <h1 class="tt">{t('year_title')}</h1>
       <div class="chips" data-row data-sx="24" data-block>
         {years().map((y) => (
@@ -133,6 +135,15 @@ export function YearScreen() {
           <h2>{t('year_empty')}</h2>
           <p class="body">{t('year_empty_body')}</p>
           <Line percent={r.percent} />
+          {r.needs.map((n, i) => {
+            const say = i ? count : duration;
+            return (
+              <div class="ygn" key={i}>
+                <span>{t(NEEDS[i])}</span>
+                <span class="mt">{`${say(n.have)} / ${say(n.want)}`}</span>
+              </div>
+            );
+          })}
         </div>
       )}
       <div style={{ height: '96px' }} />

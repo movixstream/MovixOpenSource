@@ -1,3 +1,4 @@
+import { WRAPPED_GENRE_IDS, wrappedGenreKey } from '../../../../src/utils/wrappedGenres';
 import { defaultWrappedYear } from '../../../../src/utils/wrappedYear';
 import { MediaType } from '../../shared/types';
 import { account, bearer, guarded } from './account';
@@ -15,10 +16,11 @@ export interface Review {
   streak: number | null;
   /** Part des membres qui ont moins regardé. */
   rank: number | null;
-  /** Écrit en français seulement par le serveur. */
-  persona: { title: string; emoji: string; subtitle: string } | null;
+  /** Le serveur l'écrit en français ; `id` donne son nom traduit. */
+  persona: { id: string; title: string; emoji: string; subtitle: string } | null;
   top: Array<{ id: number; type: MediaType; title: string; poster: string | null; minutes: number }>;
-  genres: Array<{ name: string; percent: number }>;
+  /** `id` : genre TMDB, 0 si le nom reçu n'est pas connu. */
+  genres: Array<{ id: number; name: string; percent: number }>;
   /** Minutes de janvier à décembre. */
   months: number[];
 }
@@ -34,26 +36,35 @@ export function axis(months: number[]): number[] {
   return Array.from({ length: Math.max(1, Math.ceil(hours / step)) + 1 }, (_x, n) => n * step);
 }
 
+/** Temps, titres, séances et jours : ce qui est fait, et le minimum. */
+export interface Need {
+  have: number;
+  want: number;
+}
+const NEEDS = ['minutes', 'uniqueTitles', 'sessions', 'activeDays'];
+const needsOf = (p: any): Need[] =>
+  p && p.current && p.requirements ? NEEDS.map((k) => ({ have: num(p.current[k]) || 0, want: num(p.requirements[k]) || 0 })) : [];
 /** Bilan, ou avancement vers lui quand l'année n'est pas assez remplie. */
-export function toReview(r: any): { review: Review | null; percent: number } {
+export function toReview(r: any): { review: Review | null; percent: number; needs: Need[] } {
   const w = r.wrapped;
-  if (!w) return { review: null, percent: (r.progress && num(r.progress.completionPercent)) || 0 };
+  if (!w) return { review: null, percent: (r.progress && num(r.progress.completionPercent)) || 0, needs: needsOf(r.progress) };
   const s = w.stats;
   const months = Array.from({ length: 12 }, (_x, n) => (list(w.monthlyGraph).filter((m) => m.month === n + 1 && num(m.minutes))[0] || { minutes: 0 }).minutes as number);
   const p = w.persona;
   return {
     review: {
       minutes: s.totalMinutes, titles: s.uniqueTitles, days: num(s.totalActiveDays), streak: num(s.longestStreak), rank: num(s.percentile),
-      persona: p && p.title ? { title: p.title, emoji: p.emoji || '', subtitle: p.subtitle || '' } : null,
+      persona: p && p.title ? { id: p.id || '', title: p.title, emoji: p.emoji || '', subtitle: p.subtitle || '' } : null,
       // La TV en direct n'a pas de fiche ; un animé est une série.
       top: list(w.topContent)
         .filter((x) => num(x.tmdbId) && x.title && num(x.minutes) !== null && ['movie', 'tv', 'anime'].indexOf(x.type) >= 0)
         .slice(0, 5)
         .map((x) => ({ id: x.tmdbId, type: x.type === 'movie' ? 'movie' : 'tv', title: x.title, poster: x.poster_path || null, minutes: x.minutes })),
-      genres: list(w.topGenres).filter((g) => g.name && num(g.percent) !== null).slice(0, 5).map((g) => ({ name: g.name, percent: g.percent })),
+      genres: list(w.topGenres).filter((g) => g.name && num(g.percent) !== null).slice(0, 5).map((g) => ({ id: WRAPPED_GENRE_IDS[wrappedGenreKey(g.name) || ''] || 0, name: g.name, percent: g.percent })),
       months,
     },
     percent: 0,
+    needs: [],
   };
 }
 export const review = async (year: number) =>
@@ -87,6 +98,9 @@ export const toRequests = (r: any): { items: Request[]; more: boolean } => ({
     })),
   more: r.has_more === true,
 });
+/** Raison du refus, pour une demande encore refusée. */
+export const refusal = (r: Request): string | null =>
+  r.status === 'rejected' ? r.history.filter((h) => h.status === 'rejected').map((h) => h.reason).pop() || null : null;
 /** Voter demande la vérification anti-robot du site, absente ici. */
 export async function requests(sort: string, status: string, page: number) {
   const a = account();

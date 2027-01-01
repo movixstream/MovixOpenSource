@@ -1,4 +1,5 @@
 import { toDateKey } from '../../../../src/utils/calendarEntries';
+import { animeReleaseAt } from '../../../../src/utils/calendarRules';
 import { MediaType } from '../../shared/types';
 import * as library from './library';
 import * as shelves from './shelves';
@@ -10,10 +11,14 @@ export type Sort = 'popular' | 'rating' | 'newest' | 'oldest' | 'votes';
 export const SORTS: Sort[] = ['popular', 'rating', 'newest', 'oldest', 'votes'];
 export const ORIGINS: { [origin: string]: { [param: string]: string } } = {
   french: { with_original_language: 'fr' }, american: { with_origin_country: 'US' }, british: { with_origin_country: 'GB' },
-  korean: { with_origin_country: 'KR' }, japanese: { with_origin_country: 'JP' }, chinese: { with_origin_country: 'CN' },
+  korean: { with_origin_country: 'KR', with_original_language: 'ko' }, japanese: { with_origin_country: 'JP' }, chinese: { with_origin_country: 'CN' },
   thai: { with_origin_country: 'TH' }, turkish: { with_origin_country: 'TR' }, indian: { with_origin_country: 'IN' },
   spanish: { with_original_language: 'es' }, nordic: { with_origin_country: 'SE|DK|NO|FI|IS' },
 };
+/** Genre ajouté par l'origine : « K-Drama » donne les mêmes titres que le raccourci du site. */
+const ORIGIN_GENRES: { [origin: string]: number } = { korean: 18 };
+/** Mot-clé TMDB « anime » : le genre Animation seul prend aussi les productions occidentales. */
+export const ANIME_KEYWORD = 210024;
 export const GENRES: { [type in MediaType]: number[] } = {
   movie: [28, 12, 16, 35, 80, 99, 18, 10751, 14, 36, 27, 10402, 9648, 10749, 878, 53, 10752, 37],
   tv: [10759, 16, 35, 80, 99, 18, 10751, 10762, 9648, 10764, 10765, 10766, 10768, 37],
@@ -32,24 +37,31 @@ export interface Filter {
   origin?: string;
   /** Plateforme TMDB, en France. */
   provider?: number;
+  /** Mot-clé TMDB. */
+  keyword?: number;
 }
 export function discover(f: Filter, now = new Date()): RowSpec {
   const date = f.type === 'movie' ? 'primary_release_date' : 'first_air_date';
   const sort = f.sort || 'popular';
   const by = { popular: 'popularity.desc', rating: 'vote_average.desc', newest: `${date}.desc`, oldest: `${date}.asc`, votes: 'vote_count.desc' };
   const p: { [k: string]: string } = { sort_by: by[sort], include_adult: 'false' };
-  if (f.genres && f.genres.length) p.with_genres = f.genres.slice().sort((a, b) => a - b).join();
+  const genres = new Set((f.genres || []).concat(ORIGIN_GENRES[f.origin || ''] || []));
+  if (genres.size) p.with_genres = Array.from(genres).sort((a, b) => a - b).join();
+  if (f.keyword) p.with_keywords = String(f.keyword);
+  // Rien qui ne soit pas encore sorti, comme sur le site.
+  const today = toDateKey(now);
+  p[`${date}.lte`] = today;
   if (f.years) {
     p[`${date}.gte`] = `${f.years[0]}-01-01`;
-    p[`${date}.lte`] = `${f.years[1]}-12-31`;
-  } else if (sort === 'newest') p[`${date}.lte`] = toDateKey(now);
+    if (`${f.years[1]}-12-31` < today) p[`${date}.lte`] = `${f.years[1]}-12-31`;
+  }
   if (f.minRating) p['vote_average.gte'] = String(f.minRating);
   // Peu de votes : la moyenne ne veut rien dire, et le tri par date commence par des fiches vides.
   if (f.minRating || sort === 'rating') p['vote_count.gte'] = '100';
   else if (sort === 'newest' || sort === 'oldest') p['vote_count.gte'] = '5';
   if (f.origin) Object.assign(p, ORIGINS[f.origin]);
   if (f.provider) Object.assign(p, { with_watch_providers: String(f.provider), watch_region: 'FR' });
-  return { id: `discover-${JSON.stringify(p)}-${f.type}`, fr: '', en: '', path: `/discover/${f.type}`, type: f.type, params: p };
+  return { id: `discover-${JSON.stringify(p)}-${f.type}`, fr: '', en: '', path: `/discover/${f.type}`, type: f.type, params: p, described: true };
 }
 /** Même filtre pour l'autre type ; un genre sans équivalent est retiré. */
 export function withType(f: Filter, type: MediaType): Filter {
@@ -57,11 +69,6 @@ export function withType(f: Filter, type: MediaType): Filter {
   return { ...f, type, genres };
 }
 
-/** Films d'une saga dans l'ordre de sortie ; sans date, à la fin. */
-export function sagaOrder<T extends { release_date?: string | null }>(parts: T[]): T[] {
-  const at = (x: T) => x.release_date || '9999';
-  return parts.slice().sort((a, b) => (at(a) < at(b) ? -1 : at(a) > at(b) ? 1 : 0));
-}
 /** Films marqués « Vu », et le prochain à voir parmi ceux qui sont sortis. */
 export function sagaProgress(films: Array<{ id: number; date?: string }>, now = new Date()): { watched: number[]; next: number | null } {
   const watched = films.map((f) => f.id).filter((id) => shelves.has('watched', { type: 'movie', id }));
@@ -74,23 +81,51 @@ export interface Event {
   day: string;
   type: MediaType;
   id: number;
-  kind: 'cinema' | 'digital' | 'series' | 'episode';
+  kind: 'cinema' | 'digital' | 'series' | 'episode' | 'anime';
   season?: number;
   episode?: number;
-  /** Titre suivi : « Ma liste », favoris, alertes ou « Reprendre ». */
+  /** Dernier épisode, quand plusieurs d'une même saison sortent le même jour. */
+  last?: number;
+  /** Sortie d'un animé : heure d'ici, épisode et langue. */
+  time?: string | null;
+  label?: string;
+  lang?: string;
+  delayed?: boolean;
+  estimated?: boolean;
+  /** Titre suivi : « À voir », alertes ou « Reprendre ». */
   mine: boolean;
 }
 export const CALENDAR_DAYS = 30;
-/** Un titre une seule fois (la première liste l'emporte), par jour, titres suivis d'abord. */
+/** Planning d'anime-sama, lu par la Main API ; sans fiche TMDB, une sortie ne mène nulle part. */
+export function animeEvents(entries: any[], from: string, to: string): Array<Event & { title: string; poster: string | null }> {
+  const out: Array<Event & { title: string; poster: string | null }> = [];
+  entries.forEach((e) => {
+    const at = e && e.tmdb && animeReleaseAt(e, from, to);
+    if (!at) return;
+    out.push({
+      day: at.day, time: at.time, type: e.tmdb.type, id: e.tmdb.id, kind: 'anime', label: e.label || '', lang: (e.lang || '').toUpperCase(),
+      delayed: e.state === 'delayed', estimated: e.estimated === true, mine: false, title: e.name || '', poster: e.posterPath || null,
+    });
+  });
+  return out;
+}
+/** Un titre une seule fois (la première liste l'emporte), une carte par saison et par jour, titres suivis d'abord. Une sortie s'efface devant l'épisode du même jour, qui dit plus. */
 export function calendar<T extends Event>(lists: T[][], from: string, to: string): Array<{ day: string; events: T[] }> {
   const seen = new Set<string>();
   const days: { [day: string]: T[] } = {};
+  const told = new Set<string>();
+  lists.forEach((l) => l.forEach((e) => (e.kind === 'episode' || e.kind === 'anime') && told.add(`${e.day}:${e.type}:${e.id}`)));
   lists.forEach((l) =>
     l.forEach((e) => {
-      const key = [e.type, e.id].concat(e.kind === 'episode' ? [e.season!, e.episode!] : []).join(':');
+      const key = [e.type, e.id].concat(e.kind === 'episode' ? [e.season!, e.episode!] : e.kind === 'anime' ? ['anime', e.day, e.label!, e.lang!] : ([] as any[])).join(':');
+      if (e.kind !== 'episode' && e.kind !== 'anime' && told.has(`${e.day}:${e.type}:${e.id}`)) return;
       if (e.day < from || e.day > to || seen.has(key)) return;
       seen.add(key);
-      (days[e.day] = days[e.day] || []).push(e);
+      const day = (days[e.day] = days[e.day] || []);
+      const n = e.kind === 'episode' ? day.findIndex((x) => x.kind === 'episode' && x.id === e.id && x.season === e.season) : -1;
+      if (n < 0) return void day.push(e);
+      const all = [day[n].episode!, day[n].last || day[n].episode!, e.episode!];
+      day[n] = { ...day[n], episode: Math.min(...all), last: Math.max(...all) };
     }),
   );
   return Object.keys(days).sort().map((day) => ({ day, events: days[day].filter((e) => e.mine).concat(days[day].filter((e) => !e.mine)) }));
@@ -117,11 +152,18 @@ export function alerts(): Alerts {
   const raw = store.json<any>(ALERTS, {});
   return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
 }
-/** Séries dont les prochains épisodes intéressent : reprise, listes et alertes. */
+/** Séries dont les prochains épisodes intéressent, comme sur le site : « À voir » et « Reprendre », cent au plus de chaque. */
 export function followedShows(): number[] {
+  const tv = (list: Array<{ type: string; id: number }>) => list.filter((x) => x.type === 'tv').slice(0, 100).map((x) => x.id);
+  return Array.from(new Set(tv(library.continueWatching()).concat(tv(shelves.entries('watchlist')))));
+}
+/** Une alerte vaut pour son épisode, pas pour toute la série. */
+export function alertEvents(): Event[] {
   const all = alerts();
-  const ids = library.continueWatching().concat(shelves.entries('watchlist') as any, shelves.entries('favorites') as any).filter((x) => x.type === 'tv').map((x) => x.id);
-  return Array.from(new Set(ids.concat(Object.keys(all).map((k) => Number(all[k] && all[k].showId)).filter(Boolean)))).slice(0, 60);
+  return Object.keys(all)
+    .map((k) => all[k])
+    .filter((a) => a && Number(a.showId) && a.season && a.episode && typeof a.airDate === 'string')
+    .map((a) => ({ day: a.airDate.slice(0, 10), type: 'tv' as const, id: Number(a.showId), kind: 'episode' as const, season: a.season, episode: a.episode, mine: true }));
 }
 export const alertId = (show: number, season: number, episode: number) => `${show}_s${season}_e${episode}`;
 export function toggleAlert(all: Alerts, show: { id: number; title: string }, season: number, episode: { number: number; title: string }, airDate: string, now = new Date()): Alerts {

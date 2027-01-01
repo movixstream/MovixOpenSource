@@ -1,6 +1,6 @@
 import { api } from './service';
 import * as shelves from './shelves';
-import { Item, keyOf } from './tmdb';
+import { keyOf } from './tmdb';
 
 /** Liste perso publiée par un membre (`sharedListsRoutes.js`) ; partager demande la vérification du site, absente ici. */
 export interface SharedList {
@@ -27,12 +27,10 @@ export const sharedLists = async (): Promise<SharedList[]> =>
   ((await api('api/shared-lists/catalog?limit=60')).lists || []).filter((r: any) => r && r.shareCode).map(toShared).filter((l: SharedList) => l.items.length);
 export const sharedList = async (code: string) => toShared(await api(`api/shared-lists/list/${encodeURIComponent(code)}`));
 
-/** Films et séries de la liste, une fois chacun ; les sagas n'ont pas de fiche ici. */
-export function titles(l: SharedList): Item[] {
+/** Films, séries et sagas de la liste, une fois chacun. */
+export function titles(l: SharedList): shelves.Entry[] {
   const seen = new Set<string>();
-  return l.items
-    .filter((i) => i.type !== 'collection' && !seen.has(keyOf(i)) && seen.add(keyOf(i)))
-    .map((i) => ({ id: i.id, type: i.type as Item['type'], title: i.title, poster: i.poster, backdrop: null, overview: '', year: '', rating: 0 }));
+  return l.items.filter((i) => !seen.has(keyOf(i)) && seen.add(keyOf(i)));
 }
 
 const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();

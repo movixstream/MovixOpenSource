@@ -44,7 +44,8 @@ const mergeAltOverviews = (primary: any[], alt: any[]): any[] => {
 // note entre en jeu (filtre ou tri), on exige un minimum de votes : mesuré sur
 // TMDB, « documentaires, note ≥ 8, français » renvoyait 187 pages dont la
 // médiane était à 1 vote par fiche.
-export const MIN_VOTE_COUNT_WHEN_RATING_MATTERS = 5;
+// Même seuil que « Filtrer » sur les applis télé.
+export const MIN_VOTE_COUNT_WHEN_RATING_MATTERS = 100;
 
 // Une recherche texte combinée à des filtres (genre, note, langue, année,
 // pays) ne peut pas être filtrée par TMDB : `search/*` n'accepte aucun de ces
@@ -818,6 +819,9 @@ export const SearchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         // client élimine ensuite page après page. Désactivable dans l'UI.
         if (filterLowVotes && (minRating > 0 || sortBy.startsWith('vote_average'))) {
           baseParams['vote_count.gte'] = MIN_VOTE_COUNT_WHEN_RATING_MATTERS;
+        } else if (filterLowVotes && sortBy.startsWith('primary_release_date')) {
+          // Le tri par date commence sinon par des fiches vides.
+          baseParams['vote_count.gte'] = 5;
         }
         if (selectedLanguage) {
           baseParams.with_original_language = selectedLanguage;
@@ -837,9 +841,9 @@ export const SearchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           if (peopleIds) baseParams.with_people = peopleIds;
         }
         // Paramètres propres à chaque endpoint : TMDB ignore en silence
-        // `primary_release_year` et `with_release_type` sur discover/tv, donc
-        // en mode « tout » les séries n'étaient pas filtrées par année.
-        const movieParams: Record<string, unknown> = { ...baseParams, with_release_type: '2|3' };
+        // `primary_release_year` sur discover/tv, donc en mode « tout » les
+        // séries n'étaient pas filtrées par année.
+        const movieParams: Record<string, unknown> = { ...baseParams };
         const tvParams: Record<string, unknown> = { ...baseParams };
         if (year) {
           movieParams.primary_release_year = year;

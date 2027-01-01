@@ -182,7 +182,7 @@ class CatalogRepository(
             KidCatalog.queries(spec.path, spec.params(), limit).map { query ->
                 async { titles(api.list(query.path, query.params, page), query, spec) }
             }.awaitAll(),
-        ) { it.key }
+        ) { it.key }.filter { !spec.described || it.overview.isNotBlank() }
         val kept = allowedItems(found, limit)
         CatalogPage(kept, hidden = found.size - kept.size)
     }

@@ -8,7 +8,8 @@ const checks: { [rule: string]: (c: any) => void } = {
   defaultYear: (c) => same(members.defaultYear(new Date(c.now)), c.year),
   amount: (c) => same(members.amount(c.minutes), [c.value, c.unit]),
   axis: (c) => same(members.axis(c.minutes), c.ticks),
-  review: (c) => same(members.toReview(c.answer), { review: c.review, percent: c.percent }),
+  review: (c) => same(members.toReview(c.answer), { review: c.review, percent: c.percent, needs: c.needs }),
+  refusal: (c) => same(members.refusal(members.toRequests({ requests: [c.request] }).items[0]), c.reason),
   requests: (c) => same(members.toRequests(c.answer), { items: c.items, more: c.more }),
 };
 for (const rule of Object.keys(checks)) for (const c of (cases as any)[rule]) test(c.name, () => checks[rule](c));

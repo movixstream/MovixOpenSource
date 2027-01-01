@@ -324,7 +324,7 @@ fun MovixRoot(onExit: () -> Unit) {
                 )
             }
             is Route.Shared -> saveable.SaveableStateProvider("shared:${route.list.code}|$age") {
-                SharedListScreen(route.list, onOpen = { if (nav.current == route) nav.push(Route.Details(it.type, it.id, it)) }, modifier = Modifier.fillMaxSize())
+                SharedListScreen(route.list, onOpen = { if (nav.current == route) nav.push(Route.Details(it.type, it.id, it)) }, onOpenSaga = { if (nav.current == route) nav.push(Route.Saga(it)) }, modifier = Modifier.fillMaxSize())
             }
             is Route.Request -> saveable.SaveableStateProvider("request:${route.request.id}|$age") {
                 RequestScreen(route.request, onOpen = { if (nav.current == route) nav.push(Route.Details(it.type, it.id, it)) }, modifier = Modifier.fillMaxSize())

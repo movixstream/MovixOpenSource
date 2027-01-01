@@ -13,6 +13,7 @@ import BlurText from '../components/ui/blur-text';
 import ShinyText from '../components/ui/shiny-text';
 import AnimatedBorderCard from '../components/ui/animated-border-card';
 import { Skeleton } from '../components/ui/Skeleton';
+import { LoadFailure } from '@/components/LoadFailure';
 import { wrappedGenre } from '@/utils/wrappedPresentation';
 import { Tabs } from '../components/ui/Tabs';
 
@@ -131,7 +132,7 @@ const methodologyItems = [
 const Top10Page: React.FC = () => {
   const { t, i18n } = useTranslation();
   const [activeTab, setActiveTab] = useState<TabType>('movies');
-  const [period, setPeriod] = useState<PeriodType>('all');
+  const [period, setPeriod] = useState<PeriodType>('week');
   const [algo, setAlgo] = useState<AlgoType>('viewers');
   const [top10Data, setTop10Data] = useState<Record<TabType, Top10Entry[]>>(emptyTop10ByTab);
   const [statsByTab, setStatsByTab] = useState<Record<TabType, GlobalStats | null>>(emptyStatsByTab);
@@ -340,7 +341,7 @@ const Top10Page: React.FC = () => {
     // Prefetch des autres onglets seulement sur le combo par défaut (cache
     // serveur chaud). Avec des filtres actifs, chaque combo est potentiellement
     // froid : précharger 2 onglets = 2 gros agrégats SQL en plus pour rien.
-    if (period !== 'all' || algo !== 'viewers') return;
+    if (period !== 'week' || algo !== 'viewers') return;
 
     const remainingTabs = tabIds.filter(tab => tab !== activeTab && !loadedTabs[tab]);
     if (remainingTabs.length === 0) return;
@@ -528,9 +529,7 @@ const Top10Page: React.FC = () => {
               ))}
             </div>
           ) : currentError ? (
-            <AnimatedBorderCard highlightColor="239 68 68" backgroundColor="10 10 10" className="p-8 text-center">
-              <p className="text-red-400">{t(currentError)}</p>
-            </AnimatedBorderCard>
+            <LoadFailure title={t(currentError)} onRetry={() => void fetchOverview(activeTab)} />
           ) : currentData.length === 0 ? (
             <AnimatedBorderCard highlightColor="220 38 38" backgroundColor="10 10 10" className="p-12 text-center">
               <Trophy className="w-12 h-12 text-white opacity-20 mx-auto mb-4" />

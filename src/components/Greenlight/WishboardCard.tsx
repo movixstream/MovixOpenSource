@@ -38,7 +38,7 @@ interface WishboardCardProps {
 const statusLabels: Record<string, string> = {
     pending: 'greenlight.underReview',
     not_found: 'greenlight.notFoundStatus',
-    not_found_recent: 'greenlight.notFoundStatus',
+    not_found_recent: 'greenlight.tooRecent',
     searching: 'greenlight.scouting',
     added: 'greenlight.greenlighted',
     rejected: 'greenlight.rejectedStatus',

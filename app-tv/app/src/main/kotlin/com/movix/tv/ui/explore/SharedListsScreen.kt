@@ -42,6 +42,7 @@ import com.movix.tv.ui.components.PillButton
 import com.movix.tv.ui.components.PosterCard
 import com.movix.tv.ui.components.TmdbImage
 import com.movix.tv.ui.home.ContentStart
+import com.movix.tv.ui.library.toMediaItem
 import com.movix.tv.ui.profiles.AvatarFace
 import com.movix.tv.ui.profiles.avatarUrl
 import com.movix.tv.ui.profiles.rememberSiteHost
@@ -129,7 +130,7 @@ fun SharedListsScreen(openedAt: Long, onOpen: (SharedList) -> Unit, modifier: Mo
 }
 
 @Composable
-fun SharedListScreen(list: SharedList, onOpen: (MediaItem) -> Unit, modifier: Modifier = Modifier) {
+fun SharedListScreen(list: SharedList, onOpen: (MediaItem) -> Unit, onOpenSaga: (Int) -> Unit, modifier: Modifier = Modifier) {
     val container = LocalContext.current.container
     val titles = remember(list) { list.titles }
     val focus = rememberReturnFocus()
@@ -163,8 +164,12 @@ fun SharedListScreen(list: SharedList, onOpen: (MediaItem) -> Unit, modifier: Mo
                 if (titles.isEmpty()) Text(stringResource(R.string.shared_no_titles), style = MovixType.Body, modifier = Modifier.padding(top = 24.dp))
             }
         }
-        items(titles, key = { it.key }) { m ->
-            Box(Modifier.padding(bottom = 28.dp)) { PosterCard(TmdbImage.poster(m.posterPath), { onOpen(m) }, {}, focus.at(m.key, default = m == titles.first()), onHold = { menu(m) }) }
+        items(titles, key = { it.key }) { e ->
+            // Une saga n'a pas de menu : ses films ont le leur.
+            val m = e.toMediaItem()
+            Box(Modifier.padding(bottom = 28.dp)) {
+                PosterCard(TmdbImage.poster(e.poster), { if (m == null) onOpenSaga(e.id) else onOpen(m) }, {}, focus.at(e.key, default = e == titles.first()), onHold = m?.let { { menu(it) } })
+            }
         }
     }
 }

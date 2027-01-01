@@ -33,6 +33,7 @@ import CineMapList from '@/components/cinegraph/CineMapList';
 import type { MapViewProps } from '@/components/cinegraph/CineMapCanvas';
 import WhyPanel from '@/components/cinegraph/WhyPanel';
 import { RootCard } from '@/components/cinegraph/cards';
+import { LoadFailure } from '@/components/LoadFailure';
 import { useMediaQuery } from '@/components/cinegraph/useMediaQuery';
 import { ZONE_META } from '@/components/cinegraph/zoneMeta';
 import { zoneTitle } from '@/components/cinegraph/zones';
@@ -121,6 +122,7 @@ interface SearchBoxProps {
   query: string;
   results: SearchHit[];
   searching: boolean;
+  failed: boolean;
   open: boolean;
   /** Version courte, dans la barre du plein écran. */
   compact?: boolean;
@@ -129,10 +131,11 @@ interface SearchBoxProps {
   onFocus: () => void;
   onClear: () => void;
   onPick: (hit: SearchHit) => void;
+  onRetry: () => void;
 }
 
 /** Champ de recherche d'un point de départ (film, série ou artiste). */
-function SearchBox({ query, results, searching, open, compact, containerRef, onQueryChange, onFocus, onClear, onPick }: SearchBoxProps) {
+function SearchBox({ query, results, searching, failed, open, compact, containerRef, onQueryChange, onFocus, onClear, onPick, onRetry }: SearchBoxProps) {
   const { t } = useTranslation();
   return (
     <div className={cn('cinegraph-search-container', compact && 'is-compact')} ref={containerRef}>
@@ -169,6 +172,8 @@ function SearchBox({ query, results, searching, open, compact, containerRef, onQ
               <div className="cg-search-state">
                 <Loader size={20} className="animate-spin" style={{ color: '#e50914' }} aria-hidden="true" />
               </div>
+            ) : failed ? (
+              <LoadFailure title={t('cinegraph.catalogUnreachable')} onRetry={onRetry} />
             ) : results.length > 0 ? (
               results.map((hit) => (
                 <button key={`${hit.type}-${hit.id}`} type="button" className="cinegraph-search-result-item" onClick={() => onPick(hit)}>
@@ -241,9 +246,13 @@ const CineGraphPage: React.FC = () => {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchHit[]>([]);
   const [searching, setSearching] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
+  const [searchAttempt, setSearchAttempt] = useState(0);
   const [showResults, setShowResults] = useState(false);
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const [trending, setTrending] = useState<SearchHit[]>([]);
+  const [trendingFailed, setTrendingFailed] = useState(false);
+  const [trendingAttempt, setTrendingAttempt] = useState(0);
   const [showHelp, setShowHelp] = useState(false);
 
   // ─── Chargement de la carte (l'URL fait foi : précédent/suivant marchent) ──
@@ -305,9 +314,11 @@ const CineGraphPage: React.FC = () => {
       .then((hits) => {
         if (!controller.signal.aborted) setTrending(hits);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!controller.signal.aborted) setTrendingFailed(true);
+      });
     return () => controller.abort();
-  }, []);
+  }, [trendingAttempt]);
 
   const openMap = useCallback((type: EntityType, id: number, fresh: boolean) => {
     setShowResults(false);
@@ -367,6 +378,7 @@ const CineGraphPage: React.FC = () => {
       return;
     }
     setSearching(true);
+    setSearchFailed(false);
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       searchCineGraph(trimmed, controller.signal)
@@ -376,14 +388,17 @@ const CineGraphPage: React.FC = () => {
           setSearching(false);
         })
         .catch(() => {
-          if (!controller.signal.aborted) setSearching(false);
+          if (controller.signal.aborted) return;
+          setResults([]);
+          setSearching(false);
+          setSearchFailed(true);
         });
     }, 300);
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [query]);
+  }, [query, searchAttempt]);
 
   useEffect(() => {
     const onPointerDown = (event: MouseEvent) => {
@@ -438,6 +453,7 @@ const CineGraphPage: React.FC = () => {
     query,
     results,
     searching,
+    failed: searchFailed,
     onQueryChange: (value: string) => {
       setQuery(value);
       setShowResults(true);
@@ -448,6 +464,7 @@ const CineGraphPage: React.FC = () => {
       setResults([]);
     },
     onPick: pickHit,
+    onRetry: () => setSearchAttempt((attempt) => attempt + 1),
   };
 
   const trailNav = trail.length > 1 ? (
@@ -691,6 +708,12 @@ const CineGraphPage: React.FC = () => {
           transition={{ delay: 0.2, duration: 0.5 }}
         >
           <h2>{t('cinegraph.trendingChoose')}</h2>
+          {trendingFailed && (
+            <LoadFailure
+              title={t('cinegraph.catalogUnreachable')}
+              onRetry={() => { setTrendingFailed(false); setTrendingAttempt((attempt) => attempt + 1); }}
+            />
+          )}
           <div className="cinegraph-start-items">
             {trending.map((hit) => (
               <motion.button

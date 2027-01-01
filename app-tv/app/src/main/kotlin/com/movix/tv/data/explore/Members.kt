@@ -18,7 +18,9 @@ import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
+import java.text.Normalizer
 import java.util.Calendar
+import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -35,16 +37,17 @@ data class YearReview(
     val streak: Int?,
     /** Part des membres qui ont moins regardé. */
     val rank: Int?,
-    /** Écrit en français seulement par le serveur. */
+    /** Le serveur l'écrit en français ; `id` donne son nom traduit. */
     val persona: Persona?,
     val top: List<Top>,
     val genres: List<Genre>,
     /** Minutes de janvier à décembre. */
     val months: List<Int>,
 ) {
-    data class Persona(val title: String, val emoji: String, val subtitle: String)
+    data class Persona(val id: String, val title: String, val emoji: String, val subtitle: String)
     data class Top(val item: MediaItem, val minutes: Int)
-    data class Genre(val name: String, val percent: Int)
+    /** [id] : genre TMDB, 0 si le nom reçu n'est pas connu. */
+    data class Genre(val id: Int, val name: String, val percent: Int)
 
     companion object {
         private const val FIRST_YEAR = 2024
@@ -69,11 +72,57 @@ data class YearReview(
     }
 }
 
-/** Le bilan, ou l'avancement vers lui quand l'année n'est pas assez remplie. */
-data class YearAnswer(val review: YearReview?, val percent: Int) {
+/** Mêmes noms que le site (`wrappedStory.ts`) : le serveur ne donne que le nom, en français ou en anglais. */
+private val GENRE_NAMES: Map<String, Int> = listOf(
+    12 to "aventure adventure",
+    14 to "fantastique fantasy",
+    16 to "animation",
+    18 to "drame drama",
+    27 to "horreur horror",
+    28 to "action",
+    35 to "comedie comedy",
+    36 to "histoire history",
+    37 to "western",
+    53 to "thriller",
+    80 to "crime policier",
+    99 to "documentaire documentary",
+    878 to "sciencefiction",
+    9648 to "mystere mystery",
+    10402 to "musique music",
+    10749 to "romance",
+    10751 to "familial famille family",
+    10752 to "guerre war",
+    10759 to "actionadventure actionaventure actionetaventure",
+    10762 to "kids jeunesse enfants",
+    10763 to "news actualites",
+    10764 to "reality telerealite",
+    10765 to "scififantasy sciencefictionfantastique sfetfantastique",
+    10766 to "soap feuilleton",
+    10767 to "talk talkshow",
+    10768 to "guerreetpolitique warpolitics guerrepolitique",
+    10770 to "telefilm tvmovie",
+).flatMap { (id, names) -> names.split(" ").map { it to id } }.toMap()
+
+internal fun genreId(name: String): Int =
+    GENRE_NAMES[Normalizer.normalize(name, Normalizer.Form.NFD).lowercase(Locale.ROOT).filter { it in 'a'..'z' }] ?: 0
+
+/** Ce qui est fait, et le minimum pour avoir un bilan. */
+data class Need(val have: Int, val want: Int)
+
+/** Le bilan, ou l'avancement vers lui quand l'année n'est pas assez remplie ; [needs] : temps, titres, séances, jours. */
+data class YearAnswer(val review: YearReview?, val percent: Int, val needs: List<Need> = emptyList()) {
     companion object {
+        private val NEEDS = listOf("minutes", "uniqueTitles", "sessions", "activeDays")
+
+        private fun needs(progress: JsonObject?): List<Need> {
+            val have = progress?.obj("current") ?: return emptyList()
+            val want = progress.obj("requirements") ?: return emptyList()
+            return NEEDS.map { Need(have.int(it) ?: 0, want.int(it) ?: 0) }
+        }
+
         fun of(answer: JsonObject): YearAnswer {
-            val w = answer.obj("wrapped") ?: return YearAnswer(null, answer.obj("progress")?.int("completionPercent") ?: 0)
+            val progress = answer.obj("progress")
+            val w = answer.obj("wrapped") ?: return YearAnswer(null, progress?.int("completionPercent") ?: 0, needs(progress))
             val s = w.getValue("stats").jsonObject
             val months = w.objects("monthlyGraph").associate { it.int("month") to it.int("minutes") }
             return YearAnswer(
@@ -83,9 +132,9 @@ data class YearAnswer(val review: YearReview?, val percent: Int) {
                     days = s.int("totalActiveDays"),
                     streak = s.int("longestStreak"),
                     rank = s.int("percentile"),
-                    persona = w.obj("persona")?.let { p -> p.text("title")?.let { YearReview.Persona(it, p.text("emoji").orEmpty(), p.text("subtitle").orEmpty()) } },
+                    persona = w.obj("persona")?.let { p -> p.text("title")?.let { YearReview.Persona(p.text("id").orEmpty(), it, p.text("emoji").orEmpty(), p.text("subtitle").orEmpty()) } },
                     top = w.objects("topContent").mapNotNull(::top).take(5),
-                    genres = w.objects("topGenres").mapNotNull { g -> g.text("name")?.let { name -> g.int("percent")?.let { YearReview.Genre(name, it) } } }.take(5),
+                    genres = w.objects("topGenres").mapNotNull { g -> g.text("name")?.let { name -> g.int("percent")?.let { YearReview.Genre(genreId(name), name, it) } } }.take(5),
                     months = (1..12).map { months[it] ?: 0 },
                 ),
                 0,
@@ -118,6 +167,9 @@ data class TitleRequest(
     val notes: List<String>,
     val history: List<Step>,
 ) {
+    /** Raison du refus, pour une demande encore refusée. */
+    val refusal: String? get() = if (status == Status.REJECTED) history.lastOrNull { it.status == Status.REJECTED }?.reason else null
+
     enum class Status(val key: String) {
         PENDING("pending"), SEARCHING("searching"), ADDED("added"), REJECTED("rejected"), NOT_FOUND("not_found"), TOO_RECENT("not_found_recent");
 

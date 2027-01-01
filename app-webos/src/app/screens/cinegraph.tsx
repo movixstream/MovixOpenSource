@@ -66,7 +66,7 @@ export function CineGraphScreen() {
       <Field value={query} hint={t('cinegraph_search')} onInput={setQuery} />
       {!typed && <h2>{t('cinegraph_trending')}</h2>}
       {!l.value && !l.error && <Spinner />}
-      {l.error && <Button label={t('action_retry')} onOk={l.retry} />}
+      {l.error && <Message title={t('catalog_error')} body={t('error_body')} action={t('action_retry')} onOk={l.retry} />}
       {l.value && !l.value.length && <p class="body none">{t('cinegraph_none')}</p>}
       <div class="grid">
         {(l.value || []).map((h, n) => (

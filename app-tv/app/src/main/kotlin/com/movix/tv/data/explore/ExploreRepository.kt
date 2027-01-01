@@ -17,6 +17,8 @@ import com.movix.tv.data.tmdb.toMediaItem
 import java.io.IOException
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
+import java.util.Locale
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -34,6 +36,36 @@ data class Saga(val id: Int, val name: String, val overview: String, val poster:
 
 /** Sorties de [from] à [to], à fondre avec [Explore.calendar] ; [titles] : par `MediaItem.key`. */
 class Releases(val from: String, val to: String, val lists: List<List<CalendarEvent>>, val titles: Map<String, MediaItem>)
+
+/** Épisodes retenus par saison. */
+private const val MAX_EPISODES = 12
+
+/** Sorties d'animés annoncées (`/anime/planning`) ; sans fiche TMDB, une sortie ne mène nulle part. */
+@Serializable
+internal class AnimePlanning(private val entries: List<Entry> = emptyList()) {
+    @Serializable
+    class Entry(
+        val day: String,
+        val name: String = "",
+        val lang: String = "",
+        val releaseAt: Long? = null,
+        val label: String = "",
+        val state: String = "",
+        val estimated: Boolean = false,
+        val tmdb: Title? = null,
+        val posterPath: String? = null,
+    )
+
+    @Serializable
+    class Title(val type: String, val id: Int)
+
+    fun events(from: String, to: String, zone: ZoneId = ZoneId.systemDefault()): List<Pair<CalendarEvent, MediaItem>> = entries.mapNotNull { e ->
+        val type = MediaType.entries.firstOrNull { it.path == e.tmdb?.type } ?: return@mapNotNull null
+        val (day, time) = Explore.animeReleaseAt(e.day, e.releaseAt, from, to, zone) ?: return@mapNotNull null
+        val item = card(e.tmdb!!.id, type, e.name, e.posterPath)
+        CalendarEvent(day, type, item.id, Kind.ANIME, false, anime = AnimeRelease(time, e.label, e.lang.uppercase(Locale.ROOT), e.state == "delayed", e.estimated)) to item
+    }
+}
 
 enum class TopKind(val path: String) { MOVIES("movies"), TV("tv"), ANIME("anime") }
 enum class TopPeriod(val path: String) { DAY("day"), WEEK("week"), MONTH("month"), YEAR("year"), ALL("all") }
@@ -85,12 +117,15 @@ class ExploreRepository(private val api: TmdbApi, private val catalog: CatalogRe
         return allowed(json.decodeFromString<TopTen>(body).top10.mapNotNull { it.toMediaItem(if (kind == TopKind.MOVIES) MediaType.MOVIE else MediaType.TV) })
     }
 
-    /** Trente prochains jours : épisodes suivis, cinéma, plateformes, nouvelles séries. */
+    /** Trente prochains jours : épisodes suivis, cinéma, plateformes, nouvelles séries, épisodes du moment, animés. */
     suspend fun releases(values: Map<String, String>, hidden: Map<String, String>, now: Instant = Instant.now()): Releases = coroutineScope {
         val from = Explore.day(now)
         val to = Explore.day(now + Duration.ofDays(Explore.CALENDAR_DAYS))
         val movies = mapOf("region" to "FR", "release_date.gte" to from, "release_date.lte" to to)
-        val mine = async { upcoming(Explore.followedShows(values, hidden), from, to) }
+        // Ces deux sources complètent : en panne, il manque seulement leurs lignes.
+        val airing = async { extra { upcoming(airing(from, to), from, to, mine = false) } }
+        val anime = async { extra { animes(from, to, now) } }
+        val mine = async { upcoming(Explore.followedShows(values, hidden), from, to, mine = true) + alerted(Explore.alertEvents(values).filter { it.day in from..to }) }
         val all = try {
             coroutineScope {
                 listOf(
@@ -107,22 +142,53 @@ class ExploreRepository(private val api: TmdbApi, private val catalog: CatalogRe
             if (mine.await().isEmpty()) throw e
             emptyList()
         }
-        val followed = listOf(Shelf.WATCHLIST, Shelf.FAVORITES).flatMap { Shelves.entries(values, it) }.mapTo(HashSet()) { it.key }
-        val lists = listOf(mine.await()) + all.map { l -> l.map { (e, item) -> e.copy(mine = item.key in followed) to item } }
+        val followed = Shelves.entries(values, Shelf.WATCHLIST).mapTo(HashSet()) { it.key }
+        val lists = listOf(mine.await()) + (all + listOf(airing.await(), anime.await())).map { l -> l.map { (e, item) -> e.copy(mine = item.key in followed) to item } }
         val ok = allowed(lists.flatten().map { it.second }.distinctBy { it.key }).associateBy { it.key }
         Releases(from, to, lists.map { l -> l.filter { it.second.key in ok }.map { it.first } }, ok)
     }
 
     /** Prochains épisodes de [shows] ; une série illisible est ignorée. */
-    private suspend fun upcoming(shows: List<Int>, from: String, to: String): List<Pair<CalendarEvent, MediaItem>> = each(shows, 6) { id ->
+    private suspend fun upcoming(shows: List<Int>, from: String, to: String, mine: Boolean): List<Pair<CalendarEvent, MediaItem>> = each(shows, 6) { id ->
         val show = catalog.info(MediaType.TV, id)
         val last = show.seasonNumbers.filter { show.episodeCounts[it] != 0 }.maxOrNull()
-        if (show.ended || last == null) return@each emptyList()
+        if (show.ended || last == null || (!mine && !Explore.readable(show.item.title))) return@each emptyList()
         // La prochaine saison existe souvent sans épisode daté : l'avant-dernière peut être en cours.
-        each(listOf(last, last - 1).filter { it > 0 }, 2) { n -> api.season(id, n).episodes.map { n to it } }.flatten()
-            .filter { (_, e) -> e.airDate != null && e.airDate in from..to }
-            .map { (n, e) -> CalendarEvent(e.airDate!!, MediaType.TV, show.item.id, Kind.EPISODE, true, n, e.episodeNumber) to show.item }
+        each(listOf(last, last - 1).filter { it > 0 }, 2) { n ->
+            // Une quotidienne remplirait la page.
+            api.season(id, n).episodes.filter { it.airDate != null && it.airDate in from..to }.take(MAX_EPISODES).map { n to it }
+        }.flatten()
+            .map { (n, e) -> CalendarEvent(e.airDate!!, MediaType.TV, show.item.id, Kind.EPISODE, mine, n, e.episodeNumber) to show.item }
     }.flatten()
+
+    private suspend fun <T> extra(work: suspend () -> List<T>): List<T> = try {
+        work()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        android.util.Log.w("MovixExplore", "calendrier : $e")
+        emptyList()
+    }
+
+    /** Séries du moment, même non suivies : TMDB ne cherche que les séries, pas leurs épisodes. */
+    private suspend fun airing(from: String, to: String): List<Int> = coroutineScope {
+        val dates = mapOf("air_date.gte" to from, "air_date.lte" to to, "without_genres" to Explore.AIRING_GENRES_EXCLUDED.joinToString(","))
+        fun list(path: String, pages: Int, params: Map<String, String>) = async { (1..pages).flatMap { api.list(path, params, it).results } }
+        val today = list("/tv/airing_today", 1, mapOf("region" to "FR"))
+        val week = list("/tv/on_the_air", 1, mapOf("region" to "FR"))
+        val popular = list("/discover/tv", 2, dates + ("sort_by" to "popularity.desc"))
+        val known = list("/discover/tv", 2, dates + ("sort_by" to "vote_count.desc"))
+        Explore.airingShows(today.await(), week.await(), popular.await(), known.await())
+    }
+
+    /** Planning d'anime-sama ; il range chaque sortie au jour de la France, d'où un jour de marge. */
+    private suspend fun animes(from: String, to: String, now: Instant): List<Pair<CalendarEvent, MediaItem>> {
+        val dates = mapOf("from" to Explore.day(now - Duration.ofDays(1)), "to" to Explore.day(now + Duration.ofDays(Explore.CALENDAR_DAYS + 1)))
+        val body = movix.getSource("anime/planning", dates)?.body ?: throw IOException("planning absent")
+        return json.decodeFromString<AnimePlanning>(body).events(from, to)
+    }
+
+    private suspend fun alerted(events: List<CalendarEvent>): List<Pair<CalendarEvent, MediaItem>> = each(events, 6) { it to catalog.info(MediaType.TV, it.id).item }
 
     private suspend fun released(type: MediaType, params: Map<String, String>, kind: Kind, pages: Int): List<Pair<CalendarEvent, MediaItem>> {
         val out = ArrayList<Pair<CalendarEvent, MediaItem>>()
@@ -130,7 +196,7 @@ class ExploreRepository(private val api: TmdbApi, private val catalog: CatalogRe
             val found = api.list("/discover/${type.path}", params + ("sort_by" to "popularity.desc"), page)
             found.results.forEach { raw ->
                 val day = raw.day ?: return@forEach
-                val item = raw.toMediaItem(type)?.takeIf { it.posterPath != null } ?: return@forEach
+                val item = raw.toMediaItem(type)?.takeIf { it.posterPath != null && Explore.readable(it.title) } ?: return@forEach
                 out += CalendarEvent(day, type, item.id, kind, false) to item
             }
             if (page >= found.totalPages) break
@@ -181,7 +247,7 @@ class ExploreRepository(private val api: TmdbApi, private val catalog: CatalogRe
     private companion object {
         const val SEARCH_TIMEOUT_MS = 3_000L
 
-        /** Sagas toujours proposées, celles du site. */
+        /** Sagas toujours proposées, dans cet ordre : même liste que `SAGA_IDS` (`src/utils/sagaInfo.ts`). */
         val SAGAS = listOf(
             10, 1241, 531241, 748, 2344, 8091, 9485, 86311, 131295, 131296, 131292, 119, 121938, 1570, 528, 328, 295,
             87359, 2150, 645, 230, 1575, 84, 2806, 10194, 86066, 8354, 33514, 131635, 404609, 556, 263, 448150, 173710,

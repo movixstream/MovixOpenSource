@@ -7,7 +7,7 @@ import * as shelves from '../lib/shelves';
 import { allowed, image, keyOf } from '../lib/tmdb';
 import { Face } from '../ui/avatar';
 import { bgImage, Brackets, Button, F, Field, Icon, Message, Spinner, useFirstCard, useLoad } from '../ui/parts';
-import { TitlePoster } from './browse';
+import { EntryPoster, isSaga, toCard } from './library';
 
 const open = (list: SharedList) => nav.open('sharedlist', { list });
 const Card = ({ l, auto }: { l: SharedList; auto: boolean }) => (
@@ -74,7 +74,12 @@ export function SharedListsScreen() {
 
 export function SharedListScreen({ list }: { list: SharedList }) {
   // La limite d'âge peut changer pendant que la liste est ouverte.
-  const l = useLoad(() => allowed(titles(list)), [list.code, limit()]);
+  const l = useLoad(async () => {
+    const all = titles(list);
+    if (!limit()) return all;
+    const ok = new Set((await allowed(all.filter((i) => !isSaga(i)).map(toCard))).map(keyOf));
+    return all.filter((i) => ok.has(keyOf(i)));
+  }, [list.code, limit()]);
   useFirstCard(!!l.value);
   const [copied, setCopied] = useState(false);
   return (
@@ -95,7 +100,7 @@ export function SharedListScreen({ list }: { list: SharedList }) {
       {l.value && !l.value.length && <p class="body none">{t('shared_no_titles')}</p>}
       <div class="grid">
         {(l.value || []).map((i, n) => (
-          <TitlePoster key={keyOf(i)} item={i} auto={n === 0} />
+          <EntryPoster key={keyOf(i)} entry={i} auto={n === 0} />
         ))}
       </div>
     </div>

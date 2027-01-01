@@ -34,6 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Text
 import com.movix.tv.R
 import com.movix.tv.container
+import com.movix.tv.data.explore.AnimeRelease
 import com.movix.tv.data.explore.CalendarEvent
 import com.movix.tv.data.explore.EpisodeAlert
 import com.movix.tv.data.explore.Explore
@@ -78,7 +79,15 @@ private enum class Scope(val label: Int, val keep: (CalendarEvent) -> Boolean) {
     SERIES(R.string.nav_series, { it.type == MediaType.TV }),
 }
 
-/** Trente prochains jours : épisodes des séries suivies, cinéma, plateformes et nouvelles séries. */
+/** « 17:30 · Épisode 5 · VOSTFR · Reporté ». */
+@Composable
+private fun animeText(a: AnimeRelease): String = listOfNotNull(
+    a.time, a.label, a.lang,
+    if (a.delayed) stringResource(R.string.calendar_delayed) else null,
+    if (a.estimated) stringResource(R.string.calendar_estimated) else null,
+).filter { it.isNotEmpty() }.joinToString(" · ")
+
+/** Trente prochains jours : titres suivis, sorties, épisodes des séries du moment et animés. */
 @Composable
 fun CalendarScreen(openedAt: Long, onOpen: (MediaItem) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -90,7 +99,8 @@ fun CalendarScreen(openedAt: Long, onOpen: (MediaItem) -> Unit, modifier: Modifi
     val days = remember(load.value, scope) { load.value?.let { r -> Explore.calendar(r.lists.map { it.filter(scope.keep) }, r.from, r.to) } }
     val menu = LocalTitleMenu.current
     val focus = rememberReturnFocus()
-    val retry = rememberRetryFocus(load.failed, focus, "${Scope.ALL}")
+    val card = rememberCardFocus(load.failed || !days.isNullOrEmpty(), focus, "${Scope.ALL}")
+    val firstCard = days?.firstOrNull()?.let { (day, events) -> "$day ${events.first().key}" }
     LazyColumn(modifier, contentPadding = PaddingValues(bottom = 60.dp)) {
         item(key = "title") { PageTitle(stringResource(R.string.calendar_title)) }
         item(key = "filters") {
@@ -100,9 +110,9 @@ fun CalendarScreen(openedAt: Long, onOpen: (MediaItem) -> Unit, modifier: Modifi
         }
         val r = load.value
         when {
-            load.failed -> item(key = "failed") { Failed(R.string.calendar_error, load.retry, retry) }
+            load.failed -> item(key = "failed") { Failed(R.string.calendar_error, load.retry, card("retry")) }
             r == null || days == null -> item(key = "loading") { Note(stringResource(R.string.grid_loading)) }
-            days.isEmpty() -> item(key = "empty") { Note(stringResource(R.string.calendar_empty)) }
+            days.isEmpty() -> item(key = "empty") { Note(stringResource(if (scope == Scope.ALL) R.string.calendar_empty else R.string.calendar_empty_filter)) }
             else -> items(days, key = { it.first }) { (day, events) ->
                 Text(
                     if (day == r.from) stringResource(R.string.calendar_today) else dayName(context, day, weekday = true).replaceFirstChar { it.uppercase() },
@@ -114,7 +124,7 @@ fun CalendarScreen(openedAt: Long, onOpen: (MediaItem) -> Unit, modifier: Modifi
                         val item = r.titles.getValue("${e.type.path}:${e.id}")
                         Column(Modifier.width(92.dp)) {
                             PosterCard(
-                                TmdbImage.poster(item.posterPath), { onOpen(item) }, {}, focus.at("$day ${e.key}"), onHold = { menu(item) },
+                                TmdbImage.poster(item.posterPath), { onOpen(item) }, {}, "$day ${e.key}".let { if (it == firstCard) card(it) else focus.at(it) }, onHold = { menu(item) },
                                 corner = if (!e.mine) null else ({
                                     Image(rememberVectorPainter(MovixIcons.MarkFull), null, Modifier.align(Alignment.TopEnd).padding(5.dp).size(16.dp), colorFilter = ColorFilter.tint(MovixColors.Red))
                                 }),
@@ -122,10 +132,11 @@ fun CalendarScreen(openedAt: Long, onOpen: (MediaItem) -> Unit, modifier: Modifi
                             Text(item.title, style = MovixType.CardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 9.dp))
                             Text(
                                 when (e.kind) {
-                                    CalendarEvent.Kind.EPISODE -> stringResource(R.string.player_episode_short, e.season!!, e.episode!!)
+                                    CalendarEvent.Kind.EPISODE -> stringResource(R.string.player_episode_short, e.season!!, e.episode!!) + (e.last?.let { "–" + stringResource(R.string.episode_short, it) } ?: "")
                                     CalendarEvent.Kind.CINEMA -> stringResource(R.string.calendar_cinema)
                                     CalendarEvent.Kind.DIGITAL -> stringResource(R.string.calendar_digital)
                                     CalendarEvent.Kind.SERIES -> stringResource(R.string.calendar_series)
+                                    CalendarEvent.Kind.ANIME -> animeText(e.anime!!)
                                 },
                                 style = MovixType.CardSub, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )

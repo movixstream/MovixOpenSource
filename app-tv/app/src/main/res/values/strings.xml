@@ -70,6 +70,7 @@
     <string name="no_key_body">Les affiches et les fiches viennent de TMDB. Crée une clé gratuite sur themoviedb.org, puis entre-la dans les paramètres.</string>
     <string name="no_key_action">Ouvrir les paramètres</string>
     <string name="error_title">Impossible de charger le catalogue</string>
+    <string name="catalog_error">Catalogue injoignable</string>
     <string name="error_body">Vérifie la connexion de la télé, puis réessaie.</string>
     <string name="empty_watchlist">Ta liste est vide. Ajoute un film ou une série depuis sa fiche.</string>
 

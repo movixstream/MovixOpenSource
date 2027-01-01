@@ -23,7 +23,7 @@ class SharedListsTest {
     fun `liste lue`() = cases.each("read") { c ->
         val list = SharedList.of(c.getValue("list").jsonObject)!!
         assertEquals(c.str("items")!!.toInt(), list.items.size)
-        assertEquals(c.list("titles").map { it.jsonPrimitive.content }, list.titles.map { "${it.type.path}:${it.id}" })
+        assertEquals(c.list("titles").map { it.jsonPrimitive.content }, list.titles.map { "${it.type}:${it.id}" })
         assertEquals(c.str("likes")!!.toInt(), list.likes)
     }
 

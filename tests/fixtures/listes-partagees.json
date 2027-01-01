@@ -7,7 +7,7 @@
     {"name": "Une autre adresse n'est pas une liste", "text": "https://movix.example/movie/12345", "code": null}
   ],
   "read": [
-    {"name": "Films et séries une seule fois, sans saga ni entrée abîmée", "list": {"shareCode": "abcd1234", "listName": "Soirée", "username": "Camille", "avatar": null, "likesCount": 3, "items": [{"id": 1, "type": "movie", "title": "Un", "poster_path": "/1.jpg"}, {"id": 1, "type": "movie", "title": "Un"}, {"id": 1, "type": "tv", "name": "Série un"}, {"id": 9, "type": "collection", "title": "Saga"}, null, {"type": "movie"}]}, "items": 4, "titles": ["movie:1", "tv:1"], "likes": 3},
+    {"name": "Films, séries et sagas une seule fois, dans l'ordre, sans entrée abîmée", "list": {"shareCode": "abcd1234", "listName": "Soirée", "username": "Camille", "avatar": null, "likesCount": 3, "items": [{"id": 1, "type": "movie", "title": "Un", "poster_path": "/1.jpg"}, {"id": 1, "type": "movie", "title": "Un"}, {"id": 1, "type": "tv", "name": "Série un"}, {"id": 9, "type": "collection", "title": "Saga"}, null, {"type": "movie"}]}, "items": 4, "titles": ["movie:1", "tv:1", "collection:9"], "likes": 3},
     {"name": "Champs absents", "list": {"shareCode": "abcd1234"}, "items": 0, "titles": [], "likes": 0}
   ],
   "images": [

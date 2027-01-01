@@ -27,6 +27,8 @@ data class TmdbItem(
     @SerialName("release_date") val releaseDate: String? = null,
     @SerialName("first_air_date") val firstAirDate: String? = null,
     val adult: Boolean = false,
+    val popularity: Double = 0.0,
+    @SerialName("genre_ids") val genreIds: List<Int> = emptyList(),
 )
 
 /** Réponse de `/find/{id}` : le titre TMDB d'un identifiant IMDb. */

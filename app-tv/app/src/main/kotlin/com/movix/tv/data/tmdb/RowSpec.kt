@@ -43,6 +43,8 @@ data class RowSpec(
     val dedupe: Boolean = true,
     val collection: Boolean = false,
     val source: RowSource = RowSource.TMDB,
+    /** Laisse de côté les titres sans résumé, comme la recherche du site. */
+    val described: Boolean = false,
 ) {
     /** Titre dans la langue de l'appli : l'anglais, sinon le français. */
     fun titleIn(language: String): String = if (language == "en") titleEn else title

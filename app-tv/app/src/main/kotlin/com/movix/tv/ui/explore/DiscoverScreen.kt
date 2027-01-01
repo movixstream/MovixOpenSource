@@ -97,6 +97,8 @@ fun DiscoverScreen(start: DiscoverFilter, session: String, onOpen: (MediaItem) -
     remember(grid) { vm.open(grid, f.spec()) }
     val state by vm.state.collectAsStateWithLifecycle()
     val focus = rememberReturnFocus()
+    val titles = state.titlesFor(grid)
+    val card = rememberCardFocus(titles.items.isNotEmpty(), focus, "type")
     val restore = remember { FocusRequester() }
     val columns = rememberGridColumns()
     // La ligne des choix prend toute la largeur : Bas, depuis un bouton excentré,
@@ -160,7 +162,7 @@ fun DiscoverScreen(start: DiscoverFilter, session: String, onOpen: (MediaItem) -
             }
         }
         posterGrid(
-            titles = state.titlesFor(grid),
+            titles = titles,
             columns = columns,
             firstRequester = null,
             restoreKey = null,
@@ -171,7 +173,7 @@ fun DiscoverScreen(start: DiscoverFilter, session: String, onOpen: (MediaItem) -
                 runCatching { focus.first.requestFocus() }
                 vm.retry()
             },
-            at = { focus.at(it.key) },
+            at = { if (it.key == titles.items.firstOrNull()?.key) card(it.key) else focus.at(it.key) },
         )
     }
 }

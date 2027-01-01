@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Film, Search } from 'lucide-react';
 import AddToListMenu from '../components/AddToListMenu';
 import { getTmdbLanguage } from '../i18n';
+import { SAGA_IDS } from '@/utils/sagaInfo';
 import { SagaCard } from '@/components/sagas/SagaCard';
 import {
   SAGA_GRID_CLASS,
@@ -197,71 +198,25 @@ const Collections: React.FC = () => {
         ]);
 
         setLoadingProgress(t('collections.addingPopularCollections'));
-        // Ajouter quelques collections populaires manuellement si on en a pas assez
-        const popularCollectionIds = [
-          10, // Star Wars Collection
-          1241, // Harry Potter Collection
-          531241, // Spider-Man (Avengers) Collection
-          623, // X-Men Collection
-          2344, // The Matrix Collection
-          8091, // Alien Collection
-          8250, // Fast & Furious Collection
-          9485, // The Fast and the Furious Collection
-          86311, // The Avengers Collection
-          131295, // Iron Man Collection
-          131296, // Thor Collection
-          131292, // Captain America Collection
-          748, // The Lord of the Rings Collection
-          121938, // The Hobbit Collection
-          1570, // Die Hard Collection
-          528, // The Terminator Collection
-          945, // Jurassic Park Collection
-          295, // Pirates of the Caribbean Collection
-          87359, // Mission: Impossible Collection
-          8917 // Shrek Collection
-        ];
-
-        // Ajouter les collections populaires manquantes
-        for (const collectionId of popularCollectionIds) {
-          if (!collectionsMap.has(collectionId)) {
-            try {
-              const collectionResponse = await fetch(
-                `${BASE_URL}/collection/${collectionId}?api_key=${API_KEY}&language=${getTmdbLanguage()}`
-              );
-              if (collectionResponse.ok) {
-                const collectionData = await collectionResponse.json();
-                const adultKeywords = ['365', 'fifty shades', 'nymphomaniac', 'love', 'erotic', 'sex', 'adult', 'xxx'];
-                const isAdultCollection = (collection: TmdbCollectionData) => {
-                  const name = collection.name.toLowerCase();
-                  const overview = (collection.overview || '').toLowerCase();
-                  return adultKeywords.some(keyword =>
-                    name.includes(keyword) || overview.includes(keyword)
-                  ) || collection.parts?.some((movie) => movie.adult === true);
-                };
-
-                if (collectionData.parts &&
-                    collectionData.parts.length >= 2 &&
-                    (collectionData.backdrop_path || collectionData.poster_path) &&
-                    !isAdultCollection(collectionData)) {
-                  const moviesWithImages = collectionData.parts.filter((movie: TmdbCollectionPart) => movie.poster_path);
-                  if (moviesWithImages.length >= 2) {
-                    collectionsMap.set(collectionId, collectionData);
-                  }
-                }
-              }
-            } catch (error) {
-              console.error(`Erreur lors de la récupération de la collection populaire ${collectionId}:`, error);
-            }
+        // La liste de départ, commune à toutes les plateformes : toujours là, en tête et dans son ordre.
+        const starters = (await Promise.all(SAGA_IDS.map(async (collectionId): Promise<Collection | null> => {
+          try {
+            const response = await fetch(`${BASE_URL}/collection/${collectionId}?api_key=${API_KEY}&language=${getTmdbLanguage()}`);
+            return response.ok ? await response.json() : null;
+          } catch (error) {
+            console.error(`Erreur lors de la récupération de la collection populaire ${collectionId}:`, error);
+            return null;
           }
-        }
+        }))).filter((collection): collection is Collection => !!collection?.parts?.length);
+        for (const { id } of starters) collectionsMap.delete(id);
 
         setLoadingProgress(t('collections.finalizing'));
         // Trier les collections par popularité (nombre de films et note moyenne)
-        const sortedCollections = Array.from(collectionsMap.values()).sort((a, b) => {
+        const sortedCollections = [...starters, ...Array.from(collectionsMap.values()).sort((a, b) => {
           const scoreA = a.parts.length * (a.parts.reduce((sum, movie) => sum + (movie.vote_average || 0), 0) / a.parts.length || 0);
           const scoreB = b.parts.length * (b.parts.reduce((sum, movie) => sum + (movie.vote_average || 0), 0) / b.parts.length || 0);
           return scoreB - scoreA;
-        });
+        })];
 
         setCollections(sortedCollections);
         setFilteredCollections(sortedCollections);

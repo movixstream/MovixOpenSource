@@ -8,6 +8,7 @@ import {
     ArrowLeft, ArrowRight, Film, Tv, Calendar, Search,
     Check, Loader2, Zap, AlertCircle
 } from 'lucide-react';
+import { LoadFailure } from '@/components/LoadFailure';
 import { Button } from '../../components/ui/button';
 import { getVipHeaders } from '../../utils/vipUtils';
 
@@ -212,6 +213,7 @@ const WishboardNewRequest: React.FC = () => {
     const [selectedContent, setSelectedContent] = useState<TmdbResult | null>(null);
     const [selectedSeasons, setSelectedSeasons] = useState<number[]>([]);
     const [seasons, setSeasons] = useState<number[]>([]);
+    const [seasonsFailed, setSeasonsFailed] = useState(false);
     const [loading, setLoading] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -286,16 +288,17 @@ const WishboardNewRequest: React.FC = () => {
 
     // Fetch TV show seasons
     const fetchSeasons = async (tvId: number) => {
+        setSeasonsFailed(false);
         try {
             const response = await fetch(
                 `https://api.themoviedb.org/3/tv/${tvId}?api_key=${TMDB_API_KEY}&language=${getTmdbLanguage()}`
             );
-            if (response.ok) {
-                const data = await response.json();
-                setSeasons(Array.from({ length: data.number_of_seasons }, (_, i) => i + 1));
-            }
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
+            setSeasons(Array.from({ length: data.number_of_seasons }, (_, i) => i + 1));
         } catch (err) {
             console.error('Error fetching seasons:', err);
+            setSeasonsFailed(true);
         }
     };
 
@@ -722,6 +725,9 @@ const WishboardNewRequest: React.FC = () => {
                                         )}
 
                                         {/* Inline Season Selection - show when content is selected and type is season */}
+                                        {contentType === 'season' && selectedContent && seasonsFailed && (
+                                            <LoadFailure title={t('greenlight.seasonsUnreachable')} onRetry={() => fetchSeasons(selectedContent.id)} />
+                                        )}
                                         {contentType === 'season' && selectedContent && seasons.length > 0 && (
                                             <motion.div
                                                 initial={{ opacity: 0, y: 10 }}

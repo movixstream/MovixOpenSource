@@ -9,6 +9,7 @@ import { SquareBackground } from '../components/ui/square-background';
 import AnimatedBorderCard from '../components/ui/animated-border-card';
 import ShinyText from '../components/ui/shiny-text';
 import BlurText from '../components/ui/blur-text';
+import { LoadFailure } from '@/components/LoadFailure';
 import LikeDislikeButton from '../components/LikeDislikeButton';
 import { FavoriteStarIconButton } from '../components/FavoriteStarButton';
 import { Select } from '../components/ui/select';
@@ -57,6 +58,8 @@ const SharedListsCatalogPage: React.FC = () => {
   const navigate = useNavigate();
   const [lists, setLists] = useState<CatalogList[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [shareCodeInput, setShareCodeInput] = useState('');
   const [favoriteLists, setFavoriteLists] = useState<SharedListFavorite[]>(() => readSharedListFavorites());
   const [searchQuery, setSearchQuery] = useState('');
@@ -64,24 +67,23 @@ const SharedListsCatalogPage: React.FC = () => {
 
   useEffect(() => {
     const fetchCatalog = async () => {
+      setLoading(true);
+      setFailed(false);
       try {
         const response = await fetch(`${API_URL}/api/shared-lists/catalog?limit=60`);
-        if (!response.ok) {
-          setLists([]);
-          return;
-        }
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = await response.json();
         setLists(Array.isArray(data?.lists) ? data.lists : []);
       } catch (error) {
         console.error('Erreur chargement catalogue:', error);
-        setLists([]);
+        setFailed(true);
       } finally {
         setLoading(false);
       }
     };
 
     fetchCatalog();
-  }, []);
+  }, [attempt]);
 
   useEffect(() => {
     const handleStorage = (event: StorageEvent) => {
@@ -389,6 +391,8 @@ const SharedListsCatalogPage: React.FC = () => {
           <div className="flex justify-center py-16">
             <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-red-600" />
           </div>
+        ) : failed ? (
+          <LoadFailure title={t('lists.unreachable')} onRetry={() => setAttempt((n) => n + 1)} />
         ) : lists.length === 0 ? (
           <div className="max-w-2xl mx-auto">
             <AnimatedBorderCard highlightColor="220 38 38" backgroundColor="10 10 10" className="p-10 text-center backdrop-blur-sm">

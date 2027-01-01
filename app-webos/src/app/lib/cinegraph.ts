@@ -2,7 +2,7 @@ import { reasonChip, reasonLines } from '../../../../src/components/cinegraph/re
 import { Translate, zoneDescription, zoneTitle } from '../../../../src/components/cinegraph/zones';
 import { buildPersonMap, buildWorkMap, pickMoodCandidates, pickPersonSources, pickWorkTeam, toSearchHits } from '../../../../src/services/cineGraph/build';
 import { CineMap, EntityType, MapItem, MapZone } from '../../../../src/services/cineGraph/types';
-import { t, tmdbLang } from './i18n';
+import { stars, t, tmdbLang } from './i18n';
 import * as nav from './nav';
 import { namedGenres, tmdb } from './tmdb';
 
@@ -47,7 +47,7 @@ export async function cineMap(c: Center): Promise<CineMap> {
   return buildWorkMap({ type, details, collection, personCredits: byKey(people, careers), candidateKeywords: byKey(near.map((w) => w.key), keywords) }, options());
 }
 
-const hits = (r: any): Hit[] => toSearchHits(r.results || [], options()).map((h) => ({ type: h.type, id: h.id, title: h.title, img: h.img, sub: h.knownFor || h.year || '' }));
+const hits = (r: any): Hit[] => toSearchHits(r.results || [], options()).map((h) => ({ type: h.type, id: h.id, title: h.title, img: h.img, sub: h.type === 'person' ? h.knownFor || '' : [t(h.type === 'tv' ? 'badge_tv' : 'badge_movie'), h.year, h.rating ? stars(h.rating) : ''].filter(Boolean).join(' · ') }));
 export const cineSearch = async (query: string) => hits(await tmdb('/search/multi', { query, include_adult: 'false' }));
 /** Films et séries de la semaine, pour un premier centre. */
 export const cineTrending = async () => hits(await tmdb('/trending/all/week')).filter((h) => h.type !== 'person');

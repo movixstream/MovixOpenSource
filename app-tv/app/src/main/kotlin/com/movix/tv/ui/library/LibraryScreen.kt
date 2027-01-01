@@ -72,7 +72,7 @@ private val Shelf.empty: Int
         Shelf.WATCHED -> R.string.library_empty_watched
     }
 private val ShelfEntry.mediaType: MediaType? get() = MediaType.entries.firstOrNull { it.path == type }
-private fun ShelfEntry.toMediaItem() = mediaType?.let { MediaItem(id, it, title, poster, null, "", null, null) }
+internal fun ShelfEntry.toMediaItem() = mediaType?.let { MediaItem(id, it, title, poster, null, "", null, null) }
 
 /** « Ma liste » : étagères et listes perso, un onglet chacune ; seulement ce que le profil peut voir. */
 @Composable

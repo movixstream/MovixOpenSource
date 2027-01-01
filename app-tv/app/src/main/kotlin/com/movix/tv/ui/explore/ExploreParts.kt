@@ -135,14 +135,26 @@ internal fun TextStyle.exactLines() = copy(lineHeightStyle = MovixType.FullLine)
 internal fun PageTitle(text: String) =
     Text(text, style = MovixType.Title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = ContentStart, end = 48.dp, top = 40.dp, bottom = 6.dp).titleLine())
 
-/** Page à onglets en panne dès l'ouverture : « Réessayer » prend la sélection au premier onglet [opening], comme sur une page sans onglets. */
+/**
+ * Page à onglets : la première carte, ou « Réessayer », prend la sélection au premier onglet [opening]
+ * quand elle arrive, si personne n'a encore bougé. À poser sur elle, avec sa clé.
+ */
 @Composable
-internal fun rememberRetryFocus(failed: Boolean, focus: ReturnFocus, opening: String): Modifier {
-    val retry = remember { FocusRequester() }
-    LaunchedEffect(failed) {
-        if (failed && focus.restoreKey in setOf(null, opening, "retry")) retry.requestFocusSoon { focus.restoreKey == "retry" }
+internal fun rememberCardFocus(ready: Boolean, focus: ReturnFocus, opening: String): (String) -> Modifier {
+    val card = remember { FocusRequester() }
+    var landed by remember { mutableStateOf(false) }
+    // Une seule fois : revenir ensuite au premier onglet ne fait pas sauter la sélection.
+    var opened by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(ready) {
+        if (!ready) return@LaunchedEffect
+        val key = focus.restoreKey
+        if (key == "retry" || (!opened && (key == null || key == opening))) {
+            landed = false
+            card.requestFocusSoon { landed }
+        }
+        opened = true
     }
-    return Modifier.focusRequester(retry).then(focus.at("retry"))
+    return { key -> Modifier.focusRequester(card).onFocusChanged { if (it.hasFocus) landed = true }.then(focus.at(key)) }
 }
 
 /** Rangée horizontale dont l'élément choisi vient au bord gauche du contenu ; [start] : ce qui reste caché sous le menu. */

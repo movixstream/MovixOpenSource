@@ -196,16 +196,22 @@ fun CineGraphScreen(openedAt: Long, onOpen: (CineEntity) -> Unit, modifier: Modi
                 }
             }
             when {
-                load.failed -> item(key = "failed", span = { GridItemSpan(maxLineSpan) }) { Failed(R.string.error_title, focus.again(load.retry), focus.at("retry", default = true), start = 0.dp, top = 0.dp) }
+                load.failed -> item(key = "failed", span = { GridItemSpan(maxLineSpan) }) { Failed(R.string.catalog_error, focus.again(load.retry), focus.at("retry", default = true), start = 0.dp, top = 0.dp) }
                 hits == null -> item(key = "loading", span = { GridItemSpan(maxLineSpan) }) { Text(stringResource(R.string.grid_loading), style = MovixType.Meta) }
                 hits.isEmpty() -> item(key = "none", span = { GridItemSpan(maxLineSpan) }) { Text(stringResource(R.string.cinegraph_none), style = MovixType.Body) }
                 else -> items(hits.distinctBy { it.key }, key = { it.key }) { e ->
-                    Box(Modifier.padding(bottom = 22.dp)) { CineCard(e, e.knownFor ?: e.year.orEmpty(), { onOpen(e) }, focus.at(e.key, default = e == hits.first())) }
+                    Box(Modifier.padding(bottom = 22.dp)) { CineCard(e, hitText(e), { onOpen(e) }, focus.at(e.key, default = e == hits.first())) }
                 }
             }
         }
     }
 }
+
+/** « Série · 2022 · ★ 8,5 » : un film et une série du même nom ne se confondent pas ; un artiste montre ses titres connus. */
+@Composable
+private fun hitText(e: CineEntity): String =
+    if (e.kind == CineKind.PERSON) e.knownFor.orEmpty()
+    else listOfNotNull(stringResource(if (e.kind == CineKind.TV) R.string.badge_tv else R.string.badge_movie), e.year, e.rating?.let { stars(LocalContext.current, it) }).joinToString(" · ")
 
 @Composable
 private fun Meta(e: CineEntity, genres: List<String> = emptyList(), modifier: Modifier = Modifier) =
