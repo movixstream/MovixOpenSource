@@ -90,6 +90,7 @@ const AUTH_KEYS = [
   'discord_token',
   'google_auth',
   'apple_auth',
+  'apple_user',
   'google_user',
   'google_token',
   'bip39_auth',
@@ -250,7 +251,7 @@ function getFallbackAuthProfile(method: AuthMethod, resolvedUserId: string, rawU
     id: resolvedUserId,
     username: rawUser?.username || `Utilisateur-${resolvedUserId.slice(0, 8)}`,
     avatar: rawUser?.avatar || DEFAULT_AVATAR,
-    provider: 'bip39',
+    provider: method === 'apple' ? 'apple' : 'bip39',
   };
 }
 
