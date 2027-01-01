@@ -106,7 +106,7 @@ fun SharedListsScreen(openedAt: Long, onOpen: (SharedList) -> Unit, modifier: Mo
                     all == null -> Loading()
                     shown.isEmpty() -> Text(stringResource(R.string.shared_empty), style = MovixType.Body, modifier = Modifier.padding(top = 24.dp))
                 }
-                if (load.failed) Failed(R.string.shared_error, focus.again(load.retry), focus.at("retry", default = true), start = 0.dp, top = 22.dp)
+                if (load.failed) Failed(R.string.shared_error, focus.again(load.retry), focus.at("retry", default = true), start = 0.dp, top = 22.dp, movix = true)
             }
         }
         items(shown, key = { it.code }) { l ->

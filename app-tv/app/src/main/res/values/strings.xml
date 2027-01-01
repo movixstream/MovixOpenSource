@@ -72,6 +72,7 @@
     <string name="action_retry">Réessayer</string>
     <string name="duration_min">%d min</string>
     <string name="duration_hm">%1$d h %2$02d</string>
+    <string name="duration_h">%d h</string>
 
     <string name="no_key_title">Ajoute ta clé TMDB</string>
     <string name="no_key_body">Les affiches et les fiches viennent de TMDB. Crée une clé gratuite sur themoviedb.org, puis entre-la dans les paramètres.</string>
@@ -79,6 +80,8 @@
     <string name="error_title">Catalogue injoignable</string>
     <string name="catalog_error">Catalogue injoignable</string>
     <string name="error_body">Vérifie la connexion de la télé, puis réessaie.</string>
+    <string name="error_offline">Pas de connexion internet. Vérifie la connexion de la télé, puis réessaie.</string>
+    <string name="error_server">Le serveur Movix ne répond pas. Réessaie dans un instant.</string>
     <string name="empty_watchlist">Ta liste est vide. Ajoute un film ou une série depuis sa fiche.</string>
 
     <string name="search_hint">Tape un titre</string>
@@ -94,6 +97,7 @@
     <string name="search_job_actress">Actrice</string>
     <string name="search_job_actor">Acteur</string>
     <string name="search_job_directing">Réalisation</string>
+    <string name="cast_created">Création</string>
     <string name="search_recent">Recherches récentes</string>
     <string name="search_recent_clear">Effacer l\'historique</string>
     <string name="search_start">Tape un titre avec le clavier. Les lettres accentuées sont dans l\'onglet « àéç », les chiffres et symboles dans « 123 &amp;? ».</string>
@@ -108,6 +112,7 @@
     <string name="settings_tmdb_reset">Revenir à la clé de Movix</string>
     <string name="settings_tmdb_default">La clé de Movix est de nouveau utilisée.</string>
     <string name="settings_language">Langue</string>
+    <string name="settings_language_body">La langue de l\'appli et celle des titres et résumés.</string>
     <string name="lang_auto">Langue de la télé</string>
     <string name="settings_about">À propos</string>
     <string name="settings_version">Version %s</string>

@@ -67,7 +67,7 @@ enum class AccentColor(val id: String, val argb: Long) {
 data class SubtitleStyle(
     val size: Int = 100,
     val color: String = "white",
-    val background: Int = 45,
+    val background: Int = 40,
     val position: String = "bottom",
     /** Contour noir autour des lettres (lisible sans fond). */
     val outline: Boolean = false,

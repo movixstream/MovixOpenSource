@@ -61,7 +61,7 @@ import com.movix.tv.ui.theme.MovixType
 import kotlinx.coroutines.launch
 
 /** Comme sur Apple TV et LG. */
-private const val NAME_MAX = 60
+private const val NAME_MAX = 100
 
 /** Fenêtre plein écran : elle garde le focus, et le rend à l'écran du dessous en se fermant. */
 @Composable
@@ -151,7 +151,7 @@ internal fun ListNameDialog(name: String, onClose: () -> Unit, onSave: (String) 
         // Bas depuis le champ : « Enregistrer », et non le bouton le plus au centre.
         Row(Modifier.focusRestorer(save).focusGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PillButton(stringResource(R.string.list_cancel), onClose)
-            PillButton(stringResource(R.string.list_save), { if (value.isNotBlank()) { onSave(value); onClose() } }, Modifier.focusRequester(save))
+            PillButton(stringResource(R.string.list_save), { onSave(value); onClose() }, Modifier.focusRequester(save), enabled = value.isNotBlank())
         }
     }
     FocusOnOpen(field)

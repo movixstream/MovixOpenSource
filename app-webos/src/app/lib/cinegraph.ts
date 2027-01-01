@@ -64,9 +64,15 @@ export const aboutOf = (z: MapZone, m: CineMap) => zoneDescription(say as any, z
 export const chipOf = (i: MapItem) => reasonChip(say as any, i);
 export const whyOf = (i: MapItem, m: CineMap) => reasonLines(say as any, i, m).map((l) => l.text);
 
-/** Quatre dernières étapes qui ont mené à la carte affichée. */
+/** Quatre dernières étapes qui ont mené à la carte affichée ; revenir sur une étape coupe la suite, comme sur le site. */
 export const trail = (): string[] => {
-  const steps: string[] = [];
-  nav.routes().forEach((r) => (r.name === 'cinemap' ? steps.push(r.props.center.title) : r.name === 'cinewhy' || steps.splice(0)));
-  return steps.slice(-4);
+  const steps: Center[] = [];
+  nav.routes().forEach((r) => {
+    if (r.name === 'cinewhy') return;
+    const c: Center = r.props.center;
+    const at = r.name === 'cinemap' ? steps.findIndex((s) => s.type === c.type && s.id === c.id) : 0;
+    if (at >= 0) steps.splice(at);
+    if (r.name === 'cinemap') steps.push(c);
+  });
+  return steps.slice(-4).map((s) => s.title);
 };

@@ -1,5 +1,6 @@
 package com.movix.tv.ui.home
 
+import com.movix.tv.ui.components.failureText
 import android.provider.Settings
 import com.movix.tv.ui.components.stars
 import android.os.SystemClock
@@ -322,7 +323,7 @@ fun BrowseScreen(
             )
             BrowseStatus.Error -> Message(
                 title = stringResource(R.string.error_title),
-                body = stringResource(R.string.error_body),
+                body = failureText(LocalContext.current),
                 action = stringResource(R.string.action_retry),
                 onAction = vm::load,
             )
@@ -500,7 +501,7 @@ private fun Hero(info: HeroInfo?, details: Details?, trailer: BannerTrailer) {
                     h.year?.let { Text(it, style = MovixType.Meta, modifier = Modifier.alignByBaseline()) }
                     details?.takeIf { it.item.type == h.type && it.item.id == h.id }?.let { d ->
                         lengthText(context, h.type, (d.seasonNumbers - d.upcomingSeasons).size, d.runtime)?.let { Text(it, style = MovixType.Meta, modifier = Modifier.alignByBaseline()) }
-                        if (d.genres.isNotEmpty()) Text(genresText(genreNames(d.genres)), style = MovixType.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.alignByBaseline())
+                        if (d.genres.isNotEmpty()) Text(genresText(h.type, genreNames(d.genres)), style = MovixType.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.alignByBaseline())
                     }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -630,8 +631,8 @@ private fun ContinueRow(
                 // Progression inconnue (titre ouvert sur le site sans position enregistrée) : pas de temps restant.
                 val known = e.progress.duration > 0
                 val sub = when {
-                    e.season != null && known -> "S${e.season} É${e.episode}, $left"
-                    e.season != null -> listOfNotNull("S${e.season} É${e.episode}", e.meta?.episodeName?.takeUnless { !named || PLACEHOLDER_EPISODE.matches(it.trim()) }).joinToString(" · ")
+                    e.season != null && known -> "${context.getString(R.string.player_episode_short, e.season, e.episode)}, $left"
+                    e.season != null -> listOfNotNull(context.getString(R.string.player_episode_short, e.season, e.episode), e.meta?.episodeName?.takeUnless { !named || PLACEHOLDER_EPISODE.matches(it.trim()) }).joinToString(" · ")
                     known -> left.replaceFirstChar { it.uppercase() }
                     else -> ""
                 }

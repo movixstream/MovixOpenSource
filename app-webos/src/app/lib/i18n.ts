@@ -1,5 +1,6 @@
 import strings from 'virtual:strings';
 import { formatDay, upcomingDay } from '../../../../src/utils/episodeDates';
+import { formatDuration } from '../../../../src/utils/duration';
 import { localDay } from '../../../../src/utils/tvSeasons';
 import { prefs } from './store';
 
@@ -30,6 +31,8 @@ export function t(key: string, ...args: Array<string | number>): string {
     return pad ? v.padStart(Number(pad), '0') : v;
   });
 }
+/** Pourquoi une page ne se charge pas ; [movix] : elle vient du serveur de Movix, pas de TMDB. */
+export const failure = (movix = false): string => t(navigator.onLine === false ? 'error_offline' : movix ? 'error_server' : 'error_body');
 const LANGUAGES: { [ui: string]: { [code: string]: string } } = {
   fr: { fr: 'Français', en: 'Anglais', es: 'Espagnol', de: 'Allemand', it: 'Italien', pt: 'Portugais', nl: 'Néerlandais', ar: 'Arabe', tr: 'Turc', pl: 'Polonais', ru: 'Russe', ja: 'Japonais', ko: 'Coréen', zh: 'Chinois', hi: 'Hindi', ro: 'Roumain', sv: 'Suédois', el: 'Grec' },
   en: { fr: 'French', en: 'English', es: 'Spanish', de: 'German', it: 'Italian', pt: 'Portuguese', nl: 'Dutch', ar: 'Arabic', tr: 'Turkish', pl: 'Polish', ru: 'Russian', ja: 'Japanese', ko: 'Korean', zh: 'Chinese', hi: 'Hindi', ro: 'Romanian', sv: 'Swedish', el: 'Greek' },
@@ -67,10 +70,7 @@ export const releasing = (date?: string): string => (later(date) ? t('release_da
 /** « Pas sorti · 13 janv. 2027 ». */
 export const unreleased = (date?: string): string => (later(date) ? t('not_released', later(date)) : '');
 
-export function duration(minutes: number): string {
-  if (minutes >= 60 && minutes % 60 === 0) return `${minutes / 60} h`;
-  return minutes < 60 ? t('duration_min', minutes) : t('duration_hm', Math.floor(minutes / 60), minutes % 60);
-}
+export const duration = (minutes: number): string => formatDuration(minutes, uiLang());
 /** « 3 saisons » d'une série, « 2 h 45 » d'un film ; vide si la fiche ne le dit pas. */
 export function lengthText(type: string, seasons: number, minutes: number): string {
   if (type === 'tv') return seasons === 1 ? t('season_one') : seasons ? t('seasons_count', seasons) : '';
@@ -87,8 +87,8 @@ const STATUS: { [status: string]: string } = { 'Returning Series': 'show_ongoing
 export const showStatus = (status: string) => (STATUS[status] ? t(STATUS[status]) : status);
 /** Texte [key], ou [name] si l'appli ne le traduit pas. */
 export const known = (key: string, name: string) => (t(key) === key ? name : t(key));
-/** Deux genres au plus : « Drame, Policier ». */
-export const genresText = (names: string[]) => names.slice(0, 2).join(', ');
+/** Trois genres au plus d'un film, deux d'une série, comme le site : « Drame, Policier ». */
+export const genresText = (type: string, names: string[]) => names.slice(0, type === 'tv' ? 2 : 3).join(', ');
 export function clock(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds || 0));
   const h = Math.floor(s / 3600);

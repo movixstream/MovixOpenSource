@@ -467,7 +467,7 @@ private fun options(
 }
 
 private val STYLE_SIZES = listOf(75, 100, 125, 150, 200)
-private val STYLE_BACKGROUNDS = listOf(0, 25, 45, 75)
+private val STYLE_BACKGROUNDS = listOf(0, 25, 40, 75)
 
 private fun percentLabel(v: Int, context: android.content.Context): String = context.getString(R.string.player_st_percent, v)
 
@@ -491,8 +491,7 @@ private fun outlineLabel(on: Boolean, context: android.content.Context): String 
     context.getString(if (on) R.string.player_st_outline_on else R.string.player_st_outline_off)
 
 /**
- * « Multi, HD, VF, lecture native » : le groupe du site d'abord (le site range
- * ses lecteurs par groupe). Après « Vérifier la qualité » ([result]), la
+ * « VF · HD · Multi · lecture native », même ordre sur les trois télés. Après « Vérifier la qualité » ([result]), la
  * qualité mesurée (« 1080p », même étiquette que le lecteur) remplace celle
  * annoncée par le serveur, et l'état de la sonde remplace [tail].
  */
@@ -507,7 +506,7 @@ private fun sourceSubtitle(s: PlaybackSource, tail: String, result: QualityResul
         result == QualityResult.Unknown || (rating != null && rating.height == null) -> context.getString(R.string.player_quality_unknown)
         else -> null
     }
-    return listOfNotNull(s.provider.label.takeUnless { s.extracted }, quality, s.langLabel, note ?: tail).distinct().joinToString(", ")
+    return listOfNotNull(s.langLabel, quality, s.provider.label.takeUnless { s.extracted }, note ?: tail).distinct().joinToString(" · ")
 }
 
 /**

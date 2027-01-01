@@ -213,7 +213,7 @@ private fun Rooms(onJoin: (PlayTarget, PartySeat) -> Unit, modifier: Modifier) {
         line("public") { Text(stringResource(R.string.party_public), style = MovixType.Panel, modifier = Modifier.padding(top = 14.dp)) }
         val list = rooms
         when {
-            failed -> line("failed") { Failed(R.string.party_unreachable, { tries++ }, start = 0.dp, top = 0.dp) }
+            failed -> line("failed") { Failed(R.string.party_unreachable, { tries++ }, start = 0.dp, top = 0.dp, movix = true) }
             list == null -> line("loading") { Loading() }
             list.isEmpty() -> line("empty") { Text(stringResource(R.string.party_none), style = MovixType.Body) }
             else -> items(list, key = { it.code }, contentType = { "room" }) { r -> RoomCard(r, joining == r.code) { enter(r.code) } }

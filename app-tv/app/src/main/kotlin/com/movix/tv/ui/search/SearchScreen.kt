@@ -1,5 +1,6 @@
 package com.movix.tv.ui.search
 
+import com.movix.tv.ui.components.failureText
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -133,7 +134,8 @@ fun SearchScreen(onOpen: (MediaItem) -> Unit, onSaga: (Int) -> Unit, onPerson: (
             runCatching { firstKey.requestFocus() }
         }
     }
-    LaunchedEffect(query) {
+    var again by remember { mutableStateOf(0) }
+    LaunchedEffect(query, again) {
         val q = SearchInput.searchable(query)
         if (q == null) {
             parkFocus()
@@ -317,7 +319,7 @@ fun SearchScreen(onOpen: (MediaItem) -> Unit, onSaga: (Int) -> Unit, onPerson: (
                         }
                     }
                     val message = when {
-                        status == SearchStatus.FAILED -> stringResource(R.string.error_body)
+                        status == SearchStatus.FAILED -> failureText(context)
                         status == SearchStatus.DONE && keys.isEmpty() && hidden > 0 -> stringResource(R.string.age_search_empty, query.trim())
                         status == SearchStatus.DONE && keys.isEmpty() -> stringResource(R.string.search_empty, query.trim())
                         status != SearchStatus.DONE && keys.isEmpty() -> stringResource(R.string.search_loading)
@@ -325,6 +327,10 @@ fun SearchScreen(onOpen: (MediaItem) -> Unit, onSaga: (Int) -> Unit, onPerson: (
                     }
                     if (message != null) {
                         Text(message, style = MovixType.Body, modifier = Modifier.padding(start = 12.dp, top = 12.dp))
+                    }
+                    if (status == SearchStatus.FAILED) {
+                        // Le bouton disparaît pendant la recherche : le focus attend sur le clavier.
+                        PillButton(stringResource(R.string.action_retry), { runCatching { firstKey.requestFocus() }; skipDebounce = true; again++ }, Modifier.padding(start = 12.dp, top = 14.dp))
                     }
                     val menu = LocalTitleMenu.current
                     val opening = { key: String ->

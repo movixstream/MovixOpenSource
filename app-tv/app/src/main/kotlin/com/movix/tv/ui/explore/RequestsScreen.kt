@@ -211,7 +211,7 @@ fun RequestsScreen(openedAt: Long, onOpen: (TitleRequest) -> Unit, modifier: Mod
         }
         val feed = load.value
         when {
-            load.failed -> item(key = "failed") { Failed(R.string.requests_error, load.retry, retry) }
+            load.failed -> item(key = "failed") { Failed(R.string.requests_error, load.retry, retry, movix = true) }
             feed == null -> item(key = "loading") { Loading() }
             feed.items.isEmpty() -> item(key = "empty") { Note(stringResource(if (scope == RequestScope.ALL && status != null) R.string.requests_no_match else R.string.requests_empty)) }
             else -> {

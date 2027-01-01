@@ -1,5 +1,6 @@
 package com.movix.tv.ui.components
 
+import android.net.ConnectivityManager
 import android.content.Context
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
@@ -156,10 +157,10 @@ fun BoxScope.SeenMark() {
     }
 }
 
-/** « À suivre » : le prochain film d'une saga. */
+/** « À suivre » ou « Actuel » : le prochain film d'une saga, ou celui dont la fiche est ouverte. */
 @Composable
-fun BoxScope.NextMark() = Text(
-    stringResource(R.string.saga_next),
+fun BoxScope.SagaMark(label: Int) = Text(
+    stringResource(label),
     style = MovixType.CardSub.copy(fontSize = 10.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, color = MovixColors.Text),
     maxLines = 1,
     modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).background(MovixColors.Red, CircleShape).padding(horizontal = 7.dp, vertical = 2.dp),
@@ -331,7 +332,7 @@ fun lengthText(context: Context, type: MediaType, seasons: Int, minutes: Int?): 
     }
     minutes == null || minutes <= 0 -> null
     minutes < 60 -> context.getString(R.string.duration_min, minutes)
-    minutes % 60 == 0 -> "${minutes / 60} h"
+    minutes % 60 == 0 -> context.getString(R.string.duration_h, minutes / 60)
     else -> context.getString(R.string.duration_hm, minutes / 60, minutes % 60)
 }
 
@@ -356,5 +357,14 @@ fun showStatus(context: Context, status: String): String = when (status) {
     else -> null
 }?.let(context::getString) ?: status
 
-/** Deux genres au plus : « Drame, Policier ». */
-fun genresText(names: List<String>): String = names.take(2).joinToString(", ")
+/** Trois genres au plus d'un film, deux d'une série, comme le site : « Drame, Policier ». */
+fun genresText(type: MediaType, names: List<String>): String = names.take(if (type == MediaType.TV) 2 else 3).joinToString(", ")
+
+/** Pourquoi une page ne se charge pas ; [movix] : elle vient du serveur de Movix, pas de TMDB. */
+fun failureText(context: Context, movix: Boolean = false): String = context.getString(
+    when {
+        context.getSystemService(ConnectivityManager::class.java)?.activeNetwork == null -> R.string.error_offline
+        movix -> R.string.error_server
+        else -> R.string.error_body
+    },
+)

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { account } from '../lib/account';
-import { t, tmdbLang } from '../lib/i18n';
+import { failure, t, tmdbLang } from '../lib/i18n';
 import { ownRequests, refusal, Request, requests, SORTS, STATUSES } from '../lib/members';
 import * as nav from '../lib/nav';
 import { details, image, Item } from '../lib/tmdb';
@@ -87,7 +87,7 @@ export function RequestsScreen() {
         </div>
       )}
       {!first && !l.error && <Spinner />}
-      {l.error && <Message title={t('requests_error')} body={t('error_body')} action={t('action_retry')} onOk={l.retry} />}
+      {l.error && <Message title={t('requests_error')} body={failure(true)} action={t('action_retry')} onOk={l.retry} />}
       {first && !all.length && <p class="body none">{t(scope === 'all' && status ? 'requests_no_match' : 'requests_empty')}</p>}
       <div class="grid named rqg">
         {all.map((r, n) => (

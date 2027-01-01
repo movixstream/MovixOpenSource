@@ -224,10 +224,10 @@ test('profils : la même couleur sur chaque télé', () => {
 });
 
 test('bandeau : saisons ou durée, puis deux genres', () => {
-  // Les textes sont vides ici : seule leur clé est rendue.
-  same([lengthText('movie', 0, 165), lengthText('movie', 0, 120), lengthText('movie', 0, 42), lengthText('movie', 0, 0)], ['duration_hm', '2 h', 'duration_min', '']);
+  same([lengthText('movie', 0, 165), lengthText('movie', 0, 120), lengthText('movie', 0, 42), lengthText('movie', 0, 0)], ['2h 45m', '2h', '42 min', '']);
   same([lengthText('tv', 3, 50), lengthText('tv', 1, 50), lengthText('tv', 0, 50)], ['seasons_count', 'season_one', '']);
-  eq(genresText(['Science-Fiction', 'Aventure', 'Drame']), 'Science-Fiction, Aventure');
+  eq(genresText('movie', ['Science-Fiction', 'Aventure', 'Drame', 'Crime']), 'Science-Fiction, Aventure, Drame');
+  eq(genresText('tv', ['Drame', 'Crime', 'Mystère']), 'Drame, Crime');
 });
 
 test('saut avec Gauche et Droite', () => sauts.forEach((c) => eq(seekStep(c.press), c.seconds, c.name)));

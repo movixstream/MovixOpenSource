@@ -62,9 +62,16 @@ class Navigator {
     /** Écran juste sous l'écran courant (`null` à la racine). */
     val previous: Route? get() = stack.getOrNull(stack.lastIndex - 1)
 
-    /** Les quatre dernières cartes CinéGraph enchaînées jusqu'à l'écran courant. */
-    fun cineTrail(): List<String> =
-        stack.takeLastWhile { it is Route.CineMap || it is Route.CineWhy }.filterIsInstance<Route.CineMap>().map { it.title }.takeLast(4)
+    /** Les quatre dernières cartes CinéGraph enchaînées jusqu'à l'écran courant ; revenir sur une étape coupe la suite, comme sur le site. */
+    fun cineTrail(): List<String> {
+        val steps = mutableListOf<Route.CineMap>()
+        stack.takeLastWhile { it is Route.CineMap || it is Route.CineWhy }.filterIsInstance<Route.CineMap>().forEach { map ->
+            val at = steps.indexOfFirst { it.kind == map.kind && it.id == map.id }
+            if (at >= 0) steps.subList(at, steps.size).clear()
+            steps += map
+        }
+        return steps.takeLast(4).map { it.title }
+    }
 
     fun push(route: Route) {
         if (stack.last() != route) stack.add(route)

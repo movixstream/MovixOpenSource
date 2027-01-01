@@ -18,7 +18,7 @@
     <string name="list_cancel">Annuler</string>
     <string name="list_delete">Supprimer</string>
     <string name="list_delete_title">Supprimer cette liste ?</string>
-    <string name="list_delete_body">« %1$s » sera supprimée, sur la télé comme sur le site.</string>
+    <string name="list_delete_body">« %1$s » sera supprimée partout.</string>
     <string name="list_add_title">Ajouter à une liste</string>
     <string name="list_done">Terminé</string>
 </resources>

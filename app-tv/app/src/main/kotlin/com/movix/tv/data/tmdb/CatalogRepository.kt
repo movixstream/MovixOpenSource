@@ -1,5 +1,6 @@
 package com.movix.tv.data.tmdb
 
+import java.time.LocalDate
 import java.time.Instant
 import com.movix.tv.data.local.WatchMarks
 import com.movix.tv.data.local.AiredEpisode
@@ -120,7 +121,7 @@ class CatalogRepository(
      */
     private suspend fun rowItems(spec: RowSpec, limit: Int): List<MediaItem> {
         if (spec.source == RowSource.ANIME_CATALOGUE) return animeRow(spec, limit)
-        if (limit <= 0) return api.list(spec.path, spec.params()).results.mapNotNull { it.toMediaItem(spec.fallbackType) }
+        if (limit <= 0) return api.list(spec.path, spec.params()).results.mapNotNull { it.toMediaItem(spec.fallbackType) }.filterNot { announced(spec.path, it) }
         return KidCatalog.fill(
             queries = KidCatalog.queries(spec.path, spec.params(), limit),
             // Un classement (Top 10) a besoin de tous ses rangs.
@@ -164,8 +165,12 @@ class CatalogRepository(
     /** Titres affichables d'une page de [query] (avec affiche) ; leur type vient de la liste si elle le fixe, sinon de la rangée. */
     private fun titles(found: TmdbPage, query: ListQuery, spec: RowSpec): List<MediaItem> {
         val type = KidCatalog.typeOf(query.path) ?: spec.fallbackType
-        return found.results.mapNotNull { it.toMediaItem(type) }.filter { it.posterPath != null }
+        return found.results.mapNotNull { it.toMediaItem(type) }.filter { it.posterPath != null && !announced(query.path, it) }
     }
+
+    /** TMDB met dans ses tendances des films annoncés pour plus tard. */
+    private fun announced(path: String, item: MediaItem) =
+        path.startsWith("/trending/") && item.type == MediaType.MOVIE && item.date.orEmpty() > LocalDate.now().toString()
 
     /**
      * Page [page] d'une grille (« Voir tout », genre). Profil limité : la même
@@ -352,8 +357,8 @@ class CatalogRepository(
     companion object {
         const val MIN_ROW_ITEMS = 8
         const val HIDE_BELOW = 6
-        /** Un groupe recommandé peut être court : le serveur en donne trois titres au moins. */
-        const val HIDE_PERSONAL_BELOW = 3
+        /** Un classement, ou un groupe recommandé : le serveur en donne trois titres au moins. */
+        const val HIDE_SHORT_BELOW = 3
         /** Rôles vérifiés par rangée (films, séries) sur l'écran d'un acteur, pour un profil limité. */
         const val PERSON_CHECKED = 40
         // IMDb hors de son cache (≈ 0,6 s) puis /find : plus d'une seconde sur une télé lente.
@@ -404,7 +409,7 @@ class CatalogRepository(
          *   moins [MIN_ROW_ITEMS] titres (on réintègre les doublons) ;
          * - une rangée exemptée (`dedupe = false`, un classement) garde ses rangs,
          *   et ses titres comptent quand même comme vus ;
-         * - une rangée de moins de [HIDE_BELOW] titres, ou en erreur, disparaît ;
+         * - une rangée de moins de [HIDE_BELOW] titres ([HIDE_SHORT_BELOW] pour un classement ou un groupe), ou en erreur, disparaît ;
          * - [special] : rangées déjà faites, à la place de celle du registre.
          */
         fun assemble(specs: List<RowSpec>, fetched: Map<String, Result<List<MediaItem>>>, special: Map<String, List<CatalogRow>> = emptyMap()): List<CatalogRow> {
@@ -430,7 +435,7 @@ class CatalogRepository(
                     }
                 }.let { list -> spec.limit?.let { list.take(it) } ?: list }
                 items.forEach { seen += it.key }
-                if (items.size >= if (spec.kind != null) HIDE_PERSONAL_BELOW else HIDE_BELOW) rows += CatalogRow(spec, items)
+                if (items.size >= if (spec.kind != null || !spec.dedupe) HIDE_SHORT_BELOW else HIDE_BELOW) rows += CatalogRow(spec, items)
             }
             return rows
         }

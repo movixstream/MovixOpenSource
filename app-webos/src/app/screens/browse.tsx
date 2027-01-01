@@ -5,13 +5,13 @@ import { account, continueRow, hideContinue } from '../lib/account';
 import { limit } from '../lib/age';
 import { sagaProgress } from '../lib/explore';
 import { focus, focusDefault, untouched } from '../lib/focus';
-import { genresText, lengthText, stars, t, uiLang } from '../lib/i18n';
+import { failure, genresText, lengthText, stars, t, uiLang } from '../lib/i18n';
 import * as library from '../lib/library';
 import { isMarked, toggleMarked } from '../lib/marks';
 import * as nav from '../lib/nav';
 import { Tastes, tastes, tastesOn } from '../lib/members';
 import { homeProviders, Provider, Saga, sagas } from '../lib/releases';
-import { groupRow, HOME_EXTRAS, inSeason, PAGES, ROWS } from '../lib/rows';
+import { groupRow, HOME_EXTRAS, inSeason, PAGES, ROWS, unseen } from '../lib/rows';
 import { trailerUrl } from '../lib/service';
 import * as shelves from '../lib/shelves';
 import { start } from '../lib/start';
@@ -55,8 +55,8 @@ export function homeRows(): string[] {
 export const homeChoices = () => PAGES.home.concat(HOME_EXTRAS).map((id) => ({ id, title: titleOf(ROWS[id]) }));
 
 const GENRES: { [page: string]: number[] } = {
-  movies: [28, 12, 35, 18, 27, 53, 878, 10749, 16, 80, 14, 10751, 9648, 99, 10752, 36, 10402, 37],
-  series: [10759, 35, 18, 80, 10765, 9648, 16, 10751, 10762, 99, 10764, 10766, 10768, 37],
+  movies: [28, 12, 35, 18, 27, 53, 878, 10749, 16, 80, 14, 10751, 9648, 99, 10752, 36, 10402, 37, 10770],
+  series: [10759, 35, 18, 80, 10765, 9648, 16, 10751, 10762, 99, 10764, 10766, 10768, 37, 10763, 10767],
   anime: [10759, 10765, 35, 18, 9648, 80, 10751, 10762],
 };
 function genreSpec(page: string, genre: number): RowSpec {
@@ -108,7 +108,7 @@ function useBanner(hero: HeroInfo | null, on: boolean): { src: string | null; sh
     const timer = setTimeout(async () => {
       try {
         const d = await details(hero!.item.type, hero!.item.id);
-        const url = d.videos[0] && (await trailerUrl(d.videos[0].key));
+        const url = d.trailer && (await trailerUrl(d.trailer.key));
         if (alive && url) setSrc(`${url}?banner`);
       } catch (e) {
         // L'image reste.
@@ -160,7 +160,7 @@ const Hero = ({ info, video }: { info: HeroInfo; video: boolean }) => {
           {item.rating > 0 && <span class="mts">{stars(item.rating)}</span>}
           {item.year && <span class="mt">{item.year}</span>}
           {length && <span class="mt">{length}</span>}
-          {facts && facts.genres.length > 0 && <span class="mt cut">{genresText(facts.genres)}</span>}
+          {facts && facts.genres.length > 0 && <span class="mt cut">{genresText(facts.type, facts.genres)}</span>}
         </div>
         <p class="body clamp two">{item.overview}</p>
       </div>
@@ -252,7 +252,7 @@ export const PosterGrid = ({ pages, auto, onFocus }: { pages: ReturnType<typeof 
       </div>
       <div class="note">
         {state === 'loading' && (items.length ? <div class="mt">{t('grid_loading')}</div> : <Spinner />)}
-        {state === 'error' && <div class="body">{t(items.length ? 'grid_more_failed' : 'error_body')}</div>}
+        {state === 'error' && <div class="body">{items.length ? t('grid_more_failed') : failure()}</div>}
         {state === 'error' && <Button label={t('action_retry')} onOk={more} />}
         {state === 'end' && !items.length && <div class="body">{t(limit() ? 'age_grid_empty' : 'grid_empty')}</div>}
       </div>
@@ -492,18 +492,20 @@ export function Browse({ page }: { page: string }) {
     // Genre choisi : le bandeau prend son premier titre.
     if (lead0) setHero({ item: lead0, still: true });
   }, [genre, lead0 && keyOf(lead0)]);
+  // Retour sur « Tout » : il revient au premier titre de la page.
+  const all = useRef(true);
+  useEffect(() => {
+    if (!genre && !all.current) setHero(null);
+    all.current = !genre;
+  }, [genre]);
 
-  // Un titre n'est montré que dans la première rangée où il apparaît (hors Top 10).
   const shown = useMemo(() => {
     const seen = new Set<string>();
     return specs.map((spec) => {
       const group = personalOf(spec);
       const p = group ? { items: group.items, more: false } : rows[spec.id];
       if (!p || p === 'error') return { spec, items: null, error: p === 'error', cards: null };
-      const fresh = p.items.filter((i) => !seen.has(keyOf(i)));
-      const items = spec.rank || fresh.length < 8 ? p.items : fresh;
-      if (!spec.rank) items.forEach((i) => seen.add(keyOf(i)));
-      return { spec, items, error: false, cards: p as Row };
+      return { spec, items: unseen(p.items, seen, !!spec.rank), error: false, cards: p as Row };
     });
   }, [rows, scope, specs]);
 
@@ -517,7 +519,7 @@ export function Browse({ page }: { page: string }) {
     if (top && front && untouched(opened.current)) focusDefault();
   }, [top]);
 
-  if (shown.every((r) => r.error)) return <Message title={t('error_title')} body={t('error_body')} action={t('action_retry')} onOk={() => setAgain(again + 1)} />;
+  if (shown.every((r) => r.error)) return <Message title={t('error_title')} body={failure()} action={t('action_retry')} onOk={() => setAgain(again + 1)} />;
   if (shown.every((r) => r.items && !r.items.length && !r.cards.sagas && !r.cards.providers))
     return <Message title={t('age_page_empty_title')} body={t('age_page_empty_body', limit())} action={t('action_retry')} onOk={() => setAgain(again + 1)} />;
 

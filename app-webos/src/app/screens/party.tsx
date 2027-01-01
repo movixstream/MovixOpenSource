@@ -4,7 +4,7 @@ import { SyncMode } from '../../../../src/utils/watchparty';
 import { account, cachedProfiles } from '../lib/account';
 import { limit } from '../lib/age';
 import { current, focus, focusDefault } from '../lib/focus';
-import { t, uiLang } from '../lib/i18n';
+import { failure, t, uiLang } from '../lib/i18n';
 import * as nav from '../lib/nav';
 import { EMOJIS, join, Member, Party, publicRooms, Room, roomInfo, roomOf, Ticket } from '../lib/party';
 import { codeIn, gapText, plain, requestOf } from '../lib/partyRules';
@@ -88,7 +88,7 @@ function Rooms() {
       {error && (
         <div class="down">
           <h3>{t('party_unreachable')}</h3>
-          <p class="body">{t('error_body')}</p>
+          <p class="body">{failure(true)}</p>
           <Button label={t('action_retry')} onOk={retry} />
         </div>
       )}

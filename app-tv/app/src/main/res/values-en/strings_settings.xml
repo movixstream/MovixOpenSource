@@ -43,7 +43,7 @@
     <string name="subs_background">Background</string>
     <string name="subs_position">Position</string>
     <string name="subs_outline">Outline</string>
-    <string name="subs_percent">%1$d %%</string>
+    <string name="subs_percent">%1$d%%</string>
     <string name="subs_color_white">White</string>
     <string name="subs_color_yellow">Yellow</string>
     <string name="subs_color_cyan">Cyan</string>

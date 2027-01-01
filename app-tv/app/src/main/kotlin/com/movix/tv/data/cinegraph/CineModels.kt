@@ -19,10 +19,11 @@ data class CineEntity(
     val rating: Double? = null,
     /** Artiste trouvé par la recherche : quelques titres connus. */
     val knownFor: String? = null,
+    val overview: String = "",
 ) {
     val key get() = "${kind.name.lowercase()}-$id"
     /** `null` pour un artiste. */
-    val item get() = if (kind == CineKind.PERSON) null else MediaItem(id, if (kind == CineKind.TV) MediaType.TV else MediaType.MOVIE, title, image, backdrop, "", rating, year)
+    val item get() = if (kind == CineKind.PERSON) null else MediaItem(id, if (kind == CineKind.TV) MediaType.TV else MediaType.MOVIE, title, image, backdrop, overview, rating, year)
 }
 
 /** Autour d'une œuvre : les cinq premières ; autour d'un artiste : les autres. */
@@ -72,6 +73,7 @@ data class RawWork(
     @SerialName("vote_count") val votes: Int = 0,
     @SerialName("genre_ids") val genreIds: List<Int>? = null,
     val adult: Boolean = false,
+    val overview: String? = null,
     val character: String? = null,
     val order: Int? = null,
     @SerialName("episode_count") val episodes: Int = 0,
@@ -85,7 +87,7 @@ data class RawWork(
     fun kind(fallback: CineKind? = null) = when (mediaType) { null -> fallback; "movie" -> CineKind.MOVIE; "tv" -> CineKind.TV; else -> null }
     fun entity(kind: CineKind) = CineEntity(
         kind, id, (if (kind == CineKind.MOVIE) title?.ifEmpty { null } ?: name else name?.ifEmpty { null } ?: title).orEmpty(),
-        posterPath, backdropPath, date.takeIf { it.length >= 4 }?.take(4), voteAverage?.takeIf { it > 0 },
+        posterPath, backdropPath, date.takeIf { it.length >= 4 }?.take(4), voteAverage?.takeIf { it > 0 }, overview = overview.orEmpty(),
     )
 }
 

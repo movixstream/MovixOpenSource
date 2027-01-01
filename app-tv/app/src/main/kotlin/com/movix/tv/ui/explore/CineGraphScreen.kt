@@ -1,5 +1,6 @@
 package com.movix.tv.ui.explore
 
+import com.movix.tv.ui.components.failureText
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -261,7 +262,7 @@ fun CineMapScreen(kind: CineKind, id: Int, trail: List<String>, onOpen: (CineEnt
     val focus = rememberReturnFocus(ready = load.value != null || load.failed)
     Box(modifier) {
         val map = load.value
-        if (load.failed) Message(stringResource(R.string.cinegraph_error), stringResource(R.string.error_body), stringResource(R.string.action_retry), onAction = focus.again(load.retry))
+        if (load.failed) Message(stringResource(R.string.cinegraph_error), failureText(LocalContext.current), stringResource(R.string.action_retry), onAction = focus.again(load.retry))
         else if (map == null) {
             Loading()
             Text(stringResource(R.string.cinegraph_loading), style = MovixType.Meta, modifier = Modifier.align(Alignment.Center).offset(y = 45.dp))
@@ -361,6 +362,7 @@ fun CineWhyScreen(map: CineMap, start: String, onExplore: (CineEntity) -> Unit, 
                             Text(why, style = MovixType.Body.copy(color = MovixColors.Text, fontSize = 14.5.sp))
                         }
                     }
+                    if (e.overview.isNotBlank()) Text(e.overview, style = MovixType.Body, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp).width(580.dp))
                     Row(Modifier.padding(top = 22.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         PillButton(stringResource(R.string.cinegraph_explore), { onExplore(e) }, focus.at("explore", default = true))
                         PillButton(stringResource(openLabel(e)), { onOpen(e) }, focus.at("open"))

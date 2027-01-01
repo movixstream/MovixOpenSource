@@ -25,7 +25,6 @@ import java.text.Normalizer
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.ceil
-import kotlin.math.roundToInt
 
 private fun JsonObject.obj(name: String) = this[name] as? JsonObject
 private fun JsonObject.objects(name: String) = (this[name] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
@@ -66,8 +65,9 @@ data class YearReview(
         /** La plus récente d'abord. */
         fun years(now: Calendar = Calendar.getInstance()): List<Int> = (maxOf(FIRST_YEAR, now.get(Calendar.YEAR)) downTo FIRST_YEAR).toList()
 
-        /** Heures dès une heure, minutes avant. */
-        fun amount(minutes: Int): Pair<Int, String> = if (minutes < 60) minutes to "min" else (minutes / 60.0).roundToInt() to "h"
+        /** « 12 h 30 min », comme le site : nombres à écrire dans la langue de l'appli. */
+        fun amount(minutes: Int): List<Pair<Int, String>> =
+            if (minutes < 60) listOf(minutes to "min") else listOf(minutes / 60 to "h", minutes % 60 to "min").filter { it.first > 0 }
 
         /** Heures marquées à gauche du graphique : zéro, puis trois traits au plus. */
         fun axis(months: List<Int>): List<Int> {
@@ -231,6 +231,9 @@ data class TasteGroup(val key: String, val name: String, val items: List<MediaIt
     }
 }
 
+/** Cinquante votes d'un même côté au moins : même calcul que `calculateLikeDislikeRating` du site. */
+internal fun votesRating(likes: Int, dislikes: Int): Double? = if (likes < 50 && dislikes < 50) null else (likes * 100L / (likes + dislikes)) / 10.0
+
 class MembersApi(private val client: OkHttpClient, private val json: Json, private val baseUrl: HttpUrl) {
     suspend fun year(account: Account, year: Int): YearAnswer =
         YearAnswer.of(get("api/wrapped/generate/$year", mapOf("profileId" to account.profileId), account.token))
@@ -241,6 +244,9 @@ class MembersApi(private val client: OkHttpClient, private val json: Json, priva
     /** Voter demande la vérification anti-robot du site, absente ici. */
     suspend fun requests(sort: TitleRequest.Sort, status: TitleRequest.Status?, profileId: String?, page: Int): RequestPage =
         RequestPage.of(get("api/wishboard", mapOf("page" to "$page", "limit" to "30", "sort" to sort.key, "status" to status?.key, "profileId" to profileId), null))
+
+    /** Note Movix d'un titre, sur dix ; `null` : pas assez de votes. */
+    suspend fun rating(type: MediaType, id: Int): Double? = get("api/likes/${type.path}/$id", emptyMap(), null).let { votesRating(it.int("likes") ?: 0, it.int("dislikes") ?: 0) }
 
     /** Demandes du profil, ou celles pour lesquelles il a voté. */
     suspend fun ownRequests(account: Account, voted: Boolean): RequestPage =

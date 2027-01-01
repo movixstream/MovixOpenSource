@@ -82,9 +82,9 @@ fun railLabel(section: Section): Int = (Entries + SettingsEntry).first { it.sect
 /** Icône d'une entrée du rail (pour les réglages). */
 fun railIcon(section: Section): ImageVector = (Entries + SettingsEntry).first { it.section == section }.icon
 
-/** Première section visible du rail (Accueil en tête si elle l'est). */
+/** Section ouverte au départ : Accueil, sinon la première visible ; Recherche en dernier. */
 fun firstVisibleSection(hidden: Set<Section>): Section =
-    if (Section.HOME !in hidden) Section.HOME else RailHideable.firstOrNull { it !in hidden } ?: Section.SETTINGS
+    (RailHideable - Section.SEARCH + Section.SEARCH).firstOrNull { it !in hidden } ?: Section.SETTINGS
 
 /**
  * Rail de gauche. Replié (icônes seules) tant qu'il n'a pas le focus ; ouvert,

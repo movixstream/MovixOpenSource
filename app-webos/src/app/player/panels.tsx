@@ -248,7 +248,7 @@ export function Panel({ player: p, page, open }: { player: Player; page: string;
     const best = p.bestQuality();
     return {
       key: s.id, label: s.label, on, group, lost, badge: best && best.ids.indexOf(s.id) >= 0 ? t('player_quality_best') : undefined,
-      note: [device ? '' : PROVIDER[s.provider], h ? quality(h) : s.quality, version, state].filter((x, i, a) => x && a.indexOf(x) === i).join(', '),
+      note: [version, h ? quality(h) : s.quality, device ? '' : PROVIDER[s.provider], state].filter((x, i, a) => x && a.indexOf(x) === i).join(' · '),
       onOk: () => {
         p.choose(s);
         if (ready) open(null);

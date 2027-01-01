@@ -106,6 +106,7 @@ export function LibraryScreen() {
             return <EntryPoster key={keyOf(i)} entry={i} />;
           })}
         </div>
+        {!shown && <p class="body">{t('grid_loading')}</p>}
         {shown && !shown.length && <p class="body">{t(all.length ? 'age_watchlist_hidden' : own ? 'library_empty_list' : EMPTY[shelf!])}</p>}
       </div>
     </div>
@@ -115,7 +116,9 @@ export function LibraryScreen() {
 /** « Ajouter à une liste » : les listes perso avec une coche, et « Nouvelle liste ». */
 export function ListPicker({ item }: { item: Entry }) {
   useStore();
-  const entry: Entry = { id: item.id, type: item.type, title: item.title, poster: item.poster };
+  const bare: Entry = { id: item.id, type: item.type, title: item.title, poster: item.poster };
+  // Le site montre l'affiche gardée dans la liste : elle est cherchée avant d'ajouter le titre.
+  const entry = useFilled([bare])[keyOf(bare)] || bare;
   const lists = shelves.lists();
   return (
     <div class="picker">
@@ -149,12 +152,13 @@ export function ListName({ name = '', onSave }: { name?: string; onSave: (name: 
     <div class="veil menu">
       <div class="ask">
         <h1 class="tt">{t(name ? 'list_rename_title' : 'list_new')}</h1>
-        <Field auto value={value} max={60} hint={t('list_name')} onInput={setValue} />
+        <Field auto value={value} max={100} hint={t('list_name')} onInput={setValue} />
         <div class="btns" data-row>
           <Button label={t('list_cancel')} onOk={() => nav.close()} />
           {/* Bas depuis le champ : « Enregistrer ». */}
           <Button
             current
+            class={value.trim() ? '' : 'no'}
             label={t('list_save')}
             onOk={() => {
               if (!value.trim()) return;

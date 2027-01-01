@@ -4,7 +4,7 @@ import { limit } from '../lib/age';
 import { sagaProgress } from '../lib/explore';
 import { current, focus, onKeys } from '../lib/focus';
 import { collapse, Extras, extras, fold, NOTHING, words } from '../lib/found';
-import { t } from '../lib/i18n';
+import { failure, t } from '../lib/i18n';
 import * as nav from '../lib/nav';
 import * as store from '../lib/store';
 import { Found, keyOf, search } from '../lib/tmdb';
@@ -43,6 +43,7 @@ export function SearchScreen() {
   const [page, setPage] = useState(0);
   const [found, setFound] = useState<(Found & Extras) | null>(null);
   const [state, setState] = useState<'loading' | 'done' | 'failed'>('loading');
+  const [again, setAgain] = useState(0);
   /** Après un choix dans une liste, le focus ira sur le premier résultat. */
   const jump = useRef(false);
   const keys = useRef<HTMLDivElement>(null);
@@ -86,7 +87,7 @@ export function SearchScreen() {
       350,
     );
     return () => clearTimeout(timer);
-  }, [useful, limit()]);
+  }, [useful, limit(), again]);
   useEffect(() => {
     if (results.current) results.current.scrollTop = 0;
     if (!jump.current || state === 'loading') return;
@@ -127,7 +128,7 @@ export function SearchScreen() {
   PAGES[page][1].split('').forEach((c, i) => (i % 6 ? lines[lines.length - 1].push(c) : lines.push([c])));
   const proposed = found ? suggestions(query, found.known) : [];
   const message =
-    state === 'failed' ? t('error_body')
+    state === 'failed' ? failure()
       : some ? ''
         : state === 'loading' ? t('search_loading')
           : t(found && found.hidden ? 'age_search_empty' : 'search_empty', useful);
@@ -204,6 +205,11 @@ export function SearchScreen() {
             )}
             <div class={proposed.length ? 'in with' : 'in'} data-sy ref={results}>
               {message && <p class="body" style={{ paddingTop: '24px' }}>{message}</p>}
+              {state === 'failed' && (
+                <div style={{ paddingTop: '28px' }}>
+                  <Button label={t('action_retry')} onOk={() => (firstKey(), setAgain(again + 1))} />
+                </div>
+              )}
               {sagas.length > 0 && <h2>{t('sagas_title')}</h2>}
               {sagas.length > 0 && (
                 <div class="grid named">

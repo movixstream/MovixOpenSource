@@ -1,5 +1,6 @@
 package com.movix.tv.data.tmdb
 
+import com.movix.tv.R
 import androidx.compose.runtime.Immutable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -98,6 +99,8 @@ data class TmdbVideo(
     val name: String = "",
     @SerialName("iso_639_1") val language: String? = null,
     val official: Boolean = false,
+    val size: Int = 0,
+    @SerialName("published_at") val published: String = "",
 )
 
 @Serializable
@@ -108,10 +111,11 @@ data class TmdbCast(
     val character: String? = null,
     @SerialName("profile_path") val profilePath: String? = null,
     val order: Int = 999,
+    val job: String? = null,
 )
 
 @Serializable
-data class TmdbCredits(val cast: List<TmdbCast> = emptyList())
+data class TmdbCredits(val cast: List<TmdbCast> = emptyList(), val crew: List<TmdbCast> = emptyList())
 
 @Serializable
 data class TmdbVideos(val results: List<TmdbVideo> = emptyList())
@@ -164,6 +168,7 @@ data class TmdbDetails(
     @SerialName("release_dates") val releaseDates: TmdbReleaseDates? = null,
     @SerialName("external_ids") val externalIds: TmdbExternalIds? = null,
     val credits: TmdbCredits? = null,
+    @SerialName("created_by") val createdBy: List<TmdbCast> = emptyList(),
     val recommendations: TmdbPage? = null,
     val similar: TmdbPage? = null,
 )
@@ -257,7 +262,10 @@ data class Details(
     val imdbId: String? = null,
     /** Rangées du bas de la fiche : titres similaires, distribution, vidéos YouTube. */
     val similar: List<MediaItem> = emptyList(),
+    /** Réalisateurs d'un film, créateurs d'une série, puis les acteurs dans l'ordre de TMDB ; chaque personne une fois. */
     val cast: List<CastMember> = emptyList(),
+    /** Noms des réalisateurs ou des créateurs. */
+    val makers: List<String> = emptyList(),
     val videos: List<VideoClip> = emptyList(),
     /**
      * Âge du titre pour la restriction des profils enfant (règles du site,
@@ -283,7 +291,14 @@ data class Details(
 )
 
 @Immutable
-data class CastMember(val name: String, val character: String?, val profilePath: String?, val id: Int = 0)
+data class CastMember(
+    val name: String,
+    val character: String?,
+    val profilePath: String?,
+    val id: Int = 0,
+    /** Son métier (texte), s'il a fait le titre. */
+    val job: Int? = null,
+)
 
 /** Vidéo YouTube de la fiche (bande-annonce, teaser, extrait…), lue dans l'appli. */
 @Immutable
@@ -308,10 +323,17 @@ fun TmdbDetails.toDetails(type: MediaType, language: String = "fr"): Details {
         MediaType.MOVIE -> releaseDates?.results?.firstOrNull { it.country == "FR" }
             ?.dates?.firstOrNull { it.certification.isNotBlank() }?.certification
     }?.takeIf { it.isNotBlank() }
-    // Bandes-annonces d'abord, dans la langue de l'appli d'abord, puis teasers, extraits, coulisses.
-    val clips = videos?.results.orEmpty().filter { it.site == "YouTube" && it.key.isNotBlank() }
-        .sortedWith(compareBy({ VIDEO_ORDER.indexOf(it.type).let { i -> if (i < 0) VIDEO_ORDER.size else i } }, { if (it.language == language) 0 else 1 }, { if (it.official) 0 else 1 }))
-        .distinctBy { it.key }.take(12)
+    // Même ordre et même bande-annonce que le site (`components/details/videos.ts`).
+    val clips = videos?.results.orEmpty().filter { it.site == "YouTube" && it.key.isNotBlank() }.distinctBy { it.key }
+        .sortedWith(
+            compareBy<TmdbVideo> { VIDEO_ORDER.indexOf(it.type).let { i -> if (i < 0) VIDEO_ORDER.size else i } }
+                .thenByDescending { it.official }.thenByDescending { it.size }.thenByDescending { it.published },
+        )
+    fun first(kind: String) = listOf(language, "en").firstNotNullOfOrNull { l -> clips.firstOrNull { it.type == kind && it.language == l } }
+    val made = (if (type == MediaType.TV) createdBy else credits?.crew.orEmpty().filter { it.job == "Director" })
+        .filter { it.name.isNotBlank() }.distinctBy { it.id }
+    val played = credits?.cast.orEmpty().sortedBy { it.order }.filter { it.name.isNotBlank() }.distinctBy { it.id }
+    fun TmdbCast.member(job: Int? = null) = CastMember(name, played.firstOrNull { it.id == id }?.character?.takeIf { it.isNotBlank() }, profilePath, id, job)
     return Details(
         item = item,
         genres = genres.filter { it.name.isNotBlank() },
@@ -320,7 +342,7 @@ fun TmdbDetails.toDetails(type: MediaType, language: String = "fr"): Details {
         upcomingSeasons = shown.filterNot { Seasons.started(it, this) }.map { it.seasonNumber }.toSet(),
         studio = (networks.firstOrNull() ?: companies.firstOrNull())?.name,
         certification = certification,
-        trailerKey = clips.firstOrNull()?.key,
+        trailerKey = (first("Trailer") ?: first("Teaser"))?.key,
         imdbId = externalIds?.imdbId?.takeIf { it.startsWith("tt") },
         animation = genres.any { it.id == ANIMATION_GENRE },
         episodeCounts = seasons.associate { it.seasonNumber to it.episodeCount },
@@ -332,8 +354,9 @@ fun TmdbDetails.toDetails(type: MediaType, language: String = "fr"): Details {
         // Recommandations TMDB, sinon titres « similaires » ; sans le titre lui-même.
         similar = (recommendations?.results.orEmpty().ifEmpty { similar?.results.orEmpty() })
             .mapNotNull { it.toMediaItem(type) }.filter { it.id != id && it.posterPath != null }.take(20),
-        cast = credits?.cast.orEmpty().sortedBy { it.order }.filter { it.name.isNotBlank() }.take(20)
-            .map { CastMember(it.name, it.character?.takeIf { c -> c.isNotBlank() }, it.profilePath, it.id) },
+        cast = made.map { it.member(if (type == MediaType.TV) R.string.cast_created else R.string.search_job_directing) } +
+            played.filter { p -> made.none { it.id == p.id } }.take(20).map { it.member() },
+        makers = made.map { it.name },
         videos = clips.map { VideoClip(it.key, it.name, it.type) },
         // Mêmes données que `/movie/{id}/release_dates` et `/tv/{id}/content_ratings` : aucune requête de plus.
         age = if (adult) 18 else when (type) {
@@ -346,7 +369,7 @@ fun TmdbDetails.toDetails(type: MediaType, language: String = "fr"): Details {
 /** Genre TMDB « Animation » (films et séries). */
 private const val ANIMATION_GENRE = 16
 
-private val VIDEO_ORDER = listOf("Trailer", "Teaser", "Clip", "Featurette", "Behind the Scenes", "Bloopers")
+private val VIDEO_ORDER = listOf("Trailer", "Teaser", "Clip", "Featurette", "Behind the Scenes", "Opening Credits", "Bloopers")
 
 fun TmdbEpisode.toEpisode() = Episode(
     number = episodeNumber,

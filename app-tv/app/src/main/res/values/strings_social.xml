@@ -44,6 +44,7 @@
     <string name="year_persona_tv_enthusiast">Le passionné de séries</string>
     <string name="year_persona_live_watcher">Le téléspectateur</string>
     <string name="year_watched">regardées en %d</string>
+    <string name="year_current">Bilan en cours · jusqu\'au %s</string>
     <string name="year_titles">Titres</string>
     <string name="year_days">Jours actifs</string>
     <string name="year_streak">Jours d\'affilée</string>

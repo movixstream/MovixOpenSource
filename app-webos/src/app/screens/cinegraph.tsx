@@ -3,7 +3,7 @@ import { ZONE_COLORS } from '../../../../src/components/cinegraph/zones';
 import { CineMap, MapEntity, MapItem, MapZone, ZoneKind } from '../../../../src/services/cineGraph/types';
 import { limit } from '../lib/age';
 import { aboutOf, Center, chipOf, cineMap, cineSearch, cineTrending, Hit, titleOf, trail, whyOf } from '../lib/cinegraph';
-import { stars, t } from '../lib/i18n';
+import { failure, stars, t } from '../lib/i18n';
 import * as nav from '../lib/nav';
 import { bgImage, Brackets, Button, F, Field, Icon, IconButton, Message, Spinner, useFirstCard, useLoad } from '../ui/parts';
 import { Badge } from './browse';
@@ -66,7 +66,7 @@ export function CineGraphScreen() {
       <Field value={query} hint={t('cinegraph_search')} onInput={setQuery} />
       {!typed && <h2>{t('cinegraph_trending')}</h2>}
       {!l.value && !l.error && <Spinner />}
-      {l.error && <Message title={t('catalog_error')} body={t('error_body')} action={t('action_retry')} onOk={l.retry} />}
+      {l.error && <Message title={t('catalog_error')} body={failure()} action={t('action_retry')} onOk={l.retry} />}
       {l.value && !l.value.length && <p class="body none">{t('cinegraph_none')}</p>}
       <div class="grid">
         {(l.value || []).map((h, n) => (
@@ -118,7 +118,7 @@ export function CineMapScreen({ center }: { center: Center }) {
   const map = l.value;
   if (l.error)
     return (
-      <Message title={t('cinegraph_error')} body={t('error_body')} action={t('action_retry')} onOk={l.retry} />
+      <Message title={t('cinegraph_error')} body={failure()} action={t('action_retry')} onOk={l.retry} />
     );
   if (!map)
     return (
@@ -191,6 +191,7 @@ export function CineWhyScreen({ map, start }: { map: CineMap; start: string }) {
               <span>{text}</span>
             </div>
           ))}
+          {item.overview && <p class="body clamp three">{item.overview}</p>}
           <div class="btns" data-row>
             <Button auto label={t('cinegraph_explore')} onOk={() => (nav.close(), openMap(centerOf(item)))} />
             <Button label={t(item.type === 'person' ? 'cinegraph_open_person' : 'cinegraph_open_title')} onOk={() => (nav.close(), openPage(item))} />

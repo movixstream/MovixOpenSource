@@ -54,6 +54,7 @@
     <string name="saga_open">Voir la saga</string>
     <string name="saga_watched">%1$d / %2$d vus</string>
     <string name="saga_next">À suivre</string>
+    <string name="saga_current">Actuel</string>
     <string name="saga_film_one">1 film</string>
     <string name="saga_films">%d films</string>
     <string name="saga_total">%s au total</string>

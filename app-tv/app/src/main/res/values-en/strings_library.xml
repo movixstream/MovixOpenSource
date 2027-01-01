@@ -17,7 +17,7 @@
     <string name="list_cancel">Cancel</string>
     <string name="list_delete">Delete</string>
     <string name="list_delete_title">Delete this list?</string>
-    <string name="list_delete_body">“%1$s” will be deleted, on the TV and on the website.</string>
+    <string name="list_delete_body">“%1$s” will be deleted everywhere.</string>
     <string name="list_add_title">Add to a list</string>
     <string name="list_done">Done</string>
 </resources>

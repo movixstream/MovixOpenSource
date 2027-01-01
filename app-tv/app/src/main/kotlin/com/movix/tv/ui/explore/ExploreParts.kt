@@ -1,5 +1,6 @@
 package com.movix.tv.ui.explore
 
+import com.movix.tv.ui.components.failureText
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -205,12 +206,12 @@ internal fun Strip(gap: Dp, start: Dp = 0.dp, inset: Dp = ContentStart - start, 
 @Composable
 internal fun Note(text: String) = Text(text, style = MovixType.Body, modifier = Modifier.padding(start = ContentStart, top = 24.dp))
 
-/** [top] : complète l'écart déjà laissé par l'élément du dessus jusqu'à 44 px. */
+/** [top] : complète l'écart déjà laissé par l'élément du dessus jusqu'à 44 px ; [movix] : voir [failureText]. */
 @Composable
-internal fun Failed(title: Int, onRetry: () -> Unit, modifier: Modifier = Modifier, start: Dp = ContentStart, top: Dp = 14.dp) {
+internal fun Failed(title: Int, onRetry: () -> Unit, modifier: Modifier = Modifier, start: Dp = ContentStart, top: Dp = 14.dp, movix: Boolean = false) {
     Column(Modifier.padding(start = start, top = top), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(title), style = MovixType.Panel)
-        Text(stringResource(R.string.error_body), style = MovixType.Body.exactLines())
+        Text(failureText(LocalContext.current, movix), style = MovixType.Body.exactLines())
         PillButton(stringResource(R.string.action_retry), onRetry, modifier)
     }
 }

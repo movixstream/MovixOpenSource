@@ -219,7 +219,7 @@ fun TopTenScreen(openedAt: Long, onOpen: (MediaItem) -> Unit, modifier: Modifier
         }
         val titles = top.value
         when {
-            top.failed -> item(key = "failed") { Failed(R.string.topten_error, top.retry, retry) }
+            top.failed -> item(key = "failed") { Failed(R.string.topten_error, top.retry, retry, movix = true) }
             titles == null -> item(key = "loading") { Loading() }
             titles.isEmpty() -> item(key = "empty") { Note(stringResource(if (limited) R.string.age_grid_empty else R.string.topten_empty)) }
             else -> items(titles.withIndex().chunked(5), key = { row -> row.first().index }) { row ->
@@ -235,11 +235,14 @@ fun TopTenScreen(openedAt: Long, onOpen: (MediaItem) -> Unit, modifier: Modifier
     }
 }
 
-private enum class Lucky(val label: Int, val filter: DiscoverFilter) {
+private enum class Lucky(val label: Int, vararg val filters: DiscoverFilter) {
     MOVIE(R.string.badge_movie, DiscoverFilter(minRating = 6)),
     TV(R.string.badge_tv, DiscoverFilter(MediaType.TV, minRating = 6)),
-    ANIME(R.string.surprise_anime, DiscoverFilter(MediaType.TV, setOf(16), minRating = 6, keyword = DiscoverFilter.ANIME_KEYWORD)),
+    ANIME(R.string.surprise_anime, anime(MediaType.MOVIE), anime(MediaType.TV)),
 }
+
+/** Un animé, comme sur le site : film ou série d'animation avec le mot-clé « anime ». */
+private fun anime(type: MediaType) = DiscoverFilter(type, setOf(16), minRating = 6, keyword = DiscoverFilter.ANIME_KEYWORD)
 
 /** Tirage d'« Au hasard » : gardé pendant qu'une fiche est ouverte par-dessus. */
 private class SurpriseViewModel(private val catalog: CatalogRepository) : ViewModel() {
@@ -270,17 +273,17 @@ private class SurpriseViewModel(private val catalog: CatalogRepository) : ViewMo
         job?.cancel()
         failed = null
         job = viewModelScope.launch {
-            val (pool, error) = pools[kind]?.takeIf { it.isNotEmpty() }?.let { it to null } ?: fill(kind.filter)
+            val (pool, error) = pools[kind]?.takeIf { it.isNotEmpty() }?.let { it to null } ?: fill(kind.filters)
             pools[kind] = pool.drop(1)
             if (pool.isEmpty()) failed = error else pick = pool.first()
         }
     }
 
     /** Pages au hasard parmi les vingt premières ; un profil limité en a moins, d'où la première en secours. */
-    private suspend fun fill(filter: DiscoverFilter): Pair<List<MediaItem>, Explore.LuckyError?> {
+    private suspend fun fill(filters: Array<out DiscoverFilter>): Pair<List<MediaItem>, Explore.LuckyError?> {
         val found = ArrayList<List<MediaItem>?>()
         for (page in (2..20).shuffled().take(2) + 1) {
-            try {
+            for (filter in filters) try {
                 found.add(catalog.page(filter.spec(), page).items)
             } catch (e: CancellationException) {
                 throw e

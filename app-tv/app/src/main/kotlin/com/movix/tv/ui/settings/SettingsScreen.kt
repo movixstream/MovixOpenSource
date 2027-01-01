@@ -181,7 +181,7 @@ fun SettingsScreen(
                         Pane.VIP -> VipPane()
                         Pane.TMDB -> TmdbPane()
                         Pane.LANGUAGE -> Column {
-                            PaneHeader(stringResource(R.string.settings_language))
+                            PaneHeader(stringResource(R.string.settings_language), stringResource(R.string.settings_language_body))
                             LanguageRow()
                         }
                         Pane.UPDATE -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { UpdateSection() }

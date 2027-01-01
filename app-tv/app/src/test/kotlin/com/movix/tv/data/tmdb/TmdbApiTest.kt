@@ -1,5 +1,6 @@
 package com.movix.tv.data.tmdb
 
+import com.movix.tv.R
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import mockwebserver3.MockResponse
@@ -104,14 +105,26 @@ class TmdbApiTest {
     }
 
     @Test
-    fun trailersInTheAppLanguageComeFirst() = runTest {
+    fun castStartsWithTheDirectorAndNamesEachPersonOnce() {
+        val credits = TmdbCredits(
+            cast = listOf(TmdbCast(2, "Bee", "Thao", order = 0), TmdbCast(1, "Clint", "Walt", order = 1), TmdbCast(2, "Bee", "Autre", order = 2)),
+            crew = listOf(TmdbCast(1, "Clint", job = "Director"), TmdbCast(9, "Nick", job = "Writer")),
+        )
+        val d = TmdbDetails(id = 7, title = "F", credits = credits).toDetails(MediaType.MOVIE)
+        assertEquals(listOf("Clint"), d.makers)
+        assertEquals(listOf(Triple(1, R.string.search_job_directing, "Walt"), Triple(2, null, "Thao")), d.cast.map { Triple(it.id, it.job, it.character) })
+    }
+
+    @Test
+    fun trailerInTheAppLanguageComesFirst() = runTest {
         val body = """{"id":7,"title":"F","videos":{"results":[""" +
+            """{"key":"clip","name":"Extrait","site":"YouTube","type":"Clip","iso_639_1":"fr"},""" +
             """{"key":"fr","name":"BA","site":"YouTube","type":"Trailer","iso_639_1":"fr"},""" +
             """{"key":"en","name":"Trailer","site":"YouTube","type":"Trailer","iso_639_1":"en"}]}}"""
         server.enqueue(MockResponse.Builder().body(body).build())
         val d = api.details(MediaType.MOVIE, 7)
-        assertEquals(listOf("fr", "en"), d.toDetails(MediaType.MOVIE).videos.map { it.key })
-        assertEquals(listOf("en", "fr"), d.toDetails(MediaType.MOVIE, "en").videos.map { it.key })
+        assertEquals(listOf("fr", "en", "clip"), d.toDetails(MediaType.MOVIE).videos.map { it.key })
+        assertEquals("fr", d.toDetails(MediaType.MOVIE).trailerKey)
         assertEquals("en", d.toDetails(MediaType.MOVIE, "en").trailerKey)
     }
 }

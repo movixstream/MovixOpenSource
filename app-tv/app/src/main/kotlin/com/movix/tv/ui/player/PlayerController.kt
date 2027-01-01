@@ -807,7 +807,7 @@ class PlayerController(
         val req = target.request
         fun say(res: Int, vararg args: Any): (Context) -> String = { it.getString(res, *args) }
         val show = attempt { container.catalog.info(req.type, req.tmdbId) }
-            ?: return { "${it.getString(com.movix.tv.R.string.error_title)}. ${it.getString(com.movix.tv.R.string.error_body)}" }
+            ?: return { "${it.getString(com.movix.tv.R.string.error_title)}. ${com.movix.tv.ui.components.failureText(it)}" }
         if (!req.isTv) return show.item.date.let { day -> if (EpisodeDates.upcoming(day) != null) ({ EpisodeDates.releasing(it, day).orEmpty() }) else say(com.movix.tv.R.string.player_no_source) }
         val season = req.season ?: 1
         val episode = req.episode ?: 1

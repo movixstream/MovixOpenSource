@@ -1,5 +1,6 @@
 package com.movix.tv.ui.details
 
+import com.movix.tv.ui.components.failureText
 import com.movix.tv.data.local.TitleHistory
 import com.movix.tv.data.account.SessionRevokedException
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -169,7 +170,7 @@ fun DetailsScreen(
         if (details?.isFailure == true) {
             Message(
                 stringResource(R.string.error_title),
-                stringResource(R.string.error_body),
+                failureText(context),
                 stringResource(R.string.action_retry),
             ) { reload++ }
         } else if (shown != null) {
@@ -209,6 +210,7 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
             null
         }
     }
+    val movix by produceState<Double?>(null, item.key) { value = runCatching { container.members.rating(item.type, item.id) }.getOrNull() }
     val entry = item.toShelfEntry()
     val inList = Shelves.has(values, Shelf.WATCHLIST, entry)
     val liked = Shelves.has(values, Shelf.FAVORITES, entry)
@@ -266,9 +268,7 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
         animeWork?.takeIf { animeMode }?.let { AnimeMode.season(it, n)?.name?.takeIf(String::isNotBlank) }
             ?: context.getString(R.string.season_n, n).let { if (!animeMode && n in d.upcomingSeasons) context.getString(R.string.season_upcoming, it) else it }
     val playRequester = remember { FocusRequester() }
-    // Distribution sans doublon de clé (TMDB crédite parfois deux fois le même
-    // rôle) : deux clés identiques font planter la rangée.
-    val cast = remember(d.cast) { d.cast.distinctBy { it.rowKey } }
+    val cast = d.cast
     val currentCast by rememberUpdatedState(cast)
     val castState = rememberLazyListState()
     val castRequester = remember { FocusRequester() }
@@ -354,17 +354,21 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
                     Text(label, style = MovixType.Meta, maxLines = 1, modifier = line)
                 }
                 item.rating?.let { Text(stars(context, it), style = MovixType.MetaStrong, modifier = line) }
+                movix?.let { Text("${stars(context, it)} Movix", style = MovixType.MetaStrong, maxLines = 1, modifier = line) }
                 val counted = if (animeMode) seasonNumbers.size else (seasonNumbers - d.upcomingSeasons).size
                 lengthText(context, item.type, counted, d.runtime)?.let { Text(it, style = MovixType.Meta, modifier = line) }
                 val aired = if (animeMode) animeWork.seasons.sumOf { it.episodes.size } else d.airedEpisodes
                 episodesText(context, aired)?.let { Text(it, style = MovixType.Meta, modifier = line) }
-                if (d.genres.isNotEmpty()) Text(genresText(genreNames(d.genres)), style = MovixType.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = line.weight(1f, fill = false))
+                if (d.genres.isNotEmpty()) Text(genresText(item.type, genreNames(d.genres)), style = MovixType.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = line.weight(1f, fill = false))
+                if (item.type == MediaType.MOVIE && d.makers.isNotEmpty()) Text(d.makers.take(2).joinToString(", "), style = MovixType.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = line)
                 if (item.type == MediaType.MOVIE) EpisodeDates.unreleased(context, item.date)?.let { Text(it, style = MovixType.Meta, maxLines = 1, modifier = line) }
                 d.status?.let { Text(showStatus(context, it), style = MovixType.Meta, maxLines = 1, modifier = line) }
             }
             if (item.overview.isNotBlank()) {
                 Spacer(Modifier.height(10.dp))
-                Text(item.overview, style = MovixType.Body, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                // Comme le site : le résumé d'une série peut raconter ce qui n'est pas encore vu.
+                val secret = item.type == MediaType.TV && spoiler.enabled && spoiler.episodeOverviews
+                Text(if (secret) stringResource(R.string.spoiler_overview) else item.overview, style = MovixType.Body, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.height(16.dp))
             // Plus large que le texte : les boutons vont jusqu'au bord de l'écran.
@@ -568,7 +572,7 @@ private fun DetailsExtras(
 
     val menu = LocalTitleMenu.current
     CompositionLocalProvider(LocalBringIntoViewSpec provides rowSpec) {
-        d.saga?.let { Column(saga) { SagaRow(it, onOpen, onSaga) } }
+        d.saga?.let { Column(saga) { SagaRow(it, d.item.id, onOpen, onSaga) } }
         if (cast.isNotEmpty()) {
             Title(R.string.details_cast)
             LazyRow(
@@ -623,7 +627,7 @@ private fun DetailsExtras(
 }
 
 /** Clé d'un acteur dans la rangée (un même acteur peut tenir deux rôles). */
-private val CastMember.rowKey: String get() = name + character
+private val CastMember.rowKey: String get() = "$id"
 
 /** Acteur : photo ronde, nom, rôle. OK ouvre sa filmographie ; anneau blanc au focus. */
 @Composable
@@ -648,7 +652,7 @@ internal fun CastCard(c: CastMember, onClick: () -> Unit, modifier: Modifier = M
         }
         Spacer(Modifier.height(8.dp))
         Text(c.name, style = MovixType.Button.copy(fontSize = 13.sp, color = if (focused) MovixColors.Text else MovixColors.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-        c.character?.let { Text(it, style = MovixType.Meta.copy(fontSize = 11.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) }
+        listOfNotNull(c.job?.let { stringResource(it) }, c.character).joinToString(" · ").ifEmpty { null }?.let { Text(it, style = MovixType.Meta.copy(fontSize = 11.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) }
     }
 }
 

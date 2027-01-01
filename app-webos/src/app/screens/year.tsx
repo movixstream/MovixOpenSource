@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { wrappedTopPercent } from '../../../../src/utils/wrappedRank';
 import { account } from '../lib/account';
-import { duration, known, t, tmdbLang, uiLang } from '../lib/i18n';
+import { duration, failure, known, t, tmdbLang, uiLang } from '../lib/i18n';
 import { amount, axis, collectionOn, defaultYear, review, Review, years } from '../lib/members';
 import { Chip, F, Message, Poster, Spinner, useLoad } from '../ui/parts';
 import { openItem } from './browse';
@@ -9,10 +9,7 @@ import { openItem } from './browse';
 /** Dans l'ordre de `needs`. */
 const NEEDS = ['year_need_minutes', 'year_need_titles', 'year_need_sessions', 'year_need_days'];
 const count = (n: number) => n.toLocaleString(tmdbLang());
-const time = (minutes: number) => {
-  const [n, unit] = amount(minutes);
-  return `${count(n)} ${unit}`;
-};
+const time = (minutes: number) => amount(minutes).map(([n, unit]) => `${count(n)} ${unit}`).join(' ');
 const Line = ({ percent }: { percent: number }) => (
   <div class="sbar">
     <i style={{ width: `${Math.min(100, percent)}%` }} />
@@ -50,6 +47,7 @@ const Content = ({ r, year }: { r: Review; year: number }) => {
         <div class="yh">
           <div class="big">{time(r.minutes)}</div>
           <div class="mt">{t('year_watched', year)}</div>
+          {year === new Date().getFullYear() && <div class="mt">{t('year_current', new Date().toLocaleDateString(tmdbLang(), { day: 'numeric', month: 'long', year: 'numeric' }))}</div>}
         </div>
         {facts.filter(([n]) => n !== null).map(([n, label]) => (
           <div class="yf" key={label}>
@@ -100,7 +98,7 @@ const Content = ({ r, year }: { r: Review; year: number }) => {
                 <div key={g.name}>
                   <div class="ygn">
                     <span class="cut">{known(`genre_${g.id}`, g.name)}</span>
-                    <span class="mt">{g.percent} %</span>
+                    <span class="mt">{t('subs_percent', g.percent)}</span>
                   </div>
                   <Line percent={g.percent} />
                 </div>
@@ -129,7 +127,7 @@ export function YearScreen() {
       </div>
       {!a && <p class="body none">{t('year_none')}</p>}
       {a && !r && !l.error && <Spinner />}
-      {l.error && <Message title={t('year_error')} body={t('error_body')} action={t('action_retry')} onOk={l.retry} />}
+      {l.error && <Message title={t('year_error')} body={failure(true)} action={t('action_retry')} onOk={l.retry} />}
       {r && r.review && <Content r={r.review} year={year} />}
       {r && !r.review && !collectionOn() && (
         <div class="yno">

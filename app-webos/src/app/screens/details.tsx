@@ -7,19 +7,20 @@ import * as account from '../lib/account';
 import * as anime from '../lib/anime';
 import { alertId, ALERTS, alerts, toggleAlert } from '../lib/explore';
 import { KEY, onKeys, untouched } from '../lib/focus';
-import { episodesText, genresText, lengthText, seasonName, showStatus, stars, t, unreleased } from '../lib/i18n';
+import { episodesText, failure, genresText, lengthText, seasonName, showStatus, stars, t, unreleased } from '../lib/i18n';
 import * as library from '../lib/library';
 import { isMarked, settle, toggleEpisodes, toggleMarked } from '../lib/marks';
 import * as nav from '../lib/nav';
 import { trailerUrl } from '../lib/service';
 import * as shelves from '../lib/shelves';
 import { start } from '../lib/start';
-import { hides } from '../lib/spoiler';
+import { movixRating } from '../lib/members';
+import { antiSpoiler, hides } from '../lib/spoiler';
 import { setJson, useStore } from '../lib/store';
 import { Credit, Details, details, Episode, episodes, image, Item, keyOf, person } from '../lib/tmdb';
 import { CineButton } from './cinegraph';
 import { bgImage, Button, CastCard, Chip, EpisodeCard, IconButton, Landscape, Menu, Message, Spinner, Strip, useLoad } from '../ui/parts';
-import { Badge, TitlePoster } from './browse';
+import { Badge, openItem, TitlePoster } from './browse';
 import { outOn, SagaRow } from './explore';
 
 const VIDEO_TYPES: { [type: string]: string } = {
@@ -36,7 +37,7 @@ export const Blocked = ({ age }: { age: number | null }) => (
 );
 const certification = (raw: string) => (certificationAge(raw) === 0 ? t('rating_all_ages') : /^\d+$/.test(raw) ? `${raw}+` : raw);
 /** Fiche provisoire, le temps que la vraie arrive. */
-const stub = (i: Item): Details => ({ ...i, runtime: 0, genres: [], animation: false, imdb: null, seasons: [], aired: 0, status: '', lastAired: null, saga: null, cast: [], videos: [], similar: [], age: null, studio: '', rated: '' });
+const stub = (i: Item): Details => ({ ...i, runtime: 0, genres: [], animation: false, imdb: null, seasons: [], aired: 0, status: '', lastAired: null, saga: null, makers: [], cast: [], videos: [], trailer: null, similar: [], age: null, studio: '', rated: '' });
 
 export function DetailsScreen({ type, id, preview }: { type: MediaType; id: number; preview?: Item }) {
   useStore();
@@ -50,6 +51,7 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
   /** Épisode dont le menu est ouvert. */
   const [held, setHeld] = useState<Episode | null>(null);
   const history = useLoad(() => (tv ? account.titleHistory('tv', id) : Promise.resolve(null)), [type, id]).value || null;
+  const note = useLoad(() => movixRating(type, id), [type, id]).value;
   const [opened] = useState(Date.now());
 
   useEffect(() => {
@@ -97,7 +99,7 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
 
   // Sous une limite d'âge, rien n'est montré avant de connaître celle du titre.
   const d = full || (preview && !limit() ? stub(preview) : null);
-  if (l.error) return <Message title={t('error_title')} body={t('error_body')} action={t('action_retry')} onOk={l.retry} />;
+  if (l.error) return <Message title={t('error_title')} body={failure()} action={t('action_retry')} onOk={l.retry} />;
   if (!d) return <Spinner />;
   if (full && !allows(limit(), full.age)) return <Blocked age={full.age} />;
 
@@ -115,7 +117,9 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
   const from = at || { season: seasons[0] ? seasons[0].number : 1, episode: 1 };
   const listed = shelves.has('watchlist', d);
   const liked = shelves.has('favorites', d);
-  const video = d.videos[0];
+  const video = d.trailer;
+  /** Une série ne se lit pas encore vue : son résumé suit celui des épisodes, comme sur le site. */
+  const secret = tv && antiSpoiler().enabled && antiSpoiler().episodeOverviews;
   const length = lengthText(type, counted, d.runtime);
   const count = inMode ? inMode.seasons.reduce((n, s) => n + s.episodes.length, 0) : d.aired;
   const seen = isMarked(d);
@@ -143,13 +147,15 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
           {d.year && <span class="mt">{d.year}</span>}
           {d.rated && <span class="mt">{certification(d.rated)}</span>}
           {d.rating > 0 && <span class="mts">{stars(d.rating)}</span>}
+          {note && <span class="mts">{`${stars(note)} Movix`}</span>}
           {length && <span class="mt">{length}</span>}
           {count > 0 && <span class="mt">{episodesText(count)}</span>}
-          {d.genres.length > 0 && <span class="mt cut">{genresText(d.genres)}</span>}
+          {d.genres.length > 0 && <span class="mt cut">{genresText(type, d.genres)}</span>}
+          {!tv && d.makers.length > 0 && <span class="mt cut">{d.makers.slice(0, 2).join(', ')}</span>}
           {soonFilm && <span class="mt">{soonFilm}</span>}
           {d.status && <span class="mt">{showStatus(d.status)}</span>}
         </div>
-        {d.overview && <p class="body clamp three">{d.overview}</p>}
+        {d.overview && <p class="body clamp three">{secret ? t('spoiler_overview') : d.overview}</p>}
         <div class="btns" data-row>
           <Button
             auto
@@ -198,11 +204,11 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
           </div>
         </div>
       )}
-      {d.saga && <SagaRow id={d.saga.id} name={d.saga.name} />}
+      {d.saga && <SagaRow id={d.saga.id} name={d.saga.name} film={id} />}
       {d.cast.length > 0 && (
         <Strip title={t('details_cast')} kind="extra" pad={168}>
           {d.cast.map((c) => (
-            <CastCard key={c.name + c.role} person={c} onOk={() => nav.open('person', { id: c.id, name: c.name, photo: c.photo })} />
+            <CastCard key={c.id} person={c} onOk={() => nav.open('person', { id: c.id, name: c.name, photo: c.photo })} />
           ))}
         </Strip>
       )}
@@ -326,7 +332,18 @@ const Credits = ({ title, list, auto }: { title: string; list: Credit[]; auto: b
     <div ref={root} onBlur={(e) => !(e.relatedTarget && root.current!.contains(e.relatedTarget as Node)) && setAt(null)}>
       <Strip title={title} note={at ? [at.title, at.year, at.role ? t('person_as', at.role) : ''].filter(Boolean).join(' · ') : ''} pad={168}>
         {list.map((i, n) => (
-          <TitlePoster key={keyOf(i)} item={i} auto={auto && n === 0} onFocus={() => setAt(i)} />
+          <TitlePoster
+            key={keyOf(i)}
+            item={i}
+            auto={auto && n === 0}
+            onFocus={() => setAt(i)}
+            onOk={() => {
+              // Le titre d'où l'on vient : on y retourne, au lieu d'ouvrir une seconde fiche.
+              const from = nav.routes()[nav.routes().length - 2];
+              if (from && from.name === 'details' && from.props.type === i.type && from.props.id === i.id) nav.close();
+              else openItem(i);
+            }}
+          />
         ))}
       </Strip>
     </div>

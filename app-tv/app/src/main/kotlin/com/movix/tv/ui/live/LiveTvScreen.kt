@@ -1,5 +1,6 @@
 package com.movix.tv.ui.live
 
+import com.movix.tv.ui.components.failureText
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -266,7 +267,7 @@ private fun Failed(onRetry: () -> Unit) {
     val retry = remember { FocusRequester() }
     Column(Modifier.width(520.dp)) {
         Text(stringResource(R.string.live_error_title), style = MovixType.Panel)
-        Text(stringResource(R.string.live_error_body), style = MovixType.Body, modifier = Modifier.padding(top = 6.dp, bottom = 14.dp))
+        Text(failureText(LocalContext.current, movix = true), style = MovixType.Body, modifier = Modifier.padding(top = 6.dp, bottom = 14.dp))
         PillButton(stringResource(R.string.action_retry), onRetry, Modifier.focusRequester(retry))
     }
     LaunchedEffect(Unit) { delay(32); retry.tryFocus() }

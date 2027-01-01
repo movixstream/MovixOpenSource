@@ -127,7 +127,7 @@ fun AgeGate(type: MediaType, id: Int, onBack: () -> Unit, content: @Composable (
             result == null -> Spinner(Modifier.align(Alignment.Center))
             access == null -> Message(
                 title = stringResource(R.string.error_title),
-                body = stringResource(R.string.error_body),
+                body = failureText(LocalContext.current),
                 action = stringResource(R.string.action_retry),
                 onAction = { attempt++ },
             )

@@ -1,9 +1,10 @@
-import { airedEpisodeCount, SeasonSummary, seasonStarted, shownSeasons } from '../../../../src/utils/tvSeasons';
+import { pickTrailer, sortDetailsVideos } from '../../../../src/components/details/videos';
+import { airedEpisodeCount, localDay, SeasonSummary, seasonStarted, shownSeasons } from '../../../../src/utils/tvSeasons';
 import { MediaType } from '../../shared/types';
 import { mixLists } from '../../../../src/utils/kidCatalog';
 import * as age from './age';
 import { fold, words } from './found';
-import { known, tmdbLang } from './i18n';
+import { known, t, tmdbLang } from './i18n';
 import { api, getJson, HttpError } from './service';
 import { prefs } from './store';
 
@@ -121,6 +122,8 @@ async function animePage(spec: RowSpec, page: number): Promise<Page> {
   return { items: unique(items), more: page < (r.totalPages || 0) };
 }
 
+/** TMDB met dans ses tendances des films annoncés pour plus tard. */
+const announced = (path: string, i: Item) => path.indexOf('/trending/') === 0 && i.type === 'movie' && !!i.date && i.date > localDay();
 /** Les listes où chercher les titres de [spec] ; un profil limité en a plusieurs, triées par classification. */
 const sources = (spec: RowSpec): Array<(page: number) => Promise<Page>> =>
   spec.anime
@@ -129,7 +132,7 @@ const sources = (spec: RowSpec): Array<(page: number) => Promise<Page>> =>
         const type = q.path === '/discover/movie' ? 'movie' : q.path === '/discover/tv' ? 'tv' : undefined;
         return (page: number) =>
           tmdb(q.path, { ...q.params, page: String(page) }).then((r) => ({
-            items: (r.results || r.parts || []).map((x: any) => toItem(x, type || spec.type)).filter((i: Item | null) => i && i.poster && (!spec.described || i.overview.trim())) as Item[],
+            items: (r.results || r.parts || []).map((x: any) => toItem(x, type || spec.type)).filter((i: Item | null) => i && i.poster && (!spec.described || i.overview.trim()) && !announced(q.path, i)) as Item[],
             more: page < Math.min(500, r.total_pages || 0),
           }));
       });
@@ -192,8 +195,13 @@ export interface Details extends Item {
   lastAired: { season: number; episode: number } | null;
   /** Saga d'un film. */
   saga: { id: number; name: string } | null;
+  /** Réalisateurs d'un film, créateurs d'une série. */
+  makers: string[];
+  /** Les mêmes d'abord, puis les acteurs dans l'ordre de TMDB ; chaque personne une fois. */
   cast: Array<{ id: number; name: string; role: string; photo: string | null }>;
   videos: Array<{ key: string; name: string; type: string }>;
+  /** Vidéo du bouton « Bande-annonce » et du bandeau. */
+  trailer: { key: string; name: string } | null;
   similar: Item[];
   age: number | null;
   studio: string;
@@ -202,6 +210,23 @@ export interface Details extends Item {
 }
 /** Genres de TMDB, avec le nom que Movix leur donne partout ; un genre inconnu garde celui de TMDB. */
 export const namedGenres = (genres: { id: number; name: string }[] = []) => genres.map((g) => ({ id: g.id, name: known(`genre_${g.id}`, g.name) }));
+/** Distribution d'une fiche : qui l'a fait, puis vingt acteurs au plus. */
+export function people(type: MediaType, d: any): Pick<Details, 'makers' | 'cast'> {
+  const film = type === 'movie';
+  const made = (film ? ((d.credits && d.credits.crew) || []).filter((c: any) => c.job === 'Director') : d.created_by || []) as any[];
+  const acted = ((d.credits && d.credits.cast) || []) as any[];
+  const seen = new Set<number>();
+  const once = (c: any) => c.name && !seen.has(c.id) && !!seen.add(c.id);
+  const card = (c: any, role: string) => ({ id: c.id, name: c.name, role, photo: c.profile_path || null });
+  const makers = made.filter(once);
+  const job = t(film ? 'search_job_directing' : 'cast_created');
+  return {
+    makers: makers.map((c) => c.name),
+    cast: makers
+      .map((c) => card(c, [job].concat(acted.filter((a) => a.id === c.id && a.character).map((a) => a.character).slice(0, 1)).join(' · ')))
+      .concat(acted.filter(once).slice(0, 20).map((c) => card(c, c.character || ''))),
+  };
+}
 /** `related` à faux : sans les titres similaires, ni leur vérification d'âge (bandeau). */
 export async function details(type: MediaType, id: number, related = true): Promise<Details> {
   const extra = type === 'movie' ? 'release_dates' : 'content_ratings';
@@ -209,14 +234,13 @@ export async function details(type: MediaType, id: number, related = true): Prom
   const item = toItem(d, type)!;
   const a = age.ageOf(type, d);
   age.learn(type, id, a);
-  const order = ['Trailer', 'Teaser', 'Clip', 'Featurette', 'Behind the Scenes', 'Bloopers'];
-  const rank = (v: any) => ((order.indexOf(v.type) + 7) % 7 || (v.type === 'Trailer' ? 0 : 6)) * 4 + (v.iso_639_1 === tmdbLang().slice(0, 2) ? 0 : 2) + (v.official ? 0 : 1);
   const results = (l: any) => (l && l.results) || [];
+  const videos = results(d.videos).filter((v: any) => v.site === 'YouTube' && v.key);
+  const spoken = (lang: string) => videos.filter((v: any) => v.iso_639_1 === lang);
   const close = !related ? [] : results(d.recommendations).length ? results(d.recommendations) : results(d.similar);
   const french = results(d[extra]).filter((r: any) => r.iso_3166_1 === 'FR')[0] || {};
   const last = d.last_episode_to_air;
-  const seen = new Set<string>();
-  const credited = new Set<string>();
+  const { makers, cast } = people(type, d);
   return {
     ...item,
     runtime: d.runtime || (d.episode_run_time && d.episode_run_time[0]) || 0,
@@ -228,11 +252,10 @@ export async function details(type: MediaType, id: number, related = true): Prom
     status: (type === 'tv' && d.status) || '',
     lastAired: last && last.season_number > 0 ? { season: last.season_number, episode: last.episode_number } : null,
     saga: d.belongs_to_collection ? { id: d.belongs_to_collection.id, name: d.belongs_to_collection.name || '' } : null,
-    cast: ((d.credits && d.credits.cast) || [])
-      .filter((c: any) => c.name && !credited.has(c.name + c.character) && credited.add(c.name + c.character))
-      .slice(0, 20)
-      .map((c: any) => ({ id: c.id, name: c.name, role: c.character || '', photo: c.profile_path })),
-    videos: results(d.videos).filter((v: any) => v.site === 'YouTube' && v.key && !seen.has(v.key) && seen.add(v.key)).sort((x: any, y: any) => rank(x) - rank(y)).slice(0, 12),
+    makers,
+    cast,
+    trailer: pickTrailer<any>(spoken(tmdbLang().slice(0, 2)), spoken('en')) || null,
+    videos: sortDetailsVideos<any>(videos),
     similar: await allowed(unique(close.map((x: any) => toItem(x, type)).filter((i: Item | null) => i && i.poster && i.id !== id) as Item[]).slice(0, 20)),
     age: a,
     studio: ((d.networks && d.networks[0]) || (d.production_companies && d.production_companies[0]) || {}).name || '',
@@ -261,17 +284,36 @@ export interface Found {
   known: string[];
   hidden: number;
 }
+/** Délai d'IMDb, conversions en titres TMDB comprises ; puis dix minutes sans lui après deux échecs de suite. */
+const IMDB_MS = 3000;
+const IMDB_PAUSE_MS = 10 * 60000;
+let imdbMisses = 0;
+let imdbBack = 0;
+export async function popular(ask: () => Promise<any[]>, wait = IMDB_MS): Promise<any[]> {
+  if (Date.now() < imdbBack) return [];
+  try {
+    const found = await Promise.race([ask(), new Promise<never>((_ok, late) => setTimeout(() => late(new Error('imdb')), wait))]);
+    imdbMisses = 0;
+    return found;
+  } catch (e) {
+    if (++imdbMisses >= 2) {
+      imdbMisses = 0;
+      imdbBack = Date.now() + IMDB_PAUSE_MS;
+    }
+    return [];
+  }
+}
 /** Recherche TMDB, complétée par les suggestions d'IMDb (début de mot, popularité). */
 export async function search(query: string): Promise<Found> {
   const slug = query.trim().replace(/\s+/g, ' ').toLowerCase().slice(0, 60);
   const imdb = async () => {
     if (slug.length < 2) return [];
-    const r = await getJson(`https://v3.sg.media-imdb.com/suggestion/x/${encodeURIComponent(slug)}.json?includeVideos=0`, { timeoutMs: 4000 });
+    const r = await getJson(`https://v3.sg.media-imdb.com/suggestion/x/${encodeURIComponent(slug)}.json?includeVideos=0`, { timeoutMs: IMDB_MS });
     const ids = (r.d || []).filter((e: any) => /^tt/.test(e.id) && ['movie', 'tvMovie', 'tvSeries', 'tvMiniSeries', 'tvSpecial'].indexOf(e.qid) >= 0).slice(0, 8);
     const found = await Promise.all(ids.map((e: any) => tmdb(`/find/${e.id}`, { external_source: 'imdb_id' }).catch(() => ({}))));
     return found.map((f: any) => (f.movie_results || []).map((x: any) => ({ ...x, media_type: 'movie' })).concat((f.tv_results || []).map((x: any) => ({ ...x, media_type: 'tv' })))[0]).filter(Boolean);
   };
-  const [first, multi] = await Promise.all([imdb().catch(() => []), tmdb('/search/multi', { query, include_adult: 'false' }).catch(() => null)]);
+  const [first, multi] = await Promise.all([popular(imdb), tmdb('/search/multi', { query, include_adult: 'false' }).catch(() => null)]);
   if (!multi && !first.length) throw new Error('recherche');
   const raw = (multi && multi.results) || [];
   const { items: all, known: voted } = mergeSearch(query, first, raw);
@@ -367,12 +409,14 @@ function ageOf(birthday: string | null, deathday: string | null): number | null 
 export async function person(id: number): Promise<Person> {
   const p = await tmdb(`/person/${id}`, { append_to_response: 'combined_credits,translations' });
   const { played, made, madeFirst } = filmography(p);
-  const items = (await allowed(played.slice(0, 120))) as Credit[];
+  // Profil limité : les plus connus seulement, un âge à vérifier pour chacun.
+  const some = (list: Credit[]) => (age.limit() ? list.slice(0, 40) : list);
+  const films = (await allowed(some(played.filter((i) => i.type === 'movie')))) as Credit[];
+  const shows = (await allowed(some(played.filter((i) => i.type === 'tv')))) as Credit[];
   const english = ((p.translations && p.translations.translations) || []).filter((x: any) => x.iso_639_1 === 'en')[0];
   return {
     name: p.name || '', photo: p.profile_path, bio: (p.biography || (english && english.data && english.data.biography) || '').trim(),
     born: (p.birthday || '').slice(0, 4), died: (p.deathday || '').slice(0, 4), place: (p.place_of_birth || '').trim(), age: ageOf(p.birthday, p.deathday),
-    movies: items.filter((i) => i.type === 'movie'), series: items.filter((i) => i.type === 'tv'),
-    made: (await allowed(made.slice(0, 120))) as Credit[], madeFirst,
+    movies: films, series: shows, made: (await allowed(some(made))) as Credit[], madeFirst,
   };
 }

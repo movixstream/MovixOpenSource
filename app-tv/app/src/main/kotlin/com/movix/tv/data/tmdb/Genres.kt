@@ -33,9 +33,9 @@ object Genres {
         36, // Histoire
         10402, // Musique
         37, // Western
+        10770, // Téléfilm
     )
 
-    // Actualités (10763) et talk-shows (10767) écartés : rien à regarder à la demande.
     private val series = listOf(
         10759, // Action et aventure
         35, // Comédie
@@ -51,13 +51,15 @@ object Genres {
         10766, // Feuilleton
         10768, // Guerre et politique
         37, // Western
+        10763, // Actualités
+        10767, // Talk-show
     )
 
     // Combinés à l'animation (16) : « Tout » la couvre déjà, d'où pas de puce 16.
     private val anime = listOf(10759, 10765, 35, 18, 9648, 80, 10751, 10762)
 
-    /** Genres du filtre d'une grille : ceux de la page, et ceux qu'on ne met pas dans la barre. */
-    fun filters(type: MediaType): List<Int> = if (type == MediaType.MOVIE) movies + 10770 else series + listOf(10763, 10767)
+    /** Genres du filtre d'une grille. */
+    fun filters(type: MediaType): List<Int> = of(if (type == MediaType.MOVIE) GenrePage.MOVIES else GenrePage.SERIES)
 
     fun of(page: GenrePage): List<Int> = when (page) {
         GenrePage.MOVIES -> movies

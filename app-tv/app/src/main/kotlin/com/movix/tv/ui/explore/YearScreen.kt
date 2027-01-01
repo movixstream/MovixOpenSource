@@ -1,5 +1,8 @@
 package com.movix.tv.ui.explore
 
+import java.util.Date
+import java.time.Year
+import java.text.DateFormat
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -58,7 +61,7 @@ import com.movix.tv.ui.theme.MovixType
 import java.time.Month
 import java.time.format.TextStyle
 
-private fun Context.time(minutes: Int): String = YearReview.amount(minutes).let { (n, unit) -> "${count(n)} $unit" }
+private fun Context.time(minutes: Int): String = YearReview.amount(minutes).joinToString(" ") { (n, unit) -> "${count(n)} $unit" }
 
 /** Dans l'ordre de `YearAnswer.needs`. */
 private val NEEDS = listOf(R.string.year_need_minutes, R.string.year_need_titles, R.string.year_need_sessions, R.string.year_need_days)
@@ -117,7 +120,7 @@ fun YearScreen(openedAt: Long, onOpen: (MediaItem) -> Unit, modifier: Modifier =
         val answer = load?.value
         when {
             load == null -> item(key = "none") { Note(stringResource(R.string.year_none)) }
-            load.failed -> item(key = "failed") { Failed(R.string.year_error, load.retry) }
+            load.failed -> item(key = "failed") { Failed(R.string.year_error, load.retry, movix = true) }
             answer == null -> item(key = "loading") { Loading() }
             answer.review != null -> review(answer.review, year, focus, onOpen)
             values[TvKeys.DATA_COLLECTION] == "false" -> item(key = "off") {
@@ -152,6 +155,7 @@ private fun LazyListScope.review(r: YearReview, year: Int, focus: ReturnFocus, o
             Column(Modifier.padding(end = 20.dp)) {
                 Text(context.time(r.minutes), style = MovixType.Title.copy(fontSize = 55.sp, lineHeight = 58.sp, color = MovixColors.Red), maxLines = 1)
                 Text(stringResource(R.string.year_watched, year), style = MovixType.Meta, maxLines = 1)
+                if (year == Year.now().value) Text(stringResource(R.string.year_current, DateFormat.getDateInstance(DateFormat.LONG, context.resources.configuration.locales[0]).format(Date())), style = MovixType.Meta, maxLines = 1)
             }
             Fact(context.count(r.titles), R.string.year_titles)
             r.days?.let { Fact(context.count(it), R.string.year_days) }
@@ -221,7 +225,7 @@ private fun MonthsAndGenres(r: YearReview, months: Boolean, modifier: Modifier) 
             r.genres.forEach { g ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(genreLabel(g.id)?.takeIf { g.id != 0 }?.let { stringResource(it) } ?: g.name, style = MovixType.Meta.copy(fontSize = 13.sp, color = MovixColors.Text), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    Text("${g.percent} %", style = MovixType.Meta.copy(fontSize = 13.sp))
+                    Text(stringResource(R.string.subs_percent, g.percent), style = MovixType.Meta.copy(fontSize = 13.sp))
                 }
                 ProgressLine(g.percent / 100f, Modifier.padding(top = 4.dp, bottom = 10.dp))
             }

@@ -30,8 +30,12 @@ export interface Review {
 export const defaultYear = defaultWrappedYear;
 /** La plus récente d'abord. */
 export const years = (now = new Date()) => Array.from({ length: Math.max(1, now.getFullYear() - 2023) }, (_x, n) => Math.max(2024, now.getFullYear()) - n);
-/** Heures dès une heure, minutes avant. */
-export const amount = (minutes: number): [number, string] => (minutes < 60 ? [minutes, 'min'] : [Math.round(minutes / 60), 'h']);
+/** « 12 h 30 min », comme le site (`formatWrappedDuration`) : nombres à écrire dans la langue de l'appli. */
+export function amount(minutes: number): Array<[number, string]> {
+  const all = Math.max(0, Math.round(minutes));
+  const parts: Array<[number, string]> = [[Math.floor(all / 60), 'h'], [all % 60, 'min']];
+  return all < 60 ? parts.slice(1) : parts.filter(([n]) => n > 0);
+}
 /** Heures marquées à gauche du graphique : zéro, puis trois traits au plus. */
 export function axis(months: number[]): number[] {
   const hours = Math.max(...months) / 60;
@@ -107,6 +111,13 @@ export async function tastes(): Promise<Tastes> {
     return {};
   }
 }
+
+// ---------- Note Movix (`likesRoutes.js`) ----------
+
+/** Note sur dix, cinquante votes d'un même côté au moins : même calcul que `calculateLikeDislikeRating` du site, dans un fichier React. */
+export const votesRating = ({ likes, dislikes }: { likes: number; dislikes: number }): number | null =>
+  likes < 50 && dislikes < 50 ? null : Math.floor((likes * 100) / (likes + dislikes)) / 10;
+export const movixRating = async (type: MediaType, id: number) => votesRating(await api(`api/likes/${type}/${id}`));
 
 // ---------- Demandes (« Greenlight » du site, `wishboardRoutes.js`) ----------
 

@@ -41,7 +41,7 @@ const FIELDS = Object.keys(KEYS) as Array<keyof Followed>;
 const ALL = FIELDS.reduce((all, f) => all.concat(KEYS[f]), [] as string[]);
 export const isFollowed = (key: string) => ALL.indexOf(key) >= 0;
 
-export const TV_DEFAULTS: Followed = { autoplay: true, saver: 300, subtitles: { size: 100, color: 'white', background: 45, position: 'bottom', outline: false, font: 'standard' }, quality: 'manual', version: 'VF' };
+export const TV_DEFAULTS: Followed = { autoplay: true, saver: 300, subtitles: { size: 100, color: 'white', background: 40, position: 'bottom', outline: false, font: 'standard' }, quality: 'manual', version: 'VF' };
 const SITE_DEFAULTS: Followed = { ...TV_DEFAULTS, saver: 0, subtitles: { ...TV_DEFAULTS.subtitles!, background: 40 } };
 /** Sources quand le compte n'a rien : le site ignore l'objet si une liste manque, et complète celles qui sont vides. */
 const NO_SOURCES = {

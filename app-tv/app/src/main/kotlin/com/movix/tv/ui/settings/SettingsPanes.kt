@@ -1,5 +1,8 @@
 package com.movix.tv.ui.settings
 
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.focus.onFocusChanged
 import com.movix.tv.data.local.AntiSpoiler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -107,7 +110,7 @@ internal fun AppearancePane() {
     var focusedColor by remember { mutableStateOf<AccentColor?>(null) }
     Column(PaneScroll.verticalScroll(rememberScrollState())) {
         PaneHeader(stringResource(R.string.settings_section_appearance), stringResource(R.string.settings_accent_body))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.onFocusChanged { if (!it.hasFocus) focusedColor = null }, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AccentColor.entries.forEach { accent ->
                 ColorSwatch(
                     color = Color(accent.argb),
@@ -165,7 +168,7 @@ internal fun SubtitlesPane() {
             )
             ChoiceRow(
                 stringResource(R.string.subs_background),
-                listOf(0, 25, 45, 75).map { it to if (it == 0) stringResource(R.string.subs_bg_none) else stringResource(R.string.subs_percent, it) }
+                listOf(0, 25, 40, 75).map { it to if (it == 0) stringResource(R.string.subs_bg_none) else stringResource(R.string.subs_percent, it) }
                     .withCurrent(style.background, stringResource(R.string.subs_percent, style.background)),
                 style.background,
                 { save(style.copy(background = it)) },
@@ -222,7 +225,8 @@ private fun SubtitlePreview(style: SubtitleStyle) {
                 .padding(horizontal = 8.dp, vertical = 3.dp),
         ) {
             if (style.outline) Text(line, style = base.copy(color = Color.Black, drawStyle = Stroke(width = 4f)))
-            Text(line, style = base.copy(color = color))
+            // Comme dans le lecteur : une ombre quand ni fond ni contour ne détache le texte.
+            Text(line, style = base.copy(color = color, shadow = if (style.outline || style.background > 0) null else Shadow(Color.Black, Offset(0f, 2f), 6f)))
         }
     }
 }

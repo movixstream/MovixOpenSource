@@ -44,6 +44,7 @@
     <string name="year_persona_tv_enthusiast">The series enthusiast</string>
     <string name="year_persona_live_watcher">The live viewer</string>
     <string name="year_watched">watched in %d</string>
+    <string name="year_current">Year in progress · through %s</string>
     <string name="year_titles">Titles</string>
     <string name="year_days">Active days</string>
     <string name="year_streak">Days in a row</string>

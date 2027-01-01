@@ -1,5 +1,7 @@
 package com.movix.tv.ui.home
 
+import androidx.compose.ui.platform.LocalContext
+import com.movix.tv.ui.components.failureText
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -138,7 +140,7 @@ private fun GridFooter(titles: PagedTitles, onRetry: () -> Unit, retryRequester:
     Column(Modifier.padding(start = ContentStart, end = GridEnd, top = if (empty) 24.dp else 4.dp)) {
         when {
             titles.failed -> {
-                Text(stringResource(if (empty) R.string.error_body else R.string.grid_more_failed), style = MovixType.Body)
+                Text(if (empty) failureText(LocalContext.current) else stringResource(R.string.grid_more_failed), style = MovixType.Body)
                 Spacer(Modifier.height(12.dp))
                 PillButton(
                     stringResource(R.string.action_retry),

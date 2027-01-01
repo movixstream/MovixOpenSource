@@ -196,7 +196,7 @@ const Appearance = () => {
   return (
     <Scroll>
       <Head title={t('settings_section_appearance')} body={t('settings_accent_body')} />
-      <div class="sws" data-row>
+      <div class="sws" data-row onBlurCapture={() => setAt('')}>
         {Object.keys(store.ACCENTS).map((id) => (
           <F class="sw" key={id} current={id === accent} onFocus={() => setAt(id)} onOk={() => store.setPrefs({ accent: id })}>
             <div style={{ background: store.ACCENTS[id], color: id === 'yellow' ? '#0a0a0a' : '#fff' }}>{id === accent && <Icon name="check" />}</div>
@@ -212,7 +212,7 @@ export const SUB_CHOICES = {
   size: () => [75, 100, 125, 150, 200].map((n) => [n, t('subs_percent', n)]) as Choices<number>,
   color: () => Object.keys(store.SUB_COLORS).map((c) => [c, t(`subs_color_${c}`)]) as Choices<string>,
   font: () => Object.keys(store.SUB_FONTS).map((f) => [f, t(`subs_font_${f}`)]) as Choices<string>,
-  background: () => [0, 25, 45, 75].map((n) => [n, n ? t('subs_percent', n) : t('subs_bg_none')]) as Choices<number>,
+  background: () => [0, 25, 40, 75].map((n) => [n, n ? t('subs_percent', n) : t('subs_bg_none')]) as Choices<number>,
   position: () => ['bottom', 'raised'].map((p) => [p, t(`subs_pos_${p}`)]) as Choices<string>,
   outline: () => [[true, t('subs_yes')], [false, t('subs_no')]] as Choices<boolean>,
 };
@@ -501,7 +501,7 @@ const TmdbPane = () => {
 
 const Language = () => (
   <Scroll>
-    <Head title={t('settings_language')} />
+    <Head title={t('settings_language')} body={t('settings_language_body')} />
     <Choice
       options={[['', t('lang_auto')], ['fr', 'Français'], ['en', 'English']] as Choices<store.Prefs['lang']>}
       value={store.prefs().lang}

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { SyncMode } from '../../../../src/utils/watchparty';
 import { current, focus, KEY, keepFocus, onKeys } from '../lib/focus';
 import { limit } from '../lib/age';
-import { clock, t } from '../lib/i18n';
+import { clock, failure, t } from '../lib/i18n';
 import * as nav from '../lib/nav';
 import { create, mediaOf, pageOf, Party, roomOf } from '../lib/party';
 import { codecName, isAudio, quality } from '../lib/select';
@@ -388,7 +388,7 @@ export function PlayerScreen({ target, seat }: { target: Target; seat?: Seat }) 
     return image_ && sound ? t('player_format_both', image_, sound) : image_ ? t('player_format_video', image_) : t('player_format_audio', sound);
   };
   if (p && p.phase === 'blocked') return <Blocked age={p.age} />;
-  if (p && p.phase === 'unchecked') return <Message title={t('error_title')} body={t('error_body')} action={t('action_retry')} onOk={() => p.open(p.target)} />;
+  if (p && p.phase === 'unchecked') return <Message title={t('error_title')} body={failure()} action={t('action_retry')} onOk={() => p.open(p.target)} />;
 
   return (
     <div class="scroll player">

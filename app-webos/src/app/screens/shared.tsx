@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { limit } from '../lib/age';
-import { t } from '../lib/i18n';
+import { failure, t } from '../lib/i18n';
 import * as nav from '../lib/nav';
 import { codeIn, matching, SharedList, sharedList, sharedLists, titles } from '../lib/sharedLists';
 import * as shelves from '../lib/shelves';
@@ -56,7 +56,7 @@ export function SharedListsScreen() {
       </div>
       {state === 'unknown' && <p class="body none err">{t('shared_unknown')}</p>}
       {!l.value && !l.error && <Spinner />}
-      {l.error && <Message title={t('shared_error')} body={t('error_body')} action={t('action_retry')} onOk={l.retry} />}
+      {l.error && <Message title={t('shared_error')} body={failure(true)} action={t('action_retry')} onOk={l.retry} />}
       {l.value && !shown.length && state !== 'unknown' && <p class="body none">{t('shared_empty')}</p>}
       <div class="shg">
         {shown.map((x, n) => (

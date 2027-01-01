@@ -27,14 +27,24 @@
   {
    "name": "moins d'une heure : en minutes",
    "minutes": 59,
-   "value": 59,
-   "unit": "min"
+   "parts": [
+    "59 min"
+   ]
   },
   {
-   "name": "une heure ou plus : en heures arrondies",
+   "name": "heures et minutes",
    "minutes": 4370,
-   "value": 73,
-   "unit": "h"
+   "parts": [
+    "72 h",
+    "50 min"
+   ]
+  },
+  {
+   "name": "heures pile",
+   "minutes": 120,
+   "parts": [
+    "2 h"
+   ]
   }
  ],
  "axis": [

@@ -9,7 +9,6 @@
     <string name="live_empty">Aucune chaîne.</string>
     <string name="live_empty_events">Aucune rencontre pour l\'instant.</string>
     <string name="live_error_title">Chaînes injoignables</string>
-    <string name="live_error_body">Vérifie la connexion de la télé, puis réessaie.</string>
     <string name="live_blocked_title">Pas pour ce profil</string>
     <string name="live_blocked_body">La TV en direct n\'a pas de restriction d\'âge : elle est masquée pour les profils limités.</string>
 

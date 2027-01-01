@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { vipKey } from '../lib/account';
 import { limit } from '../lib/age';
 import { focusDefault, untouched } from '../lib/focus';
-import { known, t, tmdbLang, uiLang } from '../lib/i18n';
+import { failure, known, t, tmdbLang, uiLang } from '../lib/i18n';
 import * as live from '../lib/live';
 import { Channel, FAVORITES } from '../lib/live';
 import * as nav from '../lib/nav';
@@ -142,7 +142,7 @@ function Channels() {
       {failed && (
         <div class="say">
           <h2>{t('live_error_title')}</h2>
-          <p class="body">{t('live_error_body')}</p>
+          <p class="body">{failure(true)}</p>
           <Button
             auto
             label={t('action_retry')}
