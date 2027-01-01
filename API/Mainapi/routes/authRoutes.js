@@ -1,4 +1,4 @@
-/**
+/*
  * Authentication routes.
  * Extracted from server.js -- BIP39, Discord, and Google authentication.
  * Mount point: app.use('/api/auth', router)
@@ -17,7 +17,7 @@ const { getPool } = require('../mysqlPool');
 const { createRedisRateLimitStore } = require('../utils/redisRateLimitStore');
 const { verifyTurnstileFromRequest } = require('../utils/turnstile');
 const { getSessionDeviceInfo } = require('../utils/sessionDeviceInfo');
-const { verifyDiscordAccessToken, verifyGoogleAccessToken } = require('../utils/oauthProviderTokens');
+const { verifyDiscordAccessToken, verifyGoogleAccessToken, verifyAppleIdToken } = require('../utils/oauthProviderTokens');
 const {
   SUPPORTED_PROVIDERS,
   isSupportedProvider,
@@ -160,6 +160,11 @@ function buildDiscordProfile(user) {
   };
 }
 
+function buildAppleProfile(user) {
+  const displayName = user.name || user.email || `Apple-${user.sub}`;
+  return { id: String(user.sub), username: displayName, name: displayName, email: user.email || null, avatar: DEFAULT_AVATAR, provider: 'apple', createdAt: new Date().toISOString() };
+}
+
 function buildGoogleProfile(user) {
   return {
     id: String(user.sub),
@@ -233,6 +238,7 @@ async function getResolvedAuthData(userType, userId, fallbackProfile, fallbackPr
 function getProviderLabel(provider) {
   if (provider === 'discord') return 'Discord';
   if (provider === 'google') return 'Google';
+  if (provider === 'apple') return 'Apple';
   if (provider === 'bip39') return 'BIP39';
   return 'ce moyen de connexion';
 }
@@ -382,6 +388,12 @@ async function resolveProviderIdentity(provider, body) {
         authData: { userProfile: buildDiscordProfile(user), provider: 'discord' },
         externalUser: user,
       };
+    }
+    case 'apple': {
+      const idToken = body?.id_token;
+      if (!idToken) return { success: false, status: 400, error: 'id_token requis' };
+      const user = await verifyAppleIdToken(idToken, { expectedNonce: body?.nonce || null });
+      return { success: true, provider, providerUserId: String(user.sub), authData: { userProfile: buildAppleProfile(user), provider: 'apple' }, externalUser: user };
     }
     case 'google': {
       const accessToken = body?.access_token;
@@ -592,6 +604,22 @@ router.post('/google/verify', authRateLimit, ...authBodyParsers, async (req, res
   }
 });
 
+// POST /apple/verify
+router.post('/apple/verify', authRateLimit, ...authBodyParsers, async (req, res) => {
+  try {
+    const resolved = await resolveProviderIdentity('apple', req.body || {});
+    if (!resolved.success) return res.status(resolved.status || 400).json({ success: false, error: resolved.error });
+    const payload = await finalizeResolvedSession(req, {
+      provider: 'apple', providerUserId: resolved.providerUserId, fallbackUserType: 'oauth',
+      sourceAuthData: resolved.authData, externalUser: resolved.externalUser,
+    });
+    return res.status(200).json(payload);
+  } catch (error) {
+    console.error('Apple verify error:', error.response?.status || error.message);
+    return res.status(401).json({ success: false, error: 'Échec de la vérification Apple' });
+  }
+});
+
 // GET /links
 router.get('/links', async (req, res) => {
   try {
@@ -661,7 +689,7 @@ router.post('/links/:provider', authRateLimit, authorizeAuthWrite, ...authBodyPa
     }
 
     const isSelfLink =
-      ((provider === 'google' || provider === 'discord') && auth.userType === 'oauth' && String(auth.userId) === String(resolved.providerUserId)) ||
+      ((provider === 'google' || provider === 'discord' || provider === 'apple') && auth.userType === 'oauth' && String(auth.userId) === String(resolved.providerUserId)) ||
       (provider === 'bip39' && auth.userType === 'bip39' && String(auth.userId) === String(resolved.providerUserId));
 
     if (isSelfLink) {
@@ -784,7 +812,7 @@ router.post('/username', authRateLimit, authorizeAuthWrite, ...authBodyParsers, 
       const oldUsername = parsedAuth.userProfile.username;
       parsedAuth.userProfile = { ...parsedAuth.userProfile, username: cleanedName };
       // Met aussi à jour le nom du profil par défaut si l'user n'a jamais
-      // renommé son profil (sinon on ne touche pas — il a fait un choix conscient).
+      // renommé le profil (sinon on ne touche pas — il a fait un choix conscient).
       if (Array.isArray(userData.profiles) && typeof oldUsername === 'string') {
         const defaultProfile = userData.profiles.find((p) => p && p.isDefault);
         if (defaultProfile && defaultProfile.name === oldUsername) {
