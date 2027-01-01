@@ -1,4 +1,4 @@
-/**
+/*
  * Express application setup.
  * Extracted from server.js -- creates the app, mounts middleware and routes.
  * Does NOT start the server (that remains in server.js).
@@ -69,7 +69,7 @@ const cookieJar = new tough.CookieJar();
 // === Darkino session & headers setup ===
 // UA + client hints stables (Chrome/Brave 148 Windows). darkiworld a une
 // limite de session par client, donc TOUTES les requêtes (refresh `/`,
-// /api/v1/titles/.../content/liens, /api/v1/download-premium/...,
+// /api/v1/titles/.../content/liens, /api/v1/download-premium/..., 
 // seasons/episodes) doivent partager exactement ce fingerprint pour rester
 // sur une seule session côté upstream.
 //
@@ -306,9 +306,9 @@ app.use(
 );
 
 
-// ==========================================================================
+// ======================================================================
 // Configure route modules with dependencies from extracted utilities
-// ==========================================================================
+// ======================================================================
 
 const TMDB_API_KEY = process.env.TMDB_API_KEY || "";
 const TMDB_API_URL = "https://api.themoviedb.org/3";
@@ -447,7 +447,6 @@ searchRouter.configure({
   axiosDarkinoRequest: axiosHelpers.axiosDarkinoRequest,
   getFromCacheNoExpiration,
   saveToCache,
-  touchCacheEntry,
   shouldUpdateCache,
 });
 
@@ -505,9 +504,9 @@ const {
 const { router: vipPayblisRouter } = require('./routes/vipPayblis');
 const oauthRouter = require('./routes/oauth');
 
-// ==========================================================================
+// ======================================================================
 // Mount all route modules
-// ==========================================================================
+// ======================================================================
 
 // Pre-existing routes (already extracted before this modularization)
 const sharedListsRouter = require("./sharedListsRoutes");
@@ -539,6 +538,7 @@ app.use('/api/tv/link', require('./routes/tvLink'));
 app.use('/api', require('./routes/admin'));
 app.use('/api', vipDonationsRouter);
 app.use('/api', vipPayblisRouter);
+app.use('/api', require('./routes/vipMonero').router);
 // Pubs pilotées depuis l'admin : /api/go/:placement, /api/go-settings, /api/admin/monetization*.
 app.use('/api', require('./routes/monetization').router);
 // IA des commentaires réglée depuis l'admin : /api/admin/comments-ai*.
@@ -585,9 +585,9 @@ app.use('/api/media', require('./routes/mediaExtract'));
 const downloadLinksLeaderboardRouter = require('./routes/downloadLinksLeaderboard');
 app.use('/api/download-links', downloadLinksLeaderboardRouter);
 
-// ==========================================================================
+// ======================================================================
 // MySQL pool initialization — pool unique via mysqlPool.js
-// ==========================================================================
+// ======================================================================
 
 const {
   initPool,
@@ -635,6 +635,7 @@ const appReady = (async () => {
       await ensureCloneLinksStorage();
       console.log("Table clone_links initialized successfully");
 
+    await require('./routes/vipMonero').ensureVipMoneroOrders(pool);
     await ensureVipDonationsTables(pool);
     console.log('VIP donations tables initialized successfully');
 
@@ -647,7 +648,7 @@ const appReady = (async () => {
         console.error('Monetization settings table init error:', error?.message || error);
       }
 
-      // Réglages de l'IA des commentaires : sans table, la modération suit le .env.
+      // Réglages de l'IA des commentaires : sans cette table, la modération suit le .env.
       try {
         await require('./utils/commentsAiSettings').ensureCommentsAiSettingsTable(pool);
         console.log('Comments AI settings table initialized successfully');
