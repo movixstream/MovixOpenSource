@@ -41,6 +41,11 @@
       "readAt": "2026-12-11T00:00:00Z", "server": ["progress_1", "progress_2"], "row": ["progress_2"]
     },
     {
+      "name": "Film fini sur la télé, pas encore connu du serveur à la lecture : retiré",
+      "values": {"progress_1": {"position": 6000, "duration": 6000, "timestamp": "2026-12-10T10:00:00Z"}},
+      "readAt": "2026-12-11T00:00:00Z", "server": ["progress_1", "progress_2"], "row": ["progress_2"]
+    },
+    {
       "name": "Épisode fini sur la télé depuis : le suivant, déjà commencé",
       "values": {"progress_tv_3_s1_e1": {"position": 1000, "duration": 1000, "timestamp": "2026-12-12T10:00:00Z"}, "progress_tv_3_s1_e2": {"position": 100, "duration": 1000, "timestamp": "2026-12-01T10:00:00Z"}},
       "readAt": "2026-12-11T00:00:00Z", "server": ["progress_1", "progress_tv_3_s1_e1"], "row": ["progress_1", "progress_tv_3_s1_e2"]

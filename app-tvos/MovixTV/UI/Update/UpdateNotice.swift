@@ -10,10 +10,7 @@ struct UpdateNotice: View {
     var body: some View {
         HStack(alignment: .center, spacing: 120) {
             VStack(alignment: .leading, spacing: 28) {
-                Text("Nouvelle version")
-                    .font(Theme.body(28, weight: .semibold))
-                    .foregroundStyle(Theme.accent)
-                Text("Movix \(manifest.versionName)")
+                Text("Mise à jour \(manifest.versionName) disponible")
                     .font(Theme.display(64))
                     .foregroundStyle(Theme.text)
                 Text(verbatim: manifest.notes(english: L10n.language == .en))
@@ -57,29 +54,36 @@ struct UpdateSettingsRow: View {
     let checker: UpdateChecker
     /// Montre l'avis (même après « Plus tard »).
     let onShow: (TvUpdateManifest) -> Void
+    /// L'échec d'une vérification automatique ne se dit pas.
+    @State private var asked = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Version \(Self.installedVersion)")
+            Text("Version installée : \(Self.installedVersion)")
                 .font(Theme.body(28))
                 .foregroundStyle(Theme.text)
             if let available = checker.available {
-                Text("Movix \(available.versionName) est disponible.")
+                Text("Version \(available.versionName) disponible")
                     .font(Theme.body(26))
                     .foregroundStyle(Theme.accent)
                 Button { onShow(available) } label: { Text("Voir la nouvelle version") }
                     .buttonStyle(PillButtonStyle())
             } else {
-                if checker.upToDate {
+                if asked, checker.failed, !checker.checking {
+                    Text("Le serveur de mise à jour ne répond pas. Vérifie la connexion.")
+                        .font(Theme.body(26))
+                        .foregroundStyle(Theme.error)
+                } else if checker.upToDate {
                     Text("Movix est à jour.")
                         .font(Theme.body(26))
                         .foregroundStyle(Theme.textMuted)
                 }
                 Button {
+                    asked = true
                     Task { await checker.check() }
                 } label: {
                     if checker.checking {
-                        Text("Recherche en cours…")
+                        Text("Recherche… (mise à jour)")
                     } else {
                         Text("Rechercher une mise à jour")
                     }

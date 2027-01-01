@@ -2,13 +2,11 @@ import SwiftUI
 
 /// Avatar rond d'un profil : l'image du site (`/avatars/…`, servie par le
 /// domaine actuel du site) ou, sans image, l'initiale du nom sur une couleur
-/// tirée de l'identifiant (la même à chaque lancement). `isCurrent` ajoute la
-/// pastille « profil actuel ».
+/// tirée de l'identifiant (la même à chaque lancement).
 struct ProfileAvatar: View {
     let profile: LinkedProfile
     let siteHost: String?
     var size: CGFloat = 220
-    var isCurrent = false
 
     var body: some View {
         ZStack {
@@ -22,18 +20,6 @@ struct ProfileAvatar: View {
             }
         }
         .frame(width: size, height: size)
-        .overlay(alignment: .bottomTrailing) {
-            if isCurrent {
-                Image(systemName: "checkmark")
-                    .font(.system(size: size * 0.11, weight: .bold))
-                    .foregroundStyle(Theme.text)
-                    .frame(width: size * 0.24, height: size * 0.24)
-                    .background(Circle().fill(Theme.accent))
-                    .overlay(Circle().stroke(Theme.background, lineWidth: size * 0.025))
-                    .offset(x: -size * 0.02, y: -size * 0.02)
-                    .accessibilityLabel(Text("Profil actuel"))
-            }
-        }
     }
 
     /// Adresse de l'avatar : complète telle quelle, chemin du site sur son domaine actuel.
@@ -49,15 +35,18 @@ struct ProfileAvatar: View {
     }
 
     private static let palette: [Color] = [
-        Color(hex: 0xB91C1C), Color(hex: 0x1D4ED8), Color(hex: 0x047857), Color(hex: 0x7C3AED),
-        Color(hex: 0xC2410C), Color(hex: 0x0E7490), Color(hex: 0xA21CAF), Color(hex: 0x4D7C0F),
+        Color(hex: 0xDC2626), Color(hex: 0x2563EB), Color(hex: 0x16A34A), Color(hex: 0x9333EA),
+        Color(hex: 0xEA580C), Color(hex: 0xDB2777), Color(hex: 0x0891B2),
     ]
 
-    /// Couleur stable : `hashValue` change à chaque lancement, d'où ce petit hachage (djb2).
-    static func color(for id: String) -> Color {
-        var hash: UInt32 = 5381
-        for byte in id.utf8 { hash = (hash &* 33) &+ UInt32(byte) }
-        return palette[Int(hash % UInt32(palette.count))]
+    static func color(for id: String) -> Color { palette[colorIndex(for: id, count: palette.count)] }
+
+    /// Même calcul que `initialColor` (Android TV) et `tint` (LG) : un profil a la même couleur partout.
+    nonisolated static func colorIndex(for id: String, count: Int = 7) -> Int {
+        var hash: Int32 = 0
+        for unit in id.utf16 { hash = (hash &* 31) &+ Int32(unit) }
+        let rest = Int(hash) % count
+        return rest < 0 ? rest + count : rest
     }
 }
 
@@ -67,11 +56,11 @@ struct ProfileAgeBadge: View {
 
     var body: some View {
         Text(verbatim: "\(limit)+")
-            .font(Theme.body(22, weight: .bold))
-            .foregroundStyle(Theme.text)
+            .font(Theme.body(22, weight: .semibold))
+            .foregroundStyle(.white)
             .padding(.horizontal, 14)
             .padding(.vertical, 4)
-            .background(Capsule().fill(Theme.chip))
+            .background(Capsule().fill(Color(hex: 0xDC2626)))
             .accessibilityLabel(Text("Profil limité aux \(limit) ans"))
     }
 }

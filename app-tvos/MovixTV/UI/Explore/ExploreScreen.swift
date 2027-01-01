@@ -3,8 +3,6 @@ import SwiftUI
 /// Pages ouvertes depuis « Explorer ».
 enum ExplorePage: Hashable {
     case topTen, sagas, calendar, surprise
-    /// Regarder à plusieurs : salons publics et entrée par code.
-    case parties
     case discover(DiscoverFilter)
     case saga(Saga)
     /// Carte des liens autour d'un titre ou d'un artiste ; `nil` : choix du point de départ.
@@ -17,6 +15,17 @@ enum ExplorePage: Hashable {
     /// Titres demandés par les membres, et l'une de ces demandes.
     case requests
     case request(TitleRequest)
+
+    /// Sans restriction d'âge côté serveur : fermées à un profil limité.
+    var closedUnderLimit: Bool {
+        switch self {
+        case .sharedLists, .sharedList, .requests, .request, .cineGraph, .year: true
+        case .topTen, .sagas, .calendar, .surprise, .discover, .saga: false
+        }
+    }
+
+    /// Page ouverte à ce profil.
+    func isOpen(ageLimit: Int?) -> Bool { ageLimit == 0 || !closedUnderLimit }
 }
 
 struct ExploreDestination: View {
@@ -28,7 +37,6 @@ struct ExploreDestination: View {
         case .sagas: SagasScreen()
         case .calendar: CalendarScreen()
         case .surprise: SurpriseScreen()
-        case .parties: PartiesScreen()
         case .discover(let filter): DiscoverScreen(filter: filter)
         case .saga(let saga): SagaScreen(saga: saga)
         case .cineGraph(let center): CineGraphScreen(center: center)
@@ -47,8 +55,6 @@ struct ExploreScreen: View {
     @Environment(Router.self) private var router
     @Environment(\.rootFocus) private var rootFocus
     @State private var providers: [StreamingProvider] = []
-    @State private var movieGenres: [Genre] = []
-    @State private var tvGenres: [Genre] = []
 
     private static let pages: [(page: ExplorePage, title: LocalizedStringKey, icon: String)] = [
         (.topTen, "Top 10 de Movix", "trophy"),
@@ -56,7 +62,6 @@ struct ExploreScreen: View {
         (.calendar, "Calendrier", "calendar"),
         (.surprise, "Au hasard", "dice"),
         (.discover(DiscoverFilter()), "Filtrer", "slider.horizontal.3"),
-        (.parties, "WatchParty", "play.square.stack"),
         (.cineGraph(nil), "CinéGraph", "point.3.connected.trianglepath.dotted"),
         (.sharedLists, "Listes partagées", "person.2"),
         (.year, "Mon année", "chart.bar"),
@@ -65,19 +70,12 @@ struct ExploreScreen: View {
 
     /// Pages ouvertes à ce profil.
     private var pages: [(page: ExplorePage, title: LocalizedStringKey, icon: String)] {
-        Self.pages.filter {
-            switch $0.page {
-            // Sans restriction d'âge côté serveur.
-            case .sharedLists, .requests, .parties, .cineGraph: model.accounts.ageLimit == 0
-            case .year: model.accounts.account != nil && model.accounts.ageLimit == 0
-            default: true
-            }
-        }
+        Self.pages.filter { $0.page.isOpen(ageLimit: model.accounts.ageLimit) }
     }
 
     var body: some View {
         ScrollView(.vertical) {
-            VStack(alignment: .leading, spacing: 48) {
+            VStack(alignment: .leading, spacing: Theme.Layout.rowGap) {
                 ScreenTitle(text: Text("Explorer"))
                     .padding(.leading, Theme.Layout.contentLeading)
                 row(nil) {
@@ -97,9 +95,9 @@ struct ExploreScreen: View {
                         }
                     }
                 }
-                genres("Genres de films", movieGenres, .movie)
-                genres("Genres de séries", tvGenres, .tv)
-                row("Origines") {
+                genres("Genres de films", .movie)
+                genres("Genres de séries", .tv)
+                row("Origines", spacing: 16) {
                     ForEach(DiscoverOrigin.allCases, id: \.self) { origin in
                         Button { open(DiscoverFilter(type: .tv, origin: origin)) } label: { Text(origin.label) }
                             .buttonStyle(PillButtonStyle())
@@ -112,35 +110,28 @@ struct ExploreScreen: View {
         .scrollClipDisabled()
         .claimRootFocus(on: 0)
         .task(id: model.catalogRevision) {
-            async let platforms = model.api.providers()
-            async let movies = model.api.genres(.movie)
-            async let series = model.api.genres(.tv)
             // Sans clé ou sans réseau, les pages du haut restent ouvertes.
-            providers = (try? await platforms) ?? []
-            movieGenres = (try? await movies) ?? []
-            tvGenres = (try? await series) ?? []
+            providers = (try? await model.api.providers()) ?? []
         }
     }
 
     private func open(_ filter: DiscoverFilter) { router.path.append(.explore(.discover(filter))) }
 
-    @ViewBuilder
-    private func genres(_ title: LocalizedStringKey, _ list: [Genre], _ type: MediaType) -> some View {
-        if !list.isEmpty {
-            row(title) {
-                ForEach(list) { genre in
-                    Button { open(DiscoverFilter(type: type, genres: [genre.id])) } label: { Text(verbatim: genre.name) }
-                        .buttonStyle(PillButtonStyle())
-                }
+    private func genres(_ title: LocalizedStringKey, _ type: MediaType) -> some View {
+        row(title, spacing: 16) {
+            ForEach(GenreNames.sorted(type)) { genre in
+                Button { open(DiscoverFilter(type: type, genres: [genre.id])) } label: { Text(verbatim: genre.name) }
+                    .buttonStyle(PillButtonStyle())
             }
         }
     }
 
-    private func row<Content: View>(_ title: LocalizedStringKey?, @ViewBuilder content: () -> Content) -> some View {
+    private func row<Content: View>(_ title: LocalizedStringKey?, spacing: CGFloat = Theme.Layout.rowSpacing,
+                                    @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             if let title { RowTitle(text: Text(title)) }
             ScrollView(.horizontal) {
-                HStack(spacing: Theme.Layout.rowSpacing) { content() }
+                HStack(spacing: spacing) { content() }
                     .padding(.horizontal, Theme.Layout.contentLeading)
                     .padding(.vertical, 20)
             }
@@ -174,7 +165,8 @@ private struct ExploreTile: View {
     }
 }
 
-private struct ProviderCard: View {
+/// Logo d'une plateforme (Explorer et accueil).
+struct ProviderCard: View {
     let provider: StreamingProvider
     @Environment(\.cardState) private var state
 

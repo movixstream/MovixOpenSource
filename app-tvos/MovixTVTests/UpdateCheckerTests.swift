@@ -79,6 +79,16 @@ struct UpdateCheckerTests {
         #expect(again.prompt == nil)
     }
 
+    @Test func foundUpdateSurvivesARestartUntilInstalled() async {
+        let store = defaults()
+        let checker = UpdateChecker(fetch: { Self.body }, defaults: store, currentBuild: 1, system: os17)
+        await checker.check()
+        let again = UpdateChecker(fetch: { Self.body }, defaults: store, currentBuild: 1, system: os17)
+        #expect(again.available?.versionCode == 5)
+        let installed = UpdateChecker(fetch: { Self.body }, defaults: store, currentBuild: 5, system: os17)
+        #expect(installed.available == nil)
+    }
+
     @Test func checksAtMostOncePerDay() async {
         let store = defaults()
         let calls = UpdateFetchCounter()

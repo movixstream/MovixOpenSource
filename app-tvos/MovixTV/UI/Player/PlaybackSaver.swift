@@ -25,16 +25,14 @@ final class PlaybackSaver {
     }
 
     /// Progression au format du site ; titre fini : film ou épisode marqué vu.
-    func save(_ target: PlayTarget, position: Double, duration: Double, ended: Bool) {
-        guard duration > 0, ended || !finished else { return }
+    func save(_ target: PlayTarget, position: Double, duration: Double, ended: Bool, creditsStart: Double? = nil) {
+        guard position.isFinite || ended, duration > 0, ended || !finished else { return }
         finished = ended
-        let pos = ended ? duration : position
-        guard pos.isFinite else { return }
+        guard let pos = Library.positionToSave(position, duration: duration, ended: ended, creditsStart: creditsStart) else { return }
         let r = target.request
-        if let value = Library.progressOnStop(position: pos, duration: duration) {
-            store.set(target.progressKey, value)
-        }
-        guard pos / duration >= Library.finishedRatio else { return }
+        let crossed = Library.crossesFinish(store.values, key: target.progressKey, position: pos, duration: duration)
+        store.set(target.progressKey, Library.encodeProgress(position: pos, duration: duration))
+        guard crossed else { return }
         if r.isTv {
             store.set(Library.watchedEpisodesKey(r.tmdbId),
                       Library.markWatched(store.values, tvId: r.tmdbId, season: r.season ?? 1, episode: r.episode ?? 1))
@@ -56,6 +54,7 @@ final class PlaybackSaver {
         meta.episodeName = target.episodeTitle ?? known?.episodeName
         store.set(TvKeys.watchMeta, Library.putWatchMeta(store.values, key: key, meta: meta))
         let r = target.request
+        guard !Library.historyDisabled(store.values) else { return }
         store.set(Library.continueKey, Library.touchContinue(store.values, type: r.type, id: r.tmdbId, season: r.season, episode: r.episode))
     }
 }

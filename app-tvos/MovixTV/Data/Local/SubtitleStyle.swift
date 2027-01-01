@@ -3,7 +3,7 @@ import Foundation
 /// Style des sous-titres dessinés par l'appli, le même pour toutes les vidéos.
 /// Même JSON que l'appli Android TV (clé `movix_tv_subtitle_style`) :
 /// [size] en % de la taille de base (75–200), [color] parmi `white`, `yellow`,
-/// `cyan`, `green`, [background] : opacité du fond en % (0 = sans fond),
+/// `cyan`, `green`, ou « #rrggbb » choisie sur le site, [background] : opacité du fond en % (0 = sans fond),
 /// [position] : `bottom` ou `raised`, [outline] : contour noir des lettres,
 /// [font] : un id de `fonts`.
 nonisolated struct SubtitleStyle: Codable, Equatable, Hashable, Sendable {
@@ -29,8 +29,20 @@ nonisolated struct SubtitleStyle: Codable, Equatable, Hashable, Sendable {
         case "yellow": 0xFFE066
         case "cyan": 0x7DE3F4
         case "green": 0x8BE28B
-        default: 0xFFFFFF
+        default: Self.hexValue(color) ?? 0xFFFFFF
         }
+    }
+
+    /// Valeur de « #rrggbb » ; `nil` pour toute autre écriture.
+    static func hexValue(_ color: String) -> UInt32? {
+        color.wholeMatch(of: /#[0-9a-fA-F]{6}/) == nil ? nil : UInt32(color.dropFirst(), radix: 16)
+    }
+
+    /// Couleur écrite comme sur le site.
+    static func hex(_ color: String) -> String {
+        var style = SubtitleStyle()
+        style.color = color
+        return String(format: "#%06x", style.colorHex)
     }
 
     /// Taille bornée comme sur Android, en facteur (1 = 100 %).

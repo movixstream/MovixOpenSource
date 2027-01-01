@@ -18,26 +18,25 @@ struct Rail: View {
             Image("MovixMark")
                 .resizable()
                 .scaledToFit()
-                .frame(width: 56, height: 56)
-                .padding(.leading, 32)
-                .padding(.top, 56)
+                .frame(width: 68, height: 68)
+                .padding(.leading, 26)
+                .padding(.top, 52)
+                .padding(.bottom, 64)
                 .accessibilityHidden(true)
 
-            Spacer(minLength: 40)
-
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 16) {
                 // Entrées cachées dans les réglages : Réglages reste toujours.
                 ForEach(Section.hideable.filter(isShown), id: \.self) { entry in
                     item(entry)
                 }
             }
 
-            Spacer(minLength: 40)
+            Spacer(minLength: 16)
 
             item(.settings)
-                .padding(.bottom, 56)
+                .padding(.bottom, 48)
         }
-        .frame(width: expanded ? 380 : Theme.Layout.railWidth, alignment: .leading)
+        .frame(width: expanded ? 440 : Theme.Layout.railWidth, alignment: .leading)
         .frame(maxHeight: .infinity)
         .background(alignment: .leading) {
             LinearGradient(
@@ -52,9 +51,9 @@ struct Rail: View {
         .focusSection()
     }
 
-    /// La TV en direct n'a pas de restriction d'âge : absente pour un profil limité.
+    /// La TV en direct et les salons n'ont pas de restriction d'âge : absents pour un profil limité.
     private func isShown(_ entry: Section) -> Bool {
-        !model.railHidden.contains(entry) && (entry != .live || model.accounts.ageLimit == 0)
+        !model.railHidden.contains(entry) && (![.live, .party].contains(entry) || model.accounts.ageLimit == 0)
     }
 
     private func item(_ entry: Section) -> some View {
@@ -81,24 +80,23 @@ private struct RailLabel: View {
                 .frame(width: 44)
             if expanded {
                 Text(entry.label)
-                    .font(Theme.body(28, weight: .semibold))
+                    .font(Theme.body(27, weight: .semibold))
                     .lineLimit(1)
                     .fixedSize()
             }
         }
-        .foregroundStyle(state.focused ? Color.black : (current ? Theme.text : Theme.textMuted))
-        .padding(.leading, 22)
-        .padding(.trailing, expanded ? 32 : 22)
-        .frame(height: 72)
-        .background(Capsule().fill(state.focused ? Theme.text : .clear))
-        .padding(.leading, 16)
+        .foregroundStyle(state.focused ? Theme.background : (expanded || current ? Theme.text : Theme.railIdle))
+        .padding(.leading, 12)
+        .frame(width: expanded ? 360 : 68, height: 68, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 20).fill(state.focused ? Theme.text : .clear))
+        .padding(.leading, 26)
         .overlay(alignment: .leading) {
-            Rectangle()
+            RoundedRectangle(cornerRadius: 3)
                 .fill(Theme.accent)
-                .frame(width: 5, height: 40)
+                .frame(width: 6, height: 32)
                 .opacity(current ? 1 : 0)
         }
-        .scaleEffect(state.pressed ? 0.95 : 1)
+        .scaleEffect(state.pressed ? 0.93 : 1)
         .animation(.easeOut(duration: 0.15), value: state)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(entry.label))

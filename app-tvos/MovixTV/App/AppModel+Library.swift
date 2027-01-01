@@ -7,9 +7,17 @@ extension AppModel {
     }
 
     func toggle(_ shelf: Shelf, _ item: MediaItem) {
-        store.setAll(Library.toggle(store.values, shelf, item))
-        // Série cochée : tous ses épisodes diffusés le sont aussi.
-        if shelf == .watched, item.type == .tv, isIn(.watched, item) { settle(item) }
+        guard shelf == .watched, item.type == .tv, !isIn(.watched, item) else {
+            return store.setAll(Library.toggle(store.values, shelf, item))
+        }
+        // Série cochée : tous ses épisodes diffusés le sont aussi. TMDB muet : rien n'est marqué, plutôt que la série seule.
+        let profile = accounts.account?.profileId
+        Task {
+            guard let aired = try? await catalog.airedEpisodes(tvId: item.id),
+                  accounts.account?.profileId == profile, !isIn(.watched, item) else { return }
+            store.setAll(Library.toggle(store.values, .watched, item))
+            store.setAll(Library.settle(store.values, item, aired: aired))
+        }
     }
 
     /// Titres d'une étagère, le dernier ajouté d'abord.
@@ -30,8 +38,11 @@ extension AppModel {
     /// Série et épisodes remis d'accord dès que TMDB a donné les épisodes diffusés.
     func settle(_ show: MediaItem) {
         guard show.type == .tv else { return }
+        let profile = accounts.account?.profileId
         Task {
-            guard let aired = try? await catalog.airedEpisodes(tvId: show.id) else { return }
+            // Profil changé pendant l'attente : l'autre profil n'a rien coché.
+            guard let aired = try? await catalog.airedEpisodes(tvId: show.id),
+                  accounts.account?.profileId == profile else { return }
             store.setAll(Library.settle(store.values, show, aired: aired))
         }
     }
@@ -44,8 +55,12 @@ extension AppModel {
         store.setAll(Library.toggleListItem(store.values, list: id, item))
     }
 
-    func createList(_ name: String, with items: [CustomList.Item] = []) {
-        if let changes = Library.createList(store.values, name: name, items: items) { store.setAll(changes) }
+    /// Faux : une liste sans nom n'est pas créée.
+    @discardableResult
+    func createList(_ name: String, with items: [CustomList.Item] = []) -> Bool {
+        guard let changes = Library.createList(store.values, name: name, items: items) else { return false }
+        store.setAll(changes)
+        return true
     }
 
     func renameList(_ id: String, _ name: String) { store.setAll(Library.renameList(store.values, id, name: name)) }

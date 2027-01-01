@@ -40,7 +40,9 @@ final class RequestFeed {
             guard !Task.isCancelled else { return }
             (items, page, hasMore) = (found, 1, more)
         } catch {
-            if !Task.isCancelled { (items, failed) = (nil, true) }
+            guard !Task.isCancelled else { return }
+            if let token = accounts.account?.token { accounts.leaveIfRevoked(error, token: token) }
+            (items, failed) = (nil, true)
         }
     }
 
@@ -50,7 +52,8 @@ final class RequestFeed {
         defer { loadingMore = false }
         let next = try? await accounts.api.requests(query.filter, profileId: query.profile, page: page + 1)
         guard query == self.query else { return }
-        guard let next else { return hasMore = false }
+        // Panne : le prochain déplacement réessaie.
+        guard let next else { return }
         // Un vote entre deux pages décale la suivante.
         let known = Set((items ?? []).map(\.id))
         items = (items ?? []) + next.items.filter { !known.contains($0.id) }

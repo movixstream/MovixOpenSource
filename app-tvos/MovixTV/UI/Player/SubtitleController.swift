@@ -11,8 +11,16 @@ import UIKit
 final class SubtitleController {
     /// Texte à afficher maintenant, `nil` s'il n'y en a pas.
     private(set) var text: String?
+    /// Commandes du lecteur à l'écran : le texte monte au-dessus d'elles.
+    var controlsShown = false
     private(set) var selected: SubtitleTrack?
     private(set) var searched: [SubtitleTrack] = []
+    /// Pistes de la vidéo elle-même : dessinées et listées par le lecteur du système, mais la règle d'office les compte.
+    @ObservationIgnored private(set) var embedded: [SubtitleTrack] = []
+    /// Piste de la vidéo à allumer (son rang), `nil` pour l'éteindre.
+    @ObservationIgnored var onEmbedded: ((Int?) -> Void)?
+    /// Fichiers qui n'ont pas chargé : plus choisis d'office.
+    @ObservationIgnored private var broken: Set<String> = []
 
     /// Appelé quand le menu doit être reconstruit (pistes ou choix changés).
     @ObservationIgnored var onChange: (() -> Void)?
@@ -48,12 +56,21 @@ final class SubtitleController {
     }
 
     /// Pistes de la source lue, puis celles trouvées en ligne.
-    var tracks: [SubtitleTrack] { (source?.subtitles ?? []) + searched }
+    var tracks: [SubtitleTrack] { (known?.subtitles ?? []) + searched }
+
+    /// La source, avec les pistes de la vidéo et sans les fichiers en panne.
+    private var known: PlaybackSource? {
+        var known = source
+        known?.subtitles = (source?.subtitles ?? []).filter { !broken.contains($0.url) } + embedded
+        return known
+    }
 
     /// Nouveau titre ou nouvel épisode : tout repart de zéro.
     func reset() {
         loadTask?.cancel()
         searched = []
+        embedded = []
+        broken = []
         source = nil
         userChoice = nil
         audioLanguage = nil
@@ -95,8 +112,25 @@ final class SubtitleController {
     /// Source changée : ses sous-titres remplacent ceux de l'autre.
     func sourceChanged(_ source: PlaybackSource) {
         self.source = source
+        // Les pistes de l'ancienne vidéo partent avec elle.
+        embedded = []
+        if selected?.embeddedIndex != nil { selected = nil }
         autoPick()
         onChange?()
+    }
+
+    /// Pistes trouvées dans la vidéo qui vient de s'ouvrir.
+    func embeddedFound(_ tracks: [SubtitleTrack]) {
+        guard !tracks.isEmpty else { return }
+        embedded = tracks
+        autoPick()
+        onChange?()
+    }
+
+    /// Piste choisie ou éteinte dans le menu du système.
+    func embeddedChanged(_ index: Int?) {
+        guard index != selected?.embeddedIndex else { return }
+        choose(index.flatMap { embedded.indices.contains($0) ? embedded[$0] : nil })
     }
 
     func choose(_ track: SubtitleTrack?) {
@@ -121,15 +155,17 @@ final class SubtitleController {
             // La langue choisie suit les changements de source.
             guard let wanted = choice else { return apply(nil) }
             if tracks.contains(wanted) { return apply(wanted) }
-            return apply(Self.pick(language: wanted.lang, source: source, searched: searched) ?? selected)
+            return apply(Self.pick(language: wanted.lang, source: known, searched: online) ?? selected)
         }
-        switch SubtitleAuto.pick(pref: prefs.subtitles(for: version), source: source, searched: searched, audioLang: audioLanguage) {
+        switch SubtitleAuto.pick(pref: prefs.subtitles(for: version), source: known, searched: online, audioLang: audioLanguage) {
         case .track(let track): apply(track)
         case .off: apply(nil)
         // Langue voulue pas encore trouvée : une piste d'une autre source ne reste pas.
         case .wait: if let selected, !tracks.contains(selected) { apply(nil) }
         }
     }
+
+    private var online: [SubtitleTrack] { searched.filter { !broken.contains($0.url) } }
 
     static func pick(language: String, source: PlaybackSource?, searched: [SubtitleTrack]) -> SubtitleTrack? {
         let own = (source?.subtitles ?? []).filter { $0.lang.hasPrefix(language) }
@@ -138,6 +174,7 @@ final class SubtitleController {
 
     private func apply(_ track: SubtitleTrack?) {
         guard track != selected else { return }
+        if track != nil || selected?.embeddedIndex != nil { onEmbedded?(track?.embeddedIndex) }
         selected = track
         translationTask?.cancel()
         translation = nil
@@ -146,14 +183,24 @@ final class SubtitleController {
         text = nil
         loadTask?.cancel()
         loadTask = nil
-        guard let track, let url = URL(string: track.url) else { return }
+        guard let track, track.embeddedIndex == nil, let url = URL(string: track.url) else { return }
         loadTask = Task { [session, log] in
             var request = URLRequest(url: url, timeoutInterval: 15)
             request.setValue(ExternalSubtitles.userAgent, forHTTPHeaderField: "User-Agent")
             for (name, value) in track.headers { request.setValue(value, forHTTPHeaderField: name) }
-            guard let (data, _) = try? await session.data(for: request), !Task.isCancelled else { return }
-            let parsed = await Task.detached { Subtitles.parse(Subtitles.decode(data)) }.value
+            let data = try? await session.data(for: request).0
+            guard !Task.isCancelled else { return }
+            let parsed = await Task.detached { data.map { Subtitles.parse(Subtitles.decode($0)) } ?? [] }.value
             guard !Task.isCancelled, self.selected == track else { return }
+            guard !parsed.isEmpty else {
+                log.warning("sous-titres \(track.lang, privacy: .public) illisibles")
+                self.broken.insert(track.url)
+                if self.userChoice == .some(.some(track)) { self.userChoice = .some(nil) }
+                self.apply(nil)
+                self.onNotice?(String(localized: "Ces sous-titres ne se chargent pas.", bundle: L10n.bundle))
+                self.onChange?()
+                return
+            }
             self.original = parsed
             self.rebuild()
             self.onChange?()
@@ -168,8 +215,8 @@ final class SubtitleController {
         cues = Subtitles.shown(original, delay: delay, translation: translation?.texts ?? [:])
     }
 
-    /// Décalages proposés, d'un seul geste : le menu du lecteur se ferme après chaque choix.
-    static let delaySteps: [Double] = [0.5, 1, 1.5, 2, 3, 5, 10]
+    /// Pas proposés, ajoutés au décalage en cours, comme sur le site.
+    static let delaySteps: [Double] = [0.5, 3]
 
     func setDelay(_ seconds: Double) {
         delay = Subtitles.clampedDelay(seconds)
@@ -224,9 +271,9 @@ final class SubtitleController {
         }
     }
 
-    /// Langues de traduction proposées : celle de l'appli, puis l'autre, sauf celle de la piste.
-    static func translationLanguages(track: String, app: String) -> [String] {
-        ([app] + ["fr", "en"].filter { $0 != app }).filter { $0 != track }
+    /// Langues de traduction proposées, les mêmes que sur Android TV et LG, sauf celle de la piste.
+    static func translationLanguages(track: String) -> [String] {
+        ["fr", "en", "es", "de", "it", "pt", "nl", "ar", "tr", "pl", "ru", "ja", "ko", "zh", "hi", "ro", "sv", "el"].filter { $0 != track }
     }
 
     // MARK: Menu
@@ -245,7 +292,7 @@ final class SubtitleController {
         }
         var children: [UIMenuElement] = [off]
         // Avant les pistes, qui peuvent être nombreuses.
-        if selected != nil { children.append(UIMenu(options: .displayInline, children: [delayMenu(), translationMenu()].compactMap { $0 })) }
+        if let selected, selected.embeddedIndex == nil { children.append(UIMenu(options: .displayInline, children: [delayMenu(), translationMenu()].compactMap { $0 })) }
         if !own.isEmpty { children.append(UIMenu(options: .displayInline, children: own.map(action))) }
         let online = Self.shortlist(searched)
         if !online.isEmpty {
@@ -262,11 +309,16 @@ final class SubtitleController {
     }
 
     private func delayMenu() -> UIMenu {
-        func row(_ value: Double) -> UIAction {
-            UIAction(title: Self.delayLabel(value, locale: L10n.locale), state: value == delay ? .on : .off) { [weak self] _ in self?.setDelay(value) }
+        func row(_ step: Double) -> UIAction {
+            UIAction(title: Self.delayLabel(step, locale: L10n.locale)) { [weak self] _ in
+                guard let self else { return }
+                self.setDelay(self.delay + step)
+            }
         }
+        let zero = UIAction(title: String(localized: "Réinitialiser", bundle: L10n.bundle), image: UIImage(systemName: "arrow.counterclockwise"),
+                            attributes: delay == 0 ? .disabled : []) { [weak self] _ in self?.setDelay(0) }
         return UIMenu(title: delayTitle, image: UIImage(systemName: "timer"), children: [
-            UIMenu(options: .displayInline, children: [row(0)]),
+            UIMenu(options: .displayInline, children: [zero]),
             UIMenu(title: String(localized: "Plus tard", bundle: L10n.bundle), options: .displayInline, children: Self.delaySteps.map(row)),
             UIMenu(title: String(localized: "Plus tôt", bundle: L10n.bundle), options: .displayInline, children: Self.delaySteps.map { row(-$0) }),
         ])
@@ -275,11 +327,10 @@ final class SubtitleController {
     private func translationMenu() -> UIMenu? {
         guard let selected, !original.isEmpty else { return nil }
         func name(_ code: String) -> String { L10n.locale.localizedString(forLanguageCode: code)?.capitalized(with: L10n.locale) ?? code }
-        let app = L10n.locale.language.languageCode?.identifier ?? "fr"
         var rows = [UIAction(title: String(localized: "Texte d'origine", bundle: L10n.bundle), state: translation == nil ? .on : .off) {
             [weak self] _ in self?.translate(to: nil)
         }]
-        rows += Self.translationLanguages(track: selected.lang, app: app).map { code in
+        rows += Self.translationLanguages(track: selected.lang).map { code in
             let running = translation?.language == code && translation?.running == true
             return UIAction(title: name(code), subtitle: running ? String(localized: "traduction…", bundle: L10n.bundle) : nil,
                             state: translation?.language == code ? .on : .off) { [weak self] _ in self?.translate(to: code) }
@@ -316,6 +367,11 @@ struct SubtitleOverlay: View {
     /// Style choisi dans les réglages (`SubtitleStyle`), suivi en direct.
     @AppStorage(SubtitleStyle.key) private var stored: String?
 
+    /// Hauteurs d'Android TV et de LG.
+    static func bottom(raised: Bool, controls: Bool) -> CGFloat {
+        controls ? (raised ? 400 : 300) : (raised ? 280 : 88)
+    }
+
     var body: some View {
         let style = SubtitleStyle.decode(stored)
         VStack {
@@ -323,7 +379,7 @@ struct SubtitleOverlay: View {
             if let text = controller.text {
                 SubtitleLine(text: text, style: style)
                     .padding(.horizontal, 160)
-                    .padding(.bottom, style.raised ? 250 : 70)
+                    .padding(.bottom, Self.bottom(raised: style.raised, controls: controller.controlsShown))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

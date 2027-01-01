@@ -17,6 +17,9 @@ nonisolated enum Shelf: String, CaseIterable, Sendable {
 
 /// Liste créée par la personne (`custom_lists`).
 nonisolated struct CustomList: Sendable, Identifiable, Equatable {
+    /// Longueur d'un nom, la même que sur le site.
+    static let nameLimit = 100
+
     struct Item: Sendable, Hashable {
         var id: Int
         /// `movie`, `tv` ou `collection` (saga).

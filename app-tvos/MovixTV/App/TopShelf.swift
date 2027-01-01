@@ -55,7 +55,7 @@ extension AppModel {
             }
             if let title { known[entry.key] = TopShelf.Known(title: title, backdropPath: backdrop) }
         }
-        let feed = TopShelf.feed(entries, sectionTitle: String(localized: "Reprendre", bundle: L10n.bundle)) { known[$0.key] }
+        let feed = TopShelf.feed(entries, sectionTitle: String(localized: "Reprendre (rangée)", bundle: L10n.bundle)) { known[$0.key] }
         let log = Logger(subsystem: "com.movix.tvos", category: "topshelf")
         // Prévenir même sans changement : tvOS garde sinon une image fixe en cache.
         if feed == TopShelfStore.read() || TopShelfStore.write(feed) {

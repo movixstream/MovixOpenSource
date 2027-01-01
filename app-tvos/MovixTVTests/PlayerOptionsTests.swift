@@ -75,8 +75,13 @@ struct PlayerOptionsTests {
         #expect(String(decoding: request.httpBody ?? Data(), as: UTF8.self) == "q=a%20%26%20b%3Dc&q=%C3%A9%2B")
     }
 
+    @Test func entitiesAreDecoded() {
+        let cues = Subtitles.parse("1\n00:00:01,000 --> 00:00:02,000\n<i>Toi &amp; moi</i> &lt;3 &amp;lt;")
+        #expect(cues.first?.text == "Toi & moi <3 &lt;")
+    }
+
     @Test func theTrackLanguageIsNotOffered() {
-        #expect(SubtitleController.translationLanguages(track: "en", app: "fr") == ["fr"])
-        #expect(SubtitleController.translationLanguages(track: "es", app: "en") == ["en", "fr"])
+        #expect(SubtitleController.translationLanguages(track: "en").prefix(2) == ["fr", "es"])
+        #expect(SubtitleController.translationLanguages(track: "xx").count == 18)
     }
 }

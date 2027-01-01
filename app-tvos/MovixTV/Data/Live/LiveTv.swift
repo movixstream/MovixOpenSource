@@ -29,6 +29,11 @@ nonisolated struct LiveChannel: Sendable, Hashable, Identifiable {
         var backup: Bool
         /// Ouverte seulement pendant un événement, ou bloquée dans certains pays.
         var limited: Bool
+        /// Numéro ou lettre du serveur ; vide si le nom ne le dit pas.
+        var server = ""
+
+        /// Sans serveur, puis les numéros dans l'ordre, puis les lettres.
+        var order: (Int, String) { (server.isEmpty ? -1 : Int(server) ?? .max, server) }
     }
 
     var id: String
@@ -44,12 +49,28 @@ nonisolated struct LiveChannel: Sendable, Hashable, Identifiable {
     struct Event: Sendable, Hashable {
         var start: Date?
         var competition: String?
+        /// Dit par le serveur seul : certaines rencontres « à venir » gardent une heure passée.
         var live: Bool
         /// Serveurs annoncés : sans aucun, rien à lire.
         var servers: Int
+        /// « 2 - 1 », quand le serveur le donne.
+        var score: String?
     }
 
     var playable: Bool { event.map { $0.servers > 0 } ?? true }
+}
+
+/// Place de la lecture par rapport au direct, en secondes.
+nonisolated enum LiveEdge {
+    /// La liste avance par morceaux de quelques secondes : en dessous, ce n'est pas un retard.
+    static let margin = 15.0
+    /// Attente, en secondes, avant de relancer une chaîne qui n'a plus le passage demandé.
+    static let patience = 4
+
+    static func isLate(gap: Double, usual: Double) -> Bool { gap - usual > margin }
+
+    /// Le passage est-il encore dans ce que garde la chaîne ?
+    static func isKept(_ position: Double, from start: Double) -> Bool { position >= start }
 }
 
 /// Flux d'une chaîne.
@@ -60,6 +81,9 @@ nonisolated struct LiveStream: Sendable, Hashable {
 }
 
 nonisolated enum LiveTv {
+    /// Une liste ouverte est relue à ce rythme : le serveur garde la sienne aussi longtemps.
+    static let refresh: Duration = .seconds(60)
+
     /// Listes lisibles sans navigateur : chaînes en HLS direct, et rencontres
     /// relayées par le serveur avec une clé VIP. Les lecteurs web n'y sont pas.
     static func catalogs(_ data: Data, vip: Bool) -> [LiveCatalog] {
@@ -82,6 +106,7 @@ nonisolated enum LiveTv {
                 var _timestamp: Double?
                 var _competition: String?
                 var _isLive: Bool?
+                var _score: String?
                 var _serverCount: Int?
             }
             var metas: [Lenient<Entry>]
@@ -91,10 +116,13 @@ nonisolated enum LiveTv {
             return entries.map { e in
                 LiveChannel(id: e.id, name: e.name, logo: e.poster,
                             event: .init(start: e._timestamp.map { Date(timeIntervalSince1970: $0 / 1000) }, competition: e._competition,
-                                         live: e._isLive ?? false, servers: e._serverCount ?? 0))
+                                         live: e._isLive ?? false, servers: e._serverCount ?? 0,
+                                         score: e._score.flatMap { $0.isEmpty ? nil : $0 }))
             }
         }
-        let channels = group(entries.map { LiveChannel(id: $0.id, name: $0.name, logo: $0.logo ?? $0.poster, genre: $0.description, catalog: catalog.id) })
+        // Séparateurs de la liste (« ### FRANCE ### »), pas des chaînes.
+        let real = entries.filter { $0.name.trimmingCharacters(in: .whitespaces).wholeMatch(of: /#.*#/) == nil }
+        let channels = group(real.map { LiveChannel(id: $0.id, name: $0.name, logo: $0.logo ?? $0.poster, genre: $0.description, catalog: catalog.id) })
         // Les chaînes connues (avec un logo) d'abord, les canaux à la carte ensuite.
         return channels.filter { $0.logo != nil } + channels.filter { $0.logo == nil }
     }
@@ -154,7 +182,7 @@ nonisolated enum LiveTv {
                 if a.rank != b.rank { return a.rank > b.rank }
                 if a.backup != b.backup { return !a.backup }
                 if a.limited != b.limited { return !a.limited }
-                return a.id < b.id
+                return a.order < b.order
             }
             // L'identifiant du serveur préféré, comme sur le site : les favoris se retrouvent.
             channel.id = channel.variants.first?.id ?? channel.id
@@ -188,7 +216,7 @@ nonisolated enum LiveTv {
         name = name.split(separator: " ").joined(separator: " ")
         if name.isEmpty { name = channel.name }
         let label = [quality, server].filter { !$0.isEmpty }.joined(separator: " · ")
-        return (name, key(name), LiveChannel.Variant(id: channel.id, label: label, rank: rank, backup: backup, limited: limited))
+        return (name, key(name), LiveChannel.Variant(id: channel.id, label: label, rank: rank, backup: backup, limited: limited, server: server))
     }
 
     private static func quality(_ raw: String) -> (String, Int) {
@@ -213,6 +241,12 @@ nonisolated enum LiveTv {
         name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "fr_FR")).uppercased()
             .replacing("&", with: "ET").replacing("+", with: "PLUS")
             .filter { $0.isLetter || $0.isNumber }
+    }
+
+    /// Genres du plus fourni au moins fourni, puis par ordre alphabétique.
+    static func genres(_ channels: [LiveChannel]) -> [String] {
+        Dictionary(grouping: channels.compactMap(\.genre), by: { $0 })
+            .sorted { ($0.value.count, $1.key) > ($1.value.count, $0.key) }.map(\.key)
     }
 
     static func search(_ channels: [LiveChannel], _ query: String) -> [LiveChannel] {

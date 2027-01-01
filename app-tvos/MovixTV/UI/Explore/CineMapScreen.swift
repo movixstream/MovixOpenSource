@@ -38,8 +38,7 @@ private struct CineStartScreen: View {
     @State private var found: [CineEntity]?
     @State private var failed = false
     @State private var attempt = 0
-
-    private let columns = Array(repeating: GridItem(.fixed(Theme.Layout.poster.width), spacing: Theme.Layout.rowSpacing, alignment: .top), count: 8)
+    @FocusState private var card: String?
 
     private var typed: String { query.trimmingCharacters(in: .whitespaces) }
 
@@ -52,36 +51,43 @@ private struct CineStartScreen: View {
                         .font(Theme.body(28))
                         .foregroundStyle(Theme.textMuted)
                 }
-                TextField("Film, série, artiste", text: $query)
-                    .autocorrectionDisabled()
-                    .accessibilityLabel(Text("Film, série, artiste"))
-                    .frame(width: 900)
+                InputField(label: String(localized: "Film, série, artiste", bundle: L10n.bundle), text: $query)
+                    .frame(width: 900, height: 92)
                     .focusSection()
-                if typed.count < 2 { Text("Tendances").font(Theme.display(34)).foregroundStyle(Theme.text) }
+                if typed.count < 2 { Text("Tendances").font(Theme.body(30, weight: .semibold)).foregroundStyle(Theme.text) }
                 if failed {
-                    MessageView(title: "Catalogue injoignable", message: "Vérifie la connexion de l'Apple TV, puis réessaie.",
-                                action: "Réessayer") { attempt += 1 }
+                    LoadFailure("Catalogue injoignable") { attempt += 1 }
                 } else if let shown = typed.count < 2 ? (trending.isEmpty ? nil : trending) : found {
                     if shown.isEmpty { Text("Aucun résultat.").font(Theme.body(28)).foregroundStyle(Theme.textMuted) } else { grid(shown) }
                 } else {
-                    ProgressView().frame(maxWidth: .infinity, minHeight: 300)
+                    Waiting()
                 }
             }
-            .padding(.leading, 120)
-            .padding(.trailing, 80)
+            .padding(.leading, Theme.Layout.pageLeading)
+            .padding(.trailing, Theme.Layout.pageTrailing)
             .padding(.vertical, 72)
         }
         .scrollClipDisabled()
+        .opensOnCard(trending.first?.id, $card)
         .task(id: "\(typed)|\(attempt)|\(model.catalogRevision)") { await load() }
     }
 
+    /// Type, année et note : un film et une série du même nom ne se confondent plus.
+    private func caption(_ entity: CineEntity) -> String {
+        if entity.kind == .person { return entity.knownFor ?? "" }
+        let type = entity.kind == .tv ? String(localized: "Série", bundle: L10n.bundle) : String(localized: "Film", bundle: L10n.bundle)
+        let rating = entity.rating.flatMap { $0 > 0 ? "★ " + Format.rating($0, locale: L10n.locale) : nil }
+        return [type, entity.year, rating].compactMap { $0 }.joined(separator: " · ")
+    }
+
     private func grid(_ entities: [CineEntity]) -> some View {
-        LazyVGrid(columns: columns, alignment: .leading, spacing: 48) {
+        LazyVGrid(columns: Theme.Layout.posterColumns, alignment: .leading, spacing: Theme.Layout.gridSpacing) {
             ForEach(entities) { entity in
                 Button { router.path.append(.explore(.cineGraph(entity))) } label: {
-                    CineCard(entity: entity, caption: entity.knownFor ?? entity.year ?? "", color: Theme.textMuted)
+                    CineCard(entity: entity, caption: caption(entity), color: Theme.textMuted)
                 }
                 .buttonStyle(CardButtonStyle())
+                .focused($card, equals: entity.id)
             }
         }
         .focusSection()
@@ -114,6 +120,7 @@ private struct CineMapScreen: View {
     @State private var failed = false
     @State private var selected: Selection?
     @State private var attempt = 0
+    @FocusState private var sheet: Bool?
 
     private struct Selection: Identifiable { var id: String }
 
@@ -126,7 +133,6 @@ private struct CineMapScreen: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            HeroBackdrop(path: map?.root.backdrop ?? center.backdrop)
             if let map {
                 ScrollView(.vertical) {
                     VStack(alignment: .leading, spacing: 56) {
@@ -139,13 +145,15 @@ private struct CineMapScreen: View {
                         }
                     }
                     .padding(.leading, 168)
-                    .padding(.trailing, 80)
+                    .padding(.trailing, Theme.Layout.pageTrailing)
                     .padding(.bottom, 100)
+                    .cornerBackdrop(map.root.backdrop)
                 }
                 .scrollClipDisabled()
             } else if failed {
-                MessageView(title: "Carte injoignable", message: "Vérifie la connexion de l'Apple TV, puis réessaie.",
+                MessageView(title: "Carte injoignable", message: "Vérifie la connexion de la télé, puis réessaie.",
                             action: "Réessayer") { attempt += 1 }
+                    .padding(.leading, Theme.Layout.railWidth)
             } else {
                 VStack(spacing: 24) {
                     ProgressView()
@@ -154,6 +162,7 @@ private struct CineMapScreen: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .opensOnCard(map == nil ? nil : true, $sheet)
         .task(id: "\(attempt)|\(model.catalogRevision)") {
             failed = false
             do { map = try await model.cineGraph.map(center) } catch { if !Task.isCancelled { failed = true } }
@@ -178,10 +187,10 @@ private struct CineMapScreen: View {
                     .font(Theme.display(72, extraBold: true))
                     .foregroundStyle(Theme.text)
                     .lineLimit(2)
-                    .minimumScaleFactor(0.6)
                 CineMeta(entity: map.root, genres: map.genres)
                 Button { open(map.root) } label: { map.root.kind == .person ? Text("Voir le profil") : Text("Voir la fiche") }
                     .buttonStyle(PillButtonStyle())
+                    .focused($sheet, equals: true)
                     .padding(.top, 10)
             }
             .frame(maxWidth: 1200, alignment: .leading)
@@ -269,7 +278,7 @@ private struct CineCard: View {
     @Environment(\.cardState) private var state
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 16) {
             if entity.kind == .person {
                 PersonPhoto(name: entity.title, path: entity.image, size: CastCard.photo)
                     .overlay(Circle().stroke(Theme.text, lineWidth: state.focused ? 4 : 0))
@@ -280,16 +289,16 @@ private struct CineCard: View {
             }
             VStack(spacing: 4) {
                 Text(verbatim: entity.title)
-                    .font(Theme.body(22, weight: .semibold))
+                    .font(Theme.body(24, weight: .semibold))
                     .foregroundStyle(state.focused ? Theme.text : Theme.text.opacity(0.85))
-                Text(verbatim: caption).font(Theme.body(20, weight: .medium)).foregroundStyle(color)
+                Text(verbatim: caption).font(Theme.body(22, weight: .medium)).foregroundStyle(color)
             }
             .lineLimit(2)
             .multilineTextAlignment(.center)
             .offset(y: state.focused ? 10 : 0)
             .animation(.easeOut(duration: 0.15), value: state.focused)
         }
-        .frame(width: Theme.Layout.poster.width)
+        .frame(width: entity.kind == .person ? CastCard.photo : Theme.Layout.poster.width)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "\(entity.title), \(caption)"))
     }
@@ -303,9 +312,9 @@ private struct CineMeta: View {
     var body: some View {
         HStack(spacing: 24) {
             switch entity.kind {
-            case .movie: Text("Film")
-            case .tv: Text("Série")
-            case .person: Text("Artiste")
+            case .movie: Badge(text: "Film")
+            case .tv: Badge(text: "Série")
+            case .person: Badge(text: "Artiste")
             }
             if let year = entity.year { Text(verbatim: year) }
             if let rating = entity.rating {
@@ -340,7 +349,7 @@ private struct CineWhyScreen: View {
                         VStack(alignment: .leading, spacing: 14) {
                             Text("Pourquoi c'est là ?").font(Theme.body(27, weight: .semibold)).foregroundStyle(item.zone.color)
                             Text(verbatim: item.entity.title)
-                                .font(Theme.display(64, extraBold: true)).foregroundStyle(Theme.text).lineLimit(2).minimumScaleFactor(0.6)
+                                .font(Theme.display(80, extraBold: true)).foregroundStyle(Theme.text).lineLimit(2)
                             CineMeta(entity: item.entity)
                         }
                         link(item)
@@ -352,7 +361,7 @@ private struct CineWhyScreen: View {
                                 }
                             }
                         }
-                        HStack(spacing: 24) {
+                        HStack(spacing: Theme.Layout.buttonSpacing) {
                             Button { explore(item.entity) } label: { Label("Explorer d'ici", systemImage: "point.3.connected.trianglepath.dotted") }
                                 .buttonStyle(PillButtonStyle())
                                 .focused($onExplore)
@@ -363,10 +372,12 @@ private struct CineWhyScreen: View {
                         linked(item.related.compactMap { map.items[$0] })
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 200)
-                    .padding(.vertical, 90)
+                    .padding(.leading, Theme.Layout.pageLeading)
+                    .padding(.trailing, Theme.Layout.pageTrailing)
+                    .padding(.vertical, 96)
                 }
                 .scrollClipDisabled()
+                .ignoresSafeArea()
                 .id(key)
             }
         }
@@ -401,7 +412,7 @@ private struct CineWhyScreen: View {
     private func linked(_ items: [CineItem]) -> some View {
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: 20) {
-                Text("Aussi lié dans cette carte").font(Theme.display(34)).foregroundStyle(Theme.text)
+                Text("Aussi lié dans cette carte").font(Theme.body(30, weight: .semibold)).foregroundStyle(Theme.text)
                 ScrollView(.horizontal) {
                     LazyHStack(alignment: .top, spacing: Theme.Layout.rowSpacing) {
                         ForEach(items) { item in

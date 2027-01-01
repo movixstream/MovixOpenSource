@@ -10,8 +10,15 @@ struct PartyTests {
         #expect(PartyTicket.code(in: "AB2CD") == nil && PartyTicket.code(in: "https://movix.example/") == nil)
     }
 
+    @Test func namesReadTheSameAsOnOtherPlatforms() {
+        #expect(L10n.names(["Paul", "Léa"], in: .fr) == "Paul et Léa")
+        #expect(L10n.names(["Paul", "Léa", "Noé"], in: .fr) == "Paul, Léa et Noé")
+        #expect(L10n.names(["Paul", "Léa"], in: .en) == "Paul and Léa")
+        #expect(L10n.names(["Paul", "Léa", "Noé"], in: .en) == "Paul, Léa and Noé")
+    }
+
     @Test func packetsAreRead() {
-        #expect(PartyPacket(#"0{"sid":"a","upgrades":[],"pingInterval":25000,"pingTimeout":20000}"#) == .open(silence: 45000))
+        #expect(PartyPacket(#"0{"sid":"a","upgrades":[],"pingInterval":25000,"pingTimeout":20000}"#) == .open(silence: 45000, interval: 25000))
         #expect(PartyPacket("2") == .ping && PartyPacket("1") == .closed)
         #expect(PartyPacket(#"40/watchparty,{"sid":"me"}"#) == .joined(id: "me"))
         #expect(PartyPacket(#"44/watchparty,{"message":"non"}"#) == .refused)
@@ -48,18 +55,19 @@ struct PartyTests {
         #expect(PartySync.move(.fluid, drift: 0.3, roomRate: 1, correcting: false) == .rate(1, correcting: false))
         #expect(PartySync.move(.fluid, drift: 0.3, roomRate: 1, correcting: true) == .rate(1 + 0.3 * 0.06, correcting: true))
         #expect(PartySync.move(.fluid, drift: -4, roomRate: 1, correcting: false) == .rate(0.97, correcting: true))
-        #expect(PartySync.move(.fluid, drift: 6, roomRate: 1, correcting: false) == .jump)
-        #expect(PartySync.move(.classic, drift: 3.5, roomRate: 1, correcting: false) == .jump)
+        #expect(PartySync.move(.fluid, drift: 6, roomRate: 1, correcting: false) == .ask(1.03, correcting: true))
+        // Classique, à l'arrêt : le seuil est plus serré.
+        #expect(PartySync.move(.classic, drift: 0.8, roomRate: 1, correcting: false, roomPlaying: false) == .jump)
         // À 2×, dix secondes de vidéo en font cinq de retard.
         #expect(PartySync.move(.fluid, drift: 8, roomRate: 2, correcting: false) == .rate(2.06, correcting: true))
     }
 
     @Test func synchroWaitsForTheLast() {
         #expect(PartySync.move(.synchro, drift: 0.02, roomRate: 1, correcting: true) == .rate(1, correcting: false))
-        #expect(PartySync.move(.synchro, drift: 0.5, roomRate: 1, correcting: false) == .rate(1.05, correcting: true))
+        #expect(PartySync.move(.synchro, drift: 0.5, roomRate: 1, correcting: false) == .rate(1.05, correcting: false))
         #expect(PartySync.move(.synchro, drift: 2, roomRate: 1, correcting: false) == .wait)
         #expect(PartySync.move(.synchro, drift: -2, roomRate: 1, correcting: false) == .hold)
-        #expect(PartySync.move(.synchro, drift: 40, roomRate: 1, correcting: false) == .jump)
+        #expect(PartySync.move(.synchro, drift: 40, roomRate: 1, correcting: false) == .wait)
     }
 
     @Test func gesturesAreWhatTheRoomDidNotAskFor() {
@@ -80,7 +88,7 @@ struct PartyTests {
     @Test func theRoomNamesItsTitle() throws {
         func media(_ json: String) throws -> PartyMedia { try JSONDecoder().decode(PartyMedia.self, from: Data(json.utf8)) }
         let episode = try media(#"{"title":"A","mediaType":"tv","mediaId":"94997","seasonNumber":2,"episodeNumber":3,"isAnime":false}"#).request
-        #expect(episode == PlayRequest(type: .tv, tmdbId: 94997, season: 2, episode: 3))
+        #expect(episode == PlayRequest(type: .tv, tmdbId: 94997, season: 2, episode: 3, anime: false))
         #expect(try media(#"{"title":"A","mediaType":"movie","mediaId":"27205","seasonNumber":null}"#).request == PlayRequest(type: .movie, tmdbId: 27205))
         #expect(try media(#"{"title":"A","mediaType":"movie","mediaId":null}"#).request == nil)
         var known = PlayRequest(type: .movie, tmdbId: 27205)
@@ -102,6 +110,99 @@ struct PartyTests {
         #expect(streams.map { $0["url"] } == ["https://a/2.mp4", "https://a/1.m3u8"] && streams.map { $0["type"] } == ["file", "hls"])
         #expect(shared["src"] as? String == "https://a/2.mp4" && shared["mediaId"] as? String == "1" && shared["episodeNumber"] as? Int == 4)
         #expect(PartyShare.media(target, sources: [], current: nil, position: 0, page: "https://site/watch")["src"] as? String == "https://site/watch")
+    }
+}
+
+/// Cas communs aux télés : `tests/fixtures/watchparty-tv.json`, à la racine du dépôt.
+struct SharedPartyTests {
+    private struct Cases: Decodable {
+        struct Move: Decodable { let name: String, mode: String, action: String, drift: Double, roomRate: Double, rate: Double }
+        struct Jump: Decodable { let name: String, before: PartyPlayback?, after: PartyPlayback, jump: Bool }
+        struct Gap: Decodable { let name: String, seconds: Double, text: String }
+        struct Left: Decodable { let name: String, end: Double, now: Double, seconds: Int }
+        struct Gesture: Decodable {
+            struct Seen: Decodable { let at: Double, position: Double, playing: Bool, rate: Double }
+            struct Expected: Decodable { let kind: String, rate: Double? }
+            let name: String, seen: Seen, now: Double, position: Double, playing: Bool, rate: Double, gesture: Expected?
+        }
+        struct Code: Decodable { let name: String, typed: String, code: String? }
+        let move: [Move], roomJump: [Jump], gap: [Gap], length: [Gap], left: [Left], gesture: [Gesture], code: [Code]
+    }
+
+    private let cases: Cases
+    private static let fixtures = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appending(path: "tests/fixtures")
+
+    init() throws {
+        cases = try JSONDecoder().decode(Cases.self, from: Data(contentsOf: Self.fixtures.appending(path: "watchparty-tv.json")))
+    }
+
+    @Test func followingTheRoom() throws {
+        for c in cases.move {
+            let mode = try #require(PartyMode(rawValue: c.mode))
+            let expected: String, rate: Double
+            switch PartySync.move(mode, drift: c.drift, roomRate: c.roomRate, correcting: false) {
+            case .rate(let value, _): (expected, rate) = ("rate", value)
+            case .jump: (expected, rate) = ("jump", c.roomRate)
+            case .ask(let value, _): (expected, rate) = ("ask", value)
+            case .hold: (expected, rate) = ("hold", c.roomRate)
+            case .wait: (expected, rate) = ("wait", c.roomRate)
+            }
+            #expect(expected == c.action && abs(rate - c.rate) < 1e-9, "\(c.name)")
+        }
+    }
+
+    /// Règles du site : `tests/fixtures/watchpartySyncPolicy.json`.
+    @Test func sitePolicy() throws {
+        struct Policy: Decodable {
+            struct Decide: Decodable {
+                let name: String, mode: String, zone: String, drift: Double, rate: Double, roomRate: Double?
+                let roomPlaying: Bool, localPlaying: Bool, correcting: Bool, correctingAfter: Bool
+            }
+            struct Sample: Decodable { let offsetMs: Double, rttMs: Double }
+            struct Clock: Decodable { let name: String, samples: [Sample], offsetMs: Double, typicalRttMs: Double? }
+            let decide: [Decide], clock: [Clock]
+        }
+        let policy = try JSONDecoder().decode(Policy.self, from: Data(contentsOf: Self.fixtures.appending(path: "watchpartySyncPolicy.json")))
+        for c in policy.decide {
+            let mode = try #require(PartyMode(rawValue: c.mode)), roomRate = c.roomRate ?? 1
+            let zones: [String], rate: Double, after: Bool
+            switch PartySync.move(mode, drift: c.drift, roomRate: roomRate, correcting: c.correcting, roomPlaying: c.roomPlaying, playing: c.localPlaying) {
+            case .rate(let value, let corrects): (zones, rate, after) = (["sync", "rate"], value, corrects)
+            case .ask(let value, let corrects): (zones, rate, after) = (["away"], value, corrects)
+            case .wait: (zones, rate, after) = (["behind"], roomRate, false)
+            case .hold: (zones, rate, after) = (["ahead"], roomRate, false)
+            case .jump: (zones, rate, after) = ([], roomRate, false)
+            }
+            #expect(zones.contains(c.zone) && abs(rate - c.rate) < 1e-9 && after == c.correctingAfter, "\(c.name)")
+        }
+        for c in policy.clock {
+            var clock = PartyClock()
+            for s in c.samples { clock.add(sent: 1000, received: 1000 + s.rttMs, server: 1000 + s.offsetMs + s.rttMs / 2) }
+            #expect(abs(clock.offset - c.offsetMs) < 1e-9 && clock.trip == c.typicalRttMs, "\(c.name)")
+        }
+    }
+
+    @Test func jumpsAndGaps() {
+        for c in cases.roomJump { #expect(PartySync.roomJump(from: c.before, to: c.after) == c.jump, "\(c.name)") }
+        for c in cases.length { #expect(PartySync.gapText(c.seconds) == c.text, "\(c.name)") }
+        for c in cases.left { #expect(PartySync.secondsLeft(until: c.end, now: c.now) == c.seconds, "\(c.name)") }
+        for c in cases.gap { #expect(PartySync.gapText(c.seconds) == c.text, "\(c.name)") }
+        #expect(PartySync.wholeGap(1e300) == 359_999 && PartySync.wholeGap(-.infinity) == -359_999 && PartySync.wholeGap(.nan) == nil)
+        for c in cases.code { #expect(PartyTicket.code(in: c.typed) == c.code, "\(c.name)") }
+    }
+
+    @Test func gestures() {
+        for c in cases.gesture {
+            let seen = PartySync.Seen(at: c.seen.at, position: c.seen.position, playing: c.seen.playing, rate: c.seen.rate)
+            let expected: PartySync.Gesture? = switch c.gesture?.kind {
+            case "play": .play
+            case "pause": .pause
+            case "seek": .seek
+            case "speed": .speed(c.gesture?.rate ?? 0)
+            default: nil
+            }
+            #expect(PartySync.gesture(seen, at: c.now, position: c.position, rate: c.playing ? c.rate : 0) == expected, "\(c.name)")
+        }
     }
 }
 

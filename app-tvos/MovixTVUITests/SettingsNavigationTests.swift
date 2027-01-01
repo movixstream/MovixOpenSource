@@ -20,8 +20,8 @@ final class SettingsNavigationTests: XCTestCase {
         XCTAssertTrue(app.buttons["Compte"].waitForExistence(timeout: 20))
         Thread.sleep(forTimeInterval: 3)
         XCTAssertEqual(focused.label, "Compte")
-        for (index, name) in ["Mode enfant", "Lecture", "Sous-titres", "Couleur d'accent", "Rangées de l'accueil",
-                              "Menu de gauche", "VIP", "Clé TMDB", "Langue"].enumerated() {
+        for (index, name) in ["Mode enfant", "Apparence", "Sous-titres", "Accueil", "Menu de gauche",
+                              "Lecture", "Clé VIP", "Clé TMDB", "Langue"].enumerated() {
             press(.down)
             XCTAssertEqual(focused.label, name)
             let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())

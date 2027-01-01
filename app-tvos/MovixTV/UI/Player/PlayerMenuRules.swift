@@ -14,12 +14,13 @@ nonisolated enum PlayerMenuRules {
     /// Lecteurs encore à extraire montrés au plus dans le menu Source.
     static let maxDeviceRows = 30
 
-    /// Vitesses proposées dans la barre de lecture.
-    static let speeds: [Float] = [0.5, 0.75, 1, 1.25, 1.5, 2]
+    /// Vitesses proposées dans la barre de lecture, celles du site.
+    static let speeds: [Float] = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
 
-    /// « 0,75× » ou « 0.75× » selon la langue de l'appli.
+    /// « ×0,75 » (virgule ou point selon la langue) et « Normale », comme sur les autres télés.
     static func speedLabel(_ rate: Float, locale: Locale) -> String {
-        Double(rate).formatted(.number.precision(.fractionLength(0...2)).locale(locale)) + "×"
+        guard rate != 1 else { return String(localized: "Normale", bundle: L10n.bundle) }
+        return "×" + Double(rate).formatted(.number.precision(.fractionLength(0...2)).locale(locale))
     }
 
     /// Lignes « Extraction sur la télé », dans l'ordre des lecteurs trouvés :

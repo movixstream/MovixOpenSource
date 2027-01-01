@@ -39,10 +39,16 @@ final class LiveController {
     @ObservationIgnored private var tried: Set<String> = []
     /// Serveurs dont le son ne suit pas l'image : seulement faute de mieux.
     @ObservationIgnored private var outOfSync: [Server] = []
+    /// En retard sur le direct, après une pause ou un retour en arrière.
+    private(set) var isLate = false
+    @ObservationIgnored private var edgeTask: Task<Void, Never>?
+    /// Écart habituel de cette lecture avec la fin de la liste.
+    @ObservationIgnored private var usualGap: Double?
     @ObservationIgnored private let log = Logger(subsystem: "com.movix.tvos", category: "live")
 
     /// Une image est à l'écran. Certains flux donnent le son sans l'image : les croire lancés laisserait un écran noir.
     @ObservationIgnored var showsImage: () -> Bool = { true }
+    @ObservationIgnored var watched: WatchedTime?
 
     /// Sans image au bout de ce délai, le serveur laisse la place au suivant.
     private static let patience = Duration.seconds(12)
@@ -61,10 +67,15 @@ final class LiveController {
         player.allowsExternalPlayback = false
     }
 
+    /// Relances du serveur en cours, comme sur Android TV et LG.
+    @ObservationIgnored private var repairs = 0
+    private static let maxRepairs = 2
+
     func start() { open(channel) }
 
     func open(_ next: LiveChannel) {
         channel = next
+        watched?.watch(.of(next))
         tried = []
         outOfSync = []
         unreadable = false
@@ -115,11 +126,53 @@ final class LiveController {
     }
 
     func stop() {
+        watched?.stop()
         task?.cancel()
         stopPlayback()
     }
 
+    // MARK: Retard sur le direct
+
+    /// Suit l'écart avec le direct, chaque seconde.
+    private func followEdge(_ item: AVPlayerItem) {
+        edgeTask?.cancel()
+        usualGap = nil
+        setLate(false)
+        edgeTask = Task { [weak self, weak item] in
+            var lost = 0
+            while (try? await Task.sleep(for: .seconds(1))) != nil {
+                guard let self, let item, self.player.currentItem === item, self.phase == .playing else { return }
+                let range = item.seekableTimeRanges.last?.timeRangeValue
+                let now = item.currentTime().seconds
+                let kept = range.map { LiveEdge.isKept(now, from: $0.start.seconds) } ?? false
+                if kept, let end = range?.end.seconds, (end - now).isFinite {
+                    let gap = end - now
+                    self.usualGap = min(self.usualGap ?? gap, gap)
+                    self.setLate(LiveEdge.isLate(gap: gap, usual: self.usualGap ?? gap))
+                }
+                // Après une longue pause, la chaîne n'a plus ce passage : retour au direct, sans erreur.
+                lost = !kept && self.player.timeControlStatus == .waitingToPlayAtSpecifiedRate ? lost + 1 : 0
+                if lost >= LiveEdge.patience, let server = self.server { return self.choose(server) }
+            }
+        }
+    }
+
+    private func setLate(_ late: Bool) {
+        guard late != isLate else { return }
+        isLate = late
+        onChange?()
+    }
+
+    func backToLive() {
+        guard let item = player.currentItem, let end = item.seekableTimeRanges.last?.timeRangeValue.end else { return resume() }
+        setLate(false)
+        player.seek(to: end - CMTime(seconds: usualGap ?? 0, preferredTimescale: 600))
+        player.play()
+    }
+
     private func stopPlayback() {
+        edgeTask?.cancel()
+        setLate(false)
         observers = []
         player.pause()
         player.replaceCurrentItem(with: nil)
@@ -156,6 +209,7 @@ final class LiveController {
 
     /// `anySound` : même si le son ne suit pas l'image.
     private func play(_ next: Server, anySound: Bool = false) async {
+        if server?.id != next.id { repairs = 0 }
         server = next
         tried.insert(next.id)
         onChange?()
@@ -178,6 +232,7 @@ final class LiveController {
                               isOutOfSync: { repaired && !anySound && delay == 0 && LocalProxy.shared.lostSync(url) }) {
             case .picture:
                 phase = .playing
+                followEdge(item)
                 log.info("chaîne lancée\(repaired ? ", réparée" : "", privacy: .public)")
                 return
             case .outOfSync:
@@ -268,7 +323,15 @@ final class LiveController {
     private func failed(_ item: AVPlayerItem, reason: String) {
         guard player.currentItem === item else { return }
         log.warning("serveur en échec : \(reason, privacy: .public)")
-        // Coupée après avoir marché : les serveurs déjà essayés ont droit à un nouvel essai.
+        // Coupée après avoir marché : le même serveur est relancé deux fois avant de passer au suivant.
+        if phase == .playing, repairs < Self.maxRepairs, let server {
+            repairs += 1
+            phase = .loading
+            task?.cancel()
+            task = Task { await self.play(server) }
+            return
+        }
+        // Les serveurs déjà essayés ont droit à un nouvel essai.
         if phase == .playing { tried = Set([server?.id].compactMap { $0 }) }
         phase = .loading
         task?.cancel()

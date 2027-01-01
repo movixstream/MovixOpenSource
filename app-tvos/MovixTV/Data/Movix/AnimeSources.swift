@@ -12,12 +12,14 @@ nonisolated struct AnimeWork: Sendable, Equatable {
         /// Rang de l'épisode sur anime-sama (1, 2…), à renvoyer à `anime/episode`.
         var index: Int
         var links: [Links] = []
+        var name = ""
     }
 
     nonisolated struct Season: Sendable, Equatable {
         /// Chemin de la saison sur anime-sama (`saison1`, `saison2-2`, `film`, `oav`…).
         var path: String
         var episodes: [Episode]
+        var name = ""
     }
 
     var slug: String?
@@ -27,8 +29,9 @@ nonisolated struct AnimeWork: Sendable, Equatable {
         (root as? [[String: Any]] ?? []).map { work in
             AnimeWork(slug: work["slug"] as? String, seasons: (work["seasons"] as? [[String: Any]] ?? []).map { season in
                 Season(path: season["path"] as? String ?? "", episodes: (season["episodes"] as? [[String: Any]] ?? []).map {
-                    Episode(index: ($0["index"] as? NSNumber)?.intValue ?? 0, links: links($0["streaming_links"]))
-                })
+                    Episode(index: ($0["index"] as? NSNumber)?.intValue ?? 0, links: links($0["streaming_links"]),
+                            name: $0["name"] as? String ?? "")
+                }, name: season["name"] as? String ?? "")
             })
         }
     }
@@ -92,7 +95,8 @@ nonisolated enum AnimeMatch {
 /// Sources anime-sama d'un film ou d'un épisode TMDB, comme la page de lecture
 /// anime du site : l'œuvre reliée à l'ID TMDB par le serveur, l'épisode
 /// retrouvé par `AnimeMatch`, puis ses lecteurs demandés à `anime/episode`
-/// (adresses à jour). Port de `AnimeSources.kt`, sans le mode anime.
+/// (adresses à jour). En mode anime, la demande porte déjà les numéros
+/// d'anime-sama. Port de `AnimeSources.kt`.
 actor AnimeSources {
     /// Site d'où viennent les lecteurs (`ANIME_SAMA_URL` de la Main API).
     static let siteReferer = "https://anime-sama.to/"
@@ -111,17 +115,39 @@ actor AnimeSources {
     }
 
     func load(_ req: PlayRequest) async -> [PlaybackSource] {
-        guard !req.isAnimeMode, let facts = try? await details(req.type, req.tmdbId), facts.animation else { return [] }
-        let target = await works(req.type, req.tmdbId).lazy.compactMap { work in
-            req.isTv
-                ? AnimeMatch.episode(work, tmdbCounts: facts.episodeCounts, season: req.season ?? 1, episode: req.episode ?? 1)
-                : AnimeMatch.movie(work)
-        }.first
-        guard let target else { return [] }
+        guard let target = await target(req) else { return [] }
         let slug = target.slug.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-_.~"))) ?? target.slug
         let fresh = await get("anime/episode/\(slug)", ["season": target.season.path, "episode": String(target.episode.index)]) as? [String: Any]
         let links = AnimeWork.links(fresh?["streaming_links"])
         return Self.sources(links.contains { !$0.players.isEmpty } ? links : target.episode.links)
+    }
+
+    private func target(_ req: PlayRequest) async -> AnimeMatch.Target? {
+        if req.isAnimeMode {
+            return await series(req.tmdbId).flatMap { AnimeMode.episode($0, season: req.season ?? 1, episode: req.episode ?? 1) }
+        }
+        guard let facts = try? await details(req.type, req.tmdbId), facts.animation else { return nil }
+        return await works(req.type, req.tmdbId).lazy.compactMap { work in
+            req.isTv
+                ? AnimeMatch.episode(work, tmdbCounts: facts.episodeCounts, season: req.season ?? 1, episode: req.episode ?? 1)
+                : AnimeMatch.movie(work)
+        }.first
+    }
+
+    /// Œuvre du mode anime d'une série ; `nil` si anime-sama ne l'a pas.
+    func series(_ tvId: Int) async -> AnimeWork? { AnimeMode.work(await works(.tv, tvId)) }
+
+    /// Mode d'une reprise lancée de l'accueil, le même que sur la fiche.
+    func startsInAnimeMode(_ req: PlayRequest) async -> Bool {
+        guard req.isTv, AnimeMode.onByDefault(req.tmdbId), let facts = try? await details(.tv, req.tmdbId), facts.animation,
+              let work = await series(req.tmdbId) else { return false }
+        return AnimeMode.episode(work, season: req.season ?? 1, episode: req.episode ?? 1) != nil
+    }
+
+    /// Numéros d'anime-sama ? TMDB donnerait alors un autre épisode.
+    func resumesInAnimeMode(_ entry: ContinueEntry) async -> Bool {
+        if let known = entry.animeMode { return known }
+        return await startsInAnimeMode(PlayRequest(type: entry.type, tmdbId: entry.id, season: entry.season, episode: entry.episode))
     }
 
     private func works(_ type: MediaType, _ id: Int) async -> [AnimeWork] {

@@ -169,6 +169,32 @@ struct MovixSourcesTests {
             #expect(vip.activeKey == "VIP-abc")
         }
 
+        /// Même cas qu'Android TV et LG : « l » tapé pour « I ».
+        @Test func mistypedKeyIsCorrectedByTheServer() async {
+            let answer: SourcesStubServer.Handler = { r in
+                if r.path == "/api/verify-access-code" { return (200, #"{"success":true,"data":{"key":"VIP-ESSAI"}}"#) }
+                return (200, r.header("x-access-key") == "VIP-ESSAI" ? #"{"vip":true}"# : #"{"vip":false,"reason":null}"#)
+            }
+            SourcesStubServer.reset(answer)
+            let store = MemoryVipStore()
+            #expect(await VipManager(api: SourcesStubServer.api(), store: store).submit("VIP-ESSAl", typed: true) == .ok)
+            #expect(store.load() == "VIP-ESSAI")
+            #expect(SourcesStubServer.requests.map(\.path) == ["/api/check-vip", "/api/verify-access-code", "/api/check-vip"])
+
+            // Clé lue dans le profil : la route aux essais comptés n'est pas appelée.
+            SourcesStubServer.reset(answer)
+            #expect(await VipManager(api: SourcesStubServer.api(), store: MemoryVipStore()).submit("VIP-ESSAl") == .invalid)
+            #expect(SourcesStubServer.requests.map(\.path) == ["/api/check-vip"])
+        }
+
+        @Test func mistypedKeyNotFoundOrExpiredKeepsItsMessage() async {
+            SourcesStubServer.reset { r in r.path == "/api/verify-access-code" ? (404, #"{"success":false}"#) : (200, #"{"vip":false}"#) }
+            #expect(await VipManager(api: SourcesStubServer.api(), store: MemoryVipStore()).submit("VIP-x", typed: true) == .invalid)
+            SourcesStubServer.reset { _ in (200, #"{"vip":false,"reason":"key_expired"}"#) }
+            #expect(await VipManager(api: SourcesStubServer.api(), store: MemoryVipStore()).submit("VIP-x", typed: true) == .expired)
+            #expect(SourcesStubServer.requests.count == 1)
+        }
+
         @Test func invalidKeyIsNotStored() async {
             SourcesStubServer.reset { _ in (200, #"{"vip":false,"expiresAt":null,"duration":null,"reason":null}"#) }
             let store = MemoryVipStore()
@@ -228,6 +254,44 @@ struct MovixSourcesTests {
             #expect(await submit.value == .invalid)
             #expect(vip.state == VipState())
             #expect(store.load() == nil)
+        }
+
+        @Test func refusalTellsTheReasonOfTheServer() async {
+            for (body, expected) in [(#"{"vip":false,"reason":"key_expired"}"#, VipSubmitResult.expired),
+                                     (#"{"vip":false,"reason":"key_inactive"}"#, .inactive), (#"{"vip":false}"#, .invalid)] {
+                SourcesStubServer.reset { _ in (200, body) }
+                #expect(await VipManager(api: SourcesStubServer.api(), store: MemoryVipStore()).submit("VIP-x") == expected)
+            }
+            SourcesStubServer.reset { _ in (503, "{}") }
+            #expect(await VipManager(api: SourcesStubServer.api(), store: MemoryVipStore()).submit("VIP-x") == .unavailable)
+        }
+
+        @Test func aKeyRefusedLaterIsSaid() async {
+            SourcesStubServer.reset { _ in (200, #"{"vip":false,"reason":"key_expired"}"#) }
+            let vip = VipManager(api: SourcesStubServer.api(), store: MemoryVipStore("VIP-old"))
+            vip.restore()
+            await vip.refresh()
+            #expect(vip.refused && vip.state == VipState())
+            vip.clear()
+            #expect(!vip.refused)
+        }
+
+        @Test func endDateIsReadAsTextSecondsOrMilliseconds() {
+            let day = Date(timeIntervalSince1970: 1_800_000_000)
+            for raw in ["1800000000", "1800000000000", "2027-01-15T08:00:00.000Z", "2027-01-15T08:00:00Z"] {
+                #expect(VipState(expiresAt: raw).expiry == day, "\(raw)")
+            }
+            #expect(VipState().expiry == nil && VipState(expiresAt: "never").expiry == nil)
+            let sent = VipProfileRule.shareOps(VipState(key: "VIP-x", vip: true, expiresAt: "1800000000", checked: true))
+            #expect(sent.contains(SyncOp(key: "access_code_expires", value: "2027-01-15T08:00:00Z")))
+        }
+
+        /// « Supprimer la clé » : la synchro suivante ne la ramène pas, elle la retire du profil.
+        @Test func aRemovedKeyDoesNotComeBackFromTheProfile() {
+            #expect(VipProfileRule.action(tv: VipState(), profileKey: "VIP-x", removed: "VIP-x") == .erase)
+            #expect(VipProfileRule.action(tv: VipState(), profileKey: "VIP-y", removed: "VIP-x") == .importKey)
+            #expect(VipProfileRule.action(tv: VipState(), profileKey: nil, removed: "VIP-x") == .none)
+            #expect(VipProfileRule.removeOps.allSatisfy { $0.change == .remove } && VipProfileRule.removeOps.count == 3)
         }
 
         @Test func keyIsConfirmedOnlyAfterTheServerSaysVip() async {
@@ -585,6 +649,17 @@ struct MovixSourcesTests {
             let asked = SourcesStubServer.requests.last
             #expect(asked?.query("season") == "saison2")
             #expect(asked?.query("episode") == "2")
+
+            // « Reprendre » : le serveur dit s'il s'agit du mode anime ; sinon, la règle du lecteur.
+            func entry(_ season: Int, _ episode: Int, animeMode: Bool? = nil) -> ContinueEntry {
+                ContinueEntry(key: "", id: 9, type: .tv, season: season, episode: episode,
+                              progress: Progress(position: 60, duration: 600, timestamp: ""), animeMode: animeMode)
+            }
+            #expect(await anime.resumesInAnimeMode(entry(2, 2)))
+            #expect(await !anime.resumesInAnimeMode(entry(1, 3))) // numéros de TMDB
+            #expect(await !anime.resumesInAnimeMode(entry(2, 2, animeMode: false)))
+            #expect(await !live.resumesInAnimeMode(entry(1, 1)))
+            #expect(await live.resumesInAnimeMode(entry(1, 1, animeMode: true)))
         }
     }
 }

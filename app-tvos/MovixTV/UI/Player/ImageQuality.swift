@@ -46,7 +46,10 @@ extension PlayerController {
         return imageLevels.first { $0.id <= imageLimit } ?? imageLevels.last
     }
 
-    private func limitImage(_ item: AVPlayerItem) {
-        item.preferredMaximumResolution = imageLevel?.size ?? .zero
+    /// La définition choisie dans le lecteur, sinon la qualité maximale des réglages.
+    func limitImage(_ item: AVPlayerItem) {
+        let limit = PlaybackSettings.maxQuality()
+        let height = Double(SourceSelector.ceiling(limit))
+        item.preferredMaximumResolution = imageLevel?.size ?? (limit == 0 ? .zero : CGSize(width: height * 16 / 9, height: height))
     }
 }

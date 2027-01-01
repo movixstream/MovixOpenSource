@@ -5,6 +5,8 @@ nonisolated enum AccountError: Error, Equatable {
     /// 401 avec un jeton : la session de la télé a été supprimée depuis le site.
     case sessionRevoked
     case http(Int)
+    /// Refus au sujet du code parental : `code` de la réponse.
+    case parental(String)
     case badResponse
 }
 

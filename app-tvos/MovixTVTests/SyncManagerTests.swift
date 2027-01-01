@@ -10,6 +10,8 @@ nonisolated final class SyncStubServer: URLProtocol, @unchecked Sendable {
     }
 
     nonisolated(unsafe) static var replies: [String: Reply] = [:]
+    /// Appelé à chaque requête, avant la réponse.
+    nonisolated(unsafe) static var onRequest: (@Sendable (String) -> Void)?
     nonisolated(unsafe) static var received: [(path: String, body: [String: Any])] = []
     static let lock = NSLock()
 
@@ -17,6 +19,7 @@ nonisolated final class SyncStubServer: URLProtocol, @unchecked Sendable {
         lock.withLock {
             self.replies = replies
             received = []
+            onRequest = nil
         }
     }
 
@@ -43,6 +46,7 @@ nonisolated final class SyncStubServer: URLProtocol, @unchecked Sendable {
             stream.close()
         }
         let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        Self.lock.withLock { Self.onRequest }?(path)
         let reply = Self.lock.withLock {
             Self.received.append((path, body))
             return Self.replies[path] ?? Reply()
@@ -90,6 +94,15 @@ struct SyncManagerTests {
         #expect(store[TvKeys.syncOutbox] == #"["watchlist_movie"]"#)
     }
 
+    @Test func limitChangedElsewhereAppliesWhileTheAppStaysOpen() async {
+        SyncStubServer.reset(["/api/profiles": .init(body: #"{"success":true,"profiles":[{"id":"p1","name":"Camille","ageRestriction":0}]}"#)])
+        await sync.refresh()
+        #expect(accounts.ageLimit == 0)
+        SyncStubServer.reset(["/api/profiles": .init(body: #"{"success":true,"profiles":[{"id":"p1","name":"Camille","ageRestriction":12}]}"#)])
+        await sync.refresh()
+        #expect(accounts.ageLimit == 12)
+    }
+
     @Test func nothingQueuedWithoutAccount() async {
         accounts.signOutLocally()
         store.set("watchlist_movie", "[]")
@@ -120,6 +133,42 @@ struct SyncManagerTests {
         // La reprise plus récente de la télé repart au serveur.
         #expect(SyncStubServer.syncOps.map { $0["key"] as? String } == ["progress_1"])
         #expect(sync.pendingKeys.isEmpty)
+    }
+
+    @Test func dataCollectionRefusalFollowsTheProfile() async {
+        SyncStubServer.reset([
+            "/api/profiles/p1/data": .init(body: #"{"data":{"privacy_data_collection":false}}"#),
+            "/api/profiles/p2/data": .init(body: #"{"data":{"watched_tv":"[]"}}"#),
+        ])
+        // Choix pas encore reçu : rien n'est envoyé.
+        #expect(!Library.collectsData(store.values))
+        await sync.pull(force: true)
+        #expect(store[Library.dataCollectionKey] == "false")
+        // Profil vide (serveur en panne) : le refus connu reste.
+        SyncStubServer.lock.withLock { SyncStubServer.replies["/api/profiles/p1/data"] = .init(body: #"{"data":{}}"#) }
+        await sync.pull(force: true)
+        #expect(store[Library.dataCollectionKey] == "false")
+        #expect(await sync.switchProfile(LinkedProfile(id: "p2", name: "Léa")))
+        #expect(Library.collectsData(store.values))
+        #expect(SyncStubServer.syncOps.isEmpty)
+    }
+
+    @Test func watchedTimeIsPostedLikeTheSite() async throws {
+        let view = WrappedView.of(PlayRequest(type: .tv, tmdbId: 1399, season: 2, episode: 3))
+        let now = try #require(DateComponents(calendar: Calendar(identifier: .gregorian), year: 2026, month: 12, day: 5, hour: 21).date)
+        #expect(await accounts.api.track(Self.account, view, seconds: 30, now: now))
+        let sent = try #require(SyncStubServer.lock.withLock { SyncStubServer.received.first })
+        #expect(sent.path == "/api/wrapped/track")
+        let expected: [String: Any] = [
+            "userId": "42", "profileId": "p1", "type": "viewing", "month": 12, "year": 2026, "hourOfDay": 21, "duration": 30,
+            "contentType": "tv", "contentId": "1399", "seasonNumber": 2, "episodeNumber": 3,
+        ]
+        #expect(NSDictionary(dictionary: sent.body) == NSDictionary(dictionary: expected))
+        for (status, settled) in [401: true, 403: true, 429: false, 503: false] {
+            SyncStubServer.reset(["/api/wrapped/track": .init(status: status, body: "{}")])
+            #expect(await accounts.api.track(Self.account, view, seconds: 30) == settled, "\(status)")
+        }
+        #expect(accounts.account != nil)
     }
 
     @Test func answerWithoutDataErasesNothing() async {
@@ -170,21 +219,41 @@ struct SyncManagerTests {
         #expect(sync.pendingKeys.isEmpty)
     }
 
+    /// Cas communs à toutes les plateformes : `tests/fixtures/refus.json`, à la racine du dépôt.
+    @Test func refusedChangesDoNotBlockTheSwitch() async throws {
+        struct Rules: Decodable {
+            struct Refusal: Decodable { var name: String; var status: Int?; var dropped: Bool }
+            var refus: [Refusal]
+        }
+        let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let rules = try JSONDecoder().decode(Rules.self, from: Data(contentsOf: root.appending(path: "tests/fixtures/refus.json")))
+        for c in rules.refus {
+            #expect(SyncMerge.isRefused(c.status) == c.dropped, "\(c.name)")
+            // 401 : la télé se déconnecte. Pas de réponse : `networkFailureKeepsQueue`.
+            guard let status = c.status, status != 401 else { continue }
+            SyncStubServer.reset(["/api/profiles/p1/data": .init(body: #"{"data":{"watchlist_tv":"[]"}}"#)])
+            #expect(await sync.switchProfile(LinkedProfile(id: "p1", name: "Camille")))
+            store.set("watchlist_movie", #"[{"id":\#(status),"type":"movie"}]"#)
+            // Le profil existe toujours : seul le refus compte.
+            SyncStubServer.reset(["/api/sync": .init(status: status, body: "{}"), "/api/profiles/p2/data": .init(body: #"{"data":{"watchlist_tv":"[]"}}"#),
+                                  "/api/profiles": .init(body: #"{"profiles":[{"id":"p1","name":"Camille"},{"id":"p2","name":"Léa"}]}"#)])
+            #expect(await sync.switchProfile(LinkedProfile(id: "p2", name: "Léa")) == c.dropped, "\(c.name)")
+            #expect(accounts.account?.profileId == (c.dropped ? "p2" : "p1"), "\(c.name)")
+            #expect((store["watchlist_movie"] == nil) == c.dropped, "\(c.name)")
+            #expect(sync.pendingKeys == (c.dropped ? [] : ["watchlist_movie"]), "\(c.name)")
+            SyncStubServer.reset()
+            await sync.flush()
+        }
+    }
+
     @Test func deletedProfileDoesNotBlockTheSwitch() async {
-        store.set("watchlist_movie", #"[{"id":1,"type":"movie"}]"#)
-        let refused = SyncStubServer.Reply(status: 404, body: #"{"code":"PROFILE_NOT_FOUND"}"#)
-        let data = SyncStubServer.Reply(body: #"{"data":{"watchlist_tv":"[]"}}"#)
-        // Le profil existe toujours : ses changements attendent, la télé ne bouge pas.
-        SyncStubServer.reset(["/api/sync": refused, "/api/profiles/p2/data": data,
-                              "/api/profiles": .init(body: #"{"profiles":[{"id":"p1","name":"Camille"},{"id":"p2","name":"Léa"}]}"#)])
-        #expect(await !sync.switchProfile(LinkedProfile(id: "p2", name: "Léa")))
-        #expect(sync.pendingKeys == ["watchlist_movie"])
-        SyncStubServer.reset(["/api/sync": refused, "/api/profiles/p2/data": data,
+        // Listes perso relues avant l'envoi : pour un profil supprimé, cette lecture répond 500.
+        store.set(Library.customListsKey, #"[{"id":"a","items":[]}]"#)
+        SyncStubServer.reset(["/api/profiles/p1/data": .init(status: 500, body: "{}"), "/api/profiles/p2/data": .init(body: #"{"data":{"watchlist_tv":"[]"}}"#),
                               "/api/profiles": .init(body: #"{"profiles":[{"id":"p2","name":"Léa"}]}"#)])
         #expect(await sync.switchProfile(LinkedProfile(id: "p2", name: "Léa")))
         #expect(accounts.account?.profileId == "p2")
-        #expect(store["watchlist_movie"] == nil)
-        #expect(store["watchlist_tv"] == "[]")
+        #expect(store[Library.customListsKey] == nil)
         #expect(sync.pendingKeys.isEmpty)
     }
 
@@ -207,6 +276,27 @@ struct SyncManagerTests {
         #expect((ops.first?["value"] as? [String: Any])?["id"] as? Int == 2)
         #expect(sync.pendingKeys.isEmpty)
         #expect(store[TvKeys.syncBase] == nil)
+    }
+
+    @Test func customListKeepsWhatAnotherDeviceJustAdded() async throws {
+        let list = { (items: String) in #"[{"id":"1","name":"L","items":[\#(items)]}]"# }
+        store.setAll(["custom_lists": list("")], notify: false)
+        store.set("custom_lists", list(#"{"id":10,"type":"movie"}"#))
+        let remote = try String(decoding: JSONSerialization.data(withJSONObject: ["data": ["custom_lists": list(#"{"id":20,"type":"movie"}"#)]]), as: UTF8.self)
+        SyncStubServer.reset(["/api/profiles/p1/data": .init(body: remote)])
+        await sync.flush()
+        let sent = try #require(SyncStubServer.syncOps.last { $0["op"] as? String == "arrayAdd" }?["value"] as? [String: Any])
+        #expect((sent["items"] as? [[String: Any]])?.compactMap { $0["id"] as? Int } == [10, 20])
+        #expect(sync.pendingKeys.isEmpty)
+    }
+
+    @Test func accountChangedDuringTheReadReceivesNothing() async {
+        store.set("custom_lists", #"[{"id":"1","name":"L","items":[]}]"#)
+        SyncStubServer.reset(["/api/profiles/p1/data": .init(body: #"{"data":{}}"#)])
+        SyncStubServer.onRequest = { [accounts] _ in DispatchQueue.main.sync { MainActor.assumeIsolated { accounts.signOutLocally() } } }
+        await sync.flush()
+        #expect(SyncStubServer.syncOps.isEmpty)
+        #expect(sync.pendingKeys.isEmpty)
     }
 
     @Test func removalSurvivesAFailedSendAndAPull() async {
@@ -242,12 +332,33 @@ struct SyncManagerTests {
         #expect(store["progress_7"] == "{}")
     }
 
-    @Test func theSameAccountKeepsItsLibrary() async {
-        store.set("watchlist_movie", #"[{"id":1,"type":"movie"}]"#)
-        await relink(userId: "42", profileId: "p1")
-        #expect(SyncStubServer.syncOps.map { $0["key"] as? String } == ["watchlist_movie"])
-        #expect(store["watchlist_movie"] != nil)
-        #expect(store["progress_7"] == "{}")
+    /// Cas communs à toutes les plateformes : `tests/fixtures/deconnexion.json`, à la racine du dépôt.
+    @Test func signOutErasesTheLibraryEvenOffline() async throws {
+        let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appending(path: "tests/fixtures/deconnexion.json"))
+        let rules = try #require(JSONSerialization.jsonObject(with: data) as? [String: [[String: Any]]])
+        let cases = try #require(rules["logout"])
+        for c in cases {
+            store.set(try #require(c["key"] as? String), String(decoding: try JSONSerialization.data(withJSONObject: try #require(c["value"])), as: UTF8.self))
+        }
+        store.set("movix_tv_language", "fr")
+        var vipForgotten = false
+        sync.onSignedOut = { vipForgotten = true }
+        SyncStubServer.reset(["/api/sync": .init(status: 503, body: "{}")])
+        await sync.signOut()
+        for c in cases { #expect(store[c["key"] as! String] == nil, "\(c["name"] ?? "")") }
+        #expect(vipForgotten)
+        #expect(sync.pendingKeys.isEmpty)
+        #expect(store["movix_tv_language"] == "fr")
+    }
+
+    @Test func aFreshlyLinkedTvKnowsTheAccountCode() async {
+        await sync.signOut()
+        SyncStubServer.reset(["/api/profiles": .init(body: #"{"profiles":[{"id":"p1","name":"A"}],"parentalCode":true}"#)])
+        #expect(!accounts.parental.hasCode)
+        _ = accounts.onLinked(LinkPoll(status: "approved", token: "a.b.c", userType: "oauth", userId: "42", profileId: "p1"))
+        await sync.onLinked().value
+        #expect(accounts.parental.hasCode)
     }
 
     @Test func linkingQueuesWholeLocalLibrary() async {

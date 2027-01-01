@@ -24,7 +24,7 @@ actor CineGraphLoader {
 
     func search(_ text: String) async throws -> [CineEntity] {
         let found: CineRawResults = try await api.get("/search/multi", ["query": text, "include_adult": "false"])
-        return CineGraph.hits(found.results?.values ?? [])
+        return CineGraph.hits(found.results?.values ?? []).unique(by: \.id)
     }
 
     /// Films et séries de la semaine, pour un premier centre.

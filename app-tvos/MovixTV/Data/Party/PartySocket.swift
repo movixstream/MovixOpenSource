@@ -4,8 +4,8 @@ import Foundation
 nonisolated enum PartyPacket: Equatable {
     static let namespace = "/watchparty"
 
-    /// Session ouverte : silence au-delà duquel la connexion est perdue, en millisecondes.
-    case open(silence: Double)
+    /// Session ouverte : silence au-delà duquel la connexion est perdue, et temps entre deux pings, en millisecondes.
+    case open(silence: Double, interval: Double)
     case ping, closed
     /// Entrée dans l'espace du service, avec notre identifiant.
     case joined(id: String)
@@ -18,7 +18,7 @@ nonisolated enum PartyPacket: Equatable {
         case "0":
             struct Hello: Decodable { let pingInterval, pingTimeout: Double }
             guard let hello = try? JSONDecoder().decode(Hello.self, from: Data(text.dropFirst().utf8)) else { return nil }
-            self = .open(silence: hello.pingInterval + hello.pingTimeout)
+            self = .open(silence: hello.pingInterval + hello.pingTimeout, interval: hello.pingInterval)
         case "1": self = .closed
         case "2": self = .ping
         case "4":
@@ -50,6 +50,8 @@ nonisolated enum PartyPacket: Equatable {
 
     static let join = "40" + namespace + ","
     static let pong = "3"
+    /// Départ voulu : sans lui, le serveur croit à une coupure et garde la place.
+    static let leave = "41" + namespace + ","
 
     static func event(_ name: String, _ payload: [String: Any]?, answer: Int?) -> String? {
         let list: [Any] = [name] + (payload.map { [$0] } ?? [])
@@ -63,7 +65,8 @@ final class PartySocket {
     enum Event {
         case joined(id: String)
         case message(name: String, payload: Data?)
-        case lost
+        /// Coupée depuis `ago` secondes : comptées depuis le premier ping manqué, comme sur le serveur.
+        case lost(ago: Double)
     }
 
     private let task: URLSessionWebSocketTask
@@ -72,6 +75,7 @@ final class PartySocket {
     private var lastAnswer = 0
     private var heard = Date.now
     private var silence = 45.0
+    private var interval = 25.0
     private var loops: [Task<Void, Never>] = []
 
     init(url: URL, session: URLSession, onEvent: @escaping (Event) -> Void) {
@@ -104,16 +108,25 @@ final class PartySocket {
         if let text = PartyPacket.event(name, payload, answer: id) { send(text) }
     }
 
-    func close() {
+    /// Départ voulu.
+    func leave() {
+        stop()
+        Task { [task] in
+            try? await task.send(.string(PartyPacket.leave))
+            task.cancel(with: .normalClosure, reason: nil)
+        }
+    }
+
+    private func stop() {
         loops.forEach { $0.cancel() }
         loops = []
-        task.cancel(with: .normalClosure, reason: nil)
     }
 
     private func lose() {
         guard !loops.isEmpty else { return }
-        close()
-        onEvent(.lost)
+        stop()
+        task.cancel(with: .normalClosure, reason: nil)
+        onEvent(.lost(ago: max(0, Date.now.timeIntervalSince(heard) - interval)))
     }
 
     private func send(_ text: String) {
@@ -123,8 +136,9 @@ final class PartySocket {
     private func receive(_ text: String) {
         heard = .now
         switch PartyPacket(text) {
-        case .open(let silence):
+        case .open(let silence, let interval):
             self.silence = silence / 1000
+            self.interval = interval / 1000
             send(PartyPacket.join)
         case .ping: send(PartyPacket.pong)
         case .joined(let id): onEvent(.joined(id: id))

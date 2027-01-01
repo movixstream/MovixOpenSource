@@ -106,7 +106,7 @@ final class CommunityNavigationTests: XCTestCase {
 
     func testCommentsOpenWithTheirReplies() {
         launch(["MOVIX_DETAILS": "movie:693134"])
-        XCTAssertTrue(app.buttons["Ma liste"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["À voir"].waitForExistence(timeout: 20))
         Thread.sleep(forTimeInterval: 4)
         for _ in 0..<8 where !focused.contains("scotché") { press(.down) }
         snapshot("commentaires-1")

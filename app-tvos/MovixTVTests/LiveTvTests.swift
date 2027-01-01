@@ -59,6 +59,11 @@ struct LiveTvTests {
         #expect(LiveTv.search(channels, " ").count == 4)
     }
 
+    @Test func lateOnlyBeyondTheUsualGap() {
+        #expect(!LiveEdge.isLate(gap: 20, usual: 12) && LiveEdge.isLate(gap: 40, usual: 12))
+        #expect(LiveEdge.isKept(100, from: 90) && !LiveEdge.isKept(80, from: 90))
+    }
+
     @Test func favoritesCoverEveryServer() throws {
         let channel = LiveTv.group([LiveChannel(id: "vavoo_1", name: "TF1 (1)"), LiveChannel(id: "vavoo_2", name: "TF1 FHD (7)")])[0]
         // Ajoutée sur le site par un autre serveur, avec un favori que l'appli ne lit pas.

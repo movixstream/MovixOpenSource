@@ -28,9 +28,6 @@ nonisolated final class DebugFakeTmdb: URLProtocol, @unchecked Sendable {
                                  "Le Bureau des légendes", "Spider-Man", "Severance", "Frieren", "Oppenheimer", "Lupin"]
 
     private static func body(for path: String, query: String) -> String {
-        if path.contains("/genre/") {
-            return #"{"genres":[{"id":18,"name":"Drame"},{"id":35,"name":"Comédie"},{"id":16,"name":"Animation"},{"id":28,"name":"Action"}]}"#
-        }
         if path.contains("/watch/providers/") {
             return #"{"results":[{"provider_id":8,"provider_name":"Netflix","display_priority":1},{"provider_id":337,"provider_name":"Disney Plus","display_priority":2}]}"#
         }

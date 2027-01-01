@@ -47,7 +47,7 @@ struct CineGraphTests {
     @Test func reasonsExplainTheLink() throws {
         let map = try map()
         #expect(map.items["movie-3"]?.reasons == [.saga(name: "Saga", part: 3, parts: 3)])
-        #expect(map.items["movie-24"]?.reasons == [.themes(keywords: ["rêve", "braquage"], genres: ["Action", "Science-Fiction"])])
+        #expect(map.items["movie-24"]?.reasons == [.themes(keywords: ["rêve", "braquage"], genres: [GenreNames.name(28), GenreNames.name(878)])])
         #expect(map.items["movie-4"]?.reasons.count == 2)
         // Un narrateur hors champ n'a pas de personnage à montrer.
         #expect(map.items["person-203"]?.reasons == [.plays(nil)])

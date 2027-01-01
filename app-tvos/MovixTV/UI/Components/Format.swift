@@ -26,9 +26,9 @@ enum Format {
         return hasTime ? String(localized: "Il reste \(duration(minutes: remaining))", bundle: L10n.bundle) : String(localized: "Film", bundle: L10n.bundle)
     }
 
-    /// « 58 min. Résumé de l'épisode. »
+    /// « 58 min. Résumé de l'épisode. », avec sa date devant s'il n'est pas sorti.
     static func episodeSummary(_ episode: Episode) -> String {
-        let runtime = episode.runtime.map { "\($0) min." }
-        return [runtime, episode.overview.isEmpty ? nil : episode.overview].compactMap { $0 }.joined(separator: " ")
+        let runtime = episode.runtime.map { "\($0) min" }
+        return [ReleaseCalendar.scheduled(episode.airDate), runtime, episode.overview.isEmpty ? nil : episode.overview].compactMap { $0 }.joined(separator: ". ")
     }
 }

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Choix de l'avatar, comme le sélecteur du site : une plateforme en haut
-/// (« Netflix », « Classiques »), ses séries en rangées dessous. OK choisit,
+/// (« Netflix », « Classiques »), ses séries en rangées dessous, qui suivent la plateforme visée. OK choisit,
 /// Retour (géré par « Qui regarde ? ») garde l'avatar d'avant. À l'ouverture,
 /// le focus est sur l'avatar actuel s'il est dans le catalogue.
 struct AvatarPicker: View {
@@ -12,6 +12,7 @@ struct AvatarPicker: View {
     private let groups = AvatarCatalog.groups
     @State private var group: Int
     @FocusState private var focus: Spot?
+    @FocusState private var pill: Int?
     /// Le focus n'est posé qu'à l'ouverture : changer de plateforme le laisse sur les plateformes.
     @State private var placed = false
 
@@ -34,17 +35,19 @@ struct AvatarPicker: View {
                 Text("Choisis un avatar")
                     .font(Theme.display(56, extraBold: true))
                     .foregroundStyle(Theme.text)
-                Text("OK choisit l'avatar, Retour garde celui d'avant.")
+                Text("OK choisit l'avatar, Retour garde celui d'avant. Haut et Bas changent de série.")
                     .font(Theme.body(26))
                     .foregroundStyle(Theme.textMuted)
             }
-            .padding(.horizontal, 80)
+            .padding(.leading, Theme.Layout.pageLeading)
+            .padding(.trailing, Theme.Layout.pageTrailing)
 
             if groups.isEmpty {
                 Text("Aucun avatar disponible.")
                     .font(Theme.body(28))
                     .foregroundStyle(Theme.textMuted)
-                    .padding(.horizontal, 80)
+                    .padding(.leading, Theme.Layout.pageLeading)
+                    .padding(.trailing, Theme.Layout.pageTrailing)
             } else {
                 platforms
                 rows
@@ -56,7 +59,7 @@ struct AvatarPicker: View {
 
     private var platforms: some View {
         ScrollView(.horizontal) {
-            HStack(spacing: 16) {
+            HStack(spacing: Theme.Layout.choiceSpacing) {
                 ForEach(groups.indices, id: \.self) { index in
                     Button { group = index } label: {
                         if groups[index].name == AvatarCatalog.classics {
@@ -65,14 +68,27 @@ struct AvatarPicker: View {
                             Text(verbatim: groups[index].name)
                         }
                     }
-                    .buttonStyle(PillButtonStyle(selected: index == group))
+                    .buttonStyle(PillButtonStyle(selected: index == group, compact: true))
+                    .focused($pill, equals: index)
                 }
             }
-            .padding(.horizontal, 80)
+            .padding(.leading, Theme.Layout.pageLeading)
+            .padding(.trailing, Theme.Layout.pageTrailing)
             .padding(.vertical, 12)
         }
         .scrollClipDisabled()
         .focusSection()
+        // En remontant des rangées, le focus retrouve la plateforme ouverte, pas la plus proche.
+        .defaultFocus($pill, group, priority: .userInitiated)
+        .onChange(of: pill) { old, new in
+            guard let new, new != group else { return }
+            if old == nil { pill = group }
+        }
+        // Un court repos : passer vite sur les pastilles ne refait pas les rangées à chaque fois.
+        .task(id: pill) {
+            guard let pill, pill != group, (try? await Task.sleep(for: .milliseconds(140))) != nil else { return }
+            group = pill
+        }
     }
 
     private var rows: some View {
@@ -84,7 +100,8 @@ struct AvatarPicker: View {
                             Text(verbatim: category.name)
                                 .font(Theme.body(28, weight: .semibold))
                                 .foregroundStyle(Theme.text)
-                                .padding(.horizontal, 80)
+                                .padding(.leading, Theme.Layout.pageLeading)
+                                .padding(.trailing, Theme.Layout.pageTrailing)
                             ScrollView(.horizontal) {
                                 HStack(spacing: 32) {
                                     ForEach(category.avatars, id: \.self) { path in
@@ -96,7 +113,8 @@ struct AvatarPicker: View {
                                         .id(Spot(category: index, path: path))
                                     }
                                 }
-                                .padding(.horizontal, 80)
+                                .padding(.leading, Theme.Layout.pageLeading)
+                                .padding(.trailing, Theme.Layout.pageTrailing)
                                 .padding(.vertical, 16)
                             }
                             .scrollClipDisabled()

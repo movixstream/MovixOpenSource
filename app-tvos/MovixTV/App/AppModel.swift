@@ -6,10 +6,10 @@ import SwiftUI
 nonisolated enum AppLanguage: String, CaseIterable, Sendable {
     case system, fr, en
 
-    /// Langue effective : celle de la télé si elle est anglaise, sinon le français.
+    /// Langue effective : le français si la télé est en français, sinon l'anglais, comme le site.
     var resolved: AppLanguage {
         guard self == .system else { return self }
-        return Locale.preferredLanguages.first?.hasPrefix("en") == true ? .en : .fr
+        return Locale.preferredLanguages.first?.hasPrefix("fr") == true ? .fr : .en
     }
 
     var tmdbCode: String { resolved == .en ? "en-US" : "fr-FR" }
@@ -90,9 +90,12 @@ final class AppModel {
     let cineGraph: CineGraphLoader
     let accounts: AccountManager
     let sync: SyncManager
+    /// Réglages qui suivent le profil relié.
+    let settings: AccountSettings
     let movix: MovixApi
     let vip: VipManager
     let sources: SourceRepository
+    let anime: AnimeSources
     let voltaflux: VoltaFluxClient
     let swiftflux: SwiftFluxClient
     /// Session réseau de l'appli (sous-titres, extraction).
@@ -101,6 +104,8 @@ final class AppModel {
     /// Salon en cours (« Regarder ensemble »), et son invitation à l'écran.
     var party: WatchParty?
     var partyPanel = false
+    /// Dernier salon, perdu avec le réseau : « Réessayer » le propose un moment.
+    var partyLost: WatchParty?
     /// Version montrée par l'avis (`Overlay.update`).
     var updateShown: TvUpdateManifest?
 
@@ -137,18 +142,26 @@ final class AppModel {
         )
         self.catalog = catalog
         sync = SyncManager(store: store, accounts: accounts)
+        settings = AccountSettings(store: store) { PlaybackSettings.scope(accounts.account) }
         lastAgeLimit = accounts.ageLimit
         vip = VipManager(api: movix)
         let vodix = VodixSources(api: movix, session: session)
-        let anime = AnimeSources(api: movix) { try await catalog.details(type: $0, id: $1) }
-        sources = SourceRepository(api: movix, vodix: { await vodix.load($0) }, anime: { await anime.load($0) })
+        anime = AnimeSources(api: movix) { try await catalog.details(type: $0, id: $1) }
+        sources = SourceRepository(api: movix, vodix: { await vodix.load($0) }, anime: { [anime] in await anime.load($0) })
         voltaflux = VoltaFluxClient(api: movix)
         swiftflux = SwiftFluxClient(api: movix)
         self.session = session
+        sync.onReceived = { [settings] in settings.received(empty: $0, pending: $1) }
+        settings.onLanguage = { [weak self] in self?.useLanguage($0) }
         sync.onSynced = { [weak self] in self?.refreshContinue() }
         sync.onProfileVip = { [weak self] raw in self?.syncProfileVip(raw) }
         // La clé VIP appartient au compte : gardée, elle serait recopiée dans le suivant.
-        accounts.onSignedOut = { [weak self] in self?.vip.clear() }
+        sync.onSignedOut = { [weak self] in
+            guard let self else { return }
+            self.removedVip.save(nil)
+            self.vip.clear()
+            self.settings.forget()
+        }
         vip.start()
         let proposals = accounts.api.hosts.proposals
         Task { [weak self] in
@@ -179,19 +192,80 @@ final class AppModel {
         await vip.refresh()
     }
 
+    // MARK: Lecture
+
+    /// Épisode que la fiche d'une série proposerait : celui à reprendre d'après l'historique, sinon le premier.
+    func episodeToPlay(_ tvId: Int) async -> PlayRequest {
+        let details = try? await catalog.details(type: .tv, id: tvId)
+        if let details, details.animation, AnimeMode.onByDefault(tvId), let work = await anime.series(tvId) {
+            let at = Library.resumeEpisode(store.values, tvId: tvId).flatMap { AnimeMode.resume(work, season: $0.season, episode: $0.episode) }
+            let season = at?.season ?? AnimeMode.ranks(work).first ?? 1
+            return PlayRequest(type: .tv, tmdbId: tvId, season: season,
+                               episode: at?.episode ?? AnimeMode.episodes(work, season: season).first?.number ?? 1, anime: true)
+        }
+        let at = Library.resumeEpisode(store.values, tvId: tvId, counts: details?.episodeCounts ?? [:], lastAired: details?.lastAired)
+        return PlayRequest(type: .tv, tmdbId: tvId, season: at?.season ?? details?.seasonNumbers.first ?? 1, episode: at?.episode ?? 1)
+    }
+
     // MARK: VIP
+
+    /// Clé supprimée sur la télé, tant que le profil l'a peut-être encore.
+    @ObservationIgnored private let removedVip = KeychainVipStore(name: "removed")
 
     /// Clé tapée dans les réglages : vérifiée, puis rangée dans le profil pour tout le compte.
     func submitVip(_ raw: String) async -> VipSubmitResult {
-        let result = await vip.submit(raw)
-        if result == .ok { await shareVip() }
+        let result = await vip.submit(raw, typed: true)
+        if result == .ok {
+            removedVip.save(nil)
+            await shareVip()
+        }
         return result
+    }
+
+    /// Date de sortie à annoncer avant de lancer un titre pas encore sorti ; `nil` : sorti, ou date inconnue.
+    func unreleased(_ request: PlayRequest) async -> String? {
+        // La question ne doit jamais retenir la lecture longtemps.
+        await SourceRepository.withTimeout(.seconds(4)) { [catalog = self.catalog, anime = self.anime] () -> String? in
+            guard request.isTv else {
+                return await ReleaseCalendar.releasing(try? catalog.details(type: .movie, id: request.tmdbId).item.releasedOn)
+            }
+            // Numéros d'anime-sama : les dates de TMDB seraient celles d'autres épisodes.
+            if request.isAnimeMode { return nil }
+            if request.anime == nil, await anime.startsInAnimeMode(request) { return nil }
+            let list = try? await catalog.episodes(tvId: request.tmdbId, season: request.season ?? 1)
+            let day = list?.first { $0.number == request.episode ?? 1 }?.airDate
+            if let day, Airing.matters(day), let imdb = try? await catalog.details(type: .tv, id: request.tmdbId).imdbId,
+               let instant = await SourceRepository.withTimeout(.milliseconds(1_500), {
+                   await Airing.instant(imdb: imdb, season: request.season ?? 1, episode: request.episode ?? 1, day: day)
+               }) ?? nil {
+                return Airing.upcoming(instant)
+            }
+            return ReleaseCalendar.scheduled(day)
+        } ?? nil
+    }
+
+    /// « Supprimer la clé » : retirée aussi du profil, comme sur le site, sinon la synchro suivante la ramène.
+    func removeVip() async {
+        // Gardée jusqu'à ce que le profil ne l'ait plus : sans réseau, le retrait est retenté à la synchro.
+        if accounts.account != nil { removedVip.save(vip.state.key) }
+        vip.clear()
+        await eraseProfileVip()
+    }
+
+    private func eraseProfileVip() async {
+        guard let account = accounts.account, removedVip.load() != nil else { return }
+        try? await accounts.api.sync(token: account.token, userType: account.userType, userId: account.userId,
+                                     profileId: account.profileId, ops: VipProfileRule.removeOps)
     }
 
     /// Clé VIP du profil (`access_code`), lue à chaque tirage ou changement de profil.
     private func syncProfileVip(_ raw: String?) {
         let key = VipProfileRule.profileKey(raw)
-        switch VipProfileRule.action(tv: vip.state, profileKey: key) {
+        // Le profil n'a plus la clé retirée : c'est fait.
+        let removed = removedVip.load()
+        if removed != nil, key != removed { removedVip.save(nil) }
+        switch VipProfileRule.action(tv: vip.state, profileKey: key, removed: removed) {
+        case .erase: Task { await eraseProfileVip() }
         case .importKey:
             let token = accounts.account?.token
             Task {
@@ -241,6 +315,19 @@ final class AppModel {
 
     // MARK: Accueil, rail, apparence
 
+    @ObservationIgnored private var recommended: (key: String, at: Date, found: Recommendations)?
+
+    /// Recommandations du profil ; `nil` sans compte relié, coupées dans ses réglages ou en panne.
+    func recommendations() async -> Recommendations? {
+        guard let account = accounts.account, Recommendations.enabled(store.values) else { return nil }
+        let key = "\(account.profileId)|\(language.tmdbCode)"
+        if let last = recommended, last.key == key, Date.now.timeIntervalSince(last.at) < Catalog.rowTTL { return last.found }
+        guard let found = try? await accounts.api.recommendations(token: account.token, profileId: account.profileId, language: language.tmdbCode),
+              accounts.account?.profileId == account.profileId else { return nil }
+        recommended = (key, .now, found)
+        return found
+    }
+
     /// Change à chaque retrait de « Reprendre » (relit la liste des retraits).
     private var continueHiddenRevision = 0
 
@@ -280,11 +367,19 @@ final class AppModel {
         let limit = accounts.ageLimit
         guard limit != lastAgeLimit else { return }
         lastAgeLimit = limit
+        // Un profil limité ne reste pas dans un salon avec des inconnus.
+        if limit != 0 { party?.finish(.limited) }
         catalogRevision += 1
     }
 
     func setLanguage(_ value: AppLanguage) {
         UserDefaults.standard.set(value.rawValue, forKey: Settings.languageName)
+        // « Langue de la télé » reste sur la télé : le compte garde la sienne.
+        if value != .system { settings.save(FollowedSettings(language: value.rawValue)) }
+        useLanguage(value)
+    }
+
+    private func useLanguage(_ value: AppLanguage) {
         language = value
         catalogRevision += 1
         serverContinue = nil
@@ -348,9 +443,7 @@ final class AppModel {
         } else {
             Library.continueWatching(store.values)
         }
-        return Array(all.lazy
-            .filter { !ContinueHidden.isHidden($0, in: hidden) }
-            .prefix(20))
+        return all.filter { !ContinueHidden.isHidden($0, in: hidden) }
     }
 
     /// Retire le titre de « Reprendre » sur la télé, et sur le site pour un compte relié.

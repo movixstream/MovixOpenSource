@@ -67,6 +67,13 @@ nonisolated final class ProfileStubServer: URLProtocol, @unchecked Sendable {
 }
 
 struct ProfileRulesTests {
+    /// Mêmes cas que `ProfileVisualsTest.kt` (Android TV) et `app.test.ts` (LG).
+    @Test func colorIsTheSameOnEveryTv() {
+        #expect(ProfileAvatar.colorIndex(for: "p1") == 0)
+        #expect(ProfileAvatar.colorIndex(for: "3f2504e0-4f89-41d3-9a0c-0305e82c3301") == 5)
+        #expect(ProfileAvatar.colorIndex(for: "1b4e28ba-2fa1-41d2-883f-0016d3cca427") == 1)
+    }
+
     @Test func nameIsCleanedLikeTheServer() {
         #expect(ProfileRules.profileName("  Léa  ") == "Léa")
         #expect(ProfileRules.profileName("Lé\u{200B}a\u{0007}") == "Léa")
@@ -120,11 +127,11 @@ struct ProfileRulesTests {
 }
 
 struct ProfileDraftTests {
-    @Test func newDraftIsAKidProfileWithAFreeAvatar() {
+    @Test func newDraftHasNoAgeLimitAndAFreeAvatar() {
         let others = [LinkedProfile(id: "p1", name: "A", avatar: ProfileRules.newProfileAvatars[0])]
         let draft = ProfileDraft.new(name: "Enfant", others: others)
         #expect(draft.original == nil)
-        #expect(draft.limit == 7)
+        #expect(draft.limit == 0)
         #expect(draft.avatar == ProfileRules.newProfileAvatars[1])
         #expect(draft.choices == [0, 7, 12, 16])
     }
@@ -306,5 +313,41 @@ struct ProfileManagementTests {
         #expect(manager.currentProfileGone)
         let (empty, _) = make(profiles: [])
         #expect(!empty.currentProfileGone)
+    }
+
+    /// Le compte a un code parental, créé entre-temps ailleurs : chaque changement protégé le demande.
+    @Test func protectedChangesAskForTheCode() async {
+        ProfileStubServer.reset { _, _ in (403, #"{"success":false,"code":"PARENTAL_CODE_REQUIRED"}"#) }
+        let (manager, _) = make()
+        #expect(!manager.parental.hasCode)
+        #expect(await manager.setAgeLimit(0) == .code)
+        #expect(manager.parental.ofAccount)
+        #expect(await manager.createProfile(name: "Zoé", limit: 12, avatar: nil).change == .code)
+        #expect(await manager.updateProfile(Self.profiles[1], name: "Léa", avatar: "", limit: 0).change == .code)
+        #expect(await manager.deleteProfile(Self.profiles[1]) == .code)
+        #expect(manager.profiles == Self.profiles)
+
+        ProfileStubServer.reset { _, _ in (200, #"{"success":true,"profile":{"id":"p2","name":"Léa","ageRestriction":0}}"#) }
+        #expect(await manager.updateProfile(Self.profiles[1], name: "Léa", avatar: "", limit: 0, parentalCode: "4821").change == .ok)
+        #expect(await manager.deleteProfile(Self.profiles[1], parentalCode: "4821") == .ok)
+        #expect(ProfileStubServer.received.map { $0.body["parentalCode"] } == ["4821", "4821"])
+    }
+
+    /// Code appris avec la liste des profils, puis vérifié et créé par le serveur.
+    @Test func accountCodeGoesThroughTheServer() async {
+        ProfileStubServer.reset { method, path in
+            if method == "GET" { return (200, #"{"success":true,"profiles":[{"id":"p1","name":"Camille"}],"parentalCode":true}"#) }
+            return path == "/api/profiles/parental/check" ? (403, #"{"code":"PARENTAL_CODE_WRONG"}"#) : (200, #"{"success":true}"#)
+        }
+        let (manager, _) = make()
+        _ = try? await manager.loadProfiles()
+        #expect(manager.parental.ofAccount)
+        #expect(await manager.parental.check("0000") == .wrong)
+        #expect(await manager.parental.set("2468", replacing: "4821") == .ok)
+        let sent = ProfileStubServer.received.last
+        #expect(sent?.method == "PUT")
+        #expect(sent?.path == "/api/profiles/parental")
+        #expect(sent?.body == ["code": "2468", "parentalCode": "4821"])
+        #expect(manager.parental.hasCode)
     }
 }

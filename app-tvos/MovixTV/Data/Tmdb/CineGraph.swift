@@ -473,7 +473,7 @@ nonisolated enum CineGraph {
         add(CineZone(kind: .cast, items: playedKeys))
 
         // Ambiance : des thèmes et des genres partagés, jamais un simple « similaire » sans explication.
-        let genres = details.genres ?? []
+        let genres = (details.genres ?? []).map { Genre(id: $0.id, name: GenreNames.name($0.id, tmdb: $0.name)) }
         let themes = (details.keywords?.all ?? []).filter { !CineKeywords.isMeta($0.name) }.unique(by: \.id)
         struct Match { var work: Candidate; var themes: [Genre]; var genres: [Genre]; var score: Int { 3 * themes.count + genres.count } }
         let matches = moodCandidates(kind, details).compactMap { candidate -> Match? in
@@ -619,7 +619,7 @@ private nonisolated struct Ordered<Value> {
     }
 }
 
-private nonisolated extension Sequence {
+nonisolated extension Sequence {
     /// Tri qui garde l'ordre d'origine à égalité.
     func ranked(_ before: (Element, Element) -> Bool) -> [Element] {
         enumerated().sorted { before($0.element, $1.element) || (!before($1.element, $0.element) && $0.offset < $1.offset) }.map(\.element)

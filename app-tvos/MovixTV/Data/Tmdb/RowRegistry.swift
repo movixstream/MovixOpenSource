@@ -1,71 +1,59 @@
 import Foundation
+import SwiftUI
 
-nonisolated enum RowLayout: String, Decodable, Sendable {
-    case poster, still, rank
+nonisolated enum RowLayout: Sendable {
+    case poster, rank
 }
 
-nonisolated enum RowSource: String, Decodable, Sendable {
+nonisolated enum RowSource: String, Sendable {
     /// Liste TMDB (`path` + `params`).
     case tmdb
     /// Catalogue d'anime-sama de la Main API (`AnimeCatalogue`).
     case animeCatalogue
+    /// Accueil : plateformes, sagas, et recommandations du profil données par le serveur.
+    case providers, sagas, because, genres, also
 }
 
-/// Une rangée du registre. Voir `RowSpec.kt` côté Android pour le sens de chaque champ.
-nonisolated struct RowSpec: Decodable, Sendable, Identifiable, Hashable {
+/// Une rangée du registre.
+nonisolated struct RowSpec: Sendable, Identifiable, Hashable {
     var id: String
+    /// Français, ou clé du catalogue de textes quand `english` manque.
     var title: String
+    var english: String?
     var path: String
     var type: MediaType
-    var tier: Int
-    /// Valeurs brutes ; `@daysAgo:N` et `@today` sont résolus par `resolvedParams`.
+    /// Valeurs brutes ; `-120` (il y a 120 jours) est résolu par `resolvedParams`.
     var params: [String: String]
     var layout: RowLayout = .poster
     var limit: Int?
     var dedupe: Bool = true
-    var collection: Bool = false
     var source: RowSource = .tmdb
+    /// La rangée n'existe que ce mois-là.
+    var month: Int?
 
-    enum CodingKeys: String, CodingKey {
-        case id, title, path, type, tier, params, layout, limit, dedupe, collection, source
-    }
-
-    init(id: String, title: String, path: String, type: MediaType, tier: Int = 1, params: [String: String] = [:],
+    init(id: String, title: String, path: String, type: MediaType, params: [String: String] = [:],
          layout: RowLayout = .poster, limit: Int? = nil, dedupe: Bool = true) {
         self.id = id
         self.title = title
         self.path = path
         self.type = type
-        self.tier = tier
         self.params = params
         self.layout = layout
         self.limit = limit
         self.dedupe = dedupe
     }
 
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        id = try c.decode(String.self, forKey: .id)
-        title = try c.decode(String.self, forKey: .title)
-        path = try c.decode(String.self, forKey: .path)
-        type = try c.decode(MediaType.self, forKey: .type)
-        tier = try c.decode(Int.self, forKey: .tier)
-        params = try c.decodeIfPresent([String: String].self, forKey: .params) ?? [:]
-        layout = try c.decodeIfPresent(RowLayout.self, forKey: .layout) ?? .poster
-        limit = try c.decodeIfPresent(Int.self, forKey: .limit)
-        dedupe = try c.decodeIfPresent(Bool.self, forKey: .dedupe) ?? true
-        collection = try c.decodeIfPresent(Bool.self, forKey: .collection) ?? false
-        source = try c.decodeIfPresent(RowSource.self, forKey: .source) ?? .tmdb
+    /// Titre dans la langue de l'appli.
+    var name: Text {
+        guard let english else { return Text(LocalizedStringKey(title)) }
+        return Text(verbatim: L10n.language == .en ? english : title)
     }
 
     /// Paramètres prêts à envoyer : les dates glissantes sont recalculées à chaque appel.
     func resolvedParams(now: Date = Date()) -> [String: String] {
         params.mapValues { value in
-            if value == "@today" { return RowSpec.isoDay(now) }
-            if value.hasPrefix("@daysAgo:"), let days = Int(value.dropFirst("@daysAgo:".count)) {
-                return RowSpec.isoDay(now.addingTimeInterval(-Double(days) * 86_400))
-            }
-            return value
+            guard value.hasPrefix("-"), let days = Int(value.dropFirst()) else { return value }
+            return RowSpec.isoDay(now.addingTimeInterval(-Double(days) * 86_400))
         }
     }
 
@@ -83,38 +71,79 @@ nonisolated enum BrowsePage: String, Sendable, CaseIterable {
     case home, movies, series, anime
 }
 
-/// Registre des rangées, exporté du registre Android par `scripts/export-rows.py`.
+/// Registre des rangées : `src/data/rows.json`, la liste commune à toutes les applis.
 nonisolated struct RowRegistry: Sendable {
     let all: [String: RowSpec]
     let pages: [String: [String]]
-    let defaultVisibleRows: Int
+    let homeExtraIds: [String]
+    /// Plateformes de l'accueil (identifiants TMDB), dans l'ordre.
+    let providers: [Int]
+    let sagas: [Int]
+    /// Titre de chaque groupe d'une rangée de recommandations, avec `{{name}}`.
+    let groupTitles: [String: RowText]
+
+    nonisolated struct RowText: Decodable, Sendable {
+        var fr: String
+        var en: String
+    }
 
     private struct File: Decodable {
-        var defaultVisibleRows: Int
+        var rows: [String: Row]
         var pages: [String: [String]]
-        var rows: [RowSpec]
+        var homeExtras: [String]
+        var providers: [Int]?
+        var sagas: [Int]
+    }
+
+    private struct Row: Decodable {
+        var fr: String
+        var en: String
+        var kind: String?
+        var path: String?
+        var type: MediaType?
+        var params: [String: String]?
+        var rank: Bool?
+        var anime: Bool?
+        var month: Int?
+        var each: RowText?
     }
 
     init(data: Data) throws {
         let file = try JSONDecoder().decode(File.self, from: data)
-        all = Dictionary(file.rows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var all: [String: RowSpec] = [:]
+        for (id, row) in file.rows {
+            let ranked = row.rank == true
+            var spec = RowSpec(id: id, title: row.fr, path: row.path ?? "", type: row.type ?? .movie, params: row.params ?? [:],
+                               layout: ranked ? .rank : .poster, limit: ranked ? 10 : nil, dedupe: !ranked)
+            spec.english = row.en
+            spec.month = row.month
+            if let kind = row.kind {
+                // Rangée d'un genre que cette version ne connaît pas : absente, les autres restent.
+                guard let source = RowSource(rawValue: kind) else { continue }
+                spec.source = source
+            } else if row.anime == true {
+                spec.source = .animeCatalogue
+            }
+            all[id] = spec
+        }
+        self.all = all
         pages = file.pages
-        defaultVisibleRows = file.defaultVisibleRows
+        homeExtraIds = file.homeExtras
+        providers = file.providers ?? []
+        sagas = file.sagas
+        groupTitles = file.rows.compactMapValues(\.each)
     }
 
     static let bundled: RowRegistry = {
         guard let url = Bundle.main.url(forResource: "rows", withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let registry = try? RowRegistry(data: data) else {
-            fatalError("rows.json absent ou illisible : relancer scripts/export-rows.py")
+            fatalError("rows.json absent ou illisible")
         }
         return registry
     }()
 
     func rows(for page: BrowsePage) -> [RowSpec] {
-        let ids = pages[page.rawValue] ?? []
-        let specs = ids.compactMap { all[$0] }
-        // Accueil : les premières rangées seulement, comme Android sans réglage personnalisé.
-        return page == .home ? Array(specs.prefix(defaultVisibleRows)) : specs
+        (pages[page.rawValue] ?? []).compactMap { all[$0] }
     }
 }

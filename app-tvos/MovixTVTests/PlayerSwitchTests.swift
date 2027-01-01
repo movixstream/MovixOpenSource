@@ -34,6 +34,18 @@ struct PlayerSwitchTests {
         return done()
     }
 
+    /// Limite d'âge reçue pendant un film : plus rien ne joue, et l'écran dit pourquoi.
+    @Test func aTitleRefusedWhilePlayingStopsWithItsReason() async throws {
+        let c = controller()
+        c.select(try film("refus"))
+        #expect(try await wait { c.started })
+        c.refuse(.blocked(age: 16, limit: 12))
+        #expect(c.phase == .blocked(age: 16, limit: 12))
+        #expect(c.player.currentItem == nil)
+        c.refuse(nil)
+        #expect(c.phase == .unchecked)
+    }
+
     /// Source choisie à la main qui ne répond jamais : elle ne doit pas compter comme démarrée.
     @Test func aSilentSourceChosenWhilePlayingIsNotStarted() async throws {
         let listener = try NWListener(using: .tcp, on: .any)

@@ -6,7 +6,7 @@ sans le lecteur web : tvOS n'a pas de WebView.
 
 - Catalogue TMDB : accueil, Films, Séries, Animés, « Voir tout », fiches avec
   saisons, épisodes et distribution, filmographie des acteurs.
-- Ma liste, favoris, titres déjà vus et listes perso, depuis la fiche ou un
+- À voir, favoris, titres déjà vus et listes perso, depuis la fiche ou un
   appui long sur une carte ; un épisode ou une saison se cochent de la même façon.
 - Explorer : Top 10 de Movix, sagas, calendrier des sorties, titre au hasard,
   filtres par genre, année, note, plateforme et origine.
@@ -19,7 +19,8 @@ sans le lecteur web : tvOS n'a pas de WebView.
 - TV en direct : chaînes par pays et par genre, recherche, favoris réunis dans
   leur liste, choix du serveur, changement de chaîne et décalage du son sans
   quitter le lecteur ; rencontres sportives avec une clé VIP.
-- Recherche au clavier ou à la voix, avec suggestions et recherches récentes.
+- Recherche d'un titre, d'une saga ou d'une personne, au clavier ou à la voix,
+  avec suggestions et recherches récentes.
 - Lecteur natif avec les sources du serveur Movix et la clé VIP ; lecteurs
   embed extraits directement sur la télé par le userscript Movix, sans WebView.
 - Qualité réelle des sources mesurée à la demande, vitesse, liste des
@@ -129,7 +130,6 @@ notes en français et en anglais dans `version.json`. Pousser ensuite un tag
 | `Config/` | Clés ajoutées aux Info.plist générés, droits (trousseau partagé) |
 | `scripts/build-icons.swift` | Génère l'icône en couches et l'image Top Shelf à partir du logo d'`app-tv/` |
 | `scripts/build-fonts.py` | Copie les polices d'`app-tv/` avec des noms utilisables sur tvOS |
-| `scripts/export-rows.py` | Exporte le registre des rangées d'`app-tv/` vers `MovixTV/Resources/rows.json` |
 | `scripts/export-keywords.py` | Exporte les mots-clés du CinéGraph du site vers `MovixTV/Resources/keywords.json` |
 | `scripts/embed-tmdb-key.sh` | Étape de build : intègre la clé TMDB du site à l'appli compilée |
 | `scripts/sync-extract.sh` | Recopie l'hôte JavaScript de l'extraction depuis `app-tv/` (le userscript vient directement de `userscript/`) |

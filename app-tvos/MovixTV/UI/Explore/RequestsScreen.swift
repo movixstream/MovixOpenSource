@@ -8,8 +8,10 @@ struct RequestsScreen: View {
     @State private var filter = RequestFilter()
     @State private var feed = RequestFeed()
     @State private var attempt = 0
+    @FocusState private var tab: AnyHashable?
 
-    private let columns = Array(repeating: GridItem(.fixed(Theme.Layout.poster.width), spacing: Theme.Layout.rowSpacing, alignment: .top), count: 8)
+    /// Sans compte, la première ligne est celle des tris.
+    private var chosenTab: AnyHashable { model.accounts.account == nil ? AnyHashable(filter.sort) : AnyHashable(scope) }
 
     private var query: RequestFeed.Query {
         RequestFeed.Query(scope: scope, filter: scope == .all ? filter : RequestFilter(), profile: model.accounts.account?.profileId, attempt: attempt)
@@ -19,7 +21,7 @@ struct RequestsScreen: View {
         ZStack {
             Theme.background.ignoresSafeArea()
             ScrollView(.vertical) {
-                VStack(alignment: .leading, spacing: 32) {
+                VStack(alignment: .leading, spacing: 28) {
                     ScreenTitle(text: Text("Demandes"))
                     HStack(spacing: 32) {
                         if model.accounts.account != nil {
@@ -37,13 +39,13 @@ struct RequestsScreen: View {
                     }
                     .focusSection()
                     if scope == .all {
-                        pills([nil] + TitleRequest.Status.allCases.map(Optional.some), $filter.status) { $0.map { Text($0.label) } ?? Text("Tous les états") }
+                        pills([nil] + TitleRequest.Status.allCases.map(Optional.some), $filter.status) { $0.map { Text($0.label) } ?? Text("Tous les statuts") }
                             .focusSection()
                     }
                     content.padding(.top, 16)
                 }
-                .padding(.leading, 120)
-                .padding(.trailing, 80)
+                .padding(.leading, Theme.Layout.pageLeading)
+                .padding(.trailing, Theme.Layout.pageTrailing)
                 .padding(.vertical, 72)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -51,6 +53,7 @@ struct RequestsScreen: View {
         }
         .ignoresSafeArea()
         .toolbar(.hidden, for: .navigationBar)
+        .opensOnTab(chosenTab, $tab, failed: feed.failed, loaded: feed.items != nil)
         .onChange(of: model.accounts.account == nil) { scope = .all }
         .task(id: query) { await feed.load(query, from: model.accounts) }
     }
@@ -58,12 +61,12 @@ struct RequestsScreen: View {
     @ViewBuilder
     private var content: some View {
         if feed.failed {
-            MessageView(title: "Demandes injoignables", message: "Vérifie la connexion, puis réessaie.", action: "Réessayer") { attempt += 1 }
+            LoadFailure("Demandes injoignables") { attempt += 1 }
         } else if let requests = feed.items {
             if requests.isEmpty {
-                Text("Aucune demande").font(Theme.body(28)).foregroundStyle(Theme.textMuted)
+                Text(scope == .all && filter.status != nil ? "Aucune demande ne correspond à ce filtre." : "Aucune demande. Une demande se fait sur le site Movix.").font(Theme.body(28)).foregroundStyle(Theme.textMuted)
             } else {
-                LazyVGrid(columns: columns, alignment: .leading, spacing: 48) {
+                LazyVGrid(columns: Theme.Layout.posterColumns, alignment: .leading, spacing: Theme.Layout.gridSpacing) {
                     ForEach(Array(requests.enumerated()), id: \.element.id) { index, request in
                         Button { router.path.append(.explore(.request(request))) } label: { RequestCard(request: request) }
                             .buttonStyle(CardButtonStyle())
@@ -74,14 +77,15 @@ struct RequestsScreen: View {
                 if feed.hasMore { ProgressView().frame(maxWidth: .infinity) }
             }
         } else {
-            ProgressView().frame(maxWidth: .infinity, minHeight: 400)
+            Waiting()
         }
     }
 
     private func pills<Value: Hashable>(_ values: [Value], _ selection: Binding<Value>, label: @escaping (Value) -> Text) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: Theme.Layout.choiceSpacing) {
             ForEach(values, id: \.self) { value in
-                Button { selection.wrappedValue = value } label: { label(value) }.buttonStyle(PillButtonStyle(selected: value == selection.wrappedValue))
+                Button { selection.wrappedValue = value } label: { label(value) }.buttonStyle(PillButtonStyle(selected: value == selection.wrappedValue, compact: true))
+                    .focused($tab, equals: AnyHashable(value))
             }
         }
     }
@@ -96,12 +100,8 @@ private struct RequestCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            PosterCard(item: item ?? MediaItem(id: request.tmdbId, type: request.type, title: "", posterPath: nil, backdropPath: nil, overview: "", rating: nil, year: nil))
-            VStack(alignment: .leading, spacing: 6) {
-                Text(verbatim: item?.title ?? " ")
-                    .font(Theme.body(22, weight: .medium))
-                    .foregroundStyle(state.focused ? Theme.text : Theme.textMuted)
-                    .accessibilityHidden(true)
+            PosterCard(item: item ?? request.card())
+            VStack(alignment: .leading, spacing: 10) {
                 StatusBadge(status: request.status, size: 20)
                 HStack(spacing: 14) {
                     HStack(spacing: 6) { Image(systemName: request.voted ? "hand.thumbsup.fill" : "hand.thumbsup"); Text(request.votes, format: .number) }
@@ -118,7 +118,21 @@ private struct RequestCard: View {
         }
         .frame(width: Theme.Layout.poster.width, alignment: .leading)
         .accessibilityElement(children: .combine)
-        .task(id: request.tmdbId) { item = try? await model.catalog.details(type: request.type, id: request.tmdbId).item }
+        .task(id: request.tmdbId) { item = await model.title(of: request) }
+    }
+}
+
+private extension TitleRequest {
+    func card(_ title: String = "") -> MediaItem {
+        MediaItem(id: tmdbId, type: type, title: title, posterPath: nil, backdropPath: nil, overview: "", rating: nil, year: nil)
+    }
+}
+
+private extension AppModel {
+    /// Fiche du titre demandé ; « Inconnu » si elle ne se lit pas.
+    func title(of request: TitleRequest) async -> MediaItem? {
+        if let item = try? await catalog.details(type: request.type, id: request.tmdbId).item { return item }
+        return Task.isCancelled ? nil : request.card(String(localized: "Inconnu", bundle: L10n.bundle))
     }
 }
 
@@ -132,14 +146,13 @@ struct RequestScreen: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             Theme.background.ignoresSafeArea()
-            HeroBackdrop(path: item?.backdropPath)
+            ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 28) {
                 StatusBadge(status: request.status, size: 30)
                 Text(verbatim: item?.title ?? " ")
                     .font(Theme.display(84, extraBold: true))
                     .foregroundStyle(Theme.text)
                     .lineLimit(2)
-                    .minimumScaleFactor(0.6)
                 HStack(spacing: 28) {
                     Text(target)
                     HStack(spacing: 10) { Image(systemName: request.voted ? "hand.thumbsup.fill" : "hand.thumbsup"); Text(request.votes, format: .number) }
@@ -148,16 +161,22 @@ struct RequestScreen: View {
                 }
                 .font(Theme.body(27, weight: .medium))
                 .foregroundStyle(Theme.textMuted)
-                Button { router.open(item ?? MediaItem(id: request.tmdbId, type: request.type, title: "", posterPath: nil, backdropPath: nil, overview: "", rating: nil, year: nil)) } label: { Text("Voir la fiche") }
+                Button { router.open(item ?? request.card()) } label: { Text("Voir la fiche") }
                     .buttonStyle(PillButtonStyle())
+                if let overview = item?.overview, !overview.isEmpty {
+                    Text(verbatim: overview).foregroundStyle(Theme.text.opacity(0.85)).lineLimit(4)
+                }
+                if request.status == .rejected, let reason = request.history.last(where: { $0.status == .rejected })?.reason {
+                    section("Raison du refus") { Text(verbatim: reason).foregroundStyle(Theme.text) }
+                }
                 if !request.notes.isEmpty {
                     section("Note de l'équipe") {
-                        ForEach(Array(request.notes.prefix(3).enumerated()), id: \.offset) { Text(verbatim: $1).foregroundStyle(Theme.text).lineLimit(3) }
+                        ForEach(Array(request.notes.enumerated()), id: \.offset) { Text(verbatim: $1).foregroundStyle(Theme.text) }
                     }
                 }
                 if !request.history.isEmpty {
                     section("Historique") {
-                        ForEach(Array(request.history.enumerated().reversed().prefix(5)), id: \.offset) { _, step in
+                        ForEach(Array(request.history.enumerated().reversed()), id: \.offset) { _, step in
                             HStack(spacing: 20) {
                                 StatusBadge(status: step.status, size: 24)
                                 if let date = step.date { Text(date, format: .dateTime.day().month().year()).foregroundStyle(Theme.textMuted) }
@@ -171,11 +190,14 @@ struct RequestScreen: View {
             .font(Theme.body(26))
             .frame(maxWidth: 1200, alignment: .leading)
             .padding(.leading, 168)
-            .padding(.top, 100)
+            .padding(.vertical, 100)
+            .cornerBackdrop(item?.backdropPath)
+            }
+            .scrollClipDisabled()
         }
         .ignoresSafeArea()
         .toolbar(.hidden, for: .navigationBar)
-        .task(id: model.catalogRevision) { item = try? await model.catalog.details(type: request.type, id: request.tmdbId).item }
+        .task(id: model.catalogRevision) { item = await model.title(of: request) }
     }
 
     private var target: LocalizedStringKey {
@@ -185,9 +207,12 @@ struct RequestScreen: View {
 
     private func section<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(title).font(Theme.display(34)).foregroundStyle(Theme.text)
+            Text(title).font(Theme.body(30, weight: .semibold)).foregroundStyle(Theme.text)
             content()
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 12)
+        // Atteignable à la télécommande, pour que la page défile jusqu'ici.
+        .focusable()
     }
 }

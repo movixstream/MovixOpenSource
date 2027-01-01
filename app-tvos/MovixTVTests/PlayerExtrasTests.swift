@@ -77,10 +77,10 @@ struct PlayerMenuRulesTests {
     }
 
     @Test func speedLabelsFollowTheLanguage() {
-        #expect(PlayerMenuRules.speedLabel(0.75, locale: Locale(identifier: "fr_FR")) == "0,75×")
-        #expect(PlayerMenuRules.speedLabel(0.5, locale: Locale(identifier: "en_US")) == "0.5×")
-        #expect(PlayerMenuRules.speedLabel(1, locale: Locale(identifier: "fr_FR")) == "1×")
-        #expect(PlayerMenuRules.speeds.first == 0.5 && PlayerMenuRules.speeds.last == 2)
+        #expect(PlayerMenuRules.speedLabel(0.75, locale: Locale(identifier: "fr_FR")) == "×0,75")
+        #expect(PlayerMenuRules.speedLabel(0.5, locale: Locale(identifier: "en_US")) == "×0.5")
+        #expect(PlayerMenuRules.speedLabel(1, locale: Locale(identifier: "fr_FR")) == String(localized: "Normale", bundle: L10n.bundle))
+        #expect(PlayerMenuRules.speeds == [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2])
     }
 
     @Test func episodeTitleFallsBackToItsNumber() {

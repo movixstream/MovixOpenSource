@@ -70,7 +70,7 @@ struct LinkScreen: View {
                     .foregroundStyle(Theme.textMuted)
                     .padding(.bottom, 60)
 
-                HStack(spacing: 20) {
+                HStack(spacing: Theme.Layout.buttonSpacing) {
                     // Comme sur Android : une clé VIP sans relier de compte.
                     Button { enteringVip = true } label: { Text("Utiliser une clé VIP") }
                         .buttonStyle(PillButtonStyle())
@@ -85,10 +85,8 @@ struct LinkScreen: View {
             .padding(.top, 240)
             .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(.trailing, 240)
-            .sheet(isPresented: $enteringVip, onDismiss: {
-                if model.vip.activeKey != nil { onDone() }
-            }) {
-                VipKeySheet()
+            .dialogCover(isPresented: $enteringVip) { choose in
+                VipKeySheet { choose(onDone) }
             }
         }
         .ignoresSafeArea()
@@ -129,7 +127,7 @@ struct LinkScreen: View {
         if failed {
             Text("Le serveur Movix ne répond pas. Nouvel essai dans quelques secondes.")
                 .font(Theme.body(26))
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(Theme.error)
         } else if let expiresAt, start != nil {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let remaining = max(0, Int(expiresAt.timeIntervalSince(context.date).rounded(.up)))

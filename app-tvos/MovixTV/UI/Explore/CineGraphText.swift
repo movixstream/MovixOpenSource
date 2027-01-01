@@ -30,7 +30,7 @@ enum CineText {
 
     /// « A et B », « A, B et C ».
     static func names(_ people: [CineEntity]) -> String {
-        people.map(\.title).formatted(.list(type: .and).locale(L10n.locale))
+        L10n.names(people.map(\.title))
     }
 
     static func title(_ zone: CineZone, _ map: CineMap) -> String {

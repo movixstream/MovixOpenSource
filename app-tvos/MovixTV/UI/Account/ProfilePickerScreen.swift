@@ -35,16 +35,21 @@ struct ProfilePickerScreen: View {
     @State private var failure: ProfileFailure?
     @State private var parentalRequest: ParentalRequest?
 
-    init(startManaging: Bool = false, onDone: @escaping () -> Void) {
+    /// Code parental donné pour cet écran : le serveur le redemande à chaque changement protégé.
+    @State private var code: String?
+
+    init(startManaging: Bool = false, code: String? = nil, onDone: @escaping () -> Void) {
         self.startManaging = startManaging
         self.onDone = onDone
         _managing = State(initialValue: startManaging)
+        _code = State(initialValue: code)
     }
 
     private enum PickerFocus: Hashable {
         case profile(String)
         case add
         case manage
+        case dontAsk
         case retry
         case close
     }
@@ -72,6 +77,12 @@ struct ProfilePickerScreen: View {
                     editorEntry = .avatar
                     pickingAvatar = false
                 }
+            } else if step == .signedOut {
+                // Sans menu à gauche : le message garde la même place que sur les autres pages.
+                MessageView(title: "Plus de compte relié", message: "La télé n'est plus reliée à ton compte. Relie-la depuis les paramètres.",
+                            action: "Fermer", perform: onDone)
+                    .padding(.leading, Theme.Layout.railWidth)
+                    .focused($focus, equals: .close)
             } else {
                 VStack(spacing: 24) {
                     title
@@ -105,7 +116,7 @@ struct ProfilePickerScreen: View {
     @ViewBuilder
     private var title: some View {
         switch step {
-        case .signedOut: Text("Plus de compte relié")
+        case .signedOut: EmptyView()
         case .list: managing ? Text("Gérer les profils") : Text("Qui regarde ?")
         case .editor, .avatars: draft?.original == nil ? Text("Nouveau profil") : Text("Modifier le profil")
         case .confirmDelete: Text("Supprimer « \(draft?.original?.name ?? "") » ?")
@@ -116,15 +127,15 @@ struct ProfilePickerScreen: View {
     private var subtitle: some View {
         switch step {
         case .signedOut:
-            Text("La télé n'est plus reliée à ton compte. Relie-la depuis les réglages.")
+            EmptyView()
         case .list:
             if managing {
                 Text("Choisis le profil à modifier. Les changements valent aussi sur le site.")
             } else if model.accounts.currentProfileGone {
                 Text("Ton profil a été supprimé sur le site : choisis-en un autre.")
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.error)
             } else {
-                Text("Reprise, historique et Ma liste suivent le profil choisi.")
+                Text("Reprise, historique et « À voir » suivent le profil choisi.")
             }
         case .editor, .avatars:
             if draft?.original == nil {
@@ -142,11 +153,7 @@ struct ProfilePickerScreen: View {
     @ViewBuilder
     private var content: some View {
         switch step {
-        case .signedOut:
-            Button(action: onDone) { Text("Fermer") }
-                .buttonStyle(PillButtonStyle())
-                .focused($focus, equals: .close)
-        case .avatars:
+        case .signedOut, .avatars:
             EmptyView()
         case .confirmDelete:
             if let target = draft?.original {
@@ -193,13 +200,12 @@ struct ProfilePickerScreen: View {
     @ViewBuilder
     private var list: some View {
         if profiles.isEmpty && loading {
-            ProgressView()
-                .frame(height: 300)
+            Waiting()
         } else if profiles.isEmpty {
             VStack(spacing: 40) {
                 Text("Impossible de charger les profils. Vérifie la connexion de la télé.")
                     .font(Theme.body(30))
-                    .foregroundStyle(Theme.textMuted)
+                    .foregroundStyle(Theme.error)
                     .multilineTextAlignment(.center)
                 Button { attempt += 1 } label: { Text("Réessayer") }
                     .buttonStyle(PillButtonStyle())
@@ -233,15 +239,24 @@ struct ProfilePickerScreen: View {
                 switchStatus
                     .frame(height: 40)
 
-                Button { managing ? setManaging(false) : ifUnlocked { setManaging(true) } } label: {
-                    if managing {
-                        Label("Terminé", systemImage: "checkmark")
-                    } else {
-                        Label("Gérer les profils", systemImage: "pencil")
+                HStack(spacing: Theme.Layout.buttonSpacing) {
+                    Button { managing ? setManaging(false) : ifUnlocked { setManaging(true) } } label: {
+                        Text(managing ? "Terminé" : "Gérer les profils")
+                    }
+                    .focused($focus, equals: .manage)
+                    if !managing {
+                        Button { model.setProfilePrompt(!model.profilePrompt) } label: {
+                            HStack(spacing: 16) {
+                                // La coche dit que le choix est fait, comme sur Android TV et LG.
+                                if !model.profilePrompt { Image(systemName: "checkmark").accessibilityHidden(true) }
+                                Text("Ne plus demander au lancement")
+                            }
+                        }
+                        .focused($focus, equals: .dontAsk)
+                        .accessibilityAddTraits(model.profilePrompt ? [] : .isSelected)
                     }
                 }
                 .buttonStyle(PillButtonStyle())
-                .focused($focus, equals: .manage)
                 .disabled(switchingTo != nil)
                 // Toute la largeur : ↓ y mène depuis n'importe quel profil.
                 .frame(maxWidth: .infinity)
@@ -259,7 +274,7 @@ struct ProfilePickerScreen: View {
         } else if switchFailed {
             Text("Le serveur Movix ne répond pas. Réessaie dans un instant.")
                 .font(Theme.body(28))
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(Theme.error)
         }
     }
 
@@ -295,7 +310,7 @@ struct ProfilePickerScreen: View {
         switch focus {
         case .profile(let id) where profiles.contains(where: { $0.id == id }): return
         case .add where profiles.count < ProfileRules.maxProfiles: return
-        case .manage: return
+        case .manage, .dontAsk: return
         default: break
         }
         let target = profiles.first(where: { $0.id == currentId }) ?? profiles[0]
@@ -336,7 +351,7 @@ struct ProfilePickerScreen: View {
         }
         let limit = AgeRules.profileLimit(profile.ageRestriction)
         if model.accounts.parental.guards(from: model.accounts.ageLimit, to: limit) {
-            parentalRequest = ParentalRequest(kind: .verify) { switchTo(profile) }
+            parentalRequest = ParentalRequest(kind: .verify) { _ in switchTo(profile) }
         } else {
             switchTo(profile)
         }
@@ -346,8 +361,15 @@ struct ProfilePickerScreen: View {
     /// code. Déjà en gestion, il a été donné à l'ouverture.
     private func ifUnlocked(_ action: @escaping () -> Void) {
         if !managing, model.accounts.parental.locks(limit: model.accounts.ageLimit) {
-            parentalRequest = ParentalRequest(kind: .verify, action: action)
+            askCode(then: action)
         } else {
+            action()
+        }
+    }
+
+    private func askCode(then action: @escaping () -> Void) {
+        parentalRequest = ParentalRequest(kind: .verify) { given in
+            code = given
             action()
         }
     }
@@ -424,9 +446,9 @@ struct ProfilePickerScreen: View {
         Task { @MainActor in
             let result: AccountManager.ProfileResult
             if let original = editing.original {
-                result = await accounts.updateProfile(original, name: editing.name, avatar: editing.avatar, limit: editing.limit)
+                result = await accounts.updateProfile(original, name: editing.name, avatar: editing.avatar, limit: editing.limit, parentalCode: code)
             } else {
-                result = await accounts.createProfile(name: editing.name, limit: editing.limit, avatar: editing.avatar)
+                result = await accounts.createProfile(name: editing.name, limit: editing.limit, avatar: editing.avatar, parentalCode: code)
             }
             busy = nil
             switch result.change {
@@ -444,6 +466,8 @@ struct ProfilePickerScreen: View {
                 setFocus(saved.map { .profile($0.id) } ?? .manage)
                 // La liste du serveur fait foi. Rien d'envoyé : rien à relire.
                 if saved != editing.original { attempt += 1 }
+            case .code:
+                askCode(then: save)
             case .refused:
                 failure = editing.original == nil ? .createRefused : .editRefused
             case .network:
@@ -461,7 +485,7 @@ struct ProfilePickerScreen: View {
         busy = .deleting
         let accounts = model.accounts
         Task { @MainActor in
-            let change = await accounts.deleteProfile(target)
+            let change = await accounts.deleteProfile(target, parentalCode: code)
             busy = nil
             switch change {
             case .ok:
@@ -473,6 +497,8 @@ struct ProfilePickerScreen: View {
                 let neighbor = profiles.isEmpty ? nil : profiles[max(index - 1, 0)]
                 setFocus(neighbor.map { .profile($0.id) } ?? .add)
                 attempt += 1
+            case .code:
+                askCode(then: delete)
             case .refused:
                 failure = .deleteRefused
             case .network:
@@ -485,7 +511,7 @@ struct ProfilePickerScreen: View {
     }
 }
 
-/// Un profil : avatar (crochets et zoom au focus), nom dessous, âge éventuel.
+/// Un profil : avatar (crochets et zoom au focus) avec son âge éventuel, nom dessous.
 /// En gestion, un voile et un crayon sur l'avatar.
 private struct ProfileTile: View {
     let profile: LinkedProfile
@@ -497,7 +523,7 @@ private struct ProfileTile: View {
 
     var body: some View {
         VStack(spacing: 24) {
-            ProfileAvatar(profile: profile, siteHost: siteHost, size: 220, isCurrent: isCurrent && !managing)
+            ProfileAvatar(profile: profile, siteHost: siteHost, size: 196)
                 .overlay {
                     if switching {
                         Circle().fill(Color.black.opacity(0.55))
@@ -509,17 +535,30 @@ private struct ProfileTile: View {
                             .foregroundStyle(Theme.text)
                     }
                 }
+                .overlay(alignment: .bottomTrailing) {
+                    if let limit = profile.ageRestriction, limit > 0 {
+                        ProfileAgeBadge(limit: limit).offset(x: 2, y: 2)
+                    }
+                }
                 .cardFocusEffect(state)
 
-            Text(verbatim: profile.name.isEmpty ? "—" : profile.name)
-                .font(Theme.body(30, weight: .semibold))
-                .foregroundStyle(state.focused ? Theme.text : Theme.textMuted)
-                .lineLimit(1)
-                .frame(maxWidth: 260)
-
-            if let limit = profile.ageRestriction, limit > 0 {
-                ProfileAgeBadge(limit: limit)
+            VStack(spacing: 0) {
+                Text(verbatim: profile.name.isEmpty ? "—" : profile.name)
+                    .font(Theme.body(30, weight: .semibold))
+                    .foregroundStyle(state.focused ? Theme.text : Theme.textMuted)
+                    .lineLimit(1)
+                Group {
+                    if managing && state.focused {
+                        Text("Modifier").foregroundStyle(Theme.text)
+                    } else if isCurrent {
+                        Text("Profil actuel").foregroundStyle(Theme.accent)
+                    }
+                }
+                .font(Theme.body(22, weight: .semibold))
+                // Même hauteur avec ou sans mot : la page ne bouge pas quand le focus passe.
+                .frame(height: 36)
             }
+            .frame(maxWidth: 260)
         }
         .accessibilityElement(children: .combine)
     }
@@ -537,7 +576,7 @@ private struct AddProfileTile: View {
                     .font(.system(size: 80, weight: .semibold))
                     .foregroundStyle(Theme.text)
             }
-            .frame(width: 220, height: 220)
+            .frame(width: 196, height: 196)
             .cardFocusEffect(state)
 
             Text("Ajouter un profil")

@@ -45,6 +45,8 @@ nonisolated final class DebugFakeAccount: URLProtocol, @unchecked Sendable {
         ["id": "p3", "name": "Invité", "avatar": "/avatars/pixar/pixar_avatar_2.png", "ageRestriction": 7],
     ]
     nonisolated(unsafe) private static var created = 0
+    /// Code parental du compte (`utils/parentalCode.js`).
+    nonisolated(unsafe) private static var parentalCode: String?
 
     private static func json(_ value: Any) -> String {
         String(decoding: (try? JSONSerialization.data(withJSONObject: value)) ?? Data("{}".utf8), as: UTF8.self)
@@ -80,9 +82,32 @@ nonisolated final class DebugFakeAccount: URLProtocol, @unchecked Sendable {
                       (1...32).contains(name.utf16.count), name != "refus" else { return nil }
                 return name
             }
+            /// Refus du serveur si le compte a un code et que ce n'est pas celui donné.
+            func refusal() -> (Int, String)? {
+                guard let code = parentalCode, body["parentalCode"] as? String != code else { return nil }
+                return (403, #"{"success":false,"code":"\#(body["parentalCode"] == nil ? "PARENTAL_CODE_REQUIRED" : "PARENTAL_CODE_WRONG")"}"#)
+            }
+            func loosens(_ id: String) -> Bool {
+                guard body.keys.contains("ageRestriction") else { return false }
+                return ParentalRules.loosens(from: age(profiles.first { $0["id"] as? String == id }?["ageRestriction"]), to: age(body["ageRestriction"]))
+            }
+            let guarded = switch (method, id) {
+            case ("GET", _): false
+            case ("PUT", let id?) where id != "parental": loosens(id)
+            default: true
+            }
+            if guarded, let refusal = refusal() { return refusal }
             switch (method, id) {
+            case ("PUT", "parental"?):
+                parentalCode = body["code"] as? String
+                return (200, #"{"success":true}"#)
+            case ("DELETE", "parental"?):
+                parentalCode = nil
+                return (200, #"{"success":true}"#)
+            case ("POST", "parental/check"?):
+                return (200, #"{"success":true}"#)
             case ("GET", nil):
-                return (200, json(["success": true, "profiles": profiles]))
+                return (200, json(["success": true, "profiles": profiles, "parentalCode": parentalCode != nil]))
             case ("POST", nil):
                 guard let name = validName(body["name"]), let avatar = body["avatar"] as? String, avatar.hasPrefix("/avatars/") else {
                     return (400, #"{"error":"Invalid profile"}"#)
@@ -182,7 +207,7 @@ nonisolated final class DebugFakeAccount: URLProtocol, @unchecked Sendable {
             }
             if path.hasPrefix("/api/profiles/") {
                 let id = String(path.dropFirst("/api/profiles/".count))
-                if !id.isEmpty, !id.contains("/") { return profileRoute(method: method, id: id.removingPercentEncoding ?? id, body: body) }
+                if !id.isEmpty, !id.contains("/") || id == "parental/check" { return profileRoute(method: method, id: id.removingPercentEncoding ?? id, body: body) }
             }
             return (404, #"{"error":"not_found"}"#)
         }

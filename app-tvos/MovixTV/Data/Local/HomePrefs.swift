@@ -84,41 +84,35 @@ extension Section {
     /// Première entrée visible du rail, Accueil en tête s'il l'est.
     static func firstVisible(hidden: Set<Section>) -> Section {
         if !hidden.contains(.home) { return .home }
-        return hideable.first { !hidden.contains($0) } ?? .settings
+        // La recherche n'est pas une page à regarder : en dernier choix.
+        let shown = hideable.filter { !hidden.contains($0) }
+        return shown.first { $0 != .search } ?? shown.first ?? .settings
     }
 }
 
 nonisolated extension RowRegistry {
     /// Rangées que l'on peut ajouter à l'accueil en plus des siennes.
-    var homeExtras: [RowSpec] { (pages["homeExtras"] ?? []).compactMap { all[$0] } }
+    var homeExtras: [RowSpec] { homeExtraIds.compactMap { all[$0] } }
 
     /// Toutes les rangées proposées pour l'accueil : les siennes, puis les extras.
     var homeChoices: [RowSpec] {
         var seen = Set<String>()
-        return ((pages[BrowsePage.home.rawValue] ?? []).compactMap { all[$0] } + homeExtras)
-            .filter { seen.insert($0.id).inserted }
+        return (rows(for: .home) + homeExtras).filter { seen.insert($0.id).inserted }
     }
 
-    /// Rangées de l'accueil selon le réglage, même règle qu'Android :
-    /// - jamais personnalisé (`order` vide) : celles de l'accueil hors `hidden`,
-    ///   limitées aux `defaultVisibleRows` premières ;
-    /// - sinon : les rangées connues de `order` dans cet ordre, puis les autres
-    ///   de l'accueil dans l'ordre par défaut, sans `hidden`, toutes affichées.
-    /// Jamais vide : à défaut, la disposition par défaut.
-    func homeRows(_ prefs: HomeRows) -> [RowSpec] {
-        let home = (pages[BrowsePage.home.rawValue] ?? []).compactMap { all[$0] }
-        let rows: [RowSpec]
-        if prefs.order.isEmpty {
-            rows = Array(home.filter { !prefs.hidden.contains($0.id) }.prefix(defaultVisibleRows))
-        } else {
-            let choices = Dictionary(homeChoices.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            var seen = Set<String>()
-            let picked = prefs.order.filter { seen.insert($0).inserted }.compactMap { choices[$0] }
-            let pickedIds = Set(picked.map(\.id))
-            let rest = home.filter { !pickedIds.contains($0.id) }
-            rows = (picked + rest).filter { !prefs.hidden.contains($0.id) }
-        }
-        return rows.isEmpty ? Array(home.prefix(defaultVisibleRows)) : rows
+    /// Rangées de l'accueil selon le réglage, même règle qu'Android : les
+    /// rangées connues de `order` dans cet ordre, puis les autres de l'accueil
+    /// dans l'ordre par défaut, sans `hidden`. Jamais vide : à défaut, la
+    /// disposition par défaut. `month` écarte celles d'une autre saison ; `nil` les garde.
+    func homeRows(_ prefs: HomeRows, month: Int?) -> [RowSpec] {
+        let home = rows(for: .home)
+        let choices = Dictionary(homeChoices.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var seen = Set<String>()
+        let picked = prefs.order.filter { seen.insert($0).inserted }.compactMap { choices[$0] }
+        let pickedIds = Set(picked.map(\.id))
+        func inSeason(_ spec: RowSpec) -> Bool { month == nil || spec.month == nil || spec.month == month }
+        let rows = (picked + home.filter { !pickedIds.contains($0.id) }).filter { !prefs.hidden.contains($0.id) && inSeason($0) }
+        return rows.isEmpty ? home.filter(inSeason) : rows
     }
 
     /// Ordre complet montré dans les réglages : celui du réglage, puis les autres rangées proposées.

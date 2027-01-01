@@ -19,21 +19,25 @@ private struct TitleMenu: ViewModifier {
 
     func body(content: Content) -> some View {
         content.contextMenu {
-            let resume = model.continueWatching.first { $0.type == item.type && $0.id == item.id }
-            Button { play(resume) } label: {
-                Label(resume == nil ? "Lire" : "Reprendre", systemImage: "play.fill")
+            Button { play() } label: {
+                Label(started ? "Reprendre" : "Regarder", systemImage: "play.fill")
             }
             ShelfButtons(item: item)
         }
     }
 
-    /// Film : lu depuis la reprise ou le début. Série : l'épisode à reprendre, sinon S1 É1.
-    private func play(_ resume: ContinueEntry?) {
-        let request = item.type == .movie
-            ? PlayRequest(type: .movie, tmdbId: item.id)
-            : PlayRequest(type: .tv, tmdbId: item.id, season: resume?.season ?? 1, episode: resume?.episode ?? 1)
-        router.play(PlayTarget(request: request, title: item.title, backdropPath: item.backdropPath,
-                               episodeTitle: resume?.meta?.episodeName))
+    /// D'après l'historique, comme la fiche : un titre retiré de « Reprendre » reste commencé.
+    private var started: Bool {
+        if item.type == .tv { return Library.resumeEpisode(model.store.values, tvId: item.id) != nil }
+        guard let p = Library.progress(model.store.values, Library.movieProgressKey(item.id)) else { return false }
+        return p.position > 0 && !Library.isFinished(p)
+    }
+
+    private func play() {
+        Task {
+            let request = item.type == .movie ? PlayRequest(type: .movie, tmdbId: item.id) : await model.episodeToPlay(item.id)
+            router.launch(PlayTarget(request: request, title: item.title, backdropPath: item.backdropPath), model: model)
+        }
     }
 }
 
@@ -65,7 +69,7 @@ private struct ShelfButtons: View {
     var body: some View {
         let listed = model.isIn(.watchlist, item), favorite = model.isIn(.favorites, item), watched = model.isIn(.watched, item)
         Button { toggle(.watchlist) } label: {
-            Label(listed ? "Retirer de ma liste" : "Ajouter à ma liste", systemImage: listed ? "minus" : "plus")
+            Label(listed ? "Retirer de « À voir »" : "Ajouter à « À voir »", systemImage: listed ? "minus" : "plus")
         }
         Button { toggle(.favorites) } label: {
             Label(favorite ? "Retirer des favoris" : "Ajouter aux favoris", systemImage: favorite ? "heart.slash" : "heart")

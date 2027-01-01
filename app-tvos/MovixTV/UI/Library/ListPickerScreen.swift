@@ -66,27 +66,43 @@ struct ListPickerScreen: View {
 }
 
 extension View {
-    /// Fenêtre du système qui demande le nom d'une liste.
+    /// Boîte au centre qui demande le nom d'une liste, comme sur Android TV et LG.
     func listNamePrompt(_ title: LocalizedStringKey, isPresented: Binding<Bool>, name: String = "",
                         onSave: @escaping (String) -> Void) -> some View {
-        modifier(ListNamePrompt(title: title, isPresented: isPresented, initial: name, onSave: onSave))
+        dialogCover(isPresented: isPresented) { choose in
+            ListNameForm(title: title, name: name, onChoose: choose, onSave: onSave)
+        }
     }
 }
 
-private struct ListNamePrompt: ViewModifier {
+private struct ListNameForm: View {
     let title: LocalizedStringKey
-    @Binding var isPresented: Bool
-    let initial: String
+    @State var name: String
+    let onChoose: (@escaping () -> Void) -> Void
     let onSave: (String) -> Void
-    @State private var name = ""
+    private enum Field { case name, save }
+    @FocusState private var focused: Field?
 
-    func body(content: Content) -> some View {
-        content
-            .onChange(of: isPresented) { if isPresented { name = initial } }
-            .alert(title, isPresented: $isPresented) {
-                TextField("Nom de la liste", text: $name)
-                Button("Enregistrer") { onSave(name) }
-                Button("Annuler", role: .cancel) {}
+    var body: some View {
+        VStack(alignment: .leading, spacing: 36) {
+            Text(title)
+                .font(Theme.display(44))
+                .foregroundStyle(Theme.text)
+            InputField(label: String(localized: "Nom de la liste", bundle: L10n.bundle), text: $name)
+                .frame(height: 92)
+                .focused($focused, equals: .name)
+            HStack(spacing: 20) {
+                Button { onChoose { [name] in onSave(name) } } label: { Text("Enregistrer") }
+                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .focused($focused, equals: .save)
+                Button { onChoose {} } label: { Text("Annuler") }
             }
+            .buttonStyle(PillButtonStyle())
+            .focusSection()
+            // Le champ est large : sans cela, descendre viserait « Annuler », plus proche de son milieu.
+            .defaultFocus($focused, .save, priority: .userInitiated)
+        }
+        .defaultFocus($focused, .name)
+        .onChange(of: name) { if name.count > CustomList.nameLimit { name = String(name.prefix(CustomList.nameLimit)) } }
     }
 }

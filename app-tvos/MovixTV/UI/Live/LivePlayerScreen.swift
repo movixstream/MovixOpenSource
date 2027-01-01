@@ -27,6 +27,7 @@ struct LivePlayerScreen: View {
         }
         .task {
             let made = LiveController(target: target, movix: model.movix, vipKey: model.vip.activeKey)
+            made.watched = WatchedTime(player: made.player, store: model.store, accounts: model.accounts)
             controller = made
             made.start()
         }
@@ -35,8 +36,10 @@ struct LivePlayerScreen: View {
             case .background:
                 wasInBackground = true
                 controller?.player.pause()
+                controller?.watched?.setVisible(false)
             case .active where wasInBackground:
                 wasInBackground = false
+                controller?.watched?.setVisible(true)
                 controller?.resume()
             default: break
             }
@@ -84,6 +87,12 @@ private struct LiveSystemPlayer: UIViewControllerRepresentable {
         private func refreshMenu() {
             guard let viewController else { return }
             var menus: [UIMenuElement] = []
+            // La barre d'Apple dit « en direct », sans bouton pour y revenir.
+            if controller.isLate {
+                menus.append(UIAction(title: String(localized: "Revenir au direct", bundle: L10n.bundle), image: UIImage(systemName: "forward.end.fill")) {
+                    [weak controller] _ in controller?.backToLive()
+                })
+            }
             if controller.channels.count > 1 {
                 menus.append(UIMenu(title: String(localized: "Chaînes", bundle: L10n.bundle), image: UIImage(systemName: "list.bullet"),
                                     children: controller.nearby.map { channel in
@@ -157,41 +166,88 @@ private struct LiveSystemPlayer: UIViewControllerRepresentable {
     }
 }
 
+/// Chaînes proches de celle qui ne répond pas ; la sélection part d'elle.
+private struct ChannelChoice: View {
+    let channels: [LiveChannel]
+    let current: LiveChannel
+    let onChoose: (LiveChannel) -> Void
+    @FocusState private var focused: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 32) {
+            Text("Chaînes")
+                .font(Theme.display(44))
+                .foregroundStyle(Theme.text)
+            ScrollView(.vertical) {
+                VStack(spacing: 12) {
+                    ForEach(channels) { channel in
+                        Button { onChoose(channel) } label: {
+                            Text(verbatim: channel.name).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .focused($focused, equals: channel.id)
+                    }
+                }
+                .buttonStyle(PillButtonStyle())
+                .padding(.vertical, 12)
+            }
+            .frame(height: 620)
+        }
+        .defaultFocus($focused, current.id)
+    }
+}
+
 /// Connexion à la chaîne, ou aucun serveur ne répond.
 private struct LiveWaiting: View {
     let controller: LiveController
     let onClose: () -> Void
     @FocusState private var focused: Bool
+    @State private var choosing = false
 
     var body: some View {
         // Deux vues distinctes : l'attente garderait le focus, et les boutons ne répondraient pas.
         Group {
             if controller.phase == .failed {
-                VStack(spacing: 28) {
-                    LiveCard(channel: controller.channel)
+                content {
                     Text(controller.unreadable ? "Cette chaîne n'envoie pas d'image lisible ici." : "Aucun serveur ne répond pour cette chaîne.")
-                        .font(Theme.body(30))
-                        .foregroundStyle(Theme.textMuted)
-                    HStack(spacing: 24) {
+                } below: {
+                    HStack(spacing: Theme.Layout.buttonSpacing) {
                         Button { controller.start() } label: { Text("Réessayer") }
-                            .buttonStyle(PillButtonStyle())
                             .focused($focused)
-                        Button(action: onClose) { Text("Fermer") }.buttonStyle(PillButtonStyle())
+                        if controller.channels.count > 1 {
+                            Button { choosing = true } label: { Label("Chaînes", systemImage: "list.bullet") }
+                        }
+                        Button(action: onClose) { Text("Retour") }
                     }
+                    .buttonStyle(PillButtonStyle())
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .onAppear { focused = true }
-            } else {
-                VStack(spacing: 28) {
-                    LiveCard(channel: controller.channel)
-                    ProgressView()
+                .dialogCover(isPresented: $choosing) { choose in
+                    ChannelChoice(channels: controller.nearby, current: controller.channel) { channel in choose { controller.open(channel) } }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .focusable()
+            } else {
+                content { Text("Ouverture de la chaîne…") } below: { ProgressView() }
+                    .focusable()
             }
         }
-        .background(.black)
+        .background(Theme.background)
         .ignoresSafeArea()
         .onExitCommand(perform: onClose)
+    }
+
+    /// À gauche, comme sur Android TV et LG : nom de la chaîne, ce qui se passe, puis la suite.
+    private func content(_ message: () -> Text, @ViewBuilder below: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 28) {
+            Text(verbatim: controller.channel.name)
+                .font(Theme.display(64))
+                .foregroundStyle(Theme.text)
+                .lineLimit(2)
+            message()
+                .font(Theme.body(30))
+                .foregroundStyle(Theme.textMuted)
+            below().padding(.top, 8)
+        }
+        .frame(maxWidth: 1120, alignment: .leading)
+        .padding(.leading, 168)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 }

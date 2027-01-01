@@ -4,6 +4,8 @@ import Foundation
 /// Il compte ce que le site a relevé ; l'appli n'envoie pas de statistiques.
 nonisolated struct YearReview: Decodable, Sendable, Equatable {
     struct Persona: Decodable, Sendable, Equatable {
+        /// Clé stable (« thriller »), pour les noms de l'appli.
+        var id: String?
         let title: String
         let emoji: String
         let subtitle: String
@@ -16,6 +18,9 @@ nonisolated struct YearReview: Decodable, Sendable, Equatable {
         var longestStreak: Int?
         /// Part des membres qui ont moins regardé.
         var percentile: Int?
+
+        /// « Top 18 % » quand 82 % des membres ont moins regardé ; rien hors de la meilleure moitié.
+        var topPercent: Int? { percentile.map { max(1, 100 - $0) }.flatMap { $0 <= 50 ? $0 : nil } }
     }
 
     struct Title: Decodable, Sendable, Equatable {
@@ -65,7 +70,14 @@ nonisolated struct YearReview: Decodable, Sendable, Equatable {
 
 /// Le bilan, ou l'avancement vers celui-ci quand l'année n'est pas assez remplie.
 nonisolated struct YearAnswer: Decodable, Sendable {
-    struct Progress: Decodable, Sendable { let completionPercent: Int }
+    /// Ce qu'il faut pour un bilan, et ce que l'année compte déjà.
+    struct Progress: Decodable, Sendable {
+        struct Counts: Decodable, Sendable { var minutes: Double; var uniqueTitles: Int; var sessions: Int; var activeDays: Int }
+
+        let completionPercent: Int
+        var current: Counts?
+        var requirements: Counts?
+    }
 
     let wrapped: YearReview?
     let progress: Progress?

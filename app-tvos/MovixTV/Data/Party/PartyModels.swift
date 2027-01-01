@@ -24,7 +24,7 @@ nonisolated struct PartyMedia: Decodable, Equatable, Sendable {
     var request: PlayRequest? {
         guard let id = mediaId.flatMap(Int.init) else { return nil }
         guard mediaType == "tv" else { return PlayRequest(type: .movie, tmdbId: id) }
-        return PlayRequest(type: .tv, tmdbId: id, season: seasonNumber ?? 1, episode: episodeNumber ?? 1, anime: isAnime == true ? true : nil)
+        return PlayRequest(type: .tv, tmdbId: id, season: seasonNumber ?? 1, episode: episodeNumber ?? 1, anime: isAnime == true)
     }
 }
 
@@ -68,6 +68,8 @@ nonisolated struct PartyMessage: Decodable, Equatable, Identifiable, Sendable {
     let senderId: String
     let senderNickname: String
     let text: String
+    /// Message du système en anglais ; absent d'un ancien serveur.
+    let textEn: String?
     let type: String
     let timestamp: Double
 
@@ -118,6 +120,22 @@ nonisolated struct PartyTicket: Decodable, Equatable, Sendable {
     }
 }
 
+/// Dernière place occupée : après un plantage ou « Quitter », le salon la rend et la lecture reprend où elle était.
+nonisolated struct PartySeat: Codable, Equatable, Sendable {
+    private static let key = "movix_party_seat"
+
+    let roomId: String
+    let token: String
+    /// Titre lu, sous la forme de `WatchParty.page`.
+    let title: String
+    let position: Double
+
+    static var last: PartySeat? {
+        get { UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(PartySeat.self, from: $0) } }
+        set { UserDefaults.standard.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: key) }
+    }
+}
+
 /// Le service a son propre sous-domaine, à côté de celui de la Main API.
 extension AccountApi {
     nonisolated static let partyService = "watchparty"
@@ -127,8 +145,11 @@ extension AccountApi {
         return try decode(Answer.self, await send("GET", "api/watchparty/public", body: nil, token: nil, service: Self.partyService)).rooms.compactMap(\.value)
     }
 
-    func joinParty(code: String, nickname: String) async throws -> PartyTicket {
-        try decode(PartyTicket.self, await send("POST", "api/watchparty/join", body: ["roomCode": code, "nickname": nickname], token: nil, service: Self.partyService))
+    /// `seat` : jeton de la dernière place, que le serveur rend si elle est à ce salon.
+    func joinParty(code: String, nickname: String, seat: String? = nil) async throws -> PartyTicket {
+        var body = ["roomCode": code, "nickname": nickname]
+        body["token"] = seat
+        return try decode(PartyTicket.self, await send("POST", "api/watchparty/join", body: body, token: nil, service: Self.partyService))
     }
 
     func createParty(nickname: String, media: [String: Any], mode: PartyMode, isPublic: Bool) async throws -> PartyTicket {

@@ -27,6 +27,16 @@ struct SyncMergeTests {
         #expect(!SyncMerge.isSynced(TvKeys.watchMeta))
     }
 
+    @Test(arguments: ["settings_disable_history", "privacy_data_collection"])
+    func siteSettingIsReceivedNeverSent(key: String) {
+        let r = SyncMerge.merge(local: [key: "false"], remote: [key: "true"], pending: [key])
+        #expect(r.applyLocal == [key: "true"])
+        #expect(r.push.isEmpty)
+        #expect(SyncMerge.merge(local: [key: "true"], remote: [:], pending: []).applyLocal.isEmpty)
+        #expect(SyncMerge.ops(key: key, value: "false", base: nil).isEmpty)
+        #expect(SyncMerge.ops(key: key, value: nil, base: "true").isEmpty)
+    }
+
     @Test func newestProgressWinsBothWays() {
         let local = ["progress_1": p(100, "2026-10-15T10:00:00Z"), "progress_2": p(900, "2026-10-15T12:00:00Z")]
         let remote = ["progress_1": p(500, "2026-10-15T11:00:00Z"), "progress_2": p(300, "2026-10-15T09:00:00Z")]
@@ -42,7 +52,7 @@ struct SyncMergeTests {
     }
 
     @Test func progressRemovedOnTheSiteIsRemovedHere() {
-        let r = SyncMerge.merge(local: ["progress_1": p(1, "a")], remote: [:], pending: [])
+        let r = SyncMerge.merge(local: ["progress_1": p(1, "a"), "watched_tv": "[]"], remote: ["watched_tv": "[]"], pending: [])
         #expect(r.push.isEmpty)
         #expect(r.applyLocal == ["progress_1": nil])
     }

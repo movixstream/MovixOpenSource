@@ -44,7 +44,7 @@ struct SubtitlesTests {
         #expect(SubtitleAuto.pick(pref: nil, source: vostfr, searched: [], audioLang: nil) == .track(fr))
         vostfr.subtitles = []
         let online = SubtitleTrack(url: "https://o", label: "x", lang: "fr", format: "srt", source: "Shegu")
-        #expect(SubtitleAuto.pick(pref: nil, source: vostfr, searched: [online], audioLang: nil) == .track(online))
+        #expect(SubtitleAuto.pick(pref: nil, source: vostfr, searched: [online], audioLang: nil) == .off)
         let vf = PlaybackSource(provider: .vodix, label: "V", language: .vf, streamUrl: "https://v", kind: .hls)
         #expect(SubtitleAuto.pick(pref: nil, source: vf, searched: [online], audioLang: nil) == .off)
     }

@@ -6,13 +6,36 @@ struct RowTitle: View {
 
     var body: some View {
         text
-            .font(Theme.display(34))
+            .font(Theme.display(30))
             .foregroundStyle(Theme.text)
             .padding(.leading, Theme.Layout.contentLeading)
     }
 }
 
-/// Rangée TMDB : affiches (ou classement), carte « Voir tout » si la rangée a une collection.
+extension View {
+    /// Une rangée s'ouvre sur sa dernière carte choisie, sinon sur la première, comme sur Android TV et LG :
+    /// tvOS prendrait la carte la plus proche. `cards` : valeurs de focus des cartes, dans l'ordre.
+    func rowFocus(_ focus: FocusState<String?>.Binding, _ cards: [String]) -> some View {
+        modifier(RowFocus(focus: focus, cards: cards))
+    }
+}
+
+private struct RowFocus: ViewModifier {
+    var focus: FocusState<String?>.Binding
+    let cards: [String]
+    @State private var last: String?
+
+    func body(content: Content) -> some View {
+        content
+            .focusSection()
+            .defaultFocus(focus, last.flatMap { cards.contains($0) ? $0 : nil } ?? cards.first, priority: .userInitiated)
+            .onChange(of: focus.wrappedValue) { _, now in
+                if let now, cards.contains(now) { last = now }
+            }
+    }
+}
+
+/// Rangée de titres : affiches (ou classement), et « Voir tout » au bout quand il y a une suite.
 struct MediaRow: View {
     let row: CatalogRow
     var focus: FocusState<String?>.Binding
@@ -22,8 +45,8 @@ struct MediaRow: View {
     @Environment(\.rootFocus) private var rootFocus
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 24) {
-            RowTitle(text: Text(verbatim: row.spec.title))
+        VStack(alignment: .leading, spacing: Theme.Layout.rowTitleSpacing) {
+            RowTitle(text: row.spec.name)
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .bottom, spacing: row.spec.layout == .rank ? 40 : Theme.Layout.rowSpacing) {
                     ForEach(Array(row.items.enumerated()), id: \.element.key) { index, item in
@@ -39,17 +62,92 @@ struct MediaRow: View {
                         .focused(focus, equals: "\(row.id)|\(item.key)")
                         .prefersRootFocus(firstFocus && index == 0, in: rootFocus)
                     }
-                    if row.spec.collection {
+                    if row.spec.layout != .rank, !row.spec.path.isEmpty {
                         Button { router.path.append(.collection(row.spec)) } label: { SeeAllCard() }
                             .buttonStyle(CardButtonStyle())
                     }
                 }
-                .padding(.horizontal, Theme.Layout.contentLeading)
+                .padding(.leading, Theme.Layout.contentLeading)
+                .padding(.trailing, Theme.Layout.pageTrailing)
                 .padding(.vertical, 20)
             }
             .scrollClipDisabled()
         }
-        .focusSection()
+        .rowFocus(focus, row.items.map { "\(row.id)|\($0.key)" })
+    }
+}
+
+/// Plateformes de l'accueil : nom et logo de TMDB ; chacune ouvre les filtres, déjà réglés sur elle.
+struct ProviderRow: View {
+    let row: CatalogRow
+    var focus: FocusState<String?>.Binding
+    var firstFocus = false
+
+    @Environment(Router.self) private var router
+    @Environment(\.rootFocus) private var rootFocus
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Layout.rowTitleSpacing) {
+            RowTitle(text: row.spec.name)
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: Theme.Layout.rowSpacing) {
+                    ForEach(Array(row.providers.enumerated()), id: \.element.id) { index, provider in
+                        Button { router.path.append(.explore(.discover(DiscoverFilter(provider: provider.id)))) } label: {
+                            ProviderCard(provider: provider)
+                        }
+                        .buttonStyle(CardButtonStyle())
+                        .focused(focus, equals: "\(row.id)|\(provider.id)")
+                        .prefersRootFocus(firstFocus && index == 0, in: rootFocus)
+                    }
+                }
+                .padding(.leading, Theme.Layout.contentLeading)
+                .padding(.trailing, Theme.Layout.pageTrailing)
+                .padding(.vertical, 20)
+            }
+            .scrollClipDisabled()
+        }
+        .rowFocus(focus, row.providers.map { "\(row.id)|\($0.id)" })
+    }
+}
+
+/// Sagas de l'accueil, demandées seulement quand la rangée approche ; absente si le profil n'en a aucune.
+struct HomeSagaRow: View {
+    let spec: RowSpec
+    var focus: FocusState<String?>.Binding
+
+    @Environment(AppModel.self) private var model
+    @State private var sagas: [Saga]?
+
+    var body: some View {
+        Group {
+            if sagas?.isEmpty == true {
+                Color.clear.frame(height: 1)
+            } else {
+                VStack(alignment: .leading, spacing: Theme.Layout.rowTitleSpacing) {
+                    RowTitle(text: spec.name)
+                    ScrollView(.horizontal) {
+                        LazyHStack(alignment: .top, spacing: Theme.Layout.rowSpacing) {
+                            ForEach(sagas ?? []) { saga in
+                                SagaButton(saga: saga).focused(focus, equals: "\(spec.id)|\(saga.id)")
+                            }
+                        }
+                        .padding(.leading, Theme.Layout.contentLeading)
+                .padding(.trailing, Theme.Layout.pageTrailing)
+                        .padding(.vertical, 20)
+                    }
+                    .scrollClipDisabled()
+                    .frame(minHeight: Theme.Layout.poster.height + 40, alignment: .top)
+                }
+                .rowFocus(focus, (sagas ?? []).map { "\(spec.id)|\($0.id)" })
+            }
+        }
+        .task(id: model.catalogRevision) {
+            guard let found = try? await model.catalog.sagas(Array(Catalog.popularSagas.prefix(Catalog.homeSagas))) else {
+                if sagas == nil, !Task.isCancelled { sagas = [] }
+                return
+            }
+            sagas = found
+        }
     }
 }
 
@@ -65,8 +163,8 @@ struct ContinueRow: View {
     @Environment(\.rootFocus) private var rootFocus
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 24) {
-            RowTitle(text: Text("Reprendre"))
+        VStack(alignment: .leading, spacing: Theme.Layout.rowTitleSpacing) {
+            RowTitle(text: Text("Reprendre (rangée)"))
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 48) {
                     ForEach(Array(entries.enumerated()), id: \.element.mediaKey) { index, entry in
@@ -75,12 +173,13 @@ struct ContinueRow: View {
                             .prefersRootFocus(firstFocus && index == 0, in: rootFocus)
                     }
                 }
-                .padding(.horizontal, Theme.Layout.contentLeading)
+                .padding(.leading, Theme.Layout.contentLeading)
+                .padding(.trailing, Theme.Layout.pageTrailing)
                 .padding(.vertical, 20)
             }
             .scrollClipDisabled()
         }
-        .focusSection()
+        .rowFocus(focus, entries.map { "\(Self.rowID)|\($0.mediaKey)" })
     }
 }
 
@@ -96,11 +195,11 @@ private struct ContinueItem: View {
         Button {
             // Reprise directe dans le lecteur, comme sur Android TV.
             let request = PlayRequest(type: entry.type, tmdbId: entry.id, season: entry.season, episode: entry.episode)
-            router.play(PlayTarget(request: request,
+            router.launch(PlayTarget(request: request,
                                    title: entry.meta?.title ?? details?.item.title ?? "",
                                    backdropPath: entry.meta?.backdropPath ?? details?.item.backdropPath,
                                    episodeTitle: entry.meta?.episodeName,
-                                   seasons: details?.seasonNumbers ?? []))
+                                   seasons: details?.seasonNumbers ?? []), model: model)
         } label: {
             ContinueCard(entry: entry,
                          title: entry.meta?.title ?? details?.item.title ?? "",
@@ -110,7 +209,8 @@ private struct ContinueItem: View {
         .continueMenu(entry, item: details?.item ?? MediaItem(
             id: entry.id, type: entry.type, title: entry.meta?.title ?? "", posterPath: nil,
             backdropPath: entry.meta?.backdropPath, overview: "", rating: nil, year: nil))
-        .task(id: entry.mediaKey) {
+        // L'épisode suivant prend la même carte : sans infos gardées, la fiche est à demander à ce moment-là.
+        .task(id: entry.key) {
             guard entry.meta?.title == nil || entry.meta?.backdropPath == nil else { return }
             details = try? await model.catalog.details(type: entry.type, id: entry.id)
         }

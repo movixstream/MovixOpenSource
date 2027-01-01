@@ -67,22 +67,22 @@ final class LiveNavigationTests: XCTestCase {
 
     private func expectGone(_ app: XCUIApplication, _ what: String) {
         Thread.sleep(forTimeInterval: 1.5)
-        XCTAssertFalse(app.staticTexts[Self.dead].exists || app.staticTexts[Self.slow].exists || app.buttons["Fermer"].exists, what)
+        XCTAssertFalse(app.staticTexts[Self.dead].exists || app.staticTexts[Self.slow].exists || app.buttons["Retour"].exists, what)
     }
 
-    /// Chaîne qui ne répond pas : « Fermer » et Retour la quittent du premier coup.
+    /// Chaîne qui ne répond pas : « Retour » et la touche Retour la quittent du premier coup.
     func testADeadChannelClosesAtOnce() {
         var app = open(Self.dead)
-        XCTAssertTrue(app.buttons["Fermer"].waitForExistence(timeout: 40), app.debugDescription)
+        XCTAssertTrue(app.buttons["Retour"].waitForExistence(timeout: 40), app.debugDescription)
         Thread.sleep(forTimeInterval: 1)
         snapshot("d1-morte")
         XCTAssertEqual(focused(app), "Réessayer")
         press(.right)
-        XCTAssertEqual(focused(app), "Fermer")
+        XCTAssertEqual(focused(app), "Retour")
         press(.select)
-        expectGone(app, "Fermer")
+        expectGone(app, "Retour")
         app = open(Self.dead)
-        XCTAssertTrue(app.buttons["Fermer"].waitForExistence(timeout: 40))
+        XCTAssertTrue(app.buttons["Retour"].waitForExistence(timeout: 40))
         Thread.sleep(forTimeInterval: 1)
         press(.menu)
         expectGone(app, "Retour après l'échec")

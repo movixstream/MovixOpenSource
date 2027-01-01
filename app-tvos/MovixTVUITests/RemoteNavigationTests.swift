@@ -6,7 +6,7 @@ import XCTest
 final class RemoteNavigationTests: XCTestCase {
     private var remote: XCUIRemote { .shared }
 
-    private let rail = ["Recherche", "Accueil", "Films", "Séries", "Animés", "Explorer", "TV en direct", "Ma liste", "Réglages"]
+    private let rail = ["Recherche", "Accueil", "Films", "Séries", "Animés", "Explorer", "TV en direct", "À voir", "Paramètres"]
 
     /// Les affiches sont aussi des boutons : on vise les entrées du rail. Le
     /// clavier du système, lui, n'apparaît pas dans l'arbre.

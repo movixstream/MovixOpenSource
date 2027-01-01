@@ -5,10 +5,14 @@ nonisolated enum Theme {
     static let background = Color(hex: 0x0A0A0A)
     static let text = Color(hex: 0xF4F4F0)
     static let textMuted = Color(hex: 0xA1A1A1)
+    /// Icônes du menu fermé, sauf la page en cours.
+    static let railIdle = Color(hex: 0x6B6B6B)
+    /// Erreur écrite : la couleur choisie dans les réglages ne la change pas.
+    static let error = Color(hex: 0xF87171)
     /// Couleur d'accent choisie dans les réglages (rouge Movix par défaut).
     @MainActor static var accent: Color { Appearance.shared.accent.color }
     /// Fond des cartes avant leur image, des pastilles et des boutons au repos.
-    static let surface = Color(hex: 0x1C1C1C)
+    static let surface = Color(hex: 0x151515)
     static let chip = Color(hex: 0xF4F4F0, opacity: 0.12)
 
     /// Mise en page de la maquette, en points tvOS (maquette dessinée en 1920 × 1080).
@@ -16,11 +20,33 @@ nonisolated enum Theme {
         static let railWidth: CGFloat = 120
         /// Bord gauche du contenu (titres, première carte).
         static let contentLeading: CGFloat = 48
-        static let rowSpacing: CGFloat = 28
+        /// Même bord sur une page sans rail.
+        static let pageLeading = railWidth + contentLeading
+        /// Bord droit du contenu, sur toutes les pages.
+        static let pageTrailing: CGFloat = 96
+        /// Écart entre deux boutons.
+        static let buttonSpacing: CGFloat = 20
+        /// Coin d'un message plein écran, le même sur toutes les télés (page de style, « Places »).
+        static let message = CGPoint(x: 280, y: 300)
+        static let rowSpacing: CGFloat = 36
+        /// Grilles d'affiches : entre deux colonnes, et entre deux lignes quand un nom est écrit dessous.
+        static let gridSpacing: CGFloat = 44
+        /// Entre deux lignes d'affiches seules.
+        static let gridLineSpacing: CGFloat = 56
+        /// Sous un titre de rangée : 36 px avec les 20 laissés au zoom de la carte choisie.
+        static let rowTitleSpacing: CGFloat = 16
+        /// Entre deux rangées : 44 px et 16 de marge sous les cartes, comme sur Android TV et LG ; les mêmes 20 sont déjà là.
+        static let rowGap: CGFloat = 40
+        /// Écart entre deux pastilles d'un choix.
+        static let choiceSpacing: CGFloat = 12
         static let poster = CGSize(width: 184, height: 276)
+        /// Grilles d'affiches : sept par ligne, comme sur les autres télés.
+        static var posterColumns: [GridItem] {
+            Array(repeating: GridItem(.fixed(poster.width), spacing: gridSpacing, alignment: .top), count: 7)
+        }
         static let landscape = CGSize(width: 376, height: 204)
         static let still = CGSize(width: 392, height: 220)
-        static let cornerRadius: CGFloat = 12
+        static let cornerRadius: CGFloat = 14
     }
 
     /// Noms PostScript des polices embarquées (voir `scripts/build-fonts.py`).

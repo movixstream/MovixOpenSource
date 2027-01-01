@@ -9,7 +9,7 @@ import UIKit
 @Observable
 final class AccountManager {
     let api: AccountApi
-    /// Code parental de la télé.
+    /// Code parental, du compte relié ou de la télé.
     let parental: ParentalLock
 
     private(set) var account: Account?
@@ -36,8 +36,9 @@ final class AccountManager {
 
     /// Issue d'un réglage de profil envoyé au serveur. `refused` : le serveur a
     /// dit non (nom refusé, cinq profils déjà, profil supprimé entre-temps),
-    /// réessayer tel quel ne changera rien. `signedOut` : session supprimée depuis le site.
-    enum ProfileChange: Equatable { case ok, refused, network, signedOut }
+    /// réessayer tel quel ne changera rien. `code` : le compte a un code parental,
+    /// pas donné ou faux ; le demander, puis recommencer avec. `signedOut` : session supprimée depuis le site.
+    enum ProfileChange: Equatable { case ok, refused, code, network, signedOut }
 
     /// Issue d'une création ou d'une modification, et le profil gardé par le serveur.
     struct ProfileResult: Equatable {
@@ -61,6 +62,7 @@ final class AccountManager {
         }
         account = saved
         profiles = saved == nil ? [] : cached
+        parental.ask = { [weak self] method, current, code in await self?.askParental(method, current: current, code: code) }
     }
 
     /// Restriction d'âge du profil qui regarde : 0 = aucune ; `nil` = compte
@@ -137,15 +139,18 @@ final class AccountManager {
     @discardableResult
     func loadProfiles() async throws -> [LinkedProfile] {
         guard let current = account else { return [] }
-        let list: [LinkedProfile]
+        let answer: AccountProfiles
+        let seen = parental.version
         do {
-            list = try await api.profiles(token: current.token)
+            answer = try await api.profiles(token: current.token)
         } catch AccountError.sessionRevoked {
             signOutLocally()
             return []
         }
         // Déconnecté ou relié à un autre compte pendant l'appel : liste périmée.
         guard account?.token == current.token else { return profiles }
+        let list = answer.profiles
+        parental.noteAccountCode(answer.parentalCode, seen: seen)
         setProfiles(list)
         profilesReadAt = .now
         // Profil courant modifié sur le site (nom, avatar, restriction) : le compte suit.
@@ -181,14 +186,14 @@ final class AccountManager {
     /// proposé. Compte relié : la restriction du profil qui regarde, gardée par
     /// le serveur (la même que sur le site) ; rien ne change tant qu'il n'a pas
     /// répondu. Sans compte : le réglage reste sur la télé.
-    func setAgeLimit(_ limit: Int) async -> ProfileChange {
+    func setAgeLimit(_ limit: Int, parentalCode: String? = nil) async -> ProfileChange {
         let value = AgeRules.profileLimit(limit)
         guard let current = account else {
             saveLocalLimit(value)
             return .ok
         }
         do {
-            let saved = try await api.updateProfileAge(token: current.token, profileId: current.profileId, age: value)
+            let saved = try await api.updateProfileAge(token: current.token, profileId: current.profileId, age: value, parentalCode: parentalCode)
             guard var now = account, now.profileId == current.profileId else { return .ok }
             now.ageRestriction = Self.limit(of: saved)
             save(now)
@@ -215,14 +220,14 @@ final class AccountManager {
 
     /// Crée un profil (nom, limite d'âge, avatar du site ; sans avatar, un de
     /// ceux que les autres profils n'ont pas). La télé reste sur son profil.
-    func createProfile(name: String, limit: Int, avatar: String?) async -> ProfileResult {
+    func createProfile(name: String, limit: Int, avatar: String?, parentalCode: String? = nil) async -> ProfileResult {
         guard let current = account else { return ProfileResult(change: .signedOut) }
         guard let safeName = ProfileRules.profileName(name) else { return ProfileResult(change: .refused) }
         let safeAvatar = avatar.flatMap { ProfileRules.isSiteAvatar($0) ? $0 : nil }
             ?? ProfileRules.newProfileAvatar(taken: profiles.map(\.avatar))
         do {
             let created = try await api.createProfile(token: current.token, name: safeName, avatar: safeAvatar,
-                                                      age: AgeRules.profileLimit(limit))
+                                                      age: AgeRules.profileLimit(limit), parentalCode: parentalCode)
             if account?.token == current.token { keep(created) }
             return ProfileResult(change: .ok, profile: created)
         } catch {
@@ -233,13 +238,13 @@ final class AccountManager {
     /// Enregistre `original` avec ce nom, cet avatar et cette limite : seuls
     /// les champs changés partent ; rien de changé, rien n'est envoyé. Le
     /// profil qui regarde : le compte de la télé suit (nom, avatar, limite d'âge).
-    func updateProfile(_ original: LinkedProfile, name: String, avatar: String, limit: Int) async -> ProfileResult {
+    func updateProfile(_ original: LinkedProfile, name: String, avatar: String, limit: Int, parentalCode: String? = nil) async -> ProfileResult {
         guard let current = account else { return ProfileResult(change: .signedOut) }
         guard ProfileRules.profileName(name) != nil else { return ProfileResult(change: .refused) }
         let edit = ProfileRules.changes(original, name: name, avatar: avatar, limit: limit)
         if edit.isEmpty { return ProfileResult(change: .ok, profile: original) }
         do {
-            let saved = try await api.updateProfile(token: current.token, profileId: original.id, edit: edit)
+            let saved = try await api.updateProfile(token: current.token, profileId: original.id, edit: edit, parentalCode: parentalCode)
             guard account?.token == current.token else { return ProfileResult(change: .ok, profile: saved) }
             keep(saved)
             // Relu après l'appel : la télé a pu changer de profil entre-temps.
@@ -258,13 +263,13 @@ final class AccountManager {
     /// Supprime `profile`, avec son historique et ses données sur le serveur :
     /// c'est définitif. Jamais le profil qui regarde ni le dernier du compte
     /// (`refused`). Déjà supprimé ailleurs : le but est atteint (`ok`).
-    func deleteProfile(_ profile: LinkedProfile) async -> ProfileChange {
+    func deleteProfile(_ profile: LinkedProfile, parentalCode: String? = nil) async -> ProfileChange {
         guard let current = account else { return .signedOut }
         if ProfileRules.deleteBlock(profileId: profile.id, currentId: current.profileId, count: profiles.count) != nil {
             return .refused
         }
         do {
-            try await api.deleteProfile(token: current.token, profileId: profile.id)
+            try await api.deleteProfile(token: current.token, profileId: profile.id, parentalCode: parentalCode)
         } catch AccountError.http(404) {
             // Déjà supprimé : on l'oublie aussi.
         } catch {
@@ -283,6 +288,11 @@ final class AccountManager {
         }
     }
 
+    /// Session supprimée depuis le site, vue par une page : compte délié tout de suite, elle demande de le relier.
+    func leaveIfRevoked(_ error: Error, token: String) {
+        if case AccountError.sessionRevoked = error, account?.token == token { signOutLocally() }
+    }
+
     /// Erreur d'un réglage de profil : session supprimée (déconnexion), refus
     /// du serveur (4xx sauf 429) ou serveur injoignable.
     private func change(after error: Error) -> ProfileChange {
@@ -290,6 +300,9 @@ final class AccountManager {
         case AccountError.sessionRevoked:
             signOutLocally()
             return .signedOut
+        case AccountError.parental(let reason) where ParentalRules.outcome(refusal: reason) == .wrong:
+            parental.noteAccountCode(true)
+            return .code
         case AccountError.http(let code) where (400..<500).contains(code) && code != 429:
             return .refused
         default:
@@ -297,8 +310,23 @@ final class AccountManager {
         }
     }
 
-    /// « Se déconnecter » : supprime aussi la session sur le serveur. La
-    /// bibliothèque de la télé reste.
+    /// Code parental du compte, demandé au serveur ; `nil` sans compte relié.
+    private func askParental(_ method: String, current: String?, code: String?) async -> ParentalLock.Outcome? {
+        guard let token = account?.token else { return nil }
+        do {
+            try await api.parental(method, token: token, current: current, code: code)
+            return .ok
+        } catch AccountError.sessionRevoked {
+            signOutLocally()
+            return .offline
+        } catch AccountError.parental(let reason) {
+            return ParentalRules.outcome(refusal: reason)
+        } catch {
+            return .offline
+        }
+    }
+
+    /// « Se déconnecter » : supprime aussi la session sur le serveur.
     func logout() async {
         guard let current = account else { return }
         signOutLocally()
@@ -315,6 +343,7 @@ final class AccountManager {
             saveLocalLimit(ParentalRules.limitAfterSignOut(profile: account.ageRestriction, local: localLimit))
         }
         save(nil)
+        parental.noteUnlinked()
         setProfiles([])
         profilesReadAt = nil
         if wasLinked { onSignedOut?() }

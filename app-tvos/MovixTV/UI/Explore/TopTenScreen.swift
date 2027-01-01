@@ -8,49 +8,58 @@ struct TopTenScreen: View {
     @State private var period = TopTen.Period.week
     @State private var items: [MediaItem]?
     @State private var failed = false
+    @FocusState private var tab: TopTen.Kind?
 
-    private let columns = Array(repeating: GridItem(.fixed(320), spacing: 24, alignment: .bottomTrailing), count: 5)
+    private let columns = Array(repeating: GridItem(.fixed(314), spacing: 20, alignment: .bottomTrailing), count: 5)
 
     var body: some View {
         ZStack {
             Theme.background.ignoresSafeArea()
             ScrollView(.vertical) {
-                VStack(alignment: .leading, spacing: 40) {
+                VStack(alignment: .leading, spacing: 28) {
                     ScreenTitle(text: Text("Top 10 de Movix"))
-                    HStack(spacing: 16) {
+                    HStack(spacing: Theme.Layout.choiceSpacing) {
                         ForEach(TopTen.Kind.allCases, id: \.self) { value in
-                            Button { kind = value } label: { Text(value.label) }.buttonStyle(PillButtonStyle(selected: value == kind))
+                            Button { kind = value } label: { Text(value.label) }.buttonStyle(PillButtonStyle(selected: value == kind, compact: true))
+                                .focused($tab, equals: value)
                         }
                         Spacer().frame(width: 40)
                         ForEach(TopTen.Period.allCases, id: \.self) { value in
-                            Button { period = value } label: { Text(value.label) }.buttonStyle(PillButtonStyle(selected: value == period))
+                            Button { period = value } label: { Text(value.label) }.buttonStyle(PillButtonStyle(selected: value == period, compact: true))
                         }
                     }
                     .focusSection()
+                    .padding(.bottom, 16)
                     if failed {
-                        MessageView(title: "Classement injoignable", message: "Vérifie la connexion de l'Apple TV, puis réessaie.",
-                                    action: "Réessayer") { Task { await load() } }
+                        LoadFailure("Classement injoignable") { Task { await load() } }
+                    } else if items?.isEmpty == true, model.accounts.ageLimit != 0 {
+                        NothingForProfile()
+                    } else if items?.isEmpty == true {
+                        Text("Pas encore de données disponibles pour cette catégorie. Le classement se remplit au fur et à mesure que la communauté regarde du contenu.")
+                            .font(Theme.body(30))
+                            .foregroundStyle(Theme.textMuted)
                     } else if let items {
                         LazyVGrid(columns: columns, alignment: .leading, spacing: 56) {
                             ForEach(Array(items.enumerated()), id: \.element.key) { index, item in
-                                Button { router.open(item) } label: { RankCard(item: item, rank: index + 1) }
+                                Button { router.open(item) } label: { RankCard(item: item, rank: index + 1, size: 128, gap: 26) }
                                     .buttonStyle(CardButtonStyle())
                                     .titleMenu(item)
                             }
                         }
                         .focusSection()
                     } else {
-                        ProgressView().frame(maxWidth: .infinity, minHeight: 400)
+                        Waiting()
                     }
                 }
-                .padding(.leading, 120)
-                .padding(.trailing, 80)
+                .padding(.leading, Theme.Layout.pageLeading)
+                .padding(.trailing, Theme.Layout.pageTrailing)
                 .padding(.vertical, 72)
             }
             .scrollClipDisabled()
         }
         .ignoresSafeArea()
         .toolbar(.hidden, for: .navigationBar)
+        .opensOnTab(kind, $tab, failed: failed, loaded: items != nil)
         .task(id: "\(kind)|\(period)|\(model.catalogRevision)") { await load() }
     }
 
@@ -58,6 +67,8 @@ struct TopTenScreen: View {
         failed = false
         items = nil
         do {
+            // Restriction illisible : une panne à dire, pas un classement vide.
+            try await model.catalog.limitNow()
             let found = try await model.movix.topTen(kind, period: period)
             let allowed = await model.catalog.allowedOnly(found) { TitleRef(type: $0.type, id: $0.id) }
             guard !Task.isCancelled else { return }

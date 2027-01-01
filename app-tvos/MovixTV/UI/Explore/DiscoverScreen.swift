@@ -5,16 +5,16 @@ struct DiscoverScreen: View {
     @State var filter: DiscoverFilter
 
     @Environment(AppModel.self) private var model
-    @State private var genres: [Genre] = []
     @State private var providers: [StreamingProvider] = []
     @State private var opened: DiscoverPart?
+    @FocusState private var onType: Bool
 
     var body: some View {
         PagedGrid(spec: filter.spec) {
-            VStack(alignment: .leading, spacing: 32) {
+            VStack(alignment: .leading, spacing: 16) {
                 ScreenTitle(text: title)
                 ScrollView(.horizontal) {
-                    HStack(spacing: 16) { controls }
+                    HStack(spacing: Theme.Layout.buttonSpacing) { controls }
                         .padding(.vertical, 12)
                 }
                 .scrollClipDisabled()
@@ -23,12 +23,11 @@ struct DiscoverScreen: View {
             }
         }
         .task(id: "\(model.catalogRevision)|\(filter.type)") {
-            async let names = model.api.genres(filter.type)
-            async let platforms = model.api.providers(filter.type)
-            genres = (try? await names) ?? genres
-            providers = (try? await platforms) ?? providers
+            providers = (try? await model.api.providers(filter.type)) ?? providers
         }
     }
+
+    private var genres: [Genre] { GenreNames.sorted(filter.type) }
 
     private var title: Text {
         if let provider = providers.first(where: { $0.id == filter.provider }) { return Text(verbatim: provider.name) }
@@ -42,6 +41,7 @@ struct DiscoverScreen: View {
             Label(filter.type == .movie ? "Films" : "Séries", systemImage: "arrow.left.arrow.right")
         }
         .buttonStyle(PillButtonStyle())
+        .focused($onType)
         ForEach(DiscoverPart.allCases, id: \.self) { part in
             Button { opened = opened == part ? nil : part } label: {
                 HStack(spacing: 12) {
@@ -49,13 +49,23 @@ struct DiscoverScreen: View {
                     Image(systemName: opened == part ? "chevron.up" : "chevron.down").font(.system(size: 18, weight: .bold))
                 }
             }
-            .buttonStyle(PillButtonStyle(selected: value(part) != nil || opened == part))
+            // Filtre déjà réglé : gris plus clair, comme sur Android TV.
+            .buttonStyle(PillButtonStyle(selected: isSet(part) ? true : nil, idle: isSet(part) ? Theme.text.opacity(0.28) : Theme.chip))
             .accessibilityLabel(Text(part.label))
         }
         if filter != DiscoverFilter(type: filter.type) {
-            Button { filter = DiscoverFilter(type: filter.type) } label: { Label("Effacer", systemImage: "xmark") }
+            // « Effacer » disparaît : le premier bouton prend le focus.
+            Button {
+                onType = true
+                filter = DiscoverFilter(type: filter.type)
+            } label: { Label("Effacer (filtres)", systemImage: "xmark") }
                 .buttonStyle(PillButtonStyle())
         }
+    }
+
+    /// Une plateforme absente de l'autre type n'a plus de nom à montrer, mais filtre toujours.
+    private func isSet(_ part: DiscoverPart) -> Bool {
+        value(part) != nil || (part == .provider && filter.provider != nil)
     }
 
     /// Valeur choisie pour une partie du filtre ; `nil` quand elle ne filtre rien.
@@ -103,10 +113,10 @@ struct DiscoverScreen: View {
     /// Choix de la partie ouverte, sous les filtres. La rangée reste ouverte : le focus ne bouge pas.
     private func choiceRow(_ part: DiscoverPart) -> some View {
         ScrollView(.horizontal) {
-            HStack(spacing: 16) {
+            HStack(spacing: Theme.Layout.choiceSpacing) {
                 ForEach(Array(choices(part).enumerated()), id: \.offset) { _, choice in
                     Button { choice.apply(&filter) } label: { choice.label.lineLimit(1) }
-                        .buttonStyle(PillButtonStyle(selected: choice.selected))
+                        .buttonStyle(PillButtonStyle(selected: choice.selected, compact: true))
                 }
             }
             .padding(.vertical, 12)

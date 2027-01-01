@@ -9,6 +9,7 @@ struct YearScreen: View {
     @State private var answer: YearAnswer?
     @State private var failed = false
     @State private var attempt = 0
+    @FocusState private var panelFocused: Bool
 
     private struct Query: Hashable { var year: Int, attempt: Int, profile: String? }
 
@@ -19,12 +20,12 @@ struct YearScreen: View {
         ZStack {
             Theme.background.ignoresSafeArea()
             ScrollView(.vertical) {
-                VStack(alignment: .leading, spacing: 48) {
-                    HStack(spacing: 48) {
+                VStack(alignment: .leading, spacing: 44) {
+                    VStack(alignment: .leading, spacing: 28) {
                         ScreenTitle(text: Text("Mon année"))
-                        HStack(spacing: 16) {
+                        HStack(spacing: Theme.Layout.choiceSpacing) {
                             ForEach(years, id: \.self) { value in
-                                Button { year = value } label: { Text(verbatim: "\(value)") }.buttonStyle(PillButtonStyle(selected: value == year))
+                                Button { year = value } label: { Text(verbatim: "\(value)") }.buttonStyle(PillButtonStyle(selected: value == year, compact: true))
                             }
                         }
                         .focusSection()
@@ -32,15 +33,21 @@ struct YearScreen: View {
                     if model.accounts.account == nil {
                         Text("Lie ton compte Movix pour voir ton année.").font(Theme.body(28)).foregroundStyle(Theme.textMuted)
                     } else if failed {
-                        MessageView(title: "Bilan injoignable", message: "Vérifie la connexion, puis réessaie.", action: "Réessayer") { attempt += 1 }
+                        LoadFailure("Bilan injoignable") { attempt += 1 }
                     } else if let answer {
-                        if let review = answer.wrapped { content(review) } else { notYet(answer.progress?.completionPercent ?? 0) }
+                        if let review = answer.wrapped {
+                            content(review)
+                        } else if model.store.values[Library.dataCollectionKey] == "false" {
+                            collectionOff
+                        } else {
+                            notYet(answer.progress)
+                        }
                     } else {
-                        ProgressView().frame(maxWidth: .infinity, minHeight: 400)
+                        Waiting()
                     }
                 }
-                .padding(.leading, 120)
-                .padding(.trailing, 80)
+                .padding(.leading, Theme.Layout.pageLeading)
+                .padding(.trailing, Theme.Layout.pageTrailing)
                 .padding(.vertical, 72)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -54,15 +61,47 @@ struct YearScreen: View {
             do {
                 let found = try await model.accounts.api.yearReview(year, token: account.token, profileId: account.profileId)
                 if !Task.isCancelled { answer = found }
-            } catch { if !Task.isCancelled { failed = true } }
+            } catch {
+                guard !Task.isCancelled else { return }
+                model.accounts.leaveIfRevoked(error, token: account.token)
+                failed = true
+            }
         }
     }
 
-    private func notYet(_ percent: Int) -> some View {
+    @ViewBuilder
+    private func requirement(_ label: LocalizedStringKey, _ have: String, _ need: String) -> some View {
+        HStack {
+            Text(label).foregroundStyle(Theme.textMuted)
+            Spacer()
+            Text(verbatim: "\(have) / \(need)").monospacedDigit().foregroundStyle(Theme.text)
+        }
+        .font(Theme.body(26))
+        .frame(width: 600)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var collectionOff: some View {
         VStack(alignment: .leading, spacing: 24) {
+            Text("Collecte de données désactivée").font(Theme.display(44)).foregroundStyle(Theme.text)
+            Text("Active-la dans les paramètres du site Movix pour avoir ton bilan.").font(Theme.body(28)).foregroundStyle(Theme.textMuted)
+        }
+        .padding(.top, 60)
+    }
+
+    private func notYet(_ progress: YearAnswer.Progress?) -> some View {
+        let percent = progress?.completionPercent ?? 0
+        return VStack(alignment: .leading, spacing: 24) {
             Text("Pas encore de bilan").font(Theme.display(44)).foregroundStyle(Theme.text)
-            Text("Il faut avoir regardé un peu plus de titres sur le site cette année-là.").font(Theme.body(28)).foregroundStyle(Theme.textMuted)
+            Text("Il faut avoir regardé un peu plus cette année-là.").font(Theme.body(28)).foregroundStyle(Theme.textMuted)
             ProgressBar(ratio: Double(percent) / 100, height: 10).frame(width: 600).accessibilityLabel(Text("Avancement"))
+            Text("Progression : \(percent) %").font(Theme.body(26)).foregroundStyle(Theme.textMuted)
+            if let have = progress?.current, let need = progress?.requirements {
+                requirement("Temps regardé", duration(Int(have.minutes)), duration(Int(need.minutes)))
+                requirement("Titres uniques", "\(have.uniqueTitles)", "\(need.uniqueTitles)")
+                requirement("Séances", "\(have.sessions)", "\(need.sessions)")
+                requirement("Jours actifs", "\(have.activeDays)", "\(need.activeDays)")
+            }
         }
         .padding(.top, 60)
     }
@@ -79,15 +118,17 @@ struct YearScreen: View {
             number(review.stats.uniqueTitles, "Titres")
             if let days = review.stats.totalActiveDays { number(days, "Jours actifs") }
             if let streak = review.stats.longestStreak { number(streak, "Jours d'affilée") }
-            if let percentile = review.stats.percentile { number(percentile, "des membres ont moins regardé", suffix: " %") }
+            if let top = review.stats.topPercent { number(Text("Top \(top) %"), "des membres") }
         }
-        // Le serveur n'écrit le profil qu'en français.
-        if let persona = review.persona, locale.language.languageCode == .french {
+        if let persona = review.persona {
             HStack(spacing: 28) {
                 Text(verbatim: persona.emoji).font(.system(size: 60)).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(verbatim: persona.title).font(Theme.display(38)).foregroundStyle(Theme.text)
-                    Text(verbatim: persona.subtitle).font(Theme.body(26)).foregroundStyle(Theme.textMuted)
+                    Text(verbatim: personaName(persona)).font(Theme.display(38)).foregroundStyle(Theme.text)
+                    // Le serveur n'écrit cette phrase qu'en français.
+                    if locale.language.languageCode == .french {
+                        Text(verbatim: persona.subtitle).font(Theme.body(26)).foregroundStyle(Theme.textMuted)
+                    }
                 }
             }
             .accessibilityElement(children: .combine)
@@ -95,7 +136,7 @@ struct YearScreen: View {
         let top = Array(review.topContent.filter { $0.item != nil }.prefix(5))
         if !top.isEmpty {
             VStack(alignment: .leading, spacing: 24) {
-                Text("Tes titres de l'année").font(Theme.display(34)).foregroundStyle(Theme.text)
+                Text("Tes titres de l'année").font(Theme.body(30, weight: .semibold)).foregroundStyle(Theme.text)
                 HStack(alignment: .top, spacing: Theme.Layout.rowSpacing) {
                     ForEach(Array(top.enumerated()), id: \.offset) { _, title in tile(title) }
                 }
@@ -108,20 +149,34 @@ struct YearScreen: View {
             HStack(alignment: .top, spacing: 80) {
                 if months {
                     VStack(alignment: .leading, spacing: 24) {
-                        Text("Mois par mois").font(Theme.display(34)).foregroundStyle(Theme.text)
+                        Text("Mois par mois").font(Theme.body(30, weight: .semibold)).foregroundStyle(Theme.text)
                         chart(review.monthlyGraph)
                     }
                 }
                 if !review.topGenres.isEmpty { genres(Array(review.topGenres.prefix(5))) }
             }
+            .padding(40)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: Theme.Layout.cornerRadius).fill(Theme.surface))
+            // Comme un champ : le panneau reste, son bord dit qu'il est choisi.
+            .overlay(RoundedRectangle(cornerRadius: Theme.Layout.cornerRadius).strokeBorder(panelFocused ? Theme.text : .clear, lineWidth: 4))
             .focusable()
+            .focused($panelFocused)
         }
-        Text("Compte ce que tu as regardé sur le site, pas dans l'appli.").font(Theme.body(24)).foregroundStyle(Theme.textMuted)
     }
 
-    private func number(_ value: Int, _ label: LocalizedStringKey, suffix: String = "") -> some View {
+    /// Mêmes noms que sur le site ; un profil inconnu garde celui du serveur.
+    private func personaName(_ persona: YearReview.Persona) -> String {
+        persona.id.map { L10n.bundle.localizedString(forKey: "persona-\($0)", value: persona.title, table: nil) } ?? persona.title
+    }
+
+    private func number(_ value: Int, _ label: LocalizedStringKey) -> some View {
+        number(Text(verbatim: value.formatted(.number.locale(locale))), label)
+    }
+
+    private func number(_ value: Text, _ label: LocalizedStringKey) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(verbatim: value.formatted(.number.locale(locale)) + suffix).font(Theme.display(52)).foregroundStyle(Theme.text)
+            value.font(Theme.display(52)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
             Text(label).font(Theme.body(24)).foregroundStyle(Theme.textMuted).lineLimit(2)
         }
         .frame(width: 210, height: 140, alignment: .topLeading)
@@ -150,11 +205,11 @@ struct YearScreen: View {
 
     private func genres(_ genres: [YearReview.Genre]) -> some View {
         VStack(alignment: .leading, spacing: 24) {
-            Text("Genres").font(Theme.display(34)).foregroundStyle(Theme.text)
+            Text("Genres").font(Theme.body(30, weight: .semibold)).foregroundStyle(Theme.text)
             ForEach(Array(genres.enumerated()), id: \.offset) { _, genre in
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        Text(verbatim: genre.name)
+                        Text(verbatim: GenreNames.name(GenreNames.id(of: genre.name), tmdb: genre.name))
                         Spacer()
                         Text(verbatim: "\(genre.percent) %").monospacedDigit().foregroundStyle(Theme.textMuted)
                     }
@@ -196,11 +251,11 @@ struct YearScreen: View {
                 }
             }
         }
-        .frame(width: 1080, height: 340)
+        .frame(width: 1000, height: 340)
     }
 
     private func duration(_ minutes: Int) -> String {
-        let units: Set<Duration.UnitsFormatStyle.Unit> = minutes >= 60 ? [.hours] : [.minutes]
-        return Duration.seconds(minutes * 60).formatted(.units(allowed: units, width: .narrow).locale(locale))
+        if minutes < 60 { return "\(minutes) min" }
+        return "\(Int((Double(minutes) / 60).rounded()).formatted(.number.locale(locale))) h"
     }
 }

@@ -24,26 +24,39 @@ nonisolated struct AccountApi: Sendable {
     }
 
     /// Profils du compte (`GET /api/profiles`, le même appel que « Qui regarde ? » du site).
-    func profiles(token: String) async throws -> [LinkedProfile] {
+    func profiles(token: String) async throws -> AccountProfiles {
         let data = try await send("GET", "api/profiles", body: nil, token: token)
-        return try decode(ProfilesResponse.self, data).profiles.filter { !$0.id.isEmpty }
+        return try decode(AccountProfiles.self, data)
+    }
+
+    /// Code parental du compte : `code` à créer ou à la place de l'actuel
+    /// (`PUT`), `current` à retirer (`DELETE`) ou à essayer (`POST`).
+    func parental(_ method: String, token: String, current: String?, code: String?) async throws {
+        var body: [String: Any] = [:]
+        body["code"] = code
+        body["parentalCode"] = current
+        _ = try await send(method, "api/profiles/parental" + (method == "POST" ? "/check" : ""), body: body, token: token)
     }
 
     /// Restriction d'âge d'un profil (mode enfant) ; rend le profil tel que le serveur l'a gardé.
-    func updateProfileAge(token: String, profileId: String, age: Int) async throws -> LinkedProfile {
-        try await updateProfile(token: token, profileId: profileId, edit: ProfileEdit(ageRestriction: age))
+    func updateProfileAge(token: String, profileId: String, age: Int, parentalCode: String? = nil) async throws -> LinkedProfile {
+        try await updateProfile(token: token, profileId: profileId, edit: ProfileEdit(ageRestriction: age), parentalCode: parentalCode)
     }
 
     /// Nouveau profil (`POST /api/profiles`) ; 400 si le nom est refusé ou s'il y a déjà cinq profils.
-    func createProfile(token: String, name: String, avatar: String, age: Int) async throws -> LinkedProfile {
-        let data = try await send("POST", "api/profiles", body: ["name": name, "avatar": avatar, "ageRestriction": age], token: token)
+    func createProfile(token: String, name: String, avatar: String, age: Int, parentalCode: String? = nil) async throws -> LinkedProfile {
+        var body: [String: Any] = ["name": name, "avatar": avatar, "ageRestriction": age]
+        body["parentalCode"] = parentalCode
+        let data = try await send("POST", "api/profiles", body: body, token: token)
         return try savedProfile(data)
     }
 
     /// Modifie les champs de `edit` (`PUT /api/profiles/{id}`) ; 404 si le profil n'existe plus.
-    func updateProfile(token: String, profileId: String, edit: ProfileEdit) async throws -> LinkedProfile {
+    func updateProfile(token: String, profileId: String, edit: ProfileEdit, parentalCode: String? = nil) async throws -> LinkedProfile {
         guard !edit.isEmpty else { throw AccountError.http(400) }
-        let data = try await send("PUT", "api/profiles/\(Self.segment(profileId))", body: edit.body, token: token)
+        var body = edit.body
+        body["parentalCode"] = parentalCode
+        let data = try await send("PUT", "api/profiles/\(Self.segment(profileId))", body: body, token: token)
         return try savedProfile(data)
     }
 
@@ -61,9 +74,17 @@ nonisolated struct AccountApi: Sendable {
         return (row.items ?? []).compactMap { $0.value?.entry }
     }
 
+    /// Recommandations du profil ; le serveur les calcule au premier appel, puis les garde.
+    func recommendations(token: String, profileId: String, language: String) async throws -> Recommendations {
+        let data = try await send("GET", "api/recommendations/personalized?profileId=\(Self.segment(profileId))&language=\(language)", body: nil, token: token)
+        let found = try decode(Recommendations.self, data)
+        guard found.success == true else { throw AccountError.badResponse }
+        return found
+    }
+
     /// Supprime le profil, son historique et ses données (`DELETE /api/profiles/{id}`).
-    func deleteProfile(token: String, profileId: String) async throws {
-        _ = try await send("DELETE", "api/profiles/\(Self.segment(profileId))", body: nil, token: token)
+    func deleteProfile(token: String, profileId: String, parentalCode: String? = nil) async throws {
+        _ = try await send("DELETE", "api/profiles/\(Self.segment(profileId))", body: parentalCode.map { ["parentalCode": $0] }, token: token)
     }
 
     private func savedProfile(_ data: Data) throws -> LinkedProfile {
@@ -129,8 +150,15 @@ nonisolated struct AccountApi: Sendable {
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         let (data, code) = try await SameHostRedirects.data(for: request, session: session)
         if code == 401 && token != nil { throw AccountError.sessionRevoked }
-        guard (200..<300).contains(code) else { throw AccountError.http(code) }
+        guard (200..<300).contains(code) else { throw Self.refusal(data, status: code) }
         return data
+    }
+
+    /// Le serveur explique ses refus au sujet du code parental.
+    private static func refusal(_ data: Data, status: Int) -> AccountError {
+        let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        guard let reason = root?["code"] as? String, reason.hasPrefix("PARENTAL_CODE_") else { return .http(status) }
+        return .parental(reason)
     }
 
     func decode<T: Decodable>(_ type: T.Type, _ data: Data) throws -> T {
@@ -177,16 +205,19 @@ nonisolated struct AccountApi: Sendable {
     }
 }
 
-nonisolated private struct ProfilesResponse: Decodable {
+/// Réponse de `GET /api/profiles` ; `parentalCode` : le compte a un code parental.
+nonisolated struct AccountProfiles: Decodable, Sendable {
     let profiles: [LinkedProfile]
+    let parentalCode: Bool
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         // Un profil illisible n'empêche pas de lire les autres.
-        profiles = (try? c.decodeIfPresent([Lenient<LinkedProfile>].self, forKey: .profiles))?.compactMap(\.value) ?? []
+        profiles = (try? c.decodeIfPresent([Lenient<LinkedProfile>].self, forKey: .profiles))?.compactMap(\.value).filter { !$0.id.isEmpty } ?? []
+        parentalCode = (try? c.decodeIfPresent(Bool.self, forKey: .parentalCode)) ?? false
     }
 
-    private enum CodingKeys: String, CodingKey { case profiles }
+    private enum CodingKeys: String, CodingKey { case profiles, parentalCode }
 }
 
 private nonisolated struct ProfileResponse: Decodable {
@@ -214,6 +245,7 @@ private nonisolated struct ServerContinueRow: Decodable {
         var rating: Double?
         var episodeName: String?
         var episodeOverview: String?
+        var animeMode: Bool?
 
         /// `nil` : type inconnu ou titre absent de TMDB.
         var entry: ContinueEntry? {
@@ -226,7 +258,8 @@ private nonisolated struct ServerContinueRow: Decodable {
                 progress: Progress(position: position ?? 0, duration: duration ?? 0, timestamp: lastWatchedAt ?? ""),
                 meta: WatchMeta(title: title, backdropPath: backdropPath ?? posterPath, episodeName: episodeName,
                                 overview: episodeOverview.flatMap { $0.isEmpty ? nil : $0 } ?? overview,
-                                rating: rating, year: year.map(String.init)))
+                                rating: rating, year: year.map(String.init)),
+                animeMode: animeMode)
         }
     }
 }
