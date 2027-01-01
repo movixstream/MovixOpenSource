@@ -346,7 +346,9 @@ struct SharedLiveTests {
                 #expect(one.playable == raw["playable"] as? Bool, "\(one.id)")
                 // Une rencontre n'a pas de serveurs à choisir.
                 if one.event == nil {
-                    #expect(text(one.variants.map { ["id": $0.id, "label": $0.label] }) == text(raw["servers"]), "\(one.id)")
+                    let server = String(localized: "Serveur \("")", bundle: L10n.bundle)
+                    let servers = (raw["servers"] as? [[String: String]])?.map { ["id": $0["id"] ?? "", "label": ($0["label"] ?? "").replacingOccurrences(of: "#", with: server), "name": $0["name"] ?? ""] }
+                    #expect(text(one.variants.map { ["id": $0.id, "label": $0.label, "name": $0.original] }) == text(servers), "\(one.id)")
                 }
                 let event = raw["event"] as? [String: Any]
                 #expect((one.event == nil) == (event == nil) && one.event?.live == event?["live"] as? Bool, "\(one.id)")
@@ -365,7 +367,8 @@ struct SharedLiveTests {
 
     @Test func search() throws {
         for c in try #require(rules["search"]) {
-            let channels = try #require(c["names"] as? [String]).map { LiveChannel(id: $0, name: $0) }
+            let servers = (c["servers"] as? [String] ?? []).map { LiveChannel.Variant(id: $0, label: "", rank: 0, backup: false, limited: false, original: $0) }
+            let channels = try #require(c["names"] as? [String]).map { LiveChannel(id: $0, name: $0, variants: servers) }
             #expect(LiveTv.search(channels, c["query"] as? String ?? "").map(\.name) == c["expected"] as? [String], "\(c["name"] ?? "")")
         }
         for c in try #require(rules["genres"]) {

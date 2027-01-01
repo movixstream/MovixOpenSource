@@ -96,7 +96,8 @@ private struct LiveSystemPlayer: UIViewControllerRepresentable {
             if controller.channels.count > 1 {
                 menus.append(UIMenu(title: String(localized: "Chaînes", bundle: L10n.bundle), image: UIImage(systemName: "list.bullet"),
                                     children: controller.nearby.map { channel in
-                                        UIAction(title: channel.name, state: channel.id == controller.channel.id ? .on : .off) { [weak controller] _ in
+                                        UIAction(title: channel.name, image: Library.isLiveFavorite(model.store.values, channel) ? Self.star : nil,
+                                                 state: channel.id == controller.channel.id ? .on : .off) { [weak controller] _ in
                                             controller?.open(channel)
                                         }
                                     }))
@@ -113,10 +114,13 @@ private struct LiveSystemPlayer: UIViewControllerRepresentable {
             viewController.transportBarCustomMenuItems = menus
         }
 
+        /// Étoile jaune : la couleur ne suit pas celle du menu.
+        private static let star = UIImage(systemName: "star.fill")?.withTintColor(UIColor(Theme.star), renderingMode: .alwaysOriginal)
+
         private func favoriteAction() -> UIAction {
             let favorite = Library.isLiveFavorite(model.store.values, controller.channel)
             return UIAction(title: favorite ? String(localized: "Retirer des favoris", bundle: L10n.bundle) : String(localized: "Favori", bundle: L10n.bundle),
-                            image: UIImage(systemName: favorite ? "star.fill" : "star")) { [weak self] _ in
+                            image: favorite ? Self.star : UIImage(systemName: "star")) { [weak self] _ in
                 guard let self else { return }
                 model.store.setAll(Library.toggleLiveFavorite(model.store.values, controller.channel))
                 refreshMenu()
@@ -171,6 +175,7 @@ private struct ChannelChoice: View {
     let channels: [LiveChannel]
     let current: LiveChannel
     let onChoose: (LiveChannel) -> Void
+    @Environment(AppModel.self) private var model
     @FocusState private var focused: String?
 
     var body: some View {
@@ -182,7 +187,13 @@ private struct ChannelChoice: View {
                 VStack(spacing: 12) {
                     ForEach(channels) { channel in
                         Button { onChoose(channel) } label: {
-                            Text(verbatim: channel.name).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                            HStack(spacing: 16) {
+                                Text(verbatim: channel.name).lineLimit(1)
+                                if Library.isLiveFavorite(model.store.values, channel) {
+                                    Image(systemName: "star.fill").foregroundStyle(Theme.star).accessibilityLabel(Text("Favori"))
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         .focused($focused, equals: channel.id)
                     }
@@ -242,12 +253,13 @@ private struct LiveWaiting: View {
                 .foregroundStyle(Theme.text)
                 .lineLimit(2)
             message()
-                .font(Theme.body(30))
-                .foregroundStyle(Theme.textMuted)
+                .font(Theme.body(27))
+                .foregroundStyle(Theme.textSoft)
             below().padding(.top, 8)
         }
-        .frame(maxWidth: 1120, alignment: .leading)
-        .padding(.leading, 168)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .frame(maxWidth: 1040, alignment: .leading)
+        .padding(.leading, Theme.Layout.message.x)
+        .padding(.top, Theme.Layout.message.y)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }

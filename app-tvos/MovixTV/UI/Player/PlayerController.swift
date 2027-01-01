@@ -12,14 +12,24 @@ final class PlayerController {
     enum Phase: Equatable {
         case loading
         case playing
-        /// Aucune source lisible sur l'Apple TV (`withEmbeds` : des lecteurs existaient, mais aucun ne s'est extrait).
-        case noSource(withEmbeds: Bool)
+        /// Aucune source lisible sur l'Apple TV.
+        case noSource(NoSource)
         /// Toutes les sources ont échoué.
         case failed
         /// Titre hors de la restriction d'âge du profil.
         case blocked(age: Int?, limit: Int)
         /// Restriction d'âge invérifiable (réseau coupé) : rien n'est lancé.
         case unchecked
+    }
+
+    /// Pourquoi il n'y a rien à lire.
+    enum NoSource: Equatable {
+        /// Sortie prévue, déjà écrite (« Sortie prévue le 12 mars »).
+        case upcoming(String)
+        case season, episode
+        /// Des lecteurs existaient, mais aucun ne s'est extrait.
+        case embeds
+        case none
     }
 
     let player = AVPlayer()
@@ -98,6 +108,13 @@ final class PlayerController {
     /// Début de la pause en cours ; `nil` en lecture.
     @ObservationIgnored private var pausedSince: Date?
     @ObservationIgnored private var rateObserver: AnyCancellable?
+    private static let speedKey = "movix_tv_playback_speed"
+    /// Dernière vitesse choisie hors d'un salon.
+    static var savedSpeed: Float {
+        let speed = UserDefaults.standard.float(forKey: speedKey)
+        return PlayerMenuRules.speeds.contains(speed) ? speed : 1
+    }
+    @ObservationIgnored private var speedObserver: AnyCancellable?
     /// Une seconde d'horloge : le décompte ne suit pas la vitesse de lecture.
     @ObservationIgnored private var secondTimer: AnyCancellable?
     /// Film déjà en pause quand l'appli a perdu la main.
@@ -140,9 +157,16 @@ final class PlayerController {
         subtitles = SubtitleController(session: model.session)
         saver = PlaybackSaver(store: model.store)
         watched = WatchedTime(player: player, store: model.store, accounts: model.accounts)
-        watched.watch(.of(target.request))
         menus.controller = self
         player.allowsExternalPlayback = false
+        // Vitesse gardée d'une vidéo à l'autre, comme sur le site ; un salon impose la sienne.
+        if model.party == nil { player.defaultRate = Self.savedSpeed }
+        speedObserver = player.publisher(for: \.defaultRate).dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] rate in
+                guard let self, !self.inParty, !self.guided, PlayerMenuRules.speeds.contains(rate) else { return }
+                UserDefaults.standard.set(rate, forKey: Self.speedKey)
+            }
         timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 1), queue: .main) { [weak self] time in
             MainActor.assumeIsolated { self?.tick(time) }
         }
@@ -161,6 +185,7 @@ final class PlayerController {
             .sink { [weak self] _ in self?.updateNextUp() }
         subtitles.onChange = { [weak self] in self?.refreshControls() }
         subtitles.onEmbedded = { [weak self] in self?.selectEmbedded($0) }
+        subtitles.onStyle = { [weak self] in self?.model.settings.save(FollowedSettings(subtitles: $0)) }
         subtitles.onNotice = { [weak self] in self?.show($0) }
         subtitles.onRemember = { [weak self] version, lang in
             self?.remember { $0.withSubtitles(version, lang) }
@@ -211,6 +236,8 @@ final class PlayerController {
             target.request.anime = anime
         }
         let request = target.request
+        // Série ou animé : su seulement maintenant, et le temps regardé ne se range pas pareil.
+        watched.watch(.of(request))
         // Nouvel épisode : les préférences décident à nouveau (un choix manuel ne vaut que pour l'épisode).
         prefs = PlaybackSettings.prefs(scope: PlaybackSettings.scope(model.accounts.account))
         audioLanguage = nil
@@ -218,7 +245,7 @@ final class PlayerController {
             AVPlayerMediaSelectionCriteria(preferredLanguages: PlaybackPrefs.audioLanguages(prefs.audio), preferredMediaCharacteristics: nil),
             forMediaCharacteristic: .audible)
         let prefer = prefs.preferredVersion
-        subtitles.reset()
+        subtitles.reset(for: "\(request.type.rawValue):\(request.tmdbId):\(request.season ?? 0):\(request.episode ?? 0)")
         subtitles.prefs = prefs
         subtitleSearch?.cancel()
         subtitleSearch = Task { [model, subtitles] in
@@ -322,13 +349,27 @@ final class PlayerController {
             await play(first, at: start)
         } else if !(await playFromDevice(at: start)) {
             guard request == target.request else { return }
-            phase = .noSource(withEmbeds: all.contains { $0.embedUrl != nil })
+            let why = await whyNothing(request, embeds: all.contains { $0.embedUrl != nil })
+            guard request == target.request, !Task.isCancelled else { return }
+            phase = .noSource(why)
             refreshControls()
             return
         }
         announceLanguage(wanted: prefer)
         extractAllInBackground()
         await findNext()
+    }
+
+    private func whyNothing(_ request: PlayRequest, embeds: Bool) async -> NoSource {
+        if let day = await model.unreleased(request) { return .upcoming(day) }
+        if request.isTv {
+            let season = request.season ?? 1, episode = request.episode ?? 1
+            if !target.seasons.isEmpty, !target.seasons.contains(season) { return .season }
+            var list = seasonEpisodes[season] ?? []
+            if list.isEmpty, !request.isAnimeMode { list = (try? await model.catalog.episodes(tvId: request.tmdbId, season: season)) ?? [] }
+            if !list.isEmpty, !list.contains(where: { $0.number == episode }) { return .episode }
+        }
+        return embeds ? .embeds : .none
     }
 
     /// Reçoit les sources, et rend la main dès qu'une bonne source est là après
@@ -606,8 +647,8 @@ final class PlayerController {
         suspendedAt = nil
         watched.setVisible(true)
         guard phase == .playing || phase == .loading, let source = current, player.currentItem != nil || lostInBackground else { return }
-        // Le lecteur du système relance de lui-même un film qu'il avait mis en pause.
-        if started { staysPaused = pausedByUser && player.rate == 0 }
+        // La vidéo reste en pause, comme sur les autres télés ; un salon, lui, continue.
+        if started { staysPaused = !inParty || pausedByUser && player.rate == 0 }
         log.info("retour au premier plan : \(source.provider.label, privacy: .public) reprise à \(Int(at)) s\(self.staysPaused ? ", en pause" : "", privacy: .public)")
         LocalProxy.shared.stop()
         player.replaceCurrentItem(with: nil)
@@ -734,7 +775,7 @@ final class PlayerController {
     private func didReachEnd() {
         saveProgress(ended: true)
         guard !guided else { return }
-        switch VideoEnd(hasNext: next != nil, autoplay: PlaybackSettings.autoplayNext()) {
+        switch VideoEnd(hasNext: next != nil, autoplay: PlaybackSettings.autoplayNext() && !inParty) {
         case .advance: autoAdvance()
         case .card: break
         case .close: if !inParty { onFinish() }
@@ -744,9 +785,10 @@ final class PlayerController {
     private func updateNextUp() {
         let hasNext = phase == .playing && !guided && next != nil
         let ending = hasNext && PlaybackRules.nearEnd(segments, at: position, duration: duration)
-        let autoplay = PlaybackSettings.autoplayNext()
-        // Suite automatique coupée : la carte seule, du générique au bout de la vidéo compris. Un salon garde ses règles.
-        let stays = hasNext && !autoplay && !inParty
+        // Dans un salon, l'hôte choisit : rien ne se lance seul pour les autres.
+        let autoplay = PlaybackSettings.autoplayNext() && !inParty
+        // Suite automatique coupée : la carte seule, du générique au bout de la vidéo compris.
+        let stays = hasNext && !autoplay
         let offered = stays && (ending || duration > 0 && duration - position <= 1)
         if offered != nextOffered {
             nextOffered = offered
@@ -756,7 +798,8 @@ final class PlayerController {
         // Juste avant la fin : tvOS ne cache pas une barre déjà montrée, et la sienne revient au bout de la vidéo.
         menus.setTransportBar(!nextUp.stillWatching && !(stays && duration > 0 && duration - position <= 3))
         var state = nextUp
-        let over = state.second(ending: ending, playing: player.timeControlStatus == .playing, autoplay: autoplay)
+        let over = state.second(ending: ending, playing: player.timeControlStatus == .playing, autoplay: autoplay,
+                                choosing: barVisible)
         // Écrit seulement s'il change : l'écran l'observe.
         guard state != nextUp else { return }
         nextUp = state
@@ -901,7 +944,7 @@ final class PlayerController {
         }
         target = next
         nextUp.episodeStarted()
-        watched.watch(.of(request))
+        watched.watch(nil)
         player.replaceCurrentItem(with: nil)
         // Plus rien à enregistrer tant que le nouvel épisode n'est pas lancé.
         phase = .loading
@@ -1022,9 +1065,4 @@ final class PlayerController {
         )
     }
 
-    static func label(of source: PlaybackSource) -> String {
-        // Lecteur extrait : son hébergeur et sa version, puis le fournisseur qui l'a trouvé.
-        if source.extracted { return [source.label, source.provider.label, source.quality].compactMap { $0 }.joined(separator: " · ") }
-        return [source.provider.label, source.langLabel, source.quality].compactMap { $0 }.joined(separator: " · ")
-    }
 }

@@ -286,6 +286,11 @@ struct MovixSourcesTests {
             #expect(sent.contains(SyncOp(key: "access_code_expires", value: "2027-01-15T08:00:00Z")))
         }
 
+        /// Une clé recopiée avec des espaces ou des guillemets reste la même clé.
+        @Test func aTypedKeyIsCleaned() {
+            #expect(VipProfileRule.typed(" \"VIP-a_1 é\"\n") == "VIP-a_1")
+        }
+
         /// « Supprimer la clé » : la synchro suivante ne la ramène pas, elle la retire du profil.
         @Test func aRemovedKeyDoesNotComeBackFromTheProfile() {
             #expect(VipProfileRule.action(tv: VipState(), profileKey: "VIP-x", removed: "VIP-x") == .erase)

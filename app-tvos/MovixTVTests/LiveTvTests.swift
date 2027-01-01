@@ -5,6 +5,7 @@ import Testing
 /// TV en direct : listes, regroupement des serveurs, flux et favoris.
 struct LiveTvTests {
     private let france = LiveCatalog(id: "vavoo_france", name: "France")
+    private func server(_ name: String) -> String { String(localized: "Serveur \(name)", bundle: L10n.bundle) }
 
     @Test func onlyReadableCatalogsAreListed() {
         let data = Data(#"{"catalogs":[{"id":"vavoo_france","name":"France"},{"id":"northlive_sport","name":"Sport"},{"id":"matches_football","name":"Football"},{"id":"streamed_all","name":"X"}]}"#.utf8)
@@ -23,10 +24,12 @@ struct LiveTvTests {
         #expect(channels.map(\.name) == ["TF1", "CANAL+", "BEIN SPORTS 1"])
         let tf1 = channels[0]
         #expect(tf1.id == "vavoo_2")
-        #expect(tf1.variants.map(\.label) == ["FHD · 7", "HD · 7", "1"])
+        #expect(tf1.variants.map(\.label) == ["FHD · \(server("7"))", "HD · \(server("7"))", server("1")])
         #expect(tf1.variants[1].backup)
         #expect(tf1.logo == "https://l/tf1.png" && tf1.genre == "General")
-        #expect(channels[1].variants.map(\.label) == ["HD", "SD · B"])
+        #expect(channels[1].variants.map(\.label) == ["HD", "SD · \(server("B"))"])
+        // Le nom donné par le serveur se cherche aussi.
+        #expect(LiveTv.search(channels, "during events").map(\.name) == ["BEIN SPORTS 1"])
         #expect(channels[2].variants[0].limited)
         // Une chaîne nommée par un nombre garde son nom.
         #expect(LiveTv.group([LiveChannel(id: "a", name: "RMC SPORT 4 (1)")]).first?.name == "RMC SPORT 4")

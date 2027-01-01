@@ -27,7 +27,8 @@ final class WatchedTime {
         tracker.setActive(player.timeControlStatus == .playing)
     }
 
-    func watch(_ view: WrappedView) { tracker.setTarget(view) }
+    /// `nil` : titre pas encore connu, rien ne compte.
+    func watch(_ view: WrappedView?) { tracker.setTarget(view) }
 
     func setVisible(_ visible: Bool) { tracker.setVisible(visible) }
 

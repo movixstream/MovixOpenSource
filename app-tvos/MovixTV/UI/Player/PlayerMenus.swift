@@ -31,7 +31,7 @@ final class PlayerMenus: NSObject, AVPlayerViewControllerDelegate {
         controller?.barVisible = visible
     }
 
-    /// Menus de la barre de lecture : Épisodes, Sous-titres, Qualité d'image, Source, Regarder ensemble.
+    /// Menus de la barre de lecture : Épisodes, Sous-titres, Qualité, Source, Regarder ensemble.
     func refresh() {
         guard let vc = viewController, let controller else { return }
         var menus: [UIMenuElement] = []
@@ -56,14 +56,14 @@ final class PlayerMenus: NSObject, AVPlayerViewControllerDelegate {
         vc.playbackControlsIncludeTransportBar = shown
     }
 
-    /// Menu Qualité d'image : automatique, ou une définition à ne pas dépasser.
+    /// Menu Qualité : automatique, ou une définition à ne pas dépasser.
     private func imageMenu(_ controller: PlayerController) -> UIMenu? {
         guard !controller.imageLevels.isEmpty else { return nil }
         let chosen = controller.imageLevel
-        let auto = UIAction(title: String(localized: "Automatique", bundle: L10n.bundle), state: chosen == nil ? .on : .off) { [weak controller] _ in
+        let auto = UIAction(title: String(localized: "Auto", bundle: L10n.bundle), state: chosen == nil ? .on : .off) { [weak controller] _ in
             controller?.chooseImage(nil)
         }
-        return UIMenu(title: String(localized: "Qualité d'image", bundle: L10n.bundle), image: UIImage(systemName: "rectangle.badge.checkmark"),
+        return UIMenu(title: String(localized: "Qualité", bundle: L10n.bundle), image: UIImage(systemName: "rectangle.badge.checkmark"),
                       children: [auto] + controller.imageLevels.map { level in
                           UIAction(title: level.label, state: level == chosen ? .on : .off) { [weak controller] _ in controller?.chooseImage(level) }
                       })
@@ -89,7 +89,7 @@ final class PlayerMenus: NSObject, AVPlayerViewControllerDelegate {
             let extraction: ExtractionState? = controller.extractingId == s.id ? .running : device ? controller.extractions.state(s) : nil
             // Pendant une extraction, la mesure d'avant ne vaut plus.
             let result = extraction == .running && !s.playable ? nil : quality[s.id]
-            let note = PlayerMenuRules.note(result: result, extraction: extraction, playable: s.playable)
+            let note = PlayerMenuRules.note(result: result, extraction: extraction, playable: s.playable, failed: controller.failedIds.contains(s.id))
             let isBest = best.contains(s.id)
             let subtitle = [device ? s.provider.label : nil, isBest ? bestBadge : nil].compactMap { $0 }.joined(separator: ", ")
             return UIAction(title: PlayerMenuRules.title(s, device: device, result: result, note: note),
@@ -185,6 +185,12 @@ final class PlayerMenus: NSObject, AVPlayerViewControllerDelegate {
             let counting = controller.nextUp.countdown != nil
             id = counting ? "next-counting" : "next"
             actions = [UIAction(title: String(localized: "Épisode suivant", bundle: L10n.bundle)) { [weak controller] _ in controller?.continueToNext() }]
+            // Carte refusée : le générique lui-même peut encore se passer.
+            if controller.nextUp.creditsKept, let s = PlaybackRules.activeSegment(controller.segments, at: controller.position),
+               controller.skipSettings.offers(s, at: controller.position) {
+                id = "next-skip"
+                actions.insert(UIAction(title: Self.skipLabel(s.kind)) { [weak controller] _ in controller?.skipSegment() }, at: 0)
+            }
             if counting {
                 // tvOS choisit d'office le dernier bouton : « Épisode suivant », comme sur les autres télés.
                 actions.insert(UIAction(title: String(localized: "Générique", bundle: L10n.bundle)) { [weak controller] _ in

@@ -24,8 +24,19 @@ struct NextUpTests {
         _ = run(&up, 3)
         up.keepCredits()
         #expect(!run(&up, 60))
-        // Retour avant le générique : il compte de nouveau.
+        // Retour avant le générique : le choix vaut pour tout l'épisode.
         _ = up.second(ending: false, playing: true, autoplay: true)
+        #expect(!run(&up, 60))
+        up.episodeStarted()
+        #expect(run(&up, 11))
+    }
+
+    @Test func countdownWaitsWhileChoosing() {
+        var up = NextUp()
+        _ = run(&up, 3)
+        let left = up.countdown
+        for _ in 0..<30 { _ = up.second(ending: true, playing: true, autoplay: true, choosing: true) }
+        #expect(up.countdown == left)
         #expect(run(&up, 11))
     }
 

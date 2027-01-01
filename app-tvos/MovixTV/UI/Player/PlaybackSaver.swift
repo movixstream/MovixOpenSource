@@ -52,6 +52,7 @@ final class PlaybackSaver {
         meta.title = target.title.isEmpty ? meta.title : target.title
         meta.backdropPath = target.backdropPath ?? known?.backdropPath
         meta.episodeName = target.episodeTitle ?? known?.episodeName
+        meta.language = Settings.language.tmdbCode
         store.set(TvKeys.watchMeta, Library.putWatchMeta(store.values, key: key, meta: meta))
         let r = target.request
         guard !Library.historyDisabled(store.values) else { return }

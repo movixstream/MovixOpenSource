@@ -64,13 +64,13 @@ nonisolated struct NextUp: Equatable, Sendable {
     private(set) var countdown: Int?
     private(set) var stillWatching = false
     /// « Regarder le générique » : plus de décompte pour cette fin d'épisode.
-    private var creditsKept = false
+    private(set) var creditsKept = false
     /// Épisodes lancés sans toucher la télécommande.
     private var chained = 0
 
     /// Appelé chaque seconde. Vrai quand le décompte est fini.
-    mutating func second(ending: Bool, playing: Bool, autoplay: Bool) -> Bool {
-        if !ending { creditsKept = false }
+    /// `choosing` : commandes ou menu des épisodes à l'écran, le décompte attend.
+    mutating func second(ending: Bool, playing: Bool, autoplay: Bool, choosing: Bool = false) -> Bool {
         guard ending, autoplay, !creditsKept, !stillWatching else {
             countdown = nil
             return false
@@ -79,7 +79,7 @@ nonisolated struct NextUp: Equatable, Sendable {
             countdown = Self.countdownSeconds
             return false
         }
-        if playing { countdown = max(0, left - 1) }
+        if playing, !choosing { countdown = max(0, left - 1) }
         return countdown == 0
     }
 

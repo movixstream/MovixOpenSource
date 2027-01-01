@@ -15,7 +15,7 @@ struct LiveScreen: View {
     /// Dernière liste ouverte sur cet appareil.
     @AppStorage("movix_tv_live_catalog") private var lastCatalog = ""
 
-    private let columns = Array(repeating: GridItem(.fixed(LiveCard.size.width), spacing: Theme.Layout.gridSpacing, alignment: .top), count: 5)
+    private let columns = Array(repeating: GridItem(.fixed(LiveCard.size.width), spacing: 44, alignment: .top), count: 5)
 
     private struct LoadKey: Hashable {
         var catalog: LiveCatalog?
@@ -64,13 +64,14 @@ struct LiveScreen: View {
 
     private var layout: some View {
         let all = channels ?? [], genres = genres, shown = shown, favorites = favorites(in: shown)
+        let apart = Set(favorites.map(\.id)), others = shown.filter { !apart.contains($0.id) }
         return ScrollView(.vertical) {
             LazyVStack(alignment: .leading, spacing: 32) {
                 HStack(alignment: .center) {
                     ScreenTitle(text: Text("TV en direct"))
                     Spacer()
                     if !all.isEmpty {
-                        InputField(label: String(localized: "Chercher une chaîne", bundle: L10n.bundle), text: $query)
+                        InputField(label: String(localized: "Rechercher une chaîne…", bundle: L10n.bundle), text: $query)
                             .frame(width: 520, height: 92)
                     }
                 }
@@ -78,21 +79,23 @@ struct LiveScreen: View {
                 pills(tabs.map { entry in (AnyHashable(entry), Text(verbatim: entry.label(model.language.locale)), entry == catalog) }, main: true) { index in
                     open(tabs[index])
                 }
+                .padding(.top, -16)
                 if genres.count > 1 {
                     pills([(AnyHashable(""), Text("Tout"), genre == nil)] + genres.map { (AnyHashable($0), LiveGenre.label($0), genre == $0) }) { index in
                         genre = index == 0 ? nil : genres[index - 1]
                     }
+                    .padding(.top, -32)
                 }
                 if failed {
-                    LoadFailure("Chaînes injoignables") { attempt += 1 }
+                    LoadFailure("Chaînes injoignables", movix: true) { attempt += 1 }
                         // Sans onglet, « Réessayer » est le seul élément de la page : il prend la sélection comme tel.
                         .transformEnvironment(\.openingTab) { if catalogs.isEmpty { $0 = nil } }
                 } else if channels == nil {
                     Waiting()
                 } else if shown.isEmpty {
                     Text(emptyMessage)
-                        .font(Theme.body(30))
-                        .foregroundStyle(Theme.textMuted)
+                        .font(Theme.body(27))
+                        .foregroundStyle(Theme.textSoft)
                 }
                 if showsFavoriteHint {
                     Label("Appui long sur une chaîne pour l'ajouter aux favoris.", systemImage: "star")
@@ -100,11 +103,11 @@ struct LiveScreen: View {
                         .foregroundStyle(Theme.textMuted)
                 }
                 if !favorites.isEmpty {
-                    RowTitle(text: Text("Favoris")).padding(.leading, -Theme.Layout.contentLeading)
+                    title("Favoris", favorites.count)
                     grid(favorites, in: shown)
-                    RowTitle(text: Text("Toutes les chaînes")).padding(.leading, -Theme.Layout.contentLeading)
+                    if !others.isEmpty { title("Autres chaînes", others.count) }
                 }
-                if !shown.isEmpty { grid(shown, in: shown) }
+                if !others.isEmpty { grid(others, in: shown) }
             }
             .padding(.leading, Theme.Layout.contentLeading)
             .padding(.trailing, Theme.Layout.pageTrailing)
@@ -123,8 +126,12 @@ struct LiveScreen: View {
         }
     }
 
+    private func title(_ name: LocalizedStringKey, _ count: Int) -> some View {
+        RowTitle(text: Text(name) + Text(verbatim: "  \(count)").foregroundStyle(Theme.textMuted)).padding(.leading, -Theme.Layout.contentLeading)
+    }
+
     private func grid(_ channels: [LiveChannel], in list: [LiveChannel]) -> some View {
-        LazyVGrid(columns: columns, alignment: .leading, spacing: 40) {
+        LazyVGrid(columns: columns, alignment: .leading, spacing: 44) {
             ForEach(channels) { channel in LiveCardButton(channel: channel, list: list) }
         }
         .focusSection()
@@ -246,7 +253,7 @@ struct LiveCard: View {
             .frame(width: Self.size.width, height: Self.size.height)
             .overlay(alignment: .topTrailing) {
                 if favorite {
-                    Image(systemName: "star.fill").font(.system(size: 22)).foregroundStyle(Theme.accent).padding(14)
+                    Image(systemName: "star.fill").font(.system(size: 26)).foregroundStyle(Theme.star).padding(12)
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: Theme.Layout.cornerRadius))
@@ -280,16 +287,22 @@ struct LiveLogo: View {
         if let logo, logo != missing {
             RemoteImage(url: logo, maxPixel: 400, placeholder: .clear, fit: true) { missing = logo }.padding(inset)
         } else if channel.event != nil {
-            Image(systemName: "sportscourt").font(.system(size: size * 1.4)).foregroundStyle(Theme.textMuted)
+            VStack(spacing: 10) {
+                Image(systemName: LiveGenre.sportIcon(channel.catalog)).font(.system(size: size * 1.4)).foregroundStyle(Theme.textMuted)
+                name.lineLimit(2)
+            }
+            .padding(inset * 0.4)
         } else {
-            Text(verbatim: channel.name)
-                .font(Theme.display(size))
-                .foregroundStyle(Theme.text.opacity(0.85))
-                .multilineTextAlignment(.center)
-                .lineLimit(3)
-                .minimumScaleFactor(0.6)
-                .padding(inset * 0.6)
+            name.lineLimit(3).padding(inset * 0.6)
         }
+    }
+
+    private var name: some View {
+        Text(verbatim: channel.name)
+            .font(Theme.display(size))
+            .foregroundStyle(Theme.text.opacity(0.85))
+            .multilineTextAlignment(.center)
+            .minimumScaleFactor(0.6)
     }
 }
 
@@ -318,12 +331,39 @@ private struct EventLine: View {
 extension LiveCatalog {
     func label(_ locale: Locale) -> String {
         if self == .favorites { return String(localized: "Favoris", bundle: L10n.bundle) }
-        return region.flatMap { locale.localizedString(forRegionCode: $0) } ?? name
+        switch id {
+        case "vavoo_france-sport": return String(localized: "France Sport", bundle: L10n.bundle)
+        case "vavoo_balkans": return String(localized: "Balkans", bundle: L10n.bundle)
+        case "vavoo_arabia": return String(localized: "Pays arabes", bundle: L10n.bundle)
+        default: return region.flatMap { locale.localizedString(forRegionCode: $0) } ?? name
+        }
     }
 }
 
 /// Genres du serveur, donnés en anglais.
 enum LiveGenre {
+    /// Dessin du sport d'une liste de rencontres, comme sur le site.
+    static func sportIcon(_ catalog: String?) -> String {
+        switch catalog?.replacing("matches_", with: "").replacing("-", with: "_") {
+        case "all": "medal"
+        case "football": "soccerball"
+        case "basketball": "basketball"
+        case "tennis": "tennisball"
+        case "baseball": "baseball"
+        case "cricket": "cricket.ball"
+        case "motorsport", "motor_sports": "flag.checkered"
+        case "rugby", "aussie_rules", "afl": "figure.rugby"
+        case "american_football": "football"
+        case "hockey": "hockey.puck"
+        case "badminton": "figure.badminton"
+        case "volleyball": "volleyball"
+        case "fighting", "fight": "figure.boxing"
+        case "cycling": "figure.outdoor.cycle"
+        case "handball": "figure.handball"
+        default: "sportscourt"
+        }
+    }
+
     static func label(_ raw: String) -> Text {
         switch raw {
         case "Sport", "Sports": Text("Sport")

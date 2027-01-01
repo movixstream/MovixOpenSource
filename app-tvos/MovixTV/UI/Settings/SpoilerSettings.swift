@@ -16,13 +16,18 @@ struct SpoilerSettings: View {
                            detail: "Masque les épisodes pas encore vus. Réglage suivi sur le site.",
                            isOn: current.enabled) { save(current.toggled()) }
             if current.enabled {
-                ForEach(Array(Self.parts.enumerated()), id: \.offset) { _, part in
-                    SettingsToggle(title: Text(part.label), isOn: current[keyPath: part.path], width: SettingsLayout.width - 48) {
-                        var next = current
-                        next[keyPath: part.path].toggle()
-                        save(next)
+                SettingsChoiceRow(label: "Ce qui est masqué") {
+                    ForEach(Array(Self.parts.enumerated()), id: \.offset) { _, part in
+                        let on = current[keyPath: part.path]
+                        Button {
+                            var next = current
+                            next[keyPath: part.path].toggle()
+                            save(next)
+                        } label: {
+                            if on { Label(part.label, systemImage: "checkmark") } else { Text(part.label) }
+                        }
+                        .buttonStyle(PillButtonStyle(selected: on, compact: true))
                     }
-                    .padding(.leading, 48)
                 }
             }
         }

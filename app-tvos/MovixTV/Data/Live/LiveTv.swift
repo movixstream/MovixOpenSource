@@ -23,7 +23,7 @@ nonisolated struct LiveCatalog: Sendable, Hashable, Identifiable {
 nonisolated struct LiveChannel: Sendable, Hashable, Identifiable {
     struct Variant: Sendable, Hashable, Identifiable {
         var id: String
-        /// « FHD · 7 » ; vide si le nom ne dit rien.
+        /// « FHD · Serveur 7 », ou « Standard » si le nom ne dit rien, comme sur le site.
         var label: String
         var rank: Int
         var backup: Bool
@@ -31,6 +31,9 @@ nonisolated struct LiveChannel: Sendable, Hashable, Identifiable {
         var limited: Bool
         /// Numéro ou lettre du serveur ; vide si le nom ne le dit pas.
         var server = ""
+        /// Nom et logo donnés par le serveur : la recherche lit aussi ce nom.
+        var original = ""
+        var logo: String?
 
         /// Sans serveur, puis les numéros dans l'ordre, puis les lettres.
         var order: (Int, String) { (server.isEmpty ? -1 : Int(server) ?? .max, server) }
@@ -115,9 +118,9 @@ nonisolated enum LiveTv {
         if catalog.isEvents {
             return entries.map { e in
                 LiveChannel(id: e.id, name: e.name, logo: e.poster,
-                            event: .init(start: e._timestamp.map { Date(timeIntervalSince1970: $0 / 1000) }, competition: e._competition,
+                            genre: nil, event: .init(start: e._timestamp.map { Date(timeIntervalSince1970: $0 / 1000) }, competition: e._competition,
                                          live: e._isLive ?? false, servers: e._serverCount ?? 0,
-                                         score: e._score.flatMap { $0.isEmpty ? nil : $0 }))
+                                         score: e._score.flatMap { $0.isEmpty ? nil : $0 }), catalog: catalog.id)
             }
         }
         // Séparateurs de la liste (« ### FRANCE ### »), pas des chaînes.
@@ -184,6 +187,7 @@ nonisolated enum LiveTv {
                 if a.limited != b.limited { return !a.limited }
                 return a.order < b.order
             }
+            channel.logo = channel.variants.lazy.compactMap(\.logo).first ?? channel.logo
             // L'identifiant du serveur préféré, comme sur le site : les favoris se retrouvent.
             channel.id = channel.variants.first?.id ?? channel.id
             return channel
@@ -215,8 +219,10 @@ nonisolated enum LiveTv {
         }
         name = name.split(separator: " ").joined(separator: " ")
         if name.isEmpty { name = channel.name }
-        let label = [quality, server].filter { !$0.isEmpty }.joined(separator: " · ")
-        return (name, key(name), LiveChannel.Variant(id: channel.id, label: label, rank: rank, backup: backup, limited: limited, server: server))
+        let named = server.isEmpty ? "" : String(localized: "Serveur \(server)", bundle: L10n.bundle)
+        let label = [quality, named].filter { !$0.isEmpty }.joined(separator: " · ")
+        return (name, key(name), LiveChannel.Variant(id: channel.id, label: label.isEmpty ? String(localized: "Standard", bundle: L10n.bundle) : label, rank: rank,
+                                                     backup: backup, limited: limited, server: server, original: channel.name, logo: channel.logo))
     }
 
     private static func quality(_ raw: String) -> (String, Int) {
@@ -252,7 +258,7 @@ nonisolated enum LiveTv {
     static func search(_ channels: [LiveChannel], _ query: String) -> [LiveChannel] {
         let wanted = key(query)
         guard !wanted.isEmpty else { return channels }
-        let found = channels.filter { key($0.name).contains(wanted) }
+        let found = channels.filter { key($0.name).contains(wanted) || $0.variants.contains { key($0.original).contains(wanted) } }
         return found.filter { key($0.name).hasPrefix(wanted) } + found.filter { !key($0.name).hasPrefix(wanted) }
     }
 }

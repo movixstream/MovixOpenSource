@@ -135,7 +135,7 @@ struct SubtitleStyleSettingsView: View {
 struct SubtitleLine: View {
     let text: String
     let style: SubtitleStyle
-    var baseSize: CGFloat = 46
+    var baseSize: CGFloat = 42
 
     private var size: CGFloat { baseSize * style.scale }
 

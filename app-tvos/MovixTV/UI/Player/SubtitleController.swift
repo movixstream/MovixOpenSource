@@ -36,6 +36,13 @@ final class SubtitleController {
     /// Décalage en secondes ; positif : les répliques arrivent plus tard.
     @ObservationIgnored private(set) var delay: Double = 0
     @ObservationIgnored private(set) var translation: SubtitleTranslation?
+    /// Langue de traduction choisie : gardée à l'épisode suivant.
+    @ObservationIgnored private var translatesTo: String?
+    /// Vidéo en cours : le décalage n'est repris que pour elle, comme sur le site.
+    @ObservationIgnored private var video = ""
+    private static let delayKey = "movix_tv_subtitle_delay"
+    /// Style changé dans le menu : il suit le compte.
+    @ObservationIgnored var onStyle: ((SubtitleStyle) -> Void)?
     /// Message bref à montrer sur la vidéo.
     @ObservationIgnored var onNotice: ((String) -> Void)?
     @ObservationIgnored private var translationTask: Task<Void, Never>?
@@ -66,7 +73,7 @@ final class SubtitleController {
     }
 
     /// Nouveau titre ou nouvel épisode : tout repart de zéro.
-    func reset() {
+    func reset(for video: String) {
         loadTask?.cancel()
         searched = []
         embedded = []
@@ -74,7 +81,9 @@ final class SubtitleController {
         source = nil
         userChoice = nil
         audioLanguage = nil
-        delay = 0
+        self.video = video
+        let kept = UserDefaults.standard.dictionary(forKey: Self.delayKey)
+        delay = kept?["video"] as? String == video ? Subtitles.clampedDelay(kept?["delay"] as? Double ?? 0) : 0
         translated = [:]
         apply(nil)
     }
@@ -203,6 +212,7 @@ final class SubtitleController {
             }
             self.original = parsed
             self.rebuild()
+            if let language = self.translatesTo, language != track.lang { self.translate(to: language) }
             self.onChange?()
             self.loadTask = nil
             log.info("sous-titres \(track.lang, privacy: .public) : \(parsed.count) réplique(s)")
@@ -220,12 +230,13 @@ final class SubtitleController {
 
     func setDelay(_ seconds: Double) {
         delay = Subtitles.clampedDelay(seconds)
+        UserDefaults.standard.set(["video": video, "delay": delay], forKey: Self.delayKey)
         rebuild()
         onNotice?(delayTitle)
         onChange?()
     }
 
-    private var delayTitle: String { String(localized: "Décalage : \(Self.delayLabel(delay, locale: L10n.locale))", bundle: L10n.bundle) }
+    private var delayTitle: String { String(localized: "Synchro des sous-titres : \(Self.delayLabel(delay, locale: L10n.locale))", bundle: L10n.bundle) }
 
     /// Traduit la piste affichée, en commençant par les répliques à venir ;
     /// `nil` rend le texte d'origine.
@@ -293,6 +304,7 @@ final class SubtitleController {
         var children: [UIMenuElement] = [off]
         // Avant les pistes, qui peuvent être nombreuses.
         if let selected, selected.embeddedIndex == nil { children.append(UIMenu(options: .displayInline, children: [delayMenu(), translationMenu()].compactMap { $0 })) }
+        if selected?.embeddedIndex == nil, selected != nil { children.append(sizeMenu()) }
         if !own.isEmpty { children.append(UIMenu(options: .displayInline, children: own.map(action))) }
         let online = Self.shortlist(searched)
         if !online.isEmpty {
@@ -324,16 +336,36 @@ final class SubtitleController {
         ])
     }
 
+    /// Taille du texte, sans quitter la vidéo ; le reste du style est dans les Paramètres.
+    private func sizeMenu() -> UIMenu {
+        let style = SubtitleStyle.load()
+        return UIMenu(title: String(localized: "Taille", bundle: L10n.bundle), image: UIImage(systemName: "textformat.size"),
+                      children: SubtitleStyle.sizes.map { size in
+                          UIAction(title: SubtitleStyleSettingsView.percent(size), state: size == style.size ? .on : .off) { [weak self] _ in
+                              var next = SubtitleStyle.load()
+                              next.size = size
+                              SubtitleStyle.save(next)
+                              self?.onStyle?(next)
+                              self?.onChange?()
+                          }
+                      })
+    }
+
     private func translationMenu() -> UIMenu? {
         guard let selected, !original.isEmpty else { return nil }
         func name(_ code: String) -> String { L10n.locale.localizedString(forLanguageCode: code)?.capitalized(with: L10n.locale) ?? code }
         var rows = [UIAction(title: String(localized: "Texte d'origine", bundle: L10n.bundle), state: translation == nil ? .on : .off) {
-            [weak self] _ in self?.translate(to: nil)
+            [weak self] _ in
+            self?.translatesTo = nil
+            self?.translate(to: nil)
         }]
         rows += Self.translationLanguages(track: selected.lang).map { code in
             let running = translation?.language == code && translation?.running == true
             return UIAction(title: name(code), subtitle: running ? String(localized: "traduction…", bundle: L10n.bundle) : nil,
-                            state: translation?.language == code ? .on : .off) { [weak self] _ in self?.translate(to: code) }
+                            state: translation?.language == code ? .on : .off) { [weak self] _ in
+                self?.translatesTo = code
+                self?.translate(to: code)
+            }
         }
         return UIMenu(title: String(localized: "Traduire", bundle: L10n.bundle), image: UIImage(systemName: "translate"), children: rows)
     }
