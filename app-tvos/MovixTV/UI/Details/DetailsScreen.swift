@@ -23,7 +23,7 @@ struct DetailsScreen: View {
     @State private var animeChoice: Bool?
     /// Vidéos YouTube de la fiche (TMDB), bande-annonce d'abord.
     @State private var clips: [VideoClip] = []
-    @State private var movixRating: Double?
+    @State private var votes = TitleVotes()
     @State private var trailer: VideoClip?
     @FocusState private var focusedPlay: Bool
 
@@ -55,7 +55,15 @@ struct DetailsScreen: View {
         .task(id: item.key) {
             clips = (try? await model.api.videos(type: item.type, id: item.id, language: Settings.language.tmdbCode)) ?? []
         }
-        .task(id: item.key) { movixRating = await model.accounts.api.movixRating(type: item.type, id: item.id) }
+        // Autre compte : son propre vote.
+        .task(id: model.accounts.account?.token) { await votes.load(item, accounts: model.accounts) }
+        .overlay(alignment: .top) {
+            if let problem = votes.problem {
+                Text(problem == .signedOut ? "Connecte-toi pour voter." : "Ton vote n'est pas passé. Réessaie.")
+                    .topNotice()
+            }
+        }
+        .animation(.default, value: votes.problem)
         .fullScreenCover(item: $trailer) { clip in
             TrailerScreen(clip: clip, title: details?.item.title ?? item.title) { trailer = nil }
                 .environment(\.locale, model.language.locale)
@@ -147,7 +155,7 @@ struct DetailsScreen: View {
                 .frame(maxWidth: 1300, alignment: .leading)
             MetaLine(item: shown, details: details, full: true,
                      episodes: animeMode ? anime?.seasons.reduce(0) { $0 + $1.episodes.count } : nil,
-                     movixRating: movixRating, watched: model.isIn(.watched, item))
+                     movixRating: votes.votes?.rating, watched: model.isIn(.watched, item))
             if !shown.overview.isEmpty {
                 (item.type == .tv && AntiSpoiler.read(model.store.values).hidesShowOverview ? Text("Résumé caché") : Text(verbatim: shown.overview))
                     .font(Theme.body(27))
@@ -175,35 +183,43 @@ struct DetailsScreen: View {
 
     private func buttons(_ details: Details) -> some View {
         let inList = model.isInWatchlist(details.item)
-        return HStack(spacing: Theme.Layout.buttonSpacing) {
-            Button { playMain(details) } label: {
-                Label { playLabel } icon: { Image(systemName: "play.fill") }
-            }
-            .buttonStyle(PillButtonStyle())
-            .focused($focusedPlay)
+        return ScrollViewReader { row in
+            ScrollView(.horizontal) {
+                HStack(spacing: Theme.Layout.buttonSpacing) {
+                    Button { playMain(details) } label: {
+                        Label { playLabel } icon: { Image(systemName: "play.fill") }
+                    }
+                    .buttonStyle(PillButtonStyle())
+                    .focused($focusedPlay)
 
-            if let clip = trailerClip(details) {
-                Button { trailer = clip } label: {
-                    Label("Bande-annonce", systemImage: "film")
+                    if let clip = trailerClip(details) {
+                        Button { trailer = clip } label: {
+                            Label("Bande-annonce", systemImage: "film")
+                        }
+                        .buttonStyle(PillButtonStyle())
+                    }
+
+                    Button { model.toggleWatchlist(details.item) } label: {
+                        Label(inList ? "Retirer de « À voir »" : "À voir", systemImage: inList ? "checkmark" : "plus")
+                    }
+                    .buttonStyle(PillButtonStyle())
+
+                    TitleActions(item: details.item)
+                    CineGraphButton(entity: CineEntity(details.item))
+                    VoteButtons(item: details.item, votes: votes) { vote in
+                        withAnimation(.easeOut(duration: 0.2)) { row.scrollTo(vote) }
+                    }
+
+                    // Comme le site : revenir aux saisons TMDB si des épisodes manquent.
+                    if anime != nil {
+                        Button { switchAnimeMode(details) } label: {
+                            Label("Mode animés", systemImage: animeMode ? "checkmark" : "sparkles")
+                        }
+                        .buttonStyle(PillButtonStyle(selected: animeMode))
+                    }
                 }
-                .buttonStyle(PillButtonStyle())
             }
-
-            Button { model.toggleWatchlist(details.item) } label: {
-                Label(inList ? "Retirer de « À voir »" : "À voir", systemImage: inList ? "checkmark" : "plus")
-            }
-            .buttonStyle(PillButtonStyle())
-
-            TitleActions(item: details.item)
-            CineGraphButton(entity: CineEntity(details.item))
-
-            // Comme le site : revenir aux saisons TMDB si des épisodes manquent.
-            if anime != nil {
-                Button { switchAnimeMode(details) } label: {
-                    Label("Mode animés", systemImage: animeMode ? "checkmark" : "sparkles")
-                }
-                .buttonStyle(PillButtonStyle(selected: animeMode))
-            }
+            .scrollClipDisabled()
         }
         .focusSection()
         .defaultFocus($focusedPlay, true)

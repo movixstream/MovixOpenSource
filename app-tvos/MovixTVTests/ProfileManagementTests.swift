@@ -176,13 +176,6 @@ struct AvatarCatalogTests {
 @MainActor
 @Suite(.serialized)
 struct ProfileManagementTests {
-    /// Une adresse « //api/… » n'existe pas pour le serveur.
-    @Test func ratingIsReadAtTheRightAddress() async {
-        let api = ProfileStubServer.api()
-        ProfileStubServer.reset { _, path in path == "/api/likes/movie/693134" ? (200, #"{"likes":103,"dislikes":3,"userVote":null}"#) : (404, "{}") }
-        #expect(await api.movixRating(type: .movie, id: 693134) == 9.7)
-    }
-
     static let account = Account(token: "jeton", userType: "oauth", userId: "42", profileId: "p1",
                                  profileName: "Camille", avatar: "/avatars/pixar/pixar_avatar_1.png", sessionId: "s", ageRestriction: 0)
     static let profiles = [
@@ -359,5 +352,64 @@ struct ProfileManagementTests {
         #expect(sent?.path == "/api/profiles/parental")
         #expect(sent?.body == ["code": "2468", "parentalCode": "4821"])
         #expect(manager.parental.hasCode)
+    }
+}
+
+/// Votes de la fiche, avec le faux serveur des profils.
+extension ProfileManagementTests {
+    private static let film = MediaItem(id: 693134, type: .movie, title: "Dune", overview: "")
+
+    /// Une adresse « //api/… » n'existe pas pour le serveur.
+    @Test func countsAreReadWithoutAnAccount() async throws {
+        let api = ProfileStubServer.api()
+        ProfileStubServer.reset { _, path in path == "/api/likes/movie/693134" ? (200, #"{"likes":103,"dislikes":3,"userVote":null}"#) : (404, "{}") }
+        let votes = try await api.votes(token: nil, profileId: nil, type: .movie, id: 693134)
+        #expect(votes == MovixVotes(likes: 103, dislikes: 3))
+        #expect(votes.rating == 9.7)
+    }
+
+    @Test func sameRulesAsTheSite() {
+        let none = MovixVotes(likes: 10, dislikes: 2)
+        #expect(none.voting(.like) == MovixVotes(likes: 11, dislikes: 2, mine: .like))
+        #expect(none.voting(.like).voting(.like) == none)
+        #expect(none.voting(.like).voting(.dislike) == MovixVotes(likes: 10, dislikes: 3, mine: .dislike))
+        #expect(MovixVotes(likes: 0, dislikes: 0, mine: .like).voting(.like) == MovixVotes(likes: 0, dislikes: 0))
+    }
+
+    @Test func voteIsSentThenTakesTheServerCounts() async {
+        ProfileStubServer.reset { method, _ in
+            (200, method == "POST" ? #"{"success":true,"likes":15,"dislikes":2,"userVote":"like"}"# : #"{"likes":10,"dislikes":2,"userVote":null}"#)
+        }
+        let (accounts, _) = make(), votes = TitleVotes()
+        await votes.load(Self.film, accounts: accounts)
+        await votes.vote(.like, on: Self.film, accounts: accounts)
+        #expect(votes.votes == MovixVotes(likes: 15, dislikes: 2, mine: .like))
+        #expect(votes.problem == nil)
+        let sent = ProfileStubServer.received.last
+        #expect(sent?.path == "/api/likes")
+        #expect(sent?.body["contentType"] == "movie")
+        #expect(sent?.body["contentId"] == "693134")
+        #expect(sent?.body["voteType"] == "like")
+        #expect(sent?.body["profileId"] == "p1")
+        // Encore OK : le vote est retiré.
+        await votes.vote(.like, on: Self.film, accounts: accounts)
+        #expect(ProfileStubServer.received.last?.body["voteType"] == "<null>")
+    }
+
+    @Test func refusedVoteComesBack() async {
+        ProfileStubServer.reset { method, _ in method == "POST" ? (400, #"{"error":"Vérification de sécurité requise"}"#) : (200, #"{"likes":10,"dislikes":2,"userVote":"dislike"}"#) }
+        let (accounts, _) = make(), votes = TitleVotes()
+        await votes.vote(.like, on: Self.film, accounts: accounts)
+        #expect(votes.votes == MovixVotes(likes: 10, dislikes: 2, mine: .dislike))
+        #expect(votes.problem == .refused)
+    }
+
+    @Test func unknownCountsAreNeverZero() async {
+        ProfileStubServer.reset { _, _ in (500, "{}") }
+        let (accounts, _) = make(), votes = TitleVotes()
+        await votes.vote(.like, on: Self.film, accounts: accounts)
+        #expect(votes.votes == nil)
+        #expect(votes.problem == .refused)
+        #expect(!ProfileStubServer.received.contains { $0.method == "POST" })
     }
 }

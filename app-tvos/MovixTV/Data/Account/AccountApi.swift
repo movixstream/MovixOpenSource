@@ -111,11 +111,21 @@ nonisolated struct AccountApi: Sendable {
         ], token: token)
     }
 
-    /// Note des membres, tirée de leurs votes ; `nil` tant qu'ils sont trop peu.
-    func movixRating(type: MediaType, id: Int) async -> Double? {
-        guard let data = try? await send("GET", "api/likes/\(type.path)/\(id)", body: nil, token: nil),
-              let votes = try? JSONDecoder().decode(MovixVotes.self, from: data) else { return nil }
-        return votes.rating
+    /// Nombres de votes d'un titre, visibles sans compte ; avec lui, son vote aussi.
+    func votes(token: String?, profileId: String?, type: MediaType, id: Int) async throws -> MovixVotes {
+        let query = profileId.map { "?profileId=\(Self.segment($0))" } ?? ""
+        return try decode(MovixVotes.self, await send("GET", "api/likes/\(type.path)/\(id)\(query)", body: nil, token: token))
+    }
+
+    /// `nil` retire le vote. Un vote par compte et par titre : le serveur répond les nombres à jour.
+    func vote(_ vote: MovixVotes.Vote?, token: String, profileId: String, type: MediaType, id: Int) async throws -> MovixVotes {
+        let data = try await send("POST", "api/likes", body: [
+            "contentType": type.path,
+            "contentId": String(id),
+            "voteType": vote.map { $0.rawValue as Any } ?? NSNull(),
+            "profileId": profileId,
+        ], token: token)
+        return try decode(MovixVotes.self, data)
     }
 
     /// Supprime la session de la télé côté serveur (« Se déconnecter ») ; une erreur est ignorée.

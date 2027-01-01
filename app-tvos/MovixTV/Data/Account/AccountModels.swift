@@ -203,13 +203,31 @@ nonisolated struct LenientString: Decodable, Sendable {
     }
 }
 
-nonisolated struct MovixVotes: Decodable, Sendable {
+/// Votes des membres sur un titre (`likesRoutes.js`).
+nonisolated struct MovixVotes: Decodable, Equatable, Sendable {
+    enum Vote: String, Decodable, Sendable { case like, dislike }
+
     var likes: Int
     var dislikes: Int
+    /// Vote du compte, le même pour tous ses profils.
+    var mine: Vote?
+
+    private enum CodingKeys: String, CodingKey { case likes, dislikes, mine = "userVote" }
 
     /// Calcul du site (`calculateLikeDislikeRating`) : rien sous 50 votes d'un même côté, puis coupé à un chiffre, jamais arrondi vers le haut.
     var rating: Double? {
         guard max(likes, dislikes) >= 50 else { return nil }
         return Double(likes * 100 / (likes + dislikes)) / 10
+    }
+
+    /// Après OK sur un bouton : son propre vote est retiré, l'autre change de côté.
+    func voting(_ vote: Vote) -> MovixVotes {
+        var after = self
+        if mine == .like { after.likes = max(0, likes - 1) }
+        if mine == .dislike { after.dislikes = max(0, dislikes - 1) }
+        after.mine = mine == vote ? nil : vote
+        if after.mine == .like { after.likes += 1 }
+        if after.mine == .dislike { after.dislikes += 1 }
+        return after
     }
 }

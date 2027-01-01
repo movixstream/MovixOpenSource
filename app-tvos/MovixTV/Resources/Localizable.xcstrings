@@ -131,6 +131,46 @@
         }
       }
     },
+    "Connecte-toi pour voter." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to vote."
+          }
+        }
+      }
+    },
+    "J'aime" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Like"
+          }
+        }
+      }
+    },
+    "Je n'aime pas" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dislike"
+          }
+        }
+      }
+    },
+    "Ton vote n'est pas passé. Réessaie." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your vote didn't go through. Try again."
+          }
+        }
+      }
+    },
     "Épisode %lld introuvable dans la saison %lld." : {
       "localizations" : {
         "en" : {

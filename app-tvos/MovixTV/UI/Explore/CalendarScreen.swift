@@ -213,6 +213,19 @@ extension AppModel {
     }
 }
 
+extension View {
+    /// Message bref, en haut et au milieu de l'écran.
+    func topNotice() -> some View {
+        font(Theme.body(28, weight: .semibold))
+            .foregroundStyle(Theme.text)
+            .padding(.horizontal, 36)
+            .frame(height: 80)
+            .background(Capsule().fill(Theme.surface))
+            .padding(.top, 48)
+            .transition(.move(edge: .top).combined(with: .opacity))
+    }
+}
+
 /// Alertes du jour, montrées quelques secondes en haut de l'écran.
 struct AlertBanner: ViewModifier {
     @Environment(AppModel.self) private var model
@@ -233,13 +246,7 @@ struct AlertBanner: ViewModifier {
                         default: Text("\(first.showName) S\(first.season) É\(first.episode) \(out), et \(shown.count - 1) autres sorties")
                         }
                     } icon: { Image(systemName: "bell.fill").foregroundStyle(Theme.accent) }
-                    .font(Theme.body(28, weight: .semibold))
-                    .foregroundStyle(Theme.text)
-                    .padding(.horizontal, 36)
-                    .frame(height: 80)
-                    .background(Capsule().fill(Theme.surface))
-                    .padding(.top, 48)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .topNotice()
                 }
             }
             // Relu quand la synchro apporte les alertes posées sur le site.

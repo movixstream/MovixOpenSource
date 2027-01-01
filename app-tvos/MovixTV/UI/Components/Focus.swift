@@ -143,9 +143,11 @@ struct PillButtonStyle: ButtonStyle {
     var compact = false
     /// Bouton à icône seule : un rond, qui s'élargit au focus pour montrer son nom.
     var round = false
+    /// Marge de chaque côté, si elle n'est pas l'habituelle.
+    var inset: CGFloat?
 
     func makeBody(configuration: Configuration) -> some View {
-        PillBody(configuration: configuration, selected: selected, idle: idle, compact: compact, round: round)
+        PillBody(configuration: configuration, selected: selected, idle: idle, compact: compact, round: round, inset: inset)
     }
 
     private struct PillBody: View {
@@ -154,6 +156,7 @@ struct PillButtonStyle: ButtonStyle {
         let idle: Color
         let compact: Bool
         let round: Bool
+        let inset: CGFloat?
         @Environment(\.isFocused) private var focused
         @Environment(\.isEnabled) private var enabled
 
@@ -161,7 +164,7 @@ struct PillButtonStyle: ButtonStyle {
             configuration.label
                 .font(Theme.body(compact ? 26 : 27, weight: .semibold))
                 .foregroundStyle(!enabled ? Theme.railIdle : focused ? Theme.background : (selected == false ? Theme.textMuted : Theme.text))
-                .padding(.horizontal, round && !focused ? 0 : (compact ? 24 : 32))
+                .padding(.horizontal, inset ?? (round && !focused ? 0 : (compact ? 24 : 32)))
                 .frame(minWidth: round ? 72 : nil, minHeight: compact ? 56 : 72)
                 .background(
                     Capsule().fill(focused ? Theme.text : (selected == false ? .clear : idle))
