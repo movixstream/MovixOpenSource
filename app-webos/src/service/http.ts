@@ -308,6 +308,9 @@ export function setUrlRewriter(r: UrlRewriter | null): void {
   rewriter = r;
 }
 
+/** Adresse à employer maintenant pour [url]. */
+export const currentUrl = async (url: string) => (rewriter ? rewriter.rewrite(url) : url);
+
 const MAX_REDIRECTS = 10;
 
 /** Redirection vers un autre hôte, ou de https vers http. */
@@ -327,7 +330,7 @@ async function run(req: HttpRequest, cancel: Cancel, transport?: Transport): Pro
   // Clé VIP, jeton du compte, ou corps envoyé à l'API (code de liaison, bibliothèque) : ne quittent pas leur domaine.
   const bound = ['x-access-key', 'Authorization'].some((name) => getHeader(req.headers || {}, name) !== undefined) || (!!body && !!rewriter && rewriter.owns(url));
   for (let hop = 0; ; hop++) {
-    const target = rewriter && !req.direct ? await rewriter.rewrite(url) : url;
+    const target = req.direct ? url : await currentUrl(url);
     const headers: Headers = { ...(req.headers || {}) };
     if (getHeader(headers, 'Accept-Encoding') === undefined) headers['Accept-Encoding'] = 'gzip';
     if (getHeader(headers, 'User-Agent') === undefined) headers['User-Agent'] = DEFAULT_USER_AGENT;

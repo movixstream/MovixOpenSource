@@ -166,7 +166,28 @@ const styleName = (key: string, v: any): string => {
   if (key === 'outline') return t(v ? 'player_st_outline_on' : 'player_st_outline_off');
   return key === 'background' && !v ? t('player_st_no_background') : t('player_st_percent', v);
 };
-export const parentOf = (page: string): string | null => (page.indexOf('/') > 0 ? page.split('/')[0] : page ? '' : null);
+export const parentOf = (page: string): string | null => (page.indexOf('/') > 0 ? page.split('/')[0] : page && page !== 'party' ? '' : null);
+/** Panneau en deux colonnes : la liste à droite, le détail ouvert à sa gauche ; Gauche et Droite passent de l'une à l'autre. */
+export function useSides(page: string, open: (page: string | null) => void, opened: () => Element | null | undefined) {
+  const main = useRef<HTMLDivElement>(null);
+  const side = useRef<HTMLDivElement>(null);
+  const latest = useRef<(code: number) => boolean>(() => false);
+  latest.current = (code) => {
+    const el = current();
+    if (el instanceof HTMLInputElement && !el.readOnly) return false;
+    const inSide = !!el && !!side.current && side.current.contains(el);
+    if (code === KEY.left) {
+      open(inSide || !page ? parentOf(page) : null);
+      return true;
+    }
+    if (code !== KEY.right) return false;
+    if (inSide) focus(opened() as HTMLElement);
+    else if (el && el.classList.contains('orow')) el.click();
+    return true;
+  };
+  useEffect(() => onKeys((code) => latest.current(code)), []);
+  return { main, side };
+}
 
 /** Réglages de lecture : la liste à droite, le réglage ouvert à sa gauche. [open] : `null` ferme tout. */
 export function Panel({ player: p, page, open }: { player: Player; page: string; open: (page: string | null) => void }) {
@@ -176,9 +197,8 @@ export function Panel({ player: p, page, open }: { player: Player; page: string;
   const root = page.split('/')[0];
   const from = useRef(root || 'source');
   if (root) from.current = root;
-  const main = useRef<HTMLDivElement>(null);
-  const side = useRef<HTMLDivElement>(null);
   const rowOf = (name: string) => main.current && main.current.children[ROOTS.indexOf(name) + 1];
+  const { main, side } = useSides(page, open, () => rowOf(root));
   useEffect(() => {
     if (page) focusDefault(side.current!);
     else focus(rowOf(from.current) as HTMLElement);
@@ -186,20 +206,6 @@ export function Panel({ player: p, page, open }: { player: Player; page: string;
   useEffect(() => {
     if (page === 'source') p.checkDevice();
   }, [page, p.device.length]);
-  const latest = useRef<(code: number) => boolean>(() => false);
-  latest.current = (code) => {
-    const el = current();
-    const inSide = !!el && !!side.current && side.current.contains(el);
-    if (code === KEY.left) {
-      open(inSide || !page ? parentOf(page) : null);
-      return true;
-    }
-    if (code !== KEY.right) return false;
-    if (inSide) focus(rowOf(root) as HTMLElement);
-    else if (el) el.click();
-    return true;
-  };
-  useEffect(() => onKeys((code) => latest.current(code)), []);
 
   const audios = p.audios();
   const audioName = (a: { id: number; name: string; lang: string }) => a.name || (a.lang ? langName(a.lang) : t('player_track_n', a.id + 1));

@@ -12,9 +12,7 @@ import AdWaitingScreen from '@/components/AdWaitingScreen';
 import { getAdPopupMode } from '../../utils/adPopupMode';
 import { openInNewTab } from '../../utils/openInNewTab';
 import { safeEmbedUrl } from '../../utils/safeEmbedUrl';
-import { resolveEpisodeAiring } from '../../utils/tvAiring';
-import { followingEpisode, isAired } from '../../utils/nextEpisode';
-import { fetchTmdb } from '../../components/profile/storage';
+import { findNextEpisode } from '../../services/nextEpisode';
 import { extractM3u8FromEmbed, extractUqloadFile, extractVidzyM3u8, extractFsvidM3u8, registerServerResolvedSources, type M3u8Result } from '../../utils/extractM3u8';
 import type { SeekStreamingHlsSource } from '../../utils/seekStreamingCandidates';
 import { runExtractionPass, type ExtractionPassResult } from '../../utils/runExtractionPass';
@@ -96,7 +94,7 @@ interface NextEpisodeType {
   episode_number: number;
   name: string;
   overview: string;
-  air_date: string;
+  air_date?: string;
   vote_average: number;
   still_path?: string | null;
   aired: boolean;
@@ -1036,56 +1034,6 @@ const WatchTv: React.FC = () => {
       setLoadingNextEpisode(false);
     }
   }, [id, seasonNumber, episodeNumber, showTitle]);
-
-  // Helper function to check if next episode exists
-  const isNextEpisodeAvailable = async (showId: string, season: number, episode: number) => {
-    // Liste TVmaze active : elle seule sait si l'épisode existe (ex. 11 à 21).
-    const tvmazeSeasons = await getTvmazeSeasonsOverride(showId);
-    if (tvmazeSeasons) {
-      return tvmazeSeasons[season]?.find((item) => item.episode_number === episode) ?? null;
-    }
-    try {
-      const response = await axios.get(
-        `https://api.themoviedb.org/3/tv/${showId}/season/${season}/episode/${episode}`,
-        { params: { api_key: TMDB_API_KEY, language: getTmdbLanguage() } }
-      );
-
-      return response.data;
-    } catch (error) {
-      return null;
-    }
-  };
-
-  // L'épisode suivant, et s'il est déjà diffusé (le lecteur n'enchaîne que ceux-là).
-  const findNextEpisode = async (showId: string, season: number, episode: number) => {
-    const listed = await getTvmazeSeasonsOverride(showId);
-    if (listed) {
-      // Autre découpage que TMDB (une partie peut aller de 11 à 21) : seules ses propres dates valent.
-      const later = Object.keys(listed).map(Number).filter((n) => n > season && listed[n].length > 0);
-      const details = listed[season]?.find((item) => item.episode_number === episode + 1)
-        ?? (later.length ? listed[Math.min(...later)][0] : null);
-      return details && {
-        season: details.season_number, episode: details.episode_number, details,
-        aired: resolveEpisodeAiring(details, null).kind === 'aired',
-      };
-    }
-    const show = await fetchTmdb<{
-      seasons?: Array<{ season_number: number; episode_count: number }>;
-      last_episode_to_air?: { season_number: number; episode_number: number } | null;
-    }>(`/tv/${showId}`);
-    const target = show?.seasons
-      ? followingEpisode(show.seasons.map((s) => ({ season: s.season_number, episodes: s.episode_count })), { season, episode })
-      : { season, episode: episode + 1 };
-    const details = target && await isNextEpisodeAvailable(showId, target.season, target.episode);
-    if (!target || !details) return null;
-    const last = show?.last_episode_to_air;
-    return {
-      ...target, details,
-      aired: last
-        ? isAired(target, { season: last.season_number, episode: last.episode_number })
-        : resolveEpisodeAiring(details, null).kind === 'aired',
-    };
-  };
 
   // Check loading states to finish overall loading
   useEffect(() => {

@@ -2,6 +2,7 @@ import { Clapperboard, Drama, Layers, Sparkles, Users, Video, type LucideIcon } 
 import type { TFunction } from 'i18next';
 import { isCrewDepartment } from '@/services/cineGraph/build';
 import type { CineMap, MapZone, ZoneKind } from '@/services/cineGraph/types';
+import { joinNames } from '@/utils/joinNames';
 
 /**
  * Une couleur et une icône par raison de lien. Elles sont reprises partout
@@ -18,12 +19,6 @@ export const ZONE_META: Record<ZoneKind, { color: string; icon: LucideIcon }> = 
   partners: { color: '#38bdf8', icon: Users },
   directors: { color: '#a78bfa', icon: Video },
 };
-
-/** Noms lisibles : « A et B », « A, B et C ». */
-export function joinNames(t: TFunction, names: string[]): string {
-  if (names.length <= 1) return names[0] ?? '';
-  return t('cinegraph.and', { first: names.slice(0, -1).join(', '), last: names[names.length - 1] });
-}
 
 /**
  * Centre = cinéaste ou scénariste : ses « partenaires » sont les acteurs qu'il

@@ -240,7 +240,7 @@ private fun EditorAvatar(url: String?, name: String, colorKey: String, limit: In
  * déplacement du focus finissent la saisie, et le focus revient au cadre.
  */
 @Composable
-internal fun NameField(value: String, onChange: (String) -> Unit, placeholder: String) {
+internal fun NameField(value: String, onChange: (String) -> Unit, placeholder: String, capitals: KeyboardCapitalization = KeyboardCapitalization.Words) {
     var editing by remember { mutableStateOf(false) }
     // La saisie finie par « Terminé » ou Retour rend le focus au cadre (pas après un déplacement).
     var refocusBox by remember { mutableStateOf(false) }
@@ -281,7 +281,7 @@ internal fun NameField(value: String, onChange: (String) -> Unit, placeholder: S
                 singleLine = true,
                 textStyle = MovixType.Button.copy(fontSize = 15.sp),
                 cursorBrush = SolidColor(MovixColors.Text),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done, autoCorrectEnabled = false),
+                keyboardOptions = KeyboardOptions(capitalization = capitals, imeAction = ImeAction.Done, autoCorrectEnabled = false),
                 keyboardActions = KeyboardActions(onDone = { stop(refocus = true) }),
                 modifier = Modifier
                     .fillMaxWidth()

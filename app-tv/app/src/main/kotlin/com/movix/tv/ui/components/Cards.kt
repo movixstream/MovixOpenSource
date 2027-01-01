@@ -184,13 +184,14 @@ fun PillButton(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     selected: Boolean = false,
+    background: Color = MovixColors.Chip,
 ) {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val bg = when {
         focused -> MovixColors.Text
         selected -> MovixColors.Chip
-        else -> MovixColors.Chip
+        else -> background
     }
     val fg = if (focused) MovixColors.Ink else MovixColors.Text
     val press = pressProgress(source)

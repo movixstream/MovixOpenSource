@@ -1080,6 +1080,8 @@ interface HLSPlayerProps {
 
   // New prop to determine if the user is a guest in a watch party
   isWatchPartyGuest?: boolean;     // If true, user cannot use progress bar or forward/backward buttons
+  // Watch party : lecture demandée, elle partira avec le salon. Les boutons montrent « pause », qui l'annule.
+  awaitingPlay?: boolean;
   // Watch party : ce participant ne pilote pas le salon, même avec les boutons du
   // lecteur (Fluide). Pas de saut d'intro ou de générique, automatique ou proposé.
   disableSegmentSkips?: boolean;
@@ -1336,6 +1338,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   initialTime,
   isAnime = false,
   isWatchPartyGuest,
+  awaitingPlay = false,
   disableSegmentSkips = false,
   roomPlaybackRate,
   onRoomPlaybackRateChange,
@@ -12755,7 +12758,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
               transition={{ duration: 0.1 }}
               className={`bg-black/70 rounded-full ${isMobile ? 'p-7' : 'p-8'} text-white transition-colors shadow-xl pointer-events-auto`}
             >
-              <PlayPauseIcon playing={isPlaying} size={isMobile ? 48 : 64} />
+              <PlayPauseIcon playing={isPlaying || awaitingPlay} size={isMobile ? 48 : 64} />
             </motion.button>
             {!isMobile && (
             <motion.button
@@ -13134,7 +13137,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                   disabled={isWatchPartyGuest}
                   aria-disabled={isWatchPartyGuest}
                 >
-                  <PlayPauseIcon playing={isPlaying} size={isMobile ? 22 : 24} />
+                  <PlayPauseIcon playing={isPlaying || awaitingPlay} size={isMobile ? 22 : 24} />
                 </button>
                 {!isMobile && (
                 <>

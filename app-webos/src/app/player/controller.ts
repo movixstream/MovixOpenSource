@@ -126,6 +126,10 @@ export class Player {
   get age(): number | null {
     return this.info ? this.info.age : null;
   }
+  /** Vidéo lancée : sa position compte. */
+  get live(): boolean {
+    return this.started && !this.closed;
+  }
   get request(): SourceRequest {
     const { type, id, season, episode, animeMode } = this.target;
     return { type, tmdbId: id, season, episode, animeMode: !!animeMode, imdbId: this.info && this.info.imdb };
@@ -551,7 +555,7 @@ export class Player {
     this.play(source, this.started ? this.position : this.startAt);
   }
 
-  private say(text: string): void {
+  say(text: string): void {
     this.notice = text;
     clearTimeout(this.noticeTimer);
     this.noticeTimer = setTimeout(() => {

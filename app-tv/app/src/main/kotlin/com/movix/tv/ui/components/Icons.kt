@@ -20,7 +20,7 @@ private const val STAR = "M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1
  * main : pas de `material-icons-extended` (plusieurs Mo).
  */
 object MovixIcons {
-    private fun stroke(name: String, vararg paths: String, filled: Boolean = false): ImageVector =
+    private fun stroke(name: String, vararg paths: String, filled: Boolean = false, outlined: Boolean = !filled): ImageVector =
         ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
             paths.forEach { d ->
                 addPath(
@@ -28,7 +28,7 @@ object MovixIcons {
                     // La pupille de l'œil plein reste visible.
                     pathFillType = PathFillType.EvenOdd,
                     fill = if (filled) SolidColor(Color.White) else null,
-                    stroke = if (filled) null else SolidColor(Color.White),
+                    stroke = if (outlined) SolidColor(Color.White) else null,
                     strokeLineWidth = 2f,
                     strokeLineCap = StrokeCap.Round,
                     strokeLineJoin = StrokeJoin.Round,
@@ -68,6 +68,15 @@ object MovixIcons {
     val Star = stroke("star", STAR)
     val StarFull = stroke("star-full", STAR, filled = true)
     val Live = stroke("live", "M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z", "M8 16a5.7 5.7 0 0 1 0-8M16 8a5.7 5.7 0 0 1 0 8M5 19a10 10 0 0 1 0-14M19 5a10 10 0 0 1 0 14")
+    val People = stroke("people", "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8")
+    /** Dans un salon. */
+    val PeopleFull = stroke("peopleFull", "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8", filled = true, outlined = true)
+    val Qr = stroke("qr", "M4 3h5v6H3V4a1 1 0 0 1 1-1zM15 3h5a1 1 0 0 1 1 1v5h-6zM3 15h6v6H4a1 1 0 0 1-1-1zM15 15h2v2h-2zM21 15v2M15 21h2M21 20v1h-1M12 7v3a2 2 0 0 1-2 2H7M3 12h.01M12 3h.01M12 16v.01M16 12h1M21 12v.01M12 21v-1")
+    val Smile = stroke("smile", "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01")
+    val Bubble = stroke("bubble", "M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2zM8 8h8M8 12h5")
+    val Sliders = stroke("sliders", "M3 6h9M16 6h5M3 12h3M10 12h11M3 18h11M18 18h3M12 4v4M10 10v4M14 16v4")
+    val Hand = stroke("hand", "M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15")
+    val Exit = stroke("exit", "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9")
     val Menu = stroke("menu", "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01")
     val Up = stroke("up", "m6 15 6-6 6 6")
     val Down = stroke("down", "m6 9 6 6 6-6")

@@ -58,6 +58,7 @@ private val Entries = listOf(
     RailEntry(Section.SERIES, MovixIcons.Tv, R.string.nav_series),
     RailEntry(Section.ANIME, MovixIcons.Spark, R.string.nav_anime),
     RailEntry(Section.LIVE, MovixIcons.Live, R.string.nav_live),
+    RailEntry(Section.PARTY, MovixIcons.People, R.string.nav_party),
     RailEntry(Section.WATCHLIST, MovixIcons.Plus, R.string.nav_watchlist),
 )
 private val SettingsEntry = RailEntry(Section.SETTINGS, MovixIcons.Gear, R.string.nav_settings)
@@ -122,7 +123,7 @@ fun Rail(
             .onFocusChanged { expanded = it.hasFocus; onFocusChanged(it.hasFocus) }
             .focusGroup()
             .padding(top = 26.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Image(
             painterResource(R.drawable.ic_movix_mark),
