@@ -10,6 +10,11 @@ const debugAlertLog = (...args: unknown[]) => {
   console.log(...args);
 };
 
+/** Jours du calendrier entre aujourd'hui, à l'heure de la personne, et le jour de sortie, comme sur les télés. */
+const daysUntil = (airDate: string, now: Date): number => (
+  (Date.parse(airDate.slice(0, 10)) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86_400_000
+);
+
 export class AlertService {
   /**
    * Get all alerts from localStorage
@@ -153,13 +158,10 @@ export class AlertService {
     debugAlertLog('All alerts:', alerts);
 
     Object.values(alerts).forEach(alert => {
-      const airDate = new Date(alert.airDate);
-      const timeDiff = airDate.getTime() - now.getTime();
-      const daysDiff = Math.ceil(timeDiff / (1000 * 3600 * 24));
+      const daysDiff = daysUntil(alert.airDate, now);
 
       debugAlertLog(`Alert ${alert.id}:`, {
-        airDate: airDate.toISOString(),
-        timeDiff,
+        airDate: alert.airDate,
         daysDiff,
         notifyBeforeDays: alert.notifyBeforeDays,
         dismissed: alert.dismissed,
@@ -291,8 +293,7 @@ export class AlertService {
     let removedCount = 0;
 
     Object.values(alerts).forEach(alert => {
-      const airDate = new Date(alert.airDate);
-      if (airDate < now) {
+      if (daysUntil(alert.airDate, now) < 0) {
         delete alerts[alert.id];
         removedCount++;
       }

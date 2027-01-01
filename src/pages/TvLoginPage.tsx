@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { CheckCircle2, Loader2, Clock, Smartphone, WifiOff } from 'lucide-react';
 import { broadcastAuthChange, persistTvLinkedSession } from '@/utils/accountAuth';
-import { pollTvLink, startTvLink, type TvLinkStart } from '@/services/tvLinkService';
+import { pollTvLink, startTvLink, TvLinkError, type TvLinkStart } from '@/services/tvLinkService';
 
 /**
  * Écran de connexion côté TV : affiche un QR code et un code à 5 caractères,
@@ -37,6 +37,8 @@ const MAX_AUTO_RENEWALS = 3;
 // RFC 8623 §3.5 : sur slow_down, le client rallonge son intervalle de 5 s.
 const SLOW_DOWN_STEP_MS = 5000;
 const REDIRECT_DELAY_MS = 1200;
+/** Serveur injoignable : nouvel essai tout seul, comme sur les télés. */
+const RETRY_DELAY_MS = 10_000;
 
 function formatCountdown(seconds: number): string {
   const safe = Math.max(0, seconds);
@@ -77,6 +79,15 @@ const TvLoginPage = () => {
     let cancelled = false;
     let timer: number | undefined;
 
+    const renewCode = () => {
+      if (renewals.current < MAX_AUTO_RENEWALS) {
+        renewals.current += 1;
+        setAttempt((value) => value + 1);
+      } else {
+        setPhase('expired');
+      }
+    };
+
     const run = async () => {
       setPhase('loading');
       setPairing(null);
@@ -87,7 +98,9 @@ const TvLoginPage = () => {
       try {
         started = await startTvLink();
       } catch {
-        if (!cancelled) setPhase('error');
+        if (cancelled) return;
+        setPhase('error');
+        timer = window.setTimeout(() => setAttempt((value) => value + 1), RETRY_DELAY_MS);
         return;
       }
       if (cancelled) return;
@@ -123,16 +136,16 @@ const TvLoginPage = () => {
             return;
           }
           if (result.status === 'expired') {
-            if (renewals.current < MAX_AUTO_RENEWALS) {
-              renewals.current += 1;
-              setAttempt((value) => value + 1);
-            } else {
-              setPhase('expired');
-            }
+            renewCode();
             return;
           }
           if (result.status === 'slow_down') intervalMs += SLOW_DOWN_STEP_MS;
-        } catch {
+        } catch (error) {
+          // Accord reçu mais inutilisable : ce code ne servira plus, il en faut un autre.
+          if (!cancelled && error instanceof TvLinkError && error.status === 200) {
+            renewCode();
+            return;
+          }
           // Réseau instable ou limite de débit : on retente au prochain tick.
         }
         timer = window.setTimeout(tick, intervalMs);

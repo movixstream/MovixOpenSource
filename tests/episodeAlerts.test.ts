@@ -41,3 +41,18 @@ test('une alerte montrée attend 12 h avant de revenir', () => {
   service.saveAlerts(all);
   assert.equal(service.checkAlertsToTrigger().alertsToShow.length, 1);
 });
+
+test('les jours se comptent au calendrier, pas en tranches de 24 h', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2027, 0, 5, 0, 10) });
+  const days = (airDate: string) => {
+    stored.clear();
+    service.addAlert('1', 'Zèbre', 1, 2, undefined, airDate, 7);
+    return service.checkAlertsToTrigger().alertsToShow[0]?.daysUntilAir;
+  };
+  assert.equal(days('2027-01-05'), 0);
+  assert.equal(days('2027-01-06'), 1);
+  assert.equal(days('2027-01-04'), undefined);
+  t.mock.timers.setTime(new Date(2027, 0, 5, 23, 50).getTime());
+  assert.equal(days('2027-01-05'), 0);
+  assert.equal(days('2027-01-06'), 1);
+});

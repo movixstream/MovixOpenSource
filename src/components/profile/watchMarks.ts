@@ -119,6 +119,24 @@ function legacyEpisodeNames(read: ReadStorage, showId: number): string[] {
   });
 }
 
+/**
+ * Épisodes de l'ancienne clé recopiés dans celle de leur série, que la fiche et les télés lisent.
+ * L'ancienne clé est retirée : sinon un épisode démarqué sur une télé reviendrait.
+ */
+export function migrateLegacyEpisodes(read: ReadStorage): Record<string, string | null> {
+  const legacy = parseArray(read('watched_tv_episodes'));
+  const writes: Record<string, string | null> = {};
+  const shows = new Set(legacy.map((entry) => Number((entry as { id?: unknown } | null)?.id)));
+  for (const id of shows) {
+    if (legacyEpisodeNames(read, id).length === 0) continue;
+    writes[episodesKey(id)] = JSON.stringify(Object.fromEntries([...seenEpisodes(read, id)].map((name) => [name, true])));
+  }
+  if (Object.keys(writes).length === 0) return {};
+  const kept = legacy.filter((entry) => !((entry as { episodeInfo?: unknown } | null)?.episodeInfo));
+  writes.watched_tv_episodes = kept.length > 0 ? JSON.stringify(kept) : null;
+  return writes;
+}
+
 /** Épisodes vus d'une série (« S1E3 »), anciens formats compris. */
 export function seenEpisodes(read: ReadStorage, showId: number): Set<string> {
   const record = parseRecord(read(episodesKey(showId)));

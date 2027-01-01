@@ -975,7 +975,6 @@
     "featuredSpotlightRelease": "Saison {{season}} le {{date}}",
     "featuredSpotlightNextEpisode": "Prochain épisode le {{date}}",
     "viewDetails": "Voir la fiche",
-    "confirmRemoveItem": "Es-tu sûr de vouloir supprimer cet élément de « Reprendre » ?",
     "confirmRemoveAll": "Es-tu sûr de vouloir supprimer tous les éléments de « Reprendre » ?",
     "errorLoadingData": "Erreur lors du chargement des données.",
     "errorLoadingMain": "Erreur lors du chargement des données principales.",
@@ -1676,8 +1675,8 @@
         "forShow": "pour \"{{name}}\":"
       }
     },
-    "allAges": "TOUS PUBLIC",
-    "ageAndAbove": "{{age}} ANS ET PLUS",
+    "allAges": "Tous publics",
+    "ageAndAbove": "{{age}}+",
     "viewAll": "Tout voir",
     "collapse": "Réduire",
     "readMore": "Lire la suite",
@@ -2596,7 +2595,9 @@
     "login": "Connexion",
     "register": "Inscription",
     "logout": "Déconnexion",
-    "holdToLogout": "Maintenir pour se déconnecter",
+    "logoutTitle": "Se déconnecter ?",
+    "logoutBody": "L'historique, les listes et la clé VIP seront retirés de ce navigateur, pas de ton compte.",
+    "logoutConfirm": "Se déconnecter",
     "email": "Email",
     "password": "Mot de passe",
     "confirmPassword": "Confirmer le mot de passe",
@@ -2737,7 +2738,7 @@
     "differ": "Les deux codes sont différents. Recommence.",
     "wrong": "Ce n'est pas le bon code.",
     "wait": "Trop d'essais : attends une minute.",
-    "unavailable": "Le serveur Movix ne répond pas. Réessaie.",
+    "unavailable": "Le serveur Movix ne répond pas. Rien n'a changé : réessaie dans un instant.",
     "forgot": "Code oublié ?",
     "forgotTitle": "Code oublié",
     "forgotBody": "Reconnecte-toi au compte pour choisir un nouveau code. L'ancien code reste actif jusque-là.",
@@ -2754,6 +2755,7 @@
     "editProfile": "Modifier le profil",
     "manageProfiles": "Gérer les profils",
     "addProfile": "Ajouter un profil",
+    "current": "Profil actuel",
     "switchProfile": "Changer de profil",
     "deleteProfile": "Supprimer le profil",
     "profileName": "Nom du profil",
@@ -2796,6 +2798,8 @@
     "connectedUser": "Utilisateur Connecté",
     "deleteCurrent": "Le profil en cours d'utilisation ne peut pas être supprimé : passe d'abord sur un autre profil.",
     "loadFailed": "Le serveur Movix ne répond pas. Vérifie la connexion.",
+    "createFailed": "Le profil n'a pas été créé. Réessaie dans un instant.",
+    "deleteFailed": "Le profil n'a pas été supprimé. Réessaie dans un instant.",
     "serverSilent": "Le serveur Movix ne répond pas. Réessaie dans un instant.",
     "loadingProfiles": "Chargement des profils...",
     "deleteProfileConfirm": "Supprimer ce profil ?",
@@ -4701,6 +4705,7 @@
     "expiresOn": "Expire le",
     "valid": "VIP actif",
     "invalidKey": "Clé invalide",
+    "keyRefused": "Cette clé n'est pas VIP, ou elle a expiré. Elle a été retirée.",
     "alreadyVip": "Tu es déjà VIP",
     "features": "Fonctionnalités premium",
     "featuresList": {
@@ -6897,7 +6902,8 @@
     "nextEpisodeInfo": "Infos prochain épisode",
     "nextEpisodeInfoDesc": "Masquer les informations du prochain épisode",
     "enableAll": "Tout activer",
-    "reset": "Réinitialiser"
+    "reset": "Réinitialiser",
+    "overviewHidden": "Résumé caché"
   },
   "languages": {
     "fr": "Français",

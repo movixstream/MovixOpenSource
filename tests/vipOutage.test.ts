@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import ts from 'typescript';
+import { sourceFunction } from './helpers/sourceFunction.mjs';
 
 // Le site n'efface la clé VIP que si le serveur la refuse vraiment : l'effacer
 // la retire aussi de tous les profils du compte.
@@ -40,4 +41,10 @@ test('réponse sans verdict : la clé et le VIP restent', async () => {
 
 test('clé refusée : elle est effacée', async () => {
   assert.deepEqual(await check(200, { vip: false, reason: 'key_expired' }), { vip: false, key: null });
+});
+
+test('date de fin lue en texte, en secondes ou en millisecondes', () => {
+  const parse = (raw: string | number) => sourceFunction('src/utils/vipUtils.ts', 'parseVipExpiry', {})(raw)?.toISOString() ?? null;
+  const expected = '2027-01-01T00:00:00.000Z';
+  assert.deepEqual([expected, 1798761600, '1798761600000', 'never'].map(parse), [expected, expected, expected, null]);
 });

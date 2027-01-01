@@ -13,6 +13,7 @@ const refused = (status: number, code?: string) => ({ response: { status, data: 
 
 test('chaque refus du serveur a son texte', () => {
   assert.equal(problemOf(refused(403, 'PARENTAL_CODE_WRONG')), 'parentalCode.wrong');
+  assert.equal(problemOf(refused(403, 'PARENTAL_CODE_REQUIRED')), 'parentalCode.wrong');
   assert.equal(problemOf(refused(429, 'PARENTAL_CODE_WAIT')), 'parentalCode.wait');
   assert.equal(problemOf(refused(403, 'PARENTAL_RESET_OTHER_ACCOUNT')), 'parentalCode.otherAccount');
 });

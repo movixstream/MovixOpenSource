@@ -1,5 +1,5 @@
 import React from 'react';
-import { KeyRound, Lock } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from './ui/button';
 import { useParentalCode } from '../context/ParentalCodeContext';
@@ -18,11 +18,10 @@ const ParentalCodePanel: React.FC = () => {
         <p className="text-sm text-gray-400">{t(hasCode ? 'parentalCode.on' : 'parentalCode.off')}</p>
       </div>
       <div className="flex shrink-0 gap-2">
-        {hasCode && <Button variant="outline" onClick={removeCode}>{t('parentalCode.remove')}</Button>}
-        <Button variant="secondary" className="gap-2" onClick={chooseCode}>
-          <KeyRound className="h-4 w-4" aria-hidden="true" />
+        <Button variant="secondary" onClick={chooseCode}>
           {t(hasCode ? 'parentalCode.change' : 'parentalCode.create')}
         </Button>
+        {hasCode && <Button variant="outline" onClick={removeCode}>{t('parentalCode.remove')}</Button>}
       </div>
     </div>
   );

@@ -14,6 +14,8 @@ type Answer = { status: number; data?: unknown } | Error | (() => Promise<{ stat
 
 // `response` sert aux deux méthodes ; `deleteResponse` remplace celle du DELETE.
 function loadService(storage: Record<string, string>, response: Answer = { status: 200, data: { items: [], complete: true } }, deleteResponse?: Answer) {
+  // `LOGGED_IN` est partagé : chaque service écrit dans sa copie.
+  if (Object.isFrozen(storage)) storage = { ...storage };
   const calls: Call[] = [];
   const answer = async (value: Answer) => {
     if (value instanceof Error) throw value;
@@ -29,7 +31,10 @@ function loadService(storage: Record<string, string>, response: Answer = { statu
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
   }).outputText;
   const exports = {};
-  const localStorage = { getItem: (key: string) => (key in storage ? storage[key] : null) };
+  const localStorage = {
+    getItem: (key: string) => (key in storage ? storage[key] : null),
+    setItem: (key: string, value: string) => { storage[key] = value; },
+  };
   const failureSource = readFileSync(new URL('../src/utils/requestFailure.ts', import.meta.url), 'utf8');
   const failureJs = ts.transpileModule(failureSource, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -45,7 +50,7 @@ function loadService(storage: Record<string, string>, response: Answer = { statu
   return { service: exports as Service, calls };
 }
 
-const LOGGED_IN = { auth_token: 'jeton', selected_profile_id: 'profil-1' };
+const LOGGED_IN = Object.freeze({ auth_token: 'jeton', selected_profile_id: 'profil-1' });
 
 function continueItem(overrides: Partial<ContinueItem> = {}): ContinueItem {
   return {
@@ -184,6 +189,15 @@ test('un titre retiré ne revient pas dans la liste du serveur, même si le DELE
   await service.hideContinueWatching('tv', 1399);
   const result = await service.fetchContinueWatching('fr-FR');
   assert.deepEqual(result?.map((item) => item.tmdbId), [550]);
+});
+
+test('un titre retiré ne revient pas après un rechargement ; l’autre profil le garde', async () => {
+  const storage: Record<string, string> = { ...LOGGED_IN };
+  const answer = { status: 200, data: { items: [continueItem()], complete: true } };
+  await loadService(storage, answer, new Error('429')).service.hideContinueWatching('tv', 1399);
+  assert.deepEqual(await loadService(storage, answer).service.fetchContinueWatching('fr-FR'), []);
+  storage.selected_profile_id = 'profil-2';
+  assert.equal((await loadService(storage, answer).service.fetchContinueWatching('fr-FR'))?.length, 1);
 });
 
 test('un titre retiré puis relancé plus tard revient', async () => {

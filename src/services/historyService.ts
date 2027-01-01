@@ -129,24 +129,39 @@ const DEFAULT_LANGUAGE = 'fr-FR';
 const READ_TIMEOUT_MS = 5000;
 const WRITE_TIMEOUT_MS = 15000;
 
-// Titres retirés pendant cette session (`type:id` → heure du retrait). Une
+// Titres retirés ici (`profil:type:id` → heure du retrait), gardés sur l'appareil. Une
 // lecture du serveur partie avant la fin du retrait, ou un retrait refusé
-// (réseau, limite de débit), ne doit pas faire revenir la carte. Un titre
-// relancé après le retrait (lastWatchedAt plus récent) revient normalement.
-const recentlyHidden = new Map<string, number>();
+// (réseau, limite de débit), ne doit pas faire revenir la carte, même après un
+// rechargement. Un titre relancé après le retrait (lastWatchedAt plus récent) revient normalement.
+const HIDDEN_KEY = 'movix_continue_hidden';
+const HIDDEN_MAX = 300;
 // Retraits en cours : une lecture attend qu'ils soient finis avant de partir.
 const pendingHides = new Set<Promise<boolean>>();
 
+function readHidden(): Record<string, number> {
+  try {
+    const parsed: unknown = JSON.parse(readStorage(HIDDEN_KEY) || '{}');
+    return isObject(parsed) ? parsed as Record<string, number> : {};
+  } catch {
+    return {};
+  }
+}
+
 function hiddenKey(type: string, id: number): string {
-  return `${type}:${id}`;
+  return `${readStorage('selected_profile_id') ?? ''}:${type}:${id}`;
 }
 
 function markHidden(type: string, id: number, at: number): void {
-  recentlyHidden.set(hiddenKey(type, id), at);
+  const kept = Object.entries({ ...readHidden(), [hiddenKey(type, id)]: at })
+    .sort(([, one], [, other]) => other - one)
+    .slice(0, HIDDEN_MAX);
+  try {
+    localStorage.setItem(HIDDEN_KEY, JSON.stringify(Object.fromEntries(kept)));
+  } catch { /* mémoire pleine : le retrait envoyé au serveur suffit d'ordinaire */ }
 }
 
 function isRecentlyHidden(item: ContinueItem): boolean {
-  const hiddenAt = recentlyHidden.get(hiddenKey(item.mediaType, item.tmdbId));
+  const hiddenAt = readHidden()[hiddenKey(item.mediaType, item.tmdbId)];
   if (hiddenAt === undefined) return false;
   const watchedAt = Date.parse(item.lastWatchedAt);
   return !Number.isFinite(watchedAt) || watchedAt <= hiddenAt;

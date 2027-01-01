@@ -18,6 +18,7 @@ export const limitOf = (profile: { ageRestriction?: number } | null): number | n
 
 const PROBLEMS: Record<string, string> = {
   PARENTAL_CODE_WRONG: 'parentalCode.wrong',
+  PARENTAL_CODE_REQUIRED: 'parentalCode.wrong',
   PARENTAL_CODE_WAIT: 'parentalCode.wait',
   PARENTAL_RESET_OTHER_ACCOUNT: 'parentalCode.otherAccount',
 };

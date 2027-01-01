@@ -11,7 +11,7 @@ import {
   MAX_SYNC_OPS_PER_REQUEST,
   SYNC_OUTBOX_STORAGE_KEY
 } from '../utils/syncStorage';
-import { isRefused } from '../utils/syncOps';
+import { isRefused, type SyncOp } from '../utils/syncOps';
 import { checkVipStatus } from '../utils/vipUtils';
 import {
   clearDeletedProfileSelectionIfStillActive,
@@ -20,7 +20,8 @@ import {
   createLatestProfileIntentGuard,
 } from '../utils/profileSelectionTransaction';
 import { toast } from 'sonner';
-import { replaceProfileStorage } from '../utils/profileStorage';
+import { migrateLegacyEpisodes } from '../components/profile/watchMarks';
+import { missingSettings, replaceProfileStorage } from '../utils/profileStorage';
 import { getResolvedAccountContext } from '../utils/accountAuth';
 import { loosens } from '../utils/parentalCode';
 import { AGE_LIMIT_STORAGE_KEY, resolveAgeLimit } from '../utils/ageLimit';
@@ -158,6 +159,28 @@ export async function replayOutboxIfAny(): Promise<void> {
   } catch { /* noop */ }
 }
 
+/** Envoie ces changements ; gardés et renvoyés plus tard si le serveur ne répond pas. */
+function queueOps(profileId: string, ops: SyncOp[]): void {
+  const { userType, userId } = getResolvedAccountContext();
+  if (!userType) return;
+  try {
+    const waiting: unknown = JSON.parse(localStorage.getItem(SYNC_OUTBOX_STORAGE_KEY) || 'null');
+    // Des envois d'un autre profil attendent : ne pas les écraser.
+    if (isSyncOutboxPayload(waiting) && waiting.profileId !== profileId) return;
+    const payload: SyncOutboxPayload = {
+      userType,
+      userId: userId ?? undefined,
+      profileId,
+      ops: [...(isSyncOutboxPayload(waiting) ? waiting.ops : []), ...ops],
+      ts: Date.now(),
+    };
+    localStorage.setItem(SYNC_OUTBOX_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    return;
+  }
+  void replayOutboxIfAny();
+}
+
 const API_URL = import.meta.env.VITE_MAIN_API;
 
 function hasLocalSyncableContent(): boolean {
@@ -181,6 +204,8 @@ interface ProfileProviderProps {
 interface LoadProfileDataOptions {
   notifyConsumers?: boolean;
   preserveLocalOnUnexpectedEmpty?: boolean;
+  /** Réglages d'un visiteur que le profil n'a pas : gardés et envoyés. */
+  keepLocalSettings?: boolean;
   isIntentCurrent?: () => boolean;
 }
 
@@ -309,7 +334,8 @@ export const ProfileProvider: React.FC<ProfileProviderProps> = ({ children }) =>
           setCurrentProfile(defaultProfile);
           localStorage.setItem('selected_profile_id', defaultProfile.id);
           if (!isWatchRoute) {
-            await loadProfileData(defaultProfile.id);
+            // Aucun profil ouvert avant : les réglages d'ici viennent d'un visiteur.
+            await loadProfileData(defaultProfile.id, { keepLocalSettings: !selectedProfileId });
           } else {
             console.log('Skipping profile data loading for default profile - on watch route');
           }
@@ -443,6 +469,7 @@ export const ProfileProvider: React.FC<ProfileProviderProps> = ({ children }) =>
     {
       notifyConsumers = true,
       preserveLocalOnUnexpectedEmpty = true,
+      keepLocalSettings = false,
       isIntentCurrent = () => true,
     }: LoadProfileDataOptions = {},
   ): Promise<boolean> => {
@@ -504,33 +531,32 @@ export const ProfileProvider: React.FC<ProfileProviderProps> = ({ children }) =>
       // pas l'écraser. Un profil sans clé la reçoit : le serveur la recopie
       // alors dans tous les profils du compte.
       const localVipCode = localStorage.getItem('access_code');
-      let vipBackfillOps: Array<{ op: 'set'; key: string; value: string }> = [];
+      const backfillOps: SyncOp[] = [];
       if (localVipCode && profileEntries.access_code !== localVipCode) {
         const profileHadNoKey = !profileEntries.access_code;
         for (const key of VIP_STORAGE_KEYS) delete profileEntries[key];
         if (profileHadNoKey) {
-          vipBackfillOps = VIP_STORAGE_KEYS.flatMap((key) => {
+          backfillOps.push(...VIP_STORAGE_KEYS.flatMap((key) => {
             const value = localStorage.getItem(key);
             return value === null ? [] : [{ op: 'set' as const, key, value }];
-          });
+          }));
         }
+      }
+
+      if (keepLocalSettings) {
+        for (const [key, value] of Object.entries(missingSettings(profileEntries))) {
+          profileEntries[key] = value;
+          backfillOps.push({ op: 'set', key, value });
+        }
+      }
+      for (const [key, value] of Object.entries(migrateLegacyEpisodes((name) => profileEntries[name] ?? null))) {
+        if (value === null) delete profileEntries[key];
+        else profileEntries[key] = value;
+        backfillOps.push(value === null ? { op: 'remove', key } : { op: 'set', key, value });
       }
 
       replaceProfileStorage(profileEntries);
-
-      if (vipBackfillOps.length > 0) {
-        const account = getResolvedAccountContext();
-        if (account.userType) {
-          axios.post(`${API_URL}/api/sync`, {
-            userType: account.userType,
-            userId: account.userId,
-            profileId,
-            ops: vipBackfillOps
-          }, {
-            headers: { Authorization: `Bearer ${authToken}` }
-          }).catch(() => { /* le prochain changement de profil réessaiera */ });
-        }
-      }
+      if (backfillOps.length > 0) queueOps(profileId, backfillOps);
       profileDataHydratedRef.current = true;
 
       if (serverHasData) {
@@ -590,7 +616,6 @@ export const ProfileProvider: React.FC<ProfileProviderProps> = ({ children }) =>
     const parentalCode = await codeFor(true);
     if (parentalCode === null) return false;
     try {
-      setIsLoading(true);
       const authToken = localStorage.getItem('auth_token');
       if (!authToken) throw new Error('No auth token');
 
@@ -618,13 +643,11 @@ export const ProfileProvider: React.FC<ProfileProviderProps> = ({ children }) =>
       noteMissingCode(error);
       console.error('Error creating profile:', error);
       throw error;
-    } finally {
-      setIsLoading(false);
     }
   };
 
   // Update a profile
-  // Pas de setIsLoading ici : ProfileGate remplace toutes les routes par
+  // Pas de setIsLoading ici, ni pour créer ou supprimer : ProfileGate remplace toutes les routes par
   // l'écran « Chargement des profils… » tant que isLoading est vrai, ce qui
   // démontait la page profil à chaque changement de nom ou d'avatar.
   const updateProfile = async (profileId: string, updates: Partial<Profile>) => {
@@ -662,7 +685,6 @@ export const ProfileProvider: React.FC<ProfileProviderProps> = ({ children }) =>
     if (parentalCode === null) return false;
     const deletionIntent = profileIntentGuard.begin();
     try {
-      setIsLoading(true);
       const authToken = localStorage.getItem('auth_token');
       if (!authToken) throw new Error('No auth token');
 
@@ -725,8 +747,6 @@ export const ProfileProvider: React.FC<ProfileProviderProps> = ({ children }) =>
       noteMissingCode(error);
       console.error('Error deleting profile:', error);
       throw error;
-    } finally {
-      setIsLoading(false);
     }
   };
 

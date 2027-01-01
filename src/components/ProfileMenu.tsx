@@ -22,7 +22,7 @@ import { getOverlayPortalRoot } from '../utils/overlayPortal';
 import { useIsDesktopNav } from '../hooks/useIsDesktopNav';
 import { HoverHighlight, HoverHighlightItem } from './ui/hover-highlight';
 import { LiquidButton } from './ui/liquid-button';
-import HoldButton from './ui/hold-button';
+import ConfirmDialog from './ui/confirm-dialog';
 import { LiquidDropdown, LiquidSheet } from './header/liquidMenu';
 import { useSheetScrollLock } from './header/useSheetScrollLock';
 import { HeaderPanelsContext } from './header/headerPanels';
@@ -93,6 +93,7 @@ const ProfileMenu: React.FC = () => {
   const { host: panelHost, onProfileOpenChange } = useContext(HeaderPanelsContext);
   const menuId = useId();
   const [isOpen, setIsOpen] = useState(false);
+  const [confirmingLogout, setConfirmingLogout] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isVip, setIsVip] = useState(false);
   const [provider, setProvider] = useState<Provider>(null);
@@ -247,6 +248,7 @@ const ProfileMenu: React.FC = () => {
   useSheetScrollLock(isOpen && !isDesktopNav, scrollerRef);
 
   const handleLogout = async () => {
+    setConfirmingLogout(false);
     // Se déconnecter fait sortir de la limite d'âge : même règle que les télés.
     if (hasCode && loosens(limitOf(currentProfile), 0) && await askCode() === null) return;
     await sendPendingSync();
@@ -407,28 +409,10 @@ const ProfileMenu: React.FC = () => {
       )}
 
       <div data-sheet-item className="px-1 pb-1 pt-2">
-          {/* Déconnexion à maintenir (HoldButton de React Bits) : le rouge
-              du site monte en vague dans le bouton, un clic de travers ne
-              déconnecte plus. */}
-          <HoldButton
-            onHold={handleLogout}
-            hint={t('auth.holdToLogout')}
-            icon={<LogOut className="h-4 w-4" aria-hidden="true" />}
-            doneIcon={<LogOut className="h-4 w-4" aria-hidden="true" />}
-            doneLabel={t('auth.logout')}
-            backgroundColor="rgba(255, 255, 255, 0.04)"
-            fillColor="#dc2626"
-            textColor="rgba(255, 255, 255, 0.75)"
-            fillTextColor="#ffffff"
-            radius={12}
-            holdTime={1200}
-            glow={false}
-            resetAfter={0}
-            size={variant === 'sheet' ? 'lg' : 'md'}
-            className="w-full text-sm"
-          >
-            {t('auth.holdToLogout')}
-          </HoldButton>
+          <LiquidButton onClick={() => { close(); setConfirmingLogout(true); }}>
+            <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{t('auth.logout')}</span>
+          </LiquidButton>
       </div>
     </div>
   );
@@ -573,6 +557,15 @@ const ProfileMenu: React.FC = () => {
         </AnimatePresence>,
         getOverlayPortalRoot(),
       )}
+
+      <ConfirmDialog
+        isOpen={confirmingLogout}
+        title={t('auth.logoutTitle')}
+        message={t('auth.logoutBody')}
+        confirmLabel={t('auth.logoutConfirm')}
+        onConfirm={() => void handleLogout()}
+        onCancel={() => setConfirmingLogout(false)}
+      />
     </div>
   );
 };

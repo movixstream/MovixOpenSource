@@ -168,10 +168,12 @@ export function isSyncableStorageKey(key: string | null | undefined): key is str
   return getStorageKeySyncState(key) === 'syncable';
 }
 
+export const isLibraryStorageKey = (key: string): boolean => LIBRARY_KEY_PATTERN.test(key);
+
 /** Efface l'historique et les listes de ce navigateur, jamais ceux du compte. */
 export function clearLibrary(storage: Storage = window.localStorage) {
   Object.keys(getAllLocalStorageEntries(storage))
-    .filter((key) => LIBRARY_KEY_PATTERN.test(key))
+    .filter(isLibraryStorageKey)
     .forEach((key) => storage.removeItem(key));
 }
 

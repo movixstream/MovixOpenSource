@@ -7947,7 +7947,7 @@ const [, setIsBuffering] = useState(false);
       // Check if duration is valid before seeking
       if (video.duration && isFinite(video.duration) && video.duration > 0) {
         // Use initialTime prop if provided and valid
-        if (initialTime && initialTime > 0 && initialTime < video.duration - 30) {
+        if (initialTime && initialTime > 0 && initialTime < video.duration * 0.95) {
           console.log(`[loadProgress] Seeking to initialTime prop: ${initialTime}`);
           seekVideoSafely(video, initialTime);
         } else {
@@ -7959,7 +7959,7 @@ const [, setIsBuffering] = useState(false);
               // Un épisode arrêté dans le générique est un épisode terminé : le
               // reprendre à cet endroit relancerait chaque revisionnage dans les
               // dernières secondes. Même seuil de 95 % que la fiche film.
-              if (progress.position < video.duration - 30 && progress.position < video.duration * 0.95) {
+              if (progress.position < video.duration * 0.95) {
                 console.log(`[loadProgress] Seeking to saved localStorage position: ${progress.position}`);
                 seekVideoSafely(video, progress.position);
               } else {

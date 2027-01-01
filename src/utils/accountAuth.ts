@@ -458,7 +458,11 @@ export function endSession(): void {
   setTimeout(() => { syncWindow.__forceClearInProgress = false; }, 1000);
   clearStoredAuthSession();
   localStorage.removeItem(SYNC_OUTBOX_STORAGE_KEY);
-  if (isSynced) clearLibrary();
+  if (isSynced) {
+    clearLibrary();
+    // Choix du compte sans copie sur l'appareil, comme sur les télés ; les autres réglages restent.
+    ['anti_spoiler', 'watchPartyNickname'].forEach((key) => localStorage.removeItem(key));
+  }
   // La clé reste sur le compte ; un visiteur garde celle qu'il a saisie ici.
   if (hasAccount) clearVip();
   broadcastAuthChange();

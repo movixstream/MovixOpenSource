@@ -50,7 +50,7 @@ import ScreenSaver from './components/ScreenSaver';
 import { HalloweenAtmosphere } from './components/HalloweenAtmosphere';
 import { ChristmasAtmosphere } from './components/ChristmasAtmosphere';
 import { useIdleTimer } from './hooks/useIdleTimer';
-import { startVipVerification } from './utils/vipUtils';
+import { startVipVerification, VIP_KEY_REFUSED_EVENT } from './utils/vipUtils';
 import { readLocalStorage, readSessionStorage } from './utils/browserStorage';
 import { endSession, getResolvedAccountContext } from './utils/accountAuth';
 import { isSyncableStorageKey, MAX_SYNC_OPS_PER_REQUEST, SYNC_OUTBOX_STORAGE_KEY, SYNC_RETRY_MS } from './utils/syncStorage';
@@ -1741,8 +1741,20 @@ const AppWithIntro: React.FC = () => {
       const t = readLocalStorage('screensaver_timeout');
       setScreensaverTimeout(t ? parseInt(t, 10) : 60);
     };
+    // Réglages changés sur un autre appareil, reçus avec le profil.
+    const handleProfileData = () => {
+      handleSettingsChange();
+      if (readLocalStorage('user_language')) void detectInitialLanguage();
+    };
+    const handleVipKeyRefused = () => toast.error(i18n.t('vip.keyRefused'), { id: 'vip-key-refused', duration: 10_000 });
     window.addEventListener('screensaver_settings_changed', handleSettingsChange);
-    return () => window.removeEventListener('screensaver_settings_changed', handleSettingsChange);
+    window.addEventListener('sync_storage_updated', handleProfileData);
+    window.addEventListener(VIP_KEY_REFUSED_EVENT, handleVipKeyRefused);
+    return () => {
+      window.removeEventListener('screensaver_settings_changed', handleSettingsChange);
+      window.removeEventListener('sync_storage_updated', handleProfileData);
+      window.removeEventListener(VIP_KEY_REFUSED_EVENT, handleVipKeyRefused);
+    };
   }, []);
   // Pages avec hero header (pas d'espace top): Home, ProviderContent, Movies, TVShows,
   // les fiches film, série et saga, et la page 4K, dont la grande image passe sous l'en-tête.

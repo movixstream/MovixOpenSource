@@ -108,6 +108,7 @@ import {
 } from '../utils/sessionDevice';
 import { useMovieReleaseWarnings } from '@/hooks/useMovieReleaseWarnings';
 import { setMovieReleaseWarningsEnabled } from '@/utils/movieReleasePreferences';
+import { parseVipExpiry } from '@/utils/vipUtils';
 import { resetAllSettings } from '@/utils/resetAllSettings';
 import ReusableModal from '@/components/ui/reusable-modal';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
@@ -607,10 +608,13 @@ const SettingsPage: React.FC = () => {
 
   const [vipStatus, setVipStatus] = useState<VipStatus>({ isVip: false, features: [] });
   const [premiumKey, setPremiumKey] = useState('');
-  const [vipKeyError, setVipKeyError] = useState<string | null>(null);
+  const [vipActivationError, setVipKeyError] = useState<string | null>(null);
+  const [vipKeyRefused, setVipKeyRefused] = useState(false);
   const [isActivatingKey, setIsActivatingKey] = useState(false);
   const [isVipKeyHovered, setIsVipKeyHovered] = useState(false);
   const { checkAccessCode, error: authError } = useAuth();
+  // Le motif du serveur arrive dans `authError` après l'essai : lu ici, pas dans le gestionnaire.
+  const vipKeyError = vipKeyRefused ? authError || t('vip.invalidKey') : vipActivationError;
 
   // ─── Sessions state ──────────────────────────────────────────────────────
 
@@ -1244,6 +1248,7 @@ const SettingsPage: React.FC = () => {
     if (!premiumKey.trim()) return;
     setIsActivatingKey(true);
     setVipKeyError(null);
+    setVipKeyRefused(false);
     try {
       const discordAuth = localStorage.getItem('discord_auth') === 'true';
       const googleAuth = localStorage.getItem('google_auth') === 'true';
@@ -1259,7 +1264,7 @@ const SettingsPage: React.FC = () => {
         window.dispatchEvent(new Event('storage'));
         window.dispatchEvent(new CustomEvent('authStateChanged'));
       } else {
-        setVipKeyError(authError || t('vip.invalidKey'));
+        setVipKeyRefused(true);
       }
     } catch {
       setVipKeyError(t('vip.activationError'));
@@ -2694,13 +2699,8 @@ const SettingsPage: React.FC = () => {
                       <div>
                         <span className="text-xs text-gray-500">{t('settings.vipExpiresOn')}</span>
                         <p className="text-sm text-white font-medium">
-                          {vipStatus.expiresAt
-                            ? (() => {
-                                const d = new Date(isNaN(Number(vipStatus.expiresAt)) ? vipStatus.expiresAt : Number(vipStatus.expiresAt));
-                                return isNaN(d.getTime()) ? t('settings.vipNoExpiration') : d.toLocaleDateString(i18n.language, { year: 'numeric', month: 'long', day: 'numeric' });
-                              })()
-                            : t('settings.vipNoExpiration')
-                          }
+                          {(vipStatus.expiresAt && parseVipExpiry(vipStatus.expiresAt)?.toLocaleDateString(i18n.language, { dateStyle: 'medium' }))
+                            || t('settings.vipNoExpiration')}
                         </p>
                       </div>
                     </div>

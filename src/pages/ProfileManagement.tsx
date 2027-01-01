@@ -55,13 +55,18 @@ const ProfileManagementPage: React.FC = () => {
   const [showAvatarSelector, setShowAvatarSelector] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState<string | null>(null);
   const [isFading, setIsFading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
+  const editedLimit = profiles.find((profile) => profile.id === editingProfileId)?.ageRestriction;
   const ageRestrictionOptions = [
     { value: '0', label: t('profile.noRestriction'), icon: <ShieldCheck aria-hidden="true" className="size-4 text-green-400" /> },
     { value: '7', label: '7+', icon: <ShieldCheck aria-hidden="true" className="size-4 text-lime-400" /> },
     { value: '12', label: '12+', icon: <ShieldCheck aria-hidden="true" className="size-4 text-yellow-400" /> },
     { value: '16', label: '16+', icon: <ShieldCheck aria-hidden="true" className="size-4 text-orange-400" /> },
-    { value: '18', label: '18+', icon: <ShieldCheck aria-hidden="true" className="size-4 text-red-400" /> },
+    // « 18+ » ne cache presque rien : montré seulement s'il est déjà choisi, comme sur les télés.
+    ...(editedLimit === 18
+      ? [{ value: '18', label: '18+', icon: <ShieldCheck aria-hidden="true" className="size-4 text-red-400" /> }]
+      : []),
   ];
 
   // Open modal for editing
@@ -96,6 +101,7 @@ const ProfileManagementPage: React.FC = () => {
   const handleSave = async () => {
     // Session expirée (« No auth token ») ou réseau coupé : on le dit, et la
     // fenêtre reste ouverte (GlitchTip 8707181, 8667375).
+    setIsSaving(true);
     try {
       if (isCreating) {
         if (modalName.trim() && modalAvatar) {
@@ -105,7 +111,11 @@ const ProfileManagementPage: React.FC = () => {
         if (await updateProfile(editingProfileId, { name: modalName.trim(), avatar: modalAvatar, ageRestriction: modalAgeRestriction })) handleCloseModal();
       }
     } catch {
-      toast.error(t('profilePage.header.saveError', 'Impossible d’enregistrer pour l’instant. Réessaie dans un moment.'));
+      toast.error(isCreating
+        ? t('profile.createFailed')
+        : t('profilePage.header.saveError', 'Impossible d’enregistrer pour l’instant. Réessaie dans un moment.'));
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -118,9 +128,15 @@ const ProfileManagementPage: React.FC = () => {
   };
 
   const confirmDeleteProfile = async () => {
-    if (showDeleteConfirm) {
+    if (!showDeleteConfirm) return;
+    setIsSaving(true);
+    try {
       await deleteProfile(showDeleteConfirm);
       setShowDeleteConfirm(null);
+    } catch {
+      toast.error(t('profile.deleteFailed'));
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -213,6 +229,9 @@ const ProfileManagementPage: React.FC = () => {
                     <p className="text-sm xs:text-base sm:text-lg md:text-xl text-gray-300 group-hover:text-white transition-colors text-center">
                       {profile.name}
                     </p>
+                    {profile.id === currentProfile?.id && (
+                      <p className="mt-0.5 text-center text-xs text-gray-400">{t('profile.current')}</p>
+                    )}
                     {/* Afficher la restriction d'âge sous le nom */}
                     {(profile.ageRestriction ?? 0) > 0 && (
                       <p className="text-[10px] xs:text-xs text-red-400 text-center mt-0.5 flex items-center justify-center gap-1">
@@ -270,6 +289,7 @@ const ProfileManagementPage: React.FC = () => {
         message={t('profile.deleteProfileWarning')}
         confirmLabel={t('common.delete')}
         variant="destructive"
+        busy={isSaving}
         onConfirm={confirmDeleteProfile}
         onCancel={() => setShowDeleteConfirm(null)}
       />
@@ -337,7 +357,7 @@ const ProfileManagementPage: React.FC = () => {
               onChange={(e) => setModalName(e.target.value)}
               placeholder={t('profile.enterName')}
               className="h-12"
-              maxLength={20}
+              maxLength={32}
             />
           </div>
 
@@ -374,7 +394,7 @@ const ProfileManagementPage: React.FC = () => {
           <Button variant="secondary" onClick={handleCloseModal}>
             {t('common.cancel')}
           </Button>
-          <Button onClick={handleSave} disabled={!modalName.trim() || (!modalAvatar && isCreating)}>
+          <Button onClick={handleSave} disabled={isSaving || !modalName.trim() || (!modalAvatar && isCreating)}>
             {isCreating ? t('common.create') : t('common.save')}
           </Button>
         </div>

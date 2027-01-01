@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
-import { checkVipStatus } from '../utils/vipUtils';
+import { checkVipStatus, parseVipExpiry } from '../utils/vipUtils';
 import i18n from '../i18n';
 
 interface AuthContextType {
@@ -133,8 +133,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         localStorage.setItem('access_code', savedKey);
         const rawExpires = data.data.expiresAt;
         if (rawExpires) {
-          const d = new Date(typeof rawExpires === 'number' ? rawExpires : rawExpires);
-          localStorage.setItem('access_code_expires', isNaN(d.getTime()) ? 'never' : d.toISOString());
+          localStorage.setItem('access_code_expires', parseVipExpiry(rawExpires)?.toISOString() ?? 'never');
         } else {
           localStorage.setItem('access_code_expires', 'never');
         }

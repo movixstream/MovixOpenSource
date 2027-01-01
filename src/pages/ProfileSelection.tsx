@@ -25,13 +25,13 @@ const ProfileSelection: React.FC = () => {
   const [selectedAvatar, setSelectedAvatar] = useState('');
   const [newAgeRestriction, setNewAgeRestriction] = useState(0);
   const [isFading, setIsFading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   const ageRestrictionOptions = [
     { value: '0', label: t('profile.noRestriction'), icon: <ShieldCheck aria-hidden="true" className="size-4 text-green-400" /> },
     { value: '7', label: '7+', icon: <ShieldCheck aria-hidden="true" className="size-4 text-lime-400" /> },
     { value: '12', label: '12+', icon: <ShieldCheck aria-hidden="true" className="size-4 text-yellow-400" /> },
     { value: '16', label: '16+', icon: <ShieldCheck aria-hidden="true" className="size-4 text-orange-400" /> },
-    { value: '18', label: '18+', icon: <ShieldCheck aria-hidden="true" className="size-4 text-red-400" /> },
   ];
 
   const handleProfileSelect = async (profileId: string) => {
@@ -60,11 +60,14 @@ const ProfileSelection: React.FC = () => {
 
   const handleCreateProfile = async () => {
     if (newProfileName.trim() && selectedAvatar) {
-      if (!await createProfile(newProfileName.trim(), selectedAvatar, newAgeRestriction)) return;
-      setShowCreateModal(false);
-      setNewProfileName('');
-      setSelectedAvatar('');
-      setNewAgeRestriction(0);
+      setIsSaving(true);
+      try {
+        if (await createProfile(newProfileName.trim(), selectedAvatar, newAgeRestriction)) handleCloseCreateModal();
+      } catch {
+        toast.error(t('profile.createFailed'));
+      } finally {
+        setIsSaving(false);
+      }
     }
   };
 
@@ -141,6 +144,9 @@ const ProfileSelection: React.FC = () => {
                   <p className="mt-2 xs:mt-3 sm:mt-4 text-sm xs:text-base sm:text-lg md:text-xl text-gray-300 group-hover:text-white transition-colors">
                     {profile.name}
                   </p>
+                  {profile.id === currentProfile?.id && (
+                    <p className="mt-0.5 text-xs text-gray-400">{t('profile.current')}</p>
+                  )}
                   {/* Age restriction text under name */}
                   {(profile.ageRestriction ?? 0) > 0 && (
                     <p className="text-[10px] xs:text-xs text-red-400 flex items-center gap-1 mt-0.5">
@@ -235,7 +241,7 @@ const ProfileSelection: React.FC = () => {
               onChange={(e) => setNewProfileName(e.target.value)}
               placeholder={t('profile.enterName')}
               className="h-12"
-              maxLength={20}
+              maxLength={32}
             />
           </div>
 
@@ -258,7 +264,7 @@ const ProfileSelection: React.FC = () => {
           <Button variant="secondary" onClick={handleCloseCreateModal}>
             {t('common.cancel')}
           </Button>
-          <Button onClick={handleCreateProfile} disabled={!newProfileName.trim() || !selectedAvatar}>
+          <Button onClick={handleCreateProfile} disabled={isSaving || !newProfileName.trim() || !selectedAvatar}>
             {t('common.create')}
           </Button>
         </div>
