@@ -60,7 +60,7 @@ export function SharedListsScreen() {
         <Field value={query} hint={t('shared_search')} onInput={setQuery} />
         {code && <Button label={t('shared_open')} onOk={find} />}
       </div>
-      {state === 'unknown' && <p class="body none red">{t('shared_unknown')}</p>}
+      {state === 'unknown' && <p class="body none err">{t('shared_unknown')}</p>}
       {!l.value && <Spinner />}
       {l.value && !shown.length && state !== 'unknown' && <p class="body none">{t('shared_empty')}</p>}
       <div class="shg">

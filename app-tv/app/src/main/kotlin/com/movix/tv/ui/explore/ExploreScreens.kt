@@ -58,10 +58,12 @@ import com.movix.tv.data.tmdb.MediaItem
 import com.movix.tv.data.tmdb.MediaType
 import com.movix.tv.data.tmdb.TmdbImage
 import com.movix.tv.ui.components.Badge
+import com.movix.tv.ui.components.Loading
 import com.movix.tv.ui.components.LocalTitleMenu
 import com.movix.tv.ui.components.MovixIcons
 import com.movix.tv.ui.components.PillButton
 import com.movix.tv.ui.components.PosterCard
+import com.movix.tv.ui.components.Spinner
 import com.movix.tv.ui.components.TabPill
 import com.movix.tv.ui.components.TmdbImage
 import com.movix.tv.ui.components.focusBrackets
@@ -75,7 +77,6 @@ import com.movix.tv.ui.home.ContentStart
 import com.movix.tv.ui.home.RailWidth
 import com.movix.tv.ui.nav.ExplorePage
 import com.movix.tv.ui.nav.Route
-import com.movix.tv.ui.components.Spinner
 import com.movix.tv.ui.theme.LocalLowRam
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
@@ -140,7 +141,7 @@ fun ExploreScreen(onOpen: (Route) -> Unit, modifier: Modifier = Modifier) {
         item(key = "pages") {
             Strip(18.dp, RailWidth) {
                 items(pages, key = { it.third }) { (page, icon, label) ->
-                    Tile(150.dp, 95.dp, 8.dp, { if (page == null) open(DiscoverFilter()) else onOpen(Route.Explore(page)) }, focus.at("page:$page", default = page == ExplorePage.TOPTEN)) {
+                    Tile(150.dp, 95.dp, 7.dp, { if (page == null) open(DiscoverFilter()) else onOpen(Route.Explore(page)) }, focus.at("page:$page", default = page == ExplorePage.TOPTEN)) {
                         Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
                             Image(rememberVectorPainter(icon), null, Modifier.size(24.dp), colorFilter = ColorFilter.tint(MovixColors.Red))
                             Text(stringResource(label), style = MovixType.Button.copy(fontSize = 14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -154,7 +155,7 @@ fun ExploreScreen(onOpen: (Route) -> Unit, modifier: Modifier = Modifier) {
                 Section(R.string.explore_providers)
                 Strip(18.dp, RailWidth) {
                     items(providers, key = { it.id }) { p ->
-                        Tile(70.dp, 70.dp, 14.dp, { open(DiscoverFilter(provider = p.id)) }, focus.at("provider:${p.id}")) {
+                        Tile(70.dp, 70.dp, 7.dp, { open(DiscoverFilter(provider = p.id)) }, focus.at("provider:${p.id}")) {
                             TmdbImage(p.logo?.let { "https://image.tmdb.org/t/p/w185$it" }, 70.dp, 70.dp, Modifier.fillMaxSize())
                         }
                     }

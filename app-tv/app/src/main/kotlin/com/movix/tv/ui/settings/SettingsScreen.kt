@@ -318,7 +318,7 @@ private fun VipPane() {
             vip.refused -> stringResource(R.string.settings_vip_bad)
             else -> stringResource(R.string.settings_vip_none)
         }
-        Text(vipStatus, style = MovixType.Body.copy(color = if (vipMessage != null || vip.refused) MovixColors.Red else MovixColors.Text))
+        Text(vipStatus, style = MovixType.Body.copy(color = if (vipMessage != null || vip.refused) MovixColors.Error else MovixColors.Text))
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -363,7 +363,7 @@ private fun TmdbPane() {
         }
         message?.let {
             Spacer(Modifier.height(10.dp))
-            Text(stringResource(it), style = MovixType.Body.copy(color = if (it == R.string.settings_tmdb_ok || it == R.string.settings_tmdb_default) MovixColors.Text else MovixColors.Red))
+            Text(stringResource(it), style = MovixType.Body.copy(color = if (it == R.string.settings_tmdb_ok || it == R.string.settings_tmdb_default) MovixColors.Text else MovixColors.Error))
         }
         Spacer(Modifier.height(24.dp))
     }

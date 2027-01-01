@@ -131,7 +131,7 @@ internal fun KidsPane(
             limit >= 18 -> stringResource(R.string.kids_state_adult)
             else -> stringResource(R.string.kids_state_on, limit)
         }
-        Text(state, style = MovixType.Body.copy(color = if (failure != null && !busy) MovixColors.Red else MovixColors.Text))
+        Text(state, style = MovixType.Body.copy(color = if (failure != null && !busy) MovixColors.Error else MovixColors.Text))
         Spacer(Modifier.height(8.dp))
         val linked = account
         if (linked == null) {
@@ -162,7 +162,7 @@ internal fun KidsPane(
         }
         if (codeError) {
             Spacer(Modifier.height(10.dp))
-            Text(stringResource(R.string.profiles_network), style = MovixType.Body.copy(color = MovixColors.Red))
+            Text(stringResource(R.string.profiles_network), style = MovixType.Body.copy(color = MovixColors.Error))
         }
         Spacer(Modifier.height(30.dp))
     }

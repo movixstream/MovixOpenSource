@@ -331,7 +331,7 @@ internal fun RailPane() {
                 icon = railIcon(section),
             )
         }
-        if (refused) Text(stringResource(R.string.rail_last), style = MovixType.Body.copy(color = MovixColors.Red))
+        if (refused) Text(stringResource(R.string.rail_last), style = MovixType.Body.copy(color = MovixColors.Error))
         Spacer(Modifier.height(24.dp))
     }
 }

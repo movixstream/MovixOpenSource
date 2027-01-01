@@ -8,7 +8,6 @@
     <string name="person_as">as %s</string>
     <string name="person_born">Born in %s</string>
     <string name="person_lifespan">%1$s – %2$s</string>
-    <string name="person_loading">Loading filmography…</string>
     <string name="person_error">The filmography couldn\'t load. Check the TV\'s connection, then try again.</string>
     <string name="person_empty">No movies or TV shows to show for %s.</string>
     <string name="person_back">Back</string>

@@ -151,7 +151,7 @@ private fun CodePad(request: ParentalGate.Request, onApproved: (String) -> Unit)
             }
             Spacer(Modifier.height(14.dp))
             // Place gardée : le pavé ne bouge pas quand un message arrive.
-            Text(problem?.let { stringResource(it) } ?: " ", style = MovixType.Body.copy(color = MovixColors.Red))
+            Text(problem?.let { stringResource(it) } ?: " ", style = MovixType.Body.copy(color = MovixColors.Error))
             Spacer(Modifier.height(14.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val size = Modifier.size(width = 74.dp, height = 44.dp)

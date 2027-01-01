@@ -196,7 +196,7 @@ private fun StatusLine(status: Int?, error: Int?) {
     Box(Modifier.height(44.dp)) {
         when {
             status != null -> Text(stringResource(status), style = MovixType.Meta)
-            error != null -> Text(stringResource(error), style = MovixType.Body.copy(color = MovixColors.Red), maxLines = 2)
+            error != null -> Text(stringResource(error), style = MovixType.Body.copy(color = MovixColors.Error), maxLines = 2)
         }
     }
 }
@@ -357,7 +357,7 @@ internal fun DeleteConfirm(profile: LinkedProfile, siteHost: String?, status: In
                 status != null -> Text(stringResource(status), style = MovixType.Meta)
                 error != null -> Text(
                     stringResource(error),
-                    style = MovixType.Body.copy(color = MovixColors.Red, textAlign = TextAlign.Center),
+                    style = MovixType.Body.copy(color = MovixColors.Error, textAlign = TextAlign.Center),
                     maxLines = 2,
                 )
             }

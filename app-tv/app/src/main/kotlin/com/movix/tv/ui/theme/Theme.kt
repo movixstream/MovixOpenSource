@@ -39,6 +39,9 @@ object MovixColors {
     val Red: Color get() = accent.value
     fun setAccent(color: Color) { if (accent.value != color) accent.value = color }
 
+    /** Erreurs et choix qui retirent quelque chose : jamais la couleur choisie dans les réglages. */
+    val Error = Color(0xFFF87171)
+
     val Gold = Color(0xFFE8C468)
     val Chip = Color(0x1FFFFFFF)
     val Track = Color(0x40FFFFFF)

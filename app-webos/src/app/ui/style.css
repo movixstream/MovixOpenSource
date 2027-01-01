@@ -13,7 +13,7 @@
  * donc chaque mesure de `app-tv/…/ui` est doublée.
  * Chromium 68 : ni `gap` en flex, ni `inset`, ni `aspect-ratio`.
  */
-:root { --ink: #0a0a0a; --panel: #151515; --line: #2a2a2a; --text: #f4f4f0; --soft: #d2d2ce; --muted: #a1a1a1; --dim: #6b6b6b; --red: #dc2626; --chip: rgba(255,255,255,.12); --rail: rgba(255,255,255,.25); }
+:root { --ink: #0a0a0a; --panel: #151515; --line: #2a2a2a; --text: #f4f4f0; --soft: #d2d2ce; --muted: #a1a1a1; --dim: #6b6b6b; --red: #dc2626; --err: #f87171; --chip: rgba(255,255,255,.12); --rail: rgba(255,255,255,.25); }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 /* webOS impose sa police à tous les éléments : la nôtre repasse devant. */
 body * { font-family: inherit; font-weight: inherit; }
@@ -37,6 +37,7 @@ svg.fill { fill: currentColor; stroke: none; }
 .badge { flex: none; font: 600 24px/30px Instrument, sans-serif; color: var(--text); background: var(--chip); border-radius: 10px; padding: 6px 14px; }
 .light { color: var(--text); }
 .red { color: var(--red); }
+.err { color: var(--err); }
 .line { display: flex; align-items: center; }
 .line > * + * { margin-left: 20px; }
 .meta { display: flex; white-space: nowrap; }
@@ -118,7 +119,7 @@ svg.fill { fill: currentColor; stroke: none; }
 .land.resume { width: 356px; margin-right: 36px; }
 .land.ep { width: 392px; margin-right: 52px; }
 .land.vid { width: 440px; margin-right: 52px; }
-.land .im { border-radius: 16px; }
+.land .im { border-radius: 14px; }
 .resume .im { height: 200px; }
 .ep .im { height: 220px; }
 .vid .im { height: 248px; }
@@ -179,6 +180,8 @@ svg.fill { fill: currentColor; stroke: none; }
 .ask.page .body { margin-top: 24px; }
 .ask.page .btns { margin-top: 48px; }
 .center { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; }
+/* Au centre de l’écran, même dans une page décalée par le menu. */
+.center.alone { position: fixed; }
 .spin { width: 72px; height: 72px; border-radius: 50%; border: 6px solid var(--rail); border-top-color: var(--text); animation: spin .9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
@@ -308,7 +311,7 @@ svg.fill { fill: currentColor; stroke: none; }
 .agebadge { flex: none; font: 600 22px/28px Instrument, sans-serif; color: #fff; background: #dc2626; border-radius: 40px; padding: 4px 14px; }
 
 /* Liaison */
-.link { background: radial-gradient(circle 900px at 1600px 540px, rgba(220,38,38,.16), rgba(220,38,38,0)), var(--ink); }
+.link::before { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: radial-gradient(circle 900px at 1600px 540px, var(--red), transparent); opacity: .16; }
 .lk { position: absolute; left: 168px; top: 104px; width: 920px; }
 .lk .lg { display: block; width: 300px; margin-bottom: 60px; }
 .lk ol { list-style: none; margin: 48px 0; }
@@ -446,6 +449,7 @@ svg.fill { fill: currentColor; stroke: none; }
 .okh { display: flex; align-items: center; padding: 14px 32px 14px 14px; border-radius: 60px; background: rgba(10,10,10,.85); font: 600 27px/34px Instrument, sans-serif; }
 .okh b { padding: 8px 18px; margin-right: 20px; border-radius: 40px; background: var(--text); color: var(--ink); font: 700 22px/28px Instrument, sans-serif; }
 .nx { width: 720px; padding: 20px; border-radius: 24px; background: rgba(10,10,10,.88); }
+.nx:focus { box-shadow: 0 0 0 4px var(--text); }
 .nx .inf, .ask .inf { display: flex; align-items: center; }
 .nx .im, .ask .im { flex: none; width: 256px; height: 144px; margin-right: 24px; border-radius: 14px; }
 .nx .inf > div + div, .ask .inf > div + div { min-width: 0; }
@@ -488,8 +492,8 @@ svg.fill { fill: currentColor; stroke: none; }
 .eps .chips { padding: 0 0 0 96px; margin-bottom: 32px; }
 .eps .strip { margin: 0; padding: 0 0 0 96px; min-height: 356px; }
 .epc { flex: none; width: 480px; margin-right: 36px; }
-.epc .im { height: 270px; border-radius: 16px; }
-.epc:focus .im::after { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0; border: 6px solid #fff; border-radius: 16px; }
+.epc .im { height: 270px; border-radius: 14px; }
+.epc:focus .im::after { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0; border: 6px solid #fff; border-radius: 14px; }
 .epc .now { position: absolute; left: 14px; top: 14px; background: var(--red); font: 700 22px/28px Instrument, sans-serif; padding: 4px 12px; border-radius: 8px; }
 .epc .nmb { margin-top: 16px; font-size: 26px; color: var(--muted); }
 .epc:focus .nmb { color: var(--text); }
@@ -595,11 +599,11 @@ svg.full { fill: currentColor; fill-rule: evenodd; }
 .side .emo { font-size: 40px; line-height: 48px; }
 .side.s .field { margin-top: 0; }
 .side.s .btn { display: inline-flex; }
-.side .bad .nmb { color: var(--red); }
+.side .bad .nmb { color: var(--err); }
 .side .bad:focus .nmb { color: inherit; }
 
 .side .orow svg.i:first-child, .side .opt .l1 svg.i:first-child { width: 32px; height: 32px; margin: 0 20px 0 0; color: inherit; }
-.side .opt .l1 svg.i:first-child + .nmb { flex: 1; } .side .opt.ico .l2 { margin-left: 52px; } .side .opt.bad .l1 svg.i:first-child { color: var(--red); }
+.side .opt .l1 svg.i:first-child + .nmb { flex: 1; } .side .opt.ico .l2 { margin-left: 52px; } .side .opt.bad .l1 svg.i:first-child { color: var(--err); }
 
 /* Explorer */
 .expl > .tt { margin: 80px 0 12px 168px; }
@@ -608,7 +612,7 @@ svg.full { fill: currentColor; fill-rule: evenodd; }
 .expl .btn { margin-right: 16px; }
 .xt .im { width: 300px; height: 190px; padding: 28px; display: flex; flex-direction: column; justify-content: space-between; font: 600 28px/34px Instrument, sans-serif; white-space: nowrap; }
 .xt .im svg.i { width: 48px; height: 48px; color: var(--red); }
-.prov .im { width: 140px; height: 140px; border-radius: 28px; }
+.prov .im { width: 140px; height: 140px; border-radius: 14px; }
 .sep { flex: none; width: 40px; }
 .sub > .tt { margin: 80px 0 28px 168px; }
 .sub > .chips { padding: 4px 0 4px 24px; margin: -4px 0 0 120px; }

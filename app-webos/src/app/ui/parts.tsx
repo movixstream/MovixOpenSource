@@ -306,7 +306,7 @@ export const Strip = ({ title, note, kind = '', pad = 30, children }: { title: C
 );
 
 export const Spinner = () => (
-  <div class="center">
+  <div class="center alone">
     <div class="spin" />
   </div>
 );

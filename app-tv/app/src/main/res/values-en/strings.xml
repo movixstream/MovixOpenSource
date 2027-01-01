@@ -66,7 +66,6 @@
     <string name="video_featurette">Featurette</string>
     <string name="video_behind">Behind the scenes</string>
     <string name="video_other">Video</string>
-    <string name="trailer_loading">Loading video…</string>
     <string name="trailer_failed">This video can\'t be played here.</string>
     <string name="trailer_back">Press Back to return</string>
     <string name="action_retry">Try again</string>

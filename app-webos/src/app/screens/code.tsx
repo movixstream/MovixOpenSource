@@ -63,7 +63,7 @@ export function CodeScreen({ create, current, then }: { create?: boolean; curren
         ))}
       </div>
       {/* Place gardée : le pavé ne bouge pas quand un message arrive. */}
-      <p class="body red">{problem ? t(problem) : '\u00a0'}</p>
+      <p class="body err">{problem ? t(problem) : '\u00a0'}</p>
       {/* Sans `data-row` : Haut et Bas vont à la touche voisine, pas à la dernière utilisée de la ligne. */}
       <div class="pad">
         {['123', '456', '789'].map((line) => (

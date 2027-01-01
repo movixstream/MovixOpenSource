@@ -257,8 +257,8 @@ private fun EpisodeCard(
         Box(
             modifier
                 .size(CARD_W, CARD_H)
-                .clip(RoundedCornerShape(8.dp))
-                .border(if (focused) 3.dp else 0.dp, if (focused) MovixColors.Text else Color.Transparent, RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(7.dp))
+                .border(if (focused) 3.dp else 0.dp, if (focused) MovixColors.Text else Color.Transparent, RoundedCornerShape(7.dp))
                 .clickable(interactionSource = source, indication = null, onClick = onClick),
         ) {
             if (imageHidden) MaskedImage() else TmdbImage(imageUrl, CARD_W, CARD_H, Modifier.fillMaxSize())

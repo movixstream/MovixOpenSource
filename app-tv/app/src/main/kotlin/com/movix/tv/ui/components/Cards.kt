@@ -51,7 +51,7 @@ import com.movix.tv.ui.theme.Bricolage
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
 
-private val CardShape = RoundedCornerShape(8.dp)
+private val CardShape = RoundedCornerShape(7.dp)
 
 /**
  * Image TMDB décodée à la taille exacte de la carte : sur 1 Go de RAM, une

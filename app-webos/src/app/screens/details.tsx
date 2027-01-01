@@ -146,6 +146,7 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
             label={at ? t('resume_episode', at.season, at.episode) : t(saved ? 'action_resume' : 'action_play')}
             onOk={() => (tv ? play(from.season, from.episode) : play())}
           />
+          {video && <Button icon="film" label={t('action_trailer')} onOk={() => nav.open('trailer', { video: video.key, name: video.name })} />}
           <Button icon={listed ? 'check' : 'plus'} label={t(listed ? 'action_watchlist_remove' : 'action_watchlist_add')} onOk={() => shelves.toggle('watchlist', d)} />
           <IconButton icon="heart" full={liked} label={t(liked ? 'action_favorite_remove' : 'action_favorite_add')} onOk={() => shelves.toggle('favorites', d)} />
           <IconButton
@@ -156,7 +157,6 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
           />
           <IconButton icon="mark" full={shelves.lists().some((l) => shelves.inList(l, d))} label={t('action_lists')} onOk={() => nav.open('lists', { item: d })} />
           <CineButton center={d} />
-          {video && <Button icon="film" label={t('action_trailer')} onOk={() => nav.open('trailer', { video: video.key, name: video.name })} />}
           {work && (
             <Button
               icon={mode ? 'check' : 'spark'}
@@ -188,6 +188,13 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
         </div>
       )}
       {d.saga && <SagaRow id={d.saga.id} name={d.saga.name} />}
+      {d.cast.length > 0 && (
+        <Strip title={t('details_cast')} kind="extra" pad={168}>
+          {d.cast.map((c) => (
+            <CastCard key={c.name + c.role} person={c} onOk={() => nav.open('person', { id: c.id, name: c.name, photo: c.photo })} />
+          ))}
+        </Strip>
+      )}
       {d.videos.length > 0 && (
         <Strip title={t('details_videos')} kind="extra" pad={168}>
           {d.videos.map((v) => (
@@ -206,13 +213,6 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
         <Strip title={t('details_similar')} kind="extra" pad={168}>
           {d.similar.map((i) => (
             <TitlePoster key={keyOf(i)} item={i} />
-          ))}
-        </Strip>
-      )}
-      {d.cast.length > 0 && (
-        <Strip title={t('details_cast')} kind="extra" pad={168}>
-          {d.cast.map((c) => (
-            <CastCard key={c.name + c.role} person={c} onOk={() => nav.open('person', { id: c.id, name: c.name, photo: c.photo })} />
           ))}
         </Strip>
       )}
@@ -289,7 +289,7 @@ export function Trailer({ video, name }: { video: string; name: string }) {
   return (
     <div class="scroll trailer">
       {l.value && !failed && <iframe ref={frame} src={l.value} allow="autoplay; encrypted-media" tabIndex={-1} />}
-      {state === 'loading' && !failed && <div class="center body">{t('trailer_loading')}</div>}
+      {state === 'loading' && !failed && <Spinner />}
       {failed && (
         <div class="center">
           <div>
@@ -354,9 +354,7 @@ export function PersonScreen({ id, name, photo }: { id: number; name: string; ph
           )}
         </div>
       </div>
-      {!p && !l.error && (
-        <div class="say2 mt">{t('person_loading')}</div>
-      )}
+      {!p && !l.error && <Spinner />}
       {l.error && say(t('person_error'), t('action_retry'), l.retry)}
       {p && !known && say(t('person_empty', who), t('person_back'), () => nav.close())}
       {made && crew(true)}

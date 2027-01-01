@@ -36,6 +36,7 @@ import com.movix.tv.data.explore.SharedList
 import com.movix.tv.data.local.Shelves
 import com.movix.tv.data.tmdb.MediaItem
 import com.movix.tv.data.tmdb.TmdbImage
+import com.movix.tv.ui.components.Loading
 import com.movix.tv.ui.components.LocalTitleMenu
 import com.movix.tv.ui.components.MovixIcons
 import com.movix.tv.ui.components.PillButton
@@ -100,15 +101,15 @@ fun SharedListsScreen(openedAt: Long, onOpen: (SharedList) -> Unit, modifier: Mo
                 }
                 when {
                     load.failed -> Unit
-                    finding == Finding.UNKNOWN -> Text(stringResource(R.string.shared_unknown), style = MovixType.Body.copy(color = MovixColors.Red), modifier = Modifier.padding(top = 24.dp))
-                    all == null -> Text(stringResource(R.string.grid_loading), style = MovixType.Meta, modifier = Modifier.padding(top = 24.dp))
+                    finding == Finding.UNKNOWN -> Text(stringResource(R.string.shared_unknown), style = MovixType.Body.copy(color = MovixColors.Error), modifier = Modifier.padding(top = 24.dp))
+                    all == null -> Loading()
                     shown.isEmpty() -> Text(stringResource(R.string.shared_empty), style = MovixType.Body, modifier = Modifier.padding(top = 24.dp))
                 }
             }
         }
         items(shown, key = { it.code }) { l ->
             Column {
-                Tile(258.dp, 94.dp, 8.dp, { onOpen(l) }, focus.at("list:${l.code}", default = l == all?.firstOrNull())) {
+                Tile(258.dp, 94.dp, 7.dp, { onOpen(l) }, focus.at("list:${l.code}", default = l == all?.firstOrNull())) {
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         repeat(4) { n -> TmdbImage(l.items.getOrNull(n)?.poster?.let { "https://image.tmdb.org/t/p/w185$it" }, 63.dp, 94.dp, Modifier.size(63.dp, 94.dp)) }
                     }

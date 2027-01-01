@@ -47,7 +47,7 @@ export function UpdateRow() {
         {m && <Button label={t('update_show')} onOk={() => nav.open('update')} />}
         <Button label={t(state === 'checking' ? 'update_checking' : 'update_check')} onOk={search} />
       </div>
-      {note && <p class={state === 'err_network' ? 'body red' : 'body light'} style={{ marginTop: '20px' }}>{note}</p>}
+      {note && <p class={state === 'err_network' ? 'body err' : 'body light'} style={{ marginTop: '20px' }}>{note}</p>}
     </div>
   );
 }

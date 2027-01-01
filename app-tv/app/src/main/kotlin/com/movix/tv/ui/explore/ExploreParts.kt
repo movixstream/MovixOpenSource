@@ -58,7 +58,6 @@ import com.movix.tv.ui.components.PivotBringIntoViewSpec
 import com.movix.tv.ui.components.TmdbImage
 import com.movix.tv.ui.home.ContentStart
 import com.movix.tv.ui.person.requestFocusSoon
-import com.movix.tv.ui.components.Spinner
 import com.movix.tv.ui.profiles.NameField
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
@@ -189,10 +188,6 @@ internal fun Strip(gap: Dp, start: Dp = 0.dp, inset: Dp = ContentStart - start, 
 
 @Composable
 internal fun Note(text: String) = Text(text, style = MovixType.Body, modifier = Modifier.padding(start = ContentStart, top = 24.dp))
-
-/** Roue d'attente d'une page, au milieu, comme sur LG et l'Apple TV. */
-@Composable
-internal fun Loading() = Box(Modifier.fillMaxWidth().padding(top = 110.dp), contentAlignment = Alignment.Center) { Spinner() }
 
 /** [top] : complète l'écart déjà laissé par l'élément du dessus jusqu'à 44 px. */
 @Composable

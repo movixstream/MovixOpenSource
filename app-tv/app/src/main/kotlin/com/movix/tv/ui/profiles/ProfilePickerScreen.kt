@@ -53,6 +53,7 @@ import com.movix.tv.data.age.AgeRules
 import com.movix.tv.data.local.UiKeys
 import com.movix.tv.data.local.UiPrefs
 import com.movix.tv.ui.components.AgeBadge
+import com.movix.tv.ui.components.Loading
 import com.movix.tv.ui.components.MovixIcons
 import com.movix.tv.ui.components.PillButton
 import com.movix.tv.ui.components.focusBrackets
@@ -358,7 +359,7 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
             Text(title, style = MovixType.Hero, textAlign = TextAlign.Center, modifier = Modifier.width(820.dp))
             if (body != null) {
                 Spacer(Modifier.height(8.dp))
-                Text(body, style = if (gone && view == PickerView.LIST && !managing) MovixType.Body.copy(color = MovixColors.Red) else MovixType.Body, textAlign = TextAlign.Center, modifier = Modifier.width(620.dp))
+                Text(body, style = if (gone && view == PickerView.LIST && !managing) MovixType.Body.copy(color = MovixColors.Error) else MovixType.Body, textAlign = TextAlign.Center, modifier = Modifier.width(620.dp))
             }
             Spacer(Modifier.height(36.dp))
             when (view) {
@@ -427,7 +428,7 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
                 Box(Modifier.height(22.dp)) {
                     when {
                         switching -> Text(stringResource(R.string.profiles_switching), style = MovixType.Meta)
-                        switchFailed -> Text(stringResource(R.string.profiles_switch_error), style = MovixType.Body.copy(color = MovixColors.Red))
+                        switchFailed -> Text(stringResource(R.string.profiles_switch_error), style = MovixType.Body.copy(color = MovixColors.Error))
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -437,7 +438,7 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
                             stringResource(if (managing) R.string.profiles_manage_done else R.string.profiles_manage),
                             { ifUnlocked { setManaging(!managing) } },
                             Modifier.focusRequester(manageRequester),
-                            icon = if (managing) MovixIcons.Check else ProfileIcons.Pencil,
+                            icon = if (managing) MovixIcons.Check else null,
                         )
                     }
                     if (!managing) {
@@ -498,9 +499,9 @@ private fun ProfileList(
     onAdd: () -> Unit,
 ) {
     when {
-        loading -> Text(stringResource(R.string.profiles_loading), style = MovixType.Meta)
+        loading -> Loading()
         failed -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(stringResource(R.string.profiles_error), style = MovixType.Body.copy(color = MovixColors.Red))
+            Text(stringResource(R.string.profiles_error), style = MovixType.Body.copy(color = MovixColors.Error))
             Spacer(Modifier.height(14.dp))
             PillButton(stringResource(R.string.profiles_retry), onRetry, Modifier.focusRequester(retryRequester))
         }

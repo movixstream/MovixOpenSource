@@ -39,6 +39,7 @@ import androidx.tv.material3.Text
 import com.movix.tv.R
 import com.movix.tv.data.tmdb.MediaItem
 import com.movix.tv.data.tmdb.TmdbImage
+import com.movix.tv.ui.components.Loading
 import com.movix.tv.ui.components.LocalTitleMenu
 import com.movix.tv.ui.components.MovixIcons
 import com.movix.tv.ui.components.PillButton
@@ -134,6 +135,7 @@ private fun GridFooter(titles: PagedTitles, onRetry: () -> Unit, retryRequester:
                     if (retryRequester != null) Modifier.focusRequester(retryRequester) else Modifier,
                 )
             }
+            titles.loading && empty -> Loading()
             titles.loading -> Text(stringResource(R.string.grid_loading), style = MovixType.Meta)
             // Le profil (restriction d'âge) masque tout ce que TMDB a donné ici.
             titles.onlyHidden -> Text(stringResource(R.string.age_grid_empty), style = MovixType.Body)

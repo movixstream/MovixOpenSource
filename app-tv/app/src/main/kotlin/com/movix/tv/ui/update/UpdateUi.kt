@@ -54,7 +54,7 @@ fun UpdateSection() {
     Text(stringResource(R.string.update_current, BuildConfig.VERSION_NAME), style = MovixType.Body.copy(color = MovixColors.Text))
     statusText(state)?.let {
         Spacer(Modifier.height(4.dp))
-        Text(it, style = MovixType.Body.copy(color = if (state.phase == UpdatePhase.ERROR) MovixColors.Red else MovixColors.Text))
+        Text(it, style = MovixType.Body.copy(color = if (state.phase == UpdatePhase.ERROR) MovixColors.Error else MovixColors.Text))
     }
     if (manifest != null) {
         val notes = manifest.notesFor(appLanguage())
@@ -105,7 +105,7 @@ fun UpdateBanner(modifier: Modifier = Modifier) {
         if (line.isNotBlank()) {
             Text(
                 line,
-                style = MovixType.CardSub.copy(color = if (state.phase == UpdatePhase.ERROR) MovixColors.Red else MovixColors.Muted),
+                style = MovixType.CardSub.copy(color = if (state.phase == UpdatePhase.ERROR) MovixColors.Error else MovixColors.Muted),
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )

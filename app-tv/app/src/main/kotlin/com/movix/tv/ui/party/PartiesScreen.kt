@@ -55,6 +55,7 @@ import com.movix.tv.data.movix.MovixHttpException
 import com.movix.tv.data.party.PartySeat
 import com.movix.tv.data.party.PartySync
 import com.movix.tv.data.party.PublicParty
+import com.movix.tv.ui.components.Loading
 import com.movix.tv.ui.components.MovixIcons
 import com.movix.tv.ui.components.PillButton
 import com.movix.tv.ui.components.focusBrackets
@@ -180,14 +181,14 @@ private fun Rooms(onJoin: (PlayTarget, PartySeat) -> Unit, modifier: Modifier) {
                     Box(Modifier.width(240.dp)) { NameField(name, { name = it.take(MAX_NAME) }, stringResource(R.string.party_name)) }
                     PillButton(stringResource(R.string.party_join), { enter(PartySync.codeIn(code)) })
                 }
-                wrong?.let { Text(stringResource(it), style = MovixType.Body.copy(color = MovixColors.Red), modifier = Modifier.padding(top = 10.dp)) }
+                wrong?.let { Text(stringResource(it), style = MovixType.Body.copy(color = MovixColors.Error), modifier = Modifier.padding(top = 10.dp)) }
             }
         }
         line("public") { Text(stringResource(R.string.party_public), style = MovixType.Panel, modifier = Modifier.padding(top = 14.dp)) }
         val list = rooms
         when {
             failed -> line("failed") { Row { PillButton(stringResource(R.string.party_unreachable), { tries++ }) } }
-            list == null -> line("loading") { Text(stringResource(R.string.grid_loading), style = MovixType.Meta) }
+            list == null -> line("loading") { Loading() }
             list.isEmpty() -> line("empty") { Text(stringResource(R.string.party_none), style = MovixType.Body) }
             else -> items(list, key = { it.code }, contentType = { "room" }) { r -> RoomCard(r, joining == r.code) { enter(r.code) } }
         }
@@ -208,7 +209,7 @@ private fun RoomCard(room: PublicParty, joining: Boolean, onClick: () -> Unit) {
         Modifier.zIndex(if (focused) 1f else 0f).alpha(if (joining) 0.45f else 1f)
             .focusScale(progress).focusBrackets { progress.value }
             .clickable(interactionSource = source, indication = null, onClick = onClick)
-            .size(250.dp, 85.dp).clip(RoundedCornerShape(8.dp)).background(MovixColors.Panel)
+            .size(250.dp, 85.dp).clip(RoundedCornerShape(7.dp)).background(MovixColors.Panel)
             .padding(horizontal = 14.dp, vertical = 13.dp),
     ) {
         Text(room.title, style = MovixType.Button.copy(lineHeight = 17.sp), minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)

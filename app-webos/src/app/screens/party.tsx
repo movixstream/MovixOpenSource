@@ -74,7 +74,7 @@ function Rooms() {
         <Field value={name} hint={t('party_name')} max={32} onInput={setName} />
         <Button label={t('party_join')} onOk={() => enter(codeIn(code))} />
       </div>
-      {wrong && <p class="body red">{wrong}</p>}
+      {wrong && <p class="body err">{wrong}</p>}
       <h2>{t('party_public')}</h2>
       {!rooms && !error && <Spinner />}
       {error && <Button label={t('party_unreachable')} onOk={retry} />}

@@ -12,7 +12,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import com.movix.tv.ui.theme.MovixColors
 
 /** Roue d'attente. */
@@ -29,3 +34,18 @@ fun Spinner(modifier: Modifier = Modifier) {
         drawArc(MovixColors.Text, angle, 90f, false, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
     }
 }
+
+/** Attente d'une page : la roue au centre de l'écran, où que soit l'appel. Ne prend pas de place. */
+@Composable
+fun Loading() = Spinner(
+    Modifier.layout { measurable, _ ->
+        val spinner = measurable.measure(Constraints())
+        layout(0, 0) {
+            coordinates?.let { here ->
+                val screen = here.findRootCoordinates().size
+                val at = here.positionInRoot().round()
+                spinner.place((screen.width - spinner.width) / 2 - at.x, (screen.height - spinner.height) / 2 - at.y)
+            }
+        }
+    },
+)

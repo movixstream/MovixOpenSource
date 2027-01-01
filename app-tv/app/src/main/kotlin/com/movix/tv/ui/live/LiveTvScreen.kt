@@ -67,6 +67,7 @@ import com.movix.tv.data.live.LiveChannel
 import com.movix.tv.data.live.LiveEvent
 import com.movix.tv.data.live.LiveRules
 import com.movix.tv.data.local.TvKeys
+import com.movix.tv.ui.components.Loading
 import com.movix.tv.ui.components.MovixIcons
 import com.movix.tv.ui.components.PillButton
 import com.movix.tv.ui.components.PivotBringIntoViewSpec
@@ -200,7 +201,7 @@ private fun Channels(onOpen: (List<LiveChannel>, LiveChannel) -> Unit, modifier:
             }
             when {
                 vm.failed -> line("failed") { Failed { vm.retry(favorites) } }
-                vm.channels == null -> line("loading") { Text(stringResource(R.string.grid_loading), style = MovixType.Meta) }
+                vm.channels == null -> line("loading") { Loading() }
                 shown.isEmpty() -> line("empty") {
                     Text(
                         stringResource(

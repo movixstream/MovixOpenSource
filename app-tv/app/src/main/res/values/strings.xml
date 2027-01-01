@@ -34,7 +34,7 @@
     <string name="upcoming_movie_title">Film à venir</string>
     <string name="release_date">Sortie prévue le %s</string>
     <string name="not_released">Pas sorti · %s</string>
-    <string name="upcoming_body">%s. Les lecteurs peuvent être indisponibles. Vous pouvez tout de même essayer de lancer la lecture.</string>
+    <string name="upcoming_body">%s. Les lecteurs peuvent être indisponibles. Tu peux quand même essayer de lancer la lecture.</string>
     <string name="upcoming_continue">Continuer quand même</string>
     <string name="episode_short">É%d</string>
     <string name="episode_n">Épisode %d</string>
@@ -68,7 +68,6 @@
     <string name="video_featurette">Bonus</string>
     <string name="video_behind">Coulisses</string>
     <string name="video_other">Vidéo</string>
-    <string name="trailer_loading">Chargement de la vidéo…</string>
     <string name="trailer_failed">Cette vidéo ne peut pas être lue ici.</string>
     <string name="trailer_back">Retour pour revenir à la fiche</string>
     <string name="action_retry">Réessayer</string>

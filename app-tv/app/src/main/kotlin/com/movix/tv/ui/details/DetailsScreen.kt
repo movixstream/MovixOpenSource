@@ -355,6 +355,11 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
                     else -> stringResource(R.string.action_play)
                 }
                 PillButton(playLabel, playMain, Modifier.focusRequester(playRequester), icon = MovixIcons.Play)
+                d.trailerKey?.let { key ->
+                    PillButton(stringResource(R.string.action_trailer), onClick = {
+                        video = d.videos.firstOrNull { it.key == key } ?: VideoClip(key, item.title, "Trailer")
+                    }, icon = MovixIcons.Film)
+                }
                 PillButton(
                     stringResource(if (inList) R.string.action_watchlist_remove else R.string.action_watchlist_add),
                     onClick = { toggle(Shelf.WATCHLIST) },
@@ -372,11 +377,6 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
                 )
                 IconPill(if (inCustomList) MovixIcons.MarkFull else MovixIcons.Mark, stringResource(R.string.action_lists), { pickingList = true })
                 if (rememberAgeLimit() == 0) IconPill(MovixIcons.Graph, stringResource(R.string.cinegraph_title), { onCineGraph(item.title) })
-                d.trailerKey?.let { key ->
-                    PillButton(stringResource(R.string.action_trailer), onClick = {
-                        video = d.videos.firstOrNull { it.key == key } ?: VideoClip(key, item.title, "Trailer")
-                    }, icon = MovixIcons.Film)
-                }
                 // Comme le site : revenir aux saisons TMDB si des épisodes manquent.
                 if (animeWork != null) {
                     PillButton(
@@ -545,6 +545,23 @@ private fun DetailsExtras(
     val menu = LocalTitleMenu.current
     CompositionLocalProvider(LocalBringIntoViewSpec provides rowSpec) {
         d.saga?.let { Column(saga) { SagaRow(it, onOpen, onSaga) } }
+        if (cast.isNotEmpty()) {
+            Title(R.string.details_cast)
+            LazyRow(
+                Modifier.fillMaxWidth().onFocusChanged { onCastFocus(it.hasFocus) }.focusRestorer(),
+                state = castState,
+                contentPadding = PaddingValues(start = Start, end = 48.dp, top = 8.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(22.dp),
+            ) {
+                items(cast, key = { it.rowKey }, contentType = { "cast" }) { c ->
+                    CastCard(
+                        c,
+                        onClick = { onCast(c) },
+                        modifier = if (c.rowKey == restoreCast) Modifier.focusRequester(castRequester) else Modifier,
+                    )
+                }
+            }
+        }
         if (d.videos.isNotEmpty()) {
             Title(R.string.details_videos)
             LazyRow(
@@ -575,23 +592,6 @@ private fun DetailsExtras(
             ) {
                 items(d.similar, key = { it.key }) { m ->
                     PosterCard(imageUrl = TmdbImage.poster(m.posterPath), onClick = { onOpen(m) }, onFocused = {}, onHold = { menu(m) }, title = m.title)
-                }
-            }
-        }
-        if (cast.isNotEmpty()) {
-            Title(R.string.details_cast)
-            LazyRow(
-                Modifier.fillMaxWidth().onFocusChanged { onCastFocus(it.hasFocus) }.focusRestorer(),
-                state = castState,
-                contentPadding = PaddingValues(start = Start, end = 48.dp, top = 8.dp, bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(22.dp),
-            ) {
-                items(cast, key = { it.rowKey }, contentType = { "cast" }) { c ->
-                    CastCard(
-                        c,
-                        onClick = { onCast(c) },
-                        modifier = if (c.rowKey == restoreCast) Modifier.focusRequester(castRequester) else Modifier,
-                    )
                 }
             }
         }

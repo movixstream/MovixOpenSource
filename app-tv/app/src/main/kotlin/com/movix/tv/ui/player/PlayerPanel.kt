@@ -288,7 +288,7 @@ private fun SourceRow(o: Option, modifier: Modifier) {
     }
     val fg = when {
         focused -> MovixColors.Ink
-        o.danger -> MovixColors.Red
+        o.danger -> MovixColors.Error
         o.enabled -> MovixColors.Text
         else -> MovixColors.Dim
     }

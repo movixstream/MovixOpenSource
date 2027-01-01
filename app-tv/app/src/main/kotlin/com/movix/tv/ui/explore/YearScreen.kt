@@ -42,6 +42,7 @@ import com.movix.tv.data.explore.YearReview
 import com.movix.tv.data.tmdb.MediaItem
 import com.movix.tv.data.tmdb.MediaType
 import com.movix.tv.data.tmdb.TmdbImage
+import com.movix.tv.ui.components.Loading
 import com.movix.tv.ui.components.PosterCard
 import com.movix.tv.ui.components.ProgressLine
 import com.movix.tv.ui.components.TabPill

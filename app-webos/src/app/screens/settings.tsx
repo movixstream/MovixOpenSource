@@ -144,7 +144,7 @@ const Parental = () => {
         {has && <Button label={t('parental_remove')} onOk={() => withCode(true, remove)} />}
       </div>
       {problem && (
-        <p class="body red" style={{ marginTop: '20px' }}>
+        <p class="body err" style={{ marginTop: '20px' }}>
           {t(problem)}
         </p>
       )}
@@ -173,7 +173,7 @@ const Kids = () => {
     <Scroll>
       <Head title={t('kids_title')} body={t('kids_body')} />
       <Choice options={ageChoices(now, t('kids_off'))} value={now} onPick={choose} />
-      <p class={error && !busy ? 'body red' : 'body light'} style={{ margin: '20px 0 16px' }}>
+      <p class={error && !busy ? 'body err' : 'body light'} style={{ margin: '20px 0 16px' }}>
         {busy ? t('kids_saving') : error || ageState(now)}
       </p>
       {!a && <p class="body">{t('kids_scope_tv')}</p>}
@@ -324,7 +324,7 @@ const RailPane = () => {
           />
         );
       })}
-      {refused && <p class="body red">{t('rail_last')}</p>}
+      {refused && <p class="body err">{t('rail_last')}</p>}
     </Scroll>
   );
 };
@@ -438,7 +438,7 @@ const VipPane = () => {
           />
         )}
       </div>
-      <p class={error ? 'body red' : 'body light'} style={{ marginTop: '20px' }}>
+      <p class={error ? 'body err' : 'body light'} style={{ marginTop: '20px' }}>
         {error || state}
       </p>
     </Scroll>
@@ -476,7 +476,7 @@ const TmdbPane = () => {
         }} />}
       </div>
       {note && (
-        <p class={note === 'ok' || note === 'default' ? 'body light' : 'body red'} style={{ marginTop: '20px' }}>
+        <p class={note === 'ok' || note === 'default' ? 'body light' : 'body err'} style={{ marginTop: '20px' }}>
           {t(`settings_tmdb_${note}`)}
         </p>
       )}

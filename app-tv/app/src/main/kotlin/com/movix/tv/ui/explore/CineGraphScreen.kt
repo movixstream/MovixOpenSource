@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
@@ -77,6 +78,7 @@ import com.movix.tv.data.cinegraph.CineZoneKind
 import com.movix.tv.data.tmdb.TmdbImage
 import com.movix.tv.ui.components.Badge
 import com.movix.tv.ui.components.HeaderBringIntoViewSpec
+import com.movix.tv.ui.components.Loading
 import com.movix.tv.ui.components.MovixIcons
 import com.movix.tv.ui.components.PillButton
 import com.movix.tv.ui.components.PivotBringIntoViewSpec
@@ -259,7 +261,10 @@ fun CineMapScreen(kind: CineKind, id: Int, trail: List<String>, onOpen: (CineEnt
     Box(modifier) {
         val map = load.value
         if (load.failed) Column(Modifier.padding(top = 150.dp)) { Failed(R.string.cinegraph_error, focus.again(load.retry), focus.at("retry", default = true), top = 0.dp) }
-        else if (map == null) Text(stringResource(R.string.cinegraph_loading), style = MovixType.Meta, modifier = Modifier.align(Alignment.Center))
+        else if (map == null) {
+            Loading()
+            Text(stringResource(R.string.cinegraph_loading), style = MovixType.Meta, modifier = Modifier.align(Alignment.Center).offset(y = 45.dp))
+        }
         if (map == null) return@Box
         val text = rememberCineText(map)
         if (map.root.backdrop != null) CornerBackdrop(map.root.backdrop)

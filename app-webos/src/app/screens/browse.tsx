@@ -17,7 +17,7 @@ import { start } from '../lib/start';
 import { hides } from '../lib/spoiler';
 import * as store from '../lib/store';
 import { allowed, Details, details, Episode, episodes, image, Item, keyOf, list, Page, RowSpec, tmdb, toItem } from '../lib/tmdb';
-import { Action, bgImage, Brackets, Button, Chip, ContinueCard, F, FocusProps, Menu, Message, placeholder, Poster, SeeAll, Strip } from '../ui/parts';
+import { Action, bgImage, Brackets, Button, Chip, ContinueCard, F, FocusProps, Menu, Message, placeholder, Poster, SeeAll, Strip, Spinner } from '../ui/parts';
 
 export const openItem = (i: Item) => nav.open('details', { type: i.type, id: i.id, preview: i });
 /** Affiche d'un titre : OK ouvre sa fiche, l'appui long son menu. */
@@ -236,7 +236,7 @@ export const PosterGrid = ({ pages, auto, onFocus }: { pages: ReturnType<typeof 
         ))}
       </div>
       <div class="note">
-        {state === 'loading' && <div class="mt">{t('grid_loading')}</div>}
+        {state === 'loading' && (items.length ? <div class="mt">{t('grid_loading')}</div> : <Spinner />)}
         {state === 'error' && <div class="body">{t(items.length ? 'grid_more_failed' : 'error_body')}</div>}
         {state === 'error' && <Button label={t('action_retry')} onOk={more} />}
         {state === 'end' && !items.length && <div class="body">{t(limit() ? 'age_grid_empty' : 'grid_empty')}</div>}

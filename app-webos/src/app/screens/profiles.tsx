@@ -6,7 +6,7 @@ import * as nav from '../lib/nav';
 import * as parental from '../lib/parental';
 import * as store from '../lib/store';
 import { AgeMark, Face, groups, locate, Tile } from '../ui/avatar';
-import { Brackets, Button, Chip, F, Field, Icon } from '../ui/parts';
+import { Brackets, Button, Chip, F, Field, Icon, Spinner } from '../ui/parts';
 import { retryWithCode, withCode } from './code';
 import { ageChoices, ageState, Choice } from './settings';
 
@@ -165,7 +165,7 @@ export function ProfilesScreen({ from, manage, code: given }: { from?: string; m
       toList(rest.length ? rest[Math.max(0, at - 1)].id : 'add');
     });
   };
-  const say = <div class={error ? 'say body red' : 'say mt'}>{error || busy}</div>;
+  const say = <div class={error ? 'say body err' : 'say mt'}>{error || busy}</div>;
 
   if (view === 'avatars' && draft)
     return (
@@ -239,10 +239,10 @@ export function ProfilesScreen({ from, manage, code: given }: { from?: string; m
   return (
     <div class="pick" key="list">
       <h1 class="hh">{t(managing ? 'profiles_manage' : 'profiles_title')}</h1>
-      <p class={gone ? 'body red' : 'body'}>{t(managing ? 'profiles_manage_body' : gone ? 'profiles_gone' : 'profiles_body')}</p>
+      <p class={gone ? 'body err' : 'body'}>{t(managing ? 'profiles_manage_body' : gone ? 'profiles_gone' : 'profiles_body')}</p>
       <div class="zone">
-        {waiting && <div class="mt">{t('profiles_loading')}</div>}
-        {broken && <p class="body red">{t('profiles_error')}</p>}
+        {waiting && <Spinner />}
+        {broken && <p class="body err">{t('profiles_error')}</p>}
         {broken && (
           <div class="btns" style={{ justifyContent: 'center', marginTop: '28px' }}>
             <Button auto label={t('profiles_retry')} onOk={() => setAttempt(attempt + 1)} />
@@ -290,7 +290,7 @@ export function ProfilesScreen({ from, manage, code: given }: { from?: string; m
         {list.length > 0 && (
           <Button
             auto={aim === 'manage'}
-            icon={managing ? 'check' : 'pencil'}
+            icon={managing ? 'check' : undefined}
             label={t(managing ? 'profiles_manage_done' : 'profiles_manage')}
             onOk={() => (managing ? stopManaging() : !busy && unlocked(() => setManaging(true)))}
           />

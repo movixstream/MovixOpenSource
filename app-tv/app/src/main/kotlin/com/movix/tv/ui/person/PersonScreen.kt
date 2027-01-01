@@ -55,6 +55,7 @@ import com.movix.tv.data.tmdb.PersonCredit
 import com.movix.tv.data.tmdb.PersonPage
 import com.movix.tv.data.tmdb.TmdbImage
 import com.movix.tv.ui.components.IconPill
+import com.movix.tv.ui.components.Loading
 import com.movix.tv.ui.components.MovixIcons
 import com.movix.tv.ui.components.PillButton
 import com.movix.tv.ui.components.PivotBringIntoViewSpec
@@ -164,11 +165,7 @@ fun PersonScreen(
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 48.dp, bottom = 48.dp)) {
                 PersonHeader(page?.name?.ifBlank { null } ?: name, page?.profilePath ?: profilePath, page, onCineGraph)
                 when {
-                    result == null -> Text(
-                        stringResource(R.string.person_loading),
-                        style = MovixType.Meta,
-                        modifier = Modifier.padding(start = Start, top = 32.dp),
-                    )
+                    result == null -> Loading()
                     page == null -> StateMessage(stringResource(R.string.person_error), stringResource(R.string.action_retry), action) { reload++ }
                     page.movies.isEmpty() && page.series.isEmpty() && page.made.isEmpty() ->
                         StateMessage(stringResource(R.string.person_empty, page.name.ifBlank { name }), stringResource(R.string.person_back), action, onBack)

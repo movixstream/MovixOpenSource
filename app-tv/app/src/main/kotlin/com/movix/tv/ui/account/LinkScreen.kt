@@ -150,7 +150,7 @@ fun LinkScreen(onLinked: () -> Unit, onUseVipKey: () -> Unit, onLater: () -> Uni
                     start == null -> stringResource(R.string.link_loading)
                     else -> stringResource(R.string.link_expires, remaining / 60, remaining % 60)
                 },
-                style = MovixType.Meta.copy(color = if (failed) MovixColors.Red else MovixColors.Muted),
+                style = MovixType.Meta.copy(color = if (failed) MovixColors.Error else MovixColors.Muted),
             )
         }
 
