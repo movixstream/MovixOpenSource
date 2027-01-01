@@ -12,8 +12,7 @@ import androidx.compose.animation.togetherWith
 import com.movix.tv.data.cinegraph.CineEntity
 import com.movix.tv.data.cinegraph.CineKind
 import androidx.compose.runtime.rememberCoroutineScope
-import com.movix.tv.data.tmdb.EpisodeDates
-import com.movix.tv.ui.player.releaseDay
+import com.movix.tv.ui.player.releaseLabel
 import com.movix.tv.data.tmdb.MediaType
 import com.movix.tv.ui.explore.CineMapScreen
 import com.movix.tv.ui.explore.CineWhyScreen
@@ -157,23 +156,22 @@ fun MovixRoot(onExit: () -> Unit) {
     var held by remember { mutableStateOf<MediaItem?>(null) }
     var listing by remember { mutableStateOf<ShelfEntry?>(null) }
     // Pas encore sorti : on demande d'abord, d'où que parte la lecture.
-    var soon by remember { mutableStateOf<PlayTarget?>(null) }
+    var soon by remember { mutableStateOf<Pair<PlayTarget, String>?>(null) }
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val play: (PlayTarget) -> Unit = { target ->
         val from = nav.current
         scope.launch {
-            val day = container.releaseDay(target)
+            val said = container.releaseLabel(context, target)
             // Écran quitté, ou deuxième appui sur OK.
             if (nav.current != from) return@launch
-            if (EpisodeDates.upcoming(day) == null) nav.push(Route.Player(target)) else soon = target.copy(day = day)
+            if (said == null) nav.push(Route.Player(target)) else soon = target to said
         }
     }
-    soon?.let { target ->
-        val context = LocalContext.current
+    soon?.let { (target, said) ->
         val movie = target.request.type == MediaType.MOVIE
-        val date = if (movie) EpisodeDates.releasing(context, target.day) else EpisodeDates.label(context, target.day)
         ConfirmDialog(
-            stringResource(if (movie) R.string.upcoming_movie_title else R.string.upcoming_title), stringResource(R.string.upcoming_body, date.orEmpty()),
+            stringResource(if (movie) R.string.upcoming_movie_title else R.string.upcoming_title), stringResource(R.string.upcoming_body, said),
             stringResource(R.string.upcoming_continue), onClose = { soon = null },
         ) { nav.push(Route.Player(target)) }
     }

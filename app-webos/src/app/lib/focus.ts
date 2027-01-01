@@ -12,7 +12,7 @@
  * `[data-late]` : jamais choisi d'office, le temps que la page arrive.
  * `[data-hold]` : OK n'agit qu'une fois relâché ; gardé appuyé, il envoie `contextmenu`, comme le clic droit.
  */
-export const KEY = { left: 37, up: 38, right: 39, down: 40, ok: 13, back: 461, play: 415, pause: 19, stop: 413, channelUp: 33, channelDown: 34, rewind: 412, forward: 417, toggle: 10252 };
+export const KEY = { left: 37, up: 38, right: 39, down: 40, ok: 13, back: 461, play: 415, pause: 19, stop: 413, channelUp: 33, channelDown: 34, rewind: 412, forward: 417, next: 425, toggle: 10252 };
 type Handler = (code: number, e: KeyboardEvent) => boolean;
 const handlers: Handler[] = [];
 /** Gestionnaire prioritaire tant qu'il est en place ; rend la fonction qui le retire. */

@@ -11,6 +11,8 @@ import cases from '../../tests/fixtures/sources.json';
 import { playedHeight } from '../../src/utils/qualityRule';
 import { byQuality, declaredHeight, extractFirst, pick, playable, Rating, toExtract } from '../src/app/lib/select';
 import { isGone } from '../src/app/player/controller';
+import { seekStep } from '../src/app/player/seek';
+import sauts from '../../tests/fixtures/sauts.json';
 import { endOfVideo } from '../src/app/player/end';
 import fin from '../../tests/fixtures/fin-video.json';
 import reprendre from '../../tests/fixtures/reprendre.json';
@@ -26,6 +28,7 @@ import auto from '../../tests/fixtures/sous-titres.json';
 import passer from '../../tests/fixtures/passer.json';
 import { applyProviderPreferences, mergeTrustedProposals } from '../../src/utils/segmentConsensus';
 import { parseSkipSettings, resolveSegmentMode } from '../../src/utils/skipSegmentPrefs';
+import { isLanguageMissing } from '../../src/utils/missingLanguage';
 
 const src = (o: Partial<Source>): Source => ({ id: Math.random().toString(), provider: 'FSTREAM', label: '', language: 'VF', kind: 'hls', headers: {}, subtitles: [], ...o } as Source);
 
@@ -37,6 +40,8 @@ test('sous-titres : SRT, WebVTT et répliques qui se chevauchent', () => {
   eq(parseSubtitles('WEBVTT\n\n01:02.500 --> 01:03.000 line:90%\nA &amp; B')[0].text, 'A & B');
   eq(langOf('fre'), 'fr');
   eq(langOf('fr-CA'), 'fr');
+  eq(langOf('Spanish'), 'es');
+  for (const x of ['und', 'mul', 'zxx', 'unk', 'mis', '', null]) eq(langOf(x), '', String(x));
 });
 for (const c of auto.subtitles as any[])
   test(`sous-titres d’office : ${c.name}`, () => {
@@ -61,6 +66,7 @@ test('qualité : cas partagés entre les plateformes', () => {
     same(byQuality(list, ratings, 'VF', c.quality as any, c.max as any).map((s) => s.id), c.expected, c.name);
   });
   cases.extract.forEach((c) => eq(extractFirst(c.first as any, c.over, c.prefer as any, c.device as any), c.expected, c.name));
+  cases.missing.forEach((c) => eq(isLanguageMissing(c.prefer, c.launched, c.known), c.expected, c.name));
   cases.hosts.forEach((c) => same(playable(c.hosts.map((host) => src({ streamUrl: host, host })), 'VF').map((s) => s.host), c.expected, c.name));
   cases.played.forEach((c) => eq(playedHeight(c.heights, c.max as any), c.expected, c.name));
 });
@@ -210,3 +216,5 @@ test('bandeau : saisons ou durée, puis deux genres', () => {
   same([lengthText('tv', 3, 50), lengthText('tv', 1, 50), lengthText('tv', 0, 50)], ['seasons_count', 'season_one', '']);
   eq(genresText(['Science-Fiction', 'Aventure', 'Drame']), 'Science-Fiction, Aventure');
 });
+
+test('saut avec Gauche et Droite', () => sauts.forEach((c) => eq(seekStep(c.press), c.seconds, c.name)));

@@ -10,12 +10,13 @@ import { hides } from '../lib/spoiler';
 import { prefs, useStore } from '../lib/store';
 import { image } from '../lib/tmdb';
 import { Blocked } from '../screens/details';
-import { partyName, PartyNotices, PartyPanel, problem, rememberName, Seat } from '../screens/party';
+import { partyName, Notices, PartyPanel, problem, rememberName, Seat } from '../screens/party';
 import { subStyle } from '../screens/settings';
 import { bgImage, Button, Dialog, F, Icon, Spinner } from '../ui/parts';
 import { Player, Target } from './controller';
 import { endOfVideo } from './end';
 import { Episodes, NextCard, NextInfo, Panel, parentOf } from './panels';
+import { seekStep } from './seek';
 
 const HIDE_MS = 4000;
 const NEXT_SECONDS = 10;
@@ -35,6 +36,8 @@ export function PlayerScreen({ target, seat }: { target: Target; seat?: Seat }) 
   /** Avance commandes cachées : seule la barre se montre. */
   const [barOnly, setBarOnly] = useState(false);
   /** Focus sur « Épisode suivant » : sa carte s'affiche. */
+  /** Commandes cachées par Retour pendant une pause : elles reviennent à la touche suivante ou à la prochaine pause. */
+  const [tucked, setTucked] = useState(false);
   const [peek, setPeek] = useState(false);
   const [formatOk, setFormatOk] = useState('');
   const [seekTo, setSeekTo] = useState<number | null>(null);
@@ -146,17 +149,20 @@ export function PlayerScreen({ target, seat }: { target: Target; seat?: Seat }) 
   const playing = !!p && p.phase === 'playing';
   const wake = () => {
     setShown(true);
+    setTucked(false);
     clearTimeout(hide.current);
     hide.current = setTimeout(() => setShown(false), HIDE_MS);
   };
   useEffect(wake, []);
+  const paused = !!p && p.paused;
+  useEffect(() => setTucked(false), [paused]);
 
   /** Avance ou recule ; les appuis rapprochés sont réunis, par pas de plus en plus grands. */
   const nudge = (way: number, quiet = false) => {
     if (!p || !p.duration) return;
     const s = seeking.current || { to: p.position, timer: null, n: 0 };
     s.n++;
-    s.to = Math.min(p.duration - 2, Math.max(0, s.to + way * (s.n > 20 ? 60 : s.n > 8 ? 30 : 10)));
+    s.to = Math.min(p.duration - 2, Math.max(0, s.to + way * seekStep(s.n)));
     clearTimeout(s.timer);
     s.timer = setTimeout(() => {
       seeking.current = null;
@@ -173,7 +179,9 @@ export function PlayerScreen({ target, seat }: { target: Target; seat?: Seat }) 
 
   /** « Vous regardez toujours ? » reste seule à l'écran. */
   const live = playing && !still;
-  const segment = live && !guided ? p!.segment : null;
+  // Retour ferme le bouton « Passer… » de ce passage, au lieu de quitter la vidéo.
+  const [passed, setPassed] = useState(-1);
+  const segment = live && !guided && p!.segment && p!.segment.start !== passed ? p!.segment : null;
   // Au bout de la vidéo, la carte revient même si on l'avait fermée pour regarder le générique.
   const ending = live && !guided && ((p!.nearEnd && !dismissed) || (p!.ended && !!p!.next));
   const gap = live && together ? together.gap : null;
@@ -192,18 +200,30 @@ export function PlayerScreen({ target, seat }: { target: Target; seat?: Seat }) 
     : segment ? { label: t(SKIP[segment.kind] || 'player_skip_credits'), run: () => p!.skip() } : null;
   /** Vidéo au bout : la carte reste seule ; haut ou bas ramène les commandes. */
   const cardLast = ending && p!.ended && panel === null;
-  const visible = shown || !playing || (p!.paused && !cardLast);
+  const visible = shown || !playing || (p!.paused && !tucked && !cardLast);
 
   const wrongFormat = playing && p!.unsupported.length > 0 && formatOk !== p!.current!.id;
+  const running = playing && !p!.paused;
+  useEffect(() => {
+    if (wrongFormat && running) p!.pause();
+  }, [wrongFormat, running]);
   const back = () => {
     if (still) nav.close();
-    else if (wrongFormat) setFormatOk(p!.current!.id);
+    else if (wrongFormat) keepFormat();
     else if (panel !== null) setPanel(panel === 'episodes' ? null : parentOf(panel));
     else if (ending && !p!.ended) setDismissed(true);
     else if (ending) nav.close();
-    else if (playing && shown && !p!.paused) setShown(false);
+    else if (playing && visible) {
+      setShown(false);
+      setTucked(true);
+    } else if (segment) setPassed(segment.start);
     else nav.close();
     setTimeout(keepFocus, 0);
+  };
+  /** « Fermer » : on reste sur cette source, et la lecture reprend. */
+  const keepFormat = () => {
+    setFormatOk(p!.current!.id);
+    p!.continue();
   };
   const press = (code: number): boolean => {
     if (!p) return false;
@@ -217,6 +237,7 @@ export function PlayerScreen({ target, seat }: { target: Target; seat?: Seat }) 
     const media: { [code: number]: () => void } = {
       [KEY.toggle]: () => p.toggle(), [KEY.play]: () => p.continue(), [KEY.pause]: () => p.pause(), [KEY.stop]: () => nav.close(),
       [KEY.rewind]: () => nudge(-1), [KEY.forward]: () => nudge(1),
+      [KEY.next]: () => !guided && p.playNext(true),
     };
     const arrows: { [code: number]: () => void } = { [KEY.left]: () => nudge(-1), [KEY.right]: () => nudge(1), [KEY.ok]: () => p.toggle() };
     const across = code === KEY.left || code === KEY.right;
@@ -254,6 +275,7 @@ export function PlayerScreen({ target, seat }: { target: Target; seat?: Seat }) 
   const id = p ? `${p.target.season}-${p.target.episode}` : '';
   useEffect(() => {
     setDismissed(false);
+    setPassed(-1);
     setStill(false);
     setSeekTo(null);
   }, [id]);
@@ -343,11 +365,6 @@ export function PlayerScreen({ target, seat }: { target: Target; seat?: Seat }) 
           <span style={look.text}>{p.subtitle}</span>
         </div>
       )}
-      {p && p.notice && (
-        <div class="toast">
-          <span>{p.notice}</span>
-        </div>
-      )}
       <div class={controls ? 'ui' : 'ui hide'}>
         <div class="ptop">
           {tv && <div class="kick">{p && p.target.title}</div>}
@@ -429,7 +446,7 @@ export function PlayerScreen({ target, seat }: { target: Target; seat?: Seat }) 
         </div>
       )}
       {panel === 'episodes' && <Episodes player={p!} onClose={() => setPanel(null)} />}
-      {together && <PartyNotices party={together} low={controls} invited={invited} />}
+      <Notices text={p ? p.notice : ''} party={together} low={controls} invited={invited} />
       {inParty && !limited && (
         <PartyPanel party={together} page={panel!} open={setPanel} invited={invited} invite={setInvited} create={openParty} leave={() => (leaveParty(), setPanel(null))} />
       )}
@@ -451,7 +468,7 @@ export function PlayerScreen({ target, seat }: { target: Target; seat?: Seat }) 
                   setPanel('source');
                 }}
               />
-              <Button label={t('player_format_close')} onOk={() => setFormatOk(p!.current!.id)} />
+              <Button label={t('player_format_close')} onOk={keepFormat} />
             </div>
           </div>
         </div>

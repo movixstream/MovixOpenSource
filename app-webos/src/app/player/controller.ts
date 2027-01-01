@@ -18,6 +18,7 @@ import * as tmdb from '../lib/tmdb';
 import { viewOf, watchedTime } from '../lib/watched';
 import { startWrappedSending } from '../../../../src/utils/wrappedTrackerCore';
 import { AutoTrack, pickAutoAudio, pickAutoSubtitle } from '../../../../src/utils/autoTracks';
+import { isLanguageMissing } from '../../../../src/utils/missingLanguage';
 
 /** Lecture d'un film ou d'un épisode, du choix de la source à la suite (port de `PlayerController.kt`). */
 export interface Target {
@@ -102,6 +103,10 @@ export class Player {
   private cues: Cue[] = [];
   private translated = new Map<string, string>();
   private translating = 0;
+  /** Échec déjà dit pour la langue en cours. */
+  private translateFailed = false;
+  /** Langue choisie à la main sur une source précédente : cherchée dans la nouvelle. */
+  private subKept: string | null = null;
   private streamCues: { [track: string]: Cue[] } = {};
   private subManual = false;
   private lastSave = 0;
@@ -201,7 +206,7 @@ export class Player {
     this.stop();
     Object.assign(this, {
       target, phase: 'loading', loadingText: 'player_loading', sources: [], device: [], ratings: {}, failed: new Set(), gone: new Set(), checking: new Set(), current: null, position: 0, duration: 0, buffered: 0,
-      subtitle: '', sub: { kind: 'off' }, subOffset: 0, searched: [], segments: [], next: null, episodeTitle: '', ended: false, asked: false, subManual: false, cues: [], height: 0, extracting: null,
+      subtitle: '', sub: { kind: 'off' }, subOffset: 0, searched: [], segments: [], next: null, episodeTitle: '', ended: false, asked: false, subManual: false, subKept: null, cues: [], height: 0, extracting: null,
       unsupported: [], qualities: {}, qualityCheck: null,
     });
     this.extractions.clear();
@@ -290,6 +295,12 @@ export class Player {
       else this.phase = 'none';
       this.changed();
     }
+    // Rien dans la langue voulue : la suivante est lancée, et on le dit.
+    // La recherche doit être finie : une route lente peut encore apporter la bonne langue.
+    const launched = alive() && this.phase === 'playing' && this.current;
+    if (!launched) return;
+    await loading;
+    if (alive() && isLanguageMissing(this.prefer, launched.language, all.map((s) => s.language))) this.say(t('player_language_missing', this.prefer, launched.language));
   }
 
   private async setDevice(all: Source[]): Promise<void> {
@@ -359,10 +370,22 @@ export class Player {
       this.swapped = false;
       this.renewedAt = null;
     }
+    // Une piste ne vaut que pour sa source ; « Désactivés » et un fichier trouvé en ligne restent.
+    const own = this.sub.kind === 'stream' || (this.sub.kind === 'file' && !this.sub.track.source && this.current !== source);
+    if (own) {
+      if (this.subManual) this.subKept = this.subLangOf(this.sub) || null;
+      this.subManual = false;
+      this.sub = { kind: 'off' };
+      this.cues = [];
+    }
     this.stop();
     Object.assign(this, { current: source, phase: 'playing', started: false, waiting: true, startAt: at, recovered: 0, streamCues: {}, height: 0, ended: false, unsupported: (this.ratings[source.id] && this.ratings[source.id].missing) || [] });
-    if (this.sub.kind === 'stream') this.sub = { kind: 'off' };
     this.changed();
+    // Format illisible ici : une autre source part toute seule ; la fenêtre ne vient que s'il n'y en a plus.
+    if (this.unsupported.length && this.sources.some((x) => x.id !== source.id && !this.failed.has(x.id))) {
+      this.failOver();
+      return;
+    }
     clearTimeout(this.watch);
     this.watch = setTimeout(() => alive() && this.failOver(), START_MS);
     try {
@@ -732,10 +755,13 @@ export class Player {
   streamSubs(): Array<{ id: number; name: string; lang: string; forced: boolean; isDefault: boolean }> {
     return this.hls ? this.hls.subtitleTracks.map((s, id) => ({ id, name: s.name || s.lang || t('player_track_n', id + 1), lang: langOf(s.lang || s.name), forced: !!s.forced, isDefault: !!s.default })) : [];
   }
+  private subLangOf(c: SubChoice): string {
+    return c.kind === 'off' ? 'off' : c.kind === 'file' ? langOf(c.track.lang) : (this.streamSubs()[c.id] || { lang: '' }).lang;
+  }
   async setSub(c: SubChoice, manual = true): Promise<void> {
     if (manual) {
       this.subManual = true;
-      const lang = c.kind === 'off' ? 'off' : c.kind === 'file' ? langOf(c.track.lang) : (this.streamSubs()[c.id] || { lang: '' }).lang;
+      const lang = this.subLangOf(c);
       const p = playback();
       if (lang && p.remember) setPlayback({ subtitles: { ...p.subtitles, [this.version]: lang } });
     }
@@ -765,6 +791,7 @@ export class Player {
   }
   setTranslation(to: string | null): void {
     this.translateTo = to;
+    this.translateFailed = false;
     this.translating++;
     this.translated.clear();
     this.translateCues();
@@ -785,6 +812,10 @@ export class Player {
     translate(fresh, to, () => run === this.translating && !this.closed, (pairs) => {
       pairs.forEach(([from, text]) => this.translated.set(from, text));
       this.changed();
+    }, () => {
+      if (this.translateFailed) return;
+      this.translateFailed = true;
+      this.say(t('player_translate_failed'));
     });
   }
   /** Version entendue, clé des préférences de sous-titres : le son lu d'abord, sinon ce qu'annonce la source. */
@@ -853,7 +884,7 @@ export class Player {
   private autoSubtitle(): void {
     const s = this.current;
     if (this.subManual || !s || this.sub.kind !== 'off') return;
-    const pref = playback().subtitles[this.version];
+    const pref = this.subKept || playback().subtitles[this.version];
     const heard = this.audios()[this.audio];
     const audio = (heard && heard.lang) || null;
     type Track = AutoTrack & { choice: SubChoice };

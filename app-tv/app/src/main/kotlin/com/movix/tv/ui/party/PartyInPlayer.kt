@@ -86,13 +86,15 @@ private val SyncMode.hint get() = when (this) {
 private fun Context.names(list: List<String>) =
     if (list.size < 2) list.joinToString("") else getString(R.string.party_and, list.dropLast(1).joinToString(", "), list.last())
 
-/** Salon par-dessus la vidéo : invitation, réactions, derniers messages. Rien n'y prend le focus. [low] : sous le titre du lecteur. */
+/** Messages par-dessus la vidéo : celui du lecteur ([text]), puis ceux du salon : invitation, réactions, derniers messages. Rien n'y prend le focus. [low] : sous le titre du lecteur. */
 @Composable
-fun PartyNotices(party: WatchParty, low: Boolean, invited: Boolean, site: String?) {
+fun PlayerNotices(text: String?, party: WatchParty?, low: Boolean, invited: Boolean, site: String?) {
     val context = LocalContext.current
     val down by animateDpAsState(if (low) 60.dp else 0.dp, tween(200), label = "notices")
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.offset { IntOffset(0, down.roundToPx()) }.padding(start = 48.dp, top = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            text?.let { Notice(AnnotatedString(it)) }
+            if (party == null) return@Column
             if (party.status == PartyStatus.RECONNECTING) Notice(AnnotatedString(stringResource(R.string.party_lost)))
             if (party.awaiting) Notice(AnnotatedString(stringResource(R.string.party_awaiting)))
             party.gap?.let { Notice(AnnotatedString(stringResource(if (it > 0) R.string.party_behind else R.string.party_ahead, PartySync.gapText(it.toDouble())))) }
@@ -109,7 +111,7 @@ fun PartyNotices(party: WatchParty, low: Boolean, invited: Boolean, site: String
                 })
             }
         }
-        if (invited) Column(
+        if (party != null && invited) Column(
             Modifier.align(Alignment.TopEnd).padding(end = 48.dp, top = 28.dp).width(220.dp)
                 .background(MovixColors.Ink.copy(alpha = 0.88f), RoundedCornerShape(18.dp)).padding(18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

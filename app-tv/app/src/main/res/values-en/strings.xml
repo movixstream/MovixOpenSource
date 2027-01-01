@@ -25,6 +25,9 @@
     <string name="season_n">Season %d</string>
     <string name="season_upcoming">%s · Upcoming</string>
     <string name="scheduled_date">Scheduled for %s</string>
+    <string name="airing_today">Upcoming · today at %s</string>
+    <string name="airing_tomorrow">Upcoming · tomorrow at %s</string>
+    <string name="airing_at">Upcoming · %1$s at %2$s</string>
     <string name="upcoming_title">Upcoming episode</string>
     <string name="upcoming_movie_title">Upcoming movie</string>
     <string name="release_date">Release scheduled for %s</string>
@@ -154,6 +157,8 @@
     <string name="player_loading">Looking for sources…</string>
     <string name="player_no_source">No playable source for this title.</string>
     <string name="player_source_failed">This source doesn\'t work, trying the next one…</string>
+    <string name="player_language_missing">No %1$s, playing in %2$s.</string>
+    <string name="player_translate_failed">Translation isn\'t available right now.</string>
     <string name="player_next_episode">Next episode</string>
     <string name="player_skip_intro">Skip intro</string>
     <string name="player_skip_recap">Skip recap</string>

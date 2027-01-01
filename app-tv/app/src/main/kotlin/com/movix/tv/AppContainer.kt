@@ -123,6 +123,7 @@ class AppContainer(context: Context) {
     /** Routes `/anime` : sources anime-sama et rangées du catalogue anime. */
     val anime = com.movix.tv.data.anime.AnimeApi(http, json, movix.baseUrl)
     /** Tous les titres affichés passent par ici, filtrés pour le profil qui regarde (restriction d'âge). */
+    val airTimes = com.movix.tv.data.tmdb.AirTimes(http, json, tmdb)
     val catalog = CatalogRepository(tmdb, imdb, ages, accounts, anime)
     /** Pages d'« Explorer ». */
     val explore = com.movix.tv.data.explore.ExploreRepository(tmdb, catalog, movix, json)

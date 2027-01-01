@@ -436,8 +436,6 @@ svg.fill { fill: currentColor; stroke: none; }
 .cb:focus { background: var(--text); color: var(--ink); }
 .subt { position: absolute; left: 160px; right: 160px; text-align: center; font-weight: 600; line-height: 1.333; white-space: pre-line; }
 .subt span { padding: 4px 20px; border-radius: 8px; -webkit-box-decoration-break: clone; }
-.toast { position: absolute; left: 0; right: 0; top: 48px; text-align: center; z-index: 15; }
-.toast span { display: inline-block; padding: 16px 32px; border-radius: 60px; background: rgba(10,10,10,.88); font: 600 27px/34px Instrument, sans-serif; }
 .corner { position: absolute; right: 96px; bottom: 248px; z-index: 6; }
 .corner .btn { margin: 0; background: rgba(10,10,10,.85); }
 .corner .btn:focus { background: var(--text); }

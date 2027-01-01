@@ -5,6 +5,8 @@ import com.movix.tv.data.local.Library
 import com.movix.tv.data.local.AntiSpoiler
 import android.view.SurfaceView
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.border
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
@@ -96,7 +98,7 @@ import com.movix.tv.ui.embed.EmbedView
 import com.movix.tv.ui.components.PillButton
 import com.movix.tv.ui.components.TmdbImage
 import com.movix.tv.ui.components.rememberAgeLimit
-import com.movix.tv.ui.party.PartyNotices
+import com.movix.tv.ui.party.PlayerNotices
 import com.movix.tv.ui.party.PartyPage
 import com.movix.tv.ui.party.PartyPanel
 import com.movix.tv.ui.party.partyName
@@ -259,6 +261,12 @@ fun PlayerScreen(target: PlayTarget, onExit: () -> Unit, seat: PartySeat? = null
             else -> onExit()
         }
     }
+    val seekRule = remember(c) { SeekRule() }
+    fun seek(way: Int) {
+        c.seekBy(way * seekRule.press(SystemClock.uptimeMillis()))
+        seekFlash = System.nanoTime()
+    }
+
     // Retour est aussi traité dans onPreviewKeyEvent : sinon Compose s'en sert
     // d'abord pour faire sortir le focus du groupe courant (un appui perdu par
     // niveau de panneau). Ce gestionnaire ne sert qu'en l'absence de focus.
@@ -279,15 +287,15 @@ fun PlayerScreen(target: PlayTarget, onExit: () -> Unit, seat: PartySeat? = null
         }
     }
     val overlay = episodesOpen || c.stillWatching
-    LaunchedEffect(controls, panel, partyPage, c.phase, c.formatIssue, overlay) {
+    LaunchedEffect(controls, panel, partyPage, c.phase, c.formatIssue, overlay, nextCard) {
         delay(16)
         // La fenêtre « format non pris en charge », le panneau Épisodes et
         // « Vous regardez toujours ? » gardent le focus.
         if (panel == null && partyPage == null && c.formatIssue == null && !overlay) runCatching {
             when {
                 !controls || c.phase != PlayerPhase.PLAYING -> rootRequester.requestFocus()
-                // Ce que propose le salon est choisi d'abord ; en pause, OK relance plutôt la vidéo.
-                holding != null || (away != null && c.isPlaying) -> cornerRequester.requestFocus()
+                // La suite, puis ce que propose le salon, est choisie d'abord ; en pause, OK relance plutôt la vidéo.
+                nextCard || holding != null || (away != null && c.isPlaying) -> cornerRequester.requestFocus()
                 else -> playRequester.requestFocus()
             }
         }
@@ -315,15 +323,18 @@ fun PlayerScreen(target: PlayTarget, onExit: () -> Unit, seat: PartySeat? = null
                 // Toute touche remet à zéro le compteur de « Vous regardez toujours ? ».
                 c.userActivity()
                 when (e.key) {
-                    Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause -> { c.togglePlay(); return@onPreviewKeyEvent true }
-                    Key.MediaFastForward -> { c.seekBy(SEEK_STEP_MS); seekFlash = System.nanoTime(); return@onPreviewKeyEvent true }
-                    Key.MediaRewind -> { c.seekBy(-SEEK_STEP_MS); seekFlash = System.nanoTime(); return@onPreviewKeyEvent true }
+                    Key.MediaPlayPause -> { c.togglePlay(); return@onPreviewKeyEvent true }
+                    Key.MediaPlay -> { c.resume(); return@onPreviewKeyEvent true }
+                    Key.MediaPause -> { c.pause(); return@onPreviewKeyEvent true }
+                    Key.MediaStop -> { onExit(); return@onPreviewKeyEvent true }
+                    Key.MediaFastForward -> { seek(1); return@onPreviewKeyEvent true }
+                    Key.MediaRewind -> { seek(-1); return@onPreviewKeyEvent true }
                     Key.MediaNext -> { c.playNext(); return@onPreviewKeyEvent true }
                 }
                 if (panel != null || partyPage != null || controls || overlay || c.formatIssue != null || c.phase != PlayerPhase.PLAYING) return@onPreviewKeyEvent false
                 when (e.key) {
-                    Key.DirectionLeft -> { c.seekBy(-SEEK_STEP_MS); seekFlash = System.nanoTime(); true }
-                    Key.DirectionRight -> { c.seekBy(SEEK_STEP_MS); seekFlash = System.nanoTime(); true }
+                    Key.DirectionLeft -> { seek(-1); true }
+                    Key.DirectionRight -> { seek(1); true }
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
                         when {
                             nextCard -> c.playNext()
@@ -375,6 +386,8 @@ fun PlayerScreen(target: PlayTarget, onExit: () -> Unit, seat: PartySeat? = null
                 onParty = { partyPage = PartyPage.MAIN }.takeUnless { limited },
                 cornerLabel = cornerLabel,
                 onCorner = ::corner,
+                nextCard = if (!nextCard) null else { m -> NextEpisodeCard(c, countdown.takeIf { autoplay }, m, onOk = c::playNext) },
+                onSeek = ::seek,
             )
         }
 
@@ -401,15 +414,7 @@ fun PlayerScreen(target: PlayTarget, onExit: () -> Unit, seat: PartySeat? = null
             StillWatching(c, onContinue = c::continueWatching, onStop = onExit)
         }
 
-        party?.let { PartyNotices(it, low = controls && !overlay && c.phase == PlayerPhase.PLAYING, invited, site) }
-
-        c.notice?.let {
-            Text(
-                stringResource(it), style = MovixType.Button,
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = 24.dp)
-                    .background(MovixColors.Ink.copy(alpha = 0.85f), RoundedCornerShape(999.dp)).padding(horizontal = 14.dp, vertical = 7.dp),
-            )
-        }
+        PlayerNotices(c.notice?.let { stringResource(it.res, *it.args) }, party, low = controls && !overlay && c.phase == PlayerPhase.PLAYING, invited, site)
 
         panel?.let { page ->
             PlayerPanel(c, page, onPage = { panel = it }, onClose = { panel = null })
@@ -549,6 +554,9 @@ private fun Controls(
     /** « Rejoindre » le salon, ou « Passer… » le passage en cours. */
     cornerLabel: String?,
     onCorner: () -> Unit,
+    /** Carte de l'épisode suivant, à la place du bouton du coin. */
+    nextCard: (@Composable (Modifier) -> Unit)?,
+    onSeek: (Int) -> Unit,
 ) {
     val context = LocalContext.current
     var nextFocused by remember { mutableStateOf(false) }
@@ -575,12 +583,14 @@ private fun Controls(
         }
 
         // Bouton « Rejoindre » ou « Passer… » juste au-dessus de la barre, à droite (Haut depuis la barre).
-        if (cornerLabel != null) {
+        if (nextCard != null) {
+            nextCard(Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = SKIP_BOTTOM).focusRequester(cornerRequester))
+        } else if (cornerLabel != null) {
             PillButton(cornerLabel, onCorner, Modifier.focusRequester(cornerRequester).align(Alignment.BottomEnd).padding(end = 48.dp, bottom = SKIP_BOTTOM), idle = MovixColors.Ink.copy(alpha = 0.85f))
         }
 
         // Haut depuis les boutons : la barre prend le focus, Gauche/Droite déplacent la lecture.
-        Progress(c, Modifier.align(Alignment.BottomCenter).padding(start = 48.dp, end = 48.dp, bottom = 66.dp), interactive = true)
+        Progress(c, Modifier.align(Alignment.BottomCenter).padding(start = 48.dp, end = 48.dp, bottom = 66.dp), onSeek = onSeek)
 
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 48.dp, end = 48.dp, bottom = 16.dp).height(48.dp)) {
             Row(Modifier.align(Alignment.CenterStart), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -608,7 +618,7 @@ private fun Controls(
         }
 
         // Bouton « Épisode suivant » sélectionné : aperçu de l'épisode au-dessus, comme Netflix.
-        if (nextFocused && c.next != null && !c.guided) {
+        if (nextCard == null && nextFocused && c.next != null && !c.guided) {
             NextEpisodeInfo(
                 c,
                 Modifier.align(Alignment.BottomEnd)
@@ -625,25 +635,23 @@ private fun Controls(
 private val SKIP_BOTTOM = 124.dp
 
 /**
- * Barre de progression. [interactive] : elle prend le focus (Haut depuis
- * les boutons) et Gauche/Droite déplacent la lecture de 10 s, puis de 30 s
- * quand la touche reste enfoncée. Les passages connus (intro, récap,
+ * Barre de progression. [onSeek] donné : elle prend le focus (Haut depuis
+ * les boutons) et Gauche/Droite déplacent la lecture ([onSeek], voir [SeekRule]). Les passages connus (intro, récap,
  * générique…) y sont tracés aux couleurs du site.
  */
 @Composable
-private fun Progress(c: PlayerController, modifier: Modifier = Modifier, interactive: Boolean = false) {
+private fun Progress(c: PlayerController, modifier: Modifier = Modifier, onSeek: ((Int) -> Unit)? = null) {
     val dur = c.durationMs
     val played = if (dur > 0) (c.positionMs.toFloat() / dur).coerceIn(0f, 1f) else 0f
     val buffered = if (dur > 0) (c.bufferedMs.toFloat() / dur).coerceIn(0f, 1f) else 0f
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
-    val keys = if (!interactive) Modifier else Modifier
+    val keys = if (onSeek == null) Modifier else Modifier
         .onKeyEvent { e ->
             if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
-            val step = if (e.nativeKeyEvent.repeatCount >= 4) 30_000L else SEEK_STEP_MS
             when (e.key) {
-                Key.DirectionLeft -> { c.seekBy(-step); true }
-                Key.DirectionRight -> { c.seekBy(step); true }
+                Key.DirectionLeft -> { onSeek(-1); true }
+                Key.DirectionRight -> { onSeek(1); true }
                 Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> { c.togglePlay(); true }
                 else -> false
             }
@@ -769,19 +777,24 @@ private fun NextEpisodeInfo(c: PlayerController, modifier: Modifier = Modifier) 
 /**
  * Carte de fin d'épisode : l'épisode suivant (image, S/É, titre), compte à
  * rebours qui se remplit ([seconds], `null` quand l'enchaînement est coupé :
- * bouton plein, OK lance), et rappel des touches.
+ * bouton plein, OK lance), et rappel des touches. [onOk] : commandes ouvertes,
+ * la carte se choisit comme un bouton.
  */
 @Composable
-private fun NextEpisodeCard(c: PlayerController, seconds: Int?, modifier: Modifier) {
+private fun NextEpisodeCard(c: PlayerController, seconds: Int?, modifier: Modifier, onOk: (() -> Unit)? = null) {
     val context = LocalContext.current
     if (c.next == null) return
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
     val fill by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (seconds == null) 1f else 1f - seconds / NEXT_COUNTDOWN_S.toFloat(),
         animationSpec = tween(1_000, easing = androidx.compose.animation.core.LinearEasing),
         label = "countdown",
     )
     Column(
-        modifier.width(NEXT_CARD_WIDTH).background(MovixColors.Ink.copy(alpha = 0.88f), RoundedCornerShape(12.dp)).padding(10.dp),
+        modifier.width(NEXT_CARD_WIDTH).background(MovixColors.Ink.copy(alpha = 0.88f), RoundedCornerShape(12.dp))
+            .then(if (onOk == null) Modifier else Modifier.border(2.dp, if (focused) MovixColors.Text else Color.Transparent, RoundedCornerShape(12.dp)).clickable(source, indication = null, onClick = onOk))
+            .padding(10.dp),
     ) {
         NextEpisodeInfo(c)
         Spacer(Modifier.height(10.dp))
@@ -798,7 +811,8 @@ private fun NextEpisodeCard(c: PlayerController, seconds: Int?, modifier: Modifi
             }
         }
         Spacer(Modifier.height(6.dp))
-        Text(context.getString(if (c.ended) R.string.player_next_keys_end else R.string.player_next_keys), style = MovixType.Meta.copy(fontSize = 12.sp), modifier = Modifier.align(Alignment.End))
+        // Les touches annoncées ne valent que si la carte est la seule à répondre.
+        if (onOk == null || focused) Text(context.getString(if (c.ended) R.string.player_next_keys_end else R.string.player_next_keys), style = MovixType.Meta.copy(fontSize = 12.sp), modifier = Modifier.align(Alignment.End))
     }
 }
 

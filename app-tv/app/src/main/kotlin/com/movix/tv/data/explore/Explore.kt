@@ -253,7 +253,8 @@ object Explore {
             due += EpisodeAlert(id, alert.text("showName").orEmpty(), alert.text("season")?.toIntOrNull(), alert.text("episode")?.toIntOrNull(), airDate)
             kept[id] = JsonObject(alert + ("lastNotified" to JsonPrimitive(iso(now))))
         }
-        return due to JsonObject(kept).toString()
+        // La première sortie est la seule nommée ; le même jour, l'ordre des numéros.
+        return due.sortedBy { it.airDate } to JsonObject(kept).toString()
     }
 
     private fun alerts(raw: String?): Map<String, JsonElement> =

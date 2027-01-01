@@ -64,7 +64,8 @@
     {"name": "Le jour même : montrée ; plus tard : gardée ; déjà sortie : retirée", "now": "2026-05-01T12:00:00.000Z", "alerts": {"7_s1_e1": {"airDate": "2026-05-01"}, "8_s1_e1": {"airDate": "2026-05-03"}, "9_s1_e1": {"airDate": "2026-04-20"}}, "due": ["2026-05-01"], "kept": ["7_s1_e1", "8_s1_e1"]},
     {"name": "Montrée il y a une heure : elle attend", "now": "2026-05-01T13:00:00.000Z", "alerts": {"7_s1_e1": {"airDate": "2026-05-01", "lastNotified": "2026-05-01T12:00:00.000Z"}}, "due": [], "kept": ["7_s1_e1"]},
     {"name": "Prévenir deux jours avant", "now": "2026-05-01T12:00:00.000Z", "alerts": {"8_s1_e1": {"airDate": "2026-05-03", "notifyBeforeDays": 2}}, "due": ["2026-05-03"], "kept": ["8_s1_e1"]},
-    {"name": "Fermée pour de bon sur le site", "now": "2026-05-01T12:00:00.000Z", "alerts": {"7_s1_e1": {"airDate": "2026-05-01", "dismissed": true}}, "due": [], "kept": ["7_s1_e1"]}
+    {"name": "Fermée pour de bon sur le site", "now": "2026-05-01T12:00:00.000Z", "alerts": {"7_s1_e1": {"airDate": "2026-05-01", "dismissed": true}}, "due": [], "kept": ["7_s1_e1"]},
+    {"name": "Plusieurs alertes : la première sortie passe devant", "now": "2026-05-01T12:00:00.000Z", "alerts": {"7_s1_e1": {"id": "7_s1_e1", "airDate": "2026-05-03", "notifyBeforeDays": 2}, "8_s1_e1": {"id": "8_s1_e1", "airDate": "2026-05-02", "notifyBeforeDays": 2}}, "due": ["2026-05-02", "2026-05-03"], "kept": ["7_s1_e1", "8_s1_e1"]}
   ],
   "followedShows": [
     {"name": "« À voir » seulement ; ni favori, ni alerte, ni film, ni saga", "values": {"watchlist_tv": "[{\"id\":7}]", "watchlist_movie": "[{\"id\":1}]", "watchlist_collections": "[{\"id\":2}]", "favorites_tv": "[{\"id\":7},{\"id\":8}]", "episodeReleaseAlerts": "{\"9_s1_e1\":{\"showId\":\"9\"}}"}, "ids": [7]}

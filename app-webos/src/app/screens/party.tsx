@@ -1,4 +1,4 @@
-import { ComponentChildren } from 'preact';
+import { ComponentChildren, Fragment } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { SyncMode } from '../../../../src/utils/watchparty';
 import { account, cachedProfiles } from '../lib/account';
@@ -98,29 +98,36 @@ function Rooms() {
   );
 }
 
-/** Salon par-dessus la vidéo : invitation, réactions, derniers messages. Rien n'y prend le focus. */
-export const PartyNotices = ({ party: r, low, invited }: { party: Party; low: boolean; invited: boolean }) => (
+const PartyLines = ({ party: r }: { party: Party }) => (
+  <Fragment>
+    {r.status === 'reconnecting' && <div>{t('party_lost')}</div>}
+    {r.awaiting && <div>{t('party_awaiting')}</div>}
+    {r.gap !== null && <div>{t(r.gap > 0 ? 'party_behind' : 'party_ahead', gapText(r.gap))}</div>}
+    {r.waitingFor.length > 0 && <div>{t('party_waiting', names(r.waitingFor.map((w) => w.nickname)))}</div>}
+    {r.reaction && (
+      <div>
+        <span class="em">{r.reaction.emoji}</span>
+        {r.reaction.nickname}
+      </div>
+    )}
+    {r.isHost && r.requests.length > 0 && <div>{t('party_wants', r.requests[0].nickname)}</div>}
+    {r.recent.map((m) => (
+      <div key={m.id} class={m.type === 'system' ? 'sys' : ''}>
+        {m.type !== 'system' && <b>{m.senderNickname}</b>}
+        {m.text}
+      </div>
+    ))}
+  </Fragment>
+);
+
+/** Messages par-dessus la vidéo : celui du lecteur ([text]), puis ceux du salon : invitation, réactions, derniers messages. Rien n'y prend le focus. */
+export const Notices = ({ text, party: r, low, invited }: { text: string; party: Party | null | undefined; low: boolean; invited: boolean }) => (
   <div>
     <div class={low ? 'pn low' : 'pn'}>
-      {r.status === 'reconnecting' && <div>{t('party_lost')}</div>}
-      {r.awaiting && <div>{t('party_awaiting')}</div>}
-      {r.gap !== null && <div>{t(r.gap > 0 ? 'party_behind' : 'party_ahead', gapText(r.gap))}</div>}
-      {r.waitingFor.length > 0 && <div>{t('party_waiting', names(r.waitingFor.map((w) => w.nickname)))}</div>}
-      {r.reaction && (
-        <div>
-          <span class="em">{r.reaction.emoji}</span>
-          {r.reaction.nickname}
-        </div>
-      )}
-      {r.isHost && r.requests.length > 0 && <div>{t('party_wants', r.requests[0].nickname)}</div>}
-      {r.recent.map((m) => (
-        <div key={m.id} class={m.type === 'system' ? 'sys' : ''}>
-          {m.type !== 'system' && <b>{m.senderNickname}</b>}
-          {m.text}
-        </div>
-      ))}
+      {text && <div>{text}</div>}
+      {r && <PartyLines party={r} />}
     </div>
-    {invited && (
+    {r && invited && (
       <div class="inv">
         <div class="pt">{t('party_together')}</div>
         <div class="qr" dangerouslySetInnerHTML={{ __html: qr(`https://${siteNow() || 'movix.online'}/watchparty/join/${r.ticket.roomCode}`) }} />

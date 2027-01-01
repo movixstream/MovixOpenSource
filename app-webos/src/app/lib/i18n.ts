@@ -46,6 +46,17 @@ export function scheduled(airDate?: string): string {
   return day ? t('scheduled_date', formatDay(day, tmdbLang())) : '';
 }
 
+/** « À venir · aujourd’hui à 21:00 » ; vide si l'instant est passé. */
+export function airing(instant: number, now = Date.now()): string {
+  if (instant <= now) return '';
+  const day = localDay(instant);
+  const time = new Intl.DateTimeFormat(tmdbLang(), { hour: '2-digit', minute: '2-digit' }).format(instant);
+  if (day === localDay(now)) return t('airing_today', time);
+  const tomorrow = new Date(now);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  return day === localDay(tomorrow.getTime()) ? t('airing_tomorrow', time) : t('airing_at', formatDay(day, tmdbLang()), time);
+}
+
 /** Jour d'un film pas encore sorti, « 13 janv. 2027 » ; vide pour un film sorti ou sans date. */
 const later = (date?: string): string => {
   const day = upcomingDay(date, localDay());

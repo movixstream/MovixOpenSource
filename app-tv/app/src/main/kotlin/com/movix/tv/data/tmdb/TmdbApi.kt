@@ -67,6 +67,9 @@ class TmdbApi(
     /** Classifications d'un film, par pays (restriction d'âge des profils enfant). */
     suspend fun releaseDates(movieId: Int): TmdbReleaseDates = get("/movie/$movieId/release_dates", emptyMap())
 
+    /** Numéros de la série chez IMDb et TheTVDB. */
+    suspend fun externalIds(tvId: Int): TmdbExternalIds = get("/tv/$tvId/external_ids", emptyMap())
+
     /** Classifications d'une série, par pays. */
     suspend fun contentRatings(tvId: Int): TmdbRatings = get("/tv/$tvId/content_ratings", emptyMap())
 

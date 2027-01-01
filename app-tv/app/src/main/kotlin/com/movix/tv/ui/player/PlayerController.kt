@@ -181,7 +181,7 @@ class PlayerController(
     var webSource by mutableStateOf<PlaybackSource?>(null); private set
     var current by mutableStateOf<PlaybackSource?>(null); private set
     /** Message passager (source en panne…), effacé après quelques secondes. */
-    var notice by mutableStateOf<Int?>(null); private set
+    var notice by mutableStateOf<Notice?>(null); private set
     /** Format illisible ici : la lecture est en pause et l'écran propose de changer de lecteur. */
     var formatIssue by mutableStateOf<FormatIssue?>(null); private set
 
@@ -280,6 +280,8 @@ class PlayerController(
     private var subsManual = false
     /** L'automatisme a trouvé une piste dans la langue voulue : il s'arrête là. */
     private var subsAutoDone = false
+    /** Langue choisie à la main sur une source précédente : cherchée dans la nouvelle. */
+    private var subsLang: String? = null
     /** Son d'office déjà décidé pour la source en cours. */
     private var audioAutoDone = false
 
@@ -349,7 +351,6 @@ class PlayerController(
             val parsing = error.errorCode in PARSING_ERRORS
             val s = current ?: return
             if (error.errorCode in DECODER_ERRORS) {
-                // Pas de bascule automatique : on dit pourquoi et on laisse choisir.
                 val format = (error as? ExoPlaybackException)?.rendererFormat
                 val name = Codecs.displayName(format?.sampleMimeType, format?.codecs)
                 val video = format?.sampleMimeType?.let(Codecs::isVideo) ?: (error.errorCode != PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED)
@@ -435,7 +436,7 @@ class PlayerController(
         skipSettings = SkipSettings.of(container.store.values.value[SkipSettings.KEY]); autoSkipped.clear()
         segmentsRequested = false; metaWritten = false; formatIssue = null; stillWatching = false
         // Nouvel épisode : les préférences décident à nouveau (un choix manuel ne vaut que pour l'épisode).
-        subsManual = false; subsAutoDone = false
+        subsManual = false; subsAutoDone = false; subsLang = null
         applySubtitle(SubtitleChoice.Off)
         subtitleOffsetMs = 0L
         preferredVersion = SourceSelector.versionOf(prefs().version)
@@ -470,23 +471,29 @@ class PlayerController(
                 val e = if (req.isTv) req.episode ?: 1 else null
                 { index -> client.resolve(req.tmdbId, s, e, index)?.let { it.url to it.quality } }
             }
-            val all = container.sources.load(req, container.vip.activeKey, swiftflux = swiftflux)
+            val quality = prefs().quality
+            val limit = maxQuality
+            // Une route lente ne retarde pas le départ : ses sources rejoignent la liste ensuite.
+            val all = ArrayList<PlaybackSource>()
+            var listed = false
+            val loading = launch {
+                container.sources.load(req, container.vip.activeKey, swiftflux = swiftflux) { found ->
+                    all += found
+                    // Avant, tout est classé d'un coup.
+                    if (listed) sources = sources + SourceSelector.playable(found, prefer).filter { s -> sources.none { it.id == s.id } }
+                }
+            }
+            LaunchWait.await(loading, byQuality = quality != "manual" || limit > 0) { LaunchWait.ready(all, prefer) }
+            val early = all.size
             val ranked = SourceSelector.playable(all, prefer)
             // Seuls les liens que le userscript sait extraire sont proposés sur
             // la télé (les autres échouaient en « Unknown embed type ») ; leur
             // hébergeur est celui qu'il reconnaît. Le reste passe au lecteur web.
-            val device = SourceSelector.deviceOnly(all, prefer)
-            val types = runCatching { container.extractor.embedTypes(device.mapNotNull { it.embedUrl }) }.getOrDefault(emptyMap())
-            deviceSources = if (types.isEmpty()) device else device.mapNotNull { s ->
-                types[s.embedUrl]?.let { type -> s.copy(host = type, label = com.movix.tv.data.movix.SourceParsers.extractedLabel(type, s.language, s.langTag)) }
-            }
-            webSources = SourceSelector.webCandidates(all, prefer)
+            setExtractable(all.toList(), prefer)
             // Le serveur n'annonce souvent que « HD » : on lit les playlists
             // pour ne pas démarrer en 360p quand une source 720p+ existe.
             // L'ordre obtenu sert aussi aux bascules en cas de panne.
             // Les codecs aussi : H.265 ou son Dolby/DTS sans décodeur passent en dernier.
-            val quality = prefs().quality
-            val limit = maxQuality
             val candidates = SourceSelector.probeCandidates(ranked, req.isTv)
             ratings = if (quality == "manual" && limit == 0) {
                 val variants = container.streamProbe.variants(candidates)
@@ -496,7 +503,10 @@ class PlayerController(
             } else {
                 probeAll(candidates, limit)
             }
-            sources = SourceSelector.byQuality(ranked, ratings, prefer, quality, limit)
+            // Arrivées pendant la mesure : à la fin de la liste.
+            val during = SourceSelector.playable(all.toList(), prefer).filter { s -> ranked.none { it.id == s.id } }
+            sources = SourceSelector.byQuality(ranked, ratings, prefer, quality, limit) + during
+            listed = true
             val first = SourceSelector.pick(sources, req.isTv)
             Log.i("MovixPlayer", "sources lues ${ratings.size} : " + sources.take(8).joinToString { s ->
                 val r = ratings[s.id]
@@ -508,8 +518,7 @@ class PlayerController(
                 // Rien de jouable côté serveur : extraction sur la télé.
                 val ok = playFromDevice(start)
                 extractAllInBackground()
-                if (ok) return@launch
-                phase = PlayerPhase.NO_SOURCE
+                if (ok) sayMissingLanguage(all) else phase = PlayerPhase.NO_SOURCE
                 return@launch
             }
             // Langue préférée absente du serveur, ou seulement au-dessus de la
@@ -521,6 +530,8 @@ class PlayerController(
                 // Le serveur a de quoi lire : pas d'attente des lecteurs lents ici.
                 if (playFromDevice(start, only = fromDevice, maxBatches = 1, waitSlow = false)) {
                     extractAllInBackground()
+                    loading.join()
+                    if (all.size > early) addExtractable(all, prefer)
                     return@launch
                 }
                 loadingText = com.movix.tv.R.string.player_loading
@@ -528,7 +539,33 @@ class PlayerController(
             phase = PlayerPhase.PLAYING
             play(first, start)
             extractAllInBackground()
+            // Une route lente peut encore apporter la langue voulue, et d'autres lecteurs à extraire.
+            loading.join()
+            sayMissingLanguage(all)
+            if (all.size > early) addExtractable(all, prefer)
         }
+    }
+
+    /** Lecteurs que la télé sait extraire, et ceux du lecteur web. */
+    private suspend fun setExtractable(all: List<PlaybackSource>, prefer: Lang) {
+        val device = SourceSelector.deviceOnly(all, prefer)
+        val types = runCatching { container.extractor.embedTypes(device.mapNotNull { it.embedUrl }) }.getOrDefault(emptyMap())
+        deviceSources = if (types.isEmpty()) device else device.mapNotNull { s ->
+            types[s.embedUrl]?.let { type -> s.copy(host = type, label = com.movix.tv.data.movix.SourceParsers.extractedLabel(type, s.language, s.langTag)) }
+        }
+        webSources = SourceSelector.webCandidates(all, prefer)
+    }
+
+    private suspend fun addExtractable(all: List<PlaybackSource>, prefer: Lang) {
+        setExtractable(all, prefer)
+        extractAllInBackground()
+    }
+
+    /** Rien dans la langue voulue : la suivante est lancée, et on le dit. [found] : toutes les sources trouvées. */
+    private fun sayMissingLanguage(found: List<PlaybackSource>) {
+        val launched = current?.language ?: return
+        if (!SourceSelector.languageMissing(preferredVersion, launched, found.map { it.language })) return
+        showNotice(com.movix.tv.R.string.player_language_missing, preferredVersion.name, launched.name)
     }
 
     /** Sonde pour choisir par qualité : un lien qui ne répond pas passe en dernier au lieu de rester inconnu. */
@@ -991,6 +1028,12 @@ class PlayerController(
         player.playWhenReady = !player.playWhenReady
     }
 
+    /** Touche Lecture : ne met jamais en pause. */
+    fun resume() { if (!player.playWhenReady || player.playbackState == Player.STATE_ENDED) togglePlay() }
+
+    /** Touche Pause : ne relance jamais. */
+    fun pause() { player.playWhenReady = false }
+
     fun seekBy(deltaMs: Long) {
         val dur = player.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
         val to = (player.currentPosition + deltaMs).coerceIn(0, dur)
@@ -1149,23 +1192,27 @@ class PlayerController(
     fun chooseSubtitle(choice: SubtitleChoice) {
         subsManual = true
         applySubtitle(choice)
-        val lang = when (choice) {
-            SubtitleChoice.Off -> SubtitleAuto.OFF
-            is SubtitleChoice.External -> SubtitleAuto.langOf(choice.track.lang)
-            is SubtitleChoice.Embedded -> SubtitleAuto.langOf(choice.option.language)
-        } ?: return // langue inconnue : rien à retenir
+        val lang = subtitleLang(choice) ?: return // langue inconnue : rien à retenir
         val version = subtitleVersion().name
         rememberChoice { it.withSubtitles(version, lang) }
+    }
+
+    private fun subtitleLang(choice: SubtitleChoice): String? = when (choice) {
+        SubtitleChoice.Off -> SubtitleAuto.OFF
+        is SubtitleChoice.External -> SubtitleAuto.langOf(choice.track.lang)
+        is SubtitleChoice.Embedded -> SubtitleAuto.langOf(choice.option.language)
     }
 
     /**
      * Nouvelle source : un choix manuel encore valable (sous-titres coupés,
      * fichier trouvé en ligne, le même pour toutes les sources) est gardé ;
-     * sinon l'automatisme repart de zéro.
+     * sinon sa langue est cherchée dans la nouvelle source. Sans choix
+     * manuel, l'automatisme repart de zéro.
      */
     private fun startAutoSubtitles() {
         val s = subtitle
         if (subsManual && (s == SubtitleChoice.Off || (s is SubtitleChoice.External && s.track.source != null))) return
+        if (subsManual) subsLang = subtitleLang(s)
         subsManual = false
         subsAutoDone = false
         if (s != SubtitleChoice.Off) applySubtitle(SubtitleChoice.Off)
@@ -1180,7 +1227,7 @@ class PlayerController(
     private fun autoSubtitles() {
         if (subsManual || subsAutoDone) return
         val source = current ?: return
-        val pref = prefs().subtitlesFor(subtitleVersion().name)
+        val pref = subsLang ?: prefs().subtitlesFor(subtitleVersion().name)
         when (val pick = SubtitleAuto.pick(pref, source, embeddedTextTracks, searchedSubtitles, selectedAudio?.language)) {
             null -> Unit
             SubtitleChoice.Off -> if (subtitle != SubtitleChoice.Off) applySubtitle(SubtitleChoice.Off)
@@ -1253,6 +1300,7 @@ class PlayerController(
     /** Traduit les sous-titres vers [lang] (« fr »…), ou coupe la traduction avec `null`. */
     fun setTranslation(lang: String?) {
         translateTo = lang
+        translationFailed = false
         translateJob?.cancel()
         translations.clear(); pendingTranslations.clear()
         if (lang == null) return
@@ -1274,9 +1322,19 @@ class PlayerController(
             for (chunk in ordered.map { it.text }.distinct().filter { it !in translations }.chunked(60)) {
                 val done = container.subtitleTranslator.translate(chunk, lang)
                 if (translateTo != lang) return@launch
-                translations.putAll(done)
+                keepTranslations(done)
             }
         }
+    }
+
+    private var translationFailed = false
+
+    /** Rien en retour : le texte d'origine reste, et on le dit une fois. */
+    private fun keepTranslations(done: Map<String, String>) {
+        translations.putAll(done)
+        if (done.isNotEmpty() || translationFailed) return
+        translationFailed = true
+        showNotice(com.movix.tv.R.string.player_translate_failed)
     }
 
     /** Réplique affichée pas encore traduite : demandée seule, tout de suite. */
@@ -1285,7 +1343,7 @@ class PlayerController(
         if (text in translations || !pendingTranslations.add(text)) return
         scope.launch {
             val done = container.subtitleTranslator.translate(listOf(text), lang)
-            if (translateTo == lang) translations.putAll(done)
+            if (translateTo == lang) keepTranslations(done)
             pendingTranslations.remove(text)
         }
     }
@@ -1369,6 +1427,12 @@ class PlayerController(
 
     private fun reportFormatIssue(issue: FormatIssue) {
         Log.w("MovixPlayer", "format illisible sur ${current?.label} : $issue")
+        // Une autre source peut se lire ici : elle part toute seule. Sinon on dit pourquoi et on laisse choisir.
+        val id = current?.id
+        if (sources.any { it.id != id && it.id !in failed }) {
+            failOver()
+            return
+        }
         formatIssue = issue
         player.playWhenReady = false
     }
@@ -1398,8 +1462,11 @@ class PlayerController(
         return code.takeIf { it.length in 2..3 && java.util.Locale(it).getDisplayLanguage(java.util.Locale.ENGLISH) != it }
     }
 
-    internal fun showNotice(res: Int) {
-        notice = res
+    /** Message de 4 s : un texte et ses valeurs. */
+    class Notice(val res: Int, vararg val args: String)
+
+    internal fun showNotice(res: Int, vararg args: String) {
+        notice = Notice(res, *args)
         noticeJob?.cancel()
         noticeJob = scope.launch { delay(4_000); notice = null }
     }

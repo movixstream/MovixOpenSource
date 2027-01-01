@@ -313,6 +313,10 @@ class SourceSelectorTest {
             val expected = case.getValue("expected").jsonPrimitive.contentOrNull?.let(Lang::valueOf)
             assertEquals(case.text("name"), expected, SourceSelector.extractFirst(Lang.valueOf(case.text("first")), case.getValue("over").jsonPrimitive.boolean, Lang.valueOf(case.text("prefer")), device))
         }
+        for (case in cases.getValue("missing").jsonArray.map { it.jsonObject }) {
+            val known = case.getValue("known").jsonArray.map { Lang.valueOf(it.jsonPrimitive.content) }
+            assertEquals(case.text("name"), case.getValue("expected").jsonPrimitive.boolean, SourceSelector.languageMissing(Lang.valueOf(case.text("prefer")), Lang.valueOf(case.text("launched")), known))
+        }
         for (case in cases.getValue("hosts").jsonArray.map { it.jsonObject }) {
             val sources = case.getValue("hosts").jsonArray.map { it.jsonPrimitive.content }.map { src(Provider.FSTREAM, Lang.VF, stream = "https://s/$it", embed = null, host = it) }
             assertEquals(case.text("name"), case.getValue("expected").jsonArray.map { it.jsonPrimitive.content }, SourceSelector.playable(sources).map { it.host })

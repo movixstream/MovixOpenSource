@@ -27,6 +27,9 @@
     <string name="season_n">Saison %d</string>
     <string name="season_upcoming">%s · À venir</string>
     <string name="scheduled_date">Diffusion prévue le %s</string>
+    <string name="airing_today">À venir · aujourd’hui à %s</string>
+    <string name="airing_tomorrow">À venir · demain à %s</string>
+    <string name="airing_at">À venir · %1$s à %2$s</string>
     <string name="upcoming_title">Épisode à venir</string>
     <string name="upcoming_movie_title">Film à venir</string>
     <string name="release_date">Sortie prévue le %s</string>
@@ -156,6 +159,8 @@
     <string name="player_loading">Recherche des sources…</string>
     <string name="player_no_source">Aucune source lisible pour ce titre.</string>
     <string name="player_source_failed">Cette source ne marche pas, essai de la suivante…</string>
+    <string name="player_language_missing">Pas de %1$s, lecture en %2$s.</string>
+    <string name="player_translate_failed">Traduction impossible pour le moment.</string>
     <string name="player_next_episode">Épisode suivant</string>
     <string name="player_skip_intro">Passer l\'intro</string>
     <string name="player_skip_recap">Passer le résumé</string>

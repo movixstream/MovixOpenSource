@@ -26,8 +26,10 @@ object EpisodeDates {
     fun unreleased(context: Context, date: String?): String? = say(context, date, R.string.not_released)
 
     private fun say(context: Context, day: String?, text: Int): String? = upcoming(day)?.let {
-        // Mêmes langues que les textes de l'appli : anglais, sinon français.
-        val locale = if (context.resources.configuration.locales[0].language == "en") Locale.US else Locale.FRANCE
-        context.getString(text, format(it, locale))
+        context.getString(text, format(it, locale(context)))
     }
+
+    /** Mêmes langues que les textes de l'appli : anglais, sinon français. */
+    fun locale(context: Context): Locale =
+        if (context.resources.configuration.locales[0].language == "en") Locale.US else Locale.FRANCE
 }

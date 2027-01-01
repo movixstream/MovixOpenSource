@@ -190,6 +190,9 @@ export function dueAlerts(all: Alerts, now = new Date()): { due: Alert[]; next: 
     next[id] = show ? { ...a, lastNotified: now.toISOString() } : a;
     if (show) due.push(a);
   });
+  // La première sortie est la seule nommée ; le même jour, l'ordre des numéros.
+  const rank = (a: Alert) => a.airDate.slice(0, 10) + a.id;
+  due.sort((a, b) => (rank(a) < rank(b) ? -1 : 1));
   return { due, next };
 }
 
