@@ -166,7 +166,10 @@ const requireAuth = async (req, res, next) => {
     req.user = {
       userId: userId,
       userType: userType,
-      sessionId: sessionId
+      sessionId: sessionId,
+      // Signé par la seule liaison par code (routes/tvLink.js). Le type d'appareil
+      // de la session ne prouve rien : il vient du User-Agent du client.
+      linkedTv: decoded.authMethod === 'tv'
     };
     next();
   } catch (error) {
@@ -232,8 +235,10 @@ router.post('/', requireAuth, async (req, res) => {
   try {
     const { contentType, contentId, voteType, profileId, turnstileToken } = req.body;
 
-    // Verification Turnstile (invisible captcha)
-    if (TURNSTILE_INVISIBLE_SECRETKEY) {
+    // Verification Turnstile (invisible captcha), qu'une télé ne peut pas afficher :
+    // reliée à un compte, elle vote sans, sur les films et les séries seulement.
+    const tvVote = req.user.linkedTv && ['movie', 'tv'].includes(contentType);
+    if (TURNSTILE_INVISIBLE_SECRETKEY && !tvVote) {
       const check = await verifyTurnstileFromRequest(req, turnstileToken, 'invisible');
       if (!check.valid) {
         return res.status(check.status).json({ error: check.error });
