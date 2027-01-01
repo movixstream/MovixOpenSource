@@ -15,6 +15,7 @@ import UpdateDialog from './components/UpdateDialog';
 import { useAppUpdate } from './hooks/useAppUpdate';
 import { AddressProvider, useAddress } from './context/AddressContext';
 import { loadNetworkJournalPreference } from './services/networkJournal';
+import { t, locale } from './i18n';
 
 const { DnsModule } = NativeModules;
 
@@ -45,9 +46,9 @@ async function enableDnsFromPrompt(): Promise<void> {
       await AsyncStorage.setItem('dns_enabled', dnsActivated ? 'true' : 'false');
       if (!dnsActivated) {
         Alert.alert(
-          'Activation DNS requise',
-          'La configuration est installée. Active-la manuellement dans Réglages > Général > VPN et gestion de l’appareil > DNS.',
-          [{ text: 'Compris' }],
+          t('Activation DNS requise'),
+          t('La configuration est installée. Active-la manuellement dans Réglages > Général > VPN et gestion de l’appareil > DNS.'),
+          [{ text: t('Compris') }],
         );
       }
       return;
@@ -71,10 +72,10 @@ function promptDns(): Promise<void> {
   return new Promise(resolve => {
     Alert.alert(
       'DNS Cloudflare 1.1.1.1',
-      'Activer le DNS Cloudflare pour une navigation plus rapide et sécurisée ?\n\n(Recommandé)',
+      t('Activer le DNS Cloudflare pour une navigation plus rapide et sécurisée ?\n\n(Recommandé)'),
       [
         {
-          text: 'Non merci',
+          text: t('Non merci'),
           style: 'cancel',
           onPress: () => {
             AsyncStorage.setItem('dns_enabled', 'false')
@@ -83,7 +84,7 @@ function promptDns(): Promise<void> {
           },
         },
         {
-          text: 'Activer',
+          text: t('Activer'),
           style: 'default',
           onPress: () => {
             enableDnsFromPrompt().finally(resolve);
@@ -187,10 +188,6 @@ function AppShell({ dnsSettled }: { dnsSettled: boolean }) {
   const { state, accept, dismiss, cancel, openSettings, retry } = useAppUpdate(
     config?.githubUrl ?? null,
   );
-
-  // No i18n in the mobile app today — FR is the primary language. The JSON
-  // manifest still carries both `fr` and `en` release notes for future use.
-  const locale: 'fr' | 'en' = 'fr';
 
   const showScreen =
     state.manifest &&

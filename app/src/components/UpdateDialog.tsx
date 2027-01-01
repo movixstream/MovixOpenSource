@@ -9,6 +9,7 @@ import {
 
 import AppButton from './AppButton';
 import type { Manifest } from '../services/versionCheck';
+import { t } from '../i18n';
 
 type Props = {
   manifest: Manifest;
@@ -38,9 +39,9 @@ export default function UpdateDialog({
       <View style={styles.overlay}>
         <View style={styles.card} accessibilityViewIsModal accessibilityRole="alert">
           <Text style={styles.title}>
-            Nouvelle version {manifest.version} disponible
+            {t('Nouvelle version {version} disponible', { version: manifest.version })}
           </Text>
-          <Text style={styles.subtitle}>Taille : {sizeMb} MB</Text>
+          <Text style={styles.subtitle}>{t('Taille : {size} Mo', { size: sizeMb })}</Text>
 
           {!!notes && (
             <ScrollView style={styles.notesBox} nestedScrollEnabled>
@@ -51,7 +52,7 @@ export default function UpdateDialog({
           <View style={styles.actions}>
             {!manifest.mandatory && (
               <AppButton
-                title="Plus tard"
+                title={t('Plus tard')}
                 onPress={onLater}
                 style={styles.buttonLayout}
                 fallbackStyle={[styles.button, styles.buttonSecondary]}
@@ -59,7 +60,7 @@ export default function UpdateDialog({
               />
             )}
             <AppButton
-              title="Mettre à jour"
+              title={t('Mettre à jour')}
               variant="primary"
               onPress={onUpdate}
               style={styles.buttonLayout}

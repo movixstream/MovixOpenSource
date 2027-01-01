@@ -9,6 +9,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NativeGlassSurface } from './ios/NativeGlassSurface';
+import { t } from '../i18n';
 
 type Props = {
   onPress: () => void;
@@ -28,7 +29,7 @@ export default function MiniPill({ onPress }: Props) {
       onPress={onPress}
       activeOpacity={0.6}
       accessibilityRole="button"
-      accessibilityLabel="Ouvrir les réglages"
+      accessibilityLabel={t('Ouvrir les réglages')}
       style={[styles.wrapper, { bottom: insets.bottom + 8 }]}>
       {Platform.OS === 'ios' ? (
         <NativeGlassSurface interactive cornerRadius={14} style={styles.glass}>

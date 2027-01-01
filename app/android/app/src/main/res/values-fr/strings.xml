@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pip_rewind_10">Reculer de 10 secondes</string>
+    <string name="pip_play">Lecture</string>
+    <string name="pip_pause">Pause</string>
+    <string name="pip_forward_10">Avancer de 10 secondes</string>
+    <string name="cast_title">Movix diffuse vers %1$s</string>
+    <string name="cast_text">Le téléphone relaie la vidéo</string>
+    <string name="cast_relay_stop">Arrêter</string>
+    <string name="cast_channel">Diffusion Chromecast</string>
+    <string name="diagnostic_share">Partager le diagnostic Movix</string>
+    <string name="update_download">Téléchargement de la mise à jour Movix</string>
+</resources>

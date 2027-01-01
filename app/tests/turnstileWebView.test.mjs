@@ -34,7 +34,7 @@ function load(relativePath, dependencies = {}) {
   return module.exports;
 }
 
-const config = load('../src/config/index.ts');
+const config = load('../src/config/index.ts', { '../../app.json': {} });
 
 function renderWebView(os = 'ios', version = '18.0') {
   let clearedCapabilities = 0;

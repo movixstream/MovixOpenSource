@@ -277,13 +277,13 @@ class CastProxyForegroundService : Service() {
         }
         val notification = builder
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("Movix diffuse vers $deviceName")
-            .setContentText("Le téléphone relaie la vidéo")
+            .setContentTitle(getString(R.string.cast_title, deviceName))
+            .setContentText(getString(R.string.cast_text))
             .setOngoing(true)
             .addAction(
                 Notification.Action.Builder(
                     null,
-                    "Arrêter",
+                    getString(R.string.cast_relay_stop),
                     stopPendingIntent(this),
                 ).build(),
             )
@@ -305,7 +305,7 @@ class CastProxyForegroundService : Service() {
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ID,
-                "Diffusion Chromecast",
+                getString(R.string.cast_channel),
                 NotificationManager.IMPORTANCE_LOW,
             ),
         )

@@ -19,6 +19,7 @@ import type {
   UpdateStage,
 } from '../hooks/useAppUpdate';
 import { isValidHttpsUpdateUrl } from '../hooks/useAppUpdate';
+import { t } from '../i18n';
 
 type Props = {
   manifest: UpdateManifest;
@@ -32,8 +33,8 @@ type Props = {
 };
 
 function formatBytes(bytes: number): string {
-  if (bytes <= 0) return '0 MB';
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes <= 0) return t('{size} Mo', { size: 0 });
+  return t('{size} Mo', { size: (bytes / (1024 * 1024)).toFixed(1) });
 }
 
 function formatEta(bytesRemaining: number, bytesPerSecond: number): string {
@@ -48,16 +49,16 @@ function formatEta(bytesRemaining: number, bytesPerSecond: number): string {
 function errorLabel(error: UpdateError | null): string {
   switch (error) {
     case 'network':
-      return 'Problème de connexion';
+      return t('Problème de connexion');
     case 'sha_mismatch':
-      return 'Fichier corrompu, réessaye';
+      return t('Fichier corrompu, réessaye');
     case 'disk':
-      return 'Espace insuffisant sur l\'appareil';
+      return t("Espace insuffisant sur l'appareil");
     case 'install_denied':
-      return 'Installation annulée ou bloquée. Tu peux réessayer sans retélécharger.';
+      return t('Installation annulée ou bloquée. Tu peux réessayer sans retélécharger.');
     case 'unknown':
     default:
-      return 'Erreur inattendue';
+      return t('Erreur inattendue');
   }
 }
 
@@ -161,10 +162,10 @@ export default function UpdateScreen({
             style={styles.icon}
             resizeMode="contain"
           />
-          <Text style={styles.title}>Mise à jour vers {manifest.version}</Text>
+          <Text style={styles.title}>{t('Mise à jour vers {version}', { version: manifest.version })}</Text>
           {!!notes && (
             <View style={styles.notesCard}>
-              <Text style={styles.notesTitle}>Nouveautés</Text>
+              <Text style={styles.notesTitle}>{t('Nouveautés')}</Text>
               <ScrollView style={styles.notesScroll} nestedScrollEnabled>
                 <Text style={styles.notes}>{notes}</Text>
               </ScrollView>
@@ -172,18 +173,18 @@ export default function UpdateScreen({
           )}
           <Text style={styles.statusText}>
             {opensAltStore
-              ? 'Cette version est prête dans AltStore. Sur la page de Movix, touche le bouton de mise à jour.'
-              : 'La page de la version iOS s’ouvre dans ton navigateur. Le fichier doit ensuite être signé et installé avec un outil externe.'}
+              ? t('Cette version est prête dans AltStore. Sur la page de Movix, touche le bouton de mise à jour.')
+              : t('La page de la version iOS s’ouvre dans ton navigateur. Le fichier doit ensuite être signé et installé avec un outil externe.')}
           </Text>
           {iosOpenError && (
             <Text style={styles.errorText}>
               {opensAltStore
-                ? 'Impossible d’ouvrir AltStore. Ouvre-le toi-même pour mettre Movix à jour.'
-                : 'Impossible d’ouvrir la page de mise à jour sécurisée.'}
+                ? t('Impossible d’ouvrir AltStore. Ouvre-le toi-même pour mettre Movix à jour.')
+                : t('Impossible d’ouvrir la page de mise à jour sécurisée.')}
             </Text>
           )}
           <UpdateButton
-            title={opensAltStore ? 'Ouvrir AltStore' : 'Télécharger l’IPA'}
+            title={opensAltStore ? t('Ouvrir AltStore') : t('Télécharger l’IPA')}
             primary
             link
             systemImage={
@@ -192,7 +193,7 @@ export default function UpdateScreen({
             onPress={openIosUpdatePage}
           />
           {!manifest.mandatory && (
-            <UpdateButton title="Plus tard" onPress={onCancel} />
+            <UpdateButton title={t('Plus tard')} onPress={onCancel} />
           )}
         </View>
       </View>
@@ -209,13 +210,13 @@ export default function UpdateScreen({
         />
         <Text style={styles.title}>
           {stage === 'error'
-            ? 'Échec de la mise à jour'
-            : `Mise à jour vers ${manifest.version}`}
+            ? t('Échec de la mise à jour')
+            : t('Mise à jour vers {version}', { version: manifest.version })}
         </Text>
 
         {!!notes && stage !== 'error' && (
           <View style={styles.notesCard}>
-            <Text style={styles.notesTitle}>Nouveautés</Text>
+            <Text style={styles.notesTitle}>{t('Nouveautés')}</Text>
             <ScrollView style={styles.notesScroll} nestedScrollEnabled>
               <Text style={styles.notes}>{notes}</Text>
             </ScrollView>
@@ -233,39 +234,39 @@ export default function UpdateScreen({
             </Text>
             <Text style={styles.progressDetail}>
               {bps > 0
-                ? `${(bps / (1024 * 1024)).toFixed(1)} MB/s · ${formatEta(remaining, bps)} restantes`
-                : 'Démarrage…'}
+                ? t('{speed} Mo/s · {time} restantes', { speed: (bps / (1024 * 1024)).toFixed(1), time: formatEta(remaining, bps) })
+                : t('Démarrage…')}
             </Text>
 
             {!manifest.mandatory && (
-              <UpdateButton title="Annuler" onPress={onCancel} />
+              <UpdateButton title={t('Annuler')} onPress={onCancel} />
             )}
           </>
         )}
 
         {stage === 'verifying' && (
-          <Text style={styles.statusText}>Vérification du fichier…</Text>
+          <Text style={styles.statusText}>{t('Vérification du fichier…')}</Text>
         )}
 
         {stage === 'installing' && (
           <Text style={styles.statusText}>
-            Ouverture du programme d'installation…
+            {t("Ouverture du programme d'installation…")}
           </Text>
         )}
 
         {stage === 'need_permission' && (
           <>
             <Text style={styles.statusText}>
-              Autorise Movix à installer des APK pour continuer.
+              {t('Autorise Movix à installer des APK pour continuer.')}
             </Text>
             <UpdateButton
-              title="Ouvrir les réglages"
+              title={t('Ouvrir les réglages')}
               primary
               systemImage="gearshape"
               onPress={onOpenSettings}
             />
             {!manifest.mandatory && (
-              <UpdateButton title="Annuler" onPress={onCancel} />
+              <UpdateButton title={t('Annuler')} onPress={onCancel} />
             )}
           </>
         )}
@@ -274,13 +275,13 @@ export default function UpdateScreen({
           <>
             <Text style={styles.errorText}>{errorLabel(error)}</Text>
             <UpdateButton
-              title="Réessayer"
+              title={t('Réessayer')}
               primary
               systemImage="arrow.clockwise"
               onPress={onRetry}
             />
             {!manifest.mandatory && (
-              <UpdateButton title="Plus tard" onPress={onCancel} />
+              <UpdateButton title={t('Plus tard')} onPress={onCancel} />
             )}
           </>
         )}

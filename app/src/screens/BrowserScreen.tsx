@@ -34,6 +34,7 @@ import { setSystemBarsImmersive } from '../services/systemBars';
 import { APP_EXIT_FULLSCREEN_EVENT } from '../injection/app-chrome-shim';
 import { useAddress } from '../context/AddressContext';
 import SettingsScreen from './SettingsScreen';
+import { t } from '../i18n';
 
 const MAX_NETWORK_RETRIES = 2;
 const NETWORK_RETRY_WINDOW_MS = 30_000;
@@ -277,21 +278,21 @@ export default function BrowserScreen() {
             // pas s'empiler sur une autre couche de verre.
             <View style={styles.modalHeaderIOS}>
               <AppButton
-                title="Fermer"
+                title={t('Fermer')}
                 compact
-                accessibilityLabel="Fermer les paramètres"
+                accessibilityLabel={t('Fermer les paramètres')}
                 onPress={closeSettings}
                 style={styles.closeButtonIOS}
               />
-              <Text style={styles.modalTitle}>Paramètres</Text>
+              <Text style={styles.modalTitle}>{t('Paramètres')}</Text>
               <View style={styles.closeButtonIOS} />
             </View>
           ) : (
             <View style={styles.modalHeader}>
               <TouchableOpacity onPress={closeSettings} style={styles.closeButton}>
-                <Text style={styles.closeText}>Fermer</Text>
+                <Text style={styles.closeText}>{t('Fermer')}</Text>
               </TouchableOpacity>
-              <Text style={styles.modalTitle}>Paramètres</Text>
+              <Text style={styles.modalTitle}>{t('Paramètres')}</Text>
               <View style={styles.closeButton} />
             </View>
           )}

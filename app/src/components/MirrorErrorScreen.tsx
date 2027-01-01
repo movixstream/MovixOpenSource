@@ -8,6 +8,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppButton from './AppButton';
+import { t } from '../i18n';
 
 interface Props {
   telegramUrl: string;
@@ -24,14 +25,13 @@ export default function MirrorErrorScreen({ telegramUrl, onRetry }: Props) {
         { paddingTop: insets.top, paddingBottom: insets.bottom },
       ]}>
       <View style={styles.content}>
-        <Text style={styles.title}>Movix injoignable</Text>
+        <Text style={styles.title}>{t('Movix injoignable')}</Text>
         <Text style={styles.body}>
-          Tous les domaines Movix semblent bloqués ou hors ligne. Rejoins le
-          canal Matrix pour récupérer le nouveau lien officiel.
+          {t('Tous les domaines Movix semblent bloqués ou hors ligne. Rejoins le canal Matrix pour récupérer le nouveau lien officiel.')}
         </Text>
 
         <AppButton
-          title="Ouvrir Matrix"
+          title={t('Ouvrir Matrix')}
           variant="primary"
           systemImage="bubble.left.and.bubble.right.fill"
           accessibilityRole="link"
@@ -42,7 +42,7 @@ export default function MirrorErrorScreen({ telegramUrl, onRetry }: Props) {
         />
 
         <AppButton
-          title="Réessayer"
+          title={t('Réessayer')}
           systemImage="arrow.clockwise"
           onPress={onRetry}
           style={styles.buttonLayout}
