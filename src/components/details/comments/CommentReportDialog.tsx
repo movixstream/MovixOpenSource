@@ -33,7 +33,7 @@ export function CommentReportDialog({
     <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
       <DialogContent
         aria-describedby={undefined}
-        className="flex max-h-[90vh] w-[calc(100%-2rem)] max-w-md flex-col gap-0 overflow-y-auto border-white/10 bg-gray-900 backdrop-blur-none"
+        className="flex max-h-[90vh] w-[calc(100%-2rem)] max-w-md flex-col gap-0 overflow-y-auto border-white/10 bg-gray-800 backdrop-blur-none"
       >
         <DialogTitle className="mb-4 pr-8 text-xl leading-tight">{title}</DialogTitle>
         <div role="radiogroup" aria-label={title} className="mb-3 grid gap-2">

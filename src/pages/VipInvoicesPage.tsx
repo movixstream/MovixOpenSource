@@ -40,7 +40,7 @@ const STATUS_TONE: Record<VipInvoiceStatus, string> = {
   paid: 'border-emerald-300/35 bg-emerald-500/15 text-emerald-100',
   delivered: 'border-emerald-300/35 bg-emerald-500/15 text-emerald-100',
   expired: 'border-white/20 bg-white/10 text-white/75',
-  cancelled: 'border-red-400/35 bg-red-500/15 text-red-100'
+  cancelled: 'border-white/10 bg-white/10 text-red-400'
 };
 
 const PANEL_CLASS = 'rounded-2xl border border-white/10 bg-[#0a0a0a]/90';

@@ -288,8 +288,8 @@ const AppDownloadPage: React.FC = () => {
                     <p className="text-[11px] text-green-400/80 leading-tight">plus de sources</p>
                   </div>
                 </div>
-                <div className="flex-1 md:flex-none flex items-center gap-3 p-3 rounded-xl bg-red-500/10 border border-red-500/20">
-                  <div className="p-1.5 rounded-lg bg-red-500/20">
+                <div className="flex-1 md:flex-none flex items-center gap-3 p-3 rounded-xl bg-white/10 border border-white/10">
+                  <div className="p-1.5 rounded-lg bg-white/10">
                     <Minus className="w-4 h-4 text-red-400" strokeWidth={3} />
                   </div>
                   <div>

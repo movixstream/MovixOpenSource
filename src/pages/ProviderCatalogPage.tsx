@@ -2,7 +2,8 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, SlidersHorizontal, LayoutGrid, List, Loader2, Film, Tv, ChevronDown, X } from 'lucide-react';
+import { ArrowLeft, SlidersHorizontal, LayoutGrid, List, Loader2, Film, Tv, X } from 'lucide-react';
+import { Select } from '../components/ui/select';
 import SEO from '../components/SEO';
 import { SquareBackground } from '../components/ui/square-background';
 import { SearchGridCard, SearchListCard } from '../components/SearchCard';
@@ -18,25 +19,16 @@ import {
 
 interface FilterOption { value: string; label: string }
 
-// Native selects keep keyboard navigation and the mobile picker without a
-// portal measuring its position while the filter panel is opening.
 const CatalogSelect = ({ label, value, options, onChange }: {
     label: string;
     value: string;
     options: FilterOption[];
     onChange: (value: string) => void;
 }) => (
-    <label className="block min-w-0">
+    <div className="min-w-0">
         <span className="mb-2 block text-sm font-medium text-white/70">{label}</span>
-        <span className="relative block">
-            <select value={value} onChange={event => onChange(event.target.value)}
-                className="min-h-11 w-full min-w-0 appearance-none truncate rounded-xl border border-white/15 bg-[#171717] py-2.5 pl-3 pr-10 text-base text-white transition-colors hover:border-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:text-sm [color-scheme:dark]">
-                {!options.some(option => option.value === value) && <option value={value}>{value}</option>}
-                {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </select>
-            <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white opacity-60" />
-        </span>
-    </label>
+        <Select aria-label={label} value={value} options={options} onChange={onChange} placeholder={value} />
+    </div>
 );
 
 const buttonClass = 'min-h-11 rounded-xl border border-white/15 px-3 py-2 text-sm font-medium transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:cursor-default disabled:opacity-40';
@@ -245,7 +237,7 @@ const ProviderCatalogPage: React.FC = () => {
                             <CatalogSelect label={t('filter.genre')} value={genre} options={genreOptions} onChange={updateGenre} />
                             <CatalogSelect label={t('filter.sortBy')} value={filters.sort} options={sortOptions} onChange={value => updateFilter('sort', value)} />
                             <button type="button" aria-expanded={isFilterOpen} aria-controls="provider-catalog-filters"
-                                className={`${buttonClass} flex items-center justify-center gap-2 ${isFilterOpen ? 'border-red-500/60 bg-red-600/20' : 'bg-white/5'}`}
+                                className={`${buttonClass} flex items-center justify-center gap-2 ${isFilterOpen ? 'border-red-600 bg-red-600' : 'bg-white/5'}`}
                                 onClick={() => setIsFilterOpen(open => !open)}>
                                 <SlidersHorizontal aria-hidden="true" className="h-4 w-4 shrink-0" />
                                 {t('filter.title')}
@@ -293,7 +285,7 @@ const ProviderCatalogPage: React.FC = () => {
                             </div>
                         </div>
 
-                        {error && <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-500/30 bg-red-950/40 p-4">
+                        {error && <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/10 p-4">
                             <p className="text-sm text-white/90">{t('errors.contentLoadError')}</p>
                             <button type="button" onClick={() => setRetry(value => value + 1)} className={`${buttonClass} bg-white/5`}>{t('common.retry')}</button>
                         </div>}

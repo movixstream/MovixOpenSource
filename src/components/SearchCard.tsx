@@ -1,3 +1,5 @@
+import { formatRating } from '@/components/sagas/sagaFormat';
+import i18n from '@/i18n';
 import React, { useState, useCallback } from 'react';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import { useTranslation } from 'react-i18next';
@@ -172,7 +174,7 @@ export const SearchGridCard: React.FC<GridCardProps> = React.memo(({ item, index
             style={palette?.style}
         >
             {/* Badge */}
-            <span className="absolute top-2 left-2 z-10 px-2 py-1 rounded-lg bg-black/75 text-[10px] font-semibold uppercase tracking-wider text-white/80">
+            <span className="absolute top-2 left-2 z-10 px-2 py-1 rounded-full bg-black/75 text-[10px] font-semibold uppercase tracking-wider text-white/80">
                 {item.media_type === 'tv' ? serieLabel : movieLabel}
             </span>
 
@@ -235,7 +237,7 @@ export const SearchGridCard: React.FC<GridCardProps> = React.memo(({ item, index
                     <div className="flex items-center gap-1">
                         <Star className="w-3 h-3 text-yellow-400" />
                         <span className="text-xs text-white/80">
-                            {item.vote_average ? item.vote_average.toFixed(1) : 'N/A'}
+                            {item.vote_average ? formatRating(item.vote_average, i18n.language) : 'N/A'}
                         </span>
                     </div>
                     <span className="media-card-muted text-xs text-white/60">
@@ -313,7 +315,7 @@ export const SearchListCard: React.FC<ListCardProps> = React.memo(({ item, index
                 style={palette?.style}
             >
                 <div className="relative flex-shrink-0">
-                    <span className="absolute top-1 left-1 z-10 px-2 py-1 rounded-lg bg-black/75 text-[10px] font-semibold uppercase tracking-wider text-white/80">
+                    <span className="absolute top-1 left-1 z-10 px-2 py-1 rounded-full bg-black/75 text-[10px] font-semibold uppercase tracking-wider text-white/80">
                         {item.media_type === 'tv' ? serieLabel : movieLabel}
                     </span>
                     <img
@@ -335,7 +337,7 @@ export const SearchListCard: React.FC<ListCardProps> = React.memo(({ item, index
                         <div className="media-card-muted flex items-center gap-3 text-sm text-white/50 mt-1">
                             <div className="flex items-center gap-1">
                                 <Star className="w-4 h-4 text-yellow-400" fill="currentColor" />
-                                <span>{item.vote_average?.toFixed(1) || 'N/A'}</span>
+                                <span>{item.vote_average ? formatRating(item.vote_average, i18n.language) : 'N/A'}</span>
                             </div>
                             <div className="flex items-center gap-1">
                                 <Calendar className="w-4 h-4 text-white opacity-30" />

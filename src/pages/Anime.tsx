@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { useTranslation } from 'react-i18next';
+import { WifiOff } from 'lucide-react';
+import { EmptyState } from '../components/profile/ui';
 import HeroSlider from '../components/HeroSlider';
 import CatalogRows from '../components/CatalogRows';
 import CatalogSkeleton from '../components/skeletons/CatalogSkeleton';
@@ -369,9 +371,12 @@ const Anime: React.FC = () => {
   if (error) {
     return (
       <div className="flex items-center justify-center h-screen">
-        <div className="bg-red-600/10 text-red-600 px-6 py-4 rounded-lg">
-          {error}
-        </div>
+        <EmptyState
+          icon={<WifiOff />}
+          title={error}
+          description={t('common.checkConnection')}
+          action={{ label: t('common.retry'), onClick: () => window.location.reload() }}
+        />
       </div>
     );
   }

@@ -13,7 +13,7 @@ const badgeVariants = cva(
                 not_found_recent: "bg-orange-950/80 text-orange-200 border border-orange-500/30 backdrop-blur-md",
                 searching: "bg-white/10 text-white/80 border border-white/20 backdrop-blur-md",
                 added: "bg-green-950/80 text-green-200 border border-green-500/30 backdrop-blur-md",
-                rejected: "bg-red-950/80 text-red-200 border border-red-500/30 backdrop-blur-md",
+                rejected: "bg-white/10 text-red-400 border border-white/10 backdrop-blur-md",
                 movie: "bg-black/75 text-white border border-white/20 backdrop-blur-md shadow-sm",
                 tv: "bg-black/75 text-white border border-white/20 backdrop-blur-md shadow-sm",
                 premium: "bg-gradient-to-r from-amber-600/80 to-orange-600/80 text-white border border-amber-500/30",

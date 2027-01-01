@@ -1,3 +1,5 @@
+import { formatRating } from '@/components/sagas/sagaFormat';
+import i18n from '@/i18n';
 import { forwardRef, useRef, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion, useDragControls, useReducedMotionConfig } from 'framer-motion';
@@ -198,7 +200,7 @@ export default function WhyPanel({ map, itemKey, docked, onClose, onSelect, onEx
             {!!entity.rating && entity.rating > 0 && (
               <span className="cg-why-rating">
                 <Star size={13} fill="currentColor" aria-hidden="true" />
-                {entity.rating.toFixed(1)}
+                {formatRating(entity.rating, i18n.language)}
               </span>
             )}
           </div>

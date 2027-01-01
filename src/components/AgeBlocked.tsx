@@ -19,8 +19,8 @@ export function AgeBlocked({ title, description, onRetry }: AgeBlockedProps): JS
   return (
     <div className="flex min-h-screen items-center justify-center bg-black px-4 pb-10 pt-20">
       <div className="max-w-md text-center">
-        <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-red-600/20">
-          <Lock aria-hidden="true" className="h-10 w-10 text-red-500" />
+        <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-white/10">
+          <Lock aria-hidden="true" className="h-10 w-10 text-gray-300" />
         </div>
         <h2 className="mb-3 text-2xl font-bold text-white">{title}</h2>
         <p className="mb-6 text-white/60">{description}</p>

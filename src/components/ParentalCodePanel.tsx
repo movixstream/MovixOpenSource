@@ -9,9 +9,9 @@ const ParentalCodePanel: React.FC = () => {
   const { t } = useTranslation();
   const { hasCode, chooseCode, removeCode } = useParentalCode();
   return (
-    <div className="mx-auto mb-8 flex max-w-2xl flex-col items-center gap-4 rounded-xl bg-gray-900 p-4 text-center sm:flex-row sm:p-5 sm:text-left">
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-600/20">
-        <Lock className="h-5 w-5 text-red-500" aria-hidden="true" />
+    <div className="mx-auto mb-8 flex max-w-2xl flex-col items-center gap-4 rounded-xl bg-white/5 p-4 text-center sm:flex-row sm:p-5 sm:text-left">
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10">
+        <Lock className="h-5 w-5 text-gray-300" aria-hidden="true" />
       </div>
       <div className="min-w-0 flex-1">
         <p className="font-medium text-white">{t('parentalCode.title')}</p>

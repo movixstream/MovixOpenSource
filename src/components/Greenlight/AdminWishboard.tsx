@@ -1293,7 +1293,7 @@ const AdminWishboard: React.FC = () => {
                                                     {entry.username}
                                                 </p>
                                                 <Badge variant={entry.role === 'admin' ? 'default' : 'secondary'} className={`text-xs ${
-                                                    entry.role === 'admin' ? 'bg-red-500/20 text-red-400' : 'bg-blue-500/20 text-blue-400'
+                                                    entry.role === 'admin' ? 'bg-white/10 text-red-400' : 'bg-blue-500/20 text-blue-400'
                                                 }`}>
                                                     {entry.role === 'admin' ? 'Admin' : 'Uploader'}
                                                 </Badge>
@@ -1396,7 +1396,7 @@ const AdminWishboard: React.FC = () => {
                     variant="secondary"
                     onClick={clearBatchCache}
                     disabled={loading || batchChecking}
-                    className="bg-red-500/20 hover:bg-red-500/30 text-red-400"
+                    className="bg-white/10 hover:bg-white/20 text-red-400"
                     title={t('admin.clearCheckCache')}
                 >
                     <Trash2 className="h-4 w-4" />
@@ -1591,7 +1591,7 @@ const AdminWishboard: React.FC = () => {
                                                         whileHover={{ scale: 1.1 }}
                                                         whileTap={{ scale: 0.9 }}
                                                         onClick={() => handleCheckSources(request)}
-                                                        className="p-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 transition-colors"
+                                                        className="p-2 rounded-lg bg-white/10 hover:bg-white/20 transition-colors"
                                                         title={t('admin.checkSources')}
                                                     >
                                                         <Play className="h-4 w-4 text-red-400" />
@@ -1627,7 +1627,7 @@ const AdminWishboard: React.FC = () => {
                                                             setSelectedRequest(request);
                                                             setDeleteModalOpen(true);
                                                         }}
-                                                        className="p-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 transition-colors"
+                                                        className="p-2 rounded-lg bg-white/10 hover:bg-white/20 transition-colors"
                                                         title={t('admin.delete')}
                                                     >
                                                         <Trash2 className="h-4 w-4 text-red-400" />
@@ -2037,7 +2037,7 @@ const AdminWishboard: React.FC = () => {
                         <div className="space-y-4">
                             {/* Summary Stats */}
                             <div className="grid grid-cols-3 gap-3">
-                                <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-3 text-center">
+                                <div className="bg-white/10 border border-white/10 rounded-lg p-3 text-center">
                                     <p className="text-2xl font-bold text-red-400">
                                         {batchResults.filter(r => r.availableCategories === 0).length}
                                     </p>
@@ -2067,7 +2067,7 @@ const AdminWishboard: React.FC = () => {
                                             {t('admin.noSourceLabel')} ({batchResults.filter(r => r.availableCategories === 0).length})
                                         </h4>
                                         {batchResults.filter(r => r.availableCategories === 0).map((item) => (
-                                            <div key={item.request.id} className="bg-red-500/10 border border-red-500/20 rounded-lg p-2 flex items-center gap-2">
+                                            <div key={item.request.id} className="bg-white/10 border border-white/10 rounded-lg p-2 flex items-center gap-2">
                                                 {item.request.poster_path && (
                                                     <img src={`https://image.tmdb.org/t/p/w45${item.request.poster_path}`} alt="" className="w-8 h-12 rounded object-cover" />
                                                 )}

@@ -208,7 +208,7 @@ const CalendarTitleField: React.FC<CalendarTitleFieldProps> = ({
                 width: rect.width,
                 zIndex: 100010,
               }}
-              className="max-h-72 overflow-y-auto overscroll-contain rounded-xl border border-white/10 bg-gray-900 p-1 shadow-2xl shadow-black/60"
+              className="max-h-72 overflow-y-auto overscroll-contain rounded-xl border border-white/10 bg-gray-800 p-1 shadow-2xl shadow-black/60"
             >
               {suggestions.map((result) => {
                 const title = result.title ?? result.name ?? '';

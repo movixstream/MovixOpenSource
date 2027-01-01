@@ -1,3 +1,4 @@
+import { formatRating } from '@/components/sagas/sagaFormat';
 import React, { useLayoutEffect, useEffect, useState, useCallback, useRef, startTransition } from 'react';
 import { useTranslation } from 'react-i18next';
 import i18n from '../i18n';
@@ -401,7 +402,7 @@ const Top10Page: React.FC = () => {
         {/* Hero */}
         <div className="max-w-4xl mx-auto text-center mb-14">
           <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="mb-6">
-            <div className="inline-flex items-center justify-center p-3 bg-red-500/10 rounded-full mb-4 ring-1 ring-red-500/40">
+            <div className="inline-flex items-center justify-center p-3 bg-white/10 rounded-full mb-4 ring-1 ring-white/10">
               <Trophy className="w-8 h-8 text-red-500" />
             </div>
             <h1 className="text-4xl md:text-6xl font-black tracking-tight mb-4 pb-4 flex flex-col items-center gap-1">
@@ -630,7 +631,7 @@ const Top10Page: React.FC = () => {
                                 {entry.voteAverage && entry.voteAverage > 0 && (
                                   <span className="flex items-center gap-0.5 text-xs text-amber-400/80">
                                     <Star className="w-3 h-3 fill-current text-amber-400 opacity-80" />
-                                    {entry.voteAverage.toFixed(1)}
+                                    {formatRating(entry.voteAverage, i18n.language)}
                                   </span>
                                 )}
                               </div>
@@ -719,7 +720,7 @@ const Top10Page: React.FC = () => {
                 {/* Card: What counts as a view */}
                 <div className="space-y-3">
                   <div className="flex items-center gap-2 mb-3">
-                    <div className="p-2 rounded-lg bg-red-500/10">
+                    <div className="p-2 rounded-lg bg-white/10">
                       <Eye className="w-5 h-5 text-red-500" />
                     </div>
                     <h3 className="text-base font-semibold text-white">{t('top10.whatCounts')}</h3>

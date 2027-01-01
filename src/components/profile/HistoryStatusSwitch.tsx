@@ -50,7 +50,7 @@ export default function HistoryStatusSwitch({ active, counts, onChange, panelId,
     <div
       role="tablist"
       aria-label={t('profilePage.history.statusLabel', 'Statut')}
-      className="grid w-full grid-cols-3 gap-1 rounded-2xl bg-gray-900 p-1 sm:inline-flex sm:w-auto sm:rounded-full"
+      className="grid w-full grid-cols-3 gap-1 rounded-2xl bg-white/5 p-1 sm:inline-flex sm:w-auto sm:rounded-full"
     >
       {STATUSES.map((status, index) => {
         const selected = status === active;

@@ -477,7 +477,7 @@ const SubmitLinkPage: React.FC = () => {
     const statusColors: Record<string, string> = {
         pending: 'bg-yellow-500/20 text-yellow-400',
         approved: 'bg-green-500/20 text-green-400',
-        rejected: 'bg-red-500/20 text-red-400',
+        rejected: 'bg-white/10 text-red-400',
     };
     const statusLabels: Record<string, string> = {
         pending: t('greenlight.pendingStatus'),
@@ -518,7 +518,7 @@ const SubmitLinkPage: React.FC = () => {
                             rel="noopener noreferrer"
                             className="flex items-center gap-3 p-3 rounded-xl bg-gradient-to-r from-red-500/10 to-red-500/10 border border-red-500/20 hover:border-red-500/40 transition-all group"
                         >
-                            <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-red-500/20 flex items-center justify-center">
+                            <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-white/10 flex items-center justify-center">
                                 <Sparkles className="w-5 h-5 text-red-400" />
                             </div>
                             <div className="flex-1 min-w-0">
@@ -536,14 +536,14 @@ const SubmitLinkPage: React.FC = () => {
                     {/* Limits badge */}
                     {limitStatus && (
                         <div className="flex flex-wrap justify-center gap-3 mt-4">
-                            <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${limitStatus.movies.remaining > 0 ? 'bg-green-500/10 text-green-400 border border-green-500/20' : 'bg-red-500/10 text-red-400 border border-red-500/20'}`}>
+                            <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${limitStatus.movies.remaining > 0 ? 'bg-green-500/10 text-green-400 border border-green-500/20' : 'bg-white/10 text-red-400 border border-white/10'}`}>
                                 <Film className="w-3 h-3" />
                                 {limitStatus.movies.remaining > 0
                                     ? t('greenlight.moviesRemaining', { remaining: limitStatus.movies.remaining, limit: limitStatus.movies.limit })
                                     : t('greenlight.moviesLimitReached')
                                 }
                             </span>
-                            <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${limitStatus.series.remaining > 0 ? 'bg-green-500/10 text-green-400 border border-green-500/20' : 'bg-red-500/10 text-red-400 border border-red-500/20'}`}>
+                            <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${limitStatus.series.remaining > 0 ? 'bg-green-500/10 text-green-400 border border-green-500/20' : 'bg-white/10 text-red-400 border border-white/10'}`}>
                                 <Tv className="w-3 h-3" />
                                 {limitStatus.series.remaining > 0
                                     ? t('greenlight.seriesRemaining', { remaining: limitStatus.series.remaining, limit: limitStatus.series.limit })
@@ -838,11 +838,11 @@ const SubmitLinkPage: React.FC = () => {
                                                 }}
                                                 className={`group/icon flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-all ${
                                                     linkInputMode === 'individual'
-                                                        ? 'bg-red-500/20 text-red-400'
+                                                        ? 'bg-red-600 text-white'
                                                         : 'text-white/40 hover:text-white/60'
                                                 }`}
                                             >
-                                                <List className={`w-3.5 h-3.5 transition-[color,opacity] ${(linkInputMode === 'individual' ? "text-red-400 opacity-100" : "text-white opacity-40 group-hover/icon:opacity-60")}`} />
+                                                <List className={`w-3.5 h-3.5 transition-[color,opacity] ${(linkInputMode === 'individual' ? "text-white opacity-100" : "text-white opacity-40 group-hover/icon:opacity-60")}`} />
                                                 {t('greenlight.detailedMode')}
                                             </button>
                                             <button
@@ -855,11 +855,11 @@ const SubmitLinkPage: React.FC = () => {
                                                 }}
                                                 className={`group/icon flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-all ${
                                                     linkInputMode === 'textarea'
-                                                        ? 'bg-red-500/20 text-red-400'
+                                                        ? 'bg-red-600 text-white'
                                                         : 'text-white/40 hover:text-white/60'
                                                 }`}
                                             >
-                                                <AlignLeft className={`w-3.5 h-3.5 transition-[color,opacity] ${(linkInputMode === 'textarea' ? "text-red-400 opacity-100" : "text-white opacity-40 group-hover/icon:opacity-60")}`} />
+                                                <AlignLeft className={`w-3.5 h-3.5 transition-[color,opacity] ${(linkInputMode === 'textarea' ? "text-white opacity-100" : "text-white opacity-40 group-hover/icon:opacity-60")}`} />
                                                 {t('greenlight.textMode')}
                                             </button>
                                         </div>
@@ -1008,7 +1008,7 @@ const SubmitLinkPage: React.FC = () => {
                                         <motion.div
                                             initial={{ opacity: 0, y: -5 }}
                                             animate={{ opacity: 1, y: 0 }}
-                                            className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-sm text-red-400 flex items-center gap-2"
+                                            className="mb-4 p-3 rounded-xl bg-white/10 border border-white/10 text-sm text-red-400 flex items-center gap-2"
                                         >
                                             <AlertCircle className="w-4 h-4 flex-shrink-0" />
                                             {error}
@@ -1348,7 +1348,7 @@ const LinkInputForm: React.FC<LinkInputFormProps> = ({
                 <motion.div
                     initial={{ opacity: 0, y: -5 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-sm text-red-400 flex items-center gap-2"
+                    className="mb-4 p-3 rounded-xl bg-white/10 border border-white/10 text-sm text-red-400 flex items-center gap-2"
                 >
                     <AlertCircle className="w-4 h-4 flex-shrink-0" />
                     {error}

@@ -66,7 +66,7 @@ const SpoilerToggle: React.FC<SpoilerToggleProps> = ({ checked, onChange, size =
       type="button"
       onClick={() => onChange(!checked)}
       className={`flex items-center gap-2 transition-all duration-200 rounded-lg font-medium ${checked
-        ? 'bg-red-600/20 text-red-400 border-2 border-red-500/50 hover:bg-red-600/30 hover:border-red-500'
+        ? 'bg-red-600 text-white border-2 border-red-600 hover:bg-red-700 hover:border-red-600'
         : 'bg-gray-700/50 text-gray-300 border-2 border-gray-600/50 hover:bg-gray-700/70 hover:border-gray-500'
         } ${sizeClasses}`}
     >
@@ -956,13 +956,13 @@ const CommentsSection: React.FC<CommentsSectionProps> = ({ contentType, contentI
                     {t('comments.limit')}
                   </div>
                   <div className={`px-3 py-1.5 rounded-lg border ${commentLimits.movieLimit !== null && commentLimits.movieCount >= commentLimits.movieLimit
-                    ? 'bg-red-500/10 border-red-500/30 text-red-400'
+                    ? 'bg-white/10 border-white/10 text-red-400'
                     : 'bg-gray-700/30 border-gray-600/30 text-gray-400'
                     }`}>
                     {contentType === 'movie' ? t('comments.onThisMovie') : t('comments.onThisSeries')} : <span className="font-semibold text-gray-200">{commentLimits.movieCount}/{commentLimits.movieLimit}</span>
                   </div>
                   <div className={`px-3 py-1.5 rounded-lg border ${commentLimits.hourLimit !== null && commentLimits.hourCount >= commentLimits.hourLimit
-                    ? 'bg-red-500/10 border-red-500/30 text-red-400'
+                    ? 'bg-white/10 border-white/10 text-red-400'
                     : 'bg-gray-700/30 border-gray-600/30 text-gray-400'
                     }`}>
                     {t('comments.thisHour')} : <span className="font-semibold text-gray-200">{commentLimits.hourCount}/{commentLimits.hourLimit}</span>
@@ -971,7 +971,7 @@ const CommentsSection: React.FC<CommentsSectionProps> = ({ contentType, contentI
               )}
               {commentLimits && commentLimits.isAdmin && (
                 <div className="mt-3 flex flex-wrap gap-3 text-xs sm:text-sm items-center">
-                  <div className="px-3 py-1.5 rounded-lg border bg-red-600/20 border-red-500/30 text-red-400 font-semibold">
+                  <div className="px-3 py-1.5 rounded-lg border bg-white/10 border-white/10 text-red-400 font-semibold">
                     👑 {t('comments.adminNoLimit')}
                   </div>
                 </div>
@@ -1020,7 +1020,7 @@ const CommentsSection: React.FC<CommentsSectionProps> = ({ contentType, contentI
             aria-pressed={followingComments}
             title={followingComments ? t('comments.unfollowHint') : t('comments.followHint')}
             className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium border transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${followingComments
-              ? 'bg-red-500/20 border-red-500/40 text-white/80 hover:bg-red-500/30'
+              ? 'bg-red-600 border-red-600 text-white hover:bg-red-700'
               : 'bg-gray-800/60 border-gray-700/60 text-gray-300 hover:bg-gray-700/60 hover:text-white'
               }`}
           >

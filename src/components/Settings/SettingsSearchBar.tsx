@@ -189,13 +189,13 @@ export const SettingsSearchBar = ({ contentRootRef, onNavigate }: SettingsSearch
                       onMouseEnter={() => setActiveIndex(index)}
                       onClick={() => activate(item)}
                       className={`min-w-0 rounded-xl border px-3 py-2.5 text-left transition-colors ${index === activeResultIndex
-                        ? 'border-red-500/50 bg-red-500/10 text-white'
-                        : 'border-gray-800/80 bg-black/20 text-gray-300 hover:border-red-500/50 hover:bg-red-500/5'
+                        ? 'border-red-600 bg-red-600 text-white'
+                        : 'border-gray-800/80 bg-black/20 text-gray-300 hover:bg-white/5'
                       }`}
                     >
                       <span className="block truncate text-sm font-medium">{item.title}</span>
                       {item.description && (
-                        <span className="mt-1 block truncate text-xs text-gray-500">{item.description}</span>
+                        <span className="mt-1 block truncate text-xs opacity-80">{item.description}</span>
                       )}
                     </button>
                   ))}

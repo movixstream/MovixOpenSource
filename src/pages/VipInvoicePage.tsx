@@ -71,7 +71,7 @@ const STATUS_STYLE: Record<VipInvoiceStatus, { tone: string; icon: LucideIcon; i
   paid: { tone: 'border-emerald-300/35 bg-emerald-500/15 text-emerald-100', icon: CheckCircle2 },
   delivered: { tone: 'border-emerald-300/35 bg-emerald-500/15 text-emerald-100', icon: CheckCircle2 },
   expired: { tone: 'border-white/20 bg-white/10 text-white/80', icon: TimerOff, iconTone: 'text-white opacity-80' },
-  cancelled: { tone: 'border-red-400/35 bg-red-500/15 text-red-100', icon: XCircle }
+  cancelled: { tone: 'border-white/10 bg-white/10 text-red-400', icon: XCircle }
 };
 
 // Statuts où le don peut encore avancer : la page se revérifie toute seule.

@@ -361,7 +361,7 @@ const TVDetails = ({ onRetry }: { onRetry: () => void }): JSX.Element => {
     ? getMaskedContent(tvShow.overview || t('details.noSynopsis'), 'episodeOverviews')
     : (tvShow.overview || t('details.noSynopsis'));
 
-  // Bouton principal : reprendre, continuer ou commencer, avec le temps de reprise.
+  // Bouton principal : « Regarder », puis « Reprendre », même pour l'épisode suivant.
   const resumeNames = { episode: resumeData.episodeNumber, season: getSeasonDisplayName(resumeData.seasonNumber, t) };
   const resumeNumbers = { episode: resumeData.episodeNumber, season: resumeData.seasonNumber };
   const primaryAction = resumeData.hasProgress
@@ -376,13 +376,13 @@ const TVDetails = ({ onRetry }: { onRetry: () => void }): JSX.Element => {
     }
     : (availableSeasons.length > 0 && resumeData.seasonNumber !== defaultStartSeason) || resumeData.episodeNumber !== 1
       ? {
-        label: t('details.continueEpisodeShort', resumeNumbers),
-        title: t('details.continueEpisode', resumeNames),
+        label: t('details.resumeEpisodeShort', resumeNumbers),
+        title: t('details.resumeEpisode', resumeNames),
         detail: null,
         progress: null,
       }
       : {
-        label: t('details.startEpisodeShort', { season: defaultStartSeason }),
+        label: t('details.watchBtn'),
         title: t('details.startEpisode', { season: getSeasonDisplayName(defaultStartSeason, t) }),
         detail: null,
         progress: null,

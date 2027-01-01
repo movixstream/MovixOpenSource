@@ -170,7 +170,7 @@ const SKELETON_WIDTHS = [
  */
 export function HistoryRowsSkeleton({ count }: { count: number }) {
   return (
-    <ul className="animate-skeleton-fade divide-y divide-white/[0.06] overflow-hidden rounded-xl bg-gray-900 motion-reduce:animate-none" aria-hidden="true">
+    <ul className="animate-skeleton-fade divide-y divide-white/[0.06] overflow-hidden rounded-xl bg-white/5 motion-reduce:animate-none" aria-hidden="true">
       {Array.from({ length: count }, (_, index) => {
         const widths = SKELETON_WIDTHS[index % SKELETON_WIDTHS.length];
         return (

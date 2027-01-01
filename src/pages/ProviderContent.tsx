@@ -1,3 +1,5 @@
+import { formatRating } from '@/components/sagas/sagaFormat';
+import i18n from '@/i18n';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
@@ -142,7 +144,7 @@ const sliderStyles = `
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: #141414;
+  background-color: #1a1a1a;
   opacity: 0;
   display: flex;
   flex-direction: column;
@@ -1180,7 +1182,7 @@ const ProviderContent: React.FC = () => {
                             <div>
                               <h3 className="text-lg font-bold">{item.title || item.name}</h3>
                               <div className="mt-2 text-sm">
-                                {t('providerCatalog.rating')}: {item.vote_average?.toFixed(1)}/10
+                                {t('providerCatalog.rating')}: {item.vote_average != null && formatRating(item.vote_average, i18n.language)}/10
                               </div>
                               <div className="mt-1 text-sm text-gray-300">
                                 {item.media_type === 'movie' ? t('providerCatalog.filmLabel') : t('providerCatalog.seriesLabel')}

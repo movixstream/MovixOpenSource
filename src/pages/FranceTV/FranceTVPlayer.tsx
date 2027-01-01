@@ -1070,7 +1070,7 @@ const FranceTVPlayer: React.FC = () => {
                         key={q.value}
                         onClick={() => handleQualityChange(q.value)}
                         className={`w-full text-left px-3 py-2.5 rounded-lg text-sm transition-colors cursor-pointer ${
-                          selectedQuality === q.value ? 'bg-red-600/20 text-red-400' : 'text-gray-300 hover:bg-white/5'
+                          selectedQuality === q.value ? 'bg-red-600 text-white' : 'text-gray-300 hover:bg-white/5'
                         }`}
                       >
                         {q.label}
@@ -1086,7 +1086,7 @@ const FranceTVPlayer: React.FC = () => {
                         key={a.value}
                         onClick={() => handleAudioChange(a.value)}
                         className={`w-full text-left px-3 py-2.5 rounded-lg text-sm transition-colors cursor-pointer ${
-                          selectedAudio === a.value ? 'bg-red-600/20 text-red-400' : 'text-gray-300 hover:bg-white/5'
+                          selectedAudio === a.value ? 'bg-red-600 text-white' : 'text-gray-300 hover:bg-white/5'
                         }`}
                       >
                         {a.label}
@@ -1102,7 +1102,7 @@ const FranceTVPlayer: React.FC = () => {
                         key={s.value}
                         onClick={() => handleSubChange(s.value)}
                         className={`w-full text-left px-3 py-2.5 rounded-lg text-sm transition-colors cursor-pointer ${
-                          selectedSub === s.value ? 'bg-red-600/20 text-red-400' : 'text-gray-300 hover:bg-white/5'
+                          selectedSub === s.value ? 'bg-red-600 text-white' : 'text-gray-300 hover:bg-white/5'
                         }`}
                       >
                         {s.label}
@@ -1118,7 +1118,7 @@ const FranceTVPlayer: React.FC = () => {
                         key={speed}
                         onClick={() => handleSpeedChange(speed)}
                         className={`w-full text-left px-3 py-2.5 rounded-lg text-sm transition-colors cursor-pointer ${
-                          playbackSpeed === speed ? 'bg-red-600/20 text-red-400' : 'text-gray-300 hover:bg-white/5'
+                          playbackSpeed === speed ? 'bg-red-600 text-white' : 'text-gray-300 hover:bg-white/5'
                         }`}
                       >
                         {speed === 1 ? t('watch.normalLabel') : `${speed}x`}

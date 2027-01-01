@@ -90,7 +90,7 @@ const AdminPanel: React.FC = () => {
       <motion.div 
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        className="min-h-screen bg-gray-900 flex items-center justify-center px-4"
+        className="min-h-screen bg-black flex items-center justify-center px-4"
       >
         <div className="bg-gray-800 p-8 rounded-lg shadow-lg w-full max-w-md">
           <div className="flex items-center justify-center mb-8">
@@ -133,7 +133,7 @@ const AdminPanel: React.FC = () => {
     <motion.div 
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      className="min-h-screen bg-gray-900 p-8"
+      className="min-h-screen bg-black p-8"
     >
       <div className="max-w-4xl mx-auto">
         <h1 className="text-3xl font-bold text-white mb-8">{t('admin.adminPanel')}</h1>

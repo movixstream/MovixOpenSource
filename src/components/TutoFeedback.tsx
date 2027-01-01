@@ -112,7 +112,7 @@ const TutoFeedback: React.FC<TutoFeedbackProps> = ({ slug }) => {
                 aria-pressed={pendingVote === 'down'}
                 className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg border text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                   pendingVote === 'down'
-                    ? 'border-red-500/60 bg-red-500/15 text-red-300'
+                    ? 'border-red-600 bg-red-600 text-white'
                     : 'border-white/15 bg-white/5 text-zinc-300 hover:border-red-500/40 hover:text-red-300'
                 }`}
               >

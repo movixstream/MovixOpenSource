@@ -120,7 +120,7 @@ const AboutRadar: React.FC = () => {
       : t('whatIsMovix.radar.summaryNone');
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-[#141414] p-3 text-sm sm:p-4" aria-label={t('whatIsMovix.radar.label')}>
+    <div className="rounded-2xl border border-white/10 bg-white/5 p-3 text-sm sm:p-4" aria-label={t('whatIsMovix.radar.label')}>
       <div className="flex items-center gap-2.5 rounded-xl bg-[#1f1f1f] px-3 py-2.5">
         <Search className="h-4 w-4 flex-none text-zinc-400" aria-hidden="true" />
         <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] overflow-hidden">

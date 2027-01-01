@@ -217,7 +217,7 @@ const ExtensionPage: React.FC = () => {
                 {/* Without Extension */}
                 <div className="space-y-4">
                   <div className="flex items-center gap-2 mb-4">
-                    <div className="p-2 rounded-lg bg-red-500/10">
+                    <div className="p-2 rounded-lg bg-white/10">
                       <AlertTriangle className="w-5 h-5 text-red-500" />
                     </div>
                     <h3 className="text-lg font-semibold text-red-400">{t('extension.withoutExtension')}</h3>
@@ -241,7 +241,7 @@ const ExtensionPage: React.FC = () => {
                         <p className="text-xs text-red-400 mt-1">{t('extension.diagramDiffIP')}</p>
                       </div>
                     </div>
-                    <div className="flex items-start gap-3 p-3 rounded-lg bg-red-500/10 border border-red-500/20">
+                    <div className="flex items-start gap-3 p-3 rounded-lg bg-white/10 border border-white/10">
                       <Lock className="w-5 h-5 text-red-500 mt-0.5 flex-shrink-0" />
                       <div>
                         <p className="text-sm text-red-300 font-medium">{t('extension.diagramBlocked')}</p>

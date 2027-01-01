@@ -614,7 +614,7 @@ export const SourcePriorityPanel: React.FC = () => {
           <div className="flex items-start gap-3">
             <span
               aria-hidden
-              className="shrink-0 flex items-center justify-center w-11 h-11 rounded-full bg-red-500/15 border border-red-500/30"
+              className="shrink-0 flex items-center justify-center w-11 h-11 rounded-full bg-white/10 border border-white/10"
             >
               <AlertTriangle size={22} className="text-red-400" />
             </span>

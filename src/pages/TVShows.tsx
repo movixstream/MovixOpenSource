@@ -5,7 +5,8 @@ import CatalogRows from '../components/CatalogRows';
 import CatalogSkeleton from '../components/skeletons/CatalogSkeleton';
 import EmblaCarouselGenres from '../components/EmblaCarouselGenres';
 import CarouselTitle from '../components/CarouselTitle';
-import { Compass } from 'lucide-react';
+import { Compass, WifiOff } from 'lucide-react';
+import { EmptyState } from '../components/profile/ui';
 
 import TelegramPromotion from '../components/TelegramPromotion';
 import { useWrappedTracker } from '../hooks/useWrappedTracker';
@@ -131,9 +132,12 @@ const TVShows = () => {
   if (failed) {
     return (
       <div className="flex items-center justify-center h-screen">
-        <div className="bg-red-600/10 text-red-600 px-6 py-4 rounded-lg">
-          {t('home.errorLoadingData')}
-        </div>
+        <EmptyState
+          icon={<WifiOff />}
+          title={t('home.errorLoadingData')}
+          description={t('common.checkConnection')}
+          action={{ label: t('common.retry'), onClick: () => window.location.reload() }}
+        />
       </div>
     );
   }

@@ -48,7 +48,7 @@ export function DetailsVideoModal({ open, closing = false, title, videoKey, empt
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.98, opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="relative w-full max-w-6xl overflow-hidden rounded-2xl border border-white/10 bg-gray-900"
+            className="relative w-full max-w-6xl overflow-hidden rounded-2xl border border-white/10 bg-black"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-3 border-b border-white/10 py-2 pl-4 pr-2">

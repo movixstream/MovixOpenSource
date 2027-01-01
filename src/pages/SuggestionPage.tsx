@@ -1,3 +1,4 @@
+import { formatRating } from '@/components/sagas/sagaFormat';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
@@ -587,7 +588,7 @@ const SuggestionPage: React.FC = () => {
                     onClick={() => handleModeSelect('random')}
                   >
                     <div className="flex flex-col items-center gap-3">
-                      <div className="p-3 rounded-lg bg-red-500/10">
+                      <div className="p-3 rounded-lg bg-white/10">
                         <Shuffle className="w-8 h-8 text-red-500" />
                       </div>
                       <ShinyText text={t('suggestionPage.randomMode')} speed={2} color="#ef4444" shineColor="#ffffff" className="text-lg font-bold" />
@@ -680,7 +681,7 @@ const SuggestionPage: React.FC = () => {
                       whileTap={{ scale: 0.98 }}
                       className={`relative p-4 rounded-xl text-left transition-all duration-200 border ${
                         isSelected 
-                          ? 'bg-red-500/20 border-red-600 text-white' 
+                          ? 'bg-red-600 border-red-600 text-white' 
                           : 'bg-white/5 border-white/10 hover:border-white/30 text-white/80 hover:text-white'
                       }`}
                       onClick={() => handleAnswerSelect(currentQuestionData.id, option)}
@@ -889,7 +890,7 @@ const SuggestionPage: React.FC = () => {
                     {suggestion.vote_average > 0 && (
                       <div className="flex items-center gap-2 bg-white/5 rounded-lg px-3 py-2">
                         <Star className="h-5 w-5 text-yellow-500 fill-yellow-500" />
-                        <span className="font-bold text-white">{suggestion.vote_average.toFixed(1)}</span>
+                        <span className="font-bold text-white">{formatRating(suggestion.vote_average, i18n.language)}</span>
                         <span className="text-white/50">/ 10</span>
                       </div>
                     )}

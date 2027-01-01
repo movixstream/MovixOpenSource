@@ -472,7 +472,7 @@ const WishboardUserRequests: React.FC = () => {
                                                     variant="secondary"
                                                     size="sm"
                                                     onClick={() => handleUnvote(request.id)}
-                                                    className="bg-red-500/10 text-red-500 hover:bg-red-500/20 hover:text-red-400 border-red-500/20"
+                                                    className="bg-white/10 text-red-500 hover:bg-white/20 hover:text-red-400 border-white/10"
                                                 >
                                                     <ArrowBigUp className="h-4 w-4 mr-2 rotate-180" />
                                                     {t('greenlight.unsupport')}

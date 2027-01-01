@@ -224,7 +224,7 @@ export const RateSection: React.FC<DonationSettingsSectionProps> = ({ settings, 
                     key={amount}
                     className={cn(
                       'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm',
-                      months >= 1 ? 'border-white/10 bg-white/[0.04] text-white/80' : 'border-red-400/35 bg-red-500/10 text-red-200'
+                      months >= 1 ? 'border-white/10 bg-white/[0.04] text-white/80' : 'border-white/10 bg-white/10 text-red-400'
                     )}
                   >
                     <span className="font-semibold text-white">{formatEuroAmount(locale, amount)}</span>
@@ -422,7 +422,7 @@ export const AmountsSection: React.FC<DonationSettingsSectionProps> = ({ setting
                       className={cn(
                         'inline-flex items-center gap-1.5 rounded-full border py-1 pl-3 pr-1 text-sm font-semibold tabular-nums',
                         outOfRange
-                          ? 'border-red-400/45 bg-red-500/10 text-red-200'
+                          ? 'border-red-600 bg-red-600 text-white'
                           : 'border-amber-300/30 bg-amber-300/10 text-amber-100'
                       )}
                     >

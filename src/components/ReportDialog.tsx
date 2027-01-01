@@ -36,7 +36,7 @@ export default function ReportDialog({
             className={`w-full text-left px-4 py-2.5 rounded-xl text-sm font-medium transition-all ${
               reason === r.value
                 ? 'bg-orange-600/20 text-orange-400 border border-orange-500/50'
-                : 'bg-gray-800 text-gray-300 border border-gray-700/50 hover:bg-gray-700'
+                : 'bg-white/5 text-gray-300 border border-white/10 hover:bg-white/10'
             }`}
           >
             {r.label}
@@ -49,7 +49,7 @@ export default function ReportDialog({
         onChange={(e) => onDetailsChange(e.target.value.slice(0, 500))}
         placeholder={t('comments.reportDetailsPlaceholder')}
         aria-label={t('comments.reportDetailsPlaceholder')}
-        className="w-full bg-gray-800 text-white text-sm rounded-xl px-4 py-3 border border-gray-700/50 focus:border-orange-500/50 focus:outline-none resize-none mb-5"
+        className="w-full bg-white/5 text-white text-sm rounded-xl px-4 py-3 border border-gray-700/50 focus:border-orange-500/50 focus:outline-none resize-none mb-5"
         rows={3}
       />
 
@@ -57,7 +57,7 @@ export default function ReportDialog({
         <button
           type="button"
           onClick={onClose}
-          className="flex-1 px-4 py-2.5 bg-gray-800 hover:bg-gray-700 text-white rounded-xl font-medium transition-colors text-sm"
+          className="flex-1 px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white rounded-xl font-medium transition-colors text-sm"
         >
           {t('common.cancel')}
         </button>

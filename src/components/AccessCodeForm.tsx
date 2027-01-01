@@ -83,7 +83,7 @@ const AccessCodeForm: React.FC<AccessCodeFormProps> = ({ isModal = false, hideNo
             <motion.p 
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              className="text-red-500 text-sm mt-2 bg-red-500/10 p-3 rounded-lg border border-red-500/20"
+              className="text-red-500 text-sm mt-2 bg-white/10 p-3 rounded-lg border border-white/10"
             >
               {error}
             </motion.p>
@@ -172,7 +172,7 @@ const AccessCodeForm: React.FC<AccessCodeFormProps> = ({ isModal = false, hideNo
               <motion.p 
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                className="text-red-500 text-sm mt-2 bg-red-500/10 p-3 rounded-lg border border-red-500/20"
+                className="text-red-500 text-sm mt-2 bg-white/10 p-3 rounded-lg border border-white/10"
               >
                 {error}
               </motion.p>

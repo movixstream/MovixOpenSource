@@ -287,7 +287,7 @@ const AdminReports: React.FC = () => {
 
             {/* Error message */}
             {fetchError && (
-                <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-lg flex items-start gap-3">
+                <div className="p-4 bg-white/10 border border-white/10 rounded-lg flex items-start gap-3">
                     <AlertCircle className="h-5 w-5 text-red-400 shrink-0 mt-0.5" />
                     <div>
                         <p className="text-sm text-red-200 font-medium">{t('errors.loadingFailed')}</p>
@@ -347,7 +347,7 @@ const AdminReports: React.FC = () => {
                                                 </Badge>
 
                                                 {report.report_count > 1 && (
-                                                    <Badge className="bg-red-500/20 text-red-400 text-[10px] px-2 py-0.5 border border-red-500/30">
+                                                    <Badge className="bg-white/10 text-red-400 text-[10px] px-2 py-0.5 border border-white/10">
                                                         {t('admin.reportCountPlural', { count: report.report_count })}
                                                     </Badge>
                                                 )}
@@ -471,7 +471,7 @@ const AdminReports: React.FC = () => {
                 className="max-w-md"
             >
                 <div className="space-y-6">
-                    <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-lg flex items-start gap-3">
+                    <div className="p-4 bg-white/10 border border-white/10 rounded-lg flex items-start gap-3">
                         <AlertCircle className="h-5 w-5 text-red-400 shrink-0 mt-0.5" />
                         <div>
                             <p className="text-sm text-red-200 font-medium">{t('admin.irreversibleAction')}</p>

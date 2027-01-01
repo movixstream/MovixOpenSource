@@ -776,7 +776,7 @@ const Home: React.FC = () => {
             }}
           ></div>
           <div className="flex items-start justify-center flex-col h-full z-20 relative gap-5 px-6 md:px-12 py-10">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-600/90 border border-red-500/40 text-white text-xs font-semibold uppercase tracking-wider">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-600 border border-red-500/40 text-white text-xs font-semibold uppercase tracking-wider">
               🔥 {t('home.teamSelection')}
             </span>
             <span className="text-white text-4xl sm:text-5xl font-bold leading-tight">
@@ -784,7 +784,7 @@ const Home: React.FC = () => {
             </span>
             <div className="flex flex-row gap-2 items-center flex-wrap">
               {featuredBadges?.release && (
-                <span className="inline-flex items-center px-3 py-1 rounded-full bg-red-600/20 border border-red-500/40 text-red-200 text-xs font-semibold">
+                <span className="inline-flex items-center px-3 py-1 rounded-full bg-white/10 border border-white/10 text-red-400 text-xs font-semibold">
                   {featuredBadges.release.season
                     ? t('home.featuredSpotlightRelease', { season: featuredBadges.release.season, date: featuredBadges.release.date })
                     : t('home.featuredSpotlightNextEpisode', { date: featuredBadges.release.date })}

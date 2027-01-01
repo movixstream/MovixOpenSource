@@ -371,16 +371,16 @@ const AdminLinkSubmissions: React.FC = () => {
             <div className="flex-shrink-0">
                 {sub.status === 'pending' && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-yellow-500/10 text-yellow-400">{t('admin.pending')}</span>}
                 {sub.status === 'approved' && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-green-500/10 text-green-400">{t('admin.approvedLabel')}</span>}
-                {sub.status === 'rejected' && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-red-500/10 text-red-400">{t('admin.rejectedLabel')}</span>}
+                {sub.status === 'rejected' && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-white/10 text-red-400">{t('admin.rejectedLabel')}</span>}
             </div>
             {/* Actions */}
             <div className="flex items-center gap-0.5 flex-shrink-0">
                 {sub.status === 'pending' && (
                     <>
-                        <Button size="sm" onClick={() => handleApprove(sub.id)} disabled={processingIds.has(sub.id)} className="bg-green-600 hover:bg-green-700 h-6 w-6 p-0" title={t('admin.approve')}>
+                        <Button size="sm" onClick={() => handleApprove(sub.id)} disabled={processingIds.has(sub.id)} className="h-6 w-6 p-0" title={t('admin.approve')}>
                             {processingIds.has(sub.id) ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
                         </Button>
-                        <Button size="sm" onClick={() => setRejectModal({ id: sub.id, url: sub.url })} disabled={processingIds.has(sub.id)} variant="destructive" className="h-6 w-6 p-0" title={t('admin.reject')}>
+                        <Button size="sm" onClick={() => setRejectModal({ id: sub.id, url: sub.url })} disabled={processingIds.has(sub.id)} variant="secondary" className="h-6 w-6 p-0" title={t('admin.reject')}>
                             <X className="w-3 h-3" />
                         </Button>
                     </>
@@ -459,14 +459,14 @@ const AdminLinkSubmissions: React.FC = () => {
                 <motion.div
                     initial={{ opacity: 0, y: -10 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className="flex items-center gap-3 p-3 bg-red-500/10 border border-red-500/20 rounded-lg"
+                    className="flex items-center gap-3 p-3 bg-white/10 border border-white/10 rounded-lg"
                 >
                     <span className="text-sm text-red-400 font-medium">{t('admin.selectedCount', { count: selectedIds.size })}</span>
                     <div className="flex-1" />
-                    <Button size="sm" onClick={handleBulkApprove} className="bg-green-600 hover:bg-green-700 text-sm">
+                    <Button size="sm" onClick={handleBulkApprove} className="text-sm">
                         <CheckCircle className="w-4 h-4 mr-1" /> {t('admin.approveAll')}
                     </Button>
-                    <Button size="sm" onClick={() => setBulkRejectModal(true)} variant="destructive" className="text-sm">
+                    <Button size="sm" onClick={() => setBulkRejectModal(true)} variant="secondary" className="text-sm">
                         <XCircle className="w-4 h-4 mr-1" /> {t('admin.rejectAll')}
                     </Button>
                     <Button size="sm" onClick={() => setSelectedIds(new Set())} variant="ghost" className="text-white/50">

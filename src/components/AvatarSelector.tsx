@@ -96,7 +96,7 @@ const AvatarSelector: React.FC<AvatarSelectorProps> = ({
             onClick={() => setSelectedPlatform(platform)}
             className={`px-3 py-1.5 rounded-full text-sm border transition-colors ${selectedPlatform === platform
                 ? 'bg-red-600 text-white border-red-500'
-                : 'bg-gray-800/60 text-gray-300 border-gray-700 hover:bg-gray-800'
+                : 'bg-white/5 text-gray-300 border-white/10 hover:bg-white/10'
               }`}
           >
             {platform}
@@ -118,7 +118,7 @@ const AvatarSelector: React.FC<AvatarSelectorProps> = ({
             {Object.entries(currentCategories).map(([category, avatars]) => (
               <div key={category} className="relative">
                 {/* Sticky Category Title - higher z-index */}
-                <h4 className="text-sm font-semibold text-gray-300 sticky top-0 bg-gray-900 py-2 z-20 border-b border-gray-800/50">
+                <h4 className="text-sm font-semibold text-gray-300 sticky top-0 bg-gray-800 py-2 z-20 border-b border-white/10">
                   {category}
                 </h4>
 

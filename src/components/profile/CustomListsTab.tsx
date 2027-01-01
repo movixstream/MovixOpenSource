@@ -88,7 +88,7 @@ const DARK_ICON_BUTTON =
   'transition-[background-color,transform] duration-150 hover:bg-black active:scale-[0.94] ' +
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 cursor-grab active:cursor-grabbing';
 
-const MENU_CONTENT_CLASS = 'min-w-[200px] border-white/10 bg-gray-900 backdrop-blur-none';
+const MENU_CONTENT_CLASS = 'min-w-[200px] border-white/10 bg-gray-800 backdrop-blur-none';
 const MENU_ITEM_CLASS = 'gap-2 text-white/85 focus:text-white [&_svg]:text-white [&_svg]:opacity-85 focus:[&_svg]:opacity-100';
 
 type ListViewMode = 'items' | 'flat';
@@ -897,7 +897,7 @@ export default function CustomListsTab({ lists, saveLists, loading }: CustomList
 
     return (
       <div
-        className="cursor-pointer rounded-xl bg-gray-900 p-5 transition-colors duration-150 hover:bg-gray-800"
+        className="cursor-pointer rounded-xl bg-white/5 p-5 transition-colors duration-150 hover:bg-white/10"
         onClick={() => {
           if (!isRenaming && !activeListDragId) openList(list);
         }}

@@ -1,3 +1,5 @@
+import { formatRating } from '@/components/sagas/sagaFormat';
+import i18n from '@/i18n';
 import { memo, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronUp, Film, Link2, Star, Tv2, User, ZoomIn } from 'lucide-react';
@@ -116,7 +118,7 @@ export const RootCard = memo(function RootCard({ map, selected, variant, onSelec
           {!!root.rating && root.rating > 0 && (
             <span className="cg-root-rating">
               <Star size={12} fill="currentColor" aria-hidden="true" />
-              {root.rating.toFixed(1)}
+              {formatRating(root.rating, i18n.language)}
             </span>
           )}
         </span>

@@ -38,7 +38,7 @@ export function TvSegmented<T extends string>({ options, value, onChange, ariaLa
       aria-label={ariaLabel}
       className={cn(
         'inline-flex flex-none rounded-[10px] border p-[3px] transition-opacity duration-200 motion-reduce:transition-none',
-        accent ? 'border-red-500/40 bg-red-500/[.14]' : 'border-white/10 bg-white/[.08]',
+        accent ? 'border-white/10 bg-red-500/[.14]' : 'border-white/10 bg-white/[.08]',
         disabled && 'opacity-60',
         className,
       )}

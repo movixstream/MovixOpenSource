@@ -1832,7 +1832,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                     }}
                                     className={`px-2.5 py-1 text-xs rounded-full border transition-colors ${
                                       subtitleFilters.source === option.value
-                                        ? 'bg-red-800/60 border-red-600 text-white'
+                                        ? 'bg-red-600 border-red-600 text-white'
                                         : 'bg-gray-900/40 border-gray-700/60 text-gray-300 hover:bg-gray-800/60'
                                     }`}
                                   >
@@ -1876,7 +1876,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                     onClick={() => loadExternalSubtitle(track)}
                                     className={`w-full px-3 py-2 text-sm text-left hover:bg-gray-800/50 rounded flex justify-between items-center ${
                                       selectedExternalSub?.id === track.id
-                                        ? 'bg-red-800/60 ring-1 ring-red-600'
+                                        ? 'bg-red-600'
                                         : 'bg-gray-900/40 text-white'
                                     }`}
                                   >
@@ -1998,7 +1998,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                 key={entry.id}
                                 onClick={() => activateTranslatedSubtitle(entry.id)}
                                 className={`w-full px-3 py-2.5 text-left rounded-lg transition-colors ${isActive
-                                  ? 'bg-red-950/50 ring-1 ring-red-600/80'
+                                  ? 'bg-red-600'
                                   : 'bg-gray-900/40 hover:bg-gray-800/70'}`}
                               >
                                 <div className="flex items-start justify-between gap-3">
@@ -2159,19 +2159,14 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                     <div className="mb-3">
                       <h3 className="text-base font-semibold text-white mb-2">{t('watch.autoSave')}</h3>
                       <button
+                        type="button"
+                        role="switch"
+                        aria-checked={saveProgressEnabled}
                         onClick={() => setSaveProgressEnabled(!saveProgressEnabled)}
-                        className={`w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center transition-colors ${saveProgressEnabled ? 'bg-green-600/30 hover:bg-green-600/40 text-green-300' : 'bg-red-600/30 hover:bg-red-600/40 text-red-300'
-                          }`}
+                        className="w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center bg-white/5 text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                       >
                         <span>{saveProgressEnabled ? t('watch.enabled') : t('watch.disabled')}</span>
-                        <div className={`w-10 h-5 flex items-center rounded-full p-1 transition-colors ${saveProgressEnabled ? 'bg-red-600' : 'bg-white/20'}`}>
-                          <motion.div
-                            className="w-3.5 h-3.5 bg-white rounded-full shadow-md"
-                            layout
-                            transition={getTransition({ type: "spring", stiffness: 700, damping: 30 })}
-                            style={{ marginLeft: saveProgressEnabled ? 'auto' : '0px' }}
-                          />
-                        </div>
+                        <SwitchMark checked={saveProgressEnabled} size="sm" />
                       </button>
                       <p className="text-xs text-gray-400 mt-1 px-1">{t('watch.saveProgressDesc')}</p>
                     </div>
@@ -2180,19 +2175,14 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                     <div className="mb-3 pt-4 border-t border-gray-700/60">
                       <h3 className="text-base font-semibold text-white mb-2">{t('watch.autoNextEpisode')}</h3>
                       <button
+                        type="button"
+                        role="switch"
+                        aria-checked={autoNextEpisodeEnabled}
                         onClick={() => setAutoNextEpisodeEnabled(!autoNextEpisodeEnabled)}
-                        className={`w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center transition-colors ${autoNextEpisodeEnabled ? 'bg-green-600/30 hover:bg-green-600/40 text-green-300' : 'bg-red-600/30 hover:bg-red-600/40 text-red-300'
-                          }`}
+                        className="w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center bg-white/5 text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                       >
                         <span>{autoNextEpisodeEnabled ? t('watch.enabled') : t('watch.disabled')}</span>
-                        <div className={`w-10 h-5 flex items-center rounded-full p-1 transition-colors ${autoNextEpisodeEnabled ? 'bg-red-600' : 'bg-white/20'}`}>
-                          <motion.div
-                            className="w-3.5 h-3.5 bg-white rounded-full shadow-md"
-                            layout
-                            transition={getTransition({ type: "spring", stiffness: 700, damping: 30 })}
-                            style={{ marginLeft: autoNextEpisodeEnabled ? 'auto' : '0px' }}
-                          />
-                        </div>
+                        <SwitchMark checked={autoNextEpisodeEnabled} size="sm" />
                       </button>
                       <p className="text-xs text-gray-400 mt-1 px-1">{t('watch.autoNextEpisodeDesc')}</p>
                     </div>
@@ -2202,19 +2192,14 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                       <div className="mb-3 pt-4 border-t border-gray-700/60">
                         <h3 className="text-base font-semibold text-white mb-2">{t('watch.keepFullscreen')}</h3>
                         <button
+                          type="button"
+                          role="switch"
+                          aria-checked={keepFullscreenOnEpisodeChange}
                           onClick={() => setKeepFullscreenOnEpisodeChange(!keepFullscreenOnEpisodeChange)}
-                          className={`w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center transition-colors ${keepFullscreenOnEpisodeChange ? 'bg-green-600/30 hover:bg-green-600/40 text-green-300' : 'bg-red-600/30 hover:bg-red-600/40 text-red-300'
-                            }`}
+                          className="w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center bg-white/5 text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                         >
                           <span>{keepFullscreenOnEpisodeChange ? t('watch.enabled') : t('watch.disabled')}</span>
-                          <div className={`w-10 h-5 flex items-center rounded-full p-1 transition-colors ${keepFullscreenOnEpisodeChange ? 'bg-red-600' : 'bg-white/20'}`}>
-                            <motion.div
-                              className="w-3.5 h-3.5 bg-white rounded-full shadow-md"
-                              layout
-                              transition={getTransition({ type: "spring", stiffness: 700, damping: 30 })}
-                              style={{ marginLeft: keepFullscreenOnEpisodeChange ? 'auto' : '0px' }}
-                            />
-                          </div>
+                          <SwitchMark checked={keepFullscreenOnEpisodeChange} size="sm" />
                         </button>
                         <p className="text-xs text-gray-400 mt-1 px-1">{t('watch.keepFullscreenDesc')}</p>
                       </div>
@@ -2225,19 +2210,14 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                       <div className="mb-3 pt-4 border-t border-gray-700/60">
                         <h3 className="text-base font-semibold text-white mb-2">{t('watch.resumePlayback')}</h3>
                         <button
+                          type="button"
+                          role="switch"
+                          aria-checked={resumePlaybackOnEpisodeChange}
                           onClick={() => setResumePlaybackOnEpisodeChange(!resumePlaybackOnEpisodeChange)}
-                          className={`w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center transition-colors ${resumePlaybackOnEpisodeChange ? 'bg-green-600/30 hover:bg-green-600/40 text-green-300' : 'bg-red-600/30 hover:bg-red-600/40 text-red-300'
-                            }`}
+                          className="w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center bg-white/5 text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                         >
                           <span>{resumePlaybackOnEpisodeChange ? t('watch.enabled') : t('watch.disabled')}</span>
-                          <div className={`w-10 h-5 flex items-center rounded-full p-1 transition-colors ${resumePlaybackOnEpisodeChange ? 'bg-red-600' : 'bg-white/20'}`}>
-                            <motion.div
-                              className="w-3.5 h-3.5 bg-white rounded-full shadow-md"
-                              layout
-                              transition={getTransition({ type: "spring", stiffness: 700, damping: 30 })}
-                              style={{ marginLeft: resumePlaybackOnEpisodeChange ? 'auto' : '0px' }}
-                            />
-                          </div>
+                          <SwitchMark checked={resumePlaybackOnEpisodeChange} size="sm" />
                         </button>
                         <p className="text-xs text-gray-400 mt-1 px-1">{t('watch.resumePlaybackDesc')}</p>
                       </div>
@@ -2248,19 +2228,14 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                       <div className="mb-3 pt-4 border-t border-gray-700/60">
                         <h3 className="text-base font-semibold text-white mb-2">{t('watch.keepPip')}</h3>
                         <button
+                          type="button"
+                          role="switch"
+                          aria-checked={keepPipOnEpisodeChange}
                           onClick={() => setKeepPipOnEpisodeChange(!keepPipOnEpisodeChange)}
-                          className={`w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center transition-colors ${keepPipOnEpisodeChange ? 'bg-green-600/30 hover:bg-green-600/40 text-green-300' : 'bg-red-600/30 hover:bg-red-600/40 text-red-300'
-                            }`}
+                          className="w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center bg-white/5 text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                         >
                           <span>{keepPipOnEpisodeChange ? t('watch.enabled') : t('watch.disabled')}</span>
-                          <div className={`w-10 h-5 flex items-center rounded-full p-1 transition-colors ${keepPipOnEpisodeChange ? 'bg-red-600' : 'bg-white/20'}`}>
-                            <motion.div
-                              className="w-3.5 h-3.5 bg-white rounded-full shadow-md"
-                              layout
-                              transition={getTransition({ type: "spring", stiffness: 700, damping: 30 })}
-                              style={{ marginLeft: keepPipOnEpisodeChange ? 'auto' : '0px' }}
-                            />
-                          </div>
+                          <SwitchMark checked={keepPipOnEpisodeChange} size="sm" />
                         </button>
                         <p className="text-xs text-gray-400 mt-1 px-1">{t('watch.keepPipDesc')}</p>
                       </div>
@@ -2451,7 +2426,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                       <h3 className="text-base font-semibold text-white mb-2">{t('watch.reset')}</h3>
                       <button
                         onClick={resetCurrentProgress}
-                        className="w-full px-4 py-3 text-sm text-center rounded-lg bg-red-800/80 hover:bg-red-700/90 text-red-100 transition-colors focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-black/50"
+                        className="w-full px-4 py-3 text-sm text-center rounded-lg bg-red-600 hover:bg-red-700 text-white transition-colors focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-black/50"
                       >
                         {t('watch.resetProgress')}
                       </button>
@@ -2460,7 +2435,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                         <>
                           <button
                             onClick={resetSeriesProgress}
-                            className="w-full mt-3 px-4 py-3 text-sm text-center rounded-lg bg-red-800/80 hover:bg-red-700/90 text-red-100 transition-colors focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-black/50"
+                            className="w-full mt-3 px-4 py-3 text-sm text-center rounded-lg bg-red-600 hover:bg-red-700 text-white transition-colors focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-black/50"
                           >
                             {t('watch.resetSeriesProgress')}
                           </button>

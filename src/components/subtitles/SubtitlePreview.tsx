@@ -117,7 +117,7 @@ export const SubtitlePreview: React.FC<SubtitlePreviewProps> = ({ preferences, o
     : Array.from({ length: sampleLines }, () => t('settings.subtitles.previewExample')).join('\n');
   const previewChoiceButton = (selected: boolean) => (
     `min-h-11 rounded-lg border px-3 py-2 text-xs text-white transition-[transform,background-color,border-color] duration-200 active:scale-[.98] ${selected
-      ? 'border-red-500/50 bg-red-600/20'
+      ? 'border-red-600 bg-red-600'
       : 'border-white/10 bg-white/5 hover:bg-white/10'}`
   );
 

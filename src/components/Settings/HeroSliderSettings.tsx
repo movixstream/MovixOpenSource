@@ -64,14 +64,14 @@ export function HeroSliderSettings() {
             aria-describedby={`hero-slider-${option}-description`}
             onClick={() => selectStyle(option)}
             className={`flex-1 min-w-[100px] p-3 rounded-xl text-left transition-colors border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-reduce:transition-none ${style === option
-              ? 'bg-red-600/10 border-red-500/30 text-white'
+              ? 'bg-red-600 border-red-600 text-white'
               : 'bg-gray-700/20 border-gray-700/40 text-gray-400 hover:bg-gray-700/40 hover:text-white'
             }`}
           >
             <span id={`hero-slider-${option}-title`} className="block text-xs font-semibold">
               {t(`settings.heroSliderStyles.${option}`)}
             </span>
-            <span id={`hero-slider-${option}-description`} className="block text-[10px] text-gray-500 mt-0.5">
+            <span id={`hero-slider-${option}-description`} className="block text-[10px] mt-0.5 opacity-80">
               {t(`settings.heroSliderStyles.${option}Desc`)}
             </span>
           </button>

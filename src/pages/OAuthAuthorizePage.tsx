@@ -517,7 +517,7 @@ const OAuthAuthorizePage: React.FC = () => {
                 <img src={MOVIX_LOGO_SRC} alt="Movix" className="h-4 w-4 object-contain" />
                 <span className="text-xs font-medium text-white">Movix OAuth</span>
               </div>
-              <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-2 text-red-200">
+              <div className="rounded-xl border border-white/10 bg-white/10 p-2 text-red-400">
                 <ShieldCheck className="h-5 w-5" />
               </div>
             </div>
@@ -539,7 +539,7 @@ const OAuthAuthorizePage: React.FC = () => {
                 {t('oauthAuthorize.loading')}
               </p>
             ) : error ? (
-              <div className="mt-6 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-100">
+              <div className="mt-6 rounded-2xl border border-white/10 bg-white/10 p-4 text-sm text-red-400">
                 <p className="font-medium">{t('oauthAuthorize.errorTitle')}</p>
                 <p className="mt-2 text-red-100/80">{error}</p>
                 {previewClient?.homepageUrl && (

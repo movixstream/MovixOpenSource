@@ -86,7 +86,7 @@ const IconAction: React.FC<IconActionProps> = ({ icon: Icon, label, onClick, dis
       'group inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors',
       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:pointer-events-none disabled:opacity-30',
       danger
-        ? 'border-red-400/25 text-red-200 hover:border-red-400/45 hover:bg-red-500/10'
+        ? 'border-white/10 text-red-400 hover:border-white/10 hover:bg-white/10'
         : 'border-white/10 text-white/70 hover:border-white/25 hover:bg-white/5 hover:text-white'
     )}
   >
@@ -224,7 +224,7 @@ const AdEditor: React.FC<AdEditorProps> = ({
               {t(`admin.monetization.ads.status.${status}`)}
             </span>
             {errorCount > 0 && (
-              <span className="inline-flex items-center rounded-full border border-red-400/35 bg-red-500/10 px-2 py-0.5 text-[11px] font-medium text-red-200">
+              <span className="inline-flex items-center rounded-full border border-white/10 bg-white/10 px-2 py-0.5 text-[11px] font-medium text-red-400">
                 {t('admin.monetization.ads.errorCount', { count: errorCount })}
               </span>
             )}

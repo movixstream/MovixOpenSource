@@ -346,7 +346,7 @@ export const SubtitleStyleControls: React.FC<SubtitleStyleControlsProps> = ({
   const pickerLayout = compact ? 'column' : 'auto';
   const chip = (selected: boolean) => (
     `min-h-10 rounded-lg border px-3 text-sm transition-[background-color,border-color,color,transform] duration-150 active:scale-[.97] motion-reduce:transition-none ${FOCUS_RING} ${selected
-      ? 'border-red-500 bg-red-600/20 text-white'
+      ? 'border-red-600 bg-red-600 text-white'
       : 'border-white/10 bg-white/[0.04] text-gray-200 hover:bg-white/10 hover:text-white'}`
   );
 

@@ -108,7 +108,7 @@ export default function BrowserToolbar({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#111111',
+    backgroundColor: '#0a0a0a',
     borderTopWidth: 1,
     borderTopColor: '#1f1f1f',
     paddingBottom: 4,
@@ -116,7 +116,7 @@ const styles = StyleSheet.create({
   urlBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1a1a1a',
+    backgroundColor: '#151515',
     marginHorizontal: 12,
     marginTop: 8,
     marginBottom: 4,

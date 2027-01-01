@@ -1,3 +1,4 @@
+import { formatRating } from '@/components/sagas/sagaFormat';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useLightMode } from '@/context/LightModeContext';
 import { createPortal } from 'react-dom';
@@ -264,7 +265,7 @@ const ScreenSaver: React.FC<ScreenSaverProps> = ({ isIdle, onWake }) => {
                   <div className="screensaver-backdrop-meta">
                     {current.year && <span>{current.year}</span>}
                     {current.rating && current.rating > 0 && (
-                      <span>★ {current.rating.toFixed(1)}</span>
+                      <span>★ {formatRating(current.rating, i18n.language)}</span>
                     )}
                   </div>
                 </motion.div>

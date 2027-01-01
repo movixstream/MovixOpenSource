@@ -96,7 +96,7 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({ onImageUpload, currentIma
       <div
         className={`relative w-full h-64 border-2 border-dashed rounded-xl transition-all duration-300 ${
           isDragging 
-            ? 'border-red-500 bg-red-500/10' 
+            ? 'border-white/60 bg-white/10' 
             : 'border-gray-600 hover:border-red-500'
         }`}
         onDragOver={handleDragOver}

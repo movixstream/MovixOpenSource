@@ -141,11 +141,11 @@ export function MediaColorSettings() {
                           className="peer sr-only"
                         />
                         <span className={`block h-full min-h-11 rounded-xl border p-3 text-left transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-white motion-reduce:transition-none ${mode === option
-                          ? 'border-red-500/30 bg-red-600/10 text-white'
+                          ? 'border-red-600 bg-red-600 text-white'
                           : 'border-gray-700/40 bg-gray-700/20 text-gray-300 hover:bg-gray-700/40 hover:text-white'
                         }`}>
                           <span id={`${id}-${option}-title`} className="block text-sm font-medium">{t(`settings.mediaColors.modes.${option}`)}</span>
-                          <span id={`${id}-${option}-description`} className="mt-1 block text-xs leading-relaxed text-gray-300">{t(`settings.mediaColors.modes.${option}Description`)}</span>
+                          <span id={`${id}-${option}-description`} className="mt-1 block text-xs leading-relaxed opacity-80">{t(`settings.mediaColors.modes.${option}Description`)}</span>
                         </span>
                       </label>
                     ))}

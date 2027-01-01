@@ -1,5 +1,5 @@
 // Briques visuelles de la page profil : un seul accent (rouge thémable),
-// surfaces plates en gray-900, boutons communs du site, aucune ombre ni dégradé
+// surfaces plates en white/5, boutons communs du site, aucune ombre ni dégradé
 // (sauf le voile sombre posé sur une photo pour lire le texte).
 
 import React from 'react';
@@ -86,11 +86,11 @@ interface EmptyStateProps {
 
 export function EmptyState({ icon, title, description, action, children }: EmptyStateProps) {
   return (
-    <div className="flex flex-col items-start gap-4 rounded-xl bg-gray-900 px-6 py-10 sm:flex-row sm:items-center sm:px-8">
-      <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-red-600/15 text-red-400 [&>svg]:h-6 [&>svg]:w-6">
+    <div className="flex flex-col items-center gap-4 px-6 py-10 text-center">
+      <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white/10 text-gray-300 [&>svg]:h-6 [&>svg]:w-6">
         {icon}
       </span>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0">
         <h3 className="text-lg font-semibold text-white">{title}</h3>
         <p className="mt-1 max-w-xl text-[15px] leading-relaxed text-white/60">{description}</p>
         {children}
@@ -110,7 +110,7 @@ export type TicketTone = 'default' | 'accent' | 'light';
 export const ticketToneAt = (index: number): TicketTone => (index % 7 === 3 ? 'accent' : index % 7 === 6 ? 'light' : 'default');
 
 const STRIP_TONES: Record<TicketTone, { strip: string; meta: string }> = {
-  default: { strip: 'bg-gray-900 text-white', meta: 'text-white/55' },
+  default: { strip: 'bg-white/5 text-white', meta: 'text-white/55' },
   accent: { strip: 'bg-red-600 text-white', meta: 'text-white/80' },
   light: { strip: 'bg-white text-black', meta: 'text-black/60' },
 };

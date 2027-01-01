@@ -474,8 +474,8 @@ const CollectionDetails: React.FC = () => {
   }
 
   // Bouton rouge : il mène à la fiche du film (même lien que les cartes), pas
-  // au lecteur. Rien de vu ni d'entamé : le premier film. Tout vu : revoir le
-  // premier. Sinon : le film à suivre, avec son numéro et son titre.
+  // au lecteur, et son texte le dit. Rien de vu ni d'entamé, ou tout vu : le
+  // premier film. Sinon : le film à suivre, avec son numéro et son titre.
   const firstMovie = displayedMovies[0];
   const nextId = nextSagaFilm(displayedMovies, progress.films, toDateKey(new Date()));
   const nextIndex = displayedMovies.findIndex((movie) => movie.id === nextId);
@@ -484,9 +484,7 @@ const CollectionDetails: React.FC = () => {
     || (nextMovie !== null && progress.films.get(nextMovie.id)?.status === 'in_progress');
   let cta: SagaHeroCta | null = null;
   if (firstMovie && progress.total > 0) {
-    if (!nextMovie && progress.watchedCount > 0) {
-      cta = { href: `/movie/${encodeId(firstMovie.id)}`, label: t('collections.rewatchFirst') };
-    } else if (!nextMovie || !hasStarted) {
+    if (!nextMovie || !hasStarted) {
       cta = { href: `/movie/${encodeId((nextMovie ?? firstMovie).id)}`, label: t('collections.startFirst') };
     } else {
       cta = {

@@ -15,7 +15,7 @@ const Poster: React.FC<{ src: string | null }> = ({ src }) => (
 );
 
 const Row: React.FC<{ poster: string | null; children: React.ReactNode; action: React.ReactNode }> = ({ poster, children, action }) => (
-  <div className="grid grid-cols-[48px_minmax(0,1fr)_auto] items-center gap-3.5 rounded-xl border border-white/10 bg-[#141414] px-3.5 py-3 text-sm">
+  <div className="grid grid-cols-[48px_minmax(0,1fr)_auto] items-center gap-3.5 rounded-xl border border-white/10 bg-white/5 px-3.5 py-3 text-sm">
     <Poster src={poster} />
     <div className="min-w-0">
       <b className="text-base">Interstellar</b>

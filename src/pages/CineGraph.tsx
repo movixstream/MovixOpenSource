@@ -1,3 +1,5 @@
+import { formatRating } from '@/components/sagas/sagaFormat';
+import i18n from '@/i18n';
 import React, { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -192,7 +194,7 @@ function SearchBox({ query, results, searching, failed, open, compact, container
                       {!!hit.rating && hit.rating > 0 && (
                         <span className="cg-search-rating">
                           <Star size={11} fill="#fbbf24" color="#fbbf24" aria-hidden="true" />
-                          {hit.rating.toFixed(1)}
+                          {formatRating(hit.rating, i18n.language)}
                         </span>
                       )}
                       {hit.knownFor && <span className="cg-search-known">{hit.knownFor}</span>}

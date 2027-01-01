@@ -131,7 +131,7 @@ test('seriesResume : même épisode, la position exacte la plus récente ; un se
 test('seriesResume : sans reprise locale, l’épisode courant du serveur', () => {
   const result = merge.seriesResume(noLocal, server({ mediaType: 'tv', season: 7, episode: 5, position: 1556, duration: 2873, estimated: true }), context);
   assert.deepEqual(result, { seasonNumber: 7, episodeNumber: 5, position: 1556, duration: 2873, hasProgress: true, updatedAt: 0, estimated: true, fromServer: true, next: false });
-  // Épisode connu sans position (marque) : « Continuer S7E6 » sans temps.
+  // Épisode connu sans position (marque) : « Reprendre S7 É6 » sans temps.
   const marked = merge.seriesResume(noLocal, server({ mediaType: 'tv', season: 7, episode: 6 }), context);
   assert.deepEqual(marked, { seasonNumber: 7, episodeNumber: 6, position: 0, duration: 0, hasProgress: false, updatedAt: 0, estimated: false, fromServer: true, next: false });
 });

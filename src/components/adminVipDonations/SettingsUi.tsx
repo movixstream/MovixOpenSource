@@ -149,7 +149,7 @@ type NoticeTone = 'info' | 'warning' | 'danger';
 const NOTICE_TONES: Record<NoticeTone, { className: string; icon: LucideIcon; iconClassName?: string }> = {
   info: { className: 'border-white/10 bg-white/[0.04] text-white/65', icon: Info, iconClassName: 'text-white opacity-65' },
   warning: { className: 'border-amber-400/30 bg-amber-500/10 text-amber-100', icon: AlertTriangle },
-  danger: { className: 'border-red-400/35 bg-red-500/10 text-red-100', icon: AlertTriangle }
+  danger: { className: 'border-white/10 bg-white/10 text-red-400', icon: AlertTriangle }
 };
 
 export const SettingsNotice: React.FC<{ tone: NoticeTone; children: React.ReactNode; className?: string }> = ({

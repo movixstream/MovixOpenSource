@@ -1,3 +1,5 @@
+import { formatRating } from '@/components/sagas/sagaFormat';
+import i18n from '@/i18n';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import useEmblaCarousel from '@/hooks/useFlexGapEmblaCarousel';
 import type { EmblaOptionsType } from 'embla-carousel';
@@ -401,7 +403,7 @@ const HeroSliderInner: React.FC<HeroSliderInnerProps> = ({ items, promos }) => {
     }
     const { item } = slide;
     const year = getYear(item);
-    const rating = item.vote_average ? item.vote_average.toFixed(1) : null;
+    const rating = item.vote_average ? formatRating(item.vote_average, i18n.language) : null;
     return (
       <HeroSlideMetadata
         key={slide.key}

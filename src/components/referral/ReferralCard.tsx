@@ -19,7 +19,7 @@ import {
 import { describeReferralError, formatDays, formatDistinctDays, requestReferralRefresh } from './referralActions';
 
 // Carte « Parrainage » de la page profil, dans le langage des tickets de la
-// page : surface gray-900, talon blanc perforé qui porte le code, un seul
+// page : surface white/5, talon blanc perforé qui porte le code, un seul
 // accent rouge (la barre de minutes). Rien si le parrainage est coupé.
 
 function formatCode(code: string): string {
@@ -180,7 +180,7 @@ export default function ReferralCard({ className = '' }: { className?: string })
   }
 
   return (
-    <section className={`rounded-xl bg-gray-900 p-5 sm:p-6 ${className}`} aria-labelledby={`${inputId}-title`}>
+    <section className={`rounded-xl bg-white/5 p-5 sm:p-6 ${className}`} aria-labelledby={`${inputId}-title`}>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
         <div className="min-w-0">
           <h2 id={`${inputId}-title`} className="text-xl font-semibold text-white">{t('referral.card.title')}</h2>
@@ -195,8 +195,8 @@ export default function ReferralCard({ className = '' }: { className?: string })
           <div className="mt-5 flex flex-wrap items-stretch gap-3">
             {/* Talon de ticket : le code, à lire ou à dicter. */}
             <div className="relative rounded-lg bg-white px-5 py-3 text-black">
-              <span aria-hidden="true" className="absolute -left-1.5 top-1/2 h-3 w-3 -translate-y-1/2 rounded-full bg-gray-900" />
-              <span aria-hidden="true" className="absolute -right-1.5 top-1/2 h-3 w-3 -translate-y-1/2 rounded-full bg-gray-900" />
+              <span aria-hidden="true" className="absolute -left-1.5 top-1/2 h-3 w-3 -translate-y-1/2 rounded-full bg-[#0d0d0d]" />
+              <span aria-hidden="true" className="absolute -right-1.5 top-1/2 h-3 w-3 -translate-y-1/2 rounded-full bg-[#0d0d0d]" />
               <p className="text-xs text-black/55">{t('referral.card.yourCode')}</p>
               <p className="mt-0.5 font-semibold tabular-nums tracking-[0.18em] text-2xl" aria-label={data.code.split('').join(' ')}>
                 {formatCode(data.code)}

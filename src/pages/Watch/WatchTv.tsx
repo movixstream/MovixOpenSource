@@ -3873,7 +3873,7 @@ const WatchTv: React.FC = () => {
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0, y: -10 }}
                           transition={{ duration: 0.2, ease: "easeInOut" }}
-                          className="absolute top-full left-0 right-0 mt-1 bg-gray-900/95 border border-gray-700 rounded-lg shadow-xl max-h-60 overflow-y-auto z-20 custom-scrollbar"
+                          className="absolute top-full left-0 right-0 mt-1 bg-gray-800 border border-gray-700 rounded-lg shadow-xl max-h-60 overflow-y-auto z-20 custom-scrollbar"
                         >
                           {seasons.map((season) => (
                             <button
@@ -3883,12 +3883,12 @@ const WatchTv: React.FC = () => {
                                 setShowSeasonDropdown(false);
                               }}
                               className={`w-full text-left px-4 py-3 text-sm transition-colors duration-150 ${selectedSeasonNumber === season.season_number
-                                ? 'bg-red-800/50 text-red-100 font-semibold'
+                                ? 'bg-red-600 text-white font-semibold'
                                 : 'text-gray-200 hover:bg-gray-700/50'
                                 }`}
                             >
                               {t('watch.seasonN', { n: season.season_number })}
-                              <span className="text-xs text-gray-400 ml-1">({t('watch.episodesCount', { count: season.episode_count })})</span>
+                              <span className="text-xs opacity-70 ml-1">({t('watch.episodesCount', { count: season.episode_count })})</span>
                             </button>
                           ))}
                         </motion.div>
@@ -3942,7 +3942,7 @@ const WatchTv: React.FC = () => {
                           setShowEpisodesMenu(false);
                         }}
                         className={`flex items-start gap-3 p-2 rounded-lg transition-colors ${episodeNumber === episode.episode_number && seasonNumber === selectedSeasonNumber
-                          ? 'bg-red-900/30 border border-red-800/50'
+                          ? 'bg-red-600 border border-red-600'
                           : 'hover:bg-gray-800/50'
                           }`}
                       >
@@ -3964,7 +3964,7 @@ const WatchTv: React.FC = () => {
                           </div>
                         )}
                         <div className="flex-1 text-left">
-                          <div className="text-xs text-gray-400">{t('watch.episodeN', { n: episode.episode_number })}</div>
+                          <div className="text-xs text-white/70">{t('watch.episodeN', { n: episode.episode_number })}</div>
                           <h5 className="text-sm text-white font-medium line-clamp-1">
                             {shouldHide('episodeNames', isSeen(selectedSeasonNumber, episode.episode_number))
                               ? getMaskedContent(episode.name, 'episodeNames', undefined, episode.episode_number)

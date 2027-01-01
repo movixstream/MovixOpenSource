@@ -1,3 +1,5 @@
+import { formatRating } from '@/components/sagas/sagaFormat';
+import i18n from '@/i18n';
 import { useLightMode } from '@/context/LightModeContext';
 import React, { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import useEmblaCarousel, {
@@ -339,13 +341,13 @@ export const CarouselCard = React.memo<{
       >
         {renderContent && <>
         {/* Type badge */}
-        {!preview?.customImage && <span data-card-type-badge className="absolute top-2 left-2 z-10 px-2 py-1 rounded-lg bg-black/75 text-[10px] font-semibold uppercase tracking-wider text-white/80">
+        {!preview?.customImage && <span data-card-type-badge className="absolute top-2 left-2 z-10 px-2 py-1 rounded-full bg-black/75 text-[10px] font-semibold uppercase tracking-wider text-white/80">
           {typeLabel}
         </span>}
 
         {/* Episode badge for history TV items */}
         {isHistory && 'currentEpisode' in item && item.currentEpisode && item.media_type === 'tv' && (
-          <span data-card-episode-badge className="absolute top-9 left-2 z-10 px-2 py-1 rounded-lg bg-red-600 text-[10px] font-semibold tracking-wider text-white">
+          <span data-card-episode-badge className="absolute top-9 left-2 z-10 px-2 py-1 rounded-full bg-red-600 text-[10px] font-semibold tracking-wider text-white">
             {t('watch.seasonEpisodeShort', { season: item.currentEpisode.season, episode: item.currentEpisode.episode })}
           </span>
         )}
@@ -363,7 +365,7 @@ export const CarouselCard = React.memo<{
             }}
             title={t('home.removeFromHistory')}
             aria-label={t('home.removeFromHistory')}
-            className="absolute top-2 right-2 z-20 p-2 rounded-full bg-red-600/95 hover:bg-red-600 active:scale-[0.85] text-white transition-[colors,transform] duration-150"
+            className="absolute top-2 right-2 z-20 p-2 rounded-full bg-red-600 hover:bg-red-600 active:scale-[0.85] text-white transition-[colors,transform] duration-150"
           >
             <Trash className="w-3.5 h-3.5" />
           </button>
@@ -453,7 +455,7 @@ export const CarouselCard = React.memo<{
               <div data-card-rating className="flex items-center gap-1">
                 <Star className="w-3 h-3 text-yellow-400" />
                 <span className="text-xs text-white/80">
-                  {item.vote_average.toFixed(1)}
+                  {formatRating(item.vote_average, i18n.language)}
                 </span>
               </div>
             ) : null}
@@ -798,7 +800,7 @@ const EmblaCarousel: React.FC<EmblaCarouselProps> = ({
           {isHistory && onRemoveAll && limitedItems.length > 0 && (
             <button
               onClick={onRemoveAll}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-red-700/80 hover:bg-red-700 text-white text-xs font-medium rounded-full transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-medium rounded-full transition-colors"
               aria-label="Supprimer tout"
             >
               <Trash2 className="w-3.5 h-3.5" />

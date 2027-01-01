@@ -47,7 +47,7 @@ const statusClassMap: Record<string, string> = {
   paid: 'bg-emerald-500/15 text-emerald-100 border-emerald-300/35',
   delivered: 'bg-emerald-500/15 text-emerald-100 border-emerald-300/35',
   expired: 'bg-white/10 text-white/80 border-white/20',
-  cancelled: 'bg-red-500/15 text-red-100 border-red-400/35'
+  cancelled: 'bg-white/10 text-red-400 border-white/10'
 };
 
 const statusHighlightMap: Record<string, string> = {

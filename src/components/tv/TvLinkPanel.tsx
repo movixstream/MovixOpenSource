@@ -312,7 +312,7 @@ export function TvLinkPanel({ calm }: TvLinkPanelProps) {
           </p>
 
           {errorMessage && (
-            <p role="alert" className="mt-5 flex items-start gap-2 rounded-xl bg-red-500/10 p-3 text-sm text-red-100 ring-1 ring-inset ring-red-500/30">
+            <p role="alert" className="mt-5 flex items-start gap-2 rounded-xl bg-white/10 p-3 text-sm text-red-400 ring-1 ring-inset ring-white/10">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               {errorMessage}
             </p>

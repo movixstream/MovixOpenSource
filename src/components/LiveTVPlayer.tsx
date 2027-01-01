@@ -2751,14 +2751,14 @@ const LiveTVPlayer = <T extends PlaylistChannel>({
                                     key={index}
                                     onClick={() => handleServerChange(index)}
                                     className={`w-full text-left px-3 py-2.5 rounded-lg text-sm transition-colors cursor-pointer flex items-center gap-2 ${
-                                        index === currentStreamIndex ? 'bg-red-600/20 text-red-400' : 'text-gray-300 hover:bg-white/5'
+                                        index === currentStreamIndex ? 'bg-red-600 text-white' : 'text-gray-300 hover:bg-white/5'
                                     }`}
                                 >
                                     {index === currentStreamIndex && (
-                                        <span className="w-2 h-2 bg-red-500 rounded-full flex-shrink-0" />
+                                        <span className="w-2 h-2 bg-white rounded-full flex-shrink-0" />
                                     )}
                                     <span className={index === currentStreamIndex ? '' : 'ml-4'}>{stream.title || `${t('watch.source')} ${index + 1}`}</span>
-                                    {index === currentStreamIndex && <span className="ml-auto text-red-400">✓</span>}
+                                    {index === currentStreamIndex && <span className="ml-auto text-white">✓</span>}
                                 </button>
                             ))}
                                     </div>

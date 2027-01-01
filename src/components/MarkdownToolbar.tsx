@@ -28,7 +28,7 @@ const TOOLBAR_TONES = {
     button: 'p-1.5 text-gray-400 hover:text-white hover:bg-gray-600/50 rounded transition-colors duration-150',
     divider: 'w-px h-5 bg-gray-600/50 mx-1',
     toggle: 'p-1.5 rounded transition-colors duration-150 flex items-center gap-1 text-xs',
-    toggleOn: 'text-red-400 bg-red-500/10',
+    toggleOn: 'bg-red-600 text-white',
     toggleOff: 'text-gray-400 hover:text-white hover:bg-gray-600/50',
     preview: 'bg-gray-900/50 rounded-lg p-3 border border-gray-700/50 text-gray-300 text-sm break-words overflow-hidden',
   },
@@ -126,7 +126,7 @@ const MarkdownHelpModal: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
       <div className="space-y-3">
         {helpItems.map((item) => (
           <div key={item.syntax} className="flex items-center gap-3">
-            <code className="bg-gray-800 text-gray-300 px-2.5 py-1.5 rounded-lg font-mono min-w-[130px] text-xs border border-gray-700/50">
+            <code className="bg-white/10 text-gray-300 px-2.5 py-1.5 rounded-lg font-mono min-w-[130px] text-xs border border-gray-700/50">
               {item.syntax}
             </code>
             <span className="text-gray-500">→</span>

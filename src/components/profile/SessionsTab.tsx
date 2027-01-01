@@ -180,12 +180,12 @@ export default function SessionsTab() {
           const created = new Date(session.createdAt);
 
           return (
-            <li key={session.id} className="rounded-xl bg-gray-900 p-4 sm:p-5">
+            <li key={session.id} className="rounded-xl bg-white/5 p-4 sm:p-5">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
                 <div className="flex min-w-0 flex-1 items-start gap-4">
                   <span
                     className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${
-                      isCurrent ? 'bg-red-600/15 text-red-400' : 'bg-white/[0.06] text-white [&_svg]:opacity-70'
+                      isCurrent ? 'bg-white/10 text-white' : 'bg-white/[0.06] text-white [&_svg]:opacity-70'
                     }`}
                   >
                     <DeviceIcon type={device.deviceType} />

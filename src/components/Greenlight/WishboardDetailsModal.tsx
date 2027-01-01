@@ -258,7 +258,7 @@ const WishboardDetailsModal: React.FC<WishboardDetailsModalProps> = ({
                     const rejectedHistory = request.statusHistory?.find(h => h.status === 'rejected');
                     const reason = rejectedHistory?.reason || request.notes?.find(n => n.is_public)?.note || request.notes?.[0]?.note;
                     return reason ? (
-                        <div className="mt-4 rounded-lg bg-red-500/10 border border-red-500/20 p-4">
+                        <div className="mt-4 rounded-lg bg-white/10 border border-white/10 p-4">
                             <p className="text-sm font-medium text-red-400">{t('greenlight.rejectionReason')}</p>
                             <p className="mt-1 text-sm text-red-300">
                                 {reason}

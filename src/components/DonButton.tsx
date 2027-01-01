@@ -130,12 +130,12 @@ const DonButton: React.FC = () => {
               transform: 'translateZ(0)'
             }}
           >
-            <div className="bg-gray-900 rounded-lg p-6 max-w-md mx-4 relative">
+            <div className="bg-gray-800 rounded-lg p-6 max-w-md mx-4 relative">
               <motion.button
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 onClick={handleClose}
-                className="absolute top-4 right-4 text-gray-400 hover:text-white p-2 rounded-lg hover:bg-gray-800 transition-colors"
+                className="absolute top-4 right-4 text-gray-400 hover:text-white p-2 rounded-lg hover:bg-white/10 transition-colors"
               >
                 <X className="w-5 h-5" />
               </motion.button>
@@ -157,7 +157,7 @@ const DonButton: React.FC = () => {
                   />
                 </p>
                 
-                <div className="bg-gray-800 rounded-lg p-4">
+                <div className="bg-white/5 rounded-lg p-4">
                   <p className="text-sm text-gray-400 mb-2">{t('donate.recoverVipAfterDonation')}</p>
                   <div className="space-y-2">
                     <p className="text-sm">

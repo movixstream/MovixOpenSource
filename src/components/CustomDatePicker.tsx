@@ -232,7 +232,7 @@ const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
                         : isSelected
                         ? 'bg-red-600 text-white'
                         : isTodayDate
-                        ? 'bg-red-500/20 text-white/80'
+                        ? 'text-white ring-1 ring-inset ring-white/40'
                         : 'text-white hover:bg-gray-700'
                     }`}
                   >

@@ -4,7 +4,7 @@ import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import axios from 'axios';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  RefreshCw, Users, Clock, Film, Tv, ArrowLeft,
+  AlertTriangle, RefreshCw, Users, Clock, Film, Tv, ArrowLeft,
   MonitorPlay, Loader2, Play, HelpCircle, Ticket
 } from 'lucide-react';
 import WatchPartyTutorialModal from '../components/WatchPartyTutorialModal';
@@ -244,15 +244,16 @@ const WatchPartyList: React.FC = () => {
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            className="bg-red-500/10 border border-red-500/20 rounded-lg p-6 text-center"
+            className="p-6 text-center"
           >
-            <p className="text-red-400">{error}</p>
+            <AlertTriangle className="mx-auto mb-4 h-12 w-12 text-gray-300" aria-hidden="true" />
+            <p className="text-white/80">{error}</p>
           </motion.div>
         ) : publicParties.length === 0 ? (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            className="bg-neutral-950/90 backdrop-blur-md rounded-xl p-12 text-center border border-white/10"
+            className="p-12 text-center"
           >
             <Users className="h-12 w-12 text-white opacity-10 mx-auto mb-4" />
             <p className="text-lg font-medium">{t('watchParty.noPublicParties')}</p>

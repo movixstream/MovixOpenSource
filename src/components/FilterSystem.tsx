@@ -202,7 +202,7 @@ const FilterSystem: React.FC<FilterSystemProps> = ({
             aria-label={t('filter.searchByName')}
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            className="w-full h-10 pl-10 pr-10 bg-gray-900 rounded-full text-[15px] text-white placeholder:text-white/45 focus:outline-none focus:ring-2 focus:ring-white/60"
+            className="w-full h-10 pl-10 pr-10 bg-white/5 rounded-full text-[15px] text-white placeholder:text-white/45 focus:outline-none focus:ring-2 focus:ring-white/60"
           />
           {searchInput && (
             <button
@@ -233,7 +233,7 @@ const FilterSystem: React.FC<FilterSystemProps> = ({
                 } ${
                   isActive
                     ? 'bg-white text-black'
-                    : 'bg-gray-900 text-white/70 hover:bg-gray-800 hover:text-white'
+                    : 'bg-white/5 text-white/70 hover:bg-white/10 hover:text-white'
                 }`}
               >
                 {/* Couleur pleine + opacity sur l'icône : une couleur transparente ferait foncer les croisements de traits */}
@@ -262,7 +262,7 @@ const FilterSystem: React.FC<FilterSystemProps> = ({
              disabled={isSorting}
              type="button"
              aria-label={`${filters.sortOrder === 'asc' ? t('filter.sortOrderDesc') : t('filter.sortOrderAsc')}`}
-             className={`inline-flex h-10 w-10 items-center justify-center bg-gray-900 rounded-full text-white hover:bg-gray-800 transition-colors ${
+             className={`inline-flex h-10 w-10 items-center justify-center bg-white/5 rounded-full text-white hover:bg-white/10 transition-colors ${
                isSorting ? 'opacity-50 cursor-not-allowed' : ''
              }`}
              title={`${filters.sortOrder === 'asc' ? t('filter.sortOrderDesc') : t('filter.sortOrderAsc')}`}
@@ -285,7 +285,7 @@ const FilterSystem: React.FC<FilterSystemProps> = ({
           className={`group h-10 px-3.5 rounded-full text-sm font-medium transition-colors flex items-center gap-2 ${
             showAdvancedFilters
               ? 'bg-white text-black'
-              : 'bg-gray-900 text-white/70 hover:bg-gray-800 hover:text-white'
+              : 'bg-white/5 text-white/70 hover:bg-white/10 hover:text-white'
           }`}
         >
           <Filter className={`w-4 h-4 ${showAdvancedFilters ? 'text-black' : 'text-white opacity-70 group-hover:opacity-100'}`} aria-hidden="true" />
@@ -313,7 +313,7 @@ const FilterSystem: React.FC<FilterSystemProps> = ({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.2, ease: 'easeInOut' }}
-            className="mt-3 rounded-xl bg-gray-900 p-4"
+            className="mt-3 rounded-xl bg-white/5 p-4"
           >
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               {/* Date Range Filter */}

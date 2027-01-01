@@ -706,7 +706,7 @@ const AdminComments: React.FC = () => {
                             {formatDate(ban.expires_at)}
                         </span>
                     ) : (
-                        <Badge variant="rejected" className="text-[10px] bg-red-500/20 text-red-400 border-red-500/30">
+                        <Badge variant="rejected" className="text-[10px] bg-white/10 text-red-400 border-white/10">
                             {t('admin.permanentBan')}
                         </Badge>
                     )}
@@ -816,7 +816,7 @@ const AdminComments: React.FC = () => {
                         {activeTab === 'moderated' && comment.moderation_reason && (
                             <div className="flex flex-col gap-1 mb-2">
                                 <div className="flex items-center gap-2">
-                                    <Badge variant="rejected" className="bg-red-500/20 text-red-400 border-red-500/30">
+                                    <Badge variant="rejected" className="bg-white/10 text-red-400 border-white/10">
                                         {comment.moderation_reason}
                                     </Badge>
                                     <span className="text-[10px] text-white/40">{t('admin.generatedByGemini')}</span>
@@ -893,7 +893,7 @@ const AdminComments: React.FC = () => {
                                 <AdminIconButton
                                     compact={shouldUseCompactCommentRows}
                                     onClick={() => handlePermanentDelete(comment)}
-                                    className="p-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 transition-colors"
+                                    className="p-2 rounded-lg bg-white/10 hover:bg-white/20 transition-colors"
                                     title={t('admin.deletePermanently')}
                                     disabled={submitting}
                                 >
@@ -907,7 +907,7 @@ const AdminComments: React.FC = () => {
                                     setSelectedComment(comment);
                                     setDeleteModalOpen(true);
                                 }}
-                                className="p-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 transition-colors"
+                                className="p-2 rounded-lg bg-white/10 hover:bg-white/20 transition-colors"
                                 title={t('admin.delete')}
                             >
                                 <Trash2 className="h-4 w-4 text-red-400" />
@@ -1238,7 +1238,7 @@ const AdminComments: React.FC = () => {
                                                         {activeTab === 'moderated' && comment.moderation_reason && (
                                                             <div className="flex flex-col gap-1 mb-2">
                                                                 <div className="flex items-center gap-2">
-                                                                    <Badge variant="rejected" className="bg-red-500/20 text-red-400 border-red-500/30">
+                                                                    <Badge variant="rejected" className="bg-white/10 text-red-400 border-white/10">
                                                                         {comment.moderation_reason}
                                                                     </Badge>
                                                                     <span className="text-[10px] text-white/40">{t('admin.generatedByGemini')}</span>
@@ -1317,7 +1317,7 @@ const AdminComments: React.FC = () => {
                                                                     whileHover={{ scale: 1.1 }}
                                                                     whileTap={{ scale: 0.9 }}
                                                                     onClick={() => handlePermanentDelete(comment)}
-                                                                    className="p-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 transition-colors"
+                                                                    className="p-2 rounded-lg bg-white/10 hover:bg-white/20 transition-colors"
                                                                     title={t('admin.deletePermanently')}
                                                                     disabled={submitting}
                                                                 >
@@ -1332,7 +1332,7 @@ const AdminComments: React.FC = () => {
                                                                     setSelectedComment(comment);
                                                                     setDeleteModalOpen(true);
                                                                 }}
-                                                                className="p-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 transition-colors"
+                                                                className="p-2 rounded-lg bg-white/10 hover:bg-white/20 transition-colors"
                                                                 title={t('admin.delete')}
                                                             >
                                                                 <Trash2 className="h-4 w-4 text-red-400" />
@@ -1409,7 +1409,7 @@ const AdminComments: React.FC = () => {
                 title={t('admin.deleteComment')}
             >
                 <div className="space-y-6">
-                    <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-lg flex items-start gap-3">
+                    <div className="p-4 bg-white/10 border border-white/10 rounded-lg flex items-start gap-3">
                         <AlertCircle className="h-5 w-5 text-red-400 shrink-0 mt-0.5" />
                         <div>
                             <p className="text-sm text-red-200 font-medium">{t('admin.irreversibleAction')}</p>
@@ -1470,7 +1470,7 @@ const AdminComments: React.FC = () => {
                             <button
                                 onClick={() => setBanType('user')}
                                 className={`group/icon flex-1 px-3 py-2 rounded-lg text-sm font-medium transition-all border ${banType === 'user'
-                                    ? 'bg-red-500/20 border-red-500/30 text-red-300'
+                                    ? 'bg-red-600 border-red-600 text-white'
                                     : 'bg-white/5 border-white/10 text-white/50 hover:text-white hover:bg-white/10'
                                     }`}
                             >
@@ -1481,7 +1481,7 @@ const AdminComments: React.FC = () => {
                                 onClick={() => setBanType('ip')}
                                 disabled={!banTarget?.ip_address}
                                 className={`group/icon flex-1 px-3 py-2 rounded-lg text-sm font-medium transition-all border ${banType === 'ip'
-                                    ? 'bg-red-500/20 border-red-500/30 text-red-300'
+                                    ? 'bg-red-600 border-red-600 text-white'
                                     : !banTarget?.ip_address
                                         ? 'bg-white/5 border-white/10 text-white/20 cursor-not-allowed'
                                         : 'bg-white/5 border-white/10 text-white/50 hover:text-white hover:bg-white/10'
@@ -1509,7 +1509,7 @@ const AdminComments: React.FC = () => {
                                     key={value}
                                     onClick={() => setBanDuration(value)}
                                     className={`group/icon px-3 py-2 rounded-lg text-xs font-medium transition-all border ${banDuration === value
-                                        ? value === 'permanent' ? 'bg-red-500/30 border-red-500/40 text-red-300' : 'bg-amber-500/20 border-amber-500/30 text-amber-300'
+                                        ? value === 'permanent' ? 'bg-red-600 border-red-600 text-white' : 'bg-amber-500/20 border-amber-500/30 text-amber-300'
                                         : 'bg-white/5 border-white/10 text-white/50 hover:text-white hover:bg-white/10'
                                         }`}
                                 >
@@ -1721,9 +1721,9 @@ const AdminComments: React.FC = () => {
 
                         {/* Moderation info */}
                         {viewComment.moderation_reason && (
-                            <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 space-y-2">
+                            <div className="p-3 rounded-lg bg-white/10 border border-white/10 space-y-2">
                                 <div className="flex items-center gap-2">
-                                    <Badge variant="rejected" className="bg-red-500/20 text-red-400 border-red-500/30">
+                                    <Badge variant="rejected" className="bg-white/10 text-red-400 border-white/10">
                                         {viewComment.moderation_reason}
                                     </Badge>
                                     <span className="text-[10px] text-white/40">{t('admin.generatedByGemini')}</span>

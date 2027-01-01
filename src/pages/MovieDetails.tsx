@@ -207,7 +207,7 @@ const MovieDetails = ({ onRetry }: { onRetry: () => void }): JSX.Element => {
           : movie.status === 'Planned' ? t('details.statusPlanned')
             : movie.status;
 
-  // Bouton principal : « Regarder » ou « Continuer », avec le temps de reprise.
+  // Bouton principal : « Regarder » ou « Reprendre », avec le temps de reprise.
   const primaryAction = localResume
     ? {
       label: t('details.continueBtn'),

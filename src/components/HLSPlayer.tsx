@@ -1,3 +1,4 @@
+import { formatRating } from '@/components/sagas/sagaFormat';
 import { motion, AnimatePresence } from 'framer-motion';
 import { LiquidPopover } from '@/components/header/liquidMenu';
 import PlayPauseIcon from '@/components/PlayPauseIcon';
@@ -9288,8 +9289,8 @@ const [, setIsBuffering] = useState(false);
   ), [nextEpisode, t]);
 
   const nextEpisodeMeta = useMemo(() => (
-    nextEpisode?.vote_average ? `${nextEpisode.vote_average.toFixed(1)}/10` : null
-  ), [nextEpisode?.vote_average]);
+    nextEpisode?.vote_average ? `${formatRating(nextEpisode.vote_average, i18n.language)}/10` : null
+  ), [nextEpisode?.vote_average, i18n.language]);
 
   // Les 10 s par défaut valent pour les épisodes ; un film attend un clic, sauf réglage choisi.
   const movieAutoplaySeconds = hasStoredNextContentPrefs() ? nextPrefs.autoplaySeconds : 0;
@@ -13322,7 +13323,7 @@ const [, setIsBuffering] = useState(false);
 
                       {/* Show appropriate errors */}
                       {(airPlayError || castError) && (
-                        <div className="mt-2 p-2 bg-red-900/50 border border-red-700 rounded text-xs text-red-300">
+                        <div className="mt-2 p-2 bg-white/10 border border-white/10 rounded text-xs text-red-400">
                           {airPlayError || castError}
                         </div>
                       )}
@@ -13441,7 +13442,7 @@ const [, setIsBuffering] = useState(false);
           imageUrl={nextMovieImageUrl}
           logoUrl={nextMovieLogoUrl}
           showName={nextMovie.title}
-          meta={nextMovie.vote_average ? `${nextMovie.vote_average.toFixed(1)}/10` : null}
+          meta={nextMovie.vote_average ? `${formatRating(nextMovie.vote_average, i18n.language)}/10` : null}
           primaryLabel={t('watch.playback')}
           secondaryLabel={t('watch.rewatch')}
           // Les deux actions étaient inversées : « Lecture » ouvrait la fiche
@@ -13465,7 +13466,7 @@ const [, setIsBuffering] = useState(false);
           imageUrl={nextMovieImageUrl}
           logoUrl={nextMovieLogoUrl}
           showName={nextMovie.title}
-          meta={`${nextMovieInfo.rating.toFixed(1)}/10`}
+          meta={`${formatRating(nextMovieInfo.rating, i18n.language)}/10`}
           primaryLabel={t('watch.playback')}
           secondaryLabel={t('watch.later')}
           onPrimary={openNextMovieDetails}
@@ -13682,7 +13683,7 @@ const [, setIsBuffering] = useState(false);
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -10 }}
                         transition={{ duration: 0.2, ease: "easeInOut" }}
-                        className="absolute top-full left-0 right-0 mt-1 bg-gray-900/95 border border-gray-700 rounded-lg shadow-xl max-h-60 overflow-y-auto z-[13000]"
+                        className="absolute top-full left-0 right-0 mt-1 bg-gray-800 border border-gray-700 rounded-lg shadow-xl max-h-60 overflow-y-auto z-[13000]"
                       >
                         {seasons.map((season) => (
                           <button
@@ -13696,12 +13697,12 @@ const [, setIsBuffering] = useState(false);
                               }
                             }}
                             className={`w-full text-left px-4 py-3 text-sm transition-colors duration-150 ${selectedSeasonNumber === season.season_number
-                              ? 'bg-red-800/50 text-red-100 font-semibold'
+                              ? 'bg-red-600 text-white font-semibold'
                               : 'text-gray-200 hover:bg-gray-700/50'
                               }`}
                           >
                             {t('watch.seasonDropdown', { n: season.season_number })}
-                            <span className="text-xs text-gray-400 ml-1">{t('watch.nEpisodes', { count: season.episode_count })}</span>
+                            <span className="text-xs opacity-70 ml-1">{t('watch.nEpisodes', { count: season.episode_count })}</span>
                           </button>
                         ))}
                       </motion.div>
@@ -13764,7 +13765,7 @@ const [, setIsBuffering] = useState(false);
                         setShowInternalEpisodesMenu(false);
                       }}
                       className={`flex items-start gap-3 p-2 rounded-lg transition-colors ${episodeNumber === episode.episode_number && seasonNumber === selectedSeasonNumber
-                        ? 'bg-red-900/30 border border-red-800/50'
+                        ? 'bg-red-600 border border-red-600'
                         : 'hover:bg-gray-800/50'
                         }`}
                     >
@@ -13786,7 +13787,7 @@ const [, setIsBuffering] = useState(false);
                         </div>
                       )}
                       <div className="flex-1 text-left">
-                        <div className="text-xs text-gray-400">{t('watch.episodeN', { n: episode.episode_number })}</div>
+                        <div className="text-xs text-white/70">{t('watch.episodeN', { n: episode.episode_number })}</div>
                         <h5 className="text-sm text-white font-medium line-clamp-1">
                           {shouldHide('episodeNames', isSeen(selectedSeasonNumber, episode.episode_number))
                             ? getMaskedContent(episode.name, 'episodeNames', undefined, episode.episode_number)
@@ -13956,7 +13957,7 @@ const [, setIsBuffering] = useState(false);
             onClick={() => setShowShortcutsHelp(false)}
           >
             <div
-              className="bg-gray-900/95 rounded-2xl border border-gray-700/50 p-6 max-w-2xl w-full mx-4 max-h-[85vh] overflow-y-auto shadow-2xl"
+              className="bg-gray-800 rounded-2xl border border-gray-700/50 p-6 max-w-2xl w-full mx-4 max-h-[85vh] overflow-y-auto shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between mb-5">

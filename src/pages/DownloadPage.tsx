@@ -1,3 +1,4 @@
+import { formatRating } from '@/components/sagas/sagaFormat';
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -331,7 +332,7 @@ const SeasonDropdown: React.FC<{
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.2, ease: "easeInOut" }}
-            className="absolute top-full left-0 right-0 mt-1 bg-gray-900/95 border border-gray-700 rounded-xl shadow-xl max-h-60 overflow-y-auto z-50"
+            className="absolute top-full left-0 right-0 mt-1 bg-gray-800 border border-gray-700 rounded-xl shadow-xl max-h-60 overflow-y-auto z-50"
             ref={scrollRef}
             data-lenis-prevent
           >
@@ -348,8 +349,8 @@ const SeasonDropdown: React.FC<{
                 }}
                 className={`w-full text-left px-4 py-3 text-sm transition-colors duration-150 ${
                   isDarkiWorld 
-                    ? (selectedDarkiWorldSeason?.id === (season as DarkiWorldSeason).id ? 'bg-red-600/20 text-red-400' : 'text-gray-200 hover:bg-gray-700')
-                    : (selectedSeason === (season as Season).season_number ? 'bg-red-600/20 text-red-400' : 'text-gray-200 hover:bg-gray-700')
+                    ? (selectedDarkiWorldSeason?.id === (season as DarkiWorldSeason).id ? 'bg-red-600 text-white' : 'text-gray-200 hover:bg-gray-700')
+                    : (selectedSeason === (season as Season).season_number ? 'bg-red-600 text-white' : 'text-gray-200 hover:bg-gray-700')
                 }`}
               >
                 {isDarkiWorld
@@ -478,7 +479,7 @@ const EpisodeDropdown: React.FC<{
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.2, ease: "easeInOut" }}
-            className="absolute top-full left-0 right-0 mt-1 bg-gray-900/95 border border-gray-700 rounded-xl shadow-xl max-h-60 overflow-y-auto z-50"
+            className="absolute top-full left-0 right-0 mt-1 bg-gray-800 border border-gray-700 rounded-xl shadow-xl max-h-60 overflow-y-auto z-50"
             ref={scrollRef}
             data-lenis-prevent
           >
@@ -495,8 +496,8 @@ const EpisodeDropdown: React.FC<{
                 }}
                 className={`w-full text-left px-4 py-3 text-sm transition-colors duration-150 ${
                   isDarkiWorld 
-                    ? (selectedDarkiWorldEpisode?.id === (episode as DarkiWorldEpisode).id ? 'bg-red-600/20 text-red-400' : 'text-gray-200 hover:bg-gray-700')
-                    : (selectedEpisode === (episode as Episode).episode_number ? 'bg-red-600/20 text-red-400' : 'text-gray-200 hover:bg-gray-700')
+                    ? (selectedDarkiWorldEpisode?.id === (episode as DarkiWorldEpisode).id ? 'bg-red-600 text-white' : 'text-gray-200 hover:bg-gray-700')
+                    : (selectedEpisode === (episode as Episode).episode_number ? 'bg-red-600 text-white' : 'text-gray-200 hover:bg-gray-700')
                 }`}
               >
                 {isDarkiWorld
@@ -1445,7 +1446,7 @@ const DownloadPage: React.FC = () => {
                 <div className="flex items-center gap-4 text-sm">
                   <div className="flex items-center gap-1">
                     <Star className="w-4 h-4 text-yellow-500" />
-                    <span>{Number(tmdbDetails.vote_average ?? 0).toFixed(1)}</span>
+                    <span>{formatRating(Number(tmdbDetails.vote_average ?? 0), i18n.language)}</span>
                   </div>
                   <div className="flex items-center gap-1">
                     <Calendar className="w-4 h-4 text-gray-400" />
@@ -1576,13 +1577,13 @@ const DownloadPage: React.FC = () => {
                   rel="noopener noreferrer"
                   className="mt-4 sm:mt-6 flex items-center gap-3 sm:gap-4 p-3 sm:p-4 bg-gray-800/50 rounded-xl border border-gray-700/50 hover:border-red-500/50 transition-colors cursor-pointer group"
                 >
-                  <div className="flex items-center justify-center w-10 h-10 sm:w-12 sm:h-12 rounded-lg bg-red-600/10 border border-red-500/20 shrink-0">
+                  <div className="flex items-center justify-center w-10 h-10 sm:w-12 sm:h-12 rounded-lg bg-white/10 border border-white/10 shrink-0">
                     <Download className="w-5 h-5 sm:w-6 sm:h-6 text-red-500" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-0.5">
                       <span className="text-sm sm:text-base font-semibold text-white group-hover:text-red-400 transition-colors">{t('download.adTitle')}</span>
-                      <span className="px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider rounded bg-red-500/10 text-red-400 border border-red-500/20">{t('download.adTag')}</span>
+                      <span className="px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider rounded bg-white/10 text-red-400 border border-white/10">{t('download.adTag')}</span>
                     </div>
                     <p className="text-xs sm:text-sm text-gray-400 leading-relaxed truncate">{t('download.adDescription')}</p>
                   </div>
@@ -1692,7 +1693,7 @@ const DownloadPage: React.FC = () => {
                 )}
 
                 {error && (
-                  <div className="mt-4 p-3 sm:p-4 bg-red-900/20 border border-red-500/50 rounded-xl backdrop-blur-sm">
+                  <div className="mt-4 p-3 sm:p-4 bg-white/10 border border-white/10 rounded-xl backdrop-blur-sm">
                     <div className="flex flex-col gap-2">
                       <div className="flex items-center gap-2 text-red-400 text-sm sm:text-base">
                         <AlertCircle className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0" />

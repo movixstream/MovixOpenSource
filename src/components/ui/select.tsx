@@ -269,7 +269,7 @@ export function Select({
               : { opacity: 0, transform: 'translateY(-4px) scale(0.97)', transition: { duration: 0.12, ease: DETAILS_EASE_OUT } }}
             transition={{ duration: 0.18, ease: DETAILS_EASE_OUT }}
             className={cn(
-              'fixed z-[100000] flex w-max max-w-[min(24rem,calc(100vw-24px))] flex-col overflow-hidden rounded-lg border border-white/10 bg-gray-900 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.8)]',
+              'fixed z-[100000] flex w-max max-w-[min(24rem,calc(100vw-24px))] flex-col overflow-hidden rounded-lg border border-white/10 bg-gray-800 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.8)]',
             )}
           >
             {hasSearch && (

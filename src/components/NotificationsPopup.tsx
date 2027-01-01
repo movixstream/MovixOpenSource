@@ -359,7 +359,7 @@ const NotificationsPopup: React.FC<NotificationsPopupProps> = ({ onClose, onNoti
         <button
           type="button"
           onClick={(e) => handleDeleteNotification(notification, e)}
-          className={cn(ACTION_CLASS, 'hover:bg-red-500/10 hover:text-red-400')}
+          className={cn(ACTION_CLASS, 'hover:bg-white/10 hover:text-red-400')}
           aria-label={t('notifications.deleteNotification')}
           title={t('notifications.deleteNotification')}
         >

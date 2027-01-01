@@ -257,7 +257,7 @@ const LoginBip39: React.FC<LoginBip39Props> = ({ mode = 'login' }) => {
               <motion.div
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="mt-4 p-3 bg-red-500/10 border border-red-500/30 rounded-lg"
+                className="mt-4 p-3 bg-white/10 border border-white/10 rounded-lg"
               >
                 <p className="text-red-400 text-sm">{error}</p>
               </motion.div>

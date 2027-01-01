@@ -136,7 +136,7 @@ const DiscordAuth: React.FC = () => {
         </div>
 
         {error ? (
-          <div className="bg-red-500/10 border border-red-500/30 text-red-300 px-4 py-3 rounded-xl">
+          <div className="bg-white/10 border border-white/10 text-red-400 px-4 py-3 rounded-xl">
             {error}
           </div>
         ) : (

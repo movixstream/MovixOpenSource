@@ -74,7 +74,7 @@ const AlertMenu: React.FC<AlertMenuProps> = ({
       {/* Content */}
       <div>
         {/* Episode Info */}
-        <div className="mb-6 p-4 bg-gray-800/50 rounded-xl border border-gray-700">
+        <div className="mb-6 p-4 bg-white/5 rounded-xl border border-white/10">
           <h3 className="font-semibold text-white mb-2">{showName}</h3>
           <div className="text-sm text-gray-300 space-y-1">
             <div>
@@ -105,7 +105,7 @@ const AlertMenu: React.FC<AlertMenuProps> = ({
                 key={days}
                 className={`flex items-center p-4 rounded-xl border cursor-pointer transition-all ${selectedDays === days
                   ? 'border-yellow-500 bg-yellow-500/10'
-                  : 'border-gray-700 hover:border-gray-600 hover:bg-gray-800/50'
+                  : 'border-gray-700 hover:border-gray-600 hover:bg-white/5'
                   }`}
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
@@ -185,7 +185,7 @@ const AlertMenu: React.FC<AlertMenuProps> = ({
               e.stopPropagation();
               onClose();
             }}
-            className="flex-1 px-4 py-3 bg-gray-800 hover:bg-gray-700 text-white rounded-xl font-medium transition-colors"
+            className="flex-1 px-4 py-3 bg-white/10 hover:bg-white/20 text-white rounded-xl font-medium transition-colors"
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
           >

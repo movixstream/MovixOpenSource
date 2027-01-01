@@ -1,3 +1,5 @@
+import { formatRating } from '@/components/sagas/sagaFormat';
+import i18n from '@/i18n';
 import React, { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { useLightMode } from '@/context/LightModeContext';
@@ -900,7 +902,7 @@ const Header: React.FC = () => {
                                 <span className="mx-1.5">•</span>
                                 <span className="flex items-center">
                                   <Star size={12} className="text-yellow-500 mr-0.5" />
-                                  {item.vote_average.toFixed(1)}
+                                  {formatRating(item.vote_average, i18n.language)}
                                 </span>
                               </>
                             )}

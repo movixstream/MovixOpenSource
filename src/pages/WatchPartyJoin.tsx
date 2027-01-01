@@ -149,7 +149,7 @@ const WatchPartyJoin: React.FC = () => {
                 className="mb-8 p-4 bg-white/5 border border-white/10 rounded-lg"
               >
                 <div className="flex items-start gap-4">
-                  <div className="p-3 bg-red-500/10 rounded-lg shrink-0 text-red-400">
+                  <div className="p-3 bg-white/10 rounded-lg shrink-0 text-red-400">
                     {roomInfo.mediaType === 'movie' ? <Film size={24} /> : <Tv size={24} />}
                   </div>
                   <div>
@@ -195,7 +195,7 @@ const WatchPartyJoin: React.FC = () => {
               </div>
 
               {error && (
-                <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-center">
+                <div className="p-3 bg-white/10 border border-white/10 rounded-lg text-center">
                   <p className="text-red-400 text-sm">{error}</p>
                 </div>
               )}

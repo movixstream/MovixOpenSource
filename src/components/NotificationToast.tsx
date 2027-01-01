@@ -133,9 +133,9 @@ const NotificationToast: React.FC<NotificationToastProps> = ({
           transition={{ type: "spring", stiffness: 300, damping: 30 }}
           className="fixed top-4 right-2 z-[10000] max-w-xs w-[calc(100vw-16px)] sm:max-w-sm sm:w-full sm:mx-0 sm:right-4"
         >
-          <div className="bg-gray-900 border border-gray-700 rounded-2xl shadow-2xl overflow-hidden backdrop-blur-sm">
+          <div className="bg-gray-800 border border-white/10 rounded-2xl shadow-2xl overflow-hidden backdrop-blur-sm">
             {/* Progress bar */}
-            <div className="h-1 bg-gray-800">
+            <div className="h-1 bg-white/10">
               <motion.div
                 className="h-full bg-gradient-to-r from-yellow-500 to-orange-500"
                 style={{ width: `${progress}%` }}
@@ -157,7 +157,7 @@ const NotificationToast: React.FC<NotificationToastProps> = ({
                 </div>
                 <button
                   onClick={handleAutoDismiss}
-                  className="p-1 hover:bg-gray-800 rounded-lg transition-colors"
+                  className="p-1 hover:bg-white/10 rounded-lg transition-colors"
                   title={t('notifications.closeRemindLater')}
                 >
                   <X className="w-3 h-3 sm:w-4 sm:h-4 text-gray-400" />
@@ -209,7 +209,7 @@ const NotificationToast: React.FC<NotificationToastProps> = ({
                   </motion.button>
                   <motion.button
                     onClick={handleExplicitDismiss}
-                    className="flex-1 sm:flex-none px-2.5 py-1.5 sm:px-3 sm:py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs sm:text-sm font-medium rounded-lg transition-colors"
+                    className="flex-1 sm:flex-none px-2.5 py-1.5 sm:px-3 sm:py-2 bg-white/10 hover:bg-white/20 text-gray-300 text-xs sm:text-sm font-medium rounded-lg transition-colors"
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
                     title={t('notifications.ignorePermanently')}

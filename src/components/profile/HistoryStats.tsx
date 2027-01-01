@@ -18,7 +18,7 @@ function WatchedTimeDialog({ open, onOpenChange }: { open: boolean; onOpenChange
   const { t } = useTranslation();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md border-0 bg-gray-900 backdrop-blur-none">
+      <DialogContent className="max-w-md border-0 bg-gray-800 backdrop-blur-none">
         <DialogHeader>
           <DialogTitle>{t('profilePage.history.watchedInfo.title', 'Deux façons de compter')}</DialogTitle>
           <DialogDescription className="pt-2 text-[15px] leading-relaxed text-white/70">
@@ -49,7 +49,7 @@ export default function HistoryStats({ data }: { data: HistoryListResponse | nul
   ];
   return (
     <>
-      <dl className="grid grid-cols-3 gap-y-4 rounded-xl bg-gray-900 px-2 py-4 sm:grid-cols-5 sm:px-0">
+      <dl className="grid grid-cols-3 gap-y-4 rounded-xl bg-white/5 px-2 py-4 sm:grid-cols-5 sm:px-0">
         {stats.map((stat, index) => (
           <div
             key={stat.key}

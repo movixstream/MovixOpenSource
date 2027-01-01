@@ -118,12 +118,12 @@ export function PerformanceSettings() {
           {MODE_OPTIONS.map((option) => (
             <label key={option.value} className="relative cursor-pointer">
               <input type="radio" name="performance-light-mode" value={option.value} checked={lightModeSetting === option.value} onChange={() => setLightModeSetting(option.value)} aria-labelledby={`light-mode-${option.value}`} aria-describedby={`light-mode-${option.value}-description`} className="peer sr-only" />
-              <span className="flex h-full items-start justify-between gap-2 rounded-lg border border-gray-600 bg-gray-900/40 p-3 transition-colors hover:border-gray-400 peer-checked:border-emerald-400 peer-checked:bg-emerald-500/10 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-white">
+              <span className="flex h-full items-start justify-between gap-2 rounded-lg border border-gray-600 bg-gray-900/40 p-3 transition-colors hover:border-gray-400 peer-checked:border-red-600 peer-checked:bg-red-600 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-white">
                 <span>
                   <span id={`light-mode-${option.value}`} className="block text-sm font-medium text-white">{t(`settings.${option.title}`)}</span>
-                  <span id={`light-mode-${option.value}-description`} className="mt-1 block text-xs leading-relaxed text-gray-300">{t(`settings.${option.description}`)}</span>
+                  <span id={`light-mode-${option.value}-description`} className="mt-1 block text-xs leading-relaxed text-white/80">{t(`settings.${option.description}`)}</span>
                 </span>
-                <span aria-hidden="true" className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${lightModeSetting === option.value ? 'border-emerald-300 bg-emerald-400 text-gray-950' : 'border-gray-500'}`}>
+                <span aria-hidden="true" className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${lightModeSetting === option.value ? 'border-white bg-white text-red-600' : 'border-gray-500'}`}>
                   {lightModeSetting === option.value && <Check className="h-3 w-3" strokeWidth={3} />}
                 </span>
               </span>
@@ -146,12 +146,12 @@ export function PerformanceSettings() {
           {IMAGE_QUALITY_OPTIONS.map((option) => (
             <label key={option.value} className="relative cursor-pointer">
               <input type="radio" name="performance-image-quality" value={option.value} checked={imageQuality === option.value} onChange={() => setNotice(setImageQuality(option.value) ? '' : 'performanceStorageError')} aria-labelledby={`image-quality-${option.value}`} aria-describedby={`image-quality-${option.value}-description`} className="peer sr-only" />
-              <span className="flex h-full items-start justify-between gap-2 rounded-lg border border-gray-600 bg-gray-900/40 p-3 transition-colors hover:border-gray-400 peer-checked:border-emerald-400 peer-checked:bg-emerald-500/10 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-white">
+              <span className="flex h-full items-start justify-between gap-2 rounded-lg border border-gray-600 bg-gray-900/40 p-3 transition-colors hover:border-gray-400 peer-checked:border-red-600 peer-checked:bg-red-600 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-white">
                 <span>
                   <span id={`image-quality-${option.value}`} className="block text-sm font-medium text-white">{t(`settings.${option.title}`)}</span>
-                  <span id={`image-quality-${option.value}-description`} className="mt-1 block text-xs leading-relaxed text-gray-300">{t(`settings.${option.description}`)}</span>
+                  <span id={`image-quality-${option.value}-description`} className="mt-1 block text-xs leading-relaxed text-white/80">{t(`settings.${option.description}`)}</span>
                 </span>
-                <span aria-hidden="true" className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${imageQuality === option.value ? 'border-emerald-300 bg-emerald-400 text-gray-950' : 'border-gray-500'}`}>
+                <span aria-hidden="true" className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${imageQuality === option.value ? 'border-white bg-white text-red-600' : 'border-gray-500'}`}>
                   {imageQuality === option.value && <Check className="h-3 w-3" strokeWidth={3} />}
                 </span>
               </span>

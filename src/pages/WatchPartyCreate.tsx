@@ -396,7 +396,7 @@ const WatchPartyCreate: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-lg flex gap-3 items-start">
+                <div className="p-4 bg-white/10 border border-white/10 rounded-lg flex gap-3 items-start">
                   <Info className="h-5 w-5 text-red-400 shrink-0 mt-0.5" />
                   <p className="text-red-200/80 text-sm">
                     {t('watchParty.syncInfo')}
@@ -503,23 +503,23 @@ const WatchPartyCreate: React.FC = () => {
                         type="button"
                         onClick={() => setSyncMode('pro')}
                         className={`rounded-xl border p-4 text-left transition-all ${syncMode === 'pro'
-                          ? 'border-red-500/40 bg-red-500/10 shadow-lg shadow-red-500/10'
+                          ? 'border-red-600 bg-red-600'
                           : 'border-white/10 bg-white/[0.03] hover:bg-white/10'
                           }`}
                       >
                         <p className="mb-1 text-sm font-semibold text-white">{t('watchParty.syncModePro')}</p>
-                        <p className="text-xs leading-5 text-white/60">{t('watchParty.syncModeProDesc')}</p>
+                        <p className="text-xs leading-5 text-white/80">{t('watchParty.syncModeProDesc')}</p>
                       </button>
                       <button
                         type="button"
                         onClick={() => setSyncMode('lossless')}
                         className={`rounded-xl border p-4 text-left transition-all ${syncMode === 'lossless'
-                          ? 'border-red-500/40 bg-red-500/10 shadow-lg shadow-red-500/10'
+                          ? 'border-red-600 bg-red-600'
                           : 'border-white/10 bg-white/[0.03] hover:bg-white/10'
                           }`}
                       >
                         <p className="mb-1 text-sm font-semibold text-white">{t('watchParty.syncModeLossless')}</p>
-                        <p className="text-xs leading-5 text-white/60">{t('watchParty.syncModeLosslessDesc')}</p>
+                        <p className="text-xs leading-5 text-white/80">{t('watchParty.syncModeLosslessDesc')}</p>
                       </button>
                     </div>
                   </div>
@@ -531,14 +531,14 @@ const WatchPartyCreate: React.FC = () => {
                         <p className="mt-1 text-xs text-white/45">{t('watchParty.defaultSourceDesc')}</p>
                       </div>
 
-                      <div className="mb-4 rounded-xl border border-red-500/20 bg-red-500/10 p-3">
+                      <div className="mb-4 rounded-xl border border-white/10 bg-white/10 p-3">
                         <p className="text-[11px] uppercase tracking-wider text-white/40">{t('watchParty.defaultSourceCurrent')}</p>
                         <div className="mt-2 flex items-start justify-between gap-3">
                           <div>
                             <p className="text-sm font-medium text-white">{activeSourceLabel}</p>
                             <p className="mt-1 text-xs text-white/55">{activeSourceGroup?.label || mediaInfo.title}</p>
                           </div>
-                          <Badge variant="default" className="border border-red-500/30 bg-red-500/15 text-red-200 hover:bg-red-500/20">
+                          <Badge variant="default" className="border border-white/10 bg-white/10 text-red-400 hover:bg-white/20">
                             {t('watchParty.defaultSourceActive')}
                           </Badge>
                         </div>
@@ -549,7 +549,7 @@ const WatchPartyCreate: React.FC = () => {
                           <div
                             key={group.id}
                             className={`rounded-xl border p-4 transition-all ${activeSourceGroup?.id === group.id
-                              ? 'border-red-500/30 bg-red-500/8'
+                              ? 'border-red-600 bg-white/5'
                               : 'border-white/10 bg-white/[0.03]'
                               }`}
                           >
@@ -587,7 +587,7 @@ const WatchPartyCreate: React.FC = () => {
                   </p>
 
                   {error && (
-                    <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-center">
+                    <div className="p-3 bg-white/10 border border-white/10 rounded-lg text-center">
                       <p className="text-red-400 text-sm">{error}</p>
                     </div>
                   )}

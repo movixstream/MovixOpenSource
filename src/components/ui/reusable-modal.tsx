@@ -123,7 +123,7 @@ const ReusableModal: React.FC<ReusableModalProps> = ({
                         exit={{ scale: 0.95, opacity: 0, y: 8 }}
                         transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
                         data-lenis-prevent
-                        className={`bg-gray-900 border border-white/10 rounded-2xl w-full max-h-[90vh] overflow-hidden flex flex-col shadow-2xl outline-none ${className}`}
+                        className={`bg-gray-800 border border-white/10 rounded-2xl w-full max-h-[90vh] overflow-hidden flex flex-col shadow-2xl outline-none ${className}`}
                     >
                         {/* Header */}
                         <div className="flex justify-between items-center gap-4 p-6 border-b border-white/10 shrink-0">

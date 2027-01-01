@@ -50,7 +50,7 @@ const AboutClosing: React.FC = () => {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t('whatIsMovix.cta.placeholder')}
-            className="mt-3.5 h-12 w-full rounded-[10px] border border-white/15 bg-[#141414] px-3.5 text-base text-white outline-none placeholder:text-zinc-500 focus:border-white/40"
+            className="mt-3.5 h-12 w-full rounded-[10px] border border-white/15 bg-white/5 px-3.5 text-base text-white outline-none placeholder:text-zinc-500 focus:border-white/40"
           />
           <button
             type="submit"

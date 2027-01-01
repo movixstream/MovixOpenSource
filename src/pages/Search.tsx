@@ -1,3 +1,4 @@
+import { formatRating } from '@/components/sagas/sagaFormat';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Search as SearchIcon, Loader, Filter, Star, Calendar, User, Film, Award, X, LayoutGrid, List, ExternalLink, Globe, Tag, Sparkles, Tv, ArrowUpDown, ChevronDown, ChevronUp, WifiOff } from 'lucide-react';
@@ -830,7 +831,7 @@ const Search: React.FC = () => {
                                                         onCommit={setMinRating}
                                                     />
                                                     <div className="min-w-[3rem] px-2 py-1 bg-white/5 border border-white/10 rounded-xl text-center font-mono text-sm">
-                                                        {localMinRating.toFixed(1)}
+                                                        {formatRating(localMinRating, i18n.language)}
                                                     </div>
                                                 </div>
                                             </motion.div>
@@ -1066,7 +1067,7 @@ const Search: React.FC = () => {
                                                             key={keyword.id}
                                                             type="button"
                                                             onClick={() => removeKeyword(keyword.id)}
-                                                            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-red-600/15 border border-red-500/30 text-sm text-white hover:bg-red-600/25 transition-colors"
+                                                            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-red-600 border border-red-600 text-sm text-white hover:bg-red-700 transition-colors"
                                                         >
                                                             <span>{keyword.name}</span>
                                                             <X size={14} />

@@ -553,7 +553,7 @@ const SegmentStudio: React.FC<SegmentStudioProps> = ({
       {conflict && (
         <p
           className={`mt-2 rounded-lg px-3 py-2 text-[11px] leading-relaxed ${
-            overlapBlocked ? 'bg-red-500/10 text-red-300' : 'bg-amber-500/10 text-amber-300'
+            overlapBlocked ? 'bg-white/10 text-red-400' : 'bg-amber-500/10 text-amber-300'
           }`}
         >
           {t(overlapBlocked ? 'watch.studioOverlapBlocked' : 'watch.studioOverlapWarning', {
@@ -597,7 +597,7 @@ const SegmentStudio: React.FC<SegmentStudioProps> = ({
             type="button"
             onClick={() => onDelete(mine.id)}
             aria-label={t('watch.studioDelete')}
-            className="rounded p-1 text-gray-400 transition-colors hover:bg-red-500/10 hover:text-red-400"
+            className="rounded p-1 text-gray-400 transition-colors hover:bg-white/10 hover:text-red-400"
           >
             <Trash2 size={14} />
           </button>
@@ -611,7 +611,7 @@ const SegmentStudio: React.FC<SegmentStudioProps> = ({
       )}
 
       {status === 'error' && (
-        <p className="mt-3 rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-300">
+        <p className="mt-3 rounded-lg bg-white/10 px-3 py-2 text-xs text-red-400">
           {errorMessage || t('watch.studioError')}
         </p>
       )}

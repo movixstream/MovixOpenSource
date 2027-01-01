@@ -484,7 +484,7 @@ const CalendarPage: React.FC = () => {
 
             <div className="ml-auto flex items-center gap-2">
               <Button
-                variant={filtersOpen ? 'destructive' : 'outline'}
+                variant={filtersOpen ? 'default' : 'outline'}
                 size="sm"
                 className="gap-2"
                 onClick={() => setFiltersOpen((open) => !open)}
@@ -492,7 +492,7 @@ const CalendarPage: React.FC = () => {
                 <SlidersHorizontal className="h-3.5 w-3.5" />
                 {t('calendar.filters')}
                 {hiddenFilterCount > 0 && (
-                  <span className="rounded-full bg-red-500/20 px-1.5 text-[11px] font-semibold text-red-200">
+                  <span className="rounded-full bg-white/20 px-1.5 text-[11px] font-semibold text-white">
                     {hiddenFilterCount}
                   </span>
                 )}
@@ -553,7 +553,7 @@ const CalendarPage: React.FC = () => {
                             onClick={() => setPrefs((current) => ({ ...current, sources: toggle(current.sources, source) }))}
                             className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-all ${
                               active
-                                ? 'border-red-500/40 bg-red-500/15 text-red-100'
+                                ? 'border-red-600 bg-red-600 text-white'
                                 : 'border-white/10 bg-white/5 text-white/50 hover:bg-white/10'
                             }`}
                           >
@@ -625,7 +625,7 @@ const CalendarPage: React.FC = () => {
                       }}
                       className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium capitalize transition-all ${
                         selectedDay === hit.key
-                          ? 'border-red-500/40 bg-red-500/15 text-red-100'
+                          ? 'border-red-600 bg-red-600 text-white'
                           : 'border-white/10 bg-white/5 text-white/70 hover:bg-white/10 hover:text-white'
                       }`}
                     >
@@ -695,7 +695,7 @@ const CalendarPage: React.FC = () => {
                         outside ? 'bg-black/20' : 'hover:bg-white/[0.04]'
                       } ${isHit && !isSelected ? 'bg-red-500/[0.06] ring-1 ring-inset ring-red-500/25' : ''} ${
                         isMiss ? 'opacity-40' : ''
-                      } ${isSelected ? 'bg-red-500/10 ring-1 ring-inset ring-red-500/40' : ''}`}
+                      } ${isSelected ? 'bg-white/10 ring-2 ring-inset ring-red-600' : ''}`}
                     >
                       <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${
                         isToday ? 'bg-red-600 text-white'

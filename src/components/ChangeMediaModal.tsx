@@ -1,3 +1,5 @@
+import { formatRating } from '@/components/sagas/sagaFormat';
+import i18n from '@/i18n';
 import React, { useState, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Search, Film, Tv, Star, Calendar, Loader2, ArrowRight, X } from 'lucide-react';
@@ -226,7 +228,7 @@ const ChangeMediaModal: React.FC<ChangeMediaModalProps> = ({ isOpen, onClose, on
                       <div className="flex items-center gap-2 mt-1">
                         <div className="flex items-center gap-0.5">
                           <Star className="w-3 h-3 text-yellow-400" fill="currentColor" />
-                          <span className="text-[10px] text-white/70">{item.vote_average?.toFixed(1)}</span>
+                          <span className="text-[10px] text-white/70">{item.vote_average != null && formatRating(item.vote_average, i18n.language)}</span>
                         </div>
                         <span className="text-[10px] text-white/50">
                           {item.media_type === 'movie' ? <Film className="w-3 h-3 inline text-white opacity-50" /> : <Tv className="w-3 h-3 inline text-white opacity-50" />}

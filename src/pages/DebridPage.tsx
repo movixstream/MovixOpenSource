@@ -417,7 +417,7 @@ const DebridPage: React.FC = () => {
             <AnimatePresence>
               {error && (
                 <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
-                  <div className="p-4 bg-red-900/20 border border-red-500/30 rounded-xl flex items-center gap-3">
+                  <div className="p-4 bg-white/10 border border-white/10 rounded-xl flex items-center gap-3">
                     <AlertCircle className="w-5 h-5 text-red-400 flex-shrink-0" />
                     <span className="text-red-300 text-sm">{error}</span>
                   </div>
@@ -562,7 +562,7 @@ const DebridPage: React.FC = () => {
                                   </button>
                                   <button
                                     onClick={() => removeFromHistory(index)}
-                                    className="group/btn p-1.5 text-red-400 hover:bg-red-400/10 rounded-lg transition-colors"
+                                    className="group/btn p-1.5 text-red-400 hover:bg-white/10 rounded-lg transition-colors"
                                     title={t('debrid.removeFromHistory')}
                                   >
                                     <Trash2 className="w-3.5 h-3.5 opacity-30 group-hover/btn:opacity-100 transition-opacity" />
@@ -589,7 +589,7 @@ const DebridPage: React.FC = () => {
                     <p className="text-white/40 text-xs mb-3">{t('debrid.unsupportedDesc')}</p>
                     <div className="flex flex-wrap gap-1.5">
                       {unsupportedHosts.map((host) => (
-                        <span key={host} className="text-xs px-2 py-1 rounded-full bg-red-500/10 border border-red-500/20 text-red-300/70">
+                        <span key={host} className="text-xs px-2 py-1 rounded-full bg-white/10 border border-white/10 text-red-400">
                           {host}
                         </span>
                       ))}

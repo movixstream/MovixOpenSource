@@ -441,7 +441,7 @@ const AdFreePlayerAds: React.FC<AdFreePlayerAdsProps> = ({
           {/* Avertissement contenu adulte (visible seulement si pubs +18 actives) */}
           {SHOW_ADULT_AD_WARNING && !hasClicked && adultAdsOn && (
             <div className="mx-4 sm:mx-6 mb-2">
-              <div className="text-left bg-red-950/70 border-2 border-red-500 p-3 sm:p-4 rounded-lg shadow-lg">
+              <div className="text-left bg-white/10 border-2 border-white/10 p-3 sm:p-4 rounded-lg shadow-lg">
                 <p className="text-red-300 font-bold text-sm sm:text-base leading-snug">
                   {t("adBlocker.adultAdsWarning")}
                 </p>

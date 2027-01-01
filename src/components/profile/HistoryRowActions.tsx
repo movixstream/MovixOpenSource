@@ -69,7 +69,7 @@ export default function HistoryRowActions({ rowKey, title, actions, onAction, on
         {actions.length > 0 && <DropdownMenuSeparator className="my-1 h-px bg-white/10" />}
         <DropdownMenuItem
           onSelect={onDelete}
-          className="min-h-10 gap-2 px-3 text-[15px] text-red-300 hover:bg-red-600/20 focus:bg-red-600/20 focus:text-red-200"
+          className="min-h-10 gap-2 px-3 text-[15px] text-red-400 hover:bg-white/10 focus:bg-white/10 focus:text-red-400"
         >
           <Trash2 className="h-4 w-4" aria-hidden="true" />
           {t('profilePage.history.actions.delete', 'Supprimer de l’historique')}

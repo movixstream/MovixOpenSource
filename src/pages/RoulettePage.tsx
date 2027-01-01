@@ -1,3 +1,4 @@
+import { formatRating } from '@/components/sagas/sagaFormat';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import { useTranslation } from 'react-i18next';
@@ -996,7 +997,7 @@ const RoulettePage: React.FC = () => {
               onClick={() => setShowFilters(!showFilters)}
               className={`mx-auto flex items-center gap-2 px-5 py-2.5 rounded-[14px] transition-all ${showFilters
                 ? 'bg-red-600 border border-red-500 hover:bg-red-700'
-                : 'bg-white/5 backdrop-blur-md border border-white/10 hover:border-red-500/40 hover:bg-red-500/10'}`}
+                : 'bg-white/5 backdrop-blur-md border border-white/10 hover:border-white/10 hover:bg-white/10'}`}
             >
               <Sparkles className="w-4 h-4" />
               <span className="text-sm font-medium">{t('roulette.filters')}</span>
@@ -1054,7 +1055,7 @@ const RoulettePage: React.FC = () => {
                         {selectedGenres.map(id => (
                           <motion.button key={id} initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }}
                             onClick={() => toggleMulti(selectedGenres, id, setSelectedGenres)}
-                            className="flex items-center gap-1 px-2 py-1 rounded-lg bg-red-500/20 border border-red-500/30 text-red-300 text-xs hover:bg-red-500/30 transition-colors">
+                            className="flex items-center gap-1 px-2 py-1 rounded-lg bg-red-600 border border-red-600 text-white text-xs hover:bg-red-700 transition-colors">
                             {getLabel(genreOptions, id)} <X className="w-3 h-3" />
                           </motion.button>
                         ))}
@@ -1069,7 +1070,7 @@ const RoulettePage: React.FC = () => {
                       <SmoothRange className="flex-grow" label={t('roulette.minRating')} min={0} max={10} step={0.5} value={localMinRating}
                         onPreview={setLocalMinRating} onCommit={setMinRating} />
                       <span className="min-w-[3rem] px-2 py-1 bg-white/5 border border-white/10 rounded-xl text-center font-mono text-sm">
-                        {localMinRating.toFixed(1)}
+                        {formatRating(localMinRating, i18n.language)}
                       </span>
                     </div>
                   </motion.div>
@@ -1201,7 +1202,7 @@ const RoulettePage: React.FC = () => {
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
                     onClick={skipAll}
-                    className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 hover:bg-red-500/20 hover:border-red-500/30 text-white/50 hover:text-white text-sm transition-all flex items-center gap-2 group/icon"
+                    className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/10 text-white/50 hover:text-white text-sm transition-all flex items-center gap-2 group/icon"
                   >
                     <span className="inline-flex items-center gap-2 text-white opacity-50 group-hover/icon:opacity-100 transition-opacity">
                       <ChevronDown className="w-4 h-4" />
@@ -1220,7 +1221,7 @@ const RoulettePage: React.FC = () => {
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
                   onClick={skipAll}
-                  className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 hover:bg-red-500/20 hover:border-red-500/30 text-white/50 hover:text-white text-sm transition-all flex items-center gap-2 group/icon"
+                  className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/10 text-white/50 hover:text-white text-sm transition-all flex items-center gap-2 group/icon"
                 >
                   <span className="inline-flex items-center gap-2 text-white opacity-50 group-hover/icon:opacity-100 transition-opacity">
                     <ChevronDown className="w-4 h-4" />
@@ -1262,7 +1263,7 @@ const RoulettePage: React.FC = () => {
                     <div className="flex items-center gap-3 text-sm text-white/50 mb-3">
                       <div className="flex items-center gap-1">
                         <Star className="w-4 h-4 text-yellow-400" fill="currentColor" />
-                        <span className="text-white/80">{winner.vote_average?.toFixed(1)}</span>
+                        <span className="text-white/80">{winner.vote_average != null && formatRating(winner.vote_average, i18n.language)}</span>
                       </div>
                       <div className="flex items-center gap-1">
                     <Calendar className="w-4 h-4 text-white opacity-30" />

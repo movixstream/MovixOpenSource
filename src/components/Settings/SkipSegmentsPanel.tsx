@@ -65,7 +65,7 @@ const CARD = 'space-y-3 rounded-xl border border-white/10 bg-white/[0.03] p-3';
 const CHOICE = (selected: boolean) =>
   `min-h-11 flex-1 rounded-lg border px-3 py-2 text-sm transition-[transform,color,background-color,border-color] duration-150 active:scale-[.98] ${
     selected
-      ? 'border-red-500/50 bg-red-600/20 text-white font-medium'
+      ? 'border-red-600 bg-red-600 text-white font-medium'
       : 'border-white/10 bg-white/5 text-white hover:bg-white/10'
   }`;
 
@@ -177,7 +177,7 @@ const PROVIDER_STATUS_LABEL_KEY: Record<string, string> = {
 const PROVIDER_STATUS_CLASS: Record<string, string> = {
   ok: 'text-green-400 bg-green-500/10',
   empty: 'text-gray-400 bg-white/5',
-  error: 'text-red-400 bg-red-500/10',
+  error: 'text-red-400 bg-white/10',
   timeout: 'text-orange-400 bg-orange-500/10',
   'rate-limited': 'text-orange-400 bg-orange-500/10',
   throttled: 'text-orange-400 bg-orange-500/10',
@@ -365,7 +365,7 @@ const SkipSegmentsPanel: React.FC<SkipSegmentsPanelProps> = ({
                               onClick={() => onSegmentTypeChange(kind, { mode: override })}
                               className={`flex-1 rounded px-2 py-1 text-[11px] transition-colors ${
                                 type.mode === override
-                                  ? 'bg-red-600/80 text-white'
+                                  ? 'bg-red-600 text-white'
                                   : 'bg-white/5 text-gray-300 hover:bg-white/10'
                               }`}
                             >

@@ -288,7 +288,7 @@ const SegmentVotePrompt: React.FC<SegmentVotePromptProps> = ({
                     onClick={() => onVote(-1)}
                     className={`flex flex-1 items-center justify-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 ${
                       submission.myVote === -1
-                        ? 'bg-red-500/25 text-red-300'
+                        ? 'bg-red-600 text-white'
                         : 'bg-white/10 text-white hover:bg-white/20'
                     }`}
                   >

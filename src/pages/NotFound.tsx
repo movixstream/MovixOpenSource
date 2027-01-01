@@ -143,7 +143,7 @@ const NotFound = () => {
               transition={{ delay: 0.45, duration: 0.5 }}
               className="mb-10"
             >
-              <div className="w-20 h-20 mx-auto bg-red-500/10 border border-red-500/20 rounded-2xl flex items-center justify-center">
+              <div className="w-20 h-20 mx-auto bg-white/10 border border-white/10 rounded-2xl flex items-center justify-center">
                 <Icon className="w-10 h-10 text-red-500 opacity-60" />
               </div>
             </motion.div>
@@ -164,7 +164,7 @@ const NotFound = () => {
             </Link>
 
             <Link to="/search">
-              <Button variant="outline" className="border-white/20 hover:border-red-500/40 hover:bg-red-500/10 text-white h-11 px-6 gap-2 w-full sm:w-auto">
+              <Button variant="outline" className="border-white/20 hover:border-white/10 hover:bg-white/10 text-white h-11 px-6 gap-2 w-full sm:w-auto">
                 <Search className="w-4 h-4" />
                 {t('notFound.searchMovie')}
               </Button>

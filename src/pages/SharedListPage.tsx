@@ -1,3 +1,5 @@
+import { formatRating } from '@/components/sagas/sagaFormat';
+import i18n from '@/i18n';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
@@ -660,7 +662,7 @@ const SharedListPage: React.FC = () => {
                               {(item as any).vote_average > 0 && (
                                 <div className="flex items-center gap-1 mt-1">
                                   <span className="text-yellow-400 text-xs">★</span>
-                                  <span className="text-white/60 text-xs">{(item as any).vote_average.toFixed(1)}</span>
+                                  <span className="text-white/60 text-xs">{formatRating((item as any).vote_average, i18n.language)}</span>
                                 </div>
                               )}
                               {(item as any).genres && (item as any).genres.length > 0 && (
