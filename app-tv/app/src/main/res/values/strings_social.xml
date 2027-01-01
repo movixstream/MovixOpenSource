@@ -54,7 +54,7 @@
     <string name="requests_voted">Mes votes</string>
     <string name="requests_votes_desc">Les plus demandées</string>
     <string name="requests_date_desc">Les plus récentes</string>
-    <string name="requests_any">Tous les états</string>
+    <string name="requests_any">Tous les statuts</string>
     <string name="requests_empty">Aucune demande</string>
     <string name="requests_error">Demandes injoignables</string>
     <string name="request_pending">En attente</string>

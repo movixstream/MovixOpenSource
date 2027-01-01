@@ -54,7 +54,7 @@
     <string name="requests_voted">My votes</string>
     <string name="requests_votes_desc">Most requested</string>
     <string name="requests_date_desc">Most recent</string>
-    <string name="requests_any">Any status</string>
+    <string name="requests_any">All statuses</string>
     <string name="requests_empty">No requests</string>
     <string name="requests_error">Requests unavailable</string>
     <string name="request_pending">Pending</string>

@@ -173,6 +173,8 @@ Cas partagés : `explorer.json`.
 
 Cas partagés : `genres.json`, un nom par identifiant TMDB, en français et en anglais.
 
+Noms des pages et boutons d'Explorer : `explore-names.json`, joué par `tests/exploreNames.test.ts` sur les textes du site et d'Android TV (LG reprend ceux d'Android TV).
+
 - Le nom vient de l'identifiant, jamais du texte de TMDB. Un genre absent de la table garde le nom de TMDB.
 - La table ne sert qu'aux genres : un mot-clé peut avoir le même numéro.
 

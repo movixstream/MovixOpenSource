@@ -209,7 +209,7 @@ fun RequestsScreen(openedAt: Long, onOpen: (TitleRequest) -> Unit, modifier: Mod
         val feed = load.value
         when {
             load.failed -> item(key = "failed") { Failed(R.string.requests_error, load.retry, card("retry")) }
-            feed == null -> item(key = "loading") { Note(stringResource(R.string.grid_loading)) }
+            feed == null -> item(key = "loading") { Loading() }
             feed.items.isEmpty() -> item(key = "empty") { Note(stringResource(R.string.requests_empty)) }
             else -> {
                 val all = feed.items

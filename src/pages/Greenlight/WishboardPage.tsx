@@ -263,7 +263,7 @@ const WishboardPage: React.FC = () => {
                                 style={{ background: 'radial-gradient(circle, rgba(220, 38, 38, 0.20) 0%, transparent 70%)' }}
                             />
                             <h1 className="relative text-5xl md:text-7xl font-black tracking-tight">
-                                <ShinyText text="GREENLIGHT" speed={3} color="#ffffff" shineColor="#ef4444" className="" />
+                                <ShinyText text={t('greenlight.title')} speed={3} color="#ffffff" shineColor="#ef4444" className="" />
                             </h1>
                         </motion.div>
 

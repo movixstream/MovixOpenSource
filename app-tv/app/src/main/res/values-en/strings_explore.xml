@@ -7,7 +7,7 @@
     <string name="calendar_title">Calendar</string>
     <string name="surprise_title">Surprise me</string>
     <string name="discover_title">Filter</string>
-    <string name="cinegraph_title">CinéGraph</string>
+    <string name="cinegraph_title">CineGraph</string>
     <string name="shared_title">Shared lists</string>
     <string name="year_title">My year</string>
     <string name="requests_title">Requests</string>
@@ -35,7 +35,7 @@
     <string name="filter_sort">Sort</string>
     <string name="filter_years">Year</string>
     <string name="filter_rating">Rating</string>
-    <string name="filter_provider">Service</string>
+    <string name="filter_provider">Platform</string>
     <string name="filter_origin">Origin</string>
     <string name="filter_any">All</string>
     <string name="filter_clear">Clear</string>
@@ -47,11 +47,11 @@
     <string name="period_all">All time</string>
     <string name="topten_error">Chart unavailable</string>
     <string name="topten_empty">Nothing to show for this period.</string>
-    <string name="surprise_again">Try another</string>
+    <string name="surprise_again">Spin again</string>
     <string name="surprise_anime">Anime</string>
     <string name="surprise_error">Couldn\'t pick a title. Check your connection.</string>
     <string name="saga_badge">Saga</string>
-    <string name="saga_open">View saga</string>
+    <string name="saga_open">View the saga</string>
     <string name="saga_watched">%1$d / %2$d watched</string>
     <string name="saga_film_one">1 movie</string>
     <string name="saga_films">%d movies</string>

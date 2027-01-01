@@ -494,7 +494,7 @@ const SubmitLinkPage: React.FC = () => {
                     <div className="flex items-center gap-3 mb-4">
                         <Link to="/wishboard">
                             <Button variant="ghost" size="sm" className="text-white/60 hover:text-white group/icon">
-                                <ArrowLeft className="w-4 h-4 mr-1 text-white opacity-60 group-hover/icon:opacity-100 transition-[color,opacity] duration-200" /> Greenlight
+                                <ArrowLeft className="w-4 h-4 mr-1 text-white opacity-60 group-hover/icon:opacity-100 transition-[color,opacity] duration-200" /> {t('greenlight.title')}
                             </Button>
                         </Link>
                     </div>

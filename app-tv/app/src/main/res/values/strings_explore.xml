@@ -63,8 +63,8 @@
     <string name="calendar_all">Tout</string>
     <string name="calendar_mine">Mes titres</string>
     <string name="calendar_today">Aujourd’hui</string>
-    <string name="calendar_cinema">Au cinéma</string>
-    <string name="calendar_digital">En numérique</string>
+    <string name="calendar_cinema">Sortie cinéma</string>
+    <string name="calendar_digital">Sortie numérique</string>
     <string name="calendar_series">Nouvelle série</string>
     <string name="calendar_delayed">Reporté</string>
     <string name="calendar_estimated">Prévu</string>

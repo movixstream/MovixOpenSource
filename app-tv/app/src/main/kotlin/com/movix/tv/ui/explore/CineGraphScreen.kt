@@ -197,7 +197,7 @@ fun CineGraphScreen(openedAt: Long, onOpen: (CineEntity) -> Unit, modifier: Modi
             }
             when {
                 load.failed -> item(key = "failed", span = { GridItemSpan(maxLineSpan) }) { Failed(R.string.catalog_error, focus.again(load.retry), focus.at("retry", default = true), start = 0.dp, top = 0.dp) }
-                hits == null -> item(key = "loading", span = { GridItemSpan(maxLineSpan) }) { Text(stringResource(R.string.grid_loading), style = MovixType.Meta) }
+                hits == null -> item(key = "loading", span = { GridItemSpan(maxLineSpan) }) { Loading() }
                 hits.isEmpty() -> item(key = "none", span = { GridItemSpan(maxLineSpan) }) { Text(stringResource(R.string.cinegraph_none), style = MovixType.Body) }
                 else -> items(hits.distinctBy { it.key }, key = { it.key }) { e ->
                     Box(Modifier.padding(bottom = 22.dp)) { CineCard(e, hitText(e), { onOpen(e) }, focus.at(e.key, default = e == hits.first())) }

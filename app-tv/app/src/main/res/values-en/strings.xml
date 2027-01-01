@@ -3,13 +3,13 @@
     <string name="nav_search">Search</string>
     <string name="nav_home">Home</string>
     <string name="nav_movies">Movies</string>
-    <string name="nav_series">TV shows</string>
+    <string name="nav_series">TV Shows</string>
     <string name="nav_anime">Anime</string>
     <string name="nav_watchlist">Watchlist</string>
     <string name="nav_settings">Settings</string>
 
     <string name="badge_movie">Movie</string>
-    <string name="badge_tv">TV show</string>
+    <string name="badge_tv">TV Show</string>
     <string name="row_continue">Continue watching</string>
     <string name="seasons_count">%d seasons</string>
     <string name="rating_all_ages">All ages</string>

@@ -111,7 +111,7 @@ fun CalendarScreen(openedAt: Long, onOpen: (MediaItem) -> Unit, modifier: Modifi
         val r = load.value
         when {
             load.failed -> item(key = "failed") { Failed(R.string.calendar_error, load.retry, card("retry")) }
-            r == null || days == null -> item(key = "loading") { Note(stringResource(R.string.grid_loading)) }
+            r == null || days == null -> item(key = "loading") { Loading() }
             days.isEmpty() -> item(key = "empty") { Note(stringResource(if (scope == Scope.ALL) R.string.calendar_empty else R.string.calendar_empty_filter)) }
             else -> items(days, key = { it.first }) { (day, events) ->
                 Text(
