@@ -19,6 +19,7 @@ import { getCountries } from '../data/countries';
 import { SmoothRange } from '../components/ui/SmoothRange';
 import { SearchGridCard, SearchListCard } from '../components/SearchCard';
 import ReactCountryFlag from 'react-country-flag';
+import { useAgeLimit } from '../hooks/useAgeUnrestricted';
 import { useAgeRestrictedContent } from '../hooks/useAgeRestrictedContent';
 import { RecentSearches } from '../components/search/RecentSearches';
 import { SearchExtras } from '../components/search/SearchExtras';
@@ -288,6 +289,7 @@ const Search: React.FC = () => {
         return filtered;
     }, [autocompleteSuggestions, filterUnreleased, filterNoContent, minRating]);
 
+    const ageLimit = useAgeLimit();
     const { items: ageFilteredResults, isFiltering: isFilteringResultsByAge } = useAgeRestrictedContent(filteredResults);
     const { items: ageFilteredAutocomplete } = useAgeRestrictedContent(filteredAutocompleteSuggestions);
 
@@ -1357,7 +1359,7 @@ const Search: React.FC = () => {
                         <div className="py-10">
                             <EmptyState
                                 icon={<SearchIcon />}
-                                title={t('search.noResults')}
+                                title={ageLimit > 0 ? (query ? t('search.noResultsForProfile', { query }) : t('collections.emptyForProfile')) : t('search.noResults')}
                                 description={maxPages > 1 ? t('search.emptyPageHint') : t('search.modifyCriteria')}
                             />
                             {/* Une page peut être vide après filtrage client (sans affiche,

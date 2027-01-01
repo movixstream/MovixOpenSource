@@ -411,11 +411,13 @@ const MovieDetails = ({ onRetry }: { onRetry: () => void }): JSX.Element => {
                 aria-haspopup="dialog"
                 onClick={() => setShowAddToList(true)}
               />
-              <DetailsActionButton
-                icon={Network}
-                label={t('nav.cinegraph')}
-                onClick={() => navigate(`/cinegraph?type=movie&id=${id}`)}
-              />
+              {ageLimit === 0 && (
+                <DetailsActionButton
+                  icon={Network}
+                  label={t('nav.cinegraph')}
+                  onClick={() => navigate(`/cinegraph?type=movie&id=${id}`)}
+                />
+              )}
               <ShareButtons
                 title={movie.title || ''}
                 description={movie.overview || ''}

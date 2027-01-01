@@ -493,10 +493,9 @@ const LiveTVPlayer = <T extends PlaylistChannel>({
         isConnecting: false
     });
 
-    const MAX_404_RETRIES = 12;
+    /** Réparations d'un même serveur avant de passer au suivant, comme sur les télés. */
+    const MAX_REPAIRS = 2;
     const RETRY_INTERVAL_MS = 500;
-    const MAX_458_RETRIES = 30;
-    const RETRY_458_INTERVAL_MS = 500;
     const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
     const clearControlsTimeout = useCallback(() => {
@@ -762,7 +761,7 @@ const LiveTVPlayer = <T extends PlaylistChannel>({
         });
 
         if (!response.ok) {
-            const httpError = new Error(t('liveTV.cannotFetchStreams')) as Error & { status?: number };
+            const httpError = new Error(t('liveTV.noServer')) as Error & { status?: number };
             httpError.status = response.status;
             throw httpError;
         }
@@ -839,7 +838,7 @@ const LiveTVPlayer = <T extends PlaylistChannel>({
                 ));
 
                 if (validStreams.length === 0) {
-                    const emptyStreamsError = new Error(t('liveTV.noStreamsAvailable')) as Error & { isEmptyStreams?: boolean };
+                    const emptyStreamsError = new Error(t('liveTV.noServer')) as Error & { isEmptyStreams?: boolean };
                     emptyStreamsError.isEmptyStreams = true;
                     throw emptyStreamsError;
                 }
@@ -847,11 +846,7 @@ const LiveTVPlayer = <T extends PlaylistChannel>({
                 loaded = true;
             }
 
-            // Un 404 sur une chaîne veut souvent dire « le flux n'est pas
-            // encore publié » — d'où les tentatives espacées. Sur un match
-            // c'est autre chose : le backend vient d'interroger l'amont et
-            // n'a trouvé aucun serveur. Insister n'apporte rien, on abrège.
-            const maxAttempts = channelId.startsWith('match_') || channelId.startsWith('streamed_') ? 3 : MAX_404_RETRIES;
+            const maxAttempts = MAX_REPAIRS + 1;
 
             for (let attempt = 0; attempt < maxAttempts && !loaded; attempt++) {
                 try {
@@ -863,7 +858,7 @@ const LiveTVPlayer = <T extends PlaylistChannel>({
                     );
 
                     if (validStreams.length === 0) {
-                        const emptyStreamsError = new Error(t('liveTV.noStreamsAvailable')) as Error & { isEmptyStreams?: boolean };
+                        const emptyStreamsError = new Error(t('liveTV.noServer')) as Error & { isEmptyStreams?: boolean };
                         emptyStreamsError.isEmptyStreams = true;
                         throw emptyStreamsError;
                     }
@@ -885,7 +880,7 @@ const LiveTVPlayer = <T extends PlaylistChannel>({
                     const isRetryable = is404 || isEmptyStreams || is458;
 
                     if (isRetryable && attempt < maxAttempts - 1) {
-                        const delayMs = is458 ? RETRY_458_INTERVAL_MS : RETRY_INTERVAL_MS;
+                        const delayMs = RETRY_INTERVAL_MS;
                         console.warn(`[LiveTV] Flux indisponible (${status || 'vide'}), retry ${attempt + 1}/${maxAttempts} dans ${delayMs}ms`);
                         await wait(delayMs);
                         continue;
@@ -896,7 +891,7 @@ const LiveTVPlayer = <T extends PlaylistChannel>({
             }
 
             if (!loaded) {
-                throw new Error(t('liveTV.cannotFetchStreams'));
+                throw new Error(t('liveTV.noServer'));
             }
         } catch (err) {
             if (signal?.aborted) return;
@@ -905,7 +900,7 @@ const LiveTVPlayer = <T extends PlaylistChannel>({
         } finally {
             if (!signal?.aborted) setIsLoading(false);
         }
-    }, [MAX_404_RETRIES, RETRY_458_INTERVAL_MS, RETRY_INTERVAL_MS, channelId, fetchChannelPayload, t, vavooVariants]);
+    }, [MAX_REPAIRS, RETRY_INTERVAL_MS, channelId, fetchChannelPayload, t, vavooVariants]);
 
     // Fetch streams for the channel (utilise notre backend qui résout les URLs)
     useEffect(() => {
@@ -930,90 +925,6 @@ const LiveTVPlayer = <T extends PlaylistChannel>({
 
         void loadResolvedStreams({}, streamLoadController.signal);
         return cancelStreamLoad;
-
-        const fetchStreams = async () => {
-            setIsLoading(true);
-            setError(null);
-
-            try {
-                // Utilise notre API backend qui résout automatiquement les URLs m3u8
-                let data: any;
-                let loaded = false;
-
-                // northlive et Matches doivent toujours passer par l'API locale, même si l'extension est présente
-                const isNorthlive = channelId.startsWith('northlive');
-                const isMatch = channelId.startsWith('match');
-
-                for (let attempt = 0; attempt < MAX_404_RETRIES && !loaded; attempt++) {
-                    try {
-                        if (isExtensionAvailable() && !isNorthlive && !isMatch) {
-                            const srcKey2 = channelId.split('_')[0] as LiveTvSourceKey;
-                            if (!isLiveTvSourceEnabled(srcKey2)) {
-                                const disabledError = new Error(t('liveTV.sourceDisabledByUser', { source: srcKey2 })) as Error & { isDisabledByUser?: boolean };
-                                disabledError.isDisabledByUser = true;
-                                throw disabledError;
-                            }
-                            data = await fetchFromExtension('GET_STREAM', { type: 'tv', id: channelId });
-                        } else {
-                            const response = await fetch(`${API_BASE}/api/livetv/stream/tv/${channelId}`, {
-                                headers: { ...getVipHeaders() }
-                            });
-
-                            if (!response.ok) {
-                                const httpError = new Error(t('liveTV.cannotFetchStreams')) as Error & { status?: number };
-                                httpError.status = response.status;
-                                throw httpError;
-                            }
-
-                            data = await response.json();
-                        }
-
-                        // Streams are already pre-parsed by the backend (each source is a separate stream entry)
-                        const rawStreams = await resolveFctvStubs(data.streams || []);
-                        const validStreams = rawStreams.filter((stream: Stream) =>
-                            stream.url && !hasNonStandardPort(stream.url)
-                        );
-
-                        if (validStreams.length === 0) {
-                            const emptyStreamsError = new Error(t('liveTV.noStreamsAvailable')) as Error & { isEmptyStreams?: boolean };
-                            emptyStreamsError.isEmptyStreams = true;
-                            throw emptyStreamsError;
-                        }
-
-                        setStreams(validStreams);
-                        setCurrentStreamIndex(0);
-                        loaded = true;
-                    } catch (innerErr: any) {
-                        const status = innerErr?.status || innerErr?.response?.status;
-                        const is404 = status === 404 || String(innerErr?.message || '').includes('(404)');
-                        const isEmptyStreams = !!innerErr?.isEmptyStreams;
-
-                        const is458 = status === 458;
-
-                        if ((is404 || isEmptyStreams || is458) && attempt < MAX_404_RETRIES - 1) {
-                            const delayMs = is458 ? RETRY_458_INTERVAL_MS : RETRY_INTERVAL_MS;
-                            console.warn(`[LiveTV] Flux indisponible (${status || 'vide'}), retry ${attempt + 1}/${MAX_404_RETRIES} dans ${delayMs}ms`);
-                            await wait(delayMs);
-                            continue;
-                        }
-
-                        throw innerErr;
-                    }
-                }
-
-                if (!loaded) {
-                    throw new Error(t('liveTV.cannotFetchStreams'));
-                }
-            } catch (err) {
-                console.error('Error fetching streams:', err);
-                setError(err instanceof Error ? err.message : t('liveTV.loadingError'));
-            } finally {
-                // Only stop loading here if we haven't already finished via cache
-                setIsLoading(false);
-            }
-        };
-
-        fetchStreams();
     }, [channelId, attempt, loadResolvedStreams, resetPauseState]);
 
     // Reset proxy when changing channel or stream
@@ -1338,8 +1249,8 @@ const LiveTVPlayer = <T extends PlaylistChannel>({
             player.on(MediaPlayer.events.ERROR, (e: any) => {
                 console.error('DASH Error:', e);
 
-                if (!tryNextOrWaitForVavoo(t('liveTV.playbackError'))) {
-                    setError(t('liveTV.playbackError'));
+                if (!tryNextOrWaitForVavoo(t('liveTV.noServer'))) {
+                    setError(t('liveTV.noServer'));
                     setIsLoading(false);
                 }
             });
@@ -1513,8 +1424,8 @@ const LiveTVPlayer = <T extends PlaylistChannel>({
                     console.warn(`[LiveTV] Accès refusé (${status}), abandon de ce serveur`);
                     hls.destroy();
                     hlsRef.current = null;
-                    if (!tryNextOrWaitForVavoo(t('liveTV.playbackError'))) {
-                        setError(t('liveTV.playbackError'));
+                    if (!tryNextOrWaitForVavoo(t('liveTV.noServer'))) {
+                        setError(t('liveTV.noServer'));
                         setIsLoading(false);
                     }
                     return;
@@ -1522,39 +1433,31 @@ const LiveTVPlayer = <T extends PlaylistChannel>({
 
                 // 458 = proxy rate-limit/transitoire — retry agressif au chargement initial
                 if (status === 458) {
-                    if (hls458RetryRef.current < MAX_458_RETRIES) {
+                    if (hls458RetryRef.current < MAX_REPAIRS) {
                         hls458RetryRef.current += 1;
                         const attempt = hls458RetryRef.current;
-                        console.warn(`[LiveTV] 458 rate-limit, retry ${attempt}/${MAX_458_RETRIES} dans ${RETRY_458_INTERVAL_MS}ms`);
+                        console.warn(`[LiveTV] 458 rate-limit, retry ${attempt}/${MAX_REPAIRS} dans ${RETRY_INTERVAL_MS}ms`);
                         setTimeout(() => {
                             if (hlsRef.current !== hls) return;
                             try {
-                                // Toutes les 10 tentatives, faire un full reinit du player
-                                if (attempt % 10 === 0) {
-                                    console.log(`[LiveTV] 458 reinit complète (tentative ${attempt})`);
-                                    hls.destroy();
-                                    hlsRef.current = null;
-                                    setPlayerReinitKey(k => k + 1);
-                                } else {
-                                    // loadSource relance le manifest même après une erreur fatale
-                                    // (stopLoad/startLoad ne fait rien après fatal)
-                                    hls.loadSource(finalUrl);
-                                }
+                                // loadSource relance le manifest même après une erreur fatale
+                                // (stopLoad/startLoad ne fait rien après fatal)
+                                hls.loadSource(finalUrl);
                             } catch (e) {
                                 console.error('[LiveTV] 458 retry failed:', e);
                             }
-                        }, RETRY_458_INTERVAL_MS);
+                        }, RETRY_INTERVAL_MS);
                         return;
                     }
                     // Budget épuisé. Le compteur n'est PAS remis à zéro : il
                     // l'était, et comme un 458 non fatal ne déclenchait aucune
                     // autre branche, l'erreur suivante repartait d'un budget
                     // neuf — la boucle ne s'arrêtait jamais.
-                    console.warn(`[LiveTV] 458 persistant après ${MAX_458_RETRIES} tentatives, abandon de ce serveur`);
+                    console.warn(`[LiveTV] 458 persistant après ${MAX_REPAIRS} tentatives, abandon de ce serveur`);
                     hls.destroy();
                     hlsRef.current = null;
-                    if (!tryNextOrWaitForVavoo(t('liveTV.playbackError'))) {
-                        setError(t('liveTV.playbackError'));
+                    if (!tryNextOrWaitForVavoo(t('liveTV.noServer'))) {
+                        setError(t('liveTV.noServer'));
                         setIsLoading(false);
                     }
                     return;
@@ -1562,10 +1465,10 @@ const LiveTVPlayer = <T extends PlaylistChannel>({
 
                 // 404 ou réponse vide — retriable
                 if (status === 404 || isLikelyEmpty200) {
-                    if (hls404RetryRef.current < MAX_404_RETRIES) {
+                    if (hls404RetryRef.current < MAX_REPAIRS) {
                         hls404RetryRef.current += 1;
                         const retryDelay = RETRY_INTERVAL_MS;
-                        console.warn(`[LiveTV] HLS retry (${status || 'empty'}), ${hls404RetryRef.current}/${MAX_404_RETRIES} dans ${retryDelay}ms`);
+                        console.warn(`[LiveTV] HLS retry (${status || 'empty'}), ${hls404RetryRef.current}/${MAX_REPAIRS} dans ${retryDelay}ms`);
                         setTimeout(() => {
                             if (hlsRef.current === hls) {
                                 try {
@@ -1579,11 +1482,11 @@ const LiveTVPlayer = <T extends PlaylistChannel>({
                         return;
                     }
                     // Même raison qu'au-dessus : ne pas réarmer le compteur.
-                    console.warn(`[LiveTV] 404 persistant après ${MAX_404_RETRIES} tentatives, abandon de ce serveur`);
+                    console.warn(`[LiveTV] 404 persistant après ${MAX_REPAIRS} tentatives, abandon de ce serveur`);
                     hls.destroy();
                     hlsRef.current = null;
-                    if (!tryNextOrWaitForVavoo(t('liveTV.playbackError'))) {
-                        setError(t('liveTV.playbackError'));
+                    if (!tryNextOrWaitForVavoo(t('liveTV.noServer'))) {
+                        setError(t('liveTV.noServer'));
                         setIsLoading(false);
                     }
                     return;
@@ -1654,8 +1557,8 @@ const LiveTVPlayer = <T extends PlaylistChannel>({
                 if (data.details === 'bufferAddCodecError' || (data.details === 'bufferAppendError' && data.fatal)) {
                     hls.destroy();
                     hlsRef.current = null;
-                    if (!tryNextOrWaitForVavoo(t('liveTV.codecNotSupportedFull'))) {
-                        setError(t('liveTV.codecNotSupportedFull'));
+                    if (!tryNextOrWaitForVavoo(t('liveTV.codecNotSupported'))) {
+                        setError(t('liveTV.codecNotSupported'));
                         setIsLoading(false);
                     }
                     return;
@@ -1670,8 +1573,8 @@ const LiveTVPlayer = <T extends PlaylistChannel>({
                 if (data.fatal) {
                     hls.destroy();
                     hlsRef.current = null;
-                    if (!tryNextOrWaitForVavoo(t('liveTV.playbackError'))) {
-                        setError(t('liveTV.playbackError'));
+                    if (!tryNextOrWaitForVavoo(t('liveTV.noServer'))) {
+                        setError(t('liveTV.noServer'));
                         setIsLoading(false);
                     }
                 }
@@ -2437,7 +2340,7 @@ const LiveTVPlayer = <T extends PlaylistChannel>({
                             </Button>
                         )}
                         <Button variant="secondary" onClick={onClose}>{t('common.back')}</Button>
-                        {streams[currentStreamIndex] && (error === t('liveTV.codecNotSupported') || error === t('liveTV.codecNotSupportedFull')) && (
+                        {streams[currentStreamIndex] && error === t('liveTV.codecNotSupported') && (
                             <button
                                 onClick={() => {
                                     /* Attempt to open in VLC via protocol handler or copy link */

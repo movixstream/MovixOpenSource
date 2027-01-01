@@ -4,6 +4,7 @@ import { ROWS, SAGA_IDS, datedParams, type RowSpec } from '@/utils/catalogRows';
 import { filterContentByAge } from '@/utils/contentAgeFilter';
 import { hasAdultFilm, isSagaShown } from '@/utils/searchExtras';
 import { getTmdbList } from '@/utils/tmdbList';
+import { localDay } from '@/utils/tvSeasons';
 import { fetchAnimeCatalogue } from './animeSamaService';
 
 const TMDB = 'https://api.themoviedb.org/3';
@@ -12,6 +13,10 @@ const CACHE_TTL_MS = 15 * 60 * 1000;
 const ANIME_LIMIT = 40;
 const RANK_SIZE = 10;
 const SAGAS_SHOWN = 20;
+/** Profil limité, mêmes valeurs que `KidCatalog` des télés : titres voulus, listes TMDB demandées au plus. */
+const KID_ROW_ENOUGH = 18;
+const KID_MAX_LISTS = 4;
+const KID_ANIME_PAGES = 3;
 
 export interface CatalogItem {
   id: number;
@@ -61,11 +66,23 @@ const toItem = <T extends CatalogItem['media_type']>(item: TmdbTitle, mediaType:
   vote_average: item.vote_average ?? 0,
 });
 
-async function animeTitles({ params }: RowSpec): Promise<CatalogTitle[]> {
-  const { items } = await fetchAnimeCatalogue({ ...params, linked: true, limit: ANIME_LIMIT });
-  const titles = items.flatMap(({ tmdb, name, posterPath }) =>
+const uniqueTitles = (titles: CatalogTitle[]): CatalogTitle[] =>
+  [...new Map(titles.map((title) => [`${title.media_type}:${title.id}`, title])).values()];
+
+async function animePage({ params }: RowSpec, page: number): Promise<CatalogTitle[]> {
+  const { items } = await fetchAnimeCatalogue({ ...params, linked: true, limit: ANIME_LIMIT, page });
+  return items.flatMap(({ tmdb, name, posterPath }) =>
     (tmdb ? [toItem({ id: tmdb.id, name, poster_path: posterPath ?? '' }, tmdb.type)] : []));
-  return [...new Map(titles.map((title) => [`${title.media_type}:${title.id}`, title])).values()];
+}
+
+async function animeTitles(spec: RowSpec, ageLimit: number): Promise<CatalogTitle[]> {
+  const kept: CatalogTitle[] = [];
+  for (let page = 1; page <= (ageLimit > 0 ? KID_ANIME_PAGES : 1); page++) {
+    const found = await animePage(spec, page);
+    kept.push(...await filterContentByAge(found, ageLimit));
+    if (!found.length || kept.length >= KID_ROW_ENOUGH) break;
+  }
+  return uniqueTitles(kept);
 }
 
 async function sagas(ageLimit: number): Promise<CatalogItem[]> {
@@ -85,13 +102,31 @@ async function sagas(ageLimit: number): Promise<CatalogItem[]> {
 export function loadTitles(spec: Pick<RowSpec, 'path' | 'type' | 'params'>, ageLimit: number): Promise<CatalogTitle[]> {
   const language = getTmdbLanguage();
   return cached(JSON.stringify([spec.path, spec.params, language, ageLimit]), async () => {
-    const params = { api_key: TMDB_API_KEY, language, page: 1, ...datedParams(spec.params) };
-    const { data } = await getTmdbList(`${TMDB}${spec.path}`, { params }, ageLimit);
-    const titles = (data.results as TmdbTitle[]).flatMap((item) => {
-      const type = item.media_type ?? spec.type;
-      return item.poster_path && (type === 'movie' || type === 'tv') ? [toItem(item, type)] : [];
-    });
-    return filterContentByAge(titles, ageLimit);
+    const today = localDay();
+    const load = async (page: number) => {
+      const params = { api_key: TMDB_API_KEY, language, page, ...datedParams(spec.params) };
+      const { data, lists } = await getTmdbList(`${TMDB}${spec.path}`, { params }, ageLimit);
+      const titles = (data.results as TmdbTitle[]).flatMap((item) => {
+        const type = item.media_type ?? spec.type;
+        // TMDB met dans ses tendances des films annoncés pour plus tard.
+        const upcoming = spec.path?.startsWith('/trending/') && type === 'movie' && (item.release_date ?? '') > today;
+        return item.poster_path && !upcoming && (type === 'movie' || type === 'tv') ? [toItem(item, type)] : [];
+      });
+      return { titles: await filterContentByAge(titles, ageLimit), lists, hasMore: page < (data.total_pages ?? 0) };
+    };
+    const first = await load(1);
+    if (ageLimit <= 0) return first.titles;
+    let kept = first.titles;
+    let { lists, hasMore } = first;
+    // Le filtre d'âge peut vider une page : la rangée se complète avec les suivantes.
+    for (let page = 2; hasMore && kept.length > 0 && kept.length < KID_ROW_ENOUGH && lists < KID_MAX_LISTS; page++) {
+      const next = await load(page).catch(() => null);
+      if (!next) break;
+      kept = uniqueTitles([...kept, ...next.titles]);
+      lists += next.lists;
+      hasMore = next.hasMore;
+    }
+    return kept;
   });
 }
 
@@ -100,7 +135,7 @@ export async function loadRow(id: string, ageLimit: number): Promise<CatalogItem
   const spec = ROWS[id];
   if (!spec) return [];
   if (spec.kind === 'sagas') return cached(`sagas:${getTmdbLanguage()}:${ageLimit}`, () => sagas(ageLimit));
-  if (spec.anime) return cached(`${id}:${ageLimit}`, async () => filterContentByAge(await animeTitles(spec), ageLimit));
+  if (spec.anime) return cached(`${id}:${ageLimit}`, () => animeTitles(spec, ageLimit));
   const titles = await loadTitles(spec, ageLimit);
   return spec.rank ? titles.slice(0, RANK_SIZE) : titles;
 }

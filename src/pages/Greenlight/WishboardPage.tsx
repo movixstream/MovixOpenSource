@@ -141,7 +141,7 @@ const WishboardPage: React.FC = () => {
         } catch (error) {
             console.error('Error fetching TMDB data:', error);
         }
-        return { title: 'Inconnu', year: '', poster_path: null };
+        return { title: t('common.unknown'), year: '', poster_path: null };
     };
 
     // Fetch requests with filters

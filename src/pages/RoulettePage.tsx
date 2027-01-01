@@ -703,11 +703,9 @@ const RoulettePage: React.FC = () => {
     setLoading(true);
     try {
       const isAnimeFilter = mediaFilter === 'anime';
-      const types: ('movie' | 'tv')[] = mediaFilter === 'all'
+      const types: ('movie' | 'tv')[] = mediaFilter === 'all' || mediaFilter === 'anime'
         ? ['movie', 'tv']
-        : isAnimeFilter
-          ? ['tv']
-          : [mediaFilter];
+        : [mediaFilter];
       const today = new Date().toISOString().split('T')[0];
       const allResults: RouletteItem[] = [];
       const tmdbLanguage = getTmdbLanguage();
@@ -744,8 +742,10 @@ const RoulettePage: React.FC = () => {
             else params['first_air_date.gte'] = `${yearMin}-01-01`;
           }
           if (yearMax) {
-            if (type === 'movie') params['primary_release_date.lte'] = `${yearMax}-12-31`;
-            else params['first_air_date.lte'] = `${yearMax}-12-31`;
+            // L'année en cours s'arrête à aujourd'hui : rien de pas encore sorti.
+            const last = `${yearMax}-12-31` < today ? `${yearMax}-12-31` : today;
+            if (type === 'movie') params['primary_release_date.lte'] = last;
+            else params['first_air_date.lte'] = last;
           }
           if (selectedLangs.length > 0) params.with_original_language = selectedLangs.join('|');
           if (selectedProviders.length > 0) {

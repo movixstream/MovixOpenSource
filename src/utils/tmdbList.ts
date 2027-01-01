@@ -14,7 +14,7 @@ export const ageCacheSuffix = (ageLimit: number): string => (ageLimit > 0 ? `_ag
 export async function getTmdbList(url: string, config: AxiosRequestConfig, ageLimit: number) {
   const path = url.slice(TMDB.length);
   const queries = kidQueries({ path, params: config.params }, ageLimit);
-  if (queries.length === 1 && queries[0].path === path) return axios.get(url, config);
+  if (queries.length === 1 && queries[0].path === path) return { data: (await axios.get(url, config)).data, lists: 1 };
 
   const responses = await Promise.all(queries.map((q) => axios.get(TMDB + q.path, { ...config, params: q.params })));
   const lists = responses.map((response, n) => {
@@ -26,7 +26,7 @@ export async function getTmdbList(url: string, config: AxiosRequestConfig, ageLi
   // Les tendances ne sont pas triées par âge : les pages n'en gardent que les premières, il faut donc trier avant.
   if (path.startsWith('/trending/')) results = await filterContentByAge(results, ageLimit);
   const pages = Math.max(...responses.map((response) => response.data.total_pages || 0));
-  return { data: { results, total_pages: pages } };
+  return { data: { results, total_pages: pages }, lists: queries.length };
 }
 
 /** Affiches candidates d'une tuile de genre : elles s'affichent sans autre filtre, leur âge est donc vérifié ici. */

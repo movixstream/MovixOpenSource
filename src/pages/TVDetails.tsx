@@ -718,11 +718,13 @@ const TVDetails = ({ onRetry }: { onRetry: () => void }): JSX.Element => {
                 aria-haspopup="dialog"
                 onClick={() => setShowAddToList(true)}
               />
-              <DetailsActionButton
-                icon={Network}
-                label={t('nav.cinegraph')}
-                onClick={() => navigate(`/cinegraph?type=tv&id=${id}`)}
-              />
+              {ageLimit === 0 && (
+                <DetailsActionButton
+                  icon={Network}
+                  label={t('nav.cinegraph')}
+                  onClick={() => navigate(`/cinegraph?type=tv&id=${id}`)}
+                />
+              )}
               <DetailsActionButton
                 icon={EyeOff}
                 label={t('details.antiSpoil')}
