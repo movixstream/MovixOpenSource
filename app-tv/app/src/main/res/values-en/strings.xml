@@ -16,6 +16,7 @@
     <string name="season_one">1 season</string>
     <string name="season_n">Season %d</string>
     <string name="episode_short">E%d</string>
+    <string name="episode_n">Episode %d</string>
     <string name="minutes_left">%d min left</string>
     <string name="hours_minutes_left">%1$d h %2$02d left</string>
     <string name="resume_episode">Resume S%1$d E%2$d</string>
@@ -25,6 +26,16 @@
     <string name="watched">Watched</string>
     <string name="action_watchlist_add">My list</string>
     <string name="action_watchlist_remove">Remove from my list</string>
+    <string name="action_watched_add">Mark as watched</string>
+    <string name="action_watched_remove">Remove from Watched</string>
+    <string name="action_watched_upto">Mark watched up to here</string>
+    <string name="action_season_watched">Mark season as watched</string>
+    <string name="action_season_unwatched">Mark season as unwatched</string>
+    <string name="action_open">View details</string>
+    <string name="action_continue_remove">Remove from Continue watching</string>
+    <string name="hold_hint">Hold OK for options</string>
+    <string name="spoiler_image">Image hidden</string>
+    <string name="spoiler_overview">Overview hidden</string>
     <string name="action_trailer">Trailer</string>
     <string name="action_anime_mode">Anime mode</string>
     <string name="details_videos">Trailers and extras</string>
@@ -112,6 +123,7 @@
     <string name="player_skip_preview">Skip preview</string>
     <string name="player_next_in">Next episode in %d s</string>
     <string name="player_next_keys">OK: play · Back: watch credits</string>
+    <string name="player_next_keys_end">OK: play · Back: exit</string>
     <string name="player_episode_title">S%1$d E%2$d, %3$s</string>
     <string name="player_episode_short">S%1$d E%2$d</string>
     <string name="player_settings">Settings</string>

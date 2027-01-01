@@ -906,7 +906,7 @@ async function readProfileSnapshot(userType, userId, profileId) {
 
     console.error(`Erreur lors de la lecture des donnees de profil ${userType}:${userId}:${profileId}:`, error.message);
     rejectFailedRead(error);
-    return sanitizeProfileData({});
+    return { ...sanitizeProfileData({}), unreadable: true };
   }
 }
 
@@ -923,8 +923,11 @@ function scheduleProfileCleanup(userType, userId, profileId) {
   });
 }
 
-async function readProfileData(userType, userId, profileId) {
+// `nullIfUnreadable` : null pour un fichier abîmé, au lieu d'un profil vide
+// qui passerait pour un profil sans aucun réglage choisi.
+async function readProfileData(userType, userId, profileId, { nullIfUnreadable = false } = {}) {
   const snapshot = await readProfileSnapshot(userType, userId, profileId);
+  if (snapshot.unreadable && nullIfUnreadable) return null;
   if (snapshot.changed) scheduleProfileCleanup(userType, userId, profileId);
   return snapshot.data;
 }

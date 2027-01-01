@@ -236,3 +236,16 @@ test('seedEpisodeProgress : position du serveur datée du serveur, à la place d
   assert.deepEqual(JSON.parse(merge.seedEpisodeProgress({ ...resume, updatedAt: 0 }, null, now)!), { ...seeded, timestamp: now });
   assert.equal(merge.seedEpisodeProgress({ ...resume, updatedAt: 0 }, stored(at(0)), now), null);
 });
+
+// Règle commune au site et aux applis télé (tests/fixtures/vu.json).
+test('seriesResume : cas communs, épisode terminé ou à reprendre', () => {
+  const { over } = JSON.parse(readFileSync(new URL('./fixtures/vu.json', import.meta.url), 'utf8'));
+  for (const { name, position, duration, marked, over: expected } of over) {
+    const local = position === null ? noLocal : { ...noLocal, position, duration, hasProgress: true, updatedAt: Date.parse(at(60)) };
+    const history = server({
+      mediaType: 'tv', season: 1, episode: 1, lastWatchedAt: at(0),
+      episodes: [{ season: 1, episode: 1, position: null, duration: null, estimated: false, watched: marked, lastWatchedAt: null }],
+    });
+    assert.equal(merge.seriesResume(local, history, context).next, expected, name);
+  }
+});

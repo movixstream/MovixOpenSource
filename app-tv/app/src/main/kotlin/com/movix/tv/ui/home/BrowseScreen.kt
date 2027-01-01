@@ -1,5 +1,16 @@
 package com.movix.tv.ui.home
 
+import android.os.SystemClock
+import com.movix.tv.ui.components.MovixIcons
+import com.movix.tv.ui.components.HoldMenu
+import com.movix.tv.ui.components.HoldAction
+import com.movix.tv.data.setMarked
+import com.movix.tv.data.hideContinue
+import com.movix.tv.data.local.Library
+import com.movix.tv.data.local.Shelf
+import com.movix.tv.data.local.Shelves
+import com.movix.tv.data.local.toShelfEntry
+import com.movix.tv.data.local.AntiSpoiler
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -39,6 +50,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -221,18 +233,37 @@ fun BrowseScreen(
     // Titre et image d'une entrée « Reprendre » arrivés après le focus (fiche demandée à TMDB) : le bandeau suit.
     LaunchedEffect(continueRow) {
         val k = lastKey ?: return@LaunchedEffect
-        continueRow.firstOrNull { "continue|${it.key}" == k }?.let { e ->
+        continueRow.firstOrNull { it.card == k }?.let { e ->
             val fresh = continueHero(e, context)
             if (fresh != focusedHero) focusedHero = fresh
         }
     }
+    // Carte « Reprendre » disparue (film fini, titre retiré) : la première de la rangée, sinon la première affiche.
+    val gone = lastKey?.startsWith(CONTINUE_PREFIX) == true && continueRow.none { it.card == lastKey }
+    val restoreKey = if (!gone) lastKey else continueRow.firstOrNull()?.card
+        ?: state.rows.firstOrNull()?.let { r -> r.items.firstOrNull()?.let { "${r.spec.id}|${it.key}" } }
     val restore = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         if (focusedOnce && lastKey != null) { delay(48); runCatching { restore.requestFocus() } }
     }
+    // Elle disparaît sous la sélection : sans cela, le focus tombe sur le menu. Déjà ailleurs : il n'est pas repris.
+    var focusLostAt by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(gone) {
+        if (gone && (contentFocused || SystemClock.uptimeMillis() - focusLostAt < 500)) { delay(48); runCatching { restore.requestFocus() } }
+    }
 
     // Position des rangées (ou de la grille) gardée au retour d'une fiche.
     val listState = rememberLazyListState()
+    // « Reprendre » arrive parfois après les autres rangées : la liste garde sa place, il naîtrait
+    // au-dessus de l'écran. Rien touché depuis l'ouverture : la page s'ouvre quand même dessus, comme sur LG.
+    val openedAt = remember { if (focusedOnce) null else android.os.SystemClock.uptimeMillis() }
+    LaunchedEffect(continueRow.isEmpty()) {
+        if (openedAt == null || continueRow.isEmpty() || !Screensaver.untouched(openedAt)) return@LaunchedEffect
+        focusedOnce = false
+        listState.scrollToItem(0)
+        delay(32)
+        if (runCatching { firstCard.requestFocus() }.isSuccess) focusedOnce = true
+    }
     val scope = rememberCoroutineScope()
     val chipRequester = remember { FocusRequester() }
     // Genre choisi : le bandeau prend son premier titre dès qu'il arrive.
@@ -258,7 +289,7 @@ fun BrowseScreen(
         }
     }
 
-    Box(modifier.onFocusChanged { contentFocused = it.hasFocus }.background(MovixColors.Ink)) {
+    Box(modifier.onFocusChanged { if (contentFocused && !it.hasFocus) focusLostAt = SystemClock.uptimeMillis(); contentFocused = it.hasFocus }.background(MovixColors.Ink)) {
         when (state.status) {
             BrowseStatus.NoKey -> Message(
                 title = stringResource(R.string.no_key_title),
@@ -319,11 +350,12 @@ fun BrowseScreen(
                                     ContinueRow(
                                         entries = continueRow,
                                         firstRequester = if (!focusedOnce) firstCard else null,
-                                        restoreKey = lastKey,
+                                        restoreKey = restoreKey,
                                         restoreRequester = restore,
-                                        onFocus = { key, h -> focusedHero = h; heroPaused = false; lastKey = key },
+                                        onFocus = { e, h -> focusedHero = h; heroPaused = false; lastKey = e.card },
                                         // « Reprendre » relance directement la lecture.
                                         onOpen = onResume,
+                                        onDetails = onOpen,
                                     )
                                 }
                             }
@@ -335,7 +367,7 @@ fun BrowseScreen(
                                     items = row.items,
                                     layout = row.spec.layout,
                                     firstRequester = if (index == 0 && continueRow.isEmpty() && !focusedOnce) firstCard else null,
-                                    restoreKey = lastKey?.removePrefix("${row.spec.id}|")?.takeIf { lastKey?.startsWith("${row.spec.id}|") == true },
+                                    restoreKey = restoreKey?.takeIf { it.startsWith("${row.spec.id}|") }?.removePrefix("${row.spec.id}|"),
                                     restoreRequester = restore,
                                     onFocus = { focusedHero = it.hero(); heroPaused = false; lastKey = "${row.spec.id}|${it.key}" },
                                     onOpen = onOpen,
@@ -488,10 +520,14 @@ private fun ContinueRow(
     firstRequester: FocusRequester?,
     restoreKey: String?,
     restoreRequester: FocusRequester,
-    onFocus: (String, HeroInfo) -> Unit,
+    onFocus: (ContinueEntry, HeroInfo) -> Unit,
     onOpen: (ContinueEntry) -> Unit,
+    onDetails: (MediaItem) -> Unit,
 ) {
     val context = LocalContext.current
+    // Carte dont le menu d'appui long est ouvert.
+    var held by remember { mutableStateOf<ContinueEntry?>(null) }
+    held?.let { e -> ContinueMenu(e, onDetails) { held = null } }
     Column {
         Text(stringResource(R.string.row_continue), style = MovixType.Row, modifier = Modifier.padding(start = ContentStart, bottom = 10.dp))
         LazyRow(
@@ -499,8 +535,9 @@ private fun ContinueRow(
             contentPadding = PaddingValues(start = RowInset + 12.dp, end = 48.dp, top = 10.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            items(entries, key = { it.key }, contentType = { "continue" }) { e ->
+            items(entries, key = { it.card }, contentType = { "continue" }) { e ->
                 val title = e.meta?.title ?: ""
+                val named = !hides(e, context) { it.episodeNames }
                 val remaining = e.remainingSeconds / 60
                 val left = if (remaining >= 60) context.getString(R.string.hours_minutes_left, remaining / 60, remaining % 60)
                 else context.getString(R.string.minutes_left, remaining.coerceAtLeast(1))
@@ -508,7 +545,7 @@ private fun ContinueRow(
                 val known = e.progress.duration > 0
                 val sub = when {
                     e.season != null && known -> "S${e.season} É${e.episode}, $left"
-                    e.season != null -> listOfNotNull("S${e.season} É${e.episode}", e.meta?.episodeName?.takeUnless { PLACEHOLDER_EPISODE.matches(it.trim()) }).joinToString(" · ")
+                    e.season != null -> listOfNotNull("S${e.season} É${e.episode}", e.meta?.episodeName?.takeUnless { !named || PLACEHOLDER_EPISODE.matches(it.trim()) }).joinToString(" · ")
                     known -> left.replaceFirstChar { it.uppercase() }
                     else -> ""
                 }
@@ -518,18 +555,62 @@ private fun ContinueRow(
                     subtitle = sub,
                     ratio = e.ratio,
                     onClick = { onOpen(e) },
-                    onFocused = { onFocus("continue|${e.key}", continueHero(e, context)) },
+                    onFocused = { onFocus(e, continueHero(e, context)) },
+                    onHold = { held = e },
                     modifier = Modifier
                         .then(if (e == entries.first() && firstRequester != null) Modifier.focusRequester(firstRequester) else Modifier)
-                        .then(if ("continue|${e.key}" == restoreKey) Modifier.focusRequester(restoreRequester) else Modifier),
+                        .then(if (e.card == restoreKey) Modifier.focusRequester(restoreRequester) else Modifier),
                 )
             }
         }
     }
 }
 
+private const val CONTINUE_PREFIX = "continue|"
+
+/** Une carte par titre : elle reste la même quand l'épisode avance. */
+private val ContinueEntry.card: String get() = "$CONTINUE_PREFIX${type.path}|$id"
+
 /** Titres d'épisode génériques que TMDB met quand il n'en a pas de vrai (« Épisode 3 », « Episode 3 »). */
 private val PLACEHOLDER_EPISODE = Regex("""^[ÉéEe]pisode\s*\d+$""")
+
+/** Anti-spoil de l'épisode à reprendre, pas encore vu. */
+private fun hides(e: ContinueEntry, context: android.content.Context, what: (AntiSpoiler) -> Boolean): Boolean {
+    if (e.season == null || e.episode == null) return false
+    val values = context.container.store.values.value
+    val spoiler = AntiSpoiler.read(values)
+    return spoiler.hides(what(spoiler), Library.watchedEpisodes(values, e.id), e.season, e.episode)
+}
+
+/** Appui long sur une carte « Reprendre ». */
+@Composable
+private fun ContinueMenu(e: ContinueEntry, onDetails: (MediaItem) -> Unit, onClose: () -> Unit) {
+    val container = LocalContext.current.container
+    val values by container.store.values.collectAsStateWithLifecycle()
+    val item = MediaItem(e.id, e.type, e.meta?.title.orEmpty(), null, e.meta?.backdropPath, "", e.meta?.rating, e.meta?.year)
+    val listed = Shelves.has(values, Shelf.WATCHLIST, item.toShelfEntry())
+    val seen = Library.isWatched(values, e.type, e.id)
+    // La carte n'a pas d'affiche : la fiche la donne, pour « Ma liste » et « Vu ».
+    fun withPoster(action: suspend (MediaItem) -> Unit) = container.appScope.launch {
+        action(runCatching { container.catalog.info(e.type, e.id).item }.getOrDefault(item))
+    }
+    HoldMenu(
+        title = item.title,
+        subtitle = if (e.season != null) stringResource(R.string.player_episode_short, e.season, e.episode ?: 1) else stringResource(R.string.badge_movie),
+        imageUrl = TmdbImage.landscape(e.meta?.backdropPath).orEmpty(),
+        actions = listOf(
+            HoldAction(MovixIcons.Info, stringResource(R.string.action_open)) { onDetails(item) },
+            HoldAction(if (listed) MovixIcons.Check else MovixIcons.Plus, stringResource(if (listed) R.string.action_watchlist_remove else R.string.action_watchlist_add)) {
+                withPoster { container.store.update(Shelf.WATCHLIST.key(it.type.path)!!) { raw -> Shelves.toggle(raw, it.toShelfEntry()) } }
+            },
+            HoldAction(if (seen) MovixIcons.EyeOff else MovixIcons.Eye, stringResource(if (seen) R.string.action_watched_remove else R.string.action_watched_add)) {
+                withPoster { container.setMarked(it, !seen) }
+            },
+            HoldAction(MovixIcons.Minus, stringResource(R.string.action_continue_remove)) { container.hideContinue(e.type, e.id) },
+        ),
+        onClose = onClose,
+    )
+}
 
 /** Bandeau d'une entrée « Reprendre » : titre, image et nom de l'épisode en cours. */
 private fun continueHero(e: ContinueEntry, context: android.content.Context) = HeroInfo(
@@ -539,7 +620,10 @@ private fun continueHero(e: ContinueEntry, context: android.content.Context) = H
     backdropPath = e.meta?.backdropPath,
     // « Bête Noire. » puis le résumé de l'épisode (ou du film), comme les autres bandeaux.
     // Un titre bouche-trou de TMDB (« Épisode 1 ») n'apprend rien : seul le résumé reste.
-    overview = listOfNotNull(e.meta?.episodeName?.takeIf { it.isNotBlank() && !PLACEHOLDER_EPISODE.matches(it.trim()) }, e.meta?.overview?.takeIf { it.isNotBlank() })
+    overview = listOfNotNull(
+        e.meta?.episodeName?.takeIf { it.isNotBlank() && !PLACEHOLDER_EPISODE.matches(it.trim()) && !hides(e, context) { s -> s.episodeNames } },
+        e.meta?.overview?.takeIf { it.isNotBlank() }?.let { if (hides(e, context) { s -> s.episodeOverviews }) context.getString(R.string.spoiler_overview) else it },
+    )
         .joinToString(" · "),
     rating = e.meta?.rating,
     year = e.meta?.year,

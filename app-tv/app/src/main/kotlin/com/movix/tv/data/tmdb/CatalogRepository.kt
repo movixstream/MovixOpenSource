@@ -1,5 +1,8 @@
 package com.movix.tv.data.tmdb
 
+import java.time.Instant
+import com.movix.tv.data.local.WatchMarks
+import com.movix.tv.data.local.AiredEpisode
 import androidx.compose.runtime.Immutable
 import com.movix.tv.data.age.AgeLimitUnknownException
 import com.movix.tv.data.age.AgeLimits
@@ -235,6 +238,15 @@ class CatalogRepository(
 
     suspend fun episodes(tvId: Int, season: Int): List<Episode> =
         api.season(tvId, season).episodes.map { it.toEpisode() }
+
+    /** Épisodes déjà diffusés d'une série, pour « Vu ». @throws Exception TMDB ne les donne pas tous : ne rien marquer. */
+    suspend fun airedEpisodes(tvId: Int): List<AiredEpisode> = coroutineScope {
+        val show = rawDetails(MediaType.TV, tvId)
+        val today = Instant.now().toString().take(10)
+        show.seasonNumbers.filter { show.episodeCounts[it] != 0 }
+            .map { n -> async { WatchMarks.aired(n, api.season(tvId, n).episodes.map { it.episodeNumber to it.airDate }, show.ended, today) } }
+            .awaitAll().flatten()
+    }
 
     // Acteurs récents en mémoire : revenir d'une fiche ouverte depuis la
     // filmographie ne recharge rien, et le focus retrouve aussitôt son titre.

@@ -1,23 +1,26 @@
 package com.movix.tv.data.local
 
-import com.movix.tv.data.tmdb.MediaItem
 import com.movix.tv.data.tmdb.MediaType
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.time.Instant
 
 class LibraryTest {
     private fun p(pos: Int, dur: Int, ts: String) = """{"position":$pos,"duration":$dur,"timestamp":"$ts"}"""
-
-    @Test
-    fun encodeProgressIgnoresFirstAndLast30Seconds() {
-        assertNull(Library.encodeProgress(10.0, 3600.0))
-        assertNull(Library.encodeProgress(3590.0, 3600.0))
-        assertTrue(Library.encodeProgress(600.0, 3600.0, Instant.parse("2026-10-15T10:00:00Z"))!!.contains("2026-10-15T10:00:00Z"))
-    }
 
     @Test
     fun continueWatchingKeepsOneEpisodePerShowAndSortsByRecency() {
@@ -65,12 +68,15 @@ class LibraryTest {
             "progress_13" to p(100, 3000, "2026-10-16T07:00:00Z"),          // plus vieille : ignorée
             "progress_77" to "{pas du json",                                // illisible : ignorée
         )
-        val out = Library.overlayLocal(server, values)
+        val out = Library.overlayLocal(server, values, Instant.parse("2026-10-16T11:00:00Z"))
         assertEquals(listOf("progress_tv_9_s1_e2", "progress_13", "progress_77"), out.map { it.key })
         assertEquals(1500.0, out[0].progress.position, 0.0)
         assertEquals("T9", out[0].meta?.title)
         assertEquals(900.0, out[1].progress.position, 0.0)
         assertEquals(500.0, out[2].progress.position, 0.0)
+        // Retirés à la main : cachés tout de suite, sauf ce qui a été relu depuis.
+        val hidden = mapOf("tv:9" to "2026-10-16T10:00:02Z", "movie:77" to "2026-10-16T10:00:02Z")
+        assertEquals(listOf("progress_tv_9_s1_e2", "progress_13"), Library.overlayLocal(server, values, Instant.parse("2026-10-16T11:00:00Z"), hidden).map { it.key })
     }
 
     @Test
@@ -103,30 +109,13 @@ class LibraryTest {
     @Test
     fun corruptValuesAreIgnored() {
         assertTrue(Library.continueWatching(mapOf("progress_3" to "{pas du json")).isEmpty())
-        assertTrue(Library.watchlist(mapOf("watchlist_movie" to "oups"), MediaType.MOVIE).isEmpty())
-    }
-
-    @Test
-    fun watchlistToggleAddsThenRemoves() {
-        val item = MediaItem(27205, MediaType.MOVIE, "Inception", "/p.jpg", null, "", 8.4, "2010")
-        val added = Library.toggleWatchlist(emptyMap(), item)
-        val v1 = mapOf("watchlist_movie" to added)
-        assertTrue(Library.isInWatchlist(v1, item))
-        val removed = Library.toggleWatchlist(v1, item)
-        assertFalse(Library.isInWatchlist(mapOf("watchlist_movie" to removed), item))
     }
 
     @Test
     fun incompleteEntryKeepsTheRestOfTheLibrary() {
-        val item = MediaItem(3, MediaType.MOVIE, "Trois", null, null, "", null, null)
         val values = mapOf(
-            "watchlist_movie" to """[{"id":1,"type":"movie","title":null,"vote_average":7.5},{"title":"sans id"},{"id":2,"title":"Deux"}]""",
             "watched_episodes_tv_9" to """{"S1E1":true,"S1E2":{"at":1}}""",
         )
-        assertEquals(listOf(1, 2), Library.watchlist(values, MediaType.MOVIE).map { it.id })
-        val added = Library.toggleWatchlist(values, item)
-        assertEquals(listOf(3, 1, 2), Library.watchlist(mapOf("watchlist_movie" to added), MediaType.MOVIE).map { it.id })
-        assertTrue(added.contains("vote_average") && added.contains("sans id"))
         val watched = mapOf("watched_episodes_tv_9" to Library.markWatched(values, 9, 1, 3))
         assertEquals(setOf("S1E1", "S1E2", "S1E3"), Library.watchedEpisodes(watched, 9))
     }
@@ -141,15 +130,75 @@ class LibraryTest {
     }
 
     @Test
-    fun progressOnStopMarksFinishedPast95Percent() {
-        val now = Instant.parse("2026-10-15T10:00:00Z")
-        val finished = Library.progressOnStop(3500.0, 3600.0, now)!!
-        val values = mapOf("progress_tv_5_s1_e4" to finished)
-        assertTrue(Library.isFinished(Library.progress(values, "progress_tv_5_s1_e4")!!))
-        // Fini → la fiche propose l'épisode suivant.
-        assertEquals(1 to 5, Library.resumeEpisode(values, 5))
-        assertNull(Library.progressOnStop(12.0, 3600.0, now))
-        assertTrue(Library.progressOnStop(600.0, 3600.0, now)!!.contains("600"))
+    fun resumeEpisodeFollowsTheLastOneOpenedAcrossSeasons() {
+        val counts = mapOf(0 to 3, 1 to 4, 2 to 6)
+        val finished = mapOf("progress_tv_5_s1_e4" to p(4000, 4000, "2026-10-15T10:00:00Z"))
+        assertEquals(2 to 1, Library.resumeEpisode(finished, 5, counts))
+        // Suite pas encore diffusée : on reste sur le dernier.
+        assertEquals(1 to 4, Library.resumeEpisode(finished, 5, counts, 1 to 4))
+        // Ouvert ensuite sur le site, sans position ; puis vu là-bas dans un lecteur web.
+        val opened = finished + (Library.CONTINUE_KEY to """{"movies":[],"tv":[{"id":5,"currentEpisode":{"season":2,"episode":2},"lastAccessed":"2026-10-16T10:00:00Z"}]}""")
+        assertEquals(2 to 2, Library.resumeEpisode(opened, 5, counts))
+        assertEquals(2 to 3, Library.resumeEpisode(opened + ("watched_episodes_tv_5" to """{"S2E2":true}"""), 5, counts))
+    }
+
+    /** Règles communes à toutes les plateformes : `tests/fixtures/vu.json`, à la racine du dépôt. */
+    @Test
+    fun sharedWatchedAndResumeCases() {
+        val file = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "tests/fixtures/vu.json") }.first { it.exists() }
+        val rules = Json.parseToJsonElement(file.readText()).jsonObject
+        fun each(rule: String, check: (JsonObject, String) -> Unit) = rules.getValue(rule).jsonArray.forEach { check(it.jsonObject, it.jsonObject.getValue("name").jsonPrimitive.content) }
+        fun JsonObject.num(k: String) = getValue(k).jsonPrimitive.doubleOrNull
+        fun JsonObject.int(k: String) = getValue(k).jsonPrimitive.int
+        fun JsonObject.yes(k: String) = getValue(k).jsonPrimitive.boolean
+        fun JsonObject.pair(k: String) = (getValue(k) as? JsonObject)?.let { it.int("season") to it.int("episode") }
+        fun JsonObject.progress(k: String) = num(k)?.let { Progress(it, num("duration")!!, "2026-10-15T10:00:00Z") }
+
+        each("save") { c, name -> assertEquals(name, c.num("saved"), Library.positionToSave(c.num("position")!!, c.num("duration")!!, c.yes("ended"), c.num("creditsStart"))) }
+        each("mark") { c, name ->
+            val values = listOfNotNull(
+                c.progress("before")?.let { "progress_tv_9_s1_e1" to Library.encodeProgress(it.position, it.duration) },
+                Library.HISTORY_DISABLED_KEY to c.yes("historyDisabled").toString(),
+            ).toMap()
+            assertEquals(name, c.yes("marks"), Library.markOnFinish(values, 9, 1, 1, c.num("after")!!, c.num("duration")!!) != null)
+            val film = values.mapKeys { (k, _) -> if (k == "progress_tv_9_s1_e1") "progress_9" else k }
+            assertEquals("film : $name", c.yes("marks"), Library.crossesFinish(film, "progress_9", c.num("after")!!, c.num("duration")!!))
+        }
+        each("badge") { c, name ->
+            val values = listOfNotNull(
+                c.progress("position")?.let { "progress_tv_9_s1_e1" to Library.encodeProgress(it.position, it.duration) },
+                "watched_episodes_tv_9" to """{"S1E1":${c.yes("marked")}}""",
+            ).toMap()
+            assertEquals(name, c.yes("shown"), "S1E1" in Library.watchedEpisodes(values, 9))
+        }
+        each("marks") { c, name ->
+            assertEquals(name, c.yes("shown"), "S1E1" in Library.watchedEpisodes(mapOf("watched_episodes_tv_9" to c.getValue("marks").toString()), 9))
+        }
+        each("over") { c, name -> assertEquals(name, c.yes("over"), Library.isOver(c.progress("position"), c.yes("marked"))) }
+        each("nextUnread") { c, name ->
+            val dates = if ("airDate" in c) mapOf(3 to null, 4 to c.getValue("airDate").jsonPrimitive.contentOrNull) else mapOf(3 to null)
+            assertEquals(name, if (c.getValue("offered").jsonPrimitive.boolean) 1 to 4 else null, Library.nextUnread(dates, 1, 3, c.getValue("today").jsonPrimitive.content))
+        }
+        each("next") { c, name ->
+            val counts = c.getValue("seasons").jsonArray.associate { it.jsonObject.int("season") to it.jsonObject.int("episodes") }
+            assertEquals(name, c.pair("next"), Library.nextEpisode(counts, c.pair("lastAired"), c.int("season"), c.int("episode")))
+        }
+    }
+
+    /** Rangée « Reprendre », mêmes cas que les autres plateformes : `tests/fixtures/reprendre.json`. */
+    @Test
+    fun sharedContinueRowCases() {
+        val file = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "tests/fixtures/reprendre.json") }.first { it.exists() }
+        for (c in Json.parseToJsonElement(file.readText()).jsonObject.getValue("row").jsonArray.map { it.jsonObject }) {
+            val values = c.getValue("values").jsonObject.mapValues { it.value.toString() }
+            val server = (c["server"] as? JsonArray)?.map { key ->
+                val n = Regex("\\d+").findAll(key.jsonPrimitive.content).map { it.value.toInt() }.toList()
+                // Carte du serveur, d'avant toutes les lectures des cas.
+                ContinueEntry(key.jsonPrimitive.content, n[0], if (n.size > 1) MediaType.TV else MediaType.MOVIE, n.getOrNull(1), n.getOrNull(2), Progress(100.0, 1000.0, "2026-12-01T00:00:00Z"), null)
+            }
+            val row = if (server == null) Library.continueWatching(values) else Library.overlayLocal(server, values, Instant.parse(c.getValue("readAt").jsonPrimitive.content))
+            assertEquals(c.getValue("name").jsonPrimitive.content, c.getValue("row").jsonArray.map { it.jsonPrimitive.content }, row.map { it.key })
+        }
     }
 
     @Test

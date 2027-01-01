@@ -1,7 +1,8 @@
-import { limit } from './age';
 import { tmdbLang } from './i18n';
-import { Continue, continueWatching, progress, progressKey } from './library';
+import { MediaType } from '../../shared/types';
+import { Continue, continueSince, continueWatching, hideLocally, progressKey } from './library';
 import { HttpError, api, site } from './service';
+import { LISTS } from './shelves';
 import * as store from './store';
 import { isRefused } from '../../../../src/utils/syncOps';
 import { isSent, isSynced, merge, ops } from './syncMerge';
@@ -30,6 +31,8 @@ export interface Vip {
 /** Date de fin ; un nombre peut être en secondes. */
 export const expiry = (v: Vip) => (typeof v.expiresAt === 'number' ? (v.expiresAt < 1e12 ? v.expiresAt * 1000 : v.expiresAt) : v.expiresAt ? Date.parse(v.expiresAt) : 0);
 const PENDING = 'tv_pending';
+/** Dernier instant où le serveur connaissait tout ce que la télé avait changé. */
+const SENT_AT = 'tv_sent_at';
 export const account = () => store.json<Account | null>('tv_account', null);
 export const vip = () => store.json<Vip | null>('tv_vip', null);
 export const vipKey = () => {
@@ -99,6 +102,7 @@ function forget(): void {
   clearLibrary();
   store.set('tv_watch_meta', null);
   store.set(PENDING, null);
+  store.set(SENT_AT, null);
   store.set(CACHED, null);
   store.set('tv_account', null);
 }
@@ -177,6 +181,7 @@ export const switchProfile = (p: Profile): Promise<void> =>
     if (!isCurrent(a)) return;
     clearLibrary();
     Object.keys(remote).filter(isSynced).forEach((k) => store.set(k, remote[k], true));
+    dataCollection(remote);
     store.setJson('tv_account', { ...a, profileId: p.id, name: p.name, avatar: p.avatar, age: ageLimit(p.ageRestriction) });
     profileVip(remote);
   });
@@ -217,11 +222,19 @@ const isCurrent = (a: Account) => {
   return !!now && now.token === a.token && now.profileId === a.profileId;
 };
 
+/** Refus définitif (profil supprimé…) : gardé, l'envoi bloquerait la file et le changement de profil. */
+const dropRefused = (e: any) => {
+  if (!(e instanceof HttpError && isRefused(e.status))) throw e;
+};
+
 export const push = (): Promise<void> => inTurn(send);
 /** Envoie ce que la télé a changé dans chaque clé en attente. */
 async function send(): Promise<void> {
   const a = account();
   if (!a) return;
+  if (LISTS in pending()) await refreshLists(a).catch(dropRefused);
+  if (!isCurrent(a)) return;
+  const at = new Date().toISOString();
   const waiting = pending();
   const keys = Object.keys(waiting);
   const sent: Pending = {};
@@ -231,13 +244,9 @@ async function send(): Promise<void> {
     all.push(...ops(k, sent[k], waiting[k]));
   });
   for (let i = 0; i < all.length; i += 100) {
-    await guarded(api('api/sync', { method: 'POST', headers: bearer(), body: { userType: a.userType, userId: a.userId, profileId: a.profileId, ops: all.slice(i, i + 100) } })).catch((e) => {
-      // Refus définitif (profil supprimé…) : gardé, ce lot bloquerait la file et le changement de profil.
-      if (!(e instanceof HttpError && isRefused(e.status))) throw e;
-    });
+    await guarded(api('api/sync', { method: 'POST', headers: bearer(), body: { userType: a.userType, userId: a.userId, profileId: a.profileId, ops: all.slice(i, i + 100) } })).catch(dropRefused);
     if (!isCurrent(a)) return;
   }
-  if (!keys.length) return;
   // Une clé réécrite pendant l'envoi reste à envoyer, depuis ce que le serveur a maintenant.
   const left = pending();
   keys.forEach((k) => {
@@ -245,6 +254,22 @@ async function send(): Promise<void> {
     else left[k] = sent[k];
   });
   store.setJson(PENDING, left);
+  if (!Object.keys(left).length) store.set(SENT_AT, at);
+}
+
+/**
+ * Le serveur remplace une liste perso entière : elle est réunie à sa version du moment juste avant l'envoi,
+ * sinon un titre ajouté ailleurs serait perdu.
+ */
+async function refreshLists(a: Account): Promise<void> {
+  const remote = await library(a.profileId);
+  const waiting = pending();
+  // Profil entièrement vide : le serveur n'a pas pu lire son fichier.
+  if (!isCurrent(a) || !(LISTS in waiting) || !Object.keys(remote).length) return;
+  const pick = (values: { [k: string]: string }): { [k: string]: string } => (values[LISTS] === undefined ? {} : { [LISTS]: values[LISTS] });
+  const { apply } = merge(pick(store.all()), pick(remote), waiting);
+  if (LISTS in apply) store.set(LISTS, apply[LISTS], true);
+  store.setJson(PENDING, { ...waiting, [LISTS]: LISTS in remote ? remote[LISTS] : null });
 }
 
 /** Données d'un profil sur le serveur. */
@@ -261,6 +286,11 @@ function profileVip(remote: { [k: string]: string }): void {
   if (key && !vipKey()) checkVip(key).catch(() => {});
 }
 
+/** Collecte de données : acceptée sauf refus, mais inconnue (donc rien d'envoyé) tant que le profil n'a pas été lu. */
+function dataCollection(remote: { [k: string]: string }): void {
+  if (Object.keys(remote).length) store.set('privacy_data_collection', remote.privacy_data_collection === 'false' ? 'false' : 'true', true);
+}
+
 export const sync = (): Promise<void> =>
   inTurn(async () => {
     const a = account();
@@ -270,6 +300,7 @@ export const sync = (): Promise<void> =>
     const waiting = pending();
     const { apply, send: toSend } = merge(store.all(), remote, waiting);
     for (const k of Object.keys(apply)) store.set(k, apply[k], true);
+    dataCollection(remote);
     const bases: Pending = {};
     Object.keys(waiting).concat(toSend).forEach((k) => (bases[k] = k in remote ? remote[k] : null));
     store.setJson(PENDING, bases);
@@ -286,7 +317,9 @@ export const sync = (): Promise<void> =>
 /** Rangée « Reprendre » : celle du serveur, corrigée par ce que la télé sait de plus récent. */
 export async function continueRow(): Promise<Continue[]> {
   const a = account();
-  if (!a || limit()) return continueWatching();
+  if (!a) return continueWatching();
+  // Lu avant la demande : un envoi qui finit entre-temps n'est peut-être pas dans la réponse.
+  const sentAt = store.get(SENT_AT) || '';
   try {
     const r = await guarded(api(`api/history/continue?profileId=${encodeURIComponent(a.profileId)}&language=${tmdbLang()}`, { headers: bearer(), timeoutMs: 8000 }));
     if (!r.complete) return continueWatching();
@@ -296,19 +329,17 @@ export async function continueRow(): Promise<Continue[]> {
         const season = i.mediaType === 'tv' ? i.season || 1 : undefined;
         const episode = i.mediaType === 'tv' ? i.episode || 1 : undefined;
         const key = progressKey(i.mediaType, i.tmdbId, season, episode);
-        const mine = progress(key);
         const theirs = { position: i.position || 0, duration: i.duration || 0, timestamp: i.lastWatchedAt || '' };
-        const newer = mine && Date.parse(mine.timestamp) > (Date.parse(theirs.timestamp) || 0);
-        return { key, id: i.tmdbId, type: i.mediaType, season, episode, progress: newer ? mine! : theirs, meta: { title: i.title, backdrop: i.stillPath || i.backdropPath || i.posterPath || null, episodeName: i.episodeName } };
+        return { key, id: i.tmdbId, type: i.mediaType, season, episode, progress: theirs, meta: { title: i.title, backdrop: i.stillPath || i.backdropPath || i.posterPath || null, episodeName: i.episodeName } };
       });
-    // Regardé à l'instant sur la télé, pas encore connu du serveur : en tête.
-    const local = continueWatching();
-    const newest = server.reduce((m, s) => Math.max(m, Date.parse(s.progress.timestamp) || 0), 0);
-    const fresh = local.filter((l) => (Date.parse(l.progress.timestamp) || 0) > newest);
-    const ids = new Set(fresh.map((f) => `${f.type}:${f.id}`));
-    const done = (s: Continue) => s.type === 'movie' && s.progress.duration > 0 && s.progress.position / s.progress.duration >= 0.95;
-    return fresh.concat(server.filter((s) => !ids.has(`${s.type}:${s.id}`) && !done(s)));
+    return continueSince(server, sentAt);
   } catch (e) {
     return continueWatching();
   }
+}
+/** Retire un titre de « Reprendre », ici tout de suite et sur le compte ; il revient s'il est relu. */
+export function hideContinue(type: MediaType, id: number): void {
+  hideLocally(type, id);
+  const a = account();
+  if (a) guarded(api(`api/history/continue/${type}/${id}?profileId=${encodeURIComponent(a.profileId)}`, { method: 'DELETE', headers: bearer() })).catch(() => {});
 }

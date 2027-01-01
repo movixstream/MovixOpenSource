@@ -5,6 +5,7 @@ import deconnexion from '../../tests/fixtures/deconnexion.json';
 import refus from '../../tests/fixtures/refus.json';
 import cases from '../../tests/fixtures/synchro.json';
 import * as account from '../src/app/lib/account';
+import * as library from '../src/app/lib/library';
 import * as store from '../src/app/lib/store';
 import { SyncOp, isRefused } from '../../src/utils/syncOps';
 import { merge, ops, union } from '../src/app/lib/syncMerge';
@@ -33,12 +34,13 @@ test('envoi : rien si rien n’a changé, reprise entière, clé supprimée', ()
 const server: { [profile: string]: { [k: string]: any } } = {};
 let down = false;
 let status = 200;
+let row: any[] = [];
 let during: (() => void) | null = null;
 (globalThis as any).location = { search: '' };
 (globalThis as any).fetch = async (_: string, o: any) => {
   if (down) throw new Error('réseau coupé');
   const { url, body } = JSON.parse(o.body);
-  if (status !== 200 && url.endsWith('api/sync')) return { ok: true, json: async () => ({ status, body: '{}' }) };
+  if (status !== 200 && /api\/sync$|\/a\/data$/.test(url)) return { ok: true, json: async () => ({ status, body: '{}' }) };
   let out: any = {};
   if (url.endsWith('/data')) out = { data: raw(server[url.split('/').slice(-2)[0]]) };
   else if (url.endsWith('api/sync')) {
@@ -53,6 +55,7 @@ let during: (() => void) | null = null;
     if (during) during();
     during = null;
   } else if (url.endsWith('api/profiles')) out = { profiles: [] };
+  else if (url.includes('history/continue')) out = { items: row, complete: true };
   return { ok: true, json: async () => ({ status: 200, body: JSON.stringify(out) }) };
 };
 const film = (id: number) => ({ id, type: 'movie' });
@@ -109,6 +112,17 @@ test('synchro : changer de profil sans réseau ne change ni n’efface rien', as
   same(ids(server.b.watchlist_movie), [50]);
   same(mine(), [50]);
 });
+test('synchro : un titre ajouté ailleurs dans une liste perso juste avant l’envoi n’est pas perdu', async () => {
+  await link([]);
+  const list = (...items: number[]) => [{ id: '100', name: 'Soirée', items: items.map(film) }];
+  server.a.custom_lists = list(1);
+  await account.sync();
+  server.a.custom_lists = list(2, 1);
+  store.setJson('custom_lists', list(3, 1));
+  await account.push();
+  same(ids(server.a.custom_lists[0].items), [1, 2, 3]);
+  same(ids(store.json<any[]>('custom_lists', [])[0].items), [1, 2, 3]);
+});
 test('synchro : la file d’une ancienne version de l’appli est encore envoyée', async () => {
   await link([1]);
   write(1, 3);
@@ -117,11 +131,44 @@ test('synchro : la file d’une ancienne version de l’appli est encore envoyé
   same(ids(server.a.watchlist_movie), [1, 3]);
   await account.logout();
 });
+test('synchro : le refus de collecte est suivi, gardé si le profil revient vide, oublié sur un autre profil, inconnu avant la première lecture', async () => {
+  const choice = () => store.get('privacy_data_collection');
+  await link([1]);
+  server.a.privacy_data_collection = false;
+  await account.sync();
+  eq(choice(), 'false');
+  server.a = {};
+  await account.sync();
+  eq(choice(), 'false');
+  await account.switchProfile({ id: 'b', name: 'B', avatar: null });
+  eq(choice(), 'true');
+  server.a = {};
+  await account.switchProfile({ id: 'a', name: 'A', avatar: null });
+  eq(choice(), null);
+  await account.logout();
+  eq(choice(), null);
+});
+test('historique désactivé sur le compte : ni « Vu » ni « Reprendre » sur la télé', async () => {
+  const play = () => {
+    library.touch('tv', 777, 1, 2, {} as any);
+    library.saveProgress('tv', 777, 1, 2, 2990, 3000, true);
+    return [library.watched(777, 1, 2), ids(store.json<any>('continueWatching', { tv: [] }).tv)];
+  };
+  await link([1]);
+  server.a.settings_disable_history = true;
+  await account.sync();
+  same(play(), [false, []]);
+  await account.logout();
+  await link([1]);
+  same(play(), [true, [777]]);
+  await account.logout();
+});
 for (const c of refus.refus)
   test(`envoi refusé, changement de profil : ${c.name}`, async () => {
     if (!c.status || c.status === 401) return eq(isRefused(c.status), c.dropped);
     await link([1]);
     write(1, 3);
+    store.setJson('custom_lists', [{ id: '100', name: 'Soirée', items: [film(1)] }]);
     status = c.status;
     const change = account.switchProfile({ id: 'b', name: 'B', avatar: null });
     await (c.dropped ? change : rejects(change));
@@ -140,4 +187,21 @@ test('déconnexion hors ligne : tout est effacé de la télé, rien sur le compt
   eq(store.get('tv_pending'), null);
   eq(store.get('ui_lang'), 'fr');
   same(ids(server.a.watchlist_movie), [1]);
+});
+test('« Reprendre » : un titre retiré sur le site ne revient pas, un titre pas encore envoyé est montré', async () => {
+  const progress = (minutes: number) => ({ position: 600, duration: 6000, timestamp: new Date(Date.now() + minutes * 60000).toISOString() });
+  const shown = async () => (await account.continueRow()).map((c) => c.id);
+  await link([1]);
+  server.a.progress_7 = progress(-120);
+  server.a.progress_8 = progress(-60);
+  await account.sync();
+  // Le plus récent retiré sur le site, puis les deux.
+  row = [{ mediaType: 'movie', tmdbId: 7, title: 'Film', position: 600, duration: 6000, lastWatchedAt: server.a.progress_7.timestamp }];
+  same(await shown(), [7]);
+  store.setJson('progress_9', progress(1));
+  same(await shown(), [9, 7]);
+  store.set('progress_9', null);
+  row = [];
+  same(await shown(), []);
+  await account.logout();
 });

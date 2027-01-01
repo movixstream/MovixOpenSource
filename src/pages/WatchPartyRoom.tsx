@@ -358,6 +358,24 @@ const WatchPartyRoom: React.FC = () => {
   const [voteCountdown, setVoteCountdown] = useState(0);
 
   const socketRef = useRef<Socket | null>(null);
+
+  // Un titre regardé en salon compte comme ailleurs. Les « moments les plus
+  // vus » n'y sont pas relevés : les sauts viennent souvent de l'hôte.
+  const watchedMedia = roomInfo?.media;
+  useWrappedTracker({
+    mode: 'viewing',
+    viewingData: watchedMedia?.mediaId ? {
+      contentType: watchedMedia.isAnime ? 'anime' : watchedMedia.mediaType,
+      contentId: String(watchedMedia.mediaId),
+      ...(watchedMedia.mediaType === 'tv' && {
+        seasonNumber: watchedMedia.seasonNumber || 1,
+        episodeNumber: watchedMedia.episodeNumber || 1,
+      }),
+    } : undefined,
+    isActive: localPlayerVisualState.isPlaying,
+    heat: false,
+  });
+
   const playerRef = useRef<HLSPlayerRef>(null); // Ref for HLSPlayer imperative handles
   const videoElementForEventRef = useRef<HTMLVideoElement | null>(null); // Separate ref for direct event attachment if needed by HLSPlayer
   const chatContainerRef = useRef<HTMLDivElement>(null);

@@ -28,6 +28,7 @@ import com.movix.tv.data.local.SubtitleStyle
 import com.movix.tv.data.local.TvKeys
 import com.movix.tv.data.local.UiKeys
 import com.movix.tv.data.local.UiPrefs
+import com.movix.tv.data.local.WatchMarks
 import com.movix.tv.data.local.WatchMeta
 import com.movix.tv.data.movix.Lang
 import com.movix.tv.data.movix.PlayRequest
@@ -176,6 +177,10 @@ class PlayerController(
     var formatIssue by mutableStateOf<FormatIssue?>(null); private set
 
     var isPlaying by mutableStateOf(false); private set
+    /** Vidéo arrivée au bout, sans que la suite soit partie. */
+    var ended by mutableStateOf(false); private set
+    /** Liste des épisodes ouverte : on en choisit un, la suite ne part pas toute seule. */
+    var choosingEpisode = false
     var buffering by mutableStateOf(true); private set
     var positionMs by mutableLongStateOf(0L); private set
     var durationMs by mutableLongStateOf(0L); private set
@@ -310,6 +315,7 @@ class PlayerController(
 
         override fun onPlaybackStateChanged(state: Int) {
             buffering = state == Player.STATE_BUFFERING || state == Player.STATE_IDLE
+            ended = state == Player.STATE_ENDED
             if (state == Player.STATE_READY) {
                 startWatch?.cancel()
                 durationMs = player.duration.coerceAtLeast(0)
@@ -317,7 +323,8 @@ class PlayerController(
             }
             if (state == Player.STATE_ENDED) {
                 saveProgress(ended = true)
-                if (next != null && UiPrefs.flag(container.store.values.value, UiKeys.AUTOPLAY_NEXT)) autoAdvance()
+                val autoplay = UiPrefs.flag(container.store.values.value, UiKeys.AUTOPLAY_NEXT)
+                if (!choosingEpisode && EndOfVideo.of(next != null, autoplay) == EndOfVideo.SUITE) autoAdvance()
             }
         }
 
@@ -385,7 +392,7 @@ class PlayerController(
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
         scope.launch { tick() }
-        scope.launch { sendWrapped() }
+        scope.launch { wrapped.run() }
         load()
     }
 
@@ -582,17 +589,22 @@ class PlayerController(
         val episodes = episodesOf(s)
         episodeTitle = episodes.firstOrNull { it.number == e }?.title?.takeIf { it.isNotBlank() }
         val hasNextHere = episodes.any { it.number == e + 1 }
-        if (hasNextHere) next = s to e + 1
+        val show = if (req.isAnimeMode) null else runCatching { container.catalog.info(MediaType.TV, req.tmdbId) }.getOrNull()
         if (seasonNumbers.isEmpty()) {
             seasonNumbers = if (req.isAnimeMode) {
                 val seasons = animeWork()?.seasons.orEmpty()
                 seasonLabels = seasons.withIndex().mapNotNull { (i, s) -> s.name.takeIf { it.isNotBlank() }?.let { i + 1 to it } }.toMap()
                 seasons.indices.map { it + 1 }
             } else {
-                runCatching { container.catalog.info(MediaType.TV, req.tmdbId).seasonNumbers }.getOrDefault(emptyList())
+                show?.seasonNumbers.orEmpty()
             }
         }
-        if (!hasNextHere) next = seasonNumbers.firstOrNull { it > s }?.let { it to 1 }
+        next = when {
+            show != null -> Library.nextEpisode(show.episodeCounts, show.lastAired, s, e)
+            !req.isAnimeMode -> Library.nextUnread(episodes.associate { it.number to it.airDate }, s, e)
+            hasNextHere -> s to e + 1
+            else -> seasonNumbers.firstOrNull { it > s }?.let { it to 1 }
+        }
         nextEpisode = next?.let { (ns, ne) -> episodesOf(ns).firstOrNull { it.number == ne } }
     }
 
@@ -832,7 +844,7 @@ class PlayerController(
                 // Même liste « Reprendre » que le site (synchronisée) : le titre et
                 // l'épisode ouverts sur la télé y remontent en tête.
                 val req = target.request
-                container.store.set(
+                if (!Library.historyDisabled(values)) container.store.set(
                     Library.CONTINUE_KEY,
                     Library.touchContinue(container.store.values.value, req.type, req.tmdbId, req.season, req.episode),
                 )
@@ -939,30 +951,24 @@ class PlayerController(
         wrapped.setVisible(container.inForeground)
     }
 
-    /** Envoi toutes les 30 s ; un envoi raté est retenté une fois, 4 s après. */
-    private suspend fun sendWrapped() {
-        while (scope.isActive) {
-            delay(WrappedTracker.SEND_INTERVAL_MS)
-            if (wrapped.tick()) {
-                delay(WrappedTracker.RETRY_DELAY_MS)
-                wrapped.tick()
-            }
-        }
-    }
-
     fun saveProgress(ended: Boolean = false) {
         if (phase != PlayerPhase.PLAYING) return
         val dur = (player.duration.takeIf { it > 0 } ?: return) / 1000.0
-        val pos = if (ended) dur else player.currentPosition / 1000.0
+        val credits = segments.firstOrNull { isClosing(it) }?.let { it.range.first / 1000.0 }
+        val pos = Library.positionToSave(player.currentPosition / 1000.0, dur, ended, credits) ?: return
         val key = progressKey
         val req = target.request
+        val title = target.title
         // Portée de l'appli : l'écriture finit même quand l'écran se ferme.
         container.appScope.launch {
             val values = container.store.values.value
-            Library.progressOnStop(pos, dur)?.let { container.store.set(key, it) }
+            container.store.set(key, Library.encodeProgress(pos, dur))
             if (req.isTv) {
                 Library.markOnFinish(values, req.tmdbId, req.season ?: 1, req.episode ?: 1, pos, dur)
                     ?.let { container.store.set(Library.watchedEpisodesKey(req.tmdbId), it) }
+            } else if (Library.crossesFinish(values, key, pos, dur)) {
+                WatchMarks.mark(values, MediaType.MOVIE, WatchMarks.Title(req.tmdbId, title, null), emptyList())
+                    .forEach { (k, v) -> container.store.set(k, v) }
             }
         }
     }
@@ -1090,11 +1096,6 @@ class PlayerController(
         stillWatching = false
         autoChained = 0
         playNext()
-    }
-
-    /** Retour sur « Vous regardez toujours ? » : on reste en pause sur cet épisode. */
-    fun dismissStillWatching() {
-        stillWatching = false
     }
 
     /** Écrit le style des sous-titres choisi dans le panneau (appliqué en direct). */

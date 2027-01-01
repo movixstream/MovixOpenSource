@@ -5,12 +5,15 @@ import * as account from '../lib/account';
 import * as anime from '../lib/anime';
 import { allows, limit } from '../lib/age';
 import { t } from '../lib/i18n';
+import { creditsStartOf } from '../../../../src/utils/watchProgress';
 import * as library from '../lib/library';
 import * as select from '../lib/select';
 import * as service from '../lib/service';
 import { deviceId, playback, prefs, setPlayback } from '../lib/store';
 import { Cue, langOf, parseSubtitles, searchSubtitles, textAt, translate } from '../lib/subs';
 import * as tmdb from '../lib/tmdb';
+import { viewOf, watchedTime } from '../lib/watched';
+import { startWrappedSending } from '../../../../src/utils/wrappedTrackerCore';
 
 /** Lecture d'un film ou d'un épisode, du choix de la source à la suite (port de `PlayerController.kt`). */
 export interface Target {
@@ -103,8 +106,11 @@ export class Player {
   private extractions = new Map<string, Promise<Source | null>>();
   private info: tmdb.Details | null = null;
   private closed = false;
+  private readonly watched = watchedTime();
+  private watchedKey = '';
+  private readonly stopSending = startWrappedSending(this.watched);
 
-  constructor(private readonly video: HTMLVideoElement, public target: Target, private readonly changed: () => void) {
+  constructor(private readonly video: HTMLVideoElement, public target: Target, private readonly redraw: () => void) {
     video.addEventListener('timeupdate', this.tick);
     video.addEventListener('playing', this.onPlaying);
     video.addEventListener('waiting', this.onWaiting);
@@ -131,9 +137,29 @@ export class Player {
     return playback().version;
   }
 
+  private changed = (): void => {
+    if (!this.closed) this.count();
+    this.redraw();
+  };
+  /** Temps regardé : seulement quand l'image avance, comme sur Android TV. Un autre titre envoie d'abord le reste de l'ancien. */
+  private count(): void {
+    this.watched.setActive(this.phase === 'playing' && this.started && !this.paused && !this.waiting);
+    const view = viewOf(this.target);
+    const key = JSON.stringify(view);
+    if (!view || key === this.watchedKey) return;
+    this.watchedKey = key;
+    this.watched.setTarget(view);
+  }
+  /** Appli cachée : elle peut être fermée, le temps compté part tout de suite. */
+  setVisible(visible: boolean): void {
+    this.watched.setVisible(visible);
+  }
+
   close(): void {
     this.save();
     this.closed = true;
+    this.stopSending();
+    this.watched.setTarget(null);
     this.run++;
     this.playing++;
     this.stop();
@@ -306,7 +332,9 @@ export class Player {
     if (!alive()) return;
     const mine = list.filter((e) => e.number === episode)[0];
     this.episodeTitle = mine ? mine.title : '';
-    if (list.some((e) => e.number === episode! + 1)) this.next = { season: season!, episode: episode! + 1 };
+    if (this.info && !this.target.animeMode) this.next = library.nextEpisode(this.info, season!, episode!);
+    else if (!this.target.animeMode) this.next = library.nextUnread(list, episode!) ? { season: season!, episode: episode! + 1 } : null;
+    else if (list.some((e) => e.number === episode! + 1)) this.next = { season: season!, episode: episode! + 1 };
     else {
       const s = this.seasons().filter((x) => x.number > season!)[0];
       this.next = s ? { season: s.number, episode: 1 } : null;
@@ -570,7 +598,7 @@ export class Player {
     // Fin annoncée trop tôt : flux coupé, pas la fin du film.
     if (this.duration > 0 && this.video.currentTime < this.duration * 0.9) return this.broken();
     this.position = this.duration;
-    this.save();
+    this.save(true);
     this.ended = true;
     this.changed();
   };
@@ -578,11 +606,11 @@ export class Player {
     // Les erreurs d'un flux lu par hls.js passent par lui.
     if (!this.hls && this.video.getAttribute('src')) this.broken();
   };
-  save(): void {
+  save(ended = false): void {
     if (!this.started || !this.duration) return;
     this.lastSave = Date.now();
-    const { type, id, season, episode } = this.target;
-    library.saveProgress(type, id, season, episode, this.position, this.duration);
+    const { type, id, season, episode, title } = this.target;
+    library.saveProgress(type, id, season, episode, this.position, this.duration, ended, this.creditsStart, title);
   }
 
   // ---------- commandes ----------
@@ -841,6 +869,10 @@ export class Player {
   isClosing(s: Segment): boolean {
     return /outro|credits/.test(s.kind) && s.start >= this.duration / 2;
   }
+  /** Début du générique de fin, s'il est annoncé. */
+  private get creditsStart(): number | null {
+    return creditsStartOf(this.segments.filter((s) => this.isClosing(s)).map((s) => s.start), this.duration);
+  }
   get segment(): Segment | null {
     return this.segments.filter((s) => this.position >= s.start && this.position < s.end - 1)[0] || null;
   }
@@ -854,7 +886,7 @@ export class Player {
   /** Fin d'épisode : générique annoncé, sinon les 25 dernières secondes. */
   get nearEnd(): boolean {
     if (!this.next || !this.started || this.duration < 60) return false;
-    const outro = this.segments.filter((s) => this.isClosing(s))[0];
-    return this.position >= (outro ? outro.start : this.duration - 25);
+    const credits = this.creditsStart;
+    return this.position >= (credits === null ? this.duration - 25 : credits);
   }
 }

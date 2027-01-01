@@ -274,6 +274,21 @@ class SyncManagerTest {
     }
 
     @Test
+    fun `profil rendu vide par une panne - le choix de collecte connu reste, jamais celui d'un autre profil`() = runBlocking {
+        p1["user_language"] = "fr"
+        link("p1")
+        p1.clear()
+        sync.pull(force = true)
+        assertEquals("true", store.read(TvKeys.DATA_COLLECTION))
+        // p2 est vide aussi : son choix, peut-être un refus, n'est pas connu.
+        sync.switchProfile(LinkedProfile("p2", "Autre", null))
+        assertNull(store.read(TvKeys.DATA_COLLECTION))
+        profiles.getValue("p2")["privacy_data_collection"] = "false"
+        sync.pull(force = true)
+        assertEquals("false", store.read(TvKeys.DATA_COLLECTION))
+    }
+
+    @Test
     fun `le choix de collecte est inconnu tant que le compte ne l'a pas donné`() = runBlocking {
         p1["user_language"] = "fr"
         assertNull(store.read(TvKeys.DATA_COLLECTION))
@@ -307,6 +322,19 @@ class SyncManagerTest {
 
     private fun shared(name: String) =
         json.parseToJsonElement(generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "tests/fixtures/$name") }.first { it.exists() }.readText()).jsonObject
+
+    @Test
+    fun `un titre ajouté ailleurs dans une liste perso juste avant l'envoi n'est pas perdu`() = runBlocking {
+        fun lists(vararg ids: Int) = """[{"id":"100","name":"Soirée","items":${list(*ids)}}]"""
+        fun items(raw: String?) = ids(json.parseToJsonElement(raw!!).jsonArray.single().jsonObject.getValue("items").toString())
+        p1["custom_lists"] = lists(1)
+        link("p1")
+        p1["custom_lists"] = lists(2, 1)
+        store.set("custom_lists", lists(3, 1))
+        sync.flush()
+        assertEquals(setOf(1, 2, 3), items(p1["custom_lists"]))
+        assertEquals(setOf(1, 2, 3), items(store.read("custom_lists")))
+    }
 
     private companion object {
         const val LIST = "watchlist_movie"

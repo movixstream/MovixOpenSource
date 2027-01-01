@@ -11,6 +11,8 @@ import SkipTransitionOverlay, { SKIP_FADE_IN_MS, SKIP_FADE_OUT_MS } from './Skip
 import SegmentStudio, { type KnownRange } from './SegmentStudio';
 import SegmentVotePrompt from './SegmentVotePrompt';
 import UpNextPanel from './UpNextPanel';
+import StillWatchingPrompt from './StillWatchingPrompt';
+import { chainEpisode, resetChainedEpisodes } from '../utils/stillWatching';
 import type { UpNextSpoiler } from './UpNextPanel';
 import {
   NEXT_CONTENT_PREFS_CHANGE_EVENT,
@@ -34,6 +36,7 @@ import { useLightMode } from '../context/LightModeContext';
 import { useMediaSegments } from '../hooks/useMediaSegments';
 import { useWatchHeatCurve } from '../hooks/useWatchHeatCurve';
 import { heatTopRange, noteHeatPlayback } from '../utils/watchHeat';
+import { followPlayback } from '../utils/playerActivity';
 import type { MediaSegment } from '../services/mediaSegmentsService';
 import { pickVotableSubmission } from '../utils/segmentConsensus';
 import * as skipSegmentPrefs from '../utils/skipSegmentPrefs';
@@ -104,7 +107,7 @@ import {
   normalizeLocalMediaDuration,
 } from '../utils/castLocalPlaybackRecovery';
 import { observeNativeAudioTracks, selectNativeAudioTrack } from '../utils/nativeAudioTracks';
-import { useAntiSpoilerSettings } from '../hooks/useAntiSpoilerSettings';
+import { useAntiSpoilerSettings, useSeenEpisodes } from '../hooks/useAntiSpoilerSettings';
 import { useTranslation } from 'react-i18next';
 import { encodeId } from '../utils/idEncoder';
 import { completeMediaChange, mediaChangeRoomFor, returnToRoom } from '../utils/watchPartyMediaChange';
@@ -171,10 +174,7 @@ import { createVttBlobUrl, kisskhTrackToVtt } from '../utils/kisskhSubtitles';
 import { applySelectedTextTrackMode } from '../utils/subtitleTrackSelection';
 import {
   HLS_PLAYER_ROOT_ATTRIBUTE,
-  KEEP_FULLSCREEN_PREF_KEY,
-  KEEP_PIP_PREF_KEY,
   PLAYER_FULLSCREEN_FILL_CLASS,
-  RESUME_PLAYBACK_PREF_KEY,
   enterPlayerFullscreen,
   exitPlayerFullscreen,
   getFullscreenElement,
@@ -182,14 +182,8 @@ import {
   releaseDetachedAppFullscreen,
   isEpisodeAutoplaySuppressed,
   isHostFullscreenActive,
-  isKeepFullscreenEnabled,
-  isKeepPipEnabled,
-  isResumePlaybackEnabled,
   readEpisodeHandoff,
   restoreEpisodeHandoff,
-  setKeepFullscreenEnabled,
-  setKeepPipEnabled,
-  setResumePlaybackEnabled,
 } from '../utils/playerFullscreenPersistence';
 import { getPointerKind, getServerPointerKind, subscribePointerKind } from '../utils/pointerKind';
 import { formatSubtitleTextToSafeHtml } from '../utils/subtitleFormatting';
@@ -231,6 +225,8 @@ import type {
   KisskhSubtitleTrack,
 } from '../types/kisskh';
 import { readLocalStorage, removeLocalStorage, writeLocalStorage } from '../utils/browserStorage';
+import { usePlayerSwitch } from '../hooks/usePlayerSwitch';
+import { creditsStartOf, positionToSave } from '../utils/watchProgress';
 import { getTvmazeSeasonsOverride } from '../services/tvmazeEpisodeList';
 import { useHalloweenTheme } from '../hooks/useHalloweenTheme';
 import { HalloweenProgressPumpkin } from './halloween/HalloweenIcons';
@@ -429,29 +425,6 @@ function decideHlsVideoFallback({
   }
 
   return { action: 'switch-source' };
-}
-
-// Début du générique de fin : le plus tôt de la seconde moitié. TheIntroDB
-// marque aussi `credits` le générique d'ouverture (0 → 1 min).
-function creditsStartOf(starts: number[], duration: number): number | null {
-  if (!(duration > 0)) return null;
-  let start: number | null = null;
-  for (const s of starts) {
-    if (s >= duration / 2 && (start === null || s < start)) start = s;
-  }
-  return start;
-}
-
-// Position à enregistrer, ou null. Lecture finie (début du générique de fin
-// s'il est connu, ou fin de la vidéo) : la durée, comme l'appli TV, pour que
-// le serveur marque le titre « Vu ». Sinon rien au début ni dans les 30
-// dernières secondes, donc rien du tout sous une minute : c'est un message
-// d'erreur filmé (« fichier supprimé »), pas le titre.
-function positionToSave(currentTime: number, duration: number, ended: boolean, creditsStart: number | null): number | null {
-  if (!(duration >= 60)) return null;
-  if (ended || (creditsStart !== null && currentTime >= creditsStart)) return duration;
-  if (currentTime < 30 || currentTime > duration - 30) return null;
-  return currentTime;
 }
 
 // Média que hls.js rattache (nouveau décodeur) : vide et à 0 jusqu'au retour à
@@ -1007,18 +980,6 @@ const handle429Error = (
   }, 5000); // Attendre 5 secondes pour éviter les 429 répétés
 };
 
-// Type for next content threshold configuration
-type NextContentThreshold =
-  | number // Percentage mode (0-100), e.g., 95 for 95%
-  | {
-    mode: 'percentage';
-    value: number; // 0-100
-  }
-  | {
-    mode: 'timeBeforeEnd';
-    value: number; // seconds before end, e.g., 120 for 2 minutes
-  };
-
 interface HLSPlayerProps {
   src: string;
   controls?: boolean;
@@ -1147,12 +1108,6 @@ interface HLSPlayerProps {
    */
   fullscreenTarget?: 'player' | 'page';
 
-  // Threshold configuration for when to show next episode/movie popup
-  // Examples:
-  //   - 95 (simple number = percentage mode)
-  //   - { mode: 'percentage', value: 90 }
-  //   - { mode: 'timeBeforeEnd', value: 120 } (120 seconds = 2 minutes before end)
-  nextContentThreshold?: NextContentThreshold; // Default: 95 (percentage)
   onShowSources?: () => void; // Callback to show sources menu
   autoFallbackGuard?: HlsAutoFallbackGuard;
 
@@ -1389,7 +1344,6 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   currentEpisodeInfo,
   onEpisodeSelect,
   fullscreenTarget = 'player',
-  nextContentThreshold = 95, // Default to 95%
   // WatchPartyRoom integration props
   onPlayerPlay,
   onPlayerPause,
@@ -2021,6 +1975,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   const [nextMovieInfo, setNextMovieInfo] = useState<MovieInfo | null>(null);
   const [showNextEpisodeOverlay, setShowNextEpisodeOverlay] = useState(false);
   const [hasDeclinedNextEpisode, setHasDeclinedNextEpisode] = useState(false);
+  const [stillWatching, setStillWatching] = useState(false);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   const [hasLoadedProgress, setHasLoadedProgress] = useState(false);
   const progressSaveInterval = useRef<NodeJS.Timeout>();
@@ -2307,6 +2262,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
 
   // États pour le menu des épisodes intégré
   const [showInternalEpisodesMenu, setShowInternalEpisodesMenu] = useState(false);
+  const isSeen = useSeenEpisodes(tvShowId, `${seasonNumber}:${episodeNumber}:${showInternalEpisodesMenu}`);
   // `?? 1` au lieu de `|| 1` : sinon un épisode spécial (seasonNumber === 0, falsy) tombait
   // par défaut sur S1 dans le menu d'épisodes interne — cassait la sélection courante en S0.
   const [selectedSeasonNumber, setSelectedSeasonNumber] = useState(seasonNumber ?? 1);
@@ -4971,19 +4927,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   }, [src, autoPlay, subtitleUrl, Hls, requestHlsFallback, isCasting, kisskhSources, contentTypeMp4Urls, nativeAirPlay, playbackRevision, restoreLocalPlayback]); // REMOVED playbackSpeed
 
   // Auto next episode preference (must be declared before useEffect that references it)
-  const [autoNextEpisodeEnabled, setAutoNextEpisodeEnabled] = useState(() => {
-    const savedPref = readLocalStorage('playerAutoNextEpisodePref');
-    if (savedPref === null) return true;
-    try {
-      return JSON.parse(savedPref);
-    } catch {
-      return true;
-    }
-  });
-
-  useEffect(() => {
-    writeLocalStorage('playerAutoNextEpisodePref', JSON.stringify(autoNextEpisodeEnabled));
-  }, [autoNextEpisodeEnabled]);
+  const [autoNextEpisodeEnabled, setAutoNextEpisodeEnabled] = usePlayerSwitch('autoNextEpisode');
 
   /**
    * Le studio de repérage est-il ouvert ?
@@ -5002,43 +4946,9 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   const studioOpenRef = useRef(false);
 
   // Reprise du lecteur d'un épisode à l'autre (séries / animes)
-  const [keepFullscreenOnEpisodeChange, setKeepFullscreenOnEpisodeChange] = useState(
-    () => isKeepFullscreenEnabled(),
-  );
-  const [resumePlaybackOnEpisodeChange, setResumePlaybackOnEpisodeChange] = useState(
-    () => isResumePlaybackEnabled(),
-  );
-  const [keepPipOnEpisodeChange, setKeepPipOnEpisodeChange] = useState(
-    () => isKeepPipEnabled(),
-  );
-
-  useEffect(() => {
-    setKeepFullscreenEnabled(keepFullscreenOnEpisodeChange);
-  }, [keepFullscreenOnEpisodeChange]);
-
-  useEffect(() => {
-    setResumePlaybackEnabled(resumePlaybackOnEpisodeChange);
-  }, [resumePlaybackOnEpisodeChange]);
-
-  useEffect(() => {
-    setKeepPipEnabled(keepPipOnEpisodeChange);
-  }, [keepPipOnEpisodeChange]);
-
-  // Garder les réglages synchronisés entre plusieurs lecteurs / onglets
-  useEffect(() => {
-    const handleStorage = (event: StorageEvent) => {
-      if (event.key === KEEP_FULLSCREEN_PREF_KEY) {
-        setKeepFullscreenOnEpisodeChange(isKeepFullscreenEnabled());
-      } else if (event.key === RESUME_PLAYBACK_PREF_KEY) {
-        setResumePlaybackOnEpisodeChange(isResumePlaybackEnabled());
-      } else if (event.key === KEEP_PIP_PREF_KEY) {
-        setKeepPipOnEpisodeChange(isKeepPipEnabled());
-      }
-    };
-
-    window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
-  }, []);
+  const [keepFullscreenOnEpisodeChange, setKeepFullscreenOnEpisodeChange] = usePlayerSwitch('keepFullscreen');
+  const [resumePlaybackOnEpisodeChange, setResumePlaybackOnEpisodeChange] = usePlayerSwitch('resumePlayback');
+  const [keepPipOnEpisodeChange, setKeepPipOnEpisodeChange] = usePlayerSwitch('keepPip');
 
   /**
    * Le changement d'épisode recharge complètement la page : on rejoue donc ici
@@ -5074,6 +4984,9 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       requestPip: async () => (await pipRequestRef.current?.()) ?? false,
     });
   }, [isEpisodicPlayer, src, fullscreenTarget]);
+
+  // Lancement sans action (décompte, fin de la vidéo), défini plus bas.
+  const advanceEpisodeRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     const video = videoRef.current;
@@ -5113,7 +5026,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
         setShowNextMovie(true);
       }
       if (nextEpisode && onNextEpisode && autoNextEpisodeEnabled && !studioOpenRef.current) {
-        onNextEpisode(nextEpisode.seasonNumber, nextEpisode.episodeNumber);
+        advanceEpisodeRef.current();
       }
     };
 
@@ -5306,6 +5219,12 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       video.removeEventListener('timeupdate', handleTimeUpdate);
     };
   }, [isDragging, isCasting]);
+
+  // Temps regardé : ni pause, ni chargement.
+  useEffect(
+    () => followPlayback(videoRef.current, isCasting ? castStatus.state === 'playing' : undefined),
+    [isCasting, castStatus.state],
+  );
 
   // Reset persisted position when the actual episode/movie changes (not on
   // a mere source switch for the same episode).
@@ -8010,40 +7929,10 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     return null;
   }, [movieId, tvShowId, seasonNumber, episodeNumber]);
 
-  // State for saving progress preference
-  const [saveProgressEnabled, setSaveProgressEnabled] = useState(() => {
-    const savedPref = readLocalStorage('playerSaveProgressPref');
-    if (savedPref === null) return true;
-    try {
-      return JSON.parse(savedPref);
-    } catch {
-      return true;
-    }
-  });
-
-  // Effect to save the preference to localStorage when it changes
-  useEffect(() => {
-    writeLocalStorage('playerSaveProgressPref', JSON.stringify(saveProgressEnabled));
-  }, [saveProgressEnabled]);
+  const [saveProgressEnabled, setSaveProgressEnabled] = usePlayerSwitch('saveProgress');
 
   // Réglages de la proposition « À suivre » (déclencheur, forme, décompte).
-  // Le prop `nextContentThreshold` ne sert plus que de valeur initiale, et
-  // seulement tant que l'utilisateur n'a rien réglé lui-même : ses préférences
-  // sont synchronisées entre appareils, elles ne doivent pas être écrasées par
-  // le défaut d'une page.
-  const [nextPrefs, setNextPrefs] = useState<NextContentPrefs>(() => {
-    const stored = getNextContentPrefs();
-    if (hasStoredNextContentPrefs()) return stored;
-    if (typeof nextContentThreshold === 'number') {
-      return { ...stored, trigger: 'threshold', thresholdMode: 'percentage', percentage: nextContentThreshold };
-    }
-    if (nextContentThreshold && typeof nextContentThreshold === 'object') {
-      return nextContentThreshold.mode === 'timeBeforeEnd'
-        ? { ...stored, trigger: 'threshold', thresholdMode: 'timeBeforeEnd', timeBeforeEnd: nextContentThreshold.value }
-        : { ...stored, trigger: 'threshold', thresholdMode: 'percentage', percentage: nextContentThreshold.value };
-    }
-    return stored;
-  });
+  const [nextPrefs, setNextPrefs] = useState<NextContentPrefs>(getNextContentPrefs);
 
   // Le panneau de réglages écrit directement dans localStorage : on se recale
   // sur l'événement plutôt que de faire redescendre un setter par props.
@@ -8250,6 +8139,9 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       } else if (nextEpisode && !showNextEpisodeOverlay && !hasDeclinedNextEpisode && autoNextEpisodeEnabled) {
         setShowNextEpisodeOverlay(true);
       }
+    } else if (showNextEpisodeOverlay) {
+      // Retour en arrière avant le générique : le décompte ne doit pas continuer.
+      setShowNextEpisodeOverlay(false);
     }
   };
 
@@ -8895,7 +8787,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   // qui décide si elles s'affichent.
   // ==========================================================================
   const nextEpisodePromptVisible = Boolean(
-    showNextEpisodeOverlay && nextEpisode && !hasDeclinedNextEpisode && onNextEpisode && !studioOpen,
+    showNextEpisodeOverlay && nextEpisode && !hasDeclinedNextEpisode && onNextEpisode && !studioOpen && !stillWatching,
   );
 
   // Fin de film : proposition de relance, puis suggestion du film suivant.
@@ -8904,7 +8796,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     showNextMovieOverlay && nextMovie && nextMovieInfo && !showNextMovie && !hasIgnored && !studioOpen,
   );
 
-  const upNextVisible = nextEpisodePromptVisible || nextMovieEndedVisible || nextMoviePromptVisible;
+  const upNextVisible = stillWatching || nextEpisodePromptVisible || nextMovieEndedVisible || nextMoviePromptVisible;
 
   /**
    * Bouton « Passer le générique » : masqué tant que « À suivre » est affiché.
@@ -8951,15 +8843,16 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   const nextEpisodeSpoiler = useMemo<UpNextSpoiler | null>(() => {
     if (!nextEpisode) return null;
     const number = nextEpisode.episodeNumber;
+    const seen = isSeen(nextEpisode.seasonNumber, number);
     return {
-      hideImage: shouldHide('episodeImages'),
-      hideTitle: shouldHide('episodeNames'),
-      hideOverview: shouldHide('episodeOverviews'),
-      hideAll: shouldHide('nextEpisodeInfo'),
+      hideImage: shouldHide('episodeImages', seen),
+      hideTitle: shouldHide('episodeNames', seen),
+      hideOverview: shouldHide('episodeOverviews', seen),
+      hideAll: shouldHide('nextEpisodeInfo', seen),
       maskedTitle: getMaskedContent(nextEpisode.name || '', 'episodeNames', undefined, number),
       maskedOverview: getMaskedContent(nextEpisode.overview || '', 'episodeOverviews'),
     };
-  }, [nextEpisode, shouldHide, getMaskedContent]);
+  }, [nextEpisode, isSeen, shouldHide, getMaskedContent]);
 
   const triggerNextEpisode = useCallback((): boolean => {
     if (!onNextEpisode || !nextEpisode) return false;
@@ -9405,6 +9298,31 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   // ==========================================================================
   const playNextEpisode = useCallback(() => { triggerNextEpisode(); }, [triggerNextEpisode]);
 
+  /** Épisode suivant lancé sans action : après plusieurs d'affilée, on demande d'abord. */
+  const advanceEpisode = useCallback(() => {
+    if (chainEpisode()) {
+      triggerNextEpisode();
+      return;
+    }
+    videoRef.current?.pause();
+    setStillWatching(true);
+  }, [triggerNextEpisode]);
+  useEffect(() => { advanceEpisodeRef.current = advanceEpisode; }, [advanceEpisode]);
+
+  useEffect(() => {
+    window.addEventListener('pointerdown', resetChainedEpisodes, true);
+    window.addEventListener('keydown', resetChainedEpisodes, true);
+    return () => {
+      window.removeEventListener('pointerdown', resetChainedEpisodes, true);
+      window.removeEventListener('keydown', resetChainedEpisodes, true);
+    };
+  }, []);
+
+  const dismissStillWatching = () => {
+    setStillWatching(false);
+    handleIgnore();
+  };
+
   const nextEpisodeImageUrl = useMemo(() => {
     if (nextEpisode?.still_path) return `https://image.tmdb.org/t/p/w500${nextEpisode.still_path}`;
     // Repli sur le fond de la série : moins juste, mais mieux qu'un trou.
@@ -9424,6 +9342,9 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   const nextEpisodeMeta = useMemo(() => (
     nextEpisode?.vote_average ? `${nextEpisode.vote_average.toFixed(1)}/10` : null
   ), [nextEpisode?.vote_average]);
+
+  // Les 10 s par défaut valent pour les épisodes ; un film attend un clic, sauf réglage choisi.
+  const movieAutoplaySeconds = hasStoredNextContentPrefs() ? nextPrefs.autoplaySeconds : 0;
 
   const playNextMovie = useCallback(() => {
     if (onNextMovie && nextMovie) onNextMovie(nextMovie.id);
@@ -12122,7 +12043,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                   </p>
                   {currentEpisodeInfo?.name && (
                     <p className="mt-1 line-clamp-1 rounded-lg border border-white/10 bg-black/20 px-2 py-0.5 text-xs font-medium text-white drop-shadow-lg sm:mt-2 sm:px-3 sm:py-1 sm:text-sm">
-                      {shouldHide('episodeNames')
+                      {shouldHide('episodeNames', isSeen(seasonNumber, episodeNumber))
                         ? getMaskedContent(currentEpisodeInfo.name, 'episodeNames', undefined, episodeNumber)
                         : `${episodeNumber}. ${currentEpisodeInfo.name}`}
                     </p>
@@ -12945,7 +12866,8 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       </motion.button>
 
       {/* Next Episode Button */}
-      {nextEpisode && onNextEpisode && (
+      {/* Pas de suite à proposer : « précédent » et « Épisodes » restent, comme sur les télés. */}
+      {((nextEpisode && onNextEpisode) || onPreviousEpisode || onShowEpisodesMenu) && (
         <motion.div
           data-player-chrome=""
           className="absolute top-4 right-4 z-50 flex items-center gap-2"
@@ -13025,6 +12947,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
           </motion.button>
           )}
 
+          {nextEpisode && onNextEpisode && (
           <motion.button
             onClick={(e) => {
               e.stopPropagation();
@@ -13041,6 +12964,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
             </svg>
           </motion.button>
+          )}
         </motion.div>
       )}
 
@@ -13804,6 +13728,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
           visible
           display={nextPrefs.display}
           autoplaySeconds={nextPrefs.autoplaySeconds}
+          paused={!isPlaying}
           showKeyboardHint={!isMobile}
           eyebrow={nextEpisodeEyebrow}
           title={nextEpisode.name || ''}
@@ -13816,8 +13741,20 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
           primaryLabel={t('watch.playback')}
           secondaryLabel={t('watch.later')}
           onPrimary={playNextEpisode}
+          onCountdownEnd={advanceEpisode}
           onSecondary={handleIgnore}
           onDismiss={handleIgnore}
+        />
+      )}
+
+      {stillWatching && nextEpisode && (
+        <StillWatchingPrompt
+          eyebrow={nextEpisodeEyebrow}
+          title={(nextEpisodeSpoiler?.hideTitle && nextEpisodeSpoiler.maskedTitle) || nextEpisode.name || ''}
+          imageUrl={nextEpisodeSpoiler?.hideImage || nextEpisodeSpoiler?.hideAll ? null : nextEpisodeImageUrl}
+          onContinue={playNextEpisode}
+          onStop={() => { if (tvShowId) navigate(`/tv/${encodeId(tvShowId)}`); else dismissStillWatching(); }}
+          onDismiss={dismissStillWatching}
         />
       )}
 
@@ -13825,7 +13762,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
         <UpNextPanel
           visible
           display={nextPrefs.display}
-          autoplaySeconds={nextPrefs.autoplaySeconds}
+          autoplaySeconds={movieAutoplaySeconds}
           showKeyboardHint={!isMobile}
           eyebrow={nextMovie.release_date ? nextMovie.release_date.split('-')[0] : null}
           title={nextMovie.title}
@@ -13849,7 +13786,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
         <UpNextPanel
           visible
           display={nextPrefs.display}
-          autoplaySeconds={nextPrefs.autoplaySeconds}
+          autoplaySeconds={movieAutoplaySeconds}
           showKeyboardHint={!isMobile}
           eyebrow={nextMovieInfo.releaseDate ? nextMovieInfo.releaseDate.split('-')[0] : null}
           title={nextMovie.title}
@@ -14107,7 +14044,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
             {currentEpisodeInfo && (
               <div className="p-4 border-b border-gray-800/50 flex gap-3">
                 {currentEpisodeInfo.still_path && (
-                  shouldHide('episodeImages') ? (
+                  shouldHide('episodeImages', isSeen(seasonNumber, episodeNumber)) ? (
                     <div className="w-24 h-auto rounded object-cover bg-gray-800 flex items-center justify-center min-h-[60px]">
                       <span className="text-xs text-gray-400">{t('watch.hiddenImage')}</span>
                     </div>
@@ -14124,12 +14061,12 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                     S{seasonNumber} E{episodeNumber} • {t('watch.inProgress')}
                   </div>
                   <h4 className="text-white font-medium mb-1">
-                    {shouldHide('episodeNames')
+                    {shouldHide('episodeNames', isSeen(seasonNumber, episodeNumber))
                       ? getMaskedContent(currentEpisodeInfo.name, 'episodeNames', undefined, episodeNumber)
                       : `${episodeNumber}. ${currentEpisodeInfo.name}`}
                   </h4>
                   <p className="text-xs text-gray-300 line-clamp-3">
-                    {shouldHide('episodeOverviews')
+                    {shouldHide('episodeOverviews', isSeen(seasonNumber, episodeNumber))
                       ? getMaskedContent(currentEpisodeInfo.overview || t('watch.noDescription'), 'episodeOverviews', undefined, episodeNumber)
                       : (currentEpisodeInfo.overview || t('watch.noDescription'))}
                   </p>
@@ -14161,7 +14098,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                         }`}
                     >
                       {episode.still_path ? (
-                        shouldHide('episodeImages') ? (
+                        shouldHide('episodeImages', isSeen(selectedSeasonNumber, episode.episode_number)) ? (
                           <div className="w-20 h-12 bg-gray-800 rounded flex items-center justify-center">
                             <span className="text-xs text-gray-400">{t('watch.hiddenImage')}</span>
                           </div>
@@ -14180,7 +14117,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
                       <div className="flex-1 text-left">
                         <div className="text-xs text-gray-400">{t('watch.episodeN', { n: episode.episode_number })}</div>
                         <h5 className="text-sm text-white font-medium line-clamp-1">
-                          {shouldHide('episodeNames')
+                          {shouldHide('episodeNames', isSeen(selectedSeasonNumber, episode.episode_number))
                             ? getMaskedContent(episode.name, 'episodeNames', undefined, episode.episode_number)
                             : `${episode.episode_number}. ${episode.name}`}
                         </h5>

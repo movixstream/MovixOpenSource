@@ -1,0 +1,129 @@
+{
+  "entries": [
+    {
+      "name": "Favoris : films, séries et sagas réunis, le dernier ajouté d'abord",
+      "shelf": "favorites",
+      "values": {
+        "favorite_movie": [{ "id": 1, "type": "movie", "title": "Le Dernier Phare", "poster_path": "/1.jpg", "addedAt": "2026-12-01T10:00:00.000Z" }],
+        "favorites_tv": [{ "id": 2, "type": "tv", "title": "Rue des Tilleuls", "poster_path": "/2.jpg", "addedAt": "2026-12-03T10:00:00.000Z" }],
+        "favorite_collections": [{ "id": 3, "type": "collection", "title": "Hautes Terres", "poster_path": "/3.jpg", "addedAt": "2026-12-02T10:00:00.000Z" }]
+      },
+      "expected": [
+        { "id": 2, "type": "tv", "title": "Rue des Tilleuls", "poster": "/2.jpg" },
+        { "id": 3, "type": "collection", "title": "Hautes Terres", "poster": "/3.jpg" },
+        { "id": 1, "type": "movie", "title": "Le Dernier Phare", "poster": "/1.jpg" }
+      ]
+    },
+    {
+      "name": "Déjà vus : un simple numéro ou une affiche vide restent lisibles, une entrée abîmée est passée",
+      "shelf": "watched",
+      "values": { "watched_movie": [{ "id": 4, "name": "Nuit blanche", "poster_path": "", "addedAt": "2026-12-01T10:00:00.000Z" }, 5, null, {}] },
+      "expected": [
+        { "id": 4, "type": "movie", "title": "Nuit blanche", "poster": null },
+        { "id": 5, "type": "movie", "title": "", "poster": null }
+      ]
+    },
+    { "name": "Ma liste : une valeur illisible donne une étagère vide", "shelf": "watchlist", "values": { "watchlist_movie": { "id": 1 } }, "expected": [] }
+  ],
+  "toggle": [
+    {
+      "name": "Favori d'un film : ajouté en tête sous la clé du site",
+      "shelf": "favorites",
+      "item": { "id": 7, "type": "movie", "title": "La Rivière du Nord", "poster": "/7.jpg" },
+      "now": "2026-12-30T10:00:00.000Z",
+      "key": "favorite_movie",
+      "before": [{ "id": 1, "type": "movie", "title": "Le Dernier Phare", "poster_path": "/1.jpg", "addedAt": "2026-12-01T10:00:00.000Z" }],
+      "expected": [
+        { "id": 7, "type": "movie", "title": "La Rivière du Nord", "poster_path": "/7.jpg", "addedAt": "2026-12-30T10:00:00.000Z" },
+        { "id": 1, "type": "movie", "title": "Le Dernier Phare", "poster_path": "/1.jpg", "addedAt": "2026-12-01T10:00:00.000Z" }
+      ]
+    },
+    {
+      "name": "Favori d'une série : autre clé que les films, retiré même si le numéro est en texte",
+      "shelf": "favorites",
+      "item": { "id": 7, "type": "tv", "title": "Brigade Valcourt", "poster": "/7.jpg" },
+      "now": "2026-12-30T10:00:00.000Z",
+      "key": "favorites_tv",
+      "before": [{ "id": "7", "type": "tv" }, { "id": 8, "type": "tv" }],
+      "expected": [{ "id": 8, "type": "tv" }]
+    },
+    {
+      "name": "Ma liste : premier titre",
+      "shelf": "watchlist",
+      "item": { "id": 9, "type": "tv", "title": "Le Pacte", "poster": null },
+      "now": "2026-12-30T10:00:00.000Z",
+      "key": "watchlist_tv",
+      "before": null,
+      "expected": [{ "id": 9, "type": "tv", "title": "Le Pacte", "poster_path": null, "addedAt": "2026-12-30T10:00:00.000Z" }]
+    }
+  ],
+  "lists": [
+    {
+      "name": "Listes : identifiant nombre ou texte, éléments inconnus et listes abîmées passés",
+      "before": [
+        { "id": 100, "name": "Soirée film", "items": [{ "id": 1, "type": "movie", "title": "Le Dernier Phare", "poster_path": "/1.jpg" }, { "id": 2, "type": "person" }, null] },
+        { "id": "200", "name": "Sagas", "items": [{ "id": 3, "type": "collection", "title": "Hautes Terres", "poster_path": "" }] },
+        { "id": "300", "name": "Sans éléments" },
+        { "name": "Sans identifiant", "items": [] },
+        null
+      ],
+      "expected": [
+        { "id": "100", "name": "Soirée film", "items": [{ "id": 1, "type": "movie", "title": "Le Dernier Phare", "poster": "/1.jpg" }] },
+        { "id": "200", "name": "Sagas", "items": [{ "id": 3, "type": "collection", "title": "Hautes Terres", "poster": null }] },
+        { "id": "300", "name": "Sans éléments", "items": [] }
+      ]
+    }
+  ],
+  "toggleInList": [
+    {
+      "name": "Ajout en tête : champs inconnus et listes abîmées gardés",
+      "list": "100",
+      "item": { "id": 7, "type": "tv", "title": "Brigade Valcourt", "poster": "/7.jpg" },
+      "now": "2026-12-30T10:00:00.000Z",
+      "before": [{ "id": 100, "name": "Soirée film", "shareCode": "abc", "items": [{ "id": 7, "type": "movie" }] }, { "name": "Sans identifiant" }],
+      "expected": [
+        {
+          "id": 100,
+          "name": "Soirée film",
+          "shareCode": "abc",
+          "items": [{ "id": 7, "type": "tv", "title": "Brigade Valcourt", "poster_path": "/7.jpg", "addedAt": "2026-12-30T10:00:00.000Z" }, { "id": 7, "type": "movie" }]
+        },
+        { "name": "Sans identifiant" }
+      ]
+    },
+    {
+      "name": "Retrait : seul l'élément du même type part",
+      "list": "100",
+      "item": { "id": 7, "type": "tv", "title": "", "poster": null },
+      "now": "2026-12-30T10:00:00.000Z",
+      "before": [{ "id": "100", "name": "Soirée film", "items": [{ "id": 7, "type": "tv" }, { "id": 7, "type": "movie" }] }],
+      "expected": [{ "id": "100", "name": "Soirée film", "items": [{ "id": 7, "type": "movie" }] }]
+    }
+  ],
+  "createList": [
+    {
+      "name": "Nouvelle liste : à la fin, nom sans espaces autour, avec le titre choisi",
+      "input": "  Vacances ",
+      "item": { "id": 7, "type": "movie", "title": "La Rivière du Nord", "poster": "/7.jpg" },
+      "now": "2026-12-30T10:00:00.000Z",
+      "before": [{ "id": 100, "name": "Soirée film", "items": [] }],
+      "expected": [
+        { "id": 100, "name": "Soirée film", "items": [] },
+        {
+          "id": "1798624800000",
+          "name": "Vacances",
+          "items": [{ "id": 7, "type": "movie", "title": "La Rivière du Nord", "poster_path": "/7.jpg", "addedAt": "2026-12-30T10:00:00.000Z" }],
+          "createdAt": "2026-12-30T10:00:00.000Z"
+        }
+      ]
+    },
+    { "name": "Nouvelle liste : nom vide refusé", "input": "   ", "item": null, "now": "2026-12-30T10:00:00.000Z", "before": [], "expected": [] }
+  ],
+  "renameList": [
+    { "name": "Renommer : identifiant comparé en texte", "list": "100", "input": " Week-end ", "before": [{ "id": 100, "name": "Soirée film", "items": [] }], "expected": [{ "id": 100, "name": "Week-end", "items": [] }] },
+    { "name": "Renommer : un nom vide ne change rien", "list": "100", "input": " ", "before": [{ "id": 100, "name": "Soirée film", "items": [] }], "expected": [{ "id": 100, "name": "Soirée film", "items": [] }] }
+  ],
+  "deleteList": [
+    { "name": "Supprimer : seule la liste choisie part", "list": "100", "before": [{ "id": 100, "name": "Soirée film" }, { "id": "200", "name": "Sagas" }, null], "expected": [{ "id": "200", "name": "Sagas" }, null] }
+  ]
+}
