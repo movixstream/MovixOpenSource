@@ -40,6 +40,13 @@ export function close(): boolean {
   update();
   return true;
 }
+/** Ferme cette page et celles ouvertes au-dessus ; la page du menu reste. */
+export function leave(key: number): void {
+  const at = stack.findIndex((r) => r.key === key);
+  if (at < 1) return;
+  stack = stack.slice(0, at);
+  update();
+}
 /** Repart d'un état neuf sous l'écran du dessus (autre profil : aucune carte de l'ancien ne reste). */
 export function refresh(): void {
   stack = stack.map((r) => ({ ...r, key: ++seq }));

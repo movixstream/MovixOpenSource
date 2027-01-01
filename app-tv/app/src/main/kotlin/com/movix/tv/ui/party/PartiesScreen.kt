@@ -60,6 +60,7 @@ import com.movix.tv.ui.components.PillButton
 import com.movix.tv.ui.components.focusBrackets
 import com.movix.tv.ui.components.focusProgress
 import com.movix.tv.ui.components.focusScale
+import com.movix.tv.ui.components.UnknownAgeLimit
 import com.movix.tv.ui.components.rememberAgeLimit
 import com.movix.tv.ui.home.Message
 import com.movix.tv.ui.player.PlayTarget
@@ -89,7 +90,8 @@ internal fun partyProblem(e: Throwable): Int = when ((e as? MovixHttpException)?
 fun PartiesScreen(onJoin: (PlayTarget, PartySeat) -> Unit, modifier: Modifier = Modifier) {
     val limit = rememberAgeLimit()
     if (limit == 0) return Rooms(onJoin, modifier)
-    if (limit != null) Box(modifier) {
+    if (limit == null) return UnknownAgeLimit()
+    Box(modifier) {
         Message(stringResource(R.string.live_blocked_title), stringResource(R.string.party_blocked), start = 80.dp)
     }
 }

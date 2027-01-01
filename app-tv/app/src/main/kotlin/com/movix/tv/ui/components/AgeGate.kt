@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,6 +31,7 @@ import com.movix.tv.ui.home.Message
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.launch
 
 /**
  * Restriction d'âge du profil qui regarde, suivie en direct : 0 = aucune,
@@ -37,6 +39,16 @@ import kotlin.coroutines.cancellation.CancellationException
  */
 @Composable
 fun rememberAgeLimit(): Int? = LocalContext.current.container.catalog.ageLimit.collectAsStateWithLifecycle().value
+
+/** Restriction du profil impossible à lire : dit pourquoi rien n'est montré ; « Réessayer » la redemande. */
+@Composable
+fun UnknownAgeLimit() {
+    val catalog = LocalContext.current.container.catalog
+    val scope = rememberCoroutineScope()
+    Message(stringResource(R.string.age_unknown_title), stringResource(R.string.age_unknown_body), stringResource(R.string.action_retry)) {
+        scope.launch { catalog.resolveAgeLimit() }
+    }
+}
 
 /** Clé d'écran tirée de la restriction : changer de restriction repart d'un état neuf (aucune carte de l'ancien profil). */
 fun ageKey(limit: Int?): String = limit?.toString() ?: "?"

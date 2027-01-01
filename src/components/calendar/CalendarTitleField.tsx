@@ -21,6 +21,7 @@ import { encodeId } from '../../utils/idEncoder';
 import { CATEGORY_ACCENT } from './categoryAccent';
 import type { CalendarCategory, CalendarMediaLink } from '../../types/calendar';
 import { getOverlayPortalRoot } from '../../utils/overlayPortal';
+import { useAgeRestrictedContent } from '../../hooks/useAgeRestrictedContent';
 
 const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
 
@@ -86,6 +87,8 @@ const CalendarTitleField: React.FC<CalendarTitleFieldProps> = ({
 }) => {
   const { t } = useTranslation();
   const [results, setResults] = useState<TmdbSearchResult[]>([]);
+  const { items: allowed, isFiltering } = useAgeRestrictedContent(results);
+  const suggestions = allowed.slice(0, MAX_SUGGESTIONS);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -114,8 +117,7 @@ const CalendarTitleField: React.FC<CalendarTitleFieldProps> = ({
         if (cancelled) return;
         servedQuery.current = query;
         setResults((response.data.results ?? [])
-          .filter((item) => item.media_type === 'movie' || item.media_type === 'tv')
-          .slice(0, MAX_SUGGESTIONS));
+          .filter((item) => item.media_type === 'movie' || item.media_type === 'tv'));
         setOpen(true);
       } catch {
         if (!cancelled) setResults([]);
@@ -161,7 +163,7 @@ const CalendarTitleField: React.FC<CalendarTitleFieldProps> = ({
           id={id}
           value={value}
           onChange={(event) => { onChange(event.target.value); if (linked) onUnlink(); }}
-          onFocus={() => { if (results.length > 0 && !linked) setOpen(true); }}
+          onFocus={() => { if (suggestions.length > 0 && !linked) setOpen(true); }}
           placeholder={t('calendar.fieldTitlePlaceholder')}
           autoComplete="off"
           className={`flex h-10 w-full rounded-lg border bg-white/5 px-3 pr-10 text-sm text-white placeholder:text-white/40 transition-all duration-200 hover:bg-white/[0.07] focus:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
@@ -169,7 +171,7 @@ const CalendarTitleField: React.FC<CalendarTitleFieldProps> = ({
           }`}
         />
         <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center">
-          {loading
+          {loading || isFiltering
             ? <Loader2 className="h-4 w-4 animate-spin text-white opacity-40" />
             : <Search className="h-4 w-4 text-white opacity-30" />}
         </span>
@@ -191,7 +193,7 @@ const CalendarTitleField: React.FC<CalendarTitleFieldProps> = ({
 
       {createPortal(
         <AnimatePresence>
-          {open && results.length > 0 && rect && (
+          {open && suggestions.length > 0 && rect && (
             <motion.div
               ref={panelRef}
               initial={{ opacity: 0, y: -4 }}
@@ -208,7 +210,7 @@ const CalendarTitleField: React.FC<CalendarTitleFieldProps> = ({
               }}
               className="max-h-72 overflow-y-auto overscroll-contain rounded-xl border border-white/10 bg-gray-900 p-1 shadow-2xl shadow-black/60"
             >
-              {results.map((result) => {
+              {suggestions.map((result) => {
                 const title = result.title ?? result.name ?? '';
                 const year = (result.release_date || result.first_air_date || '').slice(0, 4);
                 const category = categoryOf(result);

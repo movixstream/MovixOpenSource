@@ -58,3 +58,9 @@ test('« Gérer les profils » demande le code dès son ouverture sous une limit
   const page = await readFile(new URL('../src/pages/ProfileManagement.tsx', import.meta.url), 'utf8');
   assert.match(page, /manageLocked\(hasCode, ageLimit\)/);
 });
+
+test('calendrier : les titres proposés pendant la saisie passent par le filtre d’âge', async () => {
+  const field = await readFile(new URL('../src/components/calendar/CalendarTitleField.tsx', import.meta.url), 'utf8');
+  assert.match(field, /= useAgeRestrictedContent\(results\)/);
+  assert.doesNotMatch(field, /\bresults\.(map|length)/);
+});
