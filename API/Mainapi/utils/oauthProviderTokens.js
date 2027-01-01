@@ -103,13 +103,29 @@ async function verifyAppleIdToken(idToken, { http = axios, env = process.env, no
     const response = await http.get('https://appleid.apple.com/auth/keys', { timeout: REQUEST_TIMEOUT_MS });
     appleKeysCache = { keys: response.data?.keys || [], expiresAt: now + 3600000 };
   }
-  const jwk = appleKeysCache.keys.find((key) => key.kid === header.kid && key.kty === 'RSA' && key.use === 'sig' && (!key.alg || key.alg === 'RS256'));
+  let jwk = appleKeysCache.keys.find((key) => key.kid === header.kid && key.kty === 'RSA' && key.use === 'sig' && (!key.alg || key.alg === 'RS256'));
+  if (!jwk) {
+    const response = await http.get('https://appleid.apple.com/auth/keys', { timeout: REQUEST_TIMEOUT_MS });
+    appleKeysCache = { keys: response.data?.keys || [], expiresAt: now + 3600000 };
+    jwk = appleKeysCache.keys.find((key) => key.kid === header.kid && key.kty === 'RSA' && key.use === 'sig' && (!key.alg || key.alg === 'RS256'));
+  }
   if (!jwk) throw new Error('Clé de signature Apple inconnue');
   const key = crypto.createPublicKey({ key: jwk, format: 'jwk' });
   const valid = crypto.verify('RSA-SHA256', Buffer.from(`${parts[0]}.${parts[1]}`), key, Buffer.from(parts[2], 'base64url'));
   const audience = getAllowedClientIds('apple', env);
-  if (!valid || claims.iss !== 'https://appleid.apple.com' || !audience.includes(String(claims.aud)) || !claims.sub || !Number.isFinite(Number(claims.exp)) || Number(claims.exp) <= Math.floor(now / 1000)) throw new Error('Apple ID token invalide ou expiré');
-  if (expectedNonce) { const digest = crypto.createHash('sha256').update(String(expectedNonce)).digest('hex'); if (typeof claims.nonce !== 'string' || !crypto.timingSafeEqual(Buffer.from(claims.nonce), Buffer.from(digest))) throw new Error('Nonce Apple invalide'); }
+  if (!valid || claims.iss !== 'https://appleid.apple.com' || !(Array.isArray(claims.aud) ? claims.aud : [claims.aud]).some((aud) => audience.includes(String(aud))) || !claims.sub || !Number.isFinite(Number(claims.exp)) || Number(claims.exp) <= Math.floor(now / 1000)) throw new Error('Apple ID token invalide ou expiré');
+  if (expectedNonce) {
+    const expected = String(expectedNonce);
+    const digest = crypto.createHash('sha256').update(expected).digest('hex');
+    const actual = typeof claims.nonce === 'string' ? claims.nonce : '';
+    const matchingFormat = actual === expected || actual === digest;
+    const expectedValue = actual === digest ? digest : expected;
+    const actualBuffer = Buffer.from(actual);
+    const expectedBuffer = Buffer.from(expectedValue);
+    if (!matchingFormat || actualBuffer.length !== expectedBuffer.length || !crypto.timingSafeEqual(actualBuffer, expectedBuffer)) {
+      throw new Error('Nonce Apple invalide');
+    }
+  }
   return { sub: String(claims.sub), email: claims.email || null, email_verified: claims.email_verified };
 }
 
