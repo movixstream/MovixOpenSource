@@ -107,5 +107,5 @@ export async function searchSubtitles(type: MediaType, id: number, imdb: string 
   const first = [uiLang() as string, 'fr', 'en'];
   const rank = (x: Subtitle) => (first.indexOf(x.lang) + 4) % 4;
   const order = (x: Subtitle) => (first.indexOf(x.lang) < 0 ? 9 : rank(x));
-  return found[0].concat(found[1]).sort((a, b) => order(a) - order(b) || (b.downloads || 0) - (a.downloads || 0));
+  return found[0].concat(found[1]).filter((x, i, all) => all.findIndex((o) => o.url === x.url) === i).sort((a, b) => order(a) - order(b) || (b.downloads || 0) - (a.downloads || 0));
 }

@@ -5,10 +5,10 @@ import { logosFirst, searchChannels } from '../src/utils/vavooChannelGroups.ts';
 
 const { search } = JSON.parse(readFileSync(new URL('./fixtures/tv-direct.json', import.meta.url), 'utf8'));
 
-for (const { name, names, query, expected } of search) {
+for (const { name, names, servers = [], query, expected } of search) {
   test(name, () => {
     const channels = names.map((n: string) => ({ name: n }));
-    assert.deepEqual(searchChannels(channels, query).map((c) => c.name), expected);
+    assert.deepEqual(searchChannels(channels, query, () => servers).map((c) => c.name), expected);
   });
 }
 

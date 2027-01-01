@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
+import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import com.movix.tv.AppContainer
@@ -56,6 +57,8 @@ class LiveController(private val container: AppContainer, private val scope: Cor
     var quality by mutableStateOf<String?>(null); private set
     var aspect by mutableFloatStateOf(16f / 9f); private set
 
+    /** Un serveur a donné un flux, même sans image lisible ici. */
+    var opened = false; private set
     private val tried = mutableSetOf<String>()
     private var attempt: Job? = null
     private var blind: Job? = null
@@ -84,6 +87,7 @@ class LiveController(private val container: AppContainer, private val scope: Cor
         wrapped.setTarget(WrappedView.of(channel))
         servers = channel.servers
         server = null
+        opened = false
         tried.clear()
         play(null)
     }
@@ -197,6 +201,8 @@ class LiveController(private val container: AppContainer, private val scope: Cor
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) { paused = !playWhenReady }
 
     override fun onPlaybackStateChanged(playbackState: Int) { buffering = playbackState == Player.STATE_BUFFERING }
+
+    override fun onTracksChanged(tracks: Tracks) { if (!tracks.isEmpty) opened = true }
 
     override fun onTimelineChanged(timeline: Timeline, reason: Int) = measure()
 

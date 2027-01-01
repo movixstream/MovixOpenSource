@@ -35,7 +35,7 @@
           "name": "Télé Une",
           "logo": "https://logos.test/une.png",
           "genre": "General",
-          "servers": [{ "id": "vavoo_2", "label": "FHD · 7" }, { "id": "vavoo_3", "label": "HD · 7" }, { "id": "vavoo_1", "label": "1" }],
+          "servers": [{ "id": "vavoo_2", "label": "FHD · #7", "name": "TELE UNE FHD (7)" }, { "id": "vavoo_3", "label": "HD · #7", "name": "Télé Une HD (BACKUP) (7)" }, { "id": "vavoo_1", "label": "#1", "name": "Télé Une (1)" }],
           "catalog": "vavoo_france",
           "event": null,
           "playable": true
@@ -45,7 +45,7 @@
           "name": "CANAL NORD+",
           "logo": null,
           "genre": null,
-          "servers": [{ "id": "vavoo_4", "label": "HD" }, { "id": "vavoo_5", "label": "SD · B" }],
+          "servers": [{ "id": "vavoo_4", "label": "HD", "name": "CANAL NORD+ HD" }, { "id": "vavoo_5", "label": "SD · #B", "name": "Canal Nord + SD .b" }],
           "catalog": "vavoo_france",
           "event": null,
           "playable": true
@@ -57,13 +57,13 @@
       "catalog": "matches_football",
       "answer": {
         "metas": [
-          { "id": "match_1", "name": "Nord - Sud", "_timestamp": 1798583400000, "_competition": "Coupe", "_isLive": true, "_score": "2 - 1", "_serverCount": 2 },
+          { "id": "match_1", "name": "Nord - Sud", "_timestamp": 1798583400000, "_competition": "Coupe", "_isLive": true, "_score": "2 - 1", "_emoji": "🏀", "_serverCount": 2 },
           { "id": "match_2", "name": "Est - Ouest", "_serverCount": 0 }
         ]
       },
       "expected": [
-        { "id": "match_1", "name": "Nord - Sud", "logo": null, "genre": null, "servers": [], "catalog": "matches_football", "event": { "start": 1798583400000, "competition": "Coupe", "live": true, "score": "2 - 1" }, "playable": true },
-        { "id": "match_2", "name": "Est - Ouest", "logo": null, "genre": null, "servers": [], "catalog": "matches_football", "event": { "start": null, "competition": "", "live": false, "score": null }, "playable": false }
+        { "id": "match_1", "name": "Nord - Sud", "logo": null, "genre": null, "servers": [], "catalog": "matches_football", "event": { "start": 1798583400000, "competition": "Coupe", "live": true, "score": "2 - 1", "emoji": "🏀" }, "playable": true },
+        { "id": "match_2", "name": "Est - Ouest", "logo": null, "genre": null, "servers": [], "catalog": "matches_football", "event": { "start": null, "competition": "", "live": false, "score": null, "emoji": "⚽" }, "playable": false }
       ]
     }
   ],
@@ -89,7 +89,8 @@
   "search": [
     { "name": "Recherche : accents, espaces et ponctuation sans effet", "names": ["PLANÈTE+", "CINÉ+ PREMIER"], "query": "planete +", "expected": ["PLANÈTE+"] },
     { "name": "Recherche : les noms qui commencent par elle passent devant", "names": ["RADIO NORD", "NORD 2"], "query": "nord", "expected": ["NORD 2", "RADIO NORD"] },
-    { "name": "Recherche vide : toute la liste", "names": ["RADIO NORD", "NORD 2"], "query": " ", "expected": ["RADIO NORD", "NORD 2"] }
+    { "name": "Recherche vide : toute la liste", "names": ["RADIO NORD", "NORD 2"], "query": " ", "expected": ["RADIO NORD", "NORD 2"] },
+    { "name": "Recherche : le nom d'un serveur compte aussi", "names": ["TF1", "RADIO NORD"], "servers": ["TF1 FHD (7)"], "query": "fhd", "expected": ["TF1", "RADIO NORD"] }
   ],
   "genres": [
     { "name": "Genres : le plus fourni d'abord, puis par ordre alphabétique", "genres": ["News", "Sport", null, "Kids", "Sport"], "expected": ["Sport", "Kids", "News"] }

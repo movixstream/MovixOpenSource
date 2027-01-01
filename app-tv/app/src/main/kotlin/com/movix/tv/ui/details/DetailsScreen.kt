@@ -447,7 +447,7 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
                                 .joinToString(". ")
                             LandscapeCard(
                                 imageUrl = TmdbImage.still(ep.stillPath) ?: TmdbImage.landscape(item.backdropPath),
-                                title = if (hide(spoiler.episodeNames)) context.getString(R.string.episode_n, ep.number) else ep.title.ifBlank { context.getString(R.string.episode_short, ep.number) },
+                                title = if (hide(spoiler.episodeNames) || ep.title.isBlank()) context.getString(R.string.episode_n, ep.number) else ep.title,
                                 subtitle = sub,
                                 ratio = ratio,
                                 onClick = { play(season, ep.number) },

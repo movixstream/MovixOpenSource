@@ -53,6 +53,13 @@ class SkipSettings private constructor(root: JsonElement?) {
     /** Propositions de la communauté pas encore adoptées, traitées comme les autres. */
     val trustPending = root.obj("trustPendingProposals").flag() == true
 
+    /** Passages tracés sur la barre de progression. */
+    val showMarkers = root.obj("showMarkers").flag() != false
+    private val colors = SegmentKind.entries.associateWith { kind -> hex(root.obj("colors").obj(kind.name.lowercase()).string()) ?: kind.color }
+
+    /** Couleur choisie sur le site, sinon celle du type. */
+    fun color(kind: SegmentKind): Long = colors.getValue(kind)
+
     /** Un mode général « rien » l'emporte sur le choix de chaque type. */
     fun mode(kind: SegmentKind): SkipMode = if (general == SkipMode.OFF) SkipMode.OFF else types[kind] ?: general
 
@@ -72,6 +79,12 @@ class SkipSettings private constructor(root: JsonElement?) {
         private val PROVIDERS = listOf("skipdb", "introdb", "theintrodb", "aniskip")
 
         private fun known(root: JsonElement?, field: String) = root.obj(field).list().mapNotNull { it.string() }.filter { it in PROVIDERS }.distinct()
+
+        /** « #abc », « aabbcc » ou « #AABBCC », comme `normalizeHexColor` du site. */
+        private fun hex(value: String?): Long? {
+            val digits = value?.trim()?.removePrefix("#")?.takeIf { v -> (v.length == 3 || v.length == 6) && v.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' } } ?: return null
+            return 0xFF000000 or (if (digits.length == 3) digits.map { "$it$it" }.joinToString("") else digits).toLong(16)
+        }
 
         /** Une valeur absente ou illisible garde le choix par défaut. */
         fun of(stored: String?) = SkipSettings(stored?.let { runCatching { Json.parseToJsonElement(it) }.getOrNull() })

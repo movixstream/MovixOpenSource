@@ -85,7 +85,7 @@ const SHOWN_MS = 8000;
 export const EMOJIS = ['😂', '❤️', '🔥', '👏', '😍', '🥳'];
 
 /** Page du titre sur le site, donnée aux invités quand aucun flux ne se partage. */
-const pageOf = ({ type, id, season, episode }: Target) =>
+export const pageOf = ({ type, id, season, episode }: Target) =>
   `https://${siteNow() || 'movix.online'}/watch/${type}/${id}${type === 'tv' ? `/s/${season ?? 1}/e/${episode || 1}` : ''}`;
 
 /** Place dans le dernier salon, gardée si l'appli s'arrête : la lecture reprendra où elle en était. */

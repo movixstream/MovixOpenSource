@@ -76,7 +76,7 @@
     <string name="no_key_title">Ajoute ta clé TMDB</string>
     <string name="no_key_body">Les affiches et les fiches viennent de TMDB. Crée une clé gratuite sur themoviedb.org, puis entre-la dans les paramètres.</string>
     <string name="no_key_action">Ouvrir les paramètres</string>
-    <string name="error_title">Impossible de charger le catalogue</string>
+    <string name="error_title">Catalogue injoignable</string>
     <string name="catalog_error">Catalogue injoignable</string>
     <string name="error_body">Vérifie la connexion de la télé, puis réessaie.</string>
     <string name="empty_watchlist">Ta liste est vide. Ajoute un film ou une série depuis sa fiche.</string>
@@ -176,8 +176,8 @@
     <string name="player_quality">Qualité</string>
     <string name="player_audio">Audio</string>
     <string name="player_subtitles">Sous-titres</string>
-    <string name="player_offset">Décalage</string>
-    <string name="player_offset_reset">Réinitialiser</string>
+    <string name="player_offset">Synchro des sous-titres</string>
+    <string name="player_offset_reset">Remettre à zéro</string>
     <string name="player_subtitles_failed">Ces sous-titres ne se chargent pas.</string>
     <string name="player_speed">Vitesse</string>
     <string name="player_format">Format</string>

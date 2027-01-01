@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { parseDateKey, toDateKey } from '../../../../src/utils/calendarEntries';
+import { localDay } from '../../../../src/utils/tvSeasons';
 import { getSagaRating, getSagaYears, stripSagaSuffix } from '../../../../src/utils/sagaInfo';
 import { MediaType } from '../../shared/types';
 import { limit } from '../lib/age';
@@ -440,6 +441,12 @@ export function AlertBanner() {
   const [shown, setShown] = useState<Alert[]>([]);
   const top = nav.top();
   const active = !!top && ['player', 'channel', 'trailer', 'profiles', 'link'].indexOf(top.name) < 0;
+  // Télé laissée allumée : relu aussi au changement de jour.
+  const [today, setToday] = useState(localDay());
+  useEffect(() => {
+    const timer = setInterval(() => setToday(localDay()), 60000);
+    return () => clearInterval(timer);
+  }, []);
   // Relu quand la synchro apporte les alertes posées ailleurs.
   useEffect(() => {
     if (!active || shown.length) return;
@@ -447,7 +454,7 @@ export function AlertBanner() {
     const { due, next } = dueAlerts(all);
     if (due.length || Object.keys(next).length !== Object.keys(all).length) store.setJson(ALERTS, next);
     setShown(due);
-  }, [active, store.get(ALERTS)]);
+  }, [active, store.get(ALERTS), today]);
   useEffect(() => {
     if (!shown.length) return;
     const timer = setTimeout(() => setShown([]), BANNER_MS);

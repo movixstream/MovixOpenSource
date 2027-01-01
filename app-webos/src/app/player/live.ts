@@ -46,7 +46,11 @@ export class LivePlayer {
     return this.video.videoHeight;
   }
 
+  /** Un serveur a donné un flux, même sans image lisible ici. */
+  opened = false;
+
   open(channel: Channel): void {
+    this.opened = false;
     this.channel = channel;
     this.watched.setTarget({ contentType: 'live-tv', contentId: channel.id, contentTitle: channel.name });
     this.servers = channel.servers;
@@ -153,7 +157,10 @@ export class LivePlayer {
     const hls = new Hls({ maxBufferLength: 30, maxMaxBufferLength: 40, maxBufferSize: 48 * 1000 * 1000, backBufferLength: 10, capLevelToPlayerSize: false });
     let repaired = 0;
     this.hls = hls;
-    hls.on(Hls.Events.MANIFEST_PARSED, () => this.start());
+    hls.on(Hls.Events.MANIFEST_PARSED, () => {
+      this.opened = true;
+      this.start();
+    });
     // En pause, le retard grandit sans que la vidéo bouge.
     hls.on(Hls.Events.LEVEL_UPDATED, () => this.changed());
     hls.on(Hls.Events.ERROR, (_e, data) => {
@@ -200,7 +207,8 @@ export class LivePlayer {
         clearTimeout(this.limit);
         clearTimeout(this.blind);
         this.phase = 'playing';
-      } else if (!this.blind) this.blind = setTimeout(() => this.next(), BLIND_MS);
+      } else this.opened = true;
+      if (this.phase === 'loading' && !this.blind) this.blind = setTimeout(() => this.next(), BLIND_MS);
     }
     this.changed();
   };

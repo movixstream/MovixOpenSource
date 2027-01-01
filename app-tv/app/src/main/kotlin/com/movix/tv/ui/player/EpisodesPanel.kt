@@ -285,9 +285,9 @@ private fun EpisodeCard(
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            if (nameHidden) context.getString(R.string.episode_n, ep.number)
-            else if (anime) ep.title.ifBlank { context.getString(R.string.episode_short, ep.number) }
-            else context.getString(R.string.player_eps_number, ep.number, ep.title.ifBlank { context.getString(R.string.episode_short, ep.number) }),
+            if (nameHidden || ep.title.isBlank()) context.getString(R.string.episode_n, ep.number)
+            else if (anime) ep.title
+            else context.getString(R.string.player_eps_number, ep.number, ep.title),
             style = MovixType.CardTitle.copy(fontSize = 13.sp, color = if (focused || current) MovixColors.Text else MovixColors.Soft),
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )

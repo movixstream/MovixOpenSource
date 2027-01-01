@@ -6,8 +6,8 @@ import * as parental from '../lib/parental';
 import { F, Icon } from '../ui/parts';
 
 type Then = (code?: string) => void;
-/** Exécute [then], après le code si [guarded]. Le code donné lui est passé : le serveur le redemande. */
-export const withCode = (guarded: boolean, then: Then) => (guarded ? nav.open('code', { then }) : then());
+/** Exécute [then], après le code si [guarded] ; [why] dit pourquoi. Le code donné lui est passé : le serveur le redemande. */
+export const withCode = (guarded: boolean, then: Then, why = 'parental_enter') => (guarded ? nav.open('code', { then, why }) : then());
 
 /** Le serveur a refusé faute de code : le demander, puis recommencer avec. `false` : autre erreur. */
 export function retryWithCode(e: any, again: Then): boolean {
@@ -16,10 +16,10 @@ export function retryWithCode(e: any, again: Then): boolean {
   withCode(true, again);
   return true;
 }
-const PROBLEMS = { wrong: 'parental_wrong', wait: 'parental_wait', offline: 'profiles_network' };
+export const PROBLEMS = { wrong: 'parental_wrong', wait: 'parental_wait', offline: 'profiles_network' };
 
 /** Pavé de chiffres : le code part tout seul au quatrième. [create] : en choisir un, saisi deux fois, [current] étant l'actuel. Retour annule. */
-export function CodeScreen({ create, current, then }: { create?: boolean; current?: string; then?: Then }) {
+export function CodeScreen({ create, current, then, why }: { create?: boolean; current?: string; then?: Then; why?: string }) {
   const [typed, setTyped] = useState('');
   const [first, setFirst] = useState('');
   const [problem, setProblem] = useState('');
@@ -57,6 +57,7 @@ export function CodeScreen({ create, current, then }: { create?: boolean; curren
   return (
     <div class="pick pin">
       <h1 class="hh">{t(!create ? 'parental_title' : first ? 'parental_confirm' : 'parental_choose')}</h1>
+      {!create && <p class="body">{t(why!)}</p>}
       <div class="dots">
         {[0, 1, 2, 3].map((i) => (
           <i key={i} class={i < typed.length ? 'on' : ''} />
@@ -80,7 +81,7 @@ export function CodeScreen({ create, current, then }: { create?: boolean; curren
           <F class="key" onOk={() => type('0')}>
             0
           </F>
-          <F class="key" onOk={() => typed.length < parental.LENGTH && setTyped(typed.slice(0, -1))}>
+          <F class="key" aria-label={t('search_delete')} onOk={() => typed.length < parental.LENGTH && setTyped(typed.slice(0, -1))}>
             <Icon name="delete" />
           </F>
         </div>

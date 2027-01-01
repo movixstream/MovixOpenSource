@@ -273,7 +273,7 @@ export const EpisodeCard = ({ ep, tvId, season, fallback, badge, online, ...p }:
       kind="ep"
       src={image(ep.still || fallback, 'w500')}
       masked={hide('episodeImages')}
-      title={hide('episodeNames') ? t('episode_n', ep.number) : ep.title || t('episode_short', ep.number)}
+      title={hide('episodeNames') || !ep.title ? t('episode_n', ep.number) : ep.title}
       sub={[scheduled(ep.airDate), ep.runtime ? t('duration_min', ep.runtime) : '', ep.overview && hide('episodeOverviews') ? t('spoiler_overview') : ep.overview].filter(Boolean).join('. ')}
       ratio={done || percent >= 95 ? null : percent / 100}
       badge={badge ? t('episode_short', ep.number) : null}

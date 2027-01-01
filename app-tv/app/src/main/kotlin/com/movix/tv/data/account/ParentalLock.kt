@@ -110,7 +110,7 @@ class ParentalLock(
         restore()
     }
 
-    /** Cinq erreurs, puis une minute d'attente après chaque nouvelle erreur. Le compte est gardé : relancer l'appli ne le remet pas à zéro. */
+    /** Cinq erreurs, puis une minute d'attente après chaque nouvelle erreur ; oubliées après 24 h sans erreur, comme sur le serveur. Le compte est gardé : relancer l'appli ne le remet pas à zéro. */
     suspend fun check(code: String): Outcome {
         if (_ofAccount.value) ask("POST", code, null)?.let { outcome ->
             if (outcome == Outcome.OK) keep(code)
@@ -125,10 +125,13 @@ class ParentalLock(
             store.writeAll(NO_FAILURES)
             return Outcome.OK
         }
-        val failures = (store.read(TvKeys.PARENTAL_FAILURES)?.toIntOrNull() ?: 0) + 1
+        // « nombre:heure de la dernière ».
+        val past = store.read(TvKeys.PARENTAL_FAILURES).orEmpty().split(':')
+        val old = past.getOrNull(1)?.toLongOrNull()?.let { now() - it >= FORGET_MS } == true
+        val failures = (if (old) 0 else past[0].toIntOrNull() ?: 0) + 1
         val blocked = failures >= MAX_FAILURES
         store.writeAll(
-            mapOf(TvKeys.PARENTAL_FAILURES to "$failures", TvKeys.PARENTAL_BLOCKED to if (blocked) "${now() + PAUSE_MS}" else null),
+            mapOf(TvKeys.PARENTAL_FAILURES to "$failures:${now()}", TvKeys.PARENTAL_BLOCKED to if (blocked) "${now() + PAUSE_MS}" else null),
         )
         return if (blocked) Outcome.WAIT else Outcome.WRONG
     }
@@ -136,6 +139,7 @@ class ParentalLock(
     private companion object {
         const val MAX_FAILURES = 5
         const val PAUSE_MS = 60_000L
+        const val FORGET_MS = 24 * 3_600_000L
         val NO_FAILURES = mapOf<String, String?>(TvKeys.PARENTAL_FAILURES to null, TvKeys.PARENTAL_BLOCKED to null)
 
         fun digest(code: String, salt: String): String =

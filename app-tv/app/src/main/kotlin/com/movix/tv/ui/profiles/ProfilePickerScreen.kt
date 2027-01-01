@@ -197,7 +197,7 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
     fun choose(p: LinkedProfile) {
         if (switching) return
         if (p.id == currentId) { onBack(); return }
-        gate.ask(parental.guards(account?.ageRestriction, AgeRules.profileLimit(p.ageRestriction))) { switchTo(p) }
+        gate.ask(parental.guards(account?.ageRestriction, AgeRules.profileLimit(p.ageRestriction)), R.string.parental_less_limited) { switchTo(p) }
     }
 
     /** Déjà en gestion, le code a été donné à l'ouverture. */

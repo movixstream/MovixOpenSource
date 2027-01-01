@@ -31,6 +31,14 @@ const kickoff = (at: number) => {
 const Logo = ({ channel }: { channel: Channel }) => {
   const [missing, setMissing] = useState(false);
   if (channel.logo && !missing) return <img src={channel.logo} onError={() => setMissing(true)} />;
+  // Rencontre : l'icône du sport au-dessus du nom, comme sur le site.
+  if (channel.event)
+    return (
+      <div class="ev">
+        <span>{channel.event.emoji}</span>
+        <b class="clamp">{channel.name}</b>
+      </div>
+    );
   return <b class="clamp three">{channel.name}</b>;
 };
 const ChannelCard = ({ channel: c, onOk, onFocus }: { channel: Channel; onOk: () => void; onFocus: () => void }) => (
@@ -46,7 +54,7 @@ const ChannelCard = ({ channel: c, onOk, onFocus }: { channel: Channel; onOk: ()
       </div>
       <Brackets />
     </div>
-    <div class="ct cut">{c.name}</div>
+    <div class={c.event ? 'ct clamp' : 'ct cut'}>{c.name}</div>
     {c.event && (
       <div class="cs cut">
         {c.event.live ? <span class="red">{[t('live_now'), c.event.score].filter(Boolean).join(' ')}</span> : c.event.start && kickoff(c.event.start)} {c.event.competition}
@@ -67,7 +75,7 @@ function Channels() {
   const vip = !!vipKey();
   const lists = useLoad(() => live.loadCatalogs(vip), [vip]);
   const found = lists.value || [];
-  const tabs: live.Catalog[] = found.length && (chosen === FAVORITES || live.hasFavorites()) ? [{ id: FAVORITES, name: '' }].concat(found) : found;
+  const tabs: live.Catalog[] = found.length && live.hasFavorites() ? [{ id: FAVORITES, name: '' }].concat(found) : found;
   const home = uiLang() === 'en' ? 'vavoo_united-kingdom' : 'vavoo_france';
   const at = (tabs.filter((c) => c.id === chosen)[0] || tabs.filter((c) => c.id === home)[0] || tabs[0] || { id: '' }).id;
   const load = useLoad(async () => (at ? live.loadChannels(at) : null), [at]);
@@ -91,6 +99,7 @@ function Channels() {
   const shown = live.search(genre ? all.filter((c) => c.genre === genre) : all, query);
   // Favoris à part, tant que rien ne filtre la liste.
   const liked = !genre && !query && at !== FAVORITES ? shown.filter(live.isFavorite) : [];
+  const others = liked.length ? shown.filter((c) => !live.isFavorite(c)) : shown;
   const opened = useRef(Date.now());
   const filled = tabs.length > 0;
   // Les onglets arrivent après la page : le focus va sur celui choisi si personne n'a encore bougé.
@@ -102,7 +111,7 @@ function Channels() {
       key={prefix + c.id}
       channel={c}
       onOk={() => nav.open('channel', { channels: shown.filter((x) => x.playable), channel: c })}
-      onFocus={() => !prefix && n > count - 15 && count < shown.length && setCount(count + STEP)}
+      onFocus={() => !prefix && n > count - 15 && count < others.length && setCount(count + STEP)}
     />
   );
   const pick = (id: string) => {
@@ -145,17 +154,17 @@ function Channels() {
         </div>
       )}
       {!failed && !channels && <Spinner />}
-      {!failed && channels && !shown.length && <p class="body say">{t(live.isEvents(at) ? 'live_empty_events' : at === FAVORITES && !query ? 'live_empty_favorites' : 'live_empty')}</p>}
+      {!failed && channels && !shown.length && <p class="body say">{t(live.isEvents(at) ? 'live_empty_events' : 'live_empty')}</p>}
       {all.length > 0 && !live.isEvents(at) && !live.hasFavorites() && (
         <p class="mt say line">
           <Icon name="star" />
           <span>{t('live_hint')}</span>
         </p>
       )}
-      {liked.length > 0 && <h2>{t('live_favorites')}</h2>}
+      {liked.length > 0 && <h2>{t('live_favorites')} <small>{liked.length}</small></h2>}
       {liked.length > 0 && <div class="grid">{liked.map((c, n) => card(c, n, 'favori:'))}</div>}
-      {liked.length > 0 && <h2>{t('live_all')}</h2>}
-      <div class="grid">{shown.slice(0, count).map((c, n) => card(c, n))}</div>
+      {liked.length > 0 && others.length > 0 && <h2>{t('live_others')} <small>{others.length}</small></h2>}
+      <div class="grid">{others.slice(0, count).map((c, n) => card(c, n))}</div>
     </div>
   );
 }

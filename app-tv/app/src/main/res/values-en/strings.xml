@@ -74,7 +74,7 @@
     <string name="no_key_title">Add your TMDB key</string>
     <string name="no_key_body">Posters and details come from TMDB. Create a free key on themoviedb.org, then enter it in Settings.</string>
     <string name="no_key_action">Open Settings</string>
-    <string name="error_title">The catalog couldn\'t load</string>
+    <string name="error_title">Catalog unreachable</string>
     <string name="catalog_error">Catalog unreachable</string>
     <string name="error_body">Check the TV\'s connection, then try again.</string>
     <string name="empty_watchlist">Your watchlist is empty. Add a movie or show from its page.</string>
@@ -174,8 +174,8 @@
     <string name="player_quality">Quality</string>
     <string name="player_audio">Audio</string>
     <string name="player_subtitles">Subtitles</string>
-    <string name="player_offset">Offset</string>
-    <string name="player_offset_reset">Reset</string>
+    <string name="player_offset">Subtitle sync</string>
+    <string name="player_offset_reset">Reset to zero</string>
     <string name="player_subtitles_failed">These subtitles won\'t load.</string>
     <string name="player_speed">Speed</string>
     <string name="player_format">Format</string>

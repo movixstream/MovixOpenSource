@@ -36,7 +36,7 @@ internal suspend fun AppContainer.releaseLabel(context: Context, target: PlayTar
     }
 }
 
-private suspend fun <T> attempt(block: suspend () -> T): T? = try {
+internal suspend fun <T> attempt(block: suspend () -> T): T? = try {
     block()
 } catch (e: CancellationException) {
     throw e

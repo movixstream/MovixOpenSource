@@ -5,12 +5,12 @@ import { playedHeight } from '../../../../src/utils/qualityRule';
 import * as account from '../lib/account';
 import * as anime from '../lib/anime';
 import { allows, limit } from '../lib/age';
-import { seasonName, t } from '../lib/i18n';
+import { langName, releasing, scheduled, seasonName, t } from '../lib/i18n';
 import { creditsStartOf } from '../../../../src/utils/watchProgress';
 import * as library from '../lib/library';
 import * as select from '../lib/select';
 import * as service from '../lib/service';
-import { deviceId, get, playback, prefs, setPlayback } from '../lib/store';
+import { deviceId, get, json, playback, prefs, setJson, setPlayback } from '../lib/store';
 import { applyProviderPreferences, mergeTrustedProposals } from '../../../../src/utils/segmentConsensus';
 import { hasAnyActiveSegmentKind, parseSkipSettings, resolveSegmentMode, SegmentKind, STORAGE_KEY as SKIP_KEY } from '../../../../src/utils/skipSegmentPrefs';
 import { Cue, langOf, parseSubtitles, searchSubtitles, textAt, translate } from '../lib/subs';
@@ -41,10 +41,20 @@ export type SubChoice = { kind: 'off' } | { kind: 'file'; track: Subtitle } | { 
 /** Mesure de la qualité d'une source ; `down` : ne répond pas, `unknown` : non annoncée. */
 export type Quality = 'checking' | 'down' | 'unknown' | select.Rating;
 
+/** Décalage des sous-titres gardé pour la dernière vidéo réglée, comme sur le site. */
+const OFFSET = 'tv_sub_offset';
 const START_MS = 45000;
 /** Deux pannes plus proches que ça (secondes) : c'est la source, pas son adresse. */
 const RENEW_GAP = 30;
 const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** Nom donné par le flux, sauf un simple code de langue (« fre ») ou un « Track 1 » : vide, et l'écran nomme la langue. */
+export const trackName = (name?: string): string => {
+  const n = (name || '').trim();
+  return GENERIC.test(n) || (n.length <= 3 && langOf(n)) ? '' : n;
+};
+const GENERIC = /^(?:(?:track|piste|audio|sound|son|subtitle|sous-titres?)\s*#?\d*|\d+)$/i;
+const langText = (lang: string, i: number) => (lang ? langName(lang) : t('player_track_n', i + 1));
 
 /** L'hébergeur dit que la vidéo n'y est plus (ou sa page n'en contient aucune). */
 export const isGone = (error: string | null) => /\b(404|410)\b|not found|no m3u8|no_stream|deleted|removed/i.test(error || '');
@@ -86,6 +96,8 @@ export class Player {
   segments: Segment[] = [];
   next: { season: number; episode: number } | null = null;
   episodeTitle = '';
+  /** Pourquoi aucune source ne se lance. */
+  reason = '';
   ended = false;
   /** Épisodes enchaînés sans toucher la télécommande. */
   chained = 0;
@@ -116,6 +128,8 @@ export class Player {
   private extractions = new Map<string, Promise<Source | null>>();
   private info: tmdb.Details | null = null;
   private closed = false;
+  /** Source choisie à la main : gardée même si son format est illisible ici. */
+  private picked: string | null = null;
   private readonly watched = watchedTime();
   private watchedKey = '';
   private readonly stopSending = startWrappedSending(this.watched);
@@ -228,8 +242,8 @@ export class Player {
     this.stop();
     Object.assign(this, {
       target, phase: 'loading', loadingText: 'player_loading', sources: [], device: [], ratings: {}, failed: new Set(), gone: new Set(), checking: new Set(), current: null, position: 0, duration: 0, buffered: 0,
-      subtitle: '', sub: { kind: 'off' }, subOffset: 0, searched: [], segments: [], next: null, episodeTitle: '', ended: false, asked: false, subManual: false, subKept: null, cues: [], height: 0, extracting: null,
-      unsupported: [], qualities: {}, qualityCheck: null,
+      subtitle: '', sub: { kind: 'off' }, subOffset: this.keptOffset(target), searched: [], segments: [], next: null, episodeTitle: '', ended: false, asked: false, subManual: false, subKept: null, cues: [], height: 0, extracting: null,
+      reason: '', picked: null, unsupported: [], qualities: {}, qualityCheck: null,
     });
     this.extractions.clear();
     this.changed();
@@ -315,7 +329,7 @@ export class Player {
       if (!alive() || this.phase === 'playing') return;
       const late = select.pick(this.sources, tv);
       if (late) this.play(late, start);
-      else this.phase = 'none';
+      else await this.fail(run);
       this.changed();
     }
     // Rien dans la langue voulue : la suivante est lancée, et on le dit.
@@ -405,7 +419,7 @@ export class Player {
     Object.assign(this, { current: source, phase: 'playing', started: false, waiting: true, startAt: at, recovered: 0, streamCues: {}, height: 0, ended: false, unsupported: (this.ratings[source.id] && this.ratings[source.id].missing) || [] });
     this.changed();
     // Format illisible ici : une autre source part toute seule ; la fenêtre ne vient que s'il n'y en a plus.
-    if (this.unsupported.length && this.sources.some((x) => x.id !== source.id && !this.failed.has(x.id))) {
+    if (this.unsupported.length && this.picked !== source.id && this.sources.some((x) => x.id !== source.id && !this.failed.has(x.id))) {
       this.failOver();
       return;
     }
@@ -525,8 +539,26 @@ export class Player {
     this.playing++;
     this.stop();
     this.phase = 'loading';
-    if (!(await this.playExtracted(at)) && run === this.run) this.phase = 'none';
+    if (!(await this.playExtracted(at)) && run === this.run) await this.fail(run);
     this.changed();
+  }
+
+  /** Rien à lancer : la vraie raison, comme sur le site. */
+  private async fail(run: number): Promise<void> {
+    const reason = await this.whyNone();
+    if (run !== this.run) return;
+    this.reason = reason;
+    this.phase = 'none';
+  }
+  private async whyNone(): Promise<string> {
+    const { type, season, episode, animeMode } = this.target;
+    if (!this.info) return `${t('error_title')}. ${t('error_body')}`;
+    if (type === 'movie') return releasing(this.info.date) || t('player_no_source');
+    const list = await this.episodes(season!);
+    const mine = list.filter((e) => e.number === episode)[0];
+    if (!mine && !this.seasons().some((s) => s.number === season)) return t('player_season_missing', season!);
+    if (list.length && !mine) return t('player_episode_missing', episode!, season!);
+    return scheduled(mine && mine.airDate) || t(animeMode ? 'player_players_down' : 'player_no_source');
   }
 
   /** Extrait un lecteur, une seule fois par lien. */
@@ -608,6 +640,7 @@ export class Player {
       }
       this.sources = this.sources.concat(source);
     }
+    this.picked = source.id;
     if (source.language !== 'UNKNOWN' && playback().remember) setPlayback({ version: source.language });
     this.play(source, this.started ? this.position : this.startAt);
   }
@@ -708,7 +741,12 @@ export class Player {
   }
   setOffset(seconds: number): void {
     this.subOffset = Math.max(-30, Math.min(30, seconds));
+    setJson(OFFSET, { key: this.key, seconds: this.subOffset });
     this.changed();
+  }
+  private keptOffset(t: Target): number {
+    const kept = json<{ key?: string; seconds?: number }>(OFFSET, {});
+    return kept.key === library.progressKey(t.type, t.id, t.season, t.episode) ? kept.seconds || 0 : 0;
   }
   /** Autre épisode de la même série. */
   go(season: number, episode: number): void {
@@ -749,8 +787,12 @@ export class Player {
     if (this.hls) this.hls.currentLevel = i;
     this.changed();
   }
+  /** Saga d'un anime, telle qu'anime-sama la nomme ; vide hors du mode anime. */
+  arc(season: number): string {
+    return (this.target.animeMode && this.work && this.work.seasons[season - 1] && this.work.seasons[season - 1].name) || '';
+  }
   audios(): Array<{ id: number; name: string; lang: string }> {
-    return this.hls ? this.hls.audioTracks.map((a, id) => ({ id, name: a.name || a.lang || t('player_track_n', id + 1), lang: langOf(a.lang || a.name) })) : [];
+    return this.hls ? this.hls.audioTracks.map((a, id) => ({ id, name: trackName(a.name), lang: langOf(a.lang || a.name) })) : [];
   }
   get audio(): number {
     return this.hls ? this.hls.audioTrack : -1;
@@ -781,7 +823,7 @@ export class Player {
     this.audioChanged();
   }
   streamSubs(): Array<{ id: number; name: string; lang: string; forced: boolean; isDefault: boolean }> {
-    return this.hls ? this.hls.subtitleTracks.map((s, id) => ({ id, name: s.name || s.lang || t('player_track_n', id + 1), lang: langOf(s.lang || s.name), forced: !!s.forced, isDefault: !!s.default })) : [];
+    return this.hls ? this.hls.subtitleTracks.map((s, id) => ({ id, name: trackName(s.name) || langText(langOf(s.lang || s.name), id), lang: langOf(s.lang || s.name), forced: !!s.forced, isDefault: !!s.default })) : [];
   }
   private subLangOf(c: SubChoice): string {
     return c.kind === 'off' ? 'off' : c.kind === 'file' ? langOf(c.track.lang) : (this.streamSubs()[c.id] || { lang: '' }).lang;
@@ -924,7 +966,7 @@ export class Player {
 
   // ---------- passages ----------
 
-  private skipSettings = parseSkipSettings(null);
+  skipSettings = parseSkipSettings(null);
   /** Passages déjà sautés tout seuls : revenir en arrière permet de les revoir. */
   private autoSkipped: { [start: number]: true } = {};
   /** Salon conduit par quelqu'un d'autre : rien à sauter ici. */

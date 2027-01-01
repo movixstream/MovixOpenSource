@@ -4,6 +4,7 @@ import android.content.Context
 import com.movix.tv.R
 import com.movix.tv.data.live.LiveChannel
 import com.movix.tv.data.live.LiveRules
+import com.movix.tv.data.live.LiveServer
 import java.util.Locale
 
 /** Genres donnés en anglais par le serveur. */
@@ -29,6 +30,11 @@ private val CATALOGS = mapOf(
 /** [name] quand le serveur envoie un genre ou une liste que l'appli ne connaît pas. */
 internal fun genreName(context: Context, name: String): String = GENRES[name.lowercase(Locale.ROOT)]?.let(context::getString) ?: name
 internal fun catalogName(context: Context, id: String, name: String): String = CATALOGS[id]?.let(context::getString) ?: name
+
+/** « FHD · Serveur 7 », sinon « Standard » ; une rencontre garde le nom de son flux. */
+internal fun serverName(context: Context, s: LiveServer, index: Int): String =
+    if (s.stream != null) s.label.ifEmpty { context.getString(R.string.live_server_n, index + 1) }
+    else s.label.replace("#", context.getString(R.string.live_servers) + " ").ifEmpty { context.getString(R.string.live_standard) }
 
 /** « France · Sport ». */
 internal fun origin(context: Context, c: LiveChannel): String = listOfNotNull(

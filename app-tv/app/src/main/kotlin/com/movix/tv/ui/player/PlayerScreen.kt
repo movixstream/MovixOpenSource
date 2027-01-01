@@ -92,6 +92,7 @@ import com.movix.tv.data.party.PartyStatus
 import com.movix.tv.data.party.SyncMode
 import com.movix.tv.data.party.WatchParty
 import com.movix.tv.data.tmdb.TmdbImage
+import com.movix.tv.ui.account.Qr
 import com.movix.tv.ui.components.Spinner
 import com.movix.tv.ui.components.MovixIcons
 import com.movix.tv.ui.embed.EmbedView
@@ -113,7 +114,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-private const val HIDE_AFTER_MS = 4_000L
+private const val HIDE_AFTER_MS = 5_000L
 private const val SEEK_STEP_MS = 10_000L
 private const val INVITE_MS = 90_000L
 /** Salon perdu : « Réessayer » reste proposé ce temps-là. */
@@ -122,7 +123,7 @@ private const val RETRY_MS = 60_000L
 /**
  * Lecteur plein écran (maquette 3 et 4). Contrôles cachés : gauche/droite =
  * ±10 s, OK = pause ; toute autre touche les montre, et ils disparaissent
- * après 4 s sans touche pendant la lecture.
+ * après 5 s sans touche pendant la lecture.
  */
 @Composable
 fun PlayerScreen(target: PlayTarget, onExit: () -> Unit, seat: PartySeat? = null) {
@@ -226,9 +227,9 @@ fun PlayerScreen(target: PlayTarget, onExit: () -> Unit, seat: PartySeat? = null
     // Enchaînement coupé dans les réglages : la carte reste, sans compte à rebours.
     // Retour ferme le bouton « Passer… » de ce passage, comme sur Netflix,
     // au lieu de quitter l'épisode.
-    var dismissedSegment by remember(c.target.request) { mutableStateOf<Segment?>(null) }
-    val segment = c.offeredSegment?.takeUnless { (c.guided && c.party?.canControl != true) || (!c.guided && c.isClosing(it) && c.next != null) || it == dismissedSegment }
     var creditsKept by remember(c.target.request) { mutableStateOf(false) }
+    var dismissedSegment by remember(c.target.request) { mutableStateOf<Segment?>(null) }
+    val segment = c.offeredSegment?.takeUnless { (c.guided && c.party?.canControl != true) || (!c.guided && c.isClosing(it) && c.next != null && !creditsKept) || it == dismissedSegment }
     // Au bout de la vidéo, la carte revient même si on l'avait fermée pour regarder le générique.
     val nextCard = !c.guided && ((c.nearEnd && !creditsKept) || (c.ended && c.next != null)) && !c.stillWatching
     val autoplay = UiPrefs.autoplayNext(values)
@@ -298,7 +299,7 @@ fun PlayerScreen(target: PlayTarget, onExit: () -> Unit, seat: PartySeat? = null
         return
     }
 
-    // Disparition des contrôles après 4 s sans touche, seulement pendant la lecture.
+    // Disparition des contrôles après 5 s sans touche, seulement pendant la lecture.
     LaunchedEffect(controls, lastKey, c.isPlaying, panel, partyPage, episodesOpen, voting != null) {
         if (controls && c.isPlaying && voting == null && panel == null && partyPage == null && !episodesOpen) {
             delay(HIDE_AFTER_MS)
@@ -376,7 +377,7 @@ fun PlayerScreen(target: PlayTarget, onExit: () -> Unit, seat: PartySeat? = null
             // Rien de lisible nativement mais des lecteurs embed : on propose le lecteur web.
             PlayerPhase.NO_SOURCE -> c.webSources.firstOrNull()?.let { web ->
                 Waiting(target, stringResource(R.string.player_web_offer), action = stringResource(R.string.player_web_open), onAction = { c.openWeb(web) })
-            } ?: Waiting(target, stringResource(R.string.player_no_source), action = stringResource(R.string.player_back), onAction = onExit)
+            } ?: Waiting(c.target, c.reason(LocalContext.current), site = watchPage(site, c.target.request), action = stringResource(R.string.player_back), onAction = onExit)
             PlayerPhase.PLAYING -> Unit
         }
 
@@ -526,8 +527,12 @@ private fun VideoSurface(c: PlayerController) {
     }
 }
 
+/** Page de lecture du site, donnée en QR quand rien ne se lance ici. */
+private fun watchPage(host: String?, r: PlayRequest): String =
+    "https://${host ?: "movix.online"}/watch/" + if (r.isTv) "tv/${r.tmdbId}/s/${r.season ?: 1}/e/${r.episode ?: 1}" else "movie/${r.tmdbId}"
+
 @Composable
-private fun Waiting(target: PlayTarget, message: String, action: String? = null, onAction: () -> Unit = {}) {
+private fun Waiting(target: PlayTarget, message: String, action: String? = null, site: String? = null, onAction: () -> Unit = {}) {
     val requester = remember { FocusRequester() }
     Box(Modifier.fillMaxSize()) {
         TmdbImage(TmdbImage.backdrop(target.backdropPath), 960.dp, 540.dp, Modifier.fillMaxSize())
@@ -544,6 +549,11 @@ private fun Waiting(target: PlayTarget, message: String, action: String? = null,
                 Spacer(Modifier.height(18.dp))
                 Spinner()
             }
+        }
+        if (site != null) Column(Modifier.align(Alignment.TopEnd).padding(end = 80.dp, top = 130.dp).width(200.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(200.dp).background(MovixColors.Text, RoundedCornerShape(16.dp)).padding(16.dp)) { Qr(site, Modifier.fillMaxSize()) }
+            Spacer(Modifier.height(14.dp))
+            Text(stringResource(R.string.player_watch_site), style = MovixType.Meta)
         }
     }
 }
@@ -680,10 +690,10 @@ private fun Progress(c: PlayerController, modifier: Modifier = Modifier, onSeek:
             drawRoundRect(Color.White.copy(alpha = 0.35f), Offset(0f, y - th / 2), Size(size.width * buffered, th), r)
             drawRoundRect(MovixColors.Red, Offset(0f, y - th / 2), Size(size.width * played, th), r)
             // Passages par-dessus : leurs teintes restent lisibles sur le rouge comme sur le gris.
-            if (dur > 0) for (s in c.segments) {
+            if (dur > 0 && c.skipSettings.showMarkers) for (s in c.segments) {
                 val x0 = size.width * (s.range.first.toFloat() / dur).coerceIn(0f, 1f)
                 val x1 = size.width * ((s.range.last + 1).toFloat() / dur).coerceIn(0f, 1f)
-                if (x1 > x0) drawRoundRect(Color(s.kind.color).copy(alpha = 0.9f), Offset(x0, y - th / 2), Size(x1 - x0, th), r)
+                if (x1 > x0) drawRoundRect(Color(c.skipSettings.color(s.kind)), Offset(x0, y - th / 2), Size(x1 - x0, th), r)
             }
             val thumb = Offset(size.width * played, y)
             if (focused) drawCircle(MovixColors.Text.copy(alpha = 0.3f), 13.dp.toPx(), thumb)
@@ -707,7 +717,7 @@ internal fun Chip(text: String, color: Color = Color.White.copy(alpha = 0.14f)) 
 }
 
 @Composable
-internal fun CircleButton(icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, size: Int = 40, badge: String? = null, description: String? = null) {
+internal fun CircleButton(icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, size: Int = 40, badge: String? = null, description: String? = null, tint: Color? = null) {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val fg = if (focused) MovixColors.Ink else MovixColors.Text
@@ -719,7 +729,7 @@ internal fun CircleButton(icon: ImageVector, onClick: () -> Unit, modifier: Modi
             .clickable(interactionSource = source, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Image(rememberVectorPainter(icon), description, Modifier.size(20.dp), colorFilter = ColorFilter.tint(fg))
+        Image(rememberVectorPainter(icon), description, Modifier.size(20.dp), colorFilter = ColorFilter.tint(tint ?: fg))
         if (badge != null) {
             Text(badge, style = MovixType.Badge.copy(fontSize = 7.sp, fontWeight = FontWeight.Bold, color = fg), modifier = Modifier.padding(top = 1.dp))
         }
@@ -887,7 +897,7 @@ private fun SubtitleText(text: String, style: SubtitleStyle) {
         }
         Text(
             text, textAlign = TextAlign.Center,
-            style = base.copy(color = color, shadow = if (style.outline) null else Shadow(Color.Black, Offset(0f, 2f), 6f)),
+            style = base.copy(color = color, shadow = if (style.outline || bgAlpha > 0f) null else Shadow(Color.Black, Offset(0f, 2f), 6f)),
         )
     }
 }

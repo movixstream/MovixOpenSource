@@ -365,7 +365,7 @@ private fun options(
         val deviceList = c.deviceRows()
         listOf(qualityCheckOption(c, results, context)) + serverSources.mapIndexed { i, s ->
             Option(
-                s.label, sourceSubtitle(s, context.getString(R.string.player_native), results[s.id], context, c.qualityText.takeIf { s.id == c.current?.id }), selected = s.id == c.current?.id,
+                s.label, sourceSubtitle(s, context.getString(if (s.id in c.extractFailed) R.string.player_quality_down else R.string.player_native), results[s.id], context, c.qualityText.takeIf { s.id == c.current?.id }), selected = s.id == c.current?.id,
                 group = if (i == 0) server else null,
                 key = "server:${s.id}",
                 badge = bestBadge.takeIf { s.id in best },
@@ -377,7 +377,7 @@ private fun options(
             val note = context.getString(
                 when {
                     extracting -> R.string.player_extracting_short
-                    !s.playable && s.id in c.extractFailed -> R.string.player_quality_down
+                    s.id in c.extractFailed -> R.string.player_quality_down
                     else -> R.string.player_device_soon
                 },
             )

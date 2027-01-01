@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { limit } from '../lib/age';
 import { focus, KEY, keepFocus, onKeys } from '../lib/focus';
 import { t } from '../lib/i18n';
-import { Channel, isFavorite, toggleFavorite } from '../lib/live';
+import { Channel, isFavorite, serverName, toggleFavorite } from '../lib/live';
 import * as nav from '../lib/nav';
 import { quality } from '../lib/select';
 import { useStore } from '../lib/store';
@@ -10,7 +10,7 @@ import { origin } from '../screens/live';
 import { Button, F, Icon, Spinner } from '../ui/parts';
 import { LivePlayer } from './live';
 
-const HIDE_MS = 4000;
+const HIDE_MS = 5000;
 /** Chaînes montrées de part et d'autre de celle à l'écran. */
 const AROUND = 40;
 
@@ -103,7 +103,7 @@ function Live({ channels, channel }: Props) {
         <div class="wait">
           <div>
             <h1 class="tt">{now.name}</h1>
-            <p class="body">{t(p && p.phase === 'failed' ? 'live_failed' : 'live_loading')}</p>
+            <p class="body">{t(p && p.phase === 'failed' ? (p.opened ? 'live_unreadable' : 'live_failed') : 'live_loading')}</p>
             {p && p.phase === 'failed' ? (
               <div class="btns" data-row>
                 <Button auto label={t('action_retry')} onOk={() => p.open(now)} />
@@ -143,7 +143,7 @@ function Live({ channels, channel }: Props) {
               </div>
               <div class="rt">
                 {!now.event && (
-                  <F class="cb" onOk={() => toggleFavorite(now)}>
+                  <F class={isFavorite(now) ? 'cb fav' : 'cb'} onOk={() => toggleFavorite(now)}>
                     <Icon name="star" full={isFavorite(now)} />
                   </F>
                 )}
@@ -169,7 +169,7 @@ function Live({ channels, channel }: Props) {
                   <F key={c.id} class={c === now ? 'opt on' : 'opt'} auto={c.id === now.id} current={c.id === now.id} onOk={close(() => c.id !== now.id && p!.open(c))}>
                     <div class="l1">
                       <div class="nmb cut">{c.name}</div>
-                      {isFavorite(c) && <Icon name="star" full />}
+                      {isFavorite(c) && <span class="fav"><Icon name="star" full /></span>}
                       {c.id === now.id && <span class="tag">{t('live_on_screen')}</span>}
                     </div>
                   </F>
@@ -177,7 +177,7 @@ function Live({ channels, channel }: Props) {
               : p!.servers.map((s, i) => (
                   <F key={s.id} class={s === p!.server ? 'opt on' : 'opt'} auto={s === p!.server} current={s === p!.server} onOk={close(() => p!.choose(s))}>
                     <div class="l1">
-                      <div class="nmb cut">{s.label || t('live_server_n', i + 1)}</div>
+                      <div class="nmb cut">{serverName(s, i)}</div>
                       {s === p!.server && <Icon name="check" />}
                     </div>
                   </F>

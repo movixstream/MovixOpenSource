@@ -13,7 +13,7 @@ import * as store from '../lib/store';
 import { checkKey, image, list } from '../lib/tmdb';
 import { Age, bgImage, Button, Chip, F, Field, Icon, useLoad } from '../ui/parts';
 import { homeChoices, homeRows } from './browse';
-import { retryWithCode, withCode } from './code';
+import { PROBLEMS, retryWithCode, withCode } from './code';
 import { UpdateRow } from './update';
 
 const Head = ({ title, body }: { title: string; body?: string }) => (
@@ -134,7 +134,8 @@ const Parental = () => {
   const remove = (code?: string) =>
     setTimeout(async () => {
       focus(document.querySelector<HTMLElement>('.pane .pcode'));
-      setProblem((await parental.removeCode(code!)) === 'ok' ? '' : 'profiles_network');
+      const outcome = await parental.removeCode(code!);
+      setProblem(outcome === 'ok' ? '' : PROBLEMS[outcome]);
     }, 0);
   return (
     <div style={{ margin: '40px 0 60px' }}>

@@ -214,7 +214,7 @@ private fun AccountPane(
     val manageRequester = remember { FocusRequester() }
     val gate = rememberParentalGate()
     val ageLimit = rememberAgeLimit()
-    fun ifUnlocked(action: (String?) -> Unit) = gate.ask(container.accounts.parental.locks(ageLimit), action)
+    fun ifUnlocked(action: (String?) -> Unit) = gate.ask(container.accounts.parental.locks(ageLimit), action = action)
     ReturnFocus(
         when (returnTo) {
             ProfilesOpener.ACCOUNT_SWITCH -> switchRequester

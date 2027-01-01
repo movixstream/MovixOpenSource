@@ -412,6 +412,9 @@ svg.fill { fill: currentColor; stroke: none; }
 .wait { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: #0a0a0a center / cover; }
 .wait::before { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(10,10,10,.78); }
 .wait > div { position: absolute; left: 280px; top: 300px; width: 1040px; }
+.wait > .qrs { left: auto; right: 160px; top: 260px; width: 400px; }
+.wait .qr { width: 400px; height: 400px; padding: 32px; border-radius: 32px; }
+.wait .qr svg { width: 336px; height: 336px; }
 .wait .body { margin: 28px 0 36px; }
 .wait .btn { display: inline-flex; }
 .ui { position: absolute; top: 0; left: 0; right: 0; bottom: 0; transition: opacity .2s ease-out; }
@@ -499,7 +502,8 @@ svg.fill { fill: currentColor; stroke: none; }
 .epc { flex: none; width: 480px; margin-right: 36px; }
 .epc .im { height: 270px; border-radius: 14px; }
 .epc:focus .im::after { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0; border: 6px solid #fff; border-radius: 14px; }
-.epc .now { position: absolute; left: 14px; top: 14px; background: var(--red); font: 700 22px/28px Instrument, sans-serif; padding: 4px 12px; border-radius: 8px; }
+.epc .num { position: absolute; left: 14px; top: 14px; background: rgba(10,10,10,.7); font: 700 22px/28px Instrument, sans-serif; padding: 4px 12px; border-radius: 8px; }
+.epc .now { position: absolute; right: 14px; top: 14px; background: var(--red); font: 700 22px/28px Instrument, sans-serif; padding: 4px 12px; border-radius: 8px; }
 .epc .nmb { margin-top: 16px; font-size: 26px; color: var(--muted); }
 .epc:focus .nmb { color: var(--text); }
 
@@ -568,7 +572,12 @@ svg.full { fill: currentColor; fill-rule: evenodd; }
 .tvc .im { width: 296px; height: 166px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px; }
 .tvc img { max-width: 100%; max-height: 100%; }
 .tvc b { font: 800 36px/40px Bricolage, sans-serif; }
-.tvc .st { position: absolute; right: 12px; top: 12px; color: var(--red); }
+.tvc .st { position: absolute; right: 12px; top: 12px; }
+.tvc .st, .fav svg.i, .cb.fav { color: #facc15; }
+.cb.fav:focus { color: #facc15; background: var(--ink); box-shadow: 0 0 0 4px var(--text); }
+.livep h2 small { margin-left: 12px; color: var(--muted); font: 500 26px/36px Instrument, sans-serif; }
+.tvc .ev span { display: block; margin-bottom: 8px; font-size: 40px; line-height: 48px; opacity: .6; }
+.tvc .ev b { font: 700 28px/34px Bricolage, sans-serif; }
 .tvc .st svg.i { width: 26px; height: 26px; }
 .tvc .ct { margin-top: 14px; color: var(--muted); }
 .tvc:focus .ct { color: var(--text); }

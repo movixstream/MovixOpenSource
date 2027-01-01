@@ -15,7 +15,7 @@ export function certificationAge(raw: any): number | null {
   return age ? Number(age) : null;
 }
 const ordered = (list: any[], first: string[]) =>
-  first.map((c) => list.filter((x) => x.iso_3166_1 === c)[0]).filter(Boolean).concat(list.filter((x) => first.indexOf(x.iso_3166_1) < 0));
+  first.reduce((all: any[], c) => all.concat(list.filter((x) => x.iso_3166_1 === c)), []).concat(list.filter((x) => first.indexOf(x.iso_3166_1) < 0));
 
 /** Âge conseillé d'un titre d'après sa fiche TMDB, France d'abord ; `null` si inconnu. */
 export function ageOf(type: MediaType, d: any): number | null {

@@ -75,7 +75,7 @@ import com.movix.tv.ui.theme.MovixType
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private const val HIDE_AFTER_MS = 4_000L
+private const val HIDE_AFTER_MS = 5_000L
 
 private enum class LivePanel { CHANNELS, SERVERS }
 
@@ -179,7 +179,7 @@ fun LivePlayerScreen(channels: List<LiveChannel>, first: LiveChannel, onExit: ()
                 onPick = { panel = null; controls = true; if (it.id != c.channel.id) c.open(it) },
             ) { _, ch, current, fg ->
                 RowText(ch.name, fg)
-                if (isLiked(ch)) Image(rememberVectorPainter(MovixIcons.StarFull), null, Modifier.size(15.dp), colorFilter = ColorFilter.tint(MovixColors.Red))
+                if (isLiked(ch)) Image(rememberVectorPainter(MovixIcons.StarFull), null, Modifier.size(15.dp), colorFilter = ColorFilter.tint(MovixColors.Star))
                 if (current) Text(
                     stringResource(R.string.live_on_screen), style = MovixType.Badge.copy(fontSize = 10.sp, color = Color.White),
                     modifier = Modifier.background(MovixColors.Red, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
@@ -189,7 +189,7 @@ fun LivePlayerScreen(channels: List<LiveChannel>, first: LiveChannel, onExit: ()
                 stringResource(R.string.live_servers), c.servers, { it.id }, c.servers.indexOf(c.server),
                 onPick = { panel = null; controls = true; c.choose(it) },
             ) { i, s, current, fg ->
-                RowText(s.label.ifEmpty { stringResource(R.string.live_server_n, i + 1) }, fg)
+                RowText(serverName(LocalContext.current, s, i), fg)
                 if (current) Image(rememberVectorPainter(MovixIcons.Check), null, Modifier.size(16.dp), colorFilter = ColorFilter.tint(MovixColors.Red))
             }
             null -> Unit
@@ -209,7 +209,7 @@ private fun Waiting(c: LiveController, main: FocusRequester, onChannels: () -> U
     Box(Modifier.fillMaxSize().background(MovixColors.Ink)) {
         Column(Modifier.padding(start = 140.dp, top = 150.dp).width(560.dp)) {
             Text(c.channel.name, style = MovixType.Title, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(stringResource(if (failed) R.string.live_failed else R.string.live_loading), style = MovixType.Body, modifier = Modifier.padding(top = 14.dp, bottom = 18.dp))
+            Text(stringResource(if (failed && c.opened) R.string.live_unreadable else if (failed) R.string.live_failed else R.string.live_loading), style = MovixType.Body, modifier = Modifier.padding(top = 14.dp, bottom = 18.dp))
             if (failed) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PillButton(stringResource(R.string.action_retry), { c.open(c.channel) }, Modifier.focusRequester(main))
                 PillButton(stringResource(R.string.live_channels), onChannels, icon = MovixIcons.Menu)
@@ -242,7 +242,7 @@ private fun Controls(c: LiveController, main: FocusRequester, liked: Boolean, on
                 CircleButton(MovixIcons.Up, { c.zap(1) }, description = stringResource(R.string.live_next))
             }
             Row(Modifier.align(Alignment.CenterEnd), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (c.channel.event == null) CircleButton(if (liked) MovixIcons.StarFull else MovixIcons.Star, onStar, description = stringResource(R.string.live_favorites))
+                if (c.channel.event == null) CircleButton(if (liked) MovixIcons.StarFull else MovixIcons.Star, onStar, description = stringResource(R.string.live_favorites), tint = MovixColors.Star.takeIf { liked })
                 CircleButton(MovixIcons.Menu, { onPanel(LivePanel.CHANNELS) }, description = stringResource(R.string.live_channels))
                 if (c.servers.size > 1) CircleButton(MovixIcons.Gear, { onPanel(LivePanel.SERVERS) }, description = stringResource(R.string.live_servers))
             }

@@ -118,6 +118,7 @@ export function ProfilesScreen({ manage, code: given }: { manage?: boolean; code
         nav.root(nav.first());
         nav.refresh();
       }),
+      'parental_less_limited',
     );
   };
   /** Déjà en gestion, le code a été donné à l'ouverture. */
@@ -216,6 +217,7 @@ export function ProfilesScreen({ manage, code: given }: { manage?: boolean; code
             <div class="kick">{t('profiles_new_name')}</div>
             <Field value={draft.name} max={32} hint={t('profiles_name_placeholder')} onInput={(name) => setDraft({ ...draft, name })} />
             <div class="kick">{t('profiles_new_age')}</div>
+            <p class="body">{t('profiles_new_age_body')}</p>
             <Choice options={ageChoices(draft.limit, t('profiles_new_none'))} value={draft.limit} onPick={(limit) => setDraft({ ...draft, limit })} />
             <p class="body">{ageState(draft.limit)}</p>
             <div class="btns" data-row>

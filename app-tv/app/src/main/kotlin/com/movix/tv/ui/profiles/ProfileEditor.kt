@@ -142,6 +142,7 @@ internal fun ProfileEditor(
             NameField(draft.name, { draft.name = it.take(ProfileRules.PROFILE_NAME_MAX) }, stringResource(R.string.profiles_name_placeholder))
             Spacer(Modifier.height(18.dp))
             Text(stringResource(R.string.profiles_new_age), style = MovixType.Kicker)
+            Text(stringResource(R.string.profiles_new_age_body), style = MovixType.Body)
             Spacer(Modifier.height(2.dp))
             val none = stringResource(R.string.profiles_new_none)
             ChoiceRow("", draft.choices.map { it to if (it == 0) none else stringResource(R.string.age_badge, it) }, draft.limit, { draft.limit = it })

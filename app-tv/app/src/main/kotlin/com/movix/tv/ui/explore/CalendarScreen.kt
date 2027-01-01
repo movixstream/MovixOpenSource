@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -159,7 +160,9 @@ fun AlertBanner(active: Boolean, modifier: Modifier = Modifier) {
     // Relu quand la synchro apporte les alertes posées ailleurs.
     val raw = values[Explore.ALERTS]
     var shown by remember { mutableStateOf(emptyList<EpisodeAlert>()) }
-    LaunchedEffect(active, raw) {
+    // Télé laissée allumée : relu aussi au changement de jour.
+    val today by produceState(LocalDate.now()) { while (true) { delay(60_000); value = LocalDate.now() } }
+    LaunchedEffect(active, raw, today) {
         if (!active || raw == null || shown.isNotEmpty()) return@LaunchedEffect
         val (due, kept) = Explore.dueAlerts(raw)
         shown = due

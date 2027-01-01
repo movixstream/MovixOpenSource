@@ -20,11 +20,14 @@ import java.time.Instant
 
 data class LiveStream(val title: String, val url: String, val headers: Map<String, String>)
 
-/** Serveur d'une chaîne ; [stream] : flux déjà connu (rencontre), sinon demandé au lancement. */
-data class LiveServer(val id: String, val label: String, val stream: LiveStream? = null)
+/**
+ * Serveur d'une chaîne, nommé à l'écran par `serverName` ; [stream] : flux déjà connu (rencontre), sinon
+ * demandé au lancement ; [name] : nom donné par le serveur, où la recherche regarde aussi.
+ */
+data class LiveServer(val id: String, val label: String, val stream: LiveStream? = null, val name: String = "")
 
 /** Rencontre à heure fixe. */
-data class LiveEvent(val start: Long?, val competition: String, val live: Boolean, val score: String? = null)
+data class LiveEvent(val start: Long?, val competition: String, val live: Boolean, val score: String? = null, val emoji: String = "⚽")
 
 @Immutable
 data class LiveChannel(
@@ -66,7 +69,7 @@ object LiveRules {
         if (isEvents(catalog)) return metas.map { m ->
             LiveChannel(
                 m.text("id")!!, m.text("name")!!, m.text("poster"), genre = null, servers = emptyList(), catalog,
-                LiveEvent(m.text("_timestamp")?.toLongOrNull(), m.text("_competition").orEmpty(), m.text("_isLive") == "true", m.text("_score")?.ifBlank { null }),
+                LiveEvent(m.text("_timestamp")?.toLongOrNull(), m.text("_competition").orEmpty(), m.text("_isLive") == "true", m.text("_score")?.ifBlank { null }, m.text("_emoji") ?: "⚽"),
                 playable = (m.text("_serverCount")?.toIntOrNull() ?: 0) > 0,
             )
         }
@@ -79,7 +82,7 @@ object LiveRules {
                     g.variants.first().id, g.name,
                     logo = variants.firstNotNullOfOrNull { it.text("logo") ?: it.text("poster") },
                     genre = variants.firstNotNullOfOrNull { it.text("description") },
-                    servers = g.variants.map { LiveServer(it.id, it.label) }, catalog,
+                    servers = g.variants.map { LiveServer(it.id, it.label, name = byId.getValue(it.id).text("name")!!) }, catalog,
                 )
             }
         // Les chaînes connues (avec un logo) d'abord.
@@ -106,7 +109,8 @@ object LiveRules {
     /** Sans accents ni ponctuation ; les noms qui commencent par la recherche d'abord. */
     fun search(all: List<LiveChannel>, query: String): List<LiveChannel> {
         val wanted = VavooNames.groupKey(query).ifEmpty { return all }
-        return all.map { it to VavooNames.groupKey(it.name).indexOf(wanted) }.filter { it.second >= 0 }.sortedBy { it.second > 0 }.map { it.first }
+        return all.filter { c -> (listOf(c.name) + c.servers.map { it.name }).any { wanted in VavooNames.groupKey(it) } }
+            .sortedBy { !VavooNames.groupKey(it.name).startsWith(wanted) }
     }
 
     private fun saved(raw: String?): List<JsonObject> = parse(raw).let { it as? JsonArray }.orEmpty().filterIsInstance<JsonObject>()

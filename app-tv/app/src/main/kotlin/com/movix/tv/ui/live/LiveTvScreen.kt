@@ -133,7 +133,7 @@ private fun Channels(onOpen: (List<LiveChannel>, LiveChannel) -> Unit, modifier:
     val isLiked = { c: LiveChannel -> liked.isNotEmpty() && (c.id in liked || c.servers.any { it.id in liked }) }
     val chosen = values[TvKeys.LIVE_CATALOG]
     val found = vm.catalogs.orEmpty()
-    val tabs = if (found.isNotEmpty() && (liked.isNotEmpty() || chosen == LiveRules.FAVORITES)) listOf(LiveCatalog(LiveRules.FAVORITES, "")) + found else found
+    val tabs = if (found.isNotEmpty() && liked.isNotEmpty()) listOf(LiveCatalog(LiveRules.FAVORITES, "")) + found else found
     val home = if (container.uiLanguage() == "en") "vavoo_united-kingdom" else "vavoo_france"
     val at = (tabs.firstOrNull { it.id == chosen } ?: tabs.firstOrNull { it.id == home } ?: tabs.firstOrNull())?.id
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -155,6 +155,7 @@ private fun Channels(onOpen: (List<LiveChannel>, LiveChannel) -> Unit, modifier:
     val shown = remember(all, genre, query) { LiveRules.search(if (genre == null) all else all.filter { it.genre == genre }, query) }
     // Favoris à part, tant que rien ne filtre la liste.
     val first = remember(shown, liked) { if (genre == null && query.isEmpty() && at != LiveRules.FAVORITES) shown.filter(isLiked) else emptyList() }
+    val others = remember(shown, first) { if (first.isEmpty()) shown else shown - first.toSet() }
     val target = openedKey?.takeIf { k -> first.any { FAVORITE + it.id == k } || shown.any { it.id == k } }
         ?: first.firstOrNull()?.let { FAVORITE + it.id } ?: shown.firstOrNull()?.id
 
@@ -215,7 +216,6 @@ private fun Channels(onOpen: (List<LiveChannel>, LiveChannel) -> Unit, modifier:
                         stringResource(
                             when {
                                 at != null && LiveRules.isEvents(at) -> R.string.live_empty_events
-                                at == LiveRules.FAVORITES && query.isEmpty() -> R.string.live_empty_favorites
                                 else -> R.string.live_empty
                             },
                         ),
@@ -230,14 +230,16 @@ private fun Channels(onOpen: (List<LiveChannel>, LiveChannel) -> Unit, modifier:
                 }
             }
             if (first.isNotEmpty()) {
-                line("favorites") { Text(stringResource(R.string.live_favorites), style = MovixType.Row, modifier = Modifier.padding(bottom = 4.dp)) }
+                line("favorites") { Heading(R.string.live_favorites, first.size) }
                 cards(first, FAVORITE)
-                line("all") { Text(stringResource(R.string.live_all), style = MovixType.Row, modifier = Modifier.padding(bottom = 4.dp)) }
+                if (others.isNotEmpty()) line("others") { Heading(R.string.live_others, others.size) }
             }
-            cards(shown, "")
+            cards(others, "")
         }
     }
 
+    // Dernier favori retiré depuis leur liste : elle disparaît, la liste de départ s'ouvre.
+    LaunchedEffect(liked.isEmpty()) { if (liked.isEmpty() && chosen == LiveRules.FAVORITES && found.isNotEmpty()) { delay(32); tab.tryFocus() } }
     // À l'arrivée, l'onglet choisi ; au retour d'une chaîne, sa carte.
     val ready = if (openedKey == null) tabs.isNotEmpty() else shown.isNotEmpty()
     var focused by remember { mutableStateOf(false) }
@@ -249,7 +251,14 @@ private fun Channels(onOpen: (List<LiveChannel>, LiveChannel) -> Unit, modifier:
     }
 }
 
-/** Clé d'une carte de la rangée « Favoris » : la même chaîne est aussi dans la liste. */
+/** Titre d'une rangée et nombre de ses chaînes. */
+@Composable
+private fun Heading(title: Int, count: Int) = Row(Modifier.padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Text(stringResource(title), style = MovixType.Row, modifier = Modifier.alignByBaseline())
+    Text("$count", style = MovixType.Meta, modifier = Modifier.alignByBaseline())
+}
+
+/** Clé d'une carte de la rangée « Favoris ». */
 private const val FAVORITE = "favori:"
 
 @Composable
@@ -283,14 +292,18 @@ private fun ChannelCard(c: LiveChannel, liked: Boolean, onClick: () -> Unit, onH
             contentAlignment = Alignment.Center,
         ) {
             if (missing) {
-                Text(c.name, style = MovixType.Panel.copy(fontSize = 18.sp, lineHeight = 20.sp, textAlign = TextAlign.Center), maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(10.dp))
+                // Rencontre : l'icône du sport au-dessus du nom, comme sur le site.
+                if (c.event != null) Column(Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(c.event.emoji, style = MovixType.Panel.copy(fontSize = 20.sp, lineHeight = 24.sp), modifier = Modifier.alpha(0.6f).padding(bottom = 4.dp))
+                    Text(c.name, style = MovixType.Panel.copy(fontSize = 14.sp, lineHeight = 17.sp, textAlign = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                } else Text(c.name, style = MovixType.Panel.copy(fontSize = 18.sp, lineHeight = 20.sp, textAlign = TextAlign.Center), maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(10.dp))
             } else {
                 AsyncImage(c.logo, null, Modifier.fillMaxSize().padding(10.dp), contentScale = ContentScale.Fit, onError = { missing = true })
             }
-            if (liked) Image(rememberVectorPainter(MovixIcons.StarFull), null, Modifier.align(Alignment.TopEnd).padding(7.dp).size(13.dp), colorFilter = ColorFilter.tint(MovixColors.Red))
+            if (liked) Image(rememberVectorPainter(MovixIcons.StarFull), null, Modifier.align(Alignment.TopEnd).padding(7.dp).size(13.dp), colorFilter = ColorFilter.tint(MovixColors.Star))
         }
         Spacer(Modifier.height(8.dp))
-        Text(c.name, style = MovixType.CardTitle.copy(color = if (focused) MovixColors.Text else MovixColors.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(c.name, style = MovixType.CardTitle.copy(color = if (focused) MovixColors.Text else MovixColors.Muted), maxLines = if (c.event != null) 2 else 1, overflow = TextOverflow.Ellipsis)
         c.event?.let { e ->
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 if (e.live) Text(listOfNotNull(stringResource(R.string.live_now), e.score).joinToString(" "), style = MovixType.CardSub.copy(color = MovixColors.Red))

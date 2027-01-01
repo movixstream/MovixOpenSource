@@ -11,7 +11,7 @@ const channel = (c: any): live.Channel => ({ logo: null, genre: null, catalog: n
 for (const c of cases.catalogs) test(c.name, () => same(live.catalogs(c.answer, c.vip).map((x) => x.id), c.expected));
 for (const c of cases.channels) test(c.name, () => same(live.channels(c.answer, c.catalog), c.expected));
 for (const c of cases.streams) test(c.name, () => same(live.streams(c.answer), c.expected));
-for (const c of cases.search) test(c.name, () => same(live.search(c.names.map((name) => channel({ id: name, name })), c.query).map((x) => x.name), c.expected));
+for (const c of cases.search) test(c.name, () => same(live.search(c.names.map((name) => ({ ...channel({ id: name, name }), servers: (c.servers || []).map((s) => ({ id: s, label: '', name: s })) })), c.query).map((x) => x.name), c.expected));
 for (const c of cases.genres) test(c.name, () => same(live.genres(c.genres.map((genre, i) => channel({ id: String(i), name: 'x', genre }))), c.expected));
 for (const c of cases.toggleFavorite)
   test(c.name, () => {

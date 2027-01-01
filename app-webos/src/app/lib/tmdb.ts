@@ -118,24 +118,54 @@ async function animePage(spec: RowSpec, page: number): Promise<Page> {
   const items = (r.items || [])
     .filter((a: any) => a.tmdb && a.tmdb.id && (a.tmdb.type === 'movie' || a.tmdb.type === 'tv'))
     .map((a: any) => ({ id: a.tmdb.id, type: a.tmdb.type, title: a.name, overview: '', poster: a.posterPath, backdrop: null, year: String(a.year || ''), rating: 0 }));
-  return { items: await allowed(unique(items)), more: page < (r.totalPages || 0) };
+  return { items: unique(items), more: page < (r.totalPages || 0) };
 }
+
+/** Les listes où chercher les titres de [spec] ; un profil limité en a plusieurs, triées par classification. */
+const sources = (spec: RowSpec): Array<(page: number) => Promise<Page>> =>
+  spec.anime
+    ? [(page) => animePage(spec, page)]
+    : age.kidQueries({ path: spec.path, params: dated(spec.params) }, age.limit()).map((q) => {
+        const type = q.path === '/discover/movie' ? 'movie' : q.path === '/discover/tv' ? 'tv' : undefined;
+        return (page: number) =>
+          tmdb(q.path, { ...q.params, page: String(page) }).then((r) => ({
+            items: (r.results || r.parts || []).map((x: any) => toItem(x, type || spec.type)).filter((i: Item | null) => i && i.poster && (!spec.described || i.overview.trim())) as Item[],
+            more: page < Math.min(500, r.total_pages || 0),
+          }));
+      });
 
 /** Une page de la liste [spec], filtrée par âge. */
 export async function list(spec: RowSpec, page = 1): Promise<Page> {
-  if (spec.anime) return animePage(spec, page);
-  const queries = age.kidQueries({ path: spec.path, params: dated(spec.params) }, age.limit());
-  const found = await Promise.all(
-    queries.map((q) => {
-      const type = q.path === '/discover/movie' ? 'movie' : q.path === '/discover/tv' ? 'tv' : undefined;
-      return tmdb(q.path, { ...q.params, page: String(page) }).then((r) => ({
-        items: (r.results || r.parts || []).map((x: any) => toItem(x, type || spec.type)).filter((i: Item | null) => i && i.poster && (!spec.described || i.overview.trim())) as Item[],
-        more: page < Math.min(500, r.total_pages || 0),
-      }));
-    }),
-  );
+  const found = await Promise.all(sources(spec).map((load) => load(page)));
   const items = await allowed(mixLists(found.map((f) => f.items), keyOf));
   return { items: spec.rank ? items.slice(0, 10) : items, more: found.some((f) => f.more) };
+}
+
+const ROW_ENOUGH = 18;
+/** Une rangée. Profil limité : les pages suivantes la remplissent, comme `KidCatalog.fill` sur Android TV. */
+export async function row(spec: RowSpec): Promise<Page> {
+  if (!age.limit()) return list(spec);
+  let open = sources(spec);
+  const most = spec.anime ? 3 : 4;
+  const seen = new Set<string>();
+  let kept: Item[] = [];
+  for (let page = 1, asked = 0; open.length && kept.length < ROW_ENOUGH && asked < most; page++) {
+    const batch = open.slice(0, most - asked);
+    asked += batch.length;
+    let found: Page[];
+    try {
+      found = await Promise.all(batch.map((load) => load(page)));
+    } catch (e) {
+      if (!kept.length) throw e;
+      break;
+    }
+    const fresh = mixLists(found.map((f) => f.items), keyOf).filter((i) => !seen.has(keyOf(i)) && seen.add(keyOf(i)));
+    kept = kept.concat(await allowed(fresh));
+    // Rien de permis dans deux listes : la rangée n'a rien pour ce profil.
+    if (!spec.anime && !kept.length && asked >= 2) break;
+    open = open.filter((_load, n) => n >= batch.length || found[n].more);
+  }
+  return { items: spec.rank ? kept.slice(0, 10) : kept, more: false };
 }
 
 export interface Episode {

@@ -1,5 +1,6 @@
 import { groupVavooChannels, logosFirst, searchChannels } from '../../../../src/utils/vavooChannelGroups';
 import { vipKey } from './account';
+import { t } from './i18n';
 import { api, HttpError } from './service';
 import * as store from './store';
 
@@ -12,8 +13,10 @@ export interface Stream {
 /** Serveur d'une chaîne ; [stream] : flux déjà connu (rencontre), sinon demandé au lancement. */
 export interface Server {
   id: string;
-  /** « FHD · 7 » ; vide si le nom ne dit rien. */
+  /** « FHD · #7 » : définition, puis numéro ; vide si le nom ne dit rien. Voir [serverName]. */
   label: string;
+  /** Nom donné par le serveur, où la recherche regarde aussi. */
+  name?: string;
   stream?: Stream;
 }
 export interface Channel {
@@ -26,7 +29,7 @@ export interface Channel {
   /** Liste d'où elle vient. */
   catalog: string | null;
   /** Rencontre à heure fixe. */
-  event: { start: number | null; competition: string; live: boolean; score: string | null } | null;
+  event: { start: number | null; competition: string; live: boolean; score: string | null; emoji: string } | null;
   playable: boolean;
 }
 export interface Catalog {
@@ -50,7 +53,7 @@ export function channels(r: any, catalog: string): Channel[] {
   if (isEvents(catalog))
     return metas.map((m) => ({
       id: m.id, name: m.name, logo: m.poster || null, genre: null, servers: [], catalog,
-      event: { start: m._timestamp || null, competition: m._competition || '', live: m._isLive === true, score: m._score || null },
+      event: { start: m._timestamp || null, competition: m._competition || '', live: m._isLive === true, score: m._score || null, emoji: m._emoji || '⚽' },
       playable: m._serverCount > 0,
     }));
   const byId = new Map(metas.map((m): [string, any] => [m.id, m]));
@@ -59,7 +62,7 @@ export function channels(r: any, catalog: string): Channel[] {
     const first = (read: (m: any) => string) => variants.map(read).filter(Boolean)[0] || null;
     return {
       id: g.id, name: g.name, logo: first((m) => m.logo || m.poster), genre: first((m) => m.description), catalog, event: null, playable: true,
-      servers: g._vavooVariants.map((v) => ({ id: v.id, label: [v.quality === 'Standard' ? '' : v.quality, v.server.toUpperCase()].filter(Boolean).join(' · ') })),
+      servers: g._vavooVariants.map((v) => ({ id: v.id, label: [v.quality === 'Standard' ? '' : v.quality, v.server && `#${v.server.toUpperCase()}`].filter(Boolean).join(' · '), name: v.originalName })),
     };
   }).filter((c) => !/^#.*#$/.test(c.name.trim())); // Séparateurs de la liste, pas des chaînes.
   return logosFirst(all, (c) => !!c.logo);
@@ -83,7 +86,10 @@ export function genres(all: Channel[]): string[] {
   all.forEach((c) => c.genre && (count[c.genre] = (count[c.genre] || 0) + 1));
   return Object.keys(count).sort((a, b) => count[b] - count[a] || (a < b ? -1 : 1));
 }
-export const search = (all: Channel[], query: string): Channel[] => searchChannels(all, query);
+export const search = (all: Channel[], query: string): Channel[] => searchChannels(all, query, (c) => c.servers.map((s) => s.name || ''));
+/** « FHD · Serveur 7 », sinon « Standard » ; une rencontre garde le nom de son flux. */
+export const serverName = (s: Server, i: number): string =>
+  s.stream ? s.label || t('live_server_n', i + 1) : s.label.replace('#', `${t('live_servers')} `) || t('live_standard');
 
 // ---------- favoris ----------
 

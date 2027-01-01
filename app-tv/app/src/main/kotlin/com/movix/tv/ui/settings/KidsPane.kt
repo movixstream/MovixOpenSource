@@ -26,10 +26,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Text
 import com.movix.tv.R
 import com.movix.tv.container
-import com.movix.tv.data.account.ParentalLock
 import com.movix.tv.data.account.ProfileChange
 import com.movix.tv.data.age.AgeRules
 import com.movix.tv.ui.components.PillButton
+import com.movix.tv.ui.components.problemOf
 import com.movix.tv.ui.components.rememberAgeLimit
 import com.movix.tv.ui.components.rememberParentalGate
 import com.movix.tv.ui.theme.MovixColors
@@ -61,7 +61,7 @@ internal fun KidsPane(
     val parental = container.accounts.parental
     val hasCode by parental.hasCode.collectAsStateWithLifecycle()
     val ofAccount by parental.ofAccount.collectAsStateWithLifecycle()
-    var codeError by remember { mutableStateOf(false) }
+    var codeError by remember { mutableStateOf<Int?>(null) }
     val gate = rememberParentalGate()
     val codeRequester = remember { FocusRequester() }
     var busy by remember { mutableStateOf(false) }
@@ -108,7 +108,7 @@ internal fun KidsPane(
             // « Retirer le code » disparaît avec le code : le focus passe d'abord sur son voisin.
             repeat(2) { withFrameNanos { } }
             runCatching { codeRequester.requestFocus() }
-            codeError = withContext(NonCancellable) { parental.remove(code.orEmpty()) } != ParentalLock.Outcome.OK
+            codeError = problemOf(withContext(NonCancellable) { parental.remove(code.orEmpty()) })
         }
     }
 
@@ -153,14 +153,14 @@ internal fun KidsPane(
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PillButton(
                 stringResource(if (hasCode) R.string.parental_change else R.string.parental_create),
-                { codeError = false; gate.ask(hasCode) { gate.create(it) } },
+                { codeError = null; gate.ask(hasCode) { gate.create(it) } },
                 Modifier.focusRequester(codeRequester),
             )
-            if (hasCode) PillButton(stringResource(R.string.parental_remove), { gate.ask(true, ::removeCode) })
+            if (hasCode) PillButton(stringResource(R.string.parental_remove), { gate.ask(true, action = ::removeCode) })
         }
-        if (codeError) {
+        codeError?.let {
             Spacer(Modifier.height(10.dp))
-            Text(stringResource(R.string.profiles_network), style = MovixType.Body.copy(color = MovixColors.Error))
+            Text(stringResource(it), style = MovixType.Body.copy(color = MovixColors.Error))
         }
         Spacer(Modifier.height(30.dp))
     }

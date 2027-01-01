@@ -43,6 +43,9 @@ object MovixColors {
     val Error = Color(0xFFF87171)
 
     val Gold = Color(0xFFE8C468)
+
+    /** Étoile des chaînes favorites, comme sur le site. */
+    val Star = Color(0xFFFACC15)
     val Chip = Color(0x1FFFFFFF)
     val Track = Color(0x40FFFFFF)
 }

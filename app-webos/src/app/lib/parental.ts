@@ -17,6 +17,7 @@ const BLOCKED = 'tv_parental_blocked_until';
 const OF_ACCOUNT = 'tv_parental_account';
 const MAX_FAILURES = 5;
 const PAUSE_MS = 60000;
+const FORGET_MS = 86400000;
 const STRICTEST = 7;
 export type Outcome = 'ok' | 'wrong' | 'wait' | 'offline';
 
@@ -96,7 +97,7 @@ function forgetCode(): void {
   store.set(CODE, null);
   forgetFailures();
 }
-/** Les erreurs sont gardées : relancer l'appli ne les remet pas à zéro. */
+/** Les erreurs sont gardées (« nombre:heure de la dernière ») et oubliées après 24 h, comme sur le serveur : relancer l'appli ne les remet pas à zéro. */
 export async function check(code: string, now = Date.now()): Promise<Outcome> {
   if (ofAccount()) {
     const outcome = await ask('POST', { parentalCode: code });
@@ -111,8 +112,9 @@ export async function check(code: string, now = Date.now()): Promise<Outcome> {
     forgetFailures();
     return 'ok';
   }
-  const failures = (Number(store.get(FAILURES)) || 0) + 1;
-  store.set(FAILURES, String(failures));
+  const [past, last] = (store.get(FAILURES) || '').split(':').map(Number);
+  const failures = (now - last >= FORGET_MS ? 0 : past || 0) + 1;
+  store.set(FAILURES, `${failures}:${now}`);
   if (failures < MAX_FAILURES) return 'wrong';
   store.set(BLOCKED, String(now + PAUSE_MS));
   return 'wait';

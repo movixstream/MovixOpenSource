@@ -62,6 +62,14 @@
       {"at": 9000, "right": false, "outcome": "wrong"},
       {"at": 9000, "right": false, "outcome": "wait"},
       {"at": 100, "right": true, "outcome": "ok"}
+    ]},
+    {"name": "Erreurs oubliées après 24 h sans erreur", "tries": [
+      {"at": 0, "right": false, "outcome": "wrong"},
+      {"at": 0, "right": false, "outcome": "wrong"},
+      {"at": 0, "right": false, "outcome": "wrong"},
+      {"at": 60, "right": false, "outcome": "wrong"},
+      {"at": 86460, "right": false, "outcome": "wrong"},
+      {"at": 86461, "right": true, "outcome": "ok"}
     ]}
   ]
 }

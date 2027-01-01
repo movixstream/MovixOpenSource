@@ -2,12 +2,11 @@
 <resources>
     <string name="nav_live">Live TV</string>
     <string name="live_favorites">Favorites</string>
-    <string name="live_all">All channels</string>
-    <string name="live_search">Find a channel</string>
+    <string name="live_others">Other channels</string>
+    <string name="live_search">Search a channel…</string>
     <string name="live_hint">Press and hold on a channel to add it to your favorites.</string>
     <string name="live_empty">No channels.</string>
     <string name="live_empty_events">No events right now.</string>
-    <string name="live_empty_favorites">No favorite channels.</string>
     <string name="live_error_title">Channels unavailable</string>
     <string name="live_error_body">Check the TV\'s connection, then try again.</string>
     <string name="live_blocked_title">Not for this profile</string>
@@ -17,10 +16,12 @@
     <string name="live_back_to_live">Back to live</string>
     <string name="live_loading">Opening the channel…</string>
     <string name="live_failed">No server is responding for this channel.</string>
+    <string name="live_unreadable">This channel isn\'t sending a picture that can be played here.</string>
     <string name="live_back">Back</string>
     <string name="live_channels">Channels</string>
     <string name="live_servers">Server</string>
     <string name="live_server_n">Server %1$d</string>
+    <string name="live_standard">Standard</string>
     <string name="live_on_screen">On screen</string>
     <string name="live_previous">Previous channel</string>
     <string name="live_next">Next channel</string>

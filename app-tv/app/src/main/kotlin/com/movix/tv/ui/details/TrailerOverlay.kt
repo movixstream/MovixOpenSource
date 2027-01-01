@@ -103,6 +103,7 @@ fun TrailerOverlay(clip: VideoClip, onClose: () -> Unit) {
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (e.key) {
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.MediaPlayPause -> { player.playWhenReady = !player.playWhenReady; showTitle = true; true }
+                    Key.MediaPlay, Key.MediaPause -> { player.playWhenReady = e.key == Key.MediaPlay; showTitle = true; true }
                     Key.DirectionLeft, Key.MediaRewind -> { player.seekTo((player.currentPosition - 10_000).coerceAtLeast(0)); showTitle = true; true }
                     Key.DirectionRight, Key.MediaFastForward -> { player.seekTo(player.currentPosition + 10_000); showTitle = true; true }
                     else -> false

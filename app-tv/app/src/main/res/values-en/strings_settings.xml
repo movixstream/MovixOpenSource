@@ -115,7 +115,7 @@
     <string name="playback_max_body">On this TV, for every profile. A larger picture is launched only when nothing else exists in the preferred version.</string>
     <string name="playback_max_none">No limit</string>
     <string name="playback_subs">Subtitles</string>
-    <string name="playback_subs_body">Per version, looked for in the source, in the stream, then online. Auto: French by default on a VOSTFR that has them.</string>
+    <string name="playback_subs_body">Per version, looked for in the source, in the stream, then online. Auto: French by default on a VOSTFR or an original version that has them.</string>
     <string name="playback_subs_vo">In VO</string>
     <string name="playback_subs_vostfr">In VOSTFR</string>
     <string name="playback_subs_vf">In VF</string>

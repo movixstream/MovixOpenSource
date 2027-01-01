@@ -115,7 +115,7 @@
     <string name="playback_max_body">Sur cette télé, pour tous les profils. Une image plus grande n\'est lancée que s\'il n\'y a rien d\'autre dans la version préférée.</string>
     <string name="playback_max_none">Sans limite</string>
     <string name="playback_subs">Sous-titres</string>
-    <string name="playback_subs_body">Selon la version, cherchés dans la source, dans le flux puis en ligne. Auto : français d\'office sur une VOSTFR qui en fournit.</string>
+    <string name="playback_subs_body">Selon la version, cherchés dans la source, dans le flux puis en ligne. Auto : français d\'office sur une VOSTFR ou une VO qui en fournit.</string>
     <string name="playback_subs_vo">En VO</string>
     <string name="playback_subs_vostfr">En VOSTFR</string>
     <string name="playback_subs_vf">En VF</string>

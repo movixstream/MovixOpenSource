@@ -43,4 +43,13 @@ class SkipRulesTest {
             assertEquals(c.text("name"), c.getValue("shown").jsonPrimitive.boolean, c.settings().offers(s, (c.number("at") * 1000).toLong()))
         }
     }
+
+    @Test
+    fun `couleurs et marques choisies sur le site`() {
+        val set = SkipSettings.of("""{"showMarkers":false,"colors":{"intro":"#0aF","outro":"rouge"}}""")
+        assertEquals(0xFF00AAFF, set.color(SegmentKind.INTRO))
+        assertEquals(SegmentKind.OUTRO.color, set.color(SegmentKind.OUTRO))
+        assertEquals(false, set.showMarkers)
+        assertEquals(true, SkipSettings.of(null).showMarkers)
+    }
 }

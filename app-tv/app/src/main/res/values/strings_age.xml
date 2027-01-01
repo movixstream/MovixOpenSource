@@ -41,10 +41,11 @@
     <!-- « Qui regarde ? » : profil créé depuis la télé. -->
     <string name="profiles_add">Ajouter un profil</string>
     <string name="profiles_new_title">Nouveau profil</string>
-    <string name="profiles_new_body">Choisis son avatar, son nom et sa limite d\'âge.</string>
+    <string name="profiles_new_body">Choisis son avatar, son nom et sa restriction d\'âge.</string>
     <string name="profiles_new_default_name">Enfant</string>
     <string name="profiles_new_name">Nom</string>
-    <string name="profiles_new_age">Limite d\'âge</string>
+    <string name="profiles_new_age">Restriction d\'âge</string>
+    <string name="profiles_new_age_body">Limite le contenu visible selon la classification d\'âge.</string>
     <string name="profiles_new_none">Aucune restriction</string>
     <string name="profiles_new_create">Créer le profil</string>
     <string name="profiles_new_cancel">Annuler</string>
@@ -61,6 +62,8 @@
     <string name="parental_on">Sous une limite d\'âge, le code est demandé pour la lever, passer sur un profil moins limité, gérer les profils, relier un compte ou se déconnecter. Code oublié : réinstalle l\'appli.</string>
     <string name="parental_on_account">Le code est demandé pour lever une limite d\'âge, ajouter ou supprimer un profil. Sous une limite, il l\'est aussi pour passer sur un profil moins limité, gérer les profils, relier un compte ou se déconnecter. Il vaut pour tous les appareils du compte.</string>
     <string name="parental_forgot">Code oublié ? Choisis-en un nouveau sur le site Movix, dans « Gérer les profils ».</string>
+    <string name="parental_enter">Entre le code parental pour continuer.</string>
+    <string name="parental_less_limited">Ce profil est moins limité. Demande le code à un parent.</string>
     <string name="parental_choose">Choisis un code à 4 chiffres</string>
     <string name="parental_confirm">Confirme le code</string>
     <string name="parental_wrong">Ce n\'est pas le bon code.</string>

@@ -17,6 +17,7 @@ class LiveRulesTest {
     private val cases = Fixtures("tv-direct")
     private fun JsonObject.texts(name: String) = list(name).map { it.jsonPrimitive.content }
     private fun named(name: String, genre: String? = null) = LiveChannel(name, name, null, genre, emptyList(), null)
+    private fun servers(c: JsonObject) = if ("servers" in c) c.texts("servers").map { LiveServer(it, "", name = it) } else emptyList()
     /** Chaîne simplifiée des cas de favoris : serveurs sans nom. */
     private fun channel(e: JsonElement) = e.jsonObject.let { c ->
         LiveChannel(c.str("id")!!, c.str("name")!!, c.str("logo"), null, c.texts("servers").map { LiveServer(it, "") }, c.str("catalog"))
@@ -24,8 +25,8 @@ class LiveRulesTest {
     private fun full(e: JsonElement) = e.jsonObject.let { c ->
         LiveChannel(
             c.str("id")!!, c.str("name")!!, c.str("logo"), c.str("genre"),
-            c.list("servers").map { it.jsonObject }.map { LiveServer(it.str("id")!!, it.str("label")!!) }, c.str("catalog"),
-            (c["event"] as? JsonObject)?.let { LiveEvent(it.str("start")?.toLong(), it.str("competition")!!, it.str("live") == "true", it.str("score")) },
+            c.list("servers").map { it.jsonObject }.map { LiveServer(it.str("id")!!, it.str("label")!!, name = it.str("name")!!) }, c.str("catalog"),
+            (c["event"] as? JsonObject)?.let { LiveEvent(it.str("start")?.toLong(), it.str("competition")!!, it.str("live") == "true", it.str("score"), it.str("emoji")!!) },
             c.str("playable") == "true",
         )
     }
@@ -43,7 +44,7 @@ class LiveRulesTest {
     }
 
     @Test
-    fun recherche() = cases.each("search") { c -> assertEquals(c.texts("expected"), LiveRules.search(c.texts("names").map(::named), c.str("query")!!).map { it.name }) }
+    fun recherche() = cases.each("search") { c -> assertEquals(c.texts("expected"), LiveRules.search(c.texts("names").map { named(it).copy(servers = servers(c)) }, c.str("query")!!).map { it.name }) }
 
     @Test
     fun genres() = cases.each("genres") { c ->

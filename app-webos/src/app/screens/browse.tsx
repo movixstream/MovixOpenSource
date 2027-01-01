@@ -17,7 +17,7 @@ import * as shelves from '../lib/shelves';
 import { start } from '../lib/start';
 import { hides } from '../lib/spoiler';
 import * as store from '../lib/store';
-import { allowed, Details, details, Episode, episodes, image, Item, keyOf, list, Page, RowSpec, tmdb, toItem } from '../lib/tmdb';
+import { allowed, Details, details, Episode, episodes, image, Item, keyOf, list, row as titles, Page, RowSpec, tmdb, toItem } from '../lib/tmdb';
 import { Action, bgImage, Brackets, Button, Chip, ContinueCard, F, FocusProps, Menu, Message, placeholder, Poster, SeeAll, Strip, Spinner } from '../ui/parts';
 
 export const openItem = (i: Item) => nav.open('details', { type: i.type, id: i.id, preview: i });
@@ -346,7 +346,7 @@ async function load(s: RowSpec): Promise<Row> {
   const none = { items: [], more: false };
   if (s.kind === 'sagas') return { ...none, sagas: await sagas(HOME_SAGAS) };
   if (s.kind === 'providers') return { ...none, providers: await homeProviders() };
-  return list(s);
+  return titles(s);
 }
 
 export function Browse({ page }: { page: string }) {

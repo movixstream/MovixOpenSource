@@ -3,12 +3,11 @@
     <!-- TV en direct : page des chaînes et lecteur. -->
     <string name="nav_live">TV en direct</string>
     <string name="live_favorites">Favoris</string>
-    <string name="live_all">Toutes les chaînes</string>
-    <string name="live_search">Chercher une chaîne</string>
+    <string name="live_others">Autres chaînes</string>
+    <string name="live_search">Rechercher une chaîne…</string>
     <string name="live_hint">Appui long sur une chaîne pour l\'ajouter aux favoris.</string>
     <string name="live_empty">Aucune chaîne.</string>
     <string name="live_empty_events">Aucune rencontre pour l\'instant.</string>
-    <string name="live_empty_favorites">Aucune chaîne favorite.</string>
     <string name="live_error_title">Chaînes injoignables</string>
     <string name="live_error_body">Vérifie la connexion de la télé, puis réessaie.</string>
     <string name="live_blocked_title">Pas pour ce profil</string>
@@ -18,10 +17,12 @@
     <string name="live_back_to_live">Revenir au direct</string>
     <string name="live_loading">Ouverture de la chaîne…</string>
     <string name="live_failed">Aucun serveur ne répond pour cette chaîne.</string>
+    <string name="live_unreadable">Cette chaîne n\'envoie pas d\'image lisible ici.</string>
     <string name="live_back">Retour</string>
     <string name="live_channels">Chaînes</string>
     <string name="live_servers">Serveur</string>
     <string name="live_server_n">Serveur %1$d</string>
+    <string name="live_standard">Standard</string>
     <string name="live_on_screen">À l\'écran</string>
     <string name="live_previous">Chaîne précédente</string>
     <string name="live_next">Chaîne suivante</string>

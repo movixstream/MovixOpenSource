@@ -1,5 +1,6 @@
 package com.movix.tv.ui.player
 
+import android.content.Context
 import android.util.Log
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
@@ -43,6 +44,7 @@ import com.movix.tv.data.movix.QualityResult
 import com.movix.tv.data.movix.SourceSelector
 import com.movix.tv.data.movix.StreamKind
 import com.movix.tv.data.movix.SubtitleTrack
+import com.movix.tv.data.tmdb.EpisodeDates
 import com.movix.tv.data.tmdb.Episode
 import com.movix.tv.data.party.PartyApi
 import com.movix.tv.data.party.PartyPlayer
@@ -191,6 +193,8 @@ class PlayerController(
     var ended by mutableStateOf(false); private set
     /** Liste des épisodes ouverte : on en choisit un, la suite ne part pas toute seule. */
     var choosingEpisode = false
+    /** Pourquoi aucune source ne se lance ; lu en [PlayerPhase.NO_SOURCE]. */
+    var reason by mutableStateOf<(Context) -> String>({ it.getString(com.movix.tv.R.string.player_no_source) }); private set
     var buffering by mutableStateOf(true); private set
     var positionMs by mutableLongStateOf(0L); private set
     var durationMs by mutableLongStateOf(0L); private set
@@ -249,9 +253,9 @@ class PlayerController(
     /** Lecteur en cours d'extraction sur la télé (panneau Source). */
     var extractingId by mutableStateOf<String?>(null); private set
     /**
-     * Lecteurs dont l'extraction sur la télé a échoué ([PlaybackSource.id]) :
-     * leur ligne reste dans le panneau Source, marquée « ne répond pas », et
-     * OK dessus relance l'extraction.
+     * Sources du serveur tombées en panne et lecteurs dont l'extraction a échoué
+     * ([PlaybackSource.id]) : leur ligne reste dans le panneau Source, marquée
+     * « ne répond pas », et OK dessus refait un essai.
      */
     var extractFailed by mutableStateOf<Set<String>>(emptySet()); private set
 
@@ -290,6 +294,8 @@ class PlayerController(
     private var embeddedCueText: String? = null
     private val failed = HashSet<String>()
     private var kindRetried = false
+    /** Source choisie à la main : gardée même si son format est illisible ici. */
+    private var picked: String? = null
     /** Demande d'URL d'une source à la demande (VoltaFlux) en cours. */
     private var urlJob: Job? = null
     /** URL déjà redemandée après une erreur, et position de la lecture à ce moment-là. */
@@ -302,7 +308,7 @@ class PlayerController(
     private var segmentsRequested = false
 
     /** Choix du compte pour les passages, lus au lancement de chaque titre. */
-    private var skipSettings = SkipSettings.of(null)
+    var skipSettings = SkipSettings.of(null); private set
 
     /** Début des passages déjà sautés tout seuls : revenir en arrière permet de les revoir. */
     private val autoSkipped = HashSet<Long>()
@@ -439,7 +445,8 @@ class PlayerController(
         // Nouvel épisode : les préférences décident à nouveau (un choix manuel ne vaut que pour l'épisode).
         subsManual = false; subsAutoDone = false; subsLang = null
         applySubtitle(SubtitleChoice.Off)
-        subtitleOffsetMs = 0L
+        subtitleOffsetMs = keptOffset()
+        picked = null
         preferredVersion = SourceSelector.versionOf(prefs().version)
         val prefer = preferredVersion
         player.stop()
@@ -519,7 +526,10 @@ class PlayerController(
                 // Rien de jouable côté serveur : extraction sur la télé.
                 val ok = playFromDevice(start)
                 extractAllInBackground()
-                if (ok) sayMissingLanguage(all) else phase = PlayerPhase.NO_SOURCE
+                if (ok) {
+                    loading.join()
+                    sayMissingLanguage(all)
+                } else fail()
                 return@launch
             }
             // Langue préférée absente du serveur, ou seulement au-dessus de la
@@ -532,6 +542,8 @@ class PlayerController(
                 if (playFromDevice(start, only = fromDevice, maxBatches = 1, waitSlow = false)) {
                     extractAllInBackground()
                     loading.join()
+                    // Trop grande sur le serveur, une autre langue a pu être extraite à sa place.
+                    sayMissingLanguage(all)
                     if (all.size > early) addExtractable(all, prefer)
                     return@launch
                 }
@@ -767,6 +779,7 @@ class PlayerController(
     private fun failOver(at: Long? = null) {
         val s = current ?: return
         failed += s.id
+        extractFailed = extractFailed + s.id
         val position = at ?: player.currentPosition.takeIf { it > 0 } ?: pendingStartMs
         val left = sources.filter { it.id !in failed }
         // Les lecteurs extraits pendant la lecture sont en fin de liste : ils passent avant une image trop grande.
@@ -780,7 +793,32 @@ class PlayerController(
         if (deviceJob?.isActive == true) return
         player.stop()
         deviceJob = scope.launch {
-            if (!playFromDevice(position)) phase = PlayerPhase.NO_SOURCE
+            if (!playFromDevice(position)) fail()
+        }
+    }
+
+    /** Rien à lancer : la vraie raison, comme sur le site. */
+    private suspend fun fail() {
+        reason = whyNone()
+        phase = PlayerPhase.NO_SOURCE
+    }
+
+    private suspend fun whyNone(): (Context) -> String {
+        val req = target.request
+        fun say(res: Int, vararg args: Any): (Context) -> String = { it.getString(res, *args) }
+        val show = attempt { container.catalog.info(req.type, req.tmdbId) }
+            ?: return { "${it.getString(com.movix.tv.R.string.error_title)}. ${it.getString(com.movix.tv.R.string.error_body)}" }
+        if (!req.isTv) return show.item.date.let { day -> if (EpisodeDates.upcoming(day) != null) ({ EpisodeDates.releasing(it, day).orEmpty() }) else say(com.movix.tv.R.string.player_no_source) }
+        val season = req.season ?: 1
+        val episode = req.episode ?: 1
+        val episodes = episodesOf(season)
+        val mine = episodes.firstOrNull { it.number == episode }
+        val seasons = if (req.isAnimeMode) animeWork()?.seasons?.indices?.map { it + 1 }.orEmpty() else show.seasonNumbers
+        return when {
+            mine == null && season !in seasons -> say(com.movix.tv.R.string.player_season_missing, season)
+            mine == null && episodes.isNotEmpty() -> say(com.movix.tv.R.string.player_episode_missing, episode, season)
+            EpisodeDates.upcoming(mine?.airDate) != null -> ({ EpisodeDates.label(it, mine?.airDate).orEmpty() })
+            else -> say(if (req.isAnimeMode) com.movix.tv.R.string.player_players_down else com.movix.tv.R.string.player_no_source)
         }
     }
 
@@ -1048,8 +1086,10 @@ class PlayerController(
         if (source.id == current?.id) return
         // URL à la demande encore attendue : le lecteur est vide, sa position ne vaut rien.
         val position = if (urlJob?.isActive == true) pendingStartMs else player.currentPosition.coerceAtLeast(0)
+        picked = source.id
         if (source.playable) {
             failed.remove(source.id)
+            extractFailed = extractFailed - source.id
             rememberVersion(source)
             play(source, position)
             return
@@ -1353,7 +1393,13 @@ class PlayerController(
 
     fun changeOffset(deltaMs: Long) {
         subtitleOffsetMs = (subtitleOffsetMs + deltaMs).coerceIn(-30_000, 30_000)
+        val kept = "$progressKey $subtitleOffsetMs"
+        container.appScope.launch { container.store.set(TvKeys.SUB_OFFSET, kept) }
     }
+
+    /** Décalage réglé pour cette même vidéo ; une autre repart à zéro, comme sur le site. */
+    private fun keptOffset(): Long =
+        container.store.values.value[TvKeys.SUB_OFFSET]?.takeIf { it.substringBeforeLast(' ') == progressKey }?.substringAfterLast(' ')?.toLongOrNull() ?: 0L
 
     fun changeSpeed(value: Float) {
         speed = value
@@ -1402,7 +1448,7 @@ class PlayerController(
                 }
             }
         }
-        videoTracks = video.sortedByDescending { it.height }.distinctBy { it.height }
+        videoTracks = video.sortedByDescending { it.height }.distinctBy { it.label }
         audioTracks = audio
         embeddedTextTracks = text
         checkFormats(tracks)
@@ -1432,7 +1478,7 @@ class PlayerController(
         Log.w("MovixPlayer", "format illisible sur ${current?.label} : $issue")
         // Une autre source peut se lire ici : elle part toute seule. Sinon on dit pourquoi et on laisse choisir.
         val id = current?.id
-        if (sources.any { it.id != id && it.id !in failed }) {
+        if (id != picked && sources.any { it.id != id && it.id !in failed }) {
             failOver()
             return
         }
@@ -1644,11 +1690,11 @@ class PlayerController(
         /**
          * Personne n'attend un lien plus de 3 s : un hébergeur en panne
          * (Uqload le 2026-12-03) faisait attendre le lancement jusqu'à 25 s.
-         * L'extraction, elle, a 10 s pour finir derrière : coupée à 3 s, une
-         * télé ou une connexion lente perdait tous ses lecteurs.
+         * L'extraction, elle, a 25 s pour finir derrière, comme sur LG et Apple
+         * TV : une télé ou une connexion lente perdrait sinon tous ses lecteurs.
          */
         const val EXTRACT_START_WAIT_MS = 3_000L
-        const val EXTRACT_TIMEOUT_MS = 10_000L
+        const val EXTRACT_TIMEOUT_MS = 25_000L
         /** Lecteurs encore à extraire montrés dans le panneau Source. */
         const val MAX_DEVICE_ROWS = 30
         val GENERIC_TRACK = Regex("""(?i)(track|piste|audio|sound|son|subtitle|sous-titres?)\s*#?\d*|\d+""")

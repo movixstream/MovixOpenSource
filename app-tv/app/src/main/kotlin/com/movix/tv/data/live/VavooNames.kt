@@ -5,8 +5,8 @@ import java.util.Locale
 
 /** Un serveur d'une chaîne, lu dans son nom (« TF1 FHD (7) »). */
 class VavooVariant(val id: String, val server: String, val quality: String, val rank: Int, val backup: Boolean, val limited: Boolean) {
-    /** « FHD · 7 » ; vide si le nom ne dit rien. */
-    val label: String get() = listOf(if (quality == VavooNames.STANDARD) "" else quality, server.uppercase(Locale.ROOT)).filter { it.isNotEmpty() }.joinToString(" · ")
+    /** « FHD · #7 » : définition, puis numéro ; vide si le nom ne dit rien. */
+    val label: String get() = listOf(if (quality == VavooNames.STANDARD) "" else quality, if (server.isEmpty()) "" else "#" + server.uppercase(Locale.ROOT)).filter { it.isNotEmpty() }.joinToString(" · ")
 }
 
 class VavooGroup(val name: String, val variants: List<VavooVariant>)

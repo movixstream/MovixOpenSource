@@ -5,7 +5,7 @@
     <string name="age_blocked_title">Restricted content</string>
     <string name="age_blocked_rated">This content is rated %1$d+ and is not available for the current profile (%2$d+).</string>
     <string name="age_blocked_unrated">This content has no age rating and is not available for the current profile (%1$d+).</string>
-    <string name="age_blocked_back">Back</string>
+    <string name="age_blocked_back">Go back</string>
 
     <!-- The profile's restriction can't be read (server unreachable). -->
     <string name="age_unknown_title">Unknown age limit</string>
@@ -40,10 +40,11 @@
     <!-- “Who\'s watching?”: profile created from the TV. -->
     <string name="profiles_add">Add a profile</string>
     <string name="profiles_new_title">New profile</string>
-    <string name="profiles_new_body">Choose its avatar, name and age limit.</string>
+    <string name="profiles_new_body">Choose its avatar, name and age restriction.</string>
     <string name="profiles_new_default_name">Kid</string>
     <string name="profiles_new_name">Name</string>
-    <string name="profiles_new_age">Age limit</string>
+    <string name="profiles_new_age">Age restriction</string>
+    <string name="profiles_new_age_body">Restricts visible content based on age classification.</string>
     <string name="profiles_new_none">No restriction</string>
     <string name="profiles_new_create">Create profile</string>
     <string name="profiles_new_cancel">Cancel</string>
@@ -60,6 +61,8 @@
     <string name="parental_on">Under an age limit, the code is required to lift it, switch to a less restricted profile, manage profiles, link an account or log out. Forgot the code? Reinstall the app.</string>
     <string name="parental_on_account">The code is required to lift an age limit, or to add or delete a profile. Under a limit, it is also required to switch to a less restricted profile, manage profiles, link an account or log out. It applies to every device on the account.</string>
     <string name="parental_forgot">Forgot the code? Choose a new one on the Movix website, in “Manage profiles”.</string>
+    <string name="parental_enter">Enter the parental code to continue.</string>
+    <string name="parental_less_limited">This profile is less restricted. Ask a parent for the code.</string>
     <string name="parental_choose">Choose a 4-digit code</string>
     <string name="parental_confirm">Confirm the code</string>
     <string name="parental_wrong">That isn\'t the right code.</string>
