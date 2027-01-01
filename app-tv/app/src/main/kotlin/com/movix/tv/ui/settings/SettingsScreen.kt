@@ -63,6 +63,7 @@ import com.movix.tv.ui.components.AgeBadge
 import com.movix.tv.ui.components.PillButton
 import com.movix.tv.ui.components.rememberAgeLimit
 import com.movix.tv.ui.components.rememberParentalGate
+import com.movix.tv.ui.library.ConfirmDialog
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
 import com.movix.tv.ui.theme.appLanguage
@@ -117,7 +118,7 @@ fun SettingsScreen(
     onLinkAccount: () -> Unit,
     modifier: Modifier = Modifier,
     onSwitchProfile: () -> Unit = {},
-    onManageProfiles: () -> Unit = {},
+    onManageProfiles: (String?) -> Unit = {},
 ) {
     var pane by rememberSaveable { mutableStateOf(Pane.ACCOUNT) }
     val selectedTab = remember { FocusRequester() }
@@ -125,9 +126,9 @@ fun SettingsScreen(
     val enterPane = { runCatching { paneRequester.requestFocus() }; Unit }
     // Gardé pendant « Qui regarde ? » (l'écran est recomposé au retour).
     var opener by rememberSaveable { mutableStateOf<ProfilesOpener?>(null) }
-    fun open(from: ProfilesOpener, manage: Boolean) {
+    fun open(from: ProfilesOpener, manage: Boolean, code: String? = null) {
         opener = from
-        if (manage) onManageProfiles() else onSwitchProfile()
+        if (manage) onManageProfiles(code) else onSwitchProfile()
     }
     val returned = { opener = null }
 
@@ -166,13 +167,13 @@ fun SettingsScreen(
                         Pane.ACCOUNT -> AccountPane(
                             onLinkAccount = onLinkAccount,
                             onSwitchProfile = { open(ProfilesOpener.ACCOUNT_SWITCH, manage = false) },
-                            onManageProfiles = { open(ProfilesOpener.ACCOUNT_MANAGE, manage = true) },
+                            onManageProfiles = { open(ProfilesOpener.ACCOUNT_MANAGE, manage = true, code = it) },
                             returnTo = opener,
                             onReturned = returned,
                         )
                         Pane.KIDS -> KidsPane(
                             onSwitchProfile = { open(ProfilesOpener.KIDS_SWITCH, manage = false) },
-                            onManageProfiles = { open(ProfilesOpener.KIDS_MANAGE, manage = true) },
+                            onManageProfiles = { open(ProfilesOpener.KIDS_MANAGE, manage = true, code = it) },
                             returnTo = opener,
                             onReturned = returned,
                         )
@@ -202,7 +203,7 @@ fun SettingsScreen(
 private fun AccountPane(
     onLinkAccount: () -> Unit,
     onSwitchProfile: () -> Unit,
-    onManageProfiles: () -> Unit,
+    onManageProfiles: (String?) -> Unit,
     returnTo: ProfilesOpener?,
     onReturned: () -> Unit,
 ) {
@@ -214,7 +215,7 @@ private fun AccountPane(
     val manageRequester = remember { FocusRequester() }
     val gate = rememberParentalGate()
     val ageLimit = rememberAgeLimit()
-    fun ifUnlocked(action: () -> Unit) = gate.ask(container.accounts.parental.locks(ageLimit), action)
+    fun ifUnlocked(action: (String?) -> Unit) = gate.ask(container.accounts.parental.locks(ageLimit), action)
     ReturnFocus(
         when (returnTo) {
             ProfilesOpener.ACCOUNT_SWITCH -> switchRequester
@@ -230,7 +231,7 @@ private fun AccountPane(
         if (linked == null) {
             Text(stringResource(R.string.settings_account_none), style = MovixType.Body)
             Spacer(Modifier.height(12.dp))
-            PillButton(stringResource(R.string.settings_account_link), { ifUnlocked(onLinkAccount) })
+            PillButton(stringResource(R.string.settings_account_link), { ifUnlocked { onLinkAccount() } })
         } else {
             Text(stringResource(R.string.settings_account_profile, linked.profileName), style = MovixType.Body.copy(color = MovixColors.Text))
             // Profil enfant : la restriction appliquée au catalogue de la télé.
@@ -243,11 +244,18 @@ private fun AccountPane(
             }
             Text(stringResource(R.string.settings_account_synced), style = MovixType.Body)
             Spacer(Modifier.height(12.dp))
+            var leaving by remember { mutableStateOf(false) }
+            if (leaving) {
+                ConfirmDialog(
+                    stringResource(R.string.settings_logout_title), stringResource(R.string.settings_logout_body), stringResource(R.string.settings_account_logout),
+                    onClose = { leaving = false },
+                ) { scope.launch { container.sync.flush(); container.accounts.logout(remote = true) } }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PillButton(stringResource(R.string.settings_account_switch), onSwitchProfile, Modifier.focusRequester(switchRequester))
                 // Avatar, nom, limite d'âge et suppression des profils, sans passer par le site.
                 PillButton(stringResource(R.string.profiles_manage), { ifUnlocked(onManageProfiles) }, Modifier.focusRequester(manageRequester))
-                PillButton(stringResource(R.string.settings_account_logout), { ifUnlocked { scope.launch { container.sync.flush(); container.accounts.logout(remote = true) } } })
+                PillButton(stringResource(R.string.settings_account_logout), { ifUnlocked { leaving = true } })
             }
             Spacer(Modifier.height(16.dp))
             val prompt = UiPrefs.flag(values, UiKeys.PROFILE_PROMPT)

@@ -34,7 +34,7 @@ import { isExtensionAvailable, fetchFromExtension } from '../utils/extensionProx
 import { isUserVip } from '../utils/authUtils';
 import { copyText } from '../utils/clipboard';
 import { unsubscribeFromPush } from '../services/pushNotificationService';
-import { clearStoredAuthSession, getResolvedAccountContext, setPendingAuthLink } from '../utils/accountAuth';
+import { endSession, getResolvedAccountContext, sendPendingSync, setPendingAuthLink } from '../utils/accountAuth';
 import {
   formatStorageBytes,
   getAllLocalStorageEntries,
@@ -605,7 +605,7 @@ const SettingsPage: React.FC = () => {
   const [vipKeyError, setVipKeyError] = useState<string | null>(null);
   const [isActivatingKey, setIsActivatingKey] = useState(false);
   const [isVipKeyHovered, setIsVipKeyHovered] = useState(false);
-  const { checkAccessCode, error: authError, lastAttempt } = useAuth();
+  const { checkAccessCode, error: authError } = useAuth();
 
   // ─── Sessions state ──────────────────────────────────────────────────────
 
@@ -873,7 +873,7 @@ const SettingsPage: React.FC = () => {
       setCurrentSessionId(storedSessionId);
     } catch (err: unknown) {
       if (axios.isAxiosError(err) && err.response?.status === 401) {
-        clearStoredAuthSession();
+        endSession();
         sessionStorage.clear();
         window.location.href = '/';
         return;
@@ -1243,14 +1243,6 @@ const SettingsPage: React.FC = () => {
 
   const handleActivatePremiumKey = async () => {
     if (!premiumKey.trim()) return;
-    if (lastAttempt) {
-      const elapsed = Date.now() - lastAttempt;
-      if (elapsed < 30000) {
-        const remaining = Math.ceil((30000 - elapsed) / 1000);
-        setVipKeyError(t('settings.waitBeforeRetry', { seconds: remaining }));
-        return;
-      }
-    }
     setIsActivatingKey(true);
     setVipKeyError(null);
     try {
@@ -1369,6 +1361,7 @@ const SettingsPage: React.FC = () => {
     try {
       const userInfo = getUserInfo();
       if (!userInfo || !['oauth', 'bip39'].includes(userInfo.type)) return;
+      if (sessionId === currentSessionId) await sendPendingSync();
       const response = await axios.post(`${API_URL}/api/sessions/delete`, {
         sessionId
       }, {
@@ -1377,7 +1370,7 @@ const SettingsPage: React.FC = () => {
       if (response.data.success) {
         setSessions(prev => prev.filter(s => s.id !== sessionId));
         if (sessionId === currentSessionId) {
-          clearStoredAuthSession();
+          endSession();
           window.location.href = '/';
         }
       }

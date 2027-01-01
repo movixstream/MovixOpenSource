@@ -1,11 +1,11 @@
 import { tmdbLang } from './i18n';
 import { MediaType } from '../../shared/types';
 import { Continue, continueSince, continueWatching, hideLocally, progressKey } from './library';
-import { hasCode, limitAfterSignOut } from './parental';
+import { hasCode, limitAfterSignOut, noteAccountCode, noteUnlinked, version } from './parental';
 import { HttpError, api, site } from './service';
 import { LISTS } from './shelves';
 import * as store from './store';
-import { isRefused } from '../../../../src/utils/syncOps';
+import { SyncOp, isRefused } from '../../../../src/utils/syncOps';
 import { isSent, isSynced, merge, ops } from './syncMerge';
 
 /** Compte relié, clé VIP, profils et synchronisation (ports de `AccountManager.kt` et `SyncManager.kt`). */
@@ -47,15 +47,18 @@ const ageLimit = (raw: any) => {
   return isNaN(n) ? 7 : Math.max(0, Math.floor(n));
 };
 
-export async function checkVip(key: string): Promise<boolean> {
+/** `wanted` : relu après la réponse, pour ne pas ranger la clé d'un compte déconnecté entre-temps. */
+async function checkVip(key: string, wanted: () => boolean): Promise<boolean> {
   const r = await api('api/check-vip', { headers: { 'x-access-key': key } });
-  if (r.vip === true) store.setJson('tv_vip', { key, active: true, expiresAt: r.expiresAt || null });
+  if (r.vip === true && wanted()) store.setJson('tv_vip', { key, active: true, expiresAt: r.expiresAt || null });
   return r.vip === true;
 }
 /** Contrôle au démarrage : une clé expirée est désactivée, une panne ne change rien. */
 export async function refreshVip(): Promise<void> {
   const v = vip();
-  if (v && !(await checkVip(v.key).catch(() => true))) store.setJson('tv_vip', { ...v, active: false });
+  if (!v) return;
+  const kept = () => (vip() || { key: null }).key === v.key;
+  if (!(await checkVip(v.key, kept).catch(() => true)) && kept()) store.setJson('tv_vip', { ...v, active: false });
 }
 
 // ---------- liaison ----------
@@ -98,7 +101,7 @@ export async function guarded<T>(work: Promise<T>): Promise<T> {
     throw e;
   }
 }
-/** Vide la bibliothèque du compte ; clé VIP et réglages restent. */
+/** Oublie le compte : bibliothèque et clé VIP. Les réglages de la télé restent. */
 function forget(): void {
   const a = account();
   // Avec un code parental, perdre le compte ne lève pas la limite.
@@ -109,6 +112,8 @@ function forget(): void {
   store.set(SENT_AT, null);
   store.set(CACHED, null);
   store.set('tv_account', null);
+  store.set('tv_vip', null);
+  noteUnlinked();
 }
 function clearLibrary(): void {
   Object.keys(store.all()).filter(isSynced).forEach((k) => store.set(k, null, true));
@@ -135,9 +140,11 @@ const CACHED = 'tv_profiles';
 export const cachedProfiles = () => store.json<Profile[]>(CACHED, []);
 export const ageOf = (p: Profile) => ageLimit(p.ageRestriction);
 export async function profiles(): Promise<Profile[]> {
+  const seen = version();
   const r = await guarded(api('api/profiles', { headers: bearer() }));
   const list = (r.profiles || []).filter((p: any) => p && p.id).map((p: any) => ({ id: p.id, name: p.name || '', avatar: p.avatar || null, ageRestriction: p.ageRestriction }));
   store.setJson(CACHED, list);
+  noteAccountCode(r.parentalCode === true, seen);
   return list;
 }
 
@@ -150,9 +157,13 @@ export function failure(e: any): Failure {
 }
 export type Draft = { name?: string; avatar?: string | null; ageRestriction?: number };
 const path = (id: string) => `api/profiles/${encodeURIComponent(id)}`;
+/** Le serveur demande le code parental : pas encore donné, ou changé depuis. */
+export const wantsCode = (e: any) => e instanceof HttpError && (e.reason === 'PARENTAL_CODE_REQUIRED' || e.reason === 'PARENTAL_CODE_WRONG');
+/** Code parental du compte : créer ou changer (PUT), retirer (DELETE), essayer (POST). */
+export const parentalRequest = (method: string, body: any): Promise<any> => guarded(api(`api/profiles/parental${method === 'POST' ? '/check' : ''}`, { method, headers: bearer(), body }));
 /** Modifie un profil : seuls les champs de [changes] partent. */
-export async function updateProfile(id: string, changes: Draft): Promise<void> {
-  await guarded(api(path(id), { method: 'PUT', headers: bearer(), body: changes }));
+export async function updateProfile(id: string, changes: Draft, parentalCode?: string): Promise<void> {
+  await guarded(api(path(id), { method: 'PUT', headers: bearer(), body: { ...changes, parentalCode } }));
   const a = account();
   if (a && a.profileId === id)
     store.setJson('tv_account', {
@@ -163,10 +174,10 @@ export async function updateProfile(id: string, changes: Draft): Promise<void> {
     });
   store.setJson(CACHED, cachedProfiles().map((p) => (p.id === id ? { ...p, ...changes } : p)));
 }
-export const createProfile = (draft: Draft): Promise<any> => guarded(api('api/profiles', { method: 'POST', headers: bearer(), body: draft }));
-export async function deleteProfile(id: string): Promise<void> {
+export const createProfile = (draft: Draft, parentalCode?: string): Promise<any> => guarded(api('api/profiles', { method: 'POST', headers: bearer(), body: { ...draft, parentalCode } }));
+export async function deleteProfile(id: string, parentalCode?: string): Promise<void> {
   // 404 : déjà supprimé ailleurs.
-  await guarded(api(path(id), { method: 'DELETE', headers: bearer() })).catch((e) => {
+  await guarded(api(path(id), { method: 'DELETE', headers: bearer(), body: { parentalCode } })).catch((e) => {
     if (!(e instanceof HttpError && e.status === 404)) throw e;
   });
   store.setJson(CACHED, cachedProfiles().filter((p) => p.id !== id));
@@ -187,7 +198,7 @@ export const switchProfile = (p: Profile): Promise<void> =>
     Object.keys(remote).filter(isSynced).forEach((k) => store.set(k, remote[k], true));
     dataCollection(remote);
     store.setJson('tv_account', { ...a, profileId: p.id, name: p.name, avatar: p.avatar, age: ageLimit(p.ageRestriction) });
-    profileVip(remote);
+    profileVip(a, remote);
   });
 
 // ---------- synchronisation ----------
@@ -231,6 +242,8 @@ const dropRefused = (e: any) => {
   if (!(e instanceof HttpError && isRefused(e.status))) throw e;
 };
 
+const post = (a: Account, list: SyncOp[]) => guarded(api('api/sync', { method: 'POST', headers: bearer(), body: { userType: a.userType, userId: a.userId, profileId: a.profileId, ops: list } }));
+
 export const push = (): Promise<void> => inTurn(send);
 /** Envoie ce que la télé a changé dans chaque clé en attente. */
 async function send(): Promise<void> {
@@ -248,7 +261,7 @@ async function send(): Promise<void> {
     all.push(...ops(k, sent[k], waiting[k]));
   });
   for (let i = 0; i < all.length; i += 100) {
-    await guarded(api('api/sync', { method: 'POST', headers: bearer(), body: { userType: a.userType, userId: a.userId, profileId: a.profileId, ops: all.slice(i, i + 100) } })).catch(dropRefused);
+    await post(a, all.slice(i, i + 100)).catch(dropRefused);
     if (!isCurrent(a)) return;
   }
   // Une clé réécrite pendant l'envoi reste à envoyer, depuis ce que le serveur a maintenant.
@@ -284,10 +297,29 @@ async function library(profileId: string): Promise<{ [k: string]: string }> {
   for (const k of Object.keys(data)) if (data[k] !== null) remote[k] = typeof data[k] === 'string' ? data[k] : JSON.stringify(data[k]);
   return remote;
 }
-/** Clé VIP du profil, si la télé n'en a pas de valable. */
-function profileVip(remote: { [k: string]: string }): void {
+/**
+ * Clé VIP entre la télé et le profil, même règle qu'Android TV (`VipProfileRule.kt`) : la télé sans clé valable prend
+ * celle du profil, un profil sans clé reçoit celle de la télé. Deux clés différentes : personne n'écrase l'autre.
+ */
+function profileVip(a: Account, remote: { [k: string]: string }): void {
   const key = (remote.access_code || '').trim().replace(/^"|"$/g, '').trim();
-  if (key && !vipKey()) checkVip(key).catch(() => {});
+  const mine = vipKey();
+  if (key && !mine) checkVip(key, () => isCurrent(a)).catch(() => {});
+  else if (!key && mine) submitVip(mine).catch(() => {});
+}
+/** Vérifie une clé, puis la range dans le profil ; le serveur la recopie dans les autres profils du compte. */
+export async function submitVip(key: string): Promise<boolean> {
+  const a = account();
+  const valid = await checkVip(key, () => !a || isCurrent(a));
+  if (valid && a && isCurrent(a)) {
+    // Envoi raté : refait à la prochaine synchronisation, si le profil n'a toujours pas de clé.
+    await post(a, [
+      { op: 'set', key: 'access_code', value: key },
+      { op: 'set', key: 'access_code_expires', value: String(vip()!.expiresAt || 'never') },
+      { op: 'set', key: 'is_vip', value: 'true' },
+    ]).catch(() => {});
+  }
+  return valid;
 }
 
 /** Collecte de données : acceptée sauf refus, mais inconnue (donc rien d'envoyé) tant que le profil n'a pas été lu. */
@@ -308,7 +340,7 @@ export const sync = (): Promise<void> =>
     const bases: Pending = {};
     Object.keys(waiting).concat(toSend).forEach((k) => (bases[k] = k in remote ? remote[k] : null));
     store.setJson(PENDING, bases);
-    profileVip(remote);
+    profileVip(a, remote);
     // Restriction d'âge changée depuis le site.
     profiles().then((list) => {
       const mine = list.filter((p) => p.id === a.profileId)[0];

@@ -32,8 +32,8 @@ import java.io.IOException
 /** La session de la télé n'existe plus (supprimée depuis le site) : il faut se reconnecter. */
 class SessionRevokedException : IOException("session révoquée")
 
-/** Le serveur a refusé un réglage de profil (nom refusé, cinq profils déjà, profil supprimé) : réessayer tel quel ne changera rien. */
-class ProfileRefusedException(val code: Int) : IOException("profil refusé ($code)")
+/** Le serveur a refusé un réglage de profil (nom refusé, cinq profils déjà, profil supprimé) : réessayer tel quel ne changera rien. [wantsCode] : il demande le code parental. */
+class ProfileRefusedException(val code: Int, val wantsCode: Boolean = false) : IOException("profil refusé ($code)")
 
 /**
  * Champs d'un profil à changer sur le serveur (`PUT /api/profiles/{id}`) ;
@@ -85,8 +85,9 @@ internal object AgeRestrictionSerializer : KSerializer<Int> {
     override fun serialize(encoder: Encoder, value: Int) = encoder.encodeInt(value)
 }
 
+/** [parentalCode] : le compte a un code parental. */
 @Serializable
-internal data class ProfilesResponse(val profiles: List<LinkedProfile> = emptyList())
+data class ProfilesResponse(val profiles: List<LinkedProfile> = emptyList(), val parentalCode: Boolean = false)
 
 /** Réponse de `PUT /api/profiles/{id}` et de `POST /api/profiles` : `{ success, profile }`. */
 @Serializable
@@ -139,16 +140,39 @@ class AccountApi(private val client: OkHttpClient, private val json: Json, priva
 
     /**
      * Profils du compte (`GET /api/profiles`, le même appel que la page
-     * « Qui regarde ? » du site) : `{ success, profiles: [{ id, name, avatar, ageRestriction, … }] }`.
+     * « Qui regarde ? » du site) : `{ success, profiles: [{ id, name, avatar, ageRestriction, … }], parentalCode }`.
      */
-    suspend fun profiles(token: String): List<LinkedProfile> = withContext(Dispatchers.IO) {
+    suspend fun profiles(token: String): ProfilesResponse = withContext(Dispatchers.IO) {
         val req = Request.Builder().url(url("api/profiles")).header("Authorization", "Bearer $token").build()
         client.newCall(req).execute().use { res ->
             if (res.code == 401) throw SessionRevokedException()
             if (!res.isSuccessful) throw IOException("profiles ${res.code}")
-            json.decodeFromString(ProfilesResponse.serializer(), res.body.string()).profiles.filter { it.id.isNotBlank() }
+            json.decodeFromString(ProfilesResponse.serializer(), res.body.string()).let { r -> r.copy(profiles = r.profiles.filter { it.id.isNotBlank() }) }
         }
     }
+
+    /**
+     * Code parental du compte : [code] à créer ou à la place de l'actuel (`PUT`),
+     * [current] à retirer (`DELETE`) ou à essayer (`POST`).
+     */
+    suspend fun parental(method: String, token: String, current: String?, code: String? = null): ParentalLock.Outcome = withContext(Dispatchers.IO) {
+        val body = buildJsonObject { code?.let { put("code", it) }; current?.let { put("parentalCode", it) } }
+        val req = Request.Builder().url(url("api/profiles/parental" + if (method == "POST") "/check" else ""))
+            .method(method, body.toString().toRequestBody(jsonType))
+            .header("Authorization", "Bearer $token")
+            .build()
+        client.newCall(req).execute().use { res ->
+            if (res.code == 401) throw SessionRevokedException()
+            if (res.isSuccessful) ParentalLock.Outcome.OK else ParentalRules.outcome(refusal(res.body.string()))
+        }
+    }
+
+    /** `code` de la réponse, quand le serveur explique son refus. */
+    private fun refusal(body: String): String? =
+        runCatching { (json.parseToJsonElement(body) as? JsonObject)?.get("code")?.let { it as? JsonPrimitive }?.contentOrNull }.getOrNull()
+
+    private fun refused(code: Int, body: String) =
+        ProfileRefusedException(code, wantsCode = ParentalRules.outcome(refusal(body)) == ParentalLock.Outcome.WRONG)
 
     /**
      * Mode enfant : pose la restriction d'âge [age] (0 = aucune, 7, 12, 16 ou 18)
@@ -156,40 +180,46 @@ class AccountApi(private val client: OkHttpClient, private val json: Json, priva
      * reçus, le nom et l'avatar du profil restent ceux du site. Rend le profil
      * tel que le serveur l'a enregistré.
      */
-    suspend fun updateProfileAge(token: String, profileId: String, age: Int): LinkedProfile =
-        updateProfile(token, profileId, ProfileEdit(ageRestriction = age))
+    suspend fun updateProfileAge(token: String, profileId: String, age: Int, parentalCode: String? = null): LinkedProfile =
+        updateProfile(token, profileId, ProfileEdit(ageRestriction = age), parentalCode)
 
     /**
      * « Gérer les profils » : envoie seulement les champs de [edit] (le serveur
      * ne modifie que ceux qu'il reçoit). Rend le profil tel que le serveur l'a
      * enregistré. [edit] vide : refusé ici, le serveur répondrait 400.
      */
-    suspend fun updateProfile(token: String, profileId: String, edit: ProfileEdit): LinkedProfile {
+    suspend fun updateProfile(token: String, profileId: String, edit: ProfileEdit, parentalCode: String? = null): LinkedProfile {
         require(!edit.isEmpty) { "rien à modifier" }
         val body = buildJsonObject {
             edit.name?.let { put("name", it) }
             edit.avatar?.let { put("avatar", it) }
             edit.ageRestriction?.let { put("ageRestriction", it) }
+            parentalCode?.let { put("parentalCode", it) }
         }
         return profileCall("PUT", "api/profiles/$profileId", body, token)
     }
 
     /** Nouveau profil du compte (cinq au plus). [avatar] : chemin `/avatars/…` du site. */
-    suspend fun createProfile(token: String, name: String, avatar: String, age: Int): LinkedProfile =
-        profileCall("POST", "api/profiles", buildJsonObject { put("name", name); put("avatar", avatar); put("ageRestriction", age) }, token)
+    suspend fun createProfile(token: String, name: String, avatar: String, age: Int, parentalCode: String? = null): LinkedProfile =
+        profileCall(
+            "POST", "api/profiles",
+            buildJsonObject { put("name", name); put("avatar", avatar); put("ageRestriction", age); parentalCode?.let { put("parentalCode", it) } },
+            token,
+        )
 
     /**
      * Supprime le profil [profileId] et, sur le serveur, son historique et ses
      * données (`DELETE /api/profiles/{id}`). Mêmes erreurs que [profileCall] ;
      * 404 (profil déjà supprimé ailleurs) : [ProfileRefusedException] de code 404.
      */
-    suspend fun deleteProfile(token: String, profileId: String): Unit = withContext(Dispatchers.IO) {
-        val req = Request.Builder().url(url("api/profiles/$profileId")).delete()
+    suspend fun deleteProfile(token: String, profileId: String, parentalCode: String? = null): Unit = withContext(Dispatchers.IO) {
+        val body = parentalCode?.let { buildJsonObject { put("parentalCode", it) }.toString().toRequestBody(jsonType) }
+        val req = Request.Builder().url(url("api/profiles/$profileId")).delete(body)
             .header("Authorization", "Bearer $token")
             .build()
         client.newCall(req).execute().use { res ->
             if (res.code == 401) throw SessionRevokedException()
-            if (res.code in 400..499 && res.code != 429) throw ProfileRefusedException(res.code)
+            if (res.code in 400..499 && res.code != 429) throw refused(res.code, res.body.string())
             if (!res.isSuccessful) throw IOException("suppression du profil ${res.code}")
         }
     }
@@ -202,7 +232,7 @@ class AccountApi(private val client: OkHttpClient, private val json: Json, priva
         client.newCall(req).execute().use { res ->
             if (res.code == 401) throw SessionRevokedException()
             // 429 : trop d'appels, réessayer plus tard peut marcher (ce n'est pas un refus).
-            if (res.code in 400..499 && res.code != 429) throw ProfileRefusedException(res.code)
+            if (res.code in 400..499 && res.code != 429) throw refused(res.code, res.body.string())
             if (!res.isSuccessful) throw IOException("$path ${res.code}")
             json.decodeFromString(ProfileResponse.serializer(), res.body.string()).profile?.takeIf { it.id.isNotBlank() }
                 ?: throw IOException("$path : réponse sans profil")
@@ -214,7 +244,7 @@ class AccountApi(private val client: OkHttpClient, private val json: Json, priva
         val req = Request.Builder().url(url("api/profiles/$profileId/data")).header("Authorization", "Bearer $token").build()
         client.newCall(req).execute().use { res ->
             if (res.code == 401) throw SessionRevokedException()
-            if (!res.isSuccessful) throw IOException("profile data ${res.code}")
+            if (!res.isSuccessful) throw MovixHttpException(res.code, "profile data ${res.code}")
             val root = json.parseToJsonElement(res.body.string()) as? JsonObject
             // Une réponse sans données n'est pas un profil vide : la télé effacerait sa bibliothèque.
             val data = root?.get("data") as? JsonObject ?: throw IOException("profile data sans données")

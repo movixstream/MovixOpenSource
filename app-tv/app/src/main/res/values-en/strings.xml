@@ -107,6 +107,8 @@
     <string name="settings_account_link">Connect my account</string>
     <string name="settings_account_profile">Profile %s</string>
     <string name="settings_account_logout">Sign out</string>
+    <string name="settings_logout_title">Sign out?</string>
+    <string name="settings_logout_body">History and lists will be erased from this TV, not from your account. The VIP key is removed from the TV.</string>
     <string name="settings_account_synced">Resume, history and My list are synced with the website.</string>
 
     <string name="settings_vip_title">VIP key</string>

@@ -125,11 +125,13 @@ fun MovixRoot(onExit: () -> Unit) {
     var picker by remember { mutableStateOf<ProfilePickerFrom?>(null) }
     // « Gérer les profils » (Réglages) : « Qui regarde ? » s'ouvre en mode gestion.
     var pickerManage by remember { mutableStateOf(false) }
+    var pickerCode by remember { mutableStateOf<String?>(null) }
     var refocusContent by remember { mutableIntStateOf(0) }
     val closePicker = {
         if (picker == ProfilePickerFrom.SETTINGS) refocusContent++
         picker = null
         pickerManage = false
+        pickerCode = null
     }
 
     BackHandler {
@@ -153,7 +155,7 @@ fun MovixRoot(onExit: () -> Unit) {
     if (!started) {
         Box(Modifier.fillMaxSize().background(MovixColors.Ink))
     } else if (picker != null) {
-        ProfilePickerScreen(onDone = closePicker, onBack = closePicker, startManaging = pickerManage)
+        ProfilePickerScreen(onDone = closePicker, onBack = closePicker, startManaging = pickerManage, startCode = pickerCode)
     } else AnimatedContent(
         targetState = nav.current,
         contentKey = { r ->
@@ -201,7 +203,7 @@ fun MovixRoot(onExit: () -> Unit) {
                             onLinkAccount = { nav.push(Route.Link) },
                             modifier = contentModifier.padding(start = 60.dp),
                             onSwitchProfile = { picker = ProfilePickerFrom.SETTINGS },
-                            onManageProfiles = { pickerManage = true; picker = ProfilePickerFrom.SETTINGS },
+                            onManageProfiles = { pickerManage = true; pickerCode = it; picker = ProfilePickerFrom.SETTINGS },
                         )
                         Section.WATCHLIST -> LibraryScreen(
                             onOpen = { nav.push(Route.Details(it.type, it.id, it)) },

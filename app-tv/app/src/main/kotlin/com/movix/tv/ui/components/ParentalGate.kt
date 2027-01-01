@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Text
 import com.movix.tv.R
 import com.movix.tv.container
@@ -40,24 +41,26 @@ import com.movix.tv.ui.search.IconKey
 import com.movix.tv.ui.search.TextKey
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Demande le code parental avant une action. */
 @Stable
 class ParentalGate {
-    internal class Request(val create: Boolean, val action: () -> Unit)
+    internal class Request(val create: Boolean, val current: String? = null, val action: (String?) -> Unit)
 
     internal var request by mutableStateOf<Request?>(null)
 
-    /** Exécute [action], après le code si [guarded] ; Retour l'annule. */
-    fun ask(guarded: Boolean, action: () -> Unit) {
-        if (guarded) request = Request(create = false, action) else action()
+    /** Exécute [action], après le code si [guarded] ; Retour l'annule. Le code donné lui est passé : le serveur le redemande. */
+    fun ask(guarded: Boolean, action: (String?) -> Unit) {
+        if (guarded) request = Request(create = false, action = action) else action(null)
     }
 
-    /** Choix d'un code, saisi deux fois. */
-    fun create() {
-        request = Request(create = true) {}
+    /** Choix d'un code, saisi deux fois ; [current] : celui qu'il remplace. */
+    fun create(current: String? = null) {
+        request = Request(create = true, current) {}
     }
 }
 
@@ -71,9 +74,9 @@ fun rememberParentalGate(): ParentalGate {
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
         ) {
             key(request) {
-                CodePad(request.create) {
+                CodePad(request) { code ->
                     gate.request = null
-                    request.action()
+                    request.action(code)
                 }
             }
         }
@@ -83,8 +86,10 @@ fun rememberParentalGate(): ParentalGate {
 
 /** Pavé de chiffres : le code part tout seul au quatrième. */
 @Composable
-private fun CodePad(create: Boolean, onApproved: () -> Unit) {
+private fun CodePad(request: ParentalGate.Request, onApproved: (String) -> Unit) {
+    val create = request.create
     val lock = LocalContext.current.container.accounts.parental
+    val ofAccount by lock.ofAccount.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var typed by remember { mutableStateOf("") }
     var first by remember { mutableStateOf<String?>(null) }
@@ -96,21 +101,23 @@ private fun CodePad(create: Boolean, onApproved: () -> Unit) {
     }
 
     suspend fun submit(code: String) {
-        if (!create) {
-            when (lock.check(code)) {
-                ParentalLock.Outcome.OK -> onApproved()
-                ParentalLock.Outcome.WRONG -> problem = R.string.parental_wrong
-                ParentalLock.Outcome.WAIT -> problem = R.string.parental_wait
-            }
-        } else if (first == null) {
+        if (create && first == null) {
             first = code
-        } else if (first != code) {
+            return
+        }
+        if (create && first != code) {
             first = null
             problem = R.string.parental_differ
-        } else {
-            lock.set(code)
-            onApproved()
+            return
         }
+        // Mené au bout même si on quitte : sinon le compte aurait le code sans que la télé le sache.
+        when (withContext(NonCancellable) { if (create) lock.set(code, request.current) else lock.check(code) }) {
+            ParentalLock.Outcome.OK -> return onApproved(code)
+            ParentalLock.Outcome.WRONG -> problem = R.string.parental_wrong
+            ParentalLock.Outcome.WAIT -> problem = R.string.parental_wait
+            ParentalLock.Outcome.OFFLINE -> problem = R.string.profiles_network
+        }
+        first = null
     }
 
     fun type(digit: Char) {
@@ -159,6 +166,10 @@ private fun CodePad(create: Boolean, onApproved: () -> Unit) {
                         if (typed.length < ParentalRules.LENGTH) typed = typed.dropLast(1)
                     }
                 }
+            }
+            if (!create && ofAccount) {
+                Spacer(Modifier.height(14.dp))
+                Text(stringResource(R.string.parental_forgot), style = MovixType.Body, textAlign = TextAlign.Center)
             }
         }
     }

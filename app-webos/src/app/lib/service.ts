@@ -63,8 +63,16 @@ export interface HttpOptions {
   timeoutMs?: number;
 }
 export class HttpError extends Error {
-  constructor(readonly status: number) {
+  /** [reason] : `code` de la réponse, quand le serveur explique son refus. */
+  constructor(readonly status: number, readonly reason?: string) {
     super(`HTTP ${status}`);
+  }
+}
+function reasonOf(body: string): string | undefined {
+  try {
+    return JSON.parse(body).code;
+  } catch (e) {
+    return undefined;
   }
 }
 /** Requête par le service ; réponse JSON. */
@@ -76,7 +84,7 @@ export async function getJson(url: string, o: HttpOptions = {}): Promise<any> {
     headers: o.body ? { 'Content-Type': 'application/json; charset=utf-8', ...o.headers } : o.headers,
     body: typeof o.body === 'string' ? o.body : o.body ? JSON.stringify(o.body) : null,
   });
-  if (r.status < 200 || r.status >= 300) throw new HttpError(r.status);
+  if (r.status < 200 || r.status >= 300) throw new HttpError(r.status, reasonOf(r.body));
   return r.body ? JSON.parse(r.body) : null;
 }
 export const api = (path: string, o?: HttpOptions) => getJson(API + path, o);

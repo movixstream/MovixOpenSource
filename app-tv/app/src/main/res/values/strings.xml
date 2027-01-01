@@ -109,6 +109,8 @@
     <string name="settings_account_link">Connecter mon compte</string>
     <string name="settings_account_profile">Profil %s</string>
     <string name="settings_account_logout">Se déconnecter</string>
+    <string name="settings_logout_title">Se déconnecter ?</string>
+    <string name="settings_logout_body">L\'historique et les listes seront effacés de cette télé, pas de ton compte. La clé VIP est retirée de la télé.</string>
     <string name="settings_account_synced">Reprise, historique et Ma liste synchronisés avec le site.</string>
 
     <string name="settings_vip_title">Clé VIP</string>

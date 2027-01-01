@@ -100,7 +100,7 @@ private val ManageVeil = Color(0x99000000)
  * qui avait ouvert le cran quitté.
  */
 @Composable
-fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier, startManaging: Boolean = false) {
+fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier, startManaging: Boolean = false, startCode: String? = null) {
     val container = LocalContext.current.container
     val scope = rememberCoroutineScope()
     val account by container.accounts.state.collectAsStateWithLifecycle()
@@ -116,6 +116,8 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
     var attempt by remember { mutableIntStateOf(0) }
 
     var managing by remember { mutableStateOf(startManaging) }
+    // Code parental donné pour cet écran : le serveur le demande à chaque changement protégé.
+    var code by remember { mutableStateOf(startCode) }
     // Éditeur ouvert (nouveau profil ou profil existant), gardé pendant le choix de l'avatar.
     var draft by remember { mutableStateOf<ProfileDraft?>(null) }
     var pickingAvatar by remember { mutableStateOf(false) }
@@ -200,7 +202,16 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
     }
 
     /** Déjà en gestion, le code a été donné à l'ouverture. */
-    fun ifUnlocked(action: () -> Unit) = gate.ask(!managing && parental.locks(account?.ageRestriction), action)
+    fun ifUnlocked(action: () -> Unit) = gate.ask(!managing && parental.locks(account?.ageRestriction)) {
+        if (it != null) code = it
+        action()
+    }
+
+    /** Le serveur demande le code : le donner, puis recommencer. */
+    fun retryWithCode(again: () -> Unit) = gate.ask(true) {
+        code = it
+        again()
+    }
 
     fun openEditor(p: LinkedProfile) {
         if (switching || busy != null) return
@@ -236,8 +247,8 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
         scope.launch {
             // Mené au bout même si l'écran se ferme : le profil enregistré est gardé sur la télé.
             val result = withContext(NonCancellable) {
-                if (original == null) container.accounts.createProfile(d.name, d.limit, d.avatar)
-                else container.accounts.updateProfile(original, d.name, d.avatar, d.limit)
+                if (original == null) container.accounts.createProfile(d.name, d.limit, d.avatar, code)
+                else container.accounts.updateProfile(original, d.name, d.avatar, d.limit, code)
             }
             busy = null
             when (result.status) {
@@ -251,6 +262,7 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
                     // La liste du serveur fait foi (elle a pu être lue avant l'envoi). Rien envoyé : rien à relire.
                     if (saved !== original) attempt++
                 }
+                ProfileChange.CODE -> retryWithCode(::save)
                 ProfileChange.REFUSED -> error = if (original == null) R.string.profiles_new_refused else R.string.profiles_edit_refused
                 ProfileChange.NETWORK -> error = R.string.profiles_network
                 // Session supprimée depuis le site : l'écran le dit (plus de compte).
@@ -265,7 +277,7 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
         error = null
         busy = R.string.profiles_deleting
         scope.launch {
-            val status = withContext(NonCancellable) { container.accounts.deleteProfile(target) }
+            val status = withContext(NonCancellable) { container.accounts.deleteProfile(target, code) }
             busy = null
             when (status) {
                 ProfileChange.OK -> {
@@ -276,6 +288,7 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
                     closeEditor(neighbor?.let { ListFocus.Tile(it.id) } ?: ListFocus.Add)
                     attempt++
                 }
+                ProfileChange.CODE -> retryWithCode(::delete)
                 ProfileChange.REFUSED -> error = R.string.profiles_delete_refused
                 ProfileChange.NETWORK -> error = R.string.profiles_network
                 ProfileChange.SIGNED_OUT -> signedOut = true

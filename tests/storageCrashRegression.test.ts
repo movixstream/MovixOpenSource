@@ -27,7 +27,7 @@ test('Wrapped renonce à la collecte quand le stockage de confidentialité est f
     useCallback: (callback: unknown) => callback,
     localStorage: { getItem() { throw new DOMException('Closed', 'NS_ERROR_ABORT'); } },
   };
-  const isEnabled = sourceFunction('src/hooks/useWrappedTracker.ts', 'isDataCollectionEnabled', bindings);
+  const isEnabled = sourceFunction('src/utils/knownProfileData.ts', 'isViewingCollectionAllowed', bindings);
   const getUserInfo = sourceFunction('src/hooks/useWrappedTracker.ts', 'getUserInfo', bindings);
   assert.equal(isEnabled(), false);
   assert.deepEqual(getUserInfo(), { authToken: null, profileId: null, userId: null });

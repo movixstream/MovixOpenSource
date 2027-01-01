@@ -5,6 +5,7 @@ import {
     type PageData, type TrackerTarget, type ViewingData, type WrappedTracker,
 } from '../utils/wrappedTrackerCore';
 import { isPlaybackMoving, subscribePlayback } from '../utils/playerActivity';
+import { isViewingCollectionAllowed } from '../utils/knownProfileData';
 import { heatKey, restoreHeatBuckets, setHeatTarget, takeHeatBuckets, toHeatTarget } from '../utils/watchHeat';
 
 const MAIN_API = import.meta.env.VITE_MAIN_API;
@@ -21,25 +22,13 @@ interface UseWrappedTrackerOptions {
 
 /**
  * Hook to track viewing time and page visits for Movix Wrapped 2026.
- * Respects privacy_data_collection setting in localStorage.
+ * Collecte permise ou non : isViewingCollectionAllowed (utils/knownProfileData.ts).
  * Sends data every 30 seconds to minimize request spam.
  * Le cumul et les règles d'envoi sont dans utils/wrappedTrackerCore.ts.
  */
 export function useWrappedTracker(options: UseWrappedTrackerOptions) {
     const { mode, isActive = true } = options;
     const heatEnabled = mode === 'viewing' && options.heat !== false;
-
-    // Check if data collection is enabled
-    const isDataCollectionEnabled = useCallback(() => {
-        try {
-            const setting = localStorage.getItem('privacy_data_collection');
-            // Default to true, disable only if explicitly set to 'false'
-            return setting !== 'false';
-        } catch {
-            // Pas de collecte si la préférence de confidentialité est illisible.
-            return false;
-        }
-    }, []);
 
     // Get user and profile IDs
     // IMPORTANT: Priority must match the JWT token generation order in the server
@@ -107,7 +96,7 @@ export function useWrappedTracker(options: UseWrappedTrackerOptions) {
     if (!trackerRef.current) {
         trackerRef.current = createWrappedTracker<TrackerTarget>({
             now: Date.now,
-            collectionEnabled: isDataCollectionEnabled,
+            collectionEnabled: isViewingCollectionAllowed,
             send: sendToApi,
         });
     }
@@ -156,7 +145,7 @@ export function useWrappedTracker(options: UseWrappedTrackerOptions) {
     }, [tracker, heatEnabled]);
 
     return {
-        isTracking: isActive && isDataCollectionEnabled(),
+        isTracking: isActive && isViewingCollectionAllowed(),
     };
 }
 

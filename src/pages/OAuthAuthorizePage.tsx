@@ -7,7 +7,7 @@ import { ArrowRight, Bell, BellPlus, BookmarkMinus, BookmarkPlus, ChevronDown, C
 import { Button } from '../components/ui/button';
 import { discordAuth } from '../services/discordAuth';
 import { googleAuth } from '../services/googleAuth';
-import { broadcastAuthChange, clearPendingAuthAction, clearStoredAuthSession, setPendingAuthAuthorize } from '../utils/accountAuth';
+import { clearPendingAuthAction, endSession, sendPendingSync, setPendingAuthAuthorize } from '../utils/accountAuth';
 import { useProfile } from '../context/ProfileContext';
 import movixIcon from '@/assets/brand/movix.svg';
 
@@ -444,10 +444,10 @@ const OAuthAuthorizePage: React.FC = () => {
     window.location.replace(targetPath);
   };
 
-  const handleSwitchAccount = () => {
+  const handleSwitchAccount = async () => {
+    await sendPendingSync();
     clearPendingAuthAction();
-    clearStoredAuthSession();
-    broadcastAuthChange();
+    endSession();
     window.location.reload();
   };
 

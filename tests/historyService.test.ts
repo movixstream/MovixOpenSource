@@ -613,3 +613,31 @@ test('hideContinueWatching invité → false sans requête, erreur → false', a
   const failing = loadService(LOGGED_IN, new Error('réseau'));
   assert.equal(await failing.service.hideContinueWatching('movie', 1), false);
 });
+
+test('serveur muet : la dernière bonne rangée reste, pour ce profil et cette langue', async () => {
+  const storage: Record<string, string> = { ...LOGGED_IN };
+  let up = true;
+  const { service } = loadService(storage, async () => {
+    if (!up) throw new Error('réseau');
+    return { status: 200, data: { items: [continueItem()], complete: true } };
+  });
+  assert.equal(service.lastContinueRow('fr-FR'), null);
+  await service.fetchContinueWatching('fr-FR');
+  up = false;
+  assert.equal(await service.fetchContinueWatching('fr-FR'), null);
+  assert.deepEqual(service.lastContinueRow('fr-FR')?.items, [continueItem()]);
+  assert.equal(service.lastContinueRow('en-US'), null);
+  storage.selected_profile_id = 'profil-2';
+  assert.equal(service.lastContinueRow('fr-FR'), null);
+  storage.selected_profile_id = 'profil-1';
+  storage.settings_disable_history = 'true';
+  assert.equal(service.lastContinueRow('fr-FR'), null);
+});
+
+test('un titre lu pendant la panne passe devant la dernière bonne rangée, sans doublon', () => {
+  const { service } = loadService(LOGGED_IN);
+  const card = (id: number, lastAccessed: string) => ({ id, media_type: 'movie', lastAccessed });
+  const row = [card(1, '2026-10-16T10:00:00.000Z'), card(2, '2026-10-15T10:00:00.000Z')];
+  const local = [card(2, '2026-10-16T12:00:00.000Z'), card(3, '2026-10-01T10:00:00.000Z')];
+  assert.deepEqual(service.mergeRecentLocal(row, '2026-10-16T11:00:00.000Z', local), [local[0], row[0]]);
+});

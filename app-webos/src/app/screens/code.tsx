@@ -1,14 +1,25 @@
 import { useState } from 'preact/hooks';
+import { wantsCode } from '../lib/account';
 import { t } from '../lib/i18n';
 import * as nav from '../lib/nav';
 import * as parental from '../lib/parental';
 import { F, Icon } from '../ui/parts';
 
-/** Exécute [then], après le code si [guarded]. */
-export const withCode = (guarded: boolean, then: () => void) => (guarded ? nav.open('code', { then }) : then());
+type Then = (code?: string) => void;
+/** Exécute [then], après le code si [guarded]. Le code donné lui est passé : le serveur le redemande. */
+export const withCode = (guarded: boolean, then: Then) => (guarded ? nav.open('code', { then }) : then());
 
-/** Pavé de chiffres : le code part tout seul au quatrième. [create] : en choisir un, saisi deux fois. Retour annule. */
-export function CodeScreen({ create, then }: { create?: boolean; then?: () => void }) {
+/** Le serveur a refusé faute de code : le demander, puis recommencer avec. `false` : autre erreur. */
+export function retryWithCode(e: any, again: Then): boolean {
+  if (!wantsCode(e)) return false;
+  parental.noteAccountCode(true);
+  withCode(true, again);
+  return true;
+}
+const PROBLEMS = { wrong: 'parental_wrong', wait: 'parental_wait', offline: 'profiles_network' };
+
+/** Pavé de chiffres : le code part tout seul au quatrième. [create] : en choisir un, saisi deux fois, [current] étant l'actuel. Retour annule. */
+export function CodeScreen({ create, current, then }: { create?: boolean; current?: string; then?: Then }) {
   const [typed, setTyped] = useState('');
   const [first, setFirst] = useState('');
   const [problem, setProblem] = useState('');
@@ -19,12 +30,15 @@ export function CodeScreen({ create, then }: { create?: boolean; then?: () => vo
       return setProblem('parental_differ');
     }
     const key = nav.top()!.key;
-    const outcome = create ? await parental.setCode(code).then(() => 'ok') : await parental.check(code);
-    if (outcome !== 'ok') return setProblem(outcome === 'wait' ? 'parental_wait' : 'parental_wrong');
+    const outcome = create ? await parental.setCode(code, current) : await parental.check(code);
+    if (outcome !== 'ok') {
+      setFirst('');
+      return setProblem(PROBLEMS[outcome]);
+    }
     // Retour pendant la vérification : l'action est annulée.
     if (nav.top()!.key !== key) return;
     nav.close();
-    if (then) then();
+    if (then) then(code);
   };
   const type = (digit: string) => {
     if (typed.length >= parental.LENGTH) return;
@@ -70,6 +84,7 @@ export function CodeScreen({ create, then }: { create?: boolean; then?: () => vo
           </F>
         </div>
       </div>
+      {!create && parental.ofAccount() && <p class="body forgot">{t('parental_forgot')}</p>}
     </div>
   );
 }

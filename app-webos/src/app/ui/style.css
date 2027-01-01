@@ -166,10 +166,15 @@ svg.fill { fill: currentColor; stroke: none; }
 .msg .body { margin-top: 28px; }
 .msg .btn { display: inline-flex; margin-top: 44px; }
 .veil { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(10,10,10,.86); z-index: 20; display: flex; align-items: center; }
-.ask { margin-left: 168px; width: 1040px; }
-.ask .body { margin-top: 24px; }
+.ask, .fmtd { width: 1040px; margin: auto; padding: 56px; border-radius: 28px; background: var(--panel); }
+.ask .tt { font: 700 44px/54px Bricolage, sans-serif; letter-spacing: 0; }
+.ask .body { margin-top: 32px; }
 .ask .inf { margin-top: 40px; }
-.ask .btns { margin-top: 48px; }
+.ask .btns { margin-top: 36px; }
+.ask.page { margin: 0 0 0 168px; padding: 0; background: none; }
+.ask.page .tt { font: 800 80px/84px Bricolage, sans-serif; letter-spacing: -.02em; }
+.ask.page .body { margin-top: 24px; }
+.ask.page .btns { margin-top: 48px; }
 .center { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; }
 .spin { width: 72px; height: 72px; border-radius: 50%; border: 6px solid var(--rail); border-top-color: var(--text); animation: spin .9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -371,6 +376,7 @@ svg.fill { fill: currentColor; stroke: none; }
 .pin .kl { margin-bottom: 16px; }
 .pin .key { height: 88px; margin-right: 16px; }
 .pin .key.none { background: none; }
+.pin .forgot { margin-top: 28px; }
 
 /* Écran de veille */
 .saver { position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 40; background: #000; overflow: hidden; animation: fade .8s linear; }
@@ -476,7 +482,6 @@ svg.fill { fill: currentColor; stroke: none; }
 .epc .now { position: absolute; left: 14px; top: 14px; background: var(--red); font: 700 22px/28px Instrument, sans-serif; padding: 4px 12px; border-radius: 8px; }
 .epc .nmb { margin-top: 16px; font-size: 26px; color: var(--muted); }
 .epc:focus .nmb { color: var(--text); }
-.fmtd { width: 1040px; margin: auto; padding: 56px; border-radius: 28px; background: var(--panel); }
 
 /* Pastilles rondes, Ma liste et listes perso */
 svg.full { fill: currentColor; fill-rule: evenodd; }
@@ -491,6 +496,7 @@ svg.full { fill: currentColor; fill-rule: evenodd; }
 .hint { position: absolute; right: 96px; top: 10px; display: none; align-items: center; font: 500 22px/28px Instrument, sans-serif; color: var(--muted); }
 .seasons:focus-within .hint { display: flex; }
 .hint b { padding: 4px 14px; margin: 0 12px; border-radius: 40px; background: var(--chip); color: var(--text); font: 700 20px/26px Instrument, sans-serif; }
+/* Sur l'écran qui l'ouvre, visible derrière : menu d'un titre, question. */
 .menu { position: fixed; background: rgba(10,10,10,.8); justify-content: center; }
 .mn { width: 800px; padding: 36px; border-radius: 32px; background: var(--panel); }
 .mh { display: flex; align-items: center; margin-bottom: 24px; }

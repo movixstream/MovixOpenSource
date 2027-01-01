@@ -38,6 +38,7 @@ const { recordEvent: recordOAuthAppEvent, grantVip: grantVipFromAppBalance } = r
 const { verifyAccessKey } = require('../checkVip');
 const { settleSeriesMarks } = require('../utils/historyRules');
 const { ensureSafeProfileId, getProfileFilePath, validateProfileName, SyncPolicyError } = require('../utils/syncPolicy');
+const parental = require('../utils/parentalCode');
 const { v4: uuidv4 } = require('uuid');
 const {
   createVipInvoice,
@@ -985,6 +986,11 @@ router.post('/vip/invoices/:publicId/check', setNoStore, oauthInvoiceCheckLimite
 // Profile endpoints (scopes: profile.list, profile.manage)
 // ---------------------------------------------------------------------------
 
+// Même règle que les routes de profils du site : `code` distingue les refus.
+function sendParentalRefusal(res, { status, code, error }) {
+  return res.status(status).json({ error: 'access_denied', error_description: error, code });
+}
+
 function serializeProfile(profile) {
   return {
     id: profile.id,
@@ -1071,6 +1077,8 @@ router.post('/profiles', async (req, res) => {
     if (profiles.length >= 5) {
       return sendOauthJsonError(res, 400, 'invalid_request', 'Maximum 5 profils autorisés');
     }
+    const refused = await parental.refusal(tokenRecord, userData, req.body?.parentalCode);
+    if (refused) return sendParentalRefusal(res, refused);
 
     const newProfile = {
       id: uuidv4(),
@@ -1140,9 +1148,12 @@ router.put('/profiles/:profileId', async (req, res) => {
     if (avatar) profiles[profileIndex].avatar = avatar;
     if (ageRestriction !== undefined) {
       const validAgeRestrictions = [0, 7, 12, 16, 18];
-      profiles[profileIndex].ageRestriction = validAgeRestrictions.includes(Number(ageRestriction))
-        ? Number(ageRestriction)
-        : 0;
+      const target = validAgeRestrictions.includes(Number(ageRestriction)) ? Number(ageRestriction) : 0;
+      if (parental.loosens(profiles[profileIndex].ageRestriction || 0, target)) {
+        const refused = await parental.refusal(tokenRecord, userData, req.body?.parentalCode);
+        if (refused) return sendParentalRefusal(res, refused);
+      }
+      profiles[profileIndex].ageRestriction = target;
     }
 
     userData.profiles = profiles;
@@ -1177,6 +1188,9 @@ router.delete('/profiles/:profileId', async (req, res) => {
     if (profileIndex === -1) {
       return sendOauthJsonError(res, 404, 'not_found', 'Profil introuvable');
     }
+
+    const refused = await parental.refusal(tokenRecord, userData, req.body?.parentalCode);
+    if (refused) return sendParentalRefusal(res, refused);
 
     const isLastProfile = profiles.length <= 1;
     const wasDefault = profiles[profileIndex].isDefault;

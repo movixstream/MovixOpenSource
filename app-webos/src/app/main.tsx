@@ -38,7 +38,7 @@ const SCREENS: { [name: string]: (props: any) => any } = {
   cinegraph: CineGraphScreen, cinemap: CineMapScreen, cinewhy: CineWhyScreen, shared: SharedListsScreen, sharedlist: SharedListScreen, year: YearScreen, requests: RequestsScreen, request: RequestScreen,
 };
 /** Se posent sur l'écran qui les ouvre, visible derrière. */
-const OVER = ['titlemenu'];
+const OVER = ['titlemenu', 'ask', 'listname'];
 /** Page d'Explorer dont dépend une sous-page, pour la limite d'âge. */
 const PARENT: { [name: string]: string } = { cinemap: 'cinegraph', cinewhy: 'cinegraph', sharedlist: 'shared', request: 'requests' };
 

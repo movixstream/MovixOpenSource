@@ -36,7 +36,7 @@ async function parseSync(req) {
 }
 
 test('les parseurs globaux laissent les corps sync/auth intacts pour les contrôles des routes', async () => {
-  for (const path of ['/api/sync', '/API/Sync/', '/api/auth/bip39/create', '/api/auth/links/google', '/api/auth/username']) {
+  for (const path of ['/api/sync', '/API/Sync/', '/api/auth/bip39/create', '/api/auth/links/google', '/api/auth/parental/reset', '/api/auth/username']) {
     const req = request(Buffer.from('{"test":true}'), path);
     const global = createGlobalBodyParsers();
     assert.equal((await invoke(global.json, req)).next, true);

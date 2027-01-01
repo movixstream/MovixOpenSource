@@ -143,7 +143,7 @@ export function ListPicker({ item }: { item: Entry }) {
 export function ListName({ name = '', onSave }: { name?: string; onSave: (name: string) => void }) {
   const [value, setValue] = useState(name);
   return (
-    <div class="veil">
+    <div class="veil menu">
       <div class="ask">
         <h1 class="tt">{t(name ? 'list_rename_title' : 'list_new')}</h1>
         <Field auto value={value} max={60} hint={t('list_name')} onInput={setValue} />

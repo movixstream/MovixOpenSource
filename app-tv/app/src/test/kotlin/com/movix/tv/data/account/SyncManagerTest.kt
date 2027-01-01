@@ -3,6 +3,7 @@ package com.movix.tv.data.account
 import android.content.Context
 import android.content.ContextWrapper
 import com.movix.tv.data.local.LocalStore
+import com.movix.tv.data.local.Shelves
 import com.movix.tv.data.local.TvKeys
 import com.movix.tv.data.movix.MovixApi
 import com.movix.tv.data.movix.VipManager
@@ -52,6 +53,8 @@ class SyncManagerTest {
     /** Réponse de `/api/sync` ; `null` : pas de réponse. */
     @Volatile private var syncStatus: Int? = 200
     @Volatile private var dataBody: String? = null
+    /** Réponse à la lecture du profil p1. */
+    @Volatile private var p1Status = 200
     /** Appelé pendant un tirage, une fois les données lues et avant la réponse. */
     @Volatile private var duringPull: (() -> Unit)? = null
     /** Appelé pendant un envoi, avant la réponse. */
@@ -76,7 +79,10 @@ class SyncManagerTest {
                     body.getValue("ops").jsonArray.forEach { apply(data, it.jsonObject) }
                     return MockResponse(body = "{}")
                 }
-                val data = profiles.getValue(path.split('/')[3])
+                if (path == "/api/profiles") return MockResponse(body = """{"profiles":[{"id":"p1","name":"A"},{"id":"p2","name":"B"}],"parentalCode":true}""")
+                val asked = path.split('/')[3]
+                if (asked == "p1" && p1Status != 200) return MockResponse(code = p1Status)
+                val data = profiles.getValue(asked)
                 val body = dataBody ?: buildJsonObject { put("data", JsonObject(data.mapValues { JsonPrimitive(it.value) })) }.toString()
                 duringPull?.also { duringPull = null }?.invoke()
                 return MockResponse(body = body)
@@ -91,7 +97,8 @@ class SyncManagerTest {
     private suspend fun startApp() {
         val http = OkHttpClient()
         val api = AccountApi(http, json, server.url("/"))
-        accounts = AccountManager(context, store, api, VipManager(MovixApi(http, json, server.url("/")), scope, { null }, {}), json)
+        vip = VipManager(MovixApi(http, json, server.url("/")), scope, { vipKey }, { vipKey = it })
+        accounts = AccountManager(context, store, api, vip, json)
         sync = SyncManager(scope, store, api, accounts, json)
         sync.start()
     }
@@ -116,6 +123,9 @@ class SyncManagerTest {
         }
     }
 
+    private var vipKey: String? = null
+    private lateinit var vip: VipManager
+
     private suspend fun link(profile: String) {
         accounts.onLinked(LinkPoll("approved", token = "t", userType = "oauth", userId = "u-$profile", profileId = profile))
         val before = scope.coroutineContext.job.children.toSet()
@@ -131,6 +141,12 @@ class SyncManagerTest {
     private fun list(vararg ids: Int) = ids.joinToString(",", "[", "]") { """{"id":$it,"type":"movie"}""" }
     private fun ids(raw: String?) = raw?.let { v -> json.parseToJsonElement(v).jsonArray.map { it.jsonObject.getValue("id").jsonPrimitive.content.toInt() } }.orEmpty().toSet()
     private val p1 get() = profiles.getValue("p1")
+
+    @Test
+    fun `une télé tout juste reliée sait que le compte a un code parental`() = runBlocking {
+        link("p1")
+        assertEquals(true, accounts.parental.hasCode.value)
+    }
 
     @Test
     fun `un ajout de la télé garde ceux faits ailleurs entre-temps`() = runBlocking {
@@ -192,7 +208,11 @@ class SyncManagerTest {
         val cases = shared("deconnexion.json").getValue("logout").jsonArray.map { it.jsonObject }
         cases.forEach { store.set(it.getValue("key").jsonPrimitive.content, it.getValue("value").toString()) }
         store.set(TvKeys.PLAYER_PREFS, "{}")
+        vipKey = "VIP-abc"
+        vip.restore()
         logout()
+        assertNull(vipKey)
+        assertNull(vip.activeKey)
         cases.forEach { assertNull(it.getValue("name").jsonPrimitive.content, store.read(it.getValue("key").jsonPrimitive.content)) }
         assertNull(store.read(TvKeys.SYNC_OUTBOX))
         assertEquals("{}", store.read(TvKeys.PLAYER_PREFS))
@@ -317,6 +337,20 @@ class SyncManagerTest {
             assertEquals(name, dropped, sync.switchProfile(LinkedProfile("p2", "Autre", null)))
             assertEquals(name, if (dropped) "p2" else "p1", accounts.current?.profileId)
             if (!dropped) assertEquals(name, setOf(film), ids(store.read(LIST)))
+        }
+    }
+
+    @Test
+    fun `une liste perso en attente ne bloque pas la sortie d'un profil supprimé`() = runBlocking {
+        for ((status, left) in listOf(500 to false, 404 to true)) {
+            p1Status = 200
+            syncStatus = 200
+            link("p1")
+            store.set(Shelves.LISTS, """[{"id":"$status","name":"Soirée","items":${list(status)}}]""")
+            p1Status = status
+            syncStatus = status
+            assertEquals("$status", left, sync.switchProfile(LinkedProfile("p2", "Autre", null)))
+            assertEquals("$status", if (left) "p2" else "p1", accounts.current?.profileId)
         }
     }
 

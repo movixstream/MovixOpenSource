@@ -157,16 +157,20 @@ internal fun ListNameDialog(name: String, onClose: () -> Unit, onSave: (String) 
     FocusOnOpen(field)
 }
 
-/** Le focus arrive sur « Annuler » : un double appui ne supprime rien. */
 @Composable
-internal fun ListDeleteDialog(name: String, onClose: () -> Unit, onDelete: () -> Unit) {
+internal fun ListDeleteDialog(name: String, onClose: () -> Unit, onDelete: () -> Unit) =
+    ConfirmDialog(stringResource(R.string.list_delete_title), stringResource(R.string.list_delete_body, name), stringResource(R.string.list_delete), onClose, onDelete)
+
+/** Le focus arrive sur « Annuler » : un double appui ne confirme rien. */
+@Composable
+internal fun ConfirmDialog(title: String, body: String, action: String, onClose: () -> Unit, onConfirm: () -> Unit) {
     val cancel = remember { FocusRequester() }
-    ListPanel(stringResource(R.string.list_delete_title), onClose) {
-        Text(stringResource(R.string.list_delete_body, name), style = MovixType.Body)
+    ListPanel(title, onClose) {
+        Text(body, style = MovixType.Body)
         Spacer(Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PillButton(stringResource(R.string.list_cancel), onClose, Modifier.focusRequester(cancel))
-            PillButton(stringResource(R.string.list_delete), { onDelete(); onClose() })
+            PillButton(action, { onConfirm(); onClose() })
         }
     }
     FocusOnOpen(cancel)

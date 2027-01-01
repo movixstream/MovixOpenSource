@@ -26,6 +26,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Text
 import com.movix.tv.R
 import com.movix.tv.container
+import com.movix.tv.data.account.ParentalLock
 import com.movix.tv.data.account.ProfileChange
 import com.movix.tv.data.age.AgeRules
 import com.movix.tv.ui.components.MovixIcons
@@ -50,7 +51,7 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun KidsPane(
     onSwitchProfile: () -> Unit,
-    onManageProfiles: () -> Unit = {},
+    onManageProfiles: (String?) -> Unit = {},
     returnTo: ProfilesOpener? = null,
     onReturned: () -> Unit = {},
 ) {
@@ -60,6 +61,8 @@ internal fun KidsPane(
     val limit = rememberAgeLimit()
     val parental = container.accounts.parental
     val hasCode by parental.hasCode.collectAsStateWithLifecycle()
+    val ofAccount by parental.ofAccount.collectAsStateWithLifecycle()
+    var codeError by remember { mutableStateOf(false) }
     val gate = rememberParentalGate()
     val codeRequester = remember { FocusRequester() }
     var busy by remember { mutableStateOf(false) }
@@ -75,16 +78,20 @@ internal fun KidsPane(
         onReturned,
     )
 
-    fun apply(value: Int) {
+    fun apply(value: Int, code: String?) {
         if (busy) return
         busy = true
         error = null
         scope.launch {
             // Mené au bout même si on quitte la page : sinon le serveur aurait le
             // réglage et la télé garderait l'ancien jusqu'à la prochaine relecture.
-            val result = withContext(NonCancellable) { container.accounts.setAgeLimit(value) }
+            val result = withContext(NonCancellable) { container.accounts.setAgeLimit(value, code) }
             error = when (result) {
                 ProfileChange.OK -> null
+                ProfileChange.CODE -> {
+                    gate.ask(true) { apply(value, it) }
+                    null
+                }
                 ProfileChange.REFUSED -> R.string.kids_error_refused
                 ProfileChange.NETWORK -> R.string.kids_error_network
                 ProfileChange.SIGNED_OUT -> R.string.kids_error_signed_out
@@ -94,15 +101,15 @@ internal fun KidsPane(
     }
 
     fun choose(value: Int) {
-        if (!busy && value != limit) gate.ask(parental.guards(limit, value)) { apply(value) }
+        if (!busy && value != limit) gate.ask(parental.guards(limit, value)) { apply(value, it) }
     }
 
-    fun removeCode() {
+    fun removeCode(code: String?) {
         scope.launch {
             // « Retirer le code » disparaît avec le code : le focus passe d'abord sur son voisin.
             repeat(2) { withFrameNanos { } }
             runCatching { codeRequester.requestFocus() }
-            parental.remove()
+            codeError = withContext(NonCancellable) { parental.remove(code.orEmpty()) } != ParentalLock.Outcome.OK
         }
     }
 
@@ -136,22 +143,26 @@ internal fun KidsPane(
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PillButton(stringResource(R.string.settings_account_switch), onSwitchProfile, Modifier.focusRequester(switchRequester))
-                PillButton(stringResource(R.string.profiles_manage), { gate.ask(parental.locks(limit), onManageProfiles) }, Modifier.focusRequester(manageRequester))
+                PillButton(stringResource(R.string.profiles_manage), { gate.ask(parental.locks(limit)) { onManageProfiles(it) } }, Modifier.focusRequester(manageRequester))
             }
         }
         Spacer(Modifier.height(20.dp))
         PaneHeader(
             stringResource(R.string.parental_title),
-            stringResource(if (hasCode) R.string.parental_on else R.string.parental_off),
+            stringResource(if (!hasCode) R.string.parental_off else if (ofAccount) R.string.parental_on_account else R.string.parental_on),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PillButton(
                 stringResource(if (hasCode) R.string.parental_change else R.string.parental_create),
-                { gate.ask(hasCode) { gate.create() } },
+                { codeError = false; gate.ask(hasCode) { gate.create(it) } },
                 Modifier.focusRequester(codeRequester),
                 icon = MovixIcons.Lock,
             )
             if (hasCode) PillButton(stringResource(R.string.parental_remove), { gate.ask(true, ::removeCode) })
+        }
+        if (codeError) {
+            Spacer(Modifier.height(10.dp))
+            Text(stringResource(R.string.profiles_network), style = MovixType.Body.copy(color = MovixColors.Red))
         }
         Spacer(Modifier.height(30.dp))
     }

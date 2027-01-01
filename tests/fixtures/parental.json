@@ -24,6 +24,15 @@
     {"name": "Aucune limite", "profile": 0, "local": 0, "limit": 0},
     {"name": "Limite inconnue : la plus stricte", "profile": null, "local": 0, "limit": 7}
   ],
+  "answers": [
+    {"name": "Bon code", "status": 200, "code": null, "outcome": "ok"},
+    {"name": "Mauvais code", "status": 403, "code": "PARENTAL_CODE_WRONG", "outcome": "wrong"},
+    {"name": "Code pas donné", "status": 403, "code": "PARENTAL_CODE_REQUIRED", "outcome": "wrong"},
+    {"name": "Trop d'essais", "status": 429, "code": "PARENTAL_CODE_WAIT", "outcome": "wait"},
+    {"name": "Essais impossibles à compter", "status": 503, "code": "PARENTAL_CODE_UNAVAILABLE", "outcome": "offline"},
+    {"name": "Trop de demandes, sans lien avec le code", "status": 429, "code": null, "outcome": "offline"},
+    {"name": "Serveur en panne", "status": 500, "code": null, "outcome": "offline"}
+  ],
   "attempts": [
     {"name": "Cinquième erreur : pause, même avec le bon code", "tries": [
       {"at": 0, "right": false, "outcome": "wrong"},

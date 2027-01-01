@@ -65,8 +65,8 @@ async function fixture(t, profiles) {
       await layer.handle(req, res, () => { next = true; });
       if (!next) break;
     }
-    // La recopie part en tâche de fond : attendre la fin des verrous.
-    for (let i = 0; i < 20; i++) { await new Promise(resolve => setImmediate(resolve)); await serial; }
+    // La recopie part en tâche de fond : lui laisser lire le disque entre deux verrous.
+    for (let i = 0; i < 20; i++) { await new Promise(resolve => setTimeout(resolve, 5)); await serial; }
     return res;
   }
 
