@@ -79,7 +79,7 @@
     <string name="party_pause_left">Pause : reprise dans %1$s</string>
     <string name="party_cancel_pause">Annuler la pause</string>
     <string name="party_people">Personnes</string>
-    <string name="party_people_count">Personnes (%1$d sur %2$d)</string>
+    <string name="party_people_count">Participants (%1$d/%2$d)</string>
     <string name="party_cohost">Co-hôte</string>
     <string name="party_host">Hôte</string>
     <string name="party_take_back">Reprendre les commandes</string>

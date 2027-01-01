@@ -78,7 +78,7 @@
     <string name="party_pause_left">Break: resuming in %1$s</string>
     <string name="party_cancel_pause">Cancel the break</string>
     <string name="party_people">People</string>
-    <string name="party_people_count">People (%1$d of %2$d)</string>
+    <string name="party_people_count">Participants (%1$d/%2$d)</string>
     <string name="party_cohost">Co-host</string>
     <string name="party_host">Host</string>
     <string name="party_take_back">Take back the controls</string>
