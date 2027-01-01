@@ -85,18 +85,15 @@
 
     .header h1 {
       font-size: 20px;
-      font-weight: 800;
+      font-weight: 700;
       letter-spacing: -0.5px;
-      background: linear-gradient(135deg, #fff, #f87171);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
+      color: #fff;
       margin-bottom: 4px;
     }
 
     .header .version {
       font-size: 11px;
-      color: rgba(255, 255, 255, 0.35);
+      color: rgba(255, 255, 255, 0.6);
       font-weight: 500;
     }
 
@@ -162,7 +159,7 @@
     .toggle-btn {
       width: 100%;
       padding: 12px 20px;
-      border-radius: 12px;
+      border-radius: 14px;
       border: none;
       font-size: 13px;
       font-weight: 600;
@@ -177,48 +174,26 @@
       letter-spacing: -0.2px;
     }
 
-    .toggle-btn::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      opacity: 0;
-      transition: opacity 0.3s;
-    }
-
-    .toggle-btn:hover::before {
-      opacity: 1;
-    }
-
     .toggle-btn:active {
-      transform: scale(0.97);
+      transform: scale(0.95);
     }
 
     .toggle-btn.enabled {
       background: rgba(255, 255, 255, 0.1);
       color: #fff;
-      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
-    }
-
-    .toggle-btn.enabled::before {
-      background: rgba(255, 255, 255, 0.08);
     }
 
     .toggle-btn.enabled:hover {
-      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.2);
     }
 
     .toggle-btn.disabled {
-      background: linear-gradient(135deg, #b91c1c, #dc2626);
+      background: #dc2626;
       color: #fff;
-      box-shadow: 0 4px 24px rgba(220, 38, 38, 0.3), 0 0 0 1px rgba(220, 38, 38, 0.1);
-    }
-
-    .toggle-btn.disabled::before {
-      background: linear-gradient(135deg, #dc2626, #ef4444);
     }
 
     .toggle-btn.disabled:hover {
-      box-shadow: 0 6px 32px rgba(220, 38, 38, 0.45), 0 0 0 1px rgba(220, 38, 38, 0.2);
+      background: #b91c1c;
     }
 
     .toggle-btn svg {
@@ -227,28 +202,23 @@
       flex-shrink: 0;
     }
 
-    .toggle-btn svg, .toggle-btn span {
-      position: relative;
-      z-index: 2;
-    }
-
     .toggle-hint {
       font-size: 11px;
-      color: rgba(255, 255, 255, 0.3);
+      color: rgba(255, 255, 255, 0.6);
       text-align: center;
     }
 
     /* Card */
     .card {
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid rgba(255, 255, 255, 0.06);
-      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
       padding: 16px;
       transition: border-color 0.3s;
     }
 
     .card:hover {
-      border-color: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.2);
     }
 
     .card-title {
@@ -256,7 +226,7 @@
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.8px;
-      color: rgba(255, 255, 255, 0.4);
+      color: rgba(255, 255, 255, 0.6);
       margin-bottom: 12px;
       display: flex;
       align-items: center;
@@ -279,21 +249,21 @@
     .stat-item {
       text-align: center;
       padding: 10px 8px;
-      border-radius: 10px;
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
     }
 
     .stat-value {
       font-size: 20px;
-      font-weight: 800;
-      color: #f87171;
+      font-weight: 700;
+      color: #fff;
       line-height: 1.2;
     }
 
     .stat-label {
       font-size: 10px;
-      color: rgba(255, 255, 255, 0.35);
+      color: rgba(255, 255, 255, 0.6);
       margin-top: 2px;
       font-weight: 500;
     }
@@ -305,9 +275,13 @@
       padding-bottom: 4px;
     }
 
+    a {
+      border-radius: 4px;
+    }
+
     .footer a {
       font-size: 11px;
-      color: #f87171;
+      color: rgba(255, 255, 255, 0.6);
       text-decoration: none;
       font-weight: 600;
       transition: color 0.2s;
@@ -317,12 +291,28 @@
     }
 
     .footer a:hover {
-      color: #fca5a5;
+      color: #fff;
     }
 
     .footer a svg {
       width: 12px;
       height: 12px;
+    }
+
+    :focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+
+      .fade-in {
+        opacity: 1;
+      }
     }
 
     /* Separator */
@@ -423,7 +413,7 @@
         </div>
       </div>
       <div style="margin-top: 12px; text-align: center;">
-        <a href="https://movix.fun/settings#extractions" target="_blank" style="color:#f87171;text-decoration:none;font-size:12px;font-weight:600;">
+        <a href="https://movix.fun/settings#extractions" target="_blank" style="color:#fff;text-decoration:none;font-size:12px;font-weight:600;">
           Configurer →
         </a>
       </div>
