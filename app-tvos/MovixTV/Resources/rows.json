@@ -1108,7 +1108,7 @@
   },
   {
    "id": "animes-catalogue",
-   "title": "Tout le catalogue anime",
+   "title": "Tout le catalogue des animés",
    "path": "/anime/catalogue",
    "type": "tv",
    "tier": 2,
