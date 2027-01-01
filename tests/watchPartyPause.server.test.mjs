@@ -88,17 +88,30 @@ for (const syncMode of ['classic', 'pro', 'lossless']) {
   });
 }
 
-test('pause minutée annulée : rien ne repart tout seul', { skip }, async (t) => {
+for (const syncMode of ['classic', 'pro', 'lossless']) {
+  test(`pause minutée annulée, ${syncMode} : le salon repart tout de suite d’où il s’était arrêté`, { skip }, async (t) => {
+    const { host, guest } = await roomPlayingFor1s(t, { syncMode });
+    const stopped = pausedState(guest);
+    host.emit('pause:start', { duration: 60 });
+    const { position } = await stopped;
+    const back = [host, guest].map((socket) => waitFor(socket, 'playback:state', (s) => s.isPlaying, 4000));
+    for (const socket of [host, guest]) socket.emit('lossless:report', { waiting: false, position });
+    host.emit('pause:cancel');
+    for (const state of await Promise.all(back)) assert.ok(Math.abs(state.position - position) < 0.2, `reprise à ${state.position}, arrêt à ${position}`);
+  });
+}
+
+test('annuler sans pause minutée en cours ne relance pas le salon', { skip }, async (t) => {
   const { host, guest } = await roomPlayingFor1s(t, { syncMode: 'pro' });
   const stopped = pausedState(guest);
-  host.emit('pause:start', { duration: 5 });
+  host.emit('playback:update', { isPlaying: false, position: 101, reason: 'pause' });
   await stopped;
-  const restarted = waitFor(guest, 'playback:state', (s) => s.isPlaying, 6500).then(() => true, () => false);
+  const restarted = waitFor(guest, 'playback:state', (s) => s.isPlaying, 1500).then(() => true, () => false);
   host.emit('pause:cancel');
   assert.equal(await restarted, false);
 });
 
-test('pause minutée : personne ne relance le salon d’un geste, annuler le permet', { skip }, async (t) => {
+test('pause minutée : personne ne relance le salon d’un geste, sauf en annulant la pause', { skip }, async (t) => {
   const { host, guest } = await roomPlayingFor1s(t, { syncMode: 'pro' });
   const stopped = pausedState(guest);
   host.emit('pause:start', { duration: 60 });
@@ -112,6 +125,5 @@ test('pause minutée : personne ne relance le salon d’un geste, annuler le per
 
   const playing = waitFor(guest, 'playback:state', (s) => s.isPlaying);
   host.emit('pause:cancel');
-  host.emit('playback:update', { isPlaying: true, position, reason: 'play' });
   await playing;
 });

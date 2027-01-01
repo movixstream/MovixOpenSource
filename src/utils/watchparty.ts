@@ -312,6 +312,10 @@ export const formatTime = (seconds: number): string => {
 /**
  * Get a share link for a watchparty
  */
+/** Code du salon dans ce qui est tapé ou collé, lien d'invitation compris. */
+export const partyCodeFrom = (text: string): string =>
+  (text.match(/\/watchparty\/join\/([a-z0-9]{6})/i)?.[1] ?? text.replace(/[^a-z0-9]/gi, '').slice(0, 6)).toUpperCase();
+
 export const getShareLink = (roomCode: string): string => {
   const baseUrl = window.location.origin;
   return `${baseUrl}/watchparty/join/${roomCode}`;

@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import ReusableModal from '@/components/ui/reusable-modal';
+import { partyCodeFrom } from '@/utils/watchparty';
 
 interface JoinPartyModalProps {
     isOpen: boolean;
@@ -14,20 +15,24 @@ interface JoinPartyModalProps {
 
 const JoinPartyModal: React.FC<JoinPartyModalProps> = ({ isOpen, onClose }) => {
     const [code, setCode] = useState('');
+    const [refused, setRefused] = useState(false);
     const navigate = useNavigate();
     const { t } = useTranslation();
 
     const handleClose = () => {
         onClose();
         setCode('');
+        setRefused(false);
     };
 
     const handleJoin = (e: React.FormEvent) => {
         e.preventDefault();
-        if (code.trim().length >= 3) {
-            handleClose();
-            navigate(`/watchparty/join/${code.toUpperCase()}`);
+        if (code.length !== 6) {
+            setRefused(true);
+            return;
         }
+        handleClose();
+        navigate(`/watchparty/join/${code}`);
     };
 
     return (
@@ -46,16 +51,17 @@ const JoinPartyModal: React.FC<JoinPartyModalProps> = ({ isOpen, onClose }) => {
                         <Input
                             id="code"
                             value={code}
-                            onChange={(e) => setCode(e.target.value.toUpperCase())}
+                            onChange={(e) => { setCode(partyCodeFrom(e.target.value)); setRefused(false); }}
                             placeholder={t('watchParty.codeExample')}
                             className="bg-black/50 border-white/10 text-white placeholder:text-white/30 text-center text-2xl tracking-[0.15em] font-mono h-16 uppercase focus-visible:ring-white"
-                            maxLength={8}
+                            aria-invalid={refused}
+                            aria-describedby="code-hint"
                             autoFocus
                         />
                         <div className="absolute inset-x-0 bottom-0 h-0.5 bg-gradient-to-r from-transparent via-red-500/50 to-transparent" />
                     </div>
-                    <p className="text-xs text-white/40 text-center">
-                        {t('watchParty.enterHostCode')}
+                    <p id="code-hint" role={refused ? 'alert' : undefined} className={`text-xs text-center ${refused ? 'text-red-400' : 'text-white/40'}`}>
+                        {t(refused ? 'watchParty.codeMustBe6' : 'watchParty.enterHostCode')}
                     </p>
                 </div>
 
@@ -65,7 +71,6 @@ const JoinPartyModal: React.FC<JoinPartyModalProps> = ({ isOpen, onClose }) => {
                 >
                     <Button
                         type="submit"
-                        disabled={code.length < 3}
                         className="w-full h-12 bg-red-600 hover:bg-red-700 text-white font-medium text-lg"
                     >
                         {t('watchParty.join')}

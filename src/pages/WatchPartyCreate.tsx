@@ -7,9 +7,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Select } from '@/components/ui/select';
-import { Users, Lock, Globe, Film, Tv, Play, Info } from 'lucide-react';
+import { Users, Film, Tv, Play, Info } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { WATCHPARTY_API } from '../config/runtime';
+import { useProfile } from '../context/ProfileContext';
+import { RoomSeatsRange, RoomVisibilityChoice } from '../components/WatchPartyRoomFields';
 import WatchPartySyncInfoModal from '../components/WatchPartySyncInfoModal';
 import { vodixCodeFromPartyRef } from '../services/vodixService';
 
@@ -112,6 +114,7 @@ const resolveVodixSources = (mediaInfo: MediaInfo): Mp4SourceInfo[] =>
 const WatchPartyCreate: React.FC = () => {
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const { currentProfile } = useProfile();
   const [nickname, setNickname] = useState('');
   const [maxParticipants, setMaxParticipants] = useState(10);
   const [isPublic, setIsPublic] = useState(false);
@@ -137,12 +140,12 @@ const WatchPartyCreate: React.FC = () => {
       console.error('Error parsing media info:', err);
       navigate('/');
     }
-
-    const savedNickname = localStorage.getItem('watchPartyNickname');
-    if (savedNickname) {
-      setNickname(savedNickname);
-    }
   }, [navigate]);
+
+  // Dernier nom choisi, sinon celui du profil.
+  useEffect(() => {
+    setNickname((name) => name || localStorage.getItem('watchPartyNickname') || currentProfile?.name || '');
+  }, [currentProfile?.name]);
 
   useEffect(() => {
     if (!mediaInfo) return;
@@ -206,7 +209,11 @@ const WatchPartyCreate: React.FC = () => {
 
   const handleCreateParty = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!nickname.trim() || !mediaInfo) return;
+    if (!mediaInfo) return;
+    if (!nickname.trim()) {
+      setError(t('watchParty.enterNickname'));
+      return;
+    }
 
     setIsCreating(true);
     setError('');
@@ -331,7 +338,7 @@ const WatchPartyCreate: React.FC = () => {
         data-premid-party-context=""
         data-premid-party-title={mediaInfo.title || undefined}
         data-premid-party-media-type={mediaInfo.mediaType || undefined}
-        data-premid-party-season={mediaInfo.mediaType === 'tv' ? String(mediaInfo.seasonNumber || 1) : undefined}
+        data-premid-party-season={mediaInfo.mediaType === 'tv' ? String(mediaInfo.seasonNumber ?? 1) : undefined}
         data-premid-party-episode={mediaInfo.mediaType === 'tv' ? String(mediaInfo.episodeNumber || 1) : undefined}
         data-premid-party-poster={mediaInfo.poster
           ? (mediaInfo.poster.startsWith('http')
@@ -388,7 +395,7 @@ const WatchPartyCreate: React.FC = () => {
 
                     {mediaInfo.mediaType === 'tv' && (
                       <Badge variant="default" className="border border-white/20 text-white/80 bg-white/5 hover:bg-white/10">
-                        {t('watch.seasonEpisodeShort', { season: mediaInfo.seasonNumber || 1, episode: mediaInfo.episodeNumber || 1 })}
+                        {t('watch.seasonEpisodeShort', { season: mediaInfo.seasonNumber ?? 1, episode: mediaInfo.episodeNumber || 1 })}
                       </Badge>
                     )}
 
@@ -417,69 +424,18 @@ const WatchPartyCreate: React.FC = () => {
                       className="h-12 px-4 font-medium"
                       placeholder={t('watchParty.nicknamePlaceholder')}
                       maxLength={32}
-                      required
                     />
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                      <label htmlFor="maxParticipants" className="block text-sm font-medium mb-2 text-white/80">
-                        {t('watchParty.maxParticipants')}
-                      </label>
-                      <div className="flex items-center">
-                        <button
-                          type="button"
-                          onClick={() => setMaxParticipants(Math.max(2, maxParticipants - 1))}
-                          className="w-10 h-10 flex items-center justify-center bg-white/5 hover:bg-white/10 rounded-l-lg border border-white/10 transition-colors"
-                        >
-                          -
-                        </button>
-                        <input
-                          type="number"
-                          id="maxParticipants"
-                          value={maxParticipants}
-                          onChange={(e) => setMaxParticipants(Math.max(2, Math.min(50, parseInt(e.target.value) || 10)))}
-                          className="w-16 h-10 bg-white/5 border-y border-white/10 text-center focus:outline-none text-white appearance-none m-0 font-medium"
-                          min="2"
-                          max="50"
-                          required
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setMaxParticipants(Math.min(50, maxParticipants + 1))}
-                          className="w-10 h-10 flex items-center justify-center bg-white/5 hover:bg-white/10 rounded-r-lg border border-white/10 transition-colors"
-                        >
-                          +
-                        </button>
-                      </div>
+                      <p className="text-sm font-medium mb-2 text-white/80">{t('watchParty.maxParticipants')}</p>
+                      <RoomSeatsRange value={maxParticipants} onCommit={setMaxParticipants} />
                     </div>
 
                     <div>
-                      <label className="block text-sm font-medium mb-2 text-white/80">
-                        {t('watchParty.visibility')}
-                      </label>
-                      <div className="flex bg-white/5 p-1 rounded-lg border border-white/10">
-                        <button
-                          type="button"
-                          onClick={() => setIsPublic(false)}
-                          className={`group/icon flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-md text-sm font-medium transition-colors ${!isPublic
-                            ? 'bg-red-600 text-white shadow-lg shadow-red-500/20'
-                            : 'text-white/50 hover:text-white hover:bg-white/5'
-                            }`}
-                        >
-                          <Lock className={`h-3 w-3 transition-[color,opacity] ${(!isPublic ? "text-white opacity-100" : "text-white opacity-50 group-hover/icon:opacity-100")}`} /> {t('watchParty.private')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setIsPublic(true)}
-                          className={`group/icon flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-md text-sm font-medium transition-colors ${isPublic
-                            ? 'bg-red-600 text-white shadow-lg shadow-red-500/20'
-                            : 'text-white/50 hover:text-white hover:bg-white/5'
-                            }`}
-                        >
-                          <Globe className={`h-3 w-3 transition-[color,opacity] ${(isPublic ? "text-white opacity-100" : "text-white opacity-50 group-hover/icon:opacity-100")}`} /> {t('watchParty.public')}
-                        </button>
-                      </div>
+                      <p className="text-sm font-medium mb-2 text-white/80">{t('watchParty.visibility')}</p>
+                      <RoomVisibilityChoice isPublic={isPublic} onChange={setIsPublic} />
                     </div>
                   </div>
 
@@ -595,7 +551,7 @@ const WatchPartyCreate: React.FC = () => {
 
                   <Button
                     type="submit"
-                    disabled={isCreating || !nickname.trim()}
+                    disabled={isCreating}
                     className="w-full h-12 text-base bg-red-600 hover:bg-red-700 text-white border-0 transition-all shadow-lg hover:shadow-red-600/20 hover:scale-[1.02]"
                   >
                     {isCreating ? (

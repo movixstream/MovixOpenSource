@@ -9,7 +9,8 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { useTranslation } from 'react-i18next';
 import { WATCHPARTY_API } from '../config/runtime';
-import { getRoomSeat, partyProblem, storeRoomToken } from '../utils/watchparty';
+import { useProfile } from '../context/ProfileContext';
+import { getRoomSeat, partyCodeFrom, partyProblem, storeRoomToken } from '../utils/watchparty';
 
 const MAIN_API = WATCHPARTY_API;
 
@@ -17,6 +18,7 @@ const WatchPartyJoin: React.FC = () => {
   const { code } = useParams<{ code?: string }>();
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const { currentProfile } = useProfile();
 
   const [nickname, setNickname] = useState('');
   const [roomCode, setRoomCode] = useState(code || '');
@@ -25,17 +27,16 @@ const WatchPartyJoin: React.FC = () => {
   const [roomInfo, setRoomInfo] = useState<{ title?: string; mediaType?: string } | null>(null);
 
   useEffect(() => {
-    // Try to get saved nickname from localStorage
-    const savedNickname = localStorage.getItem('watchPartyNickname');
-    if (savedNickname) {
-      setNickname(savedNickname);
-    }
-
     // If we have a room code from the URL, try to get room info
     if (code) {
       fetchRoomInfo(code);
     }
   }, [code]);
+
+  // Dernier nom choisi, sinon celui du profil.
+  useEffect(() => {
+    setNickname((name) => name || localStorage.getItem('watchPartyNickname') || currentProfile?.name || '');
+  }, [currentProfile?.name]);
 
   const fetchRoomInfo = async (roomCode: string) => {
     try {
@@ -50,7 +51,7 @@ const WatchPartyJoin: React.FC = () => {
   };
 
   const handleCodeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const value = partyCodeFrom(e.target.value);
     setRoomCode(value);
 
     // Clear any previous errors
@@ -173,7 +174,6 @@ const WatchPartyJoin: React.FC = () => {
                   id="roomCode"
                   value={roomCode}
                   onChange={handleCodeChange}
-                  maxLength={6}
                   placeholder={t('watchParty.code')}
                   className="h-12 px-4 tracking-[0.5em] uppercase font-mono text-center text-xl md:text-xl"
                   autoComplete="off"
@@ -203,16 +203,16 @@ const WatchPartyJoin: React.FC = () => {
 
               <Button
                 type="submit"
-                disabled={isJoining || !roomCode || !nickname}
+                disabled={isJoining}
                 className={`
                   w-full h-12 text-base transition-all shadow-lg hover:shadow-red-600/20 hover:scale-[1.02]
-                  ${isJoining || !roomCode || !nickname ? 'bg-white/10 text-white/50 cursor-not-allowed' : 'bg-red-600 hover:bg-red-700 text-white border-0'}
+                  ${isJoining ? 'bg-white/10 text-white/50 cursor-not-allowed' : 'bg-red-600 hover:bg-red-700 text-white border-0'}
                 `}
               >
                 {isJoining ? (
                   <>{t('watchParty.connectingLabel')}</>
                 ) : (
-                  <><Play className={`h-4 w-4 mr-2 transition-[color,opacity] ${(isJoining || !roomCode || !nickname ? "text-white opacity-50" : "text-white opacity-100")}`} /> {t('watchParty.joinLabel')}</>
+                  <><Play className={`h-4 w-4 mr-2 transition-[color,opacity] ${(isJoining ? "text-white opacity-50" : "text-white opacity-100")}`} /> {t('watchParty.joinLabel')}</>
                 )}
               </Button>
             </form>

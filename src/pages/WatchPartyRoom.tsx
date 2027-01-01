@@ -9,7 +9,7 @@ import ChangeMediaModal from '../components/ChangeMediaModal';
 import ReusableModal from '../components/ui/reusable-modal';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
-import { SmoothRange } from '../components/ui/SmoothRange';
+import { RoomSeatsRange, RoomVisibilityChoice } from '../components/WatchPartyRoomFields';
 import { Switch } from '../components/ui/switch';
 import { Textarea } from '../components/ui/textarea';
 import EmojiAutocomplete from '../components/EmojiAutocomplete';
@@ -17,10 +17,11 @@ import ReactMarkdown, { type Components } from 'react-markdown';
 import { useSafeRemarkGfm } from '../utils/markdownPlugins';
 import remarkEmoji from 'remark-emoji';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
 import { getTmdbLanguage } from '../i18n';
 import HLSPlayer, { HLSPlayerRef } from '../components/HLSPlayer';
 import { SocketState, ChatMessage, Participant, PlaybackState, WatchPartyRoom as RoomInfo, getShareLink, ControlRequest, ControlState, PauseTimer, ParticipantSyncStatus, ScheduledPlaybackEvent, SyncMode, SyncProbeResult, getRoomToken, storeRoomToken, clearRoomToken, getRoomSeat, saveRoomSeat, partyProblem } from '../utils/watchparty';
-import { FloatingReactionsContainer, REACTION_EMOJIS, extractReactionEmojis } from '../components/FloatingReaction';
+import { FloatingReactionsContainer, REACTION_EMOJIS } from '../components/FloatingReaction';
 import { useWrappedTracker } from '../hooks/useWrappedTracker';
 import { WATCHPARTY_API } from '../config/runtime';
 import WatchPartySyncInfoModal from '../components/WatchPartySyncInfoModal';
@@ -28,12 +29,15 @@ import WatchPartySyncPanel, { type SyncPanelParticipant } from '../components/Wa
 import { CLASSIC_HOST_INTERVAL_MS, CLOCK_SAMPLE_WINDOW, bufferedRangeStart, classicSyncThreshold, isOwnSeekInProgress, isReadyToResume, isTimelineJump, LocalPlayerSnapshot, LOSSLESS_READY_BUFFER_SECONDS, measureSeekLoad, medianRttMs, SYNC_RECALIBRATE_INTERVAL_MS, usesSyncEngine, WatchPartySyncWorkerInput, WatchPartySyncWorkerOutput } from '../utils/watchpartySync';
 import { enterPlayerFullscreen, exitPlayerFullscreen, getFullscreenElement } from '../utils/playerFullscreenPersistence';
 import { copyText } from '../utils/clipboard';
+import { encodeId } from '../utils/idEncoder';
 import { joinNames } from '../utils/joinNames';
 import { loadVodixSources, isTitlePage, vodixCodeFromPartyRef, type VodixSource } from '../services/vodixService';
 import { FROM_ROOM_STATE_KEY, findNextAnimeEpisode, findRoomNextEpisode, hasChosenMedia, startMediaChange, takeMediaChange, watchPathFor, type MediaChangeTarget, type NextEpisode } from '../utils/watchPartyMediaChange';
 
 const MAIN_API = WATCHPARTY_API;
 const SYNC_WORKER_STARTUP_TIMEOUT_MS = 5000;
+// Longueur d'un message, comme côté serveur.
+const MAX_CHAT_LENGTH = 500;
 // Coupure trop courte pour être une absence (même délai que le serveur).
 const SHORT_CUT_MS = 5000;
 // Au-delà, un geste sans réponse du serveur ne bloque plus les états du salon.
@@ -311,7 +315,7 @@ const WatchPartyRoom: React.FC = () => {
   const [pendingRequests, setPendingRequests] = useState<ControlRequest[]>([]);
   const [pauseTimer, setPauseTimer] = useState<PauseTimer | null>(null);
   const [pauseCountdown, setPauseCountdown] = useState<number>(0);
-  const [floatingReactions, setFloatingReactions] = useState<Array<{ id: string; emoji: string }>>([]);
+  const [floatingReactions, setFloatingReactions] = useState<Array<{ id: string; emoji: string; nickname: string }>>([]);
   const [showPauseTimerModal, setShowPauseTimerModal] = useState(false);
   const [showChangeMediaModal, setShowChangeMediaModal] = useState(false);
   const [showSettingsPanel, setShowSettingsPanel] = useState(false);
@@ -431,7 +435,10 @@ const WatchPartyRoom: React.FC = () => {
   const syncRttSamplesRef = useRef<number[]>([]);
   const localSyncIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
-  const canControlPlayback = isCurrentUserHost || coHosts.includes(userId) || controlMode === 'democratic';
+  // Pause minutée : le serveur ne la prend que de l'hôte et des co-hôtes, même quand
+  // tout le monde commande. Les autres demandent un vote.
+  const canPauseRoom = isCurrentUserHost || coHosts.includes(userId);
+  const canControlPlayback = canPauseRoom || controlMode === 'democratic';
 
   // Memoize bravoSources/mp4Sources so MemoizedHLSPlayer (which receives them
   // as props) gets stable references. Previously these `.filter()` chains ran
@@ -1474,6 +1481,8 @@ const WatchPartyRoom: React.FC = () => {
         setControlMode(state.controlMode);
         setCoHosts(state.coHosts);
         setPendingRequests(state.pendingRequests);
+        // Au retour dans le salon aussi : la demande déjà envoyée tient toujours.
+        setHasRequestedControl(state.pendingRequests.some((request) => request.participantId === socket.id));
       });
 
       socket.on('control:approved', () => {
@@ -1770,7 +1779,10 @@ const WatchPartyRoom: React.FC = () => {
       // Synchro : le saut est annulé, le worker replace ce lecteur sur le salon au lieu
       // que le salon l'attende. Sauf quand il l'attend déjà : le lecteur rattrape alors
       // seul son chargement, ces sauts ne sont pas des gestes.
-      else if (!detachedRef.current && !losslessWaitedRef.current) rejoinRoom();
+      else if (!detachedRef.current && !losslessWaitedRef.current) {
+        rejoinRoom();
+        toast(t('watchParty.guided'), { id: 'watchparty-guided' });
+      }
       return;
     }
 
@@ -1823,7 +1835,7 @@ const WatchPartyRoom: React.FC = () => {
         syncSeek(masterPlaybackState.position);
       }
     }
-  }, [commitLocalMasterPlaybackState, detachFromRoom, emitPlaybackAction, gestureScope, isCurrentUserHost, coHosts, userId, controlMode, masterPlaybackState, rejoinRoom, syncSeek]);
+  }, [commitLocalMasterPlaybackState, detachFromRoom, emitPlaybackAction, gestureScope, isCurrentUserHost, coHosts, userId, controlMode, masterPlaybackState, rejoinRoom, syncSeek, t]);
 
   const handlePlayerEnded = useCallback(() => {
     console.log('Event: onPlayerEnded');
@@ -1875,7 +1887,9 @@ const WatchPartyRoom: React.FC = () => {
 
   const leaveRoom = () => {
     if (socketRef.current) socketRef.current.disconnect();
-    navigate('/');
+    const { mediaType, mediaId } = roomInfo?.media ?? {};
+    // `replace` : « Retour » depuis la fiche ne rouvre pas le salon quitté.
+    navigate(mediaId ? `/${mediaType === 'movie' ? 'movie' : 'tv'}/${encodeId(mediaId)}` : '/', { replace: true });
   };
 
   // Fullscreen functionality
@@ -2137,7 +2151,7 @@ const WatchPartyRoom: React.FC = () => {
 
   // Start pause timer (host/co-host only)
   const handleStartPauseTimer = (duration: number) => {
-    if (socketRef.current && canControlPlayback && socketState === SocketState.CONNECTED) {
+    if (socketRef.current && canPauseRoom && socketState === SocketState.CONNECTED) {
       socketRef.current.emit('pause:start', { duration });
       setShowPauseTimerModal(false);
     }
@@ -2145,7 +2159,7 @@ const WatchPartyRoom: React.FC = () => {
 
   // Cancel pause timer (host/co-host only)
   const handleCancelPauseTimer = () => {
-    if (socketRef.current && canControlPlayback && socketState === SocketState.CONNECTED) {
+    if (socketRef.current && canPauseRoom && socketState === SocketState.CONNECTED) {
       socketRef.current.emit('pause:cancel');
     }
   };
@@ -2168,7 +2182,7 @@ const WatchPartyRoom: React.FC = () => {
 
   // Request vote for pause (for guests)
   const handleRequestPauseVote = (duration: number) => {
-    if (socketRef.current && socketState === SocketState.CONNECTED && !canControlPlayback) {
+    if (socketRef.current && socketState === SocketState.CONNECTED && !canPauseRoom) {
       socketRef.current.emit('vote:request', { duration });
       setShowPauseTimerModal(false);
     }
@@ -2237,8 +2251,8 @@ const WatchPartyRoom: React.FC = () => {
   // Reaction listener
   useEffect(() => {
     if (socketRef.current) {
-      socketRef.current.on('reaction:received', (reaction: { id: string; emoji: string }) => {
-        setFloatingReactions(prev => [...prev, { id: reaction.id, emoji: reaction.emoji }]);
+      socketRef.current.on('reaction:received', (reaction: { id: string; emoji: string; senderNickname: string }) => {
+        setFloatingReactions(prev => [...prev, { id: reaction.id, emoji: reaction.emoji, nickname: reaction.senderNickname }]);
       });
     }
 
@@ -2298,8 +2312,6 @@ const WatchPartyRoom: React.FC = () => {
     return () => clearInterval(interval);
   }, [pauseTimer]);
 
-  const maxOutputRef = useRef<HTMLSpanElement>(null);
-
   // Mute/unmute a user (local only)
   // useCallback so ChatMessageItem (memoized) keeps a stable reference. — perf
   const toggleMuteUser = useCallback((userId: string) => {
@@ -2315,16 +2327,9 @@ const WatchPartyRoom: React.FC = () => {
   // recreate the entire components map (16 inline arrow functions) on every
   // root re-render, which happens on every chat tick / socket event. — perf
 
-  // Auto-detect emojis in chat and send reactions
-  const sendChatMessageWithReactions = (e: React.FormEvent) => {
+  const sendChatMessage = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newMessage.trim() || !socketRef.current || socketState !== SocketState.CONNECTED) return;
-
-    // Check for reaction emojis in message
-    const emojis = extractReactionEmojis(newMessage);
-    emojis.forEach(emoji => {
-      handleSendReaction(emoji);
-    });
 
     socketRef.current.emit('chat:message', { text: newMessage });
     setNewMessage('');
@@ -2401,7 +2406,7 @@ const WatchPartyRoom: React.FC = () => {
           )}
           {hasRequestedControl && (
             <span className="px-2 py-1 bg-white/10 rounded-full text-xs text-white/80 animate-pulse">
-              {t('watchParty.waitingEllipsis')}
+              {t('watchParty.controlRequested')}
             </span>
           )}
 
@@ -2774,7 +2779,7 @@ const WatchPartyRoom: React.FC = () => {
                     </ReactMarkdown>
                   </div>
                 )}
-                <form onSubmit={sendChatMessageWithReactions} className="flex items-end gap-2">
+                <form onSubmit={sendChatMessage} className="flex items-end gap-2">
                   <Textarea
                     ref={chatInputRef}
                     value={newMessage}
@@ -2782,12 +2787,13 @@ const WatchPartyRoom: React.FC = () => {
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' && !e.shiftKey) {
                         e.preventDefault();
-                        sendChatMessageWithReactions(e);
+                        sendChatMessage(e);
                       }
                     }}
                     placeholder={!chatEnabled && !isCurrentUserHost ? t('watchParty.chatDisabled') : t('watchParty.yourMessage')}
                     disabled={socketState !== SocketState.CONNECTED || (!chatEnabled && !isCurrentUserHost)}
                     rows={2}
+                    maxLength={MAX_CHAT_LENGTH}
                     className="flex-1 min-h-[42px] max-h-32 overflow-y-auto resize-y"
                   />
                   <button
@@ -2921,11 +2927,11 @@ const WatchPartyRoom: React.FC = () => {
       <ReusableModal
         isOpen={showPauseTimerModal}
         onClose={() => setShowPauseTimerModal(false)}
-        title={<span className="flex items-center gap-2"><Clock size={20} /> {canControlPlayback ? t('watchParty.pauseTimerTitle') : t('watchParty.requestPause')}</span>}
+        title={<span className="flex items-center gap-2"><Clock size={20} /> {canPauseRoom ? t('watchParty.pauseTimerTitle') : t('watchParty.requestPause')}</span>}
         className="max-w-sm"
       >
         <p className="text-white/60 text-sm mb-4">
-          {canControlPlayback
+          {canPauseRoom
             ? t('watchParty.pauseHostDesc')
             : t('watchParty.pauseVoteDesc')}
         </p>
@@ -2933,7 +2939,7 @@ const WatchPartyRoom: React.FC = () => {
           {[30, 60, 120, 180, 300, 600].map(seconds => (
             <button
               key={seconds}
-              onClick={() => canControlPlayback ? handleStartPauseTimer(seconds) : handleRequestPauseVote(seconds)}
+              onClick={() => canPauseRoom ? handleStartPauseTimer(seconds) : handleRequestPauseVote(seconds)}
               className="p-3 bg-white/10 hover:bg-white/20 rounded-[14px] text-center transition-colors"
             >
               <div className="text-lg font-bold">{seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m`}</div>
@@ -3097,7 +3103,7 @@ const WatchPartyRoom: React.FC = () => {
               <Clock size={20} className="text-red-400 flex-shrink-0" />
               <div>
                 <p className="text-sm font-medium text-white">
-                  {canControlPlayback ? t('watchParty.launchTimedPause') : t('watchParty.requestPauseVote')}
+                  {canPauseRoom ? t('watchParty.launchTimedPause') : t('watchParty.requestPauseVote')}
                 </p>
                 <p className="text-xs text-white/40">{t('watchParty.pauseDesc')}</p>
               </div>
@@ -3107,20 +3113,10 @@ const WatchPartyRoom: React.FC = () => {
             {isCurrentUserHost && (
               <div className="p-4 rounded-xl bg-white/5 border border-white/10">
                 <p className="text-xs text-white/40 uppercase tracking-wider mb-3">{t('watchParty.visibility')}</p>
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => socketRef.current?.emit('room:setVisibility', { isPublic: false })}
-                    className={`flex-1 py-2 rounded-[14px] text-sm font-medium transition-all ${!roomInfo.isPublic ? 'bg-red-600 text-white' : 'bg-white/5 text-white/50 hover:bg-white/10'}`}
-                  >
-                    🔒 {t('watchParty.private')}
-                  </button>
-                  <button
-                    onClick={() => socketRef.current?.emit('room:setVisibility', { isPublic: true })}
-                    className={`flex-1 py-2 rounded-[14px] text-sm font-medium transition-all ${roomInfo.isPublic ? 'bg-red-600 text-white' : 'bg-white/5 text-white/50 hover:bg-white/10'}`}
-                  >
-                    🌐 {t('watchParty.public')}
-                  </button>
-                </div>
+                <RoomVisibilityChoice
+                  isPublic={Boolean(roomInfo.isPublic)}
+                  onChange={(isPublic) => socketRef.current?.emit('room:setVisibility', { isPublic })}
+                />
               </div>
             )}
 
@@ -3143,22 +3139,10 @@ const WatchPartyRoom: React.FC = () => {
             {isCurrentUserHost && (
               <div className="p-4 rounded-xl bg-white/5 border border-white/10">
                 <p className="text-xs text-white/40 uppercase tracking-wider mb-3">{t('watchParty.maxParticipants')}</p>
-                <div className="flex items-center gap-3">
-                  <SmoothRange
-                    label={t('watchParty.maxParticipants')}
-                    min={2}
-                    max={50}
-                    step={1}
-                    value={roomInfo.maxParticipants || 10}
-                    outputRef={maxOutputRef}
-                    onPreview={() => {}}
-                    onCommit={(max) => socketRef.current?.emit('room:setMaxParticipants', { max })}
-                    className="flex-1"
-                  />
-                  <span ref={maxOutputRef} className="min-w-[3rem] px-2 py-1 bg-white/5 border border-white/10 rounded-lg text-center font-mono text-sm text-white">
-                    {roomInfo.maxParticipants || 10}
-                  </span>
-                </div>
+                <RoomSeatsRange
+                  value={roomInfo.maxParticipants || 10}
+                  onCommit={(max) => socketRef.current?.emit('room:setMaxParticipants', { max })}
+                />
                 <p className="text-[10px] text-white/30 mt-1">{participants.length} {t('watchParty.currentlyConnected')}</p>
               </div>
             )}
@@ -3185,7 +3169,7 @@ const WatchPartyRoom: React.FC = () => {
             )}
 
             {/* Leave / End party */}
-            <Button variant="destructive" className="w-full" onClick={() => { window.history.back(); }}>
+            <Button variant="destructive" className="w-full" onClick={leaveRoom}>
               {t('watchParty.quitLabel')}
             </Button>
           </div>

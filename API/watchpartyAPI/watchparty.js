@@ -1097,6 +1097,28 @@ function clearPauseTimer(roomId, room) {
   room.pauseTimer = null;
 }
 
+// Fin de la pause minutée, au bout du temps ou annulée.
+function resumeFromPause(roomId, room, text, textEn) {
+  clearPauseTimer(roomId, room);
+  if (room.playbackState.isPlaying || nobodyConnected(room)) return;
+  if (room.syncMode === 'lossless') {
+    // Comme toute reprise en Synchro : quand tout le monde est prêt.
+    losslessState(room).resumeWhenReady = true;
+    maybeResumeLossless(roomId, room);
+    return;
+  }
+  const now = Date.now();
+  const position = playbackPositionAt(room.playbackState, now);
+  if (usesSyncEngine(room.syncMode)) {
+    scheduleForRoom(roomId, room, 'play', { isPlaying: true, position }, null);
+  } else {
+    room.playbackState = { isPlaying: true, position, updatedAt: now, updatedBy: null };
+    room.lastPlaybackAction = { by: null, at: now };
+    watchpartyIO.to(roomId).emit('playback:state', room.playbackState);
+  }
+  emitSystemMessage(roomId, room, text, textEn);
+}
+
 function startPauseTimer(roomId, room, duration, startedBy, pausedBy) {
   clearPauseTimer(roomId, room);
   room.pauseTimer = { endTime: Date.now() + duration * 1000, startedBy, duration };
@@ -1104,24 +1126,7 @@ function startPauseTimer(roomId, room, duration, startedBy, pausedBy) {
   watchpartyIO.to(roomId).emit('pause:timerStarted', room.pauseTimer);
   pauseTimeouts.set(roomId, setTimeout(() => {
     if (watchpartyRooms.get(roomId) !== room) return;
-    clearPauseTimer(roomId, room);
-    if (room.playbackState.isPlaying || nobodyConnected(room)) return;
-    if (room.syncMode === 'lossless') {
-      // Comme toute reprise en Synchro : quand tout le monde est prêt.
-      losslessState(room).resumeWhenReady = true;
-      maybeResumeLossless(roomId, room);
-      return;
-    }
-    const now = Date.now();
-    const position = playbackPositionAt(room.playbackState, now);
-    if (usesSyncEngine(room.syncMode)) {
-      scheduleForRoom(roomId, room, 'play', { isPlaying: true, position }, null);
-    } else {
-      room.playbackState = { isPlaying: true, position, updatedAt: now, updatedBy: null };
-      room.lastPlaybackAction = { by: null, at: now };
-      watchpartyIO.to(roomId).emit('playback:state', room.playbackState);
-    }
-    emitSystemMessage(roomId, room, '▶️ Fin de la pause : la lecture reprend.', '▶️ Break over: playback resumes.');
+    resumeFromPause(roomId, room, '▶️ Fin de la pause : la lecture reprend.', '▶️ Break over: playback resumes.');
   }, duration * 1000));
 }
 
@@ -1841,8 +1846,9 @@ watchpartyIO.on('connection', (socket) => {
     const r = watchpartyRooms.get(roomId);
     const canControl = socket.id === r.hostId || r.coHosts.includes(socket.id);
     if (!canControl) return;
-    clearPauseTimer(roomId, r);
+    const running = r.pauseTimer && r.pauseTimer.endTime > Date.now();
     watchpartyIO.to(roomId).emit('pause:timerCancelled');
+    if (running) resumeFromPause(roomId, r, '▶️ Pause annulée : la lecture reprend.', '▶️ Break cancelled: playback resumes.');
   });
 
   // Vote request for pause (guests only)
@@ -2142,7 +2148,8 @@ app.post(
       const { roomCode, nickname, token: previousToken } = req.body || {};
       const cleanCode = sanitizeString(roomCode, 6).toUpperCase();
       const cleanNickname = sanitizeNickname(nickname);
-      if (!cleanCode || !nickname) return res.status(400).json({ success: false, message: 'Missing required fields: roomCode, nickname' });
+      // Pas 400 : les applis lisent 400 comme « Ce salon est complet. ».
+      if (!cleanCode || !nickname) return res.status(422).json({ success: false, message: 'Missing required fields: roomCode, nickname' });
 
       let foundRoomId = null; let foundRoom = null;
       for (const [id, room] of watchpartyRooms.entries()) {

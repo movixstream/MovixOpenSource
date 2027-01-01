@@ -52,11 +52,11 @@ const WatchPartyList: React.FC = () => {
       if (response.data.success) {
         setPublicParties(response.data.rooms);
       } else {
-        setError(t('watchParty.fetchError'));
+        setError(t('watchParty.unreachable'));
       }
     } catch (err) {
       console.error('Error fetching public watch parties:', err);
-      setError(t('errors.serverSilent'));
+      setError(t('watchParty.unreachable'));
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -243,7 +243,7 @@ const WatchPartyList: React.FC = () => {
         ) : error ? (
           <LoadFailure title={error} onRetry={fetchPublicParties} />
         ) : publicParties.length === 0 ? (
-          <EmptyState icon={<Users />} title={t('watchParty.noPublicParties')} description={t('watchParty.beFirstToLaunch')} />
+          <EmptyState icon={<Users />} title={t('watchParty.noPublicParties')} />
         ) : (
           <motion.div
             variants={staggerContainer}
@@ -293,7 +293,7 @@ const WatchPartyList: React.FC = () => {
                             <><Tv className="h-3 w-3 mr-1" /> {t('watchParty.seriesLabel')}</>
                           )}
                         </Badge>
-                        {(party.seasonNumber && party.episodeNumber) && (
+                        {party.seasonNumber != null && party.episodeNumber != null && (
                           <Badge variant="default" className="bg-transparent border border-white/20 text-white opacity-80 hover:bg-white/5">
                             {t('watch.seasonEpisodeShort', { season: party.seasonNumber, episode: party.episodeNumber })}
                           </Badge>
@@ -307,7 +307,7 @@ const WatchPartyList: React.FC = () => {
                       <div className="flex items-center gap-3 mt-2 text-sm text-white/50">
                         <span className="flex items-center gap-1">
                           <Users className="h-3 w-3 text-white opacity-50" />
-                          {party.participantCount}/{party.maxParticipants}
+                          {party.participantCount >= party.maxParticipants ? t('watchParty.full') : `${party.participantCount}/${party.maxParticipants}`}
                         </span>
                         <span className="flex items-center gap-1">
                           <Clock className="h-3 w-3 text-white opacity-50" />

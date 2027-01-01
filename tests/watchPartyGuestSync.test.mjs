@@ -142,6 +142,9 @@ function guestRoom({ video, master, controlMode = 'host', playerPlacedRef = { cu
     losslessWaitedRef: { current: waited },
     detachFromRoom: () => worker.push('detach'),
     rejoinRoom: () => worker.push('rejoin'),
+    // Le saut annulé est dit à l'écran.
+    t: (key) => key,
+    toast: (message) => worker.push(message),
     // Horloge figée : les appels d'un test sont « rapprochés », même sur une machine chargée.
     Date: { now: () => 1_000 },
   });
@@ -164,7 +167,7 @@ test('invité : la fin tardive d\'un recalage n\'est pas prise pour un déplacem
 
 test('hôte seul : le saut d\'un invité sans contrôle passe par le worker, jamais par la page ni le salon', () => {
   for (const [mode, options, worker, why] of [
-    ['lossless', {}, ['rejoin'], 'Synchro : il recule, le worker le replace au lieu que le salon l\'attende'],
+    ['lossless', {}, ['rejoin', 'watchParty.guided'], 'Synchro : il recule, le worker le replace au lieu que le salon l\'attende'],
     // Le salon s'est arrêté pour l'attendre : son lecteur se recale de lui-même
     // (reprise après blocage), le renvoyer en avant lui ferait rater des secondes.
     ['lossless', { waited: true }, [], 'Synchro : le salon l\'attend, pas un geste'],
