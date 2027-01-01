@@ -460,3 +460,13 @@ export function hideContinue(type: MediaType, id: number): void {
   const a = account();
   if (a) guarded(api(`api/history/continue/${type}/${id}?profileId=${encodeURIComponent(a.profileId)}`, { method: 'DELETE', headers: bearer() })).catch(() => {});
 }
+
+/** Proposés d'office à un nouveau profil : le premier que les autres n'ont pas. */
+const STARTERS = ['pixar/pixar_avatar_1', 'mickey/mickey_avatar_1', 'pixar/pixar_avatar_2', 'mickey/mickey_avatar_2', 'pixar/pixar_avatar_3'].map((p) => `/avatars/${p}.png`);
+/** Nouveau profil : nom à remplir, et un avatar que les autres profils n'ont pas. */
+export const newDraft = (list: { avatar: string | null }[]) => ({
+  original: null,
+  name: '',
+  avatar: STARTERS.filter((a) => !list.some((p) => p.avatar === a))[0] || STARTERS[0],
+  limit: 0,
+});

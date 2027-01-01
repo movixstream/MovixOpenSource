@@ -137,7 +137,6 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
         else -> PickerView.LIST
     }
     val currentId = account?.profileId
-    val defaultName = stringResource(R.string.profiles_new_default_name)
 
     val tileRequesters = remember { mutableMapOf<String, FocusRequester>() }
     fun requesterFor(id: String): FocusRequester = tileRequesters.getOrPut(id) { FocusRequester() }
@@ -224,7 +223,7 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
         error = null
         editorFocus = EditorFocus.ENTRY
         // Un avatar que les autres profils n'ont pas, proposé d'office : on peut le changer.
-        draft = ProfileDraft(null, defaultName, ProfileRules.newProfileAvatar(profiles.map { it.avatar }), limit = 0)
+        draft = ProfileDraft.new(profiles.map { it.avatar })
     }
 
     fun setManaging(on: Boolean) {
@@ -239,7 +238,7 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
     fun save() {
         val d = draft ?: return
         if (busy != null) return
-        if (ProfileRules.profileName(d.name) == null) { error = R.string.profiles_new_name_empty; return }
+        if (ProfileRules.profileName(d.name) == null) return
         val original = d.original
         error = null
         busy = if (original == null) R.string.profiles_new_creating else R.string.profiles_saving

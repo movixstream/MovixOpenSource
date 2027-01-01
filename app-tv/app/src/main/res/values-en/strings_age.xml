@@ -41,7 +41,6 @@
     <string name="profiles_add">Add a profile</string>
     <string name="profiles_new_title">New profile</string>
     <string name="profiles_new_body">Choose its avatar, name and age restriction.</string>
-    <string name="profiles_new_default_name">Kid</string>
     <string name="profiles_new_name">Name</string>
     <string name="profiles_new_age">Age restriction</string>
     <string name="profiles_new_age_body">Restricts visible content based on age classification.</string>
@@ -49,7 +48,6 @@
     <string name="profiles_new_create">Create profile</string>
     <string name="profiles_new_cancel">Cancel</string>
     <string name="profiles_new_creating">Creating the profile…</string>
-    <string name="profiles_new_name_empty">Give the profile a name.</string>
     <string name="profiles_new_refused">The server refused this profile: name not accepted, or five profiles already.</string>
 
     <!-- Parental code of the TV or of the linked account (also read by the LG app). -->

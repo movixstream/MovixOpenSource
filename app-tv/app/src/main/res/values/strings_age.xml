@@ -42,7 +42,6 @@
     <string name="profiles_add">Ajouter un profil</string>
     <string name="profiles_new_title">Nouveau profil</string>
     <string name="profiles_new_body">Choisis son avatar, son nom et sa restriction d\'âge.</string>
-    <string name="profiles_new_default_name">Enfant</string>
     <string name="profiles_new_name">Nom</string>
     <string name="profiles_new_age">Restriction d\'âge</string>
     <string name="profiles_new_age_body">Limite le contenu visible selon la classification d\'âge.</string>
@@ -50,7 +49,6 @@
     <string name="profiles_new_create">Créer le profil</string>
     <string name="profiles_new_cancel">Annuler</string>
     <string name="profiles_new_creating">Création du profil…</string>
-    <string name="profiles_new_name_empty">Donne un nom au profil.</string>
     <string name="profiles_new_refused">Le serveur a refusé ce profil : nom non accepté, ou cinq profils déjà.</string>
 
     <!-- Code parental, de la télé ou du compte relié (lu aussi par l'appli LG). -->

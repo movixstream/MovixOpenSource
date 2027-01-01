@@ -16,8 +16,6 @@ interface Draft {
   avatar: string | null;
   limit: number;
 }
-/** Proposés d'office à un nouveau profil : le premier que les autres n'ont pas. */
-const STARTERS = ['pixar/pixar_avatar_1', 'mickey/mickey_avatar_1', 'pixar/pixar_avatar_2', 'mickey/mickey_avatar_2', 'pixar/pixar_avatar_3'].map((p) => `/avatars/${p}.png`);
 type View = 'list' | 'edit' | 'avatars';
 
 /** « Qui regarde ? », et la gestion des profils (port de `ProfilePickerScreen.kt`). */
@@ -128,15 +126,13 @@ export function ProfilesScreen({ manage, code: given }: { manage?: boolean; code
       then();
     });
   const add = () => {
-    const used = list.map((p) => p.avatar);
-    setDraft({ original: null, name: t('profiles_new_default_name'), avatar: STARTERS.filter((a) => used.indexOf(a) < 0)[0] || STARTERS[0], limit: 0 });
-    show('edit', 'save');
+    setDraft(account.newDraft(list));
+    show('edit', 'name');
   };
   const save = () => {
     const d = draft!;
     const name = d.name.trim().slice(0, 32);
-    if (busy) return;
-    if (!name) return setError(t('profiles_new_name_empty'));
+    if (busy || !name) return;
     const old = d.original;
     run(old ? 'profiles_saving' : 'profiles_new_creating', old ? 'profiles_edit_refused' : 'profiles_new_refused', async (typed) => {
       if (old) {
@@ -215,13 +211,13 @@ export function ProfilesScreen({ manage, code: given }: { manage?: boolean; code
           </F>
           <div class="fm">
             <div class="kick">{t('profiles_new_name')}</div>
-            <Field value={draft.name} max={32} hint={t('profiles_name_placeholder')} onInput={(name) => setDraft({ ...draft, name })} />
+            <Field auto={aim === 'name'} value={draft.name} max={32} hint={t('profiles_name_placeholder')} onInput={(name) => setDraft({ ...draft, name })} />
             <div class="kick">{t('profiles_new_age')}</div>
             <p class="body">{t('profiles_new_age_body')}</p>
             <Choice options={ageChoices(draft.limit, t('profiles_new_none'))} value={draft.limit} onPick={(limit) => setDraft({ ...draft, limit })} />
             <p class="body">{ageState(draft.limit)}</p>
             <div class="btns" data-row>
-              <Button auto={aim === 'save'} label={t(old ? 'profiles_save' : 'profiles_new_create')} onOk={save} />
+              <Button class={draft.name.trim() ? '' : 'no'} label={t(old ? 'profiles_save' : 'profiles_new_create')} onOk={save} />
               <Button label={t('profiles_new_cancel')} onOk={() => !busy && cancel()} />
               {old && !blocked && <Button icon="trash" label={t('profiles_delete')} onOk={() => !busy && askDelete(old)} />}
             </div>
