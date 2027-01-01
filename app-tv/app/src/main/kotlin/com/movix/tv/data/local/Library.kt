@@ -236,7 +236,7 @@ object Library {
     }
 
     /**
-     * Rangée du serveur, lue à [readAt], avec seulement ce que la télé a changé
+     * Rangée du serveur, qui connaissait tout de la télé à [readAt], avec seulement ce que la télé a changé
      * depuis : un titre commencé ou repris passe en tête, un titre fini laisse
      * la place à l'épisode suivant (rien pour un film). Un titre que le serveur
      * ne donne plus a été retiré, il ne revient pas. Une progression locale plus
@@ -303,9 +303,12 @@ object Library {
     private fun idOf(e: JsonElement): Int? =
         ((if (e is JsonObject) e["id"] else e) as? JsonPrimitive)?.contentOrNullSafe()?.toIntOrNull()
 
+    /** Comme sur le site : une valeur vide, à 0 ou à faux veut dire « pas vu ». */
+    private fun isMark(e: JsonElement) = e !is JsonPrimitive || (if (e.isString) e.content.isNotEmpty() else e.content !in listOf("null", "0", "false"))
+
     fun watchedEpisodes(values: Map<String, String>, tvId: Int): Set<String> =
         // En majuscules : d'anciennes versions du site écrivaient « s1e3 ».
-        rawWatched(values, tvId).filterValues { it != JsonPrimitive(false) }.keys.mapTo(HashSet()) { it.uppercase() }
+        rawWatched(values, tvId).filterValues(::isMark).keys.mapTo(HashSet()) { it.uppercase() }
 
     /** Épisode terminé : sa position décide ; sans position (lecteur web du site), sa marque « Vu ». */
     fun isOver(p: Progress?, marked: Boolean) =
@@ -331,9 +334,13 @@ object Library {
      * Épisode à proposer sur la fiche d'une série : le dernier regardé ou ouvert,
      * le suivant s'il est terminé (au dernier diffusé, on y reste), sinon `null`
      * (on propose le début). [counts] vide (fiche pas encore lue, mode anime) :
-     * le numéro suivant.
+     * le numéro suivant. [server] : ce que le compte sait de la série ; son
+     * épisode gagne s'il est plus récent, même règle que la fiche du site
+     * (`titleHistoryMerge.ts`).
      */
-    fun resumeEpisode(values: Map<String, String>, tvId: Int, counts: Map<Int, Int> = emptyMap(), lastAired: Pair<Int, Int>? = null): Pair<Int, Int>? {
+    fun resumeEpisode(
+        values: Map<String, String>, tvId: Int, counts: Map<Int, Int> = emptyMap(), lastAired: Pair<Int, Int>? = null, server: TitleHistory? = null,
+    ): Pair<Int, Int>? {
         val watched = values.keys.mapNotNull { key ->
             val (id, s, e) = tvKey.matchEntire(key)?.destructured ?: return@mapNotNull null
             if (id.toInt() != tvId) return@mapNotNull null
@@ -344,7 +351,9 @@ object Library {
             val p = progress(values, episodeProgressKey(tvId, at.first, at.second))
             Triple(at, p, maxOf(it.lastAccessed, p?.timestamp.orEmpty()))
         }
-        val (at, p) = (watched + listOfNotNull(opened)).maxByOrNull { it.third } ?: return null
+        val last = (watched + listOfNotNull(opened)).maxByOrNull { it.third }
+        server?.resume(last?.first, last?.third?.let(::instantOrNull), counts, lastAired)?.let { return it }
+        val (at, p) = last ?: return null
         val (s, e) = at
         if (!isOver(p, "S${s}E$e" in watchedEpisodes(values, tvId))) return at
         return if (counts.isEmpty()) s to e + 1 else nextEpisode(counts, lastAired, s, e) ?: at

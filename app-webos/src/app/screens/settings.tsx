@@ -58,10 +58,10 @@ const Scroll = ({ top, children }: { top?: number; children: ComponentChildren }
     {children}
   </div>
 );
-const manage = () => withCode(parental.locked(), (code) => nav.open('profiles', { from: 'settings', manage: true, code }));
+const manage = () => withCode(parental.locked(), (code) => nav.open('profiles', { manage: true, code }));
 const Profiles = () => (
   <div class="btns">
-    <Button label={t('settings_account_switch')} onOk={() => nav.open('profiles', { from: 'settings' })} />
+    <Button label={t('settings_account_switch')} onOk={() => nav.open('profiles')} />
     <Button label={t('profiles_manage')} onOk={manage} />
   </div>
 );
@@ -89,7 +89,7 @@ const Account = () => {
           )}
           <p class="body">{t('settings_account_synced')}</p>
           <div class="btns" style={{ margin: '24px 0 32px' }}>
-            <Button label={t('settings_account_switch')} onOk={() => nav.open('profiles', { from: 'settings' })} />
+            <Button label={t('settings_account_switch')} onOk={() => nav.open('profiles')} />
             <Button label={t('profiles_manage')} onOk={manage} />
             <Button
               label={t('settings_account_logout')}
@@ -345,14 +345,9 @@ const Playback = () => {
       <Toggle title={t('spoiler_title')} body={t('spoiler_body')} on={spoiler.enabled} onOk={toggleAntiSpoiler} />
       {spoiler.enabled && (
         <Block title={t('spoiler_what')}>
-          <div class="chips multi" data-row data-sx="0">
-            {(['episodeNames', 'episodeImages', 'episodeOverviews', 'nextEpisodeInfo'] as const).map((k) => (
-              <F key={k} class={spoiler[k] ? 'chip on' : 'chip'} onOk={() => setAntiSpoiler({ [k]: !spoiler[k] })}>
-                {spoiler[k] && <Icon name="check" />}
-                {t(`spoiler_${k}`)}
-              </F>
-            ))}
-          </div>
+          {(['episodeNames', 'episodeImages', 'episodeOverviews', 'nextEpisodeInfo'] as const).map((k) => (
+            <Toggle key={k} title={t(`spoiler_${k}`)} on={spoiler[k]} onOk={() => setAntiSpoiler({ [k]: !spoiler[k] })} />
+          ))}
         </Block>
       )}
       <div style={{ height: '36px' }} />

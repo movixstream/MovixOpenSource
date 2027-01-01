@@ -6,6 +6,7 @@ import com.movix.tv.data.local.Shelves
 import com.movix.tv.data.local.TvKeys
 import com.movix.tv.data.local.UiPrefs
 import com.movix.tv.data.movix.MovixHttpException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -18,6 +19,7 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import java.time.Instant
 
 /**
  * Synchronisation télé ↔ site (reprise, historique, Ma liste, favoris, listes, épisodes vus).
@@ -133,11 +135,25 @@ class SyncManager(
 
     private fun markDirty(key: String, before: String?) {
         if (enqueue(mapOf(key to before))) scope.launch { persistOutbox() }
+        flushLater(5_000)
+    }
+
+    /** Seule l'attente s'annule : un envoi commencé va au bout. */
+    private fun flushLater(delayMs: Long) {
         flushJob?.cancel()
         flushJob = scope.launch {
-            delay(5_000)
-            flush()
+            delay(delayMs)
+            scope.launch { flush() }
         }
+    }
+
+    /** Envoi raté : refait une minute après, ou dès que le réseau revient ([onNetworkBack]). */
+    private fun retryLater() {
+        if (flushJob?.isActive != true && synchronized(outbox) { outbox.isNotEmpty() }) flushLater(60_000)
+    }
+
+    fun onNetworkBack() {
+        if (accounts.current != null && synchronized(outbox) { outbox.isNotEmpty() }) scope.launch { flush() }
     }
 
     private suspend fun persistOutbox() {
@@ -156,6 +172,7 @@ class SyncManager(
         if (synchronized(outbox) { outbox.isEmpty() }) return@withLock false
         // Compte tout juste relié : la bibliothèque est encore celle du précédent ([onLinked]).
         if (store.read(TvKeys.LIBRARY_OWNER) != account.libraryOwner) return@withLock false
+        val startedAt = Instant.now().toString()
         try {
             refreshLists(account)
             val pending = synchronized(outbox) { outbox.toMap() }
@@ -174,10 +191,14 @@ class SyncManager(
             val now = store.snapshot()
             synchronized(outbox) { pending.keys.forEach { k -> if (now[k] == sent[k]) outbox.remove(k) else outbox[k] = sent[k] } }
             persistOutbox()
+            if (synchronized(outbox) { outbox.isEmpty() }) store.writeAll(mapOf(TvKeys.SENT_AT to startedAt))
         } catch (e: SessionRevokedException) {
             return@withLock true
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w("MovixSync", "envoi reporté : ${e.message}")
+            retryLater()
         }
         false
     }
@@ -265,6 +286,7 @@ class SyncManager(
         if (!force && now - lastPullAt < 30_000) return
         lastPullAt = now
         val sentBefore = flushCount
+        val startedAt = Instant.now().toString()
         val remote = try {
             api.profileData(account.token, account.profileId)
         } catch (e: SessionRevokedException) {
@@ -272,6 +294,7 @@ class SyncManager(
             return
         } catch (e: Exception) {
             Log.w("MovixSync", "tirage reporté : ${e.message}")
+            retryLater()
             return
         }
         val stale = mutex.withLock {
@@ -285,10 +308,12 @@ class SyncManager(
             val result = SyncMerge.merge(local, remote, pending)
             // Profil entièrement vide : peut-être une panne du serveur, le refus connu reste.
             store.writeAll(if (remote.isEmpty()) result.applyLocal else result.applyLocal + dataCollection(remote))
-            synchronized(outbox) { (outbox.keys + result.push).toList().forEach { outbox[it] = remote[it] } }
+            // Profil entièrement vide : le point de départ reste, sinon un titre retiré ici reviendrait.
+            synchronized(outbox) { (outbox.keys + result.push).toList().forEach { if (remote.isNotEmpty() || it !in outbox) outbox[it] = remote[it] } }
             // Profil entièrement vide : peut-être une panne, à refaire.
             if (remote.isNotEmpty()) settle(account, pending.keys)
             persistOutbox()
+            if (synchronized(outbox) { outbox.isEmpty() }) store.writeAll(mapOf(TvKeys.SENT_AT to startedAt))
             Log.i("MovixSync", "profil fusionné : ${result.applyLocal.size} reçue(s), ${result.push.size} à envoyer")
             false
         }
@@ -303,7 +328,7 @@ class SyncManager(
 
         /** Tout ce que la télé garde de la bibliothèque d'un compte. */
         fun libraryKeys(values: Map<String, String>) =
-            values.keys.filter(SyncMerge::isSynced) + listOf(TvKeys.WATCH_META, TvKeys.SYNC_OUTBOX, TvKeys.LIBRARY_OWNER, TvKeys.DATA_COLLECTION)
+            values.keys.filter(SyncMerge::isSynced) + listOf(TvKeys.WATCH_META, TvKeys.SYNC_OUTBOX, TvKeys.SENT_AT, TvKeys.LIBRARY_OWNER, TvKeys.DATA_COLLECTION)
 
         /**
          * Refus définitif de `POST /api/sync` : le même envoi serait toujours refusé, il est abandonné.

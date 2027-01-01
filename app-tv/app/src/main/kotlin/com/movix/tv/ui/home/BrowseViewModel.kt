@@ -80,12 +80,15 @@ class BrowseViewModel(private val container: AppContainer, private var specs: Li
     val state: StateFlow<BrowseState> = _state.asStateFlow()
 
     /** Rangée « Reprendre » lue sur le serveur pour un profil ; `null` : repli sur la rangée locale. */
-    private data class ServerRow(val profileId: String, val readAt: java.time.Instant, val entries: List<ContinueEntry>)
+    private data class ServerRow(val profileId: String, val knownAt: java.time.Instant, val entries: List<ContinueEntry>)
 
     /** Rangée affichée et son origine (celle du serveur n'a pas besoin de TMDB). */
     private data class ContinueSource(val entries: List<ContinueEntry>, val fromServer: Boolean)
 
     private val serverRow = MutableStateFlow<ServerRow?>(null)
+
+    /** Épisodes devinés déjà vérifiés ; `null` : il n'y en a plus à proposer. Avant les rangées, qui s'en servent dès leur création. */
+    private val checked = HashMap<String, Pair<Int, Int>?>()
 
     private val continueSource: StateFlow<ContinueSource> =
         if (!withContinue) MutableStateFlow(ContinueSource(emptyList(), false))
@@ -95,7 +98,7 @@ class BrowseViewModel(private val container: AppContainer, private var specs: Li
             // Sinon (invité, routes absentes, jamais de réponse) : la rangée locale.
             // Titres retirés à la main : cachés tout de suite, sans attendre le serveur.
             val hidden = ContinueHidden.read(values, account?.profileId)
-            if (account != null && server != null && server.profileId == account.profileId) ContinueSource(Library.overlayLocal(server.entries, values, server.readAt, hidden), true)
+            if (account != null && server != null && server.profileId == account.profileId) ContinueSource(Library.overlayLocal(server.entries, values, server.knownAt, hidden), true)
             else ContinueSource(Library.continueWatching(values, hidden), false)
         }.stateIn(viewModelScope, SharingStarted.Eagerly, ContinueSource(emptyList(), false))
 
@@ -109,7 +112,8 @@ class BrowseViewModel(private val container: AppContainer, private var specs: Li
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val visibleContinueRow: StateFlow<ContinueRowState> =
         combine(continueSource, container.catalog.ageLimit) { source, limit -> source.entries to limit }
-            .mapLatest { (entries, limit) ->
+            .mapLatest { (all, limit) ->
+                val entries = all.mapNotNull { existing(it) }
                 ContinueRowState(limit, container.catalog.allowedOnly(entries, limit) { TitleRef(it.type, it.id) })
             }
             .stateIn(viewModelScope, SharingStarted.Eagerly, ContinueRowState(null, emptyList()))
@@ -216,12 +220,15 @@ class BrowseViewModel(private val container: AppContainer, private var specs: Li
 
     private suspend fun fetchServerRow() {
         val account = container.accounts.current ?: run { serverRow.value = null; return }
-        val readAt = java.time.Instant.now()
+        // Encore à envoyer : le serveur ne connaît la télé que jusqu'au dernier envoi complet.
+        val before = container.store.snapshot()
+        val knownAt = if (before[com.movix.tv.data.local.TvKeys.SYNC_OUTBOX] == null) java.time.Instant.now()
+        else before[com.movix.tv.data.local.TvKeys.SENT_AT]?.let { runCatching { java.time.Instant.parse(it) }.getOrNull() } ?: java.time.Instant.EPOCH
         try {
             val items = container.history.continueWatching(account.token, account.profileId, container.tmdb.language())
             // Profil changé pendant l'appel : cette liste est celle de l'ancien.
             if (container.accounts.current?.profileId != account.profileId) return
-            serverRow.value = ServerRow(account.profileId, readAt, items.mapNotNull { it.toContinueEntry() })
+            serverRow.value = ServerRow(account.profileId, knownAt, items.mapNotNull { it.toContinueEntry() })
             android.util.Log.i("MovixContinue", "rangée du serveur relue : ${items.size} titre(s)")
         } catch (e: SessionRevokedException) {
             serverRow.value = null
@@ -233,6 +240,29 @@ class BrowseViewModel(private val container: AppContainer, private var specs: Li
             // la dernière bonne rangée de ce profil reste, sinon la rangée locale.
             android.util.Log.w("MovixContinue", "rangée du serveur indisponible : ${e.message}")
         }
+    }
+
+    /** Épisode suivant deviné ici (le serveur, lui, connaît la série) : celui qui existe et qui est sorti, ou rien. */
+    private suspend fun existing(e: ContinueEntry): ContinueEntry? {
+        val s = e.season ?: return e
+        val n = e.episode ?: return e
+        if (e.progress.duration > 0 || serverRow.value?.entries.orEmpty().any { it.key == e.key }) return e
+        if (e.key !in checked) {
+            val list = runCatching { container.catalog.episodes(e.id, s) }.getOrNull().orEmpty()
+            if (list.isEmpty()) return e
+            val here = list.firstOrNull { it.number == n }
+            val later = here?.airDate?.let { it > com.movix.tv.data.explore.Explore.day(java.time.Instant.now()) } == true
+            if (here != null && !later) checked[e.key] = s to n
+            else {
+                val show = runCatching { container.catalog.info(e.type, e.id) }.getOrNull() ?: return e
+                checked[e.key] = Library.nextEpisode(show.episodeCounts, show.lastAired, s, n - 1)
+            }
+        }
+        val (season, episode) = checked[e.key] ?: return null
+        if (season == s && episode == n) return e
+        val key = Library.episodeProgressKey(e.id, season, episode)
+        val values = container.store.values.value
+        return e.copy(key = key, season = season, episode = episode, progress = Library.progress(values, key) ?: e.progress, meta = Library.watchMeta(values)[key] ?: e.meta?.copy(episodeName = null))
     }
 
     private fun enrich(e: ContinueEntry) = viewModelScope.launch {

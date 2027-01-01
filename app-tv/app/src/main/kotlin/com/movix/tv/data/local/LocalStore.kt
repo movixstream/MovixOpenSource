@@ -100,6 +100,8 @@ object TvKeys {
     const val CLIENT_ID = "movix_tv_client_id"
     /** Clés synchronisées modifiées sur la télé, pas encore envoyées, avec la valeur du serveur dont elles sont parties. */
     const val SYNC_OUTBOX = "movix_tv_sync_outbox"
+    /** Dernier instant où le serveur connaissait tout ce que la télé avait changé. */
+    const val SENT_AT = "movix_tv_sent_at"
     /** Compte et profil à qui appartient la bibliothèque ; absent : télé jamais reliée. */
     const val LIBRARY_OWNER = "movix_tv_library_owner"
     /** Profils dont la première synchronisation des réglages est faite, un par ligne : voir [UiPrefs.settle]. */

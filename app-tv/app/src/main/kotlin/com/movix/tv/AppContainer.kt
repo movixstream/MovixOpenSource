@@ -1,6 +1,8 @@
 package com.movix.tv
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
 import com.movix.tv.adblock.AdblockEngine
 import com.movix.tv.data.account.AccountApi
 import com.movix.tv.data.account.AccountManager
@@ -198,6 +200,10 @@ class AppContainer(context: Context) {
             sync.start()
             sync.onForeground()
         }
+        // Réseau revenu : ce qui attendait part tout de suite.
+        context.getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) = sync.onNetworkBack()
+        })
         // En arrière-plan, au plus une fois par jour.
         updates.start()
     }

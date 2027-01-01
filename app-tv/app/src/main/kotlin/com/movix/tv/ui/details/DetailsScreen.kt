@@ -1,5 +1,7 @@
 package com.movix.tv.ui.details
 
+import com.movix.tv.data.local.TitleHistory
+import com.movix.tv.data.account.SessionRevokedException
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.foundation.Image
@@ -192,6 +194,21 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
     val spoiler = remember(values[AntiSpoiler.KEY]) { AntiSpoiler.read(values) }
     // Épisode dont le menu est ouvert.
     var held by remember { mutableStateOf<Episode?>(null) }
+    // Ce que le compte sait de la série, lecteurs web du site compris ; sans réponse, la télé seule.
+    val account by container.accounts.state.collectAsStateWithLifecycle()
+    val profileId = account?.profileId
+    val history by produceState<TitleHistory?>(null, item.id, profileId) {
+        value = null
+        val who = container.accounts.current
+        if (item.type == MediaType.TV && who != null) value = try {
+            container.history.series(who.token, who.profileId, item.id, container.tmdb.language())
+        } catch (e: SessionRevokedException) {
+            container.accounts.logout(remote = false)
+            null
+        } catch (e: java.io.IOException) {
+            null
+        }
+    }
     val entry = item.toShelfEntry()
     val inList = Shelves.has(values, Shelf.WATCHLIST, entry)
     val liked = Shelves.has(values, Shelf.FAVORITES, entry)
@@ -225,14 +242,17 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
     }
     val resume = when {
         item.type != MediaType.TV -> null
-        animeMode -> Library.resumeEpisode(values, item.id)?.let { (s, e) -> AnimeMode.resume(animeWork, s, e) }
-        else -> Library.resumeEpisode(values, item.id, d.episodeCounts, d.lastAired)
+        animeMode -> Library.resumeEpisode(values, item.id, server = history)?.let { (s, e) -> AnimeMode.resume(animeWork, s, e) }
+        else -> Library.resumeEpisode(values, item.id, d.episodeCounts, d.lastAired, history)
     }
     // L'aperçu (carte de l'accueil) n'a pas de saisons : la saison et les
     // épisodes se recalculent quand la fiche complète arrive, sinon la liste
     // restait vide.
     val hasSeasons = seasonNumbers.isNotEmpty()
     var season by rememberSaveable(item.id, hasSeasons, animeMode) { mutableStateOf(resume?.first ?: seasonNumbers.firstOrNull() ?: 1) }
+    // Réponse du compte arrivée après la fiche : sa saison s'ouvre, si personne n'a encore choisi.
+    var inSeasons by remember { mutableStateOf(false) }
+    LaunchedEffect(history) { if (history != null && !inSeasons) resume?.first?.takeIf { it in seasonNumbers }?.let { season = it } }
     val episodes by produceState<List<Episode>>(emptyList(), item.id, season, hasSeasons, animeMode, animeWork) {
         value = when {
             item.type != MediaType.TV || !hasSeasons -> emptyList()
@@ -394,7 +414,7 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
             val density = LocalDensity.current
             val rowSpec = remember(density) { PivotBringIntoViewSpec(with(density) { Start.toPx() }) }
             val watched = Library.watchedEpisodes(values, item.id)
-            var inSeasons by remember { mutableStateOf(false) }
+            val online = history.takeIf { !animeMode }
             Column(Modifier.padding(top = 18.dp).onFocusChanged { inSeasons = it.hasFocus }) {
                 Box(Modifier.fillMaxWidth()) {
                 LazyRow(
@@ -406,7 +426,7 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
                         TabPill(seasonLabel(n), selected = n == season, onClick = { season = n }, onFocused = { season = n })
                     }
                 }
-                if (inSeasons && !animeMode) HoldHint(Modifier.align(Alignment.CenterEnd).padding(end = 48.dp))
+                if (!animeMode) HoldHint(Modifier.align(Alignment.CenterEnd).padding(end = 48.dp))
                 }
                 Spacer(Modifier.height(12.dp))
                 CompositionLocalProvider(LocalBringIntoViewSpec provides rowSpec) {
@@ -418,6 +438,8 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
                         items(episodes, key = { "$animeMode:$season:${it.number}" }, contentType = { "episode" }) { ep ->
                             val p = Library.progress(values, Library.episodeProgressKey(item.id, season, ep.number))
                             val ratio = p?.takeIf { !Library.isFinished(it) }?.let { (it.position / it.duration).toFloat() }
+                                // Commencé dans un lecteur web du site : seul le compte le sait.
+                                ?: if (p == null) online?.of(season, ep.number)?.ratio?.takeIf { it < Library.FINISHED_RATIO } else null
                             // Mode anime : le nom d'anime-sama est déjà un numéro.
                             fun hide(what: Boolean) = !animeMode && spoiler.hides(what, watched, season, ep.number)
                             val overview = ep.overview.takeIf { it.isNotBlank() }?.let { if (hide(spoiler.episodeOverviews)) context.getString(R.string.spoiler_overview) else it }
@@ -489,6 +511,8 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
                     }
                     else if (undated) null
                     else if (done) mark(R.string.action_watched_remove, MovixIcons.EyeOff, false, listOf(ep)) else mark(R.string.action_watched_add, MovixIcons.Eye, true, listOf(ep)),
+                    // Marqué par erreur avant sa sortie : la marque se retire.
+                    if (done && (airs != null || undated)) mark(R.string.action_watched_remove, MovixIcons.EyeOff, false, listOf(ep)) else null,
                     if (before.isEmpty() || airs != null || undated) null else mark(R.string.action_watched_upto, MovixIcons.Check, true, before + ep),
                     mark(R.string.action_season_watched, MovixIcons.Check, true, episodes),
                     mark(R.string.action_season_unwatched, MovixIcons.EyeOff, false, episodes),

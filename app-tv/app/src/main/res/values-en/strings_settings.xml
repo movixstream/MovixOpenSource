@@ -5,6 +5,7 @@
     <string name="profiles_title">Who\'s watching?</string>
     <string name="profiles_body">Continue watching, history and watchlist follow the chosen profile.</string>
     <string name="profiles_current">Current profile</string>
+    <string name="profiles_loading">Loading profiles…</string>
     <string name="profiles_switching">Switching profile…</string>
     <string name="profiles_error">The Movix server is not responding. Check your connection.</string>
     <string name="profiles_switch_error">The Movix server is not responding. Try again in a moment.</string>

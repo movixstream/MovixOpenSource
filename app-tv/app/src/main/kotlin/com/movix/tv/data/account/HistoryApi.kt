@@ -3,6 +3,7 @@ package com.movix.tv.data.account
 import com.movix.tv.data.local.ContinueEntry
 import com.movix.tv.data.local.Library
 import com.movix.tv.data.local.Progress
+import com.movix.tv.data.local.TitleHistory
 import com.movix.tv.data.local.WatchMeta
 import com.movix.tv.data.tmdb.MediaType
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +41,9 @@ data class ServerContinueItem(
 
 @Serializable
 internal data class ContinueResponse(val items: List<ServerContinueItem> = emptyList(), val complete: Boolean = false)
+
+@Serializable
+internal data class TitleResponse(val title: TitleHistory? = null)
 
 /**
  * Entrée de « Reprendre » avec la clé de [Library] (`progress_<id>`,
@@ -98,6 +102,17 @@ class HistoryApi(private val client: OkHttpClient, private val json: Json, priva
             val body = json.decodeFromString(ContinueResponse.serializer(), res.body.string())
             if (!body.complete) throw IOException("history continue incomplète")
             body.items.filter { !it.title.isNullOrBlank() }
+        }
+    }
+
+    /** Ce que le compte sait d'une série ; `null` : rien. @throws SessionRevokedException, IOException comme [continueWatching]. */
+    suspend fun series(token: String, profileId: String, id: Int, language: String): TitleHistory? = withContext(Dispatchers.IO) {
+        val url = baseUrl.newBuilder().addPathSegments("api/history/title").addQueryParameter("profileId", profileId)
+            .addQueryParameter("type", "tv").addQueryParameter("id", id.toString()).addQueryParameter("language", language).build()
+        client.newCall(Request.Builder().url(url).header("Authorization", "Bearer $token").cacheControl(CacheControl.FORCE_NETWORK).build()).execute().use { res ->
+            if (res.code == 401) throw SessionRevokedException()
+            if (!res.isSuccessful) throw IOException("history title ${res.code}")
+            json.decodeFromString(TitleResponse.serializer(), res.body.string()).title
         }
     }
 

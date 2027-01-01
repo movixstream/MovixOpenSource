@@ -2,6 +2,7 @@ package com.movix.tv.data.local
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlin.math.roundToInt
 
 /**
@@ -181,7 +182,11 @@ object UiPrefs {
         val own = playback(values, null)
         val playback = playback(values, scope)
         val kept = own.copy(quality = playback.quality, version = playback.version)
-        return changes(values - TvKeys.LIBRARY_OWNER, last) + (if (kept == own) emptyMap() else mapOf(playbackKey(null) to encode(kept)))
+        // Un choix fait sur la télé entre-temps vaudra comme le premier, si le même profil revient.
+        val owner = values[TvKeys.LIBRARY_OWNER]
+        val settled = values[TvKeys.SETTLED].orEmpty().lines().filter { it.isNotBlank() && it != owner }
+        val scoped = scope?.let { playbackKey(it) }?.let { key -> values[key]?.let { key to without(it, "quality", "version") } }
+        return changes(values - TvKeys.LIBRARY_OWNER, last) + (TvKeys.SETTLED to settled.joinToString("\n").ifEmpty { null }) + listOfNotNull(scoped) + (if (kept == own) emptyMap() else mapOf(playbackKey(null) to encode(kept)))
     }
 
     /** Langue choisie, ou `null` : celle de la télé. */
@@ -235,10 +240,18 @@ object UiPrefs {
         return own.copy(quality = account.quality ?: own.quality, version = if (own.version == "VO") own.version else account.version ?: own.version)
     }
 
+    private fun without(raw: String, vararg fields: String): String =
+        runCatching { JsonObject((json.parseToJsonElement(raw) as JsonObject) - fields.toSet()).toString() }.getOrDefault(raw)
+
     /** Sans ce que dit le compte. */
     private fun ownPlayback(values: Map<String, String>, scope: String?): PlaybackPrefs {
         fun read(key: String) = values[key]?.let { runCatching { json.decodeFromString(PlaybackPrefs.serializer(), it) }.getOrNull() }
-        return scope?.let { read(playbackKey(it)) } ?: read(UiKeys.PLAYBACK) ?: PlaybackPrefs()
+        val tv = read(UiKeys.PLAYBACK) ?: PlaybackPrefs()
+        val key = scope?.let { playbackKey(it) } ?: return tv
+        val own = read(key) ?: return tv
+        // Absentes depuis une déconnexion ([keep]) : celles de la télé.
+        val raw = runCatching { json.parseToJsonElement(values.getValue(key)) as? JsonObject }.getOrNull().orEmpty()
+        return own.copy(quality = if ("quality" in raw) own.quality else tv.quality, version = if ("version" in raw) own.version else tv.version)
     }
 
     /** Qualités maximales proposées, les mêmes que sur le site ; 0 = sans limite. */

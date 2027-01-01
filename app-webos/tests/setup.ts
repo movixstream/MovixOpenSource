@@ -16,3 +16,5 @@ Object.defineProperty(globalThis, 'localStorage', {
 // L'appli se surveille par des minuteries sans fin : elles ne doivent pas garder Node ouvert après le dernier test.
 const every = globalThis.setInterval;
 (globalThis as any).setInterval = (...a: Parameters<typeof every>) => every(...a).unref();
+const later = globalThis.setTimeout;
+(globalThis as any).setTimeout = (run: () => void, ms = 0) => (ms < 10000 ? later(run, ms) : later(run, ms).unref());

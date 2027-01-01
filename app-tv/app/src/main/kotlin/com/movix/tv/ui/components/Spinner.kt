@@ -1,5 +1,10 @@
 package com.movix.tv.ui.components
 
+import androidx.tv.material3.Text
+import com.movix.tv.ui.theme.MovixType
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Column
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -37,7 +42,7 @@ fun Spinner(modifier: Modifier = Modifier) {
 
 /** Attente d'une page : la roue au centre de l'écran, où que soit l'appel. Ne prend pas de place. */
 @Composable
-fun Loading() = Spinner(
+fun Loading(label: String? = null) = Column(
     Modifier.layout { measurable, _ ->
         val spinner = measurable.measure(Constraints())
         layout(0, 0) {
@@ -48,4 +53,8 @@ fun Loading() = Spinner(
             }
         }
     },
-)
+    horizontalAlignment = Alignment.CenterHorizontally,
+) {
+    Spinner()
+    if (label != null) Text(label, style = MovixType.Body, modifier = Modifier.padding(top = 12.dp))
+}

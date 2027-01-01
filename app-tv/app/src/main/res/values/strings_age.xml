@@ -21,7 +21,7 @@
     <!-- Badge du profil (« Qui regarde ? ») et Réglages › Compte. -->
     <string name="age_badge" translatable="false">%1$d+</string>
     <string name="settings_account_age">Restriction d\'âge : %1$d+. Seuls les titres classés pour cet âge sont proposés.</string>
-    <string name="settings_account_age_unknown">Restriction d\'âge du profil en cours de vérification.</string>
+    <string name="settings_account_age_unknown">Restriction d\'âge du profil pas encore connue : rien n\'est affiché en attendant.</string>
 
     <!-- Réglages › Mode enfant : limite d'âge du profil qui regarde, ou de la télé sans compte. -->
     <string name="kids_title">Mode enfant</string>

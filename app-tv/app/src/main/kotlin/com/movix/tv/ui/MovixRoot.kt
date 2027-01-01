@@ -203,7 +203,8 @@ fun MovixRoot(onExit: () -> Unit) {
     if (!started) {
         Box(Modifier.fillMaxSize().background(MovixColors.Ink))
     } else if (picker != null) {
-        ProfilePickerScreen(onDone = closePicker, onBack = closePicker, startManaging = pickerManage, startCode = pickerCode)
+        // Autre profil : retour à l'accueil, la page ouverte peut lui être interdite.
+        ProfilePickerScreen(onDone = { nav.select(firstVisibleSection(railChosen)); closePicker() }, onBack = closePicker, startManaging = pickerManage, startCode = pickerCode)
     } else AnimatedContent(
         targetState = nav.current,
         contentKey = { r ->

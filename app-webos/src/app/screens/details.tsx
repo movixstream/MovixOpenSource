@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { toDateKey } from '../../../../src/utils/calendarEntries';
 import { MediaType } from '../../shared/types';
 import { allows, certificationAge, limit } from '../lib/age';
+import { serverEpisodeMap } from '../../../../src/utils/titleHistoryMerge';
+import * as account from '../lib/account';
 import * as anime from '../lib/anime';
 import { alertId, ALERTS, alerts, toggleAlert } from '../lib/explore';
-import { KEY, onKeys } from '../lib/focus';
+import { KEY, onKeys, untouched } from '../lib/focus';
 import { episodesText, genresText, lengthText, seasonName, showStatus, stars, t, unreleased } from '../lib/i18n';
 import * as library from '../lib/library';
 import { isMarked, settle, toggleEpisodes, toggleMarked } from '../lib/marks';
@@ -47,6 +49,8 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
   const [season, setSeason] = useState(0);
   /** Épisode dont le menu est ouvert. */
   const [held, setHeld] = useState<Episode | null>(null);
+  const history = useLoad(() => (tv ? account.titleHistory('tv', id) : Promise.resolve(null)), [type, id]).value || null;
+  const [opened] = useState(Date.now());
 
   useEffect(() => {
     if (!full || !tv) return;
@@ -73,6 +77,12 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
   }, [full]);
 
   const inMode = mode && work ? work : null;
+  // Réponse du compte arrivée après la fiche : sa saison s'ouvre, si personne n'a encore choisi.
+  useEffect(() => {
+    if (!full || !history || !untouched(opened)) return;
+    const at = library.resume(id, mode ? null : full, history);
+    if (at) setSeason(at.season);
+  }, [full, history, mode]);
   const seasons = !full || work === undefined
     ? []
     : inMode
@@ -91,7 +101,8 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
   if (!d) return <Spinner />;
   if (full && !allows(limit(), full.age)) return <Blocked age={full.age} />;
 
-  const at = tv ? library.resume(id, inMode ? null : full) : null;
+  const at = tv ? library.resume(id, inMode ? null : full, history) : null;
+  const online = serverEpisodeMap(inMode ? null : history);
   const play = (s?: number, e?: number) => {
     // Jour déjà connu : pas d'attente avant la lecture.
     const ep = s === season && (eps.value || []).filter((x) => x.number === e)[0];
@@ -163,7 +174,7 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
               label={t('action_anime_mode')}
               onOk={() => {
                 // La saison de l'épisode à reprendre, si l'autre découpage l'a ; sinon la première.
-                const kept = library.resume(id, mode ? full : null);
+                const kept = library.resume(id, mode ? full : null, history);
                 const there = !!kept && (mode ? d.seasons.some((s) => s.number === kept.season) : !!anime.modeEpisode(work, kept.season, kept.episode));
                 setSeason(there ? kept!.season : mode && d.seasons[0] ? d.seasons[0].number : 1);
                 setMode(!mode);
@@ -182,7 +193,7 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
           {!inMode && <HoldHint />}
           <div class="strip" data-row data-pin data-sx="168" data-block data-off="284" key={`${mode}${season}`} style={{ marginTop: 0 }}>
             {(eps.value || []).map((e) => (
-              <EpisodeCard key={e.number} ep={e} tvId={id} season={season} fallback={d.backdrop} badge={!inMode} onOk={() => play(season, e.number)} onHold={inMode ? undefined : () => setHeld(e)} />
+              <EpisodeCard key={e.number} ep={e} tvId={id} season={season} fallback={d.backdrop} online={online.get(`${season}:${e.number}`)} badge={!inMode} onOk={() => play(season, e.number)} onHold={inMode ? undefined : () => setHeld(e)} />
             ))}
           </div>
         </div>
@@ -227,6 +238,8 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
             ...(undated ? [] : [soon
               ? { icon: 'bell', label: t(alerted ? 'alert_remove' : 'alert_add'), onOk: () => setJson(ALERTS, toggleAlert(alerts(), d, season, held, held.airDate!)) }
               : { icon: heldSeen ? 'eyeoff' : 'eye', label: t(heldSeen ? 'action_watched_remove' : 'action_watched_add'), onOk: () => mark([held], !heldSeen) }]),
+            // Marqué par erreur avant sa sortie : la marque se retire.
+            ...((soon || undated) && heldSeen ? [{ icon: 'eyeoff', label: t('action_watched_remove'), onOk: () => mark([held], false) }] : []),
             ...(before.length && !soon && !undated ? [{ icon: 'check', label: t('action_watched_upto'), onOk: () => mark(before.concat(held), true) }] : []),
             { icon: 'check', label: t('action_season_watched'), onOk: () => mark(eps.value!, true) },
             { icon: 'eyeoff', label: t('action_season_unwatched'), onOk: () => mark(eps.value!, false) },

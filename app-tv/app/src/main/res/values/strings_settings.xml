@@ -5,6 +5,7 @@
     <string name="profiles_title">Qui regarde ?</string>
     <string name="profiles_body">Reprise, historique et « À voir » suivent le profil choisi.</string>
     <string name="profiles_current">Profil actuel</string>
+    <string name="profiles_loading">Chargement des profils…</string>
     <string name="profiles_switching">Changement de profil…</string>
     <string name="profiles_error">Le serveur Movix ne répond pas. Vérifie la connexion.</string>
     <string name="profiles_switch_error">Le serveur Movix ne répond pas. Réessaie dans un instant.</string>

@@ -53,6 +53,29 @@ class LibraryTest {
     }
 
     @Test
+    fun accountEpisodeWinsWhenNewer() {
+        val counts = mapOf(1 to 8, 2 to 6)
+        fun server(s: Int, e: Int, at: String, watched: Boolean = false) = TitleHistory(
+            estimated = true, position = 60.0, duration = 1000.0, season = s, episode = e, lastWatchedAt = at,
+            episodes = listOf(TitleHistory.Episode(s, e, 60.0, 1000.0, watched)),
+        )
+        fun resume(values: Map<String, String>, h: TitleHistory) = Library.resumeEpisode(values, 72, counts, 2 to 6, h)
+        assertEquals(1 to 4, resume(emptyMap(), server(1, 4, "2026-01-01T00:00:00.000Z")))
+        assertEquals(2 to 1, resume(emptyMap(), server(1, 8, "2026-01-01T00:00:00.000Z", watched = true)))
+        val local = mapOf("progress_tv_72_s1_e2" to p(300, 1000, "2026-06-01T00:00:00Z"))
+        assertEquals(1 to 2, resume(local, server(1, 4, "2020-01-01T00:00:00.000Z")))
+        assertEquals(1 to 4, resume(local, server(1, 4, "2999-01-01T00:00:00.000Z")))
+        // Numéros d'anime-sama : ils ne valent pas pour les saisons de TMDB.
+        assertEquals(1 to 2, resume(local, server(1, 4, "2999-01-01T00:00:00.000Z").copy(animeMode = true)))
+    }
+
+    @Test
+    fun emptyZeroOrFalseMarkIsNotWatched() {
+        val marks = mapOf("watched_episodes_tv_73" to """{"S1E1":true,"s1e2":1,"S1E3":0,"S1E4":null,"S1E5":"","S1E6":false}""")
+        assertEquals(setOf("S1E1", "S1E2"), Library.watchedEpisodes(marks, 73))
+    }
+
+    @Test
     fun overlayLocalUsesNewerLocalProgressAndDropsFinishedMovies() {
         fun entry(key: String, id: Int, type: MediaType, s: Int?, e: Int?, pos: Double, ts: String) =
             ContinueEntry(key, id, type, s, e, Progress(pos, 3000.0, ts), WatchMeta("T$id"))

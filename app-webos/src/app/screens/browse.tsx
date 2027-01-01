@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { toDateKey } from '../../../../src/utils/calendarEntries';
 import { stripSagaSuffix } from '../../../../src/utils/sagaInfo';
 import { account, continueRow, hideContinue } from '../lib/account';
 import { limit } from '../lib/age';
@@ -168,6 +169,19 @@ const Hero = ({ info, video }: { info: HeroInfo; video: boolean }) => {
 };
 
 type Resume = Array<{ entry: library.Continue; item: Item | null; ep: Pick<Episode, 'title' | 'overview'> | null }>;
+
+/** Épisode suivant deviné ici (le serveur, lui, connaît la série) : celui qui existe et qui est sorti, ou rien. */
+async function existing(e: library.Continue): Promise<library.Continue | null> {
+  if (e.item || e.type !== 'tv' || e.progress.duration > 0) return e;
+  const list = await episodes(e.id, e.season!).catch(() => []);
+  const ep = list.filter((x) => x.number === e.episode)[0];
+  if (!list.length || (ep && !(ep.airDate && ep.airDate > toDateKey(new Date())))) return e;
+  const show = await details('tv', e.id, false).catch(() => null);
+  const next = show && library.nextEpisode(show, e.season!, e.episode! - 1);
+  if (!next) return show ? null : e;
+  const key = library.progressKey('tv', e.id, next.season, next.episode);
+  return { ...e, ...next, key, progress: library.progress(key) || e.progress, meta: null };
+}
 
 /** Affiches d'une liste, page après page. */
 export function usePages(spec: RowSpec | null) {
@@ -395,6 +409,24 @@ export function Browse({ page }: { page: string }) {
 
   // Reprise : relue à chaque retour sur l'accueil.
   const front = nav.top()!.name === page;
+  // Relue aussi toutes les trois minutes à l'écran, et au réveil (le délai laisse au réseau le temps de revenir).
+  const [turn, setTurn] = useState(0);
+  useEffect(() => {
+    if (!home || !front) return;
+    const next = () => setTurn((n) => n + 1);
+    let wake: any;
+    const woken = () => {
+      clearTimeout(wake);
+      if (!document.hidden) wake = setTimeout(next, 3000);
+    };
+    const every = setInterval(() => document.hidden || next(), 3 * 60000);
+    document.addEventListener('visibilitychange', woken);
+    return () => {
+      clearInterval(every);
+      clearTimeout(wake);
+      document.removeEventListener('visibilitychange', woken);
+    };
+  }, [home, front]);
   useEffect(() => {
     if (!home || !front) return;
     let alive = true;
@@ -402,7 +434,7 @@ export function Browse({ page }: { page: string }) {
       const found: Resume = [];
       // Par paquets : la rangée n'a pas de limite, et TMDB n'est demandé que pour ce que le serveur n'a pas donné.
       for (let n = 0; n < all.length && alive; n += 20) {
-        const first = all.slice(n, n + 20);
+        const first = (await Promise.all(all.slice(n, n + 20).map(existing))).filter((e): e is library.Continue => !!e);
         const [items, eps] = await Promise.all([
           Promise.all(first.map((e) => e.item || tmdb(`/${e.type}/${e.id}`).then((d) => toItem(d, e.type), () => null))),
           // Nom et résumé de l'épisode en cours, pour le bandeau.
@@ -418,7 +450,7 @@ export function Browse({ page }: { page: string }) {
     return () => {
       alive = false;
     };
-  }, [scope, front]);
+  }, [scope, front, turn]);
 
   // Rangées chargées à l'approche du focus.
   useEffect(() => {

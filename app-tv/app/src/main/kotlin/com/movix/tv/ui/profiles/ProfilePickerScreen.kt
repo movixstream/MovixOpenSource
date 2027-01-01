@@ -196,7 +196,7 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
 
     fun choose(p: LinkedProfile) {
         if (switching) return
-        if (p.id == currentId) { onDone(); return }
+        if (p.id == currentId) { onBack(); return }
         gate.ask(parental.guards(account?.ageRestriction, AgeRules.profileLimit(p.ageRestriction))) { switchTo(p) }
     }
 
@@ -233,7 +233,7 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
         // Ouvert en mode gestion (depuis les réglages) : « Terminé » referme l'écran.
         if (!on && startManaging) { onBack(); return }
         managing = on
-        focusList(if (on) ListFocus.Default else ListFocus.Manage)
+        focusList(ListFocus.Manage)
     }
 
     fun save() {
@@ -489,7 +489,7 @@ private fun ProfileList(
     onAdd: () -> Unit,
 ) {
     when {
-        loading -> Loading()
+        loading -> Loading(stringResource(R.string.profiles_loading))
         failed -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(stringResource(R.string.profiles_error), style = MovixType.Body.copy(color = MovixColors.Error))
             Spacer(Modifier.height(14.dp))

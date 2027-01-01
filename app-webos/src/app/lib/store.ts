@@ -146,6 +146,10 @@ export function settle(pending: string[]): void {
 export function keepSettings(leave: () => void): void {
   const { lang, autoplay, saver, sub } = prefs();
   const { quality, version } = playback();
+  // Un choix fait sur la télé entre-temps vaudra comme le premier, si le même profil revient.
+  const { quality: _q, version: _v, ...mine } = json<any>(scoped('tv_playback'), {});
+  if (Object.keys(mine).length) setJson(scoped('tv_playback'), mine);
+  setJson(SETTLED, json<string[]>(SETTLED, []).filter((o) => o !== owner()));
   leave();
   setPrefs({ autoplay, saver, sub, ...(lang ? { lang } : {}) });
   setPlayback({ quality, version });

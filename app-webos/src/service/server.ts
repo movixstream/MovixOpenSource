@@ -77,6 +77,9 @@ const handlers: { [name: string]: Handler } = {
   /** Domaine principal du site, annoncé par movix.online. */
   site: async () => ({ domain: await hosts.site() }),
 
+  /** Serveur de l'API en service. */
+  host: async () => ({ host: hostnameOf(await hosts.rewrite('https://api.movix.men/')) }),
+
   /** Adresse du moment, pour une connexion que la page ouvre elle-même. */
   address: async (b) => ({ url: await currentUrl(String(b.url)) }),
 

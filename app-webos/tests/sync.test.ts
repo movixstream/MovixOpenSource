@@ -41,6 +41,8 @@ let complete = true;
 let people: any[] = [];
 let poll: any = {};
 let during: (() => void) | null = null;
+/** Le prochain profil lu revient vide, comme quand le serveur n'a pas pu lire son fichier. */
+let blank = false;
 (globalThis as any).location = { search: '' };
 (globalThis as any).fetch = async (_: string, o: any) => {
   if (down) throw new Error('réseau coupé');
@@ -53,7 +55,8 @@ let during: (() => void) | null = null;
     out = { success: true, data: { key: 'CLE-TV' } };
   }
   else if (url.endsWith('/data')) {
-    const data = server[url.split('/').slice(-2)[0]];
+    const data = blank ? {} : server[url.split('/').slice(-2)[0]];
+    blank = false;
     out = { data: raw(data) };
     Object.keys(data).filter(isFollowed).forEach((k) => (out.data[k] = data[k]));
   }
@@ -120,6 +123,15 @@ test('synchro : un envoi raté est gardé et repart', async () => {
   down = false;
   await account.push();
   same(ids(server.a.watchlist_movie), [1, 3]);
+});
+test('synchro : un titre retiré de la télé ne revient pas si le profil est lu vide une fois', async () => {
+  await link([1, 2]);
+  write(1);
+  blank = true;
+  await account.sync();
+  same(ids(server.a.watchlist_movie), [1]);
+  await account.sync();
+  same(mine(), [1]);
 });
 test('synchro : une liste changée pendant l’envoi part ensuite', async () => {
   await link([1]);
@@ -288,6 +300,11 @@ test('déconnexion hors ligne : tout est effacé de la télé, rien sur le compt
   eq(store.get('ui_lang'), 'fr');
   same(ids(server.a.watchlist_movie), [1]);
 });
+const halfMinuteLater = async (run: () => Promise<void>) => {
+  const now = Date.now;
+  Date.now = () => now() + 31000;
+  await run().finally(() => (Date.now = now));
+};
 test('« Reprendre » : un titre retiré sur le site ne revient pas, un titre pas encore envoyé est montré', async () => {
   const progress = (minutes: number) => ({ position: 600, duration: 6000, timestamp: new Date(Date.now() + minutes * 60000).toISOString() });
   const shown = async () => (await account.continueRow()).map((c) => c.id);
@@ -302,7 +319,9 @@ test('« Reprendre » : un titre retiré sur le site ne revient pas, un titre pa
   same(await shown(), [9, 7]);
   store.set('progress_9', null);
   row = [];
-  same(await shown(), []);
+  // Relue au plus toutes les 30 s.
+  same(await shown(), [7]);
+  await halfMinuteLater(async () => same(await shown(), []));
   await account.logout();
 });
 test('« Reprendre » : serveur en panne ou réponse incomplète, la dernière bonne rangée reste', async () => {
@@ -312,10 +331,10 @@ test('« Reprendre » : serveur en panne ou réponse incomplète, la dernière b
   same([first.meta!.backdrop, first.animeMode, first.item!.title], ['/serie.jpg', true, 'Série']);
   row = [];
   complete = false;
-  same((await account.continueRow()).map((c) => c.id), [7]);
+  await halfMinuteLater(async () => same((await account.continueRow()).map((c) => c.id), [7]));
   complete = true;
   down = true;
-  same((await account.continueRow()).map((c) => c.id), [7]);
+  await halfMinuteLater(async () => same((await account.continueRow()).map((c) => c.id), [7]));
   down = false;
   await account.logout();
 });
@@ -402,6 +421,19 @@ test('réglages : changés sur la télé, seul leur champ part ; profil vide (pa
   await account.sync();
   same([store.prefs().autoplay, store.prefs().sub.color], [false, 'yellow']);
   server.a = kept;
+});
+test('réglages : changés après la déconnexion, ils valent pour le même profil relié de nouveau', async () => {
+  await fresh(() => {});
+  await link([1]);
+  await account.logout();
+  store.setPrefs({ autoplay: false });
+  store.setPlayback({ version: 'VOSTFR' });
+  store.setJson('tv_account', { token: 'x.e30.x', userType: 'oauth', userId: 'u', profileId: 'a', name: '', avatar: null, age: 0 });
+  await account.sync();
+  same([store.prefs().autoplay, store.playback().version], [false, 'VOSTFR']);
+  eq(server.a.playerAutoNextEpisodePref, 'false');
+  await account.logout();
+  await fresh(() => {});
 });
 test('réglages : « Langue de la télé » ne suit pas le compte et n’y écrit rien ; la déconnexion garde les derniers', async () => {
   await fresh(() => {});

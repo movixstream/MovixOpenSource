@@ -52,7 +52,6 @@ import com.movix.tv.data.tmdb.RowRegistry
 import com.movix.tv.player.DolbyMode
 import com.movix.tv.ui.components.PillButton
 import com.movix.tv.ui.components.RailHideable
-import com.movix.tv.ui.components.TabPill
 import com.movix.tv.ui.components.TmdbImage
 import com.movix.tv.ui.components.railHiddenSections
 import com.movix.tv.ui.components.railIcon
@@ -385,13 +384,13 @@ internal fun PlaybackPane() {
         fun saveSpoiler(next: AntiSpoiler) = write(AntiSpoiler.KEY, next.encoded())
         ToggleRow(stringResource(R.string.spoiler_title), spoiler.enabled, { saveSpoiler(spoiler.toggled()) }, body = stringResource(R.string.spoiler_body))
         if (spoiler.enabled) PrefBlock(stringResource(R.string.spoiler_what), null) {
-            Row(Modifier.height(40.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(
                     Triple(R.string.spoiler_episodeNames, spoiler.episodeNames, spoiler.copy(episodeNames = !spoiler.episodeNames)),
                     Triple(R.string.spoiler_episodeImages, spoiler.episodeImages, spoiler.copy(episodeImages = !spoiler.episodeImages)),
                     Triple(R.string.spoiler_episodeOverviews, spoiler.episodeOverviews, spoiler.copy(episodeOverviews = !spoiler.episodeOverviews)),
                     Triple(R.string.spoiler_nextEpisodeInfo, spoiler.nextEpisodeInfo, spoiler.copy(nextEpisodeInfo = !spoiler.nextEpisodeInfo)),
-                ).forEach { (label, on, next) -> TabPill((if (on) "✓ " else "") + stringResource(label), on, { saveSpoiler(next) }) }
+                ).forEach { (label, on, next) -> ToggleRow(stringResource(label), on, { saveSpoiler(next) }) }
             }
         }
         PrefBlock(stringResource(R.string.playback_dolby), stringResource(R.string.playback_dolby_body)) {

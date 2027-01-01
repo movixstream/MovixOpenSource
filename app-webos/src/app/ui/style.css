@@ -184,7 +184,8 @@ svg.fill { fill: currentColor; stroke: none; }
 .ask.page .btns { margin-top: 48px; }
 .center { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; }
 /* Au centre de l’écran, même dans une page décalée par le menu. */
-.center.alone { position: fixed; }
+.center.alone { position: fixed; flex-direction: column; }
+.center.alone .body { margin-top: 24px; }
 .spin { width: 72px; height: 72px; border-radius: 50%; border: 6px solid var(--rail); border-top-color: var(--text); animation: spin .9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
@@ -325,6 +326,8 @@ svg.fill { fill: currentColor; stroke: none; }
 .code span { width: 124px; height: 152px; margin-right: 20px; border-radius: 24px; background: var(--panel); border: 3px solid var(--line); text-align: center; font: 800 80px/146px Bricolage, sans-serif; }
 .qrs { position: absolute; right: 240px; top: 240px; width: 500px; text-align: center; }
 .qr { width: 500px; height: 500px; padding: 36px; border-radius: 36px; background: var(--text); margin-bottom: 28px; }
+.qr.soon { position: relative; background: var(--panel); }
+.qr.soon .center { position: absolute; }
 .qr svg { width: 428px; height: 428px; display: block; }
 .qrs .btns { justify-content: center; margin: 60px -100px 0; }
 .qrs .btn:last-child { margin-right: 0; }
@@ -335,6 +338,8 @@ svg.fill { fill: currentColor; stroke: none; }
 .pick .hh { width: 1640px; }
 .pick > .body { width: 1240px; margin-top: 16px; }
 .pick .zone { margin-top: 72px; }
+/* Le rond suit la phrase au lieu de passer dessus. */
+.pick .center.alone { position: static; }
 .tiles { display: flex; }
 .tile { width: 240px; margin: 0 28px; display: flex; flex-direction: column; align-items: center; }
 .ring { position: relative; width: 224px; height: 224px; border-radius: 50%; border: 6px solid transparent; padding: 8px; margin-bottom: 20px; transition: transform .2s cubic-bezier(.3,1.5,.6,1); }

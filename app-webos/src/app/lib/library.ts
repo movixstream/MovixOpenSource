@@ -1,6 +1,8 @@
 import { nextPointer, returningEpisode } from '../../../../API/Mainapi/utils/historyRules';
 import { markTitle } from '../../../../src/components/profile/watchMarks';
 import { toDateKey } from '../../../../src/utils/calendarEntries';
+import type { TitleHistory } from '../../../../src/services/historyService';
+import { seriesResume } from '../../../../src/utils/titleHistoryMerge';
 import { positionToSave } from '../../../../src/utils/watchProgress';
 import { MediaType } from '../../shared/types';
 import * as store from './store';
@@ -62,7 +64,7 @@ export function saveProgress(type: MediaType, id: number, s: number | undefined,
 /** Sans tenir compte de la casse : d'anciennes versions du site écrivaient « s1e3 ». */
 export function watched(id: number, s: number, e: number): boolean {
   const marks = store.json<any>(`watched_episodes_tv_${id}`, {});
-  return Object.keys(marks).some((k) => k.toUpperCase() === `S${s}E${e}` && marks[k] !== false);
+  return Object.keys(marks).some((k) => k.toUpperCase() === `S${s}E${e}` && !!marks[k]);
 }
 
 export function touch(type: MediaType, id: number, season: number | undefined, episode: number | undefined, meta: Meta): void {
@@ -79,7 +81,14 @@ export function touch(type: MediaType, id: number, season: number | undefined, e
   const key = progressKey(type, id, season, episode);
   delete all[key];
   all[key] = meta;
-  Object.keys(all).slice(0, -300).forEach((k) => delete all[k]);
+  // Au-delà de 400 fiches, la plus ancienne hors de « Reprendre » part d'abord, comme sur Android TV.
+  if (Object.keys(all).length > 400) {
+    const shown = new Set(continueWatching().map((c) => c.key));
+    while (Object.keys(all).length > 400) {
+      const others = Object.keys(all).filter((k) => k !== key);
+      delete all[others.filter((k) => !shown.has(k))[0] || others[0]];
+    }
+  }
   store.setJson(META, all);
 }
 
@@ -191,9 +200,23 @@ export function nextEpisode({ seasons, lastAired }: Aired, s: number, e: number)
 /** Épisode suivant quand la fiche n'a pas pu être lue : dans la même saison, et déjà sorti. */
 export const nextUnread = (list: Array<{ number: number; airDate?: string | null }>, episode: number, today = toDateKey(new Date())): boolean =>
   list.some((e) => e.number === episode + 1 && !!e.airDate && e.airDate <= today);
-/** Dernier épisode regardé d'une série, ou le suivant s'il est fini. Sans [show] (fiche pas encore lue, mode anime) : le numéro suivant. */
-export function resume(id: number, show?: Aired | null): { season: number; episode: number } | null {
+/** Épisodes sortis, dans l'ordre. */
+const airedList = ({ seasons, lastAired }: Aired) =>
+  seasons
+    .filter((s) => s.number > 0)
+    .reduce((all, s) => all.concat(Array.from({ length: s.count }, (_x, n) => ({ sa: s.number, epi: n + 1 }))), [] as Array<{ sa: number; epi: number }>)
+    .filter(({ sa, epi }) => !lastAired || sa < lastAired.season || (sa === lastAired.season && epi <= lastAired.episode));
+/**
+ * Dernier épisode regardé d'une série, ou le suivant s'il est fini. Sans [show] (fiche pas encore lue, mode anime) : le numéro suivant.
+ * [server] : ce que le compte sait de la série ; son épisode gagne s'il est plus récent, même règle que la fiche du site.
+ */
+export function resume(id: number, show?: Aired | null, server: TitleHistory | null = null): { season: number; episode: number } | null {
   const last = latest().filter((x) => x.type === 'tv' && x.id === id)[0];
+  if (server) {
+    const local = { seasonNumber: last ? last.s! : 1, episodeNumber: last ? last.e! : 1, position: 0, duration: 0, hasProgress: !!last, updatedAt: (last && Date.parse(last.at)) || 0 };
+    const at = seriesResume(local, server, { pageAnimeMode: !show, availableEpisodes: show ? airedList(show) : [], defaultStartSeason: 1 });
+    if (at.fromServer) return { season: at.seasonNumber, episode: at.episodeNumber };
+  }
   if (!last) return null;
   const at = { season: last.s!, episode: last.e! };
   if (!over(last.p, watched(id, at.season, at.episode))) return at;

@@ -21,7 +21,7 @@ const STARTERS = ['pixar/pixar_avatar_1', 'mickey/mickey_avatar_1', 'pixar/pixar
 type View = 'list' | 'edit' | 'avatars';
 
 /** « Qui regarde ? », et la gestion des profils (port de `ProfilePickerScreen.kt`). */
-export function ProfilesScreen({ from, manage, code: given }: { from?: string; manage?: boolean; code?: string }) {
+export function ProfilesScreen({ manage, code: given }: { manage?: boolean; code?: string }) {
   store.useStore();
   const me = account.account();
   const [list, setList] = useState(account.cachedProfiles());
@@ -114,8 +114,8 @@ export function ProfilesScreen({ from, manage, code: given }: { from?: string; m
     withCode(parental.guards(account.ageOf(p)), () =>
       run('profiles_switching', 'profiles_switch_error', async () => {
         await account.switchProfile(p);
-        if (from) close();
-        else nav.root(nav.routes()[0].name);
+        // L'écran d'avant peut être interdit au nouveau profil.
+        nav.root(nav.first());
         nav.refresh();
       }),
     );
@@ -243,7 +243,7 @@ export function ProfilesScreen({ from, manage, code: given }: { from?: string; m
       <h1 class="hh">{t(managing ? 'profiles_manage' : 'profiles_title')}</h1>
       <p class={gone ? 'body err' : 'body'}>{t(managing ? 'profiles_manage_body' : gone ? 'profiles_gone' : 'profiles_body')}</p>
       <div class="zone">
-        {waiting && <Spinner />}
+        {waiting && <Spinner label={t('profiles_loading')} />}
         {broken && <p class="body err">{t('profiles_error')}</p>}
         {broken && (
           <div class="btns" style={{ justifyContent: 'center', marginTop: '28px' }}>

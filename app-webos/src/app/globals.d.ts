@@ -21,3 +21,5 @@ declare module 'virtual:avatars' {
 interface ImportMeta {
   env: { [name: string]: string | undefined };
 }
+/** Le site l'a ; ici, seuls les types de ses modules sont lus. */
+declare module 'axios';

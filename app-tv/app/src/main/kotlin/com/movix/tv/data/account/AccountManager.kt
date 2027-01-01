@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -439,7 +440,8 @@ class AccountManager(
      */
     suspend fun logout(remote: Boolean) {
         val account = current ?: return
-        if (remote) account.sessionId?.let { api.deleteSession(account.token, it) }
+        // Le serveur peut ne pas répondre : la télé oublie le compte quand même.
+        if (remote) withTimeoutOrNull(5_000) { account.sessionId?.let { api.deleteSession(account.token, it) } }
         if (parental.hasCode.value) saveLocalLimit(ParentalRules.limitAfterSignOut(account.ageRestriction, localLimit))
         val values = store.snapshot()
         store.writeAll(

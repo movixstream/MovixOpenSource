@@ -1,5 +1,7 @@
 import { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import type { TitleHistoryEpisode } from '../../../../src/services/historyService';
+import { mergeEpisode } from '../../../../src/utils/titleHistoryMerge';
 import { focusDefault, KEY, onKeys, untouched } from '../lib/focus';
 import { duration, scheduled, t } from '../lib/i18n';
 import * as library from '../lib/library';
@@ -258,9 +260,11 @@ export const ContinueCard = ({ entry, item, far, ...p }: FocusProps & { entry: l
   );
 };
 
-export const EpisodeCard = ({ ep, tvId, season, fallback, badge, ...p }: FocusProps & { ep: Episode; tvId: number; season: number; fallback: string | null; badge: boolean }) => {
+export const EpisodeCard = ({ ep, tvId, season, fallback, badge, online, ...p }: FocusProps & { ep: Episode; tvId: number; season: number; fallback: string | null; badge: boolean; online?: TitleHistoryEpisode }) => {
   const seen = library.progress(library.progressKey('tv', tvId, season, ep.number));
   const done = library.watched(tvId, season, ep.number);
+  // Commencé dans un lecteur web du site : seul le compte le sait.
+  const { percent } = mergeEpisode({ percent: library.ratio(seen) * 100, hasProgress: !!seen }, online);
   // Mode anime ([badge] absent) : le nom d'anime-sama est déjà un numéro.
   const hide = (what: 'episodeNames' | 'episodeImages' | 'episodeOverviews') => badge && hides(what, tvId, season, ep.number);
   return (
@@ -271,7 +275,7 @@ export const EpisodeCard = ({ ep, tvId, season, fallback, badge, ...p }: FocusPr
       masked={hide('episodeImages')}
       title={hide('episodeNames') ? t('episode_n', ep.number) : ep.title || t('episode_short', ep.number)}
       sub={[scheduled(ep.airDate), ep.runtime ? t('duration_min', ep.runtime) : '', ep.overview && hide('episodeOverviews') ? t('spoiler_overview') : ep.overview].filter(Boolean).join('. ')}
-      ratio={done || library.finished(seen) ? null : library.ratio(seen)}
+      ratio={done || percent >= 95 ? null : percent / 100}
       badge={badge ? t('episode_short', ep.number) : null}
       watched={done}
     />
@@ -304,9 +308,10 @@ export const Strip = ({ title, note, kind = '', pad = 30, children }: { title: C
   </div>
 );
 
-export const Spinner = () => (
+export const Spinner = ({ label }: { label?: string }) => (
   <div class="center alone">
     <div class="spin" />
+    {label && <p class="body">{label}</p>}
   </div>
 );
 /** Écran d'erreur ou page vide, aligné à gauche. */

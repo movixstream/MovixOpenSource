@@ -154,6 +154,19 @@ test('reprise : dernier de la saison, puis dernier de la série', () => {
   library.saveProgress('tv', 71, 2, 6, 1000, 1000);
   same(library.resume(71, show), { season: 2, episode: 6 });
 });
+test('reprise : l’épisode du compte gagne s’il est plus récent, et le suivant s’il est vu', () => {
+  const show = { seasons: [{ number: 1, count: 8 }, { number: 2, count: 6 }], lastAired: { season: 2, episode: 6 } };
+  const server = (season: number, episode: number, at: string, watched = false): any => ({ mediaType: 'tv', animeMode: false, estimated: true, season, episode, position: 60, duration: 1000, lastWatchedAt: at, episodes: [{ season, episode, position: 60, duration: 1000, estimated: true, watched }] });
+  same(library.resume(720, show, server(1, 4, '2026-01-01T00:00:00.000Z')), { season: 1, episode: 4 });
+  same(library.resume(720, show, server(1, 8, '2026-01-01T00:00:00.000Z', true)), { season: 2, episode: 1 });
+  library.saveProgress('tv', 720, 1, 2, 300, 1000);
+  same(library.resume(720, show, server(1, 4, '2020-01-01T00:00:00.000Z')), { season: 1, episode: 2 });
+  same(library.resume(720, show, server(1, 4, '2999-01-01T00:00:00.000Z')), { season: 1, episode: 4 });
+});
+test('« Vu » : une marque vide, à 0 ou à faux ne compte pas', () => {
+  store.setJson('watched_episodes_tv_740', { S1E1: true, s1e2: 1, S1E3: 0, S1E4: null, S1E5: '', S1E6: false });
+  same([1, 2, 3, 4, 5, 6].map((e) => library.watched(740, 1, e)), [true, true, false, false, false, false]);
+});
 test('historique désactivé : rien dans « Reprendre »', () => {
   store.set('settings_disable_history', 'true');
   library.touch('movie', 72, undefined, undefined, { title: 'Film', backdrop: null });

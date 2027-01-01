@@ -3,7 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import * as account from '../lib/account';
 import { t } from '../lib/i18n';
 import * as nav from '../lib/nav';
-import { Button } from '../ui/parts';
+import { Button, Spinner } from '../ui/parts';
 import wordmark from '../ui/wordmark.svg';
 
 export function qr(text: string): string {
@@ -31,25 +31,34 @@ export function LinkScreen() {
     let end = 0;
     let next = 0;
     let busy = false;
+    let wait = 0;
     const step = async () => {
       if (cur) setLeft(Math.max(0, Math.round((end - Date.now()) / 1000)));
       if (busy || Date.now() < next) return;
       busy = true;
       try {
         if (!cur || Date.now() > end) {
+          // L'ancien code ne marche plus : il s'efface pendant la demande.
+          cur = null;
+          if (alive) setLink(null);
           cur = await account.startLink();
           end = Date.now() + cur.expiresIn * 1000;
-          if (alive) setLink(cur);
+          wait = Math.max(3, cur.interval) * 1000;
+          if (alive) {
+            setLink(cur);
+            setError(false);
+          }
         } else {
           const status = await account.pollLink(cur.deviceCode);
           if (status === 'approved' && alive) return leave();
+          if (status === 'slow_down') wait += 5000;
           if (status === 'expired') cur = null;
         }
-        if (alive) setError(false);
-        next = Date.now() + (cur ? cur.interval * 1000 : 0);
+        next = Date.now() + (cur ? wait : 0);
       } catch (e) {
-        if (alive) setError(true);
-        next = Date.now() + 8000;
+        // Coupure pendant l'attente : le code vaut toujours, rien à dire.
+        if (alive && !cur) setError(true);
+        next = Date.now() + (cur ? wait : 10000);
       } finally {
         busy = false;
       }
@@ -85,14 +94,14 @@ export function LinkScreen() {
             <span key={i}>{c}</span>
           ))}
         </div>
-        <div class="mt">{error ? t('link_network') : link ? t('link_expires', Math.floor(left / 60), left % 60) : t('link_loading')}</div>
+        <div class={error ? 'body err' : 'mt'}>{error ? t('link_network') : link ? t('link_expires', Math.floor(left / 60), left % 60) : t('link_loading')}</div>
       </div>
       <div class="qrs">
-        <div class="qr" dangerouslySetInnerHTML={{ __html: link ? qr(link.verificationUrl) : '' }} />
+        {link ? <div class="qr" key="qr" dangerouslySetInnerHTML={{ __html: qr(link.verificationUrl) }} /> : <div class="qr soon" key="soon"><Spinner /></div>}
         <div class="mt">{t('link_scan')}</div>
         <div class="btns" data-row>
-          <Button auto label={t('link_use_vip')} onOk={() => nav.root('settings')} />
-          <Button label={t('link_later')} onOk={leave} />
+          <Button label={t('link_use_vip')} onOk={() => nav.root('settings')} />
+          <Button auto label={t('link_later')} onOk={leave} />
         </div>
       </div>
     </div>

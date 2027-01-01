@@ -20,7 +20,7 @@
 
     <!-- Account settings. -->
     <string name="settings_account_age">Age restriction: %1$d+. Only titles rated for this age are shown.</string>
-    <string name="settings_account_age_unknown">Checking the profile\'s age restriction.</string>
+    <string name="settings_account_age_unknown">The profile\'s age restriction is not known yet: nothing is shown in the meantime.</string>
 
     <!-- Settings › Kids mode: age limit of the profile that is watching, or of the TV without an account. -->
     <string name="kids_title">Kids mode</string>
