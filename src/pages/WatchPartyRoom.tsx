@@ -1,9 +1,10 @@
+import { Button, EmptyState, Spinner } from '@/components/profile/ui';
 import React, { useEffect, useLayoutEffect, useState, useRef, useCallback, useMemo, memo } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import axios from 'axios';
 import io, { Socket } from 'socket.io-client';
-import { Copy, Share2, MessageSquare, Users, X, Send, Clipboard, Check, AlertTriangle, Loader2, Trash2, UserX, Maximize, Minimize, Hand, Clock, CheckCircle2, XCircle, RefreshCw, Settings, Info } from 'lucide-react';
+import { Copy, Share2, MessageSquare, Users, X, Send, Clipboard, Check, AlertTriangle, Trash2, UserX, Maximize, Minimize, Hand, Clock, CheckCircle2, XCircle, RefreshCw, Settings, Info } from 'lucide-react';
 import ChangeMediaModal from '../components/ChangeMediaModal';
 import ReusableModal from '../components/ui/reusable-modal';
 import EmojiAutocomplete from '../components/EmojiAutocomplete';
@@ -104,10 +105,7 @@ const MemoizedHLSPlayer = memo(HLSPlayer, (prevProps, nextProps) => {
 // Helper components for loading/error states
 const LoadingSpinner: React.FC<{ message: string }> = ({ message }) => (
   <div className="min-h-screen bg-black flex items-center justify-center">
-    <div className="text-white text-center">
-      <Loader2 className="w-16 h-16 text-red-600 animate-spin mx-auto mb-4" />
-      <p>{message}</p>
-    </div>
+    <Spinner label={message} />
   </div>
 );
 
@@ -115,25 +113,12 @@ const ErrorDisplay: React.FC<{ message: string | null; onRetry?: () => void }> =
   const { t } = useTranslation();
   return (
   <div className="min-h-screen bg-black flex flex-col items-center justify-center text-white p-4">
-    <div className="bg-white/5 border border-white/10 p-8 rounded-xl shadow-lg max-w-md w-full text-center backdrop-blur-sm">
-      <AlertTriangle size={48} className="text-red-500 mx-auto mb-4" />
-      <h2 className="text-2xl font-bold mb-4">{t('watchParty.errorTitle')}</h2>
-      <p className="mb-6 text-gray-300">{message || t('watchParty.unknownError')}</p>
-      {onRetry && (
-        <button
-          onClick={onRetry}
-          className="px-6 py-3 bg-red-600 hover:bg-red-700 rounded-lg font-medium mr-2"
-        >
-          {t('watchParty.retryBtn')}
-        </button>
-      )}
-      <button
-        onClick={() => window.location.href = '/'}
-        className="px-6 py-3 bg-white/10 hover:bg-white/20 rounded-lg font-medium"
-      >
-        {t('common.backToHome')}
-      </button>
-    </div>
+    <EmptyState icon={<AlertTriangle />} title={message || t('errors.serverSilent')}>
+      <div className="mt-6 flex flex-wrap justify-center gap-3">
+        {onRetry && <Button variant="default" onClick={onRetry}>{t('watchParty.retryBtn')}</Button>}
+        <Button onClick={() => { window.location.href = '/'; }}>{t('common.backToHome')}</Button>
+      </div>
+    </EmptyState>
   </div>
   );
 };
@@ -3008,14 +2993,14 @@ const WatchPartyRoom: React.FC = () => {
                     <button
                       onClick={() => handleApproveControl(request.participantId)}
                       className="p-1.5 bg-green-600 hover:bg-green-700 rounded-md"
-                      title={t('watchParty.approve')}
+                      title={t('watchParty.approveLabel')}
                     >
                       <CheckCircle2 size={14} />
                     </button>
                     <button
                       onClick={() => handleDenyControl(request.participantId)}
                       className="p-1.5 bg-red-600 hover:bg-red-700 rounded-md"
-                      title={t('watchParty.deny')}
+                      title={t('watchParty.denyLabel')}
                     >
                       <XCircle size={14} />
                     </button>

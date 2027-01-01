@@ -1,3 +1,4 @@
+import { EmptyState, Spinner } from '@/components/profile/ui';
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
@@ -5,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import {
     ArrowLeft, Popcorn, Film, Tv, Calendar, Check, X, Clock,
-    Search, AlertCircle, Loader2, MessageSquare, ArrowBigUp
+    Search, AlertCircle, MessageSquare, ArrowBigUp
 } from 'lucide-react';
 import { LoadFailure } from '@/components/LoadFailure';
 import { Button } from '../../components/ui/button';
@@ -15,7 +16,6 @@ import Counter from '../../components/ui/counter';
 import WishboardDetailsModal, { WishboardRequest } from '../../components/Greenlight/WishboardDetailsModal';
 import BlurText from '../../components/ui/blur-text';
 import ShinyText from '../../components/ui/shiny-text';
-import AnimatedBorderCard from '../../components/ui/animated-border-card';
 import { SquareBackground } from '../../components/ui/square-background';
 import { getTmdbLanguage } from '../../i18n';
 import { useTurnstile } from '../../context/TurnstileContext';
@@ -314,41 +314,16 @@ const WishboardUserRequests: React.FC = () => {
 
                 {/* Content */}
                 {loading ? (
-                    <div className="flex items-center justify-center py-20">
-                        <Loader2 className="h-8 w-8 animate-spin text-red-500" />
-                    </div>
+                    <Spinner />
                 ) : failed ? (
                     <LoadFailure title={t('greenlight.unreachable')} onRetry={fetchUserRequests} />
                 ) : displayedRequests.length === 0 ? (
-                    <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        className="bg-white/5 rounded-lg p-12 text-center border border-white/10"
-                    >
-                        <Popcorn className="h-12 w-12 text-red-500 opacity-30 mx-auto mb-4" />
-                        <p className="text-lg font-medium">
-                            {activeTab === 'mine'
-                                ? t('greenlight.noProjectProposed')
-                                : t('greenlight.noProjectSupported')
-                            }
-                        </p>
-                        <p className="text-sm text-white/50 mt-1">
-                            {activeTab === 'mine'
-                                ? t('greenlight.noProjectProposedHint')
-                                : t('greenlight.noProjectSupportedHint')
-                            }
-                        </p>
-                        <Link to="/wishboard">
-                            <AnimatedBorderCard
-                                highlightColor="220 38 38"
-                                backgroundColor="20 20 20"
-                                className="mt-6 inline-flex items-center justify-center px-6 py-3 rounded-lg cursor-pointer hover:scale-105 transition-transform"
-                            >
-                                <Popcorn className="h-4 w-4 mr-2 text-red-400" />
-                                <span className="font-bold text-white">{t('greenlight.viewGreenlight')}</span>
-                            </AnimatedBorderCard>
-                        </Link>
-                    </motion.div>
+                    <EmptyState
+                        icon={<Popcorn />}
+                        title={activeTab === 'mine' ? t('greenlight.noProjectProposed') : t('greenlight.noProjectSupported')}
+                        description={activeTab === 'mine' ? t('greenlight.noProjectProposedHint') : t('greenlight.noProjectSupportedHint')}
+                        action={{ label: t('greenlight.viewGreenlight'), to: '/wishboard' }}
+                    />
                 ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                         <AnimatePresence mode="popLayout">

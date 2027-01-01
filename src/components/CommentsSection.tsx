@@ -2,7 +2,7 @@ import { IX_MATRIX_URL } from '@/config/community';
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Heart, MessageCircle, Trash2, Send, X, AlertTriangle, Info, ExternalLink, Popcorn, Flag, Bell, BellOff } from 'lucide-react';
+import { Heart, MessageCircle, Trash2, Send, X, AlertTriangle, Info, ExternalLink, Popcorn, Flag, Bell, BellOff, Loader2 } from 'lucide-react';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import ReactMarkdown from 'react-markdown';
 import { useSafeRemarkGfm } from '../utils/markdownPlugins';
@@ -14,6 +14,7 @@ import { areCommentItemPropsEqual, type CommentItemProps } from './comments/comm
 import { useComments } from './comments/useComments';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
 import ReportDialog from './ReportDialog';
+import { Textarea } from '@/components/ui/textarea';
 
 const mdComponents = {
   p: ({ children }: any) => <p className="mb-1 last:mb-0">{children}</p>,
@@ -22,11 +23,11 @@ const mdComponents = {
   code: ({ children, className }: any) => {
     const isBlock = className?.includes('language-');
     return isBlock ? (
-      <pre className="bg-gray-900/50 rounded p-2 my-1 overflow-x-auto text-xs">
+      <pre className="bg-white/5 rounded p-2 my-1 overflow-x-auto text-xs">
         <code className={className}>{children}</code>
       </pre>
     ) : (
-      <code className="bg-gray-900/50 text-white/80 px-1 py-0.5 rounded text-[0.85em]">{children}</code>
+      <code className="bg-white/5 text-white/80 px-1 py-0.5 rounded text-[0.85em]">{children}</code>
     );
   },
   pre: ({ children }: any) => <>{children}</>,
@@ -83,7 +84,7 @@ const SpoilerToggle: React.FC<SpoilerToggleProps> = ({ checked, onChange, size =
   );
 };
 
-const SKELETON_BASE = '#374151';
+const SKELETON_BASE = '#3f3f43';
 
 /** Formes des gabarits : des commentaires de longueurs différentes, comme une vraie liste. */
 const SKELETON_ROWS = [
@@ -107,7 +108,7 @@ interface CommentSkeletonProps {
  */
 const CommentSkeleton: React.FC<CommentSkeletonProps> = ({ name, lines, signedIn }) => {
   return (
-    <div className="bg-gray-800/70 rounded-xl p-3 sm:p-4 md:p-6 relative overflow-hidden" aria-hidden="true">
+    <div className="bg-white/5 rounded-xl p-3 sm:p-4 md:p-6 relative overflow-hidden" aria-hidden="true">
       <div className="flex items-start gap-2 sm:gap-3 md:gap-4">
         <div className="flex-shrink-0">
           <div className="w-8 h-8 sm:w-10 sm:h-10"><Skeleton variant="circle" height="100%" baseColor={SKELETON_BASE} /></div>
@@ -214,7 +215,7 @@ const CommentItem = React.memo<CommentItemProps>((props) => {
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -20 }}
       transition={{ duration: 0.3 }}
-      className="bg-gray-800/70 rounded-xl p-3 sm:p-4 md:p-6 relative overflow-hidden"
+      className="bg-white/5 rounded-xl p-3 sm:p-4 md:p-6 relative overflow-hidden"
     >
       {/* Overlay de suppression */}
       <AnimatePresence>
@@ -227,8 +228,8 @@ const CommentItem = React.memo<CommentItemProps>((props) => {
           >
             <div className="text-center">
               {deletingIds.has(comment.id) ? (
-                <div className="flex items-center gap-2 text-yellow-400">
-                  <div className="w-4 h-4 border-2 border-yellow-400 border-t-transparent rounded-full animate-spin" />
+                <div className="flex items-center gap-2 text-white/80">
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                   <span className="text-sm font-medium">{t('comments.deleting')}</span>
                 </div>
               ) : (
@@ -284,12 +285,11 @@ const CommentItem = React.memo<CommentItemProps>((props) => {
           {/* Contenu du commentaire */}
           {editingComment === comment.id ? (
             <div className="mt-2 sm:mt-3">
-              <textarea
+              <Textarea
                 ref={editTextareaRef}
                 value={editContent}
                 onChange={(e) => setEditContent(e.target.value)}
                 maxLength={500}
-                className="w-full bg-gray-700/50 text-white rounded-lg p-2 sm:p-3 text-sm sm:text-base focus:outline-none focus:ring-2 focus:ring-white resize-none"
                 rows={3}
               />
               <MarkdownToolbar
@@ -306,7 +306,7 @@ const CommentItem = React.memo<CommentItemProps>((props) => {
                 />
                 <button
                   onClick={() => onEditComment(comment.id)}
-                  className="px-3 sm:px-4 py-1 bg-slate-800 hover:bg-slate-700 text-white rounded text-xs sm:text-sm"
+                  className="px-3 sm:px-4 py-1 bg-white/10 hover:bg-white/20 text-white rounded text-xs sm:text-sm"
                 >
                   {t('common.save')}
                 </button>
@@ -315,7 +315,7 @@ const CommentItem = React.memo<CommentItemProps>((props) => {
                     setEditingComment(null);
                     setEditContent('');
                   }}
-                  className="px-3 sm:px-4 py-1 bg-gray-600 hover:bg-gray-700 text-white rounded text-xs sm:text-sm"
+                  className="px-3 sm:px-4 py-1 bg-white/10 hover:bg-white/20 text-white rounded-[10px] text-xs sm:text-sm"
                 >
                   {t('common.cancel')}
                 </button>
@@ -469,7 +469,7 @@ const CommentItem = React.memo<CommentItemProps>((props) => {
                         duration: 0.2,
                         ease: [0.4, 0, 0.2, 1]
                       }}
-                      className="bg-gray-700/30 rounded-lg p-3 sm:p-4"
+                      className="bg-white/10 rounded-lg p-3 sm:p-4"
                     >
                       {replyingTo.username && (
                         <div className="flex items-center justify-between mb-2">
@@ -484,13 +484,12 @@ const CommentItem = React.memo<CommentItemProps>((props) => {
                           </button>
                         </div>
                       )}
-                      <textarea
+                      <Textarea
                         ref={replyTextareaRef}
                         value={replyContent}
                         onChange={(e) => setReplyContent(e.target.value)}
                         placeholder={t('comments.writeReply')}
                         maxLength={500}
-                        className="w-full bg-gray-700/50 text-white rounded-lg p-2 sm:p-3 text-sm sm:text-base focus:outline-none focus:ring-2 focus:ring-white resize-none"
                         rows={2}
                       />
                       <MarkdownToolbar
@@ -516,7 +515,7 @@ const CommentItem = React.memo<CommentItemProps>((props) => {
                               )
                             }
                             disabled={!replyContent.trim() || replyContent.length > 500 || (!!turnstileSiteKey && !turnstileToken)}
-                            className="px-3 sm:px-4 py-1 bg-slate-800 hover:bg-slate-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white rounded text-xs sm:text-sm transition-colors"
+                            className="px-3 sm:px-4 py-1 bg-white/10 hover:bg-white/20 disabled:bg-white/10 disabled:cursor-not-allowed text-white rounded text-xs sm:text-sm transition-colors"
                           >
                             {t('comments.reply')}
                           </button>
@@ -549,8 +548,8 @@ const CommentItem = React.memo<CommentItemProps>((props) => {
                               className="absolute inset-0 z-10 flex items-center justify-center bg-gray-900/80 backdrop-blur-sm rounded-lg"
                             >
                               {deletingIds.has(reply.id) ? (
-                                <div className="flex items-center gap-2 text-yellow-400">
-                                  <div className="w-3.5 h-3.5 border-2 border-yellow-400 border-t-transparent rounded-full animate-spin" />
+                                <div className="flex items-center gap-2 text-white/80">
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                                   <span className="text-xs font-medium">{t('comments.deleting')}</span>
                                 </div>
                               ) : (
@@ -575,7 +574,7 @@ const CommentItem = React.memo<CommentItemProps>((props) => {
                               className="w-7 h-7 sm:w-8 sm:h-8 rounded-full"
                             />
                           ) : (
-                            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gradient-to-br from-slate-800 to-slate-900 flex items-center justify-center text-white text-xs sm:text-sm font-bold">
+                            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/10 flex items-center justify-center text-white text-xs sm:text-sm font-bold">
                               {reply.username.charAt(0).toUpperCase()}
                             </div>
                           )}
@@ -608,11 +607,10 @@ const CommentItem = React.memo<CommentItemProps>((props) => {
                           {/* Contenu de la réponse */}
                           {editingReply === reply.id ? (
                             <div className="mt-1 sm:mt-2">
-                              <textarea
+                              <Textarea
                                 value={editContent}
                                 onChange={(e) => setEditContent(e.target.value)}
                                 maxLength={500}
-                                className="w-full bg-gray-700/50 text-white rounded-lg p-2 sm:p-3 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-white resize-none"
                                 rows={2}
                               />
                               <div className="flex items-center gap-2 mt-2 flex-wrap">
@@ -623,7 +621,7 @@ const CommentItem = React.memo<CommentItemProps>((props) => {
                                 />
                                 <button
                                   onClick={() => onEditReply(reply.id, comment.id)}
-                                  className="px-2 sm:px-3 py-1 bg-slate-800 hover:bg-slate-700 text-white rounded text-[10px] sm:text-xs"
+                                  className="px-2 sm:px-3 py-1 bg-white/10 hover:bg-white/20 text-white rounded text-[10px] sm:text-xs"
                                 >
                                   {t('common.save')}
                                 </button>
@@ -632,7 +630,7 @@ const CommentItem = React.memo<CommentItemProps>((props) => {
                                     setEditingReply(null);
                                     setEditContent('');
                                   }}
-                                  className="px-2 sm:px-3 py-1 bg-gray-600 hover:bg-gray-700 text-white rounded text-[10px] sm:text-xs"
+                                  className="px-2 sm:px-3 py-1 bg-white/10 hover:bg-white/20 text-white rounded-[10px] text-[10px] sm:text-xs"
                                 >
                                   {t('common.cancel')}
                                 </button>
@@ -755,7 +753,7 @@ const CommentItem = React.memo<CommentItemProps>((props) => {
                               duration: 0.2,
                               ease: [0.4, 0, 0.2, 1]
                             }}
-                            className="mt-2 sm:mt-3 ml-0 bg-gray-700/30 rounded-lg p-3 sm:p-4"
+                            className="mt-2 sm:mt-3 ml-0 bg-white/10 rounded-lg p-3 sm:p-4"
                           >
                             <div className="flex items-center justify-between mb-2">
                               <span className="text-xs sm:text-sm text-gray-400">
@@ -768,12 +766,11 @@ const CommentItem = React.memo<CommentItemProps>((props) => {
                                 <X className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                               </button>
                             </div>
-                            <textarea
+                            <Textarea
                               value={replyContent}
                               onChange={(e) => setReplyContent(e.target.value)}
                               placeholder={t('comments.writeReply')}
                               maxLength={500}
-                              className="w-full bg-gray-700/50 text-white rounded-lg p-2 sm:p-3 text-sm sm:text-base focus:outline-none focus:ring-2 focus:ring-white resize-none"
                               rows={2}
                             />
                             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-0 mt-2">
@@ -793,7 +790,7 @@ const CommentItem = React.memo<CommentItemProps>((props) => {
                                     )
                                   }
                                   disabled={!replyContent.trim() || replyContent.length > 500 || (!!turnstileSiteKey && !turnstileToken)}
-                                  className="px-3 sm:px-4 py-1 bg-slate-800 hover:bg-slate-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white rounded text-xs sm:text-sm transition-colors"
+                                  className="px-3 sm:px-4 py-1 bg-white/10 hover:bg-white/20 disabled:bg-white/10 disabled:cursor-not-allowed text-white rounded text-xs sm:text-sm transition-colors"
                                 >
                                   {t('comments.reply')}
                                 </button>
@@ -815,7 +812,7 @@ const CommentItem = React.memo<CommentItemProps>((props) => {
                   >
                     <button
                       onClick={() => onLoadMoreReplies(comment.id)}
-                      className="text-xs sm:text-sm text-gray-400 hover:text-red-500 transition-colors px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg hover:bg-gray-700/50 w-full sm:w-auto text-center"
+                      className="text-xs sm:text-sm text-gray-400 hover:text-red-500 transition-colors px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg hover:bg-white/10 w-full sm:w-auto text-center"
                     >
                       {t('comments.showMore', { count: (repliesTotalCount || 0) - (replies?.length || 0) })}
                     </button>
@@ -878,7 +875,7 @@ const CommentsSection: React.FC<CommentsSectionProps> = ({ contentType, contentI
             <div className="flex flex-wrap gap-4 items-center">
               <Link
                 to="/wishboard"
-                className="inline-flex items-center gap-2 px-4 py-2 bg-white/10 hover:bg-white/15 text-red-400 rounded-lg transition-all border border-white/20 text-sm font-medium"
+                className="inline-flex items-center gap-2 px-4 py-2 bg-white/10 hover:bg-white/15 text-red-400 rounded-[14px] transition-all border border-white/20 text-sm font-medium"
               >
                 <Popcorn className="w-4 h-4" />
                 {t('comments.requestPage')}
@@ -902,7 +899,7 @@ const CommentsSection: React.FC<CommentsSectionProps> = ({ contentType, contentI
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="mb-8 bg-gray-800/50 backdrop-blur-sm rounded-xl p-4 sm:p-6 border border-gray-700/50"
+          className="mb-8 bg-white/5 backdrop-blur-sm rounded-xl p-4 sm:p-6 border border-white/10"
         >
           <div className="flex gap-4">
             <div className="flex-shrink-0 hidden sm:block">
@@ -923,12 +920,12 @@ const CommentsSection: React.FC<CommentsSectionProps> = ({ contentType, contentI
                 {/* Placeholder dynamique selon le type de contenu */}
                 {/* movie => Qu'as-tu pensé de ce film ? */}
                 {/* tv => Qu'as-tu pensé de cette série ? */}
-                <textarea
+                <Textarea
                   ref={commentTextareaRef}
                   value={newComment}
                   onChange={(e) => setNewComment(e.target.value)}
                   placeholder={contentType === 'movie' ? t('comments.moviePlaceholder') : t('comments.seriesPlaceholder')}
-                  className="w-full bg-gray-900/50 text-gray-100 rounded-xl p-4 pr-12 min-h-[100px] focus:ring-2 focus:ring-white focus:outline-none resize-y border border-gray-700/50 placeholder-gray-500 transition-colors duration-150"
+                  className="pr-12 min-h-[100px] resize-y"
                   maxLength={500}
                 />
                 <div className="absolute bottom-3 right-3 text-xs text-gray-500 font-medium bg-gray-900/80 px-2 py-1 rounded-md">
@@ -952,7 +949,7 @@ const CommentsSection: React.FC<CommentsSectionProps> = ({ contentType, contentI
               )}
               {commentLimits && !commentLimits.isAdmin && (
                 <div className="mt-3 flex flex-wrap gap-3 text-xs sm:text-sm items-center">
-                  <div className="px-3 py-1.5 rounded-lg border bg-gray-700/30 border-gray-600/30 text-gray-300 font-semibold">
+                  <div className="px-3 py-1.5 rounded-lg border bg-white/10 border-white/10 text-gray-300 font-semibold">
                     {t('comments.limit')}
                   </div>
                   <div className={`px-3 py-1.5 rounded-lg border ${commentLimits.movieLimit !== null && commentLimits.movieCount >= commentLimits.movieLimit
@@ -993,7 +990,7 @@ const CommentsSection: React.FC<CommentsSectionProps> = ({ contentType, contentI
                 <button
                   onClick={handlePostComment}
                   disabled={!newComment.trim() || (TURNSTILE_SITE_KEY && !turnstileToken) || (commentLimits && !commentLimits.isAdmin ? (commentLimits.movieLimit !== null && commentLimits.movieCount >= commentLimits.movieLimit) || (commentLimits.hourLimit !== null && commentLimits.hourCount >= commentLimits.hourLimit) : false)}
-                  className="bg-gradient-to-r from-slate-800 to-slate-900 hover:from-slate-700 hover:to-slate-900 text-white px-6 py-2.5 rounded-lg font-medium transition-all duration-200 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-black/30 hover:shadow-black/40 transform hover:-translate-y-0.5 active:translate-y-0"
+                  className="bg-white/10 hover:bg-white/20 text-white px-6 py-2.5 rounded-lg font-medium transition-all duration-200 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-black/30 hover:shadow-black/40 transform hover:-translate-y-0.5 active:translate-y-0"
                 >
                   <Send className="w-4 h-4" />
                   <span>{t('comments.publish')}</span>
@@ -1004,7 +1001,7 @@ const CommentsSection: React.FC<CommentsSectionProps> = ({ contentType, contentI
         </motion.div>
       ) : (
 
-        <div className="mb-4 sm:mb-6 md:mb-8 bg-gray-800/70 rounded-xl p-4 sm:p-6 text-center text-gray-400 text-sm sm:text-base">
+        <div className="mb-4 sm:mb-6 md:mb-8 bg-white/5 rounded-xl p-4 sm:p-6 text-center text-gray-400 text-sm sm:text-base">
           {t('comments.loginToComment')}
         </div>
       )
@@ -1019,7 +1016,7 @@ const CommentsSection: React.FC<CommentsSectionProps> = ({ contentType, contentI
             disabled={followingBusy}
             aria-pressed={followingComments}
             title={followingComments ? t('comments.unfollowHint') : t('comments.followHint')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium border transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${followingComments
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-[14px] text-sm font-medium border transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${followingComments
               ? 'bg-red-600 border-red-600 text-white hover:bg-red-700'
               : 'bg-gray-800/60 border-gray-700/60 text-gray-300 hover:bg-gray-700/60 hover:text-white'
               }`}
@@ -1116,12 +1113,12 @@ const CommentsSection: React.FC<CommentsSectionProps> = ({ contentType, contentI
             <div className="relative overflow-hidden rounded-[30px] border border-white/10 bg-[linear-gradient(135deg,rgba(255,255,255,0.08),rgba(255,255,255,0.02))] p-[1px] shadow-[0_30px_90px_rgba(0,0,0,0.45)]">
               <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.16),transparent_35%)] opacity-80" />
 
-              <div className="relative rounded-[29px] border border-white/5 bg-slate-950/92 px-6 py-7 text-center sm:px-8 sm:py-8">
+              <div className="relative rounded-[29px] border border-white/5 bg-white/5 px-6 py-7 text-center sm:px-8 sm:py-8">
                 <motion.div
                   initial={{ scale: 0.9, opacity: 0.85 }}
                   animate={{ scale: [0.98, 1.04, 1], opacity: 1 }}
                   transition={{ duration: 0.55, ease: 'easeOut' }}
-                  className="relative mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-white/20 bg-gradient-to-br from-white/10 via-slate-900/80 to-white/5 shadow-[0_12px_40px_rgba(0,0,0,0.2)]"
+                  className="relative mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-white/20 bg-gradient-to-br from-white/10 via-white/5 to-white/5 shadow-[0_12px_40px_rgba(0,0,0,0.2)]"
                 >
                   <div className="absolute inset-0 rounded-2xl bg-[radial-gradient(circle,rgba(255,255,255,0.1),transparent_60%)]" />
                   <MessageCircle className="relative h-7 w-7 text-white/80" />

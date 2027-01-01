@@ -93,7 +93,7 @@ export function MediaColorSettings() {
     <div
       data-settings-search-title
       data-settings-search-keywords="couleur,dominante,dominant,color,colour,hero,heroslider,slider,bandeau,carte,cards,affiche,poster,automatique,fixed,fixe,commune,algorithme,algorithm,color thief,oklch,rgb,rvb,exemple,aperçu,url,lien,image,tester,upload,importer,fichier,glisser,déposer,drag,drop,lisibilité,readability,position,beige"
-      className="rounded-xl border border-gray-700/40 bg-gray-800/30 p-4"
+      className="rounded-xl border border-white/10 bg-white/5 p-4"
     >
       <h4 className="text-sm font-medium text-white">{t('settings.mediaColors.title')}</h4>
       <p className="mt-1 max-w-prose text-sm leading-relaxed text-gray-300">{t('settings.mediaColors.description')}</p>
@@ -233,7 +233,7 @@ export function MediaColorSettings() {
                         <p id="media-hero-position-title" className="text-sm font-medium text-white">{t('settings.mediaColors.positionTitle')}</p>
                         <p id="media-hero-position-description" className="mt-1 text-xs leading-relaxed text-gray-300">{t('settings.mediaColors.positionDescription')}</p>
                         <div className="mt-3 flex flex-wrap items-center gap-4">
-                          <div role="radiogroup" aria-labelledby="media-hero-position-title" aria-describedby="media-hero-position-description" className="grid shrink-0 grid-cols-3 gap-1 rounded-xl border border-gray-700/60 bg-gray-900/60 p-1">
+                          <div role="radiogroup" aria-labelledby="media-hero-position-title" aria-describedby="media-hero-position-description" className="grid shrink-0 grid-cols-3 gap-1 rounded-xl border border-white/10 bg-white/5 p-1">
                             {HERO_GRADIENT_POSITIONS.map((position, index) => {
                               const selected = settings.heroGradientPosition === position;
                               const Icon = POSITION_ICONS[position];

@@ -1,3 +1,5 @@
+import { EmptyState, Spinner } from '@/components/profile/ui';
+import { AlertCircle } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
@@ -117,9 +119,11 @@ const GoogleAuth: React.FC = () => {
   if (error) {
     return (
       <div className="min-h-screen bg-black flex items-center justify-center p-6">
-        <div className="bg-white/10 border border-white/10 text-red-400 px-4 py-3 rounded-xl">
-          {error}
-        </div>
+        <EmptyState
+          icon={<AlertCircle />}
+          title={error}
+          action={{ label: t('common.retry'), to: '/create-account' }}
+        />
       </div>
     );
   }
@@ -146,15 +150,7 @@ const GoogleAuth: React.FC = () => {
         </div>
 
         <div className="space-y-5">
-          <div className="flex items-center justify-center">
-            <div className="relative w-12 h-12">
-              <div className="absolute inset-0 rounded-full border-2 border-white/20"></div>
-              <div className="absolute inset-0 rounded-full border-t-2 border-white animate-spin"></div>
-            </div>
-          </div>
-          <div className="text-center text-gray-300 text-sm">
-            {step}
-          </div>
+          <Spinner label={step} className="py-2" />
         </div>
       </motion.div>
     </div>

@@ -660,8 +660,7 @@ const WishboardNewRequest: React.FC = () => {
                                             <label className="text-sm text-white/60 mb-2 block">
                                                 {contentType === 'movie' ? t('greenlight.searchMovie') : t('greenlight.searchSeries')}
                                             </label>
-                                            <div className={`relative flex items-center bg-black/50 border rounded-xl p-2 transition-colors ${selectedContent ? 'border-red-500/50' : 'border-white/10 focus-within:border-red-500/50'
-                                                }`}>
+                                            <div className="relative flex items-center bg-white/5 border border-white/10 rounded-lg p-2 transition-colors focus-within:ring-2 focus-within:ring-white">
                                                 <Search className="ml-3 h-5 w-5 text-white opacity-30" />
                                                 <input
                                                     type="text"
@@ -754,7 +753,7 @@ const WishboardNewRequest: React.FC = () => {
                                                             setSeasons([]);
                                                             setSearchQuery('');
                                                         }}
-                                                        className="px-4 py-2 text-sm font-medium text-white/60 hover:text-white bg-white/5 hover:bg-white/10 rounded-lg border border-white/10 transition-colors"
+                                                        className="px-4 py-2 text-sm font-medium text-white/60 hover:text-white bg-white/5 hover:bg-white/10 rounded-[14px] border border-white/10 transition-colors"
                                                     >
                                                         {t('greenlight.change')}
                                                     </button>

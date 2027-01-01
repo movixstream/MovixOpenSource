@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/profile/ui';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -299,9 +300,7 @@ const AdminReports: React.FC = () => {
 
             {/* Reports List */}
             {loading ? (
-                <div className="flex justify-center py-12">
-                    <Loader2 className="w-8 h-8 text-orange-500 animate-spin" />
-                </div>
+                <Spinner />
             ) : groupedReports.length === 0 && !fetchError ? (
                 <div className="text-center py-12 text-gray-500">
                     <Flag className="w-12 h-12 mx-auto mb-3 opacity-30" />

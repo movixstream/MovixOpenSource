@@ -488,8 +488,8 @@ const Top10Page: React.FC = () => {
               <button
                 key={p.id}
                 onClick={() => applyFilters(p.id, algo)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                  period === p.id ? 'bg-white/10 text-white' : 'text-white/40 hover:text-white/70'
+                className={`px-3 py-1.5 rounded-[10px] text-xs font-medium transition-colors ${
+                  period === p.id ? 'bg-red-600 text-white' : 'text-white/40 hover:text-white/70'
                 }`}
               >
                 {t(p.labelKey)}
@@ -502,10 +502,9 @@ const Top10Page: React.FC = () => {
               <button
                 key={a.id}
                 onClick={() => applyFilters(period, a.id)}
-                className={`group flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                  algo === a.id ? '' : 'text-white/40 hover:text-white/70'
+                className={`group flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] text-xs font-medium transition-colors ${
+                  algo === a.id ? 'bg-red-600 text-white' : 'text-white/40 hover:text-white/70'
                 }`}
-                style={algo === a.id ? { color: ACCENT, backgroundColor: `${ACCENT}15` } : undefined}
               >
                 <span className={`flex transition-opacity ${algo === a.id ? '' : 'text-white opacity-40 group-hover:opacity-70'}`}>
                   {a.icon}
@@ -787,7 +786,7 @@ const Top10Page: React.FC = () => {
                       </div>
                       <p className="text-xs text-white/50">{t('top10.loggedInUsersDesc')}</p>
                     </div>
-                    <div className="p-3 rounded-lg bg-red-500/[0.05] border border-red-500/10">
+                    <div className="p-3 rounded-lg bg-white/5 border border-white/10">
                       <div className="flex items-center gap-2 mb-1">
                         <div className="w-2 h-2 rounded-full bg-red-500/70" />
                         <span className="text-red-400/80 font-medium">{t('top10.guestsAnonymous')}</span>

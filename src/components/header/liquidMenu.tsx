@@ -606,7 +606,7 @@ export const LiquidDropdown: React.FC<LiquidDropdownProps> = ({
         </defs>
         <g clipPath={`url(#${clipId})`}>
           {/* Clics sur le liquide : dans le menu, il ne se referme pas. */}
-          <path ref={fillRef} data-liquid-surface className="pointer-events-auto fill-[#121214]" />
+          <path ref={fillRef} data-liquid-surface className="pointer-events-auto fill-gray-800" />
           <path ref={edgeRef} data-liquid-edge className="fill-none stroke-white/[0.09]" strokeWidth={1} />
         </g>
       </svg>

@@ -1,3 +1,4 @@
+import { EmptyState, Spinner } from '@/components/profile/ui';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
@@ -19,6 +20,7 @@ import {
   writeSharedListFavorites,
   type SharedListFavorite,
 } from '../utils/sharedListFavorites';
+import { Input } from '@/components/ui/input';
 
 const API_URL = import.meta.env.VITE_MAIN_API;
 
@@ -326,11 +328,11 @@ const SharedListsCatalogPage: React.FC = () => {
               <form onSubmit={openByCode} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                 <div className="relative flex-1">
                   <Link2 className="w-4 h-4 text-white opacity-40 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
+                  <Input
                     value={shareCodeInput}
                     onChange={(e) => setShareCodeInput(e.target.value)}
                     placeholder={t('lists.enterShareCode')}
-                    className="w-full bg-black/60 border border-white/15 focus:border-white/50 outline-none text-white rounded-lg py-2.5 pl-9 pr-3 text-sm"
+                    className="pl-9 pr-3"
                   />
                 </div>
                 <button
@@ -350,11 +352,11 @@ const SharedListsCatalogPage: React.FC = () => {
                 <div className="flex-1">
                   <div className="relative">
           <Search className="w-4 h-4 text-white opacity-[0.35] absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
+                    <Input
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder={t('lists.searchListsPlaceholder')}
-                      className="w-full bg-black/60 border border-white/15 focus:border-white/50 outline-none text-white rounded-lg py-2.5 pl-9 pr-3 text-sm"
+                      className="pl-9 pr-3"
                     />
                   </div>
                 </div>
@@ -376,7 +378,7 @@ const SharedListsCatalogPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={clearDiscoveryFilters}
-                      className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white/70 transition-colors hover:border-white/20 hover:text-white"
+                      className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[14px] border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white/70 transition-colors hover:border-white/20 hover:text-white"
                     >
                       {t('common.reset')}
                     </button>
@@ -388,33 +390,17 @@ const SharedListsCatalogPage: React.FC = () => {
         </div>
 
         {loading ? (
-          <div className="flex justify-center py-16">
-            <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-red-600" />
-          </div>
+          <Spinner />
         ) : failed ? (
           <LoadFailure title={t('lists.unreachable')} onRetry={() => setAttempt((n) => n + 1)} />
         ) : lists.length === 0 ? (
-          <div className="max-w-2xl mx-auto">
-            <AnimatedBorderCard highlightColor="220 38 38" backgroundColor="10 10 10" className="p-10 text-center backdrop-blur-sm">
-              <List className="w-14 h-14 text-red-500 opacity-40 mx-auto mb-4" />
-              <h2 className="text-2xl font-bold text-white mb-2">{t('lists.noPublicLists')}</h2>
-              <p className="text-white/50">{t('lists.catalogListsAppearHere')}</p>
-            </AnimatedBorderCard>
-          </div>
+          <EmptyState icon={<List />} title={t('lists.noPublicLists')} description={t('lists.catalogListsAppearHere')} />
         ) : filteredAndSortedLists.length === 0 ? (
-          <div className="max-w-2xl mx-auto">
-            <AnimatedBorderCard highlightColor="220 38 38" backgroundColor="10 10 10" className="p-10 text-center backdrop-blur-sm">
-              <Search className="w-14 h-14 text-red-500 opacity-40 mx-auto mb-4" />
-              <h2 className="text-2xl font-bold text-white mb-2">{t('lists.noFilteredResults')}</h2>
-              <button
-                type="button"
-                onClick={clearDiscoveryFilters}
-                className="inline-flex items-center justify-center gap-2 rounded-[14px] bg-red-600 px-5 py-2.5 font-medium text-white transition-colors hover:bg-red-700"
-              >
-                {t('common.reset')}
-              </button>
-            </AnimatedBorderCard>
-          </div>
+          <EmptyState
+            icon={<Search />}
+            title={t('lists.noFilteredResults')}
+            action={{ label: t('common.reset'), onClick: clearDiscoveryFilters }}
+          />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
             {filteredAndSortedLists.map((list, index) => renderListCard(list, index))}

@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/profile/ui';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -477,9 +478,7 @@ const AdminLinkSubmissions: React.FC = () => {
 
             {/* Grouped submissions list */}
             {loading ? (
-                <div className="flex justify-center items-center py-20">
-                    <Loader2 className="w-8 h-8 animate-spin text-red-400" />
-                </div>
+                <Spinner />
             ) : grouped.length === 0 ? (
                 <div className="text-center py-16">
                     <LinkIcon className="w-12 h-12 mx-auto mb-4 text-white opacity-10" />
@@ -615,7 +614,7 @@ const AdminLinkSubmissions: React.FC = () => {
                                                                             className="w-full flex items-center gap-2 px-2.5 py-1.5 hover:bg-white/5 transition-colors text-left rounded-lg"
                                                                         >
                                                                             <span className="text-xs font-medium text-red-400 w-14 flex-shrink-0">
-                                                                                S{String(ep.season_number).padStart(2, '0')}E{String(ep.episode_number).padStart(2, '0')}
+                                                                                {t('watch.seasonEpisodeShort', { season: ep.season_number, episode: ep.episode_number })}
                                                                             </span>
                                                                             <span className="text-xs text-white/40 flex-1">
                                                                                 {ep.links.length} {t('admin.linkCount', { count: ep.links.length })}

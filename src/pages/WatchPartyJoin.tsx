@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { useTranslation } from 'react-i18next';
 import { WATCHPARTY_API } from '../config/runtime';
 import { getRoomSeat, partyProblem, storeRoomToken } from '../utils/watchparty';
+import { Input } from '@/components/ui/input';
 
 const MAIN_API = WATCHPARTY_API;
 
@@ -167,14 +168,14 @@ const WatchPartyJoin: React.FC = () => {
                 <label htmlFor="roomCode" className="block text-sm font-medium mb-2 text-white/80 flex items-center gap-2">
                   <Hash className="h-4 w-4 text-red-500" /> {t('watchParty.watchPartyCode')}
                 </label>
-                <input
+                <Input
                   type="text"
                   id="roomCode"
                   value={roomCode}
                   onChange={handleCodeChange}
                   maxLength={6}
                   placeholder={t('watchParty.code')}
-                  className="w-full px-4 py-4 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 tracking-[0.5em] uppercase font-mono text-center text-xl text-white placeholder-white/20 transition-all"
+                  className="h-12 px-4 tracking-[0.5em] uppercase font-mono text-center text-xl md:text-xl"
                   autoComplete="off"
                 />
               </div>
@@ -183,13 +184,13 @@ const WatchPartyJoin: React.FC = () => {
                 <label htmlFor="nickname" className="block text-sm font-medium mb-2 text-white/80 flex items-center gap-2">
                   <User className="h-4 w-4 text-red-500" /> {t('watchParty.yourPseudo')}
                 </label>
-                <input
+                <Input
                   type="text"
                   id="nickname"
                   value={nickname}
                   onChange={(e) => setNickname(e.target.value)}
                   placeholder={t('watchParty.enterPseudo')}
-                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 text-white placeholder-white/30 transition-all"
+                  className="h-12 px-4"
                   maxLength={32}
                 />
               </div>

@@ -8,6 +8,7 @@ import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } fro
 import { Camera, Check, Crown, Pencil, Repeat, Settings, X } from 'lucide-react';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import { buttonClass } from '@/components/ui/buttonClass';
+import { Input } from '@/components/ui/input';
 
 export interface MemberCardProps {
   name: string;
@@ -149,7 +150,7 @@ export default function MemberCard({
                 className="flex flex-wrap items-center gap-2"
               >
                 <label htmlFor="profile-name-input" className="sr-only">{t('profilePage.header.usernamePlaceholder')}</label>
-                <input
+                <Input
                   id="profile-name-input"
                   ref={inputRef}
                   value={draft}
@@ -158,10 +159,10 @@ export default function MemberCard({
                     if (event.key === 'Escape') setEditing(false);
                   }}
                   maxLength={32}
-                  className="h-11 min-w-0 flex-1 rounded-full bg-black/30 px-4 text-xl font-semibold text-white placeholder:text-white/50 focus:outline-none focus:ring-2 focus:ring-white"
+                  className="h-12 min-w-0 flex-1 px-4 text-xl font-semibold md:text-xl"
                   placeholder={t('profilePage.header.usernamePlaceholder')}
                 />
-                <button type="submit" disabled={saving} aria-label={t('profilePage.header.save')} className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-white text-black transition-transform active:scale-95 disabled:opacity-60">
+                <button type="submit" disabled={saving} aria-label={t('profilePage.header.save')} className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-red-600 text-white transition-transform hover:bg-red-700 active:scale-95 disabled:opacity-60">
                   <Check className="h-5 w-5" aria-hidden="true" />
                 </button>
                 <button type="button" onClick={() => setEditing(false)} aria-label={t('profilePage.header.cancel')} className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-black/30 transition-transform active:scale-95">

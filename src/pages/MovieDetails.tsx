@@ -18,6 +18,7 @@ import { buildSiteUrl } from '../config/runtime';
 import LazySection from '../components/LazySection';
 import SEO from '../components/SEO';
 import i18n from '../i18n';
+import { formatDuration } from '@/utils/duration';
 import { useAgeLimit } from '../hooks/useAgeUnrestricted';
 import { ageCertification, getClassificationLabel, isContentAllowed } from '../utils/certificationUtils';
 import CharactersSection from '../components/CharactersSection';
@@ -191,14 +192,7 @@ const MovieDetails = ({ onRetry }: { onRetry: () => void }): JSX.Element => {
   const movixRating = calculateLikeDislikeRating(movixVoteStats);
   const movixRatingLabel = movixRating != null ? formatDetailsRating(movixRating, language) : null;
   const classificationPill = detailsClassificationPill(contentCert, t);
-  const runtimeLabel = movie.runtime > 0
-    ? (movie.runtime >= 60
-      ? t('details.runtimeHours', {
-        hours: Math.floor(movie.runtime / 60),
-        paddedMinutes: String(movie.runtime % 60).padStart(2, '0'),
-      })
-      : t('details.runtimeMinutes', { minutes: movie.runtime }))
-    : null;
+  const runtimeLabel = movie.runtime > 0 ? formatDuration(movie.runtime, language) : null;
   const releaseDateLong = formatDetailsLongDate(movieReleases.referenceDate, language);
   const statusLabel = !movie.status ? null
     : movie.status === 'Released' ? t('details.statusReleased')

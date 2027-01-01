@@ -62,7 +62,7 @@ const TvAppPage = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key]);
 
-  const pill = 'inline-flex h-12 items-center justify-center gap-2.5 rounded-full px-6 text-base font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-[0.98]';
+  const pill = 'inline-flex h-12 items-center justify-center gap-2.5 rounded-[14px] px-6 text-base font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-95';
 
   return (
     // overflow-clip au lieu de overflow-hidden : même découpe du fond, sans
@@ -96,7 +96,7 @@ const TvAppPage = () => {
                 event.preventDefault();
                 scrollToSection('installer', calm);
               }}
-              className={`${pill} bg-white text-zinc-950 hover:bg-zinc-200`}
+              className={`${pill} bg-red-600 text-white hover:bg-red-700`}
             >
               {t('tvApp.hero.install')}
               <ArrowDown className="h-4 w-4" aria-hidden="true" />

@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/profile/ui';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -10,6 +11,8 @@ import { limitOf, loosens } from '../utils/parentalCode';
 import AvatarSelector from '../components/AvatarSelector';
 import ReusableModal from '@/components/ui/reusable-modal';
 import { Select } from '@/components/ui/select';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
 
 const ProfileSelection: React.FC = () => {
   const { t } = useTranslation();
@@ -80,10 +83,7 @@ const ProfileSelection: React.FC = () => {
   if (isLoading) {
     return (
       <div className="fixed inset-0 z-50 bg-black text-white flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-white mx-auto mb-4"></div>
-          <p>{t('profile.loadingProfiles')}</p>
-        </div>
+        <Spinner label={t('profile.loadingProfiles')} />
       </div>
     );
   }
@@ -229,12 +229,12 @@ const ProfileSelection: React.FC = () => {
             <label className="block text-sm font-medium text-gray-300 mb-2">
               {t('profile.username')}
             </label>
-            <input
+            <Input
               type="text"
               value={newProfileName}
               onChange={(e) => setNewProfileName(e.target.value)}
               placeholder={t('profile.enterName')}
-              className="w-full p-3 bg-gray-800 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-white"
+              className="h-12"
               maxLength={20}
             />
           </div>
@@ -254,24 +254,13 @@ const ProfileSelection: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-3 mt-6">
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            onClick={handleCloseCreateModal}
-            className="flex-1 px-4 py-2 border border-gray-600 rounded-lg hover:border-white transition-colors"
-          >
+        <div className="mt-6 flex justify-end gap-2">
+          <Button variant="secondary" onClick={handleCloseCreateModal}>
             {t('common.cancel')}
-          </motion.button>
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            onClick={handleCreateProfile}
-            disabled={!newProfileName.trim() || !selectedAvatar}
-            className="flex-1 px-4 py-2 bg-red-600 hover:bg-red-700 disabled:bg-gray-600 text-white rounded-[14px] transition-colors"
-          >
+          </Button>
+          <Button onClick={handleCreateProfile} disabled={!newProfileName.trim() || !selectedAvatar}>
             {t('common.create')}
-          </motion.button>
+          </Button>
         </div>
       </ReusableModal>
 

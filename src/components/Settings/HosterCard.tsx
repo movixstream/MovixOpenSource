@@ -39,7 +39,7 @@ export const HosterCard: React.FC<HosterCardProps> = ({
   const label = customLabel ?? HOSTER_LABELS[id as keyof typeof HOSTER_LABELS] ?? id;
   return (
     <div
-      className={`flex items-center justify-between gap-2 rounded-md border border-neutral-800 bg-neutral-900/50 px-3 py-2 ${
+      className={`flex items-center justify-between gap-2 rounded-md border border-white/10 bg-white/5 px-3 py-2 ${
         isDisabledInExtractors ? 'opacity-50' : ''
       }`}
     >

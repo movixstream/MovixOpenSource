@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/profile/ui';
 import { IX_MATRIX_URL } from '@/config/community';
 import { useEffect, useMemo, useState, Fragment } from 'react';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
@@ -8,6 +9,7 @@ import { ExternalLink, ArrowRight, Search, X } from 'lucide-react';
 import { SquareBackground } from '../../components/ui/square-background';
 import ShinyText from '../../components/ui/shiny-text';
 import { TUTO_REGISTRY, TutoAccent } from './tutoRegistry';
+import { Input } from '@/components/ui/input';
 
 /** Tailwind class helpers keyed by accent color */
 const ACCENT_BORDER: Record<TutoAccent, string> = {
@@ -173,13 +175,13 @@ const HelpHubPage: React.FC = () => {
               className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-500 pointer-events-none"
               aria-hidden="true"
             />
-            <input
+            <Input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t('help.hub.searchPlaceholder')}
               aria-label={t('help.hub.searchPlaceholder')}
-              className="w-full rounded-xl border border-white/10 bg-white/[0.04] pl-10 pr-10 py-3 text-white placeholder:text-zinc-500 outline-none focus:border-white/50 focus:bg-white/[0.06] transition-colors"
+              className="h-12 pl-10 pr-10"
             />
             {query && (
               <button
@@ -195,12 +197,9 @@ const HelpHubPage: React.FC = () => {
         </motion.div>
 
         {results.length === 0 ? (
-          <motion.p
-            variants={itemVariants}
-            className="text-center text-zinc-400 py-10"
-          >
-            {t('help.hub.noResults')}
-          </motion.p>
+          <motion.div variants={itemVariants}>
+            <EmptyState icon={<Search />} title={t('help.hub.noResults')} />
+          </motion.div>
         ) : (
           <motion.div
             variants={itemVariants}
@@ -210,7 +209,7 @@ const HelpHubPage: React.FC = () => {
               <Link
                 key={r.slug}
                 to={`/help/${r.slug}`}
-                className={`group rounded-xl border bg-white/[0.03] hover:bg-white/[0.06] p-5 transition-colors ${ACCENT_BORDER[r.accent]}`}
+                className={`group rounded-[14px] border bg-white/[0.03] hover:bg-white/[0.06] p-5 transition-colors ${ACCENT_BORDER[r.accent]}`}
               >
                 <div className="flex items-start gap-3 mb-2">
                   <span className={ACCENT_TEXT[r.accent]}>{r.icon}</span>
@@ -254,7 +253,7 @@ const HelpHubPage: React.FC = () => {
             href={import.meta.env.VITE_SUPPORT_TELEGRAM_URL || IX_MATRIX_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold text-sm transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-[14px] bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold text-sm transition-colors"
           >
             {t('help.common.contactTelegram')}
             <ExternalLink className="w-4 h-4" />

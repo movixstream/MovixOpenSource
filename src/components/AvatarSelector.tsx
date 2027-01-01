@@ -32,7 +32,7 @@ const AvatarButton = memo(({
     whileHover={{ scale: 1.05 }}
     whileTap={{ scale: 0.95 }}
     className={`relative w-16 h-16 sm:w-18 sm:h-18 md:w-20 md:h-20 lg:w-22 lg:h-22 rounded-full ring-2 transition-all duration-200 ${isSelected
-        ? 'ring-yellow-500'
+        ? 'ring-red-600'
         : 'ring-transparent hover:ring-red-600'
       }`}
   >
@@ -44,8 +44,8 @@ const AvatarButton = memo(({
       decoding="async"
     />
     {isSelected && (
-      <div className="absolute inset-0 bg-yellow-500/20 rounded-full flex items-center justify-center">
-        <div className="w-6 h-6 bg-yellow-500 rounded-full flex items-center justify-center">
+      <div className="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center">
+        <div className="w-6 h-6 bg-red-600 rounded-full flex items-center justify-center">
           <svg className="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 20 20">
             <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
           </svg>

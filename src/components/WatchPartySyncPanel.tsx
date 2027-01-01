@@ -69,7 +69,7 @@ const WatchPartySyncPanel: React.FC<WatchPartySyncPanelProps> = ({ participants,
                 {canSkip && !participant.excluded && participant.id !== selfId && (
                   <button
                     onClick={() => onSkip(participant.id)}
-                    className="flex-shrink-0 rounded-lg bg-white/10 px-2.5 py-1 text-xs text-white/80 hover:bg-white/20"
+                    className="flex-shrink-0 rounded-[10px] bg-white/10 px-2.5 py-1 text-xs text-white/80 hover:bg-white/20"
                   >
                     {t('watchParty.syncPanelStopWaiting')}
                   </button>

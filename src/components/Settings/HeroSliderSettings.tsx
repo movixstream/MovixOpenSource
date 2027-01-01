@@ -41,7 +41,7 @@ export function HeroSliderSettings() {
     <div
       data-settings-search-title
       data-settings-search-keywords="hero,slider,morph,react bits,carrousel,carousel,bandeau,accueil,home,vitesse,rapidité,speed,transition"
-      className="rounded-xl border border-gray-700/40 bg-gray-800/30 p-4"
+      className="rounded-xl border border-white/10 bg-white/5 p-4"
     >
       <h4 id="hero-slider-style-title" className="text-sm font-medium text-white">
         {t('settings.heroSliderStyle')}

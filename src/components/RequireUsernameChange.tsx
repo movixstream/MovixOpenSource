@@ -154,7 +154,7 @@ const RequireUsernameChange: React.FC = () => {
             animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: 12, opacity: 0, scale: 0.97 }}
             transition={{ type: 'spring', stiffness: 320, damping: 26 }}
-            className="w-full max-w-md rounded-2xl border border-yellow-300/30 bg-gray-950 p-6 shadow-2xl"
+            className="w-full max-w-md rounded-2xl border border-white/10 bg-gray-800 p-6 shadow-2xl"
           >
             <div className="mb-4 flex items-start gap-3">
               <div className="shrink-0 rounded-full bg-yellow-300/15 p-2 ring-1 ring-yellow-300/40">

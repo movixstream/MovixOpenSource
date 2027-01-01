@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import ReusableModal from '@/components/ui/reusable-modal';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
 
 interface NewListModalProps {
   onClose: () => void;
@@ -30,30 +32,22 @@ const NewListModal: React.FC<NewListModalProps> = ({ onClose, onCreateList }) =>
   return (
     <ReusableModal isOpen={!isClosing} onClose={handleClose} title={t('lists.createNewList')} className="max-w-md">
       <form onSubmit={handleSubmit} className="space-y-4">
-        <input
+        <Input
           type="text"
           value={listName}
           onChange={(e) => setListName(e.target.value)}
           placeholder={t('lists.listNamePlaceholder')}
           maxLength={100}
-          className="w-full p-3 bg-gray-700 rounded-xl text-white placeholder-gray-400 focus:ring-2 focus:ring-white outline-none transition-colors border border-gray-600"
+          className="h-12"
           autoFocus
         />
-        <div className="flex justify-end gap-3">
-          <button
-            type="button"
-            onClick={handleClose}
-            className="px-4 py-2 bg-gray-600 hover:bg-gray-700 text-white rounded-xl transition-colors"
-          >
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={handleClose}>
             {t('common.cancel')}
-          </button>
-          <button
-            type="submit"
-            className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-[14px] transition-colors"
-            disabled={!listName.trim()}
-          >
+          </Button>
+          <Button type="submit" disabled={!listName.trim()}>
             {t('lists.create')}
-          </button>
+          </Button>
         </div>
       </form>
     </ReusableModal>

@@ -270,7 +270,7 @@ const VipInvoicesManager: React.FC = () => {
           </div>
 
           <div className="grid gap-4 xl:grid-cols-[1fr_auto]">
-            <div className="flex items-center gap-3 rounded-2xl border border-white/8 bg-black/20 px-4 py-3">
+            <div className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/5 px-4 py-3 focus-within:ring-2 focus-within:ring-white">
           <Search className="h-4 w-4 text-white opacity-[0.35]" />
               <input
                 type="text"

@@ -714,7 +714,7 @@ const StatsSection: React.FC<StatsSectionProps> = ({ ads, savedAds, onRefresh })
                         const lines = adSeries.filter((entry) => Number(row[entry.key]) > 0).reverse();
                         const subtitle = granularity === 'week' ? (partialText(bucket) ?? realDates(bucket)) : partialText(bucket);
                         return (
-                          <div className="min-w-[11rem] max-w-[16rem] rounded-xl border border-white/10 bg-neutral-950/95 px-3 py-2.5 text-xs shadow-xl">
+                          <div className="min-w-[11rem] max-w-[16rem] rounded-xl border border-white/10 bg-gray-800 px-3 py-2.5 text-xs shadow-xl">
                             <p className="font-semibold text-white/80">{tooltipTitle(bucket)}</p>
                             {subtitle && <p className="mt-0.5 text-white/45">{subtitle}</p>}
                             {lines.length === 0 && bucket.none === 0 ? (

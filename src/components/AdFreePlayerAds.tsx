@@ -37,7 +37,7 @@ const EASTER_EGG_TAP_INTERVAL_MS = 700;
 // à 150 ms, indépendamment des classes de durée des transitions CSS.
 const POPUP_ANIMATION_CLASS = "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:[animation-duration:150ms] data-[state=closed]:[animation-duration:150ms] [animation-timing-function:cubic-bezier(0.23,1,0.32,1)] motion-reduce:animate-none";
 
-const PRIMARY_BUTTON_CLASS = "relative flex h-12 w-full max-w-xs cursor-pointer items-center justify-center overflow-hidden whitespace-nowrap rounded-[14px] bg-red-600 bg-[linear-gradient(180deg,rgba(255,255,255,0.06),transparent)] px-6 text-base font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_6px_16px_-8px_rgba(37,99,235,0.6)] transition-[background-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#181f2e] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-red-700 active:scale-[0.985] motion-reduce:transform-none";
+const PRIMARY_BUTTON_CLASS = "relative flex h-12 w-full max-w-xs cursor-pointer items-center justify-center overflow-hidden whitespace-nowrap rounded-[14px] bg-red-600 bg-[linear-gradient(180deg,rgba(255,255,255,0.06),transparent)] px-6 text-base font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_6px_16px_-8px_rgba(37,99,235,0.6)] transition-[background-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#1f1f1f] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-red-700 active:scale-95 motion-reduce:transform-none";
 
 interface AdFreePlayerAdsProps {
   onClose?: () => void;
@@ -371,7 +371,7 @@ const AdFreePlayerAds: React.FC<AdFreePlayerAdsProps> = ({
             effectivePrefs.transitions && !easterEggFound && "data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-1/2 data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-1/2"
           )}
           style={easterEggFound ? { pointerEvents: "auto", overscrollBehavior: "contain" } : {
-            background: "#181f2e",
+            background: "#1f1f1f",
             border: "1px solid rgba(255,255,255,0.08)",
             pointerEvents: "auto",
             overscrollBehavior: "contain",
@@ -508,7 +508,7 @@ const AdFreePlayerAds: React.FC<AdFreePlayerAdsProps> = ({
                   {variant === "player" && (
                     <Link
                       to={isMobile ? "/app" : "/extension"}
-                      className="flex flex-col items-center justify-center gap-0.5 rounded-lg py-2 px-2 bg-white/10 border border-white/20 text-white/80 hover:bg-white/15 hover:text-white transition-colors"
+                      className="flex flex-col items-center justify-center gap-0.5 rounded-[14px] py-2 px-2 bg-white/10 border border-white/20 text-white/80 hover:bg-white/15 hover:text-white transition-colors"
                     >
                       <span data-ad-copy className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold">
                         {isMobile ? (

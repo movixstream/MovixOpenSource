@@ -181,7 +181,7 @@ export const WishboardCard: React.FC<WishboardCardProps> = ({
                             disabled={isVoting}
                             className={`
                 flex items-center justify-center w-full font-medium 
-                rounded-lg h-10 px-4 text-sm backdrop-blur-sm
+                rounded-[14px] h-10 px-4 text-sm backdrop-blur-sm
                 transition-all duration-200
                 ${localHasVoted
                                     ? 'bg-red-600 text-white shadow-lg shadow-red-500/20'

@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/profile/ui';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -12,6 +13,8 @@ import ReusableModal from '@/components/ui/reusable-modal';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
 import { Select } from '@/components/ui/select';
 import ParentalCodePanel from '../components/ParentalCodePanel';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
 
 /** Sous une limite, le code est demandé avant de montrer les profils : sinon un enfant change ceux des autres. */
 const ProfileManagement: React.FC = () => {
@@ -136,10 +139,7 @@ const ProfileManagementPage: React.FC = () => {
   if (isLoading) {
     return (
       <div className="fixed inset-0 z-50 bg-black text-white flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-white mx-auto mb-4"></div>
-          <p>{t('profile.loadingProfiles')}</p>
-        </div>
+        <Spinner label={t('profile.loadingProfiles')} />
       </div>
     );
   }
@@ -255,7 +255,7 @@ const ProfileManagementPage: React.FC = () => {
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 onClick={handleBackToSelection}
-                className="px-8 py-3 bg-white text-black rounded-lg hover:bg-gray-200 transition-colors font-medium"
+                className="px-8 py-3 bg-red-600 text-white rounded-[14px] hover:bg-red-700 transition-colors font-medium"
               >
                 {t('common.done')}
               </motion.button>
@@ -331,12 +331,12 @@ const ProfileManagementPage: React.FC = () => {
             <label className="block text-sm font-medium text-gray-300 mb-2">
               {t('profile.username')}
             </label>
-            <input
+            <Input
               type="text"
               value={modalName}
               onChange={(e) => setModalName(e.target.value)}
               placeholder={t('profile.enterName')}
-              className="w-full p-3 bg-gray-800 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-white"
+              className="h-12"
               maxLength={20}
             />
           </div>
@@ -356,39 +356,27 @@ const ProfileManagementPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-3 mt-6">
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            onClick={handleCloseModal}
-            className="flex-1 px-4 py-2 border border-gray-600 rounded-lg hover:border-white transition-colors"
-          >
-            {t('common.cancel')}
-          </motion.button>
+        <div className="mt-6 flex justify-end gap-2">
           {!isCreating && (
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
+            <Button
+              variant="destructive"
+              className="mr-auto"
               onClick={() => {
                 if (!editingProfileId || profiles.length <= 1) return;
                 if (editingProfileId !== currentProfile?.id) setShowModal(false);
                 handleDeleteProfile(editingProfileId);
               }}
               disabled={profiles.length === 1}
-              className="flex-1 px-4 py-2 border border-red-600 rounded-lg hover:border-red-500 disabled:border-gray-600 disabled:cursor-not-allowed transition-colors"
             >
               {t('common.delete')}
-            </motion.button>
+            </Button>
           )}
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            onClick={handleSave}
-            disabled={!modalName.trim() || (!modalAvatar && isCreating)}
-            className="flex-1 px-4 py-2 bg-red-600 hover:bg-red-700 disabled:bg-gray-600 text-white rounded-[14px] transition-colors"
-          >
+          <Button variant="secondary" onClick={handleCloseModal}>
+            {t('common.cancel')}
+          </Button>
+          <Button onClick={handleSave} disabled={!modalName.trim() || (!modalAvatar && isCreating)}>
             {isCreating ? t('common.create') : t('common.save')}
-          </motion.button>
+          </Button>
         </div>
       </ReusableModal>
 

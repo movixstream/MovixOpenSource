@@ -1,25 +1,16 @@
 // Logique pure de l'onglet « Historique » : durées, épisodes, pages, ligne
-// de date et lien de reprise. Module sans import (l'encodeur d'identifiant
-// est passé en paramètre) : testé directement par node --test.
+// de date et lien de reprise. L'encodeur d'identifiant est passé en
+// paramètre : testé directement par node --test.
+
+import { formatDuration } from '../../utils/duration.ts';
 
 const safeSeconds = (value: number) => (Number.isFinite(value) && value > 0 ? Math.floor(value) : 0);
 const pad = (value: number) => String(value).padStart(2, '0');
-const isEnglish = (language: string) => language.toLowerCase().startsWith('en');
 
-/**
- * Durée longue. Français (et toute langue autre que l'anglais) : « 12h27 »,
- * « 1h00 », « 45 min ». Anglais : « 12h 27m », « 1h », « 45m ».
- */
-export function formatHoursMinutes(seconds: number, language = 'fr'): string {
-  const total = safeSeconds(seconds);
-  const hours = Math.floor(total / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  if (isEnglish(language)) {
-    if (hours === 0) return `${minutes}m`;
-    return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
-  }
-  return hours > 0 ? `${hours}h${pad(minutes)}` : `${minutes} min`;
-}
+/** Durée en secondes, écrite comme partout ailleurs. */
+export const formatHoursMinutes = (seconds: number, language = 'fr'): string => (
+  formatDuration(safeSeconds(seconds) / 60, language)
+);
 
 /**
  * Chiffre « Visionné » : en grand le temps réel passé dans le lecteur
@@ -47,7 +38,7 @@ export function formatClock(seconds: number): string {
   return hours > 0 ? `${hours}:${pad(minutes)}:${pad(rest)}` : `${minutes}:${pad(rest)}`;
 }
 
-/** « 27:52 / 3h17 » (« 27:52 / 3h 17m » en anglais) ; la position seule si la durée est inconnue. */
+/** « 27:52 / 3 h 17 » (« 27:52 / 3h 17m » en anglais) ; la position seule si la durée est inconnue. */
 export function formatProgress(position: number, duration: number, language = 'fr'): string {
   const length = safeSeconds(duration);
   if (length === 0) return formatClock(position);
@@ -71,7 +62,7 @@ interface MovieProgress {
 /**
  * Marqué et sans lecture en cours (rien, ou 95 % et plus) → « Vu » ; lecteur
  * web → « ≈ 47 % · estimé » (jamais sans durée connue) ; sinon le temps
- * « 27:52 / 3h17 » (la durée seule pour un film ouvert jamais lancé).
+ * « 27:52 / 3 h 17 » (la durée seule pour un film ouvert jamais lancé).
  */
 export function movieMeta(item: MovieProgress, language = 'fr'): MovieMeta {
   const position = safeSeconds(item.position ?? 0);

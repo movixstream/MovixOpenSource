@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Input } from '@/components/ui/input';
 
 interface WatchPartyDialogProps {
   open: boolean;
@@ -49,11 +50,11 @@ const WatchPartyDialog: React.FC<WatchPartyDialogProps> = ({ open, onClose, onSt
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50">
-      <div className="bg-gray-800 rounded-lg p-6 w-full max-w-md">
+      <div className="bg-gray-800 border border-white/10 rounded-2xl p-6 w-full max-w-md">
         <h2 className="text-xl font-bold mb-4 text-white">{isHost ? t('watchParty.create') : t('watchParty.joinParty')}</h2>
         <label className="block text-white mb-2">{t('watchParty.pseudo')}</label>
-        <input
-          className="w-full p-2 rounded mb-4 bg-white/5 text-white"
+        <Input
+          className="mb-4"
           value={pseudo}
           onChange={e => setPseudo(e.target.value)}
           placeholder={t('watchParty.yourPseudo')}
@@ -62,8 +63,8 @@ const WatchPartyDialog: React.FC<WatchPartyDialogProps> = ({ open, onClose, onSt
         {!isHost && (
           <>
             <label className="block text-white mb-2">{t('watchParty.watchPartyCode')}</label>
-            <input
-              className="w-full p-2 rounded mb-4 bg-white/5 text-white"
+            <Input
+              className="mb-4"
               value={partyCode}
               onChange={e => setPartyCode(e.target.value)}
               placeholder={t('watchParty.enterWatchPartyCode')}
@@ -72,11 +73,11 @@ const WatchPartyDialog: React.FC<WatchPartyDialogProps> = ({ open, onClose, onSt
         )}
         {error && <div className="text-red-400 mb-2">{error}</div>}
         <div className="flex justify-end gap-2">
-          <button className="px-4 py-2 bg-white/10 rounded text-white" onClick={onClose}>{t('common.cancel')}</button>
+          <button className="px-4 py-2 bg-white/10 rounded-[14px] text-white" onClick={onClose}>{t('common.cancel')}</button>
           {isHost ? (
-            <button className="px-4 py-2 bg-red-600 rounded text-white" onClick={handleStart}>{t('watchParty.create')}</button>
+            <button className="px-4 py-2 bg-red-600 rounded-[14px] text-white" onClick={handleStart}>{t('watchParty.create')}</button>
           ) : (
-            <button className="px-4 py-2 bg-red-600 rounded text-white" onClick={handleJoin}>{t('watchParty.join')}</button>
+            <button className="px-4 py-2 bg-red-600 rounded-[14px] text-white" onClick={handleJoin}>{t('watchParty.join')}</button>
           )}
         </div>
       </div>

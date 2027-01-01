@@ -98,50 +98,47 @@ function DevicePicker({ value, onChange }: DevicePickerProps) {
   };
 
   return (
-    <LayoutGroup id="tv-device-picker">
-      <div
-        role="radiogroup"
-        aria-label={t('tvApp.install.deviceLegend')}
-        className="grid gap-4 sm:grid-cols-3 sm:gap-5"
-      >
-        {DEVICES.map(({ id, icon: Icon }, index) => {
-          const selected = id === value;
-          return (
-            <button
-              key={id}
-              ref={(node) => {
-                refs.current[index] = node;
-              }}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              tabIndex={selected ? 0 : -1}
-              onClick={() => onChange(id)}
-              onKeyDown={(event) => handleKeyDown(index, event)}
+    <div
+      role="radiogroup"
+      aria-label={t('tvApp.install.deviceLegend')}
+      className="grid gap-4 sm:grid-cols-3 sm:gap-5"
+    >
+      {DEVICES.map(({ id, icon: Icon }, index) => {
+        const selected = id === value;
+        return (
+          <button
+            key={id}
+            ref={(node) => {
+              refs.current[index] = node;
+            }}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            tabIndex={selected ? 0 : -1}
+            onClick={() => onChange(id)}
+            onKeyDown={(event) => handleKeyDown(index, event)}
+            className={cn(
+              'relative flex h-full min-w-0 items-start gap-3.5 rounded-2xl p-4 text-left transition-colors sm:p-5',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
+              selected ? 'bg-red-600' : 'bg-white/[0.03] hover:bg-white/[0.06]',
+            )}
+          >
+            <span
               className={cn(
-                'relative flex h-full min-w-0 items-start gap-3.5 rounded-2xl p-4 text-left transition-colors sm:p-5',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70',
-                selected ? 'bg-white/[0.08]' : 'bg-white/[0.03] hover:bg-white/[0.06]',
+                'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors',
+                selected ? 'bg-white/20 text-white' : 'bg-white/[0.06] text-zinc-300',
               )}
             >
-              {selected && <FocusBrackets layoutId="tv-device-focus" size="md" transition={{ duration: 0.35, ease: TV_EASE }} />}
-              <span
-                className={cn(
-                  'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors',
-                  selected ? 'bg-red-600 text-white' : 'bg-white/[0.06] text-zinc-300',
-                )}
-              >
-                <Icon className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-base font-bold text-white">{t(`tvApp.install.devices.${id}.name`)}</span>
-                <span className="mt-1 block text-sm leading-snug text-zinc-400">{t(`tvApp.install.devices.${id}.models`)}</span>
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </LayoutGroup>
+              <Icon className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-base font-bold text-white">{t(`tvApp.install.devices.${id}.name`)}</span>
+              <span className={cn('mt-1 block text-sm leading-snug', selected ? 'text-white/90' : 'text-zinc-400')}>{t(`tvApp.install.devices.${id}.models`)}</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -207,7 +204,7 @@ function StepVisual({ step, device, calm, release }: StepVisualProps) {
               event.preventDefault();
               scrollToSection('relier', calm);
             }}
-            className="mt-5 inline-flex h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-zinc-950 transition-transform hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-[0.98]"
+            className="mt-5 inline-flex h-11 items-center gap-2 rounded-[14px] bg-red-600 px-5 text-sm font-semibold text-white transition-[background-color,transform] hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-95"
           >
             {t('tvApp.install.steps.open.cta')}
             <ArrowRight className="h-4 w-4" aria-hidden="true" />

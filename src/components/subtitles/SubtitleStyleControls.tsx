@@ -173,7 +173,7 @@ function Segmented<T extends string | number>({ label, options, value, onSelect 
             type="button"
             aria-pressed={selected}
             onClick={() => onSelect(option.value)}
-            className={`min-h-10 rounded-lg px-1.5 text-[13px] font-medium leading-tight transition-[background-color,color,transform] duration-150 active:scale-[.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white motion-reduce:transition-none ${selected
+            className={`min-h-10 rounded-lg px-1.5 text-[13px] font-medium leading-tight transition-[background-color,color,transform] duration-150 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white motion-reduce:transition-none ${selected
               ? 'bg-red-600 text-white shadow-sm shadow-black/40'
               : 'text-gray-300 hover:bg-white/10 hover:text-white'}`}
           >
@@ -345,7 +345,7 @@ export const SubtitleStyleControls: React.FC<SubtitleStyleControlsProps> = ({
   const edgeActive = preferences.edgeStyle !== 'none';
   const pickerLayout = compact ? 'column' : 'auto';
   const chip = (selected: boolean) => (
-    `min-h-10 rounded-lg border px-3 text-sm transition-[background-color,border-color,color,transform] duration-150 active:scale-[.97] motion-reduce:transition-none ${FOCUS_RING} ${selected
+    `min-h-10 rounded-lg border px-3 text-sm transition-[background-color,border-color,color,transform] duration-150 active:scale-95 motion-reduce:transition-none ${FOCUS_RING} ${selected
       ? 'border-red-600 bg-red-600 text-white'
       : 'border-white/10 bg-white/[0.04] text-gray-200 hover:bg-white/10 hover:text-white'}`
   );
@@ -376,7 +376,7 @@ export const SubtitleStyleControls: React.FC<SubtitleStyleControlsProps> = ({
             className={`group rounded-xl text-center ${FOCUS_RING}`}
           >
             <span
-              className={`flex h-14 items-center justify-center overflow-hidden rounded-xl border bg-[linear-gradient(135deg,#7c8794,#3f4650_55%,#aab2bb)] transition-[border-color,box-shadow,transform] duration-150 group-active:scale-[.97] motion-reduce:transition-none ${active
+              className={`flex h-14 items-center justify-center overflow-hidden rounded-xl border bg-[linear-gradient(135deg,#7c8794,#3f4650_55%,#aab2bb)] transition-[border-color,box-shadow,transform] duration-150 group-active:scale-95 motion-reduce:transition-none ${active
                 ? 'border-red-500 shadow-[0_0_0_2px_rgba(239,68,68,.35)]'
                 : 'border-white/10 group-hover:border-white/35'}`}
             >
@@ -568,7 +568,7 @@ export const SubtitleStyleControls: React.FC<SubtitleStyleControlsProps> = ({
           type="button"
           onClick={() => fontInputRef.current?.click()}
           disabled={customFont.busy}
-          className={`inline-flex min-h-10 items-center gap-2 rounded-lg border border-dashed border-white/20 bg-white/[0.02] px-3 text-sm text-gray-200 transition-[background-color,border-color,color,transform] duration-150 hover:border-white/40 hover:bg-white/10 hover:text-white active:scale-[.97] disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none ${FOCUS_RING}`}
+          className={`inline-flex min-h-10 items-center gap-2 rounded-[14px] border border-dashed border-white/20 bg-white/[0.02] px-3 text-sm text-gray-200 transition-[background-color,border-color,color,transform] duration-150 hover:border-white/40 hover:bg-white/10 hover:text-white active:scale-95 disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none ${FOCUS_RING}`}
         >
           {customFont.busy
             ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
@@ -706,7 +706,7 @@ export const SubtitleStyleControls: React.FC<SubtitleStyleControlsProps> = ({
     );
   }
 
-  const card = 'rounded-2xl border border-white/10 bg-gray-900/35 p-5';
+  const card = 'rounded-2xl border border-white/10 bg-white/5 p-5';
   const cardRows = 'mt-3 divide-y divide-white/[0.07] [&>*]:py-4 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0';
 
   return (

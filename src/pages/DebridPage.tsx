@@ -33,6 +33,7 @@ import { getDebridProviders, unlockDebridLink } from '@/services/debridService';
 import { isDebridProvider, selectAvailableDebridProvider } from '@/utils/debridProviders';
 import { copyText } from '@/utils/clipboard';
 import type { DebridProvider, DebridResult } from '@/types/debrid';
+import { Input } from '@/components/ui/input';
 
 // Hébergeurs non supportés
 const unsupportedHosts = [
@@ -392,13 +393,13 @@ const DebridPage: React.FC = () => {
                   {provider === 'debridr' && (
                     <p className="text-xs text-white/40">{t('debrid.debridrNotice')}</p>
                   )}
-                  <input
+                  <Input
                     type="url"
                     value={url}
                     onChange={(e) => setUrl(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && handleDebrid()}
                     placeholder={t('debrid.placeholder')}
-                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-white/30 focus:outline-none focus:border-white/50 transition-colors"
+                    className="h-12 px-4"
                   />
                   <button
                     onClick={() => handleDebrid()}
@@ -467,7 +468,7 @@ const DebridPage: React.FC = () => {
                         </a>
                         <button
                           onClick={() => copyToClipboard(result.link)}
-                          className="px-4 py-3 bg-white/10 hover:bg-white/20 rounded-xl text-white transition-colors"
+                          className="px-4 py-3 bg-white/10 hover:bg-white/20 rounded-[14px] text-white transition-colors"
                           title={t('download.copyBtn')}
                         >
                           <Copy className="w-5 h-5" />

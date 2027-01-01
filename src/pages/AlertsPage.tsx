@@ -1,12 +1,14 @@
+import { EmptyState, Spinner } from '@/components/profile/ui';
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence } from 'framer-motion';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
-import { Bell, BellRing, Calendar, Clock, Trash2, Edit3, ExternalLink, ArrowLeft } from 'lucide-react';
+import { Bell, BellRing, Calendar, Clock, Trash2, Edit3, ArrowLeft } from 'lucide-react';
 import { AlertService } from '../services/alertService';
 import { EpisodeAlert, NotifyBeforeDays } from '../types/alerts';
 import SEO from '../components/SEO';
 import { Select } from '../components/ui/select';
+import { Button } from '@/components/ui/button';
 
 const AlertsPage: React.FC = () => {
   const { t, i18n } = useTranslation();
@@ -102,9 +104,7 @@ const AlertsPage: React.FC = () => {
     return (
       <div className="min-h-screen bg-black text-white">
         <div className="container mx-auto px-4 py-8">
-          <div className="flex items-center justify-center min-h-[400px]">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-yellow-500"></div>
-          </div>
+          <Spinner className="min-h-[400px]" />
         </div>
       </div>
     );
@@ -122,7 +122,7 @@ const AlertsPage: React.FC = () => {
         <div className="flex items-center gap-4 mb-8">
           <Link 
             to="/"
-            className="p-2 hover:bg-gray-800 rounded-lg transition-colors"
+            className="p-2 hover:bg-white/10 rounded-lg transition-colors"
           >
             <ArrowLeft className="w-6 h-6" />
           </Link>
@@ -141,26 +141,12 @@ const AlertsPage: React.FC = () => {
 
         {/* Alerts List */}
         {alerts.length === 0 ? (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="text-center py-16"
-          >
-            <div className="p-4 bg-gray-800/50 rounded-full w-20 h-20 mx-auto mb-6 flex items-center justify-center">
-              <BellRing className="w-10 h-10 text-gray-500" />
-            </div>
-            <h2 className="text-xl font-semibold mb-2">{t('alerts.noAlerts')}</h2>
-            <p className="text-gray-400 mb-6">
-              {t('alerts.noAlertsDesc')}
-            </p>
-            <Link
-              to="/tv-shows"
-              className="inline-flex items-center gap-2 px-6 py-3 bg-red-600 hover:bg-red-700 text-white rounded-[14px] font-medium transition-colors"
-            >
-              <ExternalLink className="w-4 h-4" />
-              {t('alerts.browseShows')}
-            </Link>
-          </motion.div>
+          <EmptyState
+            icon={<BellRing />}
+            title={t('alerts.noAlerts')}
+            description={t('alerts.noAlertsDesc')}
+            action={{ label: t('alerts.browseShows'), to: '/tv-shows' }}
+          />
         ) : (
           <div className="space-y-4">
             <AnimatePresence>
@@ -175,7 +161,7 @@ const AlertsPage: React.FC = () => {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -20 }}
                     transition={{ delay: index * 0.1 }}
-                    className="bg-gray-900/50 border border-gray-700 rounded-2xl p-6 hover:border-gray-600 transition-colors"
+                    className="bg-white/5 border border-white/10 rounded-2xl p-6 hover:border-gray-600 transition-colors"
                   >
                     <div className="flex items-start justify-between">
                       <div className="flex-1">
@@ -229,18 +215,12 @@ const AlertsPage: React.FC = () => {
                                   label: days === 0 ? t('alerts.onSameDay') : t('alerts.nDaysBefore', { count: days }),
                                 }))}
                               />
-                              <button
-                                onClick={() => handleSaveEdit(alert.id)}
-                                className="px-3 py-1 bg-red-600 hover:bg-red-700 text-white rounded-[10px] text-xs transition-colors"
-                              >
-                                {t('alerts.saveAlert')}
-                              </button>
-                              <button
-                                onClick={handleCancelEdit}
-                                className="px-3 py-1 bg-gray-600 hover:bg-gray-700 text-white rounded text-xs transition-colors"
-                              >
+                              <Button variant="secondary" size="sm" onClick={handleCancelEdit}>
                                 {t('common.cancel')}
-                              </button>
+                              </Button>
+                              <Button size="sm" onClick={() => handleSaveEdit(alert.id)}>
+                                {t('alerts.saveAlert')}
+                              </Button>
                             </div>
                           ) : (
                             <span className="text-yellow-500 font-medium">
@@ -255,7 +235,7 @@ const AlertsPage: React.FC = () => {
                         <div className="flex items-center gap-2">
                           <motion.button
                             onClick={() => handleEditAlert(alert.id, alert.notifyBeforeDays)}
-                            className="p-2 hover:bg-gray-800 rounded-lg transition-colors text-gray-400 hover:text-yellow-500"
+                            className="p-2 hover:bg-white/10 rounded-lg transition-colors text-gray-400 hover:text-yellow-500"
                             whileHover={{ scale: 1.1 }}
                             whileTap={{ scale: 0.9 }}
                             title={t('alerts.editAlert')}
@@ -264,7 +244,7 @@ const AlertsPage: React.FC = () => {
                           </motion.button>
                           <motion.button
                             onClick={() => handleDeleteAlert(alert.id)}
-                            className="p-2 hover:bg-gray-800 rounded-lg transition-colors text-gray-400 hover:text-red-500"
+                            className="p-2 hover:bg-white/10 rounded-lg transition-colors text-gray-400 hover:text-red-500"
                             whileHover={{ scale: 1.1 }}
                             whileTap={{ scale: 0.9 }}
                             title={t('alerts.deleteAlertTooltip')}

@@ -361,7 +361,7 @@ const AdminTeam: React.FC = () => {
                   name="authType"
                   checked={addAuthType === 'oauth'}
                   onChange={() => setAddAuthType('oauth')}
-                  className="accent-yellow-300"
+                  className="accent-red-600"
                   disabled={addBusy}
                 />
                 {t('admin.team.authTypeOAuth', 'Discord / Google (OAuth)')}
@@ -372,7 +372,7 @@ const AdminTeam: React.FC = () => {
                   name="authType"
                   checked={addAuthType === 'bip39'}
                   onChange={() => setAddAuthType('bip39')}
-                  className="accent-yellow-300"
+                  className="accent-red-600"
                   disabled={addBusy}
                 />
                 {t('admin.team.authTypeBip39', 'BIP-39')}

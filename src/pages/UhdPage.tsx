@@ -1,12 +1,12 @@
+import { EmptyState } from '@/components/profile/ui';
 import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
-import { RotateCw, Search, X } from 'lucide-react';
+import { Search, X, Clapperboard, WifiOff } from 'lucide-react';
 import SEO from '../components/SEO';
 import { cn } from '@/lib/utils';
 import { DetailsSection, DetailsSectionHeader } from '@/components/details/DetailsSection';
 import { DetailsSectionNav, type DetailsSectionLink } from '@/components/details/DetailsSectionNav';
-import { DetailsButton } from '@/components/details/DetailsButton';
 import { DETAILS_GRID } from '@/components/details/layout';
 import { detailsHeroImages, useDetailsImageSizing } from '@/components/details/images';
 import { UhdHero } from '@/components/uhd/UhdHero';
@@ -19,6 +19,7 @@ import { useUhdBoard } from '@/components/uhd/useUhdBoard';
 import { UhdQualitySwitch } from '@/components/uhd/UhdQualitySwitch';
 import { bindUhdQuality, UhdQualityProvider, uhdQualityFrom } from '@/components/uhd/uhdQuality';
 import type { UhdQuality } from '@/services/uhdService';
+import { Input } from '@/components/ui/input';
 
 // La recherche n'apparaît qu'à partir de quelques rangées d'affiches.
 const SEARCH_FROM = 13;
@@ -97,8 +98,9 @@ const UhdPage: React.FC = () => {
           <div className={cn(DETAILS_GRID, 'flex flex-col items-start gap-4 pt-32')}>
             {qualitySwitch}
             <h1 className="text-2xl font-bold md:text-3xl">{t('uhd.title')}</h1>
-            <p className="text-white/70">{t('uhd.error')}</p>
-            <DetailsButton variant="glass" size="compact" icon={<RotateCw />} onClick={reload}>{t('uhd.retry')}</DetailsButton>
+          <div role="alert" className="w-full">
+              <EmptyState icon={<WifiOff />} title={t('uhd.error')} action={{ label: t('uhd.retry'), onClick: reload }} />
+            </div>
           </div>
         ) : (
           <UhdSkeleton toolbar={qualitySwitch} />
@@ -119,7 +121,7 @@ const UhdPage: React.FC = () => {
         <div className={cn(DETAILS_GRID, 'flex flex-col items-start gap-4 pt-32')}>
           {qualitySwitch}
           <h1 className="text-2xl font-bold md:text-3xl">{t('uhd.title')}</h1>
-          <p className="text-white/70">{t('uhd.empty')}</p>
+          <div className="w-full"><EmptyState icon={<Clapperboard />} title={t('uhd.empty')} /></div>
         </div>
       </div>
     );
@@ -150,12 +152,12 @@ const UhdPage: React.FC = () => {
               <label className="relative flex w-full items-center md:max-w-sm">
                 <span className="sr-only">{t('uhd.searchPlaceholder')}</span>
                 <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 size-4 text-white opacity-45" />
-                <input
+                <Input
                   type="search"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder={t('uhd.searchPlaceholder')}
-                  className="h-11 w-full rounded-full border border-white/[.12] bg-white/[.06] pl-10 pr-10 text-sm text-white outline-none transition-colors placeholder:text-white/40 focus:border-white/50 focus:bg-white/[.09] [&::-webkit-search-cancel-button]:hidden"
+                  className="h-11 pl-10 pr-10 [&::-webkit-search-cancel-button]:hidden"
                 />
                 {query && (
                   <button

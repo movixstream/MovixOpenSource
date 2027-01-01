@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Select } from './ui/select';
+import { Textarea } from '@/components/ui/textarea';
 
 const AnnouncementManager: React.FC = () => {
     const { t } = useTranslation();
@@ -44,14 +45,14 @@ const AnnouncementManager: React.FC = () => {
     };
 
     return (
-        <div className="bg-gray-800 p-6 rounded-lg mb-8">
+        <div className="bg-white/5 p-6 rounded-lg mb-8">
             <h2 className="text-xl font-bold text-white mb-4">{t('announcement.globalAnnouncement')}</h2>
             <div className="space-y-4">
-                <textarea
+                <Textarea
                     placeholder={t('announcement.messagePlaceholder')}
                     value={announcement}
                     onChange={(e) => setAnnouncement(e.target.value)}
-                    className="w-full p-3 bg-gray-700 rounded-lg text-white h-24 resize-none focus:ring-2 focus:ring-white outline-none"
+                    className="h-24"
                 />
                 <div className="flex gap-4">
                     <Select
@@ -79,7 +80,7 @@ const AnnouncementManager: React.FC = () => {
                     />
                     <button
                         onClick={handleSendAnnouncement}
-                        className="bg-red-600 text-white px-6 py-3 rounded-lg hover:bg-red-700 transition-colors flex items-center gap-2 flex-1 justify-center font-semibold"
+                        className="bg-red-600 text-white px-6 py-3 rounded-[14px] hover:bg-red-700 transition-colors flex items-center gap-2 flex-1 justify-center font-semibold"
                     >
                         {t('announcement.send')}
                     </button>

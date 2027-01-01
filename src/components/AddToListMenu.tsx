@@ -4,6 +4,7 @@ import { FolderPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import ReusableModal from '@/components/ui/reusable-modal';
+import { Input } from '@/components/ui/input';
 
 interface ListItem {
   id: number | string;
@@ -121,7 +122,7 @@ const AddToListMenu: React.FC<AddToListMenuProps> = ({
           <div className="mt-4 pt-4 border-t border-gray-700">
             <button
               onClick={() => setShowCreateForm(true)}
-              className="w-full flex items-center justify-center gap-2 bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-lg transition-colors"
+              className="w-full flex items-center justify-center gap-2 bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-[14px] transition-colors"
             >
               <FolderPlus className="w-4 h-4" />
               {t('lists.createNewList')}
@@ -133,29 +134,22 @@ const AddToListMenu: React.FC<AddToListMenuProps> = ({
     </ReusableModal>
 
     <ReusableModal isOpen={showCreateForm} onClose={() => setShowCreateForm(false)} title={t('lists.createNewList')} className="max-w-sm">
-      <input
+      <Input
         type="text"
         value={newListName}
         onChange={(e) => setNewListName(e.target.value)}
         placeholder={t('lists.listName')}
         maxLength={100}
-        className="w-full p-3 bg-white/10 rounded-xl mb-4 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-white border border-gray-600"
+        className="h-12 mb-4"
         autoFocus
       />
-      <div className="flex gap-3">
-        <button
-          onClick={() => setShowCreateForm(false)}
-          className="flex-1 bg-gray-600 hover:bg-gray-500 text-white px-4 py-2 rounded-xl transition-colors"
-        >
+      <div className="flex justify-end gap-2">
+        <Button variant="secondary" onClick={() => setShowCreateForm(false)}>
           {t('common.cancel')}
-        </button>
-        <button
-          onClick={handleCreateList}
-          disabled={!newListName.trim()}
-          className="flex-1 bg-red-600 hover:bg-red-700 disabled:bg-gray-600 text-white px-4 py-2 rounded-[14px] transition-colors"
-        >
+        </Button>
+        <Button onClick={handleCreateList} disabled={!newListName.trim()}>
           {t('lists.create')}
-        </button>
+        </Button>
       </div>
     </ReusableModal>
     </>

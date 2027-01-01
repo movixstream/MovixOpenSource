@@ -21,14 +21,11 @@ export interface TvSegmentedProps<T extends string> {
   ariaLabel: string;
   /** Bascule en attente (chargement) : les boutons ne répondent pas. */
   disabled?: boolean;
-  /** `accent` : bascule teintée, pour un choix qu'on doit repérer d'un coup d'œil (mode anime). */
-  tone?: 'neutral' | 'accent';
   className?: string;
 }
 
 /** Bascule à deux ou trois choix de la barre d'outils des épisodes (TMDB | TVmaze, grille | liste…). */
-export function TvSegmented<T extends string>({ options, value, onChange, ariaLabel, disabled = false, tone = 'neutral', className }: TvSegmentedProps<T>) {
-  const accent = tone === 'accent';
+export function TvSegmented<T extends string>({ options, value, onChange, ariaLabel, disabled = false, className }: TvSegmentedProps<T>) {
   // Un layoutId par bascule : deux bascules de la page ne s'échangent pas leur pastille.
   const pillId = useId();
   const reduceMotion = useReducedMotion();
@@ -37,8 +34,7 @@ export function TvSegmented<T extends string>({ options, value, onChange, ariaLa
       role="group"
       aria-label={ariaLabel}
       className={cn(
-        'inline-flex flex-none rounded-[10px] border p-[3px] transition-opacity duration-200 motion-reduce:transition-none',
-        accent ? 'border-white/10 bg-red-500/[.14]' : 'border-white/10 bg-white/[.08]',
+        'inline-flex flex-none rounded-[10px] border border-white/10 bg-white/[.08] p-[3px] transition-opacity duration-200 motion-reduce:transition-none',
         disabled && 'opacity-60',
         className,
       )}
@@ -60,7 +56,7 @@ export function TvSegmented<T extends string>({ options, value, onChange, ariaLa
               // Zone tactile de 44 px sans grossir le bouton.
               "before:absolute before:inset-x-0 before:-inset-y-[3px] before:content-[''] md:before:-inset-y-[5px]",
               'transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white motion-reduce:transition-none disabled:cursor-wait',
-              active ? 'text-white' : cn(accent ? 'text-white/80' : 'text-white/70', 'hover:text-white active:bg-white/10'),
+              active ? 'text-white' : 'text-white/70 hover:text-white active:bg-white/10',
             )}
           >
             {active && (
@@ -68,10 +64,7 @@ export function TvSegmented<T extends string>({ options, value, onChange, ariaLa
                 aria-hidden="true"
                 layoutId={pillId}
                 transition={reduceMotion ? { duration: 0 } : PILL_SPRING}
-                className={cn(
-                  'absolute inset-0 rounded-[7px]',
-                  accent ? 'bg-red-600' : 'bg-white/[.18]',
-                )}
+                className="absolute inset-0 rounded-[7px] bg-red-600"
               />
             )}
             {Icon ? (

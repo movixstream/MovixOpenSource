@@ -1,3 +1,5 @@
+import { EmptyState, Spinner } from '@/components/profile/ui';
+import { LoadFailure } from '@/components/LoadFailure';
 import { formatRating } from '@/components/sagas/sagaFormat';
 import i18n from '@/i18n';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
@@ -5,12 +7,11 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
-import { Loader, ChevronRight, Film, Tv, Flame } from 'lucide-react';
+import { ChevronRight, Film, Tv, Flame } from 'lucide-react';
 
 import HeroSlider from '../components/HeroSlider';
 import CarouselTitle from '../components/CarouselTitle';
 import EmblaCarousel from '../components/EmblaCarousel';
-import ContentRowSkeleton from '../components/skeletons/ContentRowSkeleton';
 import LazySection from '../components/LazySection';
 import { getTmdbLanguage } from '../i18n';
 import { getMinimumCarouselCategoryItems, makeExclusiveCategories } from '../utils/exclusiveCategories';
@@ -498,6 +499,7 @@ const ProviderContent: React.FC = () => {
   const [currentHeroIndex, setCurrentHeroIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [page, setPage] = useState(1);
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -830,7 +832,7 @@ const ProviderContent: React.FC = () => {
       setSearchResults(verifiedResults);
     } catch (error) {
       console.error('Search error:', error);
-      setError(t('providerCatalog.searchError'));
+      setError(t('errors.serverSilent'));
     } finally {
       setIsSearching(false);
     }
@@ -973,7 +975,7 @@ const ProviderContent: React.FC = () => {
         organizeContentByCategories(availableContent);
       } catch (error) {
         console.error('Error:', error);
-        setError(t('providerCatalog.loadingError'));
+        setError(t('errors.serverSilent'));
       } finally {
         setLoading(false);
       }
@@ -981,7 +983,7 @@ const ProviderContent: React.FC = () => {
 
     setLoading(true);
     loadContent();
-  }, [providerId]);
+  }, [providerId, attempt]);
 
   // Set simple title
   useEffect(() => {
@@ -1118,11 +1120,9 @@ const ProviderContent: React.FC = () => {
       <div className="relative bg-black">
 
         {loading ? (
-          <div className="flex justify-center items-center h-screen">
-            <Loader className="animate-spin text-red-600" size={48} />
-          </div>
+          <Spinner className="h-screen" />
         ) : error ? (
-          <div className="text-center text-red-500 mt-24 pt-16">{error}</div>
+          <div className="pt-24"><LoadFailure title={error} onRetry={() => { setError(null); setAttempt((n) => n + 1); }} /></div>
         ) : (
           <div className="pb-12 -mt-8">
             {/* Featured Content/Hero Banner */}
@@ -1150,9 +1150,7 @@ const ProviderContent: React.FC = () => {
                 <div className="mt-24 pt-4">
                   <h2 className="text-xl font-bold mb-4">{t('providerCatalog.searchResultsFor', { query: searchQuery })}</h2>
                   {isSearching ? (
-                    <div className="flex justify-center py-8">
-                      <Loader className="animate-spin" />
-                    </div>
+                    <Spinner />
                   ) : searchResults.length > 0 ? (
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
                       {searchResults.map(item => (
@@ -1194,9 +1192,7 @@ const ProviderContent: React.FC = () => {
                       ))}
                     </div>
                   ) : (
-                    <div className="text-center py-8 text-gray-400">
-                      {t('providerCatalog.noResultsFor', { query: searchQuery })}
-                    </div>
+                    <EmptyState icon={<Film />} title={t('providerCatalog.noResultsFor', { query: searchQuery })} />
                   )}
                 </div>
               </div>

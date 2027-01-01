@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { Search, Film, Tv, Filter, TrendingUp, Clock } from 'lucide-react';
 import { Select } from '../ui/select';
 import { Input } from '../ui/input';
-import AnimatedBorderCard from '../ui/animated-border-card';
+import { Button } from '../ui/button';
 
 interface WishboardFiltersProps {
     searchQuery: string;
@@ -16,6 +16,12 @@ interface WishboardFiltersProps {
     sortBy: string;
     onSortChange: (value: string) => void;
 }
+
+const typeOptions = [
+    { value: 'all', label: 'greenlight.allFilter', icon: null },
+    { value: 'movie', label: 'admin.movies', icon: Film },
+    { value: 'tv', label: 'admin.tvShows', icon: Tv },
+] as const;
 
 const statusOptions = [
     { value: 'all', label: 'greenlight.allStatuses' },
@@ -86,105 +92,19 @@ export const WishboardFilters: React.FC<WishboardFiltersProps> = ({
             <div className="flex flex-wrap items-center gap-2">
                 {/* Type filters */}
                 <div className="flex items-center gap-2">
-                    {/* Tous */}
-                    {mediaType === 'all' ? (
-                        <motion.div
-                            layout
-                            initial={{ opacity: 0, scale: 0.95 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            transition={{ duration: 0.2 }}
-                            whileHover={{ scale: 1.02 }}
-                            whileTap={{ scale: 0.98 }}
-                            onClick={() => onMediaTypeChange('all')}
-                            className="cursor-pointer"
+                    {typeOptions.map(({ value, label, icon: Icon }) => (
+                        <Button
+                            key={value}
+                            size="sm"
+                            variant={mediaType === value ? 'default' : 'secondary'}
+                            aria-pressed={mediaType === value}
+                            className="gap-1.5 text-sm"
+                            onClick={() => onMediaTypeChange(value)}
                         >
-                            <AnimatedBorderCard
-                                highlightColor="220 38 38"
-                                backgroundColor="20 20 20"
-                                className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-bold text-white rounded-lg"
-                            >
-                                {t('greenlight.allFilter')}
-                            </AnimatedBorderCard>
-                        </motion.div>
-                    ) : (
-                        <motion.button
-                            layout
-                            whileHover={{ scale: 1.02 }}
-                            whileTap={{ scale: 0.98 }}
-                            onClick={() => onMediaTypeChange('all')}
-                            className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-all duration-200 bg-white/10 text-white/70 hover:bg-white/20 hover:text-white"
-                        >
-                            {t('greenlight.allFilter')}
-                        </motion.button>
-                    )}
-
-                    {/* Films */}
-                    {mediaType === 'movie' ? (
-                        <motion.div
-                            layout
-                            initial={{ opacity: 0, scale: 0.95 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            transition={{ duration: 0.2 }}
-                            whileHover={{ scale: 1.02 }}
-                            whileTap={{ scale: 0.98 }}
-                            onClick={() => onMediaTypeChange('movie')}
-                            className="cursor-pointer"
-                        >
-                            <AnimatedBorderCard
-                                highlightColor="220 38 38"
-                                backgroundColor="20 20 20"
-                                className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-bold text-white rounded-lg"
-                            >
-                                <Film className="h-4 w-4" />
-                                {t('admin.movies')}
-                            </AnimatedBorderCard>
-                        </motion.div>
-                    ) : (
-                        <motion.button
-                            layout
-                            whileHover={{ scale: 1.02 }}
-                            whileTap={{ scale: 0.98 }}
-                            onClick={() => onMediaTypeChange('movie')}
-                            className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-all duration-200 bg-white/10 text-white/70 hover:bg-white/20 hover:text-white group/icon"
-                        >
-                            <Film className="h-4 w-4 text-white opacity-70 group-hover/icon:opacity-100 transition-[color,opacity]" />
-                            {t('admin.movies')}
-                        </motion.button>
-                    )}
-
-                    {/* Séries */}
-                    {mediaType === 'tv' ? (
-                        <motion.div
-                            layout
-                            initial={{ opacity: 0, scale: 0.95 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            transition={{ duration: 0.2 }}
-                            whileHover={{ scale: 1.02 }}
-                            whileTap={{ scale: 0.98 }}
-                            onClick={() => onMediaTypeChange('tv')}
-                            className="cursor-pointer"
-                        >
-                            <AnimatedBorderCard
-                                highlightColor="220 38 38"
-                                backgroundColor="20 20 20"
-                                className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-bold text-white rounded-lg"
-                            >
-                                <Tv className="h-4 w-4" />
-                                {t('admin.tvShows')}
-                            </AnimatedBorderCard>
-                        </motion.div>
-                    ) : (
-                        <motion.button
-                            layout
-                            whileHover={{ scale: 1.02 }}
-                            whileTap={{ scale: 0.98 }}
-                            onClick={() => onMediaTypeChange('tv')}
-                            className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-all duration-200 bg-white/10 text-white/70 hover:bg-white/20 hover:text-white group/icon"
-                        >
-                            <Tv className="h-4 w-4 text-white opacity-70 group-hover/icon:opacity-100 transition-[color,opacity]" />
-                            {t('admin.tvShows')}
-                        </motion.button>
-                    )}
+                            {Icon && <Icon className="h-4 w-4" aria-hidden="true" />}
+                            {t(label)}
+                        </Button>
+                    ))}
                 </div>
 
                 {/* Divider */}

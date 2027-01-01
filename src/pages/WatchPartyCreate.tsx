@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { WATCHPARTY_API } from '../config/runtime';
 import WatchPartySyncInfoModal from '../components/WatchPartySyncInfoModal';
 import { vodixCodeFromPartyRef } from '../services/vodixService';
+import { Input } from '@/components/ui/input';
 
 const MAIN_API = WATCHPARTY_API;
 
@@ -408,12 +409,12 @@ const WatchPartyCreate: React.FC = () => {
                     <label htmlFor="nickname" className="block text-sm font-medium mb-2 text-white/80">
                       {t('watchParty.yourNickname')}
                     </label>
-                    <input
+                    <Input
                       type="text"
                       id="nickname"
                       value={nickname}
                       onChange={(e) => setNickname(e.target.value)}
-                      className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 text-white placeholder-white/30 transition-all font-medium"
+                      className="h-12 px-4 font-medium"
                       placeholder={t('watchParty.nicknamePlaceholder')}
                       maxLength={32}
                       required
@@ -491,7 +492,7 @@ const WatchPartyCreate: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setShowSyncInfoModal(true)}
-                        className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs text-white/75 transition-colors hover:bg-white/10 hover:text-white group/icon"
+                        className="inline-flex items-center gap-2 rounded-[10px] border border-white/10 bg-white/5 px-3 py-2 text-xs text-white/75 transition-colors hover:bg-white/10 hover:text-white group/icon"
                       >
                         <Info className="h-3.5 w-3.5 text-white opacity-75 group-hover/icon:opacity-100 transition-[color,opacity]" />
                         {t('watchParty.helpLabel')}

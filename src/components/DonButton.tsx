@@ -120,7 +120,7 @@ const DonButton: React.FC = () => {
               position: 'relative',
               width: '100%',
               maxWidth: '500px',
-              backgroundColor: 'rgba(17, 24, 39, 0.98)',
+              backgroundColor: '#1f1f1f',
               backdropFilter: 'blur(20px)',
               border: '1px solid rgba(75, 85, 99, 0.6)',
               borderRadius: '20px',
@@ -130,7 +130,7 @@ const DonButton: React.FC = () => {
               transform: 'translateZ(0)'
             }}
           >
-            <div className="bg-gray-800 rounded-lg p-6 max-w-md mx-4 relative">
+            <div className="bg-gray-800 border border-white/10 rounded-2xl p-6 max-w-md mx-4 relative">
               <motion.button
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
@@ -186,7 +186,7 @@ const DonButton: React.FC = () => {
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
                   onClick={handleClose}
-                  className="flex-1 px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600 transition-colors"
+                  className="flex-1 px-4 py-2 bg-white/10 hover:bg-white/20 text-white rounded-[14px] transition-colors"
                 >
                   {t('common.cancel')}
                 </motion.button>

@@ -1,10 +1,13 @@
+import { Button, Spinner } from '@/components/profile/ui';
+import { LoadFailure } from '@/components/LoadFailure';
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, Clock, Film, Tv2, Users, Award, Loader2, AlertCircle, Crown, Play } from 'lucide-react';
+import { ArrowLeft, Clock, Film, Tv2, Users, Award, Crown, Play } from 'lucide-react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { isUserVip } from '../../utils/authUtils';
 import { MAIN_API } from '../../config/runtime';
+import { formatDuration } from '@/utils/duration';
 import { Select } from '../../components/ui/select';
 
 // ─── Types ──────────────────────────────────────────────────────────────────────
@@ -90,20 +93,10 @@ const CSA_INFO: Record<string, { label: string; color: string; desc: string }> =
 
 // ─── Helpers ────────────────────────────────────────────────────────────────────
 
-function formatDuration(seconds: number): string {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  if (h > 0) return `${h}h ${m.toString().padStart(2, '0')}min`;
-  return `${m} min`;
-}
-
-function formatIsoDuration(iso: string): string {
+function formatIsoDuration(iso: string, language: string): string {
   const match = iso.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
   if (!match) return iso;
-  const h = parseInt(match[1] || '0');
-  const m = parseInt(match[2] || '0');
-  if (h > 0) return `${h}h ${m.toString().padStart(2, '0')}min`;
-  return `${m} min`;
+  return formatDuration(parseInt(match[1] || '0') * 60 + parseInt(match[2] || '0'), language);
 }
 
 // ─── Component ──────────────────────────────────────────────────────────────────
@@ -111,10 +104,11 @@ function formatIsoDuration(iso: string): string {
 const FranceTVInfo: React.FC = () => {
   const { encoded } = useParams<{ encoded: string }>();
   const navigate = useNavigate();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [info, setInfo] = useState<InfoData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [selectedSeason, setSelectedSeason] = useState(0);
   const [showFullDescription, setShowFullDescription] = useState(false);
 
@@ -140,7 +134,7 @@ const FranceTVInfo: React.FC = () => {
       }
     };
     fetchInfo();
-  }, [encoded]);
+  }, [encoded, attempt]);
 
   const navigateToPlayer = (token?: string | null) => {
     if (token) navigate(`/ftv/watch/${token}`);
@@ -150,8 +144,8 @@ const FranceTVInfo: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0a0a0f] pt-24 flex items-center justify-center">
-        <Loader2 className="w-10 h-10 text-red-500 animate-spin" />
+      <div className="min-h-screen bg-black pt-24 flex items-center justify-center">
+        <Spinner />
       </div>
     );
   }
@@ -160,17 +154,10 @@ const FranceTVInfo: React.FC = () => {
 
   if (error || !info) {
     return (
-      <div className="min-h-screen bg-[#0a0a0f] pt-24 px-4">
-        <div className="max-w-2xl mx-auto text-center py-20">
-          <AlertCircle className="w-16 h-16 text-red-400 mx-auto mb-4" />
-          <h2 className="text-2xl font-bold text-white mb-2">{t('common.error')}</h2>
-          <p className="text-zinc-400 mb-6">{error || t('francetv.cannotLoadInfo')}</p>
-          <button
-            onClick={() => navigate(-1)}
-            className="px-6 py-3 bg-zinc-800 hover:bg-zinc-700 rounded-xl text-white transition-colors cursor-pointer"
-          >
-            {t('common.back')}
-          </button>
+      <div className="min-h-screen bg-black pt-24 px-4">
+        <LoadFailure title={t('francetv.cannotLoadInfo')} onRetry={() => setAttempt((n) => n + 1)} />
+        <div className="text-center">
+          <Button variant="secondary" onClick={() => navigate(-1)}>{t('common.back')}</Button>
         </div>
       </div>
     );
@@ -181,13 +168,13 @@ const FranceTVInfo: React.FC = () => {
   if (info.type === 'video') {
     const data = info as VideoInfo;
     const durationDisplay = data.durationSeconds
-      ? formatDuration(data.durationSeconds)
+      ? formatDuration(data.durationSeconds / 60, i18n.language)
       : data.duration
-        ? formatIsoDuration(data.duration)
+        ? formatIsoDuration(data.duration, i18n.language)
         : null;
 
     return (
-      <div className="min-h-screen bg-[#0a0a0f]">
+      <div className="min-h-screen bg-black">
         {/* Hero backdrop */}
         <div className="relative h-[50vh] md:h-[60vh] overflow-hidden">
           {data.thumbnail && (
@@ -197,8 +184,8 @@ const FranceTVInfo: React.FC = () => {
                 alt=""
                 className="absolute inset-0 w-full h-full object-cover"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a0f] via-[#0a0a0f]/60 to-transparent" />
-              <div className="absolute inset-0 bg-gradient-to-r from-[#0a0a0f]/80 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black via-black/60 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-r from-black/80 to-transparent" />
             </>
           )}
 
@@ -232,7 +219,7 @@ const FranceTVInfo: React.FC = () => {
                   </span>
                 )}
                 {data.category && (
-                  <span className="px-3 py-1 rounded-lg bg-zinc-700/80 text-zinc-300 text-xs font-medium capitalize">
+                  <span className="px-3 py-1 rounded-lg bg-white/10 text-zinc-300 text-xs font-medium capitalize">
                     {data.category.replace(/_/g, ' ')}
                   </span>
                 )}
@@ -314,7 +301,7 @@ const FranceTVInfo: React.FC = () => {
     const currentSeason = data.seasons[selectedSeason];
 
     return (
-      <div className="min-h-screen bg-[#0a0a0f]">
+      <div className="min-h-screen bg-black">
         {/* Hero backdrop */}
         <div className="relative h-[45vh] md:h-[55vh] overflow-hidden">
           {data.thumbnail && (
@@ -324,8 +311,8 @@ const FranceTVInfo: React.FC = () => {
                 alt=""
                 className="absolute inset-0 w-full h-full object-cover"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a0f] via-[#0a0a0f]/60 to-transparent" />
-              <div className="absolute inset-0 bg-gradient-to-r from-[#0a0a0f]/80 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black via-black/60 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-r from-black/80 to-transparent" />
             </>
           )}
 
@@ -357,7 +344,7 @@ const FranceTVInfo: React.FC = () => {
                   </span>
                 )}
                 {data.category && (
-                  <span className="px-3 py-1 rounded-lg bg-zinc-700/80 text-zinc-300 text-xs font-medium capitalize">
+                  <span className="px-3 py-1 rounded-lg bg-white/10 text-zinc-300 text-xs font-medium capitalize">
                     {data.category.replace(/_/g, ' ')}
                   </span>
                 )}
@@ -497,7 +484,7 @@ const FranceTVInfo: React.FC = () => {
                         {ep.title}
                       </h4>
                       {ep.csa && (
-                        <span className="flex-shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold text-white bg-zinc-700">
+                        <span className="flex-shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold text-white bg-white/10">
                           {ep.csa}
                         </span>
                       )}

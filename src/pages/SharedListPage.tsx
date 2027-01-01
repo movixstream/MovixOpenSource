@@ -1,3 +1,4 @@
+import { EmptyState, Spinner } from '@/components/profile/ui';
 import { formatRating } from '@/components/sagas/sagaFormat';
 import i18n from '@/i18n';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -5,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import { useParams } from 'react-router-dom';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
-import { ArrowLeft, List, Film, Tv, Library, Share2, Copy, ExternalLink, Loader2, Flag } from 'lucide-react';
+import { ArrowLeft, List, Film, Tv, Library, Share2, Copy, ExternalLink, Flag } from 'lucide-react';
 import axios from 'axios';
 import { toast } from 'sonner';
 import { SquareBackground } from '../components/ui/square-background';
@@ -399,14 +400,7 @@ const SharedListPage: React.FC = () => {
     return (
       <SquareBackground squareSize={48} borderColor="rgba(255, 255, 255, 0.12)" className="min-h-screen bg-black text-white">
         <div className="flex items-center justify-center min-h-screen">
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="flex flex-col items-center gap-4"
-          >
-            <Loader2 className="w-10 h-10 text-red-500 animate-spin" />
-            <p className="text-white/50 text-sm">{t('lists.loadingList')}</p>
-          </motion.div>
+          <Spinner label={t('lists.loadingList')} />
         </div>
       </SquareBackground>
     );
@@ -421,23 +415,12 @@ const SharedListPage: React.FC = () => {
             <ArrowLeft className="w-5 h-5 mr-2 text-white opacity-50 group-hover/icon:opacity-100 transition-[color,opacity]" />
             {t('common.backToHome')}
           </Link>
-          <div className="max-w-2xl mx-auto text-center mt-20">
-            <AnimatedBorderCard
-              highlightColor="220 38 38"
-              backgroundColor="10 10 10"
-              className="p-8 backdrop-blur-sm"
-            >
-              <List className="w-14 h-14 text-red-500 opacity-50 mx-auto mb-4" />
-              <h2 className="text-2xl font-bold text-white mb-3">{t('lists.listNotFound')}</h2>
-              <p className="text-white/50 mb-6">{error || t('lists.sharedListNotExist')}</p>
-              <Link to="/">
-                <Button className="bg-red-600 hover:bg-red-700 text-white px-6 h-11 gap-2">
-                  <ArrowLeft className="w-4 h-4" />
-                  {t('common.backToHome')}
-                </Button>
-              </Link>
-            </AnimatedBorderCard>
-          </div>
+          <EmptyState
+            icon={<List />}
+            title={t('lists.listNotFound')}
+            description={error || t('lists.sharedListNotExist')}
+            action={{ label: t('common.backToHome'), to: '/' }}
+          />
         </div>
       </SquareBackground>
     );
@@ -558,7 +541,7 @@ const SharedListPage: React.FC = () => {
             )}
             <button
               onClick={handleCopyLink}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white/5 border border-white/10 hover:border-white/30 hover:bg-white/15 transition-all text-sm text-white/60 hover:text-white group/icon"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-[14px] bg-white/5 border border-white/10 hover:border-white/30 hover:bg-white/15 transition-all text-sm text-white/60 hover:text-white group/icon"
             >
               <Copy className="w-4 h-4 text-white opacity-60 group-hover/icon:opacity-100 transition-[color,opacity]" />
               <span>{t('common.copyLink')}</span>
@@ -570,7 +553,7 @@ const SharedListPage: React.FC = () => {
             {isAuthenticated && !reported && (
               <button
                 onClick={() => setReportModal(true)}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white/5 border border-white/10 hover:border-orange-500/40 hover:bg-orange-500/10 transition-all text-sm text-white/60 hover:text-orange-400 group/icon"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-[14px] bg-white/5 border border-white/10 hover:border-orange-500/40 hover:bg-orange-500/10 transition-all text-sm text-white/60 hover:text-orange-400 group/icon"
               >
                 <Flag className="w-4 h-4 text-white opacity-60 group-hover/icon:text-orange-400 group-hover/icon:opacity-100 transition-[color,opacity]" />
                 <span>{t('comments.report', 'Signaler')}</span>
@@ -593,23 +576,10 @@ const SharedListPage: React.FC = () => {
           className="max-w-6xl mx-auto mb-20"
         >
           {loadingEnrich && enrichedItems.length === 0 ? (
-            <div className="flex items-center justify-center py-16">
-              <div className="flex flex-col items-center gap-3">
-                <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-red-600"></div>
-                <p className="text-white/40 text-sm">{t('common.loadingDetails')}</p>
-              </div>
-            </div>
+            <Spinner label={t('common.loadingDetails')} />
           ) : displayItems.length === 0 ? (
             <motion.div variants={itemVariants}>
-              <AnimatedBorderCard
-                highlightColor="220 38 38"
-                backgroundColor="12 12 12"
-                className="p-12 text-center"
-              >
-                <List className="w-14 h-14 text-red-500 opacity-30 mx-auto mb-4" />
-                <h3 className="text-xl font-bold text-white mb-2">{t('lists.emptyList')}</h3>
-                <p className="text-white/40">{t('lists.emptyListDesc')}</p>
-              </AnimatedBorderCard>
+              <EmptyState icon={<List />} title={t('lists.emptyList')} description={t('lists.emptyListDesc')} />
             </motion.div>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">

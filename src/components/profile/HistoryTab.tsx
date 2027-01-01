@@ -60,7 +60,7 @@ const SYNC_IGNORE_MS = 1200;
 const AUTO_RETRY_MS = 4000;
 const LIST_ID = 'profile-history-list';
 const statusTabId = (status: HistoryStatus) => `profile-history-${status}`;
-const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:ring-offset-2 focus-visible:ring-offset-black';
+const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black';
 
 type Row = HistoryListItem & { id: number; media_type: 'movie' | 'tv' };
 type View = 'list' | 'failure';

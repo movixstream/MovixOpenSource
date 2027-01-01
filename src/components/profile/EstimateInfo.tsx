@@ -25,7 +25,7 @@ export function EstimatedProgressButton({ percent, onClick, className = '' }: Es
     <button
       type="button"
       onClick={onClick}
-      className={`group/estimate -mx-1.5 -my-2 inline-flex min-h-[32px] items-center gap-1 rounded-md px-1.5 py-2 underline decoration-dotted underline-offset-4 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${className}`}
+      className={`group/estimate -mx-1.5 -my-2 inline-flex min-h-[32px] items-center gap-1 rounded-md px-1.5 py-2 underline decoration-dotted underline-offset-4 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${className}`}
       aria-haspopup="dialog"
     >
       {t('profilePage.progress.estimated', { percent, defaultValue: '≈ {{percent}} % · estimé' })}

@@ -1,3 +1,5 @@
+import { Button, EmptyState } from '@/components/profile/ui';
+import { AlertCircle } from 'lucide-react';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -1101,73 +1103,53 @@ const WatchAnime: React.FC = () => {
       )}
       {!id ? (
         <div className="flex items-center justify-center h-full">
-          <div className="max-w-2xl mx-auto bg-gray-800 p-8 rounded-xl shadow-2xl">
-            <div className="text-center">
-              <h2 className="text-2xl font-bold text-white mb-4">{t('watch.invalidId')}</h2>
-              <p className="text-gray-300 mb-6">
-                {t('watch.animeInvalidIdDesc')}
-              </p>
-              <button
-                onClick={() => navigate('/anime')}
-                className="bg-red-600 hover:bg-red-700 text-white px-6 py-3 rounded-[14px] transition-colors"
-              >
-                {t('watch.backToAnimes')}
-              </button>
-            </div>
-          </div>
+          <EmptyState
+            icon={<AlertCircle />}
+            title={t('watch.invalidId')}
+            description={t('watch.animeInvalidIdDesc')}
+            action={{ label: t('watch.backToAnimes'), to: '/anime' }}
+          />
         </div>
       ) : loading ? (
         <div className="h-full bg-black" />
       ) : error ? (
         <div className="flex items-center justify-center h-full">
-          <div className="max-w-2xl mx-auto bg-gray-800 p-8 rounded-xl shadow-2xl">
-            <h2 className="text-2xl font-bold text-red-500 mb-4">{t('watch.errorTitle')}</h2>
-            <p className="text-lg mb-6">{error}</p>
-
-            {animeData && (
-              <div className="mb-6">
-                <h3 className="text-xl font-semibold mb-4">{t('watch.availableSeasons')}</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {animeData.seasons.map((s, idx) => (
-                    <div key={idx} className="bg-gray-700 p-4 rounded-lg">
-                      <h4 className="text-lg font-medium mb-2">{s.name}</h4>
-                      <p className="text-sm text-gray-300 mb-3">{t('watch.episodesCount', { count: s.episodes.length })}</p>
-                      <div className="flex flex-wrap gap-2">
-                        {[...Array(Math.min(5, s.episodes.length))].map((_, i) => (
-                          <button
-                            key={i}
-                            className="bg-red-600 hover:bg-red-700 px-2 py-1 rounded-[10px] text-sm"
-                            onClick={() => id && navigate(`/watch/anime/${encodeId(id)}/season/${idx + 1}/episode/${i + 1}`)}
-                          >
-                            Ep {i + 1}
-                          </button>
-                        ))}
-                        {s.episodes.length > 5 && (
-                          <span className="text-gray-400 self-center">...</span>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div className="flex gap-4">
-              <button
-                className="bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded-md"
-                onClick={() => navigate(-1)}
-              >
-                {t('watch.back')}
-              </button>
+          <div role="alert" className="mx-auto max-h-full max-w-2xl overflow-y-auto">
+            <EmptyState icon={<AlertCircle />} title={error}>
               {animeData && animeData.seasons.length > 0 && (
-                <button
-                  className="bg-red-600 hover:bg-red-700 px-4 py-2 rounded-[14px]"
-                  onClick={() => id && navigate(`/watch/anime/${encodeId(id)}/season/1/episode/1`)}
-                >
-                  {t('watch.startSeries')}
-                </button>
+                <div className="mt-6">
+                  <h4 className="mb-4 font-semibold">{t('watch.availableSeasons')}</h4>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    {animeData.seasons.map((s, idx) => (
+                      <div key={idx}>
+                        <p className="font-medium">{s.name}</p>
+                        <p className="mb-3 text-sm text-white/60">{t('watch.episodesCount', { count: s.episodes.length })}</p>
+                        <div className="flex flex-wrap items-center justify-center gap-2">
+                          {[...Array(Math.min(5, s.episodes.length))].map((_, i) => (
+                            <Button
+                              key={i}
+                              size="sm"
+                              onClick={() => id && navigate(`/watch/anime/${encodeId(id)}/season/${idx + 1}/episode/${i + 1}`)}
+                            >
+                              {t('uhd.episodeShort', { list: i + 1 })}
+                            </Button>
+                          ))}
+                          {s.episodes.length > 5 && <span className="text-white/60">…</span>}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               )}
-            </div>
+              <div className="mt-6 flex flex-wrap justify-center gap-3">
+                <Button onClick={() => navigate(-1)}>{t('watch.back')}</Button>
+                {animeData && animeData.seasons.length > 0 && (
+                  <Button variant="default" onClick={() => id && navigate(`/watch/anime/${encodeId(id)}/season/1/episode/1`)}>
+                    {t('watch.startSeries')}
+                  </Button>
+                )}
+              </div>
+            </EmptyState>
           </div>
         </div>
       ) : (
@@ -1213,11 +1195,9 @@ const WatchAnime: React.FC = () => {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" />
                   </svg>
                   <span>
-                    {Number(episode) > 1
-                      ? `S${Number(season)}:${String(Number(episode) - 1).padStart(2, '0')}`
-                      : Number(season) > 1
-                        ? `S${Number(season) - 1}:01`
-                        : `S1:01`}
+                    {t('watch.seasonEpisodeShort', Number(episode) > 1
+                      ? { season: Number(season), episode: Number(episode) - 1 }
+                      : { season: Math.max(1, Number(season) - 1), episode: 1 })}
                   </span>
                 </motion.button>
               )}
@@ -1282,9 +1262,9 @@ const WatchAnime: React.FC = () => {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -20 }}
                 transition={{ duration: 0.2 }}
-                className="absolute top-14 right-4 md:right-4 left-4 md:left-auto z-[11000] bg-black border border-gray-800 rounded-lg shadow-2xl md:w-96 w-auto max-h-[80vh] overflow-hidden flex flex-col"
+                className="absolute top-14 right-4 md:right-4 left-4 md:left-auto z-[11000] bg-gray-800 border border-white/10 rounded-lg shadow-2xl md:w-96 w-auto max-h-[80vh] overflow-hidden flex flex-col"
               >
-                <div className="p-4 border-b border-gray-800 flex justify-between items-center">
+                <div className="p-4 border-b border-white/10 flex justify-between items-center">
                   <h3 className="text-lg font-semibold text-white">{showDetails?.name}</h3>
                   <button
                     onClick={() => setShowEpisodesMenu(false)}
@@ -1297,12 +1277,12 @@ const WatchAnime: React.FC = () => {
                 </div>
 
                 {/* Custom Season Dropdown */}
-                <div className="p-4 border-b border-gray-800/50">
+                <div className="p-4 border-b border-white/10">
                   <h4 className="text-sm text-gray-400 mb-2">{t('watch.seasonLabel')}</h4>
                   <div className="relative w-full">
                     <button
                       onClick={() => setShowSeasonDropdown(!showSeasonDropdown)}
-                      className="w-full flex items-center justify-between bg-gray-800/50 hover:bg-gray-700/50 rounded-lg p-3 text-white transition-colors duration-200"
+                      className="w-full flex items-center justify-between bg-white/5 hover:bg-white/10 rounded-lg p-3 text-white transition-colors duration-200"
                     >
                       {/* Display selected season name */}
                       <span className="font-medium">{animeData.seasons[displayedSeasonNumber - 1]?.name || t('watch.seasonN', { n: displayedSeasonNumber })}</span>
@@ -1324,7 +1304,7 @@ const WatchAnime: React.FC = () => {
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0, y: -10 }}
                           transition={{ duration: 0.2, ease: "easeInOut" }}
-                          className="absolute top-full left-0 right-0 mt-1 bg-gray-800 border border-gray-700 rounded-lg shadow-xl max-h-60 overflow-y-auto z-20 custom-scrollbar"
+                          className="absolute top-full left-0 right-0 mt-1 bg-gray-800 border border-white/10 rounded-lg shadow-xl max-h-60 overflow-y-auto z-20 custom-scrollbar"
                           data-lenis-prevent
                         >
                           {animeData.seasons.map((s, index) => (
@@ -1336,7 +1316,7 @@ const WatchAnime: React.FC = () => {
                               }}
                               className={`w-full text-left px-4 py-3 text-sm transition-colors duration-150 ${displayedSeasonNumber === index + 1
                                 ? 'bg-red-600 text-white font-semibold'
-                                : 'text-gray-200 hover:bg-gray-700/50'
+                                : 'text-gray-200 hover:bg-white/10'
                                 }`}
                             >
                               {s.name}
@@ -1350,7 +1330,7 @@ const WatchAnime: React.FC = () => {
                 </div>
 
                 {/* Current Episode (reflects URL, not menu selection) */}
-                <div className="p-4 border-b border-gray-800/50">
+                <div className="p-4 border-b border-white/10">
                   <div className="text-xs text-gray-400 mb-1">
                     {animeData.seasons[Number(season) - 1]?.name} • {animeData.seasons[Number(season) - 1]?.episodes[Number(episode) - 1]?.name || t('watch.episodeN', { n: episode })} ({t('watch.watching')})
                   </div>
@@ -1372,7 +1352,7 @@ const WatchAnime: React.FC = () => {
                         }}
                         className={`flex items-start gap-3 p-2 rounded-lg transition-colors ${Number(episode) === index + 1 && displayedSeasonNumber === Number(season) // Highlight only if season and episode match URL
                           ? 'bg-red-600 border border-red-600'
-                          : 'hover:bg-gray-800/50'
+                          : 'hover:bg-white/10'
                           }`}
                       >
                         <div className="w-10 h-10 bg-gray-800 rounded flex items-center justify-center">
@@ -1442,7 +1422,7 @@ const WatchAnime: React.FC = () => {
                     <h3 className="text-white text-lg font-bold">{t('watch.sourcesAndLanguages')}</h3>
                     <button
                       onClick={() => setShowEmbedQuality(false)}
-                      className="text-gray-400 hover:text-red-500 transition-colors text-2xl font-bold focus:outline-none"
+                      className="text-gray-400 hover:text-red-500 transition-colors text-2xl font-bold"
                     >
                       ×
                     </button>

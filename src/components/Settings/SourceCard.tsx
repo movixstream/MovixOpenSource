@@ -59,7 +59,7 @@ export const SourceCard: React.FC<SourceCardProps> = ({
   const { t } = useTranslation();
   const label = SOURCE_LABELS[id];
   return (
-    <div className="flex items-center justify-between gap-2 rounded-md border border-neutral-800 bg-neutral-900/50 px-3 py-2">
+    <div className="flex items-center justify-between gap-2 rounded-md border border-white/10 bg-white/5 px-3 py-2">
       <div className="flex items-center gap-2 min-w-0">
         <span className="font-medium text-white truncate">{label}</span>
         {isFirst && (
@@ -99,7 +99,7 @@ export const SourceToggleCard: React.FC<Pick<SourceCardProps, 'id' | 'enabled' |
   const { t } = useTranslation();
   const label = SOURCE_LABELS[id];
   return (
-    <div className="flex items-center justify-between gap-2 rounded-md border border-neutral-800 bg-neutral-900/50 px-3 py-2">
+    <div className="flex items-center justify-between gap-2 rounded-md border border-white/10 bg-white/5 px-3 py-2">
       <span className={`font-medium truncate ${enabled ? 'text-white' : 'text-white/40'}`}>{label}</span>
       <Switch
         checked={enabled}

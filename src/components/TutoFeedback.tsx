@@ -96,7 +96,7 @@ const TutoFeedback: React.FC<TutoFeedbackProps> = ({ slug }) => {
                 onClick={() => pick('up')}
                 disabled={submitting}
                 aria-pressed={pendingVote === 'up'}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg border text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-[14px] border text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                   pendingVote === 'up'
                     ? 'border-green-500/60 bg-green-500/15 text-green-300'
                     : 'border-white/15 bg-white/5 text-zinc-300 hover:border-green-500/40 hover:text-green-300'
@@ -110,7 +110,7 @@ const TutoFeedback: React.FC<TutoFeedbackProps> = ({ slug }) => {
                 onClick={() => pick('down')}
                 disabled={submitting}
                 aria-pressed={pendingVote === 'down'}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg border text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-[14px] border text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                   pendingVote === 'down'
                     ? 'border-red-600 bg-red-600 text-white'
                     : 'border-white/15 bg-white/5 text-zinc-300 hover:border-red-500/40 hover:text-red-300'
@@ -131,7 +131,7 @@ const TutoFeedback: React.FC<TutoFeedbackProps> = ({ slug }) => {
                 type="button"
                 onClick={submit}
                 disabled={!pendingVote || !turnstileToken || submitting}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-red-500 hover:bg-red-600 disabled:bg-zinc-700 disabled:cursor-not-allowed text-white font-semibold text-sm transition-colors"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-[14px] bg-red-600 hover:bg-red-700 disabled:bg-white/10 disabled:cursor-not-allowed text-white font-semibold text-sm transition-colors"
               >
                 {submitting && (
                   <Loader2

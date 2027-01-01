@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, 
 import { Search, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { rankSettingsSearch, type SettingsSearchItem } from '@/utils/settingsSearch';
+import { Input } from '@/components/ui/input';
 
 interface SettingsSearchBarProps {
   contentRootRef: RefObject<HTMLElement>;
@@ -129,7 +130,7 @@ export const SettingsSearchBar = ({ contentRootRef, onNavigate }: SettingsSearch
         <span data-settings-search-icon className="pointer-events-none absolute left-2 top-1/2 z-10 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg bg-white/[0.06] text-white" aria-hidden="true">
           <Search className="h-4 w-4" />
         </span>
-        <input
+        <Input
           ref={inputRef}
           type="text"
           inputMode="search"
@@ -151,7 +152,7 @@ export const SettingsSearchBar = ({ contentRootRef, onNavigate }: SettingsSearch
           aria-expanded={isExpanded}
           aria-autocomplete="list"
           aria-activedescendant={isExpanded && results.length ? `settings-search-option-${activeResultIndex}` : undefined}
-          className="h-12 w-full rounded-2xl border border-white/10 bg-[#0d0d13]/95 pl-14 pr-12 text-sm text-white shadow-xl backdrop-blur-xl outline-none focus:border-white/50"
+          className="h-12 pl-14 pr-12"
         />
         {query && (
           <button
@@ -171,7 +172,7 @@ export const SettingsSearchBar = ({ contentRootRef, onNavigate }: SettingsSearch
           <div
             id="settings-search-results"
             role="listbox"
-            className="absolute left-1/2 top-full mt-2 max-h-[min(70vh,42rem)] w-[min(1120px,calc(100vw-2rem))] -translate-x-1/2 overflow-y-auto rounded-2xl border border-white/10 bg-[#0d0d13]/98 p-4 shadow-2xl backdrop-blur-xl"
+            className="absolute left-1/2 top-full mt-2 max-h-[min(70vh,42rem)] w-[min(1120px,calc(100vw-2rem))] -translate-x-1/2 overflow-y-auto rounded-2xl border border-white/10 bg-gray-800 p-4 shadow-2xl"
           >
             {results.length ? (
               <>

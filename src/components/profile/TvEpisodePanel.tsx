@@ -153,7 +153,7 @@ function SeasonBlock({ title, episodes, expanded, onToggle, formatEpisode, onRem
         type="button"
         onClick={onToggle}
         aria-expanded={expanded}
-        className="flex min-h-11 w-full items-center justify-between gap-3 px-4 py-3 text-left text-[15px] font-medium text-white transition-colors hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70"
+        className="flex min-h-11 w-full items-center justify-between gap-3 px-4 py-3 text-left text-[15px] font-medium text-white transition-colors hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white"
       >
         <span className="tabular-nums">{title}</span>
         <ChevronDown

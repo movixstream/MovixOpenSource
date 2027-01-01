@@ -767,11 +767,11 @@ const Home: React.FC = () => {
             style={{
               backgroundImage: `linear-gradient(
                 to right,
-                rgba(15, 23, 42, 0.92) 0%,
-                rgba(15, 23, 42, 0.58) 28%,
-                rgba(15, 23, 42, 0.10) 56%,
-                rgba(15, 23, 42, 0.40) 78%,
-                rgba(15, 23, 42, 0.84) 100%
+                rgba(0, 0, 0, 0.92) 0%,
+                rgba(0, 0, 0, 0.58) 28%,
+                rgba(0, 0, 0, 0.10) 56%,
+                rgba(0, 0, 0, 0.40) 78%,
+                rgba(0, 0, 0, 0.84) 100%
               )`,
             }}
           ></div>
@@ -815,7 +815,7 @@ const Home: React.FC = () => {
             <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
               <Link
                 to={`/tv/${encodeId(FEATURED_SERIES_TMDB_ID)}`}
-                className="inline-flex items-center gap-2 bg-white hover:bg-white/90 text-black px-6 md:px-7 py-3 rounded-2xl font-semibold transition-colors shadow-lg"
+                className="inline-flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white px-6 md:px-7 py-3 rounded-[14px] font-semibold transition-colors shadow-lg"
               >
                 <Info className="w-5 h-5" />
                 {t('home.viewDetails')}

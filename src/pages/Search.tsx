@@ -25,6 +25,7 @@ import { SearchExtras } from '../components/search/SearchExtras';
 import { useSearchExtras } from '../hooks/useSearchExtras';
 import { rememberSearch } from '../utils/recentSearches';
 import { EmptyState } from '../components/profile/ui';
+import { Input } from '@/components/ui/input';
 
 type ViewType = 'grid' | 'list';
 
@@ -698,7 +699,7 @@ const Search: React.FC = () => {
                         >
                             <form onSubmit={handleSubmit} className="space-y-4">
                                 <div className="relative">
-                                    <div className="flex bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl overflow-hidden">
+                                    <div className="flex bg-white/5 backdrop-blur-md border border-white/10 rounded-lg overflow-hidden has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-white [&_button]:-outline-offset-2">
                         <SearchIcon size={20} className="self-center ml-4 text-white opacity-40 shrink-0" />
                                         <input
                                             ref={searchInputRef}
@@ -742,7 +743,7 @@ const Search: React.FC = () => {
                                                 initial={{ opacity: 0, y: -10 }}
                                                 animate={{ opacity: 1, y: 0 }}
                                                 exit={{ opacity: 0, y: -10 }}
-                                                className="absolute z-50 left-0 right-0 top-full bg-black/90 backdrop-blur-md border border-white/10 rounded-2xl shadow-2xl overflow-hidden mt-2 overflow-y-auto min-h-[200px] max-h-[400px] custom-scrollbar"
+                                                className="absolute z-50 left-0 right-0 top-full bg-gray-800 border border-white/10 rounded-2xl shadow-2xl overflow-hidden mt-2 overflow-y-auto min-h-[200px] max-h-[400px] custom-scrollbar"
                                                 style={{ width: searchInputRef.current?.offsetWidth }}
                                             >
                                                 {loadingAutocomplete ? (
@@ -999,14 +1000,14 @@ const Search: React.FC = () => {
                                                 {t('search.keywords')}
                                             </h3>
                                             <div className="relative">
-                                                <input
+                                                <Input
                                                     type="text"
                                                     ref={keywordInputRef}
                                                     value={keywordQuery}
                                                     onChange={handleKeywordChange}
                                                     onFocus={() => keywordQuery.length >= 2 && setShowKeywordSuggestions(true)}
                                                     placeholder={t('search.keywordPlaceholder')}
-                                                    className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder:text-white/30 focus:outline-none focus:border-white/50 transition-colors pr-10"
+                                                    className="h-12 px-4 pr-10"
                                                 />
                                                 {keywordQuery && (
                                                     <button
@@ -1029,7 +1030,7 @@ const Search: React.FC = () => {
                                                             initial={{ opacity: 0, y: -10 }}
                                                             animate={{ opacity: 1, y: 0 }}
                                                             exit={{ opacity: 0, y: -10 }}
-                                                            className="absolute z-50 left-0 right-0 mt-1 bg-black/90 backdrop-blur-md border border-white/10 rounded-xl shadow-2xl overflow-y-auto max-h-80 custom-scrollbar"
+                                                            className="absolute z-50 left-0 right-0 mt-1 bg-gray-800 border border-white/10 rounded-xl shadow-2xl overflow-y-auto max-h-80 custom-scrollbar"
                                                         >
                                                             {loadingKeywordSuggestions ? (
                                                                 <div className="flex items-center justify-center p-4">
@@ -1089,14 +1090,14 @@ const Search: React.FC = () => {
                                                     {t('search.director')}
                                                 </h3>
                                                 <div className="relative">
-                                                    <input
+                                                    <Input
                                                         type="text"
                                                         ref={directorInputRef}
                                                         value={director}
                                                         onChange={handleDirectorChange}
                                                         onFocus={() => director.length >= 2 && setShowDirectorSuggestions(true)}
                                                         placeholder={t('search.directorPlaceholder')}
-                                                        className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder:text-white/30 focus:outline-none focus:border-white/50 transition-colors pr-10"
+                                                        className="h-12 px-4 pr-10"
                                                     />
                                                     {director && (
                                                         <button
@@ -1117,7 +1118,7 @@ const Search: React.FC = () => {
                                                                 initial={{ opacity: 0, y: -10 }}
                                                                 animate={{ opacity: 1, y: 0 }}
                                                                 exit={{ opacity: 0, y: -10 }}
-                                                                className="absolute z-50 left-0 right-0 mt-1 bg-black/90 backdrop-blur-md border border-white/10 rounded-xl shadow-2xl overflow-y-auto max-h-80 custom-scrollbar"
+                                                                className="absolute z-50 left-0 right-0 mt-1 bg-gray-800 border border-white/10 rounded-xl shadow-2xl overflow-y-auto max-h-80 custom-scrollbar"
                                                             >
                                                                 {loadingSuggestions ? (
                                                                     <div className="flex items-center justify-center p-4">
@@ -1167,14 +1168,14 @@ const Search: React.FC = () => {
                                                     {t('search.actor')}
                                                 </h3>
                                                 <div className="relative">
-                                                    <input
+                                                    <Input
                                                         type="text"
                                                         ref={actorInputRef}
                                                         value={actor}
                                                         onChange={handleActorChange}
                                                         onFocus={() => actor.length >= 2 && setShowActorSuggestions(true)}
                                                         placeholder={t('search.actorPlaceholder')}
-                                                        className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder:text-white/30 focus:outline-none focus:border-white/50 transition-colors pr-10"
+                                                        className="h-12 px-4 pr-10"
                                                     />
                                                     {actor && (
                                                         <button
@@ -1195,7 +1196,7 @@ const Search: React.FC = () => {
                                                                 initial={{ opacity: 0, y: -10 }}
                                                                 animate={{ opacity: 1, y: 0 }}
                                                                 exit={{ opacity: 0, y: -10 }}
-                                                                className="absolute z-50 left-0 right-0 mt-1 bg-black/90 backdrop-blur-md border border-white/10 rounded-xl shadow-2xl overflow-y-auto max-h-80 custom-scrollbar"
+                                                                className="absolute z-50 left-0 right-0 mt-1 bg-gray-800 border border-white/10 rounded-xl shadow-2xl overflow-y-auto max-h-80 custom-scrollbar"
                                                             >
                                                                 {loadingSuggestions ? (
                                                                     <div className="flex items-center justify-center p-4">
@@ -1245,13 +1246,13 @@ const Search: React.FC = () => {
                                                     {t('search.year')}
                                                 </h3>
                                                 <div className="relative">
-                                                    <input
+                                                    <Input
                                                         type="text"
                                                         value={year}
                                                         onChange={(e) => setYear(e.target.value.replace(/[^0-9]/g, ''))}
                                                         placeholder={t('search.yearPlaceholder')}
                                                         maxLength={4}
-                                                        className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder:text-white/30 focus:outline-none focus:border-white/50 transition-colors pr-10"
+                                                        className="h-12 px-4 pr-10"
                                                     />
                                                     {year && (
                                                         <button
@@ -1353,12 +1354,12 @@ const Search: React.FC = () => {
                     ) : !query && !hasCriteria && results.length === 0 ? (
                         <RecentSearches onSelect={(text) => navigate(`/search?q=${encodeURIComponent(text)}`)} />
                     ) : ageFilteredResults.length === 0 && !showExtras ? (
-                        <div className="flex flex-col items-center justify-center py-20">
-                            <Film className="w-16 h-16 text-white opacity-10 mb-4" />
-                            <p className="text-white/40">{t('search.noResults')}</p>
-                            <p className="text-white/40 text-sm mt-2">
-                                {maxPages > 1 ? t('search.emptyPageHint') : t('search.modifyCriteria')}
-                            </p>
+                        <div className="py-10">
+                            <EmptyState
+                                icon={<SearchIcon />}
+                                title={t('search.noResults')}
+                                description={maxPages > 1 ? t('search.emptyPageHint') : t('search.modifyCriteria')}
+                            />
                             {/* Une page peut être vide après filtrage client (sans affiche,
                                 sans synopsis, non sorti) : on garde la pagination pour ne
                                 pas forcer l'utilisateur à recommencer sa recherche. */}
@@ -1402,13 +1403,13 @@ const Search: React.FC = () => {
                                             <div className="flex items-center gap-1">
                                                 <button
                                                     onClick={() => setViewType('grid')}
-                                                    className={`group/icon p-2 rounded-xl transition-all ${viewType === 'grid' ? 'bg-white/10 text-white' : 'text-white/40 hover:text-white hover:bg-white/5'}`}
+                                                    className={`group/icon p-2 rounded-xl transition-all ${viewType === 'grid' ? 'bg-red-600 text-white' : 'text-white/40 hover:text-white hover:bg-white/5'}`}
                                                 >
                                                     <LayoutGrid className={(viewType === 'grid' ? "text-white opacity-100" : "text-white opacity-40 group-hover/icon:opacity-100")} size={18} />
                                                 </button>
                                                 <button
                                                     onClick={() => setViewType('list')}
-                                                    className={`group/icon p-2 rounded-xl transition-all ${viewType === 'list' ? 'bg-white/10 text-white' : 'text-white/40 hover:text-white hover:bg-white/5'}`}
+                                                    className={`group/icon p-2 rounded-xl transition-all ${viewType === 'list' ? 'bg-red-600 text-white' : 'text-white/40 hover:text-white hover:bg-white/5'}`}
                                                 >
                                                     <List className={(viewType === 'list' ? "text-white opacity-100" : "text-white opacity-40 group-hover/icon:opacity-100")} size={18} />
                                                 </button>

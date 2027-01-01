@@ -1,6 +1,7 @@
 import React, {
   useCallback, useEffect, useMemo, useRef, useState,
 } from 'react';
+import { CHOICE_BADGE, CHOICE_OFF, CHOICE_ON } from './playerChoice';
 import { SwitchMark } from '@/components/ui/switch';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useLightMode } from '../context/LightModeContext';
@@ -46,6 +47,7 @@ import {
   type NextContentPrefs,
 } from '../utils/nextContentPrefs';
 import { PLAYER_CINEMA_ROOMS, type PlayerCinemaRoom } from '@/utils/playerCinemaRoom';
+import { Input } from '@/components/ui/input';
 
 /**
  * Milestone 4 — mapping des `source_main` types (labels internes du panneau
@@ -303,7 +305,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
   const choiceClass = (active: boolean) =>
     `flex-1 px-3 py-2 text-sm rounded-lg transition-colors ${active
       ? 'bg-red-600 text-white font-medium'
-      : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`;
+      : 'bg-white/5 text-gray-300 hover:bg-white/10'}`;
 
   const [subtitleFilters, setSubtitleFilters] = useState<SubtitleFilters>({
     lang: 'all',
@@ -530,9 +532,9 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
         bottom: 0,
         maxWidth: '90vw'
       }}
-      className="bg-black z-[10002] flex flex-col border-l border-gray-800 shadow-xl"
+      className="bg-gray-800 z-[10002] flex flex-col border-l border-white/10 shadow-xl"
     >
-            <div className="flex flex-col border-b border-gray-800 mb-4">
+            <div className="flex flex-col border-b border-white/10 mb-4">
               <div className="flex justify-between items-center mb-3 px-4 pt-4">
                 <h3 className="text-white font-medium text-lg">{t('watch.settingsTitle')}</h3>
                 <button
@@ -546,9 +548,9 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                 </button>
               </div>
               {/* Updated Tab Button Container with Horizontal Scrolling */}
-              <div className="relative border-b border-gray-700/60">
+              <div className="relative border-b border-white/10">
                 {/* Scroll Hint for Mobile */}
-                <div className="md:hidden text-xs text-gray-400 text-center py-1 bg-gray-800/50">
+                <div className="md:hidden text-xs text-gray-400 text-center py-1 bg-white/5">
                   {t('watch.swipeForMore')}
                 </div>
 
@@ -616,7 +618,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                               <button
                                 onClick={runHlsQualityScan}
                                 title={t('watch.qualityCheckTitle')}
-                                className="flex items-center gap-1 text-xs px-2 py-1 rounded-md bg-gray-800/70 hover:bg-gray-700 text-gray-300 hover:text-white whitespace-nowrap"
+                                className="flex items-center gap-1 text-xs px-2 py-1 rounded-[10px] bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white whitespace-nowrap"
                               >
                                 <Gauge className="w-3.5 h-3.5" />
                                 {t('watch.qualityCheck')}
@@ -676,13 +678,10 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                 <button
                                   onClick={() => handleSourceChange(source.type, source.id, source.url)}
                                   disabled={source.type === 'kisskh_main' && loadingKisskh}
-                                  className={`w-full flex-1 px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center ${isActive ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'
-                                    } ${onlyQualityMenu && embedType && embedUrl && source.type === embedType && source.url === embedUrl ? 'ring-2 ring-red-500 bg-gray-800/80' : ''} ${''
-                                    }`}
+                                  className={`w-full flex-1 px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center ${isActive || (onlyQualityMenu && embedType && embedUrl && source.type === embedType && source.url === embedUrl) ? CHOICE_ON : CHOICE_OFF}`}
                                 >
                                   <div className="min-w-0 flex flex-1 flex-col">
-                                    <span className={`${isActive ? 'text-red-600 font-medium' : 'text-white'} ${''
-                                      }`}>
+                                    <span>
                                       {source.type === 'vodix_main' && <VodixMark className="mr-2 inline-block h-[1.15em] w-[1.15em] align-[-0.2em]" />}
                                       {source.label}
                                       {topLevelForPin && pinnedSourceId === topLevelForPin && (
@@ -709,9 +708,9 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                       />
                                     )}
                                     {onlyQualityMenu && embedType && embedUrl && source.type === embedType && source.url === embedUrl && (
-                                      <span className="ml-2 text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.inProgress')}</span>
+                                      <span className={CHOICE_BADGE}>{t('watch.inProgress')}</span>
                                     )}
-                                    {isActive && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                                    {isActive && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                                   </div>
                                 </button>
                                 {topLevelForPin && (
@@ -736,7 +735,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                       animate={{ opacity: 1, y: 0 }}
                                       exit={{ opacity: 0 }}
                                       transition={getTransition({ duration: 0.15 })}
-                                      className="ml-4 pl-2 border-l-2 border-gray-700 mb-2"
+                                      className="ml-4 pl-2 border-l-2 border-white/10 mb-2"
                                     >
                                       {sortedDarkinoMemo.map((darkiSource, index) => {
                                         // Updated isActive for individual Darkino sources
@@ -751,11 +750,10 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                           >
                                             <button
                                               onClick={() => handleSourceChange('darkino', `darkino_${index}`, darkiSource.m3u8 || '')}
-                                              className={`w-full flex-1 px-4 py-2 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center ${isDarkinoSourceActive ? 'bg-gray-800/80 border-l-2 border-red-600 pl-3' : 'bg-gray-900/40 text-gray-300'
-                                                }`}
+                                              className={`w-full flex-1 px-4 py-2 text-sm text-left rounded-lg flex justify-between items-center ${isDarkinoSourceActive ? CHOICE_ON : CHOICE_OFF}`}
                                             >
                                               <div className="min-w-0 flex flex-1 flex-col">
-                                                <span className={isDarkinoSourceActive ? 'text-red-600 font-medium' : 'text-white'}>
+                                                <span>
                                                   {darkiSource.label || darkiSource.quality || `Source ${index + 1}`}
                                                   {pinnedHosterId === darkiSource.type && darkiSource.type !== 'unknown' && (
                                                     <span className="ml-2 text-xs text-amber-400 font-semibold">#1</span>
@@ -765,7 +763,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                               </div>
                                               <div className="ml-3 flex items-center gap-2">
                                                 <span className="text-xs text-gray-400">{darkiSource.language || t('watch.french')}</span>
-                                                {isDarkinoSourceActive && <span className="text-xs px-2 py-0.5 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                                                {isDarkinoSourceActive && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                                               </div>
                                             </button>
                                             {renderHosterPin(darkiSource.type)}
@@ -785,7 +783,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                       animate={{ opacity: 1, scale: 1 }}
                                       exit={{ opacity: 0, scale: 0.95 }}
                                       transition={getTransition({ duration: 0.2, ease: "easeOut" })}
-                                      className="ml-4 pl-2 border-l-2 border-gray-700 mb-2"
+                                      className="ml-4 pl-2 border-l-2 border-white/10 mb-2"
                                     >
                                       {seekStreamingNexusGroupsMemo.map((group, groupIndex) => (
                                         <HLSServerSelector
@@ -834,11 +832,10 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                           >
                                             <button
                                               onClick={() => handleSourceChange('nexus_hls', `nexus_hls_${sourceIndex}`, nexusSource.url || '')}
-                                              className={`w-full flex-1 px-4 py-2 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center ${isNexusHlsActive ? 'bg-gray-800/80 border-l-2 border-red-600 pl-3' : 'bg-gray-900/40 text-gray-300'
-                                                }`}
+                                              className={`w-full flex-1 px-4 py-2 text-sm text-left rounded-lg flex justify-between items-center ${isNexusHlsActive ? CHOICE_ON : CHOICE_OFF}`}
                                             >
                                               <div className="min-w-0 flex flex-1 flex-col">
-                                                <span className={isNexusHlsActive ? 'text-red-600 font-medium' : 'text-white'}>
+                                                <span>
                                               🚀 {nexusSource.label || `Nexus HLS ${index + 1}`}
                                               {pinnedHosterId === nexusSource.type && nexusSource.type !== 'unknown' && (
                                                 <span className="ml-2 text-xs text-amber-400 font-semibold">#1</span>
@@ -846,7 +843,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                             </span>
                                                 {renderSourceQualityMeta(nexusSource.url, isNexusHlsActive, undefined, nexusSource.label || `Nexus HLS ${index + 1}`)}
                                               </div>
-                                              {isNexusHlsActive && <span className="ml-2 text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                                              {isNexusHlsActive && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                                             </button>
                                             {renderHosterPin(nexusSource.type)}
                                             {renderCopySourceButton(nexusSource.url)}
@@ -867,11 +864,10 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                           >
                                             <button
                                               onClick={() => handleSourceChange('nexus_file', `nexus_file_${index}`, nexusSource.url || '')}
-                                              className={`w-full flex-1 px-4 py-2 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center ${isNexusFileActive ? 'bg-gray-800/80 border-l-2 border-red-600 pl-3' : 'bg-gray-900/40 text-gray-300'
-                                                }`}
+                                              className={`w-full flex-1 px-4 py-2 text-sm text-left rounded-lg flex justify-between items-center ${isNexusFileActive ? CHOICE_ON : CHOICE_OFF}`}
                                             >
                                               <div className="min-w-0 flex flex-1 flex-col">
-                                                <span className={isNexusFileActive ? 'text-red-600 font-medium' : 'text-white'}>
+                                                <span>
                                               📁 {nexusSource.label || `Nexus File ${index + 1}`}
                                               {pinnedHosterId === nexusSource.type && nexusSource.type !== 'unknown' && (
                                                 <span className="ml-2 text-xs text-amber-400 font-semibold">#1</span>
@@ -879,7 +875,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                             </span>
                                                 {renderSourceQualityMeta(nexusSource.url, isNexusFileActive, undefined, nexusSource.label || `Nexus File ${index + 1}`)}
                                               </div>
-                                              {isNexusFileActive && <span className="ml-2 text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                                              {isNexusFileActive && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                                             </button>
                                             {renderHosterPin(nexusSource.type)}
                                             {renderCopySourceButton(nexusSource.url)}
@@ -898,7 +894,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                       animate={{ opacity: 1, y: 0 }}
                                       exit={{ opacity: 0 }}
                                       transition={getTransition({ duration: 0.15 })}
-                                      className="ml-4 pl-2 border-l-2 border-gray-700 mb-2"
+                                      className="ml-4 pl-2 border-l-2 border-white/10 mb-2"
                                     >
                                       {omegaSources && omegaSources.length > 0 && (
                                         <div className="mb-2 mr-2 px-3 py-2 bg-yellow-500/10 border border-yellow-500/20 rounded text-xs text-yellow-500 italic flex items-center gap-2">
@@ -916,7 +912,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                               animate={{ opacity: 1 }}
                                               transition={getTransition({ duration: 0.1, delay: index * 0.02 })}
                                               onClick={() => handleSourceChange('omega', `omega_${index}`, omegaSource.link || '')}
-                                              className={`w-full flex-1 px-4 py-2 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center bg-gray-900/40 text-gray-300 ${isEmbedActive ? 'ring-2 ring-red-500 bg-gray-800/80' : ''}`}
+                                              className={`w-full flex-1 px-4 py-2 text-sm text-left rounded-lg flex justify-between items-center ${isEmbedActive ? CHOICE_ON : CHOICE_OFF}`}
                                             >
                                               <span>
                                                 {capitalizeFirstLetter(omegaSource.player || t('watch.playerN', { n: index + 1 }))}
@@ -927,7 +923,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                               {(omegaSource.player?.toLowerCase().includes('supervideo') || omegaSource.player?.toLowerCase().includes('dropload')) && (
                                                 <span className="text-xs text-gray-400">{t('watch.noAds')}</span>
                                               )}
-                                              {isEmbedActive && <span className="ml-2 text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.inProgress')}</span>}
+                                              {isEmbedActive && <span className={CHOICE_BADGE}>{t('watch.inProgress')}</span>}
                                             </motion.button>
                                             {renderHosterPin(hosterId)}
                                           </div>
@@ -945,7 +941,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                       animate={{ opacity: 1, y: 0 }}
                                       exit={{ opacity: 0 }}
                                       transition={getTransition({ duration: 0.15 })}
-                                      className="ml-4 pl-2 border-l-2 border-gray-700 mb-2"
+                                      className="ml-4 pl-2 border-l-2 border-white/10 mb-2"
                                     >
                                       {coflixSources && coflixSources.length > 0 && coflixSources.map((coflixSource: any, index: number) => {
                                         const coflixUrl = getCoflixPreferredUrl(coflixSource);
@@ -958,7 +954,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                               animate={{ opacity: 1 }}
                                               transition={getTransition({ duration: 0.1, delay: index * 0.02 })}
                                               onClick={() => handleSourceChange('coflix', `coflix_${index}`, coflixUrl)}
-                                              className={`w-full flex-1 px-4 py-2 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center bg-gray-900/40 text-gray-300 ${isCoflixActive ? 'ring-2 ring-red-500 bg-gray-800/80' : ''}`}
+                                              className={`w-full flex-1 px-4 py-2 text-sm text-left rounded-lg flex justify-between items-center ${isCoflixActive ? CHOICE_ON : CHOICE_OFF}`}
                                             >
                                               <span>
                                                 {(coflixSource.quality || `Source ${index + 1}`).split('/')[0].trim() || `Source ${index + 1}`}
@@ -967,7 +963,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                                 )}
                                               </span>
                                               <span className="text-xs text-gray-400">{coflixSource.language || t('watch.french')}</span>
-                                              {isCoflixActive && <span className="ml-2 text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.inProgress')}</span>}
+                                              {isCoflixActive && <span className={CHOICE_BADGE}>{t('watch.inProgress')}</span>}
                                             </motion.button>
                                             {renderHosterPin(hosterId)}
                                           </div>
@@ -985,7 +981,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                       animate={{ opacity: 1, y: 0 }}
                                       exit={{ opacity: 0 }}
                                       transition={getTransition({ duration: 0.15 })}
-                                      className="ml-4 pl-2 border-l-2 border-gray-700 mb-2"
+                                      className="ml-4 pl-2 border-l-2 border-white/10 mb-2"
                                     >
                                       {fstreamSources && fstreamSources.length > 0 && (() => {
                                         const sourcesByCategory = fstreamSources.reduce((acc: Record<string, any[]>, s: any) => {
@@ -1021,7 +1017,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                                       animate={{ opacity: 1 }}
                                                       transition={getTransition({ duration: 0.1, delay: index * 0.02 })}
                                                       onClick={() => handleSourceChange('fstream', `fstream_${index}`, fstreamSource.decoded_url || '')}
-                                                      className={`w-full flex-1 px-4 py-2 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center bg-gray-900/40 text-gray-300 ${isFstreamActive ? 'ring-2 ring-red-500 bg-gray-800/80' : ''}`}
+                                                      className={`w-full flex-1 px-4 py-2 text-sm text-left rounded-lg flex justify-between items-center ${isFstreamActive ? CHOICE_ON : CHOICE_OFF}`}
                                                     >
                                                       <span>
                                                         {fstreamSource.label}
@@ -1031,7 +1027,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                                       </span>
                                                       <div className="flex items-center gap-2">
                                                         <span className="text-xs text-gray-500">{fstreamSource.category}</span>
-                                                        {isFstreamActive && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.inProgress')}</span>}
+                                                        {isFstreamActive && <span className={CHOICE_BADGE}>{t('watch.inProgress')}</span>}
                                                       </div>
                                                     </motion.button>
                                                     {renderHosterPin(hosterId)}
@@ -1055,7 +1051,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                       animate={{ opacity: 1, y: 0 }}
                                       exit={{ opacity: 0 }}
                                       transition={getTransition({ duration: 0.15 })}
-                                      className="ml-4 pl-2 border-l-2 border-gray-700 mb-2"
+                                      className="ml-4 pl-2 border-l-2 border-white/10 mb-2"
                                     >
                                       {wiflixSources && wiflixSources.length > 0 && (() => {
                                         const sourcesByCategory = wiflixSources.reduce((acc: Record<string, any[]>, s: any) => {
@@ -1088,7 +1084,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                                       animate={{ opacity: 1 }}
                                                       transition={getTransition({ duration: 0.1, delay: index * 0.02 })}
                                                       onClick={() => handleSourceChange('wiflix', `wiflix_${index}`, wiflixSource.url || '')}
-                                                      className={`w-full flex-1 px-4 py-2 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center bg-gray-900/40 text-gray-300 ${isWiflixActive ? 'ring-2 ring-red-500 bg-gray-800/80' : ''}`}
+                                                      className={`w-full flex-1 px-4 py-2 text-sm text-left rounded-lg flex justify-between items-center ${isWiflixActive ? CHOICE_ON : CHOICE_OFF}`}
                                                     >
                                                       <span>
                                                         {wiflixSource.label}
@@ -1098,7 +1094,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                                       </span>
                                                       <div className="flex items-center gap-2">
                                                         <span className="text-xs text-gray-500">{wiflixSource.category}</span>
-                                                        {isWiflixActive && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.inProgress')}</span>}
+                                                        {isWiflixActive && <span className={CHOICE_BADGE}>{t('watch.inProgress')}</span>}
                                                       </div>
                                                     </motion.button>
                                                     {renderHosterPin(hosterId)}
@@ -1122,7 +1118,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                       animate={{ opacity: 1, y: 0 }}
                                       exit={{ opacity: 0 }}
                                       transition={getTransition({ duration: 0.15 })}
-                                      className="ml-4 pl-2 border-l-2 border-gray-700 mb-2"
+                                      className="ml-4 pl-2 border-l-2 border-white/10 mb-2"
                                     >
                                       {j1fSources && j1fSources.length > 0 && (() => {
                                         const sourcesByCategory = j1fSources.reduce((acc: Record<string, any[]>, s: any) => {
@@ -1155,7 +1151,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                                       animate={{ opacity: 1 }}
                                                       transition={getTransition({ duration: 0.1, delay: index * 0.02 })}
                                                       onClick={() => handleSourceChange('j1f', `j1f_${index}`, j1fSource.url || '')}
-                                                      className={`w-full flex-1 px-4 py-2 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center bg-gray-900/40 text-gray-300 ${isJ1fActive ? 'ring-2 ring-red-500 bg-gray-800/80' : ''}`}
+                                                      className={`w-full flex-1 px-4 py-2 text-sm text-left rounded-lg flex justify-between items-center ${isJ1fActive ? CHOICE_ON : CHOICE_OFF}`}
                                                     >
                                                       <span>
                                                         {j1fSource.label}
@@ -1165,7 +1161,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                                       </span>
                                                       <div className="flex items-center gap-2">
                                                         <span className="text-xs text-gray-500">{j1fSource.category}</span>
-                                                        {isJ1fActive && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.inProgress')}</span>}
+                                                        {isJ1fActive && <span className={CHOICE_BADGE}>{t('watch.inProgress')}</span>}
                                                       </div>
                                                     </motion.button>
                                                     {renderHosterPin(hosterId)}
@@ -1189,7 +1185,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                       animate={{ opacity: 1, y: 0 }}
                                       exit={{ opacity: 0 }}
                                       transition={getTransition({ duration: 0.15 })}
-                                      className="ml-4 pl-2 border-l-2 border-gray-700 mb-2"
+                                      className="ml-4 pl-2 border-l-2 border-white/10 mb-2"
                                     >
                                       {swiftflowSources && swiftflowSources.length > 0 && (() => {
                                         const sourcesByCategory = swiftflowSources.reduce((acc: Record<string, any[]>, s: any) => {
@@ -1222,7 +1218,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                                       animate={{ opacity: 1 }}
                                                       transition={getTransition({ duration: 0.1, delay: index * 0.02 })}
                                                       onClick={() => handleSourceChange('swiftflow', `swiftflow_${index}`, swiftflowSource.url || '')}
-                                                      className={`w-full flex-1 px-4 py-2 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center bg-gray-900/40 text-gray-300 ${isSwiftflowActive ? 'ring-2 ring-red-500 bg-gray-800/80' : ''}`}
+                                                      className={`w-full flex-1 px-4 py-2 text-sm text-left rounded-lg flex justify-between items-center ${isSwiftflowActive ? CHOICE_ON : CHOICE_OFF}`}
                                                     >
                                                       <span>
                                                         {swiftflowSource.label}
@@ -1232,7 +1228,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                                       </span>
                                                       <div className="flex items-center gap-2">
                                                         <span className="text-xs text-gray-500">{swiftflowSource.category}</span>
-                                                        {isSwiftflowActive && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.inProgress')}</span>}
+                                                        {isSwiftflowActive && <span className={CHOICE_BADGE}>{t('watch.inProgress')}</span>}
                                                       </div>
                                                     </motion.button>
                                                     {renderHosterPin(hosterId)}
@@ -1256,7 +1252,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                       animate={{ opacity: 1, y: 0 }}
                                       exit={{ opacity: 0 }}
                                       transition={getTransition({ duration: 0.15 })}
-                                      className="ml-4 pl-2 border-l-2 border-gray-700 mb-2"
+                                      className="ml-4 pl-2 border-l-2 border-white/10 mb-2"
                                     >
                                       {viperSources && viperSources.length > 0 && sortedViperMemo.map((viperSource: any, index: number) => {
                                         const isViperActive = embedType === 'viper' && embedUrl === viperSource.url;
@@ -1267,7 +1263,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                               animate={{ opacity: 1 }}
                                               transition={getTransition({ duration: 0.1, delay: index * 0.02 })}
                                               onClick={() => handleSourceChange('viper', `viper_${index}`, viperSource.url || '')}
-                                              className={`w-full flex-1 px-4 py-2 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center bg-gray-900/40 text-gray-300 ${isViperActive ? 'ring-2 ring-red-500 bg-gray-800/80' : ''}`}
+                                              className={`w-full flex-1 px-4 py-2 text-sm text-left rounded-lg flex justify-between items-center ${isViperActive ? CHOICE_ON : CHOICE_OFF}`}
                                             >
                                               <span>
                                                 {viperSource.label}
@@ -1278,7 +1274,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                               <div className="flex items-center gap-2">
                                                 <span className="text-xs text-gray-400">{viperSource.quality}</span>
                                                 <span className="text-xs text-gray-500">{viperSource.language}</span>
-                                                {isViperActive && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.inProgress')}</span>}
+                                                {isViperActive && <span className={CHOICE_BADGE}>{t('watch.inProgress')}</span>}
                                               </div>
                                             </motion.button>
                                             {renderHosterPin(viperSource.type)}
@@ -1299,7 +1295,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                       animate={{ opacity: 1, scale: 1 }}
                                       exit={{ opacity: 0, scale: 0.95 }}
                                       transition={getTransition({ duration: 0.2, ease: "easeOut" })}
-                                      className="ml-4 pl-2 border-l-2 border-gray-700 mb-2"
+                                      className="ml-4 pl-2 border-l-2 border-white/10 mb-2"
                                     >
                                       {sortedVoxMemo.map((vSource, index) => {
                                         const isVoxSourceActive = embedType === 'vox' && embedUrl === vSource.link;
@@ -1310,17 +1306,17 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                               animate={{ opacity: 1, x: 0 }}
                                               transition={getTransition({ duration: 0.2, delay: index * 0.03 })}
                                               onClick={() => handleSourceChange('vox', index.toString(), vSource.link)}
-                                              className={`w-full flex-1 px-4 py-2 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center bg-gray-900/40 text-gray-300 ${isVoxSourceActive ? 'ring-2 ring-red-500 bg-gray-800/80' : ''}`}
+                                              className={`w-full flex-1 px-4 py-2 text-sm text-left rounded-lg flex justify-between items-center ${isVoxSourceActive ? CHOICE_ON : CHOICE_OFF}`}
                                             >
                                               <div className="flex flex-col">
-                                                <span className={isVoxSourceActive ? 'text-red-600 font-medium' : 'text-white'}>
+                                                <span>
                                                   {vSource.name}
                                                   {pinnedHosterId === vSource.type && vSource.type !== 'unknown' && (
                                                     <span className="ml-2 text-xs text-amber-400 font-semibold">#1</span>
                                                   )}
                                                 </span>
                                               </div>
-                                              {isVoxSourceActive && <span className="text-xs px-2 py-0.5 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                                              {isVoxSourceActive && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                                             </motion.button>
                                             {renderHosterPin(vSource.type)}
                                           </div>
@@ -1340,7 +1336,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                       animate={{ opacity: 1, y: 0 }}
                                       exit={{ opacity: 0 }}
                                       transition={getTransition({ duration: 0.15 })}
-                                      className="ml-4 pl-2 border-l-2 border-gray-700 mb-2"
+                                      className="ml-4 pl-2 border-l-2 border-white/10 mb-2"
                                     >
                                       {[
                                         { id: 'vidy', label: 'Vidy' },
@@ -1379,11 +1375,11 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                             animate={{ opacity: 1 }}
                                             transition={getTransition({ duration: 0.1, delay: index * 0.02 })}
                                             onClick={() => handleSourceChange('vostfr', vostfrSource.id, sourceUrl)}
-                                            className={`w-full px-4 py-2 text-sm text-left hover:bg-gray-800/80 rounded-lg mb-2 flex justify-between items-center bg-gray-900/40 text-gray-300 ${isVostfrActive ? 'ring-2 ring-red-500 bg-gray-800/80' : ''}`}
+                                            className={`w-full px-4 py-2 text-sm text-left rounded-lg mb-2 flex justify-between items-center ${isVostfrActive ? CHOICE_ON : CHOICE_OFF}`}
                                           >
                                             <span>{vostfrSource.label}</span>
                                             <span className="text-xs text-gray-400">{t('watch.voVostfr')}</span>
-                                            {isVostfrActive && <span className="ml-2 text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.inProgress')}</span>}
+                                            {isVostfrActive && <span className={CHOICE_BADGE}>{t('watch.inProgress')}</span>}
                                           </motion.button>
                                         );
                                       })}
@@ -1400,7 +1396,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                       animate={{ opacity: 1, scale: 1 }}
                                       exit={{ opacity: 0, scale: 0.95 }}
                                       transition={{ duration: 0.2, ease: "easeOut" }}
-                                      className="ml-4 pl-2 border-l-2 border-gray-700 mb-2"
+                                      className="ml-4 pl-2 border-l-2 border-white/10 mb-2"
                                     >
                                       {(source.children ?? []).map((version: { id: string; label: string; detail?: string; url: string }, index: number) => {
                                         const isVersionActive = src === version.url;
@@ -1414,14 +1410,14 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                           >
                                             <button
                                               onClick={() => handleSourceChange('mp4', version.id, version.url)}
-                                              className={`w-full flex-1 px-4 py-2 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center bg-gray-900/40 text-gray-300 ${isVersionActive ? 'ring-2 ring-red-500 bg-gray-800/80' : ''}`}
+                                              className={`w-full flex-1 px-4 py-2 text-sm text-left rounded-lg flex justify-between items-center ${isVersionActive ? CHOICE_ON : CHOICE_OFF}`}
                                             >
                                               <div className="min-w-0 flex flex-1 flex-col">
-                                                <span className={isVersionActive ? 'text-red-600 font-medium' : 'text-white'}>{version.label}</span>
+                                                <span>{version.label}</span>
                                                 {version.detail && <span className="text-xs text-gray-400">{version.detail}</span>}
                                                 {renderSourceQualityMeta(version.url, isVersionActive, undefined, version.label)}
                                               </div>
-                                              {isVersionActive && <span className="text-xs px-2 py-0.5 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                                              {isVersionActive && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                                             </button>
                                             {renderCopySourceButton(version.url)}
                                           </motion.div>
@@ -1440,7 +1436,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                       animate={{ opacity: 1, scale: 1 }}
                                       exit={{ opacity: 0, scale: 0.95 }}
                                       transition={getTransition({ duration: 0.2, ease: "easeOut" })}
-                                      className="ml-4 pl-2 border-l-2 border-gray-700 mb-2"
+                                      className="ml-4 pl-2 border-l-2 border-white/10 mb-2"
                                     >
                                       {purstreamSources && purstreamSources.length > 0 ? (
                                         sortedBravoMemo.map((bravoSource, index) => {
@@ -1455,10 +1451,10 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                             >
                                               <button
                                                 onClick={() => handleSourceChange('bravo', `bravo_${index}`, bravoSource.url)}
-                                                className={`w-full flex-1 px-4 py-2 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center bg-gray-900/40 text-gray-300 ${isBravoActive ? 'ring-2 ring-red-500 bg-gray-800/80' : ''}`}
+                                                className={`w-full flex-1 px-4 py-2 text-sm text-left rounded-lg flex justify-between items-center ${isBravoActive ? CHOICE_ON : CHOICE_OFF}`}
                                               >
                                                 <div className="min-w-0 flex flex-1 flex-col">
-                                                  <span className={isBravoActive ? 'text-red-600 font-medium' : 'text-white'}>
+                                                  <span>
                                                     {bravoSource.label}
                                                     {pinnedHosterId === bravoSource.type && bravoSource.type !== 'unknown' && (
                                                       <span className="ml-2 text-xs text-amber-400 font-semibold">#1</span>
@@ -1466,7 +1462,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                                   </span>
                                                   {renderSourceQualityMeta(bravoSource.url, isBravoActive, undefined, bravoSource.label)}
                                                 </div>
-                                                {isBravoActive && <span className="text-xs px-2 py-0.5 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                                                {isBravoActive && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                                               </button>
                                               {renderHosterPin(bravoSource.type)}
                                               {renderCopySourceButton(bravoSource.url)}
@@ -1491,7 +1487,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                       animate={{ opacity: 1, y: 0 }}
                                       exit={{ opacity: 0 }}
                                       transition={getTransition({ duration: 0.15 })}
-                                      className="ml-4 pl-2 border-l-2 border-gray-700 mb-2"
+                                      className="ml-4 pl-2 border-l-2 border-white/10 mb-2"
                                     >
                                       {sortedViperMemo.map((vSource, index) => {
                                         const isViperSourceActive = embedType === 'viper' && embedUrl === vSource.url && onlyQualityMenu === false;
@@ -1503,11 +1499,10 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                               animate={{ opacity: 1 }}
                                               transition={getTransition({ duration: 0.1, delay: index * 0.02 })}
                                               onClick={() => handleSourceChange('viper', index.toString(), vSource.url)}
-                                              className={`w-full flex-1 px-3 py-2 text-xs text-left hover:bg-gray-800 rounded-md flex justify-between items-center ${isViperSourceActive ? 'bg-gray-800/80' : 'text-gray-300'
-                                                }`}
+                                              className={`w-full flex-1 px-3 py-2 text-xs text-left rounded-md flex justify-between items-center ${isViperSourceActive ? CHOICE_ON : CHOICE_OFF}`}
                                             >
                                               <div className="flex flex-col">
-                                                <span className={`${isViperSourceActive ? 'text-red-500 font-medium' : 'text-gray-300'}`}>
+                                                <span>
                                                   {vSource.label}
                                                   {pinnedHosterId === vSource.type && vSource.type !== 'unknown' && (
                                                     <span className="ml-2 text-[10px] text-amber-400 font-semibold">#1</span>
@@ -1550,10 +1545,9 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                         setVideoAspectRatio('cover');
                         // setShowSettings(false); // REMOVED
                       }}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg mb-2 flex justify-between items-center ${videoAspectRatio === 'cover' ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'
-                        }`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg mb-2 flex justify-between items-center ${videoAspectRatio === 'cover' ? CHOICE_ON : CHOICE_OFF}`}
                     >
-                      <span className={videoAspectRatio === 'cover' ? 'text-red-600 font-medium' : 'text-white'}>{t('watch.formatFill')}</span>
+                      <span>{t('watch.formatFill')}</span>
                       <span className="text-xs text-gray-400">{t('watch.formatFillDesc')}</span>
                     </button>
                     <button
@@ -1561,10 +1555,9 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                         setVideoAspectRatio('contain');
                         // setShowSettings(false); // REMOVED
                       }}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg mb-2 flex justify-between items-center ${videoAspectRatio === 'contain' ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'
-                        }`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg mb-2 flex justify-between items-center ${videoAspectRatio === 'contain' ? CHOICE_ON : CHOICE_OFF}`}
                     >
-                      <span className={videoAspectRatio === 'contain' ? 'text-red-600 font-medium' : 'text-white'}>{t('watch.formatFit')}</span>
+                      <span>{t('watch.formatFit')}</span>
                       <span className="text-xs text-gray-400">{t('watch.formatFitDesc')}</span>
                     </button>
                     <button
@@ -1572,10 +1565,9 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                         setVideoAspectRatio('16:9');
                         // setShowSettings(false); // REMOVED
                       }}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg mb-2 flex justify-between items-center ${videoAspectRatio === '16:9' ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'
-                        }`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg mb-2 flex justify-between items-center ${videoAspectRatio === '16:9' ? CHOICE_ON : CHOICE_OFF}`}
                     >
-                      <span className={videoAspectRatio === '16:9' ? 'text-red-600 font-medium' : 'text-white'}>16:9</span>
+                      <span>16:9</span>
                       <span className="text-xs text-gray-400">{t('watch.formatWide')}</span>
                     </button>
                     <button
@@ -1583,10 +1575,9 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                         setVideoAspectRatio('4:3');
                         // setShowSettings(false); // REMOVED
                       }}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg mb-2 flex justify-between items-center ${videoAspectRatio === '4:3' ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'
-                        }`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg mb-2 flex justify-between items-center ${videoAspectRatio === '4:3' ? CHOICE_ON : CHOICE_OFF}`}
                     >
-                      <span className={videoAspectRatio === '4:3' ? 'text-red-600 font-medium' : 'text-white'}>4:3</span>
+                      <span>4:3</span>
                       <span className="text-xs text-gray-400">{t('watch.formatStandard')}</span>
                     </button>
                     <button
@@ -1594,21 +1585,20 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                         setVideoAspectRatio('original');
                         // setShowSettings(false); // REMOVED
                       }}
-                      className={`w-full px-3 py-2 text-sm text-left hover:bg-gray-800/50 rounded flex justify-between items-center ${videoAspectRatio === 'original' ? 'text-red-600' : 'text-white'
-                        }`}
+                      className={`w-full px-3 py-2 text-sm text-left rounded flex justify-between items-center ${videoAspectRatio === 'original' ? CHOICE_ON : CHOICE_OFF}`}
                     >
                       <span>{t('watch.originalFormat')}</span>
                       <span className="text-xs text-gray-400">{t('watch.formatSource')}</span>
                     </button>
 
-                    <div className="mt-4 pt-4 border-t border-gray-700">
+                    <div className="mt-4 pt-4 border-t border-white/10">
                       <button
                         type="button"
                         role="switch"
                         aria-checked={pauseGrayscaleEnabled}
                         aria-label={t('watch.pauseGrayscale')}
                         onClick={() => handlePauseGrayscaleChange(!pauseGrayscaleEnabled)}
-                        className="w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center gap-4 bg-gray-900/60 hover:bg-gray-800/80 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                        className="w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center gap-4 bg-white/5 hover:bg-white/10 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                       >
                         <span>
                           <span className="block text-white">{t('watch.pauseGrayscale')}</span>
@@ -1619,7 +1609,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                     </div>
 
                     {/* Volume Booster Section */}
-                    <div className="mt-4 pt-4 border-t border-gray-700">
+                    <div className="mt-4 pt-4 border-t border-white/10">
                       <h4 className="text-gray-400 text-xs uppercase tracking-wider mb-3 px-2">{t('watch.volumeBooster')}</h4>
                       <div className="px-2">
                         <div className="flex items-center justify-between mb-2">
@@ -1662,8 +1652,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                       <button
                         key={track.id}
                         onClick={() => handleAudioTrackChange(track.id)}
-                        className={`w-full px-3 py-2 text-sm text-left hover:bg-gray-800/50 rounded ${currentAudioTrack === track.id ? 'text-red-600' : 'text-white'
-                          }`}
+                        className={`w-full px-3 py-2 text-sm text-left rounded ${currentAudioTrack === track.id ? CHOICE_ON : CHOICE_OFF}`}
                       >
                         {/* La langue d'abord, dans la langue du site et avec son
                             drapeau ; le nom d'origine seulement s'il apprend
@@ -1698,12 +1687,11 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                       <h4 className="text-gray-400 text-xs uppercase tracking-wider mb-2 px-2">{t('watch.subtitleControl')}</h4>
                       <button
                         onClick={() => handleSubtitleChange('off')}
-                        className={`w-full px-3 py-2 text-sm text-left hover:bg-gray-800/50 rounded mb-2 ${currentSubtitle === 'off' ? 'bg-gray-800 border-l-4 border-red-600 pl-3 text-red-600 font-medium' : 'text-white'
-                          }`}
+                        className={`w-full px-3 py-2 text-sm text-left rounded mb-2 ${currentSubtitle === 'off' ? CHOICE_ON : CHOICE_OFF}`}
                       >
                         <div className="flex justify-between items-center">
                           <span>{t('watch.disableAllSubtitles')}</span>
-                          {currentSubtitle === 'off' && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                          {currentSubtitle === 'off' && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                         </div>
                       </button>
                     </div>
@@ -1732,14 +1720,13 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                             <button
                               key={id}
                               onClick={() => handleSubtitleChange(id)}
-                              className={`w-full px-3 py-2 text-sm text-left hover:bg-gray-800/50 rounded mb-2 ${currentSubtitle === id ? 'bg-gray-800 border-l-4 border-red-600 pl-3 text-red-600 font-medium' : 'text-white'
-                                }`}
+                              className={`w-full px-3 py-2 text-sm text-left rounded mb-2 ${currentSubtitle === id ? CHOICE_ON : CHOICE_OFF}`}
                             >
                               <div className="flex justify-between items-center">
                                 <span>{track.label}</span>
                                 <div className="flex items-center gap-2">
                                   <span className="text-xs text-gray-400">{getLanguageName(track.language || 'unknown')}</span>
-                                  {currentSubtitle === id && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                                  {currentSubtitle === id && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                                 </div>
                               </div>
                             </button>
@@ -1747,7 +1734,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                         })}
                       </div>
                     ) : (
-                      <div className="mb-4 p-3 bg-gray-800/40 rounded-lg border border-gray-700/50">
+                      <div className="mb-4 p-3 bg-white/5 rounded-lg border border-white/10">
                         <div className="flex items-start space-x-3">
                           <div className="text-white/80 text-lg">ℹ️</div>
                           <div className="flex-1">
@@ -1764,7 +1751,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                     )}
 
                     {/* External subtitles section */}
-                    <div className="mt-4 border-t border-gray-800 pt-3">
+                    <div className="mt-4 border-t border-white/10 pt-3">
                       <h4 className="text-gray-400 text-xs uppercase tracking-wider mb-2 px-2">{t('watch.externalSubtitles')}</h4>
                       <div className="px-2">
                         {/* Show info about what type of content is supported */}
@@ -1777,7 +1764,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                             {t('watch.filmLabel')}
                           </div>
                         ) : (
-                          <div className="text-xs text-gray-400 mb-2 px-2 py-1 bg-gray-800/40 rounded">
+                          <div className="text-xs text-gray-400 mb-2 px-2 py-1 bg-white/5 rounded">
                             {t('watch.selectContentForSubs')}
                           </div>
                         )}
@@ -1832,8 +1819,8 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                     }}
                                     className={`px-2.5 py-1 text-xs rounded-full border transition-colors ${
                                       subtitleFilters.source === option.value
-                                        ? 'bg-red-600 border-red-600 text-white'
-                                        : 'bg-gray-900/40 border-gray-700/60 text-gray-300 hover:bg-gray-800/60'
+                                        ? 'bg-red-600 border-red-600 text-white [&_span]:text-white'
+                                        : 'bg-white/5 border-white/10 text-gray-300 hover:bg-white/10'
                                     }`}
                                   >
                                     {option.value === 'all' ? t('watch.filterAllSources') : option.value}
@@ -1845,7 +1832,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
 
                             {/* Recherche libre */}
                             <div className="mb-2">
-                              <input
+                              <Input
                                 type="text"
                                 value={subtitleFilters.query}
                                 onChange={(e) => {
@@ -1854,7 +1841,6 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                   setVisibleResultCount(60);
                                 }}
                                 placeholder={t('watch.searchByRelease')}
-                                className="w-full px-3 py-2 text-sm bg-gray-900/60 border border-gray-700/60 rounded text-white placeholder:text-white/30 focus:outline-none focus:border-white/50"
                               />
                             </div>
 
@@ -1874,10 +1860,8 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                   <button
                                     key={track.id}
                                     onClick={() => loadExternalSubtitle(track)}
-                                    className={`w-full px-3 py-2 text-sm text-left hover:bg-gray-800/50 rounded flex justify-between items-center ${
-                                      selectedExternalSub?.id === track.id
-                                        ? 'bg-red-600'
-                                        : 'bg-gray-900/40 text-white'
+                                    className={`w-full px-3 py-2 text-sm text-left rounded flex justify-between items-center ${
+                                      selectedExternalSub?.id === track.id ? CHOICE_ON : CHOICE_OFF
                                     }`}
                                   >
                                     <div className="min-w-0 flex-1 pr-3">
@@ -1888,7 +1872,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                         <span>{getLanguageName?.(track.lang) || track.lang}</span>
                                         <span>•</span>
                                         <span>{track.format}</span>
-                                        <span className="px-1.5 py-0.5 rounded bg-gray-800/80 text-gray-300">
+                                        <span className="px-1.5 py-0.5 rounded bg-white/5 text-gray-300">
                                           {track.source}
                                         </span>
                                       </div>
@@ -1905,7 +1889,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                               <button
                                 type="button"
                                 onClick={() => setVisibleResultCount(count => count + 60)}
-                                className="mt-2 w-full px-3 py-2 text-sm text-white bg-gray-900/60 hover:bg-gray-800 rounded-lg border border-gray-700/60 transition-colors"
+                                className="mt-2 w-full px-3 py-2 text-sm text-white bg-white/5 hover:bg-white/10 rounded-[14px] border border-white/10 transition-colors"
                               >
                                 {t('watch.showMoreResults')}
                               </button>
@@ -1955,7 +1939,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                             <span>{t('watch.translating')}</span>
                             <span>{translationProgress.done}/{translationProgress.total}</span>
                           </div>
-                          <div className="w-full h-2 bg-gray-700 rounded-full overflow-hidden">
+                          <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden">
                             <div
                               className="h-full bg-red-600 rounded-full transition-all duration-300"
                               style={{ width: `${(translationProgress.done / translationProgress.total) * 100}%` }}
@@ -1963,7 +1947,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                           </div>
                           <button
                             onClick={cancelSubtitleTranslation}
-                            className="w-full px-3 py-1.5 bg-gray-700 hover:bg-gray-600 text-white text-xs rounded transition-colors"
+                            className="w-full px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white text-xs rounded-[10px] transition-colors"
                           >
                             {t('watch.cancelTranslation')}
                           </button>
@@ -1985,7 +1969,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                     </div>
 
                     {translatedSubtitleHistory.length > 0 && (
-                      <div className="mb-4 border-t border-gray-800 pt-3">
+                      <div className="mb-4 border-t border-white/10 pt-3">
                         <h4 className="text-gray-400 text-xs uppercase tracking-wider mb-2 px-2">
                           {t('watch.translatedSubtitles')}
                         </h4>
@@ -1997,9 +1981,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                 type="button"
                                 key={entry.id}
                                 onClick={() => activateTranslatedSubtitle(entry.id)}
-                                className={`w-full px-3 py-2.5 text-left rounded-lg transition-colors ${isActive
-                                  ? 'bg-red-600'
-                                  : 'bg-gray-900/40 hover:bg-gray-800/70'}`}
+                                className={`w-full px-3 py-2.5 text-left rounded-lg transition-colors ${isActive ? CHOICE_ON : CHOICE_OFF}`}
                               >
                                 <div className="flex items-start justify-between gap-3">
                                   <div className="min-w-0 flex-1">
@@ -2013,7 +1995,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                     </div>
                                   </div>
                                   {isActive && (
-                                    <span className="shrink-0 text-xs px-2 py-1 bg-red-600 text-white rounded-full">
+                                    <span className={CHOICE_BADGE}>
                                       {t('watch.active')}
                                     </span>
                                   )}
@@ -2073,74 +2055,66 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                     <button
                       disabled={!canChangePlaybackSpeed}
                       onClick={() => handlePlaybackSpeedChange(0.25)}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg mb-2 disabled:cursor-not-allowed disabled:opacity-50 flex justify-between items-center ${playbackSpeed === 0.25 ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'
-                        }`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg mb-2 disabled:cursor-not-allowed disabled:opacity-50 flex justify-between items-center ${playbackSpeed === 0.25 ? CHOICE_ON : CHOICE_OFF}`}
                     >
-                      <span className={playbackSpeed === 0.25 ? 'text-red-600 font-medium' : 'text-white'}>0.25×</span>
-                      {playbackSpeed === 0.25 && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                      <span>0.25×</span>
+                      {playbackSpeed === 0.25 && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                     </button>
                     <button
                       disabled={!canChangePlaybackSpeed}
                       onClick={() => handlePlaybackSpeedChange(0.5)}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg mb-2 disabled:cursor-not-allowed disabled:opacity-50 flex justify-between items-center ${playbackSpeed === 0.5 ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'
-                        }`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg mb-2 disabled:cursor-not-allowed disabled:opacity-50 flex justify-between items-center ${playbackSpeed === 0.5 ? CHOICE_ON : CHOICE_OFF}`}
                     >
-                      <span className={playbackSpeed === 0.5 ? 'text-red-600 font-medium' : 'text-white'}>0.5×</span>
-                      {playbackSpeed === 0.5 && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                      <span>0.5×</span>
+                      {playbackSpeed === 0.5 && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                     </button>
                     <button
                       disabled={!canChangePlaybackSpeed}
                       onClick={() => handlePlaybackSpeedChange(0.75)}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg mb-2 disabled:cursor-not-allowed disabled:opacity-50 flex justify-between items-center ${playbackSpeed === 0.75 ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'
-                        }`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg mb-2 disabled:cursor-not-allowed disabled:opacity-50 flex justify-between items-center ${playbackSpeed === 0.75 ? CHOICE_ON : CHOICE_OFF}`}
                     >
-                      <span className={playbackSpeed === 0.75 ? 'text-red-600 font-medium' : 'text-white'}>0.75×</span>
-                      {playbackSpeed === 0.75 && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                      <span>0.75×</span>
+                      {playbackSpeed === 0.75 && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                     </button>
                     <button
                       disabled={!canChangePlaybackSpeed}
                       onClick={() => handlePlaybackSpeedChange(1)}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg mb-2 disabled:cursor-not-allowed disabled:opacity-50 flex justify-between items-center ${playbackSpeed === 1 ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'
-                        }`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg mb-2 disabled:cursor-not-allowed disabled:opacity-50 flex justify-between items-center ${playbackSpeed === 1 ? CHOICE_ON : CHOICE_OFF}`}
                     >
-                      <span className={playbackSpeed === 1 ? 'text-red-600 font-medium' : 'text-white'}>{t('watch.normalSpeedLabel')}</span>
-                      {playbackSpeed === 1 && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                      <span>{t('watch.normalSpeedLabel')}</span>
+                      {playbackSpeed === 1 && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                     </button>
                     <button
                       disabled={!canChangePlaybackSpeed}
                       onClick={() => handlePlaybackSpeedChange(1.25)}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg mb-2 disabled:cursor-not-allowed disabled:opacity-50 flex justify-between items-center ${playbackSpeed === 1.25 ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'
-                        }`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg mb-2 disabled:cursor-not-allowed disabled:opacity-50 flex justify-between items-center ${playbackSpeed === 1.25 ? CHOICE_ON : CHOICE_OFF}`}
                     >
-                      <span className={playbackSpeed === 1.25 ? 'text-red-600 font-medium' : 'text-white'}>1.25×</span>
-                      {playbackSpeed === 1.25 && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                      <span>1.25×</span>
+                      {playbackSpeed === 1.25 && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                     </button>
                     <button
                       disabled={!canChangePlaybackSpeed}
                       onClick={() => handlePlaybackSpeedChange(1.5)}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg mb-2 disabled:cursor-not-allowed disabled:opacity-50 flex justify-between items-center ${playbackSpeed === 1.5 ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'
-                        }`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg mb-2 disabled:cursor-not-allowed disabled:opacity-50 flex justify-between items-center ${playbackSpeed === 1.5 ? CHOICE_ON : CHOICE_OFF}`}
                     >
-                      <span className={playbackSpeed === 1.5 ? 'text-red-600 font-medium' : 'text-white'}>1.5×</span>
-                      {playbackSpeed === 1.5 && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                      <span>1.5×</span>
+                      {playbackSpeed === 1.5 && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                     </button>
                     <button
                       disabled={!canChangePlaybackSpeed}
                       onClick={() => handlePlaybackSpeedChange(1.75)}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg mb-2 disabled:cursor-not-allowed disabled:opacity-50 flex justify-between items-center ${playbackSpeed === 1.75 ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'
-                        }`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg mb-2 disabled:cursor-not-allowed disabled:opacity-50 flex justify-between items-center ${playbackSpeed === 1.75 ? CHOICE_ON : CHOICE_OFF}`}
                     >
-                      <span className={playbackSpeed === 1.75 ? 'text-red-600 font-medium' : 'text-white'}>1.75×</span>
-                      {playbackSpeed === 1.75 && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                      <span>1.75×</span>
+                      {playbackSpeed === 1.75 && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                     </button>
                     <button
                       disabled={!canChangePlaybackSpeed}
                       onClick={() => handlePlaybackSpeedChange(2)}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg mb-2 disabled:cursor-not-allowed disabled:opacity-50 flex justify-between items-center ${playbackSpeed === 2 ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'
-                        }`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg mb-2 disabled:cursor-not-allowed disabled:opacity-50 flex justify-between items-center ${playbackSpeed === 2 ? CHOICE_ON : CHOICE_OFF}`}
                     >
-                      <span className={playbackSpeed === 2 ? 'text-red-600 font-medium' : 'text-white'}>2×</span>
-                      {playbackSpeed === 2 && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                      <span>2×</span>
+                      {playbackSpeed === 2 && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                     </button>
                   </motion.div>
                 )}
@@ -2172,7 +2146,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                     </div>
 
                     {/* Toggle Auto Next Episode */}
-                    <div className="mb-3 pt-4 border-t border-gray-700/60">
+                    <div className="mb-3 pt-4 border-t border-white/10">
                       <h3 className="text-base font-semibold text-white mb-2">{t('watch.autoNextEpisode')}</h3>
                       <button
                         type="button"
@@ -2189,7 +2163,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
 
                     {/* Toggle Keep Fullscreen On Episode Change (séries / animes uniquement) */}
                     {(tvShowId || isAnime) && (
-                      <div className="mb-3 pt-4 border-t border-gray-700/60">
+                      <div className="mb-3 pt-4 border-t border-white/10">
                         <h3 className="text-base font-semibold text-white mb-2">{t('watch.keepFullscreen')}</h3>
                         <button
                           type="button"
@@ -2207,7 +2181,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
 
                     {/* Toggle Resume Playback On Episode Change (séries / animes uniquement) */}
                     {(tvShowId || isAnime) && (
-                      <div className="mb-3 pt-4 border-t border-gray-700/60">
+                      <div className="mb-3 pt-4 border-t border-white/10">
                         <h3 className="text-base font-semibold text-white mb-2">{t('watch.resumePlayback')}</h3>
                         <button
                           type="button"
@@ -2225,7 +2199,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
 
                     {/* Toggle Keep PiP On Episode Change (séries / animes uniquement) */}
                     {(tvShowId || isAnime) && (
-                      <div className="mb-3 pt-4 border-t border-gray-700/60">
+                      <div className="mb-3 pt-4 border-t border-white/10">
                         <h3 className="text-base font-semibold text-white mb-2">{t('watch.keepPip')}</h3>
                         <button
                           type="button"
@@ -2242,7 +2216,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                     )}
 
                     {/* Proposition « À suivre » : forme, déclenchement, décompte */}
-                    <div className="mb-3 pt-4 border-t border-gray-700/60">
+                    <div className="mb-3 pt-4 border-t border-white/10">
                       <h3 className="text-base font-semibold text-white mb-2">{t('watch.nextContentPopup')}</h3>
 
                       {/* Forme */}
@@ -2404,7 +2378,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                     </div>
 
                     {skipSettings && (
-                      <div className="pt-4 border-t border-gray-700/60">
+                      <div className="pt-4 border-t border-white/10">
                         <SkipSegmentsPanel
                           settings={skipSettings}
                           providerStatus={segmentProviderStatus}
@@ -2422,11 +2396,11 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                     )}
 
                     {/* Reset Current Progress */}
-                    <div className="mb-3 pt-4 border-t border-gray-700/60">
+                    <div className="mb-3 pt-4 border-t border-white/10">
                       <h3 className="text-base font-semibold text-white mb-2">{t('watch.reset')}</h3>
                       <button
                         onClick={resetCurrentProgress}
-                        className="w-full px-4 py-3 text-sm text-center rounded-lg bg-red-600 hover:bg-red-700 text-white transition-colors focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-black/50"
+                        className="w-full px-4 py-3 text-sm text-center rounded-[14px] bg-red-600 hover:bg-red-700 text-white transition-colors focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-black/50"
                       >
                         {t('watch.resetProgress')}
                       </button>
@@ -2435,7 +2409,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                         <>
                           <button
                             onClick={resetSeriesProgress}
-                            className="w-full mt-3 px-4 py-3 text-sm text-center rounded-lg bg-red-600 hover:bg-red-700 text-white transition-colors focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-black/50"
+                            className="w-full mt-3 px-4 py-3 text-sm text-center rounded-[14px] bg-red-600 hover:bg-red-700 text-white transition-colors focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-black/50"
                           >
                             {t('watch.resetSeriesProgress')}
                           </button>
@@ -2465,61 +2439,61 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                     {/* Off */}
                     <button
                       onClick={() => handleAudioEnhancerChange('off')}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center transition-colors ${audioEnhancerMode === 'off' ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'}`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center transition-colors ${audioEnhancerMode === 'off' ? CHOICE_ON : CHOICE_OFF}`}
                     >
                       <div className="flex flex-col">
-                        <span className={audioEnhancerMode === 'off' ? 'text-red-500 font-medium' : 'text-white'}>{t('watch.audioOff')}</span>
+                        <span>{t('watch.audioOff')}</span>
                         <span className="text-xs text-gray-500">{t('watch.audioOffDesc')}</span>
                       </div>
-                      {audioEnhancerMode === 'off' && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                      {audioEnhancerMode === 'off' && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                     </button>
 
                     {/* Cinema */}
                     <button
                       onClick={() => handleAudioEnhancerChange('cinema')}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center transition-colors ${audioEnhancerMode === 'cinema' ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'}`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center transition-colors ${audioEnhancerMode === 'cinema' ? CHOICE_ON : CHOICE_OFF}`}
                     >
                       <div className="flex flex-col">
-                        <span className={audioEnhancerMode === 'cinema' ? 'text-red-400 font-medium' : 'text-white'}>{t('watch.audioCinema')}</span>
+                        <span>{t('watch.audioCinema')}</span>
                         <span className="text-xs text-gray-500">{t('watch.audioCinemaDesc')}</span>
                       </div>
-                      {audioEnhancerMode === 'cinema' && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                      {audioEnhancerMode === 'cinema' && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                     </button>
 
                     {/* Music */}
                     <button
                       onClick={() => handleAudioEnhancerChange('music')}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center transition-colors ${audioEnhancerMode === 'music' ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'}`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center transition-colors ${audioEnhancerMode === 'music' ? CHOICE_ON : CHOICE_OFF}`}
                     >
                       <div className="flex flex-col">
-                        <span className={audioEnhancerMode === 'music' ? 'text-red-400 font-medium' : 'text-white'}>{t('watch.audioMusic')}</span>
+                        <span>{t('watch.audioMusic')}</span>
                         <span className="text-xs text-gray-500">{t('watch.audioMusicDesc')}</span>
                       </div>
-                      {audioEnhancerMode === 'music' && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                      {audioEnhancerMode === 'music' && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                     </button>
 
                     {/* Dialogue */}
                     <button
                       onClick={() => handleAudioEnhancerChange('dialogue')}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center transition-colors ${audioEnhancerMode === 'dialogue' ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'}`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center transition-colors ${audioEnhancerMode === 'dialogue' ? CHOICE_ON : CHOICE_OFF}`}
                     >
                       <div className="flex flex-col">
-                        <span className={audioEnhancerMode === 'dialogue' ? 'text-red-400 font-medium' : 'text-white'}>{t('watch.audioDialogue')}</span>
+                        <span>{t('watch.audioDialogue')}</span>
                         <span className="text-xs text-gray-500">{t('watch.audioDialogueDesc')}</span>
                       </div>
-                      {audioEnhancerMode === 'dialogue' && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                      {audioEnhancerMode === 'dialogue' && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                     </button>
 
                     {/* Custom */}
                     <button
                       onClick={() => handleAudioEnhancerChange('custom')}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center transition-colors ${audioEnhancerMode === 'custom' ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'}`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center transition-colors ${audioEnhancerMode === 'custom' ? CHOICE_ON : CHOICE_OFF}`}
                     >
                       <div className="flex flex-col">
-                        <span className={audioEnhancerMode === 'custom' ? 'text-red-400 font-medium' : 'text-white'}>{t('watch.audioCustom')}</span>
+                        <span>{t('watch.audioCustom')}</span>
                         <span className="text-xs text-gray-500">{t('watch.audioCustomDesc')}</span>
                       </div>
-                      {audioEnhancerMode === 'custom' && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                      {audioEnhancerMode === 'custom' && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                     </button>
 
                     {/* Custom Audio Sliders */}
@@ -2528,7 +2502,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                         initial={{ opacity: 0, height: 0 }}
                         animate={{ opacity: 1, height: 'auto' }}
                         exit={{ opacity: 0, height: 0 }}
-                        className="mt-3 p-4 bg-gray-900/80 rounded-xl border border-white/10 space-y-4"
+                        className="mt-3 p-4 bg-white/5 rounded-xl border border-white/10 space-y-4"
                       >
                         <h4 className="text-sm font-semibold text-white mb-2">{t('watch.equalizer')}</h4>
 
@@ -2602,7 +2576,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                             onPreview={(value) => handleCustomAudioChange('trebleFreq', value)} />
                         </div>
 
-                        <h4 className="text-sm font-semibold text-orange-400 mt-4 mb-2 pt-3 border-t border-gray-700/50">{t('watch.compressorTitle')}</h4>
+                        <h4 className="text-sm font-semibold text-orange-400 mt-4 mb-2 pt-3 border-t border-white/10">{t('watch.compressorTitle')}</h4>
 
                         {/* Compressor Threshold */}
                         <div>
@@ -2652,7 +2626,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                             localStorage.setItem('playerCustomAudio', JSON.stringify(defaults));
                             applyAudioEnhancerPreset('custom', defaults);
                           }}
-                          className="w-full mt-2 px-3 py-2 text-xs text-center rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 transition-colors border border-gray-700/50"
+                          className="w-full mt-2 px-3 py-2 text-xs text-center rounded-[10px] bg-white/5 hover:bg-white/10 text-gray-300 transition-colors border border-white/10"
                         >
                           {t('watch.resetValues')}
                         </button>
@@ -2660,7 +2634,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                     )}
 
                     {/* Info */}
-                    <div className="mt-4 p-3 bg-gray-800/50 rounded-lg border border-gray-700/50">
+                    <div className="mt-4 p-3 bg-white/5 rounded-lg border border-white/10">
                       <p className="text-xs text-gray-400">
                         {t('watch.audioEnhancerInfo')}
                       </p>
@@ -2686,61 +2660,61 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                     {/* Off */}
                     <button
                       onClick={() => handleVideoOledChange('off')}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center transition-colors ${videoOledMode === 'off' ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'}`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center transition-colors ${videoOledMode === 'off' ? CHOICE_ON : CHOICE_OFF}`}
                     >
                       <div className="flex flex-col">
-                        <span className={videoOledMode === 'off' ? 'text-red-500 font-medium' : 'text-white'}>{t('watch.oledOff')}</span>
+                        <span>{t('watch.oledOff')}</span>
                         <span className="text-xs text-gray-500">{t('watch.oledOffDesc')}</span>
                       </div>
-                      {videoOledMode === 'off' && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                      {videoOledMode === 'off' && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                     </button>
 
                     {/* Natural OLED */}
                     <button
                       onClick={() => handleVideoOledChange('natural')}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center transition-colors ${videoOledMode === 'natural' ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'}`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center transition-colors ${videoOledMode === 'natural' ? CHOICE_ON : CHOICE_OFF}`}
                     >
                       <div className="flex flex-col">
-                        <span className={videoOledMode === 'natural' ? 'text-red-400 font-medium' : 'text-white'}>{t('watch.oledNatural')}</span>
+                        <span>{t('watch.oledNatural')}</span>
                         <span className="text-xs text-gray-500">{t('watch.oledNaturalDesc')}</span>
                       </div>
-                      {videoOledMode === 'natural' && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                      {videoOledMode === 'natural' && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                     </button>
 
                     {/* Cinema OLED */}
                     <button
                       onClick={() => handleVideoOledChange('cinema')}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center transition-colors ${videoOledMode === 'cinema' ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'}`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center transition-colors ${videoOledMode === 'cinema' ? CHOICE_ON : CHOICE_OFF}`}
                     >
                       <div className="flex flex-col">
-                        <span className={videoOledMode === 'cinema' ? 'text-red-400 font-medium' : 'text-white'}>{t('watch.oledCinema')}</span>
+                        <span>{t('watch.oledCinema')}</span>
                         <span className="text-xs text-gray-500">{t('watch.oledCinemaDesc')}</span>
                       </div>
-                      {videoOledMode === 'cinema' && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                      {videoOledMode === 'cinema' && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                     </button>
 
                     {/* Vivid OLED */}
                     <button
                       onClick={() => handleVideoOledChange('vivid')}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center transition-colors ${videoOledMode === 'vivid' ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'}`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center transition-colors ${videoOledMode === 'vivid' ? CHOICE_ON : CHOICE_OFF}`}
                     >
                       <div className="flex flex-col">
-                        <span className={videoOledMode === 'vivid' ? 'text-red-400 font-medium' : 'text-white'}>{t('watch.oledVivid')}</span>
+                        <span>{t('watch.oledVivid')}</span>
                         <span className="text-xs text-gray-500">{t('watch.oledVividDesc')}</span>
                       </div>
-                      {videoOledMode === 'vivid' && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                      {videoOledMode === 'vivid' && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                     </button>
 
                     {/* Custom OLED */}
                     <button
                       onClick={() => handleVideoOledChange('custom')}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center transition-colors ${videoOledMode === 'custom' ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'}`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center transition-colors ${videoOledMode === 'custom' ? CHOICE_ON : CHOICE_OFF}`}
                     >
                       <div className="flex flex-col">
-                        <span className={videoOledMode === 'custom' ? 'text-red-400 font-medium' : 'text-white'}>{t('watch.oledCustom')}</span>
+                        <span>{t('watch.oledCustom')}</span>
                         <span className="text-xs text-gray-500">{t('watch.oledCustomDesc')}</span>
                       </div>
-                      {videoOledMode === 'custom' && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                      {videoOledMode === 'custom' && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                     </button>
 
                     {/* Custom OLED Sliders */}
@@ -2749,7 +2723,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                         initial={{ opacity: 0, height: 0 }}
                         animate={{ opacity: 1, height: 'auto' }}
                         exit={{ opacity: 0, height: 0 }}
-                        className="mt-3 p-4 bg-gray-900/80 rounded-xl border border-white/10 space-y-4"
+                        className="mt-3 p-4 bg-white/5 rounded-xl border border-white/10 space-y-4"
                       >
                         {/* Contrast */}
                         <div>
@@ -2802,7 +2776,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                             setCustomOled(defaults);
                             localStorage.setItem('playerCustomOled', JSON.stringify(defaults));
                           }}
-                          className="w-full mt-2 px-3 py-2 text-xs text-center rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 transition-colors border border-gray-700/50"
+                          className="w-full mt-2 px-3 py-2 text-xs text-center rounded-[10px] bg-white/5 hover:bg-white/10 text-gray-300 transition-colors border border-white/10"
                         >
                           {t('watch.resetValues')}
                         </button>
@@ -2814,7 +2788,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                       <motion.div
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
-                        className="mt-4 p-3 bg-gradient-to-r from-gray-800/80 to-gray-900/80 rounded-lg border border-gray-700/50"
+                        className="mt-4 p-3 bg-white/5 rounded-lg border border-white/10"
                       >
                         <div className="flex items-center gap-2 mb-2">
                           <div className="w-2 h-2 rounded-full animate-pulse bg-red-500" />
@@ -2827,7 +2801,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                     )}
 
                     {/* Info */}
-                    <div className="mt-3 p-3 bg-gray-800/50 rounded-lg border border-gray-700/50">
+                    <div className="mt-3 p-3 bg-white/5 rounded-lg border border-white/10">
                       <p className="text-xs text-gray-400">
                         {t('watch.oledInfo')}
                       </p>
@@ -2835,7 +2809,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
 
                     {/* Salle 3D : la vidéo passe sur l'écran d'une vraie salle de ciné en 3D */}
                     {handleCinemaRoomChange && (
-                      <div className="pt-4 mt-2 border-t border-gray-800">
+                      <div className="pt-4 mt-2 border-t border-white/10">
                         <h3 className="text-base font-semibold text-white mb-1">{t('watch.cinemaRoom.title')}</h3>
                         <p className="text-xs text-gray-400 mb-3">{t('watch.cinemaRoom.desc')}</p>
                         <div className="grid grid-cols-2 gap-2">
@@ -2845,7 +2819,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                               type="button"
                               aria-pressed={cinemaRoom === room}
                               onClick={() => handleCinemaRoomChange(room)}
-                              className={`min-h-11 px-3 py-2 text-sm text-left rounded-lg transition-colors ${cinemaRoom === room ? 'bg-red-600 text-white font-medium' : 'bg-gray-900/60 text-gray-200 hover:bg-gray-800/80'}`}
+                              className={`min-h-11 px-3 py-2 text-sm text-left rounded-lg transition-colors ${cinemaRoom === room ? 'bg-red-600 text-white font-medium' : 'bg-white/5 text-gray-200 hover:bg-white/10'}`}
                             >
                               {t(`watch.cinemaRoom.rooms.${room}`)}
                             </button>
@@ -2855,7 +2829,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                           <button
                             type="button"
                             onClick={openCinemaSeatPicker}
-                            className="mt-2 w-full min-h-11 px-3 py-2 text-sm text-left rounded-lg bg-gray-900/60 text-gray-200 hover:bg-gray-800/80 transition-colors"
+                            className="mt-2 w-full min-h-11 px-3 py-2 text-sm text-left rounded-lg bg-white/5 text-gray-200 hover:bg-white/10 transition-colors"
                           >
                             {t('watch.cinemaRoom.chooseSeat')}
                           </button>

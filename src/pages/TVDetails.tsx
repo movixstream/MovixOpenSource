@@ -1,6 +1,7 @@
+import { Spinner } from '@/components/profile/ui';
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
-import { Bookmark, Check, Download, EyeOff, Heart, ListPlus, Loader, Network, Play, Share, Star, Video } from 'lucide-react';
+import { Bookmark, Check, Download, EyeOff, Heart, ListPlus, Network, Play, Share, Star, Video } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { MotionConfig } from 'framer-motion';
@@ -24,6 +25,7 @@ import { useWrappedTracker } from '../hooks/useWrappedTracker';
 import LazySection from '../components/LazySection';
 import SEO from '../components/SEO';
 import i18n from '../i18n';
+import { formatDuration } from '@/utils/duration';
 import { useAgeLimit } from '../hooks/useAgeUnrestricted';
 import { ageCertification, getClassificationLabel, isContentAllowed } from '../utils/certificationUtils';
 import { useTvAiringSchedule } from '@/hooks/useTvAiringSchedule';
@@ -51,7 +53,7 @@ import {
 import {
   TvEpisodeList, TvEpisodeViewSwitch, TvEpisodesToolbar, TvFullDetails, TvSeasonPills,
   animeLanguageLabel, animeSeasonNumber, toAnimeEpisodeItem, toTvEpisodeItem, tvEpisodeCardWidth,
-  tvEpisodeRowThumbWidth, tvEpisodeWatchState, tvRuntimeText,
+  tvEpisodeRowThumbWidth, tvEpisodeWatchState,
   useTvAnime, useTvEpisodeLists, useTvImagesAndTrailer, useTvMultiLangVideos, useTvResume, useTvShowDetails,
   useTvWatchStatus,
   type TvEpisode, type TvEpisodeItem, type TvEpisodeView, type TvSeasonOption,
@@ -556,7 +558,7 @@ const TVDetails = ({ onRetry }: { onRetry: () => void }): JSX.Element => {
     .filter((runtime): runtime is number => typeof runtime === 'number' && runtime > 0);
   const averageRuntime = tvShow.episode_run_time?.[0]
     || (episodeRuntimes.length > 0 ? Math.round(episodeRuntimes.reduce((sum, runtime) => sum + runtime, 0) / episodeRuntimes.length) : 0);
-  const averageRuntimeLabel = averageRuntime > 0 ? tvRuntimeText(averageRuntime, t) : null;
+  const averageRuntimeLabel = averageRuntime > 0 ? formatDuration(averageRuntime, language) : null;
   const mainNetwork = networks[0]?.name ?? null;
   // Dernier épisode diffusé et prochain épisode, masqués par l'anti-spoil.
   const broadcastValue = (episode: TvEpisodeDate & { name: string }, date: string | null) => (shouldHide('episodeNames', watchStatus.episodeWatched[`s${episode.season_number}e${episode.episode_number}`])
@@ -1130,9 +1132,7 @@ const TVDetails = ({ onRetry }: { onRetry: () => void }): JSX.Element => {
               minHeight="320px"
             >
               {details.loadingSimilar ? (
-                <div className="flex h-64 items-center justify-center">
-                  <Loader aria-hidden="true" className="size-8 animate-spin text-red-600 motion-reduce:animate-none" />
-                </div>
+                <Spinner className="h-64 py-0" />
               ) : recommendations.length > 0 ? (
                 <div className={DETAILS_CAROUSEL_ALIGN}>
                   <EmblaCarousel

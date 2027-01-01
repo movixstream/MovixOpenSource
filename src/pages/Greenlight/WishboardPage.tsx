@@ -1,3 +1,4 @@
+import { EmptyState, Spinner } from '@/components/profile/ui';
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
@@ -297,7 +298,7 @@ const WishboardPage: React.FC = () => {
                                 <Button
                                     size="lg"
                                     onClick={() => setIsLoginModalOpen(true)}
-                                    className="bg-white text-black hover:bg-white/90 rounded-full px-8 h-12 text-base font-semibold transition-transform hover:scale-105"
+                                    className="px-8 font-semibold"
                                 >
                                     {t('greenlight.joinMovement')}
                                 </Button>
@@ -369,31 +370,16 @@ const WishboardPage: React.FC = () => {
 
                         {/* Grid */}
                         {loading ? (
-                            <div className="flex flex-col items-center justify-center py-32 space-y-4">
-                                <Loader2 className="h-10 w-10 animate-spin text-red-500" />
-                                <p className="text-white/30 animate-pulse-soft">{t('greenlight.searchingGems')}</p>
-                            </div>
+                            <Spinner label={t('greenlight.searchingGems')} />
                         ) : failed ? (
                             <LoadFailure title={t('greenlight.unreachable')} onRetry={() => fetchRequests()} />
                         ) : requests.length === 0 ? (
-                            <motion.div
-                                initial={{ opacity: 0, scale: 0.95 }}
-                                animate={{ opacity: 1, scale: 1 }}
-                                className="flex flex-col items-center justify-center py-32 text-center bg-white/5 rounded-3xl border border-dashed border-white/10"
-                            >
-                                <div className="bg-white/5 p-6 rounded-full mb-6">
-                                    <Ghost className="h-12 w-12 text-white opacity-20" />
-                                </div>
-                                <h3 className="text-xl font-bold text-white mb-2">{t('greenlight.emptyHere')}</h3>
-                                <p className="text-white/50 max-w-sm mx-auto mb-8">
-                                    {t('greenlight.noProjectMatch')}
-                                </p>
-                                <Link to="/wishboard/new">
-                                    <Button className="bg-white text-black hover:bg-gray-200">
-                                        {t('greenlight.proposeProject')}
-                                    </Button>
-                                </Link>
-                            </motion.div>
+                            <EmptyState
+                                icon={<Ghost />}
+                                title={t('greenlight.emptyHere')}
+                                description={t('greenlight.noProjectMatch')}
+                                action={{ label: t('greenlight.proposeProject'), to: '/wishboard/new' }}
+                            />
                         ) : (
                             <>
                                 <motion.div
@@ -459,7 +445,7 @@ const WishboardPage: React.FC = () => {
                                     />
 
                                     {/* VIP Widget for mobile */}
-                                    <div className="p-6 rounded-2xl bg-gradient-to-br from-red-500/10 to-red-600/5 border border-red-500/10 relative overflow-hidden">
+                                    <div className="p-6 rounded-2xl bg-white/5 border border-white/10 relative overflow-hidden">
                                         <div className="absolute top-0 right-0 p-4 opacity-20">
                                             <Zap className="h-24 w-24 text-red-500 -mr-6 -mt-6" />
                                         </div>
@@ -496,7 +482,7 @@ const WishboardPage: React.FC = () => {
                             />
 
                             {/* Additional Widget */}
-                            <div className="mt-6 p-6 rounded-2xl bg-gradient-to-br from-red-500/10 to-red-600/5 border border-red-500/10 relative overflow-hidden">
+                            <div className="mt-6 p-6 rounded-2xl bg-white/5 border border-white/10 relative overflow-hidden">
                                 <div className="absolute top-0 right-0 p-4 opacity-20">
                                     <Zap className="h-24 w-24 text-red-500 -mr-6 -mt-6" />
                                 </div>
@@ -574,7 +560,7 @@ const WishboardPage: React.FC = () => {
                         </div>
                     </div>
 
-                    <div className="bg-gradient-to-r from-red-500/10 to-red-500/10 border border-red-500/20 rounded-xl p-4">
+                    <div className="bg-white/5 border border-white/10 rounded-xl p-4">
                         <p className="text-sm text-red-200">
                             💡 <strong>{t('greenlight.tipLabel')}</strong> {t('greenlight.tipText')}
                         </p>
@@ -626,7 +612,7 @@ const WishboardPage: React.FC = () => {
 
                         <button
                             onClick={() => window.location.href = '/login-bip39'}
-                            className="relative flex items-center justify-center gap-3 w-full px-4 py-3.5 bg-white/5 hover:bg-white/10 text-white border border-white/10 rounded-xl transition-all font-medium"
+                            className="relative flex items-center justify-center gap-3 w-full px-4 py-3.5 bg-white/5 hover:bg-white/10 text-white border border-white/10 rounded-[14px] transition-all font-medium"
                         >
                     <svg className="w-5 h-5 text-white opacity-60" fill="currentColor" viewBox="0 0 24 24">
                                 <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z" />

@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/profile/ui';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
@@ -141,15 +142,7 @@ const DiscordAuth: React.FC = () => {
           </div>
         ) : (
           <div className="space-y-5">
-            <div className="flex items-center justify-center">
-              <div className="relative w-12 h-12">
-                <div className="absolute inset-0 rounded-full border-2 border-[#5865F2]/30"></div>
-                <div className="absolute inset-0 rounded-full border-t-2 border-[#5865F2] animate-spin"></div>
-              </div>
-            </div>
-            <div className="text-center text-gray-300 text-sm">
-              {step}
-            </div>
+            <Spinner label={step} className="py-2" />
           </div>
         )}
       </motion.div>

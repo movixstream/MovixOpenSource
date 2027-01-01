@@ -354,7 +354,7 @@ export const SearchListCard: React.FC<ListCardProps> = React.memo(({ item, index
                                 <motion.button
                                     onClick={toggle}
                                     whileTap={{ scale: 0.85 }}
-                                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all duration-200 relative z-10 ${starred ? 'bg-yellow-500/10 border border-yellow-400/20' : 'bg-white/5 hover:bg-white/10'}`}
+                                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] transition-all duration-200 relative z-10 ${starred ? 'bg-yellow-500/10 border border-yellow-400/20' : 'bg-white/5 hover:bg-white/10'}`}
                                 >
                                     <motion.div
                                         key={starred ? 'on' : 'off'}

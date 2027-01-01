@@ -34,7 +34,7 @@ export default function StreamedSourceSelector({ streams, currentStreamIndex, on
                                 aria-label={option.name}
                                 aria-pressed={viewingNative === option.native}
                                 onClick={() => setViewingNative(option.native)}
-                                className={`min-h-11 rounded-md px-2 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${viewingNative === option.native ? 'bg-white text-black' : 'text-gray-300 hover:bg-white/10 hover:text-white'}`}
+                                className={`min-h-11 rounded-md px-2 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${viewingNative === option.native ? 'bg-red-600 text-white' : 'text-gray-300 hover:bg-white/10 hover:text-white'}`}
                             >
                                 {option.label}
                             </button>

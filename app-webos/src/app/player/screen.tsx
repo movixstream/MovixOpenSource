@@ -208,7 +208,7 @@ export function PlayerScreen({ target, seat }: { target: Target; seat?: Seat }) 
     hideBar.current = setTimeout(() => setBarOnly(false), 1500);
   };
 
-  /** « Vous regardez toujours ? » reste seule à l'écran. */
+  /** « Tu regardes toujours ? » reste seule à l'écran. */
   const live = playing && !still;
   // Retour ferme le bouton « Passer… » de ce passage, au lieu de quitter la vidéo.
   const [passed, setPassed] = useState(-1);

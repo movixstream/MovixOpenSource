@@ -172,13 +172,13 @@ export default function UpdateScreen({
           )}
           <Text style={styles.statusText}>
             {opensAltStore
-              ? 'Cette version est prête dans AltStore. Sur la page de Movix, touchez le bouton de mise à jour.'
+              ? 'Cette version est prête dans AltStore. Sur la page de Movix, touche le bouton de mise à jour.'
               : 'La page de la version iOS s’ouvre dans votre navigateur. Le fichier doit ensuite être signé et installé avec un outil externe.'}
           </Text>
           {iosOpenError && (
             <Text style={styles.errorText}>
               {opensAltStore
-                ? 'Impossible d’ouvrir AltStore. Ouvrez-le vous-même pour mettre Movix à jour.'
+                ? 'Impossible d’ouvrir AltStore. Ouvre-le toi-même pour mettre Movix à jour.'
                 : 'Impossible d’ouvrir la page de mise à jour sécurisée.'}
             </Text>
           )}

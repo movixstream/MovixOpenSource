@@ -1,7 +1,8 @@
+import { Button, EmptyState, Spinner } from '@/components/profile/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { CheckCircle2, Loader2, RefreshCw, Smartphone, XCircle } from 'lucide-react';
+import { CheckCircle2, Loader2, Clock, Smartphone, WifiOff } from 'lucide-react';
 import { broadcastAuthChange, persistTvLinkedSession } from '@/utils/accountAuth';
 import { pollTvLink, startTvLink, type TvLinkStart } from '@/services/tvLinkService';
 
@@ -192,10 +193,7 @@ const TvLoginPage = () => {
         </div>
 
         {phase === 'loading' && (
-          <div className="mt-14 flex flex-col items-center gap-4 text-zinc-400" role="status">
-            <Loader2 className="h-12 w-12 animate-spin" aria-hidden="true" />
-            <p>{t('tvLink.tv.loading')}</p>
-          </div>
+          <Spinner label={t('tvLink.tv.loading')} />
         )}
 
         {phase === 'waiting' && pairing && (
@@ -249,29 +247,17 @@ const TvLoginPage = () => {
         )}
 
         {(phase === 'expired' || phase === 'error') && (
-          <div role="alert" className="mt-14 flex flex-col items-center gap-5">
-            <XCircle className="h-16 w-16 text-red-400" aria-hidden="true" />
-            <p className="text-2xl">
-              {phase === 'expired' ? t('tvLink.tv.expired') : t('tvLink.tv.error')}
-            </p>
-            <div className="flex flex-wrap items-center justify-center gap-4">
-              <button
-                type="button"
-                autoFocus
-                onClick={restart}
-                className="inline-flex items-center gap-2 rounded-[14px] bg-red-600 px-6 py-3 text-base font-semibold text-white transition-colors hover:bg-red-700"
-              >
-                <RefreshCw className="h-5 w-5" aria-hidden="true" />
-                {t('tvLink.tv.newCode')}
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate('/')}
-                className="rounded-xl border border-white/15 px-6 py-3 text-base font-medium text-zinc-200 transition-colors hover:bg-white/5"
-              >
-                {t('tvLink.tv.backHome')}
-              </button>
-            </div>
+          <div role="alert" className="mt-8">
+            <EmptyState
+              icon={phase === 'expired' ? <Clock /> : <WifiOff />}
+              title={phase === 'expired' ? t('tvLink.tv.expired') : t('errors.serverSilent')}
+              description={phase === 'expired' ? undefined : t('errors.checkConnection')}
+            >
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-4">
+                <Button variant="default" size="lg" autoFocus onClick={restart}>{t('tvLink.tv.newCode')}</Button>
+                <Button size="lg" onClick={() => navigate('/')}>{t('tvLink.tv.backHome')}</Button>
+              </div>
+            </EmptyState>
           </div>
         )}
       </div>

@@ -11,6 +11,8 @@ import { toast } from 'sonner';
 import { useSearchParams } from 'react-router-dom';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import { useTranslation } from 'react-i18next';
+import i18n from '@/i18n';
+import { formatDuration } from '@/utils/duration';
 import { isExtensionAvailable, fetchFromExtension } from '../utils/extensionProxy';
 import { isLiveTvSourceEnabled, subscribeToPrefsChanges, type LiveTvSourceKey } from '../utils/extractionPrefs';
 import LiveTVPlayer from '../components/LiveTVPlayer';
@@ -212,9 +214,9 @@ const formatTimeRemaining = (timestamp: number, t: (key: string, params?: Record
 
   // Otherwise show relative time
   if (days > 0) {
-    return { text: t('liveTV.inDays', { days, hours }), isImminent: false, isPast: false };
+    return { text: hours > 0 ? t('liveTV.inDays', { days, hours }) : t('liveTV.inDaysOnly', { days }), isImminent: false, isPast: false };
   } else if (hours > 0) {
-    return { text: t('liveTV.inHours', { hours, minutes }), isImminent: false, isPast: false };
+    return { text: t('liveTV.inHours', { time: formatDuration(hours * 60 + minutes, i18n.language) }), isImminent: false, isPast: false };
   } else if (minutes > 0) {
     return { text: t('liveTV.inMinutes', { minutes }), isImminent: false, isPast: false };
   } else {

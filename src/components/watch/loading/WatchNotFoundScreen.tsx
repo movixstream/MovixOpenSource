@@ -73,7 +73,7 @@ const WatchNotFoundScreen: React.FC<WatchNotFoundScreenProps> = ({
           <button
             type="button"
             onClick={onBack}
-            className="flex h-11 items-center gap-2 rounded-xl border border-white/10 bg-black/35 px-3 text-sm font-medium text-stone-50 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 active:scale-[.98] md:pr-4"
+            className="flex h-11 items-center gap-2 rounded-xl border border-white/10 bg-black/35 px-3 text-sm font-medium text-stone-50 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-95 md:pr-4"
           >
             <ArrowLeft className="h-[18px] w-[18px]" aria-hidden="true" />
             <span className="hidden md:inline">{t('watch.loadingScreen.back')}</span>
@@ -151,7 +151,7 @@ const WatchNotFoundScreen: React.FC<WatchNotFoundScreenProps> = ({
             <button
               type="button"
               onClick={onChooseVo}
-              className="group mt-1 flex h-14 w-full items-center justify-between gap-3 rounded-[14px] bg-stone-50 px-[18px] text-left text-neutral-950 transition-[background-color,transform] duration-200 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-[.98] lg:h-[52px] lg:rounded-xl"
+              className="group mt-1 flex h-14 w-full items-center justify-between gap-3 rounded-[14px] bg-stone-50 px-[18px] text-left text-neutral-950 transition-[background-color,transform] duration-200 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-95 lg:h-[52px] lg:rounded-xl"
             >
               <span className="text-[15px] font-semibold">{t('watch.loadingScreen.notReleased.cta')}</span>
               <span className="flex items-center gap-1.5 truncate text-xs font-medium opacity-65">

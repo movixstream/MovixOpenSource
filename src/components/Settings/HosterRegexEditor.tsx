@@ -194,11 +194,11 @@ const PatternRow: React.FC<PatternRowProps> = ({ pattern, canDelete, onSave, onD
             }}
             className={localError ? 'border-red-500' : ''}
           />
+          <Button size="sm" variant="secondary" onClick={cancel}>
+            {t('settings.sourcePriority.confirmCancel')}
+          </Button>
           <Button size="sm" onClick={save} disabled={!!localError || !draft.trim()}>
             {t('settings.sourcePriority.confirmOk')}
-          </Button>
-          <Button size="sm" variant="outline" onClick={cancel}>
-            {t('settings.sourcePriority.confirmCancel')}
           </Button>
         </div>
         {localError && <p className="text-xs text-red-400">{localError}</p>}
@@ -208,7 +208,7 @@ const PatternRow: React.FC<PatternRowProps> = ({ pattern, canDelete, onSave, onD
 
   return (
     <div className="flex items-center justify-between gap-2 text-sm group/row">
-      <code className="text-xs bg-neutral-800 text-white/80 px-1.5 py-0.5 rounded break-all flex-1">
+      <code className="text-xs bg-white/5 text-white/80 px-1.5 py-0.5 rounded break-all flex-1">
         {pattern}
       </code>
       <div className="flex items-center gap-1 shrink-0 opacity-0 group-hover/row:opacity-100 focus-within:opacity-100 transition-opacity">

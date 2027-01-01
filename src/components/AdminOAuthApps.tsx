@@ -810,7 +810,7 @@ const CreateAppModal: React.FC<CreateAppModalProps> = ({ scopes, onClose, onCrea
                   type="radio"
                   checked={publicClient}
                   onChange={() => setPublicClient(true)}
-                  className="accent-yellow-300"
+                  className="accent-red-600"
                 />
                 {t('adminOauthApps.publicLabel')}
               </label>
@@ -819,7 +819,7 @@ const CreateAppModal: React.FC<CreateAppModalProps> = ({ scopes, onClose, onCrea
                   type="radio"
                   checked={!publicClient}
                   onChange={() => setPublicClient(false)}
-                  className="accent-yellow-300"
+                  className="accent-red-600"
                 />
                 {t('adminOauthApps.confidentialLabel')}
               </label>

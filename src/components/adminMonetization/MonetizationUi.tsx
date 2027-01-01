@@ -80,7 +80,7 @@ const chipClass = (selected: boolean) => cn(
   'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full border px-3 py-1 text-sm transition-colors',
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:pointer-events-none disabled:opacity-40',
   selected
-    ? 'border-amber-300/50 bg-amber-300/15 font-medium text-amber-100'
+    ? 'border-transparent bg-red-600 font-medium text-white'
     : 'border-white/10 text-white/60 hover:border-white/25 hover:text-white'
 );
 
@@ -169,8 +169,8 @@ export function OptionCards<T extends string>({ name, options, value, onChange, 
             key={option.value}
             className={cn(
               'flex min-w-0 cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors',
-              'focus-within:ring-2 focus-within:ring-amber-400/50',
-              selected ? 'border-amber-300/45 bg-amber-300/[0.07]' : 'border-white/10 bg-black/20 hover:border-white/20'
+              'focus-within:ring-2 focus-within:ring-white',
+              selected ? 'border-red-600 bg-red-600 [&_*]:text-white' : 'border-white/10 bg-black/20 hover:border-white/20'
             )}
           >
             <input
@@ -179,10 +179,10 @@ export function OptionCards<T extends string>({ name, options, value, onChange, 
               value={option.value}
               checked={selected}
               onChange={() => onChange(option.value)}
-              className="mt-1 h-4 w-4 shrink-0 accent-amber-400"
+              className="mt-1 h-4 w-4 shrink-0 accent-red-600"
             />
             <span className="min-w-0">
-              <span className={cn('block text-sm font-semibold', selected ? 'text-amber-100' : 'text-white')}>
+              <span className={cn('block text-sm font-semibold', 'text-white')}>
                 {option.label}
               </span>
               {option.description && (

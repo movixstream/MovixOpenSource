@@ -296,8 +296,8 @@ const AdminCommentsAiSettings: React.FC = () => {
                 aria-checked={checked}
                 onClick={() => setDraft({ ...draft, provider })}
                 className={cn(
-                  'rounded-xl border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60',
-                  checked ? 'border-white/70 bg-white/[0.08]' : 'border-white/10 bg-white/[0.02] hover:border-white/25 hover:bg-white/[0.05]'
+                  'rounded-xl border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
+                  checked ? 'border-red-600 bg-red-600 [&_*]:text-white' : 'border-white/10 bg-white/[0.02] hover:border-white/25 hover:bg-white/[0.05]'
                 )}
               >
                 <span className="flex items-center gap-2 text-sm font-semibold text-white">

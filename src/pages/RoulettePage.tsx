@@ -1023,7 +1023,7 @@ const RoulettePage: React.FC = () => {
                       whileHover={{ scale: 1.05 }}
                       whileTap={{ scale: 0.95 }}
                       onClick={() => setMediaFilter(type)}
-                      className={`px-5 py-2 rounded-xl text-sm font-medium transition-all ${mediaFilter === type
+                      className={`px-5 py-2 rounded-[14px] text-sm font-medium transition-all ${mediaFilter === type
                         ? 'bg-red-600 text-white'
                         : 'bg-white/5 text-white/60 border border-white/10 hover:bg-white/10'}`}
                     >
@@ -1055,7 +1055,7 @@ const RoulettePage: React.FC = () => {
                         {selectedGenres.map(id => (
                           <motion.button key={id} initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }}
                             onClick={() => toggleMulti(selectedGenres, id, setSelectedGenres)}
-                            className="flex items-center gap-1 px-2 py-1 rounded-lg bg-red-600 border border-red-600 text-white text-xs hover:bg-red-700 transition-colors">
+                            className="flex items-center gap-1 px-2 py-1 rounded-[10px] bg-red-600 border border-red-600 text-white text-xs hover:bg-red-700 transition-colors">
                             {getLabel(genreOptions, id)} <X className="w-3 h-3" />
                           </motion.button>
                         ))}
@@ -1089,7 +1089,7 @@ const RoulettePage: React.FC = () => {
                         {selectedLangs.map(code => (
                           <motion.button key={code} initial={{ scale: 0 }} animate={{ scale: 1 }}
                             onClick={() => toggleMulti(selectedLangs, code, setSelectedLangs)}
-                            className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 border border-white/20 text-white/80 text-xs hover:bg-white/15 transition-colors">
+                            className="flex items-center gap-1 px-2 py-1 rounded-[10px] bg-white/10 border border-white/20 text-white/80 text-xs hover:bg-white/15 transition-colors">
                             {getLabel(languageOptions, code)} <X className="w-3 h-3" />
                           </motion.button>
                         ))}
@@ -1124,7 +1124,7 @@ const RoulettePage: React.FC = () => {
                         {selectedProviders.map(id => (
                           <motion.button key={id} initial={{ scale: 0 }} animate={{ scale: 1 }}
                             onClick={() => toggleMulti(selectedProviders, id, setSelectedProviders)}
-                            className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 border border-white/20 text-white/80 text-xs hover:bg-white/15 transition-colors">
+                            className="flex items-center gap-1 px-2 py-1 rounded-[10px] bg-white/10 border border-white/20 text-white/80 text-xs hover:bg-white/15 transition-colors">
                             {getLabel(providerOptions, id)} <X className="w-3 h-3" />
                           </motion.button>
                         ))}
@@ -1192,7 +1192,7 @@ const RoulettePage: React.FC = () => {
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
                   onClick={() => setSkipSignal(s => s + 1)}
-                  className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-white/50 hover:text-white text-sm transition-all flex items-center gap-2 group/icon"
+                  className="px-4 py-2 rounded-[14px] bg-white/5 border border-white/10 hover:bg-white/10 text-white/50 hover:text-white text-sm transition-all flex items-center gap-2 group/icon"
                 >
                   <ChevronDown className="w-4 h-4 text-white opacity-50 group-hover/icon:opacity-100 transition-[color,opacity]" />
                   {t('roulette.skip')}
@@ -1202,7 +1202,7 @@ const RoulettePage: React.FC = () => {
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
                     onClick={skipAll}
-                    className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/10 text-white/50 hover:text-white text-sm transition-all flex items-center gap-2 group/icon"
+                    className="px-4 py-2 rounded-[14px] bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/10 text-white/50 hover:text-white text-sm transition-all flex items-center gap-2 group/icon"
                   >
                     <span className="inline-flex items-center gap-2 text-white opacity-50 group-hover/icon:opacity-100 transition-opacity">
                       <ChevronDown className="w-4 h-4" />
@@ -1221,7 +1221,7 @@ const RoulettePage: React.FC = () => {
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
                   onClick={skipAll}
-                  className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/10 text-white/50 hover:text-white text-sm transition-all flex items-center gap-2 group/icon"
+                  className="px-4 py-2 rounded-[14px] bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/10 text-white/50 hover:text-white text-sm transition-all flex items-center gap-2 group/icon"
                 >
                   <span className="inline-flex items-center gap-2 text-white opacity-50 group-hover/icon:opacity-100 transition-opacity">
                     <ChevronDown className="w-4 h-4" />
@@ -1291,7 +1291,7 @@ const RoulettePage: React.FC = () => {
                       </Link>
 
                       <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} onClick={toggleWatchlist}
-                        className={`flex items-center gap-2 px-4 py-2.5 rounded-xl transition-all ${starred
+                        className={`flex items-center gap-2 px-4 py-2.5 rounded-[14px] transition-all ${starred
                           ? 'bg-yellow-500/10 border border-yellow-400/20 text-yellow-400'
                           : 'bg-white/5 border border-white/10 text-white/60 hover:bg-white/10'}`}>
                         <motion.div key={starred ? 'on' : 'off'} initial={{ scale: 0.3, rotate: -45 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 500, damping: 15 }}>
@@ -1300,7 +1300,7 @@ const RoulettePage: React.FC = () => {
                       </motion.button>
 
                       <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} onClick={respin}
-                        className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white/60 hover:bg-white/10 transition-all">
+                        className="flex items-center gap-2 px-4 py-2.5 rounded-[14px] bg-white/5 border border-white/10 text-white/60 hover:bg-white/10 transition-all">
                         <RotateCcw className="w-4 h-4 text-white opacity-60 transition-[color,opacity]" /> {t('roulette.spinAgain')}
                       </motion.button>
                     </div>

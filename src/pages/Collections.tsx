@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/profile/ui';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Film, Search } from 'lucide-react';
@@ -16,6 +17,7 @@ import { useCompactSagaActions } from '@/components/sagas/useCompactSagaActions'
 import { useSagaLibrary } from '@/components/sagas/useSagaLibrary';
 import type { SagaSummary, SagaViewMode } from '@/components/sagas/types';
 import { hasAdultFilm } from '../utils/searchExtras';
+import { Input } from '@/components/ui/input';
 
 interface Collection {
   id: number;
@@ -546,14 +548,14 @@ const Collections: React.FC = () => {
                 className="pointer-events-none absolute left-[15px] top-[14px] h-5 w-5 text-white opacity-60 md:left-4"
                 aria-hidden="true"
               />
-              <input
+              <Input
                 type="text"
                 enterKeyHint="search"
                 placeholder={t('collections.searchPlaceholder')}
                 aria-label={t('collections.searchPlaceholder')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="h-12 w-full rounded-[14px] border border-white/[0.18] bg-white/5 pl-11 pr-3 text-[15px] text-white outline-none transition-colors duration-200 placeholder:text-white/50 hover:border-white/30 focus-visible:border-white/70 motion-reduce:transition-none md:pl-[46px] md:pr-3.5"
+                className="h-12 pl-11 pr-3 md:pl-[46px]"
               />
             </label>
             <SagaViewToggle
@@ -575,10 +577,7 @@ const Collections: React.FC = () => {
             ) : searchLoading ? (
               <SagaGridSkeleton mode={viewMode} count={6} compactActions={compactActions} />
             ) : searchQuery.length >= 2 ? (
-              <div className="py-12 text-center text-white/60">
-                <Search className="mx-auto mb-4 h-12 w-12 text-white opacity-40" aria-hidden="true" />
-                <p>{t('collections.noSearchResults', { query: searchQuery })}</p>
-              </div>
+              <EmptyState icon={<Search />} title={t('collections.noSearchResults', { query: searchQuery })} />
             ) : null}
           </section>
         )}
@@ -610,10 +609,7 @@ const Collections: React.FC = () => {
                 <div id="infinity-scroll-trigger" className="h-4" />
               </>
             ) : (
-              <div className="py-12 text-center text-white/60">
-                <Film className="mx-auto mb-4 h-12 w-12 text-white opacity-40" aria-hidden="true" />
-                <p>{t('collections.noCollectionsAvailable')}</p>
-              </div>
+              <EmptyState icon={<Film />} title={t('collections.noCollectionsAvailable')} />
             )}
           </section>
         )}

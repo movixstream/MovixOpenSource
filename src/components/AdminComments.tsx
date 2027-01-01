@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/profile/ui';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
@@ -837,7 +838,7 @@ const AdminComments: React.FC = () => {
                             {comment.content.length > 100 && (
                                 <button
                                     onClick={() => setViewComment(comment)}
-                                    className="flex-shrink-0 p-1 rounded-md bg-white/5 hover:bg-white/10 transition-colors mt-0.5"
+                                    className="flex-shrink-0 p-1 rounded-full bg-white/5 hover:bg-white/10 transition-colors mt-0.5"
                                     title={t('admin.viewFull')}
                                 >
                                     <MoreHorizontal className="h-3.5 w-3.5 text-white opacity-50" />
@@ -1084,9 +1085,7 @@ const AdminComments: React.FC = () => {
                     className="bg-white/5 rounded-lg border border-white/10 overflow-hidden"
                 >
                     {bansLoading ? (
-                        <div className="flex items-center justify-center py-20">
-                            <Loader2 className="h-8 w-8 animate-spin text-red-500" />
-                        </div>
+                        <Spinner />
                     ) : bans.length === 0 ? (
                         <div className="text-center py-20">
                             <Shield className="h-12 w-12 text-white opacity-20 mx-auto mb-4" />
@@ -1141,9 +1140,7 @@ const AdminComments: React.FC = () => {
                     className="bg-white/5 rounded-lg border border-white/10 overflow-hidden"
                 >
                     {loading && comments.length === 0 ? (
-                        <div className="flex items-center justify-center py-20">
-                            <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
-                        </div>
+                        <Spinner />
                     ) : comments.length === 0 ? (
                         <div className="text-center py-20">
                             <MessageSquare className="h-12 w-12 text-white opacity-20 mx-auto mb-4" />
@@ -1259,7 +1256,7 @@ const AdminComments: React.FC = () => {
                                                             {comment.content.length > 100 && (
                                                                 <button
                                                                     onClick={() => setViewComment(comment)}
-                                                                    className="flex-shrink-0 p-1 rounded-md bg-white/5 hover:bg-white/10 transition-colors mt-0.5"
+                                                                    className="flex-shrink-0 p-1 rounded-full bg-white/5 hover:bg-white/10 transition-colors mt-0.5"
                                                                     title={t('admin.viewFull')}
                                                                 >
                                                                     <MoreHorizontal className="h-3.5 w-3.5 text-white opacity-50" />
@@ -1317,7 +1314,7 @@ const AdminComments: React.FC = () => {
                                                                     whileHover={{ scale: 1.1 }}
                                                                     whileTap={{ scale: 0.9 }}
                                                                     onClick={() => handlePermanentDelete(comment)}
-                                                                    className="p-2 rounded-lg bg-white/10 hover:bg-white/20 transition-colors"
+                                                                    className="p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors"
                                                                     title={t('admin.deletePermanently')}
                                                                     disabled={submitting}
                                                                 >
@@ -1332,7 +1329,7 @@ const AdminComments: React.FC = () => {
                                                                     setSelectedComment(comment);
                                                                     setDeleteModalOpen(true);
                                                                 }}
-                                                                className="p-2 rounded-lg bg-white/10 hover:bg-white/20 transition-colors"
+                                                                className="p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors"
                                                                 title={t('admin.delete')}
                                                             >
                                                                 <Trash2 className="h-4 w-4 text-red-400" />
@@ -1469,7 +1466,7 @@ const AdminComments: React.FC = () => {
                         <div className="flex gap-2">
                             <button
                                 onClick={() => setBanType('user')}
-                                className={`group/icon flex-1 px-3 py-2 rounded-lg text-sm font-medium transition-all border ${banType === 'user'
+                                className={`group/icon flex-1 px-3 py-2 rounded-[14px] text-sm font-medium transition-all border ${banType === 'user'
                                     ? 'bg-red-600 border-red-600 text-white'
                                     : 'bg-white/5 border-white/10 text-white/50 hover:text-white hover:bg-white/10'
                                     }`}
@@ -1480,7 +1477,7 @@ const AdminComments: React.FC = () => {
                             <button
                                 onClick={() => setBanType('ip')}
                                 disabled={!banTarget?.ip_address}
-                                className={`group/icon flex-1 px-3 py-2 rounded-lg text-sm font-medium transition-all border ${banType === 'ip'
+                                className={`group/icon flex-1 px-3 py-2 rounded-[14px] text-sm font-medium transition-all border ${banType === 'ip'
                                     ? 'bg-red-600 border-red-600 text-white'
                                     : !banTarget?.ip_address
                                         ? 'bg-white/5 border-white/10 text-white/20 cursor-not-allowed'
@@ -1508,7 +1505,7 @@ const AdminComments: React.FC = () => {
                                 <button
                                     key={value}
                                     onClick={() => setBanDuration(value)}
-                                    className={`group/icon px-3 py-2 rounded-lg text-xs font-medium transition-all border ${banDuration === value
+                                    className={`group/icon px-3 py-2 rounded-[10px] text-xs font-medium transition-all border ${banDuration === value
                                         ? value === 'permanent' ? 'bg-red-600 border-red-600 text-white' : 'bg-amber-500/20 border-amber-500/30 text-amber-300'
                                         : 'bg-white/5 border-white/10 text-white/50 hover:text-white hover:bg-white/10'
                                         }`}
@@ -1560,9 +1557,7 @@ const AdminComments: React.FC = () => {
             >
                 <div className="space-y-4 max-h-[70vh] overflow-y-auto">
                     {duplicatesLoading ? (
-                        <div className="flex items-center justify-center py-12">
-                            <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
-                        </div>
+                        <Spinner />
                     ) : duplicates.length === 0 ? (
                         <div className="text-center py-12">
                             <CheckCircle className="h-12 w-12 text-green-400 opacity-30 mx-auto mb-4" />

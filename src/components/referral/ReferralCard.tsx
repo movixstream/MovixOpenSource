@@ -17,6 +17,7 @@ import {
   type ReferralProgress
 } from '@/services/referralService';
 import { describeReferralError, formatDays, formatDistinctDays, requestReferralRefresh } from './referralActions';
+import { Input } from '@/components/ui/input';
 
 // Carte « Parrainage » de la page profil, dans le langage des tickets de la
 // page : surface white/5, talon blanc perforé qui porte le code, un seul
@@ -245,7 +246,7 @@ export default function ReferralCard({ className = '' }: { className?: string })
           <label htmlFor={inputId} className="block text-sm font-medium text-white">{t('referral.card.enterTitle')}</label>
           {deadline && <p className="mt-1 text-[13px] text-white/50">{t('referral.card.enterDeadline', { date: deadline })}</p>}
           <div className="mt-3 flex flex-wrap gap-2">
-            <input
+            <Input
               id={inputId}
               type="text"
               autoCapitalize="characters"
@@ -254,7 +255,7 @@ export default function ReferralCard({ className = '' }: { className?: string })
               value={codeInput}
               onChange={(event) => setCodeInput(event.target.value.slice(0, 300))}
               placeholder={t('referral.field.placeholder')}
-              className="h-10 min-w-0 flex-1 rounded-full border border-white/10 bg-white/[0.04] px-4 text-[15px] uppercase tracking-[0.12em] text-white placeholder:normal-case placeholder:tracking-normal placeholder:text-white/35 focus:border-white/30 focus:outline-none sm:max-w-xs"
+              className="min-w-0 flex-1 px-4 uppercase tracking-[0.12em] sm:max-w-xs"
             />
             <Button type="submit" variant="default" pending={claiming} disabled={!codeInput.trim()}>
               {t('referral.card.enterSubmit')}

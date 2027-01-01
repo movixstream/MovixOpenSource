@@ -223,7 +223,7 @@ const ExtensionPage: React.FC = () => {
                     <h3 className="text-lg font-semibold text-red-400">{t('extension.withoutExtension')}</h3>
                   </div>
                   <div className="space-y-3">
-                    <div className="flex items-start gap-3 p-3 rounded-lg bg-white/5 border border-red-500/10">
+                    <div className="flex items-start gap-3 p-3 rounded-lg bg-white/5 border border-white/10">
                       <Globe className="w-5 h-5 text-white opacity-40 mt-0.5 flex-shrink-0" />
                       <div>
                         <p className="text-sm text-white/70">{t('extension.diagramRequestServer')}</p>
@@ -234,7 +234,7 @@ const ExtensionPage: React.FC = () => {
                         </div>
                       </div>
                     </div>
-                    <div className="flex items-start gap-3 p-3 rounded-lg bg-white/5 border border-red-500/10">
+                    <div className="flex items-start gap-3 p-3 rounded-lg bg-white/5 border border-white/10">
                       <Server className="w-5 h-5 text-white opacity-40 mt-0.5 flex-shrink-0" />
                       <div>
                         <p className="text-sm text-white/70">{t('extension.diagramServerExtract')}</p>
@@ -429,7 +429,7 @@ const ExtensionPage: React.FC = () => {
                     href={action.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className={`inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg px-6 sm:px-8 text-sm sm:text-base font-semibold transition-all duration-200 active:scale-95 ${
+                    className={`inline-flex h-12 w-full items-center justify-center gap-2 rounded-[14px] px-6 sm:px-8 text-sm sm:text-base font-semibold transition-all duration-200 active:scale-95 ${
                       action.variant === 'primary'
                         ? 'bg-orange-600 text-white shadow-lg shadow-orange-500/20 hover:bg-orange-700'
                         : 'bg-white/10 text-white hover:bg-white/20'

@@ -64,7 +64,7 @@ export const LanguageCard: React.FC<LanguageCardProps> = ({
   const label = LANGUAGE_FLAGS[id] ?? id.toUpperCase();
   const flagCode = LANGUAGE_FLAG_CODES[id];
   return (
-    <div className="flex items-center justify-between gap-2 rounded-md border border-neutral-800 bg-neutral-900/50 px-3 py-2">
+    <div className="flex items-center justify-between gap-2 rounded-md border border-white/10 bg-white/5 px-3 py-2">
       <div className="flex items-center gap-2 min-w-0">
         {flagCode ? (
           <ReactCountryFlag

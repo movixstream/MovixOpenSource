@@ -1,8 +1,9 @@
+import { EmptyState } from '@/components/profile/ui';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
-import { Film, ArrowLeft, ChevronRight } from 'lucide-react';
+import { Film, ChevronRight } from 'lucide-react';
 import AddToListMenu from '../components/AddToListMenu';
 import { LoadFailure } from '@/components/LoadFailure';
 import { getTmdbLanguage } from '../i18n';
@@ -440,18 +441,12 @@ const CollectionDetails: React.FC = () => {
   if (error || !collection) {
     return (
       <div data-square-bg="" className="min-h-screen bg-black px-3 pb-24 pt-20 text-white sm:px-6">
-        <div className="mx-auto max-w-[480px] py-20 text-center">
-          <Film className="mx-auto mb-4 h-16 w-16 text-white opacity-40" aria-hidden="true" />
-          <h1 className="mb-3 text-2xl font-bold">{t('collections.notFound')}</h1>
-          <p className="mb-8 text-white/60">{t('collections.notAvailable')}</p>
-          <Link
-            to="/collections"
-            className="inline-flex h-12 items-center gap-2 rounded-[14px] bg-red-600 px-5 font-semibold text-white outline-none transition-[background-color,transform] duration-200 hover:bg-red-700 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-reduce:transition-none"
-          >
-            <ArrowLeft className="h-5 w-5 text-white" aria-hidden="true" />
-            {t('collections.backToCollections')}
-          </Link>
-        </div>
+        <EmptyState
+          icon={<Film />}
+          title={t('collections.notFound')}
+          description={t('collections.notAvailable')}
+          action={{ label: t('collections.backToCollections'), to: '/collections' }}
+        />
       </div>
     );
   }
@@ -467,8 +462,7 @@ const CollectionDetails: React.FC = () => {
   if (collection.parts.length > 0 && ageAllowedCollectionMovies.length === 0) {
     return (
       <div data-square-bg="" className="min-h-screen bg-black px-3 pb-24 pt-20 text-center text-white sm:px-6">
-        <h1 className="mb-3 pt-20 text-2xl font-bold">{stripSagaSuffix(collection.name)}</h1>
-        <p className="text-white/60">{t('collections.emptyForProfile')}</p>
+        <EmptyState icon={<Film />} title={stripSagaSuffix(collection.name)} description={t('collections.emptyForProfile')} />
       </div>
     );
   }

@@ -503,7 +503,7 @@ const OAuthAuthorizePage: React.FC = () => {
   }, [preview]);
 
   return (
-    <div className="min-h-[100svh] overflow-x-hidden bg-[radial-gradient(circle_at_top,_rgba(239,68,68,0.18),_transparent_35%),linear-gradient(180deg,_#050505,_#0b0b10_45%,_#111827)] text-white">
+    <div className="min-h-[100svh] overflow-x-hidden bg-black text-white">
       <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-10">
         <motion.div
           initial={{ opacity: 0, y: 18 }}

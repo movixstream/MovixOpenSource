@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import { ABOUT_CONTAINER } from './aboutLayout';
+import { Input } from '@/components/ui/input';
 
 // Fin de la page « C'est quoi Movix ? » : la recherche déjà ouverte sur un
 // fond rouge. Le pied de page du site vient juste après : rien à rajouter.
@@ -44,17 +45,17 @@ const AboutClosing: React.FC = () => {
           className="w-full max-w-[440px] rounded-2xl bg-black p-[22px] shadow-[0_30px_60px_-20px_rgba(0,0,0,0.55)] md:justify-self-end"
         >
           <label htmlFor="about-search" className="text-lg font-semibold">{t('whatIsMovix.cta.dialogTitle')}</label>
-          <input
+          <Input
             id="about-search"
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t('whatIsMovix.cta.placeholder')}
-            className="mt-3.5 h-12 w-full rounded-[10px] border border-white/15 bg-white/5 px-3.5 text-base text-white outline-none placeholder:text-zinc-500 focus:border-white/40"
+            className="h-12 mt-3.5 px-3.5"
           />
           <button
             type="submit"
-            className="mt-4 h-[52px] w-full rounded-[14px] bg-red-600 text-base font-semibold text-white transition-[background-color,transform] duration-150 [transition-timing-function:cubic-bezier(0.23,1,0.32,1)] hover:bg-red-700 active:scale-[0.98]"
+            className="mt-4 h-[52px] w-full rounded-[14px] bg-red-600 text-base font-semibold text-white transition-[background-color,transform] duration-150 [transition-timing-function:cubic-bezier(0.23,1,0.32,1)] hover:bg-red-700 active:scale-95"
           >
             {t('whatIsMovix.cta.submit')}
           </button>

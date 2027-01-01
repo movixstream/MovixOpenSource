@@ -234,7 +234,7 @@ const SegmentVotePrompt: React.FC<SegmentVotePromptProps> = ({
                             type="button"
                             disabled={reportStatus === 'sending'}
                             onClick={() => sendReport(reason)}
-                            className="rounded bg-white/10 px-2 py-1 text-[11px] text-white transition-colors hover:bg-amber-500/25 hover:text-amber-200 disabled:opacity-50"
+                            className="rounded-[10px] bg-white/10 px-2 py-1 text-[11px] text-white transition-colors hover:bg-amber-500/25 hover:text-amber-200 disabled:opacity-50"
                           >
                             {t(REPORT_REASON_KEY[reason])}
                           </button>
@@ -273,7 +273,7 @@ const SegmentVotePrompt: React.FC<SegmentVotePromptProps> = ({
                     type="button"
                     disabled={busy}
                     onClick={() => onVote(1)}
-                    className={`flex flex-1 items-center justify-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 ${
+                    className={`flex flex-1 items-center justify-center gap-1.5 rounded-[10px] px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 ${
                       submission.myVote === 1
                         ? 'bg-green-500/25 text-green-300'
                         : 'bg-white/10 text-white hover:bg-white/20'
@@ -286,7 +286,7 @@ const SegmentVotePrompt: React.FC<SegmentVotePromptProps> = ({
                     type="button"
                     disabled={busy}
                     onClick={() => onVote(-1)}
-                    className={`flex flex-1 items-center justify-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 ${
+                    className={`flex flex-1 items-center justify-center gap-1.5 rounded-[10px] px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 ${
                       submission.myVote === -1
                         ? 'bg-red-600 text-white'
                         : 'bg-white/10 text-white hover:bg-white/20'

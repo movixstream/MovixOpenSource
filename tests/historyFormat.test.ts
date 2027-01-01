@@ -1,54 +1,38 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync } from 'node:fs';
-import ts from 'typescript';
+import * as format from '../src/components/profile/historyFormat.ts';
+import { formatDuration } from '../src/utils/duration.ts';
 
-type Format = typeof import('../src/components/profile/historyFormat.ts');
 
-// Module pur (aucun import) : transpilé et évalué sans Vite.
-function loadFormat(): Format {
-  const source = readFileSync(new URL('../src/components/profile/historyFormat.ts', import.meta.url), 'utf8');
-  const js = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const exports = {};
-  new Function('exports', 'require', js)(exports, (name: string) => {
-    throw new Error(`module inattendu : ${name}`);
-  });
-  return exports as Format;
-}
-
-const format = loadFormat();
-
-test('formatHoursMinutes : « 12h27 », « 3h17 », minutes seules sous une heure', () => {
-  assert.equal(format.formatHoursMinutes(44820), '12h27');
-  assert.equal(format.formatHoursMinutes(11820), '3h17');
-  assert.equal(format.formatHoursMinutes(3600), '1h00');
+test('formatHoursMinutes : « 12 h 27 », « 3 h 17 », minutes seules sous une heure', () => {
+  assert.equal(format.formatHoursMinutes(44820), '12 h 27');
+  assert.equal(format.formatHoursMinutes(11820), '3 h 17');
+  assert.equal(format.formatHoursMinutes(3600), '1 h');
   assert.equal(format.formatHoursMinutes(2700), '45 min');
   assert.equal(format.formatHoursMinutes(0), '0 min');
   assert.equal(format.formatHoursMinutes(Number.NaN), '0 min');
   assert.equal(format.formatHoursMinutes(-5), '0 min');
 });
 
-test('formatHoursMinutes en anglais : « 12h 27m », « 1h », « 45m »', () => {
+test('formatHoursMinutes en anglais : « 12h 27m », « 1h », « 45 min »', () => {
   assert.equal(format.formatHoursMinutes(44820, 'en-US'), '12h 27m');
   assert.equal(format.formatHoursMinutes(3900, 'en'), '1h 5m');
   assert.equal(format.formatHoursMinutes(3600, 'en-GB'), '1h');
-  assert.equal(format.formatHoursMinutes(2700, 'en-US'), '45m');
-  assert.equal(format.formatHoursMinutes(0, 'en-US'), '0m');
+  assert.equal(format.formatHoursMinutes(2700, 'en-US'), '45 min');
+  assert.equal(format.formatHoursMinutes(0, 'en-US'), '0 min');
   // Toute autre langue garde la forme française.
-  assert.equal(format.formatHoursMinutes(44820, 'fr-FR'), '12h27');
-  assert.equal(format.formatHoursMinutes(44820, 'es'), '12h27');
+  assert.equal(format.formatHoursMinutes(44820, 'fr-FR'), '12 h 27');
+  assert.equal(format.formatHoursMinutes(44820, 'es'), '12 h 27');
 });
 
 test('watchedFigures : temps réel du lecteur en grand, temps d’après les positions en petit', () => {
-  assert.deepEqual(format.watchedFigures({ watchedSeconds: 339720, trackedSeconds: 44820 }), { main: '12h27', fromPositions: '94h22' });
+  assert.deepEqual(format.watchedFigures({ watchedSeconds: 339720, trackedSeconds: 44820 }), { main: '12 h 27', fromPositions: '94 h 22' });
   assert.deepEqual(format.watchedFigures({ watchedSeconds: 339720, trackedSeconds: 44820 }, 'en-US'), { main: '12h 27m', fromPositions: '94h 22m' });
   assert.deepEqual(format.watchedFigures({ watchedSeconds: 0, trackedSeconds: 0 }), { main: '0 min', fromPositions: '0 min' });
 });
 
 test('watchedFigures : ancien serveur sans trackedSeconds → temps d’après les positions en grand, pas de ligne en plus', () => {
-  assert.deepEqual(format.watchedFigures({ watchedSeconds: 44820, trackedSeconds: null }), { main: '12h27', fromPositions: null });
+  assert.deepEqual(format.watchedFigures({ watchedSeconds: 44820, trackedSeconds: null }), { main: '12 h 27', fromPositions: null });
 });
 
 test('formatClock : « 27:52 » sous une heure, « 1:02:05 » au-delà', () => {
@@ -58,12 +42,12 @@ test('formatClock : « 27:52 » sous une heure, « 1:02:05 » au-delà', () => {
   assert.equal(format.formatClock(Number.NaN), '0:00');
 });
 
-test('formatProgress : « 27:52 / 3h17 », position seule si la durée est inconnue', () => {
-  assert.equal(format.formatProgress(1672, 11820), '27:52 / 3h17');
-  assert.equal(format.formatProgress(1549, 6540), '25:49 / 1h49');
+test('formatProgress : « 27:52 / 3 h 17 », position seule si la durée est inconnue', () => {
+  assert.equal(format.formatProgress(1672, 11820), '27:52 / 3 h 17');
+  assert.equal(format.formatProgress(1549, 6540), '25:49 / 1 h 49');
   assert.equal(format.formatProgress(600, 0), '10:00');
   // Position au-delà de la durée (générique sauté, durée arrondie) : bornée.
-  assert.equal(format.formatProgress(7000, 6540), '1:49:00 / 1h49');
+  assert.equal(format.formatProgress(7000, 6540), '1:49:00 / 1 h 49');
   assert.equal(format.formatProgress(1672, 11820, 'en-US'), '27:52 / 3h 17m');
 });
 
@@ -144,7 +128,7 @@ test('progressMeta : série TMDB → « 3/10 épisodes » ; animé → « 3 épi
   assert.deepEqual(format.progressMeta(row({ animeMode: true, episodesWatched: 3, episodesTotal: 10 })), { kind: 'count', watched: 3 });
   assert.deepEqual(format.progressMeta(row({ animeMode: true, episodesWatched: 1 })), { kind: 'count', watched: 1 });
   assert.deepEqual(format.progressMeta(row({ animeMode: true, markedWatched: true })), { kind: 'watched' });
-  assert.deepEqual(format.progressMeta(row({ mediaType: 'movie', position: 1672, duration: 11820 })), { kind: 'progress', text: '27:52 / 3h17' });
+  assert.deepEqual(format.progressMeta(row({ mediaType: 'movie', position: 1672, duration: 11820 })), { kind: 'progress', text: '27:52 / 3 h 17' });
 });
 
 // --- Avancement de l'épisode affiché (séries et animés) ------------------------------
@@ -201,14 +185,14 @@ test('movieMeta : marqué « Déjà vu » sans progression → « Vu »', () => 
   assert.deepEqual(format.movieMeta(movie({ position: Number.NaN, duration: null, markedWatched: true })), { kind: 'watched' });
 });
 
-test('movieMeta : progression exacte → « 27:52 / 3h17 », même marqué', () => {
-  assert.deepEqual(format.movieMeta(movie({ position: 1672, duration: 11820 })), { kind: 'progress', text: '27:52 / 3h17' });
-  assert.deepEqual(format.movieMeta(movie({ position: 1672, duration: 11820, markedWatched: true })), { kind: 'progress', text: '27:52 / 3h17' });
+test('movieMeta : progression exacte → « 27:52 / 3 h 17 », même marqué', () => {
+  assert.deepEqual(format.movieMeta(movie({ position: 1672, duration: 11820 })), { kind: 'progress', text: '27:52 / 3 h 17' });
+  assert.deepEqual(format.movieMeta(movie({ position: 1672, duration: 11820, markedWatched: true })), { kind: 'progress', text: '27:52 / 3 h 17' });
   // Fini et « Vu » : « Vu », qu'il vienne d'un lecteur exact ou web.
   assert.deepEqual(format.movieMeta(movie({ position: 6500, duration: 6540, markedWatched: true })), { kind: 'watched' });
   assert.deepEqual(format.movieMeta(movie({ position: 6500, duration: 6540, markedWatched: true, estimated: true })), { kind: 'watched' });
   // Ouvert sans lecture : la durée seule reste utile (comme en v1).
-  assert.deepEqual(format.movieMeta(movie({ position: 0, duration: 6540 })), { kind: 'progress', text: '0:00 / 1h49' });
+  assert.deepEqual(format.movieMeta(movie({ position: 0, duration: 6540 })), { kind: 'progress', text: '0:00 / 1 h 49' });
   assert.deepEqual(format.movieMeta(movie({ position: 1672, duration: 11820 }), 'en-US'), { kind: 'progress', text: '27:52 / 3h 17m' });
 });
 
@@ -248,4 +232,13 @@ test('pageCount : au moins une page', () => {
   assert.equal(format.pageCount(20, 10), 2);
   assert.equal(format.pageCount(0, 10), 1);
   assert.equal(format.pageCount(5, 0), 1);
+});
+
+test('formatDuration : une heure ronde s\'écrit « 2 h », comme sur les télés', () => {
+  assert.equal(formatDuration(120), '2 h');
+  assert.equal(formatDuration(125), '2 h 05');
+  assert.equal(formatDuration(45), '45 min');
+  assert.equal(formatDuration(120, 'en'), '2h');
+  assert.equal(formatDuration(125, 'en-US'), '2h 5m');
+  assert.equal(formatDuration(Number.NaN), '0 min');
 });

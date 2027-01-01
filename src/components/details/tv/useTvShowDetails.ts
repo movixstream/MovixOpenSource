@@ -97,7 +97,7 @@ export function useTvShowDetails(id: string | null) {
         setAutoMultiLangVideos(data.seasonMultiLangVideos);
       } catch (fetchError) {
         console.error('Error fetching TV show details:', fetchError);
-        setError(t('details.loadError'));
+        setError(t('errors.serverSilent'));
       } finally {
         setLoading(false);
       }

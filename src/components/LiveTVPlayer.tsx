@@ -2368,7 +2368,7 @@ const LiveTVPlayer = <T extends PlaylistChannel>({
                                 whileHover={{ scale: 1.06 }}
                                 whileTap={{ scale: 0.96 }}
                                 transition={{ duration: 0.18, ease: 'easeOut' }}
-                                className="flex h-16 w-16 items-center justify-center rounded-full bg-white text-black shadow-[0_12px_40px_rgba(255,255,255,0.18)] transition-colors hover:bg-white/90 md:h-20 md:w-20"
+                                className="flex h-16 w-16 items-center justify-center rounded-full bg-red-600 text-white shadow-xl transition-colors hover:bg-red-700 md:h-20 md:w-20"
                             >
                                 <Play size={32} className="ml-1" fill="currentColor" />
                             </motion.button>
@@ -2418,7 +2418,7 @@ const LiveTVPlayer = <T extends PlaylistChannel>({
                             animate={{ opacity: 1, scale: 1, y: 0 }}
                             exit={{ opacity: 0, scale: 0.97, y: 12 }}
                             transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-                            className="flex w-full max-w-3xl flex-col items-center gap-4 rounded-3xl border border-white/10 bg-neutral-950/85 px-6 py-7 shadow-2xl"
+                            className="flex w-full max-w-3xl flex-col items-center gap-4 rounded-2xl border border-white/10 bg-gray-800 px-6 py-7 shadow-2xl"
                         >
                     <p className="text-white text-lg text-center px-4 max-w-lg">{error}</p>
                     <div className="flex flex-wrap justify-center gap-3">
@@ -2430,7 +2430,7 @@ const LiveTVPlayer = <T extends PlaylistChannel>({
                                 {t('liveTV.streamedTryEmbed')}
                             </button>
                         )}
-                        <Button onClick={() => setAttempt((n) => n + 1)}>{t('liveTV.retry')}</Button>
+                        <Button onClick={() => setAttempt((n) => n + 1)}>{t('common.retry')}</Button>
                         {channels.length > 1 && (
                             <Button variant="secondary" onClick={() => setShowChannels(true)}>
                                 <List size={16} className="mr-2" /> {t('liveTV.channels')}
@@ -2482,7 +2482,7 @@ const LiveTVPlayer = <T extends PlaylistChannel>({
                                             setError(null);
                                             setIsLoading(true);
                                         }}
-                                        className={`px-3 py-1 text-sm rounded border transition-colors ${
+                                        className={`px-3 py-1 text-sm rounded-[10px] border transition-colors ${
                                             index === currentStreamIndex 
                                                 ? 'bg-red-600 border-red-600 text-white cursor-default' 
                                                 : 'border-gray-600 text-gray-300 hover:bg-gray-700 hover:border-gray-500'
@@ -2675,7 +2675,7 @@ const LiveTVPlayer = <T extends PlaylistChannel>({
                         aria-label={t('liveTV.channels')}
                         onClick={(e) => e.stopPropagation()}
                         onKeyDown={(e) => { if (e.key !== 'Escape') e.stopPropagation(); }}
-                        className="absolute inset-y-0 right-0 z-[10002] flex w-80 max-w-[90vw] flex-col border-l border-white/10 bg-neutral-950"
+                        className="absolute inset-y-0 right-0 z-[10002] flex w-80 max-w-[90vw] flex-col border-l border-white/10 bg-gray-800"
                     >
                         <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
                             <h3 className="text-sm font-medium text-white">{t('liveTV.channels')}</h3>
@@ -2697,10 +2697,10 @@ const LiveTVPlayer = <T extends PlaylistChannel>({
                                         ref={current ? showInList : undefined}
                                         aria-current={current || undefined}
                                         onClick={() => { setShowChannels(false); if (!current) onPick(channel); }}
-                                        className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${current ? 'bg-white/10 font-medium text-white' : 'text-white/70 hover:bg-white/5'}`}
+                                        className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${current ? 'bg-red-600 font-medium text-white' : 'text-white/70 hover:bg-white/5'}`}
                                     >
                                         <span className="min-w-0 flex-1 truncate">{channel.name}</span>
-                                        {current && <span className="shrink-0 text-xs text-white/50">{t('liveTV.onScreen')}</span>}
+                                        {current && <span className="shrink-0 text-xs text-white/80">{t('liveTV.onScreen')}</span>}
                                     </button>
                                 );
                             })}
@@ -2722,7 +2722,7 @@ const LiveTVPlayer = <T extends PlaylistChannel>({
                         role="region"
                         aria-label={hasStreamedChoices ? t('liveTV.streamedServers') : t('liveTV.server')}
                         onKeyDown={event => { if (event.key !== 'Escape') event.stopPropagation(); }}
-                        className={`absolute inset-y-0 right-0 z-[10002] flex max-w-[90vw] flex-col border-l border-gray-800 ${hasStreamedChoices ? 'w-80 bg-neutral-950' : 'w-[280px] bg-black'}`}
+                        className={`absolute inset-y-0 right-0 z-[10002] flex max-w-[90vw] flex-col border-l border-white/10 bg-gray-800 ${hasStreamedChoices ? 'w-80' : 'w-[280px]'}`}
                     >
                         {/* Header */}
                         <div className="flex items-center justify-between px-4 py-3 border-b border-gray-800">

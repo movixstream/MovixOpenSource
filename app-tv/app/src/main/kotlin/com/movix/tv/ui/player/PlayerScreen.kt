@@ -309,7 +309,7 @@ fun PlayerScreen(target: PlayTarget, onExit: () -> Unit, seat: PartySeat? = null
     LaunchedEffect(controls, panel, partyPage, c.phase, c.formatIssue, overlay, nextCard) {
         delay(16)
         // La fenêtre « format non pris en charge », le panneau Épisodes et
-        // « Vous regardez toujours ? » gardent le focus.
+        // « Tu regardes toujours ? » gardent le focus.
         if (panel == null && partyPage == null && c.formatIssue == null && !overlay) runCatching {
             when {
                 !controls || c.phase != PlayerPhase.PLAYING -> rootRequester.requestFocus()
@@ -341,7 +341,7 @@ fun PlayerScreen(target: PlayTarget, onExit: () -> Unit, seat: PartySeat? = null
                 }
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 lastKey = System.nanoTime()
-                // Toute touche remet à zéro le compteur de « Vous regardez toujours ? ».
+                // Toute touche remet à zéro le compteur de « Tu regardes toujours ? ».
                 c.userActivity()
                 when (e.key) {
                     Key.MediaPlayPause -> { c.togglePlay(); return@onPreviewKeyEvent true }
@@ -831,7 +831,7 @@ private fun NextEpisodeCard(c: PlayerController, seconds: Int?, modifier: Modifi
 }
 
 /**
- * « Vous regardez toujours ? » après plusieurs épisodes enchaînés sans
+ * « Tu regardes toujours ? » après plusieurs épisodes enchaînés sans
  * touche : la lecture est en pause ; Continuer lance l'épisode suivant,
  * Arrêter ou Retour quitte le lecteur.
  */

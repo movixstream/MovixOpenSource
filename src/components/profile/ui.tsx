@@ -57,7 +57,7 @@ export function IconButton({ label, tone = 'dark', className = '', children, typ
       type={type}
       aria-label={label}
       title={label}
-      className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform] duration-150 active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${tones[tone]} ${className}`}
+      className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform] duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${tones[tone]} ${className}`}
       {...rest}
     >
       {children}
@@ -65,9 +65,10 @@ export function IconButton({ label, tone = 'dark', className = '', children, typ
   );
 }
 
-export function Spinner({ label }: { label?: string }) {
+/** Attente commune du site ; `className` ajuste seulement la place autour. */
+export function Spinner({ label, className }: { label?: string; className?: string }) {
   return (
-    <div className="flex items-center justify-center gap-3 py-20 text-sm text-white/60" role="status">
+    <div className={cn('flex items-center justify-center gap-3 py-20 text-sm text-white/60', className)} role="status">
       <Loader2 className="h-6 w-6 animate-spin text-red-500" aria-hidden="true" />
       {label && <span>{label}</span>}
     </div>
@@ -77,7 +78,7 @@ export function Spinner({ label }: { label?: string }) {
 interface EmptyStateProps {
   icon: React.ReactNode;
   title: string;
-  description: string;
+  description?: string;
   /** `pending` : action en cours (bouton seulement, voir Button). */
   action?: { label: string; to?: string; onClick?: () => void; pending?: boolean };
   /** Contenu en plus sous la description (détail d'une erreur…). */
@@ -92,7 +93,7 @@ export function EmptyState({ icon, title, description, action, children }: Empty
       </span>
       <div className="min-w-0">
         <h3 className="text-lg font-semibold text-white">{title}</h3>
-        <p className="mt-1 max-w-xl text-[15px] leading-relaxed text-white/60">{description}</p>
+        {description && <p className="mt-1 max-w-xl text-[15px] leading-relaxed text-white/60">{description}</p>}
         {children}
       </div>
       {action && (action.to ? (
@@ -184,7 +185,7 @@ export function PosterTicket({
     </div>
   );
 
-  const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:ring-offset-2 focus-visible:ring-offset-black rounded-t-lg';
+  const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black rounded-t-lg';
 
   return (
     <article className={`group relative flex flex-col ${selected ? 'ring-2 ring-red-600 ring-offset-2 ring-offset-black rounded-lg' : ''}`}>

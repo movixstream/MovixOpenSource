@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/profile/ui';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { ArrowLeft, AlertCircle, Crown, Settings, Volume2, VolumeX, Volume1, Play, Pause, Maximize, Minimize, Rewind, FastForward, PictureInPicture, X } from 'lucide-react';
 import { SmoothRange } from '@/components/ui/SmoothRange';
@@ -780,14 +781,14 @@ const FranceTVPlayer: React.FC = () => {
 
   if (!isVip) {
     return (
-      <div className="fixed inset-0 bg-[#0a0a0f] flex items-center justify-center px-4 z-50">
+      <div className="fixed inset-0 bg-black flex items-center justify-center px-4 z-50">
         <div className="text-center max-w-md">
           <Crown className="w-16 h-16 text-amber-400 mx-auto mb-4" />
           <h2 className="text-2xl font-bold text-white mb-2">{t('francetv.vipRequiredTitle')}</h2>
           <p className="text-zinc-400 mb-6">{t('francetv.vipRequiredDesc')}</p>
           <div className="flex gap-3 justify-center">
             <button onClick={() => navigate(-1)}
-              className="px-5 py-2.5 bg-zinc-800 hover:bg-zinc-700 rounded-xl text-white transition-colors cursor-pointer">
+              className="px-5 py-2.5 bg-white/10 hover:bg-white/20 rounded-[14px] text-white transition-colors cursor-pointer">
               {t('common.back')}
             </button>
             <button onClick={() => navigate('/vip')}
@@ -848,12 +849,7 @@ const FranceTVPlayer: React.FC = () => {
       {/* Error overlay */}
       {error && (
         <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/90 px-4">
-          <AlertCircle className="w-14 h-14 text-red-400 mb-4" />
-          <p className="text-red-400 text-center mb-6 max-w-lg text-sm">{error}</p>
-          <button onClick={() => navigate(-1)}
-            className="px-6 py-3 bg-zinc-800 hover:bg-zinc-700 rounded-xl text-white transition-colors cursor-pointer">
-            {t('common.back')}
-          </button>
+          <EmptyState icon={<AlertCircle />} title={error} action={{ label: t('common.back'), onClick: () => navigate(-1) }} />
         </div>
       )}
 
@@ -867,7 +863,7 @@ const FranceTVPlayer: React.FC = () => {
         <div className="flex items-center justify-between max-w-screen-2xl mx-auto">
           <button
             onClick={() => navigate(-1)}
-            className="p-1.5 sm:p-2 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-sm transition-colors cursor-pointer"
+            className="p-1.5 sm:p-2 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-sm transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
           </button>

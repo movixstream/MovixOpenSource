@@ -60,7 +60,7 @@ export const SubtitleDelayControl: React.FC<SubtitleDelayControlProps> = ({
     queuePatch({ delay: next });
   };
 
-  const stepButton = 'min-h-11 rounded-lg border border-white/10 bg-white/[0.04] px-1 text-sm font-medium tabular-nums text-gray-200 transition-[background-color,color,transform] duration-150 hover:bg-white/10 hover:text-white active:scale-[.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white disabled:pointer-events-none disabled:opacity-35 motion-reduce:transition-none';
+  const stepButton = 'min-h-11 rounded-lg border border-white/10 bg-white/[0.04] px-1 text-sm font-medium tabular-nums text-gray-200 transition-[background-color,color,transform] duration-150 hover:bg-white/10 hover:text-white active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white disabled:pointer-events-none disabled:opacity-35 motion-reduce:transition-none';
 
   return (
     <div role="group" aria-labelledby={titleId} className={className}>
@@ -154,7 +154,7 @@ const SubtitleAutoSyncBlock: React.FC<{
         onClick={run}
         disabled={!hasSubtitles || listening}
         aria-busy={listening}
-        className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.06] px-3 text-sm font-medium text-white transition-[background-color,transform,opacity] duration-150 hover:bg-white/10 active:scale-[.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none"
+        className="flex min-h-11 w-full items-center justify-center gap-2 rounded-[14px] border border-white/10 bg-white/[0.06] px-3 text-sm font-medium text-white transition-[background-color,transform,opacity] duration-150 hover:bg-white/10 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none"
       >
         {listening
           ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin motion-reduce:animate-none" />

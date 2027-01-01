@@ -1,7 +1,8 @@
+import { EmptyState } from '@/components/profile/ui';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
-import { ChevronDown, Film, RotateCw, Search, X } from 'lucide-react';
+import { ChevronDown, Film, Search, X, WifiOff } from 'lucide-react';
 import SEO from '../components/SEO';
 import { cn } from '@/lib/utils';
 import { DETAILS_FOCUS, DETAILS_GRID, DETAILS_IMAGE_EDGE } from '@/components/details/layout';
@@ -25,6 +26,7 @@ import {
   type AnimeSamaGenre,
 } from '@/utils/animeSamaGenres';
 import { Select } from '@/components/ui/select';
+import { Input } from '@/components/ui/input';
 
 // Le serveur rend 60 œuvres au plus par page.
 const PAGE_SIZE = 48;
@@ -154,7 +156,7 @@ function Segmented<T extends string>({
             onClick={() => onChange(option.value)}
             className={cn(
               'h-8 whitespace-nowrap rounded-full px-3 text-[13px] font-medium transition-colors duration-150 motion-reduce:transition-none',
-              active ? 'bg-white text-black' : 'text-white/65 hover:text-white',
+              active ? 'bg-red-600 text-white' : 'text-white/65 hover:text-white',
               DETAILS_FOCUS,
             )}
           >
@@ -338,12 +340,12 @@ const AnimeCatalogPage: React.FC = () => {
           <label className="relative flex w-full items-center md:max-w-md">
             <span className="sr-only">{t('animeCatalog.searchPlaceholder')}</span>
             <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 size-4 text-white opacity-45" />
-            <input
+            <Input
               type="search"
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               placeholder={t('animeCatalog.searchPlaceholder')}
-              className="h-11 w-full rounded-full border border-white/[.12] bg-white/[.06] pl-10 pr-10 text-sm text-white outline-none transition-colors placeholder:text-white/40 focus:border-white/50 focus:bg-white/[.09] [&::-webkit-search-cancel-button]:hidden"
+              className="h-11 pl-10 pr-10 [&::-webkit-search-cancel-button]:hidden"
             />
             {draft && (
               <button
@@ -452,23 +454,17 @@ const AnimeCatalogPage: React.FC = () => {
 
         <div className="mt-8 md:mt-10">
           {failed && items.length === 0 ? (
-            <div className="flex flex-col items-start gap-4 py-10">
-              <p className="text-white/70">{t('animeCatalog.error')}</p>
-              <DetailsButton variant="glass" size="compact" icon={<RotateCw />} onClick={() => load(1)}>
-                {t('animeCatalog.retry')}
-              </DetailsButton>
+            <div role="alert">
+              <EmptyState icon={<WifiOff />} title={t('animeCatalog.error')} action={{ label: t('animeCatalog.retry'), onClick: () => load(1) }} />
             </div>
           ) : items.length === 0 && (loading || isFiltering) ? (
             <GridSkeleton count={18} />
           ) : items.length === 0 && !hasMore ? (
-            <div className="flex flex-col items-start gap-4 py-10">
-              <p className="text-white/70">{t('animeCatalog.empty')}</p>
-              {hasFilters && (
-                <DetailsButton variant="glass" size="compact" onClick={clearFilters}>
-                  {t('animeCatalog.clearFilters')}
-                </DetailsButton>
-              )}
-            </div>
+            <EmptyState
+              icon={<Search />}
+              title={t('animeCatalog.empty')}
+              action={hasFilters ? { label: t('animeCatalog.clearFilters'), onClick: clearFilters } : undefined}
+            />
           ) : (
             <>
               <ul className={POSTER_GRID}>

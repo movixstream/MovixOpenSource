@@ -1,5 +1,5 @@
 /**
- * « Vous regardez toujours ? » : épisodes lancés à la suite sans aucune action.
+ * « Tu regardes toujours ? » : épisodes lancés à la suite sans aucune action.
  * Même valeur que `STILL_WATCHING_AFTER` d'Android TV.
  *
  * Le compte vit dans le module : le lecteur est remonté à chaque épisode.

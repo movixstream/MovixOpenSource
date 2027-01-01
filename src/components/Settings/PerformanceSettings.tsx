@@ -103,7 +103,7 @@ export function PerformanceSettings() {
         </div>
       </div>
 
-      <div className="rounded-xl border border-gray-700/50 bg-gray-800/30 p-4 sm:p-5">
+      <div className="rounded-xl border border-white/10 bg-white/5 p-4 sm:p-5">
         <div data-settings-search-title>
           <div className="flex flex-wrap items-center gap-3">
             <h3 id="light-mode-title" className="text-base font-semibold text-white">{t('settings.lightMode')}</h3>
@@ -118,7 +118,7 @@ export function PerformanceSettings() {
           {MODE_OPTIONS.map((option) => (
             <label key={option.value} className="relative cursor-pointer">
               <input type="radio" name="performance-light-mode" value={option.value} checked={lightModeSetting === option.value} onChange={() => setLightModeSetting(option.value)} aria-labelledby={`light-mode-${option.value}`} aria-describedby={`light-mode-${option.value}-description`} className="peer sr-only" />
-              <span className="flex h-full items-start justify-between gap-2 rounded-lg border border-gray-600 bg-gray-900/40 p-3 transition-colors hover:border-gray-400 peer-checked:border-red-600 peer-checked:bg-red-600 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-white">
+              <span className="flex h-full items-start justify-between gap-2 rounded-lg border border-white/10 bg-white/5 p-3 transition-colors hover:border-gray-400 peer-checked:border-red-600 peer-checked:bg-red-600 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-white">
                 <span>
                   <span id={`light-mode-${option.value}`} className="block text-sm font-medium text-white">{t(`settings.${option.title}`)}</span>
                   <span id={`light-mode-${option.value}-description`} className="mt-1 block text-xs leading-relaxed text-white/80">{t(`settings.${option.description}`)}</span>
@@ -136,7 +136,7 @@ export function PerformanceSettings() {
         {storageUnavailable && <p role="status" className="mt-3 text-sm text-amber-200">{t('settings.performanceSessionOnly')}</p>}
       </div>
 
-      <div className="mt-6 rounded-xl border border-gray-700/50 bg-gray-800/20 p-4 sm:p-5">
+      <div className="mt-6 rounded-xl border border-white/10 bg-white/5 p-4 sm:p-5">
         <div data-settings-search-title>
           <h3 id="image-quality-title" className="text-base font-semibold text-white">{t('settings.imageQualityTitle')}</h3>
           <p id="image-quality-description" className="mt-2 max-w-prose text-sm leading-relaxed text-gray-400">{t('settings.imageQualityDesc')}</p>
@@ -146,7 +146,7 @@ export function PerformanceSettings() {
           {IMAGE_QUALITY_OPTIONS.map((option) => (
             <label key={option.value} className="relative cursor-pointer">
               <input type="radio" name="performance-image-quality" value={option.value} checked={imageQuality === option.value} onChange={() => setNotice(setImageQuality(option.value) ? '' : 'performanceStorageError')} aria-labelledby={`image-quality-${option.value}`} aria-describedby={`image-quality-${option.value}-description`} className="peer sr-only" />
-              <span className="flex h-full items-start justify-between gap-2 rounded-lg border border-gray-600 bg-gray-900/40 p-3 transition-colors hover:border-gray-400 peer-checked:border-red-600 peer-checked:bg-red-600 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-white">
+              <span className="flex h-full items-start justify-between gap-2 rounded-lg border border-white/10 bg-white/5 p-3 transition-colors hover:border-gray-400 peer-checked:border-red-600 peer-checked:bg-red-600 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-white">
                 <span>
                   <span id={`image-quality-${option.value}`} className="block text-sm font-medium text-white">{t(`settings.${option.title}`)}</span>
                   <span id={`image-quality-${option.value}-description`} className="mt-1 block text-xs leading-relaxed text-white/80">{t(`settings.${option.description}`)}</span>
@@ -187,7 +187,7 @@ export function PerformanceSettings() {
         </div>
       </div>
 
-      <div className="mt-6 rounded-xl border border-gray-700/50 bg-gray-800/20 p-4 sm:p-5">
+      <div className="mt-6 rounded-xl border border-white/10 bg-white/5 p-4 sm:p-5">
         <h3 className="text-base font-semibold text-white">{t('settings.lowLatency')}</h3>
         <p className="mt-2 text-sm leading-relaxed text-gray-400">{t('settings.lowLatencyDesc')}</p>
         <p className="mt-3 text-sm leading-relaxed text-amber-200">{t('settings.lowLatencyWarning')}</p>

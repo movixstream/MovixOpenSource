@@ -692,13 +692,7 @@ const CineGraphPage: React.FC = () => {
       )}
 
       {error && !loading && (
-        <div className="cg-error" role="alert">
-          <p>{t('cinegraph.loadError')}</p>
-          <button type="button" className="cinegraph-detail-link secondary" onClick={() => setReloadToken((value) => value + 1)}>
-            <RefreshCw size={16} aria-hidden="true" />
-            {t('cinegraph.retry')}
-          </button>
-        </div>
+        <LoadFailure title={t('cinegraph.loadError')} onRetry={() => setReloadToken((value) => value + 1)} />
       )}
 
       {/* ─── Écran de départ : tendances ───────────────────────────────────── */}

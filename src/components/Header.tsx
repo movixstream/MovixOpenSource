@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/profile/ui';
 import { formatRating } from '@/components/sagas/sagaFormat';
 import i18n from '@/i18n';
 import React, { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from 'react';
@@ -40,6 +41,7 @@ import { useAgeUnrestricted } from '../hooks/useAgeUnrestricted';
 import { readLocalStorage } from '../utils/browserStorage';
 import CommunityMenu from './header/CommunityMenu';
 import { AMBIENT_TOGGLE_EVENT, readAmbientActive } from './ambient/ambientOptions';
+import { Input } from '@/components/ui/input';
 
 // Le moteur des effets d'ambiance ne se télécharge qu'une fois ceux-ci activés.
 const AmbientLayer = lazy(() => import('./ambient/AmbientLayer'));
@@ -519,9 +521,9 @@ const Header: React.FC = () => {
                   <Link
                     key={item.path}
                     to={item.path}
-                    className={`flex items-center gap-1.5 px-2 xl:px-3 py-1.5 rounded-lg text-sm transition-all duration-200 max-xl:[&>svg]:hidden ${
+                    className={`flex items-center gap-1.5 px-2 xl:px-3 py-1.5 rounded-[10px] text-sm transition-all duration-200 max-xl:[&>svg]:hidden ${
                       item.isActive
-                        ? 'text-white bg-white/10 font-medium'
+                        ? 'text-white bg-red-600 font-medium'
                         : 'text-gray-400 hover:text-white hover:bg-white/5'
                     }`}
                   >
@@ -584,13 +586,13 @@ const Header: React.FC = () => {
                   lui, la largeur minimale du champ écrasait le profil. */}
               <div className="hidden md:block relative min-w-0 w-[14rem] lg:w-[15rem] xl:w-[20rem] 2xl:w-[22rem]">
                 <form onSubmit={handleSearchSubmit} className="relative" data-header-search>
-                  <input
+                  <Input
                     ref={searchInputRef}
                     type="text"
                     value={headerQuery}
                     onChange={handleQueryChange}
                     placeholder={t('header.searchPlaceholder')}
-                    className="w-full py-2 pl-9 pr-3 bg-white/5 text-white rounded-xl border border-white/10 focus:outline-none focus:border-white/50 focus:ring-1 focus:ring-white focus:bg-white/10 placeholder-gray-500 text-sm transition-all"
+                    className="pl-9 pr-3"
                   />
                   <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
                   {headerQuery && (
@@ -641,7 +643,7 @@ const Header: React.FC = () => {
                   <motion.button
                     type="button"
                     data-halloween-toggle
-                    className="group flex items-center justify-center p-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/70 max-[345px]:hidden"
+                    className="group flex items-center justify-center p-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-white max-[345px]:hidden"
                     whileTap={{ scale: 0.9 }}
                     onClick={() => setHalloweenTheme(!halloween)}
                     aria-label={t('settings.halloweenTheme')}
@@ -833,13 +835,13 @@ const Header: React.FC = () => {
           >
             <form onSubmit={handleSearchSubmit} className="flex items-center gap-3">
               <div className="flex-1 relative">
-                <input
+                <Input
                   ref={mobileSearchInputRef}
                   type="text"
                   value={headerQuery}
                   onChange={handleQueryChange}
                   placeholder={t('header.searchPlaceholder')}
-                  className="w-full py-3 pl-10 pr-4 bg-white/10 text-white rounded-xl border border-white/15 focus:outline-none focus:border-white/50 placeholder-gray-500 text-sm"
+                  className="h-12 pl-10 pr-4"
                 />
                 <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
               </div>
@@ -860,7 +862,7 @@ const Header: React.FC = () => {
         {showAutocomplete && ageFilteredAutocomplete.length > 0 && (
           <motion.div
             ref={autocompleteRef}
-            className="bg-black border border-white/15 rounded-xl shadow-2xl z-[12000] overflow-hidden"
+            className="bg-gray-800 border border-white/10 rounded-xl shadow-2xl z-[12000] overflow-hidden"
             style={dropdownStyle}
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
@@ -869,9 +871,7 @@ const Header: React.FC = () => {
           >
             <div className="py-2">
               {loadingAutocomplete ? (
-                <div className="flex justify-center items-center py-4">
-                  <div className="w-5 h-5 border-2 border-gray-600 border-t-red-600 rounded-full animate-spin" />
-                </div>
+                <Spinner className="py-4" />
               ) : (
                 <ul>
                   {ageFilteredAutocomplete.map((item: any) => (

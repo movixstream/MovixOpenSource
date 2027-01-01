@@ -63,7 +63,7 @@ const ICON_CLASS = 'h-[18px] w-[18px] shrink-0 text-white opacity-45 transition-
 const SHEET_HOVER = '[@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/[0.05]';
 
 const rowClass = (variant: MenuVariant, extra?: string) => cn(
-  'group flex w-full items-center gap-3 rounded-xl px-3 text-left outline-none transition-colors duration-150 active:bg-white/[0.07] focus-visible:ring-1 focus-visible:ring-white/25',
+  'group flex w-full items-center gap-3 rounded-xl px-3 text-left outline-none transition-colors duration-150 active:bg-white/[0.07] focus-visible:ring-2 focus-visible:ring-white',
   variant === 'sheet' ? cn('py-3 text-base', SHEET_HOVER) : 'py-2.5 text-sm',
   extra ?? 'text-white/85',
 );
@@ -499,7 +499,7 @@ const ProfileMenu: React.FC = () => {
         aria-label={isAuthenticated ? (username || t('header.profile')) : t('auth.login')}
         onClick={() => setIsOpen((open) => !open)}
         className={cn(
-          'flex h-9 min-w-9 shrink-0 items-center justify-center gap-2 rounded-full border outline-none transition-[color,background-color,border-color] duration-200 focus-visible:ring-2 focus-visible:ring-white/40 sm:pl-1 sm:pr-2.5',
+          'flex h-9 min-w-9 shrink-0 items-center justify-center gap-2 rounded-full border outline-none transition-[color,background-color,border-color] duration-200 focus-visible:ring-2 focus-visible:ring-white sm:pl-1 sm:pr-2.5',
           isOpen
             ? 'border-transparent bg-transparent text-white'
             : 'border-transparent text-white/85 hover:text-white sm:border-white/10 sm:hover:border-white/20 sm:hover:bg-white/5',

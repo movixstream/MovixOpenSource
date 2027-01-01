@@ -229,7 +229,7 @@ export const CalendarDateField: React.FC<DateFieldProps> = ({ value, onChange, m
           <button
             type="button"
             onClick={() => { onChange(todayKeyValue); setOpen(false); }}
-            className="mt-2 w-full rounded-lg border border-white/10 bg-white/5 py-1.5 text-xs text-white/70 transition-colors hover:bg-white/10 hover:text-white"
+            className="mt-2 w-full rounded-[10px] border border-white/10 bg-white/5 py-1.5 text-xs text-white/70 transition-colors hover:bg-white/10 hover:text-white"
           >
             {t('calendar.today')}
           </button>

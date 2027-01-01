@@ -142,7 +142,7 @@ const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
         type="button"
         onClick={handleToggle}
         disabled={disabled}
-        className={`w-full flex items-center justify-between px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white text-sm focus:outline-none focus:ring-2 focus:ring-white transition-colors ${
+        className={`w-full flex items-center justify-between px-3 py-2 bg-white/10 border border-white/10 rounded-lg text-white text-sm focus:outline-none focus:ring-2 focus:ring-white transition-colors ${
           disabled ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-600'
         }`}
       >
@@ -156,7 +156,7 @@ const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
           {selectedDate && (
             <button
               onClick={handleClear}
-              className="p-1 hover:bg-gray-600 rounded transition-colors"
+              className="p-1 hover:bg-white/10 rounded transition-colors"
             >
               <X className="w-3 h-3 text-gray-400 hover:text-white" />
             </button>
@@ -186,7 +186,7 @@ const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
             <div className="flex items-center justify-between p-3 border-b border-gray-600">
               <button
                 onClick={() => navigateMonth('prev')}
-                className="p-1 hover:bg-gray-700 rounded transition-colors"
+                className="p-1 hover:bg-white/10 rounded transition-colors"
               >
                 <ChevronDown className="w-4 h-4 rotate-90 text-gray-400" />
               </button>
@@ -195,7 +195,7 @@ const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
               </h3>
               <button
                 onClick={() => navigateMonth('next')}
-                className="p-1 hover:bg-gray-700 rounded transition-colors"
+                className="p-1 hover:bg-white/10 rounded transition-colors"
               >
                 <ChevronDown className="w-4 h-4 -rotate-90 text-gray-400" />
               </button>

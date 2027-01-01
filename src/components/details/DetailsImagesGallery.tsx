@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/profile/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Archive, CheckCircle, Download, Image as ImageIcon, Loader } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -330,9 +331,7 @@ export function DetailsImagesGallery({ mediaType, mediaId, images, loading, titl
     <div className={className}>
       <h3 className="mb-4 text-lg font-semibold text-white">{title}</h3>
       {loading ? (
-        <div className="flex items-center justify-center py-12">
-          <Loader aria-hidden="true" className="size-8 animate-spin text-red-600 motion-reduce:animate-none" />
-        </div>
+        <Spinner className="py-12" />
       ) : images ? (
         <div>
           <Tabs

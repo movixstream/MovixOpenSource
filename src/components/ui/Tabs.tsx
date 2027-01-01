@@ -56,7 +56,7 @@ export function Tabs<Id extends string>({ tabs, active, onChange, label, id, cla
               tabIndex={selected ? 0 : -1}
               onClick={() => onChange(tab.id)}
               onKeyDown={(event) => handleKeyDown(event, index)}
-              className={`relative flex h-12 items-center gap-2 rounded-t-md px-3 text-[15px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 ${selected ? 'text-white' : 'text-white/55 hover:text-white'}`}
+              className={`relative flex h-12 items-center gap-2 rounded-t-md px-3 text-[15px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white ${selected ? 'text-white' : 'text-white/55 hover:text-white'}`}
             >
               <span className="whitespace-nowrap">{tab.label}</span>
               {tab.count !== undefined && (

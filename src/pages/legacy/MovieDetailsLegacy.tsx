@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/profile/ui';
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useParams, useNavigate, Navigate } from 'react-router-dom';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
@@ -567,9 +568,7 @@ const ImagesSection = ({ movieId, images, loading }: { movieId: string; images: 
             style={{ overflow: 'visible' }}
           >
             {loading ? (
-              <div className="flex items-center justify-center py-12">
-                <Loader className="w-8 h-8 animate-spin text-blue-400" />
-              </div>
+              <Spinner className="py-12" />
             ) : images ? (
               <div>
                 {/* Tabs catégories — pattern shadcn (pastille rouge animée via layoutId).
@@ -714,7 +713,7 @@ const ImagesSection = ({ movieId, images, loading }: { movieId: string; images: 
                     <motion.button
                       onClick={downloadAllAsZip}
                       disabled={isDownloadingZip}
-                      className={`relative overflow-hidden flex items-center gap-3 px-5 py-3 rounded-xl font-semibold transition-all duration-300 ${isDownloadingZip
+                      className={`relative overflow-hidden flex items-center gap-3 px-5 py-3 rounded-[14px] font-semibold transition-all duration-300 ${isDownloadingZip
                         ? 'bg-gray-700 cursor-not-allowed'
                         : 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 shadow-lg hover:shadow-emerald-500/25'
                         }`}
@@ -1521,7 +1520,7 @@ const MovieDetails = (): JSX.Element => {
                 whileTap={{ scale: 0.95 }}
                 transition={{ type: "spring", stiffness: 400, damping: 17 }}
                 onClick={() => startWatching(version.key)}
-                className="flex items-center justify-center gap-2 px-4 py-3 bg-gray-800 hover:bg-gray-700 border border-red-600/60 rounded-lg flex-1 min-w-0 text-xs sm:text-sm"
+                className="flex items-center justify-center gap-2 px-4 py-3 bg-white/10 hover:bg-white/20 border border-red-600/60 rounded-[10px] flex-1 min-w-0 text-xs sm:text-sm"
               >
                 <Film className="w-4 h-4 flex-shrink-0" />
                 <span className="text-center">
@@ -1551,7 +1550,7 @@ const MovieDetails = (): JSX.Element => {
             whileTap={{ scale: 0.95 }}
             transition={{ type: "spring", stiffness: 400, damping: 17 }}
             onClick={() => updateWatchStatus('watchlist', !watchStatus.watchlist)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg ${watchStatus.watchlist
+            className={`flex items-center gap-2 px-4 py-2 rounded-[14px] ${watchStatus.watchlist
               ? 'bg-red-600 text-white'
               : 'bg-gray-800 hover:bg-gray-700'
               }`}
@@ -1571,7 +1570,7 @@ const MovieDetails = (): JSX.Element => {
             whileTap={{ scale: 0.95 }}
             transition={{ type: "spring", stiffness: 400, damping: 17 }}
             onClick={() => updateWatchStatus('favorite', !watchStatus.favorite)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg ${watchStatus.favorite
+            className={`flex items-center gap-2 px-4 py-2 rounded-[14px] ${watchStatus.favorite
               ? 'bg-red-600 text-white'
               : 'bg-gray-800 hover:bg-gray-700'
               }`}
@@ -1593,7 +1592,7 @@ const MovieDetails = (): JSX.Element => {
             whileTap={{ scale: 0.95 }}
             transition={{ type: "spring", stiffness: 400, damping: 17 }}
             onClick={() => updateWatchStatus('watched', !watchStatus.watched)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg ${watchStatus.watched
+            className={`flex items-center gap-2 px-4 py-2 rounded-[14px] ${watchStatus.watched
               ? 'bg-red-600 text-white'
               : 'bg-gray-800 hover:bg-gray-700'
               }`}
@@ -2461,7 +2460,7 @@ const MovieDetails = (): JSX.Element => {
                         >
                           <Link
                             to={genreSearchHref('movie', genre.id)}
-                            className="flex items-center gap-1 px-3 py-2 bg-gray-800 rounded-lg text-sm hover:bg-gray-700 transition-colors inline-block border border-gray-700 hover:border-gray-600"
+                            className="flex items-center gap-1 px-3 py-2 bg-white/10 hover:bg-white/20 rounded-[14px] text-sm transition-colors inline-block border border-white/10 hover:border-gray-600"
                           >
                             <span className="w-2 h-2 rounded-full bg-red-500"></span>
                             {genre.name}

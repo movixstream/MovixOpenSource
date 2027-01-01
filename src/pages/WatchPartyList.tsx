@@ -1,11 +1,13 @@
+import { EmptyState, Spinner } from '@/components/profile/ui';
+import { LoadFailure } from '@/components/LoadFailure';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import axios from 'axios';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  AlertTriangle, RefreshCw, Users, Clock, Film, Tv, ArrowLeft,
-  MonitorPlay, Loader2, Play, HelpCircle, Ticket
+  RefreshCw, Users, Clock, Film, Tv, ArrowLeft,
+  MonitorPlay, Play, HelpCircle, Ticket
 } from 'lucide-react';
 import WatchPartyTutorialModal from '../components/WatchPartyTutorialModal';
 import JoinPartyModal from '../components/JoinPartyModal';
@@ -54,7 +56,7 @@ const WatchPartyList: React.FC = () => {
       }
     } catch (err) {
       console.error('Error fetching public watch parties:', err);
-      setError(t('watchParty.fetchErrorGeneric'));
+      setError(t('errors.serverSilent'));
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -237,30 +239,11 @@ const WatchPartyList: React.FC = () => {
 
         {/* Content */}
         {isLoading ? (
-          <div className="flex items-center justify-center py-20">
-            <Loader2 className="h-8 w-8 animate-spin text-red-500" />
-          </div>
+          <Spinner />
         ) : error ? (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="p-6 text-center"
-          >
-            <AlertTriangle className="mx-auto mb-4 h-12 w-12 text-gray-300" aria-hidden="true" />
-            <p className="text-white/80">{error}</p>
-          </motion.div>
+          <LoadFailure title={error} onRetry={fetchPublicParties} />
         ) : publicParties.length === 0 ? (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="p-12 text-center"
-          >
-            <Users className="h-12 w-12 text-white opacity-10 mx-auto mb-4" />
-            <p className="text-lg font-medium">{t('watchParty.noPublicParties')}</p>
-            <p className="text-sm text-white/50 mt-1">
-              {t('watchParty.beFirstToLaunch')}
-            </p>
-          </motion.div>
+          <EmptyState icon={<Users />} title={t('watchParty.noPublicParties')} description={t('watchParty.beFirstToLaunch')} />
         ) : (
           <motion.div
             variants={staggerContainer}

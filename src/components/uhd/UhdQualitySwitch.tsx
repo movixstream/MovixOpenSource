@@ -53,7 +53,7 @@ export function UhdQualitySwitch({ value, options, onChange, onIntent, className
             onFocus={() => onIntent?.(option)}
             className={cn(
               'relative h-8 min-w-[60px] whitespace-nowrap rounded-full px-3 text-[13px] font-bold tabular-nums md:min-w-[64px] md:px-3.5',
-              'transition-[color,transform] duration-150 ease-out active:scale-[0.97] motion-reduce:transition-colors motion-reduce:active:scale-100',
+              'transition-[color,transform] duration-150 ease-out active:scale-95 motion-reduce:transition-colors motion-reduce:active:scale-100',
               active ? 'text-black' : 'text-white/70 hover:text-white',
               DETAILS_FOCUS,
             )}

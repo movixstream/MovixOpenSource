@@ -162,11 +162,11 @@ export default function AlertsTab({ onCountChange }: AlertsTabProps) {
                         onChange={(value) => setSelectedDays(Number(value) as NotifyBeforeDays)}
                         className="min-w-[160px]"
                       />
-                      <Button variant="default" size="sm" onClick={() => saveEdit(alert)}>
-                        {t('profilePage.alerts.save')}
-                      </Button>
-                      <Button variant="ghost" size="sm" onClick={() => setEditingId(null)}>
+                      <Button variant="secondary" size="sm" onClick={() => setEditingId(null)}>
                         {t('profilePage.alerts.cancel')}
+                      </Button>
+                      <Button size="sm" onClick={() => saveEdit(alert)}>
+                        {t('profilePage.alerts.save')}
                       </Button>
                     </div>
                   ) : (

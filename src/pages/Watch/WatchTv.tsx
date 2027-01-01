@@ -3754,12 +3754,10 @@ const WatchTv: React.FC = () => {
               {/* Previous Episode Button - hide if at first episode of first season */}
               {!(seasonNumber === 1 && episodeNumber === 1) && (() => {
                 // Utiliser `seasonNumber` direct (et pas `|| 1`) : pour S0E2 par exemple,
-                // l'épisode précédent est S0E1, pas S1:01 — `0 || 1 = 1` cassait le label.
-                const prevLabel = episodeNumber > 1
-                  ? `S${seasonNumber}:${String(episodeNumber - 1).padStart(2, '0')}`
-                  : seasonNumber > 0
-                    ? `S${seasonNumber - 1}:01`
-                    : `S1:01`;
+                // l'épisode précédent est S0 É1, pas S1 É1 — `0 || 1 = 1` cassait le label.
+                const prevLabel = t('watch.seasonEpisodeShort', episodeNumber > 1
+                  ? { season: seasonNumber, episode: episodeNumber - 1 }
+                  : { season: seasonNumber > 0 ? seasonNumber - 1 : 1, episode: 1 });
                 return (
                   <button
                     onClick={() => {
@@ -3806,7 +3804,7 @@ const WatchTv: React.FC = () => {
 
               {/* Only show Next button if nextEpisodeData exists */}
               {nextEpisodeData && (() => {
-                const nextLabel = `S${nextEpisodeData.season_number}:${String(nextEpisodeData.episode_number).padStart(2, '0')}`;
+                const nextLabel = t('watch.seasonEpisodeShort', { season: nextEpisodeData.season_number, episode: nextEpisodeData.episode_number });
                 return (
                   <button
                     onClick={() => handleNextEpisodeNav(nextEpisodeData.season_number, nextEpisodeData.episode_number)}
@@ -3832,9 +3830,9 @@ const WatchTv: React.FC = () => {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -20 }}
                 transition={{ duration: 0.2 }}
-                className="fixed top-16 right-4 md:right-4 left-4 md:left-auto z-[11000] bg-black border border-gray-800 rounded-lg shadow-2xl md:w-96 w-auto max-h-[80vh] overflow-hidden flex flex-col"
+                className="fixed top-16 right-4 md:right-4 left-4 md:left-auto z-[11000] bg-gray-800 border border-white/10 rounded-lg shadow-2xl md:w-96 w-auto max-h-[80vh] overflow-hidden flex flex-col"
               >
-                <div className="p-4 border-b border-gray-800 flex justify-between items-center">
+                <div className="p-4 border-b border-white/10 flex justify-between items-center">
                   <h3 className="text-lg font-semibold text-white">{showTitle}</h3>
                   <button
                     onClick={() => setShowEpisodesMenu(false)}
@@ -3847,12 +3845,12 @@ const WatchTv: React.FC = () => {
                 </div>
 
                 {/* Saison actuelle (Menu déroulant personnalisé) */}
-                <div className="p-4 border-b border-gray-800/50">
+                <div className="p-4 border-b border-white/10">
                   <h4 className="text-sm text-gray-400 mb-2">{t('watch.seasonLabel')}</h4>
                   <div className="relative w-full">
                     <button
                       onClick={() => setShowSeasonDropdown(!showSeasonDropdown)}
-                      className="w-full flex items-center justify-between bg-gray-800/50 hover:bg-gray-700/50 rounded-lg p-3 text-white transition-colors duration-200"
+                      className="w-full flex items-center justify-between bg-white/5 hover:bg-white/10 rounded-lg p-3 text-white transition-colors duration-200"
                     >
                       <span className="font-medium">{t('watch.seasonN', { n: selectedSeasonNumber })}</span>
                       <motion.div
@@ -3873,7 +3871,7 @@ const WatchTv: React.FC = () => {
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0, y: -10 }}
                           transition={{ duration: 0.2, ease: "easeInOut" }}
-                          className="absolute top-full left-0 right-0 mt-1 bg-gray-800 border border-gray-700 rounded-lg shadow-xl max-h-60 overflow-y-auto z-20 custom-scrollbar"
+                          className="absolute top-full left-0 right-0 mt-1 bg-gray-800 border border-white/10 rounded-lg shadow-xl max-h-60 overflow-y-auto z-20 custom-scrollbar"
                         >
                           {seasons.map((season) => (
                             <button
@@ -3884,7 +3882,7 @@ const WatchTv: React.FC = () => {
                               }}
                               className={`w-full text-left px-4 py-3 text-sm transition-colors duration-150 ${selectedSeasonNumber === season.season_number
                                 ? 'bg-red-600 text-white font-semibold'
-                                : 'text-gray-200 hover:bg-gray-700/50'
+                                : 'text-gray-200 hover:bg-white/10'
                                 }`}
                             >
                               {t('watch.seasonN', { n: season.season_number })}
@@ -3899,7 +3897,7 @@ const WatchTv: React.FC = () => {
 
                 {/* Episode actuel */}
                 {currentEpisodeInfo && (
-                  <div className="p-4 border-b border-gray-800/50 flex gap-3">
+                  <div className="p-4 border-b border-white/10 flex gap-3">
                     {currentEpisodeInfo.still_path && (
                       shouldHide('episodeImages', isSeen(seasonNumber, episodeNumber)) ? (
                         <div className="w-24 h-auto rounded object-cover bg-gray-800 flex items-center justify-center min-h-[60px]">
@@ -3943,7 +3941,7 @@ const WatchTv: React.FC = () => {
                         }}
                         className={`flex items-start gap-3 p-2 rounded-lg transition-colors ${episodeNumber === episode.episode_number && seasonNumber === selectedSeasonNumber
                           ? 'bg-red-600 border border-red-600'
-                          : 'hover:bg-gray-800/50'
+                          : 'hover:bg-white/10'
                           }`}
                       >
                         {episode.still_path ? (
@@ -4037,7 +4035,7 @@ const WatchTv: React.FC = () => {
                     <h3 className="text-white text-lg font-bold">{t('watch.changeSource')}</h3>
                     <button
                       onClick={() => setShowEmbedQuality(false)}
-                      className="text-gray-400 hover:text-red-500 transition-colors text-2xl font-bold focus:outline-none"
+                      className="text-gray-400 hover:text-red-500 transition-colors text-2xl font-bold"
                     >
                       ×
                     </button>
@@ -4177,7 +4175,7 @@ const WatchTv: React.FC = () => {
                     <h3 className="text-white text-lg font-bold">{t('watch.changeSource')}</h3>
                     <button
                       onClick={() => setShowEmbedQuality(false)}
-                      className="text-gray-400 hover:text-red-500 transition-colors text-2xl font-bold focus:outline-none"
+                      className="text-gray-400 hover:text-red-500 transition-colors text-2xl font-bold"
                     >
                       ×
                     </button>
@@ -4284,7 +4282,7 @@ const WatchTv: React.FC = () => {
                 : embedUrl || '';
               openInNewTab(targetUrl);
             }}
-            className="flex items-center gap-1 sm:gap-2 px-3 py-2 rounded-lg bg-gray-800/90 border border-gray-600 hover:bg-gray-700/90 text-white font-medium text-sm transition-all duration-200"
+            className="flex items-center gap-1 sm:gap-2 px-3 py-2 rounded-[14px] bg-gray-800/90 border border-gray-600 hover:bg-gray-700/90 text-white font-medium text-sm transition-all duration-200"
             title={t('watch.openInNewPage')}
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">

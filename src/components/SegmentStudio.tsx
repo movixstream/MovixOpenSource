@@ -26,6 +26,7 @@ import {
   type ContribBlockReason,
 } from '../utils/segmentContribSites';
 import { copyText } from '../utils/clipboard';
+import { Input } from '@/components/ui/input';
 
 /** Une séquence déjà relevée, telle que le studio la voit. */
 export interface KnownRange {
@@ -170,7 +171,7 @@ const BoundField: React.FC<{
           <button
             type="button"
             onClick={onTake}
-            className="flex items-center gap-1 rounded bg-white/10 px-2 py-1 text-[11px] text-white transition-colors hover:bg-white/20"
+            className="flex items-center gap-1 rounded-[10px] bg-white/10 px-2 py-1 text-[11px] text-white transition-colors hover:bg-white/20"
           >
             <Target size={12} />
             {takeLabel}
@@ -178,7 +179,7 @@ const BoundField: React.FC<{
         </div>
       </div>
 
-      <input
+      <Input
         type="text"
         value={draft}
         onChange={(event) => { setEditing(true); setDraft(event.target.value); }}
@@ -188,7 +189,7 @@ const BoundField: React.FC<{
           if (event.key === 'Escape') { setEditing(false); setDraft(formatMs(valueMs)); }
         }}
         inputMode="numeric"
-        className="mb-2 w-full rounded border border-white/10 bg-black/40 px-2 py-1.5 text-center font-mono text-base tabular-nums text-white focus:border-white/50 focus:outline-none"
+        className="mb-2 px-2 text-center font-mono tabular-nums"
       />
 
       {/* `flex-wrap` + largeur plancher : les huit paliers passent sur deux
@@ -200,7 +201,7 @@ const BoundField: React.FC<{
             key={delta}
             type="button"
             onClick={() => onChange(Math.min(maxMs, Math.max(0, valueMs + delta)))}
-            className="min-w-[2.5rem] flex-1 rounded bg-white/5 py-1 text-[10px] tabular-nums text-gray-300 transition-colors hover:bg-white/15 hover:text-white"
+            className="min-w-[2.5rem] flex-1 rounded-[10px] bg-white/5 py-1 text-[10px] tabular-nums text-gray-300 transition-colors hover:bg-white/15 hover:text-white"
           >
             {delta > 0 ? '+' : '−'}
             {Math.abs(delta) >= 1000 ? `${Math.abs(delta) / 1000}s` : Math.abs(delta)}
@@ -439,7 +440,7 @@ const SegmentStudio: React.FC<SegmentStudioProps> = ({
       // Largeur en pourcentage du LECTEUR, pas du navigateur : `92vw` débordait
       // dès que le lecteur était plus étroit que la fenêtre (page de détail,
       // fenêtre large, lecteur en colonne).
-      className="absolute inset-x-0 bottom-24 z-50 mx-auto max-h-[70%] w-[min(92%,30rem)] max-w-[calc(100%-1.5rem)] overflow-y-auto overscroll-contain rounded-xl border border-white/10 bg-gray-950/95 p-3 shadow-2xl backdrop-blur-sm"
+      className="absolute inset-x-0 bottom-24 z-50 mx-auto max-h-[70%] w-[min(92%,30rem)] max-w-[calc(100%-1.5rem)] overflow-y-auto overscroll-contain rounded-xl border border-white/10 bg-gray-800 p-3 shadow-2xl"
     >
       {/* Poignée de déplacement. Collante : elle reste attrapable une fois le
           contenu défilé. Les marges négatives compensent le `p-3` du panneau
@@ -476,7 +477,7 @@ const SegmentStudio: React.FC<SegmentStudioProps> = ({
             type="button"
             aria-pressed={segmentType === kind}
             onClick={() => setSegmentType(kind)}
-            className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-colors ${
+            className={`flex items-center gap-1.5 rounded-[10px] border px-2.5 py-1.5 text-xs transition-colors ${
               segmentType === kind
                 ? 'border-white/40 bg-white/10 text-white'
                 : 'border-white/10 bg-white/5 text-gray-300 hover:bg-white/10'

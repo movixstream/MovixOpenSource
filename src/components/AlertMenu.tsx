@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { Bell, Calendar, Clock } from 'lucide-react';
 import { AlertMenuProps, NotifyBeforeDays } from '../types/alerts';
 import ReusableModal from '@/components/ui/reusable-modal';
+import { Button } from '@/components/ui/button';
 
 const AlertMenu: React.FC<AlertMenuProps> = ({
   isOpen,
@@ -104,8 +105,8 @@ const AlertMenu: React.FC<AlertMenuProps> = ({
               <motion.label
                 key={days}
                 className={`flex items-center p-4 rounded-xl border cursor-pointer transition-all ${selectedDays === days
-                  ? 'border-yellow-500 bg-yellow-500/10'
-                  : 'border-gray-700 hover:border-gray-600 hover:bg-white/5'
+                  ? 'border-red-600 bg-red-600 [&_*]:text-white'
+                  : 'border-white/10 hover:border-white/20 hover:bg-white/5'
                   }`}
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
@@ -123,7 +124,7 @@ const AlertMenu: React.FC<AlertMenuProps> = ({
                   className="sr-only"
                 />
                 <div className={`w-4 h-4 rounded-full border-2 mr-3 flex items-center justify-center ${selectedDays === days
-                  ? 'border-yellow-500 bg-yellow-500'
+                  ? 'border-white bg-white/20'
                   : 'border-gray-500'
                   }`}>
                   {selectedDays === days && (
@@ -178,31 +179,26 @@ const AlertMenu: React.FC<AlertMenuProps> = ({
 
       {/* Actions */}
       <div className="pt-6 border-t border-white/10">
-        <div className="flex gap-3">
-          <motion.button
+        <div className="flex justify-end gap-2">
+          <Button
+            variant="secondary"
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
               onClose();
             }}
-            className="flex-1 px-4 py-3 bg-white/10 hover:bg-white/20 text-white rounded-xl font-medium transition-colors"
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
           >
             {t('common.cancel')}
-          </motion.button>
-          <motion.button
+          </Button>
+          <Button
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
               handleConfirm();
             }}
-            className="flex-1 px-4 py-3 bg-red-600 hover:bg-red-700 text-white rounded-[14px] font-medium transition-colors"
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
           >
             {t('alerts.confirm')}
-          </motion.button>
+          </Button>
         </div>
       </div>
     </ReusableModal>

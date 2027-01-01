@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import { DetailsButton } from '../DetailsButton';
 import { DETAILS_PRESS } from '../layout';
+import { Textarea } from '@/components/ui/textarea';
 
 export interface CommentReportReason {
   value: string;
@@ -62,13 +63,13 @@ export function CommentReportDialog({
           })}
         </div>
         {/* 16 px sous 640 px : en dessous, Safari sur iPhone zoome dans le champ. */}
-        <textarea
+        <Textarea
           value={details}
           onChange={(event) => onDetailsChange(event.target.value.slice(0, 500))}
           placeholder={t('comments.reportDetailsPlaceholder')}
           aria-label={t('comments.reportDetailsPlaceholder')}
           rows={3}
-          className="mb-5 block w-full flex-none resize-none rounded-xl border border-white/[.12] bg-white/[.04] px-4 py-3 text-base text-white transition-colors duration-200 placeholder:text-white/45 focus:border-white/30 focus:outline-none focus:ring-0 motion-reduce:transition-none sm:text-sm"
+          className="mb-5 flex-none"
         />
         <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
           <DetailsButton size="compact" onClick={onClose}>{t('common.cancel')}</DetailsButton>

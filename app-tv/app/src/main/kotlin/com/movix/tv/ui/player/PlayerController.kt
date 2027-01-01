@@ -239,7 +239,7 @@ class PlayerController(
     /** Épisodes par saison, gardés pour toute la séance (même série). */
     private val seasonEpisodes = androidx.compose.runtime.mutableStateMapOf<Int, List<Episode>>()
 
-    /** « Vous regardez toujours ? » affiché : lecture en pause, l'épisode suivant attend. */
+    /** « Tu regardes toujours ? » affiché : lecture en pause, l'épisode suivant attend. */
     var stillWatching by mutableStateOf(false); private set
     /** Épisodes lancés d'affilée sans aucune touche de télécommande. */
     private var autoChained = 0
@@ -1127,7 +1127,7 @@ class PlayerController(
     /**
      * Épisode suivant lancé sans touche (compte à rebours, fin d'épisode).
      * Après [STILL_WATCHING_AFTER] d'affilée, on met en pause et on demande
-     * « Vous regardez toujours ? » au lieu de lancer le suivant.
+     * « Tu regardes toujours ? » au lieu de lancer le suivant.
      */
     fun autoAdvance() {
         if (next == null || stillWatching || away) return
@@ -1626,7 +1626,7 @@ class PlayerController(
     }
 
     private companion object {
-        /** Épisodes enchaînés seuls avant « Vous regardez toujours ? ». */
+        /** Épisodes enchaînés seuls avant « Tu regardes toujours ? ». */
         const val STILL_WATCHING_AFTER = 3
         /**
          * « Vérifier la qualité » : sondes à la fois, délai par source (rien

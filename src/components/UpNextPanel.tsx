@@ -280,7 +280,7 @@ const UpNextPanel: React.FC<UpNextPanelProps> = ({
           <button
             type="button"
             onClick={(event) => { stop(event); setRevealed(true); }}
-            className="flex items-center gap-1.5 rounded bg-white/10 px-2 py-1 text-[11px] text-gray-200 transition-colors hover:bg-white/20"
+            className="flex items-center gap-1.5 rounded-[10px] bg-white/10 px-2 py-1 text-[11px] text-gray-200 transition-colors hover:bg-white/20"
           >
             <Eye size={12} />
             <span>{t('watch.revealAnyway')}</span>
@@ -486,7 +486,7 @@ const UpNextPanel: React.FC<UpNextPanelProps> = ({
               dragConstraints={{ top: 0, bottom: 0 }}
               dragElastic={{ top: 0, bottom: 0.9 }}
               onDragEnd={handleDrawerDragEnd}
-              className="absolute inset-x-0 bottom-0 z-[60] flex max-h-[85%] flex-col gap-2 rounded-t-2xl bg-neutral-950/95 px-4 pb-5 pt-2 backdrop-blur-md"
+              className="absolute inset-x-0 bottom-0 z-[60] flex max-h-[85%] flex-col gap-2 rounded-t-2xl border-t border-white/10 bg-gray-800 px-4 pb-5 pt-2"
             >
               {/* Zone de prise du balayage : poignée + en-tête. `touch-none`
                   pour que le navigateur ne confisque pas le geste vertical

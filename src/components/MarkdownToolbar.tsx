@@ -25,12 +25,12 @@ interface MarkdownToolbarProps {
 const TOOLBAR_TONES = {
   default: {
     row: 'flex items-center gap-0.5 flex-wrap',
-    button: 'p-1.5 text-gray-400 hover:text-white hover:bg-gray-600/50 rounded transition-colors duration-150',
+    button: 'p-1.5 text-gray-400 hover:text-white hover:bg-white/10 rounded transition-colors duration-150',
     divider: 'w-px h-5 bg-gray-600/50 mx-1',
     toggle: 'p-1.5 rounded transition-colors duration-150 flex items-center gap-1 text-xs',
     toggleOn: 'bg-red-600 text-white',
     toggleOff: 'text-gray-400 hover:text-white hover:bg-gray-600/50',
-    preview: 'bg-gray-900/50 rounded-lg p-3 border border-gray-700/50 text-gray-300 text-sm break-words overflow-hidden',
+    preview: 'bg-white/5 rounded-lg p-3 border border-white/10 text-gray-300 text-sm break-words overflow-hidden',
   },
   details: {
     // Décalage : l'icône du premier bouton s'aligne sur le texte du champ.
@@ -52,11 +52,11 @@ const previewComponents = {
   code: ({ children, className }: any) => {
     const isBlock = className?.includes('language-');
     return isBlock ? (
-      <pre className="bg-gray-900/50 rounded p-2 my-1 overflow-x-auto text-xs">
+      <pre className="bg-white/5 rounded p-2 my-1 overflow-x-auto text-xs">
         <code className={className}>{children}</code>
       </pre>
     ) : (
-      <code className="bg-gray-900/50 text-white/80 px-1 py-0.5 rounded text-[0.85em]">{children}</code>
+      <code className="bg-white/5 text-white/80 px-1 py-0.5 rounded text-[0.85em]">{children}</code>
     );
   },
   pre: ({ children }: any) => <>{children}</>,
@@ -106,7 +106,7 @@ const buildHelpItems = (t: (key: string) => string) => {
     { syntax: `**${sampleText}**`, result: t('markdownToolbar.bold'), preview: <strong className="text-white">{sampleText}</strong> },
     { syntax: `*${sampleText}*`, result: t('markdownToolbar.italic'), preview: <em>{sampleText}</em> },
     { syntax: `~~${sampleText}~~`, result: t('markdownToolbar.strikethrough'), preview: <del className="text-gray-500">{sampleText}</del> },
-    { syntax: '`code`', result: t('markdownToolbar.inlineCode'), preview: <code className="bg-gray-900/50 text-white/80 px-1 py-0.5 rounded text-xs">code</code> },
+    { syntax: '`code`', result: t('markdownToolbar.inlineCode'), preview: <code className="bg-white/5 text-white/80 px-1 py-0.5 rounded text-xs">code</code> },
     { syntax: `[${sampleText}](url)`, result: t('markdownToolbar.link'), preview: <span className="text-red-400 underline">{sampleText}</span> },
     { syntax: `> ${sampleText}`, result: t('markdownToolbar.quote'), preview: <span className="border-l-2 border-gray-500 pl-2 text-gray-400 italic">{sampleText}</span> },
     { syntax: `- ${sampleItem}`, result: t('markdownToolbar.list'), preview: <span>• {sampleItem}</span> },

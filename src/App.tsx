@@ -1,3 +1,4 @@
+import { Button, Spinner } from '@/components/profile/ui';
 import React, { useEffect, useLayoutEffect, useState, useRef, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigationType, useNavigate } from 'react-router-dom';
 import { Toaster } from './components/ui/sonner';
@@ -58,7 +59,9 @@ import { serverMarkWrites, serverStorageWrites } from './components/profile/watc
 import { isWrappedTestRoute } from './utils/wrappedExperiment';
 import i18n, { detectInitialLanguage } from './i18n';
 import { useTranslation } from 'react-i18next';
-import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
+import { MotionConfig } from 'framer-motion';
+import { UserRound } from 'lucide-react';
+import { toast } from 'sonner';
 import { IntroProvider, useIntro } from './context/IntroContext';
 import { APRIL_FOOLS_ADMIN_PATH, isAprilFoolsAdminEnabled } from './utils/aprilFools';
 import { PLAYER_FULLSCREEN_HOST_ID, releaseHostFullscreen } from './utils/playerFullscreenPersistence';
@@ -1550,7 +1553,6 @@ const DefaultProfileNudge: React.FC = () => {
   }
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const [visible, setVisible] = useState(false);
   const [dismissed, setDismissed] = useState(false);
 
   // Show nudge when user still has the default name AND default avatar
@@ -1562,73 +1564,37 @@ const DefaultProfileNudge: React.FC = () => {
     currentProfile.avatar === '/avatars/disney/disney_avatar_1.png';
 
   useEffect(() => {
-    if (!isDefault || dismissed) { setVisible(false); return; }
     // Don't show if already dismissed
-    if (readSessionStorage('profile_nudge_dismissed')) { return; }
-    const timer = setTimeout(() => setVisible(true), 2500);
-    return () => clearTimeout(timer);
+    if (!isDefault || dismissed || readSessionStorage('profile_nudge_dismissed')) return;
+    const id = 'default-profile';
+    const handleDismiss = () => {
+      setDismissed(true);
+      try { sessionStorage.setItem('profile_nudge_dismissed', 'true'); } catch { /* Masqué pour ce montage. */ }
+    };
+    const timer = setTimeout(() => {
+      toast(t('profile.defaultProfileNudgeTitle'), {
+        id,
+        icon: <UserRound className="h-5 w-5 text-gray-400" />,
+        description: (
+          <>
+            <p>{t('profile.defaultProfileNudgeMessage')}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button variant="default" size="sm" onClick={() => { toast.dismiss(id); navigate('/profile'); }}>{t('profile.defaultProfileNudgeCta')}</Button>
+              <Button size="sm" onClick={() => toast.dismiss(id)}>{t('profile.defaultProfileNudgeDismiss')}</Button>
+            </div>
+          </>
+        ),
+        duration: Infinity,
+        onDismiss: handleDismiss,
+      });
+    }, 2500);
+    return () => {
+      clearTimeout(timer);
+      toast.dismiss(id);
+    };
   }, [isDefault, dismissed]);
 
-  const handleDismiss = () => {
-    setDismissed(true);
-    setVisible(false);
-    try { sessionStorage.setItem('profile_nudge_dismissed', 'true'); } catch { /* Masqué pour ce montage. */ }
-  };
-
-  const handleCustomize = () => {
-    handleDismiss();
-    navigate('/profile');
-  };
-
-  return (
-    <AnimatePresence>
-      {visible && (
-        <motion.div
-          initial={{ opacity: 0, y: 40, scale: 0.95 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: 40, scale: 0.95 }}
-          transition={{ type: 'spring', stiffness: 300, damping: 28 }}
-          className="fixed bottom-6 right-4 sm:right-6 z-[10000] max-w-xs w-[calc(100vw-32px)] sm:w-80"
-        >
-          <div className="bg-gray-800 backdrop-blur-md border border-gray-700/80 rounded-2xl shadow-2xl overflow-hidden">
-            <div className="p-4">
-              <div className="flex items-start gap-3 mb-3">
-                <div className="w-10 h-10 rounded-full overflow-hidden ring-2 ring-red-500/50 flex-shrink-0">
-                  <img
-                    src="/avatars/disney/disney_avatar_1.png"
-                    alt=""
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-white">{t('profile.defaultProfileNudgeTitle')}</p>
-                  <p className="text-xs text-gray-400 mt-0.5 leading-relaxed">{t('profile.defaultProfileNudgeMessage')}</p>
-                </div>
-              </div>
-              <div className="flex gap-2">
-                <motion.button
-                  whileHover={{ scale: 1.03 }}
-                  whileTap={{ scale: 0.97 }}
-                  onClick={handleCustomize}
-                  className="flex-1 px-3 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-medium rounded-[10px] transition-colors"
-                >
-                  {t('profile.defaultProfileNudgeCta')}
-                </motion.button>
-                <motion.button
-                  whileHover={{ scale: 1.03 }}
-                  whileTap={{ scale: 0.97 }}
-                  onClick={handleDismiss}
-                  className="px-3 py-2 bg-white/10 hover:bg-white/20 text-gray-300 text-xs font-medium rounded-lg transition-colors"
-                >
-                  {t('profile.defaultProfileNudgeDismiss')}
-                </motion.button>
-              </div>
-            </div>
-          </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
+  return null;
 };
 
 // Profile Gate Component - checks if user needs to select a profile
@@ -1712,10 +1678,7 @@ const ProfileGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   if (isLoading || (profiles.length === 0 && isAuthenticated)) {
     return (
       <div className="min-h-screen bg-black flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-red-600 mx-auto mb-4"></div>
-          <p className="text-white">{i18n.t('profile.loadingProfiles')}</p>
-        </div>
+        <Spinner label={i18n.t('profile.loadingProfiles')} />
       </div>
     );
   }

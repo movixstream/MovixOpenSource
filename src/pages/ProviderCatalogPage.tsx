@@ -1,3 +1,5 @@
+import { EmptyState } from '@/components/profile/ui';
+import { LoadFailure } from '@/components/LoadFailure';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
@@ -285,8 +287,9 @@ const ProviderCatalogPage: React.FC = () => {
                             </div>
                         </div>
 
-                        {error && <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/10 p-4">
-                            <p className="text-sm text-white/90">{t('errors.contentLoadError')}</p>
+                        {error && !data && <LoadFailure title={t('errors.serverSilent')} onRetry={() => setRetry(value => value + 1)} />}
+                        {error && data && <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/10 p-4">
+                            <p className="text-sm text-white/90">{t('errors.serverSilent')}</p>
                             <button type="button" onClick={() => setRetry(value => value + 1)} className={`${buttonClass} bg-white/5`}>{t('common.retry')}</button>
                         </div>}
 
@@ -301,11 +304,12 @@ const ProviderCatalogPage: React.FC = () => {
                                             animateEntrance={false} movieLabel={t('filter.movies')} serieLabel={t('filter.series')}
                                             watchlistLabel={t('search.watchlist')} removeLabel={t('genres.remove')} noDescLabel={t('providerCatalog.noDescription')} />)}
                                     </div>}
-                                </div> : !loading && !error && <div className="py-16 text-center">
-                                    <p className="text-lg font-medium">{t('providerCatalog.noContent')}</p>
-                                    <p className="mt-2 text-sm text-white/60">{t('providerCatalog.tryOtherFilters')}</p>
-                                    {activeCount > 0 && <button type="button" onClick={resetFilters} className={`${buttonClass} mt-5 bg-white/5`}>{t('filter.reset')}</button>}
-                                </div>}
+                                </div> : !loading && !error && <EmptyState
+                                    icon={<Film />}
+                                    title={t('providerCatalog.noContent')}
+                                    description={t('providerCatalog.tryOtherFilters')}
+                                    action={activeCount > 0 ? { label: t('filter.reset'), onClick: resetFilters } : undefined}
+                                />}
                         </div>
 
                         {data && totalPages > 1 && <nav aria-label={t('providerCatalog.pagination')} className="my-8 flex flex-wrap items-center justify-center gap-1.5">

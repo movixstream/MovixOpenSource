@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/profile/ui';
 import React, { useRef, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -287,7 +288,7 @@ const GenreGrid: React.FC<GenreGridProps> = ({
               {loading ? (
                 <div className="w-full h-full bg-gray-800">
                   <div className="absolute inset-0 flex items-center justify-center">
-                    <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
+                    <Spinner className="py-0" />
                   </div>
                 </div>
               ) : (

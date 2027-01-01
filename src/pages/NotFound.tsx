@@ -143,8 +143,8 @@ const NotFound = () => {
               transition={{ delay: 0.45, duration: 0.5 }}
               className="mb-10"
             >
-              <div className="w-20 h-20 mx-auto bg-white/10 border border-white/10 rounded-2xl flex items-center justify-center">
-                <Icon className="w-10 h-10 text-red-500 opacity-60" />
+              <div className="w-20 h-20 mx-auto bg-white/10 rounded-full flex items-center justify-center">
+                <Icon className="w-10 h-10 text-gray-300" />
               </div>
             </motion.div>
           )}
