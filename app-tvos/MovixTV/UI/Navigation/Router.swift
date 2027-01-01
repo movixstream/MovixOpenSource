@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Entrées du rail, dans l'ordre de la maquette.
 enum Section: String, CaseIterable, Hashable {
-    case search, home, movies, series, anime, watchlist, settings
+    case search, home, movies, series, anime, explore, live, watchlist, settings
 
     var icon: String {
         switch self {
@@ -12,6 +12,8 @@ enum Section: String, CaseIterable, Hashable {
         case .movies: "film"
         case .series: "tv"
         case .anime: "sparkles"
+        case .explore: "safari"
+        case .live: "antenna.radiowaves.left.and.right"
         case .watchlist: "plus"
         case .settings: "gearshape"
         }
@@ -24,6 +26,8 @@ enum Section: String, CaseIterable, Hashable {
         case .movies: "Films"
         case .series: "Séries"
         case .anime: "Animés"
+        case .explore: "Explorer"
+        case .live: "TV en direct"
         case .watchlist: "Ma liste"
         case .settings: "Réglages"
         }
@@ -46,6 +50,8 @@ enum Route: Hashable {
     case collection(RowSpec)
     /// Acteur ouvert depuis la distribution : nom et photo s'affichent pendant le chargement.
     case person(CastMember)
+    /// Page de « Explorer » (Top 10, sagas, calendrier, filtres…).
+    case explore(ExplorePage)
 }
 
 /// Écrans plein écran par-dessus tout le reste (rail compris).
@@ -54,6 +60,10 @@ enum Overlay: Identifiable, Hashable {
     /// « Qui regarde ? » ouvert directement en mode « Gérer les profils ».
     case manageProfiles
     case player(PlayTarget)
+    /// Chaîne de TV en direct.
+    case live(LiveTarget)
+    /// Choix des listes perso d'un titre.
+    case lists(CustomList.Item)
     /// Avis de nouvelle version (`AppModel.updateShown`).
     case update
 
@@ -63,13 +73,18 @@ enum Overlay: Identifiable, Hashable {
         case .profiles: "profiles"
         case .manageProfiles: "manageProfiles"
         case .player(let t): "player:\(t.progressKey)"
+        case .live(let t): "live:\(t.channel.id)"
+        case .lists(let item): "lists:\(item.key)"
         case .update: "update"
         }
     }
 
-    var isPlayer: Bool {
-        if case .player = self { return true }
-        return false
+    /// Ouvert depuis une carte ou un bouton, qui retrouve le focus à la fermeture.
+    var returnsToCard: Bool {
+        switch self {
+        case .player, .live, .lists: true
+        default: false
+        }
     }
 
     /// Développement : `MOVIX_OVERLAY=link`, `profiles`, `play:movie:693134` ou `play:tv:94997:1:2`.
@@ -81,6 +96,12 @@ enum Overlay: Identifiable, Hashable {
         case "update": self = .update
         default:
             let parts = debugName.split(separator: ":").map(String.init)
+            // `live:vavoo_123` : une chaîne seule.
+            if parts.count == 2, parts[0] == "live" {
+                let channel = LiveChannel(id: parts[1], name: parts[1], variants: [.init(id: parts[1], label: "", rank: 0, backup: false, limited: false)])
+                self = .live(LiveTarget(channels: [channel], channel: channel))
+                return
+            }
             guard parts.count >= 3, parts[0] == "play", let type = MediaType(rawValue: parts[1]),
                   let id = Int(parts[2]) else { return nil }
             let tv = type == .tv

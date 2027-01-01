@@ -28,6 +28,10 @@ final class LocalStore {
     }
 
     static func onDisk() -> LocalStore {
+        #if DEBUG
+        // Tests d'interface : bibliothèque vide, gardée le temps du lancement.
+        if ProcessInfo.processInfo.environment["MOVIX_EMPTY_LIBRARY"] == "1" { return LocalStore(fileURL: nil) }
+        #endif
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         let dir = caches.appendingPathComponent("movix", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

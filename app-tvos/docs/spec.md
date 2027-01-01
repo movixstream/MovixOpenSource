@@ -51,19 +51,20 @@ Ce que tvOS change par rapport à Android TV :
 ## 3. Écrans (maquette)
 
 1. **Accueil** : rail d'icônes à gauche (Recherche, Accueil, Films, Séries,
-   Animés, Ma liste, Réglages), bannière qui suit la carte sélectionnée avec
+   Animés, Explorer, TV en direct, Ma liste, Réglages), bannière qui suit la carte sélectionnée avec
    la bande-annonce muette du titre, rangées « Reprendre » puis rangées TMDB
    dans l'ordre choisi dans les réglages.
 2. **Films, Séries, Animés** : mêmes rangées, registres d'Android
    (`MovixTV/Resources/rows.json`) ; rangées d'anime-sama sur Animés.
-3. **Fiche** : titre, infos, résumé, boutons Reprendre / Ma liste /
-   Bande-annonce, saisons, épisodes avec vignette, vu et progression,
-   distribution, titres similaires.
+3. **Fiche** : titre, infos, résumé, boutons Reprendre / Ma liste / Favori /
+   Vu / Listes / Bande-annonce, saisons, épisodes avec vignette, vu et
+   progression, distribution, titres similaires. Appui long sur un épisode :
+   le marquer vu, avec ceux d'avant ou avec sa saison.
 4. **Acteur** : photo, biographie, films et séries avec le rôle.
 5. **Recherche** : écran de recherche du système (clavier et dictée),
    suggestions et recherches récentes sous le clavier, grille de résultats.
 6. **Lecteur** : celui du système (barre de lecture, ±10 s, pistes audio,
-   vitesse), avec les menus Sous-titres, Source et Épisodes et les boutons
+   vitesse), avec les menus Sous-titres, Qualité d'image, Source et Épisodes et les boutons
    « Passer l'intro » et « Épisode suivant ».
 7. **Connexion** : code à 5 caractères + QR, bouton « Utiliser une clé VIP ».
 8. **Qui regarde ?** : choix du profil ; « Gérer les profils » pour créer,
@@ -78,8 +79,47 @@ Ce que tvOS change par rapport à Android TV :
 12. **Top Shelf** : rangée « Reprendre » en haut de l'écran d'accueil de
     l'Apple TV quand l'icône Movix a le focus.
 
-Appui long sur une carte : lire tout de suite, Ma liste ; sur une carte
-« Reprendre » : voir la fiche, Ma liste, retirer de « Reprendre ».
+**Ma liste** réunit quatre sortes de listes, en onglets : Ma liste, Favoris,
+Déjà vus et les listes perso (créer, renommer, supprimer).
+
+**Explorer** mène au Top 10 des membres, aux sagas (films vus, prochain à
+voir), au calendrier des trente prochains jours, au tirage au hasard et à la
+grille filtrée ; plateformes, genres et origines y ouvrent la grille déjà
+réglée. Les choix d'un filtre s'ouvrent en rangée sous les filtres.
+
+**TV en direct** : listes de `/api/livetv`. Les serveurs et qualités d'une même
+chaîne sont réunis ; muet ou coupé, un serveur laisse la place au suivant.
+Restent sur le site les listes qui n'ont qu'un lecteur web. Masquée pour un
+profil limité en âge. Ces flux sont en HTTP simple sur des adresses IP : l'exception
+réseau de `Config/Info.plist` ne couvre qu'elles, les domaines restent en HTTPS.
+
+**France TV** n'est pas repris : ses vidéos sont protégées (DRM), dans un format qu'AVPlayer ne lit pas.
+
+**Alertes** : posées par appui long sur un épisode à venir, au format du site.
+tvOS n'affiche pas de notification : l'appli montre un bandeau à l'ouverture.
+
+**Anti-spoiler** : masque titre, image et résumé des épisodes pas encore vus,
+sur la fiche et dans le menu du lecteur ; réglage partagé avec le site.
+
+Appui long sur une carte : lire tout de suite, ranger dans une liste, marquer
+vu ; sur une carte « Reprendre » : voir la fiche, les mêmes listes, retirer de
+« Reprendre ».
+
+**WatchParty** (tuile d'Explorer) : entrer dans un salon du site par son code,
+ou dans un salon public. En ouvrir un se fait depuis la barre de lecture
+(« Regarder ensemble »), qui affiche le code et un QR. Chacun lit sa propre
+source du titre, seule la position est commune. Tout passe par ce menu :
+réactions, message, commandes, réglages ; les messages reçus passent un instant
+sur l'image. Minuteur et vote de pause : sur le site seulement. Masquée pour un
+profil limité.
+
+**DNS chiffré** (Réglages > Lecture) : l'appli passe par 1.1.1.1 et garde le DNS
+du réseau tant que celui-ci ne répond pas (`Data/Net/EncryptedDns.swift`).
+AVPlayer n'en profite pas : une source qu'il ne joint pas est reprise par le relais.
+
+**CinéGraph** (Explorer, fiche, artiste) suit les règles du site
+(`Data/Tmdb/CineGraph.swift`) : une rangée par raison, à sa couleur, et « Pourquoi
+c'est là ? » pour repartir d'un titre. Absent pour un profil limité.
 
 ## 4. Phases
 
@@ -120,6 +160,13 @@ l'export est à jour.
   les flux 2160p passent après les autres.
 - Sous-titres externes (source, Shegu, OpenSubtitles) lus par l'appli et
   dessinés au-dessus de l'image, au style choisi dans les réglages.
+- Sous-titres externes : décalage de −10 à +10 s, choisi d'un geste (le menu
+  du lecteur se ferme après chaque choix), et traduction par les mêmes
+  services que le site, en commençant par les répliques à venir.
+- « Qualité d'image » : définition à ne pas dépasser, quand le flux en a
+  plusieurs. L'amélioration du son et de l'image du site n'est pas reprise :
+  AVPlayer n'y donne pas accès sur un flux HLS. tvOS a ses propres réglages
+  de dialogues dans le menu audio.
 - Préférences par profil relié, au format d'Android : langue audio, version
   préférée, sous-titres selon la version, épisode suivant automatique.
 - « Vérifier la qualité » : sonde la playlist ou l'en-tête MP4 de chaque
@@ -231,7 +278,10 @@ une simple copie :
 - `progress_{movieId}` et `progress_tv_{tvId}_s{S}_e{E}` →
   `{position, duration, timestamp}` (secondes, ISO 8601).
 - `watchlist_movie`, `watchlist_tv` → `[{id, type, title, poster_path, addedAt}]`.
-- `watched_episodes_tv_{id}` → `{"S1E1": true}`.
+- `favorite_movie`, `favorites_tv`, `watched_movie`, `watched_tv` → même forme.
+- `watched_episodes_tv_{id}` → `{"S1E1": true}`. Une série dans `watched_tv` a
+  tous ses épisodes diffusés vus, et inversement (règles de `watchMarks.ts`).
+- `custom_lists` → `[{id, name, items: [{id, type, title, poster_path, addedAt}], createdAt}]`.
 
 Stockage : bibliothèque en JSON dans Caches, lue une fois au démarrage.
 Réglages dans UserDefaults, avec les clés d'Android quand le réglage existe

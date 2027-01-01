@@ -68,6 +68,10 @@ struct PersonScreen: View {
                         .lineLimit(4)
                         .padding(.top, 6)
                 }
+                if page != nil {
+                    CineGraphButton(entity: CineEntity(kind: .person, tmdbId: person.id, title: name, image: page?.profilePath ?? person.profilePath))
+                        .padding(.top, 6)
+                }
             }
             .frame(maxWidth: 1100, alignment: .leading)
         }
@@ -96,10 +100,10 @@ struct PersonScreen: View {
                 }
             } else {
                 if !page.movies.isEmpty {
-                    CreditRow(title: Text("Films · \(page.movies.count)"), credits: page.movies)
+                    CreditRow(title: Text("Films · \(page.movies.count)"), credits: page.movies, first: true)
                 }
                 if !page.series.isEmpty {
-                    CreditRow(title: Text("Séries · \(page.series.count)"), credits: page.series)
+                    CreditRow(title: Text("Séries · \(page.series.count)"), credits: page.series, first: page.movies.isEmpty)
                 }
             }
         } else if failed {
@@ -145,9 +149,12 @@ struct PersonScreen: View {
 private struct CreditRow: View {
     let title: Text
     let credits: [PersonCredit]
+    /// Sa première affiche prend le focus à l'arrivée, plutôt que le bouton de l'en-tête.
+    let first: Bool
 
     @Environment(Router.self) private var router
     @FocusState private var focused: String?
+    @State private var claimed = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
@@ -176,6 +183,11 @@ private struct CreditRow: View {
             .scrollClipDisabled()
         }
         .focusSection()
+        .onAppear {
+            guard first, !claimed else { return }
+            claimed = true
+            focused = credits.first?.item.key
+        }
     }
 
     private var caption: String? {

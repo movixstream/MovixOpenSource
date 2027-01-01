@@ -53,6 +53,8 @@ struct RootView: View {
                     CollectionScreen(spec: spec)
                 case .person(let person):
                     PersonScreen(person: person)
+                case .explore(let page):
+                    ExploreDestination(page: page)
                 }
             }
         }
@@ -63,6 +65,8 @@ struct RootView: View {
                 case .profiles: ProfilePickerScreen { router.overlay = nil }
                 case .manageProfiles: ProfilePickerScreen(startManaging: true) { router.overlay = nil }
                 case .player(let target): PlayerScreen(target: target) { router.overlay = nil }
+                case .live(let target): LivePlayerScreen(target: target) { router.overlay = nil }
+                case .lists(let item): ListPickerScreen(item: item) { router.overlay = nil }
                 case .update:
                     if let manifest = model.updateShown {
                         UpdateNotice(manifest: manifest) {
@@ -79,6 +83,7 @@ struct RootView: View {
             .transaction { if reduceMotion { $0.disablesAnimations = true } }
         }
         .newAddressPrompt(active: router.overlay == nil)
+        .modifier(AlertBanner(active: router.overlay == nil))
         .environment(router)
         .environment(\.locale, model.language.locale)
         // « Réduire les animations » de l'Apple TV.
@@ -97,9 +102,9 @@ struct RootView: View {
         .onChange(of: model.updates.prompt?.versionCode) { showUpdateIfNeeded() }
         // « Qui regarde ? », liaison, avis de version fermés : le focus va au contenu
         // (tvOS le donnerait au rail, l'écran l'ayant demandé quand il était caché).
-        // Pas après le lecteur : le système rend le focus à la carte d'où il est parti.
+        // Pas après le lecteur ni le choix d'une liste : le système rend le focus à la carte d'où il est parti.
         .onChange(of: router.overlay) { old, new in
-            guard new == nil, let old, !old.isPlayer else { return }
+            guard new == nil, let old, !old.returnsToCard else { return }
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(450))
                 guard router.overlay == nil, router.path.isEmpty else { return }
@@ -203,6 +208,12 @@ struct RootView: View {
                 router.open(MediaItem(id: id, type: type, title: "", posterPath: nil, backdropPath: nil, overview: "", rating: nil, year: nil))
             }
         }
+        // `MOVIX_PAGE=parties` : une page d'« Explorer » ; `MOVIX_PARTY=AB2CD3` : entre dans ce salon.
+        let pages: [String: ExplorePage] = ["parties": .parties, "cinegraph": .cineGraph(nil), "sharedLists": .sharedLists, "year": .year, "requests": .requests]
+        if let page = pages[env["MOVIX_PAGE"] ?? ""] { router.path.append(.explore(page)) }
+        if let code = env["MOVIX_PARTY"] {
+            Task { if let target = try? await model.joinParty(code: code, name: "Télé") { router.play(target) } }
+        }
         if let id = env["MOVIX_PERSON"].flatMap({ Int($0) }) {
             router.open(CastMember(id: id, name: "", character: nil, profilePath: nil))
         }
@@ -214,8 +225,12 @@ struct RootView: View {
         switch router.section {
         case .search:
             SearchScreen()
+        case .explore:
+            ExploreScreen()
+        case .live:
+            LiveScreen()
         case .watchlist:
-            WatchlistScreen()
+            LibraryScreen()
         case .settings:
             SettingsScreen()
         case .home, .movies, .series, .anime:

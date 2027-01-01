@@ -5,7 +5,7 @@ import UIKit
 /// Source, et boutons « Passer » et « Épisode suivant ».
 final class PlayerMenus {
     weak var controller: PlayerController?
-    private weak var viewController: AVPlayerViewController?
+    private(set) weak var viewController: AVPlayerViewController?
     /// Contenu des menus en place : un menu ouvert n'est reconstruit que s'il change.
     private var menuSignature: String?
     private var shownAction: String?
@@ -20,13 +20,16 @@ final class PlayerMenus {
         refresh()
     }
 
-    /// Menus de la barre de lecture : Épisodes, Sous-titres, Source.
+    /// Menus de la barre de lecture : Épisodes, Sous-titres, Qualité d'image, Source, Regarder ensemble.
     func refresh() {
         guard let vc = viewController, let controller else { return }
         var menus: [UIMenuElement] = []
-        if let episodes = episodesMenu(controller) { menus.append(episodes) }
+        // Dans un salon conduit par un autre, le titre vient de lui.
+        if !controller.guided, let episodes = episodesMenu(controller) { menus.append(episodes) }
         if let subtitleMenu = controller.subtitles.menu() { menus.append(subtitleMenu) }
+        if let image = imageMenu(controller) { menus.append(image) }
         if let source = sourceMenu(controller) { menus.append(source) }
+        if let party = partyMenu(controller) { menus.append(party) }
         // Même contenu : un menu ouvert n'est pas refait sous le focus.
         let signature = Self.signature(menus)
         if signature != menuSignature {
@@ -34,6 +37,19 @@ final class PlayerMenus {
             vc.transportBarCustomMenuItems = menus
         }
         refreshContextualActions()
+    }
+
+    /// Menu Qualité d'image : automatique, ou une définition à ne pas dépasser.
+    private func imageMenu(_ controller: PlayerController) -> UIMenu? {
+        guard !controller.imageLevels.isEmpty else { return nil }
+        let chosen = controller.imageLevel
+        let auto = UIAction(title: String(localized: "Automatique", bundle: L10n.bundle), state: chosen == nil ? .on : .off) { [weak controller] _ in
+            controller?.chooseImage(nil)
+        }
+        return UIMenu(title: String(localized: "Qualité d'image", bundle: L10n.bundle), image: UIImage(systemName: "rectangle.badge.checkmark"),
+                      children: [auto] + controller.imageLevels.map { level in
+                          UIAction(title: level.label, state: level == chosen ? .on : .off) { [weak controller] _ in controller?.chooseImage(level) }
+                      })
     }
 
     /// Menu Source : « Vérifier la qualité », sources du serveur, puis
@@ -83,9 +99,10 @@ final class PlayerMenus {
         guard r.isTv, !r.isAnimeMode, let season = r.season, controller.seasonEpisodes[season]?.isEmpty == false else { return nil }
         let watched = Library.watchedEpisodes(controller.libraryValues, r.tmdbId)
         let seen = String(localized: "Vu", bundle: L10n.bundle)
+        let spoiler = AntiSpoiler.read(controller.libraryValues)
         func actions(_ s: Int) -> [UIMenuElement] {
             (controller.seasonEpisodes[s] ?? []).map { e in
-                UIAction(title: PlayerMenuRules.episodeTitle(e),
+                UIAction(title: PlayerMenuRules.episodeTitle(spoiler.masked(e, watched: watched.contains("S\(s)E\(e.number)"))),
                          subtitle: watched.contains("S\(s)E\(e.number)") ? seen : nil,
                          state: s == season && e.number == r.episode ? .on : .off) { [weak controller] _ in
                     controller?.playEpisode(season: s, episode: e.number)
@@ -118,7 +135,9 @@ final class PlayerMenus {
         guard let vc = viewController, let controller else { return }
         var id: String?
         var action: UIAction?
-        if let s = PlaybackRules.activeSegment(controller.segments, at: controller.position), !(s.kind.isEnd && controller.next != nil) {
+        if controller.guided {
+            // Rien à passer : la lecture est celle du salon.
+        } else if let s = PlaybackRules.activeSegment(controller.segments, at: controller.position), !(s.kind.isEnd && controller.next != nil) {
             id = "skip-\(s.kind.rawValue)-\(s.start)"
             action = UIAction(title: Self.skipLabel(s.kind)) { [weak controller] _ in controller?.skipSegment() }
         } else if controller.next != nil, PlaybackRules.nearEnd(controller.segments, at: controller.position, duration: controller.duration) {
