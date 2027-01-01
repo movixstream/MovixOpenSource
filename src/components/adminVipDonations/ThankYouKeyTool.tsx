@@ -112,7 +112,7 @@ const ThankYouKeyTool: React.FC<ThankYouKeyToolProps> = ({ eurosPerVipYear, hasP
     <section
       id="vip-settings-thank-you"
       aria-labelledby="vip-settings-thank-you-title"
-      className="scroll-mt-24 rounded-2xl border border-amber-300/25 bg-gradient-to-br from-amber-400/[0.08] via-white/[0.02] to-transparent p-4 sm:p-5"
+      className="scroll-mt-24 rounded-xl border border-amber-300/25 bg-gradient-to-br from-amber-400/[0.08] via-white/[0.02] to-transparent p-4 sm:p-5"
     >
       <div className="mb-4 flex items-start gap-3">
         <div className="shrink-0 rounded-xl bg-amber-400/15 p-2.5 ring-1 ring-amber-300/30">
@@ -196,7 +196,7 @@ const ThankYouKeyTool: React.FC<ThankYouKeyToolProps> = ({ eurosPerVipYear, hasP
             type="button"
             onClick={() => setConfirmOpen(true)}
             disabled={!canGenerate}
-            className="w-full bg-amber-400 font-semibold text-black shadow-lg shadow-amber-500/20 hover:bg-amber-300 focus-visible:ring-white sm:w-auto"
+            className="w-full bg-amber-400 font-semibold text-black shadow-lg hover:bg-amber-300 focus-visible:ring-white sm:w-auto"
           >
             <KeyRound className="mr-2 h-4 w-4" aria-hidden="true" />
             {t('vipDonations.settings.thankYou.generate')}
@@ -285,7 +285,7 @@ const ThankYouKeyTool: React.FC<ThankYouKeyToolProps> = ({ eurosPerVipYear, hasP
               {mailtoHref ? (
                 <a
                   href={mailtoHref}
-                  className="inline-flex h-10 shrink-0 items-center justify-center rounded-lg bg-amber-400 px-4 text-sm font-semibold text-black shadow-lg shadow-amber-500/20 transition-colors hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  className="inline-flex h-10 shrink-0 items-center justify-center rounded-[10px] bg-amber-400 px-4 text-sm font-semibold text-black shadow-lg transition-colors hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
                   <Mail className="mr-2 h-4 w-4" aria-hidden="true" />
                   {t('vipDonations.settings.thankYou.sendEmail')}

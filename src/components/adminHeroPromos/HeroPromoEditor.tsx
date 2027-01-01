@@ -81,7 +81,7 @@ const IconAction: React.FC<{ icon: LucideIcon; label: string; onClick: () => voi
     title={label}
     aria-label={label}
     className={cn(
-      'group inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors',
+      'group inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-[10px] border px-2.5 text-xs font-medium transition-colors',
       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:pointer-events-none disabled:opacity-30',
       danger
         ? 'border-white/10 text-red-400 hover:border-white/10 hover:bg-white/10'
@@ -216,7 +216,7 @@ const HeroPromoEditor: React.FC<HeroPromoEditorProps> = ({
           aria-expanded={showBody}
           aria-controls={`${baseId}-body`}
           onClick={() => setOpen(!showBody)}
-          className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-lg border border-amber-300/25 px-3 text-xs font-semibold text-amber-100 transition-colors hover:border-amber-300/45 hover:bg-amber-300/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-amber-300/25 px-3 text-xs font-semibold text-amber-100 transition-colors hover:border-amber-300/45 hover:bg-amber-300/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
           {showBody ? t('heroPromo.admin.promo.collapse') : t('heroPromo.admin.promo.expand')}
           <ChevronDown className={cn('h-4 w-4 text-amber-200 transition-transform duration-200', showBody && 'rotate-180')} aria-hidden="true" />

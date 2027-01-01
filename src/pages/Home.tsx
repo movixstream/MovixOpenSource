@@ -1,3 +1,4 @@
+import { DETAILS_GRID } from '@/components/details/layout';
 import React, { useState, useEffect, useMemo, useCallback, lazy, Suspense, type ReactNode } from 'react';
 import axios from 'axios';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
@@ -64,7 +65,7 @@ const WrappedHomeBanner = lazy(async () => {
 // Nombre de sections à charger immédiatement (les premières sont prioritaires)
 const IMMEDIATE_LOAD_COUNT = 3;
 
-const HOME_ROW = 'home-section px-4 md:px-8';
+const HOME_ROW = `home-section ${DETAILS_GRID}`;
 
 // Rechargement de « Reprendre » après une synchro : au plus une fois par 30 s.
 const CONTINUE_WATCHING_RELOAD_MS = 30 * 1000;
@@ -710,10 +711,8 @@ const Home: React.FC = () => {
   const alsoWatched = (personalizedReco?.usersAlsoWatched ?? []) as Media[];
   const customRows = {
     plateformes: !streamingPlatformsHidden && (
-      <div className="home-section w-full relative z-0 px-4 md:px-8">
-        <div className="w-full overflow-hidden">
-          <EmblaCarouselPlatforms title={rowTitle('plateformes', tmdbLanguage)} items={platformsItems} />
-        </div>
+      <div className={`home-section w-full relative z-0 ${DETAILS_GRID}`}>
+        <EmblaCarouselPlatforms title={rowTitle('plateformes', tmdbLanguage)} items={platformsItems} />
       </div>
     ),
     'parce-que': personalizedReco?.becauseYouWatched?.map((group) =>
@@ -739,7 +738,7 @@ const Home: React.FC = () => {
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
         transition={{ duration: 0.6 }}
-        className="home-section w-full relative px-4 md:px-6"
+        className={`home-section w-full relative ${DETAILS_GRID}`}
         style={{ zIndex: 11 }}
       >
         <div
@@ -849,7 +848,7 @@ const Home: React.FC = () => {
         )}
 
         {continueWatching.length > 0 && (
-          <div className="home-section content-row-container px-4 md:px-8">
+          <div className={`home-section content-row-container ${DETAILS_GRID}`}>
             <LazySection index={0} immediateLoadCount={IMMEDIATE_LOAD_COUNT}>
               <EmblaCarousel
                 title={t('home.yourHistory')}

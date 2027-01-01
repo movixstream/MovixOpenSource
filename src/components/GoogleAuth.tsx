@@ -137,7 +137,7 @@ const GoogleAuth: React.FC = () => {
         className="bg-gray-900/70 border border-gray-800 rounded-2xl p-8 max-w-md w-full text-center backdrop-blur-md shadow-2xl"
       >
         <div className="mb-6 flex flex-col items-center">
-          <div className="w-16 h-16 rounded-2xl bg-white/5 border border-white/20 flex items-center justify-center mb-3">
+          <div className="w-16 h-16 rounded-xl bg-white/5 border border-white/20 flex items-center justify-center mb-3">
             <img
               src="https://www.google.com/images/branding/googleg/1x/googleg_standard_color_128dp.png"
               alt="Google"

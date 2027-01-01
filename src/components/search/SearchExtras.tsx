@@ -32,7 +32,7 @@ export function SearchExtras({ sagas, people }: SearchExtrasResult) {
                   alt=""
                   loading="lazy"
                   decoding="async"
-                  className="aspect-[2/3] w-full rounded-[14px] bg-gray-900 object-cover"
+                  className="aspect-[2/3] w-full rounded-xl bg-gray-900 object-cover"
                   onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = posterFallback(stripSagaSuffix(saga.name)); }}
                 />
                 <b className="mt-2 line-clamp-2 text-sm font-semibold text-white">{stripSagaSuffix(saga.name)}</b>

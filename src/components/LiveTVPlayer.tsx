@@ -37,6 +37,8 @@ import { Play, Pause, Volume2, VolumeX, Maximize, Minimize, X, Loader2, Volume1,
 import { SmoothRange } from '@/components/ui/SmoothRange';
 import { formatVolumePercent } from '@/utils/playerVolume';
 import { Button } from './ui/button';
+import { Input } from './ui/input';
+import ReusableModal from './ui/reusable-modal';
 import { channelNear } from '../utils/liveTvPrefs';
 import { isExtensionAvailable, fetchFromExtension } from '../utils/extensionProxy';
 import { isLiveTvSourceEnabled, type LiveTvSourceKey } from '../utils/extractionPrefs';
@@ -480,6 +482,7 @@ const LiveTVPlayer = <T extends PlaylistChannel>({
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [showControls, setShowControls] = useState(true);
     const [showSettings, setShowSettings] = useState(false);
+    const [vlcLink, setVlcLink] = useState<string | null>(null);
     const [useProxy, setUseProxy] = useState(false);
     const [playerReinitKey, setPlayerReinitKey] = useState(0); // Increment to force player reinit
 
@@ -2192,7 +2195,7 @@ const LiveTVPlayer = <T extends PlaylistChannel>({
                         >
                             <button
                                 onClick={onClose}
-                                className="pointer-events-auto flex items-center gap-2 rounded-lg bg-black/50 px-3 py-2 text-white shadow-lg backdrop-blur-sm transition-colors hover:bg-black/70"
+                                className="pointer-events-auto flex items-center gap-2 rounded-[10px] bg-black/50 px-3 py-2 text-white shadow-lg backdrop-blur-sm transition-colors hover:bg-black/70"
                             >
                                 <ArrowLeft size={18} />
                                 <span className="hidden sm:inline">{t('common.back')}</span>
@@ -2341,7 +2344,8 @@ const LiveTVPlayer = <T extends PlaylistChannel>({
                         )}
                         <Button variant="secondary" onClick={onClose}>{t('common.back')}</Button>
                         {streams[currentStreamIndex] && error === t('liveTV.codecNotSupported') && (
-                            <button
+                            <Button
+                                variant="secondary"
                                 onClick={() => {
                                     /* Attempt to open in VLC via protocol handler or copy link */
                                     const url = streams[currentStreamIndex].url;
@@ -2353,14 +2357,13 @@ const LiveTVPlayer = <T extends PlaylistChannel>({
                                         if (copied) {
                                             toast.success(t('liveTV.linkCopiedVlc'));
                                         } else {
-                                            prompt(t('liveTV.copyLinkForVlc'), url);
+                                            setVlcLink(url);
                                         }
                                     });
                                 }}
-                                className="px-4 py-2 bg-orange-600 hover:bg-orange-700 rounded-lg transition-colors flex items-center gap-2"
                             >
-                                <Play size={16} /> {t('liveTV.openInVlc')}
-                            </button>
+                                <Play size={16} className="mr-2 text-orange-500" /> {t('liveTV.openInVlc')}
+                            </Button>
                         )}
                     </div>
 
@@ -2671,6 +2674,10 @@ const LiveTVPlayer = <T extends PlaylistChannel>({
                     </motion.div>
                 )}
             </AnimatePresence>
+            {/* La copie a échoué : le lien reste à copier à la main. */}
+            <ReusableModal isOpen={vlcLink !== null} onClose={() => setVlcLink(null)} title={t('liveTV.copyLinkForVlc')} className="max-w-lg">
+                <Input readOnly autoFocus value={vlcLink ?? ''} onFocus={(event) => event.target.select()} aria-label={t('liveTV.copyLinkForVlc')} />
+            </ReusableModal>
         </motion.div>
     );
 };

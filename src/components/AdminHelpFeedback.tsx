@@ -51,7 +51,7 @@ const AdminHelpFeedback: React.FC = () => {
   }, [stats]);
 
   const ratioClass = (ratio: number, total: number): string => {
-    if (total < 3) return 'text-zinc-400';
+    if (total < 3) return 'text-gray-400';
     if (ratio >= 0.8) return 'text-green-400';
     if (ratio >= 0.5) return 'text-amber-400';
     return 'text-red-400';
@@ -60,17 +60,17 @@ const AdminHelpFeedback: React.FC = () => {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-4">
-        <div className="flex items-center gap-2 text-sm text-zinc-300">
+        <div className="flex items-center gap-2 text-sm text-gray-300">
           <ThumbsUp className="w-4 h-4 text-green-400" />
           <span className="font-semibold text-white">{totals.up}</span>
           <span>{t('admin.helpFeedback.totalUp')}</span>
         </div>
-        <div className="flex items-center gap-2 text-sm text-zinc-300">
+        <div className="flex items-center gap-2 text-sm text-gray-300">
           <ThumbsDown className="w-4 h-4 text-red-400" />
           <span className="font-semibold text-white">{totals.down}</span>
           <span>{t('admin.helpFeedback.totalDown')}</span>
         </div>
-        <div className="flex items-center gap-2 text-sm text-zinc-400">
+        <div className="flex items-center gap-2 text-sm text-gray-400">
           <span>{t('admin.helpFeedback.totalVotes')}</span>
           <span className="font-semibold text-white">{totals.total}</span>
         </div>
@@ -78,7 +78,7 @@ const AdminHelpFeedback: React.FC = () => {
           type="button"
           onClick={load}
           disabled={loading}
-          className="ml-auto inline-flex items-center gap-2 px-3 py-1.5 rounded-[10px] border border-white/15 bg-white/5 hover:bg-white/10 text-sm text-zinc-200 disabled:opacity-50"
+          className="ml-auto inline-flex items-center gap-2 px-3 py-1.5 rounded-[10px] border border-white/15 bg-white/5 hover:bg-white/10 text-sm text-gray-200 disabled:opacity-50"
         >
           {loading ? (
             <Loader2 className="w-4 h-4 animate-spin" />
@@ -97,7 +97,7 @@ const AdminHelpFeedback: React.FC = () => {
       )}
 
       {!error && !loading && stats.length === 0 && (
-        <p className="text-sm text-zinc-400 py-6 text-center">
+        <p className="text-sm text-gray-400 py-6 text-center">
           {t('admin.helpFeedback.noData')}
         </p>
       )}
@@ -105,7 +105,7 @@ const AdminHelpFeedback: React.FC = () => {
       {stats.length > 0 && (
         <div className="overflow-x-auto rounded-lg border border-white/10">
           <table className="w-full text-sm">
-            <thead className="bg-white/5 text-zinc-400 uppercase text-xs tracking-wide">
+            <thead className="bg-white/5 text-gray-400 uppercase text-xs tracking-wide">
               <tr>
                 <th className="text-left px-4 py-2.5 font-semibold">
                   {t('admin.helpFeedback.colSlug')}
@@ -144,7 +144,7 @@ const AdminHelpFeedback: React.FC = () => {
                       href={`/help/${row.slug}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="font-mono text-zinc-200 hover:text-white hover:underline"
+                      className="font-mono text-gray-200 hover:text-white hover:underline"
                     >
                       {row.slug}
                     </a>
@@ -155,7 +155,7 @@ const AdminHelpFeedback: React.FC = () => {
                   <td className="text-right px-4 py-2.5 text-red-400 tabular-nums">
                     {row.down}
                   </td>
-                  <td className="text-right px-4 py-2.5 text-zinc-300 tabular-nums">
+                  <td className="text-right px-4 py-2.5 text-gray-300 tabular-nums">
                     {row.total}
                   </td>
                   <td

@@ -65,7 +65,7 @@ export const HosterCard: React.FC<HosterCardProps> = ({
           <button
             type="button"
             onClick={onGoToExtractors}
-            className="text-xs text-neutral-500 underline hover:text-neutral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white rounded"
+            className="text-xs text-gray-500 underline hover:text-gray-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white rounded"
           >
             {t('settings.sourcePriority.hosterDisabledInExtractors')}
           </button>

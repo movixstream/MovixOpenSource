@@ -23,7 +23,7 @@ const AboutClosing: React.FC = () => {
     <section className="bg-red-600">
       <div className={`${ABOUT_CONTAINER} grid items-center gap-10 py-16 md:grid-cols-2 md:gap-12 md:py-24`}>
         <div>
-          <p className="text-[clamp(48px,6vw,88px)] font-extrabold leading-[0.92] tracking-[-0.045em]">
+          <p className="text-[clamp(48px,6vw,88px)] font-bold leading-[0.92] tracking-[-0.045em]">
             {t('whatIsMovix.cta.line1')}
             <br />
             {t('whatIsMovix.cta.line2')}
@@ -42,7 +42,7 @@ const AboutClosing: React.FC = () => {
 
         <form
           onSubmit={submit}
-          className="w-full max-w-[440px] rounded-2xl bg-black p-[22px] shadow-[0_30px_60px_-20px_rgba(0,0,0,0.55)] md:justify-self-end"
+          className="w-full max-w-[440px] rounded-2xl bg-black p-[22px] shadow-2xl md:justify-self-end"
         >
           <label htmlFor="about-search" className="text-lg font-semibold">{t('whatIsMovix.cta.dialogTitle')}</label>
           <Input

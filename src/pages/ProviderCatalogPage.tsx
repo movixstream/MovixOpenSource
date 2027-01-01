@@ -205,7 +205,7 @@ const ProviderCatalogPage: React.FC = () => {
 
     return (
         <SquareBackground squareSize={48} borderColor="rgba(239, 68, 68, 0.10)" mode="combined">
-            <div className="min-h-screen px-4 pb-16 pt-24 md:px-8">
+            <div className="mx-auto min-h-screen max-w-[1920px] px-3 pb-16 pt-24 sm:px-6 md:px-12 lg:px-20">
                 <SEO title={`${genreName ? `${genreName} - ` : ''}${t(isMovie ? 'providerCatalog.films' : 'providerCatalog.series')} ${providerName}`}
                     description={`${t('providerCatalog.discover')} ${t(isMovie ? 'providerCatalog.films' : 'providerCatalog.series').toLowerCase()} ${providerName}`} />
                 <div className="mx-auto max-w-screen-xl">
@@ -217,7 +217,7 @@ const ProviderCatalogPage: React.FC = () => {
                                     <ArrowLeft aria-hidden="true" className="h-5 w-5" />
                                 </Link>
                                 <div className="min-w-0">
-                                    <h1 className="break-words text-2xl font-bold leading-tight md:text-3xl">{providerName}</h1>
+                                    <h1 className="break-words text-3xl font-bold leading-tight">{providerName}</h1>
                                     {genreName && <p className="mt-1 text-sm text-white/70">{genreName}</p>}
                                 </div>
                             </div>
@@ -247,7 +247,7 @@ const ProviderCatalogPage: React.FC = () => {
                             </button>
                         </div>
 
-                        <div id="provider-catalog-filters" hidden={!isFilterOpen} className="rounded-2xl border border-white/10 bg-white/5 p-4 sm:p-5">
+                        <div id="provider-catalog-filters" hidden={!isFilterOpen} className="rounded-xl border border-white/10 bg-white/5 p-4 sm:p-5">
                             <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                                 {filterFields.map(field => <CatalogSelect key={field.key} label={field.label} value={filters[field.key]}
                                     options={field.options} onChange={value => updateFilter(field.key, value)} />)}

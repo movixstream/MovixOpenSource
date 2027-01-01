@@ -1,3 +1,4 @@
+import { DETAILS_GRID } from '@/components/details/layout';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import HeroSlider from '../components/HeroSlider';
@@ -156,12 +157,12 @@ const Movies = () => {
         {heroTitles.length > 0 && <HeroSlider items={heroTitles} promoPage="movies" />}
       </div>
 
-      <div className="w-full bg-black py-6 relative mt-8 z-[20] px-4 md:px-8">
+      <div className={`w-full bg-black py-6 relative mt-8 z-[20] ${DETAILS_GRID}`}>
         <EmblaCarouselGenres title={genresTitle} items={genreItems.map((genre) => ({ ...genre, name: genreName(t, genre.id) }))} />
       </div>
 
       <div className="pb-12 relative z-[20]">
-        <CatalogRows page="movies" rowClassName="px-4 md:px-8" />
+        <CatalogRows page="movies" rowClassName={DETAILS_GRID} />
         <TelegramPromotion />
       </div>
     </div>

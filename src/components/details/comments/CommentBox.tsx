@@ -63,7 +63,7 @@ export function CommentBox({
   return (
     <div
       className={cn(
-        'rounded-2xl border border-white/[.12] bg-white/[.04] p-3.5 transition-colors duration-200 focus-within:border-white/30 motion-reduce:transition-none md:p-4',
+        'rounded-xl border border-white/[.12] bg-white/[.04] p-3.5 transition-colors duration-200 focus-within:border-white/30 motion-reduce:transition-none md:p-4',
         className,
       )}
     >

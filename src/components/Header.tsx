@@ -171,7 +171,7 @@ const Header: React.FC = () => {
         { name: t('nav.collections'), path: '/collections', icon: <Film size={18} />, desc: t('nav.collectionsDesc') },
         { name: t('nav.top10'), path: '/top10', icon: <Star size={18} />, desc: t('nav.top10Desc') },
         // Pas d'icône « 4K » chez lucide : le sigle, dans un cadre de la taille des autres icônes.
-        { name: t('nav.uhd'), path: '/4k', icon: <span aria-hidden="true" className="flex h-[18px] w-[18px] items-center justify-center rounded-[4px] border-[1.5px] border-current text-[7.5px] font-extrabold leading-none tracking-tight">4K</span>, desc: t('nav.uhdDesc') },
+        { name: t('nav.uhd'), path: '/4k', icon: <span aria-hidden="true" className="flex h-[18px] w-[18px] items-center justify-center rounded-[4px] border-[1.5px] border-current text-[7.5px] font-bold leading-none tracking-tight">4K</span>, desc: t('nav.uhdDesc') },
         { name: t('nav.suggestions'), path: '/suggestion', icon: <Sparkles size={18} />, desc: t('nav.suggestionsDesc') },
         { name: t('nav.roulette'), path: '/roulette', icon: <Dices size={18} />, desc: t('roulette.navDesc') },
         { name: t('nav.cinegraph'), path: '/cinegraph', icon: <Network size={18} />, desc: t('nav.cinegraphDesc') },

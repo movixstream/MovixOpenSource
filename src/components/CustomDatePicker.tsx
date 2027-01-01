@@ -143,7 +143,7 @@ const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
         onClick={handleToggle}
         disabled={disabled}
         className={`w-full flex items-center justify-between px-3 py-2 bg-white/10 border border-white/10 rounded-lg text-white text-sm focus:outline-none focus:ring-2 focus:ring-white transition-colors ${
-          disabled ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-600'
+          disabled ? 'opacity-50 cursor-not-allowed' : 'hover:border-white/20'
         }`}
       >
         <div className="flex items-center gap-2">
@@ -156,7 +156,7 @@ const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
           {selectedDate && (
             <button
               onClick={handleClear}
-              className="p-1 hover:bg-white/10 rounded transition-colors"
+              className="p-1 hover:bg-white/10 rounded-full transition-colors"
             >
               <X className="w-3 h-3 text-gray-400 hover:text-white" />
             </button>
@@ -179,14 +179,14 @@ const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
             transition={{ duration: 0.15, ease: 'easeOut' }}
             className={`absolute ${
               position === 'top' ? 'bottom-full mb-2' : 'top-full mt-2'
-            } left-0 right-0 z-[99999] bg-gray-800 border border-gray-600 rounded-lg shadow-xl overflow-hidden w-full min-w-[280px] sm:min-w-[320px]`}
+            } left-0 right-0 z-[99999] bg-gray-800 border border-white/10 rounded-xl shadow-2xl overflow-hidden w-full min-w-[280px] sm:min-w-[320px]`}
             style={{ zIndex: 99999 }}
           >
             {/* En-tête du calendrier */}
-            <div className="flex items-center justify-between p-3 border-b border-gray-600">
+            <div className="flex items-center justify-between p-3 border-b border-white/10">
               <button
                 onClick={() => navigateMonth('prev')}
-                className="p-1 hover:bg-white/10 rounded transition-colors"
+                className="p-1 hover:bg-white/10 rounded-full transition-colors"
               >
                 <ChevronDown className="w-4 h-4 rotate-90 text-gray-400" />
               </button>
@@ -195,7 +195,7 @@ const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
               </h3>
               <button
                 onClick={() => navigateMonth('next')}
-                className="p-1 hover:bg-white/10 rounded transition-colors"
+                className="p-1 hover:bg-white/10 rounded-full transition-colors"
               >
                 <ChevronDown className="w-4 h-4 -rotate-90 text-gray-400" />
               </button>
@@ -226,14 +226,14 @@ const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
                     key={index}
                     onClick={() => !isDisabled && handleDateSelect(date)}
                     disabled={isDisabled}
-                    className={`h-8 w-8 text-sm rounded transition-colors ${
+                    className={`mx-auto h-8 w-8 text-sm tabular-nums rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
                       isDisabled
                         ? 'text-gray-500 cursor-not-allowed'
                         : isSelected
                         ? 'bg-red-600 text-white'
                         : isTodayDate
                         ? 'text-white ring-1 ring-inset ring-white/40'
-                        : 'text-white hover:bg-gray-700'
+                        : 'text-white hover:bg-white/10'
                     }`}
                   >
                     {date.getDate()}
@@ -243,7 +243,7 @@ const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
             </div>
 
             {/* Boutons d'action */}
-            <div className="flex justify-between p-2 border-t border-gray-600">
+            <div className="flex justify-between p-2 border-t border-white/10">
               <button
                 onClick={() => {
                   const today = new Date();

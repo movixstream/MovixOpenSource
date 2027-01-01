@@ -748,7 +748,7 @@ const StreamingLinksManager: React.FC = () => {
             {/* Uploader guidelines — applies to both streaming & download.
                 Toggle + grid-rows 0fr/1fr trick animates the collapse (native
                 <details> can't tween height). */}
-            <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4">
+            <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4">
               <button
                 type="button"
                 onClick={() => setRulesOpen((o) => !o)}

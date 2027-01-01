@@ -69,7 +69,7 @@ const AlertMenu: React.FC<AlertMenuProps> = ({
     <ReusableModal
       isOpen={isOpen}
       onClose={onClose}
-      title={<><Bell className="w-5 h-5 text-yellow-500" aria-hidden="true" />{t('alerts.createAlert')}</>}
+      title={<><Bell className="w-5 h-5 text-red-400" aria-hidden="true" />{t('alerts.createAlert')}</>}
       className="max-w-md"
     >
       {/* Content */}

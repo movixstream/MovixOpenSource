@@ -44,7 +44,7 @@ function PerformanceToggle({ id, title, description, checked, disabled = false, 
       <div className="min-w-0">
         <h4 id={`${id}-label`} className="text-sm font-medium text-white">{title}</h4>
         {description && <p id={`${id}-description`} className="mt-1 text-sm leading-relaxed text-gray-400">{description}</p>}
-        {saved && <p id={`${id}-saved`} className="mt-1 text-xs leading-relaxed text-emerald-200">{saved}</p>}
+        {saved && <p id={`${id}-saved`} className="mt-1 text-xs leading-relaxed text-white/80">{saved}</p>}
       </div>
       <Switch
         checked={checked}
@@ -96,7 +96,7 @@ export function PerformanceSettings() {
   return (
     <section id="performance" aria-labelledby="performance-title" className="scroll-mt-24">
       <div className="mb-6 flex items-center gap-3">
-        <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-2"><Gauge aria-hidden="true" className="h-5 w-5 text-emerald-400" /></div>
+        <div className="p-2 rounded-xl bg-gradient-to-br from-white/10 to-white/5 border border-white/20"><Gauge aria-hidden="true" className="h-5 w-5 text-red-400" /></div>
         <div>
           <h2 id="performance-title" className="text-xl font-semibold text-white">{t('settings.sections.performance')}</h2>
           <p className="mt-1 text-sm text-gray-400">{t('settings.performanceDesc')}</p>
@@ -107,7 +107,7 @@ export function PerformanceSettings() {
         <div data-settings-search-title>
           <div className="flex flex-wrap items-center gap-3">
             <h3 id="light-mode-title" className="text-base font-semibold text-white">{t('settings.lightMode')}</h3>
-            <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${isLightMode ? 'bg-emerald-500/15 text-emerald-200' : 'bg-gray-700/70 text-gray-200'}`}>
+            <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${isLightMode ? 'bg-red-600 text-white' : 'bg-white/10 text-white/80'}`}>
               {t(isLightMode ? 'settings.lightModeAutoOn' : 'settings.lightModeAutoOff')}
             </span>
           </div>
@@ -131,7 +131,7 @@ export function PerformanceSettings() {
           ))}
         </fieldset>
         <p id="light-mode-reason" role="status" className="mt-3 text-sm leading-relaxed text-gray-300">{t(reasonKey)}</p>
-        {isLightMode && <p className="mt-2 text-sm leading-relaxed text-emerald-200">{t('settings.lightModeSavings')}</p>}
+        {isLightMode && <p className="mt-2 text-sm leading-relaxed text-white/80">{t('settings.lightModeSavings')}</p>}
         <p className="mt-2 text-xs leading-relaxed text-gray-400">{t('settings.lightModeAutoHint')}</p>
         {storageUnavailable && <p role="status" className="mt-3 text-sm text-amber-200">{t('settings.performanceSessionOnly')}</p>}
       </div>
@@ -168,7 +168,7 @@ export function PerformanceSettings() {
             <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" />{t('settings.animPrefsReset')}
           </button>
         </div>
-        <p className={`mt-1 text-sm leading-relaxed ${isLightMode || systemReducedMotion ? 'text-emerald-200' : 'text-gray-400'}`}>
+        <p className={`mt-1 text-sm leading-relaxed ${isLightMode || systemReducedMotion ? 'text-white/80' : 'text-gray-400'}`}>
           {t(isLightMode ? 'settings.animPrefsHintLightModeOn' : systemReducedMotion ? 'settings.animPrefsSystemHint' : 'settings.animPrefsHint')}
         </p>
         <div className="mt-2 divide-y divide-gray-700/50">

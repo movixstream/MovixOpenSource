@@ -41,6 +41,10 @@ export interface SelectProps {
   searchThreshold?: number;
   /** Bouton à la largeur de son texte, liste au moins aussi large (saisons). */
   fit?: boolean;
+  /** Liste chargée par morceaux : appelé près du bas. */
+  onReachEnd?: () => void;
+  /** Ligne sous la liste (chargement de la suite). */
+  footer?: ReactNode;
   className?: string;
   triggerClassName?: string;
 }
@@ -73,6 +77,8 @@ export function Select({
   icon,
   searchThreshold = 6,
   fit = false,
+  onReachEnd,
+  footer,
   className,
   triggerClassName,
 }: SelectProps) {
@@ -269,7 +275,7 @@ export function Select({
               : { opacity: 0, transform: 'translateY(-4px) scale(0.97)', transition: { duration: 0.12, ease: DETAILS_EASE_OUT } }}
             transition={{ duration: 0.18, ease: DETAILS_EASE_OUT }}
             className={cn(
-              'fixed z-[100000] flex w-max max-w-[min(24rem,calc(100vw-24px))] flex-col overflow-hidden rounded-lg border border-white/10 bg-gray-800 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.8)]',
+              'fixed z-[100000] flex w-max max-w-[min(24rem,calc(100vw-24px))] flex-col overflow-hidden rounded-lg border border-white/10 bg-gray-800 shadow-2xl',
             )}
           >
             {hasSearch && (
@@ -299,6 +305,10 @@ export function Select({
               role="listbox"
               aria-label={placeholder}
               data-lenis-prevent
+              onScroll={onReachEnd && ((event) => {
+                const { scrollTop, clientHeight, scrollHeight } = event.currentTarget;
+                if (scrollTop + clientHeight >= scrollHeight * 0.8) onReachEnd();
+              })}
               className="relative min-h-0 overflow-y-auto overscroll-contain p-1.5 [scrollbar-color:rgba(255,255,255,0.18)_transparent] [scrollbar-width:thin]"
             >
               {visible.length === 0 ? (
@@ -335,6 +345,7 @@ export function Select({
                   </div>
                 );
               })}
+              {footer}
             </div>
           </motion.div>
         )}

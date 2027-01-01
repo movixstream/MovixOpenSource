@@ -706,7 +706,7 @@ export const SubtitleStyleControls: React.FC<SubtitleStyleControlsProps> = ({
     );
   }
 
-  const card = 'rounded-2xl border border-white/10 bg-white/5 p-5';
+  const card = 'rounded-xl border border-white/10 bg-white/5 p-5';
   const cardRows = 'mt-3 divide-y divide-white/[0.07] [&>*]:py-4 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0';
 
   return (

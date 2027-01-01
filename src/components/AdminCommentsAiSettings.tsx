@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { LoadFailure } from '@/components/LoadFailure';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { AlertTriangle, Loader2, RefreshCw } from 'lucide-react';
+import { AlertTriangle, Loader2 } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import {
@@ -142,19 +143,7 @@ const AdminCommentsAiSettings: React.FC = () => {
   useEffect(() => { void load(); }, [load]);
 
   if (loadError) {
-    return (
-      <div className="flex flex-col items-center gap-4 rounded-2xl border border-red-500/25 bg-red-500/[0.06] px-6 py-10 text-center">
-        <AlertTriangle className="h-8 w-8 text-red-300" aria-hidden="true" />
-        <div>
-          <p className="font-semibold text-white">{t('comments.aiAdmin.loadError')}</p>
-          <p className="mt-1 text-sm text-white/55">{loadError}</p>
-        </div>
-        <Button type="button" variant="outline" onClick={() => void load()}>
-          <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
-          {t('comments.aiAdmin.retry')}
-        </Button>
-      </div>
-    );
+    return <LoadFailure title={t('comments.aiAdmin.loadError')} description={loadError} onRetry={() => void load()} />;
   }
 
   if (!draft || !saved || !options) {

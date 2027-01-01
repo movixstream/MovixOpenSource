@@ -549,7 +549,7 @@ const Collections: React.FC = () => {
         {/* Titre, recherche et bascule d'affichage */}
         <div className="pb-[18px] pt-1 md:flex md:flex-wrap md:items-end md:justify-between md:gap-x-10 md:gap-y-7 md:pb-9 md:pt-5 lg:pt-10">
           <div>
-            <h1 className="text-[46px] font-extrabold leading-none tracking-[-0.035em] md:text-[length:clamp(48px,5.4vw,84px)]">
+            <h1 className="text-3xl font-bold leading-none tracking-tight md:text-5xl">
               {t('collections.title')}
             </h1>
             <p className="mt-2.5 text-[15px] leading-normal text-white/70 md:mt-3.5 md:max-w-[44ch] md:text-[18px] 2xl:text-[20px]">

@@ -28,7 +28,7 @@ const Row: React.FC<{ poster: string | null; children: React.ReactNode; action: 
 const Bar: React.FC<{ value: number; red?: boolean }> = ({ value, red }) => (
   <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#262626]">
     <div
-      className={`h-full rounded-full transition-[width] duration-700 ease-out motion-reduce:transition-none ${red ? 'bg-red-600' : 'bg-zinc-400'}`}
+      className={`h-full rounded-full transition-[width] duration-700 ease-out motion-reduce:transition-none ${red ? 'bg-red-600' : 'bg-gray-400'}`}
       style={{ width: `${value}%` }}
     />
   </div>
@@ -43,8 +43,8 @@ const AboutVodix: React.FC<{ posterUrl: string | null }> = ({ posterUrl }) => {
       label: t('whatIsMovix.vodix.steps.received'),
       on: false,
       row: (
-        <Row poster={posterUrl} action={<span className="text-[13px] text-zinc-400">{t('whatIsMovix.vodix.queued')}</span>}>
-          <p className="text-[13px] text-zinc-400">{t('whatIsMovix.vodix.receivedMeta')}</p>
+        <Row poster={posterUrl} action={<span className="text-[13px] text-gray-400">{t('whatIsMovix.vodix.queued')}</span>}>
+          <p className="text-[13px] text-gray-400">{t('whatIsMovix.vodix.receivedMeta')}</p>
           <Bar value={100} />
         </Row>
       ),
@@ -65,7 +65,7 @@ const AboutVodix: React.FC<{ posterUrl: string | null }> = ({ posterUrl }) => {
             </button>
           )}
         >
-          <p className="text-[13px] text-zinc-400" aria-live="polite">
+          <p className="text-[13px] text-gray-400" aria-live="polite">
             {finished ? t('whatIsMovix.vodix.doneMeta') : t('whatIsMovix.vodix.encodingMeta', { percent: 72 })}
           </p>
           <Bar value={finished ? 100 : 72} red />
@@ -107,13 +107,13 @@ const AboutVodix: React.FC<{ posterUrl: string | null }> = ({ posterUrl }) => {
       <div className={ABOUT_CONTAINER}>
         <div className="mx-auto mb-14 max-w-[640px] md:max-w-[852px] md:pl-[212px]">
           <h2 className="text-3xl font-bold leading-tight tracking-tight sm:text-4xl lg:text-[44px]">{t('whatIsMovix.vodix.title')}</h2>
-          <p className="mt-3.5 text-lg leading-snug text-zinc-400 sm:text-xl lg:text-2xl">{t('whatIsMovix.vodix.text')}</p>
+          <p className="mt-3.5 text-lg leading-snug text-gray-400 sm:text-xl lg:text-2xl">{t('whatIsMovix.vodix.text')}</p>
         </div>
         <div className="mx-auto grid max-w-[852px] gap-y-10 md:grid-cols-[180px_minmax(0,640px)] md:items-center md:gap-x-8 md:gap-y-14">
           {/* Téléphone : la ligne puis son étape dessous ; écran large : l'étape à gauche. */}
           {steps.map((step, index) => (
             <div key={index} className="flex flex-col-reverse gap-2.5 md:contents">
-              <p className={`text-[17px] md:text-right md:text-[22px] ${step.on ? 'text-white' : 'text-zinc-400'}`}>
+              <p className={`text-[17px] md:text-right md:text-[22px] ${step.on ? 'text-white' : 'text-gray-400'}`}>
                 {step.label}
               </p>
               <div>{step.row}</div>

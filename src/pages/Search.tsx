@@ -1,3 +1,4 @@
+import { DETAILS_GRID } from '@/components/details/layout';
 import { formatRating } from '@/components/sagas/sagaFormat';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -686,7 +687,7 @@ const Search: React.FC = () => {
                             initial={{ y: 20, opacity: 0 }}
                             animate={{ y: 0, opacity: 1 }}
                             transition={{ delay: 0.5 }}
-                            className="text-3xl md:text-4xl lg:text-5xl font-bold mb-4 text-center transition-all px-4"
+                            className="text-3xl font-bold mb-4 text-center transition-all px-4"
                         >
                             <ShinyText text={t('search.searchMoviesAndShows')} speed={3} color="#ffffff" shineColor="#ef4444" className="inline" />
                         </motion.h1>
@@ -788,7 +789,7 @@ const Search: React.FC = () => {
                                         initial={{ opacity: 0, y: -10 }}
                                         animate={{ opacity: 1, y: 0 }}
                                         exit={{ opacity: 0, y: -10 }}
-                                        className="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-6 space-y-6"
+                                        className="bg-white/5 backdrop-blur-md border border-white/10 rounded-xl p-6 space-y-6"
                                     >
                                         <div className="flex justify-between items-center">
                                             <h2 className="text-sm font-semibold text-white/70 uppercase tracking-wider">{t('search.searchFilters')}</h2>
@@ -1329,7 +1330,6 @@ const Search: React.FC = () => {
                     initial={{ y: 20, opacity: 0 }}
                     animate={{ opacity: 1 }}
                     transition={{ delay: 0.7 }}
-                    className="px-4 md:px-6"
                     onClickCapture={(event) => {
                         if ((event.target as Element).closest('a[href]')) rememberSearch(query);
                     }}
@@ -1340,12 +1340,12 @@ const Search: React.FC = () => {
                             animate={{ opacity: 1 }}
                             exit={{ opacity: 0 }}
                             transition={{ duration: 0.3 }}
-                            className="container mx-auto px-4 py-8"
+                            className={`${DETAILS_GRID} py-8`}
                         >
                             <SearchResultsSkeleton gridClassName={getGridClasses()} viewType={viewType} count={results.length || 20} />
                         </motion.div>
                     ) : error && results.length === 0 ? (
-                        <div className="container mx-auto px-4 py-8" role="alert">
+                        <div className={`${DETAILS_GRID} py-8`} role="alert">
                             <EmptyState
                                 icon={<WifiOff />}
                                 title={error}
@@ -1379,7 +1379,7 @@ const Search: React.FC = () => {
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
                             exit={{ opacity: 0 }}
-                            className="container mx-auto px-4 py-8"
+                            className={`${DETAILS_GRID} py-8`}
                         >
                             {error && (
                                 <div className="mb-6" role="alert">

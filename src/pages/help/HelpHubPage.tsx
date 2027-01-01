@@ -158,7 +158,7 @@ const HelpHubPage: React.FC = () => {
         className="max-w-4xl mx-auto px-4 sm:px-6 py-10"
       >
         <motion.header variants={itemVariants} className="mb-8 text-center">
-          <h1 className="text-3xl sm:text-4xl font-bold mb-3">
+          <h1 className="text-3xl md:text-5xl font-bold mb-3">
             <ShinyText
               text={t('help.hub.title')}
               color="#ffffff"
@@ -166,13 +166,13 @@ const HelpHubPage: React.FC = () => {
               speed={3}
             />
           </h1>
-          <p className="text-lg text-zinc-300">{t('help.hub.heroSub')}</p>
+          <p className="text-lg text-gray-300">{t('help.hub.heroSub')}</p>
         </motion.header>
 
         <motion.div variants={itemVariants} className="mb-8">
           <div className="relative max-w-xl mx-auto">
             <Search
-              className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-500 pointer-events-none"
+              className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500 pointer-events-none"
               aria-hidden="true"
             />
             <Input
@@ -188,7 +188,7 @@ const HelpHubPage: React.FC = () => {
                 type="button"
                 onClick={() => setQuery('')}
                 aria-label={t('help.hub.clearSearch')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-zinc-400 hover:text-white hover:bg-white/10 transition-colors"
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -217,16 +217,16 @@ const HelpHubPage: React.FC = () => {
                     {renderHighlighted(String(t(r.titleKey)), query)}
                   </h2>
                   <ArrowRight
-                    className="w-5 h-5 text-zinc-500 group-hover:text-white transition-colors shrink-0 mt-1"
+                    className="w-5 h-5 text-gray-500 group-hover:text-white transition-colors shrink-0 mt-1"
                     aria-hidden="true"
                   />
                 </div>
-                <p className="text-sm text-zinc-400 leading-relaxed">
+                <p className="text-sm text-gray-400 leading-relaxed">
                   {renderHighlighted(String(t(r.subKey)), query)}
                 </p>
                 {r.firstBodyMatch && query && (
-                  <p className="mt-3 text-xs text-zinc-500 leading-relaxed border-t border-white/5 pt-2">
-                    <span className="text-zinc-400 font-semibold">
+                  <p className="mt-3 text-xs text-gray-500 leading-relaxed border-t border-white/5 pt-2">
+                    <span className="text-gray-400 font-semibold">
                       {t('help.hub.foundIn')}
                     </span>{' '}
                     <span className="italic">
@@ -246,7 +246,7 @@ const HelpHubPage: React.FC = () => {
           variants={itemVariants}
           className="rounded-xl border border-white/10 bg-white/[0.03] p-5 text-center"
         >
-          <p className="text-sm text-zinc-300 mb-3">
+          <p className="text-sm text-gray-300 mb-3">
             {t('help.hub.bottomCta')}
           </p>
           <a

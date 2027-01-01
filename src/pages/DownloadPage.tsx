@@ -1,3 +1,4 @@
+import { DETAILS_GRID } from '@/components/details/layout';
 import { Spinner } from '@/components/profile/ui';
 import { LoadFailure } from '@/components/LoadFailure';
 import { formatRating } from '@/components/sagas/sagaFormat';
@@ -9,7 +10,7 @@ import { Download, Calendar, Star, Loader, AlertCircle, Copy, ExternalLink, Crow
 import AdFreePlayerAds from '../components/AdFreePlayerAds';
 import { toast } from 'sonner';
 import { getTmdbLanguage } from '../i18n';
-import { motion, AnimatePresence } from 'framer-motion';
+import { Select } from '@/components/ui/select';
 import { findDarkiWorldTitleId } from '@/utils/darkiWorldResultMatch';
 import { useAgeRestrictedContent } from '../hooks/useAgeRestrictedContent';
 import TurnstileWidget from '@/components/TurnstileWidget';
@@ -243,287 +244,13 @@ interface TMDBDetails {
   seasons?: Season[];
 }
 
-// Composant dropdown personnalisé pour les saisons
-const SeasonDropdown: React.FC<{
-  seasons: Season[];
-  darkiWorldSeasons: DarkiWorldSeason[];
-  selectedSeason: number;
-  selectedDarkiWorldSeason: DarkiWorldSeason | null;
-  onSeasonSelect: (seasonNumber: number) => void;
-  onDarkiWorldSeasonSelect: (season: DarkiWorldSeason) => void;
-  isOpen: boolean;
-  onToggle: () => void;
-  pagination: PaginationInfo | null;
-  onPageChange: (page: number) => void;
-  isLoadingMore?: boolean;
-}> = ({ 
-  seasons, 
-  darkiWorldSeasons, 
-  selectedSeason, 
-  selectedDarkiWorldSeason,
-  onSeasonSelect, 
-  onDarkiWorldSeasonSelect,
-  isOpen, 
-  onToggle,
-  pagination,
-  onPageChange,
-  isLoadingMore
-}) => {
+/** Liste DarkiWorld chargée par pages : suite au bas de la liste. */
+const ListFooter: React.FC<{ pagination: PaginationInfo; total: string; count: string; loading: boolean }> = ({ pagination, total, count, loading }) => {
   const { t } = useTranslation();
-  const ref = useRef<HTMLDivElement>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handleClick = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
-        if (isOpen) {
-          onToggle();
-        }
-      }
-    };
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
-  }, [isOpen, onToggle]);
-
-  // Utiliser les données DarkiWorld si disponibles, sinon fallback vers TMDB
-  const displaySeasons = darkiWorldSeasons.length > 0 ? darkiWorldSeasons : seasons;
-  const isDarkiWorld = darkiWorldSeasons.length > 0;
-
-  // Gestion du scroll infini pour les saisons DarkiWorld
-  useEffect(() => {
-    const scrollElement = scrollRef.current;
-    if (!scrollElement || !isDarkiWorld || !pagination || !pagination.next_page) return;
-
-    const handleScroll = () => {
-      const { scrollTop, scrollHeight, clientHeight } = scrollElement;
-      // Charger la page suivante quand on arrive à 80% du scroll
-      if (scrollTop + clientHeight >= scrollHeight * 0.8) {
-        onPageChange(pagination.next_page!);
-      }
-    };
-
-    scrollElement.addEventListener('scroll', handleScroll);
-    return () => scrollElement.removeEventListener('scroll', handleScroll);
-  }, [isDarkiWorld, pagination, onPageChange]);
-
   return (
-    <div className="relative" ref={ref}>
-      <button
-        onClick={onToggle}
-        className="w-full flex items-center justify-between bg-white/5 border border-gray-700/50 rounded-xl p-3 text-white hover:bg-white/10 transition-colors"
-      >
-        <span>
-          {isDarkiWorld && selectedDarkiWorldSeason
-            ? t('download.seasonNumber', { number: selectedDarkiWorldSeason.number })
-            : t('download.seasonNumber', { number: selectedSeason })
-          }
-        </span>
-        <motion.div
-          animate={{ rotate: isOpen ? 180 : 0 }}
-          transition={{ duration: 0.2 }}
-        >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
-          </svg>
-        </motion.div>
-      </button>
-
-      <AnimatePresence>
-        {isOpen && (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.2, ease: "easeInOut" }}
-            className="absolute top-full left-0 right-0 mt-1 bg-gray-800 border border-gray-700 rounded-xl shadow-xl max-h-60 overflow-y-auto z-50"
-            ref={scrollRef}
-            data-lenis-prevent
-          >
-            {displaySeasons.map((season) => (
-              <button
-                key={isDarkiWorld ? (season as DarkiWorldSeason).id : (season as Season).season_number}
-                onClick={() => {
-                  if (isDarkiWorld) {
-                    onDarkiWorldSeasonSelect(season as DarkiWorldSeason);
-                  } else {
-                    onSeasonSelect((season as Season).season_number);
-                  }
-                  onToggle();
-                }}
-                className={`w-full text-left px-4 py-3 text-sm transition-colors duration-150 ${
-                  isDarkiWorld 
-                    ? (selectedDarkiWorldSeason?.id === (season as DarkiWorldSeason).id ? 'bg-red-600 text-white' : 'text-gray-200 hover:bg-gray-700')
-                    : (selectedSeason === (season as Season).season_number ? 'bg-red-600 text-white' : 'text-gray-200 hover:bg-gray-700')
-                }`}
-              >
-                {isDarkiWorld
-                  ? t('download.seasonNumber', { number: (season as DarkiWorldSeason).number })
-                  : (season as Season).name ? t('download.seasonNumberWithName', { number: (season as Season).season_number, name: (season as Season).name }) : t('download.seasonNumber', { number: (season as Season).season_number })
-                }
-              </button>
-            ))}
-            
-            {/* Indicateur de chargement pour le scroll infini */}
-            {isDarkiWorld && pagination && pagination.next_page && (
-              <div className="p-2 text-center">
-                <div className="text-xs text-gray-500">
-                  {pagination.from}-{pagination.to}{pagination.total ? ` ${t('download.onTotalSeasons', { total: pagination.total })}` : ` ${t('download.seasonsCount')}`}
-                </div>
-                <div className="text-xs text-gray-400 mt-1">
-                  {isLoadingMore ? t('download.loadingMore') : t('download.scrollToLoadMore')}
-                </div>
-              </div>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-};
-
-// Composant dropdown personnalisé pour les épisodes
-const EpisodeDropdown: React.FC<{
-  episodes: Episode[];
-  darkiWorldEpisodes: DarkiWorldEpisode[];
-  selectedEpisode: number;
-  selectedDarkiWorldEpisode: DarkiWorldEpisode | null;
-  onEpisodeSelect: (episodeNumber: number) => void;
-  onDarkiWorldEpisodeSelect: (episode: DarkiWorldEpisode) => void;
-  isOpen: boolean;
-  onToggle: () => void;
-  pagination: PaginationInfo | null;
-  onPageChange: (page: number) => void;
-  isLoadingMore?: boolean;
-}> = ({ 
-  episodes, 
-  darkiWorldEpisodes, 
-  selectedEpisode, 
-  selectedDarkiWorldEpisode,
-  onEpisodeSelect, 
-  onDarkiWorldEpisodeSelect,
-  isOpen, 
-  onToggle,
-  pagination,
-  onPageChange,
-  isLoadingMore
-}) => {
-  const { t } = useTranslation();
-  const ref = useRef<HTMLDivElement>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handleClick = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
-        if (isOpen) {
-          onToggle();
-        }
-      }
-    };
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
-  }, [isOpen, onToggle]);
-
-  // Utiliser les données DarkiWorld si disponibles, sinon fallback vers TMDB.
-  // Les deux listes peuvent manquer après un échec réseau (GlitchTip G2).
-  const safeDarkiWorldEpisodes = Array.isArray(darkiWorldEpisodes) ? darkiWorldEpisodes : [];
-  const safeEpisodes = Array.isArray(episodes) ? episodes : [];
-  const isDarkiWorld = safeDarkiWorldEpisodes.length > 0;
-  const displayEpisodes = isDarkiWorld ? safeDarkiWorldEpisodes : safeEpisodes;
-
-  // Gestion du scroll infini pour les épisodes DarkiWorld
-  useEffect(() => {
-    const scrollElement = scrollRef.current;
-    if (!scrollElement || !isDarkiWorld || !pagination || !pagination.next_page) return;
-
-    const handleScroll = () => {
-      const { scrollTop, scrollHeight, clientHeight } = scrollElement;
-      // Charger la page suivante quand on arrive à 80% du scroll
-      if (scrollTop + clientHeight >= scrollHeight * 0.8) {
-        onPageChange(pagination.next_page!);
-      }
-    };
-
-    scrollElement.addEventListener('scroll', handleScroll);
-    return () => scrollElement.removeEventListener('scroll', handleScroll);
-  }, [isDarkiWorld, pagination, onPageChange]);
-
-  // Debug pagination
-  if (isDarkiWorld && pagination) {
-    console.log('EpisodeDropdown pagination:', pagination);
-    console.log('next_page:', pagination.next_page, 'prev_page:', pagination.prev_page);
-  }
-
-  return (
-    <div className="relative" ref={ref}>
-      <button
-        onClick={onToggle}
-        className="w-full flex items-center justify-between bg-white/5 border border-gray-700/50 rounded-xl p-3 text-white hover:bg-white/10 transition-colors"
-      >
-        <span>
-          {isDarkiWorld && selectedDarkiWorldEpisode
-            ? t('download.episodeNumber', { number: selectedDarkiWorldEpisode.episode_number })
-            : t('download.episodeNumber', { number: selectedEpisode })
-          }
-        </span>
-        <motion.div
-          animate={{ rotate: isOpen ? 180 : 0 }}
-          transition={{ duration: 0.2 }}
-        >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
-          </svg>
-        </motion.div>
-      </button>
-
-      <AnimatePresence>
-        {isOpen && (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.2, ease: "easeInOut" }}
-            className="absolute top-full left-0 right-0 mt-1 bg-gray-800 border border-gray-700 rounded-xl shadow-xl max-h-60 overflow-y-auto z-50"
-            ref={scrollRef}
-            data-lenis-prevent
-          >
-            {displayEpisodes.map((episode) => (
-              <button
-                key={isDarkiWorld ? (episode as DarkiWorldEpisode).id : (episode as Episode).episode_number}
-                onClick={() => {
-                  if (isDarkiWorld) {
-                    onDarkiWorldEpisodeSelect(episode as DarkiWorldEpisode);
-                  } else {
-                    onEpisodeSelect((episode as Episode).episode_number);
-                  }
-                  onToggle();
-                }}
-                className={`w-full text-left px-4 py-3 text-sm transition-colors duration-150 ${
-                  isDarkiWorld 
-                    ? (selectedDarkiWorldEpisode?.id === (episode as DarkiWorldEpisode).id ? 'bg-red-600 text-white' : 'text-gray-200 hover:bg-gray-700')
-                    : (selectedEpisode === (episode as Episode).episode_number ? 'bg-red-600 text-white' : 'text-gray-200 hover:bg-gray-700')
-                }`}
-              >
-                {isDarkiWorld
-                  ? t('download.episodeNumberWithName', { number: (episode as DarkiWorldEpisode).episode_number, name: (episode as DarkiWorldEpisode).name })
-                  : t('download.episodeNumberWithName', { number: (episode as Episode).episode_number, name: (episode as Episode).name })
-                }
-              </button>
-            ))}
-            
-            {/* Indicateur de chargement pour le scroll infini */}
-            {isDarkiWorld && pagination && pagination.next_page && (
-              <div className="p-2 text-center">
-                <div className="text-xs text-gray-500">
-                  {pagination.from}-{pagination.to}{pagination.total ? ` ${t('download.onTotalEpisodes', { total: pagination.total })}` : ` ${t('download.episodesCount')}`}
-                </div>
-                <div className="text-xs text-gray-400 mt-1">
-                  {isLoadingMore ? t('download.loadingMore') : t('download.scrollToLoadMore')}
-                </div>
-              </div>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
+    <div className="p-2 text-center text-xs text-gray-400">
+      <div>{pagination.from}-{pagination.to} {pagination.total ? total : count}</div>
+      <div className="mt-1">{loading ? t('download.loadingMore') : t('download.scrollToLoadMore')}</div>
     </div>
   );
 };
@@ -731,7 +458,7 @@ const LinkSelector: React.FC<{
                         const linkUrl = getEmbedUrl(decodedLink!);
                         if (linkUrl) navigate(`/debrid?link=${encodeURIComponent(linkUrl)}`);
                       }}
-                      className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-yellow-600 hover:bg-yellow-700 rounded-lg text-white text-sm font-medium transition-colors"
+                      className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-yellow-600 hover:bg-yellow-700 rounded-[14px] text-white text-sm font-medium transition-colors"
                     >
                       <Unlock className="w-4 h-4" />
                       {t('download.debridBtn')}
@@ -819,8 +546,6 @@ const DownloadPage: React.FC = () => {
   const [attempt, setAttempt] = useState(0);
   
   // États pour les dropdowns
-  const [isSeasonDropdownOpen, setIsSeasonDropdownOpen] = useState(false);
-  const [isEpisodeDropdownOpen, setIsEpisodeDropdownOpen] = useState(false);
   const [isLoadingMoreSeasons, setIsLoadingMoreSeasons] = useState(false);
   const [isLoadingMoreEpisodes, setIsLoadingMoreEpisodes] = useState(false);
   const [directEpisodeInput, setDirectEpisodeInput] = useState('');
@@ -976,16 +701,17 @@ const DownloadPage: React.FC = () => {
     }
   };
 
+  // La liste peut manquer après un échec réseau (GlitchTip G2).
+  const darkiWorldEpisodeList = Array.isArray(darkiWorldEpisodes) ? darkiWorldEpisodes : [];
+
   // Fonctions de gestion des sélections
   const handleDarkiWorldSeasonSelect = (season: DarkiWorldSeason) => {
     setSelectedDarkiWorldSeason(season);
     setSelectedDarkiWorldEpisode(null); // Reset episode selection
-    setIsSeasonDropdownOpen(false);
   };
 
   const handleDarkiWorldEpisodeSelect = (episode: DarkiWorldEpisode) => {
     setSelectedDarkiWorldEpisode(episode);
-    setIsEpisodeDropdownOpen(false);
   };
 
   // Fonction pour sélectionner directement un épisode par numéro et récupérer les liens
@@ -1422,7 +1148,7 @@ const DownloadPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-black text-white pt-20 pb-24">
-      <div className="container mx-auto px-4 md:px-6 lg:px-10">
+      <div className={DETAILS_GRID}>
 
         {tmdbDetails && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 lg:gap-8">
@@ -1463,42 +1189,68 @@ const DownloadPage: React.FC = () => {
                     {/* Sélection de saison */}
                     <div>
                       <label className="block text-sm font-medium mb-2">{t('download.season')}</label>
-                      <SeasonDropdown
-                        seasons={seasons}
-                        darkiWorldSeasons={darkiWorldSeasons}
-                        selectedSeason={selectedSeason}
-                        selectedDarkiWorldSeason={selectedDarkiWorldSeason}
-                        onSeasonSelect={setSelectedSeason}
-                        onDarkiWorldSeasonSelect={handleDarkiWorldSeasonSelect}
-                        isOpen={isSeasonDropdownOpen}
-                        onToggle={() => {
-                          setIsSeasonDropdownOpen(!isSeasonDropdownOpen);
-                          setIsEpisodeDropdownOpen(false); // Fermer l'autre dropdown
+                      <Select
+                        aria-label={t('download.season')}
+                        placeholder={t('download.seasonNumber', { number: selectedSeason })}
+                        value={darkiWorldSeasons.length > 0 ? String(selectedDarkiWorldSeason?.id ?? '') : String(selectedSeason)}
+                        options={darkiWorldSeasons.length > 0
+                          ? darkiWorldSeasons.map((season) => ({
+                            value: String(season.id),
+                            label: t('download.seasonNumber', { number: season.number }),
+                          }))
+                          : seasons.map((season) => ({
+                            value: String(season.season_number),
+                            label: season.name && season.name !== t('download.seasonNumber', { number: season.season_number })
+                              ? t('download.seasonNumberWithName', { number: season.season_number, name: season.name })
+                              : t('download.seasonNumber', { number: season.season_number }),
+                          }))}
+                        onChange={(value) => {
+                          const season = darkiWorldSeasons.find((item) => String(item.id) === value);
+                          if (season) handleDarkiWorldSeasonSelect(season);
+                          else setSelectedSeason(Number(value));
                         }}
-                        pagination={seasonsPagination}
-                        onPageChange={handleSeasonsPageChange}
-                        isLoadingMore={isLoadingMoreSeasons}
+                        {...(darkiWorldSeasons.length > 0 && seasonsPagination?.next_page ? {
+                          onReachEnd: () => { void handleSeasonsPageChange(seasonsPagination.next_page!); },
+                          footer: <ListFooter
+                            pagination={seasonsPagination}
+                            total={t('download.onTotalSeasons', { total: seasonsPagination.total })}
+                            count={t('download.seasonsCount')}
+                            loading={isLoadingMoreSeasons}
+                          />,
+                        } : {})}
                       />
                     </div>
 
                     {/* Sélection d'épisode */}
                     <div>
                       <label className="block text-sm font-medium mb-2">{t('download.episode')}</label>
-                      <EpisodeDropdown
-                        episodes={episodes}
-                        darkiWorldEpisodes={darkiWorldEpisodes}
-                        selectedEpisode={selectedEpisode}
-                        selectedDarkiWorldEpisode={selectedDarkiWorldEpisode}
-                        onEpisodeSelect={setSelectedEpisode}
-                        onDarkiWorldEpisodeSelect={handleDarkiWorldEpisodeSelect}
-                        isOpen={isEpisodeDropdownOpen}
-                        onToggle={() => {
-                          setIsEpisodeDropdownOpen(!isEpisodeDropdownOpen);
-                          setIsSeasonDropdownOpen(false); // Fermer l'autre dropdown
+                      <Select
+                        aria-label={t('download.episode')}
+                        placeholder={t('download.episodeNumber', { number: selectedEpisode })}
+                        value={darkiWorldEpisodeList.length > 0 ? String(selectedDarkiWorldEpisode?.id ?? '') : String(selectedEpisode)}
+                        options={darkiWorldEpisodeList.length > 0
+                          ? darkiWorldEpisodeList.map((episode) => ({
+                            value: String(episode.id),
+                            label: t('download.episodeNumberWithName', { number: episode.episode_number, name: episode.name }),
+                          }))
+                          : (Array.isArray(episodes) ? episodes : []).map((episode) => ({
+                            value: String(episode.episode_number),
+                            label: t('download.episodeNumberWithName', { number: episode.episode_number, name: episode.name }),
+                          }))}
+                        onChange={(value) => {
+                          const episode = darkiWorldEpisodeList.find((item) => String(item.id) === value);
+                          if (episode) handleDarkiWorldEpisodeSelect(episode);
+                          else setSelectedEpisode(Number(value));
                         }}
-                        pagination={episodesPagination}
-                        onPageChange={handleEpisodesPageChange}
-                        isLoadingMore={isLoadingMoreEpisodes}
+                        {...(darkiWorldEpisodeList.length > 0 && episodesPagination?.next_page ? {
+                          onReachEnd: () => { void handleEpisodesPageChange(episodesPagination.next_page!); },
+                          footer: <ListFooter
+                            pagination={episodesPagination}
+                            total={t('download.onTotalEpisodes', { total: episodesPagination.total })}
+                            count={t('download.episodesCount')}
+                            loading={isLoadingMoreEpisodes}
+                          />,
+                        } : {})}
                       />
                     </div>
 

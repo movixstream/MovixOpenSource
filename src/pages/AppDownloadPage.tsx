@@ -1,3 +1,4 @@
+import { DETAILS_GRID } from '@/components/details/layout';
 import React from 'react';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
@@ -95,7 +96,7 @@ const AppDownloadPage: React.FC = () => {
       borderColor="rgba(255, 255, 255, 0.12)"
       className="min-h-screen bg-black text-white"
     >
-      <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-12 relative z-10 h-full overflow-y-auto">
+      <div className={`${DETAILS_GRID} py-8 sm:py-12 relative z-10 h-full overflow-y-auto`}>
         <Link
           to="/"
           className="inline-flex items-center text-white opacity-50 hover:opacity-100 transition-opacity mb-8"
@@ -113,7 +114,7 @@ const AppDownloadPage: React.FC = () => {
             <div className="inline-flex items-center justify-center p-3 bg-white/10 rounded-full mb-4 ring-1 ring-white/20">
               <Smartphone className="w-8 h-8 text-red-500" />
             </div>
-            <h1 className="flex flex-col gap-2 text-4xl md:text-6xl font-black tracking-tight mb-4 pb-4">
+            <h1 className="flex flex-col gap-2 text-3xl md:text-5xl font-bold tracking-tight mb-4 pb-4">
               <ShinyText
                 text="Movix dans ta poche"
                 speed={3}
@@ -146,13 +147,13 @@ const AppDownloadPage: React.FC = () => {
         >
           <motion.div variants={itemVariants}>
             <AnimatedBorderCard
-              highlightColor="34 197 94"
+              highlightColor="220 38 38"
               backgroundColor="10 10 10"
               className="p-6 sm:p-8 h-full flex flex-col"
             >
               <div className="flex items-center gap-3 mb-5">
-                <div className="p-2.5 rounded-xl bg-green-500/10 ring-1 ring-green-500/30">
-                  <Smartphone className="w-6 h-6 text-green-400" />
+                <div className="p-2.5 rounded-xl bg-white/10 ring-1 ring-white/10">
+                  <Smartphone className="w-6 h-6 text-red-400" />
                 </div>
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-white/35">
@@ -170,11 +171,11 @@ const AppDownloadPage: React.FC = () => {
                   <Puzzle className="w-3.5 h-3.5" />
                   Extension intégrée
                 </span>
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1 rounded-full bg-green-500/10 text-green-400 border border-green-500/20">
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1 rounded-full bg-white/10 text-white/80 border border-white/20">
                   <CheckCircle className="w-3.5 h-3.5" />
                   Gratuit
                 </span>
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1 rounded-full bg-green-500/10 text-green-400 border border-green-500/20">
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1 rounded-full bg-white/10 text-white/80 border border-white/20">
                   <CheckCircle className="w-3.5 h-3.5" />
                   Android 7+
                 </span>
@@ -263,7 +264,7 @@ const AppDownloadPage: React.FC = () => {
               <div className="flex-shrink-0">
                 <div className="relative">
                   <div className="absolute inset-0 bg-white/10 blur-2xl rounded-full" />
-                  <div className="relative p-4 rounded-2xl bg-white/10 ring-1 ring-white/20">
+                  <div className="relative p-4 rounded-xl bg-white/10 ring-1 ring-white/20">
                     <Puzzle className="w-10 h-10 text-red-400" />
                   </div>
                 </div>
@@ -279,13 +280,13 @@ const AppDownloadPage: React.FC = () => {
                 </p>
               </div>
               <div className="flex flex-row md:flex-col gap-3 w-full md:w-auto md:min-w-[180px]">
-                <div className="flex-1 md:flex-none flex items-center gap-3 p-3 rounded-xl bg-green-500/10 border border-green-500/20">
-                  <div className="p-1.5 rounded-lg bg-green-500/20">
-                    <Plus className="w-4 h-4 text-green-400" strokeWidth={3} />
+                <div className="flex-1 md:flex-none flex items-center gap-3 p-3 rounded-xl bg-white/10 border border-white/10">
+                  <div className="p-1.5 rounded-lg bg-white/10">
+                    <Plus className="w-4 h-4 text-red-400" strokeWidth={3} />
                   </div>
                   <div>
                     <p className="text-sm font-semibold text-white leading-tight">de lecteurs</p>
-                    <p className="text-[11px] text-green-400/80 leading-tight">plus de sources</p>
+                    <p className="text-[11px] text-white/60 leading-tight">plus de sources</p>
                   </div>
                 </div>
                 <div className="flex-1 md:flex-none flex items-center gap-3 p-3 rounded-xl bg-white/10 border border-white/10">
@@ -430,7 +431,7 @@ const AppDownloadPage: React.FC = () => {
               </a>
               <Link
                 to="/"
-                className="inline-flex h-11 w-full sm:w-auto items-center justify-center gap-2 rounded-lg border border-white/20 hover:border-white/40 text-white hover:bg-white/10 px-5 text-sm font-semibold transition-all duration-200 active:scale-95"
+                className="inline-flex h-11 w-full sm:w-auto items-center justify-center gap-2 rounded-[14px] border border-white/20 hover:border-white/40 text-white hover:bg-white/10 px-5 text-sm font-semibold transition-all duration-200 active:scale-95"
               >
                 <ArrowLeft className="w-4 h-4 flex-shrink-0" />
                 Retour à l'accueil

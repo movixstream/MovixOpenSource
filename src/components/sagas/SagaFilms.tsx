@@ -120,7 +120,7 @@ const SagaFilmRow: React.FC<{ film: SagaFilm; index: number; watched: boolean; i
       >
         <span
           className={cn(
-            'relative block aspect-[2/3] overflow-hidden rounded-[9px] border border-white/10 bg-gray-900',
+            'relative block aspect-[2/3] overflow-hidden rounded-xl border border-white/10 bg-gray-900',
             isNext && 'outline outline-2 outline-offset-2 outline-red-600',
           )}
         >

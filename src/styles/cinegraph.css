@@ -1754,7 +1754,7 @@ button.cg-trail-step:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   color: #fff;
-  background: #1a1a1f;
+  background: #1f1f1f;
   border: 1px solid var(--zone);
 }
 

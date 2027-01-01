@@ -399,20 +399,20 @@ const CalendarPage: React.FC = () => {
 
       <motion.div
         initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}
-        className="min-h-screen px-4 pb-20 pt-24 md:px-8"
+        className="mx-auto min-h-screen max-w-[1920px] px-3 pb-20 pt-24 sm:px-6 md:px-12 lg:px-20"
       >
-        <div className="mx-auto max-w-7xl">
+        <div>
           {/* ── En-tête ─────────────────────────────────────────────── */}
           <div className="mb-8 flex flex-wrap items-center gap-4">
             <Button variant="outline" size="icon" onClick={() => navigate(-1)} aria-label={t('common.back')}>
               <ArrowLeft className="h-5 w-5" />
             </Button>
             <div className="flex items-center gap-3">
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
+              <div className="rounded-xl border border-white/10 bg-white/5 p-3">
                 <CalendarDays className="h-7 w-7 text-red-400" />
               </div>
               <div>
-                <h1 className="text-2xl font-bold text-white md:text-3xl">{t('calendar.title')}</h1>
+                <h1 className="text-3xl font-bold text-white">{t('calendar.title')}</h1>
                 <p className="text-sm text-white/50">
                   {t('calendar.subtitle', { count: stats.month })}
                 </p>
@@ -426,7 +426,7 @@ const CalendarPage: React.FC = () => {
           </div>
 
           {/* Repères chiffrés — trois nombres pour situer le mois d'un coup d'œil. */}
-          <div className="mb-6 flex flex-wrap gap-x-8 gap-y-2 rounded-2xl border border-white/10 bg-black/40 px-5 py-4">
+          <div className="mb-6 flex flex-wrap gap-x-8 gap-y-2 rounded-xl border border-white/10 bg-black/40 px-5 py-4">
             {([
               ...(stats.showRelative
                 ? ([['today', stats.today], ['week', stats.week]] as const)
@@ -445,7 +445,7 @@ const CalendarPage: React.FC = () => {
           </div>
 
           {/* ── Barre d'outils ──────────────────────────────────────── */}
-          <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-black/40 p-3">
+          <div className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-black/40 p-3">
             <div className="flex items-center gap-1">
               <Button className="group/icon" variant="ghost" size="icon" onClick={() => shiftMonth(-1)} aria-label={t('calendar.previousMonth')}>
                 <ChevronLeft className="h-5 w-5 text-white opacity-70 group-hover/icon:opacity-100 transition-opacity duration-200" />
@@ -529,7 +529,7 @@ const CalendarPage: React.FC = () => {
                 exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.2 }}
                 className="mb-6 overflow-hidden"
               >
-                <div className="rounded-2xl border border-white/10 bg-black/40 p-5">
+                <div className="rounded-xl border border-white/10 bg-black/40 p-5">
                   <div className="mb-4 flex items-center justify-between gap-3">
                     <p className="text-xs text-white/40">
                       {hiddenFilterCount > 0
@@ -606,7 +606,7 @@ const CalendarPage: React.FC = () => {
               Un mois sans résultat propose de poursuivre la recherche sur les
               mois voisins plutôt que d'afficher une grille muette. */}
           {prefs.view === 'month' && searchActive && (
-            <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-black/40 px-4 py-3">
+            <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-black/40 px-4 py-3">
               {searchHits.length > 0 ? (
                 <>
                   <span className="mr-1 text-xs text-white/50">
@@ -676,7 +676,7 @@ const CalendarPage: React.FC = () => {
 
           {/* ── Grille mensuelle ────────────────────────────────────── */}
           {prefs.view === 'month' ? (
-            <div className="overflow-hidden rounded-2xl border border-white/10 bg-black/40">
+            <div className="overflow-hidden rounded-xl border border-white/10 bg-black/40">
               <div className="grid grid-cols-7 border-b border-white/10">
                 {weekdayLabels.map((label) => (
                   <div key={label} className="px-2 py-3 text-center text-[11px] font-semibold uppercase tracking-wider text-white/40">
@@ -809,7 +809,7 @@ const CalendarPage: React.FC = () => {
                 id="calendar-day-panel"
                 initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }}
                 transition={{ duration: 0.2 }}
-                className="mt-6 rounded-2xl border border-white/10 bg-black/40 p-5"
+                className="mt-6 rounded-xl border border-white/10 bg-black/40 p-5"
               >
                 <div className="mb-4 flex items-center justify-between gap-3">
                   <h2 className="text-sm font-semibold capitalize text-white">{dayLabel(selectedDay)}</h2>

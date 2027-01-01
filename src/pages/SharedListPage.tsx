@@ -1,3 +1,4 @@
+import { DETAILS_GRID } from '@/components/details/layout';
 import { EmptyState, Spinner } from '@/components/profile/ui';
 import { formatRating } from '@/components/sagas/sagaFormat';
 import i18n from '@/i18n';
@@ -410,7 +411,7 @@ const SharedListPage: React.FC = () => {
   if (error || !listData) {
     return (
       <SquareBackground squareSize={48} borderColor="rgba(255, 255, 255, 0.12)" className="min-h-screen bg-black text-white">
-        <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-12 relative z-10">
+        <div className={`${DETAILS_GRID} py-8 sm:py-12 relative z-10`}>
           <Link to="/" className="inline-flex items-center text-white/50 hover:text-white transition-colors mb-8 group/icon">
             <ArrowLeft className="w-5 h-5 mr-2 text-white opacity-50 group-hover/icon:opacity-100 transition-[color,opacity]" />
             {t('common.backToHome')}
@@ -437,7 +438,7 @@ const SharedListPage: React.FC = () => {
   return (
     <>
     <SquareBackground squareSize={48} borderColor="rgba(255, 255, 255, 0.12)" className="min-h-screen bg-black text-white">
-      <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-12 relative z-10">
+      <div className={`${DETAILS_GRID} py-8 sm:py-12 relative z-10`}>
         {/* Back Button */}
         <Link to="/" className="inline-flex items-center text-white/50 hover:text-white transition-colors mb-8 group/icon">
           <ArrowLeft className="w-5 h-5 mr-2 text-white opacity-50 group-hover/icon:opacity-100 transition-[color,opacity]" />
@@ -484,7 +485,7 @@ const SharedListPage: React.FC = () => {
               </div>
             </motion.div>
 
-            <h1 className="text-3xl md:text-5xl font-black tracking-tight mb-4 pb-2">
+            <h1 className="text-3xl font-bold tracking-tight mb-4 pb-2">
               <ShinyText text={listData.listName} speed={3} color="#ffffff" shineColor="#ef4444" className="block py-2 leading-tight" />
             </h1>
 

@@ -1,3 +1,4 @@
+import { DETAILS_GRID } from '@/components/details/layout';
 import { EmptyState, Spinner } from '@/components/profile/ui';
 import { LoadFailure } from '@/components/LoadFailure';
 import React, { useState, useEffect } from 'react';
@@ -124,7 +125,7 @@ const WatchPartyList: React.FC = () => {
 
       {/* Back link */}
       <div className="w-full absolute top-28 z-20">
-        <div className="container mx-auto max-w-7xl px-6 md:px-10">
+        <div className={DETAILS_GRID}>
           <Link
             to="/"
             className="inline-flex items-center gap-2 text-sm text-white/70 transition-colors hover:text-white group/icon"
@@ -139,12 +140,12 @@ const WatchPartyList: React.FC = () => {
       <motion.div
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="pt-40 relative z-10 border-b border-white/10 bg-gradient-to-b from-red-900/10 to-transparent"
+        className="pt-40 relative z-10 border-b border-white/10"
       >
-        <div className="container mx-auto max-w-7xl px-6 pb-8 md:px-10">
+        <div className={`${DETAILS_GRID} pb-8`}>
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div>
-              <h1 className="flex items-center gap-3 text-3xl font-bold text-white md:text-4xl">
+              <h1 className="flex items-center gap-3 text-3xl font-bold text-white">
                 <Users className="h-8 w-8 text-red-500" />
                 {t('watchParty.publicParties')}
               </h1>
@@ -187,35 +188,35 @@ const WatchPartyList: React.FC = () => {
         </div>
       </motion.div>
 
-      <div className="container mx-auto max-w-7xl px-6 md:px-10 py-6 relative z-10">
+      <div className={`${DETAILS_GRID} py-6 relative z-10`}>
 
         {/* Info Section */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
-          className="bg-neutral-950/90 border border-white/10 rounded-xl p-6 md:p-8 mb-8 backdrop-blur-md"
+          className="bg-gray-950/90 border border-white/10 rounded-xl p-6 md:p-8 mb-8 backdrop-blur-md"
         >
           <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
             <MonitorPlay className="h-5 w-5 text-red-500" />
             {t('watchParty.howItWorksTitle')}
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="p-4 rounded-lg bg-white/5 border border-white/5">
+            <div className="p-4 rounded-xl bg-white/5 border border-white/5">
               <div className="flex items-center mb-2 text-red-400">
                 <Users className="h-5 w-5 mr-2" />
                 <h3 className="font-semibold text-white">{t('watchParty.watchTogether')}</h3>
               </div>
               <p className="text-sm text-white/60">{t('watchParty.watchTogetherDesc')}</p>
             </div>
-            <div className="p-4 rounded-lg bg-white/5 border border-white/5">
+            <div className="p-4 rounded-xl bg-white/5 border border-white/5">
               <div className="flex items-center mb-2 text-red-400">
                 <Clock className="h-5 w-5 mr-2" />
                 <h3 className="font-semibold text-white">{t('watchParty.sync')}</h3>
               </div>
               <p className="text-sm text-white/60">{t('watchParty.syncDesc')}</p>
             </div>
-            <div className="p-4 rounded-lg bg-white/5 border border-white/5">
+            <div className="p-4 rounded-xl bg-white/5 border border-white/5">
               <div className="flex items-center mb-2 text-red-400">
                 <Film className="h-5 w-5 mr-2" />
                 <h3 className="font-semibold text-white">{t('watchParty.hlsPlayersOnly')}</h3>
@@ -257,7 +258,7 @@ const WatchPartyList: React.FC = () => {
                   key={party.id}
                   variants={fadeInUp}
                   layout
-                  className="bg-neutral-950/90 backdrop-blur-md rounded-xl border border-white/10 overflow-hidden hover:border-white/20 transition-colors group"
+                  className="bg-gray-950/90 backdrop-blur-md rounded-xl border border-white/10 overflow-hidden hover:border-white/20 transition-colors group"
                 >
                   <div className="flex items-start gap-4 p-4">
                     {/* Poster */}

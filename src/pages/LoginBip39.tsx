@@ -216,7 +216,7 @@ const LoginBip39: React.FC<LoginBip39Props> = ({ mode = 'login' }) => {
           </p>
         </div>
 
-        <div className="bg-white/5 border border-white/10 rounded-2xl p-6 backdrop-blur-sm">
+        <div className="bg-white/5 border border-white/10 rounded-xl p-6 backdrop-blur-sm">
           <div className="mb-6">
             <div className="bg-gradient-to-br from-white/10 to-white/5 border border-white/20 rounded-xl p-4 mb-6">
               <Shield className="w-8 h-8 text-red-400 mx-auto mb-2" />

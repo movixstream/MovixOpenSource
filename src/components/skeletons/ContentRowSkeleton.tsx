@@ -14,7 +14,7 @@ interface ContentRowSkeletonProps {
 const ContentRowSkeleton = ({ title, style, showRanking = false, reserveSpaceOnly = false }: ContentRowSkeletonProps) => {
   return (
     <div className={`mb-4 content-row-container -mx-3 md:-mx-4 relative ${reserveSpaceOnly ? '' : 'animate-skeleton-fade'}`} style={style} aria-hidden="true">
-      <div className="flex justify-between items-center mb-2 px-4 md:px-6 relative">
+      <div className="flex justify-between items-center mb-2 px-3 md:px-4 relative">
         {title ? <h2 className="section-title">{title}</h2> : (
           <div className="h-11 flex items-start pt-1.5 pb-2">
             {!reserveSpaceOnly && <Skeleton width={192} height={28} />}
@@ -22,7 +22,7 @@ const ContentRowSkeleton = ({ title, style, showRanking = false, reserveSpaceOnl
         )}
       </div>
       <div className={showRanking ? undefined : 'overflow-hidden'} style={showRanking ? { clipPath: 'inset(0 0 -12px 0)' } : undefined}>
-        <div className="flex gap-4 px-4 md:px-6">
+        <div className="flex gap-4 px-3 md:px-4">
           {/* Même hauteur que l'affiche bordée : (largeur - 2px) × 3/2 + 2px.
               Les rangées éloignées n'ont besoin ni des 16 cartes ni de leurs animations. */}
           {reserveSpaceOnly ? <div className="h-[215px] md:h-[287px]" /> : Array.from({ length: 16 }, (_, index) => (

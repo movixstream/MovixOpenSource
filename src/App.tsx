@@ -1920,9 +1920,9 @@ const MAINTENANCE_MODE = false; // Mettre à `false` pour désactiver le mode ma
 // Composant pour bloquer l'embed depuis wavewatch.xyz
 const EmbedBlockPage = () => (
   <div className="flex flex-col items-center justify-center min-h-screen bg-black text-white p-4 text-center sm:p-6 lg:p-8">
-    <h1 className="text-4xl font-bold mb-4 sm:text-5xl lg:text-6xl">{i18n.t('embed.blocked')}</h1>
+    <h1 className="text-3xl font-bold mb-4">{i18n.t('embed.blocked')}</h1>
     <div className="p-6 max-w-md w-full sm:max-w-lg lg:max-w-2xl">
-      <h2 className="text-2xl font-semibold mb-3 sm:text-3xl lg:text-4xl">{i18n.t('embed.unauthorized')}</h2>
+      <h2 className="text-xl font-semibold mb-3">{i18n.t('embed.unauthorized')}</h2>
       <p className="text-base mb-4 sm:text-lg lg:text-xl">
         {i18n.t('embed.message')}
       </p>
@@ -1940,9 +1940,9 @@ const EmbedBlockPage = () => (
 
 const MaintenancePage = ({ onContinue }: { onContinue: () => void }) => (
   <div className="flex flex-col items-center justify-center min-h-screen bg-black text-white p-4 text-center sm:p-6 lg:p-8">
-    <h1 className="text-4xl font-bold mb-4 sm:text-5xl lg:text-6xl">{i18n.t('maintenance.title')}</h1>
+    <h1 className="text-3xl font-bold mb-4">{i18n.t('maintenance.title')}</h1>
     <div className="p-6 max-w-md w-full sm:max-w-lg lg:max-w-2xl">
-      <h2 className="text-2xl font-semibold mb-3 sm:text-3xl lg:text-4xl">{i18n.t('maintenance.subtitle')}</h2>
+      <h2 className="text-xl font-semibold mb-3">{i18n.t('maintenance.subtitle')}</h2>
       <p className="text-base mb-4 sm:text-lg lg:text-xl">
         {i18n.t('maintenance.message')}
       </p>

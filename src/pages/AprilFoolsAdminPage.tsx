@@ -274,9 +274,9 @@ const AprilFoolsAdminPage: React.FC = () => {
 
         <div className="mb-8 grid grid-cols-2 gap-4 xl:grid-cols-4">
           {metrics.map((metric) => (
-            <div key={metric.label} className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-md">
+            <div key={metric.label} className="rounded-xl border border-white/10 bg-white/5 p-4 backdrop-blur-md">
               <p className="text-xs uppercase tracking-[0.2em] text-white/35">{metric.label}</p>
-              <p className={`mt-3 text-3xl font-black ${metric.tone}`}>{metric.value}</p>
+              <p className={`mt-3 text-3xl font-bold ${metric.tone}`}>{metric.value}</p>
             </div>
           ))}
         </div>
@@ -298,7 +298,7 @@ const AprilFoolsAdminPage: React.FC = () => {
                   backgroundColor="10 10 10"
                   className={`h-full p-5 transition-all ${
                     isActive
-                      ? 'scale-[1.02] shadow-[0_18px_45px_rgba(0,0,0,0.22)]'
+                      ? 'scale-[1.02] shadow-2xl'
                       : 'opacity-90 hover:opacity-100'
                   }`}
                 >
@@ -333,7 +333,7 @@ const AprilFoolsAdminPage: React.FC = () => {
               </h2>
 
               <div className="max-w-3xl">
-                <form onSubmit={handleLinkSubmit} className="rounded-3xl border border-white/10 bg-white/5 p-5 space-y-4">
+                <form onSubmit={handleLinkSubmit} className="rounded-xl border border-white/10 bg-white/5 p-5 space-y-4">
                   <p className="text-sm font-semibold text-white">{t('aprilAdmin.links.formTitle')}</p>
                   <div className="space-y-2">
                     <p className="text-xs uppercase tracking-[0.18em] text-white/35">{t('aprilAdmin.links.fields.mediaType')}</p>
@@ -385,11 +385,11 @@ const AprilFoolsAdminPage: React.FC = () => {
                   </button>
                 </form>
 
-                <div className="hidden rounded-3xl border border-white/10 bg-white/5 p-5">
+                <div className="hidden rounded-xl border border-white/10 bg-white/5 p-5">
                   <p className="mb-4 text-sm font-semibold text-white">{t('aprilAdmin.links.listTitle')}</p>
                   <div className="space-y-3">
                     {[].map((link) => (
-                      <div key={link.id} className="rounded-2xl border border-white/10 bg-black/30 p-4">
+                      <div key={link.id} className="rounded-xl border border-white/10 bg-black/30 p-4">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div>
                             <p className="text-base font-semibold text-white">{link.title}</p>
@@ -416,7 +416,7 @@ const AprilFoolsAdminPage: React.FC = () => {
               </h2>
 
               <div className="grid gap-6 xl:grid-cols-[0.95fr_1.05fr]">
-                <form onSubmit={handleVipSubmit} className="rounded-3xl border border-white/10 bg-white/5 p-5 space-y-4">
+                <form onSubmit={handleVipSubmit} className="rounded-xl border border-white/10 bg-white/5 p-5 space-y-4">
                   <p className="text-sm font-semibold text-white">{t('aprilAdmin.vipKeys.formTitle')}</p>
                   <Input
                     type="text"
@@ -444,11 +444,11 @@ const AprilFoolsAdminPage: React.FC = () => {
                   </button>
                 </form>
 
-                <div className="rounded-3xl border border-white/10 bg-white/5 p-5">
+                <div className="rounded-xl border border-white/10 bg-white/5 p-5">
                   <p className="mb-4 text-sm font-semibold text-white">{t('aprilAdmin.vipKeys.listTitle')}</p>
                   <div className="space-y-3">
                     {fakeVipKeys.map((vipKey) => (
-                      <div key={vipKey.code} className="rounded-2xl border border-white/10 bg-black/30 p-4">
+                      <div key={vipKey.code} className="rounded-xl border border-white/10 bg-black/30 p-4">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div>
                             <p className="font-mono text-sm text-emerald-200">{vipKey.code}</p>
@@ -482,7 +482,7 @@ const AprilFoolsAdminPage: React.FC = () => {
 
               <div className="space-y-4">
                 {fakeInvoices.map((invoice) => (
-                  <div key={invoice.id} className="rounded-3xl border border-white/10 bg-white/5 p-5">
+                  <div key={invoice.id} className="rounded-xl border border-white/10 bg-white/5 p-5">
                     <div className="flex flex-wrap items-center justify-between gap-4">
                       <div>
                         <p className="text-lg font-semibold text-white">{invoice.id}</p>
@@ -497,7 +497,7 @@ const AprilFoolsAdminPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => openRickroll('invoiceValidate')}
-                        className="rounded-xl bg-yellow-400 px-4 py-2 text-sm font-semibold text-black transition hover:bg-yellow-300"
+                        className="rounded-[10px] bg-yellow-400 px-4 py-2 text-sm font-semibold text-black transition hover:bg-yellow-300"
                       >
                         {t('aprilAdmin.vipInvoices.validateButton')}
                       </button>
@@ -524,7 +524,7 @@ const AprilFoolsAdminPage: React.FC = () => {
 
               <div className="space-y-4">
                 {fakeRequests.map((request) => (
-                  <div key={request.title} className="rounded-3xl border border-white/10 bg-white/5 p-5">
+                  <div key={request.title} className="rounded-xl border border-white/10 bg-white/5 p-5">
                     <div className="flex flex-wrap items-center justify-between gap-4">
                       <div>
                         <p className="text-lg font-semibold text-white">{request.title}</p>
@@ -536,7 +536,7 @@ const AprilFoolsAdminPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => openRickroll('wishboardApprove')}
-                        className="rounded-xl bg-red-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-400"
+                        className="rounded-[10px] bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700"
                       >
                         {t('aprilAdmin.wishboard.approveButton')}
                       </button>
@@ -578,7 +578,7 @@ const AprilFoolsAdminPage: React.FC = () => {
                   animate={{ scale: 1, opacity: 1 }}
                   exit={{ scale: 0.95, opacity: 0 }}
                   transition={{ duration: RICKROLL_MODAL_DURATION_MS / 1000 }}
-                  className="relative w-full max-w-4xl overflow-hidden rounded-2xl border border-white/10 bg-[#090909] shadow-2xl"
+                  className="relative w-full max-w-4xl overflow-hidden rounded-2xl border border-white/10 bg-gray-800 shadow-2xl"
                 >
                   <div className="flex items-start justify-between gap-4 border-b border-white/10 px-6 py-5">
                     <div>
@@ -601,10 +601,10 @@ const AprilFoolsAdminPage: React.FC = () => {
                     </motion.button>
                   </div>
                   <div className="p-4 md:p-6">
-                    <div className="mb-4 rounded-2xl border border-amber-400/20 bg-amber-400/10 px-4 py-3 text-sm text-amber-100/90">
+                    <div className="mb-4 rounded-xl border border-amber-400/20 bg-amber-400/10 px-4 py-3 text-sm text-amber-100/90">
                       {t('aprilAdmin.rickroll.processingNote')}
                     </div>
-                    <div className="overflow-hidden rounded-2xl border border-white/10 bg-black">
+                    <div className="overflow-hidden rounded-xl border border-white/10 bg-black">
                       <iframe
                         key={rickrollAction}
                         src={RICKROLL_EMBED_URL}

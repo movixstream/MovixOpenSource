@@ -38,7 +38,7 @@ function Poster({ path, quality }: { path: string | null; quality: ReturnType<ty
       loading="lazy"
       decoding="async"
       onError={() => setFailed(true)}
-      className="block aspect-[2/3] w-full rounded-[10px] bg-white/[.06] object-cover transition-[filter] duration-200 group-hover:brightness-110 motion-reduce:transition-none"
+      className="block aspect-[2/3] w-full rounded-xl bg-white/[.06] object-cover transition-[filter] duration-200 group-hover:brightness-110 motion-reduce:transition-none"
     />
   );
 }

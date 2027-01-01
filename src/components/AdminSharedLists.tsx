@@ -179,7 +179,7 @@ const AdminSharedLists: React.FC = () => {
                     <motion.div
                         key={stat.label}
                         whileHover={{ scale: 1.02 }}
-                        className="bg-white/5 rounded-lg p-4 border border-white/10"
+                        className="bg-white/5 rounded-xl p-4 border border-white/10"
                     >
                         <p className={`text-2xl font-bold ${stat.color}`}>{stat.value}</p>
                         <p className="text-xs text-white/50">{stat.label}</p>
@@ -255,7 +255,7 @@ const AdminSharedLists: React.FC = () => {
                                                         <img
                                                             src={list.avatar}
                                                             alt={list.username}
-                                                            className="w-10 h-10 object-cover rounded-full border border-white/10 shadow-md"
+                                                            className="w-10 h-10 object-cover rounded-full border border-white/10 shadow-lg"
                                                         />
                                                     ) : (
                                                         <div className="w-10 h-10 bg-white/10 rounded-full flex items-center justify-center border border-white/10">
@@ -296,7 +296,7 @@ const AdminSharedLists: React.FC = () => {
                                                                 key={i}
                                                                 src={`https://image.tmdb.org/t/p/w92${item.poster_path}`}
                                                                 alt={item.title || item.name}
-                                                                className="w-7 h-10 object-cover rounded shadow-md"
+                                                                className="w-7 h-10 object-cover rounded shadow-lg"
                                                             />
                                                         ) : (
                                                             <div key={i} className="w-7 h-10 bg-white/10 rounded flex items-center justify-center">
@@ -354,10 +354,10 @@ const AdminSharedLists: React.FC = () => {
                                                         href={`/list/${list.shareCode}`}
                                                         target="_blank"
                                                         rel="noopener noreferrer"
-                                                        className="p-2 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 transition-colors"
+                                                        className="p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors"
                                                         title={t('admin.viewList')}
                                                     >
-                                                        <ExternalLink className="h-4 w-4 text-blue-400" />
+                                                        <ExternalLink className="h-4 w-4 text-white" />
                                                     </a>
 
                                                     {activeTab === 'moderated' ? (
@@ -366,7 +366,7 @@ const AdminSharedLists: React.FC = () => {
                                                                 whileHover={{ scale: 1.1 }}
                                                                 whileTap={{ scale: 0.9 }}
                                                                 onClick={() => handleApprove(list)}
-                                                                className="p-2 rounded-lg bg-green-500/10 hover:bg-green-500/20 transition-colors"
+                                                                className="p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors"
                                                                 title={t('admin.approveCatalog')}
                                                                 disabled={submitting}
                                                             >
@@ -434,7 +434,7 @@ const AdminSharedLists: React.FC = () => {
                 title={t('admin.deleteSharedList')}
             >
                 <div className="space-y-6">
-                    <div className="p-4 bg-white/10 border border-white/10 rounded-lg flex items-start gap-3">
+                    <div className="p-4 bg-white/10 border border-white/10 rounded-xl flex items-start gap-3">
                         <AlertCircle className="h-5 w-5 text-red-400 shrink-0 mt-0.5" />
                         <div>
                             <p className="text-sm text-red-200 font-medium">{t('admin.irreversibleAction')}</p>

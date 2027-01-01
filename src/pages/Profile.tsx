@@ -5,6 +5,7 @@
 // Historique (qui a son propre « En cours »), Alertes et Listes. Les réglages du compte vivent dans /settings.
 // La logique est rangée dans src/components/profile/.
 
+import { DETAILS_GRID } from '@/components/details/layout';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
@@ -280,7 +281,7 @@ const Profile: React.FC = () => {
     });
 
   return (
-    <main className="mx-auto w-full max-w-[1440px] px-4 pb-24 pt-4 sm:px-6 sm:pt-6 lg:px-8">
+    <main className={`${DETAILS_GRID} pb-24 pt-4 sm:pt-6`}>
       {/* grid-cols-1 = minmax(0, 1fr) : sans lui, la bande perforée de la carte
           (largeur min-content ~566 px) élargit la colonne au-delà de l'écran. */}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">

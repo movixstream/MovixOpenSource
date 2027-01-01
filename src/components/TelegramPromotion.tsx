@@ -2,13 +2,14 @@ import React from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import groupeIxLogo from '@/assets/brand/groupe-ix.svg';
 import { IX_MATRIX_URL } from '@/config/community';
+import { DETAILS_GRID } from '@/components/details/layout';
 import { MatrixIcon } from './brand/MatrixIcon';
 
 const TelegramPromotion: React.FC = () => {
   const { t } = useTranslation();
 
   return (
-    <div className="px-5 md:px-10">
+    <div className={DETAILS_GRID}>
       {/* Deux boutons à droite seulement en grand écran : avant, ils passent
           sous le texte pour lui laisser la largeur. */}
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-4 rounded-xl border border-white/10 bg-white/5 p-4 sm:px-6 sm:py-5 lg:grid-cols-[auto_minmax(0,1fr)_auto]">

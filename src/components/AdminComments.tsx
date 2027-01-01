@@ -717,7 +717,7 @@ const AdminComments: React.FC = () => {
                         <AdminIconButton
                             compact={!shouldAnimateBanRows}
                             onClick={() => handleUnban(ban.id, true)}
-                            className="p-2 rounded-lg bg-green-500/10 hover:bg-green-500/20 transition-colors"
+                            className="p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors"
                             title={t('admin.unbanAndRestore')}
                         >
                             <CheckCircle className="h-4 w-4 text-green-400" />
@@ -725,7 +725,7 @@ const AdminComments: React.FC = () => {
                         <AdminIconButton
                             compact={!shouldAnimateBanRows}
                             onClick={() => handleUnban(ban.id, false)}
-                            className="p-2 rounded-lg bg-white/5 hover:bg-white/10 transition-colors"
+                            className="p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors"
                             title={t('admin.unbanOnly')}
                         >
                             <Ban className="h-4 w-4 text-white opacity-40" />
@@ -769,7 +769,7 @@ const AdminComments: React.FC = () => {
                             <img
                                 src={comment.avatar}
                                 alt={comment.username}
-                                className="w-10 h-10 object-cover rounded-full border border-white/10 shadow-md"
+                                className="w-10 h-10 object-cover rounded-full border border-white/10 shadow-lg"
                             />
                         ) : (
                             <div className="w-10 h-10 bg-white/10 rounded-full flex items-center justify-center border border-white/10">
@@ -797,7 +797,7 @@ const AdminComments: React.FC = () => {
                             <img
                                 src={`https://image.tmdb.org/t/p/w92${comment.poster_path}`}
                                 alt={comment.title}
-                                className="w-8 h-12 object-cover rounded shadow-md"
+                                className="w-8 h-12 object-cover rounded shadow-lg"
                             />
                         ) : (
                             <div className="w-8 h-12 bg-white/10 rounded flex items-center justify-center">
@@ -847,13 +847,13 @@ const AdminComments: React.FC = () => {
                         </div>
                         <div className="flex items-center gap-2">
                             {!!comment.is_spoiler && (
-                                <Badge variant="rejected" className="text-[8px] py-0 h-3">{t('common.spoiler')}</Badge>
+                                <Badge variant="rejected" className="text-[10px] py-0 h-3">{t('common.spoiler')}</Badge>
                             )}
                             {activeTab === 'moderated' && comment.item_type === 'reply' && (
-                                <Badge variant="secondary" className="text-[8px] py-0 h-3">{t('admin.reply')}</Badge>
+                                <Badge variant="secondary" className="text-[10px] py-0 h-3">{t('admin.reply')}</Badge>
                             )}
                             {!!comment.is_edited && (
-                                <span className="text-[8px] text-white/30">{t('admin.edited')}</span>
+                                <span className="text-[10px] text-white/30">{t('admin.edited')}</span>
                             )}
                         </div>
                     </div>
@@ -885,7 +885,7 @@ const AdminComments: React.FC = () => {
                                 <AdminIconButton
                                     compact={shouldUseCompactCommentRows}
                                     onClick={() => handleApprove(comment)}
-                                    className="p-2 rounded-lg bg-green-500/10 hover:bg-green-500/20 transition-colors"
+                                    className="p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors"
                                     title={t('admin.approveVisible')}
                                     disabled={submitting}
                                 >
@@ -894,7 +894,7 @@ const AdminComments: React.FC = () => {
                                 <AdminIconButton
                                     compact={shouldUseCompactCommentRows}
                                     onClick={() => handlePermanentDelete(comment)}
-                                    className="p-2 rounded-lg bg-white/10 hover:bg-white/20 transition-colors"
+                                    className="p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors"
                                     title={t('admin.deletePermanently')}
                                     disabled={submitting}
                                 >
@@ -908,7 +908,7 @@ const AdminComments: React.FC = () => {
                                     setSelectedComment(comment);
                                     setDeleteModalOpen(true);
                                 }}
-                                className="p-2 rounded-lg bg-white/10 hover:bg-white/20 transition-colors"
+                                className="p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors"
                                 title={t('admin.delete')}
                             >
                                 <Trash2 className="h-4 w-4 text-red-400" />
@@ -917,19 +917,19 @@ const AdminComments: React.FC = () => {
                         <AdminIconButton
                             compact={shouldUseCompactCommentRows}
                             onClick={() => openBanModal(comment)}
-                            className="p-2 rounded-lg bg-orange-500/10 hover:bg-orange-500/20 transition-colors"
+                            className="p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors"
                             title={t('admin.banUser')}
                         >
-                            <Ban className="h-4 w-4 text-orange-400" />
+                            <Ban className="h-4 w-4 text-white" />
                         </AdminIconButton>
                         <AdminIconButton
                             compact={shouldUseCompactCommentRows}
                             onClick={() => handleDeleteAllByUser(comment)}
-                            className="p-2 rounded-lg bg-purple-500/10 hover:bg-purple-500/20 transition-colors"
+                            className="p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors"
                             title={t('admin.deleteAllByUser')}
                             disabled={submitting}
                         >
-                            <UserX className="h-4 w-4 text-purple-400" />
+                            <UserX className="h-4 w-4 text-white" />
                         </AdminIconButton>
                     </div>
                 </td>
@@ -974,7 +974,7 @@ const AdminComments: React.FC = () => {
                     <motion.div
                         key={stat.label}
                         whileHover={{ scale: 1.02 }}
-                        className="bg-white/5 rounded-lg p-4 border border-white/10"
+                        className="bg-white/5 rounded-xl p-4 border border-white/10"
                     >
                         <p className={`text-2xl font-bold ${stat.color}`}>{stat.value}</p>
                         <p className="text-xs text-white/50">{stat.label}</p>
@@ -1187,7 +1187,7 @@ const AdminComments: React.FC = () => {
                                                             <img
                                                                 src={comment.avatar}
                                                                 alt={comment.username}
-                                                                className="w-10 h-10 object-cover rounded-full border border-white/10 shadow-md"
+                                                                className="w-10 h-10 object-cover rounded-full border border-white/10 shadow-lg"
                                                             />
                                                         ) : (
                                                             <div className="w-10 h-10 bg-white/10 rounded-full flex items-center justify-center border border-white/10">
@@ -1215,7 +1215,7 @@ const AdminComments: React.FC = () => {
                                                             <img
                                                                 src={`https://image.tmdb.org/t/p/w92${comment.poster_path}`}
                                                                 alt={comment.title}
-                                                                className="w-8 h-12 object-cover rounded shadow-md"
+                                                                className="w-8 h-12 object-cover rounded shadow-lg"
                                                             />
                                                         ) : (
                                                             <div className="w-8 h-12 bg-white/10 rounded flex items-center justify-center">
@@ -1265,13 +1265,13 @@ const AdminComments: React.FC = () => {
                                                         </div>
                                                         <div className="flex items-center gap-2">
                                                             {!!comment.is_spoiler && (
-                                                                <Badge variant="rejected" className="text-[8px] py-0 h-3">{t('common.spoiler')}</Badge>
+                                                                <Badge variant="rejected" className="text-[10px] py-0 h-3">{t('common.spoiler')}</Badge>
                                                             )}
                                                             {activeTab === 'moderated' && comment.item_type === 'reply' && (
-                                                                <Badge variant="secondary" className="text-[8px] py-0 h-3">{t('admin.reply')}</Badge>
+                                                                <Badge variant="secondary" className="text-[10px] py-0 h-3">{t('admin.reply')}</Badge>
                                                             )}
                                                             {!!comment.is_edited && (
-                                                                <span className="text-[8px] text-white/30">{t('admin.edited')}</span>
+                                                                <span className="text-[10px] text-white/30">{t('admin.edited')}</span>
                                                             )}
                                                         </div>
                                                     </div>
@@ -1304,7 +1304,7 @@ const AdminComments: React.FC = () => {
                                                                     whileHover={{ scale: 1.1 }}
                                                                     whileTap={{ scale: 0.9 }}
                                                                     onClick={() => handleApprove(comment)}
-                                                                    className="p-2 rounded-lg bg-green-500/10 hover:bg-green-500/20 transition-colors"
+                                                                    className="p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors"
                                                                     title={t('admin.approveVisible')}
                                                                     disabled={submitting}
                                                                 >
@@ -1340,21 +1340,21 @@ const AdminComments: React.FC = () => {
                                                             whileHover={{ scale: 1.1 }}
                                                             whileTap={{ scale: 0.9 }}
                                                             onClick={() => openBanModal(comment)}
-                                                            className="p-2 rounded-lg bg-orange-500/10 hover:bg-orange-500/20 transition-colors"
+                                                            className="p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors"
                                                             title={t('admin.banUser')}
                                                         >
-                                                            <Ban className="h-4 w-4 text-orange-400" />
+                                                            <Ban className="h-4 w-4 text-white" />
                                                         </motion.button>
                                                         {/* Delete all by user button */}
                                                         <motion.button
                                                             whileHover={{ scale: 1.1 }}
                                                             whileTap={{ scale: 0.9 }}
                                                             onClick={() => handleDeleteAllByUser(comment)}
-                                                            className="p-2 rounded-lg bg-purple-500/10 hover:bg-purple-500/20 transition-colors"
+                                                            className="p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors"
                                                             title={t('admin.deleteAllByUser')}
                                                             disabled={submitting}
                                                         >
-                                                            <UserX className="h-4 w-4 text-purple-400" />
+                                                            <UserX className="h-4 w-4 text-white" />
                                                         </motion.button>
                                                     </div>
                                                 </td>
@@ -1406,7 +1406,7 @@ const AdminComments: React.FC = () => {
                 title={t('admin.deleteComment')}
             >
                 <div className="space-y-6">
-                    <div className="p-4 bg-white/10 border border-white/10 rounded-lg flex items-start gap-3">
+                    <div className="p-4 bg-white/10 border border-white/10 rounded-xl flex items-start gap-3">
                         <AlertCircle className="h-5 w-5 text-red-400 shrink-0 mt-0.5" />
                         <div>
                             <p className="text-sm text-red-200 font-medium">{t('admin.irreversibleAction')}</p>
@@ -1486,7 +1486,7 @@ const AdminComments: React.FC = () => {
                             >
                                 <Shield className={`h-4 w-4 inline mr-2 transition-[color,opacity] ${(banType === 'ip' ? "text-red-300 opacity-100" : (!banTarget?.ip_address ? "text-white opacity-20" : "text-white opacity-50 group-hover/icon:opacity-100"))}`} />
                                 {t('admin.banByIp')}
-                                {!banTarget?.ip_address && <span className="text-[9px] block text-white/20 mt-0.5">{t('admin.ipUnavailable')}</span>}
+                                {!banTarget?.ip_address && <span className="text-[10px] block text-white/20 mt-0.5">{t('admin.ipUnavailable')}</span>}
                             </button>
                         </div>
                     </div>
@@ -1617,7 +1617,7 @@ const AdminComments: React.FC = () => {
                                     initial={{ opacity: 0, y: 10 }}
                                     animate={{ opacity: 1, y: 0 }}
                                     transition={{ delay: index * 0.05 }}
-                                    className={`bg-white/5 rounded-lg border p-4 space-y-3 ${group.isFancyUnicode ? 'border-yellow-500/50' : 'border-white/10'}`}
+                                    className={`bg-white/5 rounded-xl border p-4 space-y-3 ${group.isFancyUnicode ? 'border-yellow-500/50' : 'border-white/10'}`}
                                 >
                                     {/* Duplicate content */}
                                     <div className="flex items-start justify-between gap-4">
@@ -1644,12 +1644,12 @@ const AdminComments: React.FC = () => {
                                                     <img src={c.avatar} alt={c.username} className="w-4 h-4 rounded-full" />
                                                 ) : (
                                                     <div className="w-4 h-4 bg-white/20 rounded-full flex items-center justify-center">
-                                                        <span className="text-[8px]">{c.username[0]}</span>
+                                                        <span className="text-[10px]">{c.username[0]}</span>
                                                     </div>
                                                 )}
                                                 <span className="text-[10px] text-white/70">{c.username}</span>
                                                 {c.content && c.content !== group.content && (
-                                                    <span className="text-[9px] text-white/40 max-w-[120px] truncate">: {c.content}</span>
+                                                    <span className="text-[10px] text-white/40 max-w-[120px] truncate">: {c.content}</span>
                                                 )}
                                             </div>
                                         ))}
@@ -1733,7 +1733,7 @@ const AdminComments: React.FC = () => {
                         )}
 
                         {/* Full comment */}
-                        <div className="p-4 rounded-lg bg-white/5 border border-white/10">
+                        <div className="p-4 rounded-xl bg-white/5 border border-white/10">
                             <p className="text-sm text-white/90 italic whitespace-pre-wrap break-words">
                                 "{viewComment.content}"
                             </p>
@@ -1757,7 +1757,6 @@ const AdminComments: React.FC = () => {
                                 <Button
                                     variant="default"
                                     size="sm"
-                                    className="bg-green-600 hover:bg-green-500"
                                     onClick={() => {
                                         handleApprove(viewComment);
                                         setViewComment(null);

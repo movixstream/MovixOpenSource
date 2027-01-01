@@ -118,7 +118,7 @@ function DevicePicker({ value, onChange }: DevicePickerProps) {
             onClick={() => onChange(id)}
             onKeyDown={(event) => handleKeyDown(index, event)}
             className={cn(
-              'relative flex h-full min-w-0 items-start gap-3.5 rounded-2xl p-4 text-left transition-colors sm:p-5',
+              'relative flex h-full min-w-0 items-start gap-3.5 rounded-xl p-4 text-left transition-colors sm:p-5',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
               selected ? 'bg-red-600' : 'bg-white/[0.03] hover:bg-white/[0.06]',
             )}
@@ -126,14 +126,14 @@ function DevicePicker({ value, onChange }: DevicePickerProps) {
             <span
               className={cn(
                 'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors',
-                selected ? 'bg-white/20 text-white' : 'bg-white/[0.06] text-zinc-300',
+                selected ? 'bg-white/20 text-white' : 'bg-white/[0.06] text-gray-300',
               )}
             >
               <Icon className="h-5 w-5" aria-hidden="true" />
             </span>
             <span className="min-w-0">
               <span className="block text-base font-bold text-white">{t(`tvApp.install.devices.${id}.name`)}</span>
-              <span className={cn('mt-1 block text-sm leading-snug', selected ? 'text-white/90' : 'text-zinc-400')}>{t(`tvApp.install.devices.${id}.models`)}</span>
+              <span className={cn('mt-1 block text-sm leading-snug', selected ? 'text-white/90' : 'text-gray-400')}>{t(`tvApp.install.devices.${id}.models`)}</span>
             </span>
           </button>
         );
@@ -162,7 +162,7 @@ function StepVisual({ step, device, calm, release }: StepVisualProps) {
       return (
         <div>
           <PathTrail items={downloaderPath} />
-          <p className="mt-5 text-sm text-zinc-400">{t('tvApp.install.steps.downloader.caption')}</p>
+          <p className="mt-5 text-sm text-gray-400">{t('tvApp.install.steps.downloader.caption')}</p>
         </div>
       );
     case 'unlock':
@@ -171,7 +171,7 @@ function StepVisual({ step, device, calm, release }: StepVisualProps) {
           <PathTrail items={devModePath} caption={t('tvApp.install.steps.unlock.devMode')} />
           <PathTrail items={allowPath} caption={t('tvApp.install.steps.unlock.allow')} />
           {device === 'android' && (
-            <p className="text-sm text-zinc-400">{t('tvApp.install.steps.unlock.brandNote')}</p>
+            <p className="text-sm text-gray-400">{t('tvApp.install.steps.unlock.brandNote')}</p>
           )}
         </div>
       );
@@ -181,7 +181,7 @@ function StepVisual({ step, device, calm, release }: StepVisualProps) {
       return (
         <div>
           <PathTrail items={installPath} />
-          <p className="mt-5 text-sm leading-relaxed text-zinc-400">
+          <p className="mt-5 text-sm leading-relaxed text-gray-400">
             {t(device === 'fire' ? 'tvApp.install.steps.install.noteFire' : 'tvApp.install.steps.install.notePlayProtect')}
           </p>
         </div>
@@ -252,7 +252,7 @@ export function TvInstallGuide({ calm, release }: TvInstallGuideProps) {
     <div>
       <DevicePicker value={device} onChange={setDevice} />
 
-      <div className="mt-5 flex flex-col gap-3 text-sm leading-relaxed text-zinc-400 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
+      <div className="mt-5 flex flex-col gap-3 text-sm leading-relaxed text-gray-400 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
         <p className="max-w-3xl">
           {t('tvApp.install.incompatible')} {t('tvApp.install.minimum')}
         </p>
@@ -287,7 +287,7 @@ export function TvInstallGuide({ calm, release }: TvInstallGuideProps) {
                       <span
                         className={cn(
                           'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-sm font-bold tabular-nums',
-                          isActive || !isDesktop ? 'bg-red-600 text-white' : 'bg-white/[0.08] text-zinc-300',
+                          isActive || !isDesktop ? 'bg-red-600 text-white' : 'bg-white/[0.08] text-gray-300',
                         )}
                         aria-hidden="true"
                       >
@@ -295,7 +295,7 @@ export function TvInstallGuide({ calm, release }: TvInstallGuideProps) {
                       </span>
                       <h3 className="text-xl font-bold leading-tight text-white sm:text-2xl">{stepTitle(step)}</h3>
                     </div>
-                    <p className="mt-3 max-w-md text-base leading-relaxed text-zinc-300">{stepBody(step)}</p>
+                    <p className="mt-3 max-w-md text-base leading-relaxed text-gray-300">{stepBody(step)}</p>
                     {!isDesktop && (
                       <div className="mt-6">
                         <StepVisual step={step} device={device} calm={calm} release={release} />
@@ -312,7 +312,7 @@ export function TvInstallGuide({ calm, release }: TvInstallGuideProps) {
         {isDesktop && (
           <div className="lg:col-span-7">
             <div className="sticky top-[max(7rem,calc(50vh-13rem))]">
-              <div className="relative min-h-[22rem] overflow-hidden rounded-2xl bg-zinc-950/85 p-8 ring-1 ring-inset ring-white/10 backdrop-blur-sm">
+              <div className="relative min-h-[22rem] overflow-hidden rounded-xl bg-gray-950/85 p-8 ring-1 ring-inset ring-white/10 backdrop-blur-sm">
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.div
                     key={`${device}-${STEPS[active]}`}
@@ -321,7 +321,7 @@ export function TvInstallGuide({ calm, release }: TvInstallGuideProps) {
                     exit={{ opacity: 0, y: -10 }}
                     transition={{ duration: calm ? 0 : 0.28, ease: TV_EASE }}
                   >
-                    <p className="mb-5 text-sm font-semibold text-zinc-400">{stepTitle(STEPS[active])}</p>
+                    <p className="mb-5 text-sm font-semibold text-gray-400">{stepTitle(STEPS[active])}</p>
                     <StepVisual step={STEPS[active]} device={device} calm={calm} release={release} />
                   </motion.div>
                 </AnimatePresence>

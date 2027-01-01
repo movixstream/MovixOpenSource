@@ -162,7 +162,7 @@ class ErrorBoundary extends React.Component<React.PropsWithChildren, ErrorBounda
         <div style={{ minHeight: '100vh', backgroundColor: '#000', color: '#f3f4f6', fontFamily: 'ui-sans-serif, system-ui, sans-serif', padding: 24, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
           <div>
             <p style={{ margin: 0, fontSize: 16 }}>Movix doit être rechargé.</p>
-            <button onClick={this.handleReload} style={{ marginTop: 16, padding: '10px 20px', borderRadius: 8, border: 'none', fontWeight: 600, fontSize: 14, cursor: 'pointer', backgroundColor: '#dc2626', color: '#fff' }}>Recharger</button>
+            <button onClick={this.handleReload} style={{ marginTop: 16, padding: '10px 20px', borderRadius: 14, border: 'none', fontWeight: 600, fontSize: 14, cursor: 'pointer', backgroundColor: '#dc2626', color: '#fff' }}>Recharger</button>
           </div>
         </div>
       );
@@ -189,8 +189,8 @@ class ErrorBoundary extends React.Component<React.PropsWithChildren, ErrorBounda
             <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: '#fff' }}>{title}</h1>
             <p style={{ margin: '12px 0 0', fontSize: 14, color: '#9ca3af', lineHeight: 1.5 }}>{body}</p>
             <div style={{ display: 'flex', gap: 12, justifyContent: 'center', marginTop: 24 }}>
-              <button onClick={this.handleReload} style={{ padding: '10px 20px', borderRadius: 8, border: 'none', fontWeight: 600, fontSize: 14, cursor: 'pointer', backgroundColor: '#dc2626', color: '#fff' }}>Recharger</button>
-              <button onClick={this.handleGoHome} style={{ padding: '10px 20px', borderRadius: 8, border: '1px solid #333', fontWeight: 600, fontSize: 14, cursor: 'pointer', backgroundColor: 'transparent', color: '#9ca3af' }}>Accueil</button>
+              <button onClick={this.handleReload} style={{ padding: '10px 20px', borderRadius: 14, border: 'none', fontWeight: 600, fontSize: 14, cursor: 'pointer', backgroundColor: '#dc2626', color: '#fff' }}>Recharger</button>
+              <button onClick={this.handleGoHome} style={{ padding: '10px 20px', borderRadius: 14, border: '1px solid rgba(255,255,255,0.1)', fontWeight: 600, fontSize: 14, cursor: 'pointer', backgroundColor: 'transparent', color: '#9ca3af' }}>Accueil</button>
             </div>
           </div>
           <style>{`@keyframes movix-eb-spin { to { transform: rotate(360deg); } }`}</style>
@@ -218,9 +218,9 @@ class ErrorBoundary extends React.Component<React.PropsWithChildren, ErrorBounda
           </div>
 
           {/* Error message */}
-          <div style={{ backgroundColor: '#1c1c1c', border: '1px solid #dc2626', borderRadius: 8, padding: 16, marginBottom: 16 }}>
+          <div style={{ backgroundColor: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 12, padding: 16, marginBottom: 16 }}>
             <p style={{ margin: 0, fontSize: 13, color: '#dc2626', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Erreur</p>
-            <p style={{ margin: '8px 0 0', fontSize: 15, color: '#fca5a5', fontFamily: 'ui-monospace, monospace', wordBreak: 'break-word' }}>
+            <p style={{ margin: '8px 0 0', fontSize: 15, color: '#f87171', fontFamily: 'ui-monospace, monospace', wordBreak: 'break-word' }}>
               {error?.message ?? 'Erreur inconnue'}
             </p>
           </div>
@@ -228,7 +228,7 @@ class ErrorBoundary extends React.Component<React.PropsWithChildren, ErrorBounda
           {/* Stack trace */}
           <details style={{ marginBottom: 16 }}>
             <summary style={{ cursor: 'pointer', fontSize: 14, fontWeight: 600, color: '#9ca3af', padding: '8px 0' }}>Stack Trace</summary>
-            <pre style={{ backgroundColor: '#111', borderRadius: 8, padding: 12, fontSize: 12, color: '#d4d4d8', overflow: 'auto', maxHeight: 240, margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+            <pre style={{ backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 8, padding: 12, fontSize: 12, color: '#d4d4d8', overflow: 'auto', maxHeight: 240, margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
               {error?.stack ?? 'Aucune stack trace disponible'}
             </pre>
           </details>
@@ -237,7 +237,7 @@ class ErrorBoundary extends React.Component<React.PropsWithChildren, ErrorBounda
           {errorInfo?.componentStack && (
             <details style={{ marginBottom: 16 }}>
               <summary style={{ cursor: 'pointer', fontSize: 14, fontWeight: 600, color: '#9ca3af', padding: '8px 0' }}>Component Stack</summary>
-              <pre style={{ backgroundColor: '#111', borderRadius: 8, padding: 12, fontSize: 12, color: '#d4d4d8', overflow: 'auto', maxHeight: 200, margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+              <pre style={{ backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 8, padding: 12, fontSize: 12, color: '#d4d4d8', overflow: 'auto', maxHeight: 200, margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
                 {errorInfo.componentStack}
               </pre>
             </details>
@@ -246,7 +246,7 @@ class ErrorBoundary extends React.Component<React.PropsWithChildren, ErrorBounda
           {/* Device info */}
           <details style={{ marginBottom: 24 }} open>
             <summary style={{ cursor: 'pointer', fontSize: 14, fontWeight: 600, color: '#9ca3af', padding: '8px 0' }}>Informations de l'appareil</summary>
-            <div style={{ backgroundColor: '#111', borderRadius: 8, padding: 12, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 12, fontSize: 13 }}>
+            <div style={{ backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 8, padding: 12, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 12, fontSize: 13 }}>
               {[
                 ['Navigateur', info.browser],
                 ['Systeme', info.os],
@@ -283,7 +283,7 @@ class ErrorBoundary extends React.Component<React.PropsWithChildren, ErrorBounda
               onClick={this.handleReload}
               style={{
                 padding: '10px 20px',
-                borderRadius: 8,
+                borderRadius: 14,
                 border: 'none',
                 fontWeight: 600,
                 fontSize: 14,
@@ -299,8 +299,8 @@ class ErrorBoundary extends React.Component<React.PropsWithChildren, ErrorBounda
               onClick={this.handleGoHome}
               style={{
                 padding: '10px 20px',
-                borderRadius: 8,
-                border: '1px solid #333',
+                borderRadius: 14,
+                border: '1px solid rgba(255,255,255,0.1)',
                 fontWeight: 600,
                 fontSize: 14,
                 cursor: 'pointer',

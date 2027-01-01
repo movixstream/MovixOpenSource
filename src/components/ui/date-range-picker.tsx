@@ -352,7 +352,7 @@ const DateRangePicker: React.FC<DateRangePickerProps> = ({
         zIndex: 100000
       }}
       className={cn(
-        'flex max-w-[calc(100vw-16px)] flex-col overflow-y-auto overscroll-contain rounded-2xl border border-white/10',
+        'flex max-w-[calc(100vw-16px)] flex-col overflow-y-auto overscroll-contain rounded-xl border border-white/10',
         'bg-gray-800 text-white shadow-2xl shadow-black/60 sm:flex-row',
         'motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 motion-safe:[animation-duration:150ms]'
       )}

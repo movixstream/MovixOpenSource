@@ -391,7 +391,7 @@ const NotificationsPopup: React.FC<NotificationsPopupProps> = ({ onClose, onNoti
 
       {/* Bannière d'activation des notifications push */}
       {showPushBanner && (
-        <div data-sheet-item className="mx-3 mb-2 flex gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.04] p-3">
+        <div data-sheet-item className="mx-3 mb-2 flex gap-3 rounded-xl border border-white/[0.06] bg-white/[0.04] p-3">
           <BellRing size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-white opacity-55" />
           <div className="min-w-0 flex-1">
             <p className="text-[13px] font-medium text-white">{t('notifications.pushBannerTitle')}</p>

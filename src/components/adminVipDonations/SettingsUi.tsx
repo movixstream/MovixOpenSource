@@ -32,7 +32,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
   <section
     id={id}
     aria-labelledby={`${id}-title`}
-    className={cn('scroll-mt-24 rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:p-5', className)}
+    className={cn('scroll-mt-24 rounded-xl border border-white/10 bg-white/[0.03] p-4 sm:p-5', className)}
   >
     <div className="mb-4 flex items-start gap-3">
       <div className="shrink-0 rounded-xl bg-amber-400/10 p-2.5 ring-1 ring-amber-300/20">

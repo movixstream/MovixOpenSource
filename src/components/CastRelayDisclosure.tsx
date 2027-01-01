@@ -58,7 +58,7 @@ export function CastRelayDisclosure({
         <DialogPrimitive.Overlay className="fixed inset-0 z-[100000] bg-black/80 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 duration-200 motion-reduce:animate-none" />
         <DialogPrimitive.Content
           aria-describedby="cast-relay-disclosure-description"
-          className="fixed left-1/2 top-1/2 z-[100001] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-xl border border-white/10 bg-gray-800 p-6 shadow-2xl backdrop-blur-md focus:outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 duration-200 motion-reduce:animate-none"
+          className="fixed left-1/2 top-1/2 z-[100001] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-white/10 bg-gray-800 p-6 shadow-2xl focus:outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 duration-200 motion-reduce:animate-none"
           onEscapeKeyDown={(event) => event.preventDefault()}
           onPointerDownOutside={(event) => event.preventDefault()}
         >
@@ -79,7 +79,7 @@ export function CastRelayDisclosure({
             </div>
           </div>
 
-          <div className="mt-5 space-y-3 rounded-lg border border-white/10 bg-white/[0.03] p-4 text-sm leading-6 text-white/75">
+          <div className="mt-5 space-y-3 rounded-xl border border-white/10 bg-white/[0.03] p-4 text-sm leading-6 text-white/75">
             <p>{t('watch.castRelayDisclosureWifi')}</p>
             <p>{t('watch.castRelayDisclosureBattery')}</p>
             <p>{t('watch.castRelayDisclosurePlugIn')}</p>
@@ -100,7 +100,7 @@ export function CastRelayDisclosure({
           </label>
 
           <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button type="button" variant="outline" onClick={handleBatterySettings}>
+            <Button type="button" variant="secondary" onClick={handleBatterySettings}>
               {t('watch.castRelayDisclosureBatterySettings')}
             </Button>
             <Button type="button" onClick={handleContinue}>

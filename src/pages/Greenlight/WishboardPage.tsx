@@ -1,3 +1,4 @@
+import { DETAILS_GRID } from '@/components/details/layout';
 import { EmptyState, Spinner } from '@/components/profile/ui';
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -251,7 +252,7 @@ const WishboardPage: React.FC = () => {
         <SquareBackground squareSize={48} borderColor="rgba(220, 38, 38, 0.10)" className="min-h-screen bg-black text-white">
             {/* Hero Section */}
             <div className="relative z-10 pt-24 pb-2 overflow-x-hidden">
-                <div className="container mx-auto px-6 md:px-10">
+                <div className={DETAILS_GRID}>
                     <div className="flex flex-col items-center text-center max-w-4xl mx-auto">
                         <motion.div
                             initial={{ opacity: 0, scale: 0.9 }}
@@ -263,7 +264,7 @@ const WishboardPage: React.FC = () => {
                                 className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[350px] max-w-[90vw] rounded-full -z-10 pointer-events-none"
                                 style={{ background: 'radial-gradient(circle, rgba(220, 38, 38, 0.20) 0%, transparent 70%)' }}
                             />
-                            <h1 className="relative text-5xl md:text-7xl font-black tracking-tight">
+                            <h1 className="relative text-3xl md:text-5xl font-bold tracking-tight">
                                 <ShinyText text={t('greenlight.title')} speed={3} color="#ffffff" shineColor="#ef4444" className="" />
                             </h1>
                         </motion.div>
@@ -350,7 +351,7 @@ const WishboardPage: React.FC = () => {
             </div>
 
             {/* Content Section */}
-            <div className="container mx-auto px-6 pb-24 md:px-10 relative z-10">
+            <div className={`${DETAILS_GRID} pb-24 relative z-10`}>
                 <div className="flex flex-col lg:flex-row gap-8">
                     {/* Main Content Column */}
                     <div className="flex-1 order-2 lg:order-1">
@@ -445,7 +446,7 @@ const WishboardPage: React.FC = () => {
                                     />
 
                                     {/* VIP Widget for mobile */}
-                                    <div className="p-6 rounded-2xl bg-white/5 border border-white/10 relative overflow-hidden">
+                                    <div className="p-6 rounded-xl bg-white/5 border border-white/10 relative overflow-hidden">
                                         <div className="absolute top-0 right-0 p-4 opacity-20">
                                             <Zap className="h-24 w-24 text-red-500 -mr-6 -mt-6" />
                                         </div>
@@ -482,7 +483,7 @@ const WishboardPage: React.FC = () => {
                             />
 
                             {/* Additional Widget */}
-                            <div className="mt-6 p-6 rounded-2xl bg-white/5 border border-white/10 relative overflow-hidden">
+                            <div className="mt-6 p-6 rounded-xl bg-white/5 border border-white/10 relative overflow-hidden">
                                 <div className="absolute top-0 right-0 p-4 opacity-20">
                                     <Zap className="h-24 w-24 text-red-500 -mr-6 -mt-6" />
                                 </div>
@@ -587,7 +588,7 @@ const WishboardPage: React.FC = () => {
                     <div className="space-y-3">
                         <button
                             onClick={handleLogin}
-                            className="relative flex items-center justify-center gap-3 w-full px-4 py-3.5 bg-[#5865F2] hover:bg-[#4752C4] text-white rounded-xl transition-all shadow-lg hover:shadow-xl font-medium overflow-hidden group"
+                            className="relative flex items-center justify-center gap-3 w-full px-4 py-3.5 bg-[#5865F2] hover:bg-[#4752C4] text-white rounded-[14px] transition-all shadow-lg hover:shadow-xl font-medium overflow-hidden group"
                         >
                             <div className="absolute inset-0 bg-white/10 translate-y-full group-hover:translate-y-0 transition-transform" />
                             <img
@@ -600,7 +601,7 @@ const WishboardPage: React.FC = () => {
 
                         <button
                             onClick={handleGoogleLogin}
-                            className="relative flex items-center justify-center gap-3 w-full px-4 py-3.5 bg-white hover:bg-gray-100 text-gray-900 rounded-xl transition-all shadow-lg hover:shadow-xl font-medium overflow-hidden"
+                            className="relative flex items-center justify-center gap-3 w-full px-4 py-3.5 bg-white hover:bg-gray-100 text-gray-900 rounded-[14px] transition-all shadow-lg hover:shadow-xl font-medium overflow-hidden"
                         >
                             <img
                                 src="https://www.google.com/images/branding/googleg/1x/googleg_standard_color_128dp.png"

@@ -1,5 +1,5 @@
-import React, { useState, useCallback, useEffect, memo, useRef } from 'react';
-import { createPortal } from 'react-dom';
+import { DETAILS_GRID } from '@/components/details/layout';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
@@ -18,7 +18,6 @@ import ShinyText from '../../components/ui/shiny-text';
 import AnimatedBorderCard from '../../components/ui/animated-border-card';
 import { SquareBackground } from '../../components/ui/square-background';
 import { getTmdbLanguage } from '../../i18n';
-import { getOverlayPortalRoot } from '@/utils/overlayPortal';
 
 interface TmdbResult {
     id: number;
@@ -35,121 +34,6 @@ interface TmdbResult {
 
 type ContentType = 'movie' | 'tv' | 'season';
 type Step = 1 | 2 | 3;
-
-// ========================================
-// Season Selector Modal Component
-// Based on AvatarSelector pattern with portal, fade animations, and optimizations
-// ========================================
-interface SeasonSelectorModalProps {
-    isOpen: boolean;
-    seasons: number[];
-    contentTitle: string;
-    onSelectSeason: (season: number) => void;
-    onClose: () => void;
-}
-
-const SeasonSelectorModal: React.FC<SeasonSelectorModalProps> = memo(({
-    isOpen,
-    seasons,
-    contentTitle,
-    onSelectSeason,
-    onClose
-}) => {
-    const { t } = useTranslation();
-    const [visible, setVisible] = useState(false);
-
-    // Handle visibility with simple fade
-    useEffect(() => {
-        if (isOpen) {
-            // Small delay to trigger CSS transition
-            requestAnimationFrame(() => setVisible(true));
-        } else {
-            setVisible(false);
-        }
-    }, [isOpen]);
-
-    // Disable body scroll when modal is open
-    useEffect(() => {
-        if (!isOpen) return;
-        const originalOverflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-        return () => {
-            document.body.style.overflow = originalOverflow;
-        };
-    }, [isOpen]);
-
-    // Handle ESC key to close
-    useEffect(() => {
-        if (!isOpen) return;
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') handleClose();
-        };
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [isOpen]);
-
-    const handleClose = useCallback(() => {
-        setVisible(false);
-        setTimeout(onClose, 150);
-    }, [onClose]);
-
-    const handleSeasonClick = useCallback((season: number) => {
-        setVisible(false);
-        setTimeout(() => onSelectSeason(season), 100);
-    }, [onSelectSeason]);
-
-    if (!isOpen) return null;
-
-    const modalContent = (
-        <div
-            className={`fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-[100000] transition-opacity duration-150 ${visible ? 'opacity-100' : 'opacity-0'}`}
-            style={{ willChange: 'opacity' }}
-            onClick={(e) => {
-                if (e.target === e.currentTarget) handleClose();
-            }}
-        >
-            <div
-                className={`bg-[#151515] border border-white/10 rounded-2xl p-6 max-w-md w-full transition-transform duration-150 ${visible ? 'scale-100' : 'scale-95'}`}
-                style={{ willChange: 'transform' }}
-            >
-                {/* Header */}
-                <div className="text-center mb-5">
-                    <div className="inline-flex items-center gap-2 bg-white/10 border border-white/10 rounded-full px-3 py-1 mb-3">
-                        <Calendar className="w-3.5 h-3.5 text-red-400" />
-                        <span className="text-xs font-semibold text-red-400 uppercase tracking-wider">{t('greenlight.selection')}</span>
-                    </div>
-                    <h3 className="text-xl font-bold text-white mb-1">{t('greenlight.whichSeason')}</h3>
-                    <p className="text-sm text-white/50 truncate max-w-xs mx-auto">{contentTitle}</p>
-                </div>
-
-                {/* Season Grid - Pure CSS hover */}
-                <div className="grid grid-cols-5 gap-2 mb-5">
-                    {seasons.map((season) => (
-                        <button
-                            key={season}
-                            onClick={() => handleSeasonClick(season)}
-                            className="aspect-square rounded-lg bg-white/5 hover:bg-red-600 font-bold text-white border border-white/10 text-base transition-colors duration-100"
-                        >
-                            {season}
-                        </button>
-                    ))}
-                </div>
-
-                {/* Cancel Button */}
-                <button
-                    onClick={handleClose}
-                    className="w-full py-3 text-white/50 hover:text-white hover:bg-white/5 rounded-lg transition-colors duration-100 text-sm font-medium"
-                >
-                    {t('greenlight.cancelAction')}
-                </button>
-            </div>
-        </div>
-    );
-
-    return createPortal(modalContent, getOverlayPortalRoot());
-});
-
-SeasonSelectorModal.displayName = 'SeasonSelectorModal';
 
 // ========================================
 // Main Component
@@ -403,8 +287,8 @@ const WishboardNewRequest: React.FC = () => {
             <SquareBackground squareSize={48} borderColor="rgba(220, 38, 38, 0.10)" className="min-h-screen bg-black text-white selection:bg-red-500/30">
 
                 {/* Navbar - Using same grid as content to align step indicator with recap */}
-                <div className="relative w-full z-40 px-6 md:px-10 pt-24 pb-4 pointer-events-none">
-                    <div className="container mx-auto">
+                <div className="relative w-full z-40 pt-24 pb-4 pointer-events-none">
+                    <div className={DETAILS_GRID}>
                         <div className="grid grid-cols-1 lg:grid-cols-12 lg:gap-12 items-center">
                             {/* Left side - Back button */}
                             <div className="lg:col-span-7 xl:col-span-8 flex items-center justify-between lg:justify-start">
@@ -449,7 +333,7 @@ const WishboardNewRequest: React.FC = () => {
                 </div>
 
                 {/* Main Content */}
-                <div className="relative z-10 container mx-auto px-6 md:px-10 py-6 pb-24 lg:py-8 lg:pb-12">
+                <div className={`${DETAILS_GRID} relative z-10 py-6 pb-24 lg:py-8 lg:pb-12`}>
                     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-12">
                         {/* Left Content */}
                         <div className="lg:col-span-7 xl:col-span-8 flex flex-col items-center justify-start">
@@ -472,7 +356,7 @@ const WishboardNewRequest: React.FC = () => {
                                     >
                                         <div className="text-center mb-12">
                                             <div className="h-16 mb-2 flex items-center justify-center">
-                                                <h1 className="text-4xl md:text-5xl font-black tracking-tight">
+                                                <h1 className="text-3xl font-bold tracking-tight">
                                                     <ShinyText text={t('greenlight.newProject')} speed={3} color="#ffffff" shineColor="#ef4444" className="" />
                                                 </h1>
                                             </div>
@@ -514,7 +398,7 @@ const WishboardNewRequest: React.FC = () => {
                                                 highlightColor="220 38 38"
                                                 backgroundColor="10 10 10"
                                                 animationSpeed={0.3}
-                                                className="w-full p-6 rounded-2xl text-center"
+                                                className="w-full p-6 rounded-xl text-center"
                                             >
                                                 <div className="inline-flex items-center gap-2 text-red-400 mb-2">
                                                     <AlertCircle className="w-5 h-5" />
@@ -897,7 +781,7 @@ const WishboardNewRequest: React.FC = () => {
                                                 </div>
 
                                                 {error && (
-                                                    <div className="text-red-400 text-sm bg-white/10 p-4 rounded-lg border border-white/10 flex items-center gap-3">
+                                                    <div className="text-red-400 text-sm bg-white/10 p-4 rounded-xl border border-white/10 flex items-center gap-3">
                                                         <AlertCircle className="h-5 w-5 shrink-0" />
                                                         {error}
                                                     </div>

@@ -173,7 +173,7 @@ const ProfileManagementPage: React.FC = () => {
           >
             {/* Header */}
             <div className="text-center mb-6 xs:mb-8 sm:mb-12">
-              <h1 className="text-2xl xs:text-3xl sm:text-4xl md:text-5xl font-bold text-white mb-2 xs:mb-4">
+              <h1 className="text-3xl font-bold text-white mb-2 xs:mb-4">
                 {t('profile.manageProfiles')}
               </h1>
             </div>
@@ -205,7 +205,7 @@ const ProfileManagementPage: React.FC = () => {
                     {(profile.ageRestriction ?? 0) > 0 && (
                       <div className="absolute -bottom-0.5 -right-0.5 xs:-bottom-1 xs:-right-1 bg-red-600 rounded-full px-1 xs:px-1.5 py-0.5 z-10 flex items-center gap-0.5">
                         <ShieldCheck className="w-2 h-2 xs:w-2.5 xs:h-2.5 text-white" />
-                        <span className="text-[8px] xs:text-[10px] font-bold text-white">{profile.ageRestriction}+</span>
+                        <span className="text-[10px] xs:text-[10px] font-bold text-white">{profile.ageRestriction}+</span>
                       </div>
                     )}
 
@@ -331,7 +331,7 @@ const ProfileManagementPage: React.FC = () => {
 
               {/* Big crown badge for default profile */}
               {!isCreating && editingProfileId && profiles.find(p => p.id === editingProfileId)?.isDefault && (
-                <div className="absolute -top-2 -right-2 bg-yellow-500 rounded-full p-2 shadow-lg shadow-yellow-500/40">
+                <div className="absolute -top-2 -right-2 bg-yellow-500 rounded-full p-2 shadow-lg">
                   <Crown className="w-6 h-6 text-white" />
                 </div>
               )}

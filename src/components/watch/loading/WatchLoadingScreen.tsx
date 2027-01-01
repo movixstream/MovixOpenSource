@@ -166,13 +166,13 @@ const PlayerIcon: React.FC<{ state: RadarPlayer['state'] }> = ({ state }) => {
     case 'ready':
       return <Check className="h-3.5 w-3.5 shrink-0 text-emerald-300" strokeWidth={3} aria-hidden="true" />;
     case 'embed':
-      return <Link2 className="h-3.5 w-3.5 shrink-0 text-stone-300" strokeWidth={2.2} aria-hidden="true" />;
+      return <Link2 className="h-3.5 w-3.5 shrink-0 text-gray-300" strokeWidth={2.2} aria-hidden="true" />;
     case 'failed':
-      return <X className="h-3.5 w-3.5 shrink-0 text-stone-500" strokeWidth={2.6} aria-hidden="true" />;
+      return <X className="h-3.5 w-3.5 shrink-0 text-gray-500" strokeWidth={2.6} aria-hidden="true" />;
     case 'verifying':
-      return <ShieldCheck className="h-3.5 w-3.5 shrink-0 animate-pulse-soft text-stone-200" strokeWidth={2.2} aria-hidden="true" />;
+      return <ShieldCheck className="h-3.5 w-3.5 shrink-0 animate-pulse-soft text-gray-200" strokeWidth={2.2} aria-hidden="true" />;
     default:
-      return <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-stone-200" strokeWidth={2.6} aria-hidden="true" />;
+      return <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-gray-200" strokeWidth={2.6} aria-hidden="true" />;
   }
 };
 
@@ -204,9 +204,9 @@ const RadarList: React.FC<{ groups: SiteGroup[] }> = ({ groups }) => {
                   ? { background: 'var(--radar-accent)' }
                   : { boxShadow: `inset 0 0 0 1.5px ${site.answered ? '#78716c' : '#e7e5e4'}` }}
               />
-              <span className="font-semibold text-stone-50">{site.label}</span>
+              <span className="font-semibold text-white">{site.label}</span>
               {site.admin && <span className="text-[11px] font-semibold text-red-300">{t('watch.loadingScreen.ourLinks')}</span>}
-              <span className="ml-auto tabular-nums text-stone-400">
+              <span className="ml-auto tabular-nums text-gray-400">
                 {!site.answered && !found
                   ? '…'
                   : players.length > 0 ? players.length : t('watch.loadingScreen.nothing')}
@@ -226,10 +226,10 @@ const RadarList: React.FC<{ groups: SiteGroup[] }> = ({ groups }) => {
                     {/* Nom et langue sur la même ligne de base : centrés chacun
                         dans la rangée, « VF » tombait un peu plus bas que le nom. */}
                     <span className="flex min-w-0 items-baseline gap-2.5">
-                      <span className={cn('truncate font-medium text-stone-100', player.state === 'failed' && 'line-through')}>{player.host}</span>
-                      {player.lang && !nameHasLanguage(player.host, player.lang) && <span className="shrink-0 text-stone-400">{player.lang}</span>}
+                      <span className={cn('truncate font-medium text-white', player.state === 'failed' && 'line-through')}>{player.host}</span>
+                      {player.lang && !nameHasLanguage(player.host, player.lang) && <span className="shrink-0 text-gray-400">{player.lang}</span>}
                     </span>
-                    <span className="ml-auto shrink-0 pl-2 text-xs text-stone-400">
+                    <span className="ml-auto shrink-0 pl-2 text-xs text-gray-400">
                       {player.state === 'ready' ? '' : t(`watch.loadingScreen.state.${player.state}`)}
                     </span>
                   </li>
@@ -455,11 +455,11 @@ const WatchLoadingScreen: React.FC<WatchLoadingScreenProps> = ({
               className="max-h-[42%] w-auto max-w-[62%] object-contain drop-shadow-[0_4px_24px_rgba(0,0,0,.6)]"
             />
           ) : (
-            <span className="text-balance text-2xl font-semibold tracking-tight text-stone-50 md:text-4xl">{title}</span>
+            <span className="text-balance text-2xl font-semibold tracking-tight text-white md:text-4xl">{title}</span>
           )}
           {radar && hasInfoLine && (
             // Année et durée (ou saison et épisode), genres, puis la note en pastille.
-            <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-stone-200 md:text-[13px]">
+            <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-gray-200 md:text-[13px]">
               {meta && <span>{meta}</span>}
               {shownGenres.length > 0 && (
                 <span className="hidden sm:inline">
@@ -470,7 +470,7 @@ const WatchLoadingScreen: React.FC<WatchLoadingScreenProps> = ({
               {ratingLabel && (
                 <span
                   title={t('details.ratingLabel')}
-                  className="inline-flex h-5 items-center gap-1 rounded-full bg-black/40 px-2 font-semibold tabular-nums text-stone-50 ring-1 ring-white/15 md:h-6 md:px-2.5"
+                  className="inline-flex h-5 items-center gap-1 rounded-full bg-black/40 px-2 font-semibold tabular-nums text-white ring-1 ring-white/15 md:h-6 md:px-2.5"
                 >
                   <Star className="h-3 w-3 fill-amber-300 text-amber-300" aria-hidden="true" />
                   {ratingLabel}
@@ -478,9 +478,9 @@ const WatchLoadingScreen: React.FC<WatchLoadingScreenProps> = ({
               )}
             </div>
           )}
-          {subtitle && radar && <span className="line-clamp-1 text-sm font-medium text-stone-100 md:text-base">{subtitle}</span>}
+          {subtitle && radar && <span className="line-clamp-1 text-sm font-medium text-white md:text-base">{subtitle}</span>}
           {tagline && radar && (
-            <span className="hidden max-w-[70%] text-balance text-[13px] italic leading-snug text-stone-300 md:line-clamp-2">
+            <span className="hidden max-w-[70%] text-balance text-[13px] italic leading-snug text-gray-300 md:line-clamp-2">
               {tagline}
             </span>
           )}
@@ -491,7 +491,7 @@ const WatchLoadingScreen: React.FC<WatchLoadingScreenProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[70] overflow-hidden bg-black text-stone-50"
+      className="fixed inset-0 z-[70] overflow-hidden bg-black text-white"
       style={{
         opacity: phase === 'leaving' ? 0 : 1,
         transition: `opacity ${LEAVE_MS}ms ${EASE_OUT}`,
@@ -527,7 +527,7 @@ const WatchLoadingScreen: React.FC<WatchLoadingScreenProps> = ({
                 className="max-h-[32%] w-auto max-w-[44%] object-contain drop-shadow-[0_4px_32px_rgba(0,0,0,.7)]"
               />
             ) : (
-              <span className="text-balance text-3xl font-semibold tracking-tight text-stone-50 drop-shadow-[0_2px_20px_rgba(0,0,0,.7)] md:text-5xl">{title}</span>
+              <span className="text-balance text-3xl font-semibold tracking-tight text-white drop-shadow-[0_2px_20px_rgba(0,0,0,.7)] md:text-5xl">{title}</span>
             )}
           </div>
         </div>
@@ -539,7 +539,7 @@ const WatchLoadingScreen: React.FC<WatchLoadingScreenProps> = ({
             <button
               type="button"
               onClick={onBack}
-              className="flex h-11 items-center gap-2 rounded-xl border border-white/10 bg-black/35 px-3 text-sm font-medium text-stone-50 transition-colors hover:bg-white/10 active:scale-95 md:pr-4"
+              className="flex h-11 items-center gap-2 rounded-[14px] border border-white/10 bg-black/35 px-3 text-sm font-medium text-white transition-colors hover:bg-white/10 active:scale-95 md:pr-4"
             >
               <ArrowLeft className="h-[18px] w-[18px]" aria-hidden="true" />
               <span className="hidden md:inline">{t('watch.loadingScreen.back')}</span>
@@ -558,11 +558,11 @@ const WatchLoadingScreen: React.FC<WatchLoadingScreenProps> = ({
               <div role="status" aria-live="polite" className="flex flex-col gap-1">
                 <div className="flex items-baseline gap-2.5">
                   <span className="text-[40px] font-semibold leading-none tracking-tight tabular-nums md:text-5xl landscape-phone:text-[32px]">{playable}</span>
-                  <span className="text-[15px] font-medium text-stone-200 md:text-base">
+                  <span className="text-[15px] font-medium text-gray-200 md:text-base">
                     {t('watch.loadingScreen.ready', { count: playable })}
                   </span>
                 </div>
-                <div className="text-[13px] text-stone-400 tabular-nums">{summary}</div>
+                <div className="text-[13px] text-gray-400 tabular-nums">{summary}</div>
                 {statusText && <div className="text-[13px] text-amber-200/90">{statusText}</div>}
               </div>
               <RadarScroll>
@@ -575,7 +575,7 @@ const WatchLoadingScreen: React.FC<WatchLoadingScreenProps> = ({
                   onClick={() => radar.triggerCutoff()}
                   className={cn(
                     'flex h-14 w-full items-center justify-between gap-3 rounded-[14px] px-[18px] text-left transition-[background-color,color,transform] duration-200 active:scale-[.98] lg:h-[52px] lg:rounded-xl landscape-phone:h-11 landscape-phone:rounded-xl',
-                    canLaunch ? 'bg-stone-50 text-neutral-950 hover:bg-white' : 'bg-white/[.08] text-stone-500',
+                    canLaunch ? 'bg-white text-black hover:bg-white' : 'bg-white/[.08] text-gray-500',
                   )}
                 >
                   <span className="shrink-0 whitespace-nowrap text-[15px] font-semibold">
@@ -595,9 +595,9 @@ const WatchLoadingScreen: React.FC<WatchLoadingScreenProps> = ({
               className="flex flex-col items-center gap-2 text-center"
               style={dimStyle}
             >
-              {meta && <div className="text-[13px] font-medium tracking-wide text-stone-400">{meta}</div>}
+              {meta && <div className="text-[13px] font-medium tracking-wide text-gray-400">{meta}</div>}
               {subtitle && <div className="text-balance text-xl font-semibold tracking-tight md:text-[26px]">{subtitle}</div>}
-              <div role="status" aria-live="polite" className="mt-2 flex items-center gap-2 text-[13px] text-stone-300">
+              <div role="status" aria-live="polite" className="mt-2 flex items-center gap-2 text-[13px] text-gray-300">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={2.6} aria-hidden="true" />
                 {statusText || t('watch.loadingScreen.preparingEpisode')}
               </div>

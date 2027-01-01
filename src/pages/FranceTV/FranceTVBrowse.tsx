@@ -164,7 +164,7 @@ const FranceTVBrowse: React.FC = () => {
             onClick={() => navigate(-1)}
             className="p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors cursor-pointer"
           >
-            <ArrowLeft className="w-5 h-5 text-zinc-300" />
+            <ArrowLeft className="w-5 h-5 text-gray-300" />
           </button>
           <div className="flex items-center gap-3">
             <div
@@ -192,7 +192,7 @@ const FranceTVBrowse: React.FC = () => {
           className="relative mb-10"
         >
           <div className="relative">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-500" />
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
             <Input
               ref={searchInputRef}
               type="text"
@@ -205,9 +205,9 @@ const FranceTVBrowse: React.FC = () => {
               <button
                 type="button"
                 onClick={() => { setQuery(''); setResults(null); }}
-                className="absolute right-4 top-1/2 -translate-y-1/2 p-1 rounded-full hover:bg-zinc-700/50 transition-colors cursor-pointer"
+                className="absolute right-4 top-1/2 -translate-y-1/2 p-1 rounded-full hover:bg-gray-700/50 transition-colors cursor-pointer"
               >
-                <X className="w-4 h-4 text-zinc-400" />
+                <X className="w-4 h-4 text-gray-400" />
               </button>
             )}
           </div>
@@ -240,7 +240,7 @@ const FranceTVBrowse: React.FC = () => {
         {!loading && results && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
             {/* Result count */}
-            <p className="text-zinc-500 text-sm mb-6">
+            <p className="text-gray-500 text-sm mb-6">
               {t('francetv.resultCount', { count: totalResults, query })}
             </p>
 
@@ -250,7 +250,7 @@ const FranceTVBrowse: React.FC = () => {
                 <div className="flex items-center gap-2 mb-5">
                   <Tv2 className="w-5 h-5 text-red-400" />
                   <h3 className="text-xl font-semibold text-white">{t('francetv.programs')}</h3>
-                  <span className="text-zinc-500 text-sm">({results.programs.length})</span>
+                  <span className="text-gray-500 text-sm">({results.programs.length})</span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
                   {results.programs.map((prog, i) => (
@@ -264,7 +264,7 @@ const FranceTVBrowse: React.FC = () => {
                         onClick={() => navigateToInfo(prog.url_token)}
                         className="group w-full text-left cursor-pointer"
                       >
-                        <div className="relative aspect-video rounded-xl overflow-hidden bg-zinc-800 mb-2">
+                        <div className="relative aspect-video rounded-xl overflow-hidden bg-gray-800 mb-2">
                           {prog.thumbnail ? (
                             <img
                               src={prog.thumbnail}
@@ -274,7 +274,7 @@ const FranceTVBrowse: React.FC = () => {
                             />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center">
-                              <Tv2 className="w-8 h-8 text-zinc-600" />
+                              <Tv2 className="w-8 h-8 text-gray-600" />
                             </div>
                           )}
                           {/* Overlay on hover */}
@@ -283,7 +283,7 @@ const FranceTVBrowse: React.FC = () => {
                           </div>
                           {/* Channel badge */}
                           {prog.channel && (
-                            <span className={`absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-semibold text-white ${CHANNEL_COLORS[prog.channel] || 'bg-zinc-700'}`}>
+                            <span className={`absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-semibold text-white ${CHANNEL_COLORS[prog.channel] || 'bg-gray-700'}`}>
                               {prog.channel.replace(/_/g, ' ')}
                             </span>
                           )}
@@ -292,7 +292,7 @@ const FranceTVBrowse: React.FC = () => {
                           {prog.title}
                         </h4>
                         {prog.category && (
-                          <p className="text-zinc-500 text-xs mt-0.5">{prog.category}</p>
+                          <p className="text-gray-500 text-xs mt-0.5">{prog.category}</p>
                         )}
                       </button>
                     </motion.div>
@@ -305,9 +305,9 @@ const FranceTVBrowse: React.FC = () => {
             {results.videos.length > 0 && (
               <div className="mb-12">
                 <div className="flex items-center gap-2 mb-5">
-                  <Film className="w-5 h-5 text-emerald-400" />
+                  <Film className="w-5 h-5 text-red-500" />
                   <h3 className="text-xl font-semibold text-white">{t('francetv.videos')}</h3>
-                  <span className="text-zinc-500 text-sm">({results.videos.length})</span>
+                  <span className="text-gray-500 text-sm">({results.videos.length})</span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
                   {results.videos.map((video, i) => (
@@ -321,7 +321,7 @@ const FranceTVBrowse: React.FC = () => {
                         onClick={() => navigateToPlayer(video.url_token)}
                         className="group w-full text-left cursor-pointer"
                       >
-                        <div className="relative aspect-video rounded-xl overflow-hidden bg-zinc-800 mb-2">
+                        <div className="relative aspect-video rounded-xl overflow-hidden bg-gray-800 mb-2">
                           {video.thumbnail ? (
                             <img
                               src={video.thumbnail}
@@ -331,7 +331,7 @@ const FranceTVBrowse: React.FC = () => {
                             />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center">
-                              <Film className="w-8 h-8 text-zinc-600" />
+                              <Film className="w-8 h-8 text-gray-600" />
                             </div>
                           )}
                           {/* Overlay */}
@@ -346,7 +346,7 @@ const FranceTVBrowse: React.FC = () => {
                           )}
                           {/* Channel badge */}
                           {video.channel && (
-                            <span className={`absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-semibold text-white ${CHANNEL_COLORS[video.channel] || 'bg-zinc-700'}`}>
+                            <span className={`absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-semibold text-white ${CHANNEL_COLORS[video.channel] || 'bg-gray-700'}`}>
                               {video.channel.replace(/_/g, ' ')}
                             </span>
                           )}
@@ -355,7 +355,7 @@ const FranceTVBrowse: React.FC = () => {
                           {video.title}
                         </h4>
                         {video.titleLeading && (
-                          <p className="text-zinc-500 text-xs mt-0.5">{video.titleLeading}</p>
+                          <p className="text-gray-500 text-xs mt-0.5">{video.titleLeading}</p>
                         )}
                       </button>
                     </motion.div>

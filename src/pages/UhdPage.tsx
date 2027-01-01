@@ -97,7 +97,7 @@ const UhdPage: React.FC = () => {
         {failed && !board ? (
           <div className={cn(DETAILS_GRID, 'flex flex-col items-start gap-4 pt-32')}>
             {qualitySwitch}
-            <h1 className="text-2xl font-bold md:text-3xl">{t('uhd.title')}</h1>
+            <h1 className="text-3xl font-bold">{t('uhd.title')}</h1>
           <div role="alert" className="w-full">
               <EmptyState icon={<WifiOff />} title={t('uhd.error')} action={{ label: t('uhd.retry'), onClick: reload }} />
             </div>
@@ -120,7 +120,7 @@ const UhdPage: React.FC = () => {
         {seo}
         <div className={cn(DETAILS_GRID, 'flex flex-col items-start gap-4 pt-32')}>
           {qualitySwitch}
-          <h1 className="text-2xl font-bold md:text-3xl">{t('uhd.title')}</h1>
+          <h1 className="text-3xl font-bold">{t('uhd.title')}</h1>
           <div className="w-full"><EmptyState icon={<Clapperboard />} title={t('uhd.empty')} /></div>
         </div>
       </div>

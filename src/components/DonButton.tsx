@@ -157,7 +157,7 @@ const DonButton: React.FC = () => {
                   />
                 </p>
                 
-                <div className="bg-white/5 rounded-lg p-4">
+                <div className="bg-white/5 rounded-xl p-4">
                   <p className="text-sm text-gray-400 mb-2">{t('donate.recoverVipAfterDonation')}</p>
                   <div className="space-y-2">
                     <p className="text-sm">

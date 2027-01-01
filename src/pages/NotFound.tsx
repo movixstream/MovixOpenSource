@@ -72,7 +72,7 @@ const NotFound = () => {
             transition={{ duration: 0.5, ease: [0.4, 0, 0.2, 1] }}
           >
             {/* Avec le fantôme, de la place en dessous pour sa traîne. */}
-            <h1 className={`text-[10rem] sm:text-[12rem] font-black leading-none tracking-tighter bg-gradient-to-b from-red-500 to-red-900/50 bg-clip-text text-transparent select-none ${halloween ? 'pb-[0.32em]' : ''}`}>
+            <h1 className={`text-[10rem] sm:text-[12rem] font-bold leading-none tracking-tighter bg-gradient-to-b from-red-500 to-red-900/50 bg-clip-text text-transparent select-none ${halloween ? 'pb-[0.32em]' : ''}`}>
               {halloween ? (
                 <>
                   4<span className="sr-only">0</span>

@@ -169,7 +169,7 @@ export const ExploreMobileSheet: React.FC<ExploreMobileSheetProps> = ({
               to={item.path}
               onClick={onClose}
               aria-current={item.isActive ? 'page' : undefined}
-              className={`flex items-center gap-2.5 rounded-2xl px-3 text-[28px] font-semibold leading-[44px] tracking-[-0.02em] outline-none transition-colors duration-150 active:bg-white/[0.06] focus-visible:bg-white/[0.07] ${
+              className={`flex items-center gap-2.5 rounded-2xl px-3 text-[28px] font-semibold leading-[44px] tracking-[-0.02em] outline-none transition-colors duration-150 active:bg-white/[0.06] focus-visible:bg-white/[0.07] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white ${
                 item.isActive ? 'text-white' : 'text-white/75'
               }`}
             >

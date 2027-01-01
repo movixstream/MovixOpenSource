@@ -63,7 +63,7 @@ export function TvAppFaq({ calm }: { calm: boolean }) {
               transition={{ duration: calm ? 0 : 0.25, ease: TV_EASE }}
               className="overflow-hidden"
             >
-              <div className="px-5 pb-5 text-sm leading-relaxed text-zinc-300">
+              <div className="px-5 pb-5 text-sm leading-relaxed text-gray-300">
                 <p>{t(`tvApp.faq.items.${key}.a`)}</p>
                 {key === 'playProtect' && (
                   <p className="mt-3 flex flex-wrap gap-x-4 gap-y-2">

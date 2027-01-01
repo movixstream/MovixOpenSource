@@ -132,7 +132,7 @@ export const WishboardCard: React.FC<WishboardCardProps> = ({
                 </div>
 
                 {/* Poster */}
-                <div className="relative aspect-[2/3] overflow-hidden rounded-lg">
+                <div className="relative aspect-[2/3] overflow-hidden rounded-xl">
                     {posterUrl && (
                         <motion.img
                             src={posterUrl}

@@ -1,3 +1,4 @@
+import { DETAILS_GRID } from '@/components/details/layout';
 import { EmptyState } from '@/components/profile/ui';
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
@@ -44,8 +45,8 @@ const STATUS_TONE: Record<VipInvoiceStatus, string> = {
   cancelled: 'border-white/10 bg-white/10 text-red-400'
 };
 
-const PANEL_CLASS = 'rounded-2xl border border-white/10 bg-[#0a0a0a]/90';
-const GOLD_LINK_CLASS = 'inline-flex items-center justify-center gap-2 rounded-lg bg-yellow-500 px-4 text-sm font-semibold text-black shadow-lg shadow-yellow-500/20 transition-colors hover:bg-yellow-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white';
+const PANEL_CLASS = 'rounded-xl border border-white/10 bg-[#0a0a0a]/90';
+const GOLD_LINK_CLASS = 'inline-flex items-center justify-center gap-2 rounded-lg bg-yellow-500 px-4 text-sm font-semibold text-black shadow-lg transition-colors hover:bg-yellow-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white';
 const OUTLINE_LINK_CLASS = 'inline-flex items-center justify-center gap-2 rounded-lg border border-white/15 px-4 text-sm font-semibold text-white transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white';
 
 const sortByCreatedAtDesc = (items: VipInvoice[]) => [...items].sort((left, right) => {
@@ -223,7 +224,7 @@ const VipInvoicesPage: React.FC = () => {
       borderColor="rgba(234, 179, 8, 0.12)"
       className="min-h-screen bg-black text-white"
     >
-      <div className="container relative z-10 mx-auto px-4 py-8 sm:px-6 sm:py-12">
+      <div className={`${DETAILS_GRID} relative z-10 py-8 sm:py-12`}>
         <div className="mx-auto w-full max-w-2xl">
           <Link
             to="/vip"
@@ -260,7 +261,7 @@ const VipInvoicesPage: React.FC = () => {
           <div className="mt-8 sm:mt-10">
             {isLoading ? (
               <div className="py-12 text-center" role="status">
-                <Loader2 className="mx-auto h-9 w-9 animate-spin text-yellow-400" />
+                <Loader2 className="mx-auto h-9 w-9 animate-spin text-white" />
                 <p className="mt-4 text-sm text-white/55">{t('vipDonations.myDonations.loading')}</p>
               </div>
             ) : hasError ? (

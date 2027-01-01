@@ -142,7 +142,7 @@ export function MediaColorSettings() {
                         />
                         <span className={`block h-full min-h-11 rounded-xl border p-3 text-left transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-white motion-reduce:transition-none ${mode === option
                           ? 'border-red-600 bg-red-600 text-white'
-                          : 'border-gray-700/40 bg-gray-700/20 text-gray-300 hover:bg-gray-700/40 hover:text-white'
+                          : 'border-white/10 bg-gray-700/20 text-gray-300 hover:bg-gray-700/40 hover:text-white'
                         }`}>
                           <span id={`${id}-${option}-title`} className="block text-sm font-medium">{t(`settings.mediaColors.modes.${option}`)}</span>
                           <span id={`${id}-${option}-description`} className="mt-1 block text-xs leading-relaxed opacity-80">{t(`settings.mediaColors.modes.${option}Description`)}</span>
@@ -190,7 +190,7 @@ export function MediaColorSettings() {
                     </div>
                   )}
 
-                  <div className="mt-4 divide-y divide-gray-700/40 border-t border-gray-700/40">
+                  <div className="mt-4 divide-y divide-gray-700/40 border-t border-white/10">
                     {mode === 'auto' && (
                       <div className="flex items-center justify-between gap-3 py-4">
                         <div className="min-w-0">
@@ -226,7 +226,7 @@ export function MediaColorSettings() {
                   {target === 'hero' && mode !== 'off' && (
                     <SettingsDisclosure
                       title={t('settings.mediaColors.advancedSettings')}
-                      className="border-t border-gray-700/40"
+                      className="border-t border-white/10"
                       triggerClassName="py-3 text-gray-300 hover:text-white"
                     >
                       <div className="pb-4 pt-1">

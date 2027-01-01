@@ -21,7 +21,7 @@ export function PathTrail({ items, caption, className }: PathTrailProps) {
   if (items.length === 0) return null;
   return (
     <div className={className}>
-      {caption && <p className="mb-2.5 text-sm font-medium text-zinc-400">{caption}</p>}
+      {caption && <p className="mb-2.5 text-sm font-medium text-gray-400">{caption}</p>}
       <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-2.5">
         {items.map((item, index) => {
           const last = index === items.length - 1;
@@ -30,12 +30,12 @@ export function PathTrail({ items, caption, className }: PathTrailProps) {
               <span
                 className={cn(
                   'rounded-lg px-3 py-1.5 text-sm font-semibold leading-snug',
-                  last ? 'bg-white text-zinc-950' : 'bg-white/[0.07] text-zinc-100 ring-1 ring-inset ring-white/10',
+                  last ? 'bg-white text-black' : 'bg-white/[0.07] text-white ring-1 ring-inset ring-white/10',
                 )}
               >
                 {item}
               </span>
-              {!last && <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500" aria-hidden="true" />}
+              {!last && <ChevronRight className="h-4 w-4 shrink-0 text-gray-500" aria-hidden="true" />}
             </li>
           );
         })}
@@ -123,14 +123,14 @@ export function DownloaderTarget({ calm, release }: DownloaderTargetProps) {
     <div>
       {code && (
         <>
-          <p className="mb-3 text-sm font-medium text-zinc-400">{t('tvApp.install.steps.code.codeLabel')}</p>
+          <p className="mb-3 text-sm font-medium text-gray-400">{t('tvApp.install.steps.code.codeLabel')}</p>
           <div className="flex flex-wrap items-center gap-4">
             <SplitFlapCode code={code} calm={calm} className="[--tv-flap-size:36px] sm:[--tv-flap-size:52px]" />
             <CopyButton value={code} label={t('tvApp.install.steps.code.copyCode')} />
           </div>
         </>
       )}
-      <p className={`mb-3 text-sm font-medium text-zinc-400 ${code ? 'mt-6' : ''}`}>
+      <p className={`mb-3 text-sm font-medium text-gray-400 ${code ? 'mt-6' : ''}`}>
         {t(code ? 'tvApp.install.steps.code.urlLabelOr' : 'tvApp.install.steps.code.urlLabel')}
       </p>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -139,9 +139,9 @@ export function DownloaderTarget({ calm, release }: DownloaderTargetProps) {
         </p>
         <CopyButton value={release.apkUrl} label={t('tvApp.install.steps.code.copyUrl')} />
       </div>
-      {fileLine && <p className="mt-4 text-sm text-zinc-400">{fileLine}</p>}
+      {fileLine && <p className="mt-4 text-sm text-gray-400">{fileLine}</p>}
       {release.notes && (
-        <p className="mt-2 text-sm leading-relaxed text-zinc-400">
+        <p className="mt-2 text-sm leading-relaxed text-gray-400">
           {t('tvApp.install.steps.code.notes', { notes: release.notes })}
         </p>
       )}

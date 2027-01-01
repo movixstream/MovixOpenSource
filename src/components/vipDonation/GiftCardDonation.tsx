@@ -180,7 +180,7 @@ const GiftCardDonation: React.FC<GiftCardDonationProps> = ({ settings, exampleAm
                           aria-label={isEmail
                             ? t('vipDonations.donate.giftCard.writeAria')
                             : t('vipDonations.donate.giftCard.openAria', { label })}
-                          className="group inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg border border-white/10 px-2.5 text-xs font-medium text-white/80 transition-colors hover:border-yellow-400/40 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                          className="group inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-[10px] border border-white/10 px-2.5 text-xs font-medium text-white/80 transition-colors hover:border-yellow-400/40 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                         >
                           {isEmail
                             ? <Mail className="h-3.5 w-3.5 text-white opacity-80 transition-opacity group-hover:opacity-100" aria-hidden="true" />

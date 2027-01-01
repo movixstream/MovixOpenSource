@@ -524,7 +524,7 @@ const DonationForm: React.FC<DonationFormProps> = ({ settings, availability }) =
                     size="lg"
                     disabled={isCreating || amount === null}
                     aria-busy={isCreating || undefined}
-                    className="h-12 w-full gap-2 rounded-xl bg-yellow-400 font-semibold text-black shadow-yellow-500/15 hover:bg-yellow-300 focus-visible:ring-white active:scale-95"
+                    className="h-12 w-full gap-2 rounded-xl bg-yellow-400 font-semibold text-black hover:bg-yellow-300 focus-visible:ring-white active:scale-95"
                   >
                     {isCreating
                       ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />

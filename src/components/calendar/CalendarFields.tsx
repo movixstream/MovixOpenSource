@@ -18,6 +18,7 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Clock, Repeat, X } from 'lucide-react';
+import { Select } from '@/components/ui/select';
 import { parseDateKey, toDateKey } from '../../utils/calendarEntries';
 import type { CalendarRecurrence } from '../../types/calendar';
 import { getOverlayPortalRoot } from '../../utils/overlayPortal';
@@ -330,41 +331,14 @@ interface RecurrenceFieldProps {
 
 export const CalendarRecurrenceField: React.FC<RecurrenceFieldProps> = ({ value, onChange, id }) => {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
 
   return (
-    <>
-      <button
-        id={id}
-        type="button"
-        ref={setAnchor}
-        onClick={() => setOpen((current) => !current)}
-        className={TRIGGER_CLASS}
-      >
-        <span className="flex items-center gap-2 truncate">
-          <Repeat className="h-4 w-4 shrink-0 text-white opacity-40" />
-          {t(`calendar.recurrence.${value}`)}
-        </span>
-        <ChevronDown className={`h-4 w-4 shrink-0 text-white opacity-40 transition-transform ${open ? 'rotate-180' : ''}`} />
-      </button>
-
-      <Popover open={open} onClose={() => setOpen(false)} anchor={anchor}>
-        <div className="p-1">
-          {RECURRENCES.map((option) => (
-            <button
-              key={option}
-              type="button"
-              onClick={() => { onChange(option); setOpen(false); }}
-              className={`w-full rounded-lg px-3 py-2 text-left text-sm transition-colors ${
-                value === option ? 'bg-red-600 text-white' : 'text-white/75 hover:bg-white/10'
-              }`}
-            >
-              {t(`calendar.recurrence.${option}`)}
-            </button>
-          ))}
-        </div>
-      </Popover>
-    </>
+    <Select
+      id={id}
+      value={value}
+      onChange={(next) => onChange(next as CalendarRecurrence)}
+      icon={<Repeat className="h-4 w-4 shrink-0 text-white opacity-40" />}
+      options={RECURRENCES.map((option) => ({ value: option, label: t(`calendar.recurrence.${option}`) }))}
+    />
   );
 };

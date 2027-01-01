@@ -204,7 +204,7 @@ const ChatMessageItem = React.memo<ChatMessageItemProps>(
             <div className="absolute -right-1 -top-1 opacity-0 group-hover:opacity-100 transition-opacity flex gap-0.5">
               <button
                 onClick={() => onToggleMute(message.senderId)}
-                className="p-1 bg-neutral-900 rounded-full text-orange-400 hover:text-orange-300 hover:bg-white/10"
+                className="p-1 bg-gray-900 rounded-full text-orange-400 hover:text-orange-300 hover:bg-white/10"
                 title={isMutedSender ? t('watchParty.unmute') : t('watchParty.mute')}
               >
                 {isMutedSender ? <MessageSquare size={12} /> : <X size={12} />}
@@ -212,7 +212,7 @@ const ChatMessageItem = React.memo<ChatMessageItemProps>(
               {isCurrentUserHost && (
                 <button
                   onClick={() => onDeleteMessage(message.id)}
-                  className="p-1 bg-neutral-900 rounded-full text-red-400 hover:text-red-300 hover:bg-white/10"
+                  className="p-1 bg-gray-900 rounded-full text-red-400 hover:text-red-300 hover:bg-white/10"
                   title={t('watchParty.deleteMessage')}
                 >
                   <Trash2 size={12} />

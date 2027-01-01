@@ -65,7 +65,7 @@ export function HeroSliderSettings() {
             onClick={() => selectStyle(option)}
             className={`flex-1 min-w-[100px] p-3 rounded-xl text-left transition-colors border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-reduce:transition-none ${style === option
               ? 'bg-red-600 border-red-600 text-white'
-              : 'bg-gray-700/20 border-gray-700/40 text-gray-400 hover:bg-gray-700/40 hover:text-white'
+              : 'bg-white/5 border-white/10 text-white/70 hover:bg-white/10 hover:text-white'
             }`}
           >
             <span id={`hero-slider-${option}-title`} className="block text-xs font-semibold">

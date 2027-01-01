@@ -1,3 +1,4 @@
+import { DETAILS_GRID } from '@/components/details/layout';
 import { EmptyState, Spinner } from '@/components/profile/ui';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -259,7 +260,7 @@ const SharedListsCatalogPage: React.FC = () => {
                 <div className="flex items-center gap-1.5">
                   <p className="font-semibold text-white truncate">{list.username}</p>
                   {list.isVip && (
-                    <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-semibold shrink-0">{t('lists.vipBadge')}</span>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-semibold shrink-0">{t('lists.vipBadge')}</span>
                   )}
                 </div>
               </div>
@@ -272,7 +273,7 @@ const SharedListsCatalogPage: React.FC = () => {
 
           <div className="grid grid-cols-3 gap-2 mb-5">
             {preview.length > 0 ? preview.map((item, idx) => (
-              <div key={`${item.type}-${item.id}-${idx}`} className="aspect-[2/3] rounded-md overflow-hidden bg-white/5 border border-white/10">
+              <div key={`${item.type}-${item.id}-${idx}`} className="aspect-[2/3] rounded-xl overflow-hidden bg-white/5 border border-white/10">
                 {item.poster_path ? (
                   <img
                     src={`https://image.tmdb.org/t/p/w300${item.poster_path}`}
@@ -305,7 +306,7 @@ const SharedListsCatalogPage: React.FC = () => {
 
   return (
     <SquareBackground squareSize={48} borderColor="rgba(255, 255, 255, 0.12)" mode="combined" className="min-h-screen bg-black text-white">
-      <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-12 relative z-10">
+      <div className={`${DETAILS_GRID} py-8 sm:py-12 relative z-10`}>
         <Link to="/" className="inline-flex items-center text-white/50 hover:text-white transition-colors mb-8 group/icon">
           <ArrowLeft className="w-5 h-5 mr-2 text-white opacity-50 group-hover/icon:opacity-100 transition-[color,opacity]" />
           {t('common.backToHome')}
@@ -315,7 +316,7 @@ const SharedListsCatalogPage: React.FC = () => {
           <div className="inline-flex items-center justify-center p-3 bg-white/10 rounded-full mb-4 ring-1 ring-white/20">
             <Globe className="w-8 h-8 text-red-500" />
           </div>
-          <h1 className="text-4xl md:text-6xl font-black tracking-tight mb-4 pb-4">
+          <h1 className="text-3xl font-bold tracking-tight mb-4 pb-4">
             <ShinyText text={t('lists.sharedListsCatalog')} speed={3} color="#ffffff" shineColor="#ef4444" className="block py-2 leading-tight" />
           </h1>
           <BlurText

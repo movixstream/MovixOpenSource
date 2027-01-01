@@ -59,7 +59,7 @@ const WatchNotFoundScreen: React.FC<WatchNotFoundScreenProps> = ({
     : t('watch.loadingScreen.notReleased.episodeDescNoDate');
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-black text-stone-50">
+    <div className="relative h-full w-full overflow-hidden bg-black text-white">
       {/* Fond : l'image floue, la lueur, puis un voile qui finit en noir franc. */}
       <div aria-hidden="true" className="absolute inset-0 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-700">
         {backdropUrl && (
@@ -74,7 +74,7 @@ const WatchNotFoundScreen: React.FC<WatchNotFoundScreenProps> = ({
           <button
             type="button"
             onClick={onBack}
-            className="flex h-11 items-center gap-2 rounded-xl border border-white/10 bg-black/35 px-3 text-sm font-medium text-stone-50 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-95 md:pr-4"
+            className="flex h-11 items-center gap-2 rounded-[14px] border border-white/10 bg-black/35 px-3 text-sm font-medium text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-95 md:pr-4"
           >
             <ArrowLeft className="h-[18px] w-[18px]" aria-hidden="true" />
             <span className="hidden md:inline">{t('watch.loadingScreen.back')}</span>
@@ -88,7 +88,7 @@ const WatchNotFoundScreen: React.FC<WatchNotFoundScreenProps> = ({
             <Bracket side="left" style={{ opacity: 0.55 }} />
             <Bracket side="right" style={{ opacity: 0.55 }} />
             <div
-              className="relative aspect-video w-full overflow-hidden rounded-2xl bg-neutral-950"
+              className="relative aspect-video w-full overflow-hidden rounded-xl bg-gray-950"
               style={{ boxShadow: `0 30px 80px -24px ${accent}40, 0 0 0 1px rgba(255,255,255,.08)` }}
             >
               {backdropUrl && (
@@ -108,10 +108,10 @@ const WatchNotFoundScreen: React.FC<WatchNotFoundScreenProps> = ({
                     className="max-h-[42%] w-auto max-w-[62%] object-contain opacity-90 drop-shadow-[0_4px_24px_rgba(0,0,0,.6)]"
                   />
                 ) : (
-                  <span className="text-balance text-2xl font-semibold tracking-tight text-stone-100 md:text-4xl">{title}</span>
+                  <span className="text-balance text-2xl font-semibold tracking-tight text-white md:text-4xl">{title}</span>
                 )}
                 {hasInfoLine && (
-                  <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-stone-300 md:text-[13px]">
+                  <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-gray-300 md:text-[13px]">
                     {meta && <span>{meta}</span>}
                     {shownGenres.length > 0 && (
                       <span className="hidden sm:inline">
@@ -122,7 +122,7 @@ const WatchNotFoundScreen: React.FC<WatchNotFoundScreenProps> = ({
                     {ratingLabel && (
                       <span
                         title={t('details.ratingLabel')}
-                        className="inline-flex h-5 items-center gap-1 rounded-full bg-black/40 px-2 font-semibold tabular-nums text-stone-50 ring-1 ring-white/15 md:h-6 md:px-2.5"
+                        className="inline-flex h-5 items-center gap-1 rounded-full bg-black/40 px-2 font-semibold tabular-nums text-white ring-1 ring-white/15 md:h-6 md:px-2.5"
                       >
                         <Star className="h-3 w-3 fill-amber-300 text-amber-300" aria-hidden="true" />
                         {ratingLabel}
@@ -130,21 +130,21 @@ const WatchNotFoundScreen: React.FC<WatchNotFoundScreenProps> = ({
                     )}
                   </div>
                 )}
-                {subtitle && <span className="line-clamp-1 text-sm font-medium text-stone-200 md:text-base">{subtitle}</span>}
+                {subtitle && <span className="line-clamp-1 text-sm font-medium text-gray-200 md:text-base">{subtitle}</span>}
               </div>
             </div>
           </div>
 
           <div className="flex flex-col gap-5 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-3 motion-safe:fill-mode-both motion-safe:delay-150 motion-safe:duration-500">
             <div role="status" className="flex flex-col gap-3">
-              <div className="flex items-center gap-2.5 text-[13px] font-medium text-stone-400">
+              <div className="flex items-center gap-2.5 text-[13px] font-medium text-gray-400">
                 <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full shadow-[inset_0_0_0_1.5px_#78716c]" />
                 {t('watch.loadingScreen.notReleased.kicker')}
               </div>
               <h2 className="text-balance text-[28px] font-semibold leading-[1.1] tracking-tight md:text-[34px]">
                 {t(movie ? 'watch.loadingScreen.notReleased.movieTitle' : 'watch.loadingScreen.notReleased.title')}
               </h2>
-              <p className="max-w-[44ch] text-pretty text-[15px] leading-relaxed text-stone-300">
+              <p className="max-w-[44ch] text-pretty text-[15px] leading-relaxed text-gray-300">
                 {description}
               </p>
             </div>
@@ -152,7 +152,7 @@ const WatchNotFoundScreen: React.FC<WatchNotFoundScreenProps> = ({
             <button
               type="button"
               onClick={onChooseVo}
-              className="group mt-1 flex h-14 w-full items-center justify-between gap-3 rounded-[14px] bg-stone-50 px-[18px] text-left text-neutral-950 transition-[background-color,transform] duration-200 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-95 lg:h-[52px] lg:rounded-xl"
+              className="group mt-1 flex h-14 w-full items-center justify-between gap-3 rounded-[14px] bg-white px-[18px] text-left text-black transition-[background-color,transform] duration-200 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-95 lg:h-[52px] lg:rounded-xl"
             >
               <span className="text-[15px] font-semibold">{t('watch.loadingScreen.notReleased.cta')}</span>
               <span className="flex items-center gap-1.5 truncate text-xs font-medium opacity-65">

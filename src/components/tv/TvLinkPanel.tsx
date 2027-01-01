@@ -221,7 +221,7 @@ export function TvLinkPanel({ calm }: TvLinkPanelProps) {
   const minutesLeft = secondsLeft !== null ? Math.max(1, Math.ceil(secondsLeft / 60)) : null;
   const fade = { duration: calm ? 0 : 0.25, ease: TV_EASE };
 
-  const pillBase = 'inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-[14px] px-5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 active:scale-95 disabled:pointer-events-none disabled:opacity-50';
+  const pillBase = 'inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-[14px] px-5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-gray-950 active:scale-95 disabled:pointer-events-none disabled:opacity-50';
 
   return (
     <AnimatePresence mode="wait" initial={false}>
@@ -239,14 +239,14 @@ export function TvLinkPanel({ calm }: TvLinkPanelProps) {
             <CheckCircle2 className="h-8 w-8" aria-hidden="true" />
           </span>
           <p className="mt-5 text-2xl font-bold tracking-tight text-white">{t('tvLink.success.title')}</p>
-          <p className="mt-2 text-base text-zinc-300">{t('tvLink.success.subtitle')}</p>
+          <p className="mt-2 text-base text-gray-300">{t('tvLink.success.subtitle')}</p>
           {linkedDeviceName && (
-            <p className="mt-4 inline-flex max-w-full items-center gap-2 rounded-full bg-white/[0.06] px-3.5 py-1.5 text-sm text-zinc-200 ring-1 ring-inset ring-white/10">
+            <p className="mt-4 inline-flex max-w-full items-center gap-2 rounded-full bg-white/[0.06] px-3.5 py-1.5 text-sm text-gray-200 ring-1 ring-inset ring-white/10">
               <Tv className="h-4 w-4 shrink-0 opacity-70" aria-hidden="true" />
               <span className="truncate">{linkedDeviceName}</span>
             </p>
           )}
-          <p className="mt-5 max-w-sm text-sm leading-relaxed text-zinc-400">{t('tvLink.success.sessionsHint')}</p>
+          <p className="mt-5 max-w-sm text-sm leading-relaxed text-gray-400">{t('tvLink.success.sessionsHint')}</p>
           <div className="mt-7 grid w-full max-w-sm gap-2.5">
             <Link to="/" className={cn(pillBase, 'bg-red-600 text-white hover:bg-red-700')}>
               {t('tvLink.success.home')}
@@ -258,9 +258,9 @@ export function TvLinkPanel({ calm }: TvLinkPanelProps) {
         </motion.div>
       ) : !isLoggedIn ? (
         <motion.div key="login" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade}>
-          <p className="text-base leading-relaxed text-zinc-200">{t('tvLink.login.description')}</p>
+          <p className="text-base leading-relaxed text-gray-200">{t('tvLink.login.description')}</p>
           {code && (
-            <p className="mt-3 text-sm text-zinc-400">
+            <p className="mt-3 text-sm text-gray-400">
               {t('tvLink.login.codeKept')}{' '}
               <span className="font-mono text-base font-bold tracking-[0.3em] text-white">{code}</span>
             </p>
@@ -276,7 +276,7 @@ export function TvLinkPanel({ calm }: TvLinkPanelProps) {
               <img src={DISCORD_LOGO} alt="" className="h-5 w-5 shrink-0 object-contain" />
               {t('tvLink.login.discord')}
             </button>
-            <button type="button" onClick={handleGoogleLogin} className={cn(pillBase, 'bg-white text-zinc-900 hover:bg-zinc-100')}>
+            <button type="button" onClick={handleGoogleLogin} className={cn(pillBase, 'bg-white text-black hover:bg-gray-200')}>
               <img src={GOOGLE_LOGO} alt="" className="h-[18px] w-[18px] shrink-0 object-contain" />
               {t('tvLink.login.google')}
             </button>
@@ -288,7 +288,7 @@ export function TvLinkPanel({ calm }: TvLinkPanelProps) {
         </motion.div>
       ) : (
         <motion.div key="form" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade}>
-          <p className="mb-5 text-center text-base text-zinc-200">{t('tvLink.code.prompt')}</p>
+          <p className="mb-5 text-center text-base text-gray-200">{t('tvLink.code.prompt')}</p>
           <TvCodeInput
             value={code}
             onChange={handleCodeChange}
@@ -298,7 +298,7 @@ export function TvLinkPanel({ calm }: TvLinkPanelProps) {
             label={t('tvLink.code.label')}
             describedBy={hintId}
           />
-          <p id={hintId} className="mt-4 min-h-[1.25rem] text-center text-sm text-zinc-400" aria-live="polite">
+          <p id={hintId} className="mt-4 min-h-[1.25rem] text-center text-sm text-gray-400" aria-live="polite">
             {phase === 'checking' ? (
               <span className="inline-flex items-center gap-1.5">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -333,16 +333,16 @@ export function TvLinkPanel({ calm }: TvLinkPanelProps) {
                 </p>
 
                 <div>
-                  <p id={profileLabelId} className="mb-3 text-sm font-medium text-zinc-300">
+                  <p id={profileLabelId} className="mb-3 text-sm font-medium text-gray-300">
                     {t('tvLink.confirm.profileLabel')}
                   </p>
                   {profilesLoading && profiles.length === 0 ? (
-                    <p className="flex items-center gap-2 text-sm text-zinc-400">
+                    <p className="flex items-center gap-2 text-sm text-gray-400">
                       <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                       {t('tvLink.confirm.profilesLoading')}
                     </p>
                   ) : profiles.length === 0 ? (
-                    <p className="text-sm text-zinc-400">{t('tvLink.confirm.noProfiles')}</p>
+                    <p className="text-sm text-gray-400">{t('tvLink.confirm.noProfiles')}</p>
                   ) : (
                     <div role="radiogroup" aria-labelledby={profileLabelId} className="grid grid-cols-3 gap-3 sm:grid-cols-4">
                       {profiles.map((profile) => {
@@ -373,7 +373,7 @@ export function TvLinkPanel({ calm }: TvLinkPanelProps) {
                                 </span>
                               )}
                             </span>
-                            <span className={cn('w-full truncate text-xs', selected ? 'font-semibold text-white' : 'text-zinc-400')}>
+                            <span className={cn('w-full truncate text-xs', selected ? 'font-semibold text-white' : 'text-gray-400')}>
                               {profile.name}
                             </span>
                           </button>

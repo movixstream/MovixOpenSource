@@ -8,6 +8,7 @@ import { useTmdbImages } from '@/hooks/useTmdbImages';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import { motion, AnimatePresence } from 'framer-motion';
+import { Select } from '@/components/ui/select';
 import { searchWithFallback, getSearchNameForId, getAnimeMatcherForId, getAnimeMatchTerms } from '../../utils/searchUtils';
 import { getTmdbId, encodeId } from '../../utils/idEncoder';
 import HLSPlayer from '../../components/HLSPlayer';
@@ -323,7 +324,6 @@ const WatchAnime: React.FC = () => {
   // État pour le menu d'épisodes
   const [showEpisodesMenu, setShowEpisodesMenu] = useState(false);
   const [displayedSeasonNumber, setDisplayedSeasonNumber] = useState(Number(season)); // State for the season shown in the menu
-  const [showSeasonDropdown, setShowSeasonDropdown] = useState(false); // State for custom dropdown visibility
 
   // État pour suivre si c'est la première sélection automatique
   const [isInitialLoad, setIsInitialLoad] = useState<boolean>(true);
@@ -1176,7 +1176,7 @@ const WatchAnime: React.FC = () => {
               transition={{ duration: 0.2, ease: "easeOut" }}
               whileHover={{ scale: 1.05, backgroundColor: "rgba(0, 0, 0, 0.9)" }}
               whileTap={{ scale: 0.95 }}
-              className="absolute top-4 left-4 z-[9999] flex items-center gap-2 px-3 py-2 rounded-lg bg-black/70 text-white shadow-lg"
+              className="absolute top-4 left-4 z-[9999] flex items-center gap-2 px-3 py-2 rounded-[10px] bg-black/70 text-white shadow-lg"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
@@ -1202,7 +1202,7 @@ const WatchAnime: React.FC = () => {
                   }}
                   whileHover={{ scale: 1.05, backgroundColor: "rgba(0, 0, 0, 0.9)" }}
                   whileTap={{ scale: 0.95 }}
-                  className="flex items-center gap-2 px-3 py-2 rounded-lg bg-black/70 text-white shadow-lg"
+                  className="flex items-center gap-2 px-3 py-2 rounded-[10px] bg-black/70 text-white shadow-lg"
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" />
@@ -1223,7 +1223,7 @@ const WatchAnime: React.FC = () => {
                 }}
                 whileHover={{ scale: 1.05, backgroundColor: "rgba(0, 0, 0, 0.9)" }}
                 whileTap={{ scale: 0.95 }}
-                className="flex items-center gap-2 px-3 py-2 rounded-lg bg-black/70 text-white shadow-lg"
+                className="flex items-center gap-2 px-3 py-2 rounded-[10px] bg-black/70 text-white shadow-lg"
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16M4 18h7" />
@@ -1253,7 +1253,7 @@ const WatchAnime: React.FC = () => {
                       }}
                       whileHover={{ scale: 1.05, backgroundColor: "rgba(0, 0, 0, 0.9)" }}
                       whileTap={{ scale: 0.95 }}
-                      className="flex items-center gap-2 px-3 py-2 rounded-lg bg-black/70 text-white shadow-lg"
+                      className="flex items-center gap-2 px-3 py-2 rounded-[10px] bg-black/70 text-white shadow-lg"
                     >
                       <span>{t('watch.seasonEpisodeShort', { season: nextSeason, episode: nextEpisodeNum })}</span>
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1292,54 +1292,17 @@ const WatchAnime: React.FC = () => {
                 {/* Custom Season Dropdown */}
                 <div className="p-4 border-b border-white/10">
                   <h4 className="text-sm text-gray-400 mb-2">{t('watch.seasonLabel')}</h4>
-                  <div className="relative w-full">
-                    <button
-                      onClick={() => setShowSeasonDropdown(!showSeasonDropdown)}
-                      className="w-full flex items-center justify-between bg-white/5 hover:bg-white/10 rounded-lg p-3 text-white transition-colors duration-200"
-                    >
-                      {/* Display selected season name */}
-                      <span className="font-medium">{animeData.seasons[displayedSeasonNumber - 1]?.name || t('watch.seasonN', { n: displayedSeasonNumber })}</span>
-                      <motion.div
-                        animate={{ rotate: showSeasonDropdown ? 180 : 0 }}
-                        transition={{ duration: 0.2 }}
-                      >
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
-                        </svg>
-                      </motion.div>
-                    </button>
-
-                    {/* Animated Dropdown List */}
-                    <AnimatePresence>
-                      {showSeasonDropdown && (
-                        <motion.div
-                          initial={{ opacity: 0, y: -10 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: -10 }}
-                          transition={{ duration: 0.2, ease: "easeInOut" }}
-                          className="absolute top-full left-0 right-0 mt-1 bg-gray-800 border border-white/10 rounded-lg shadow-xl max-h-60 overflow-y-auto z-20 custom-scrollbar"
-                          data-lenis-prevent
-                        >
-                          {animeData.seasons.map((s, index) => (
-                            <button
-                              key={index}
-                              onClick={() => {
-                                setDisplayedSeasonNumber(index + 1);
-                                setShowSeasonDropdown(false); // Close dropdown on selection
-                              }}
-                              className={`w-full text-left px-4 py-3 text-sm transition-colors duration-150 ${displayedSeasonNumber === index + 1
-                                ? 'bg-red-600 text-white font-semibold'
-                                : 'text-gray-200 hover:bg-white/10'
-                                }`}
-                            >
-                              {s.name}
-                              <span className="text-xs opacity-70 ml-1">({t('watch.episodesCount', { count: s.episodes.length })})</span>
-                            </button>
-                          ))}
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
+                  <Select
+                    value={String(displayedSeasonNumber)}
+                    onChange={(value) => setDisplayedSeasonNumber(Number(value))}
+                    aria-label={t('watch.seasonLabel')}
+                    options={animeData.seasons.map((s, index) => ({
+                      value: String(index + 1),
+                      label: s.name,
+                      count: s.episodes.length,
+                      countLabel: t('watch.episodesCount', { count: s.episodes.length }),
+                    }))}
+                  />
                 </div>
 
                 {/* Current Episode (reflects URL, not menu selection) */}
@@ -1401,7 +1364,7 @@ const WatchAnime: React.FC = () => {
           {!showHLSPlayer && (
             <button
               onClick={() => setShowEmbedQuality(true)}
-              className="fixed top-16 right-4 z-[10000] flex items-center gap-2 px-4 py-2 rounded-lg bg-black/90 border border-gray-700 hover:bg-gray-800/80 text-white font-medium text-sm transition-all duration-200"
+              className="fixed top-16 right-4 z-[10000] flex items-center gap-2 px-4 py-2 rounded-[10px] bg-black/90 border border-gray-700 hover:bg-gray-800/80 text-white font-medium text-sm transition-all duration-200"
             >
               <svg className="w-4 h-4 text-red-500" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" /></svg>
               <span>{t('watch.sources')}</span>
@@ -1443,7 +1406,7 @@ const WatchAnime: React.FC = () => {
 
                   <div className="p-4">
                     {/* Current info */}
-                    <div className="bg-white/5 rounded-lg p-4 mb-6">
+                    <div className="bg-white/5 rounded-xl p-4 mb-6">
                       <h4 className="text-white text-md font-medium mb-1">{showDetails?.name}</h4>
                       <p className="text-gray-400 text-sm">
                         {t('watch.seasonEpisodeShort', { season: season, episode: episode })} {episodeDetails?.name ? `- ${episodeDetails.name}` : ''}

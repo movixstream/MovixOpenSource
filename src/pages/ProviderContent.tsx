@@ -1,3 +1,4 @@
+import { DETAILS_GRID } from '@/components/details/layout';
 import { EmptyState, Spinner } from '@/components/profile/ui';
 import { LoadFailure } from '@/components/LoadFailure';
 import { formatRating } from '@/components/sagas/sagaFormat';
@@ -88,103 +89,6 @@ const sliderStyles = `
   overflow: hidden !important;
 }
 
-.poster-container {
-  position: relative;
-  transition: transform 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-  margin: 0;
-  flex-shrink: 0;
-  z-index: 10;
-  overflow: visible;
-  padding: 0;
-}
-
-.poster-container:hover {
-  z-index: 50;
-  overflow: visible;
-  transform: translateZ(0);
-}
-
-.poster-container:hover ~ .poster-container {
-  transform: translateX(0);
-}
-
-.poster-card {
-  position: relative;
-  transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-  transform-origin: 0% 0%;
-  border-radius: 8px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
-  overflow: visible;
-  cursor: pointer;
-  z-index: 10;
-  margin-bottom: 3rem;
-  margin-top: 1rem;
-}
-
-.poster-card:hover {
-  transform: scale(1.5);
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
-  z-index: 100;
-  overflow: visible;
-  transform-style: preserve-3d;
-  position: relative;
-}
-
-.poster-container:has(.poster-card:hover) ~ .poster-container {
-  transform: translateX(100px);
-}
-
-.poster-container:hover ~ .poster-container {
-  transition-delay: 0.12s;
-  transform: translateX(100px);
-}
-
-.poster-card .hover-content {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: #1a1a1a;
-  opacity: 0;
-  display: flex;
-  flex-direction: column;
-  border-radius: 8px;
-  transition: opacity 0.3s ease;
-  overflow: hidden;
-}
-
-.poster-card:hover .hover-content {
-  opacity: 1;
-}
-
-.poster-card:hover img.poster {
-  opacity: 0;
-}
-
-.card-buttons {
-  display: flex;
-  gap: 0.5rem;
-  justify-content: center;
-  align-items: center;
-}
-
-.card-buttons a {
-  transition: transform 0.2s ease;
-}
-
-.card-buttons a:hover {
-  transform: scale(1.2);
-}
-
-.top-content-row {
-  margin-top: 10px;
-  margin-bottom: 10px;
-  padding-left: 64px;
-  padding-right: 64px;
-  gap: 15px;
-}
-
 /* Provider navigation tabs */
 .provider-nav {
   display: flex;
@@ -204,7 +108,7 @@ const sliderStyles = `
   font-weight: 600;
   font-size: 0.95rem;
   transition: all 0.3s ease;
-  border-radius: 8px;
+  border-radius: 14px;
   text-decoration: none;
   display: flex;
   align-items: center;
@@ -214,7 +118,6 @@ const sliderStyles = `
 .provider-tab.active {
   background: rgb(var(--movix-red-600));
   color: white;
-  box-shadow: 0 4px 15px rgb(var(--movix-red-600) / 0.4);
 }
 
 .provider-tab:not(.active) {
@@ -271,7 +174,7 @@ const sliderStyles = `
   font-size: 0.85rem;
   font-weight: 500;
   padding: 0.4rem 0.8rem;
-  border-radius: 6px;
+  border-radius: 999px;
   background: rgba(255, 255, 255, 0.05);
   transition: all 0.2s ease;
   margin-left: 1rem;
@@ -279,7 +182,7 @@ const sliderStyles = `
 
 .see-all-btn:hover {
   color: #fff;
-  background: rgb(var(--movix-red-600) / 0.3);
+  background: rgba(255, 255, 255, 0.15);
 }
 
 .category-header {
@@ -1146,7 +1049,7 @@ const ProviderContent: React.FC = () => {
             {/* Main Content */}
             {/* Search Results */}
             {showSearch && searchQuery && (
-              <div className="container mx-auto px-4 mt-6">
+              <div className={`${DETAILS_GRID} mt-6`}>
                 <div className="mt-24 pt-4">
                   <h2 className="text-xl font-bold mb-4">{t('providerCatalog.searchResultsFor', { query: searchQuery })}</h2>
                   {isSearching ? (
@@ -1172,7 +1075,7 @@ const ProviderContent: React.FC = () => {
                               }}
                             />
                           ) : (
-                            <div className="w-full aspect-[2/3] bg-gray-800 rounded-md flex items-center justify-center">
+                            <div className="w-full aspect-[2/3] bg-gray-800 rounded-xl flex items-center justify-center">
                               <span className="text-gray-400">{item.title || item.name || 'No image'}</span>
                             </div>
                           )}
@@ -1224,7 +1127,7 @@ const ProviderContent: React.FC = () => {
 
                 {/* Top 10 Section - Section prioritaire (index 0) */}
                 {topContent.length > 0 && (
-                  <div className="content-row-container px-4 md:px-8 mb-2" style={{ marginTop: '0', paddingTop: '20px' }}>
+                  <div className={`content-row-container ${DETAILS_GRID} mb-2`} style={{ marginTop: '0', paddingTop: '20px' }}>
                     <LazySection index={0} immediateLoadCount={IMMEDIATE_LOAD_COUNT}>
                       <EmblaCarousel
                         title={trendingTitle}
@@ -1237,7 +1140,7 @@ const ProviderContent: React.FC = () => {
                 )}
 
                 {/* Category Rows - Lazy loaded (index 1+) */}
-                <div className="relative pb-16 px-4 md:px-8">
+                <div className={`relative pb-16 ${DETAILS_GRID}`}>
                   {categories.length > 0 && categories.map((category, catIndex) => (
                     <ProviderCategoryRow
                       key={`row-${category.id}`}

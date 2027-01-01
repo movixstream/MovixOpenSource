@@ -511,7 +511,7 @@ const OAuthAuthorizePage: React.FC = () => {
           transition={{ duration: 0.45, ease: 'easeOut' }}
           className="grid gap-5 lg:grid-cols-[1.5fr_1fr] lg:items-start"
         >
-          <section className="min-w-0 rounded-3xl border border-white/10 bg-white/[0.04] p-5 shadow-xl backdrop-blur sm:p-7">
+          <section className="min-w-0 rounded-xl border border-white/10 bg-white/[0.04] p-5 shadow-xl backdrop-blur sm:p-7">
             <div className="flex items-start justify-between gap-3">
               <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5">
                 <img src={MOVIX_LOGO_SRC} alt="Movix" className="h-4 w-4 object-contain" />
@@ -539,7 +539,7 @@ const OAuthAuthorizePage: React.FC = () => {
                 {t('oauthAuthorize.loading')}
               </p>
             ) : error ? (
-              <div className="mt-6 rounded-2xl border border-white/10 bg-white/10 p-4 text-sm text-red-400">
+              <div className="mt-6 rounded-xl border border-white/10 bg-white/10 p-4 text-sm text-red-400">
                 <p className="font-medium">{t('oauthAuthorize.errorTitle')}</p>
                 <p className="mt-2 text-red-100/80">{error}</p>
                 {previewClient?.homepageUrl && (
@@ -661,7 +661,7 @@ const OAuthAuthorizePage: React.FC = () => {
                     </div>
                   </div>
                 ) : (
-                  <div className="rounded-2xl border border-amber-400/20 bg-amber-500/10 p-4">
+                  <div className="rounded-xl border border-amber-400/20 bg-amber-500/10 p-4">
                     <p className="text-sm font-medium text-amber-100">
                       {t('oauthAuthorize.loginRequiredTitle')}
                     </p>
@@ -674,7 +674,7 @@ const OAuthAuthorizePage: React.FC = () => {
             ) : null}
           </section>
 
-          <aside className="min-w-0 rounded-3xl border border-white/10 bg-white/[0.02] p-5 shadow-xl backdrop-blur sm:p-6">
+          <aside className="min-w-0 rounded-xl border border-white/10 bg-white/[0.02] p-5 shadow-xl backdrop-blur sm:p-6">
             <p className="text-[0.6rem] font-semibold uppercase tracking-[0.3em] text-gray-400">
               {isAlreadyConnected ? t('oauthAuthorize.connectedAccount') : t('oauthAuthorize.connectMovix')}
             </p>

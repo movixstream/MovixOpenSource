@@ -83,7 +83,7 @@ const IconAction: React.FC<IconActionProps> = ({ icon: Icon, label, onClick, dis
     title={label}
     aria-label={label}
     className={cn(
-      'group inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors',
+      'group inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-[10px] border px-2.5 text-xs font-medium transition-colors',
       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:pointer-events-none disabled:opacity-30',
       danger
         ? 'border-white/10 text-red-400 hover:border-white/10 hover:bg-white/10'

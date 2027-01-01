@@ -144,7 +144,7 @@ export const SagaCard: React.FC<SagaCardProps> = React.memo(({
             LINK_FOCUS,
           )}
         >
-          <span className="relative block aspect-[2/3] w-[70px] flex-none overflow-hidden rounded-[9px] border border-white/10 bg-gray-900 md:w-20">
+          <span className="relative block aspect-[2/3] w-[70px] flex-none overflow-hidden rounded-lg border border-white/10 bg-gray-900 md:w-20">
             <SagaImage saga={saga} kind="poster" sizes="80px" />
           </span>
           <span className="block min-w-0 flex-1">
@@ -219,7 +219,7 @@ export const SagaCard: React.FC<SagaCardProps> = React.memo(({
         CARD_FRAME_HOVER,
         CARD_MOTION,
         featured
-          ? 'col-span-2 h-[250px] rounded-2xl md:row-span-2 md:h-auto md:min-h-[330px] md:rounded-[14px]'
+          ? 'col-span-2 h-[250px] rounded-xl md:row-span-2 md:h-auto md:min-h-[330px]'
           : 'aspect-video rounded-xl md:rounded-[14px]',
         entrance,
         className,

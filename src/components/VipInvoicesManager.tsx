@@ -328,7 +328,7 @@ const VipInvoicesManager: React.FC = () => {
                 <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
                   <div className="space-y-4">
                     <div className="flex flex-wrap items-center gap-3">
-                      <code className="rounded-2xl bg-white/[0.04] px-3 py-2 text-sm font-semibold text-white">
+                      <code className="rounded-xl bg-white/[0.04] px-3 py-2 text-sm font-semibold text-white">
                         {invoice.publicId}
                       </code>
                       <span className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold ${statusClassMap[invoice.status] || 'bg-white/10 text-white/80 border-white/20'}`}>
@@ -377,7 +377,6 @@ const VipInvoicesManager: React.FC = () => {
                     </Button>
                     <Button
                       size="sm"
-                      className="bg-emerald-600 text-white hover:bg-emerald-700"
                       onClick={() => handleAdminActionWithConfirmation(invoice, 'validate')}
                       disabled={processingId === invoice.id || invoice.status === 'delivered' || invoice.status === 'cancelled'}
                     >
@@ -386,7 +385,8 @@ const VipInvoicesManager: React.FC = () => {
                     </Button>
                     <Button
                       size="sm"
-                      variant="destructive"
+                      variant="outline"
+                      className="text-red-400"
                       onClick={() => handleAdminActionWithConfirmation(invoice, 'cancel')}
                       disabled={processingId === invoice.id || invoice.status === 'delivered' || invoice.status === 'cancelled'}
                     >
@@ -418,7 +418,6 @@ const VipInvoicesManager: React.FC = () => {
                 key={pageNumber}
                 size="sm"
                 variant={pageNumber === page ? 'default' : 'outline'}
-                className={pageNumber === page ? 'bg-yellow-500 text-black hover:bg-yellow-400' : undefined}
                 disabled={isLoading}
                 onClick={() => void loadInvoices(pageNumber)}
               >
@@ -440,7 +439,7 @@ const VipInvoicesManager: React.FC = () => {
       >
         {pendingAction ? (
           <div className="space-y-6">
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+            <div className="rounded-xl border border-white/10 bg-white/[0.03] p-5">
               <div className="flex flex-wrap items-center gap-3">
                 <span className="inline-flex items-center rounded-full border border-yellow-500/30 bg-yellow-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-yellow-200">
                   {getActionLabel(pendingAction.action)}
@@ -461,7 +460,6 @@ const VipInvoicesManager: React.FC = () => {
               <Button
                 onClick={handleConfirmPendingAction}
                 variant={pendingAction.action === 'cancel' ? 'destructive' : 'default'}
-                className={pendingAction.action === 'validate' ? 'bg-emerald-600 text-white hover:bg-emerald-700' : undefined}
               >
                 {getActionLabel(pendingAction.action)}
               </Button>
@@ -527,12 +525,12 @@ const VipInvoicesManager: React.FC = () => {
 
                   <div className="border-t border-white/10 pt-4">
                     <p className="text-white/30">{t('vipDonations.admin.addressLabel')}</p>
-                    <div className="mt-2 flex items-center gap-2 rounded-2xl bg-white/[0.04] px-4 py-3 ring-1 ring-inset ring-white/10">
+                    <div className="mt-2 flex items-center gap-2 rounded-xl bg-white/[0.04] px-4 py-3 ring-1 ring-inset ring-white/10">
                       <code className="min-w-0 flex-1 break-all text-xs text-white">{selectedInvoice.trackingAddress || selectedInvoice.paymentAddress || '-'}</code>
                       <button
                         type="button"
                         onClick={() => void handleCopy(selectedInvoice.trackingAddress || selectedInvoice.paymentAddress || '', t('vipDonations.common.copyAddressSuccess'))}
-                        className="rounded-2xl border border-white/10 p-2 text-white/50 transition-colors hover:border-white/20 hover:text-white group/icon"
+                        className="rounded-xl border border-white/10 p-2 text-white/50 transition-colors hover:border-white/20 hover:text-white group/icon"
                       >
                         <Copy className="h-4 w-4 text-white opacity-50 group-hover/icon:opacity-100 transition-[color,opacity]" />
                       </button>
@@ -545,12 +543,12 @@ const VipInvoicesManager: React.FC = () => {
                         <ShieldCheck className="h-4 w-4 text-emerald-200" />
                         <p className="text-white/80">{t('vipDonations.admin.deliveredKeyLabel')}</p>
                       </div>
-                      <div className="mt-2 flex items-center gap-2 rounded-2xl bg-emerald-400/8 px-4 py-3 ring-1 ring-inset ring-emerald-300/15">
+                      <div className="mt-2 flex items-center gap-2 rounded-xl bg-emerald-400/8 px-4 py-3 ring-1 ring-inset ring-emerald-300/15">
                         <code className="min-w-0 flex-1 break-all text-xs font-semibold text-white">{selectedInvoice.vipKey}</code>
                         <button
                           type="button"
                           onClick={() => void handleCopy(selectedInvoice.vipKey || '', t('vipDonations.common.copyVipKeySuccess'))}
-                          className="rounded-2xl border border-white/10 p-2 text-white/50 transition-colors hover:border-white/20 hover:text-white group/icon"
+                          className="rounded-xl border border-white/10 p-2 text-white/50 transition-colors hover:border-white/20 hover:text-white group/icon"
                         >
                           <Copy className="h-4 w-4 text-white opacity-50 group-hover/icon:opacity-100 transition-[color,opacity]" />
                         </button>
@@ -566,12 +564,12 @@ const VipInvoicesManager: React.FC = () => {
                   <div className="divide-y divide-white/10 text-sm text-white/60">
                     <div className="py-4 first:pt-0">
                       <p className="text-white/30">{t('vipDonations.admin.invoiceLabel')}</p>
-                      <div className="mt-2 flex items-center gap-2 rounded-2xl bg-white/[0.04] px-4 py-3 ring-1 ring-inset ring-white/10">
+                      <div className="mt-2 flex items-center gap-2 rounded-xl bg-white/[0.04] px-4 py-3 ring-1 ring-inset ring-white/10">
                         <code className="min-w-0 flex-1 break-all text-xs text-white">{selectedInvoice.invoiceUrl}</code>
                         <button
                           type="button"
                           onClick={() => void handleCopy(selectedInvoice.invoiceUrl, t('vipDonations.common.copyInvoiceUrlSuccess'))}
-                          className="rounded-2xl border border-white/10 p-2 text-white/50 transition-colors hover:border-white/20 hover:text-white group/icon"
+                          className="rounded-xl border border-white/10 p-2 text-white/50 transition-colors hover:border-white/20 hover:text-white group/icon"
                         >
                           <Copy className="h-4 w-4 text-white opacity-50 group-hover/icon:opacity-100 transition-[color,opacity]" />
                         </button>
@@ -579,7 +577,7 @@ const VipInvoicesManager: React.FC = () => {
                           href={selectedInvoice.invoiceUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="rounded-2xl border border-white/10 p-2 text-white/50 transition-colors hover:border-white/20 hover:text-white group/icon"
+                          className="rounded-xl border border-white/10 p-2 text-white/50 transition-colors hover:border-white/20 hover:text-white group/icon"
                         >
                           <ExternalLink className="h-4 w-4 text-white opacity-50 group-hover/icon:opacity-100 transition-[color,opacity]" />
                         </a>
@@ -589,12 +587,12 @@ const VipInvoicesManager: React.FC = () => {
                     {selectedInvoice.checkoutUrl && (
                       <div className="py-4">
                         <p className="text-white/30">{t('vipDonations.admin.checkoutLabel')}</p>
-                        <div className="mt-2 flex items-center gap-2 rounded-2xl bg-white/[0.04] px-4 py-3 ring-1 ring-inset ring-white/10">
+                        <div className="mt-2 flex items-center gap-2 rounded-xl bg-white/[0.04] px-4 py-3 ring-1 ring-inset ring-white/10">
                           <code className="min-w-0 flex-1 break-all text-xs text-white">{selectedInvoice.checkoutUrl}</code>
                           <button
                             type="button"
                             onClick={() => void handleCopy(selectedInvoice.checkoutUrl || '', t('vipDonations.common.copyInvoiceUrlSuccess'))}
-                            className="rounded-2xl border border-white/10 p-2 text-white/50 transition-colors hover:border-white/20 hover:text-white group/icon"
+                            className="rounded-xl border border-white/10 p-2 text-white/50 transition-colors hover:border-white/20 hover:text-white group/icon"
                           >
                             <Copy className="h-4 w-4 text-white opacity-50 group-hover/icon:opacity-100 transition-[color,opacity]" />
                           </button>
@@ -602,7 +600,7 @@ const VipInvoicesManager: React.FC = () => {
                             href={selectedInvoice.checkoutUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="rounded-2xl border border-white/10 p-2 text-white/50 transition-colors hover:border-white/20 hover:text-white group/icon"
+                            className="rounded-xl border border-white/10 p-2 text-white/50 transition-colors hover:border-white/20 hover:text-white group/icon"
                           >
                             <ExternalLink className="h-4 w-4 text-white opacity-50 group-hover/icon:opacity-100 transition-[color,opacity]" />
                           </a>
@@ -613,12 +611,12 @@ const VipInvoicesManager: React.FC = () => {
                     {selectedInvoice.giftUrl && (
                       <div className="py-4 last:pb-0">
                         <p className="text-white/30">{t('vipDonations.admin.giftLabel')}</p>
-                        <div className="mt-2 flex items-center gap-2 rounded-2xl bg-white/[0.04] px-4 py-3 ring-1 ring-inset ring-white/10">
+                        <div className="mt-2 flex items-center gap-2 rounded-xl bg-white/[0.04] px-4 py-3 ring-1 ring-inset ring-white/10">
                           <code className="min-w-0 flex-1 break-all text-xs text-white">{selectedInvoice.giftUrl}</code>
                           <button
                             type="button"
                             onClick={() => void handleCopy(selectedInvoice.giftUrl || '', t('vipDonations.common.copyGiftUrlSuccess'))}
-                            className="rounded-2xl border border-white/10 p-2 text-white/50 transition-colors hover:border-white/20 hover:text-white group/icon"
+                            className="rounded-xl border border-white/10 p-2 text-white/50 transition-colors hover:border-white/20 hover:text-white group/icon"
                           >
                             <Copy className="h-4 w-4 text-white opacity-50 group-hover/icon:opacity-100 transition-[color,opacity]" />
                           </button>
@@ -626,7 +624,7 @@ const VipInvoicesManager: React.FC = () => {
                             href={selectedInvoice.giftUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="rounded-2xl border border-white/10 p-2 text-white/50 transition-colors hover:border-white/20 hover:text-white group/icon"
+                            className="rounded-xl border border-white/10 p-2 text-white/50 transition-colors hover:border-white/20 hover:text-white group/icon"
                           >
                             <ExternalLink className="h-4 w-4 text-white opacity-50 group-hover/icon:opacity-100 transition-[color,opacity]" />
                           </a>
@@ -654,7 +652,7 @@ const VipInvoicesManager: React.FC = () => {
                         <p className="text-xs text-white/35">{formatVipDateTime(i18n.language, event.createdAt)}</p>
                       </div>
                       {event.payload && (
-                        <pre className="mt-3 overflow-x-auto rounded-2xl bg-[#050505] p-3 text-xs text-white/70 ring-1 ring-inset ring-white/8">
+                        <pre className="mt-3 overflow-x-auto rounded-xl bg-[#050505] p-3 text-xs text-white/70 ring-1 ring-inset ring-white/8">
                           {JSON.stringify(event.payload, null, 2)}
                         </pre>
                       )}

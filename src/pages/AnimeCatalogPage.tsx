@@ -252,7 +252,7 @@ const AnimeCatalogPage: React.FC = () => {
 
       <div className={DETAILS_GRID}>
         <header className="flex flex-col gap-1.5">
-          <h1 className="text-[34px] font-extrabold leading-[1.05] tracking-[-0.02em] md:text-5xl 2xl:text-6xl">{title}</h1>
+          <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
           <p className="min-h-5 text-sm text-white/55 md:text-[15px]">
             {total !== null && !failed ? t('animeCatalog.count', { count: total }) : ' '}
           </p>

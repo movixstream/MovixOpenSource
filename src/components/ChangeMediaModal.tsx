@@ -236,7 +236,7 @@ const ChangeMediaModal: React.FC<ChangeMediaModalProps> = ({ isOpen, onClose, on
                       </div>
                     </div>
                     {/* Type badge */}
-                    <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-black/60 backdrop-blur-sm text-[9px] font-bold uppercase text-white/70">
+                    <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-black/60 backdrop-blur-sm text-[10px] font-bold uppercase text-white/70">
                       {item.media_type === 'movie' ? 'Film' : 'Série'}
                     </span>
                   </motion.button>

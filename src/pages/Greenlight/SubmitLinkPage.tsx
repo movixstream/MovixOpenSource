@@ -503,7 +503,7 @@ const SubmitLinkPage: React.FC = () => {
                         text={t('greenlight.submitLinkTitle')}
                         delay={50}
                         animateBy="words"
-                        className="text-3xl sm:text-4xl font-black tracking-tight justify-center text-center"
+                        className="text-3xl font-bold tracking-tight justify-center text-center"
                     />
 
                     <p className="text-center text-white/50 mt-2 max-w-lg mx-auto">

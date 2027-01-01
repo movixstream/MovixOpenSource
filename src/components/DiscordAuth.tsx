@@ -124,7 +124,7 @@ const DiscordAuth: React.FC = () => {
         className="bg-gray-900/70 border border-gray-800 rounded-2xl p-8 max-w-md w-full text-center backdrop-blur-md shadow-2xl"
       >
         <div className="mb-6 flex flex-col items-center">
-          <div className="w-16 h-16 rounded-2xl bg-[#5865F2]/10 border border-[#5865F2]/30 flex items-center justify-center mb-3">
+          <div className="w-16 h-16 rounded-xl bg-[#5865F2]/10 border border-[#5865F2]/30 flex items-center justify-center mb-3">
             <img
               src="https://assets-global.website-files.com/6257adef93867e50d84d30e2/636e0a6a49cf127bf92de1e2_icon_clyde_blurple_RGB.png"
               alt="Discord"

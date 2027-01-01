@@ -1,3 +1,4 @@
+import { DETAILS_GRID } from '@/components/details/layout';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { useTranslation } from 'react-i18next';
@@ -398,7 +399,7 @@ const Anime: React.FC = () => {
         )}
       </div>
 
-      <div className="w-full bg-black py-6 relative mt-8 z-[20] px-4 md:px-8">
+      <div className={`w-full bg-black py-6 relative mt-8 z-[20] ${DETAILS_GRID}`}>
         <EmblaCarouselGenres
           title={<span><span className="text-white mr-2">🧭</span><span>{t('genres.findByGenre')}</span></span>}
           items={genreItems}
@@ -406,7 +407,7 @@ const Anime: React.FC = () => {
       </div>
 
       <div className="pb-12 -mt-4 relative z-[20]">
-        <CatalogRows page="anime" rowClassName="px-4 md:px-8" />
+        <CatalogRows page="anime" rowClassName={DETAILS_GRID} />
 
         <TelegramPromotion />
       </div>

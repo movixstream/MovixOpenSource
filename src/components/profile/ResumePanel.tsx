@@ -14,12 +14,12 @@ export default function ResumePanel({ item, loading }: { item: ResumeItem | null
   const [imageFailed, setImageFailed] = useState(false);
 
   if (loading) {
-    return <div className="h-full min-h-[280px] animate-pulse-soft rounded-2xl bg-white/5" aria-hidden="true" />;
+    return <div className="h-full min-h-[280px] animate-pulse-soft rounded-xl bg-white/5" aria-hidden="true" />;
   }
 
   if (!item) {
     return (
-      <section className="flex h-full min-h-[280px] flex-col justify-end gap-4 rounded-2xl bg-white/5 p-6">
+      <section className="flex h-full min-h-[280px] flex-col justify-end gap-4 rounded-xl bg-white/5 p-6">
         <Clapperboard className="h-8 w-8 text-red-500" aria-hidden="true" />
         <div>
           <h2 className="text-2xl font-semibold tracking-tight text-white">{t('profilePage.resume.emptyTitle', 'Rien en cours')}</h2>
@@ -40,7 +40,7 @@ export default function ResumePanel({ item, loading }: { item: ResumeItem | null
   return (
     <section
       aria-label={t('profilePage.resume.label', 'Reprendre')}
-      className="relative flex h-full min-h-[280px] flex-col justify-end overflow-hidden rounded-2xl bg-gray-900"
+      className="relative flex h-full min-h-[280px] flex-col justify-end overflow-hidden rounded-xl bg-gray-900"
     >
       {image && !imageFailed && (
         <img

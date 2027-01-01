@@ -45,7 +45,7 @@ const AnnouncementManager: React.FC = () => {
     };
 
     return (
-        <div className="bg-white/5 p-6 rounded-lg mb-8">
+        <div className="bg-white/5 p-6 rounded-xl mb-8">
             <h2 className="text-xl font-bold text-white mb-4">{t('announcement.globalAnnouncement')}</h2>
             <div className="space-y-4">
                 <Textarea

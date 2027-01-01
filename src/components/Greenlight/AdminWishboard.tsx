@@ -1094,7 +1094,7 @@ const AdminWishboard: React.FC = () => {
                     <motion.div
                         key={stat.label}
                         whileHover={{ scale: 1.02 }}
-                        className="bg-white/5 rounded-lg p-4 border border-white/10"
+                        className="bg-white/5 rounded-xl p-4 border border-white/10"
                     >
                         <div className={`text-2xl font-bold ${stat.color}`}>
                             <Counter
@@ -1120,7 +1120,6 @@ const AdminWishboard: React.FC = () => {
                 <Button
                     variant={activeView === 'requests' ? 'default' : 'ghost'}
                     onClick={() => setActiveView('requests')}
-                    className={activeView === 'requests' ? 'bg-red-600 hover:bg-red-700' : ''}
                 >
                     <ListChecks className="h-4 w-4 mr-2" />
                     Demandes
@@ -1128,7 +1127,6 @@ const AdminWishboard: React.FC = () => {
                 <Button
                     variant={activeView === 'leaderboard' ? 'default' : 'ghost'}
                     onClick={() => setActiveView('leaderboard')}
-                    className={activeView === 'leaderboard' ? 'bg-amber-600 hover:bg-amber-700' : ''}
                 >
                     <Star className="h-4 w-4 mr-2" />
                     Classement mensuel
@@ -1368,9 +1366,9 @@ const AdminWishboard: React.FC = () => {
                 />
 
                 <Button
-                    variant="secondary"
+                    variant={vipFilter ? 'default' : 'secondary'}
+                    aria-pressed={vipFilter}
                     onClick={() => setVipFilter(v => !v)}
-                    className={vipFilter ? 'bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-400 border-yellow-500/30' : ''}
                 >
                     <Crown className="h-4 w-4 mr-2" />
                     VIP
@@ -1385,7 +1383,6 @@ const AdminWishboard: React.FC = () => {
                     variant="secondary"
                     onClick={handleBatchCheck}
                     disabled={loading || batchChecking}
-                    className="bg-purple-500/20 hover:bg-purple-500/30 text-purple-400"
                 >
                     <ListChecks className="h-4 w-4 mr-2" />
                     {t('admin.checkAll')}
@@ -1483,7 +1480,7 @@ const AdminWishboard: React.FC = () => {
                                                             <img
                                                                 src={`https://image.tmdb.org/t/p/w92${request.poster_path}`}
                                                                 alt={request.title}
-                                                                className="w-10 h-14 object-cover rounded shadow-md hover:ring-2 hover:ring-white/50 transition-all"
+                                                                className="w-10 h-14 object-cover rounded shadow-lg hover:ring-2 hover:ring-white/50 transition-all"
                                                             />
                                                         </Link>
                                                     ) : (

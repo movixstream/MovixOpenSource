@@ -789,7 +789,7 @@ const EmblaCarousel: React.FC<EmblaCarouselProps> = ({
 
   return (
     <div className="mb-4 content-row-container -mx-3 md:-mx-4 group/carousel" style={{ position: 'relative' }}>
-        <div className="flex justify-between items-center mb-2 px-4 md:px-6 relative">
+        <div className="flex justify-between items-center mb-2 px-3 md:px-4 relative">
           <div className={`flex items-center gap-3 ${headerExtra ? 'flex-wrap gap-y-2' : ''}`}>
             <h2 className={titleClassName}>{title}</h2>
             {onViewAll && (
@@ -822,7 +822,7 @@ const EmblaCarousel: React.FC<EmblaCarouselProps> = ({
                 glisser le carrousel. Posé plus haut, il rendait aussi le titre
                 de section et les boutons impossibles à sélectionner. */}
             <div
-              className="flex gap-4 pr-4 md:pr-6 pl-4 md:pl-6 select-none touch-pan-y touch-pinch-zoom"
+              className="flex gap-4 px-3 md:px-4 select-none touch-pan-y touch-pinch-zoom"
               style={{ overflow: 'visible' }}
             >
               {limitedItems.map((item, index) => {
@@ -865,7 +865,7 @@ const EmblaCarousel: React.FC<EmblaCarouselProps> = ({
             data-carousel-arrow="prev"
             className={`group/icon hidden md:flex absolute left-6 md:left-8 top-1/2 z-[950]
                      w-12 h-32 rounded-2xl items-center justify-center text-white/90 hover:text-white
-                     bg-gradient-to-b from-neutral-900/95 via-black/95 to-neutral-900/95
+                     bg-gradient-to-b from-gray-900/95 via-black/95 to-gray-900/95
                      ring-1 ring-white/10 hover:ring-red-500/40
                      shadow-2xl shadow-black/70
                      transition-all duration-300 ease-out
@@ -885,7 +885,7 @@ const EmblaCarousel: React.FC<EmblaCarouselProps> = ({
             data-carousel-arrow="next"
             className={`group/icon hidden md:flex absolute right-6 md:right-8 top-1/2 z-[950]
                      w-12 h-32 rounded-2xl items-center justify-center text-white/90 hover:text-white
-                     bg-gradient-to-b from-neutral-900/95 via-black/95 to-neutral-900/95
+                     bg-gradient-to-b from-gray-900/95 via-black/95 to-gray-900/95
                      ring-1 ring-white/10 hover:ring-red-500/40
                      shadow-2xl shadow-black/70
                      transition-all duration-300 ease-out

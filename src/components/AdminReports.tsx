@@ -288,7 +288,7 @@ const AdminReports: React.FC = () => {
 
             {/* Error message */}
             {fetchError && (
-                <div className="p-4 bg-white/10 border border-white/10 rounded-lg flex items-start gap-3">
+                <div className="p-4 bg-white/10 border border-white/10 rounded-xl flex items-start gap-3">
                     <AlertCircle className="h-5 w-5 text-red-400 shrink-0 mt-0.5" />
                     <div>
                         <p className="text-sm text-red-200 font-medium">{t('errors.loadingFailed')}</p>
@@ -435,7 +435,6 @@ const AdminReports: React.FC = () => {
                                                     variant="outline"
                                                     onClick={() => handleResolve(report, false)}
                                                     disabled={submitting === report.id}
-                                                    className="border-green-600/50 text-green-400 hover:bg-green-600/10"
                                                 >
                                                     {submitting === report.id ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <CheckCircle className="w-3 h-3 mr-1" />}
                                                     {t('admin.keepContent')}
@@ -470,7 +469,7 @@ const AdminReports: React.FC = () => {
                 className="max-w-md"
             >
                 <div className="space-y-6">
-                    <div className="p-4 bg-white/10 border border-white/10 rounded-lg flex items-start gap-3">
+                    <div className="p-4 bg-white/10 border border-white/10 rounded-xl flex items-start gap-3">
                         <AlertCircle className="h-5 w-5 text-red-400 shrink-0 mt-0.5" />
                         <div>
                             <p className="text-sm text-red-200 font-medium">{t('admin.irreversibleAction')}</p>

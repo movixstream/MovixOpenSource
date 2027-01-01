@@ -558,12 +558,13 @@ const AdminLinkSubmissions: React.FC = () => {
                                         {pendingCount > 0 && (
                                             <Button
                                                 size="sm"
+                                                variant="secondary"
                                                 onClick={(e) => {
                                                     e.stopPropagation();
                                                     const ids = group.allSubmissions.filter(s => s.status === 'pending').map(s => s.id);
                                                     setSelectedIds(new Set(ids));
                                                 }}
-                                                className="bg-green-600/20 hover:bg-green-600/30 text-green-400 h-7 text-xs px-2"
+                                                className="h-7 px-2"
                                                 title={t('admin.selectGroup')}
                                             >
                                                 <CheckCircle className="w-3 h-3 mr-1" /> {pendingCount}

@@ -75,7 +75,7 @@ const WatchPartySyncInfoModal: React.FC<WatchPartySyncInfoModalProps> = ({
       className="max-w-3xl"
     >
       <div className="space-y-6 text-white">
-        <div className="rounded-2xl border border-white/10 bg-white/10 p-5">
+        <div className="rounded-xl border border-white/10 bg-white/10 p-5">
           <div className="mb-2 flex items-center gap-2 text-red-200">
             <HelpCircle className="h-5 w-5" />
             <p className="text-sm font-semibold">{t('watchParty.syncModeHelpIntroTitle')}</p>
@@ -87,7 +87,7 @@ const WatchPartySyncInfoModal: React.FC<WatchPartySyncInfoModalProps> = ({
 
         <div className="grid gap-4 md:grid-cols-2">
           {sections.map(({ icon: Icon, title, items }) => (
-            <div key={title} className="rounded-2xl border border-white/10 bg-white/5 p-5">
+            <div key={title} className="rounded-xl border border-white/10 bg-white/5 p-5">
               <div className="mb-3 flex items-center gap-2 text-white">
                 <Icon className="h-5 w-5 text-red-400" />
                 <h4 className="font-semibold">{title}</h4>

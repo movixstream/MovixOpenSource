@@ -771,7 +771,7 @@ export default function CustomListsTab({ lists, saveLists, loading }: CustomList
         </SortableContext>
         <DragOverlay dropAnimation={{ duration: 200, easing: 'ease' }}>
           {draggedItem ? (
-            <div className="aspect-[2/3] w-28 overflow-hidden rounded-lg bg-gray-800 ring-2 ring-red-600 sm:w-32">
+            <div className="aspect-[2/3] w-28 overflow-hidden rounded-xl bg-gray-800 ring-2 ring-red-600 sm:w-32">
               {draggedItem.poster_path && (
                 <img src={posterUrl(draggedItem.poster_path, 185)} alt="" className="h-full w-full object-cover" />
               )}

@@ -1,3 +1,4 @@
+import { DETAILS_GRID } from '@/components/details/layout';
 import { EmptyState, Spinner } from '@/components/profile/ui';
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -258,7 +259,7 @@ const WishboardUserRequests: React.FC = () => {
 
             {/* Back link */}
             <div className="w-full absolute top-24 z-20">
-                <div className="container px-6 md:px-10">
+                <div className={DETAILS_GRID}>
                     <Link
                         to="/wishboard"
                         className="inline-flex items-center gap-2 text-sm text-red-500 transition-colors hover:text-red-400 font-medium"
@@ -273,9 +274,9 @@ const WishboardUserRequests: React.FC = () => {
             <motion.div
                 initial={{ opacity: 0, y: -20 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="pt-32 relative z-10 border-b border-white/10 bg-gradient-to-b from-red-900/10 to-transparent"
+                className="pt-32 relative z-10 border-b border-white/10"
             >
-                <div className="container px-6 pb-8 md:px-10">
+                <div className={`${DETAILS_GRID} pb-8`}>
                     <div className="relative inline-block">
                         {/* radial-gradient au lieu de blur-[60px] */}
                         <div
@@ -284,7 +285,7 @@ const WishboardUserRequests: React.FC = () => {
                         />
                         <div className="relative flex items-center gap-3">
                             <Popcorn className="h-8 w-8 text-red-500" />
-                            <h1 className="text-3xl md:text-4xl font-black tracking-tight">
+                            <h1 className="text-3xl font-bold tracking-tight">
                                 <ShinyText text={t('greenlight.myProjectsTab')} speed={3} color="#ffffff" shineColor="#ef4444" className="" />
                             </h1>
                         </div>
@@ -300,7 +301,7 @@ const WishboardUserRequests: React.FC = () => {
             </motion.div>
 
             {/* Tabs */}
-            <div className="container px-6 md:px-10 py-6 relative z-10">
+            <div className={`${DETAILS_GRID} py-6 relative z-10`}>
                 <Tabs
                     className="mb-6"
                     label={t('greenlight.myProjectsTab')}

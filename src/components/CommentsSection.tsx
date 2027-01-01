@@ -1110,7 +1110,7 @@ const CommentsSection: React.FC<CommentsSectionProps> = ({ contentType, contentI
           >
             <div className="absolute left-1/2 top-1/2 h-48 w-48 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/10 blur-3xl" />
 
-            <div className="relative overflow-hidden rounded-[30px] border border-white/10 bg-[linear-gradient(135deg,rgba(255,255,255,0.08),rgba(255,255,255,0.02))] p-[1px] shadow-[0_30px_90px_rgba(0,0,0,0.45)]">
+            <div className="relative overflow-hidden rounded-[30px] border border-white/10 bg-[linear-gradient(135deg,rgba(255,255,255,0.08),rgba(255,255,255,0.02))] p-[1px] shadow-2xl">
               <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.16),transparent_35%)] opacity-80" />
 
               <div className="relative rounded-[29px] border border-white/5 bg-white/5 px-6 py-7 text-center sm:px-8 sm:py-8">
@@ -1118,9 +1118,9 @@ const CommentsSection: React.FC<CommentsSectionProps> = ({ contentType, contentI
                   initial={{ scale: 0.9, opacity: 0.85 }}
                   animate={{ scale: [0.98, 1.04, 1], opacity: 1 }}
                   transition={{ duration: 0.55, ease: 'easeOut' }}
-                  className="relative mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-white/20 bg-gradient-to-br from-white/10 via-white/5 to-white/5 shadow-[0_12px_40px_rgba(0,0,0,0.2)]"
+                  className="relative mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-white/20 bg-gradient-to-br from-white/10 via-white/5 to-white/5 shadow-2xl"
                 >
-                  <div className="absolute inset-0 rounded-2xl bg-[radial-gradient(circle,rgba(255,255,255,0.1),transparent_60%)]" />
+                  <div className="absolute inset-0 rounded-xl bg-[radial-gradient(circle,rgba(255,255,255,0.1),transparent_60%)]" />
                   <MessageCircle className="relative h-7 w-7 text-white/80" />
                 </motion.div>
 
@@ -1132,11 +1132,11 @@ const CommentsSection: React.FC<CommentsSectionProps> = ({ contentType, contentI
                   {t('comments.sectionDisabledTitle')}
                 </p>
 
-                <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-slate-300 sm:text-base">
+                <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-gray-300 sm:text-base">
                   {t('comments.sectionDisabledDesc')}
                 </p>
 
-                <p className="mx-auto mt-2 max-w-lg text-xs leading-6 text-slate-400 sm:text-sm">
+                <p className="mx-auto mt-2 max-w-lg text-xs leading-6 text-gray-400 sm:text-sm">
                   {t('settings.hideCommentsSectionDesc')}
                 </p>
 
@@ -1149,7 +1149,7 @@ const CommentsSection: React.FC<CommentsSectionProps> = ({ contentType, contentI
                     <ExternalLink className="h-4 w-4" />
                   </Link>
 
-                  <div className="inline-flex items-center rounded-full border border-white/8 bg-white/[0.04] px-4 py-2 text-xs text-slate-400 sm:text-sm">
+                  <div className="inline-flex items-center rounded-full border border-white/8 bg-white/[0.04] px-4 py-2 text-xs text-gray-400 sm:text-sm">
                     {contentType === 'movie' ? t('comments.onThisMovie') : t('comments.onThisSeries')}
                   </div>
                 </div>

@@ -101,7 +101,7 @@ export default function MemberCard({
         onPointerMove={handlePointerMove}
         onPointerLeave={resetTilt}
         style={reduceMotion ? undefined : { rotateX, rotateY, transformStyle: 'preserve-3d' }}
-        className="relative flex h-full min-h-[280px] flex-col overflow-hidden rounded-2xl bg-red-600 text-white"
+        className="relative flex h-full min-h-[280px] flex-col overflow-hidden rounded-xl bg-red-600 text-white"
       >
         {/* Bande de pellicule : la seule décoration de la carte */}
         <div aria-hidden="true" className="flex h-9 min-w-0 shrink-0 items-center justify-between gap-1.5 overflow-hidden bg-red-800 px-3">

@@ -116,13 +116,13 @@ const EmblaCarouselGenres: React.FC<EmblaCarouselGenresProps> = ({ title, items 
   return (
     <div className="w-full relative">
       {title && (
-        <div className="flex justify-between items-center mb-2 px-4 md:px-6 relative z-10">
+        <div className="flex justify-between items-center mb-2 relative z-10">
           <h2 className="section-title">{title}</h2>
         </div>
       )}
       <div className="relative w-full">
         <div className="overflow-visible" ref={emblaRef}>
-          <div className="flex gap-4 md:gap-6 pr-4 md:pr-6 py-4 pl-4 md:pl-6">
+          <div className="flex gap-4 md:gap-6 pr-4 md:pr-6 py-4">
             {items.map((genre, genreIndex) => (
               <div key={genre.id} className="flex-none">
                 <Link
@@ -150,7 +150,7 @@ const EmblaCarouselGenres: React.FC<EmblaCarouselGenresProps> = ({ title, items 
                         alt=""
                         aria-hidden="true"
                         className={`absolute -right-2 -bottom-2.5 w-[50px] h-[75px] md:w-[58px] md:h-[87px] rounded-md object-cover
-                                   shadow-[0_6px_16px_rgba(0,0,0,0.45)] ring-1 ring-white/15
+                                   shadow-lg ring-1 ring-white/15
                                    ${POSTER_SWAP} ${shown.length > 1 ? POSTER_SLOTS[index] : POSTER_FRONT}`}
                         loading="lazy"
                         decoding="async"

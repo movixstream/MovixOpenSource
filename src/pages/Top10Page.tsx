@@ -1,3 +1,4 @@
+import { DETAILS_GRID } from '@/components/details/layout';
 import { formatRating } from '@/components/sagas/sagaFormat';
 import React, { useLayoutEffect, useEffect, useState, useCallback, useRef, startTransition } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -392,7 +393,7 @@ const Top10Page: React.FC = () => {
 
   return (
     <SquareBackground squareSize={48} borderColor="rgba(255, 255, 255, 0.08)" className="min-h-screen bg-black text-white">
-      <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-12 relative z-10 h-full overflow-y-auto">
+      <div className={`${DETAILS_GRID} py-8 sm:py-12 relative z-10 h-full overflow-y-auto`}>
         {/* Back */}
         <Link to="/" className="inline-flex items-center text-white/50 hover:text-white transition-colors mb-8 group/icon">
           <ArrowLeft className="w-5 h-5 mr-2 text-white opacity-50 group-hover/icon:opacity-100 transition-[color,opacity]" />
@@ -405,7 +406,7 @@ const Top10Page: React.FC = () => {
             <div className="inline-flex items-center justify-center p-3 bg-white/10 rounded-full mb-4 ring-1 ring-white/10">
               <Trophy className="w-8 h-8 text-red-500" />
             </div>
-            <h1 className="text-4xl md:text-6xl font-black tracking-tight mb-4 pb-4 flex flex-col items-center gap-1">
+            <h1 className="text-3xl font-bold tracking-tight mb-4 pb-4 flex flex-col items-center gap-1">
               <ShinyText text={t('top10.pageTitle')} speed={3} color="#ffffff" shineColor="#ef4444" className="py-2 leading-tight" />
             </h1>
             <BlurText
@@ -575,7 +576,7 @@ const Top10Page: React.FC = () => {
                           <div className="flex items-center gap-4 p-4 sm:p-5">
                             {/* Rank */}
                             <div
-                              className="flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-xl flex items-center justify-center font-black text-xl sm:text-2xl border"
+                              className="flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-xl flex items-center justify-center font-bold text-xl sm:text-2xl border"
                               style={{
                                 backgroundColor: rankStyle.bg,
                                 color: rankStyle.text,
@@ -744,26 +745,26 @@ const Top10Page: React.FC = () => {
                 {/* Card: What data we use */}
                 <div className="space-y-3">
                   <div className="flex items-center gap-2 mb-3">
-                    <div className="p-2 rounded-lg bg-green-500/10">
-                      <BarChart3 className="w-5 h-5 text-green-500" />
+                    <div className="p-2 rounded-lg bg-white/10">
+                      <BarChart3 className="w-5 h-5 text-red-400" />
                     </div>
                     <h3 className="text-base font-semibold text-white">{t('top10.theData')}</h3>
                   </div>
                   <div className="space-y-2 text-sm text-white/60">
                     <div className="flex items-start gap-2 p-2.5 rounded-lg bg-white/[0.03]">
-                      <Users className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
+                      <Users className="w-4 h-4 text-white/60 mt-0.5 flex-shrink-0" />
                       <span>{t('top10.uniqueViewers')}</span>
                     </div>
                     <div className="flex items-start gap-2 p-2.5 rounded-lg bg-white/[0.03]">
-                      <Clock className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
+                      <Clock className="w-4 h-4 text-white/60 mt-0.5 flex-shrink-0" />
                       <span>{t('top10.totalWatchTime')}</span>
                     </div>
                     <div className="flex items-start gap-2 p-2.5 rounded-lg bg-white/[0.03]">
-                      <Timer className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
+                      <Timer className="w-4 h-4 text-white/60 mt-0.5 flex-shrink-0" />
                       <span>{t('top10.avgDuration')}</span>
                     </div>
                     <div className="flex items-start gap-2 p-2.5 rounded-lg bg-white/[0.03]">
-                      <Activity className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
+                      <Activity className="w-4 h-4 text-white/60 mt-0.5 flex-shrink-0" />
                       <span>{t('top10.totalSessions')}</span>
                     </div>
                   </div>
@@ -772,8 +773,8 @@ const Top10Page: React.FC = () => {
                 {/* Card: Who is counted */}
                 <div className="space-y-3">
                   <div className="flex items-center gap-2 mb-3">
-                    <div className="p-2 rounded-lg bg-pink-500/10">
-                      <Flame className="w-5 h-5 text-pink-500" />
+                    <div className="p-2 rounded-lg bg-white/10">
+                      <Flame className="w-5 h-5 text-red-400" />
                     </div>
                     <h3 className="text-base font-semibold text-white">{t('top10.whoIsCounted')}</h3>
                   </div>

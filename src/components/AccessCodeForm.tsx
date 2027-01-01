@@ -124,7 +124,7 @@ const AccessCodeForm: React.FC<AccessCodeFormProps> = ({ isModal = false, hideNo
                 setShowVipInfo(false);
                 closeVipModal();
               }}
-              className="flex items-center justify-center gap-2 bg-yellow-500 hover:bg-yellow-400 text-black py-3 px-4 rounded-xl font-medium transition-colors duration-200"
+              className="flex items-center justify-center gap-2 bg-yellow-500 hover:bg-yellow-400 text-black py-3 px-4 rounded-[14px] font-medium transition-colors duration-200"
             >
               <Heart className="w-4 h-4" />
               {t('vip.donate')}
@@ -214,7 +214,7 @@ const AccessCodeForm: React.FC<AccessCodeFormProps> = ({ isModal = false, hideNo
             <Link
               to="/vip"
               onClick={() => setShowVipInfo(false)}
-              className="flex items-center justify-center gap-2 bg-yellow-500 hover:bg-yellow-400 text-black py-3 px-4 rounded-xl font-medium transition-colors duration-200"
+              className="flex items-center justify-center gap-2 bg-yellow-500 hover:bg-yellow-400 text-black py-3 px-4 rounded-[14px] font-medium transition-colors duration-200"
             >
               <Heart className="w-4 h-4" />
               {t('vip.donate')}

@@ -95,7 +95,6 @@ const DnsBlockBanner: React.FC = () => {
         {
           id: TOAST_ID,
           duration: Infinity,
-          position: 'bottom-center',
           // unstyled=true drops Sonner's INTERNAL default styles, but the
           // classNames.toast defined in our Toaster wrapper (sonner.tsx)
           // still applies: bg-gray-800 + border-white/10 + shadow-lg +

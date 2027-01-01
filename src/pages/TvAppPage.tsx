@@ -21,8 +21,8 @@ const ANCHORS = new Set(['installer', 'relier']);
 const ANCHOR_DELAY_MS = 420;
 
 const sectionClass = 'mx-auto max-w-6xl scroll-mt-24 px-4 pt-24 sm:px-6 sm:pt-32 lg:px-8';
-const headingClass = 'text-3xl font-black leading-tight tracking-tight text-white focus:outline-none sm:text-4xl lg:text-5xl';
-const introClass = 'mt-4 max-w-2xl text-base leading-relaxed text-zinc-400 sm:text-lg';
+const headingClass = 'text-3xl font-bold leading-tight tracking-tight text-white focus:outline-none md:text-5xl';
+const introClass = 'mt-4 max-w-2xl text-base leading-relaxed text-gray-400 sm:text-lg';
 
 function Reveal({ children, className }: { children: ReactNode; className?: string }) {
   return (
@@ -74,13 +74,13 @@ const TvAppPage = () => {
             label={t('tvApp.hero.title')}
             words={words}
             calm={calm}
-            className="text-[2.65rem] font-black leading-[1.08] tracking-tight text-white sm:text-6xl lg:text-7xl"
+            className="text-3xl font-bold leading-[1.08] tracking-tight text-white md:text-5xl"
           />
           <motion.p
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.15, ease: TV_EASE }}
-            className="mt-6 max-w-xl text-lg leading-relaxed text-zinc-300 sm:text-xl"
+            className="mt-6 max-w-xl text-lg leading-relaxed text-gray-300 sm:text-xl"
           >
             {t('tvApp.hero.subtitle')}
           </motion.p>
@@ -149,20 +149,20 @@ const TvAppPage = () => {
               <h2 id="tv-link-title" data-section-heading tabIndex={-1} className={headingClass}>
                 {t('tvApp.link.title')}
               </h2>
-              <p className="mt-4 text-base leading-relaxed text-zinc-300 sm:text-lg">{t('tvApp.link.body')}</p>
-              <ul className="mt-8 space-y-5 text-sm leading-relaxed text-zinc-400 sm:text-base">
+              <p className="mt-4 text-base leading-relaxed text-gray-300 sm:text-lg">{t('tvApp.link.body')}</p>
+              <ul className="mt-8 space-y-5 text-sm leading-relaxed text-gray-400 sm:text-base">
                 <li className="flex gap-3.5">
-                  <History className="mt-0.5 h-5 w-5 shrink-0 text-zinc-300" aria-hidden="true" />
+                  <History className="mt-0.5 h-5 w-5 shrink-0 text-gray-300" aria-hidden="true" />
                   <span>{t('tvApp.link.sync')}</span>
                 </li>
                 <li className="flex gap-3.5">
-                  <QrCode className="mt-0.5 h-5 w-5 shrink-0 text-zinc-300" aria-hidden="true" />
+                  <QrCode className="mt-0.5 h-5 w-5 shrink-0 text-gray-300" aria-hidden="true" />
                   <span>{t('tvApp.link.code')}</span>
                 </li>
               </ul>
             </Reveal>
             <div className="lg:col-span-7">
-              <div className="rounded-2xl bg-zinc-950/85 p-6 ring-1 ring-inset ring-white/10 backdrop-blur-sm sm:p-8">
+              <div className="rounded-xl bg-gray-950/85 p-6 ring-1 ring-inset ring-white/10 backdrop-blur-sm sm:p-8">
                 <TvLinkPanel calm={calm} />
               </div>
             </div>

@@ -219,7 +219,7 @@ const FranceTVInfo: React.FC = () => {
                   </span>
                 )}
                 {data.category && (
-                  <span className="px-3 py-1 rounded-lg bg-white/10 text-zinc-300 text-xs font-medium capitalize">
+                  <span className="px-3 py-1 rounded-lg bg-white/10 text-gray-300 text-xs font-medium capitalize">
                     {data.category.replace(/_/g, ' ')}
                   </span>
                 )}
@@ -231,7 +231,7 @@ const FranceTVInfo: React.FC = () => {
               </h1>
 
               {/* Meta info */}
-              <div className="flex flex-wrap items-center gap-4 text-sm text-zinc-400 mb-4">
+              <div className="flex flex-wrap items-center gap-4 text-sm text-gray-400 mb-4">
                 {durationDisplay && (
                   <span className="flex items-center gap-1.5">
                     <Clock className="w-4 h-4" /> {durationDisplay}
@@ -273,7 +273,7 @@ const FranceTVInfo: React.FC = () => {
             >
               <h2 className="text-lg font-semibold text-white mb-3">{t('francetv.synopsis')}</h2>
               <div className="relative">
-                <p className="text-zinc-400 leading-relaxed text-base">
+                <p className="text-gray-400 leading-relaxed text-base">
                   {showFullDescription || data.description.length <= 160
                     ? data.description
                     : `${data.description.substring(0, 160)}...`}
@@ -335,7 +335,7 @@ const FranceTVInfo: React.FC = () => {
             >
               {/* Badges */}
               <div className="flex items-center gap-2 mb-3">
-                <span className="px-3 py-1 rounded-lg bg-emerald-600/80 text-white text-xs font-semibold">
+                <span className="px-3 py-1 rounded-lg bg-white/10 text-white text-xs font-semibold">
                   {t('francetv.series')}
                 </span>
                 {data.channel && (
@@ -344,7 +344,7 @@ const FranceTVInfo: React.FC = () => {
                   </span>
                 )}
                 {data.category && (
-                  <span className="px-3 py-1 rounded-lg bg-white/10 text-zinc-300 text-xs font-medium capitalize">
+                  <span className="px-3 py-1 rounded-lg bg-white/10 text-gray-300 text-xs font-medium capitalize">
                     {data.category.replace(/_/g, ' ')}
                   </span>
                 )}
@@ -356,7 +356,7 @@ const FranceTVInfo: React.FC = () => {
               </h1>
 
               {/* Meta */}
-              <div className="flex flex-wrap items-center gap-4 text-sm text-zinc-400 mb-4">
+              <div className="flex flex-wrap items-center gap-4 text-sm text-gray-400 mb-4">
                 <span className="flex items-center gap-1.5">
                   <Tv2 className="w-4 h-4" />
                   {t('francetv.seasons_count', { count: data.seasons.length })} · {t('francetv.episodes_count', { count: data.totalEpisodes })}
@@ -370,7 +370,7 @@ const FranceTVInfo: React.FC = () => {
 
               {/* Cast */}
               {data.cast && (
-                <div className="flex items-center gap-1.5 text-sm text-zinc-500">
+                <div className="flex items-center gap-1.5 text-sm text-gray-500">
                   <Users className="w-4 h-4 flex-shrink-0" />
                   <span className="line-clamp-1">{data.cast}</span>
                 </div>
@@ -390,7 +390,7 @@ const FranceTVInfo: React.FC = () => {
               className="mb-10"
             >
               <div className="relative max-w-3xl">
-                <p className="text-zinc-400 leading-relaxed text-base">
+                <p className="text-gray-400 leading-relaxed text-base">
                   {showFullDescription || data.description.length <= 160
                     ? data.description
                     : `${data.description.substring(0, 160)}...`}
@@ -447,12 +447,12 @@ const FranceTVInfo: React.FC = () => {
                   initial={{ opacity: 0, x: -10 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: i * 0.03 }}
-                  className="group flex gap-4 p-3 rounded-xl bg-zinc-900/50 border border-zinc-800/50 
-                    hover:border-zinc-700/50 hover:bg-zinc-800/50 transition-all cursor-pointer"
+                  className="group flex gap-4 p-3 rounded-xl bg-gray-900/50 border border-gray-800/50 
+                    hover:border-gray-700/50 hover:bg-gray-800/50 transition-all cursor-pointer"
                   onClick={() => navigateToPlayer(ep.url_token)}
                 >
                   {/* Thumbnail */}
-                  <div className="relative flex-shrink-0 w-40 md:w-48 aspect-video rounded-lg overflow-hidden bg-zinc-800">
+                  <div className="relative flex-shrink-0 w-40 md:w-48 aspect-video rounded-lg overflow-hidden bg-gray-800">
                     {ep.thumbnail ? (
                       <img
                         src={ep.thumbnail!}
@@ -462,7 +462,7 @@ const FranceTVInfo: React.FC = () => {
                       />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center">
-                        <Film className="w-6 h-6 text-zinc-600" />
+                        <Film className="w-6 h-6 text-gray-600" />
                       </div>
                     )}
                     {/* Play overlay */}
@@ -471,7 +471,7 @@ const FranceTVInfo: React.FC = () => {
                     </div>
                     {/* Duration */}
                     {ep.duration && (
-                      <span className="absolute bottom-1 right-1 px-1.5 py-0.5 bg-black/70 rounded text-[10px] text-zinc-300">
+                      <span className="absolute bottom-1 right-1 px-1.5 py-0.5 bg-black/70 rounded text-[10px] text-gray-300">
                         {ep.duration}
                       </span>
                     )}
@@ -490,7 +490,7 @@ const FranceTVInfo: React.FC = () => {
                       )}
                     </div>
                     {ep.description && (
-                      <p className="text-zinc-500 text-xs md:text-sm mt-1 line-clamp-2">{ep.description}</p>
+                      <p className="text-gray-500 text-xs md:text-sm mt-1 line-clamp-2">{ep.description}</p>
                     )}
                     {!isVip && (
                       <span className="inline-flex items-center gap-1 mt-2 text-amber-400 text-xs">
@@ -506,8 +506,8 @@ const FranceTVInfo: React.FC = () => {
           {/* No episodes */}
           {data.seasons.length === 0 && (
             <div className="text-center py-16">
-              <Film className="w-12 h-12 text-zinc-600 mx-auto mb-4" />
-              <p className="text-zinc-400">{t('francetv.noEpisodes')}</p>
+              <Film className="w-12 h-12 text-gray-600 mx-auto mb-4" />
+              <p className="text-gray-400">{t('francetv.noEpisodes')}</p>
             </div>
           )}
         </div>

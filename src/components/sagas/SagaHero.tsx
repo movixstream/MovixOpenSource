@@ -156,7 +156,7 @@ export const SagaHero: React.FC<SagaHeroProps> = ({
             <span className="inline-flex h-[26px] items-center self-start rounded-full border border-white/[0.18] bg-white/[0.14] px-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-white md:h-7 md:px-3 md:text-[12px]">
               {t('collections.label')}
             </span>
-            <h1 className="text-[46px] font-extrabold leading-none tracking-[-0.035em] text-white md:text-[length:clamp(48px,5.4vw,88px)]">
+            <h1 className="text-[46px] font-bold leading-none tracking-[-0.035em] text-white md:text-[length:clamp(48px,5.4vw,88px)]">
               {stripSagaSuffix(name)}
             </h1>
             <p className="text-[13px] font-medium leading-normal text-white/[0.82] md:text-[15px]">

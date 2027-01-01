@@ -99,7 +99,7 @@ export default function HistoryRow({ item, dateFormat, onExplainEstimate, onMark
         <Link
           to={watchPath(item, encodeId)}
           title={title}
-          className={`block truncate text-[15px] font-semibold after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-white/70 ${item.title ? 'text-white' : 'text-white/60'}`}
+          className={`block truncate text-[15px] font-semibold after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-white ${item.title ? 'text-white' : 'text-white/60'}`}
         >
           {title}
         </Link>

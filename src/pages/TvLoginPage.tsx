@@ -199,10 +199,10 @@ const TvLoginPage = () => {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-black px-8 py-16 text-white">
-      <div className="w-full max-w-5xl rounded-3xl border border-white/10 bg-zinc-950/80 p-10 shadow-2xl lg:p-14">
+      <div className="w-full max-w-5xl rounded-3xl border border-white/10 bg-gray-950/80 p-10 shadow-2xl lg:p-14">
         <div className="text-center">
-          <h1 className="text-4xl font-bold tracking-tight">{t('tvLink.tv.title')}</h1>
-          <p className="mt-3 text-lg text-zinc-400">{t('tvLink.tv.subtitle')}</p>
+          <h1 className="text-3xl font-bold tracking-tight">{t('tvLink.tv.title')}</h1>
+          <p className="mt-3 text-lg text-gray-400">{t('tvLink.tv.subtitle')}</p>
         </div>
 
         {phase === 'loading' && (
@@ -211,18 +211,18 @@ const TvLoginPage = () => {
 
         {phase === 'waiting' && pairing && (
           <div className="mt-12 flex flex-col items-center justify-center gap-10 lg:flex-row lg:items-center">
-            <div className="flex h-72 w-72 shrink-0 items-center justify-center rounded-3xl bg-white p-5">
+            <div className="flex h-72 w-72 shrink-0 items-center justify-center rounded-xl bg-white p-5">
               {qrCodeUrl
                 ? <img src={qrCodeUrl} alt={t('tvLink.tv.qrAlt')} className="h-full w-full" />
-                : <Loader2 className="h-10 w-10 animate-spin text-zinc-400" aria-hidden="true" />}
+                : <Loader2 className="h-10 w-10 animate-spin text-gray-400" aria-hidden="true" />}
             </div>
 
             <div className="text-center lg:text-left">
-              <p className="flex items-center justify-center gap-3 text-xl text-zinc-200 lg:justify-start">
+              <p className="flex items-center justify-center gap-3 text-xl text-gray-200 lg:justify-start">
                 <Smartphone className="h-7 w-7 shrink-0 text-red-400" aria-hidden="true" />
                 <span>{t('tvLink.tv.scanQr')}</span>
               </p>
-              <p className="mt-4 text-base text-zinc-400">
+              <p className="mt-4 text-base text-gray-400">
                 {t('tvLink.tv.orVisit')}{' '}
                 <span className="font-mono text-base font-semibold text-white">{verificationHost}</span>
               </p>
@@ -239,12 +239,12 @@ const TvLoginPage = () => {
               </div>
 
               {secondsLeft !== null && (
-                <p className="mt-4 font-mono text-base text-zinc-400">
+                <p className="mt-4 font-mono text-base text-gray-400">
                   {t('tvLink.tv.expiresIn', { time: formatCountdown(secondsLeft) })}
                 </p>
               )}
 
-              <p className="mt-5 flex items-center justify-center gap-2 text-base text-zinc-400 lg:justify-start">
+              <p className="mt-5 flex items-center justify-center gap-2 text-base text-gray-400 lg:justify-start">
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                 {t('tvLink.tv.waiting')}
               </p>

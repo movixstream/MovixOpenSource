@@ -517,7 +517,7 @@ const MemberCard: React.FC<MemberCardProps> = ({
       : t('admin.team.authTypeOAuthShort', 'OAuth');
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+    <div className="rounded-xl border border-white/10 bg-white/5 p-4">
       <div className="flex flex-wrap items-center gap-4">
         {/* Avatar */}
         <div className="h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-black/40">

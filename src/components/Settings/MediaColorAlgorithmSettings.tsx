@@ -66,7 +66,7 @@ function AlgorithmOption({
       />
       <div className={`min-w-0 rounded-xl border p-3 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-white ${selected
         ? 'border-red-600 bg-red-600'
-        : 'border-gray-700/40 bg-gray-700/20'
+        : 'border-white/10 bg-gray-700/20'
       }`}>
         <div className="flex min-h-11 items-start justify-between gap-2 rounded-lg px-1 py-1.5">
           <span className="min-w-0">
@@ -241,7 +241,7 @@ export function MediaColorAlgorithmSettings({
     : t(`settings.mediaColors.algorithms.${value}`);
 
   return (
-    <section ref={ref} aria-labelledby={`${id}-preview-title`} className="mt-5 min-w-0 border-t border-gray-700/40 pt-4">
+    <section ref={ref} aria-labelledby={`${id}-preview-title`} className="mt-5 min-w-0 border-t border-white/10 pt-4">
       <div className="min-w-0">
         <h5 id={`${id}-preview-title`} className="text-sm font-medium text-white">
           {t('settings.mediaColors.previewTitle')}
@@ -302,7 +302,7 @@ export function MediaColorAlgorithmSettings({
       {children}
 
       {mode === 'auto' && (
-        <div className="mt-4 min-w-0 border-t border-gray-700/40 pt-4">
+        <div className="mt-4 min-w-0 border-t border-white/10 pt-4">
           <p className="text-xs text-gray-400">
             {t('settings.mediaColors.currentAlgorithm')}
             <span className="ml-2 font-semibold text-white">{currentAlgorithmName}</span>
@@ -323,12 +323,12 @@ export function MediaColorAlgorithmSettings({
 
               <SettingsDisclosure
                 title={t('settings.mediaColors.testCustomImage')}
-                className="mt-3 min-w-0 rounded-xl border border-gray-700/40 bg-gray-800/30"
+                className="mt-3 min-w-0 rounded-xl border border-white/10 bg-gray-800/30"
                 triggerClassName="rounded-xl px-3 py-2 text-white hover:bg-white/10"
                 open={customImageOpen}
                 onOpenChange={setCustomImageOpen}
               >
-                <div className="min-w-0 border-t border-gray-700/40 p-3">
+                <div className="min-w-0 border-t border-white/10 p-3">
                   <p className="mb-3 text-xs leading-relaxed text-gray-300">
                     {t('settings.mediaColors.previewOnlyHint')}
                   </p>

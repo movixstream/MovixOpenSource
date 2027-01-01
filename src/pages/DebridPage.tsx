@@ -1,3 +1,4 @@
+import { DETAILS_GRID } from '@/components/details/layout';
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useSearchParams } from 'react-router-dom';
@@ -301,7 +302,7 @@ const DebridPage: React.FC = () => {
 
   return (
     <SquareBackground squareSize={48} borderColor="rgba(220, 38, 38, 0.10)" className="min-h-screen bg-black text-white">
-      <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-12 relative z-10 h-full overflow-y-auto">
+      <div className={`${DETAILS_GRID} py-8 sm:py-12 relative z-10 h-full overflow-y-auto`}>
         {/* Back Button */}
         <Link to="/" className="inline-flex items-center text-white/50 hover:text-white transition-colors mb-8 group/icon">
           <ArrowLeft className="w-5 h-5 mr-2 text-white opacity-50 group-hover/icon:opacity-100 transition-[color,opacity]" />
@@ -316,11 +317,11 @@ const DebridPage: React.FC = () => {
             className="mb-6"
           >
             <div className="flex justify-center mb-6">
-              <div className="p-4 rounded-2xl bg-yellow-500/10 border border-yellow-500/20">
+              <div className="p-4 rounded-xl bg-yellow-500/10 border border-yellow-500/20">
                 <CleanUnlock className="w-10 h-10 text-yellow-400" />
               </div>
             </div>
-            <h1 className="text-3xl md:text-5xl font-black tracking-tight mb-4">
+            <h1 className="text-3xl font-bold tracking-tight mb-4">
               <ShinyText text={t('debrid.title')} speed={3} color="#ffffff" shineColor="#eab308" className="inline" />
             </h1>
           </motion.div>
@@ -404,7 +405,7 @@ const DebridPage: React.FC = () => {
                   <button
                     onClick={() => handleDebrid()}
                     disabled={isSubmitDisabled}
-                    className="w-full px-6 py-3 bg-yellow-600 hover:bg-yellow-700 disabled:bg-yellow-800/50 disabled:cursor-not-allowed rounded-xl text-white font-medium transition-colors flex items-center justify-center gap-2"
+                    className="w-full px-6 py-3 bg-yellow-600 hover:bg-yellow-700 disabled:bg-yellow-800/50 disabled:cursor-not-allowed rounded-[14px] text-white font-medium transition-colors flex items-center justify-center gap-2"
                   >
                     {isLoading ? <Loader className="w-5 h-5 animate-spin" /> : <CleanUnlock className="w-5 h-5" />}
                     {t('debrid.debridBtn')}

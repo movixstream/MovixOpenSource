@@ -250,7 +250,7 @@ const SpinningReel: React.FC<{
   const CONTAINER_HEIGHT = POSTER_HEIGHT + 32; // poster + padding
 
   return (
-    <div ref={containerRef} className="relative w-full overflow-hidden rounded-2xl border border-white/10 bg-black/40 backdrop-blur-sm" style={{ height: CONTAINER_HEIGHT }}>
+    <div ref={containerRef} className="relative w-full overflow-hidden rounded-xl border border-white/10 bg-black/40 backdrop-blur-sm" style={{ height: CONTAINER_HEIGHT }}>
       {/* Center marker */}
       <div className="absolute left-1/2 top-2 bottom-2 z-20 pointer-events-none border-2 border-red-500 rounded-xl shadow-[0_0_30px_rgba(239,68,68,0.3)]"
         style={{ width: CARD_WIDTH + 8, transform: 'translateX(-50%)' }} />
@@ -984,7 +984,7 @@ const RoulettePage: React.FC = () => {
 
   return (
     <SquareBackground squareSize={48} borderColor="rgba(239, 68, 68, 0.10)" mode="combined">
-      <motion.div className="min-h-screen pt-24 pb-16 px-4 md:px-8" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
+      <motion.div className="min-h-screen pt-24 pb-16 px-3 sm:px-6 md:px-12 lg:px-20" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
         <SEO title={t('roulette.title')} description={t('roulette.description')} />
 
         <div className="max-w-screen-xl mx-auto">
@@ -992,7 +992,7 @@ const RoulettePage: React.FC = () => {
           <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="text-center mb-8">
             <div className="flex items-center justify-center gap-3 mb-2">
               <Dices className="w-8 h-8 text-red-500" />
-              <h1 className="text-3xl md:text-4xl font-bold">
+              <h1 className="text-3xl font-bold">
                 <ShinyText text={t('roulette.title')} speed={4} />
               </h1>
               <Dices className="w-8 h-8 text-red-500" />
@@ -1018,7 +1018,7 @@ const RoulettePage: React.FC = () => {
           <AnimatePresence>
             {showFilters && (
               <motion.div
-                className="mb-8 p-5 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10"
+                className="mb-8 p-5 rounded-xl bg-white/5 backdrop-blur-md border border-white/10"
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}
                 exit={{ opacity: 0, height: 0 }}
@@ -1171,7 +1171,7 @@ const RoulettePage: React.FC = () => {
               whileTap={{ scale: 0.9 }}
               onClick={spin}
               disabled={spinning || loading || slotMachineRunning}
-              className="relative px-10 py-4 rounded-2xl bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 text-white font-bold text-lg shadow-lg shadow-red-500/25 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center gap-3"
+              className="relative px-10 py-4 rounded-[14px] bg-red-600 hover:bg-red-700 text-white font-bold text-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center gap-3"
             >
               {loading ? (
                 <><motion.div animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 1, ease: 'linear' }}><Dices className="w-6 h-6" /></motion.div>{t('roulette.loading')}</>
@@ -1251,7 +1251,7 @@ const RoulettePage: React.FC = () => {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 30, scale: 0.9 }}
                 transition={{ type: 'spring', stiffness: 300, damping: 25 }}
-                className="max-w-2xl mx-auto p-6 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10"
+                className="max-w-2xl mx-auto p-6 rounded-xl bg-white/5 backdrop-blur-md border border-white/10"
               >
                 <div className="flex gap-5">
                   {/* Poster */}

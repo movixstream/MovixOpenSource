@@ -358,7 +358,7 @@ const WatchPartyCreate: React.FC = () => {
           className="bg-white/5 border border-white/10 rounded-xl overflow-hidden backdrop-blur-sm"
         >
           <div className="p-6 md:p-8">
-            <h1 className="text-2xl md:text-3xl font-bold mb-8 text-center flex items-center justify-center gap-3">
+            <h1 className="text-3xl font-bold mb-8 text-center flex items-center justify-center gap-3">
               <Users className="h-8 w-8 text-red-500" />
               {t('watchParty.create')}
             </h1>
@@ -404,7 +404,7 @@ const WatchPartyCreate: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="p-4 bg-white/10 border border-white/10 rounded-lg flex gap-3 items-start">
+                <div className="p-4 bg-white/10 border border-white/10 rounded-xl flex gap-3 items-start">
                   <Info className="h-5 w-5 text-red-400 shrink-0 mt-0.5" />
                   <p className="text-red-200/80 text-sm">
                     {t('watchParty.syncInfo')}
