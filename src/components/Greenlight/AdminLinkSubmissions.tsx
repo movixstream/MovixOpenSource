@@ -10,14 +10,9 @@ import axios from 'axios';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Badge } from '../ui/badge';
+import { Checkbox } from '../ui/checkbox';
 import { Textarea } from '../ui/textarea';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '../ui/select';
+import { Select } from '../ui/select';
 import ReusableModal from '../ui/reusable-modal';
 import { getTmdbLanguage } from '../../i18n';
 import { openInNewTab } from '../../utils/openInNewTab';
@@ -346,11 +341,11 @@ const AdminLinkSubmissions: React.FC = () => {
     const renderSubmissionRow = (sub: LinkSubmission, compact = false) => (
         <div key={sub.id} className={`flex items-center gap-2 ${compact ? 'py-1.5 px-2' : 'p-2'} rounded-lg bg-white/[0.02] hover:bg-white/5 transition-colors`}>
             {sub.status === 'pending' && (
-                <input
-                    type="checkbox"
+                <Checkbox
+                    size="sm"
+                    aria-label={sub.url}
                     checked={selectedIds.has(sub.id)}
-                    onChange={() => toggleSelect(sub.id)}
-                    className="w-3.5 h-3.5 rounded bg-white/10 border-white/20 accent-green-500 flex-shrink-0"
+                    onCheckedChange={() => toggleSelect(sub.id)}
                 />
             )}
             <div className="flex-1 min-w-0">
@@ -429,28 +424,30 @@ const AdminLinkSubmissions: React.FC = () => {
                     />
                 </div>
 
-                <Select value={statusFilter} onValueChange={setStatusFilter}>
-                    <SelectTrigger className="w-[150px] bg-white/5 border-white/10">
-                        <SelectValue placeholder={t('admin.status')} />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="all">{t('admin.allFilter')}</SelectItem>
-                        <SelectItem value="pending">{t('admin.pending')}</SelectItem>
-                        <SelectItem value="approved">{t('admin.approvedPlural')}</SelectItem>
-                        <SelectItem value="rejected">{t('admin.rejectedPlural')}</SelectItem>
-                    </SelectContent>
-                </Select>
+                <Select
+                  value={statusFilter}
+                  onChange={setStatusFilter}
+                  className="w-[150px]"
+                  placeholder={t('admin.status')}
+                  options={[
+                    { value: 'all', label: t('admin.allFilter') },
+                    { value: 'pending', label: t('admin.pending') },
+                    { value: 'approved', label: t('admin.approvedPlural') },
+                    { value: 'rejected', label: t('admin.rejectedPlural') },
+                  ]}
+                />
 
-                <Select value={mediaTypeFilter} onValueChange={setMediaTypeFilter}>
-                    <SelectTrigger className="w-[130px] bg-white/5 border-white/10">
-                        <SelectValue placeholder={t('admin.type')} />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="all">{t('admin.allFilter')}</SelectItem>
-                        <SelectItem value="movie">{t('admin.movies')}</SelectItem>
-                        <SelectItem value="tv">{t('admin.tvShows')}</SelectItem>
-                    </SelectContent>
-                </Select>
+                <Select
+                  value={mediaTypeFilter}
+                  onChange={setMediaTypeFilter}
+                  className="w-[130px]"
+                  placeholder={t('admin.type')}
+                  options={[
+                    { value: 'all', label: t('admin.allFilter') },
+                    { value: 'movie', label: t('admin.movies') },
+                    { value: 'tv', label: t('admin.tvShows') },
+                  ]}
+                />
 
                 <Button onClick={fetchSubmissions} variant="ghost" size="sm" className="text-white/60 group/icon">
                     <RefreshCw className="w-4 h-4 text-white opacity-60 group-hover/icon:opacity-100 transition-opacity duration-200" />
@@ -462,9 +459,9 @@ const AdminLinkSubmissions: React.FC = () => {
                 <motion.div
                     initial={{ opacity: 0, y: -10 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className="flex items-center gap-3 p-3 bg-green-500/10 border border-green-500/20 rounded-lg"
+                    className="flex items-center gap-3 p-3 bg-red-500/10 border border-red-500/20 rounded-lg"
                 >
-                    <span className="text-sm text-green-400 font-medium">{t('admin.selectedCount', { count: selectedIds.size })}</span>
+                    <span className="text-sm text-red-400 font-medium">{t('admin.selectedCount', { count: selectedIds.size })}</span>
                     <div className="flex-1" />
                     <Button size="sm" onClick={handleBulkApprove} className="bg-green-600 hover:bg-green-700 text-sm">
                         <CheckCircle className="w-4 h-4 mr-1" /> {t('admin.approveAll')}
@@ -481,7 +478,7 @@ const AdminLinkSubmissions: React.FC = () => {
             {/* Grouped submissions list */}
             {loading ? (
                 <div className="flex justify-center items-center py-20">
-                    <Loader2 className="w-8 h-8 animate-spin text-green-400" />
+                    <Loader2 className="w-8 h-8 animate-spin text-red-400" />
                 </div>
             ) : grouped.length === 0 ? (
                 <div className="text-center py-16">
@@ -492,15 +489,14 @@ const AdminLinkSubmissions: React.FC = () => {
                 <>
                     {/* Select all checkbox for pending */}
                     {statusFilter === 'pending' && pendingSubs.length > 0 && (
-                        <div className="flex items-center gap-2 mb-2">
-                            <input
-                                type="checkbox"
+                        <label className="mb-2 flex w-fit cursor-pointer items-center gap-2">
+                            <Checkbox
+                                size="sm"
                                 checked={selectedIds.size === pendingSubs.length && pendingSubs.length > 0}
-                                onChange={toggleSelectAll}
-                                className="w-4 h-4 rounded bg-white/10 border-white/20 accent-green-500"
+                                onCheckedChange={toggleSelectAll}
                             />
                             <span className="text-xs text-white/40">{t('admin.selectAll')} ({pendingSubs.length})</span>
-                        </div>
+                        </label>
                     )}
 
                     <div className="space-y-3">
@@ -618,7 +614,7 @@ const AdminLinkSubmissions: React.FC = () => {
                                                                             onClick={() => toggleEpisode(epKey)}
                                                                             className="w-full flex items-center gap-2 px-2.5 py-1.5 hover:bg-white/5 transition-colors text-left rounded-lg"
                                                                         >
-                                                                            <span className="text-xs font-medium text-green-400 w-14 flex-shrink-0">
+                                                                            <span className="text-xs font-medium text-red-400 w-14 flex-shrink-0">
                                                                                 S{String(ep.season_number).padStart(2, '0')}E{String(ep.episode_number).padStart(2, '0')}
                                                                             </span>
                                                                             <span className="text-xs text-white/40 flex-1">

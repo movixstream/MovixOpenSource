@@ -119,7 +119,7 @@ const AdminPanel: React.FC = () => {
             {error && <p className="text-red-500 text-center">{error}</p>}
             <button
               type="submit"
-              className="w-full bg-red-600 text-white p-3 rounded-lg hover:bg-red-700 transition-colors"
+              className="w-full bg-red-600 text-white p-3 rounded-[14px] hover:bg-red-700 transition-colors"
             >
               {t('admin.connection')}
             </button>
@@ -158,7 +158,7 @@ const AdminPanel: React.FC = () => {
             {error && <p className="text-red-500">{error}</p>}
             <button
               onClick={handleAddLink}
-              className="bg-red-600 text-white px-6 py-3 rounded-lg hover:bg-red-700 transition-colors flex items-center gap-2"
+              className="bg-red-600 text-white px-6 py-3 rounded-[14px] hover:bg-red-700 transition-colors flex items-center gap-2"
             >
               <Plus className="w-5 h-5" />
               {t('admin.add')}

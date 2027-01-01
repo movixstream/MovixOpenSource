@@ -9,7 +9,7 @@ import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import AddToListMenu from '@/components/AddToListMenu';
 import DetailsSkeleton from './DetailsSkeletonLegacy';
 
-import CustomDropdown from '@/components/CustomDropdown';
+import { Select } from '@/components/ui/select';
 import ShareButtons from '@/components/ShareButtons';
 import { useAdFreePopup } from '@/context/AdFreePopupContext';
 import AlertButton from '@/components/AlertButton';
@@ -631,7 +631,7 @@ const TVImagesSection = ({ tvId }: { tvId: string }) => {
                         role="tab"
                         aria-selected={isActive}
                         onClick={() => setSelectedCategory(category)}
-                        className={`relative flex-1 min-w-0 flex items-center justify-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/60 ${
+                        className={`relative flex-1 min-w-0 flex items-center justify-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
                           isActive ? 'text-white' : 'text-gray-400 hover:text-white'
                         }`}
                       >
@@ -2060,7 +2060,7 @@ const TVDetails: React.FC = () => {
             whileTap={{ scale: 0.95 }}
             transition={{ type: "spring", stiffness: 400, damping: 17 }}
             onClick={handleContinueWatching}
-            className="flex flex-col items-center gap-2 px-4 sm:px-6 py-4 sm:py-5 bg-red-600 hover:bg-red-700 rounded-lg flex-1 min-w-0 justify-center text-xs sm:text-sm"
+            className="flex flex-col items-center gap-2 px-4 sm:px-6 py-4 sm:py-5 bg-red-600 hover:bg-red-700 rounded-[14px] flex-1 min-w-0 justify-center text-xs sm:text-sm"
           >
             <Play className="w-5 h-5 sm:w-6 sm:h-6 flex-shrink-0" />
             <div className="text-center">
@@ -2710,7 +2710,7 @@ const TVDetails: React.FC = () => {
           </p>
           <button
             onClick={() => navigate(-1)}
-            className="px-6 py-3 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors font-medium"
+            className="px-6 py-3 bg-red-600 hover:bg-red-700 text-white rounded-[14px] transition-colors font-medium"
           >
             {t('details.goBack')}
           </button>
@@ -2837,12 +2837,12 @@ const TVDetails: React.FC = () => {
                 <label className="block text-sm font-medium text-gray-400 mb-2">
                   {t('details.selectEpisode')}
                 </label>
-                <CustomDropdown
+                <Select
                   options={dropdownOptions}
                   value={selectedEpisode ? selectedEpisode.toString() : ""}
                   onChange={handleDropdownChange}
                   placeholder={t('details.chooseEpisode')}
-                  searchable={false}
+                 
                   className="w-full"
                 />
               </div>
@@ -3293,54 +3293,6 @@ const TVDetails: React.FC = () => {
         .poster-card:hover img.poster {
           opacity: 0;
         }
-        .section-title {
-          font-size: 1.5rem;
-          font-weight: 700;
-          position: relative;
-          background: linear-gradient(90deg, #ffffff, #e2e2e2);
-          -webkit-background-clip: text;
-          background-clip: text;
-          color: transparent;
-          text-shadow: 0px 2px 4px rgba(0, 0, 0, 0.3);
-          letter-spacing: 0.5px;
-          padding-bottom: 0.5rem;
-          text-transform: uppercase;
-          display: inline-block;
-          animation: fadeInTitle 0.8s ease-out forwards;
-          transition: all 0.3s ease;
-        }
-        .section-title:hover {
-          background: linear-gradient(90deg, #ff3333, #ff9999);
-          -webkit-background-clip: text;
-          background-clip: text;
-          transform: translateY(-2px);
-          text-shadow: 0px 4px 8px rgba(255, 51, 51, 0.4);
-        }
-        .section-title::after {
-          content: '';
-          position: absolute;
-          left: 0;
-          bottom: 0;
-          width: 40px;
-          height: 3px;
-          background: linear-gradient(90deg, #f11 0%, #f66 100%);
-          border-radius: 3px;
-          animation: expandWidth 0.6s ease-out forwards 0.3s;
-          transform-origin: left;
-          transition: all 0.3s ease;
-        }
-        .section-title:hover::after {
-          width: 100%;
-          background: linear-gradient(90deg, #ff3333, #ff9999);
-        }
-        @keyframes fadeInTitle {
-          0% { opacity: 0; transform: translateY(10px); }
-          100% { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes expandWidth {
-          0% { width: 0; }
-          100% { width: 40px; }
-        }
         
         /* Styles pour no-scroll (copié de MovieDetails) */
         .no-scroll {
@@ -3694,7 +3646,7 @@ const TVDetails: React.FC = () => {
                               onClick={() => setShowMovixRatingInfo(true)}
                               aria-label={t('details.movixRatingInfoButtonLabel')}
                               title={t('details.movixRatingInfoButtonLabel')}
-                              className="rounded-full text-gray-400 transition-colors hover:text-white focus:outline-none focus:ring-2 focus:ring-red-500/70"
+                              className="rounded-full text-gray-400 transition-colors hover:text-white focus:outline-none focus:ring-2 focus:ring-white"
                             >
                               <Info className="h-4 w-4" />
                             </button>
@@ -4964,8 +4916,8 @@ const TVDetails: React.FC = () => {
                         }
                         setShowMultiLangView(!showMultiLangView);
                       }}
-                      className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium shadow-lg border transition-all duration-300 ${showMultiLangView
-                        ? 'bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 border-red-500/20'
+                      className={`flex items-center gap-2 px-4 py-2 rounded-[14px] text-sm font-medium shadow-lg border transition-all duration-300 ${showMultiLangView
+                        ? 'bg-red-600 hover:bg-red-700 border-red-500/20'
                         : 'bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 border-purple-500/20'
                         }`}
                     >
@@ -5309,8 +5261,8 @@ const TVDetails: React.FC = () => {
                                 [seasonNum]: !prev[seasonNum]
                               }));
                             }}
-                            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium shadow-lg border transition-all duration-300 ${showSeasonMultiLangView[seasonNum]
-                              ? 'bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 border-red-500/20'
+                            className={`flex items-center gap-2 px-4 py-2 rounded-[14px] text-sm font-medium shadow-lg border transition-all duration-300 ${showSeasonMultiLangView[seasonNum]
+                              ? 'bg-red-600 hover:bg-red-700 border-red-500/20'
                               : 'bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 border-purple-500/20'
                               }`}
                           >
@@ -5780,7 +5732,7 @@ const TVDetails: React.FC = () => {
                 {t('details.cancel')}
               </button>
               <button
-                className="px-6 py-3 bg-red-600 text-white rounded-lg font-medium hover:bg-red-700 transition-colors"
+                className="px-6 py-3 bg-red-600 text-white rounded-[14px] font-medium hover:bg-red-700 transition-colors"
                 onClick={() => {
                   setEpisodeWarningOpen(false);
                   if (pendingEpisode && id) {

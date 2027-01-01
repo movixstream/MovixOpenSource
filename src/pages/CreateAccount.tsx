@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Copy, Check, Eye, EyeOff, ArrowLeft, Camera, Shield } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Checkbox } from '../components/ui/checkbox';
 import AvatarSelector from '../components/AvatarSelector';
 import {
   broadcastAuthChange,
@@ -288,8 +289,8 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
       animate={{ opacity: 1, y: 0 }}
       className="text-center space-y-6"
     >
-      <div className="bg-gradient-to-br from-blue-500/10 to-purple-600/10 border border-blue-500/30 rounded-xl p-6">
-        <Shield className="w-12 h-12 text-blue-400 mx-auto mb-4" />
+      <div className="bg-gradient-to-br from-white/10 to-white/5 border border-white/20 rounded-xl p-6">
+        <Shield className="w-12 h-12 text-red-400 mx-auto mb-4" />
         <h3 className="text-xl font-semibold text-white mb-2">{t('auth.bip39.maxSecurity')}</h3>
         <p className="text-gray-300 text-sm">
           {t('auth.bip39.maxSecurityDesc')}
@@ -307,7 +308,7 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
           whileTap={{ scale: 0.98 }}
           onClick={() => setCurrentStep(2)}
           disabled={!mnemonic || isGenerating}
-          className="w-full bg-gradient-to-r from-red-600 to-red-700 text-white py-3 rounded-xl font-medium hover:from-red-700 hover:to-red-800 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="w-full bg-red-600 text-white py-3 rounded-[14px] font-medium hover:bg-red-700 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {isGenerating ? t('auth.bip39.generating') : t('common.continue')}
         </motion.button>
@@ -357,7 +358,7 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
             onClick={copyToClipboard}
-            className="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg transition-colors flex items-center justify-center gap-2"
+            className="flex-1 bg-red-600 hover:bg-red-700 text-white py-2 rounded-[14px] transition-colors flex items-center justify-center gap-2"
           >
             {isCopied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
             {isCopied ? t('common.copied') : t('common.copy')}
@@ -383,12 +384,7 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
 
       <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-xl p-4 mb-4">
         <label className="flex items-start gap-3 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={isConfirmed}
-            onChange={(e) => setIsConfirmed(e.target.checked)}
-            className="mt-1 w-4 h-4 text-green-600 bg-gray-700 border-gray-600 rounded focus:ring-green-500 focus:ring-2"
-          />
+          <Checkbox checked={isConfirmed} onCheckedChange={setIsConfirmed} />
           <span className="text-sm text-gray-300">
             {t('auth.bip39.savedConfirmation')}
           </span>
@@ -400,7 +396,7 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
         whileTap={{ scale: 0.98 }}
         onClick={handleConfirmed}
         disabled={!isConfirmed}
-        className="w-full bg-gradient-to-r from-green-600 to-green-700 text-white py-3 rounded-xl font-medium hover:from-green-700 hover:to-green-800 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
+        className="w-full bg-red-600 text-white py-3 rounded-[14px] font-medium hover:bg-red-700 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
       >
         {t('auth.bip39.notedContinue')}
       </motion.button>
@@ -446,7 +442,7 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
           type="text"
           value={username}
           onChange={(e) => setUsername(e.target.value)}
-          className="w-full bg-gray-800/70 text-white px-4 py-3 rounded-xl border border-gray-700 focus:ring-2 focus:ring-red-500 outline-none transition-all duration-300"
+          className="w-full bg-gray-800/70 text-white px-4 py-3 rounded-xl border border-gray-700 focus:ring-2 focus:ring-white outline-none transition-all duration-300"
           placeholder={t('auth.bip39.usernamePlaceholder')}
           maxLength={20}
         />
@@ -460,7 +456,7 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
         whileTap={{ scale: 0.98 }}
         onClick={() => setCurrentStep(4)}
         disabled={!username.trim() || !selectedAvatar}
-        className="w-full bg-gradient-to-r from-red-600 to-red-700 text-white py-3 rounded-xl font-medium hover:from-red-700 hover:to-red-800 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
+        className="w-full bg-red-600 text-white py-3 rounded-[14px] font-medium hover:bg-red-700 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
       >
         {t('common.continue')}
       </motion.button>
@@ -473,7 +469,7 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
       animate={{ opacity: 1, y: 0 }}
       className="space-y-6"
     >
-      <div className="bg-gradient-to-br from-green-500/10 to-blue-600/10 border border-green-500/30 rounded-xl p-4">
+      <div className="bg-gradient-to-br from-green-500/10 to-white/5 border border-green-500/30 rounded-xl p-4">
         <h3 className="text-green-400 font-semibold mb-2">{t('auth.bip39.lastStep')}</h3>
         <p className="text-gray-300 text-sm">
           {t('auth.bip39.confirmDesc')}
@@ -487,7 +483,7 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
         <textarea
           value={verificationMnemonic}
           onChange={(e) => setVerificationMnemonic(e.target.value)}
-          className="w-full bg-gray-800/70 text-white px-4 py-3 rounded-xl border border-gray-700 focus:ring-2 focus:ring-red-500 outline-none transition-all duration-300 resize-none"
+          className="w-full bg-gray-800/70 text-white px-4 py-3 rounded-xl border border-gray-700 focus:ring-2 focus:ring-white outline-none transition-all duration-300 resize-none"
           placeholder={t('auth.bip39.phrasePlaceholder')}
           rows={3}
         />
@@ -514,7 +510,7 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
           whileTap={{ scale: 0.98 }}
           onClick={createAccount}
           disabled={!verificationMnemonic.trim() || isCreating || (isTurnstileEnabled && !turnstileToken)}
-          className="flex-1 bg-gradient-to-r from-green-600 to-green-700 text-white py-3 rounded-xl font-medium hover:from-green-700 hover:to-green-800 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+          className="flex-1 bg-red-600 text-white py-3 rounded-[14px] font-medium hover:bg-red-700 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
         >
           {isCreating ? (
             <>

@@ -52,6 +52,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
+import { buttonClass } from '@/components/ui/buttonClass';
 import NewListModal from '@/components/NewListModal';
 import AgeRestrictedMedia from '@/components/AgeRestrictedMedia';
 import TurnstileWidget from '@/components/TurnstileWidget';
@@ -69,7 +70,6 @@ import {
   PosterGrid,
   PosterTicket,
   Spinner,
-  buttonClass,
   ticketToneAt,
 } from './ui';
 
@@ -245,7 +245,7 @@ function RenameField({ initial, placeholder, className, inputRef, onSave, onCanc
             settle(false);
           }
         }}
-        className={`w-full min-w-0 rounded-lg bg-black px-3 text-white outline-none ring-1 ring-white/15 placeholder:text-white/40 focus:ring-2 focus:ring-red-600 ${className}`}
+        className={`w-full min-w-0 rounded-lg bg-black px-3 text-white outline-none ring-1 ring-white/15 placeholder:text-white/40 focus:ring-2 focus:ring-white ${className}`}
       />
     </form>
   );
@@ -589,7 +589,7 @@ export default function CustomListsTab({ lists, saveLists, loading }: CustomList
           </IconButton>
           <h2 className="min-w-0 truncate text-2xl font-semibold tracking-tight text-white">{collection.name}</h2>
         </div>
-        <Link to={`/collection/${collection.id}`} className={buttonClass('secondary')}>
+        <Link to={`/collection/${collection.id}`} className={buttonClass({ variant: 'secondary' }, 'shrink-0 gap-2')}>
           <Info className="h-4 w-4" aria-hidden="true" />
           {t('profilePage.collectionView.viewCollection')}
         </Link>
@@ -659,7 +659,7 @@ export default function CustomListsTab({ lists, saveLists, loading }: CustomList
                       <Layers className="h-4 w-4" aria-hidden="true" />
                       {t('profilePage.lists.openSaga', 'Ouvrir la saga')}
                     </Button>
-                    <Button size="sm" variant="danger" onClick={() => removeItem(list.id, saga)}>
+                    <Button size="sm" variant="destructive" onClick={() => removeItem(list.id, saga)}>
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                       {t('profilePage.lists.removeSaga', 'Retirer cette saga')}
                     </Button>
@@ -839,7 +839,7 @@ export default function CustomListsTab({ lists, saveLists, loading }: CustomList
           <div className="flex flex-wrap gap-2">
             {shareInfo ? (
               <>
-                <Button variant="primary" onClick={() => copyShareLink(shareInfo.shareCode)}>
+                <Button variant="default" onClick={() => copyShareLink(shareInfo.shareCode)}>
                   <Link2 className="h-4 w-4" aria-hidden="true" />
                   {t('profilePage.sharing.copyLink')}
                 </Button>
@@ -860,7 +860,7 @@ export default function CustomListsTab({ lists, saveLists, loading }: CustomList
               </>
             ) : (
               <>
-                <Button variant="primary" onClick={() => shareList(list.id, false)} disabled={!canShare} loading={isSharing}>
+                <Button variant="default" onClick={() => shareList(list.id, false)} disabled={!canShare} loading={isSharing}>
                   {!isSharing && <Share2 className="h-4 w-4" aria-hidden="true" />}
                   {isSharing ? t('profilePage.sharing.sharingInProgress') : t('profilePage.sharing.shareByCode')}
                 </Button>
@@ -876,7 +876,7 @@ export default function CustomListsTab({ lists, saveLists, loading }: CustomList
                 {isFlat ? t('profilePage.collectionView.editList') : t('profilePage.collectionView.viewAllMovies')}
               </Button>
             )}
-            <Button variant="danger" onClick={() => setPendingDelete(list)}>
+            <Button variant="destructive" onClick={() => setPendingDelete(list)}>
               <Trash2 className="h-4 w-4" aria-hidden="true" />
               {t('profilePage.sharing.delete')}
             </Button>
@@ -1027,11 +1027,11 @@ export default function CustomListsTab({ lists, saveLists, loading }: CustomList
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-2xl font-semibold tracking-tight text-white">{t('profilePage.customLists.title')}</h2>
           <div className="flex flex-wrap gap-2">
-            <Link to="/list-catalog" className={buttonClass('secondary')}>
+            <Link to="/list-catalog" className={buttonClass({ variant: 'secondary' }, 'shrink-0 gap-2')}>
               <Globe className="h-4 w-4" aria-hidden="true" />
               {t('profilePage.customLists.listCatalog')}
             </Link>
-            <Button variant="primary" onClick={() => setShowNewListModal(true)}>
+            <Button variant="default" onClick={() => setShowNewListModal(true)}>
               <Plus className="h-4 w-4" aria-hidden="true" />
               {t('profilePage.customLists.createList')}
             </Button>

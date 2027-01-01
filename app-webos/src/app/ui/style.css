@@ -321,8 +321,8 @@ svg.fill { fill: currentColor; stroke: none; }
 .tiles { display: flex; }
 .tile { width: 240px; margin: 0 28px; display: flex; flex-direction: column; align-items: center; }
 .ring { position: relative; width: 224px; height: 224px; border-radius: 50%; border: 6px solid transparent; padding: 8px; margin-bottom: 20px; transition: transform .2s cubic-bezier(.3,1.5,.6,1); }
-.tile:focus .ring { border-color: var(--red); transform: scale(1.1); }
-.face { position: relative; width: 196px; height: 196px; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center; background: var(--chip); font: 800 67px/1 Bricolage, sans-serif; color: #fff; }
+.tile:focus > .ring { transform: scale(1.06); }
+.face { position: relative; width: 196px; height: 196px; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center; background: var(--chip); font: 800 82px/1 Bricolage, sans-serif; color: #fff; }
 .face img, .face .thumb { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
 .face .over { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(10,10,10,.55); display: flex; align-items: center; justify-content: center; }
 .face .over svg.i { width: 56px; height: 56px; }
@@ -341,7 +341,7 @@ svg.fill { fill: currentColor; stroke: none; }
 .edit .av { width: 300px; margin-right: 88px; text-align: center; }
 .edit .ring { width: 280px; height: 280px; padding: 10px; margin: 0 auto 24px; border-color: var(--line); }
 .edit .av:focus .ring { border-color: var(--red); transform: scale(1.08); }
-.edit .face { width: 248px; height: 248px; font-size: 84px; }
+.edit .face { width: 248px; height: 248px; font-size: 104px; }
 .edit .pen { position: absolute; right: -6px; top: -6px; width: 64px; height: 64px; border-radius: 50%; background: #2b2b2b; display: flex; align-items: center; justify-content: center; }
 .edit .pen svg.i { width: 30px; height: 30px; }
 .edit .av:focus .pen { background: var(--text); color: var(--ink); }
@@ -352,7 +352,7 @@ svg.fill { fill: currentColor; stroke: none; }
 .edit .btns { margin-top: 40px; }
 .edit .say { margin: 24px 0 0; height: 88px; }
 .gone { width: 1120px; display: flex; flex-direction: column; align-items: center; }
-.gone .face { width: 224px; height: 224px; font-size: 76px; }
+.gone .face { width: 224px; height: 224px; font-size: 94px; }
 .gone .body { margin: 36px 0 44px; color: var(--text); }
 .gone .say { margin-top: 28px; }
 .avs { position: absolute; left: 112px; top: 72px; right: 0; bottom: 0; }
@@ -436,7 +436,7 @@ svg.fill { fill: currentColor; stroke: none; }
 .okh b { padding: 8px 18px; margin-right: 20px; border-radius: 40px; background: var(--text); color: var(--ink); font: 700 22px/28px Instrument, sans-serif; }
 .nx { width: 720px; padding: 20px; border-radius: 24px; background: rgba(10,10,10,.88); }
 .nx .inf, .ask .inf { display: flex; align-items: center; }
-.nx .im, .ask .im { flex: none; width: 256px; height: 144px; margin-right: 24px; border-radius: 12px; }
+.nx .im, .ask .im { flex: none; width: 256px; height: 144px; margin-right: 24px; border-radius: 14px; }
 .nx .inf > div + div, .ask .inf > div + div { min-width: 0; }
 .nx .nmb, .ask .nmb { margin-top: 6px; -webkit-line-clamp: 2; }
 .nx .go2 { position: relative; height: 80px; margin-top: 20px; border-radius: 16px; background: var(--rail); overflow: hidden; }
@@ -446,9 +446,9 @@ svg.fill { fill: currentColor; stroke: none; }
 .nx .keysh { margin-top: 12px; text-align: right; font-size: 22px; line-height: 28px; }
 .pv { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.45); z-index: 10; }
 .side { position: absolute; top: 0; bottom: 0; z-index: 11; }
-.side.m { right: 0; width: 600px; padding: 56px 44px; background: rgba(18,18,18,.97); }
+.side.m { right: 0; width: 600px; padding: 56px 44px; background: rgba(21,21,21,.97); }
 .side.m .pt { margin-bottom: 32px; }
-.side.s { right: 600px; width: 640px; background: rgba(14,14,14,.97); }
+.side.s { right: 600px; width: 640px; background: rgba(21,21,21,.97); }
 .side.s .pt { padding: 56px 44px 0; }
 .side.s .list { position: absolute; left: 0; right: 0; top: 130px; bottom: 0; overflow: hidden; padding: 0 44px 56px; }
 .orow { display: flex; align-items: center; height: 88px; padding: 0 24px; border-radius: 20px; }
@@ -465,8 +465,8 @@ svg.fill { fill: currentColor; stroke: none; }
 .opt small { font: 400 23px/30px Instrument, sans-serif; color: var(--muted); }
 .opt .tag { flex: none; margin-right: 12px; padding: 2px 12px; border-radius: 8px; font: 700 20px/26px Instrument, sans-serif; background: var(--red); color: #fff; }
 .orow:focus, .opt:focus { background: var(--text); color: var(--ink); }
-.orow:focus .v, .orow:focus svg.i { color: #444; }
-.opt:focus small { color: #555; }
+.orow:focus .v, .orow:focus svg.i { color: rgba(10,10,10,.7); }
+.opt:focus small { color: rgba(10,10,10,.7); }
 .lost { opacity: .45; }
 .grp { padding: 28px 24px 12px; font: 600 23px/30px Instrument, sans-serif; color: var(--dim); }
 .side .chips { padding: 0 0 12px 12px; }
@@ -500,7 +500,7 @@ svg.full { fill: currentColor; fill-rule: evenodd; }
 .menu { position: fixed; background: rgba(10,10,10,.8); justify-content: center; }
 .mn { width: 800px; padding: 36px; border-radius: 32px; background: var(--panel); }
 .mh { display: flex; align-items: center; margin-bottom: 24px; }
-.mh .im { flex: none; width: 214px; height: 120px; margin-right: 28px; border-radius: 12px; }
+.mh .im { flex: none; width: 214px; height: 120px; margin-right: 28px; border-radius: 14px; }
 .mh > div + div { min-width: 0; }
 .mi { display: flex; align-items: center; height: 80px; padding: 0 28px; border-radius: 20px; font: 600 27px/34px Instrument, sans-serif; }
 .mi svg.i { width: 32px; height: 32px; margin-right: 22px; }

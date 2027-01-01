@@ -3,7 +3,7 @@
     <!-- Page « Explorer » : mêmes phrases que l'appli Apple TV. -->
     <string name="nav_explore">Explore</string>
     <string name="topten_title">Movix Top 10</string>
-    <string name="sagas_title">Collections</string>
+    <string name="sagas_title">Sagas</string>
     <string name="calendar_title">Calendar</string>
     <string name="surprise_title">Surprise me</string>
     <string name="discover_title">Filter</string>
@@ -40,7 +40,7 @@
     <string name="filter_any">All</string>
     <string name="filter_clear">Clear</string>
     <string name="filter_decade">%ds</string>
-    <string name="period_day">Today</string>
+    <string name="period_day">Day</string>
     <string name="period_week">Week</string>
     <string name="period_month">Month</string>
     <string name="period_year">Year</string>
@@ -50,10 +50,10 @@
     <string name="surprise_again">Try another</string>
     <string name="surprise_anime">Anime</string>
     <string name="surprise_error">Couldn\'t pick a title. Check your connection.</string>
-    <string name="saga_badge">Collection</string>
-    <string name="saga_open">View collection</string>
+    <string name="saga_badge">Saga</string>
+    <string name="saga_open">View saga</string>
     <string name="saga_watched">%1$d / %2$d watched</string>
-    <string name="saga_play">Play %s</string>
+    <string name="saga_play">Watch %s</string>
     <string name="sagas_error">List unreachable</string>
     <string name="saga_error">Page unreachable</string>
     <string name="calendar_all">All</string>
@@ -71,7 +71,7 @@
     <string name="alert_due">%1$s S%2$d E%3$d %4$s</string>
     <string name="alert_due_one">%1$s S%2$d E%3$d %4$s, and one more</string>
     <string name="alert_due_more">%1$s S%2$d E%3$d %4$s, and %5$d more</string>
-    <string name="menu_play">Play</string>
-    <string name="menu_watchlist_add">Add to my list</string>
+    <string name="menu_play">Watch</string>
+    <string name="menu_watchlist_add">Add to watchlist</string>
     <string name="menu_favorite_add">Add to favorites</string>
 </resources>

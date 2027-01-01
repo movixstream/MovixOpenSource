@@ -188,7 +188,7 @@ const BoundField: React.FC<{
           if (event.key === 'Escape') { setEditing(false); setDraft(formatMs(valueMs)); }
         }}
         inputMode="numeric"
-        className="mb-2 w-full rounded border border-white/10 bg-black/40 px-2 py-1.5 text-center font-mono text-base tabular-nums text-white focus:border-red-500/60 focus:outline-none"
+        className="mb-2 w-full rounded border border-white/10 bg-black/40 px-2 py-1.5 text-center font-mono text-base tabular-nums text-white focus:border-white/50 focus:outline-none"
       />
 
       {/* `flex-wrap` + largeur plancher : les huit paliers passent sur deux
@@ -620,7 +620,7 @@ const SegmentStudio: React.FC<SegmentStudioProps> = ({
         type="button"
         onClick={handleSubmit}
         disabled={invalid || !canContribute || status === 'saving'}
-        className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-red-500 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-gray-500"
+        className="mt-3 flex w-full items-center justify-center gap-2 rounded-[14px] bg-red-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-gray-500"
       >
         {status === 'saving' && <Loader2 size={15} className="animate-spin" />}
         {status === 'saved' && <Check size={15} />}

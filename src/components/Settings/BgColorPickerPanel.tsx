@@ -119,7 +119,7 @@ export const BgColorPickerPanel = memo(function BgColorPickerPanel({
               onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
               placeholder="EF4444"
               maxLength={6}
-              className="w-full bg-gray-800/60 border border-gray-700/40 rounded-lg px-6 py-2 text-sm text-white font-mono tracking-wider focus:outline-none focus:border-indigo-500/60"
+              className="w-full bg-gray-800/60 border border-gray-700/40 rounded-lg px-6 py-2 text-sm text-white font-mono tracking-wider focus:outline-none focus:border-white/50"
               style={{ colorScheme: 'dark' }}
             />
           </div>

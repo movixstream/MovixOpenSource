@@ -585,7 +585,7 @@ const Header: React.FC = () => {
                     value={headerQuery}
                     onChange={handleQueryChange}
                     placeholder={t('header.searchPlaceholder')}
-                    className="w-full py-2 pl-9 pr-3 bg-white/5 text-white rounded-xl border border-white/10 focus:outline-none focus:border-red-500/50 focus:ring-1 focus:ring-red-500/30 focus:bg-white/10 placeholder-gray-500 text-sm transition-all"
+                    className="w-full py-2 pl-9 pr-3 bg-white/5 text-white rounded-xl border border-white/10 focus:outline-none focus:border-white/50 focus:ring-1 focus:ring-white focus:bg-white/10 placeholder-gray-500 text-sm transition-all"
                   />
                   <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
                   {headerQuery && (
@@ -652,7 +652,7 @@ const Header: React.FC = () => {
                   <motion.button
                     type="button"
                     data-christmas-toggle
-                    className="group flex items-center justify-center p-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 max-[345px]:hidden"
+                    className="group flex items-center justify-center p-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-white max-[345px]:hidden"
                     whileTap={{ scale: 0.9 }}
                     onClick={() => setChristmasTheme(!christmas)}
                     aria-label={t('settings.christmasTheme')}
@@ -834,7 +834,7 @@ const Header: React.FC = () => {
                   value={headerQuery}
                   onChange={handleQueryChange}
                   placeholder={t('header.searchPlaceholder')}
-                  className="w-full py-3 pl-10 pr-4 bg-white/10 text-white rounded-xl border border-white/15 focus:outline-none focus:border-red-500/50 placeholder-gray-500 text-sm"
+                  className="w-full py-3 pl-10 pr-4 bg-white/10 text-white rounded-xl border border-white/15 focus:outline-none focus:border-white/50 placeholder-gray-500 text-sm"
                 />
                 <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
               </div>

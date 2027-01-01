@@ -6,7 +6,7 @@ import type { TFunction } from 'i18next';
 import { MotionConfig } from 'framer-motion';
 import AddToListMenu from '../components/AddToListMenu';
 import DetailsSkeleton from '../components/skeletons/DetailsSkeleton';
-import { DetailsSelect } from '@/components/details/DetailsSelect';
+import { Select } from '@/components/ui/select';
 import ShareButtons from '../components/ShareButtons';
 import { useAdFreePopup } from '../context/AdFreePopupContext';
 import CharactersSection from '../components/CharactersSection';
@@ -39,7 +39,7 @@ import {
   DETAILS_FOCUS, DETAILS_GRID,
   DetailsActionButton, DetailsActionRow, DetailsAgeBlocked, DetailsBarIconButton, DetailsButton, DetailsConfirmDialog,
   DetailsFacts, DetailsHero, DetailsImagesGallery, DetailsInlineLinks, DetailsKeyFigures, DetailsMediaPreview,
-  DetailsMetaLine, DetailsMovixRatingValue, DETAILS_CAROUSEL_ALIGN, DetailsCarouselTitle,
+  DetailsMetaLine, DetailsMovixRatingValue, DETAILS_CAROUSEL_ALIGN, DETAILS_CAROUSEL_TITLE,
   DetailsPeopleList, DetailsPeopleRow, DetailsPill, DetailsSection, DetailsSectionHeader, DetailsSectionNav,
   DetailsStickyBar, DetailsSynopsis, DetailsSynopsisBlock, DetailsTitle, DetailsTmdbNote, DetailsVideoGallery, sortDetailsVideos,
   DetailsVideoModal,
@@ -563,7 +563,7 @@ const TVDetails = (): JSX.Element => {
     ? getMaskedContent(t('details.maskedInfo'), 'episodeNames')
     : (
       <>
-        S{episode.season_number} E{episode.episode_number} - {episode.name}
+        {t('watch.seasonEpisodeShort', { season: episode.season_number, episode: episode.episode_number })} - {episode.name}
         {date && <span className="ml-2 text-xs font-normal text-white/55">({date})</span>}
       </>
     ));
@@ -837,7 +837,7 @@ const TVDetails = (): JSX.Element => {
                 // data-reveal-grid : le titre puis le menu montent en cascade, comme les épisodes.
                 <div data-reveal-grid className="mt-3 max-w-md">
                   <p className="mb-2 text-sm font-medium text-white/60">{t('details.selectEpisode')}</p>
-                  <DetailsSelect
+                  <Select
                     options={dropdownOptions}
                     value={selectedEpisode ? selectedEpisode.toString() : ''}
                     onChange={(value) => playEpisode(Number(value))}
@@ -1131,7 +1131,8 @@ const TVDetails = (): JSX.Element => {
               ) : recommendations.length > 0 ? (
                 <div className={DETAILS_CAROUSEL_ALIGN}>
                   <EmblaCarousel
-                    title={<DetailsCarouselTitle>{t('details.similarSeries')}</DetailsCarouselTitle>}
+                    title={t('details.similarSeries')}
+                    titleClassName={DETAILS_CAROUSEL_TITLE}
                     items={recommendations.map(show => ({
                       id: Number(show.id),
                       title: show.name,

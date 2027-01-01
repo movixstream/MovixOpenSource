@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Search, Filter, X, Film, Tv, FolderOpen, SortAsc, SortDesc, Type, Monitor, Share2, CalendarDays } from 'lucide-react';
 import InputMask from 'react-input-mask';
 import { useTranslation } from 'react-i18next';
-import CustomDropdown from './CustomDropdown';
+import { Select } from '@/components/ui/select';
 import CustomDatePicker from './CustomDatePicker';
 
 export type FilterItemType = 'all' | 'movie' | 'tv' | 'collection' | 'shared-list' | 'live-tv';
@@ -246,7 +246,7 @@ const FilterSystem: React.FC<FilterSystemProps> = ({
 
         {/* Sort Controls */}
         <div className="flex gap-2 flex-wrap sm:flex-nowrap">
-           <CustomDropdown
+           <Select
              options={[
                { value: 'date', label: t('filter.addedDate') },
                { value: 'name', label: t('filter.name') }
@@ -255,7 +255,6 @@ const FilterSystem: React.FC<FilterSystemProps> = ({
              onChange={(value) => handleFilterChange('sortBy', value as 'date' | 'name')}
              disabled={isSorting}
              className="min-w-[140px]"
-             position="bottom"
            />
            
            <button
@@ -356,7 +355,6 @@ const FilterSystem: React.FC<FilterSystemProps> = ({
                         }}
                         placeholder={t('filter.startDate')}
                         className="flex-1"
-                        position="bottom"
                         maxDate={filters.dateRange?.end}
                       />
                       <CustomDatePicker
@@ -369,7 +367,6 @@ const FilterSystem: React.FC<FilterSystemProps> = ({
                         }}
                         placeholder={t('filter.endDate')}
                         className="flex-1"
-                        position="bottom"
                         minDate={filters.dateRange?.start}
                       />
                     </>

@@ -72,7 +72,7 @@ Cas partagés : `sources.json`. Code du site et de LG : `src/utils/qualityRule.t
 
 Cas partagés : `listes.json`.
 
-- Mêmes clés que le site : favoris, « Ma liste », « Déjà vus » et listes perso suivent le profil.
+- Mêmes clés que le site : favoris, « À voir », « Déjà vus » et listes perso suivent le profil.
 - Le dernier ajouté est en tête. Un titre déjà présent est retiré.
 - Une liste perso modifiée sur deux appareils garde les titres des deux.
 - Un nom vide ne crée pas et ne renomme pas de liste.
@@ -159,6 +159,13 @@ Cas partagés : `explorer.json`.
 - CinéGraph, Listes partagées et Demandes sont cachés à un profil limité. Mon année demande en plus un compte relié.
 - Alertes d'épisode : même clé et même format que le site. Une alerte passée est retirée.
 - Toutes les pages suivent la limite d'âge du profil.
+
+## Noms de genres
+
+Cas partagés : `genres.json`, un nom par identifiant TMDB, en français et en anglais.
+
+- Le nom vient de l'identifiant, jamais du texte de TMDB. Un genre absent de la table garde le nom de TMDB.
+- La table ne sert qu'aux genres : un mot-clé peut avoir le même numéro.
 
 ## CinéGraph
 

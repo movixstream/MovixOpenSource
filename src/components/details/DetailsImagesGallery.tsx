@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
 import { AlertTriangle, Archive, CheckCircle, Download, Image as ImageIcon, Loader } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useImageQuality, useImageViewport } from '@/hooks/useImageQuality';
 import { useImageSlot } from '@/hooks/useImageSlot';
 import { getTmdbImageProps, getTmdbImageUrl } from '@/utils/tmdbImages';
+import { Tabs } from '@/components/ui/Tabs';
 import { cn } from '@/lib/utils';
 import { detailsLanguageName } from './languageNames';
 import { DetailsLanguageSelect, type DetailsLanguageOption } from './DetailsLanguageSelect';
@@ -335,39 +335,17 @@ export function DetailsImagesGallery({ mediaType, mediaId, images, loading, titl
         </div>
       ) : images ? (
         <div>
-          {/* Catégories : pastille rouge qui glisse (même motif que les réglages). */}
-          <div role="tablist" className="mb-5 flex items-center gap-1 overflow-x-auto rounded-xl bg-white/5 p-1">
-            {CATEGORIES.map((category) => {
-              const isActive = selectedCategory === category;
-              return (
-                <button
-                  key={category}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  onClick={() => setSelectedCategory(category)}
-                  className={cn(
-                    'relative flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white motion-reduce:transition-none sm:px-4',
-                    isActive ? 'text-white' : 'text-white/60 hover:text-white',
-                  )}
-                >
-                  {isActive && (
-                    <motion.div
-                      layoutId={`${mediaType}-images-tabs-indicator`}
-                      className="absolute inset-0 rounded-lg bg-red-600"
-                      transition={{ type: 'spring', bounce: 0.15, duration: 0.45 }}
-                    />
-                  )}
-                  <span className="relative z-10 flex items-center gap-2">
-                    <span>{t(category === 'backdrops' ? 'details.backgrounds' : `details.${category}`)}</span>
-                    <span className={cn('rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums', isActive ? 'bg-white/25 text-white' : 'bg-white/10 text-white/70')}>
-                      {images[category]?.length ?? 0}
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          <Tabs
+            className="mb-5"
+            label={title}
+            active={selectedCategory}
+            onChange={setSelectedCategory}
+            tabs={CATEGORIES.map((category) => ({
+              id: category,
+              label: t(category === 'backdrops' ? 'details.backgrounds' : `details.${category}`),
+              count: images[category]?.length ?? 0,
+            }))}
+          />
 
           <div className="mb-5 flex flex-wrap items-start gap-3">
             {availableLanguages.length > 1 && (

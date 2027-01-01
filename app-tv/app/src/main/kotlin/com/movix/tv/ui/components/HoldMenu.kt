@@ -63,7 +63,7 @@ fun HoldMenu(title: String, subtitle: String, imageUrl: String?, actions: List<H
         ) {
             Column(Modifier.width(400.dp).background(MovixColors.Panel, RoundedCornerShape(16.dp)).padding(18.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Box(Modifier.size(107.dp, 60.dp).clip(RoundedCornerShape(6.dp))) {
+                    Box(Modifier.size(107.dp, 60.dp).clip(RoundedCornerShape(7.dp))) {
                         if (imageUrl == null) MaskedImage(small = true) else TmdbImage(imageUrl, 107.dp, 60.dp, Modifier.fillMaxSize())
                     }
                     Column(Modifier.weight(1f)) {

@@ -74,9 +74,9 @@ const WatchPartyDialog: React.FC<WatchPartyDialogProps> = ({ open, onClose, onSt
         <div className="flex justify-end gap-2">
           <button className="px-4 py-2 bg-gray-700 rounded text-white" onClick={onClose}>{t('common.cancel')}</button>
           {isHost ? (
-            <button className="px-4 py-2 bg-blue-600 rounded text-white" onClick={handleStart}>{t('watchParty.create')}</button>
+            <button className="px-4 py-2 bg-red-600 rounded text-white" onClick={handleStart}>{t('watchParty.create')}</button>
           ) : (
-            <button className="px-4 py-2 bg-blue-600 rounded text-white" onClick={handleJoin}>{t('watchParty.join')}</button>
+            <button className="px-4 py-2 bg-red-600 rounded text-white" onClick={handleJoin}>{t('watchParty.join')}</button>
           )}
         </div>
       </div>

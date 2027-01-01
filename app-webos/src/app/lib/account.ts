@@ -149,6 +149,11 @@ export async function profiles(): Promise<Profile[]> {
 }
 
 export const MAX_PROFILES = 5;
+/** Couleur d'un profil sans image : même calcul que sur Android TV et Apple TV. */
+export const colorIndex = (id: string, count = 7) => {
+  const rest = id.split('').reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 0) % count;
+  return rest < 0 ? rest + count : rest;
+};
 export type Failure = 'refused' | 'network' | 'signed_out';
 /** Cause d'un échec : session supprimée, refus du serveur, ou panne. */
 export function failure(e: any): Failure {

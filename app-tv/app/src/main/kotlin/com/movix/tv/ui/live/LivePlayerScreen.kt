@@ -264,7 +264,7 @@ private fun <T> SidePanel(
     val start = current.coerceAtLeast(0)
     val state = rememberLazyListState((start - 3).coerceAtLeast(0))
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f))) {
-        Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(300.dp).background(Color(0xF7121212)).padding(top = 28.dp)) {
+        Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(300.dp).background(MovixColors.Panel.copy(alpha = 0.97f)).padding(top = 28.dp)) {
             Text(title, style = MovixType.Panel, modifier = Modifier.padding(start = 22.dp, bottom = 10.dp))
             LazyColumn(state = state, contentPadding = PaddingValues(start = 22.dp, end = 22.dp, bottom = 28.dp)) {
                 itemsIndexed(items, key = { _, it -> key(it) }) { i, item ->

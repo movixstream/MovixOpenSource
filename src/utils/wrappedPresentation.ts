@@ -1,7 +1,8 @@
 import type { TFunction } from 'i18next';
 import type { WrappedData, WrappedTopContent } from '@/services/wrappedService';
 import type { WrappedScene, WrappedShareCardData } from '@/types/wrapped';
-import { selectWrappedScenes, wrappedGenreKey, wrappedTraitFacts } from './wrappedStory.ts';
+import { genreName } from './genreNames.ts';
+import { selectWrappedScenes, WRAPPED_GENRE_IDS, wrappedGenreKey, wrappedTraitFacts } from './wrappedStory.ts';
 import { wrappedThemeFor } from './wrappedTheme.ts';
 
 // Les formateurs Intl sont coûteux à créer pendant un survol de graphique.
@@ -125,7 +126,7 @@ export function wrappedTypeLabel(type: string, t: TFunction): string {
 
 export function wrappedGenre(name: string, t: TFunction): string {
     const key = wrappedGenreKey(name);
-    return key ? t(`wrappedStory.genres.${key}`) : name;
+    return key ? genreName(t, WRAPPED_GENRE_IDS[key], name) : name;
 }
 
 export function wrappedPersona(data: WrappedData, t: TFunction): string {

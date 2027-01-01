@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Page « Ma liste » : favoris, déjà vus et listes perso. -->
+    <!-- Page « À voir » : favoris, déjà vus et listes perso. -->
     <string name="library_favorites">Favoris</string>
-    <string name="library_watched">Déjà vus</string>
+    <string name="library_watched">Déjà vu</string>
     <string name="library_empty_favorites">Ajoute un favori depuis une fiche, avec le cœur.</string>
     <string name="library_empty_watched">Les films et les séries vus en entier arrivent ici.</string>
     <string name="library_empty_list">Cette liste est vide. Ajoute un titre depuis sa fiche, avec le bouton « Listes ».</string>

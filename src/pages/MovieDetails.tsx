@@ -33,7 +33,7 @@ import {
   DETAILS_GRID,
   DetailsActionButton, DetailsActionRow, DetailsAgeBlocked, DetailsBarIconButton, DetailsButton, DetailsConfirmDialog,
   DetailsFacts, DetailsHero, DetailsImagesGallery, DetailsInlineLinks, DetailsKeyFigures, DetailsMediaPreview,
-  DetailsMetaLine, DetailsMovixRatingValue, DETAILS_CAROUSEL_ALIGN, DetailsCarouselTitle,
+  DetailsMetaLine, DetailsMovixRatingValue, DETAILS_CAROUSEL_ALIGN, DETAILS_CAROUSEL_TITLE,
   DetailsPeopleList, DetailsPeopleRow, DetailsPill, DetailsSection, DetailsSectionHeader, DetailsSectionNav,
   DetailsStickyBar, DetailsSynopsis, DetailsSynopsisBlock, DetailsTitle, DetailsTmdbNote, DetailsVideoGallery, sortDetailsVideos,
   DetailsVideoModal,
@@ -698,7 +698,8 @@ const MovieDetails = (): JSX.Element => {
                 minHeight="320px"
               >
                 <EmblaCarousel
-                  title={<DetailsCarouselTitle>{t('details.similarMovies')}</DetailsCarouselTitle>}
+                  title={t('details.similarMovies')}
+                  titleClassName={DETAILS_CAROUSEL_TITLE}
                   items={recommendations.map(similar => ({
                     id: similar.id,
                     title: similar.title,

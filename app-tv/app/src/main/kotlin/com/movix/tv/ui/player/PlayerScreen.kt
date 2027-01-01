@@ -746,7 +746,7 @@ private fun NextEpisodeInfo(c: PlayerController, modifier: Modifier = Modifier) 
     val nameHidden = c.hidesSpoiler(s, e) { it.nextEpisodeInfo || it.episodeNames }
     val imageHidden = c.hidesSpoiler(s, e) { it.nextEpisodeInfo || it.episodeImages }
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.size(128.dp, 72.dp).clip(RoundedCornerShape(6.dp))) {
+        Box(Modifier.size(128.dp, 72.dp).clip(RoundedCornerShape(7.dp))) {
             if (imageHidden) MaskedImage(small = true)
             else TmdbImage(TmdbImage.still(ep?.stillPath) ?: TmdbImage.landscape(c.target.backdropPath), 128.dp, 72.dp, Modifier.fillMaxSize())
         }

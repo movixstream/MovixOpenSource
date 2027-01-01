@@ -59,7 +59,7 @@ export default function BrowserToolbar({
         <View style={styles.urlBar}>
           {dnsEnabled && <View style={styles.dnsIndicator} />}
           {loading ? (
-            <ActivityIndicator size="small" color="#8b5cf6" style={styles.loadingIndicator} />
+            <ActivityIndicator size="small" color="#dc2626" style={styles.loadingIndicator} />
           ) : (
             <Text style={styles.lockIcon}>🔒</Text>
           )}

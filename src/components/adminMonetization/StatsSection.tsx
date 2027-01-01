@@ -13,7 +13,7 @@ import {
 import { SettingsNotice, SettingsSection } from '../adminVipDonations/SettingsUi';
 import { Button } from '../ui/button';
 import DateRangePicker, { type DateRange } from '../ui/date-range-picker';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import { Select } from '../ui/select';
 import { Skeleton } from '../ui/Skeleton';
 import {
   STATS_DEFAULT_PERIOD,
@@ -555,17 +555,15 @@ const StatsSection: React.FC<StatsSectionProps> = ({ ads, savedAds, onRefresh })
             </div>
             <label className="min-w-0">
               <span className={cn(tableHeadClass, 'mb-1.5 block')}>{t('admin.monetization.stats.placementLabel')}</span>
-              <Select value={placement} onValueChange={(value) => setPlacement(value as StatsPlacementFilter)}>
-                <SelectTrigger aria-label={t('admin.monetization.stats.placementLabel')}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{t('admin.monetization.stats.placementAll')}</SelectItem>
-                  {MONETIZATION_PLACEMENT_IDS.map((id) => (
-                    <SelectItem key={id} value={id}>{t(`admin.monetization.placements.names.${id}`)}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Select
+                value={placement}
+                onChange={(value) => setPlacement(value as StatsPlacementFilter)}
+                aria-label={t('admin.monetization.stats.placementLabel')}
+                options={[
+                  { value: 'all', label: t('admin.monetization.stats.placementAll') },
+                  ...MONETIZATION_PLACEMENT_IDS.map((id) => ({ value: id, label: t(`admin.monetization.placements.names.${id}`) })),
+                ]}
+              />
             </label>
           </div>
           <Button type="button" size="sm" variant="outline" onClick={refresh} disabled={status === 'loading'}>
@@ -920,7 +918,7 @@ const StatsSection: React.FC<StatsSectionProps> = ({ ads, savedAds, onRefresh })
                           onClick={() => setPlacement(selected ? 'all' : id)}
                           className={cn(
                             'w-full rounded-xl border px-3 py-2.5 text-left transition-colors',
-                            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50',
+                            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
                             selected ? 'border-amber-300/45 bg-amber-300/[0.07]' : 'border-white/10 bg-black/20 hover:border-white/20'
                           )}
                         >

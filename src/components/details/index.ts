@@ -46,7 +46,7 @@ export {
 } from './DetailsSectionNav';
 export { scrollToDetailsSection, useActiveSection } from './useActiveSection';
 export {
-  DETAILS_CAROUSEL_ALIGN, DetailsCarouselTitle, DetailsSection, DetailsSectionHeader,
+  DETAILS_CAROUSEL_ALIGN, DETAILS_CAROUSEL_TITLE, DetailsSection, DetailsSectionHeader,
   type DetailsSectionHeaderProps, type DetailsSectionProps,
 } from './DetailsSection';
 export { DetailsFacts, type DetailsFact, type DetailsFactsProps } from './DetailsFacts';

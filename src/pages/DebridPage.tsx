@@ -398,7 +398,7 @@ const DebridPage: React.FC = () => {
                     onChange={(e) => setUrl(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && handleDebrid()}
                     placeholder={t('debrid.placeholder')}
-                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-white/30 focus:outline-none focus:border-yellow-500/50 transition-colors"
+                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-white/30 focus:outline-none focus:border-white/50 transition-colors"
                   />
                   <button
                     onClick={() => handleDebrid()}
@@ -460,7 +460,7 @@ const DebridPage: React.FC = () => {
                           href={result.link}
                           target="_blank"
                           rel="noreferrer"
-                          className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-green-600 hover:bg-green-700 rounded-xl text-white font-medium transition-colors"
+                          className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-red-600 hover:bg-red-700 rounded-[14px] text-white font-medium transition-colors"
                         >
                           <Download className="w-5 h-5" />
                           {t('debrid.downloadBtn')}
@@ -482,10 +482,10 @@ const DebridPage: React.FC = () => {
             {/* Download History */}
             {history.length > 0 && (
               <motion.div variants={itemVariants}>
-                <AnimatedBorderCard highlightColor="99 102 241" backgroundColor="12 12 12" className="p-5">
+                <AnimatedBorderCard highlightColor="220 38 38" backgroundColor="12 12 12" className="p-5">
                   <div className="flex items-center justify-between mb-4">
                     <div className="flex items-center gap-2">
-                      <Clock className="w-5 h-5 text-indigo-400" />
+                      <Clock className="w-5 h-5 text-red-400" />
                       <h3 className="text-lg font-semibold text-white">{t('debrid.history')}</h3>
                       <span className="text-xs text-white/30 bg-white/5 px-2 py-0.5 rounded-full">{history.length}</span>
                     </div>

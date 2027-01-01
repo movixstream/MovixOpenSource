@@ -246,7 +246,7 @@ const PermissionsAccordion: React.FC<PermissionsAccordionProps> = ({ requestedSc
         type="button"
         onClick={() => setIsOpen((v) => !v)}
         aria-expanded={isOpen}
-        className="flex w-full items-center justify-between gap-2 rounded-lg py-1 text-left transition-colors hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40"
+        className="flex w-full items-center justify-between gap-2 rounded-lg py-1 text-left transition-colors hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
       >
         <div className="flex items-center gap-2">
           <p className="text-[0.6rem] font-semibold uppercase tracking-[0.3em] text-gray-400">

@@ -287,7 +287,7 @@ const EmojiAutocomplete: React.FC<EmojiAutocompleteProps> = ({ textareaRef, valu
               }}
               onMouseEnter={() => setSelectedIndex(index)}
               className={`w-full flex items-center gap-3 px-3 py-2 text-left text-sm transition-colors ${
-                index === selectedIndex ? 'bg-blue-600/30 text-white' : 'text-gray-300 hover:bg-gray-700/50'
+                index === selectedIndex ? 'bg-red-500/30 text-white' : 'text-gray-300 hover:bg-gray-700/50'
               }`}
             >
               <span className="text-lg flex-shrink-0">{emoji.native}</span>

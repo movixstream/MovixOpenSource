@@ -80,7 +80,7 @@ internal class ProfileDraft(val original: LinkedProfile?, name: String, avatar: 
     /** Limites proposées : Aucune, 7+, 12+, 16+, et 18+ seulement si le profil l'a déjà. */
     val choices: List<Int> = AgeRules.choicesFor(original?.let { AgeRules.profileLimit(it.ageRestriction) })
 
-    /** Clé de la couleur des initiales : celle du profil, pour le reconnaître. */
+    /** Clé de la couleur de l'initiale : celle du profil, pour le reconnaître. */
     val colorKey: String get() = original?.id ?: "new"
 
     companion object {

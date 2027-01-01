@@ -58,7 +58,7 @@ const CustomLists: React.FC = () => {
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
           onClick={() => setShowNewListInput(true)}
-          className="flex items-center gap-2 bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition-colors"
+          className="flex items-center gap-2 bg-red-600 text-white px-4 py-2 rounded-[14px] hover:bg-red-700 transition-colors"
         >
           <Plus className="w-4 h-4" />
           {t('lists.createList')}

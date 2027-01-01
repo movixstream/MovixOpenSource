@@ -37,6 +37,7 @@ import { useMediaQuery } from '@/components/cinegraph/useMediaQuery';
 import { ZONE_META } from '@/components/cinegraph/zoneMeta';
 import { zoneTitle } from '@/components/cinegraph/zones';
 import '@/styles/cinegraph.css';
+import ReusableModal from '@/components/ui/reusable-modal';
 
 // La vue « carte » (React Flow) n'est chargée que sur grand écran. Chargement
 // discret : si ce morceau ne vient pas (réseau, cache abîmé), la page garde la
@@ -740,67 +741,29 @@ const CineGraphPage: React.FC = () => {
       )}
 
       {/* ─── Aide ──────────────────────────────────────────────────────────── */}
-      {createPortal(
-        <AnimatePresence>
-          {showHelp && (
-            <motion.div
-              key="help"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.25 }}
-              className="fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-[100000]"
-              onClick={(event) => {
-                if (event.target === event.currentTarget) setShowHelp(false);
-              }}
-              onWheel={(event) => event.stopPropagation()}
-            >
-              <motion.div
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="cinegraph-help-title"
-                initial={{ scale: 0.92, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0.96, opacity: 0 }}
-                transition={{ duration: 0.25 }}
-                className="bg-gray-900 border border-white/10 rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl flex flex-col max-h-[85dvh]"
-              >
-                <div className="p-4 md:p-6 border-b border-white/10 flex justify-between items-center shrink-0">
-                  <h3 id="cinegraph-help-title" className="text-lg md:text-xl font-bold text-white flex items-center gap-2">
-                    <HelpCircle className="text-red-500 h-5 w-5 md:h-6 md:w-6" aria-hidden="true" />
-                    {t('cinegraph.howToUse')}
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => setShowHelp(false)}
-                    className="text-white/60 hover:text-white p-2 rounded-lg hover:bg-white/10 transition-colors"
-                    aria-label={t('cinegraph.close')}
-                  >
-                    <X className="w-5 h-5 md:w-6 md:h-6" aria-hidden="true" />
-                  </button>
+      <ReusableModal
+        isOpen={showHelp}
+        onClose={() => setShowHelp(false)}
+        title={<><HelpCircle className="text-red-500 h-5 w-5 md:h-6 md:w-6" aria-hidden="true" />{t('cinegraph.howToUse')}</>}
+        className="max-w-lg"
+      >
+        <div>
+          <p className="text-white/70 text-sm md:text-base mb-5 leading-relaxed text-center">
+            {t('cinegraph.visualizesDescription')}
+          </p>
+          <div className="flex flex-col gap-3">
+            {(['start', 'read', 'why', 'explore', 'navigate'] as const).map((step) => (
+              <div key={step} className="flex gap-3 items-start p-3 md:p-4 rounded-lg bg-white/5 border border-white/5">
+                <span className="text-xl md:text-2xl shrink-0 mt-0.5" aria-hidden="true">{t(`cinegraph.help.${step}.icon`)}</span>
+                <div>
+                  <h4 className="font-semibold text-white text-sm md:text-base">{t(`cinegraph.help.${step}.title`)}</h4>
+                  <p className="text-white/60 text-xs md:text-sm mt-1 leading-relaxed">{t(`cinegraph.help.${step}.desc`)}</p>
                 </div>
-                <div className="p-4 md:p-6 flex-1 overflow-y-auto custom-scrollbar overscroll-contain" data-lenis-prevent>
-                  <p className="text-white/70 text-sm md:text-base mb-5 leading-relaxed text-center">
-                    {t('cinegraph.visualizesDescription')}
-                  </p>
-                  <div className="flex flex-col gap-3">
-                    {(['start', 'read', 'why', 'explore', 'navigate'] as const).map((step) => (
-                      <div key={step} className="flex gap-3 items-start p-3 md:p-4 rounded-lg bg-white/5 border border-white/5">
-                        <span className="text-xl md:text-2xl shrink-0 mt-0.5" aria-hidden="true">{t(`cinegraph.help.${step}.icon`)}</span>
-                        <div>
-                          <h4 className="font-semibold text-white text-sm md:text-base">{t(`cinegraph.help.${step}.title`)}</h4>
-                          <p className="text-white/60 text-xs md:text-sm mt-1 leading-relaxed">{t(`cinegraph.help.${step}.desc`)}</p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </motion.div>
-            </motion.div>
-          )}
-        </AnimatePresence>,
-        getOverlayPortalRoot(),
-      )}
+              </div>
+            ))}
+          </div>
+        </div>
+      </ReusableModal>
     </SquareBackground>
   );
 };

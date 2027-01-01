@@ -227,7 +227,7 @@ const AboutRadar: React.FC = () => {
         </div>
         <Link
           to={`/watch/movie/${film.tmdbId}`}
-          className={`inline-flex h-9 flex-none items-center rounded-full bg-red-600 px-4 text-sm font-semibold text-white transition-[background-color,transform] duration-150 ${EASE_OUT_CLASS} hover:bg-red-700 active:scale-[0.97]`}
+          className={`inline-flex h-9 flex-none items-center rounded-[14px] bg-red-600 px-4 text-sm font-semibold text-white transition-[background-color,transform] duration-150 ${EASE_OUT_CLASS} hover:bg-red-700 active:scale-[0.97]`}
         >
           {t('whatIsMovix.radar.watch')}
         </Link>

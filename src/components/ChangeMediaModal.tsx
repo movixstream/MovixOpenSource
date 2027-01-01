@@ -188,7 +188,7 @@ const ChangeMediaModal: React.FC<ChangeMediaModalProps> = ({ isOpen, onClose, on
                 value={query}
                 onChange={(e) => handleQueryChange(e.target.value)}
                 placeholder={t('watchParty.searchPlaceholder')}
-                className="w-full pl-10 pr-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-white/30 focus:outline-none focus:border-red-500/50 transition-colors"
+                className="w-full pl-10 pr-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-white/30 focus:outline-none focus:border-white/50 transition-colors"
                 autoFocus
               />
               {query && (

@@ -3631,7 +3631,7 @@ const WatchTv: React.FC = () => {
           </p>
           <button
             onClick={() => navigate(-1)}
-            className="px-6 py-3 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors font-medium"
+            className="px-6 py-3 bg-red-600 hover:bg-red-700 text-white rounded-[14px] transition-colors font-medium"
           >
             {t('details.goBack')}
           </button>
@@ -3957,7 +3957,7 @@ const WatchTv: React.FC = () => {
                     )}
                     <div className="flex-1">
                       <div className="text-xs text-gray-400 mb-1">
-                        S{seasonNumber} E{episodeNumber} — {t('watch.watching')}
+                        {t('watch.seasonEpisodeShort', { season: seasonNumber, episode: episodeNumber })} — {t('watch.watching')}
                       </div>
                       <h4 className="text-white font-medium mb-1">
                         {shouldHide('episodeNames', isSeen(seasonNumber, episodeNumber))

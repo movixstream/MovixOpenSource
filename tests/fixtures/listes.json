@@ -23,7 +23,7 @@
         { "id": 5, "type": "movie", "title": "", "poster": null }
       ]
     },
-    { "name": "Ma liste : une valeur illisible donne une étagère vide", "shelf": "watchlist", "values": { "watchlist_movie": { "id": 1 } }, "expected": [] }
+    { "name": "À voir : une valeur illisible donne une étagère vide", "shelf": "watchlist", "values": { "watchlist_movie": { "id": 1 } }, "expected": [] }
   ],
   "toggle": [
     {
@@ -48,7 +48,7 @@
       "expected": [{ "id": 8, "type": "tv" }]
     },
     {
-      "name": "Ma liste : premier titre",
+      "name": "À voir : premier titre",
       "shelf": "watchlist",
       "item": { "id": 9, "type": "tv", "title": "Le Pacte", "poster": null },
       "now": "2026-12-30T10:00:00.000Z",

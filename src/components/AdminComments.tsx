@@ -4,20 +4,17 @@ import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     Search, Trash2, Loader2, Film, Tv, RefreshCw, MessageSquare, AlertCircle, Sparkles,
-    Ban, Shield, Copy, UserX, Clock, CheckCircle, MoreHorizontal, Bot
+    Ban, Shield, Copy, UserX, Clock, CheckCircle, MoreHorizontal
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Badge } from './ui/badge';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from './ui/select';
+import { Checkbox } from './ui/checkbox';
+import { Tabs } from './ui/Tabs';
+import { Select } from './ui/select';
 import ReusableModal from './ui/reusable-modal';
+import { useConfirm } from '../hooks/useConfirm';
 import AdminCommentsAiSettings from './AdminCommentsAiSettings';
 import { getTmdbLanguage } from '../i18n';
 import { copyText } from '../utils/clipboard';
@@ -127,6 +124,7 @@ const AdminIconButton: React.FC<AdminIconButtonProps> = ({
 
 const AdminComments: React.FC = () => {
     const { t, i18n } = useTranslation();
+    const [confirm, confirmDialog] = useConfirm();
     const [comments, setComments] = useState<Comment[]>([]);
     const [stats, setStats] = useState<AdminStats>({
         total: 0,
@@ -369,7 +367,7 @@ const AdminComments: React.FC = () => {
 
     // Delete permanently (for moderated)
     const handlePermanentDelete = async (comment: Comment) => {
-        if (!confirm(t('admin.confirmDeleteContent'))) return;
+        if (!(await confirm(t('admin.confirmDeleteContent')))) return;
 
         setSubmitting(true);
         try {
@@ -490,7 +488,7 @@ const AdminComments: React.FC = () => {
 
     // Unban all
     const handleUnbanAll = async (restore: boolean) => {
-        if (!confirm(restore ? t('admin.unbanAllRestoreConfirm') : t('admin.unbanAllConfirm'))) return;
+        if (!(await confirm(restore ? t('admin.unbanAllRestoreConfirm') : t('admin.unbanAllConfirm')))) return;
         try {
             const authToken = localStorage.getItem('auth_token');
             const response = await fetch(`${API_URL}/api/comments/admin/bans?restore=${restore}`, {
@@ -513,7 +511,7 @@ const AdminComments: React.FC = () => {
 
     // Delete all by user
     const handleDeleteAllByUser = async (comment: Comment) => {
-        if (!confirm(t('admin.deleteAllByUserConfirm', { username: comment.username }))) return;
+        if (!(await confirm(t('admin.deleteAllByUserConfirm', { username: comment.username })))) return;
 
         setSubmitting(true);
         try {
@@ -984,61 +982,17 @@ const AdminComments: React.FC = () => {
             </div>
 
             {/* Tabs */}
-            <div className="flex flex-wrap items-center gap-1 sm:gap-4 bg-white/5 p-1 rounded-lg w-fit max-w-full border border-white/10">
-                <button
-                    onClick={() => setActiveTab('live')}
-                    className={`group/icon px-4 py-2 rounded-md text-sm font-medium transition-all ${activeTab === 'live'
-                        ? 'bg-blue-600 text-white shadow-lg'
-                        : 'text-white/60 hover:text-white hover:bg-white/5'
-                        }`}
-                >
-                    <div className="flex items-center gap-2">
-                        <MessageSquare className={`h-4 w-4 transition-[color,opacity] ${(activeTab === 'live' ? "text-white opacity-100" : "text-white opacity-60 group-hover/icon:opacity-100")}`} />
-                        Commentaires
-                    </div>
-                </button>
-                <button
-                    onClick={() => setActiveTab('moderated')}
-                    className={`group/icon px-4 py-2 rounded-md text-sm font-medium transition-all ${activeTab === 'moderated'
-                        ? 'bg-amber-600 text-white shadow-lg'
-                        : 'text-white/60 hover:text-white hover:bg-white/5'
-                        }`}
-                >
-                    <div className="flex items-center gap-2">
-                        <Sparkles className={`h-4 w-4 transition-[color,opacity] ${(activeTab === 'moderated' ? "text-white opacity-100" : "text-white opacity-60 group-hover/icon:opacity-100")}`} />
-                        {t('admin.geminiModeration')}
-                        {(stats?.moderated ?? 0) > 0 && (
-                            <span className="bg-white/20 text-white px-1.5 py-0.5 rounded-full text-[10px]">
-                                {stats.moderated}
-                            </span>
-                        )}
-                    </div>
-                </button>
-                <button
-                    onClick={() => setActiveTab('bans')}
-                    className={`group/icon px-4 py-2 rounded-md text-sm font-medium transition-all ${activeTab === 'bans'
-                        ? 'bg-red-600 text-white shadow-lg'
-                        : 'text-white/60 hover:text-white hover:bg-white/5'
-                        }`}
-                >
-                    <div className="flex items-center gap-2">
-                        <Ban className={`h-4 w-4 transition-[color,opacity] ${(activeTab === 'bans' ? "text-white opacity-100" : "text-white opacity-60 group-hover/icon:opacity-100")}`} />
-                        {t('admin.bans')}
-                    </div>
-                </button>
-                <button
-                    onClick={() => setActiveTab('ai')}
-                    className={`group/icon px-4 py-2 rounded-md text-sm font-medium transition-all ${activeTab === 'ai'
-                        ? 'bg-violet-600 text-white shadow-lg'
-                        : 'text-white/60 hover:text-white hover:bg-white/5'
-                        }`}
-                >
-                    <div className="flex items-center gap-2">
-                        <Bot className={`h-4 w-4 transition-[color,opacity] ${(activeTab === 'ai' ? "text-white opacity-100" : "text-white opacity-60 group-hover/icon:opacity-100")}`} />
-                        {t('comments.aiAdmin.tab')}
-                    </div>
-                </button>
-            </div>
+            <Tabs
+                label={t('admin.manageComments')}
+                active={activeTab}
+                onChange={setActiveTab}
+                tabs={[
+                    { id: 'live', label: 'Commentaires' },
+                    { id: 'moderated', label: t('admin.geminiModeration'), count: stats?.moderated || undefined },
+                    { id: 'bans', label: t('admin.bans') },
+                    { id: 'ai', label: t('comments.aiAdmin.tab') },
+                ]}
+            />
 
             {activeTab === 'ai' && <AdminCommentsAiSettings />}
 
@@ -1055,16 +1009,17 @@ const AdminComments: React.FC = () => {
                         />
                     </div>
 
-                    <Select value={contentTypeFilter} onValueChange={setContentTypeFilter}>
-                        <SelectTrigger className="w-[180px]">
-                            <SelectValue placeholder={t('admin.contentType')} />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="all">{t('admin.allTypes')}</SelectItem>
-                            <SelectItem value="movie">{t('admin.movies')}</SelectItem>
-                            <SelectItem value="tv">{t('admin.tvShows')}</SelectItem>
-                        </SelectContent>
-                    </Select>
+                    <Select
+                      value={contentTypeFilter}
+                      onChange={setContentTypeFilter}
+                      className="w-[180px]"
+                      placeholder={t('admin.contentType')}
+                      options={[
+                        { value: 'all', label: t('admin.allTypes') },
+                        { value: 'movie', label: t('admin.movies') },
+                        { value: 'tv', label: t('admin.tvShows') },
+                      ]}
+                    />
 
                     <Button variant="secondary" onClick={() => fetchComments({ reset: true, pageOverride: 1 })} disabled={loading}>
                         <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
@@ -1097,12 +1052,7 @@ const AdminComments: React.FC = () => {
                         />
                     </div>
                     <label className="flex items-center gap-2 text-sm text-white/60 cursor-pointer whitespace-nowrap">
-                        <input
-                            type="checkbox"
-                            checked={showExpiredBans}
-                            onChange={(e) => setShowExpiredBans(e.target.checked)}
-                            className="rounded border-white/20 bg-white/5"
-                        />
+                        <Checkbox checked={showExpiredBans} onCheckedChange={setShowExpiredBans} />
                         {t('admin.showExpired')}
                     </label>
                     {bansTotal > 0 && (
@@ -1582,12 +1532,7 @@ const AdminComments: React.FC = () => {
 
                     {/* Delete all checkbox */}
                     <label className="flex items-center gap-3 p-3 bg-white/5 rounded-lg border border-white/10 cursor-pointer hover:bg-white/10 transition-colors">
-                        <input
-                            type="checkbox"
-                            checked={banDeleteAll}
-                            onChange={(e) => setBanDeleteAll(e.target.checked)}
-                            className="rounded border-white/20 bg-white/5"
-                        />
+                        <Checkbox checked={banDeleteAll} onCheckedChange={setBanDeleteAll} />
                         <div>
                             <p className="text-sm text-white">{t('admin.deleteAllComments')}</p>
                             <p className="text-[10px] text-white/40">{t('admin.deleteAllByUser')}</p>
@@ -1632,18 +1577,18 @@ const AdminComments: React.FC = () => {
                             {/* Ban duration for duplicates */}
                             <div>
                                 <label className="text-xs text-white/60 mb-2 block">{t('admin.banDuration')}</label>
-                                <Select value={duplicateBanDuration} onValueChange={setDuplicateBanDuration}>
-                                    <SelectTrigger className="w-full">
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="1h">{t('admin.ban1h')}</SelectItem>
-                                        <SelectItem value="24h">{t('admin.ban24h')}</SelectItem>
-                                        <SelectItem value="7d">{t('admin.ban7d')}</SelectItem>
-                                        <SelectItem value="30d">{t('admin.ban30d')}</SelectItem>
-                                        <SelectItem value="permanent">{t('admin.banPermanent')}</SelectItem>
-                                    </SelectContent>
-                                </Select>
+                                <Select
+                                  value={duplicateBanDuration}
+                                  onChange={setDuplicateBanDuration}
+                                  className="w-full"
+                                  options={[
+                                    { value: '1h', label: t('admin.ban1h') },
+                                    { value: '24h', label: t('admin.ban24h') },
+                                    { value: '7d', label: t('admin.ban7d') },
+                                    { value: '30d', label: t('admin.ban30d') },
+                                    { value: 'permanent', label: t('admin.banPermanent') },
+                                  ]}
+                                />
                             </div>
 
                             {/* Bulk actions for all duplicates */}
@@ -1843,6 +1788,7 @@ const AdminComments: React.FC = () => {
                     </div>
                 )}
             </ReusableModal>
+            {confirmDialog}
         </div>
     );
 };

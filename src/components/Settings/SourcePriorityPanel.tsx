@@ -13,12 +13,14 @@
 // wrapper Radix à `src/components/ui/` (pas de `@radix-ui/react-tabs`
 // installé). API volontairement minimale (value + defaultValue + onValueChange)
 // pour matcher le code du plan milestone 5.
-import React, { useEffect, useMemo, useState, type ReactNode } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RotateCcw, AlertTriangle } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
 import { Button } from '../ui/button';
+import { Tabs } from '../ui/Tabs';
+import { tabId, tabPanelId } from '../ui/tabNavigation';
 import ReusableModal from '../ui/reusable-modal';
 import { SortableList } from '../ui/SortableList';
 import { SourceCard, SourceToggleCard, SOURCE_LABELS } from './SourceCard';
@@ -95,138 +97,6 @@ type OverrideTarget =
   | { category: 'moviesTv'; id: TopLevelSourceId; label: string }
   | { category: 'anime'; id: LanguageId; label: string };
 
-// ─── Primitives Tabs locales ────────────────────────────────────────────────
-// API inspirée de Radix (Tabs + TabsList + TabsTrigger + TabsContent).
-// Contexte interne pour synchroniser la valeur active entre trigger et content.
-
-interface TabsContextValue {
-  value: string;
-  setValue: (v: string) => void;
-}
-const TabsContext = React.createContext<TabsContextValue | null>(null);
-
-interface TabsProps {
-  defaultValue: string;
-  value?: string;
-  onValueChange?: (v: string) => void;
-  children: ReactNode;
-  className?: string;
-}
-const Tabs: React.FC<TabsProps> = ({ defaultValue, value, onValueChange, children, className }) => {
-  const [internal, setInternal] = useState(defaultValue);
-  const active = value ?? internal;
-  const setValue = (v: string) => {
-    setInternal(v);
-    onValueChange?.(v);
-  };
-  return (
-    <TabsContext.Provider value={{ value: active, setValue }}>
-      <div className={className}>{children}</div>
-    </TabsContext.Provider>
-  );
-};
-
-const TabsList: React.FC<{ children: ReactNode; className?: string }> = ({ children, className }) => (
-  <div
-    role="tablist"
-    onKeyDown={(e) => {
-      // Force nav haut/bas uniquement dans le panneau de priorité — on bloque
-      // les flèches gauche/droite qui feraient sinon switcher les tabs en
-      // accidentel (si focus sur une trigger). L'utilisateur peut toujours
-      // cliquer ou Tab pour atteindre l'autre onglet.
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    }}
-    className={`relative inline-flex items-center gap-1 rounded-lg bg-white/5 p-1 ${className ?? ''}`}
-  >
-    {children}
-  </div>
-);
-
-interface TabsTriggerProps {
-  value: string;
-  children: ReactNode;
-  className?: string;
-  /** DOM id of the associated TabsContent (for aria-controls, M9 a11y). */
-  controls?: string;
-  /** DOM id of this trigger button (so the panel can point back via aria-labelledby). */
-  id?: string;
-}
-
-/**
- * TabsTrigger avec indicateur actif animé "shadcn-style" :
- * la pastille indigo glisse entre les triggers via `layoutId` partagé de framer-motion.
- * Seul l'active rend le `motion.div` ; framer-motion anime la transition
- * entre l'ancien et le nouveau trigger automatiquement grâce au `layoutId` commun.
- */
-const TabsTrigger: React.FC<TabsTriggerProps> = ({ value, children, className, controls, id }) => {
-  const ctx = React.useContext(TabsContext);
-  if (!ctx) return null;
-  const isActive = ctx.value === value;
-  return (
-    <button
-      type="button"
-      role="tab"
-      id={id}
-      aria-selected={isActive}
-      aria-controls={controls}
-      tabIndex={isActive ? 0 : -1}
-      onClick={() => ctx.setValue(value)}
-      className={`relative px-4 py-1.5 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 ${
-        isActive ? 'text-white' : 'text-gray-300 hover:text-white'
-      } ${className ?? ''}`}
-    >
-      {isActive && (
-        <motion.div
-          layoutId="priority-tabs-indicator"
-          className="absolute inset-0 bg-indigo-500 rounded-md shadow"
-          transition={{ type: 'spring', bounce: 0.15, duration: 0.45 }}
-        />
-      )}
-      <span className="relative z-10">{children}</span>
-    </button>
-  );
-};
-
-interface TabsContentProps {
-  value: string;
-  children: ReactNode;
-  className?: string;
-  /** DOM id of this panel, pointed to by the matching TabsTrigger's aria-controls. */
-  id?: string;
-  /** DOM id of the matching TabsTrigger, for aria-labelledby on this panel. */
-  labelledBy?: string;
-}
-/**
- * TabsContent reste monté quelle que soit la tab active (hidden quand
- * inactive). Ça évite un remount coûteux à chaque switch (toutes les
- * SortableList + cards + listeners doivent sinon se re-créer → scroll
- * saccadé pendant le rebuild). Le panel inactif est retiré du flux layout
- * via `display: none` et marqué `aria-hidden`.
- *
- * Petite transition opacity pour que le switch se sente fluide sans
- * trop retarder l'interaction clavier/souris.
- */
-const TabsContent: React.FC<TabsContentProps> = ({ value, children, className, id, labelledBy }) => {
-  const ctx = React.useContext(TabsContext);
-  if (!ctx) return null;
-  const isActive = ctx.value === value;
-  return (
-    <div
-      role="tabpanel"
-      id={id}
-      aria-labelledby={labelledBy}
-      aria-hidden={!isActive}
-      hidden={!isActive}
-      className={`${className ?? ''} transition-opacity duration-150 ${isActive ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
-    >
-      {children}
-    </div>
-  );
-};
-
 /** Choix unique en pastilles, sur toute la largeur d'un téléphone. */
 function Segmented<T extends string | number>({ label, options, value, onChange, indicatorId }: {
   label: string;
@@ -249,14 +119,14 @@ function Segmented<T extends string | number>({ label, options, value, onChange,
             type="button"
             aria-pressed={isActive}
             onClick={() => onChange(option.value)}
-            className={`relative flex-1 sm:flex-none px-2 sm:px-4 py-1.5 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 ${
+            className={`relative flex-1 sm:flex-none px-2 sm:px-4 py-1.5 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
               isActive ? 'text-white' : 'text-gray-300 hover:text-white'
             }`}
           >
             {isActive && (
               <motion.div
                 layoutId={indicatorId}
-                className="absolute inset-0 bg-indigo-500 rounded-md shadow"
+                className="absolute inset-0 bg-red-600 rounded-md shadow"
                 transition={{ type: 'spring', bounce: 0.15, duration: 0.45 }}
               />
             )}
@@ -272,6 +142,7 @@ function Segmented<T extends string | number>({ label, options, value, onChange,
 
 export const SourcePriorityPanel: React.FC = () => {
   const { t } = useTranslation();
+  const [activeTab, setActiveTab] = useState<'moviesTv' | 'anime'>('moviesTv');
   const [prefs, setPrefs] = useState<SourcePriorityPrefs>(() => getSourcePriorityPrefs());
   const [maxQuality, setMaxQualityState] = useState(getMaxQuality);
   const [extractionPrefs, setExtractionPrefsState] = useState(() => getExtractionPrefs());
@@ -319,25 +190,19 @@ export const SourcePriorityPanel: React.FC = () => {
       exit={{ opacity: 0, y: 8, transition: { duration: 0.2, ease: [0.4, 0, 1, 1] } }}
       transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
     >
-      <Tabs defaultValue="moviesTv" className="space-y-4">
+      <div className="space-y-4">
         {/* Row: Tabs à gauche + bouton Reset à droite sur la même ligne */}
         <div className="flex items-center justify-between gap-3 flex-wrap">
-          <TabsList>
-            <TabsTrigger
-              value="moviesTv"
-              id="tab-moviesTv-trigger"
-              controls="tab-moviesTv-panel"
-            >
-              {t('settings.sourcePriority.tabMoviesTv')}
-            </TabsTrigger>
-            <TabsTrigger
-              value="anime"
-              id="tab-anime-trigger"
-              controls="tab-anime-panel"
-            >
-              {t('settings.sourcePriority.tabAnime')}
-            </TabsTrigger>
-          </TabsList>
+          <Tabs
+            id="source-priority"
+            label={t('settings.sourcePriority.title')}
+            active={activeTab}
+            onChange={setActiveTab}
+            tabs={[
+              { id: 'moviesTv', label: t('settings.sourcePriority.tabMoviesTv') },
+              { id: 'anime', label: t('settings.sourcePriority.tabAnime') },
+            ]}
+          />
           <Button
             variant="outline"
             size="sm"
@@ -348,11 +213,13 @@ export const SourcePriorityPanel: React.FC = () => {
           </Button>
         </div>
 
+        {/* Les deux zones restent montées : recréer les listes à chaque changement saccade. */}
         {/* ─── FILMS & SÉRIES ─── */}
-        <TabsContent
-          value="moviesTv"
-          id="tab-moviesTv-panel"
-          labelledBy="tab-moviesTv-trigger"
+        <div
+          role="tabpanel"
+          id={tabPanelId('source-priority', 'moviesTv')}
+          aria-labelledby={tabId('source-priority', 'moviesTv')}
+          hidden={activeTab !== 'moviesTv'}
           className="space-y-5 mt-4"
         >
           <section>
@@ -403,7 +270,7 @@ export const SourcePriorityPanel: React.FC = () => {
             </p>
             <AnimatedCollapsible
               className="rounded-lg border border-white/10"
-              summaryClassName="flex items-center justify-between gap-2 px-3 py-2 cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
+              summaryClassName="flex items-center justify-between gap-2 px-3 py-2 cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               summary={(open) => (
                 <>
                   <h5 className="text-sm font-medium text-white">
@@ -584,13 +451,14 @@ export const SourcePriorityPanel: React.FC = () => {
               }}
             />
           </section>
-        </TabsContent>
+        </div>
 
         {/* ─── ANIMES ─── */}
-        <TabsContent
-          value="anime"
-          id="tab-anime-panel"
-          labelledBy="tab-anime-trigger"
+        <div
+          role="tabpanel"
+          id={tabPanelId('source-priority', 'anime')}
+          aria-labelledby={tabId('source-priority', 'anime')}
+          hidden={activeTab !== 'anime'}
           className="space-y-5 mt-4"
         >
           <section>
@@ -711,8 +579,8 @@ export const SourcePriorityPanel: React.FC = () => {
               }}
             />
           </section>
-        </TabsContent>
-      </Tabs>
+        </div>
+      </div>
 
       {/* Milestone 7 — Éditeur regex & hosters personnalisés. Monté une
           seule fois, hors des Tabs : le store `customHosters` et

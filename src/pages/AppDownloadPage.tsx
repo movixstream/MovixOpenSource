@@ -38,7 +38,7 @@ const features = [
     icon: <Wifi className="w-6 h-6" />,
     title: 'Toujours connecté',
     desc: 'Accédez à vos films, séries et animés en un clic depuis votre écran d\'accueil.',
-    color: '#3b82f6',
+    color: '#ef4444',
   },
   {
     icon: <ShieldCheck className="w-6 h-6" />,
@@ -50,7 +50,7 @@ const features = [
     icon: <Smartphone className="w-6 h-6" />,
     title: 'Optimisé mobile',
     desc: 'Interface pensée pour le tactile, lecture vidéo adaptée à votre appareil.',
-    color: '#a855f7',
+    color: '#ef4444',
   },
 ];
 
@@ -92,7 +92,7 @@ const AppDownloadPage: React.FC = () => {
   return (
     <SquareBackground
       squareSize={48}
-      borderColor="rgba(99, 102, 241, 0.12)"
+      borderColor="rgba(255, 255, 255, 0.12)"
       className="min-h-screen bg-black text-white"
     >
       <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-12 relative z-10 h-full overflow-y-auto">
@@ -110,21 +110,21 @@ const AppDownloadPage: React.FC = () => {
             animate={{ opacity: 1, scale: 1 }}
             className="mb-6 relative"
           >
-            <div className="inline-flex items-center justify-center p-3 bg-indigo-500/10 rounded-full mb-4 ring-1 ring-indigo-500/50">
-              <Smartphone className="w-8 h-8 text-indigo-500" />
+            <div className="inline-flex items-center justify-center p-3 bg-white/10 rounded-full mb-4 ring-1 ring-white/20">
+              <Smartphone className="w-8 h-8 text-red-500" />
             </div>
             <h1 className="flex flex-col gap-2 text-4xl md:text-6xl font-black tracking-tight mb-4 pb-4">
               <ShinyText
                 text="Movix dans votre poche"
                 speed={3}
                 color="#ffffff"
-                shineColor="#6366f1"
+                shineColor="#ef4444"
                 className="block py-2 leading-tight"
               />
               <ShinyText
                 text="L'application officielle"
                 speed={2}
-                color="#6366f1"
+                color="#ef4444"
                 shineColor="#ffffff"
                 className="block py-2 leading-tight"
               />
@@ -166,7 +166,7 @@ const AppDownloadPage: React.FC = () => {
                 le fichier APK officiel. Rapide, léger et sans compte obligatoire.
               </p>
               <div className="flex flex-wrap gap-2 mb-6">
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1 rounded-full bg-indigo-500/10 text-indigo-300 border border-indigo-500/30">
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1 rounded-full bg-white/10 text-white/80 border border-white/20">
                   <Puzzle className="w-3.5 h-3.5" />
                   Extension intégrée
                 </span>
@@ -182,7 +182,7 @@ const AppDownloadPage: React.FC = () => {
               <a
                 href={APK_URL}
                 download="movix-android.apk"
-                className="mt-auto inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-green-600 text-white shadow-lg shadow-green-500/20 hover:bg-green-700 px-6 text-sm sm:text-base font-semibold transition-all duration-200 active:scale-95"
+                className="mt-auto inline-flex h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-red-600 text-white hover:bg-red-700 px-6 text-sm sm:text-base font-semibold transition-all duration-200 active:scale-95"
               >
                 <Download className="w-5 h-5 flex-shrink-0" />
                 Télécharger l'APK Android
@@ -192,12 +192,12 @@ const AppDownloadPage: React.FC = () => {
 
           <motion.div variants={itemVariants}>
             <AnimatedBorderCard
-              highlightColor="59 130 246"
+              highlightColor="220 38 38"
               backgroundColor="10 10 10"
               className="p-6 sm:p-8 h-full flex flex-col"
             >
               <div className="flex items-center gap-3 mb-5">
-                <div className="p-2.5 rounded-xl bg-blue-500/10 ring-1 ring-blue-500/30">
+                <div className="p-2.5 rounded-xl bg-white/10 ring-1 ring-white/20">
                   <Apple className="w-6 h-6 text-white" />
                 </div>
                 <div>
@@ -214,7 +214,7 @@ const AppDownloadPage: React.FC = () => {
                 puis installe-la sur ton iPhone ou iPad.
               </p>
               <div className="flex flex-wrap gap-2 mb-6">
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1 rounded-full bg-blue-500/10 text-blue-300 border border-blue-500/30">
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1 rounded-full bg-white/10 text-white/80 border border-white/20">
                   <FlaskConical className="w-3.5 h-3.5" />
                   Version de test
                 </span>
@@ -228,7 +228,7 @@ const AppDownloadPage: React.FC = () => {
               <a
                 href={IPA_URL}
                 download="movix-ios-unsigner.ipa"
-                className="mt-auto inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 text-white shadow-lg shadow-blue-500/20 hover:bg-blue-700 px-6 text-sm sm:text-base font-semibold transition-all duration-200 active:scale-95"
+                className="mt-auto inline-flex h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-red-600 text-white shadow-lg shadow-black/20 hover:bg-red-700 px-6 text-sm sm:text-base font-semibold transition-all duration-200 active:scale-95"
               >
                 <Download className="w-5 h-5 flex-shrink-0" />
                 Télécharger l'IPA iOS
@@ -255,16 +255,16 @@ const AppDownloadPage: React.FC = () => {
           className="max-w-5xl mx-auto mb-20"
         >
           <AnimatedBorderCard
-            highlightColor="99 102 241"
+            highlightColor="220 38 38"
             backgroundColor="10 10 10"
             className="p-6 sm:p-8 backdrop-blur-sm"
           >
             <div className="flex flex-col md:flex-row items-center gap-6 md:gap-8">
               <div className="flex-shrink-0">
                 <div className="relative">
-                  <div className="absolute inset-0 bg-indigo-500/20 blur-2xl rounded-full" />
-                  <div className="relative p-4 rounded-2xl bg-indigo-500/10 ring-1 ring-indigo-500/40">
-                    <Puzzle className="w-10 h-10 text-indigo-400" />
+                  <div className="absolute inset-0 bg-white/10 blur-2xl rounded-full" />
+                  <div className="relative p-4 rounded-2xl bg-white/10 ring-1 ring-white/20">
+                    <Puzzle className="w-10 h-10 text-red-400" />
                   </div>
                 </div>
               </div>
@@ -362,7 +362,7 @@ const AppDownloadPage: React.FC = () => {
           </div>
 
           <AnimatedBorderCard
-            highlightColor="99 102 241"
+            highlightColor="220 38 38"
             backgroundColor="10 10 10"
             className="p-6 sm:p-8 backdrop-blur-sm"
           >
@@ -370,11 +370,11 @@ const AppDownloadPage: React.FC = () => {
               {androidSteps.map((item, index) => (
                 <div key={item.step} className="flex gap-4">
                   <div className="flex-shrink-0">
-                    <div className="w-10 h-10 rounded-full bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400 font-bold text-sm">
+                    <div className="w-10 h-10 rounded-full bg-white/10 border border-white/20 flex items-center justify-center text-red-400 font-bold text-sm">
                       {item.step}
                     </div>
                     {index < androidSteps.length - 1 && (
-                      <div className="w-px h-8 bg-indigo-500/20 mx-auto mt-2" />
+                      <div className="w-px h-8 bg-white/10 mx-auto mt-2" />
                     )}
                   </div>
                   <div className="pt-1.5">
@@ -389,7 +389,7 @@ const AppDownloadPage: React.FC = () => {
               <a
                 href={APK_URL}
                 download="movix-android.apk"
-                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 text-white shadow-lg shadow-indigo-500/20 hover:bg-indigo-700 px-6 text-sm sm:text-base font-semibold transition-all duration-200 active:scale-95"
+                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-red-600 text-white shadow-lg shadow-black/20 hover:bg-red-700 px-6 text-sm sm:text-base font-semibold transition-all duration-200 active:scale-95"
               >
                 <Download className="w-5 h-5 flex-shrink-0" />
                 Télécharger movix-android.apk
@@ -409,11 +409,11 @@ const AppDownloadPage: React.FC = () => {
           className="max-w-2xl mx-auto text-center pb-12"
         >
           <AnimatedBorderCard
-            highlightColor="99 102 241"
+            highlightColor="220 38 38"
             backgroundColor="10 10 10"
             className="p-8 backdrop-blur-sm"
           >
-            <Smartphone className="w-10 h-10 text-indigo-500 mx-auto mb-4" />
+            <Smartphone className="w-10 h-10 text-red-500 mx-auto mb-4" />
             <h3 className="text-xl font-bold text-white mb-2">Prêt à installer Movix ?</h3>
             <p className="text-white/50 text-sm mb-6 max-w-md mx-auto">
               Téléchargez l'application Android dès maintenant et profitez d'une
@@ -423,7 +423,7 @@ const AppDownloadPage: React.FC = () => {
               <a
                 href={APK_URL}
                 download="movix-android.apk"
-                className="inline-flex h-11 w-full sm:w-auto items-center justify-center gap-2 rounded-lg bg-green-600 text-white hover:bg-green-700 px-6 text-sm font-semibold transition-all duration-200 active:scale-95"
+                className="inline-flex h-11 w-full sm:w-auto items-center justify-center gap-2 rounded-[14px] bg-red-600 text-white hover:bg-red-700 px-6 text-sm font-semibold transition-all duration-200 active:scale-95"
               >
                 <Download className="w-4 h-4 flex-shrink-0" />
                 Télécharger pour Android
@@ -445,7 +445,7 @@ const AppDownloadPage: React.FC = () => {
 
 function hexToRgb(hex: string): string {
   const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-  if (!result) return '99 102 241';
+  if (!result) return '220 38 38';
   return `${parseInt(result[1], 16)} ${parseInt(result[2], 16)} ${parseInt(result[3], 16)}`;
 }
 

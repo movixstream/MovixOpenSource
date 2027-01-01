@@ -30,7 +30,7 @@ const CatalogSelect = ({ label, value, options, onChange }: {
         <span className="mb-2 block text-sm font-medium text-white/70">{label}</span>
         <span className="relative block">
             <select value={value} onChange={event => onChange(event.target.value)}
-                className="min-h-11 w-full min-w-0 appearance-none truncate rounded-xl border border-white/15 bg-[#171717] py-2.5 pl-3 pr-10 text-base text-white transition-colors hover:border-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 sm:text-sm [color-scheme:dark]">
+                className="min-h-11 w-full min-w-0 appearance-none truncate rounded-xl border border-white/15 bg-[#171717] py-2.5 pl-3 pr-10 text-base text-white transition-colors hover:border-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:text-sm [color-scheme:dark]">
                 {!options.some(option => option.value === value) && <option value={value}>{value}</option>}
                 {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
@@ -39,7 +39,7 @@ const CatalogSelect = ({ label, value, options, onChange }: {
     </label>
 );
 
-const buttonClass = 'min-h-11 rounded-xl border border-white/15 px-3 py-2 text-sm font-medium transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 disabled:cursor-default disabled:opacity-40';
+const buttonClass = 'min-h-11 rounded-xl border border-white/15 px-3 py-2 text-sm font-medium transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:cursor-default disabled:opacity-40';
 
 const getScreenColumns = () => {
     const width = window.innerWidth;
@@ -65,7 +65,7 @@ const ProviderCatalogPage: React.FC = () => {
     const genre = getCatalogGenre(genreId, mediaType);
     const providerName = PROVIDER_NAMES[Number(providerId)] || t('filter.provider');
     const isStudio = Boolean(STUDIOS[Number(providerId)]);
-    const genreName = genre ? t(`providerCatalog.genres.${genre}`) : null;
+    const genreName = genre ? t(`genres.id_${genre}`) : null;
     const filters = useMemo(() => readCatalogFilters(searchParams), [searchParams]);
     const rawPage = Number(searchParams.get('page') || 1);
     const currentPage = Number.isInteger(rawPage) ? Math.min(500, Math.max(1, rawPage)) : 1;
@@ -157,7 +157,7 @@ const ProviderCatalogPage: React.FC = () => {
     ], [t]);
     const genreOptions = useMemo(() => [
         { value: '', label: t('filter.allGenres') },
-        ...GENRE_IDS[mediaType].map(id => ({ value: String(id), label: t(`providerCatalog.genres.${id}`) })),
+        ...GENRE_IDS[mediaType].map(id => ({ value: String(id), label: t(`genres.id_${id}`) })),
     ], [mediaType, t]);
     const filterFields = useMemo(() => {
         const currentYear = new Date().getFullYear();
@@ -233,7 +233,7 @@ const ProviderCatalogPage: React.FC = () => {
                                     const Icon = nextType === 'movies' ? Film : Tv;
                                     return <Link key={nextType} to={catalogLink(nextType, getCatalogGenre(genre, nextType === 'movies' ? 'movie' : 'tv'))}
                                         aria-current={active ? 'page' : undefined}
-                                        className={`${buttonClass} flex min-w-0 items-center justify-center gap-2 ${active ? 'border-red-600 bg-red-600 text-white hover:bg-red-500' : 'bg-white/5 text-white/70'}`}>
+                                        className={`${buttonClass} flex min-w-0 items-center justify-center gap-2 ${active ? 'border-red-600 bg-red-600 text-white hover:bg-red-700' : 'bg-white/5 text-white/70'}`}>
                                         <Icon aria-hidden="true" className={`h-4 w-4 shrink-0 text-white ${active ? '' : 'opacity-70'}`} />
                                         {t(nextType === 'movies' ? 'providerCatalog.films' : 'providerCatalog.series')}
                                     </Link>;

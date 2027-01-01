@@ -165,11 +165,11 @@ function episodeTarget(season: number | null, episode: number | null) {
   return { season: seasonOk ? season : null, episode: episodeOk ? episode : null };
 }
 
-/** « S01E01 », « S00E03 » (spécial) ; null sans saison ni épisode valides. */
-export function episodeCode(season: number | null, episode: number | null): string | null {
+/** Saison et épisode à écrire (saison 0 : spécial) ; null si l'un des deux manque. */
+export function episodeCode(season: number | null, episode: number | null): { season: number; episode: number } | null {
   const target = episodeTarget(season, episode);
   if (target.season === null || target.episode === null) return null;
-  return `S${pad(target.season)}E${pad(target.episode)}`;
+  return { season: target.season, episode: target.episode };
 }
 
 interface WatchTarget {

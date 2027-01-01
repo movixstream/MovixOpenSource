@@ -2,6 +2,7 @@ import './setup';
 import { deepStrictEqual as same, strictEqual as eq } from 'node:assert';
 import { test } from 'node:test';
 import { Source } from '../src/shared/types';
+import { colorIndex } from '../src/app/lib/account';
 import { ageOf, allows, certificationAge } from '../src/app/lib/age';
 import { genresText, lengthText } from '../src/app/lib/i18n';
 import * as library from '../src/app/lib/library';
@@ -196,6 +197,12 @@ for (const c of passer.segments as any[])
     if (settings.trustPendingProposals) found = mergeTrustedProposals(found, c.community, settings, c.duration);
     eq(JSON.stringify(found.filter((s) => resolveSegmentMode(settings, s.type) !== 'off').map((s) => [s.type, s.start, s.end])), JSON.stringify(c.expected));
   });
+// Mêmes cas que ProfileVisualsTest.kt (Android TV) et ProfileManagementTests.swift (Apple TV).
+test('profils : la même couleur sur chaque télé', () => {
+  eq(colorIndex('p1'), 0);
+  eq(colorIndex('3f2504e0-4f89-41d3-9a0c-0305e82c3301'), 5);
+  eq(colorIndex('1b4e28ba-2fa1-41d2-883f-0016d3cca427'), 1);
+});
 
 test('bandeau : saisons ou durée, puis deux genres', () => {
   // Les textes sont vides ici : seule leur clé est rendue.

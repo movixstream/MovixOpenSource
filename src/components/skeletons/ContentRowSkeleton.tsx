@@ -1,44 +1,17 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Skeleton } from '@/components/ui/Skeleton';
 import MediaCardSkeleton from './MediaCardSkeleton';
 import '../EmblaCarousel.css';
 
 interface ContentRowSkeletonProps {
   title?: ReactNode;
-  variant?: 'carousel' | 'posters';
   style?: CSSProperties;
   showRanking?: boolean;
   /** Réserver le gabarit d'une rangée encore éloignée sans monter ses skeletons. */
   reserveSpaceOnly?: boolean;
 }
 
-const ContentRowSkeleton = ({ title, variant = 'carousel', style, showRanking = false, reserveSpaceOnly = false }: ContentRowSkeletonProps) => {
-  // ContentRow utilise encore des affiches de 150 × 225 ; les pages catalogue
-  // et LazySection remplacent un EmblaCarousel (144 px, puis 192 px dès md).
-  if (variant === 'posters') {
-    return (
-      <div className={`mb-8 ${reserveSpaceOnly ? '' : 'animate-skeleton-fade'}`} aria-hidden="true">
-        <h2 className="text-2xl font-bold mb-4">{title ?? (reserveSpaceOnly ? <span className="block h-8" /> : <Skeleton width={192} height={32} />)}</h2>
-        <div className="relative">
-          <div className="flex overflow-hidden space-x-4">
-            {reserveSpaceOnly ? <div className="h-[225px]" /> : Array.from({ length: 12 }, (_, index) => (
-              <div key={index} className="flex-none w-[150px]">
-                <Skeleton variant="poster" height={225} />
-              </div>
-            ))}
-          </div>
-          {!reserveSpaceOnly && <div className="absolute left-0 inset-y-0 hidden md:flex items-center justify-center w-16 bg-gradient-to-r from-black/50 to-transparent">
-            <ChevronLeft className="w-8 h-8 text-white opacity-20" />
-          </div>}
-          {!reserveSpaceOnly && <div className="absolute right-0 inset-y-0 hidden md:flex items-center justify-center w-16 bg-gradient-to-l from-black/50 to-transparent">
-            <ChevronRight className="w-8 h-8 text-white opacity-20" />
-          </div>}
-        </div>
-      </div>
-    );
-  }
-
+const ContentRowSkeleton = ({ title, style, showRanking = false, reserveSpaceOnly = false }: ContentRowSkeletonProps) => {
   return (
     <div className={`mb-4 content-row-container -mx-3 md:-mx-4 relative ${reserveSpaceOnly ? '' : 'animate-skeleton-fade'}`} style={style} aria-hidden="true">
       <div className="flex justify-between items-center mb-2 px-4 md:px-6 relative">

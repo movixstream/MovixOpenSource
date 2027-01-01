@@ -2,39 +2,11 @@ import React from 'react';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import { Filter } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { genreName } from '@/utils/genreNames';
 import { genreSearchHref } from '@/utils/genreSearchLink';
 
 // Genre IDs from TMDB
-const GENRES: Record<number, string> = {
-  28: 'Action',
-  12: 'Aventure',
-  16: 'Animation',
-  35: 'Comédie',
-  80: 'Crime',
-  99: 'Documentaire',
-  18: 'Drame',
-  10751: 'Famille',
-  14: 'Fantastique',
-  36: 'Histoire',
-  27: 'Horreur',
-  10402: 'Musique',
-  9648: 'Mystère',
-  10749: 'Romance',
-  878: 'Science-Fiction',
-  10770: 'Téléfilm',
-  53: 'Thriller',
-  10752: 'Guerre',
-  37: 'Western',
-  // TV specific genres
-  10759: 'Action & Aventure',
-  10762: 'Enfants',
-  10763: 'Actualités',
-  10764: 'Téléréalité',
-  10765: 'Science-Fiction & Fantastique',
-  10766: 'Feuilleton',
-  10767: 'Talk-show',
-  10768: 'Guerre & Politique'
-};
+const GENRES = [28, 12, 16, 35, 80, 99, 18, 10751, 14, 36, 27, 10402, 9648, 10749, 878, 10770, 53, 10752, 37, 10759, 10762, 10763, 10764, 10765, 10766, 10767, 10768];
 
 // Images représentatives pour chaque genre
 const GENRE_IMAGES: Record<number, string> = {
@@ -88,11 +60,9 @@ const GenreFilter: React.FC<GenreFilterProps> = ({
   className = ''
 }) => {
   const { t } = useTranslation();
-  const genresToShow = onlyPopular 
-    ? getPopularGenres(mediaType)
-    : Object.entries(GENRES)
-        .filter(([_, name]) => name)
-        .sort((a, b) => a[1].localeCompare(b[1]));
+  const genresToShow = (onlyPopular ? getPopularGenres(mediaType) : GENRES)
+    .map((id): [string, string] => [String(id), genreName(t, id)]);
+  if (!onlyPopular) genresToShow.sort((a, b) => a[1].localeCompare(b[1]));
   
   // Si mode visuel, on n'affiche qu'une sélection limitée
   const displayGenres = visualMode 
@@ -160,15 +130,11 @@ const GenreFilter: React.FC<GenreFilterProps> = ({
 };
 
 // Helper function to get popular genres based on media type
-function getPopularGenres(mediaType: 'movie' | 'tv'): [string, string][] {
+function getPopularGenres(mediaType: 'movie' | 'tv'): number[] {
   const popularMovieGenres = [28, 12, 16, 35, 80, 18, 14, 27, 10749, 878, 53];
   const popularTVGenres = [10759, 16, 35, 80, 18, 10751, 10765, 10768, 9648];
   
-  const popularGenres = mediaType === 'movie' ? popularMovieGenres : popularTVGenres;
-  
-  return popularGenres
-    .filter(id => GENRES[id])
-    .map(id => [id.toString(), GENRES[id]]);
+  return mediaType === 'movie' ? popularMovieGenres : popularTVGenres;
 }
 
 // Function to get TMDB image URLs for genre backgrounds

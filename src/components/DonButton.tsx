@@ -151,7 +151,7 @@ const DonButton: React.FC = () => {
                   <Trans
                     i18nKey="donate.donationVipInfo"
                     components={{
-                      1: <span className="font-bold text-blue-400" />,
+                      1: <span className="font-bold text-red-400" />,
                       2: <span className="font-bold text-yellow-400" />
                     }}
                   />
@@ -169,7 +169,7 @@ const DonButton: React.FC = () => {
                         href={IX_MATRIX_URL}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-blue-400 hover:text-blue-300 underline transition-colors"
+                        className="text-red-400 hover:text-red-300 underline transition-colors"
                       >
                         {IX_MATRIX_ADDRESS}
                       </a>
@@ -194,7 +194,7 @@ const DonButton: React.FC = () => {
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
                   onClick={handleDonateClick}
-                  className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center gap-2"
+                  className="flex-1 px-4 py-2 bg-red-600 text-white rounded-[14px] hover:bg-red-700 transition-colors flex items-center justify-center gap-2"
                 >
                   <Heart className="w-4 h-4" />
                   {t('donate.donate')}

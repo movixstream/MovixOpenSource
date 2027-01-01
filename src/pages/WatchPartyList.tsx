@@ -117,7 +117,7 @@ const WatchPartyList: React.FC = () => {
   };
 
   return (
-    <SquareBackground squareSize={48} borderColor="rgba(99, 102, 241, 0.10)" className="min-h-screen bg-black text-white">
+    <SquareBackground squareSize={48} borderColor="rgba(255, 255, 255, 0.10)" className="min-h-screen bg-black text-white">
 
 
       {/* Back link */}
@@ -311,7 +311,7 @@ const WatchPartyList: React.FC = () => {
                         </Badge>
                         {(party.seasonNumber && party.episodeNumber) && (
                           <Badge variant="default" className="bg-transparent border border-white/20 text-white opacity-80 hover:bg-white/5">
-                            S{party.seasonNumber} E{party.episodeNumber}
+                            {t('watch.seasonEpisodeShort', { season: party.seasonNumber, episode: party.episodeNumber })}
                           </Badge>
                         )}
                       </div>

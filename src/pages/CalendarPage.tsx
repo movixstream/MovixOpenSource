@@ -460,7 +460,7 @@ const CalendarPage: React.FC = () => {
                   setSelectedDay(null);
                 }}
                 placeholder={t('calendar.searchPlaceholder')}
-                className="h-9 w-full rounded-lg border border-white/10 bg-white/5 pl-9 pr-8 text-sm text-white placeholder:text-white/35 outline-none transition-colors focus:border-red-500/40 focus:bg-white/[0.08] [&::-webkit-search-cancel-button]:hidden"
+                className="h-9 w-full rounded-lg border border-white/10 bg-white/5 pl-9 pr-8 text-sm text-white placeholder:text-white/35 outline-none transition-colors focus:border-white/50 focus:bg-white/[0.08] [&::-webkit-search-cancel-button]:hidden"
               />
               {query && (
                 <button

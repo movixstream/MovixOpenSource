@@ -203,7 +203,7 @@ export default function ReferralCard({ className = '' }: { className?: string })
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant="primary" onClick={handleCopy}>
+              <Button variant="default" onClick={handleCopy}>
                 <Copy className="h-4 w-4" aria-hidden="true" />
                 {t('referral.card.copyLink')}
               </Button>
@@ -256,7 +256,7 @@ export default function ReferralCard({ className = '' }: { className?: string })
               placeholder={t('referral.field.placeholder')}
               className="h-10 min-w-0 flex-1 rounded-full border border-white/10 bg-white/[0.04] px-4 text-[15px] uppercase tracking-[0.12em] text-white placeholder:normal-case placeholder:tracking-normal placeholder:text-white/35 focus:border-white/30 focus:outline-none sm:max-w-xs"
             />
-            <Button type="submit" variant="light" pending={claiming} disabled={!codeInput.trim()}>
+            <Button type="submit" variant="default" pending={claiming} disabled={!codeInput.trim()}>
               {t('referral.card.enterSubmit')}
             </Button>
           </div>

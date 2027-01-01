@@ -12,7 +12,7 @@
     <string name="age_page_empty_title">Nothing for this profile here</string>
     <string name="age_page_empty_body">The titles on this page are above the profile\'s age limit (%1$d+).</string>
     <string name="age_search_empty">No results for “%1$s” within this profile\'s age limit.</string>
-    <string name="age_watchlist_hidden">The titles in your list aren\'t available for this profile.</string>
+    <string name="age_watchlist_hidden">The titles in your watchlist aren\'t available for this profile.</string>
 
     <!-- Account settings. -->
     <string name="settings_account_age">Age restriction: %1$d+. Only titles rated for this age are shown.</string>

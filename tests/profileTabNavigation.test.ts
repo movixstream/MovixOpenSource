@@ -3,11 +3,11 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 
-type Navigation = typeof import('../src/components/profile/tabNavigation.ts');
+type Navigation = typeof import('../src/components/ui/tabNavigation.ts');
 
 // Module pur (aucun import) : transpilé et évalué sans Vite.
 function loadNavigation(): Navigation {
-  const source = readFileSync(new URL('../src/components/profile/tabNavigation.ts', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../src/components/ui/tabNavigation.ts', import.meta.url), 'utf8');
   const js = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;

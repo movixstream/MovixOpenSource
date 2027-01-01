@@ -3,7 +3,7 @@
 <resources>
     <!-- Qui regarde ? -->
     <string name="profiles_title">Qui regarde ?</string>
-    <string name="profiles_body">Reprise, historique et Ma liste suivent le profil choisi.</string>
+    <string name="profiles_body">Reprise, historique et « À voir » suivent le profil choisi.</string>
     <string name="profiles_current">Profil actuel</string>
     <string name="profiles_loading">Chargement des profils…</string>
     <string name="profiles_switching">Changement de profil…</string>
@@ -77,7 +77,7 @@
     <string name="home_screensaver_min">%1$d min</string>
 
     <!-- Menu de gauche -->
-    <string name="rail_body">Cache les entrées dont tu ne te sers pas. Réglages reste toujours là.</string>
+    <string name="rail_body">Cache les entrées dont tu ne te sers pas. Paramètres reste toujours là.</string>
     <string name="rail_last">Il faut garder au moins une entrée.</string>
 
     <!-- Lecture -->

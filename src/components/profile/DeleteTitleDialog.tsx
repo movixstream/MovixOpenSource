@@ -63,7 +63,7 @@ export default function DeleteTitleDialog({ open, title, busy, onCancel, onConfi
           <Button ref={cancelRef} variant="secondary" onClick={busy ? undefined : onCancel} aria-disabled={busy || undefined}>
             {t('profilePage.history.delete.cancel', 'Annuler')}
           </Button>
-          <Button variant="primary" onClick={onConfirm} pending={busy}>
+          <Button variant="default" onClick={onConfirm} pending={busy}>
             {t('profilePage.history.delete.confirm', 'Supprimer')}
           </Button>
         </div>

@@ -1,13 +1,15 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, Settings, Crown, ShieldCheck, ChevronDown } from 'lucide-react';
+import { Plus, Settings, Crown, ShieldCheck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../context/ProfileContext';
 import { useParentalCode } from '../context/ParentalCodeContext';
 import { limitOf, loosens } from '../utils/parentalCode';
 import AvatarSelector from '../components/AvatarSelector';
+import ReusableModal from '@/components/ui/reusable-modal';
+import { Select } from '@/components/ui/select';
 
 const ProfileSelection: React.FC = () => {
   const { t } = useTranslation();
@@ -21,30 +23,13 @@ const ProfileSelection: React.FC = () => {
   const [newAgeRestriction, setNewAgeRestriction] = useState(0);
   const [isFading, setIsFading] = useState(false);
 
-  // Custom dropdown state
-  const [ageDropdownOpen, setAgeDropdownOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-
   const ageRestrictionOptions = [
-    { value: 0, label: t('profile.noRestriction'), color: 'text-green-400' },
-    { value: 7, label: '7+', color: 'text-lime-400' },
-    { value: 12, label: '12+', color: 'text-yellow-400' },
-    { value: 16, label: '16+', color: 'text-orange-400' },
-    { value: 18, label: '18+', color: 'text-red-400' },
+    { value: '0', label: t('profile.noRestriction'), icon: <ShieldCheck aria-hidden="true" className="size-4 text-green-400" /> },
+    { value: '7', label: '7+', icon: <ShieldCheck aria-hidden="true" className="size-4 text-lime-400" /> },
+    { value: '12', label: '12+', icon: <ShieldCheck aria-hidden="true" className="size-4 text-yellow-400" /> },
+    { value: '16', label: '16+', icon: <ShieldCheck aria-hidden="true" className="size-4 text-orange-400" /> },
+    { value: '18', label: '18+', icon: <ShieldCheck aria-hidden="true" className="size-4 text-red-400" /> },
   ];
-
-  // Close dropdown on click outside
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setAgeDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  const currentSelectedOption = ageRestrictionOptions.find(o => o.value === newAgeRestriction) || ageRestrictionOptions[0];
 
   const handleProfileSelect = async (profileId: string) => {
     const target = profiles.find((profile) => profile.id === profileId)?.ageRestriction ?? 0;
@@ -85,7 +70,6 @@ const ProfileSelection: React.FC = () => {
     setNewProfileName('');
     setSelectedAvatar('');
     setNewAgeRestriction(0);
-    setAgeDropdownOpen(false);
   };
 
   const handleAvatarSelect = (avatarUrl: string) => {
@@ -201,167 +185,103 @@ const ProfileSelection: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* Create Profile Modal - Same style as ProfileManagement edit modal */}
-      <AnimatePresence>
-        {showCreateModal && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.3 }}
-            className="fixed inset-0 bg-black/80 flex items-center justify-center p-2 sm:p-4 z-[100000]"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) handleCloseCreateModal();
-            }}
-          >
-            <motion.div
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              transition={{ duration: 0.3 }}
-              className="bg-gray-900 rounded-2xl p-4 sm:p-6 w-full max-w-md max-h-[90vh] overflow-y-auto"
-            >
-              <h3 className="text-lg sm:text-xl font-bold text-white mb-4 sm:mb-6">{t('profile.createProfile')}</h3>
-
-              <div className="space-y-4 sm:space-y-6">
-                {/* Avatar section */}
-                <div className="flex flex-col items-center">
-                  <label className="block text-sm font-medium text-gray-300 mb-3">
-                    {t('profile.profilePhoto')}
-                  </label>
-                  <div className="relative">
-                    <motion.div
-                      whileHover={{ scale: 1.05 }}
-                      whileTap={{ scale: 0.95 }}
-                      className="w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden cursor-pointer border-2 border-gray-600 hover:border-red-600 transition-colors"
-                      onClick={() => setShowAvatarSelector(true)}
-                    >
-                      {selectedAvatar ? (
-                        <img
-                          src={selectedAvatar}
-                          alt={t('profile.selectedAvatar')}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <div className="w-full h-full bg-gray-700 flex items-center justify-center">
-                          <svg className="w-10 h-10 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                          </svg>
-                        </div>
-                      )}
-                    </motion.div>
-
-                    {/* Age restriction badge preview on avatar */}
-                    {newAgeRestriction > 0 && (
-                      <div className="absolute -bottom-2 -right-2 bg-red-600 rounded-full px-2.5 py-1 z-10 flex items-center gap-1 shadow-lg shadow-red-600/40">
-                        <ShieldCheck className="w-4 h-4 text-white" />
-                        <span className="text-sm font-bold text-white">{newAgeRestriction}+</span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Nom d'utilisateur */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">
-                    {t('profile.username')}
-                  </label>
-                  <input
-                    type="text"
-                    value={newProfileName}
-                    onChange={(e) => setNewProfileName(e.target.value)}
-                    placeholder={t('profile.enterName')}
-                    className="w-full p-3 bg-gray-800 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-red-600"
-                    maxLength={20}
+      <ReusableModal isOpen={showCreateModal} onClose={handleCloseCreateModal} title={t('profile.createProfile')} className="max-w-md">
+        <div className="space-y-4 sm:space-y-6">
+          {/* Avatar section */}
+          <div className="flex flex-col items-center">
+            <label className="block text-sm font-medium text-gray-300 mb-3">
+              {t('profile.profilePhoto')}
+            </label>
+            <div className="relative">
+              <motion.div
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                className="w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden cursor-pointer border-2 border-gray-600 hover:border-red-600 transition-colors"
+                onClick={() => setShowAvatarSelector(true)}
+              >
+                {selectedAvatar ? (
+                  <img
+                    src={selectedAvatar}
+                    alt={t('profile.selectedAvatar')}
+                    className="w-full h-full object-cover"
                   />
-                </div>
-
-                {/* Restriction d'âge - Custom dropdown */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">
-                    {t('profile.ageRestriction')}
-                  </label>
-                  <div className="relative" ref={dropdownRef}>
-                    <button
-                      type="button"
-                      onClick={() => setAgeDropdownOpen(!ageDropdownOpen)}
-                      className="w-full p-3 bg-gray-800 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-red-600 flex items-center justify-between cursor-pointer hover:bg-gray-750 transition-colors"
-                    >
-                      <div className="flex items-center gap-2">
-                        <ShieldCheck className={`w-4 h-4 ${currentSelectedOption.color}`} />
-                        <span>{currentSelectedOption.label}</span>
-                      </div>
-                      <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${ageDropdownOpen ? 'rotate-180' : ''}`} />
-                    </button>
-
-                    <AnimatePresence>
-                      {ageDropdownOpen && (
-                        <motion.div
-                          initial={{ opacity: 0, y: 4 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: 4 }}
-                          transition={{ duration: 0.15 }}
-                          className="absolute bottom-full left-0 right-0 mb-1 bg-gray-800 rounded-lg border border-gray-700 overflow-hidden z-50 shadow-xl"
-                        >
-                          {ageRestrictionOptions.map((option) => (
-                            <button
-                              key={option.value}
-                              onClick={() => {
-                                setNewAgeRestriction(option.value);
-                                setAgeDropdownOpen(false);
-                              }}
-                              className={`w-full px-3 py-2.5 flex items-center gap-2 hover:bg-gray-700 transition-colors text-left ${
-                                newAgeRestriction === option.value ? 'bg-gray-700/50' : ''
-                              }`}
-                            >
-                              <ShieldCheck className={`w-4 h-4 ${option.color}`} />
-                              <span className="text-white">{option.label}</span>
-                              {newAgeRestriction === option.value && (
-                                <span className="ml-auto text-red-500 text-sm">&#10003;</span>
-                              )}
-                            </button>
-                          ))}
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
+                ) : (
+                  <div className="w-full h-full bg-gray-700 flex items-center justify-center">
+                    <svg className="w-10 h-10 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                    </svg>
                   </div>
-                  <p className="text-xs text-gray-500 mt-1">{t('profile.ageRestrictionDesc')}</p>
-                </div>
-              </div>
+                )}
+              </motion.div>
 
-              <div className="flex flex-col sm:flex-row gap-3 mt-6">
-                <motion.button
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
-                  onClick={handleCloseCreateModal}
-                  className="flex-1 px-4 py-2 border border-gray-600 rounded-lg hover:border-white transition-colors"
-                >
-                  {t('common.cancel')}
-                </motion.button>
-                <motion.button
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
-                  onClick={handleCreateProfile}
-                  disabled={!newProfileName.trim() || !selectedAvatar}
-                  className="flex-1 px-4 py-2 bg-red-600 hover:bg-red-700 disabled:bg-gray-600 text-white rounded-lg transition-colors"
-                >
-                  {t('common.create')}
-                </motion.button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+              {/* Age restriction badge preview on avatar */}
+              {newAgeRestriction > 0 && (
+                <div className="absolute -bottom-2 -right-2 bg-red-600 rounded-full px-2.5 py-1 z-10 flex items-center gap-1 shadow-lg shadow-red-600/40">
+                  <ShieldCheck className="w-4 h-4 text-white" />
+                  <span className="text-sm font-bold text-white">{newAgeRestriction}+</span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Nom d'utilisateur */}
+          <div>
+            <label className="block text-sm font-medium text-gray-300 mb-2">
+              {t('profile.username')}
+            </label>
+            <input
+              type="text"
+              value={newProfileName}
+              onChange={(e) => setNewProfileName(e.target.value)}
+              placeholder={t('profile.enterName')}
+              className="w-full p-3 bg-gray-800 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-white"
+              maxLength={20}
+            />
+          </div>
+
+          {/* Restriction d'âge */}
+          <div>
+            <label className="block text-sm font-medium text-gray-300 mb-2">
+              {t('profile.ageRestriction')}
+            </label>
+            <Select
+              aria-label={t('profile.ageRestriction')}
+              value={String(newAgeRestriction)}
+              options={ageRestrictionOptions}
+              onChange={(value) => setNewAgeRestriction(Number(value))}
+            />
+            <p className="text-xs text-gray-500 mt-1">{t('profile.ageRestrictionDesc')}</p>
+          </div>
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-3 mt-6">
+          <motion.button
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={handleCloseCreateModal}
+            className="flex-1 px-4 py-2 border border-gray-600 rounded-lg hover:border-white transition-colors"
+          >
+            {t('common.cancel')}
+          </motion.button>
+          <motion.button
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={handleCreateProfile}
+            disabled={!newProfileName.trim() || !selectedAvatar}
+            className="flex-1 px-4 py-2 bg-red-600 hover:bg-red-700 disabled:bg-gray-600 text-white rounded-[14px] transition-colors"
+          >
+            {t('common.create')}
+          </motion.button>
+        </div>
+      </ReusableModal>
 
       {/* Avatar Selector */}
-      {showAvatarSelector && (
-        <AvatarSelector
-          isOpen={showAvatarSelector}
-          onClose={() => setShowAvatarSelector(false)}
-          onAvatarSelect={handleAvatarSelect}
-          currentAvatar={selectedAvatar}
-        />
-      )}
+      <AvatarSelector
+        isOpen={showAvatarSelector}
+        onClose={() => setShowAvatarSelector(false)}
+        onAvatarSelect={handleAvatarSelect}
+        currentAvatar={selectedAvatar}
+      />
     </div>
   );
 };

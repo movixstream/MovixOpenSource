@@ -44,7 +44,7 @@
     <string name="party_write">Écrire un message</string>
     <string name="party_message">Message</string>
     <string name="party_send">Envoyer</string>
-    <string name="party_settings">Réglages du salon</string>
+    <string name="party_settings">Paramètres du salon</string>
     <string name="party_mode">Mode</string>
     <string name="party_shared">Tout le monde commande</string>
     <string name="party_visible">Visible dans les salons publics</string>

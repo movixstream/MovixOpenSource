@@ -97,7 +97,7 @@ const source = {
     "Ajoutez-la pour installer l'application iOS et recevoir ses mises à jour.",
   iconURL,
   website,
-  tintColor: '#8b5cf6',
+  tintColor: '#dc2626',
   apps: [
     {
       name: 'Movix',
@@ -109,7 +109,7 @@ const source = {
         "ou SideStore la signe automatiquement avec votre identifiant Apple " +
         "au moment de l'installation.",
       iconURL,
-      tintColor: '#8b5cf6',
+      tintColor: '#dc2626',
       // L'IPA est compilée sans entitlements ni signature : la liste vide est
       // exacte, pas un oubli.
       appPermissions: { entitlements: [], privacy: {} },

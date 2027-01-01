@@ -14,7 +14,8 @@ import { airedEpisodeCount } from '../../utils/tvSeasons';
 import type { WatchItem } from './types';
 import { fetchTmdb, readStoredArray, readStoredRecord } from './storage';
 import { applyValues, unmarkEpisode } from './watchMarks';
-import { IconButton, buttonClass } from './ui';
+import { buttonClass } from '@/components/ui/buttonClass';
+import { IconButton } from './ui';
 
 type EpisodeListType = 'watched' | 'watchlist';
 
@@ -349,7 +350,7 @@ export default function TvEpisodePanel({ showId, showTitle, listType, onClose, d
           {heading && <p className="mt-0.5 text-[15px] text-white/60">{heading}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <Link to={detailsPath} className={buttonClass('secondary', 'sm')}>
+          <Link to={detailsPath} className={buttonClass({ variant: 'secondary', size: 'sm' }, 'shrink-0 gap-2')}>
             {t('profilePage.episodes.viewDetails', 'Voir la fiche')}
           </Link>
           <IconButton tone="light" label={t('profilePage.episodes.closePanel', 'Fermer le panneau des épisodes')} onClick={onClose}>

@@ -3,7 +3,6 @@ package com.movix.tv.ui.profiles
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -56,6 +55,7 @@ import com.movix.tv.data.local.UiPrefs
 import com.movix.tv.ui.components.AgeBadge
 import com.movix.tv.ui.components.MovixIcons
 import com.movix.tv.ui.components.PillButton
+import com.movix.tv.ui.components.focusBrackets
 import com.movix.tv.ui.components.focusProgress
 import com.movix.tv.ui.components.focusScale
 import com.movix.tv.ui.components.pressProgress
@@ -534,11 +534,12 @@ private fun AddProfileTile(onClick: () -> Unit, modifier: Modifier = Modifier) {
         Box(
             Modifier
                 .pressScale(press)
-                .focusScale(progress, max = 1.1f)
+                .focusScale(progress)
                 .size(112.dp)
-                .border(3.dp, if (focused) MovixColors.Red else Color.Transparent, CircleShape)
+                .padding(3.dp)
+                .focusBrackets { progress.value }
                 .clickable(interactionSource = source, indication = null, onClick = onClick)
-                .padding(7.dp)
+                .padding(4.dp)
                 .clip(CircleShape)
                 .background(MovixColors.Chip),
             contentAlignment = Alignment.Center,
@@ -579,17 +580,17 @@ private fun ProfileTile(
     val press = pressProgress(source)
     Column(modifier.width(120.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         // Badge « 12+ » des profils enfant, au coin de l'avatar comme sur le site ; il suit le zoom du focus.
-        Box(Modifier.pressScale(press).focusScale(progress, max = 1.1f)) {
+        Box(Modifier.pressScale(press).focusScale(progress)) {
             Box(
                 Modifier
                     .size(112.dp)
-                    // Anneau à la couleur d'accent au focus, comme les crochets des cartes.
-                    .border(3.dp, if (focused) MovixColors.Red else Color.Transparent, CircleShape)
+                    .padding(3.dp)
+                    .focusBrackets { progress.value }
                     .clickable(interactionSource = source, indication = null, onClick = onClick)
-                    .padding(7.dp),
+                    .padding(4.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                // Initiales sous l'image : visibles tant qu'elle charge ou si elle manque.
+                // Initiale sous l'image : visible tant qu'elle charge ou si elle manque.
                 AvatarFace(avatarUrl, profile.name, profile.id, 98.dp)
                 if (managing) {
                     Box(Modifier.size(98.dp).clip(CircleShape).background(ManageVeil), contentAlignment = Alignment.Center) {

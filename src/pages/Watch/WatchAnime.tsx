@@ -1104,7 +1104,7 @@ const WatchAnime: React.FC = () => {
           </p>
           <button
             onClick={() => navigate(-1)}
-            className="px-6 py-3 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors font-medium"
+            className="px-6 py-3 bg-red-600 hover:bg-red-700 text-white rounded-[14px] transition-colors font-medium"
           >
             {t('details.goBack')}
           </button>
@@ -1151,7 +1151,7 @@ const WatchAnime: React.FC = () => {
               </p>
               <button
                 onClick={() => navigate('/anime')}
-                className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg transition-colors"
+                className="bg-red-600 hover:bg-red-700 text-white px-6 py-3 rounded-[14px] transition-colors"
               >
                 {t('watch.backToAnimes')}
               </button>
@@ -1178,7 +1178,7 @@ const WatchAnime: React.FC = () => {
                         {[...Array(Math.min(5, s.episodes.length))].map((_, i) => (
                           <button
                             key={i}
-                            className="bg-blue-600 hover:bg-blue-700 px-2 py-1 rounded text-sm"
+                            className="bg-red-600 hover:bg-red-700 px-2 py-1 rounded-[10px] text-sm"
                             onClick={() => id && navigate(`/watch/anime/${encodeId(id)}/season/${idx + 1}/episode/${i + 1}`)}
                           >
                             Ep {i + 1}
@@ -1203,7 +1203,7 @@ const WatchAnime: React.FC = () => {
               </button>
               {animeData && animeData.seasons.length > 0 && (
                 <button
-                  className="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-md"
+                  className="bg-red-600 hover:bg-red-700 px-4 py-2 rounded-[14px]"
                   onClick={() => id && navigate(`/watch/anime/${encodeId(id)}/season/1/episode/1`)}
                 >
                   {t('watch.startSeries')}
@@ -1304,7 +1304,7 @@ const WatchAnime: React.FC = () => {
                       whileTap={{ scale: 0.95 }}
                       className="flex items-center gap-2 px-3 py-2 rounded-lg bg-black/70 text-white shadow-lg"
                     >
-                      <span>S{nextSeason}:{String(nextEpisodeNum).padStart(2, '0')}</span>
+                      <span>{t('watch.seasonEpisodeShort', { season: nextSeason, episode: nextEpisodeNum })}</span>
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
                       </svg>
@@ -1495,7 +1495,7 @@ const WatchAnime: React.FC = () => {
                     <div className="bg-gray-800/60 rounded-lg p-4 mb-6">
                       <h4 className="text-white text-md font-medium mb-1">{showDetails?.name}</h4>
                       <p className="text-gray-400 text-sm">
-                        S{season} E{episode} {episodeDetails?.name ? `- ${episodeDetails.name}` : ''}
+                        {t('watch.seasonEpisodeShort', { season: season, episode: episode })} {episodeDetails?.name ? `- ${episodeDetails.name}` : ''}
                       </p>
                     </div>
 
@@ -1503,7 +1503,7 @@ const WatchAnime: React.FC = () => {
                     {availableLanguages.length > 0 && (
                       <div className="mb-6">
                         <h4 className="text-white text-md font-semibold mb-3 flex items-center">
-                          <svg className="w-5 h-5 mr-2 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <svg className="w-5 h-5 mr-2 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129" />
                           </svg>
                           {t('watch.versionLabel')}
@@ -1639,7 +1639,7 @@ const WatchAnime: React.FC = () => {
               tvShowId={id || undefined}
               seasonNumber={Number(season)}
               episodeNumber={Number(episode)}
-              title={`${showDetails?.name} - S${season}E${episode}`}
+              title={`${showDetails?.name} - ${t('watch.seasonEpisodeShort', { season: season, episode: episode })}`}
               onNextEpisode={handleNextEpisodeFromPlayer}
               onPreviousEpisode={handlePreviousEpisode}
               onShowEpisodesMenu={() => setShowEpisodesMenu(!showEpisodesMenu)}

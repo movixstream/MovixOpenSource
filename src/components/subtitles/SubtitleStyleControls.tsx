@@ -2,7 +2,7 @@ import React, { useCallback, useId, useLayoutEffect, useMemo, useRef, useState }
 import { ChevronDown, Loader2, RotateCcw, Upload, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { BgColorPickerPanel } from '@/components/Settings/BgColorPickerPanel';
-import { SettingsToggle } from '@/components/Settings/SettingsToggle';
+import { Switch } from '@/components/ui/switch';
 import { SmoothRange } from '@/components/ui/SmoothRange';
 import { useCustomSubtitleFont } from '@/hooks/useCustomSubtitleFont';
 import { SUBTITLE_CUSTOM_FONT_ACCEPT } from '@/utils/subtitleCustomFont';
@@ -493,9 +493,9 @@ export const SubtitleStyleControls: React.FC<SubtitleStyleControlsProps> = ({
       titleId={backgroundTitleId}
       keywords="fond,bandeau,opacité,background"
       aside={(
-        <SettingsToggle
+        <Switch
           checked={preferences.backgroundEnabled}
-          onToggle={() => onChange({ backgroundEnabled: !preferences.backgroundEnabled })}
+          onCheckedChange={() => onChange({ backgroundEnabled: !preferences.backgroundEnabled })}
           aria-labelledby={backgroundTitleId}
         />
       )}

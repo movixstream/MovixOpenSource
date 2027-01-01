@@ -7,7 +7,7 @@ import { Switch } from '../ui/switch';
 import { parseIntegerInput } from './vipDonationSettingsForm';
 
 // Anneau de focus doré pour tout le panneau (les champs du site sont en rouge).
-export const settingsInputClass = 'focus-visible:ring-amber-400/50';
+export const settingsInputClass = 'focus-visible:ring-white';
 export const invalidInputClass = 'border-red-400/50 bg-red-500/[0.06] hover:bg-red-500/[0.08] focus:bg-red-500/[0.1]';
 
 interface SettingsSectionProps {
@@ -263,7 +263,7 @@ export const TestLink: React.FC<TestLinkProps> = ({ href, label, ariaLabel, show
       aria-label={ariaLabel ?? (showLabel ? undefined : label)}
       className={cn(
         'group inline-flex shrink-0 items-center justify-center rounded-lg border border-white/10 text-white/65 transition-colors',
-        'hover:border-white/25 hover:bg-white/5 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50',
+        'hover:border-white/25 hover:bg-white/5 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
         sizeClassName
       )}
     >

@@ -5,6 +5,8 @@ import { getFrembedBase } from '../utils/frembedConfig';
 import React, { useEffect, useLayoutEffect, useRef, useState, useCallback, forwardRef, useImperativeHandle, memo, useMemo, useSyncExternalStore } from 'react';
 import type HlsType from 'hls.js';
 import { Play, Pause, Volume2, VolumeX, Maximize, Minimize, Settings, Rewind, FastForward, Volume1, ChevronRight, PictureInPicture, Users, Loader2, Repeat, Cast, Airplay, Info, X, Copy, Check, Lock, Gauge, Scissors, MoreHorizontal } from 'lucide-react';
+import { SmoothRange } from '@/components/ui/SmoothRange';
+import { formatVolumePercent } from '@/utils/playerVolume';
 import { useLocation, useNavigate } from 'react-router-dom';
 import SkipSegmentPrompt from './SkipSegmentPrompt';
 import SkipTransitionOverlay, { SKIP_FADE_IN_MS, SKIP_FADE_OUT_MS } from './SkipTransitionOverlay';
@@ -6054,13 +6056,11 @@ const [, setIsBuffering] = useState(false);
   };
 
   // Updated Volume Slider Handler
-  const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleVolumeChange = (nextVolume: number) => {
     const video = videoRef.current;
     if (!video) return;
 
-    let newVolume = parseFloat(e.target.value);
-    if (isNaN(newVolume)) return;
-    newVolume = clampVolume(newVolume);
+    const newVolume = clampVolume(nextVolume);
     video.volume = newVolume;
     setVolume(newVolume);
     writeLocalStorage('playerVolume', newVolume.toString());
@@ -11721,7 +11721,7 @@ const [, setIsBuffering] = useState(false);
               {castStatus.errorCode === 'MOVIX_RELAY_RELOAD_REQUIRED' && <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="mt-3 rounded-lg bg-amber-400 px-4 py-2 text-sm font-bold text-black transition-colors hover:bg-amber-300"
+                className="mt-3 rounded-[14px] bg-red-600 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-red-700"
               >
                 {t('watch.reloadToRetry')}
               </button>}
@@ -11809,7 +11809,7 @@ const [, setIsBuffering] = useState(false);
                       );
                     }
                   }}
-                  className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-xl border border-red-500 bg-red-600 px-4 text-sm font-bold text-white shadow-xl transition-colors duration-200 hover:border-red-400 hover:bg-red-700 sm:px-5 sm:text-base"
+                  className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-[14px] border border-red-500 bg-red-600 px-4 text-sm font-bold text-white shadow-xl transition-colors duration-200 hover:border-red-400 hover:bg-red-700 sm:px-5 sm:text-base"
                   title={t('watch.playPause')}
                 >
                   {castStatus.state === 'playing'
@@ -12020,7 +12020,7 @@ const [, setIsBuffering] = useState(false);
           <div className="absolute top-0 left-0 right-0 z-20 bg-black shadow-lg">
             <div className="flex items-center justify-between px-6 py-3">
               <div className="flex items-center gap-3">
-                <svg xmlns="http://www.w3.org/2000/svg" className="w-6 h-6 text-blue-500" viewBox="0 0 24 24" fill="currentColor">
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-6 h-6 text-red-500" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M19 7h-8v6h8V7zm2-4H3C1.9 3 1 3.9 1 5v14c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H3V5h18v14z" />
                 </svg>
                 <div className="flex flex-col">
@@ -12641,7 +12641,7 @@ const [, setIsBuffering] = useState(false);
             whileTap={{ scale: 0.95 }}
             className="flex items-center gap-2 px-3 py-2 rounded-lg bg-black/70 text-white shadow-lg"
           >
-            <span>S{nextEpisode.seasonNumber || 1}:{String(nextEpisode.episodeNumber || 1).padStart(2, '0')}</span>
+            <span>{t('watch.seasonEpisodeShort', { season: nextEpisode.seasonNumber || 1, episode: nextEpisode.episodeNumber || 1 })}</span>
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
             </svg>
@@ -12858,19 +12858,8 @@ const [, setIsBuffering] = useState(false);
                       ${isMobile ? 'w-0' : 'ml-2 w-[112px]'}
                       ${!isMobile && !isFullscreen ? 'w-0 group-hover/volume:w-[112px]' : ''}
                     `}>
-                      <div className="w-[100px] mx-[6px] flex items-center h-full">
-                        <input
-                          type="range"
-                          min="0"
-                          max="1"
-                          step="0.01"
-                          value={volume} // Keep slider value controlled by state
-                          onChange={handleVolumeChange} // Use updated handler
-                          className="w-full accent-red-600 appearance-none h-1 rounded-full"
-                          style={{
-                            background: `linear-gradient(to right, #dc2626 ${volume * 100}%, rgba(255, 255, 255, 0.2) ${volume * 100}%)`
-                          }}
-                        />
+                      <div className="w-[92px] mx-[10px] flex items-center h-full">
+                        <SmoothRange size="sm" label={t('watch.volume')} min={0} max={1} step={0.01} value={volume} formatValue={formatVolumePercent} animateExternalValue={false} onPreview={handleVolumeChange} />
                       </div>
                     </div>
                   </div>
@@ -13192,7 +13181,7 @@ const [, setIsBuffering] = useState(false);
                       {/* Message préventif explicatif — masqué si rien n'est disponible,
                           l'encart jaune plus bas prend le relais avec un message clair. */}
                       {(canRequestAirPlay || castAvailable) && (
-                        <div className="mb-3 p-2 bg-blue-900/30 border border-blue-700/50 rounded text-xs text-blue-200">
+                        <div className="mb-3 p-2 bg-white/10 border border-white/20 rounded text-xs text-white/80">
                           <div className="font-medium mb-1">⚠️ {t('watch.importantInfo')}</div>
                           {canRequestAirPlay && !castAvailable ? (
                             <>
@@ -13740,7 +13729,7 @@ const [, setIsBuffering] = useState(false);
                 )}
                 <div className="flex-1">
                   <div className="text-xs text-gray-400 mb-1">
-                    S{seasonNumber} E{episodeNumber} • {t('watch.inProgress')}
+                    {t('watch.seasonEpisodeShort', { season: seasonNumber, episode: episodeNumber })} • {t('watch.inProgress')}
                   </div>
                   <h4 className="text-white font-medium mb-1">
                     {shouldHide('episodeNames', isSeen(seasonNumber, episodeNumber))
@@ -13845,8 +13834,8 @@ const [, setIsBuffering] = useState(false);
           >
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
-                <Info className="w-4 h-4 text-blue-400" />
-                <span className="text-sm font-bold text-blue-400">{t('watch.streamInfoTitle')}</span>
+                <Info className="w-4 h-4 text-white/80" />
+                <span className="text-sm font-bold text-white/80">{t('watch.streamInfoTitle')}</span>
               </div>
               <button onClick={() => setShowStreamInfo(false)} className="p-1 hover:bg-gray-700 rounded-lg transition-colors">
                 <X className="w-4 h-4" />

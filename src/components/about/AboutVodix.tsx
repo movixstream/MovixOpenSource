@@ -81,7 +81,7 @@ const AboutVodix: React.FC<{ posterUrl: string | null }> = ({ posterUrl }) => {
           action={(
             <Link
               to={`/watch/movie/${INTERSTELLAR_ID}`}
-              className="inline-flex h-9 items-center rounded-full bg-red-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-red-700 active:scale-[0.97]"
+              className="inline-flex h-9 items-center rounded-[14px] bg-red-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-red-700 active:scale-[0.97]"
             >
               {t('whatIsMovix.radar.watch')}
             </Link>

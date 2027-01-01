@@ -41,7 +41,7 @@ const DernierLecteurPage: React.FC = () => {
 
   return (
     <TutoLayout
-      icon={<History className="w-10 h-10 text-indigo-400" />}
+      icon={<History className="w-10 h-10 text-red-400" />}
       title={t('help.dernierLecteur.title')}
       heroSub={t('help.dernierLecteur.heroSub')}
       sections={sections}

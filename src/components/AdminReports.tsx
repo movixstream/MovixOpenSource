@@ -8,13 +8,7 @@ import {
 } from 'lucide-react';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from './ui/select';
+import { Select } from './ui/select';
 import ReusableModal from './ui/reusable-modal';
 import { getTmdbLanguage } from '../i18n';
 
@@ -258,30 +252,32 @@ const AdminReports: React.FC = () => {
 
             {/* Filters */}
             <div className="flex flex-wrap gap-3 items-center">
-                <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v)}>
-                    <SelectTrigger className="w-[160px] bg-gray-800 border-gray-700">
-                        <SelectValue placeholder={t('admin.status')} />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="pending">{t('admin.pending')}</SelectItem>
-                        <SelectItem value="resolved">{t('admin.resolvedPlural')}</SelectItem>
-                        <SelectItem value="dismissed">{t('admin.rejectedPlural')}</SelectItem>
-                        <SelectItem value="all">{t('common.all')}</SelectItem>
-                    </SelectContent>
-                </Select>
+                <Select
+                  value={statusFilter}
+                  onChange={(v) => setStatusFilter(v)}
+                  className="w-[160px]"
+                  placeholder={t('admin.status')}
+                  options={[
+                    { value: 'pending', label: t('admin.pending') },
+                    { value: 'resolved', label: t('admin.resolvedPlural') },
+                    { value: 'dismissed', label: t('admin.rejectedPlural') },
+                    { value: 'all', label: t('common.all') },
+                  ]}
+                />
 
-                <Select value={typeFilter} onValueChange={(v) => setTypeFilter(v)}>
-                    <SelectTrigger className="w-[180px] bg-gray-800 border-gray-700">
-                        <SelectValue placeholder={t('admin.type')} />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="all">{t('admin.allTypes')}</SelectItem>
-                        <SelectItem value="comment">{t('admin.comments')}</SelectItem>
-                        <SelectItem value="reply">{t('admin.replies')}</SelectItem>
-                        <SelectItem value="shared_list">{t('admin.sharedLists')}</SelectItem>
-                        <SelectItem value="segment">{t('admin.segments')}</SelectItem>
-                    </SelectContent>
-                </Select>
+                <Select
+                  value={typeFilter}
+                  onChange={(v) => setTypeFilter(v)}
+                  className="w-[180px]"
+                  placeholder={t('admin.type')}
+                  options={[
+                    { value: 'all', label: t('admin.allTypes') },
+                    { value: 'comment', label: t('admin.comments') },
+                    { value: 'reply', label: t('admin.replies') },
+                    { value: 'shared_list', label: t('admin.sharedLists') },
+                    { value: 'segment', label: t('admin.segments') },
+                  ]}
+                />
 
                 <Button variant="secondary" onClick={() => fetchReports(1)} disabled={loading}>
                     <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
