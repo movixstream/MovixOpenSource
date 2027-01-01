@@ -25,6 +25,12 @@
     <string name="season_n">Season %d</string>
     <string name="season_upcoming">%s · Upcoming</string>
     <string name="scheduled_date">Scheduled for %s</string>
+    <string name="upcoming_title">Upcoming episode</string>
+    <string name="upcoming_movie_title">Upcoming movie</string>
+    <string name="release_date">Release scheduled for %s</string>
+    <string name="not_released">Not released · %s</string>
+    <string name="upcoming_body">%s. Players may be unavailable. You can still try starting playback.</string>
+    <string name="upcoming_continue">Continue anyway</string>
     <string name="episode_short">E%d</string>
     <string name="episode_n">Episode %d</string>
     <string name="minutes_left">%d min left</string>
@@ -96,10 +102,14 @@
     <string name="settings_tmdb_ok">Key accepted.</string>
     <string name="settings_tmdb_bad">TMDB rejected this key. Check it and try again.</string>
     <string name="settings_tmdb_network">TMDB isn\'t responding. Check the connection.</string>
+    <string name="settings_tmdb_reset">Go back to Movix\'s key</string>
+    <string name="settings_tmdb_default">Movix\'s key is in use again.</string>
     <string name="settings_language">Language</string>
     <string name="lang_auto">TV language</string>
     <string name="settings_about">About</string>
     <string name="settings_version">Version %s</string>
+    <string name="settings_about_tmdb">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
+    <string name="settings_about_license">Open source under the CC BY-NC 4.0 license.</string>
 
     <string name="link_title">Connect your TV to your Movix account</string>
     <string name="link_step1_before">"On your phone, open "</string>
@@ -120,6 +130,10 @@
     <string name="settings_logout_body">History and lists will be erased from this TV, not from your account. The VIP key is removed from the TV.</string>
     <string name="settings_account_synced">Resume, history and watchlist are synced with the website.</string>
 
+    <string name="address_title">New Movix address?</string>
+    <string name="address_body">A public list announces %1$s, which the app doesn\'t know. Accept only if it really is the address of the site you use: your account and VIP key will be sent there.</string>
+    <string name="address_use">Use %1$s</string>
+    <string name="address_later">Later</string>
     <string name="settings_vip_title">VIP key</string>
     <string name="settings_vip_body">Your Movix VIP key (VIP-…). The TV plays every source, with or without a key.</string>
     <string name="settings_vip_save">Check and save</string>
@@ -128,6 +142,10 @@
     <string name="settings_vip_lifetime">VIP active, no end date.</string>
     <string name="settings_vip_none">No VIP key.</string>
     <string name="settings_vip_bad">This key isn\'t VIP, or it has expired.</string>
+    <string name="settings_vip_unknown">The server doesn\'t recognise this key.</string>
+    <string name="settings_vip_expired">This key has expired.</string>
+    <string name="settings_vip_inactive">This key is no longer active.</string>
+    <string name="settings_vip_unavailable">Service temporarily unavailable.</string>
     <string name="settings_vip_network">The Movix server isn\'t responding. Check the connection.</string>
 
     <string name="player_extracting">Extracting the player on the TV…</string>
@@ -152,6 +170,8 @@
     <string name="player_audio">Audio</string>
     <string name="player_subtitles">Subtitles</string>
     <string name="player_offset">Offset</string>
+    <string name="player_offset_reset">Reset</string>
+    <string name="player_subtitles_failed">These subtitles won\'t load.</string>
     <string name="player_speed">Speed</string>
     <string name="player_format">Format</string>
     <string name="player_group_server">Movix server</string>

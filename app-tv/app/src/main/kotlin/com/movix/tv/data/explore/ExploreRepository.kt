@@ -77,6 +77,7 @@ class ExploreRepository(private val api: TmdbApi, private val catalog: CatalogRe
 
     suspend fun saga(id: Int): Saga {
         val c = api.collection(id)
+        if (Found.sagaAdult(c.parts)) throw IOException("saga refusée")
         val films = Explore.sagaOrder(c.parts) { it.releaseDate }.mapNotNull { it.toMediaItem(MediaType.MOVIE) }
         return Saga(id, c.name.orEmpty(), c.overview.orEmpty(), c.posterPath, c.backdropPath, allowed(films))
     }

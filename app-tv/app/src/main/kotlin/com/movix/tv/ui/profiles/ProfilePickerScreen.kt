@@ -79,9 +79,6 @@ private sealed interface ListFocus {
     data object Manage : ListFocus
 }
 
-/** Limite d'âge proposée d'office à un profil créé sur la télé (profil enfant). */
-private const val NEW_PROFILE_LIMIT = 7
-
 /** Voile posé sur les avatars en mode gestion, sous le crayon. */
 private val ManageVeil = Color(0x99000000)
 
@@ -104,6 +101,7 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
     val container = LocalContext.current.container
     val scope = rememberCoroutineScope()
     val account by container.accounts.state.collectAsStateWithLifecycle()
+    val gone by container.accounts.profileGone.collectAsStateWithLifecycle()
     val values by container.store.values.collectAsStateWithLifecycle()
     // Avatars du site (`/avatars/…`) : servis par le domaine actuel du site.
     val siteHost = rememberSiteHost()
@@ -225,7 +223,7 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
         error = null
         editorFocus = EditorFocus.ENTRY
         // Un avatar que les autres profils n'ont pas, proposé d'office : on peut le changer.
-        draft = ProfileDraft(null, defaultName, ProfileRules.newProfileAvatar(profiles.map { it.avatar }), NEW_PROFILE_LIMIT)
+        draft = ProfileDraft(null, defaultName, ProfileRules.newProfileAvatar(profiles.map { it.avatar }), limit = 0)
     }
 
     fun setManaging(on: Boolean) {
@@ -351,7 +349,7 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
                 PickerView.SIGNED_OUT -> stringResource(R.string.profiles_signed_out_title)
             }
             val body = when (view) {
-                PickerView.LIST -> stringResource(if (managing) R.string.profiles_manage_body else R.string.profiles_body)
+                PickerView.LIST -> stringResource(if (managing) R.string.profiles_manage_body else if (gone) R.string.profiles_gone else R.string.profiles_body)
                 PickerView.EDITOR, PickerView.AVATARS ->
                     stringResource(if (editing?.original == null) R.string.profiles_new_body else R.string.profiles_edit_body)
                 PickerView.CONFIRM_DELETE -> null
@@ -360,7 +358,7 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
             Text(title, style = MovixType.Hero, textAlign = TextAlign.Center, modifier = Modifier.width(820.dp))
             if (body != null) {
                 Spacer(Modifier.height(8.dp))
-                Text(body, style = MovixType.Body, textAlign = TextAlign.Center, modifier = Modifier.width(620.dp))
+                Text(body, style = if (gone && view == PickerView.LIST && !managing) MovixType.Body.copy(color = MovixColors.Red) else MovixType.Body, textAlign = TextAlign.Center, modifier = Modifier.width(620.dp))
             }
             Spacer(Modifier.height(36.dp))
             when (view) {
@@ -429,7 +427,7 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
                 Box(Modifier.height(22.dp)) {
                     when {
                         switching -> Text(stringResource(R.string.profiles_switching), style = MovixType.Meta)
-                        switchFailed -> Text(stringResource(R.string.profiles_error), style = MovixType.Body.copy(color = MovixColors.Red))
+                        switchFailed -> Text(stringResource(R.string.profiles_switch_error), style = MovixType.Body.copy(color = MovixColors.Red))
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -610,8 +608,8 @@ private fun ProfileTile(
         )
         Box(Modifier.height(18.dp)) {
             when {
-                current -> Text(stringResource(R.string.profiles_current), style = MovixType.Kicker.copy(color = MovixColors.Red, fontSize = 11.sp))
                 managing && focused -> Text(stringResource(R.string.profiles_manage_edit), style = MovixType.Kicker.copy(fontSize = 11.sp))
+                current -> Text(stringResource(R.string.profiles_current), style = MovixType.Kicker.copy(color = MovixColors.Red, fontSize = 11.sp))
             }
         }
     }

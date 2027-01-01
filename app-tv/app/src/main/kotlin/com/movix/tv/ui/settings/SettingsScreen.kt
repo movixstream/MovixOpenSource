@@ -1,11 +1,8 @@
 package com.movix.tv.ui.settings
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import com.movix.tv.BuildConfig
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,15 +10,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,16 +37,13 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Text
 import com.movix.tv.R
+import com.movix.tv.data.account.VipProfileRule
 import com.movix.tv.container
 import com.movix.tv.data.local.TvKeys
 import com.movix.tv.data.local.UiKeys
@@ -65,6 +54,7 @@ import com.movix.tv.ui.components.PillButton
 import com.movix.tv.ui.components.rememberAgeLimit
 import com.movix.tv.ui.components.rememberParentalGate
 import com.movix.tv.ui.library.ConfirmDialog
+import com.movix.tv.ui.profiles.NameField
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
 import com.movix.tv.ui.theme.appLanguage
@@ -149,6 +139,8 @@ fun SettingsScreen(
                     // En revenant du contenu, le focus retrouve la section ouverte.
                     .focusRestorer(selectedTab)
                     .focusGroup()
+                    // Le dernier onglet ne touche pas le bord de l'écran.
+                    .padding(bottom = 24.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
@@ -192,7 +184,11 @@ fun SettingsScreen(
                             LanguageRow()
                         }
                         Pane.UPDATE -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { UpdateSection() }
-                        Pane.ABOUT -> PaneHeader(stringResource(R.string.settings_about), stringResource(R.string.settings_version, BuildConfig.VERSION_NAME))
+                        Pane.ABOUT -> Column {
+                            PaneHeader(stringResource(R.string.settings_about), stringResource(R.string.settings_version, BuildConfig.VERSION_NAME))
+                            Text(stringResource(R.string.settings_about_tmdb), style = MovixType.Body)
+                            Text(stringResource(R.string.settings_about_license), style = MovixType.Body, modifier = Modifier.padding(top = 8.dp))
+                        }
                     }
                 }
             }
@@ -288,7 +284,10 @@ private fun VipPane() {
         scope.launch {
             vipMessage = when (container.accounts.submitVip(vipInput)) {
                 VipSubmitResult.OK -> null
-                VipSubmitResult.INVALID -> R.string.settings_vip_bad
+                VipSubmitResult.UNKNOWN -> R.string.settings_vip_unknown
+                VipSubmitResult.EXPIRED -> R.string.settings_vip_expired
+                VipSubmitResult.INACTIVE -> R.string.settings_vip_inactive
+                VipSubmitResult.UNAVAILABLE -> R.string.settings_vip_unavailable
                 VipSubmitResult.NETWORK -> R.string.settings_vip_network
             }
             vipBusy = false
@@ -301,13 +300,13 @@ private fun VipPane() {
         Text(stringResource(R.string.settings_vip_body), style = MovixType.Body)
         Spacer(Modifier.height(12.dp))
         // Clé VIP : lettres, chiffres et tirets (`VIP-…`).
-        KeyField(vipInput, { vipInput = it.filter { c -> c.isLetterOrDigit() || c == '-' || c == '_' } }, ::saveVip)
+        NameField(vipInput, { vipInput = it.filter { c -> c.code < 128 && c.isLetterOrDigit() || c == '-' || c == '_' } }, "", KeyboardCapitalization.None, hidden = true, onDone = ::saveVip)
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PillButton(stringResource(R.string.settings_vip_save), ::saveVip)
             if (vip.key != null) {
                 PillButton(stringResource(R.string.settings_vip_remove), {
-                    scope.launch { container.vip.clear(); vipInput = ""; vipMessage = null }
+                    container.appScope.launch { container.accounts.removeVip() }; vipInput = ""; vipMessage = null
                 })
             }
         }
@@ -316,9 +315,10 @@ private fun VipPane() {
             vipMessage != null -> stringResource(vipMessage!!)
             vip.vip && vip.expiresAt != null -> stringResource(R.string.settings_vip_until, formatDate(vip.expiresAt!!, Locale.forLanguageTag(appLanguage())))
             vip.vip -> stringResource(R.string.settings_vip_lifetime)
+            vip.refused -> stringResource(R.string.settings_vip_bad)
             else -> stringResource(R.string.settings_vip_none)
         }
-        Text(vipStatus, style = MovixType.Body.copy(color = if (vipMessage != null) MovixColors.Red else MovixColors.Text))
+        Text(vipStatus, style = MovixType.Body.copy(color = if (vipMessage != null || vip.refused) MovixColors.Red else MovixColors.Text))
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -328,6 +328,7 @@ private fun TmdbPane() {
     val container = LocalContext.current.container
     val scope = rememberCoroutineScope()
     var key by remember { mutableStateOf(container.store.get(TvKeys.TMDB_KEY).orEmpty()) }
+    var saved by remember { mutableStateOf(key.isNotEmpty()) }
     var message by remember { mutableStateOf<Int?>(null) }
     var busy by remember { mutableStateOf(false) }
 
@@ -337,7 +338,7 @@ private fun TmdbPane() {
         scope.launch {
             val k = key.trim()
             message = when (runCatching { container.tmdb.validateKey(k) }.getOrNull()) {
-                true -> { container.store.set(TvKeys.TMDB_KEY, k); R.string.settings_tmdb_ok }
+                true -> { container.store.set(TvKeys.TMDB_KEY, k); saved = true; R.string.settings_tmdb_ok }
                 false -> R.string.settings_tmdb_bad
                 null -> R.string.settings_tmdb_network
             }
@@ -350,36 +351,22 @@ private fun TmdbPane() {
         Spacer(Modifier.height(4.dp))
         Text(stringResource(R.string.settings_tmdb_body), style = MovixType.Body)
         Spacer(Modifier.height(12.dp))
-        KeyField(key, { key = it.filter { c -> c.isLetterOrDigit() } }, ::save)
+        NameField(key, { key = it.filter { c -> c.isLetterOrDigit() } }, "", KeyboardCapitalization.None, hidden = true, onDone = ::save)
         Spacer(Modifier.height(12.dp))
-        PillButton(stringResource(R.string.settings_tmdb_save), ::save)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PillButton(stringResource(R.string.settings_tmdb_save), ::save)
+            if (saved) {
+                PillButton(stringResource(R.string.settings_tmdb_reset), {
+                    scope.launch { container.store.set(TvKeys.TMDB_KEY, null); saved = false; key = ""; message = R.string.settings_tmdb_default }
+                })
+            }
+        }
         message?.let {
             Spacer(Modifier.height(10.dp))
-            Text(stringResource(it), style = MovixType.Body.copy(color = if (it == R.string.settings_tmdb_ok) MovixColors.Text else MovixColors.Red))
+            Text(stringResource(it), style = MovixType.Body.copy(color = if (it == R.string.settings_tmdb_ok || it == R.string.settings_tmdb_default) MovixColors.Text else MovixColors.Red))
         }
         Spacer(Modifier.height(24.dp))
     }
-}
-
-@Composable
-private fun KeyField(value: String, onChange: (String) -> Unit, onDone: () -> Unit) {
-    val source = remember { MutableInteractionSource() }
-    val focused by source.collectIsFocusedAsState()
-    BasicTextField(
-        value = value,
-        onValueChange = onChange,
-        singleLine = true,
-        textStyle = MovixType.Button.copy(fontSize = 15.sp),
-        cursorBrush = SolidColor(MovixColors.Text),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done, autoCorrectEnabled = false),
-        keyboardActions = KeyboardActions(onDone = { onDone() }),
-        interactionSource = source,
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MovixColors.Panel, RoundedCornerShape(10.dp))
-            .border(2.dp, if (focused) MovixColors.Text else MovixColors.Line, RoundedCornerShape(10.dp))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-    )
 }
 
 /**
@@ -387,11 +374,6 @@ private fun KeyField(value: String, onChange: (String) -> Unit, onDone: () -> Un
  * est un BIGINT) ; la chaîne brute si elle ne se lit pas.
  */
 private fun formatDate(iso: String, locale: Locale): String = runCatching {
-    // La base garde `expires_at` en secondes ou en millisecondes selon la clé :
-    // sous 10^12, c'est des secondes (sinon la date tombe en janvier 1970).
-    val date = iso.toLongOrNull()
-        ?.let { if (it < 1_000_000_000_000L) it * 1000 else it }
-        ?.let { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate() }
-        ?: OffsetDateTime.parse(iso).toLocalDate()
+    val date = OffsetDateTime.parse(VipProfileRule.isoExpiry(iso)).atZoneSameInstant(java.time.ZoneId.systemDefault())
     date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
 }.getOrDefault(iso.take(10))

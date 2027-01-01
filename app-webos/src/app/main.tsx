@@ -4,14 +4,16 @@ import { useEffect, useState } from 'preact/hooks';
 import * as account from './lib/account';
 import { limit } from './lib/age';
 import { shows } from './lib/explore';
-import { focusDefault, focusRail, inRail, install, keepFocus } from './lib/focus';
+import { focusRail, inRail, install, keepFocus } from './lib/focus';
 import { t } from './lib/i18n';
 import * as nav from './lib/nav';
-import { connect, site } from './lib/service';
+import { locked } from './lib/parental';
+import { acceptAddress, connect, onNewAddress, site } from './lib/service';
+import { checkIfDue, pending } from './lib/update';
 import { ACCENTS, get, prefs, set, useStore } from './lib/store';
 import { LivePlayerScreen } from './player/liveScreen';
 import { PlayerScreen } from './player/screen';
-import { CodeScreen } from './screens/code';
+import { CodeScreen, withCode } from './screens/code';
 import { LinkScreen } from './screens/account';
 import { Browse, Collection, TitleMenu } from './screens/browse';
 import { CineGraphScreen, CineMapScreen, CineWhyScreen } from './screens/cinegraph';
@@ -22,10 +24,11 @@ import { LiveScreen } from './screens/live';
 import { PartiesScreen } from './screens/party';
 import { ProfilesScreen } from './screens/profiles';
 import { RequestScreen, RequestsScreen } from './screens/requests';
-import { Saver } from './screens/saver';
+import { PLAYING, Saver } from './screens/saver';
 import { SearchScreen } from './screens/search';
 import { SettingsScreen } from './screens/settings';
 import { SharedListScreen, SharedListsScreen } from './screens/shared';
+import { UpdateScreen } from './screens/update';
 import { YearScreen } from './screens/year';
 import mark from './ui/mark.svg';
 import { Dialog, Icon, Message } from './ui/parts';
@@ -35,7 +38,7 @@ const SCREENS: { [name: string]: (props: any) => any } = {
   search: SearchScreen, watchlist: LibraryScreen, lists: ListPicker, listname: ListName, ask: Dialog, live: LiveScreen, party: PartiesScreen, channel: LivePlayerScreen, settings: SettingsScreen, collection: Collection, details: DetailsScreen, person: PersonScreen, trailer: Trailer, player: PlayerScreen,
   code: CodeScreen, link: LinkScreen, profiles: ProfilesScreen, titlemenu: TitleMenu,
   explore: ExploreScreen, topten: TopTenScreen, sagas: SagasScreen, saga: SagaScreen, calendar: CalendarScreen, surprise: SurpriseScreen, discover: DiscoverScreen,
-  cinegraph: CineGraphScreen, cinemap: CineMapScreen, cinewhy: CineWhyScreen, shared: SharedListsScreen, sharedlist: SharedListScreen, year: YearScreen, requests: RequestsScreen, request: RequestScreen,
+  cinegraph: CineGraphScreen, cinemap: CineMapScreen, cinewhy: CineWhyScreen, shared: SharedListsScreen, sharedlist: SharedListScreen, year: YearScreen, requests: RequestsScreen, request: RequestScreen, update: UpdateScreen,
 };
 /** Se posent sur l'écran qui les ouvre, visible derrière. */
 const OVER = ['titlemenu', 'ask', 'listname'];
@@ -45,6 +48,14 @@ const PARENT: { [name: string]: string } = { cinemap: 'cinegraph', cinewhy: 'cin
 const Rail = ({ page }: { page: string }) => {
   // Les chaînes n'ont pas de restriction d'âge ; un profil limité ne discute pas avec des inconnus.
   const hidden = nav.railHidden().concat(limit() ? ['live', 'party'] : []);
+  /** OK entre dans la page choisie ; Paramètres reste dans le menu, comme sur Android TV. */
+  const choose = (name: string, link: HTMLElement) => {
+    const here = page === name;
+    if (!here) nav.root(name);
+    if (!here && name === 'settings') return;
+    link.blur();
+    setTimeout(keepFocus, 0);
+  };
   return (
     <div class="rail" data-rail>
       <img src={mark} />
@@ -55,7 +66,7 @@ const Rail = ({ page }: { page: string }) => {
           data-f
           tabIndex={-1}
           data-current={page === name || undefined}
-          onClick={() => (page === name ? focusDefault() : nav.root(name))}
+          onClick={(e) => choose(name, e.currentTarget)}
         >
           <Icon name={icon} />
           <span>{t(`nav_${name}`)}</span>
@@ -64,6 +75,28 @@ const Rail = ({ page }: { page: string }) => {
     </div>
   );
 };
+
+/** Proposée une seule fois par lancement, jamais pendant une lecture. */
+const offered: string[] = [];
+onNewAddress((domain) => {
+  if (!nav.top() || offered.indexOf(domain) >= 0 || nav.routes().some((r) => PLAYING.indexOf(r.name) >= 0 || r.name === 'ask')) return;
+  offered.push(domain);
+  const accept = () => acceptAddress(domain).then(() => Promise.all([account.sync(), account.refreshVip(), site()])).catch(() => {});
+  nav.open('ask', {
+    title: t('address_title'),
+    body: t('address_body', domain),
+    actions: [
+      { label: t('address_later'), onOk: () => nav.close() },
+      {
+        label: t('address_use', domain),
+        onOk: () => {
+          nav.close();
+          withCode(locked(), accept);
+        },
+      },
+    ],
+  });
+});
 
 function App() {
   useStore();
@@ -87,6 +120,7 @@ function App() {
         setReady('yes');
         account.refreshVip().catch(() => {});
         account.sync().catch(() => {});
+        checkIfDue();
       },
       () => setReady('no'),
     );
@@ -98,6 +132,22 @@ function App() {
     o.observe(document.body, { childList: true, subtree: true });
     return () => o.disconnect();
   }, []);
+  // Profil supprimé depuis le site : en choisir un autre, une fois le film fini. Demandé une fois.
+  const gone = ready === 'yes' && account.profileGone();
+  const [asked, setAsked] = useState(false);
+  const busy = nav.routes().some((r) => PLAYING.indexOf(r.name) >= 0 || r.name === 'link' || r.name === 'code');
+  useEffect(() => {
+    if (!gone) return setAsked(false);
+    if (busy || asked) return;
+    setAsked(true);
+    if (!nav.routes().some((r) => r.name === 'profiles')) nav.open('profiles');
+  }, [gone, busy, asked]);
+  // Nouvelle version : dite sur une page du menu, jamais par-dessus autre chose.
+  const news = ready === 'yes' && !gone && nav.routes().length === 1 && pending();
+  useEffect(() => {
+    // Relu ici : fermer l'avis vient de le mettre de côté.
+    if (news && pending()) nav.open('update');
+  }, [!!news]);
   const accent = ACCENTS[prefs().accent] || ACCENTS.red;
   useEffect(() => document.documentElement.style.setProperty('--red', accent), [accent]);
   if (ready === 'no') return <Message title={t('service_title')} body={t('service_body')} action={t('action_retry')} onOk={start} />;
@@ -137,9 +187,10 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) account.push().catch(() => {});
   else
     connect(true)
-      .then(() => account.sync())
+      .then(() => Promise.all([account.sync(), checkIfDue()]))
       .catch(() => {});
 });
 // Ce qu'un autre appareil change pendant que la télé reste allumée.
 setInterval(() => document.hidden || account.sync().catch(() => {}), 5 * 60000);
+setInterval(() => document.hidden || account.refreshVip().catch(() => {}), 10 * 60000);
 render(<App />, document.getElementById('app')!);

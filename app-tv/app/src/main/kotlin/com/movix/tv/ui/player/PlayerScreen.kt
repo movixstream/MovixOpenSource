@@ -505,7 +505,7 @@ private fun Waiting(target: PlayTarget, message: String, action: String? = null,
     Box(Modifier.fillMaxSize()) {
         TmdbImage(TmdbImage.backdrop(target.backdropPath), 960.dp, 540.dp, Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().background(MovixColors.Ink.copy(alpha = 0.78f)))
-        Column(Modifier.align(Alignment.CenterStart).padding(start = 84.dp).width(460.dp)) {
+        Column(Modifier.padding(start = 140.dp, top = 150.dp).width(520.dp)) {
             Text(target.title, style = MovixType.Title, maxLines = 2)
             Spacer(Modifier.height(14.dp))
             Text(message, style = MovixType.Body)
@@ -812,7 +812,7 @@ private fun StillWatching(c: PlayerController, onContinue: () -> Unit, onStop: (
     val requester = remember { FocusRequester() }
     var hasFocus by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().background(MovixColors.Ink.copy(alpha = 0.8f))) {
-        Column(Modifier.align(Alignment.CenterStart).padding(start = 84.dp).width(520.dp)) {
+        Column(Modifier.padding(start = 140.dp, top = 150.dp).width(520.dp)) {
             Text(stringResource(R.string.player_still_title), style = MovixType.Title)
             Spacer(Modifier.height(12.dp))
             Text(stringResource(R.string.player_still_body), style = MovixType.Body)

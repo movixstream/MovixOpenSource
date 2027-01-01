@@ -23,4 +23,7 @@
     <string name="update_err_conflict">This copy of Movix is signed with a different key: uninstall it, then install the new version.</string>
     <string name="update_err_blocked">The TV is blocking the installation. Allow unknown sources for Movix in the TV settings.</string>
     <string name="update_err_install">The installation failed. Try again.</string>
+    <string name="update_show">See the new version</string>
+    <string name="update_page">Installation page</string>
+    <string name="update_page_how">To install it, open the project page on your phone or computer and follow the same steps as the first time.</string>
 </resources>

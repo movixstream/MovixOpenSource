@@ -312,7 +312,7 @@ export function Panel({ player: p, page, open }: { player: Player; page: string;
       const key = page.slice(6) as keyof typeof SUB_CHOICES;
       return (SUB_CHOICES[key]() as Array<[any, string]>).map(([v]) => ({ label: styleName(key, v), on: style[key] === v, onOk: () => setSub({ [key]: v }) }));
     }
-    if (page === 'offset') return Array.from({ length: 21 }, (_x, i) => (i - 10) / 2).map((n) => ({ label: offsetName(n), on: p.subOffset === n, onOk: () => p.setOffset(n) }));
+    if (page === 'offset') return ([-3, -0.5, 0.5, 3].map((n) => ({ label: offsetName(n), onOk: () => p.setOffset(p.subOffset + n) })) as Line[]).concat({ label: t('player_offset_reset'), onOk: () => p.setOffset(0) });
     if (page === 'speed') return SPEEDS.map((n) => ({ label: speedName(n), on: p.speed === n, onOk: () => p.setSpeed(n) }));
     if (page === 'format') return FORMATS.map(([f, name]) => ({ label: t(name), on: p.format === f, onOk: () => p.setFormat(f) }));
     return [];

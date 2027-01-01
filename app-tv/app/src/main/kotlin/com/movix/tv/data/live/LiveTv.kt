@@ -24,7 +24,7 @@ data class LiveStream(val title: String, val url: String, val headers: Map<Strin
 data class LiveServer(val id: String, val label: String, val stream: LiveStream? = null)
 
 /** Rencontre à heure fixe. */
-data class LiveEvent(val start: Long?, val competition: String, val live: Boolean)
+data class LiveEvent(val start: Long?, val competition: String, val live: Boolean, val score: String? = null)
 
 @Immutable
 data class LiveChannel(
@@ -66,7 +66,7 @@ object LiveRules {
         if (isEvents(catalog)) return metas.map { m ->
             LiveChannel(
                 m.text("id")!!, m.text("name")!!, m.text("poster"), genre = null, servers = emptyList(), catalog,
-                LiveEvent(m.text("_timestamp")?.toLongOrNull(), m.text("_competition").orEmpty(), m.text("_isLive") == "true"),
+                LiveEvent(m.text("_timestamp")?.toLongOrNull(), m.text("_competition").orEmpty(), m.text("_isLive") == "true", m.text("_score")?.ifBlank { null }),
                 playable = (m.text("_serverCount")?.toIntOrNull() ?: 0) > 0,
             )
         }

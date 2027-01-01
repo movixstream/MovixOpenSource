@@ -207,7 +207,7 @@ private fun Waiting(c: LiveController, main: FocusRequester, onChannels: () -> U
     val failed = c.phase == LivePhase.FAILED
     // Opaque : la dernière image de la chaîne quittée ne reste pas dessous.
     Box(Modifier.fillMaxSize().background(MovixColors.Ink)) {
-        Column(Modifier.align(Alignment.CenterStart).padding(start = 84.dp).width(560.dp)) {
+        Column(Modifier.padding(start = 140.dp, top = 150.dp).width(560.dp)) {
             Text(c.channel.name, style = MovixType.Title, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(stringResource(if (failed) R.string.live_failed else R.string.live_loading), style = MovixType.Body, modifier = Modifier.padding(top = 14.dp, bottom = 18.dp))
             if (failed) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -29,6 +29,9 @@ object Found {
 
     fun sagaIds(found: List<TmdbItem>): List<Int> = found.filter { it.posterPath != null }.take(4).map { it.id }
 
+    /** TMDB ne marque que les films, pas la saga : un seul film pour adultes suffit à l'écarter, quel que soit le profil. */
+    fun sagaAdult(films: List<TmdbItem>): Boolean = films.any { it.adult }
+
     fun sagaShown(posters: List<String?>): Boolean = posters.count { it != null } >= 2
 
     private fun words(text: String) = CatalogRepository.fold(text).split(' ').filter { it.isNotEmpty() }

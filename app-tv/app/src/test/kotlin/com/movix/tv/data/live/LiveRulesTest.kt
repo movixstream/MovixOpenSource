@@ -25,7 +25,7 @@ class LiveRulesTest {
         LiveChannel(
             c.str("id")!!, c.str("name")!!, c.str("logo"), c.str("genre"),
             c.list("servers").map { it.jsonObject }.map { LiveServer(it.str("id")!!, it.str("label")!!) }, c.str("catalog"),
-            (c["event"] as? JsonObject)?.let { LiveEvent(it.str("start")?.toLong(), it.str("competition")!!, it.str("live") == "true") },
+            (c["event"] as? JsonObject)?.let { LiveEvent(it.str("start")?.toLong(), it.str("competition")!!, it.str("live") == "true", it.str("score")) },
             c.str("playable") == "true",
         )
     }

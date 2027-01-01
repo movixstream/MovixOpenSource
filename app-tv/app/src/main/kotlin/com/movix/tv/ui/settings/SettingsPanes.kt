@@ -56,6 +56,7 @@ import com.movix.tv.ui.components.TmdbImage
 import com.movix.tv.ui.components.railHiddenSections
 import com.movix.tv.ui.components.railIcon
 import com.movix.tv.ui.components.railLabel
+import com.movix.tv.ui.library.ConfirmDialog
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
 import com.movix.tv.ui.theme.subtitleFontFamily
@@ -435,7 +436,16 @@ internal fun PlaybackPane() {
             body = stringResource(R.string.playback_remember_body),
         )
         Spacer(Modifier.height(4.dp))
-        PillButton(stringResource(R.string.playback_prefs_reset), { save(PlaybackPrefs()) })
+        var asking by remember { mutableStateOf(false) }
+        PillButton(stringResource(R.string.playback_prefs_reset), { asking = true })
+        if (asking) {
+            ConfirmDialog(
+                stringResource(R.string.playback_prefs_reset_title),
+                stringResource(R.string.playback_prefs_reset_body),
+                stringResource(R.string.playback_prefs_reset_do),
+                onClose = { asking = false },
+            ) { save(PlaybackPrefs()) }
+        }
         Spacer(Modifier.height(24.dp))
     }
 }

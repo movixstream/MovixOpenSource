@@ -140,6 +140,7 @@ fun LibraryScreen(onOpen: (MediaItem) -> Unit, onOpenSaga: (ShelfEntry) -> Unit,
                             },
                             onFocused = {},
                             onHold = e.toMediaItem()?.let { { menu(it) } },
+                            title = e.title,
                             modifier = if (raw == target) Modifier.focusRequester(card) else Modifier,
                         )
                     }

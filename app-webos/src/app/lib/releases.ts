@@ -17,8 +17,11 @@ export interface Saga {
   /** Dans l'ordre de sortie. */
   films: Item[];
 }
+/** TMDB ne marque que les films, pas la saga : un seul film pour adultes suffit à l'écarter, quel que soit le profil. */
+export const sagaAdult = (films: Array<{ adult?: boolean }>) => films.some((f) => f.adult === true);
 export async function saga(id: number): Promise<Saga> {
   const c = await tmdb(`/collection/${id}`);
+  if (sagaAdult(c.parts || [])) throw new Error('saga');
   const films = sagaOrder((c.parts || []) as any[]).map((x) => toItem(x, 'movie')).filter(Boolean) as Item[];
   return { id, name: c.name || '', overview: c.overview || '', poster: c.poster_path || null, backdrop: c.backdrop_path || null, films: await allowed(films) };
 }

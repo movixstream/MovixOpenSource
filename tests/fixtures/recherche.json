@@ -19,6 +19,10 @@
   "sagaIds": [
     {"name": "Avec affiche, quatre au plus, dans l'ordre reçu", "found": [{"id": 1, "poster_path": "/a.jpg"}, {"id": 2, "poster_path": null}, {"id": 3, "poster_path": "/a.jpg"}, {"id": 4, "poster_path": "/a.jpg"}, {"id": 5, "poster_path": "/a.jpg"}, {"id": 6, "poster_path": "/a.jpg"}], "ids": [1, 3, 4, 5]}
   ],
+  "sagaAdult": [
+    {"name": "Un seul film pour adultes suffit : jamais montrée", "films": [{"adult": false}, {"adult": true}], "adult": true},
+    {"name": "Aucun film pour adultes", "films": [{"adult": false}, {}], "adult": false}
+  ],
   "sagaShown": [
     {"name": "Deux films avec affiche", "posters": ["/a.jpg", null, "/b.jpg"], "shown": true},
     {"name": "Un seul film avec affiche", "posters": ["/a.jpg", null], "shown": false},

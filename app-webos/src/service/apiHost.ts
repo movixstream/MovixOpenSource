@@ -6,21 +6,52 @@ import { log } from './util';
  * Domaine actuel de la Main API, comme `ApiHost.kt` : rentry.co/movix donne un
  * miroir, son `address.json` la liste des domaines actifs. Les FAI bloquent
  * les anciens : on garde le premier `api.<domaine>` qui répond en HTTPS. Un
- * domaine qui redirige vers un autre ne sert qu'en dernier recours : la clé VIP
- * et le jeton ne suivent pas la redirection.
+ * domaine qui redirige vers un autre est écarté : la clé VIP et le jeton ne
+ * suivent pas la redirection.
+ *
+ * Ces listes ne font qu'ordonner les domaines connus (ceux du projet, plus ceux
+ * acceptés sur la télé). Un domaine inconnu ne sert qu'une fois accepté.
  */
 const CANONICAL_DOMAIN = 'movix.men';
 const RESOLVER_HOSTS = ['movix.online'];
-const FALLBACK_DOMAINS = ['movix.miami', 'movix.dog', 'movix.luxe', 'movix.college', 'movix.men', 'movix.fun', 'movix.cash'];
+/** Domaines du projet, les mêmes sur Android TV et Apple TV. Un domaine abandonné doit en sortir. */
+const OFFICIAL_DOMAINS = ['movix.ninja', 'movix.tokyo', 'movix.miami', 'movix.dog', 'movix.luxe', 'movix.men', 'movix.fun', 'movix.show', 'movix.date', 'movix.chat', 'movix.golf', 'movix.cloud', 'movix.cash'];
+/** Nom en ASCII simple : montré tel quel, il ne peut pas en imiter un autre. */
+const PLAIN_DOMAIN = /^(?!.*xn--)[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 const PROBE_MS = 8000;
 
 export class ApiHostResolver implements UrlRewriter {
   private host: string | null;
   private job: Promise<string> | null = null;
 
-  /** [saved] : domaine gardé d'une séance à l'autre ; [save] l'écrit. [transport] : remplacé dans les tests. */
-  constructor(saved: string | null, private readonly save: (host: string) => void, private readonly transport?: Transport) {
-    this.host = saved;
+  /** Domaine inconnu annoncé quand aucun domaine connu ne l'est plus : la page demande s'il faut l'accepter. */
+  proposed: string | null = null;
+
+  /** [saved] : domaine gardé d'une séance à l'autre ; [save] l'écrit. [accepted] : domaines acceptés par la personne. [transport] : remplacé dans les tests. */
+  constructor(saved: string | null, private readonly save: (host: string) => void, private readonly transport?: Transport, private accepted: string[] = []) {
+    this.host = saved && this.trusted(saved.replace(/^api\./, '')) ? saved : null;
+  }
+
+  private trusted(domain: string): boolean {
+    return OFFICIAL_DOMAINS.indexOf(domain) >= 0 || this.accepted.indexOf(domain) >= 0;
+  }
+
+  /** Domaines acceptés, gardés par la page. */
+  trust(accepted: string[]): void {
+    this.accepted = accepted.filter((d) => PLAIN_DOMAIN.test(d));
+    if (this.proposed && this.trusted(this.proposed)) {
+      this.host = `api.${this.proposed}`;
+      this.save(this.host);
+      this.proposed = null;
+    }
+  }
+
+  /** Adresse principale du site d'après movix.online, parmi les domaines connus ; `null` s'il ne répond pas. */
+  async site(): Promise<string | null> {
+    if (site && Date.now() < site.until) return site.domain;
+    const domain = (await activeDomains(false, this.transport)).filter((d) => this.trusted(d))[0];
+    if (domain) site = { domain, until: Date.now() + 10 * 60 * 1000 };
+    return domain || null;
   }
 
   owns(url: string): boolean {
@@ -58,24 +89,25 @@ export class ApiHostResolver implements UrlRewriter {
   }
 
   private async search(exclude: string | null): Promise<string> {
-    const domains = await activeDomains(true, this.transport);
-    for (const d of FALLBACK_DOMAINS) if (domains.indexOf(d) < 0) domains.push(d);
-    let chosen: string | null = null;
-    let redirecting: string | null = null;
-    for (const d of domains) {
-      const host = `api.${d}`;
-      const answer = host === exclude ? null : await answers(host, this.transport);
-      if (answer === 'ok') {
-        chosen = host;
-        break;
-      }
-      if (answer === 'moved' && !redirecting) redirecting = host;
+    const active = await activeDomains(true, this.transport);
+    const known = active.concat(OFFICIAL_DOMAINS, this.accepted).filter((d, i, all) => this.trusted(d) && all.indexOf(d) === i && `api.${d}` !== exclude);
+    const found = await this.firstAnswering(known);
+    // Une adresse encore annoncée répond : rien à demander.
+    if (!found || (active.length && !active.some((d) => this.trusted(d)))) {
+      this.proposed = await this.firstAnswering(active.filter((d) => !this.trusted(d) && PLAIN_DOMAIN.test(d)));
     }
-    chosen = chosen || redirecting || exclude || `api.${CANONICAL_DOMAIN}`;
+    const chosen = `api.${found || CANONICAL_DOMAIN}`;
     log('info', 'api', `domaine de l'API : ${chosen}`);
     this.host = chosen;
     this.save(chosen);
     return chosen;
+  }
+
+  /** Essayés tous ensemble ; rend le premier de la liste qui répond, dès que ceux d'avant ont échoué. */
+  private async firstAnswering(domains: string[]): Promise<string | null> {
+    const tries = domains.map((d) => answers(`api.${d}`, this.transport));
+    for (let i = 0; i < tries.length; i++) if (await tries[i]) return domains[i];
+    return null;
   }
 }
 
@@ -100,16 +132,16 @@ async function get(url: string, transport?: Transport): Promise<string | null> {
   }
 }
 
-/** `moved` : l'hôte répond, mais renvoie vers un autre domaine ; `null` : injoignable. */
-async function answers(host: string, transport?: Transport): Promise<'ok' | 'moved' | null> {
+/** L'hôte répond, sans renvoyer vers un autre domaine. */
+async function answers(host: string, transport?: Transport): Promise<boolean> {
   try {
     const url = `https://${host}/`;
     const res = await request({ url, method: 'HEAD', timeoutMs: PROBE_MS, followRedirects: false, direct: true }, transport);
     res.body.on('error', () => {});
     res.body.resume();
-    return leavesHost(url, res) ? 'moved' : 'ok';
+    return !leavesHost(url, res);
   } catch (e) {
-    return null;
+    return false;
   }
 }
 
@@ -148,14 +180,6 @@ export function domainsFromAddress(body: string): string[] {
 }
 
 let site: { domain: string; until: number } | null = null;
-/** Adresse principale du site d'après movix.online ; `null` s'il ne répond pas. */
-export async function siteDomain(): Promise<string | null> {
-  if (site && Date.now() < site.until) return site.domain;
-  const domain = (await activeDomains(false))[0];
-  if (domain) site = { domain, until: Date.now() + 10 * 60 * 1000 };
-  return domain || null;
-}
-
 /** [rentry] : demander d'abord à la page rentry s'il existe un autre miroir. */
 async function activeDomains(rentry = true, transport?: Transport): Promise<string[]> {
   const page = rentry ? await get('https://rentry.co/movix', transport) : null;

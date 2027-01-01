@@ -71,7 +71,8 @@ object SyncMerge {
                 when {
                     // Profil entièrement vide : le serveur répond ainsi quand il n'a pas pu lire son fichier.
                     r == null -> if (key in pending || remote.isEmpty()) push += key else apply[key] = null
-                    l == null -> apply[key] = r
+                    // Supprimée sur la télé, et le serveur n'a pas bougé depuis : la suppression part.
+                    l == null -> if (key in pending && pending[key] == r) push += key else apply[key] = r
                     timestampOf(r) > timestampOf(l) -> apply[key] = r
                     else -> push += key
                 }

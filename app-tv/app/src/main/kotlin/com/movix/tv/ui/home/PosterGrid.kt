@@ -106,6 +106,7 @@ internal fun LazyListScope.posterGrid(
                         onClick = { onOpen(item) },
                         onFocused = { onFocus(i, item) },
                         onHold = { menu(item) },
+                        title = item.title,
                         modifier = at(item)
                             .then(if (i == 0 && firstRequester != null) Modifier.focusRequester(firstRequester) else Modifier)
                             .then(if (item.key == restoreKey) Modifier.focusRequester(restoreRequester) else Modifier),

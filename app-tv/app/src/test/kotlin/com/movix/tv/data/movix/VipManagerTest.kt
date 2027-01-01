@@ -50,29 +50,40 @@ class VipManagerTest {
     @Test
     fun invalidKeyIsNotStored() = runTest {
         server.enqueue(MockResponse.Builder().body("""{"vip":false,"expiresAt":null,"duration":null,"reason":null}""").build())
-        assertEquals(VipSubmitResult.INVALID, manager(backgroundScope).submit("VIP-bad"))
+        assertEquals(VipSubmitResult.UNKNOWN, manager(backgroundScope).submit("VIP-bad"))
         assertNull(stored)
+    }
+
+    @Test
+    fun theServerReasonIsKept() = runTest {
+        val vip = manager(backgroundScope)
+        for ((body, expected) in listOf(
+            200 to "key_expired" to VipSubmitResult.EXPIRED, 200 to "key_inactive" to VipSubmitResult.INACTIVE, 503 to "x" to VipSubmitResult.UNAVAILABLE,
+        )) {
+            server.enqueue(MockResponse.Builder().code(body.first).body("{\"vip\":false,\"reason\":\"${body.second}\"}").build())
+            assertEquals(expected, vip.submit("VIP-essai"))
+        }
     }
 
     @Test
     fun lateAnswerDoesNotBringTheKeyBack() = runTest {
         server.enqueue(MockResponse.Builder().body("""{"vip":true}""").build())
         val vip = manager(backgroundScope)
-        assertEquals(VipSubmitResult.INVALID, vip.submit("VIP-abc") { false })
+        assertEquals(VipSubmitResult.UNKNOWN, vip.submit("VIP-abc") { false })
         assertNull(stored)
         assertNull(vip.activeKey)
     }
 
     @Test
-    fun refreshWithVipFalseClearsKey() = runTest {
+    fun refreshWithVipFalseKeepsTheKeyButTurnsItOff() = runTest {
         stored = "VIP-old"
         server.enqueue(MockResponse.Builder().body("""{"vip":false,"reason":"expired"}""").build())
         val vip = manager(backgroundScope)
         vip.restore()
         assertTrue(vip.state.value.vip)
         vip.refresh()
-        assertNull(stored)
-        assertFalse(vip.state.value.vip)
+        assertEquals("VIP-old", stored)
+        assertTrue(vip.state.value.refused)
         assertNull(vip.activeKey)
     }
 

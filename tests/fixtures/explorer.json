@@ -57,7 +57,7 @@
   ],
   "toggleAlert": [
     {"name": "Alerte posée, au format du site", "now": "2026-04-01T12:00:00.000Z", "before": {}, "show": {"id": 7, "title": "A"}, "season": 2, "episode": {"number": 3, "title": "Le Nom"}, "airDate": "2026-05-01",
-      "after": {"7_s2_e3": {"id": "7_s2_e3", "showId": "7", "showName": "A", "season": 2, "episode": 3, "airDate": "2026-05-01", "notifyBeforeDays": 0, "createdAt": "2026-04-01T12:00:00.000Z", "dismissed": false, "episodeName": "Le Nom"}}},
+      "after": {"7_s2_e3": {"id": "7_s2_e3", "showId": "7", "showName": "A", "season": 2, "episode": 3, "airDate": "2026-05-01", "notifyBeforeDays": 1, "createdAt": "2026-04-01T12:00:00.000Z", "dismissed": false, "episodeName": "Le Nom"}}},
     {"name": "Alerte déjà posée : retirée", "now": "2026-04-01T12:00:00.000Z", "before": {"7_s2_e3": {"id": "7_s2_e3", "airDate": "2026-05-01"}}, "show": {"id": 7, "title": "A"}, "season": 2, "episode": {"number": 3, "title": ""}, "airDate": "2026-05-01", "after": {}}
   ],
   "dueAlerts": [

@@ -49,6 +49,10 @@ class WatchMarksTest {
     }
 
     @Test
+    fun episodesWithoutTmdbDoNotMarkTheSeries() =
+        assertEquals(mapOf("watched_episodes_tv_7" to """{"S1E1":true,"S1E2":true}"""), WatchMarks.addEpisodes(mapOf("watched_episodes_tv_7" to """{"S1E1":true}"""), 7, 1, listOf(1, 2)))
+
+    @Test
     fun hiddenFromContinue() = each("hidden") { c, name ->
         val values = c.str("hiddenAt")?.let { mapOf(ContinueHidden.key("p") to ContinueHidden.hide(emptyMap(), "p", MediaType.MOVIE, 7, Instant.parse(it))) }.orEmpty()
         assertEquals(name, c.getValue("hidden").jsonPrimitive.boolean, ContinueHidden.isHidden(ContinueHidden.read(values, "p"), MediaType.MOVIE, 7, c.str("watchedAt")!!))

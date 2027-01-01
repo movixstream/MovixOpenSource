@@ -22,5 +22,27 @@ export function setEpisodes(i: Item, episodes: EpisodeRef[], seen: boolean, aire
   write(change && change.after);
   if (change) write(settleSeries(store.get, series(i), aired, at));
 }
-/** Épisodes déjà diffusés ; `null` : TMDB ne répond pas, rien n'est marqué. */
-export const aired = (id: number) => readAiredEpisodes(id, (path) => tmdb(path)).catch(() => null);
+/** Épisodes déjà diffusés ; `null` : TMDB ne répond pas. */
+const aired = (id: number) => readAiredEpisodes(id, (path) => tmdb(path)).catch(() => null);
+
+/** Remet d'accord une série et ses épisodes diffusés ; sans réponse de TMDB, la prochaine ouverture de la fiche le fera. */
+export async function settle(i: Item): Promise<void> {
+  const all = await aired(i.id);
+  if (all) write(settleSeries(store.get, series(i), all, now()));
+}
+/** « Vu » d'un film ou d'une série : écrit tout de suite, la série corrigée ensuite. */
+export async function toggleMarked(i: Item, seen: boolean): Promise<void> {
+  setMarked(i, seen);
+  if (seen && i.type === 'tv') await settle(i);
+}
+/** « Vu » d'épisodes : ceux dont la date est passée tout de suite, ceux sans date si TMDB les dit diffusés. */
+export async function toggleEpisodes(i: Item, season: number, list: Array<{ number: number; airDate?: string }>, seen: boolean): Promise<void> {
+  const refs = (all: typeof list) => all.map((e) => ({ season, episode: e.number, airedOn: e.airDate || null }));
+  if (!seen) return setEpisodes(i, refs(list), false, []);
+  const { change } = markEpisodes(store.get, i.id, refs(list.filter((e) => e.airDate && e.airDate <= now().slice(0, 10))));
+  write(change && change.after);
+  const all = await aired(i.id);
+  if (!all) return;
+  setEpisodes(i, refs(list.filter((e) => !e.airDate)), true, all);
+  write(settleSeries(store.get, series(i), all, now()));
+}

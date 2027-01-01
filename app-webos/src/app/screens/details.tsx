@@ -5,12 +5,13 @@ import { allows, certificationAge, limit } from '../lib/age';
 import * as anime from '../lib/anime';
 import { alertId, ALERTS, alerts, toggleAlert } from '../lib/explore';
 import { KEY, onKeys } from '../lib/focus';
-import { episodesText, genresText, lengthText, seasonName, showStatus, stars, t } from '../lib/i18n';
+import { episodesText, genresText, lengthText, seasonName, showStatus, stars, t, unreleased } from '../lib/i18n';
 import * as library from '../lib/library';
-import { aired, isMarked, setEpisodes, setMarked } from '../lib/marks';
+import { isMarked, settle, toggleEpisodes, toggleMarked } from '../lib/marks';
 import * as nav from '../lib/nav';
 import { trailerUrl } from '../lib/service';
 import * as shelves from '../lib/shelves';
+import { start } from '../lib/start';
 import { hides } from '../lib/spoiler';
 import { setJson, useStore } from '../lib/store';
 import { Credit, Details, details, Episode, episodes, image, Item, keyOf, person } from '../lib/tmdb';
@@ -49,6 +50,8 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
 
   useEffect(() => {
     if (!full || !tv) return;
+    // Marque d'avant ses épisodes, ou épisode sorti depuis.
+    if (isMarked(full)) settle(full);
     const at = library.resume(id, full);
     setSeason(at ? at.season : full.seasons[0] ? full.seasons[0].number : 1);
     if (!full.animation) return setWork(null);
@@ -84,14 +87,20 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
 
   // Sous une limite d'âge, rien n'est montré avant de connaître celle du titre.
   const d = full || (preview && !limit() ? stub(preview) : null);
-  if (l.error && !d) return <Message title={t('error_title')} body={t('error_body')} action={t('action_retry')} onOk={l.retry} />;
+  if (l.error) return <Message title={t('error_title')} body={t('error_body')} action={t('action_retry')} onOk={l.retry} />;
   if (!d) return null;
   if (full && !allows(limit(), full.age)) return <Blocked age={full.age} />;
 
   const at = tv ? library.resume(id, inMode ? null : full) : null;
-  const play = (s?: number, e?: number) =>
-    nav.open('player', { target: { type, id, title: d.title, backdrop: d.backdrop, season: s, episode: e, animeMode: tv ? mode : undefined } });
-  const saved = tv ? null : library.progress(library.progressKey('movie', id));
+  const play = (s?: number, e?: number) => {
+    // Jour déjà connu : pas d'attente avant la lecture.
+    const ep = s === season && (eps.value || []).filter((x) => x.number === e)[0];
+    const day = !tv ? d.date : inMode ? '' : ep ? ep.airDate || '' : undefined;
+    start({ type, id, title: d.title, backdrop: d.backdrop, season: s, episode: e, animeMode: tv ? mode : undefined }, day);
+  };
+  const soonFilm = tv ? '' : unreleased(d.date);
+  const film = tv ? null : library.progress(library.progressKey('movie', id));
+  const saved = film && !library.finished(film);
   const from = at || { season: seasons[0] ? seasons[0].number : 1, episode: 1 };
   const listed = shelves.has('watchlist', d);
   const liked = shelves.has('favorites', d);
@@ -99,12 +108,13 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
   const length = lengthText(type, counted, d.runtime);
   const count = inMode ? inMode.seasons.reduce((n, s) => n + s.episodes.length, 0) : d.aired;
   const seen = isMarked(d);
-  /** Marques « Vu » d'épisodes de la saison affichée ; rien n'est marqué si TMDB ne répond pas. */
-  const mark = (list: Episode[], on: boolean) =>
-    aired(id).then((all) => all && setEpisodes(d, list.map((e) => ({ season, episode: e.number })), on, all));
+  /** Marques « Vu » d'épisodes de la saison affichée. */
+  const mark = (list: Episode[], on: boolean) => toggleEpisodes(d, season, list, on);
   const heldSeen = !!held && library.watched(id, season, held.number);
   /** Pas encore sorti : on peut demander à être prévenu, pas le marquer vu. */
   const soon = !!held && !!held.airDate && held.airDate > toDateKey(new Date());
+  /** Sans date dans une série en cours : pas sorti non plus, et aucun jour où prévenir. */
+  const undated = !!held && !inMode && !held.airDate && d.status !== 'Ended' && d.status !== 'Canceled';
   const alerted = !!held && !!alerts()[alertId(id, season, held.number)];
   const before = held && eps.value ? eps.value.filter((e) => e.number < held.number) : [];
   return (
@@ -125,6 +135,7 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
           {length && <span class="mt">{length}</span>}
           {count > 0 && <span class="mt">{episodesText(count)}</span>}
           {d.genres.length > 0 && <span class="mt cut">{genresText(d.genres)}</span>}
+          {soonFilm && <span class="mt">{soonFilm}</span>}
           {d.status && <span class="mt">{showStatus(d.status)}</span>}
         </div>
         {d.overview && <p class="body clamp three">{d.overview}</p>}
@@ -141,7 +152,7 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
             icon="eye"
             full={seen}
             label={t(seen ? 'action_watched_remove' : 'action_watched_add')}
-            onOk={() => (tv && !seen ? aired(id).then((all) => all && setMarked(d, true, all)) : setMarked(d, !seen))}
+            onOk={() => toggleMarked(d, !seen)}
           />
           <IconButton icon="mark" full={shelves.lists().some((l) => shelves.inList(l, d))} label={t('action_lists')} onOk={() => nav.open('lists', { item: d })} />
           <CineButton center={d} />
@@ -151,7 +162,10 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
               icon={mode ? 'check' : 'spark'}
               label={t('action_anime_mode')}
               onOk={() => {
-                setSeason(mode && d.seasons[0] ? d.seasons[0].number : 1);
+                // La saison de l'épisode à reprendre, si l'autre découpage l'a ; sinon la première.
+                const kept = library.resume(id, mode ? full : null);
+                const there = !!kept && (mode ? d.seasons.some((s) => s.number === kept.season) : !!anime.modeEpisode(work, kept.season, kept.episode));
+                setSeason(there ? kept!.season : mode && d.seasons[0] ? d.seasons[0].number : 1);
                 setMode(!mode);
               }}
             />
@@ -210,10 +224,10 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
           picture={hides('episodeImages', id, season, held.number) ? null : image(held.still || d.backdrop, 'w500')}
           onClose={() => setHeld(null)}
           actions={[
-            soon
+            ...(undated ? [] : [soon
               ? { icon: 'bell', label: t(alerted ? 'alert_remove' : 'alert_add'), onOk: () => setJson(ALERTS, toggleAlert(alerts(), d, season, held, held.airDate!)) }
-              : { icon: heldSeen ? 'eyeoff' : 'eye', label: t(heldSeen ? 'action_watched_remove' : 'action_watched_add'), onOk: () => mark([held], !heldSeen) },
-            ...(before.length && !soon ? [{ icon: 'check', label: t('action_watched_upto'), onOk: () => mark(before.concat(held), true) }] : []),
+              : { icon: heldSeen ? 'eyeoff' : 'eye', label: t(heldSeen ? 'action_watched_remove' : 'action_watched_add'), onOk: () => mark([held], !heldSeen) }]),
+            ...(before.length && !soon && !undated ? [{ icon: 'check', label: t('action_watched_upto'), onOk: () => mark(before.concat(held), true) }] : []),
             { icon: 'check', label: t('action_season_watched'), onOk: () => mark(eps.value!, true) },
             { icon: 'eyeoff', label: t('action_season_unwatched'), onOk: () => mark(eps.value!, false) },
           ]}
@@ -309,9 +323,11 @@ const Credits = ({ title, list, auto }: { title: string; list: Credit[]; auto: b
 export function PersonScreen({ id, name, photo }: { id: number; name: string; photo: string | null }) {
   const l = useLoad(() => person(id), [id, limit()]);
   const p = l.value;
-  const known = p && (p.movies[0] || p.series[0]);
+  const made = p && p.made.length > 0 && (p.madeFirst || !(p.movies.length || p.series.length));
+  const known = p && ((made && p.made[0]) || p.movies[0] || p.series[0]);
+  const crew = (auto: boolean) => p && p.made.length > 0 && <Credits title={t('person_made', p.made.length)} list={p.made} auto={auto} />;
   const life = p && p.born ? (p.died ? t('person_lifespan', p.born, p.died) : t('person_born', p.born)) : '';
-  const meta = [life, p && p.place].filter(Boolean).join(' · ');
+  const meta = [life, p && p.age ? t('person_age', p.age) : '', p && p.place].filter(Boolean).join(' · ');
   const face = (p && p.photo) || photo;
   const who = (p && p.name) || name;
   const say = (text: string, action: string, onOk: () => void) => (
@@ -343,8 +359,10 @@ export function PersonScreen({ id, name, photo }: { id: number; name: string; ph
       )}
       {l.error && say(t('person_error'), t('action_retry'), l.retry)}
       {p && !known && say(t('person_empty', who), t('person_back'), () => nav.close())}
-      {p && p.movies.length > 0 && <Credits title={t('person_movies', p.movies.length)} list={p.movies} auto />}
-      {p && p.series.length > 0 && <Credits title={t('person_series', p.series.length)} list={p.series} auto={!p.movies.length} />}
+      {made && crew(true)}
+      {p && p.movies.length > 0 && <Credits title={t('person_movies', p.movies.length)} list={p.movies} auto={!made} />}
+      {p && p.series.length > 0 && <Credits title={t('person_series', p.series.length)} list={p.series} auto={!p.movies.length && !made} />}
+      {!made && crew(false)}
       <div style={{ height: '96px' }} />
     </div>
   );

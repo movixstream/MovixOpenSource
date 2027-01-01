@@ -9,6 +9,7 @@
  * `[data-memo]` : colonne qui se souvient de son dernier élément ;
  * `[data-left]` / `[data-right]` : où aller en sortant de ce côté.
  * `[data-col]` : colonne dont Haut et Bas ne sortent pas.
+ * `[data-late]` : jamais choisi d'office, le temps que la page arrive.
  * `[data-hold]` : OK n'agit qu'une fois relâché ; gardé appuyé, il envoie `contextmenu`, comme le clic droit.
  */
 export const KEY = { left: 37, up: 38, right: 39, down: 40, ok: 13, back: 461, play: 415, pause: 19, stop: 413, channelUp: 33, channelDown: 34, rewind: 412, forward: 417, toggle: 10252 };
@@ -112,8 +113,8 @@ const usable = (root: ParentNode) =>
   });
 /** Focus de départ : l'élément `[data-auto]`, sinon le premier. Jamais le menu : le contenu n'est pas encore là. */
 export function focusDefault(root: HTMLElement = layer()): boolean {
-  const all = usable(root).filter((e) => !e.closest('[data-rail]'));
-  return focus(all.filter((e) => e.hasAttribute('data-auto'))[0] || all[0]);
+  const all = usable(root).filter((e) => !e.closest('[data-rail],[data-late]'));
+  return focus(all.filter((e) => e.hasAttribute('data-auto'))[0] || all.filter((e) => e.hasAttribute('data-current'))[0] || all[0]);
 }
 const focusMenu = (top: HTMLElement) => focus(top.querySelector<HTMLElement>('[data-rail] [data-current]') || top.querySelector<HTMLElement>('[data-rail] [data-f]'));
 /** Remet le focus s'il s'est perdu (élément retiré, couche ouverte ou fermée). */

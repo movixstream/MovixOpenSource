@@ -13,6 +13,8 @@ import { Brackets, Button, Chip, F, Field, Icon, Message, Spinner, useLoad } fro
 const LAST = 'tv_live_catalog';
 /** Cartes ajoutées à l'approche du focus : une liste compte des centaines de chaînes. */
 const STEP = 60;
+/** Entre deux lectures d'une liste de rencontres ouverte (comme les autres télés). */
+const REFRESH_MS = 60000;
 
 export const genreName = (g: string) => known(`live_genre_${g === 'Sports' ? 'sport' : g.toLowerCase()}`, g);
 const catalogName = (c: live.Catalog) => (c.id === FAVORITES ? t('live_favorites') : known(`live_country_${c.id.replace('vavoo_', '').replace(/-/g, '_')}`, c.name));
@@ -47,7 +49,7 @@ const ChannelCard = ({ channel: c, auto, onOk, onFocus }: { channel: Channel; au
     <div class="ct cut">{c.name}</div>
     {c.event && (
       <div class="cs cut">
-        {c.event.live ? <span class="red">{t('live_now')}</span> : c.event.start && kickoff(c.event.start)} {c.event.competition}
+        {c.event.live ? <span class="red">{[t('live_now'), c.event.score].filter(Boolean).join(' ')}</span> : c.event.start && kickoff(c.event.start)} {c.event.competition}
       </div>
     )}
   </F>
@@ -70,10 +72,21 @@ function Channels() {
   const at = (tabs.filter((c) => c.id === chosen)[0] || tabs.filter((c) => c.id === home)[0] || tabs[0] || { id: '' }).id;
   const load = useLoad(async () => (at ? live.loadChannels(at) : null), [at]);
   useEffect(() => setCount(STEP), [at, genre, query]);
+  // Rencontres : « En direct » et le score suivent l'heure tant que la page reste ouverte.
+  const [newer, setNewer] = useState<{ at: string; list: Channel[] } | null>(null);
+  useEffect(() => {
+    if (!live.isEvents(at)) return;
+    const timer = setInterval(() => live.loadChannels(at).then((list) => setNewer({ at, list }), () => {}), REFRESH_MS);
+    return () => {
+      clearInterval(timer);
+      setNewer(null);
+    };
+  }, [at]);
+  const channels = newer && newer.at === at ? newer.list : load.value;
 
-  const failed = lists.error || load.error || (!!lists.value && !found.length);
+  const failed = lists.error || (load.error && !channels) || (!!lists.value && !found.length);
   // Retirée des favoris, une chaîne quitte leur liste aussitôt.
-  const all = (load.value || []).filter((c) => at !== FAVORITES || live.isFavorite(c));
+  const all = (channels || []).filter((c) => at !== FAVORITES || live.isFavorite(c));
   const genres = live.genres(all);
   const shown = live.search(genre ? all.filter((c) => c.genre === genre) : all, query);
   // Favoris à part, tant que rien ne filtre la liste.
@@ -132,8 +145,8 @@ function Channels() {
           />
         </div>
       )}
-      {!failed && !load.value && <Spinner />}
-      {!failed && load.value && !shown.length && <p class="body say">{t(live.isEvents(at) ? 'live_empty_events' : at === FAVORITES && !query ? 'live_empty_favorites' : 'live_empty')}</p>}
+      {!failed && !channels && <Spinner />}
+      {!failed && channels && !shown.length && <p class="body say">{t(live.isEvents(at) ? 'live_empty_events' : at === FAVORITES && !query ? 'live_empty_favorites' : 'live_empty')}</p>}
       {all.length > 0 && !live.isEvents(at) && !live.hasFavorites() && (
         <p class="mt say line">
           <Icon name="star" />

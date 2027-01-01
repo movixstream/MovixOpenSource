@@ -61,6 +61,10 @@ object WatchMarks {
         return writes + settle(values + writes, item, aired, now)
     }
 
+    /** Épisodes marqués sans attendre la liste des diffusés ; la série est corrigée après ([settle]). */
+    fun addEpisodes(values: Map<String, String>, id: Int, season: Int, episodes: List<Int>): Map<String, String> =
+        add(values, id, episodes.map { AiredEpisode(season, it, null) })
+
     /** La série n'est plus vue en entier non plus. */
     fun unmarkEpisodes(values: Map<String, String>, id: Int, episodes: Collection<Pair<Int, Int>>): Map<String, String?> {
         val names = episodes.map { (s, e) -> "S${s}E$e" }.toSet()

@@ -13,6 +13,7 @@ import com.movix.tv.ui.components.HoldMenu
 import com.movix.tv.ui.components.HoldAction
 import com.movix.tv.data.setMarked
 import com.movix.tv.data.setEpisodes
+import com.movix.tv.data.settleSeries
 import com.movix.tv.data.local.AntiSpoiler
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.widthIn
@@ -164,7 +165,7 @@ fun DetailsScreen(
     val loaded = details?.getOrNull()
     val shown = loaded ?: preview?.let { Details(it, emptyList(), null, emptyList(), null, null, null) }
     Box(modifier.background(MovixColors.Ink)) {
-        if (details?.isFailure == true && preview == null) {
+        if (details?.isFailure == true) {
             Message(
                 stringResource(R.string.error_title),
                 stringResource(R.string.error_body),
@@ -187,6 +188,8 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
     val values by container.store.values.collectAsStateWithLifecycle()
     val item = d.item
     val seen = Library.isWatched(values, item.type, item.id)
+    // Marque d'avant ses épisodes, ou épisode sorti depuis.
+    LaunchedEffect(item.id) { if (seen && item.type == MediaType.TV) container.settleSeries(item) }
     val spoiler = remember(values[AntiSpoiler.KEY]) { AntiSpoiler.read(values) }
     // Épisode dont le menu est ouvert.
     var held by remember { mutableStateOf<Episode?>(null) }
@@ -208,7 +211,12 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
     val animeWork = animeLoad?.getOrNull()
     // Choix fait avec le bouton « Mode anime » ; `null` : celui du site par défaut.
     var animeChoice by rememberSaveable(item.id) { mutableStateOf<Boolean?>(null) }
-    val animeMode = animeWork != null && (animeChoice ?: AnimeMode.onByDefault(item.id))
+    // La reprise d'un épisode qu'anime-sama n'a pas ouvre les saisons de TMDB : sinon elle se perdrait.
+    val animeDefault = remember(animeWork) {
+        val at = Library.resumeEpisode(values, item.id)
+        animeWork != null && AnimeMode.onByDefault(item.id) && (at == null || AnimeMode.resume(animeWork, at.first, at.second) != null)
+    }
+    val animeMode = animeWork != null && (animeChoice ?: animeDefault)
     // Œuvre encore demandée : ni saisons TMDB ni saisons anime, pour ne pas les voir basculer.
     val animePending = animeAllowed && animeLoad == null
     val seasonNumbers = when {
@@ -250,11 +258,13 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
     // retour que le focus doit revenir sur sa carte plutôt que sur « Lecture ».
     var openedCast by rememberSaveable(item.id) { mutableStateOf<String?>(null) }
     val restoreCast = remember(item.id) { openedCast }
+    val shownSeason = season
     fun play(season: Int?, episode: Int?) {
         // Lecture lancée : au retour du lecteur, le focus revient sur « Lecture ».
         openedCast = null
         val anime = if (item.type == MediaType.TV) animeMode else null
-        onPlay(PlayTarget(PlayRequest(item.type, item.id, season, episode, d.imdbId, anime = anime), item.title, item.backdropPath))
+        val day = if (item.type == MediaType.MOVIE) item.date else episodes.takeIf { season == shownSeason }?.firstOrNull { it.number == episode }?.airDate
+        onPlay(PlayTarget(PlayRequest(item.type, item.id, season, episode, d.imdbId, anime = anime), item.title, item.backdropPath, day))
     }
     val playMain = {
         when {
@@ -330,6 +340,7 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
                 val aired = if (animeMode) animeWork.seasons.sumOf { it.episodes.size } else d.airedEpisodes
                 episodesText(context, aired)?.let { Text(it, style = MovixType.Meta, modifier = line) }
                 if (d.genres.isNotEmpty()) Text(genresText(genreNames(d.genres)), style = MovixType.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = line.weight(1f, fill = false))
+                if (item.type == MediaType.MOVIE) EpisodeDates.unreleased(context, item.date)?.let { Text(it, style = MovixType.Meta, maxLines = 1, modifier = line) }
                 d.status?.let { Text(showStatus(context, it), style = MovixType.Meta, maxLines = 1, modifier = line) }
             }
             if (item.overview.isNotBlank()) {
@@ -461,11 +472,13 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
         held?.let { ep ->
             val watched = Library.watchedEpisodes(values, item.id)
             val done = "S${season}E${ep.number}" in watched
-            val before = episodes.filter { it.number < ep.number }.map { it.number }
+            val before = episodes.filter { it.number < ep.number }
             // Pas encore sorti : on peut demander à être prévenu, pas le marquer vu.
             val airs = ep.airDate?.takeIf { it > Explore.day(Instant.now()) }
+            // Sans date dans une série en cours : pas sorti non plus, et aucun jour où prévenir.
+            val undated = ep.airDate.isNullOrBlank() && !d.ended
             val alerted = Explore.hasAlert(values[Explore.ALERTS], item.id, season, ep.number)
-            fun mark(label: Int, icon: ImageVector, on: Boolean, list: List<Int>) =
+            fun mark(label: Int, icon: ImageVector, on: Boolean, list: List<Episode>) =
                 HoldAction(icon, context.getString(label)) { container.setEpisodes(item, season, list, on) }
             HoldMenu(
                 title = ep.title.takeIf { it.isNotBlank() && !spoiler.hides(spoiler.episodeNames, watched, season, ep.number) } ?: stringResource(R.string.episode_n, ep.number),
@@ -475,10 +488,11 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
                     if (airs != null) HoldAction(MovixIcons.Bell, context.getString(if (alerted) R.string.alert_remove else R.string.alert_add)) {
                         container.appScope.launch { container.store.update(Explore.ALERTS) { Explore.toggleAlert(it, item.id, item.title, season, ep.number, ep.title, airs) } }
                     }
-                    else if (done) mark(R.string.action_watched_remove, MovixIcons.EyeOff, false, listOf(ep.number)) else mark(R.string.action_watched_add, MovixIcons.Eye, true, listOf(ep.number)),
-                    if (before.isEmpty() || airs != null) null else mark(R.string.action_watched_upto, MovixIcons.Check, true, before + ep.number),
-                    mark(R.string.action_season_watched, MovixIcons.Check, true, episodes.map { it.number }),
-                    mark(R.string.action_season_unwatched, MovixIcons.EyeOff, false, episodes.map { it.number }),
+                    else if (undated) null
+                    else if (done) mark(R.string.action_watched_remove, MovixIcons.EyeOff, false, listOf(ep)) else mark(R.string.action_watched_add, MovixIcons.Eye, true, listOf(ep)),
+                    if (before.isEmpty() || airs != null || undated) null else mark(R.string.action_watched_upto, MovixIcons.Check, true, before + ep),
+                    mark(R.string.action_season_watched, MovixIcons.Check, true, episodes),
+                    mark(R.string.action_season_unwatched, MovixIcons.EyeOff, false, episodes),
                 ),
                 onClose = { held = null },
             )
@@ -561,7 +575,7 @@ private fun DetailsExtras(
                 horizontalArrangement = Arrangement.spacedBy(18.dp),
             ) {
                 items(d.similar, key = { it.key }) { m ->
-                    PosterCard(imageUrl = TmdbImage.poster(m.posterPath), onClick = { onOpen(m) }, onFocused = {}, onHold = { menu(m) })
+                    PosterCard(imageUrl = TmdbImage.poster(m.posterPath), onClick = { onOpen(m) }, onFocused = {}, onHold = { menu(m) }, title = m.title)
                 }
             }
         }

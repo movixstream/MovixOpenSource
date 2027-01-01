@@ -11,6 +11,9 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import com.movix.tv.data.cinegraph.CineEntity
 import com.movix.tv.data.cinegraph.CineKind
+import androidx.compose.runtime.rememberCoroutineScope
+import com.movix.tv.data.tmdb.EpisodeDates
+import com.movix.tv.ui.player.releaseDay
 import com.movix.tv.data.tmdb.MediaType
 import com.movix.tv.ui.explore.CineMapScreen
 import com.movix.tv.ui.explore.CineWhyScreen
@@ -76,7 +79,11 @@ import com.movix.tv.ui.explore.SurpriseScreen
 import com.movix.tv.ui.explore.TopTenScreen
 import com.movix.tv.ui.components.LocalTitleMenu
 import com.movix.tv.ui.components.TitleMenu
+import com.movix.tv.ui.library.ConfirmDialog
 import com.movix.tv.ui.library.ListPicker
+import com.movix.tv.ui.components.rememberParentalGate
+import com.movix.tv.R
+import androidx.compose.ui.res.stringResource
 import com.movix.tv.ui.nav.ExplorePage
 import com.movix.tv.data.local.ShelfEntry
 import com.movix.tv.data.tmdb.MediaItem
@@ -149,8 +156,51 @@ fun MovixRoot(onExit: () -> Unit) {
     // Appui long sur une affiche, de n'importe quel écran.
     var held by remember { mutableStateOf<MediaItem?>(null) }
     var listing by remember { mutableStateOf<ShelfEntry?>(null) }
-    held?.let { m -> TitleMenu(m, onPlay = { nav.push(Route.Player(it)) }, onLists = { listing = it }, onClose = { held = null }) }
+    // Pas encore sorti : on demande d'abord, d'où que parte la lecture.
+    var soon by remember { mutableStateOf<PlayTarget?>(null) }
+    val scope = rememberCoroutineScope()
+    val play: (PlayTarget) -> Unit = { target ->
+        val from = nav.current
+        scope.launch {
+            val day = container.releaseDay(target)
+            // Écran quitté, ou deuxième appui sur OK.
+            if (nav.current != from) return@launch
+            if (EpisodeDates.upcoming(day) == null) nav.push(Route.Player(target)) else soon = target.copy(day = day)
+        }
+    }
+    soon?.let { target ->
+        val context = LocalContext.current
+        val movie = target.request.type == MediaType.MOVIE
+        val date = if (movie) EpisodeDates.releasing(context, target.day) else EpisodeDates.label(context, target.day)
+        ConfirmDialog(
+            stringResource(if (movie) R.string.upcoming_movie_title else R.string.upcoming_title), stringResource(R.string.upcoming_body, date.orEmpty()),
+            stringResource(R.string.upcoming_continue), onClose = { soon = null },
+        ) { nav.push(Route.Player(target)) }
+    }
+    held?.let { m -> TitleMenu(m, onPlay = play, onLists = { listing = it }, onClose = { held = null }) }
     listing?.let { ListPicker(it) { listing = null } }
+    // Movix annonce une adresse que l'appli ne connaît pas : le compte n'y va qu'avec l'accord de la personne.
+    val newDomain by container.apiHost.proposed.collectAsStateWithLifecycle()
+    // Profil supprimé depuis le site : en choisir un autre, une fois le film fini. Demandé une fois.
+    val profileGone by container.accounts.profileGone.collectAsStateWithLifecycle()
+    var goneAsked by remember { mutableStateOf(false) }
+    val busy = when (nav.current) { is Route.Player, is Route.Channel, Route.Link -> true; else -> false }
+    LaunchedEffect(profileGone, busy, started) {
+        if (!profileGone) goneAsked = false
+        else if (started && !busy && !goneAsked) {
+            goneAsked = true
+            if (picker == null) picker = ProfilePickerFrom.SETTINGS
+        }
+    }
+    val gate = rememberParentalGate()
+    newDomain?.takeIf { started && nav.current !is Route.Player && nav.current !is Route.Channel }?.let { domain ->
+        ConfirmDialog(
+            stringResource(R.string.address_title), stringResource(R.string.address_body, domain), stringResource(R.string.address_use, domain),
+            onClose = { container.apiHost.refuse(domain) },
+            onConfirm = { gate.ask(container.accounts.parental.locks(ageLimit)) { container.acceptDomain(domain) } },
+            cancelLabel = stringResource(R.string.address_later),
+        )
+    }
     CompositionLocalProvider(LocalTitleMenu provides { held = it }) {
     if (!started) {
         Box(Modifier.fillMaxSize().background(MovixColors.Ink))
@@ -222,7 +272,7 @@ fun MovixRoot(onExit: () -> Unit) {
                             onOpen = { nav.push(Route.Details(it.type, it.id, it)) },
                             onOpenSettings = { nav.select(Section.SETTINGS) },
                             onResume = { e ->
-                                nav.push(Route.Player(PlayTarget(PlayRequest(e.type, e.id, e.season, e.episode), e.meta?.title.orEmpty(), e.meta?.backdropPath)))
+                                play(PlayTarget(PlayRequest(e.type, e.id, e.season, e.episode, anime = e.anime), e.meta?.title.orEmpty(), e.meta?.backdropPath))
                             },
                             modifier = contentModifier,
                             // Ignoré si un écran est déjà par-dessus (double appui sur OK pendant le fondu).
@@ -246,7 +296,7 @@ fun MovixRoot(onExit: () -> Unit) {
                 AgeGate(route.type, route.id, onBack = { if (nav.current == route) nav.pop() }) {
                     DetailsScreen(
                         type = route.type, id = route.id, preview = route.preview,
-                        onPlay = { nav.push(Route.Player(it)) },
+                        onPlay = play,
                         modifier = Modifier.fillMaxSize(),
                         onOpen = { nav.push(Route.Details(it.type, it.id, it)) },
                         onPerson = { if (nav.current == route) nav.push(Route.Person(it.id, it.name, it.profilePath)) },
@@ -300,7 +350,7 @@ fun MovixRoot(onExit: () -> Unit) {
                 }
             }
             is Route.Saga -> saveable.SaveableStateProvider("saga:${route.id}|$age") {
-                SagaScreen(route.id, onOpen = { if (nav.current == route) nav.push(Route.Details(it.type, it.id, it)) }, onPlay = { nav.push(Route.Player(it)) }, modifier = Modifier.fillMaxSize())
+                SagaScreen(route.id, onOpen = { if (nav.current == route) nav.push(Route.Details(it.type, it.id, it)) }, onPlay = play, modifier = Modifier.fillMaxSize())
             }
             is Route.CineMap if ageLimit != 0 -> LaunchedEffect(route) { if (nav.current == route) nav.pop() }
             is Route.CineWhy if ageLimit != 0 -> LaunchedEffect(route) { if (nav.current == route) nav.pop() }
@@ -355,8 +405,7 @@ fun MovixRoot(onExit: () -> Unit) {
         }
     }
     }
-    val quiet = when (nav.current) { is Route.Player, is Route.Channel, Route.Link -> true; else -> false }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { AlertBanner(active = started && picker == null && !quiet) }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { AlertBanner(active = started && picker == null && !busy) }
 
     // Premier lancement sans compte : l'écran de connexion est proposé une fois.
     LaunchedEffect(Unit) {

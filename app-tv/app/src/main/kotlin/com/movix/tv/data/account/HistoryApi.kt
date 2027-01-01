@@ -35,6 +35,7 @@ data class ServerContinueItem(
     val episodeName: String? = null,
     val episodeOverview: String? = null,
     val stillPath: String? = null,
+    val animeMode: Boolean? = null,
 )
 
 @Serializable
@@ -66,7 +67,7 @@ fun ServerContinueItem.toContinueEntry(): ContinueEntry? {
             year = year?.toString(),
         )
     }
-    return ContinueEntry(key, tmdbId, type, season, episode, Progress(position, duration, lastWatchedAt), meta)
+    return ContinueEntry(key, tmdbId, type, season, episode, Progress(position, duration, lastWatchedAt), meta, anime = animeMode.takeIf { type == MediaType.TV })
 }
 
 /**

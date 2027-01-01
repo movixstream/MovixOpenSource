@@ -50,6 +50,8 @@ class SyncManagerTest {
     /** Données de chaque profil sur le serveur. */
     private val profiles = mutableMapOf("p1" to mutableMapOf<String, String>(), "p2" to mutableMapOf())
     @Volatile private var offline = false
+    /** Profils du compte. */
+    @Volatile private var people = """[{"id":"p1","name":"A"},{"id":"p2","name":"B"}]"""
     /** Réponse de `/api/sync` ; `null` : pas de réponse. */
     @Volatile private var syncStatus: Int? = 200
     @Volatile private var dataBody: String? = null
@@ -79,7 +81,8 @@ class SyncManagerTest {
                     body.getValue("ops").jsonArray.forEach { apply(data, it.jsonObject) }
                     return MockResponse(body = "{}")
                 }
-                if (path == "/api/profiles") return MockResponse(body = """{"profiles":[{"id":"p1","name":"A"},{"id":"p2","name":"B"}],"parentalCode":true}""")
+                if (path == "/api/check-vip") return MockResponse(body = """{"vip":true}""")
+                if (path == "/api/profiles") return MockResponse(body = """{"profiles":$people,"parentalCode":true}""")
                 val asked = path.split('/')[3]
                 if (asked == "p1" && p1Status != 200) return MockResponse(code = p1Status)
                 val data = profiles.getValue(asked)
@@ -149,6 +152,26 @@ class SyncManagerTest {
     }
 
     @Test
+    fun `nom et limite suivent le site, un profil supprimé est signalé jusqu'au choix d'un autre`() = runBlocking {
+        link("p1")
+        people = """[{"id":"p1","name":"Nouveau","avatar":"/avatars/x.png","ageRestriction":12},{"id":"p2","name":"B"}]"""
+        accounts.profiles()
+        assertEquals(listOf("Nouveau", "/avatars/x.png", 12), accounts.current!!.let { listOf(it.profileName, it.avatar, it.ageRestriction) })
+        assertEquals(false, accounts.profileGone.value)
+        people = """[{"id":"p2","name":"B"}]"""
+        accounts.profiles()
+        assertEquals(true, accounts.profileGone.value)
+        assertEquals(true, sync.switchProfile(LinkedProfile("p2", "B")))
+        assertEquals(false, accounts.profileGone.value)
+    }
+
+    @Test
+    fun `une réponse de liaison incomplète ne relie rien`() = runBlocking {
+        assertNull(accounts.onLinked(LinkPoll("approved", token = "t", userType = "oauth", userId = "u")))
+        assertNull(accounts.current)
+    }
+
+    @Test
     fun `un ajout de la télé garde ceux faits ailleurs entre-temps`() = runBlocking {
         p1[LIST] = list(1, 2)
         link("p1")
@@ -197,6 +220,26 @@ class SyncManagerTest {
         link("p2")
         assertEquals(setOf(1, 2), ids(profiles.getValue("p2")[LIST]))
         assertEquals(setOf(1, 2), ids(store.read(LIST)))
+    }
+
+    @Test
+    fun `une clé VIP supprimée hors ligne quitte le profil et ne revient pas`() = runBlocking {
+        link("p1")
+        accounts.submitVip("VIP-abc")
+        assertEquals("VIP-abc", p1["access_code"])
+        offline = true
+        accounts.removeVip()
+        offline = false
+        repeat(2) {
+            sync.pull(force = true)
+            assertNull(vipKey)
+            assertNull(p1["access_code"])
+        }
+        assertNull(store.read(TvKeys.VIP_REMOVED))
+        // Remise sur le site ensuite : la télé la reprend.
+        p1["access_code"] = "VIP-abc"
+        sync.pull(force = true)
+        assertEquals("VIP-abc", vip.activeKey)
     }
 
     /** Cas communs à toutes les plateformes : `tests/fixtures/deconnexion.json`, à la racine du dépôt. */

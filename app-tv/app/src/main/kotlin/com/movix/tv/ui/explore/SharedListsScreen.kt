@@ -168,7 +168,7 @@ fun SharedListScreen(list: SharedList, onOpen: (MediaItem) -> Unit, onOpenSaga: 
             // Une saga n'a pas de menu : ses films ont le leur.
             val m = e.toMediaItem()
             Box(Modifier.padding(bottom = 28.dp)) {
-                PosterCard(TmdbImage.poster(e.poster), { if (m == null) onOpenSaga(e.id) else onOpen(m) }, {}, focus.at(e.key, default = e == titles.first()), onHold = m?.let { { menu(it) } })
+                PosterCard(TmdbImage.poster(e.poster), { if (m == null) onOpenSaga(e.id) else onOpen(m) }, {}, focus.at(e.key, default = e == titles.first()), onHold = m?.let { { menu(it) } }, title = e.title)
             }
         }
     }

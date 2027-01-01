@@ -171,7 +171,7 @@ export function toggleAlert(all: Alerts, show: { id: number; title: string }, se
   const next = { ...all };
   if (next[id]) delete next[id];
   else {
-    next[id] = { id, showId: String(show.id), showName: show.title, season, episode: episode.number, airDate, notifyBeforeDays: 0, createdAt: now.toISOString(), dismissed: false };
+    next[id] = { id, showId: String(show.id), showName: show.title, season, episode: episode.number, airDate, notifyBeforeDays: 1, createdAt: now.toISOString(), dismissed: false };
     if (episode.title) next[id].episodeName = episode.title;
   }
   return next;

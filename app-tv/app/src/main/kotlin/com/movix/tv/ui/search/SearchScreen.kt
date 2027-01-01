@@ -338,7 +338,7 @@ fun SearchScreen(onOpen: (MediaItem) -> Unit, onSaga: (Int) -> Unit, onPerson: (
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(top = 14.dp, bottom = 60.dp, start = GridStart, end = GridEnd),
                         horizontalArrangement = Arrangement.spacedBy(22.dp),
-                        verticalArrangement = Arrangement.spacedBy(26.dp),
+                        verticalArrangement = Arrangement.spacedBy(28.dp),
                     ) {
                         if (extras.sagas.isNotEmpty()) {
                             heading(R.string.sagas_title)
@@ -363,6 +363,7 @@ fun SearchScreen(onOpen: (MediaItem) -> Unit, onSaga: (Int) -> Unit, onPerson: (
                                 },
                                 onFocused = {},
                                 onHold = { menu(item) },
+                                title = item.title,
                                 modifier = at(item.key),
                             )
                         }

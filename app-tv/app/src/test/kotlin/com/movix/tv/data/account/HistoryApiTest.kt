@@ -25,7 +25,7 @@ class HistoryApiTest {
     private val sample = """{"items":[
         {"mediaType":"tv","tmdbId":1399,"season":2,"episode":1,"position":120.5,"duration":3000,
          "lastWatchedAt":"2026-10-16T10:00:00.000Z","title":"GoT","overview":"Hiver.","posterPath":"/got.jpg",
-         "backdropPath":null,"year":2011,"rating":8.4,"episodeName":"Nord","episodeOverview":"Le mur.","stillPath":"/s.jpg"},
+         "backdropPath":null,"year":2011,"rating":8.4,"episodeName":"Nord","episodeOverview":"Le mur.","stillPath":"/s.jpg","animeMode":true},
         {"mediaType":"movie","tmdbId":550,"season":null,"episode":null,"position":600,"duration":8000,
          "lastWatchedAt":"2026-10-15T10:00:00.000Z","title":null,"overview":null,"posterPath":null,
          "backdropPath":null,"year":null,"rating":null,"episodeName":null,"episodeOverview":null,"stillPath":null}
@@ -94,6 +94,7 @@ class HistoryApiTest {
     fun `élément converti en entrée de « Reprendre » avec la clé de Library`() {
         val item = json.decodeFromString(ContinueResponse.serializer(), sample).items.first()
         val e = item.toContinueEntry()!!
+        assertEquals(true, item.copy(animeMode = true).toContinueEntry()!!.anime)
         assertEquals("progress_tv_1399_s2_e1", e.key)
         assertEquals(MediaType.TV, e.type)
         assertEquals(2, e.season); assertEquals(1, e.episode)
@@ -106,6 +107,7 @@ class HistoryApiTest {
         val movie = ServerContinueItem(mediaType = "movie", tmdbId = 27205, position = 1.0, duration = 2.0, lastWatchedAt = "x", title = "Inception")
         assertEquals("progress_27205", movie.toContinueEntry()!!.key)
         assertNull(movie.toContinueEntry()!!.season)
+        assertNull(movie.copy(animeMode = false).toContinueEntry()!!.anime)
     }
 
     @Test

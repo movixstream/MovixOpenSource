@@ -46,6 +46,16 @@ export function scheduled(airDate?: string): string {
   return day ? t('scheduled_date', formatDay(day, tmdbLang())) : '';
 }
 
+/** Jour d'un film pas encore sorti, « 13 janv. 2027 » ; vide pour un film sorti ou sans date. */
+const later = (date?: string): string => {
+  const day = upcomingDay(date, localDay());
+  return day ? formatDay(day, tmdbLang()) : '';
+};
+/** « Sortie prévue le 13 janv. 2027 ». */
+export const releasing = (date?: string): string => (later(date) ? t('release_date', later(date)) : '');
+/** « Pas sorti · 13 janv. 2027 ». */
+export const unreleased = (date?: string): string => (later(date) ? t('not_released', later(date)) : '');
+
 export function duration(minutes: number): string {
   if (minutes >= 60 && minutes % 60 === 0) return `${minutes / 60} h`;
   return minutes < 60 ? t('duration_min', minutes) : t('duration_hm', Math.floor(minutes / 60), minutes % 60);

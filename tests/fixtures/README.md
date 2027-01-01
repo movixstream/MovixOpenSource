@@ -87,6 +87,14 @@ Cas partagés : `tv-direct.json`. Code du site et de LG : `src/utils/vavooChanne
 - Un serveur sans image laisse la place au suivant.
 - Les chaînes n'ont pas d'âge : la page est masquée pour un profil limité.
 
+## Filmographie d'une personne
+
+Cas partagés : `filmographie.json`.
+
+- « Réalisation et scénario » réunit les titres réalisés, écrits ou créés. Produire ou assister ne compte pas.
+- Cette rangée passe en premier pour une personne plus connue derrière la caméra.
+- Un documentaire réalisé est montré ; un documentaire où la personne apparaît ne l'est pas.
+
 ## Temps regardé
 
 Cas partagés : `temps-regarde.json`. Code du site et de LG : `src/utils/wrappedTrackerCore.ts`. Sert au bilan de l'année et au parrainage.

@@ -115,7 +115,8 @@ private fun Modifier.stopAtEnds(first: Boolean, last: Boolean): Modifier =
 
 /** Mêmes vitesses que le lecteur du site. */
 private val SPEEDS = listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
-private val OFFSETS = (-10..10).map { it * 500L }
+/** Pas ajoutés au décalage en cours, comme sur le site. */
+private val OFFSET_STEPS = listOf(-3_000L, -500L, 500L, 3_000L)
 
 /**
  * Une ligne d'un sous-panneau. [key] : identité stable dans la liste (une
@@ -444,7 +445,8 @@ private fun options(
             com.movix.tv.data.subs.SubtitleTranslator.TARGETS.map { code ->
                 Option(langName(code, context), selected = c.translateTo == code, onClick = { c.setTranslation(code); onPage(PanelPage.SUBTITLES) })
             }
-    PanelPage.OFFSET -> OFFSETS.map { v -> Option(offsetLabel(v, context), selected = c.subtitleOffsetMs == v, onClick = { c.changeOffset(v - c.subtitleOffsetMs) }) }
+    PanelPage.OFFSET -> OFFSET_STEPS.map { v -> Option(offsetLabel(v, context), selected = false, onClick = { c.changeOffset(v) }) } +
+        Option(context.getString(R.string.player_offset_reset), selected = false, onClick = { c.changeOffset(-c.subtitleOffsetMs) })
     PanelPage.SPEED -> SPEEDS.map { v -> Option(speedLabel(v, context), selected = c.speed == v, onClick = { c.changeSpeed(v) }) }
     PanelPage.FORMAT -> VideoFormat.entries.map { f -> Option(context.getString(formatLabel(f)), selected = c.format == f, onClick = { c.changeFormat(f) }) }
     // Style : chaque choix s'applique tout de suite aux sous-titres affichés derrière le panneau.

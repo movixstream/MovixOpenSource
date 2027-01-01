@@ -100,12 +100,13 @@ class SyncManager(
         if (accounts.current == null) return
         scope.launch { pull(force = false) }
         // Restriction d'âge changée sur le site par un parent : liste des profils
-        // relue au lancement puis au plus tous les quarts d'heure (une petite requête).
+        // relue au lancement puis à chaque tirage (une petite requête).
         scope.launch { accounts.refreshProfiles(PROFILES_REFRESH_MS) }
         periodicJob?.cancel()
         periodicJob = scope.launch {
             while (isActive) {
                 delay(5 * 60_000L)
+                accounts.refreshProfiles(PROFILES_REFRESH_MS)
                 pull(force = true)
             }
         }
@@ -281,7 +282,7 @@ class SyncManager(
     }
 
     companion object {
-        private const val PROFILES_REFRESH_MS = 15 * 60_000L
+        private const val PROFILES_REFRESH_MS = 30_000L
 
         /** Tout ce que la télé garde de la bibliothèque d'un compte. */
         fun libraryKeys(values: Map<String, String>) =

@@ -57,13 +57,13 @@
       "catalog": "matches_football",
       "answer": {
         "metas": [
-          { "id": "match_1", "name": "Nord - Sud", "_timestamp": 1798583400000, "_competition": "Coupe", "_isLive": true, "_serverCount": 2 },
+          { "id": "match_1", "name": "Nord - Sud", "_timestamp": 1798583400000, "_competition": "Coupe", "_isLive": true, "_score": "2 - 1", "_serverCount": 2 },
           { "id": "match_2", "name": "Est - Ouest", "_serverCount": 0 }
         ]
       },
       "expected": [
-        { "id": "match_1", "name": "Nord - Sud", "logo": null, "genre": null, "servers": [], "catalog": "matches_football", "event": { "start": 1798583400000, "competition": "Coupe", "live": true }, "playable": true },
-        { "id": "match_2", "name": "Est - Ouest", "logo": null, "genre": null, "servers": [], "catalog": "matches_football", "event": { "start": null, "competition": "", "live": false }, "playable": false }
+        { "id": "match_1", "name": "Nord - Sud", "logo": null, "genre": null, "servers": [], "catalog": "matches_football", "event": { "start": 1798583400000, "competition": "Coupe", "live": true, "score": "2 - 1" }, "playable": true },
+        { "id": "match_2", "name": "Est - Ouest", "logo": null, "genre": null, "servers": [], "catalog": "matches_football", "event": { "start": null, "competition": "", "live": false, "score": null }, "playable": false }
       ]
     }
   ],

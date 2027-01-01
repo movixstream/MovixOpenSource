@@ -75,7 +75,7 @@ const Content = ({ r, year }: { r: Review; year: number }) => {
           <div class="strip" data-row data-pin data-sx="168">
             {r.top.map((i) => (
               <div class="nc" key={`${i.type}${i.id}`}>
-                <Poster item={i} onOk={() => openItem({ ...i, backdrop: null, overview: '', year: '', rating: 0 })} />
+                <Poster item={{ poster: i.poster }} onOk={() => openItem({ ...i, backdrop: null, overview: '', year: '', rating: 0 })} />
                 <div class="ct cut">{i.title}</div>
                 <div class="cs">{time(i.minutes)}</div>
               </div>

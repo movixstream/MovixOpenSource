@@ -88,10 +88,10 @@ fun LinkScreen(onLinked: () -> Unit, onUseVipKey: () -> Unit, onLater: () -> Uni
             val poll = runCatching { container.accountApi.poll(s.deviceCode) }.getOrNull() ?: continue
             when (poll.status) {
                 "approved" -> {
-                    if (container.accounts.onLinked(poll) != null) {
-                        container.sync.onLinked()
-                        onLinked()
-                    }
+                    // Réponse incomplète : ce code ne servira plus, un nouveau est demandé.
+                    if (container.accounts.onLinked(poll) == null) break
+                    container.sync.onLinked()
+                    onLinked()
                     return@LaunchedEffect
                 }
                 "slow_down" -> interval += 5_000

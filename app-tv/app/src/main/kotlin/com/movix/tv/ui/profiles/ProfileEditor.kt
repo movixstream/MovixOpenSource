@@ -48,6 +48,9 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -235,12 +238,12 @@ private fun EditorAvatar(url: String?, name: String, colorKey: String, limit: In
 }
 
 /**
- * Nom d'un profil ou d'une liste, chaîne cherchée. Le cadre prend le focus sans ouvrir le clavier ; OK le passe
+ * Nom d'un profil ou d'une liste, chaîne cherchée, clé ([hidden] la masque). Le cadre prend le focus sans ouvrir le clavier ; OK le passe
  * en saisie (clavier de la télé). « Terminé » du clavier, Retour ou un
  * déplacement du focus finissent la saisie, et le focus revient au cadre.
  */
 @Composable
-internal fun NameField(value: String, onChange: (String) -> Unit, placeholder: String, capitals: KeyboardCapitalization = KeyboardCapitalization.Words) {
+internal fun NameField(value: String, onChange: (String) -> Unit, placeholder: String, capitals: KeyboardCapitalization = KeyboardCapitalization.Words, hidden: Boolean = false, onDone: () -> Unit = {}) {
     var editing by remember { mutableStateOf(false) }
     // La saisie finie par « Terminé » ou Retour rend le focus au cadre (pas après un déplacement).
     var refocusBox by remember { mutableStateOf(false) }
@@ -281,8 +284,9 @@ internal fun NameField(value: String, onChange: (String) -> Unit, placeholder: S
                 singleLine = true,
                 textStyle = MovixType.Button.copy(fontSize = 15.sp),
                 cursorBrush = SolidColor(MovixColors.Text),
-                keyboardOptions = KeyboardOptions(capitalization = capitals, imeAction = ImeAction.Done, autoCorrectEnabled = false),
-                keyboardActions = KeyboardActions(onDone = { stop(refocus = true) }),
+                keyboardOptions = KeyboardOptions(capitalization = capitals, keyboardType = if (hidden) KeyboardType.Ascii else KeyboardType.Text, imeAction = ImeAction.Done, autoCorrectEnabled = false),
+                visualTransformation = if (hidden) PasswordVisualTransformation() else VisualTransformation.None,
+                keyboardActions = KeyboardActions(onDone = { stop(refocus = true); onDone() }),
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(fieldRequester)
@@ -308,7 +312,7 @@ internal fun NameField(value: String, onChange: (String) -> Unit, placeholder: S
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    value.ifBlank { placeholder },
+                    if (hidden) "•".repeat(value.length) else value.ifBlank { placeholder },
                     style = MovixType.Button.copy(fontSize = 15.sp, color = if (value.isBlank()) MovixColors.Dim else MovixColors.Text),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

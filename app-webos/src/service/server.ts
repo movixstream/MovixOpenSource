@@ -4,7 +4,7 @@ import * as http from 'http';
 import * as os from 'os';
 import * as path from 'path';
 import { AddressInfo } from 'net';
-import { ApiHostResolver, siteDomain } from './apiHost';
+import { ApiHostResolver } from './apiHost';
 import { ExtractorRuntime, ExtractorScripts } from './extractor';
 import { CookieJar, currentUrl, fetchAll, setUrlRewriter, text } from './http';
 import { openMedia, serveMedia } from './media';
@@ -24,6 +24,9 @@ const HOST_FILE = path.join(os.tmpdir(), 'movix-api-host');
 const MAX_BODY = 4 * 1024 * 1024;
 
 const extractor = new ExtractorRuntime(() => __EXTRACTOR__);
+const hosts = new ApiHostResolver(savedHost(), (host) => {
+  fs.writeFile(HOST_FILE, host, (e) => e && log('debug', 'api', errorMessage(e)));
+});
 let lastRequest = Date.now();
 export const idleMs = () => Date.now() - lastRequest;
 
@@ -59,7 +62,11 @@ function readJson(req: http.IncomingMessage): Promise<any> {
 type Handler = (body: any, res: http.ServerResponse, prefix: string) => Promise<any>;
 
 const handlers: { [name: string]: Handler } = {
-  ping: async () => ({ ok: true }),
+  /** [accepted] : domaines acceptés sur la télé. `proposed` : domaine inconnu, à accepter ou non. */
+  ping: async (b) => {
+    if (Array.isArray(b.accepted)) hosts.trust(b.accepted.map(String));
+    return { ok: true, proposed: hosts.proposed };
+  },
 
   /** Requête ordinaire (TMDB, Main API…) : la page n'a pas le droit de les faire elle-même. */
   fetch: async (b) => {
@@ -68,7 +75,7 @@ const handlers: { [name: string]: Handler } = {
   },
 
   /** Domaine principal du site, annoncé par movix.online. */
-  site: async () => ({ domain: await siteDomain() }),
+  site: async () => ({ domain: await hosts.site() }),
 
   /** Adresse du moment, pour une connexion que la page ouvre elle-même. */
   address: async (b) => ({ url: await currentUrl(String(b.url)) }),
@@ -118,11 +125,7 @@ export function startServer(port = 0, fixedToken?: string): Promise<ServerInfo> 
   lastRequest = Date.now();
   if (running) return running;
   const token = fixedToken || crypto.randomBytes(18).toString('hex');
-  setUrlRewriter(
-    new ApiHostResolver(savedHost(), (host) => {
-      fs.writeFile(HOST_FILE, host, (e) => e && log('debug', 'api', errorMessage(e)));
-    }),
-  );
+  setUrlRewriter(hosts);
   const prefix = `/${token}`;
   const server = http.createServer((req, res) => {
     const url = req.url || '';

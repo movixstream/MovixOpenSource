@@ -232,7 +232,7 @@ object Explore {
             put("episode", episode)
             if (episodeName.isNotEmpty()) put("episodeName", episodeName)
             put("airDate", airDate)
-            put("notifyBeforeDays", 0)
+            put("notifyBeforeDays", 1)
             put("createdAt", iso(now))
             put("dismissed", false)
         })).toString()

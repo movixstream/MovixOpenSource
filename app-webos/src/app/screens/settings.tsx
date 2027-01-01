@@ -14,6 +14,7 @@ import { checkKey, image, list } from '../lib/tmdb';
 import { Age, bgImage, Button, Chip, F, Field, Icon, useLoad } from '../ui/parts';
 import { homeChoices, homeRows } from './browse';
 import { retryWithCode, withCode } from './code';
+import { UpdateRow } from './update';
 
 const Head = ({ title, body }: { title: string; body?: string }) => (
   <div class="ph2">
@@ -383,7 +384,22 @@ const Playback = () => {
       </Block>
       <Toggle title={t('playback_remember')} body={t('playback_remember_body')} on={p.remember} onOk={() => store.setPlayback({ remember: !p.remember })} />
       <div class="btns" style={{ marginTop: '8px' }}>
-        <Button label={t('playback_prefs_reset')} onOk={() => store.setPlayback(store.PLAYBACK)} />
+        <Button label={t('playback_prefs_reset')} onOk={() =>
+          nav.open('ask', {
+            title: t('playback_prefs_reset_title'),
+            body: t('playback_prefs_reset_body'),
+            actions: [
+              { label: t('list_cancel'), onOk: () => nav.close() },
+              {
+                label: t('playback_prefs_reset_do'),
+                onOk: () => {
+                  nav.close();
+                  store.setPlayback(store.PLAYBACK);
+                },
+              },
+            ],
+          })
+        } />
       </div>
     </Scroll>
   );
@@ -397,21 +413,18 @@ const VipPane = () => {
   const save = async () => {
     if (!key || busy) return;
     setBusy(true);
-    try {
-      setBad((await account.submitVip(key)) ? '' : t('settings_vip_bad'));
-    } catch (e) {
-      setBad(t('settings_vip_network'));
-    }
+    const problem = await account.submitVip(key);
+    setBad(problem && t(problem));
     setBusy(false);
   };
   const end = v ? account.expiry(v) : 0;
-  const state = !v ? t('settings_vip_none') : !account.vipKey() ? '' : end ? t('settings_vip_until', new Date(end).toLocaleDateString(uiLang())) : t('settings_vip_lifetime');
+  const state = !v ? t('settings_vip_none') : !account.vipKey() ? '' : end ? t('settings_vip_until', new Date(end).toLocaleDateString(uiLang(), { day: 'numeric', month: 'short', year: 'numeric' })) : t('settings_vip_lifetime');
   const error = bad || (v && !account.vipKey() ? t('settings_vip_bad') : '');
   return (
     <Scroll>
       <h2 class="pt">{t('settings_vip_title')}</h2>
       <p class="body">{t('settings_vip_body')}</p>
-      <Field value={key} onInput={(s) => setKey(s.replace(/[^\w-]/g, ''))} />
+      <Field hidden value={key} onInput={(s) => setKey(s.replace(/[^\w-]/g, ''))} />
       <div class="btns">
         <Button label={t('settings_vip_save')} onOk={save} />
         {v && (
@@ -420,7 +433,7 @@ const VipPane = () => {
             onOk={() => {
               setKey('');
               setBad('');
-              store.set('tv_vip', null);
+              account.removeVip();
             }}
           />
         )}
@@ -453,12 +466,17 @@ const TmdbPane = () => {
     <Scroll>
       <h2 class="pt">{t('settings_tmdb_title')}</h2>
       <p class="body">{t('settings_tmdb_body')}</p>
-      <Field value={key} onInput={(s) => setKey(s.replace(/[^\w-]/g, ''))} />
+      <Field hidden value={key} onInput={(s) => setKey(s.replace(/[^\w-]/g, ''))} />
       <div class="btns">
         <Button label={t('settings_tmdb_save')} onOk={save} />
+        {!!store.prefs().tmdbKey && <Button label={t('settings_tmdb_reset')} onOk={() => {
+          store.setPrefs({ tmdbKey: '' });
+          setKey('');
+          setNote('default');
+        }} />}
       </div>
       {note && (
-        <p class={note === 'ok' ? 'body light' : 'body red'} style={{ marginTop: '20px' }}>
+        <p class={note === 'ok' || note === 'default' ? 'body light' : 'body red'} style={{ marginTop: '20px' }}>
           {t(`settings_tmdb_${note}`)}
         </p>
       )}
@@ -479,12 +497,21 @@ const Language = () => (
 const About = () => (
   <Scroll>
     <Head title={t('settings_about')} body={t('settings_version', __VERSION__)} />
+    <p class="body">{t('settings_about_tmdb')}</p>
+    <p class="body" style={{ marginTop: '16px' }}>{t('settings_about_license')}</p>
+  </Scroll>
+);
+
+const Update = () => (
+  <Scroll>
+    <Head title={t('update_title')} body={t('update_current', __VERSION__)} />
+    <UpdateRow />
   </Scroll>
 );
 
 const TABS: Array<[string, () => any]> = [
   ['settings_account_title', Account], ['kids_title', Kids], ['settings_section_appearance', Appearance], ['settings_section_subtitles', Subtitles], ['settings_section_home', Home],
-  ['settings_section_rail', RailPane], ['settings_section_playback', Playback], ['settings_vip_title', VipPane], ['settings_tmdb_title', TmdbPane], ['settings_language', Language], ['settings_about', About],
+  ['settings_section_rail', RailPane], ['settings_section_playback', Playback], ['settings_vip_title', VipPane], ['settings_tmdb_title', TmdbPane], ['settings_language', Language], ['update_title', Update], ['settings_about', About],
 ];
 
 export function SettingsScreen() {
@@ -494,7 +521,7 @@ export function SettingsScreen() {
   return (
     <div class="page">
       <h1 class="tt">{t('nav_settings')}</h1>
-      <div class="tabs" data-col data-memo data-right=".pane">
+      <div class="tabs" data-col data-memo data-sy data-right=".pane">
         {TABS.map(([name], i) => (
           <F
             key={name}

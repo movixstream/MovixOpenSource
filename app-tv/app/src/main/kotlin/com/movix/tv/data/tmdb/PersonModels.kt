@@ -3,6 +3,8 @@ package com.movix.tv.data.tmdb
 import androidx.compose.runtime.Immutable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.time.LocalDate
+import java.time.Period
 
 // ---------- Réponse TMDB de /person/{id} (seuls les champs lus sont déclarés) ----------
 
@@ -14,13 +16,14 @@ data class TmdbPerson(
     @SerialName("profile_path") val profilePath: String? = null,
     val birthday: String? = null,
     val deathday: String? = null,
+    @SerialName("known_for_department") val department: String? = null,
     @SerialName("place_of_birth") val placeOfBirth: String? = null,
     @SerialName("combined_credits") val combinedCredits: TmdbCombinedCredits? = null,
     val translations: TmdbPersonTranslations? = null,
 )
 
 @Serializable
-data class TmdbCombinedCredits(val cast: List<TmdbPersonCredit> = emptyList())
+data class TmdbCombinedCredits(val cast: List<TmdbPersonCredit> = emptyList(), val crew: List<TmdbPersonCredit> = emptyList())
 
 /** Un rôle de la personne : film ou série, avec son personnage. */
 @Serializable
@@ -42,7 +45,13 @@ data class TmdbPersonCredit(
     val character: String? = null,
     @SerialName("episode_count") val episodeCount: Int? = null,
     val order: Int? = null,
-)
+    /** Équipe seulement. */
+    val job: String? = null,
+    val department: String? = null,
+) {
+    /** Réalise, écrit ou crée le titre (`Directing` compte aussi les assistants et les scriptes). */
+    val makes: Boolean get() = job == "Director" || job == "Creator" || department == "Writing"
+}
 
 @Serializable
 data class TmdbPersonTranslations(val translations: List<TmdbPersonTranslation> = emptyList())
@@ -58,7 +67,7 @@ data class TmdbPersonTranslationData(val biography: String? = null)
 
 // ---------- Modèle de l'appli ----------
 
-/** Écran « personne » : qui elle est, et les films et séries où elle joue. */
+/** Écran « personne » : qui elle est, les films et séries où elle joue, et ceux qu'elle réalise ou écrit. */
 @Immutable
 data class PersonPage(
     val id: Int,
@@ -70,6 +79,11 @@ data class PersonPage(
     val placeOfBirth: String?,
     val movies: List<PersonCredit>,
     val series: List<PersonCredit>,
+    val made: List<PersonCredit>,
+    /** Plus connue derrière la caméra : [made] passe devant. */
+    val madeFirst: Boolean,
+    /** Âge d'une personne en vie. */
+    val age: Int?,
 )
 
 /** Un titre de la filmographie et le personnage joué (sans « (voice) »). */
@@ -79,8 +93,7 @@ data class PersonCredit(val item: MediaItem, val character: String?)
 fun TmdbPerson.toPersonPage(): PersonPage {
     // Un titre revient une fois par crédit (personnage, saison…) : on le garde
     // une fois, avec son premier vrai personnage et son plus grand nombre d'épisodes.
-    val roles = combinedCredits?.cast.orEmpty()
-        .mapNotNull { it.toRole(name) }
+    fun merge(credits: List<Role>) = credits
         .groupBy { it.item.key }.values
         .map { same ->
             same.first().copy(
@@ -89,6 +102,8 @@ fun TmdbPerson.toPersonPage(): PersonPage {
                 episodes = same.mapNotNull { it.episodes }.maxOrNull(),
             )
         }
+    val roles = merge(combinedCredits?.cast.orEmpty().mapNotNull { it.toRole(name) })
+    val made = merge(combinedCredits?.crew.orEmpty().filter { it.makes }.mapNotNull { it.toRole(name) })
     val known = compareByDescending<Role> { it.votes }.thenByDescending { it.popularity }
     return PersonPage(
         id = id,
@@ -105,6 +120,9 @@ fun TmdbPerson.toPersonPage(): PersonPage {
         // Séries : les rôles récurrents avant les passages d'un épisode, même dans une série célèbre.
         series = roles.filter { it.item.type == MediaType.TV }
             .sortedWith(compareBy<Role> { it.isGuest }.then(known)).map { it.credit() },
+        made = made.sortedWith(compareBy<Role> { it.isGuest }.then(known)).map { it.credit() },
+        madeFirst = department == "Directing" || department == "Writing" || department == "Creator",
+        age = if (deathday.isNullOrBlank()) runCatching { Period.between(LocalDate.parse(birthday), LocalDate.now()).years }.getOrNull() else null,
     )
 }
 
@@ -122,7 +140,7 @@ private fun TmdbPersonCredit.toRole(personName: String): Role? {
     }
     if (adult == true || posterPath == null) return null
     val genres = genreIds
-    if (genres != null && genres.any { it in NON_FICTION_GENRES }) return null
+    if (genres != null && genres.any { it in NON_FICTION_GENRES && !(makes && it == DOCUMENTARY) }) return null
     // Série sans aucun genre : cérémonie ou émission spéciale (Oscars…), où
     // l'acteur « joue » son personnage le temps d'un sketch.
     if (type == MediaType.TV && genres != null && genres.isEmpty()) return null
@@ -146,6 +164,9 @@ private fun TmdbPersonCredit.toRole(personName: String): Role? {
 }
 
 private fun String?.year(): String? = this?.take(4)?.takeIf { it.length == 4 && it.all(Char::isDigit) }
+
+/** Un documentaire se réalise ; on n'y joue pas. */
+private const val DOCUMENTARY = 99
 
 /** Talk-shows, journaux, télé-réalité, documentaires : on y est soi-même, on n'y joue pas. */
 internal val NON_FICTION_GENRES = setOf(10767, 10763, 10764, 99)

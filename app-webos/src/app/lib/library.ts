@@ -4,6 +4,7 @@ import { toDateKey } from '../../../../src/utils/calendarEntries';
 import { positionToSave } from '../../../../src/utils/watchProgress';
 import { MediaType } from '../../shared/types';
 import * as store from './store';
+import type { Item } from './tmdb';
 
 /** Reprise, liste et épisodes vus (port de `Library.kt`, mêmes clés que le site). */
 export interface Progress {
@@ -24,6 +25,11 @@ export interface Continue {
   episode?: number;
   progress: Progress;
   meta: Meta | null;
+  /** Fiche donnée par le serveur : rien à demander à TMDB. */
+  item?: Item;
+  episodeOverview?: string;
+  /** Mode anime donné par le serveur ; absent : choisi par le lecteur. */
+  animeMode?: boolean;
 }
 const FINISHED = 0.95;
 /** Fin d'un épisode : rien n'est enregistré dans les 30 dernières secondes (comme le site). */

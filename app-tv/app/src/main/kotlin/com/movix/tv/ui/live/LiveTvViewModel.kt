@@ -29,9 +29,9 @@ class LiveTvViewModel(private val live: LiveTv) : ViewModel() {
     }
 
     /** Chaînes de [catalog] ; relues sans rien effacer quand elles datent (rencontres, nouveaux serveurs). */
-    fun open(catalog: String, favorites: String?) {
+    fun open(catalog: String, favorites: String?, again: Boolean = false) {
         val fresh = System.currentTimeMillis() - loadedAt < FRESH_MS
-        if (catalog == opened && (job?.isActive == true || (channels != null && fresh))) return
+        if (!again && catalog == opened && (job?.isActive == true || (channels != null && fresh))) return
         if (catalog != opened) channels = null
         opened = catalog
         load { channels = live.channels(catalog, favorites); loadedAt = System.currentTimeMillis() }
@@ -57,7 +57,7 @@ class LiveTvViewModel(private val live: LiveTv) : ViewModel() {
         }
     }
 
-    private companion object {
-        const val FRESH_MS = 10 * 60_000L
+    companion object {
+        const val FRESH_MS = 60_000L
     }
 }

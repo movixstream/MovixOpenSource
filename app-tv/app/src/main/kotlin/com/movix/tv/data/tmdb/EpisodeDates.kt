@@ -17,9 +17,17 @@ object EpisodeDates {
         day.format(DateTimeFormatter.ofPattern(if (locale.language == "fr") "d MMM yyyy" else "MMM d, yyyy", locale))
 
     /** « Diffusion prévue le 13 janv. 2027 » ; `null` pour un épisode sorti ou sans date. */
-    fun label(context: Context, airDate: String?): String? = upcoming(airDate)?.let {
+    fun label(context: Context, airDate: String?): String? = say(context, airDate, R.string.scheduled_date)
+
+    /** « Sortie prévue le 13 janv. 2027 » ; `null` pour un film sorti ou sans date. */
+    fun releasing(context: Context, date: String?): String? = say(context, date, R.string.release_date)
+
+    /** « Pas sorti · 13 janv. 2027 » ; `null` pour un film sorti ou sans date. */
+    fun unreleased(context: Context, date: String?): String? = say(context, date, R.string.not_released)
+
+    private fun say(context: Context, day: String?, text: Int): String? = upcoming(day)?.let {
         // Mêmes langues que les textes de l'appli : anglais, sinon français.
         val locale = if (context.resources.configuration.locales[0].language == "en") Locale.US else Locale.FRANCE
-        context.getString(R.string.scheduled_date, format(it, locale))
+        context.getString(text, format(it, locale))
     }
 }

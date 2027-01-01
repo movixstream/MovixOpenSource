@@ -114,7 +114,7 @@ répond plus, passe au miroir suivant (site et API changent ensemble).
   (`raw.githubusercontent.com`, lien GitHub lu dans `address.json`), même
   forme que celui de l'appli Android : `version`, `buildNumber`, `apkUrl`,
   `apkSizeBytes`, `apkSha256`, `mandatory`, `releasedAt`,
-  `releaseNotes {fr, en}`. Vérifié au démarrage puis toutes les 12 h.
+  `releaseNotes {fr, en}`. Vérifié au démarrage puis une fois par jour.
 - `buildNumber` plus grand que `versionCode` → fenêtre « Nouvelle version »
   (Plus tard / Installer ; `mandatory` = pas de « Plus tard »).
 - Téléchargement en tâche de fond dans le cache de l'appli, reprise si coupé,

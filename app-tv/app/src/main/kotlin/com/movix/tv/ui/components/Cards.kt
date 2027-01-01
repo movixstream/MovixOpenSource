@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -99,6 +100,8 @@ fun PosterCard(
     /** Écart entre le rang et l'affiche. */
     rankGap: Dp = 2.dp,
     onHold: (() -> Unit)? = null,
+    /** Titre écrit dans la carte quand l'affiche manque. */
+    title: String? = null,
     /** Marque posée en haut à droite de l'affiche. */
     corner: (@Composable BoxScope.() -> Unit)? = null,
 ) {
@@ -126,6 +129,15 @@ fun PosterCard(
                 .clip(RoundedCornerShape(7.dp)),
         ) {
             TmdbImage(imageUrl, 92.dp, 138.dp, Modifier.fillMaxSize())
+            if (imageUrl == null && title != null) {
+                Text(
+                    title,
+                    style = MovixType.CardTitle.copy(textAlign = TextAlign.Center),
+                    maxLines = 5,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.align(Alignment.Center).padding(7.dp),
+                )
+            }
             corner?.invoke(this)
         }
     }

@@ -233,7 +233,7 @@ fun RequestsScreen(openedAt: Long, onOpen: (TitleRequest) -> Unit, modifier: Mod
 private fun RequestCard(r: TitleRequest, modifier: Modifier, onClick: () -> Unit, onFocused: () -> Unit) {
     val item = rememberTitle(r)
     Column(Modifier.width(92.dp)) {
-        PosterCard(TmdbImage.poster(item.posterPath), onClick, onFocused, modifier)
+        PosterCard(TmdbImage.poster(item.posterPath), onClick, onFocused, modifier, title = item.title)
         StatusPill(r.status, Modifier.padding(top = 9.dp))
         Row(Modifier.padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             Votes(r, MovixType.CardSub)

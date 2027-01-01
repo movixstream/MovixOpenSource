@@ -2,12 +2,15 @@ package com.movix.tv.data
 
 import com.movix.tv.AppContainer
 import com.movix.tv.data.account.SessionRevokedException
+import com.movix.tv.data.explore.Explore
 import com.movix.tv.data.local.AiredEpisode
 import com.movix.tv.data.local.ContinueHidden
 import com.movix.tv.data.local.WatchMarks
+import com.movix.tv.data.tmdb.Episode
 import com.movix.tv.data.tmdb.MediaItem
 import com.movix.tv.data.tmdb.MediaType
 import kotlinx.coroutines.launch
+import java.time.Instant
 
 /** « Vu » à la main et retrait de « Reprendre » : écrits sur la télé, la synchro les porte au compte. */
 private fun AppContainer.write(change: suspend (Map<String, String>) -> Map<String, String?>) = appScope.launch {
@@ -16,22 +19,37 @@ private fun AppContainer.write(change: suspend (Map<String, String>) -> Map<Stri
 
 private fun MediaItem.toMark() = WatchMarks.Title(id, title, posterPath)
 
-/** Épisodes diffusés ; `null` : TMDB ne répond pas, rien n'est marqué. */
+/** Épisodes diffusés ; `null` : TMDB ne répond pas. */
 private suspend fun AppContainer.aired(id: Int): List<AiredEpisode>? =
     runCatching { catalog.airedEpisodes(id) }.onFailure { android.util.Log.w("MovixVu", "épisodes de $id illisibles : $it") }.getOrNull()
 
-/** Film ou série entière. */
-fun AppContainer.setMarked(item: MediaItem, seen: Boolean) = write { values ->
-    if (!seen) return@write WatchMarks.unmark(values, item.type, item.id)
-    val aired = if (item.type == MediaType.TV) aired(item.id) ?: return@write emptyMap() else emptyList()
-    WatchMarks.mark(store.values.value, item.type, item.toMark(), aired)
+/** Remet d'accord une série et ses épisodes diffusés ; sans réponse de TMDB, la prochaine ouverture de la fiche le fera. */
+fun AppContainer.settleSeries(item: MediaItem) = write {
+    val aired = aired(item.id) ?: return@write emptyMap()
+    WatchMarks.settle(store.values.value, item.toMark(), aired)
 }
 
-fun AppContainer.setEpisodes(item: MediaItem, season: Int, episodes: List<Int>, seen: Boolean) = write { values ->
-    val list = episodes.map { season to it }
-    if (!seen) return@write WatchMarks.unmarkEpisodes(values, item.id, list)
-    val aired = aired(item.id) ?: return@write emptyMap()
-    WatchMarks.markEpisodes(store.values.value, item.toMark(), list, aired)
+/** Film ou série entière : écrit tout de suite, la série corrigée ensuite. */
+fun AppContainer.setMarked(item: MediaItem, seen: Boolean) = appScope.launch {
+    write { if (seen) WatchMarks.mark(it, item.type, item.toMark(), emptyList()) else WatchMarks.unmark(it, item.type, item.id) }.join()
+    if (seen && item.type == MediaType.TV) settleSeries(item)
+}
+
+/** Épisodes : ceux dont la date est passée tout de suite, ceux sans date si TMDB les dit diffusés. */
+fun AppContainer.setEpisodes(item: MediaItem, season: Int, episodes: List<Episode>, seen: Boolean) = appScope.launch {
+    if (!seen) {
+        write { values -> WatchMarks.unmarkEpisodes(values, item.id, episodes.map { season to it.number }) }
+        return@launch
+    }
+    val today = Explore.day(Instant.now())
+    val (dated, undated) = episodes.partition { !it.airDate.isNullOrBlank() }
+    write { values -> WatchMarks.addEpisodes(values, item.id, season, dated.filter { it.airDate!! <= today }.map { it.number }) }.join()
+    write {
+        val aired = aired(item.id) ?: return@write emptyMap()
+        val values = store.values.value
+        val writes = WatchMarks.markEpisodes(values, item.toMark(), undated.map { season to it.number }, aired)
+        writes + WatchMarks.settle(values + writes.filterValues { it != null }.mapValues { it.value!! }, item.toMark(), aired)
+    }
 }
 
 /** Retire un titre de « Reprendre », ici tout de suite et sur le compte ; il revient s'il est relu. */

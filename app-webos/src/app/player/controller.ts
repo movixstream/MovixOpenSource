@@ -661,7 +661,7 @@ export class Player {
     this.changed();
   }
   setOffset(seconds: number): void {
-    this.subOffset = seconds;
+    this.subOffset = Math.max(-30, Math.min(30, seconds));
     this.changed();
   }
   /** Autre épisode de la même série. */
@@ -747,12 +747,16 @@ export class Player {
     if (c.kind !== 'file') return;
     try {
       const cues = parseSubtitles(await service.subtitleText(c.track.url, c.track.headers));
+      if (!cues.length) throw new Error('sous-titres vides');
       if (this.sub === c) {
         this.cues = cues;
         this.translateCues();
       }
     } catch (e) {
-      if (this.sub === c) this.sub = { kind: 'off' };
+      if (this.sub === c) {
+        this.sub = { kind: 'off' };
+        this.say(t('player_subtitles_failed'));
+      }
     }
     this.changed();
   }

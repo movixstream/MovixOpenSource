@@ -26,7 +26,7 @@ export interface Channel {
   /** Liste d'où elle vient. */
   catalog: string | null;
   /** Rencontre à heure fixe. */
-  event: { start: number | null; competition: string; live: boolean } | null;
+  event: { start: number | null; competition: string; live: boolean; score: string | null } | null;
   playable: boolean;
 }
 export interface Catalog {
@@ -50,7 +50,7 @@ export function channels(r: any, catalog: string): Channel[] {
   if (isEvents(catalog))
     return metas.map((m) => ({
       id: m.id, name: m.name, logo: m.poster || null, genre: null, servers: [], catalog,
-      event: { start: m._timestamp || null, competition: m._competition || '', live: m._isLive === true },
+      event: { start: m._timestamp || null, competition: m._competition || '', live: m._isLive === true, score: m._score || null },
       playable: m._serverCount > 0,
     }));
   const byId = new Map(metas.map((m): [string, any] => [m.id, m]));

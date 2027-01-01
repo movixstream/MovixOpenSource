@@ -39,6 +39,8 @@ data class ContinueEntry(
     val episode: Int?,
     val progress: Progress,
     val meta: WatchMeta?,
+    /** Mode anime donné par le serveur ; `null` : choisi par le lecteur. */
+    val anime: Boolean? = null,
 ) {
     val ratio: Float get() = if (progress.duration > 0) (progress.position / progress.duration).toFloat() else 0f
     val remainingSeconds: Int get() = (progress.duration - progress.position).toInt().coerceAtLeast(0)

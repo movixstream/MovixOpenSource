@@ -47,18 +47,21 @@ const ageLimit = (raw: any) => {
   return isNaN(n) ? 7 : Math.max(0, Math.floor(n));
 };
 
-/** `wanted` : relu après la réponse, pour ne pas ranger la clé d'un compte déconnecté entre-temps. */
-async function checkVip(key: string, wanted: () => boolean): Promise<boolean> {
+/** Clé supprimée sur la télé, tant que le profil l'a encore : elle n'est pas reprise. */
+const REMOVED = 'tv_vip_removed';
+/** Phrase qui explique le refus du serveur ; vide : clé acceptée. `wanted` : relu après la réponse, pour ne pas ranger la clé d'un compte déconnecté entre-temps. */
+async function checkVip(key: string, wanted: () => boolean): Promise<string> {
   const r = await api('api/check-vip', { headers: { 'x-access-key': key } });
   if (r.vip === true && wanted()) store.setJson('tv_vip', { key, active: true, expiresAt: r.expiresAt || null });
-  return r.vip === true;
+  if (r.vip === true) return '';
+  return r.reason === 'key_expired' ? 'settings_vip_expired' : r.reason === 'key_inactive' ? 'settings_vip_inactive' : 'settings_vip_unknown';
 }
-/** Contrôle au démarrage : une clé expirée est désactivée, une panne ne change rien. */
+/** Contrôle au démarrage, puis toutes les 10 min : une clé expirée est désactivée, une panne ne change rien. */
 export async function refreshVip(): Promise<void> {
   const v = vip();
   if (!v) return;
   const kept = () => (vip() || { key: null }).key === v.key;
-  if (!(await checkVip(v.key, kept).catch(() => true)) && kept()) store.setJson('tv_vip', { ...v, active: false });
+  if ((await checkVip(v.key, kept).catch(() => '')) && kept()) store.setJson('tv_vip', { ...v, active: false });
 }
 
 // ---------- liaison ----------
@@ -78,9 +81,12 @@ export async function startLink(): Promise<Link> {
 
 export async function pollLink(deviceCode: string): Promise<string> {
   const r = await api('api/tv/link/poll', { method: 'POST', body: { deviceCode } });
-  if (r.status !== 'approved' || !r.token) return r.status;
+  if (r.status !== 'approved') return r.status;
   const p = r.profile || {};
-  store.setJson('tv_account', { token: r.token, userType: r.userType, userId: r.userId, profileId: r.profileId, name: p.name || '', avatar: p.avatar || null, age: ageLimit(p.ageRestriction) });
+  const profileId = r.profileId || p.id;
+  // Réponse incomplète : ce code ne servira plus, un nouveau est demandé.
+  if (!r.token || !r.userType || !r.userId || !profileId) return 'expired';
+  store.setJson('tv_account', { token: r.token, userType: r.userType, userId: r.userId, profileId, name: p.name || '', avatar: p.avatar || null, age: ageLimit(p.ageRestriction) });
   if (r.vip && r.vip.active && r.vip.accessKey) store.setJson('tv_vip', { key: r.vip.accessKey, active: true, expiresAt: r.vip.expiresAt || null });
   // Ce qui a été regardé avant la liaison rejoint le compte.
   const all: Pending = {};
@@ -113,6 +119,7 @@ function forget(): void {
   store.set(CACHED, null);
   store.set('tv_account', null);
   store.set('tv_vip', null);
+  store.set(REMOVED, null);
   noteUnlinked();
 }
 function clearLibrary(): void {
@@ -145,8 +152,18 @@ export async function profiles(): Promise<Profile[]> {
   const list = (r.profiles || []).filter((p: any) => p && p.id).map((p: any) => ({ id: p.id, name: p.name || '', avatar: p.avatar || null, ageRestriction: p.ageRestriction }));
   store.setJson(CACHED, list);
   noteAccountCode(r.parentalCode === true, seen);
+  // Nom, avatar ou restriction d'âge changés depuis le site.
+  const cur = account();
+  const mine = cur && list.filter((p: Profile) => p.id === cur.profileId)[0];
+  if (mine) store.setJson('tv_account', { ...cur, name: mine.name, avatar: mine.avatar, age: ageLimit(mine.ageRestriction) });
   return list;
 }
+/** Profil qui regarde absent de la dernière liste du serveur : supprimé depuis le site. */
+export const profileGone = (): boolean => {
+  const a = account();
+  const list = cachedProfiles();
+  return !!a && list.length > 0 && !list.some((p) => p.id === a.profileId);
+};
 
 export const MAX_PROFILES = 5;
 /** Couleur d'un profil sans image : même calcul que sur Android TV et Apple TV. */
@@ -179,7 +196,11 @@ export async function updateProfile(id: string, changes: Draft, parentalCode?: s
     });
   store.setJson(CACHED, cachedProfiles().map((p) => (p.id === id ? { ...p, ...changes } : p)));
 }
-export const createProfile = (draft: Draft, parentalCode?: string): Promise<any> => guarded(api('api/profiles', { method: 'POST', headers: bearer(), body: { ...draft, parentalCode } }));
+export async function createProfile(draft: Draft, parentalCode?: string): Promise<any> {
+  const r = await guarded(api('api/profiles', { method: 'POST', headers: bearer(), body: { ...draft, parentalCode } }));
+  if (r && r.profile && r.profile.id) store.setJson(CACHED, cachedProfiles().filter((p) => p.id !== r.profile.id).concat(r.profile));
+  return r;
+}
 export async function deleteProfile(id: string, parentalCode?: string): Promise<void> {
   // 404 : déjà supprimé ailleurs.
   await guarded(api(path(id), { method: 'DELETE', headers: bearer(), body: { parentalCode } })).catch((e) => {
@@ -305,26 +326,43 @@ async function library(profileId: string): Promise<{ [k: string]: string }> {
 /**
  * Clé VIP entre la télé et le profil, même règle qu'Android TV (`VipProfileRule.kt`) : la télé sans clé valable prend
  * celle du profil, un profil sans clé reçoit celle de la télé. Deux clés différentes : personne n'écrase l'autre.
+ * Une clé supprimée sur la télé et encore dans le profil en est retirée.
  */
 function profileVip(a: Account, remote: { [k: string]: string }): void {
   const key = (remote.access_code || '').trim().replace(/^"|"$/g, '').trim();
   const mine = vipKey();
+  const removed = store.get(REMOVED);
+  if (removed && removed === key) return void unshareVip(a);
+  if (removed) store.set(REMOVED, null);
   if (key && !mine) checkVip(key, () => isCurrent(a)).catch(() => {});
   else if (!key && mine) submitVip(mine).catch(() => {});
 }
-/** Vérifie une clé, puis la range dans le profil ; le serveur la recopie dans les autres profils du compte. */
-export async function submitVip(key: string): Promise<boolean> {
+/** Vérifie une clé, puis la range dans le profil ; rend la phrase du refus, vide si elle est acceptée ; le serveur la recopie dans les autres profils du compte. */
+export async function submitVip(key: string): Promise<string> {
   const a = account();
-  const valid = await checkVip(key, () => !a || isCurrent(a));
-  if (valid && a && isCurrent(a)) {
+  const problem = await checkVip(key, () => !a || isCurrent(a)).catch((e) => (e instanceof HttpError ? 'settings_vip_unavailable' : 'settings_vip_network'));
+  if (!problem) store.set(REMOVED, null);
+  if (!problem && a && isCurrent(a)) {
+    const end = expiry(vip()!);
     // Envoi raté : refait à la prochaine synchronisation, si le profil n'a toujours pas de clé.
     await post(a, [
       { op: 'set', key: 'access_code', value: key },
-      { op: 'set', key: 'access_code_expires', value: String(vip()!.expiresAt || 'never') },
+      { op: 'set', key: 'access_code_expires', value: end ? new Date(end).toISOString() : 'never' },
       { op: 'set', key: 'is_vip', value: 'true' },
     ]).catch(() => {});
   }
-  return valid;
+  return problem;
+}
+
+const unshareVip = (a: Account) => post(a, ['access_code', 'access_code_expires', 'is_vip'].map((key) => ({ op: 'remove' as const, key }))).catch(() => {});
+/** « Supprimer la clé » : retirée aussi du profil, sinon la synchronisation la remettrait ; notée jusqu'à ce qu'il ne l'ait plus. */
+export async function removeVip(): Promise<void> {
+  const a = account();
+  const v = vip();
+  store.set('tv_vip', null);
+  if (!a || !v) return;
+  store.set(REMOVED, v.key);
+  await unshareVip(a);
 }
 
 /** Collecte de données : acceptée sauf refus, mais inconnue (donc rien d'envoyé) tant que le profil n'a pas été lu. */
@@ -336,6 +374,8 @@ export const sync = (): Promise<void> =>
   inTurn(async () => {
     const a = account();
     if (!a) return;
+    // Avant la bibliothèque : celle d'un profil supprimé ne répond plus.
+    profiles().catch(() => {});
     const remote = await library(a.profileId);
     if (!isCurrent(a)) return;
     const waiting = pending();
@@ -346,15 +386,11 @@ export const sync = (): Promise<void> =>
     Object.keys(waiting).concat(toSend).forEach((k) => (bases[k] = k in remote ? remote[k] : null));
     store.setJson(PENDING, bases);
     profileVip(a, remote);
-    // Restriction d'âge changée depuis le site.
-    profiles().then((list) => {
-      const mine = list.filter((p) => p.id === a.profileId)[0];
-      const cur = account();
-      if (mine && cur && cur.profileId === mine.id) store.setJson('tv_account', { ...cur, name: mine.name, avatar: mine.avatar, age: ageLimit(mine.ageRestriction) });
-    }, () => {});
     await send();
   });
 
+/** Dernière bonne rangée du serveur : gardée quand il ne répond pas. */
+let lastRow: { profile: string; sentAt: string; items: Continue[] } | null = null;
 /** Rangée « Reprendre » : celle du serveur, corrigée par ce que la télé sait de plus récent. */
 export async function continueRow(): Promise<Continue[]> {
   const a = account();
@@ -363,19 +399,26 @@ export async function continueRow(): Promise<Continue[]> {
   const sentAt = store.get(SENT_AT) || '';
   try {
     const r = await guarded(api(`api/history/continue?profileId=${encodeURIComponent(a.profileId)}&language=${tmdbLang()}`, { headers: bearer(), timeoutMs: 8000 }));
-    if (!r.complete) return continueWatching();
+    if (!r.complete) throw new Error('liste incomplète');
     const server: Continue[] = (r.items || [])
       .filter((i: any) => i.title && (i.mediaType === 'movie' || i.mediaType === 'tv'))
       .map((i: any) => {
         const season = i.mediaType === 'tv' ? i.season || 1 : undefined;
         const episode = i.mediaType === 'tv' ? i.episode || 1 : undefined;
         const key = progressKey(i.mediaType, i.tmdbId, season, episode);
+        const item = { id: i.tmdbId, type: i.mediaType, title: i.title, overview: i.overview || '', poster: i.posterPath || null, backdrop: i.backdropPath || i.posterPath || null, year: String(i.year || ''), rating: i.rating || 0 };
         const theirs = { position: i.position || 0, duration: i.duration || 0, timestamp: i.lastWatchedAt || '' };
-        return { key, id: i.tmdbId, type: i.mediaType, season, episode, progress: theirs, meta: { title: i.title, backdrop: i.stillPath || i.backdropPath || i.posterPath || null, episodeName: i.episodeName } };
+        return {
+          key, id: i.tmdbId, type: i.mediaType, season, episode, progress: theirs, item, episodeOverview: i.episodeOverview || '',
+          meta: { title: i.title, backdrop: item.backdrop, episodeName: i.episodeName },
+          animeMode: i.mediaType === 'tv' && typeof i.animeMode === 'boolean' ? i.animeMode : undefined,
+        };
       });
+    lastRow = { profile: a.profileId, sentAt, items: server };
     return continueSince(server, sentAt);
   } catch (e) {
-    return continueWatching();
+    const now = account();
+    return lastRow && now && now.profileId === lastRow.profile ? continueSince(lastRow.items, lastRow.sentAt) : continueWatching();
   }
 }
 /** Retire un titre de « Reprendre », ici tout de suite et sur le compte ; il revient s'il est relu. */

@@ -9,6 +9,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -32,6 +33,11 @@ class FoundTest {
     @Test
     fun `sagas à lire`() = cases.each("sagaIds") { c ->
         assertEquals(c.list("ids").map { it.jsonPrimitive.int }, Found.sagaIds(json.decodeFromJsonElement<List<TmdbItem>>(c.getValue("found"))))
+    }
+
+    @Test
+    fun `saga pour adultes jamais montrée`() = cases.each("sagaAdult") { c ->
+        assertEquals(c.str("adult") == "true", Found.sagaAdult(c.list("films").map { TmdbItem(id = 1, adult = it.jsonObject.str("adult") == "true") }))
     }
 
     @Test

@@ -56,7 +56,11 @@ export function merge(local: Values, remote: Values, pending: { [key: string]: s
         // Profil entièrement vide : le serveur répond ainsi quand il n'a pas pu lire son fichier.
         if (key in pending || empty) send.push(key);
         else apply[key] = null;
-      } else if (l === undefined || stamp(r) > stamp(l)) apply[key] = r;
+      } else if (l === undefined) {
+        // Supprimée sur la télé, et le serveur n'a pas bougé depuis : la suppression part.
+        if (key in pending && pending[key] === r) send.push(key);
+        else apply[key] = r;
+      } else if (stamp(r) > stamp(l)) apply[key] = r;
       else send.push(key);
     } else if (key in pending) {
       if (l !== undefined && r !== undefined) {

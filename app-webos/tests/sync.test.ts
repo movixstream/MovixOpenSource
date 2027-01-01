@@ -6,6 +6,7 @@ import refus from '../../tests/fixtures/refus.json';
 import cases from '../../tests/fixtures/synchro.json';
 import * as account from '../src/app/lib/account';
 import * as library from '../src/app/lib/library';
+import * as marks from '../src/app/lib/marks';
 import * as store from '../src/app/lib/store';
 import { SyncOp, isRefused } from '../../src/utils/syncOps';
 import { merge, ops, union } from '../src/app/lib/syncMerge';
@@ -35,6 +36,9 @@ const server: { [profile: string]: { [k: string]: any } } = {};
 let down = false;
 let status = 200;
 let row: any[] = [];
+let complete = true;
+let people: any[] = [];
+let poll: any = {};
 let during: (() => void) | null = null;
 (globalThis as any).location = { search: '' };
 (globalThis as any).fetch = async (_: string, o: any) => {
@@ -42,12 +46,16 @@ let during: (() => void) | null = null;
   const { url, body } = JSON.parse(o.body);
   if (status !== 200 && /api\/sync$|\/a\/data$|api\/check-vip$/.test(url)) return { ok: true, json: async () => ({ status, body: '{}' }) };
   let out: any = {};
-  if (url.endsWith('api/check-vip')) out = { vip: o.body.indexOf('CLE-') >= 0, expiresAt: '2030-01-01' };
+  if (url.endsWith('api/check-vip')) out = { vip: o.body.indexOf('CLE-') >= 0, expiresAt: '2030-01-01', reason: o.body.indexOf('finie') >= 0 ? 'key_expired' : undefined };
   else if (url.endsWith('/data')) out = { data: raw(server[url.split('/').slice(-2)[0]]) };
   else if (url.endsWith('api/sync')) {
     const b = JSON.parse(body);
     const data = server[b.profileId];
     for (const op of b.ops as SyncOp[]) {
+      if (op.op === 'remove') {
+        delete data[op.key];
+        continue;
+      }
       const list = (data[op.key] || []).filter((x: any) => !op.value || x.id !== op.value.id);
       if (op.op === 'arrayAdd') data[op.key] = list.concat(op.value);
       else if (op.op === 'arrayRemove') data[op.key] = list;
@@ -56,8 +64,10 @@ let during: (() => void) | null = null;
     }
     if (during) during();
     during = null;
-  } else if (url.endsWith('api/profiles')) out = { profiles: [] };
-  else if (url.includes('history/continue')) out = { items: row, complete: true };
+  } else if (url.endsWith('api/profiles')) out = { profiles: people };
+  else if (url.endsWith('link/poll')) out = poll;
+  else if (url.includes('history/continue')) out = { items: row, complete };
+  else if (url.includes('themoviedb')) return { ok: false, status: 503, json: async () => ({}) };
   return { ok: true, json: async () => ({ status: 200, body: JSON.stringify(out) }) };
 };
 const film = (id: number) => ({ id, type: 'movie' });
@@ -168,10 +178,11 @@ test('historique désactivé sur le compte : ni « Vu » ni « Reprendre » sur 
 test('clé VIP : tapée sur la télé, elle rejoint le profil ; refusée, non', async () => {
   await link([1]);
   store.set('tv_vip', null);
-  eq(await account.submitVip('fausse'), false);
+  eq(await account.submitVip('fausse'), 'settings_vip_unknown');
+  eq(await account.submitVip('finie'), 'settings_vip_expired');
   eq(server.a.access_code, undefined);
-  eq(await account.submitVip('CLE-TV'), true);
-  same([server.a.access_code, server.a.access_code_expires, server.a.is_vip], ['CLE-TV', '2030-01-01', 'true']);
+  eq(await account.submitVip('CLE-TV'), '');
+  same([server.a.access_code, server.a.access_code_expires, server.a.is_vip], ['CLE-TV', '2030-01-01T00:00:00.000Z', 'true']);
 });
 test('clé VIP : un profil sans clé reçoit celle de la télé, une autre clé n’est pas écrasée', async () => {
   await link([1]);
@@ -186,6 +197,25 @@ test('clé VIP : un profil sans clé reçoit celle de la télé, une autre clé 
   eq(account.vipKey(), 'CLE-TV');
   await account.logout();
   eq(store.get('tv_vip'), null);
+});
+test('clé VIP : supprimée, elle quitte aussi le profil, même si le serveur ne répondait pas', async () => {
+  await link([1]);
+  await account.submitVip('CLE-TV');
+  down = true;
+  eq(await account.submitVip('CLE-2'), 'settings_vip_network');
+  await account.removeVip();
+  down = false;
+  for (let i = 0; i < 2; i++) {
+    await account.sync();
+    await new Promise((r) => setTimeout(r, 20));
+    same([account.vip(), server.a.access_code, server.a.access_code_expires, server.a.is_vip], [null, undefined, undefined, undefined]);
+  }
+  // Remise sur le site ensuite : la télé la reprend.
+  server.a.access_code = 'CLE-TV';
+  await account.sync();
+  await new Promise((r) => setTimeout(r, 20));
+  eq(account.vipKey(), 'CLE-TV');
+  await account.logout();
 });
 test('clé VIP : une vérification en retard ne la remet pas après la déconnexion', async () => {
   await link([1]);
@@ -249,4 +279,51 @@ test('« Reprendre » : un titre retiré sur le site ne revient pas, un titre pa
   row = [];
   same(await shown(), []);
   await account.logout();
+});
+test('« Reprendre » : serveur en panne ou réponse incomplète, la dernière bonne rangée reste', async () => {
+  await link([1]);
+  row = [{ mediaType: 'tv', tmdbId: 7, season: 2, episode: 3, title: 'Série', backdropPath: '/serie.jpg', stillPath: '/episode.jpg', animeMode: true, position: 600, duration: 6000, lastWatchedAt: new Date().toISOString() }];
+  const [first] = await account.continueRow();
+  same([first.meta!.backdrop, first.animeMode, first.item!.title], ['/serie.jpg', true, 'Série']);
+  row = [];
+  complete = false;
+  same((await account.continueRow()).map((c) => c.id), [7]);
+  complete = true;
+  down = true;
+  same((await account.continueRow()).map((c) => c.id), [7]);
+  down = false;
+  await account.logout();
+});
+test('liaison : réponse acceptée mais incomplète, un nouveau code est demandé', async () => {
+  poll = { status: 'approved', token: 'x.e30.x', userType: 'oauth', userId: 'u' };
+  eq(await account.pollLink('code'), 'expired');
+  eq(account.account(), null);
+});
+test('profil : nom et limite suivent le site, un profil supprimé est signalé même si sa bibliothèque ne répond plus', async () => {
+  await link([1]);
+  people = [{ id: 'a', name: 'Nouveau nom', avatar: '/avatars/x.png', ageRestriction: 12 }, { id: 'b', name: 'B' }];
+  await account.profiles();
+  same([account.account()!.name, account.account()!.avatar, account.account()!.age, account.profileGone()], ['Nouveau nom', '/avatars/x.png', 12, false]);
+  people = people.slice(1);
+  status = 404;
+  await rejects(account.sync());
+  await new Promise((r) => setTimeout(r, 20));
+  eq(account.profileGone(), true);
+  await account.switchProfile({ id: 'b', name: 'B', avatar: null });
+  eq(account.profileGone(), false);
+  status = 200;
+  people = [];
+  await account.logout();
+});
+test('« Vu » : écrit même si TMDB ne répond pas, sauf un épisode pas encore sorti', async () => {
+  const show = { id: 7, type: 'tv' as const, title: 'Série', overview: '', poster: null, backdrop: null, year: '', rating: 0 };
+  await marks.toggleEpisodes(show, 1, [{ number: 1, airDate: '2020-01-01' }, { number: 2, airDate: '2999-01-01' }, { number: 3 }], true);
+  same(store.json('watched_episodes_tv_7', {}), { S1E1: true });
+  eq(marks.isMarked(show), false);
+  await marks.toggleEpisodes(show, 1, [{ number: 1, airDate: '2020-01-01' }], false);
+  same(store.json('watched_episodes_tv_7', {}), {});
+  await marks.toggleMarked(show, true);
+  eq(marks.isMarked(show), true);
+  await marks.toggleMarked(show, false);
+  eq(marks.isMarked(show), false);
 });

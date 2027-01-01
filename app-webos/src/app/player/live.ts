@@ -166,6 +166,7 @@ export class LivePlayer {
           return hls.startLoad();
         }
         if (data.type === Hls.ErrorTypes.MEDIA_ERROR) return hls.recoverMediaError();
+        return hls.loadSource(url);
       }
       // Format que hls.js refuse : le lecteur de la télé en connaît d'autres.
       if (data.type === Hls.ErrorTypes.MEDIA_ERROR && this.video.canPlayType('application/vnd.apple.mpegurl')) {

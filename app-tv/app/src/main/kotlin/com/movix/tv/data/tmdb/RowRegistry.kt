@@ -74,7 +74,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "nollywood",
-            collection = true,
             title = "Nollywood, le meilleur du Nigéria",
             titleEn = "Nollywood",
             path = "/discover/movie",
@@ -88,7 +87,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "k-series",
-            collection = true,
             title = "Séoul à l’écran",
             titleEn = "K-dramas",
             path = "/discover/tv",
@@ -102,7 +100,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "animes",
-            collection = true,
             title = "Animés",
             titleEn = "Anime",
             path = "/discover/tv",
@@ -119,7 +116,6 @@ object RowRegistry {
         // derrière « Voir plus ».
         RowSpec(
             id = "action-inde",
-            collection = true,
             title = "Films d’action indiens",
             titleEn = "Indian action",
             path = "/discover/movie",
@@ -137,7 +133,6 @@ object RowRegistry {
         // vide plutôt que d'un catalogue large.
         RowSpec(
             id = "action-asie",
-            collection = true,
             title = "Action asiatique",
             titleEn = "Asian action",
             path = "/discover/movie",
@@ -152,7 +147,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "films-recents",
-            collection = true,
             title = "Films récents",
             titleEn = "New movies",
             path = "/discover/movie",
@@ -169,7 +163,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "series-recentes",
-            collection = true,
             title = "Séries récentes",
             titleEn = "New shows",
             path = "/discover/tv",
@@ -238,7 +231,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "action-coree",
-            collection = true,
             title = "Films d’action coréens",
             titleEn = "Korean action",
             path = "/discover/movie",
@@ -253,7 +245,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "action-nigeria",
-            collection = true,
             title = "Films d’action nigérians",
             titleEn = "Nigerian action",
             path = "/discover/movie",
@@ -271,7 +262,6 @@ object RowRegistry {
         // pays côté requête.
         RowSpec(
             id = "action-afrique",
-            collection = true,
             title = "Films d’action africains",
             titleEn = "African action",
             path = "/discover/movie",
@@ -286,7 +276,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "comedies",
-            collection = true,
             title = "Comédies",
             titleEn = "Comedies",
             path = "/discover/movie",
@@ -296,7 +285,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "thrillers",
-            collection = true,
             title = "Thrillers",
             titleEn = "Thrillers",
             path = "/discover/movie",
@@ -306,7 +294,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "science-fiction",
-            collection = true,
             title = "Science-fiction",
             titleEn = "Science fiction",
             path = "/discover/movie",
@@ -316,7 +303,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "animation",
-            collection = true,
             title = "Animation",
             titleEn = "Animation",
             path = "/discover/movie",
@@ -326,7 +312,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "horreur",
-            collection = true,
             title = "Horreur",
             titleEn = "Horror",
             path = "/discover/movie",
@@ -336,7 +321,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "drames",
-            collection = true,
             title = "Drames",
             titleEn = "Dramas",
             path = "/discover/movie",
@@ -346,7 +330,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "documentaires",
-            collection = true,
             title = "Documentaires",
             titleEn = "Documentaries",
             path = "/discover/movie",
@@ -356,7 +339,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "films-francais",
-            collection = true,
             title = "Films français",
             titleEn = "French movies",
             path = "/discover/movie",
@@ -367,7 +349,6 @@ object RowRegistry {
         // Les grands genres sans filtre de pays : ceux de toutes les plateformes.
         RowSpec(
             id = "action",
-            collection = true,
             title = "Films d’action",
             titleEn = "Action",
             path = "/discover/movie",
@@ -377,7 +358,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "romance",
-            collection = true,
             title = "Romance",
             titleEn = "Romance",
             path = "/discover/movie",
@@ -388,7 +368,6 @@ object RowRegistry {
         /* Rangées 11 à 20 de la page Films : grands genres et populaires. */
         RowSpec(
             id = "aventure",
-            collection = true,
             title = "Aventure",
             titleEn = "Adventure",
             path = "/discover/movie",
@@ -398,7 +377,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "films-policier",
-            collection = true,
             title = "Policier",
             titleEn = "Crime",
             path = "/discover/movie",
@@ -408,7 +386,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "films-fantastique",
-            collection = true,
             title = "Fantastique",
             titleEn = "Fantasy",
             path = "/discover/movie",
@@ -418,7 +395,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "films-famille",
-            collection = true,
             title = "En famille",
             titleEn = "Family",
             path = "/discover/movie",
@@ -428,7 +404,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "films-guerre",
-            collection = true,
             title = "Guerre",
             titleEn = "War",
             path = "/discover/movie",
@@ -440,7 +415,6 @@ object RowRegistry {
         // dans la page de collection.
         RowSpec(
             id = "catalogue-films",
-            collection = true,
             title = "Tout le catalogue",
             titleEn = "Full catalogue",
             path = "/discover/movie",
@@ -479,7 +453,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "series-nigeria",
-            collection = true,
             title = "Séries nigérianes",
             titleEn = "Nigerian shows",
             path = "/discover/tv",
@@ -493,7 +466,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "series-inde",
-            collection = true,
             title = "Séries indiennes",
             titleEn = "Indian shows",
             path = "/discover/tv",
@@ -509,7 +481,6 @@ object RowRegistry {
         // ce qu'il a déjà montré.
         RowSpec(
             id = "series-afrique",
-            collection = true,
             title = "Séries africaines",
             titleEn = "African shows",
             path = "/discover/tv",
@@ -531,7 +502,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "series-action",
-            collection = true,
             title = "Action et aventure",
             titleEn = "Action and adventure",
             path = "/discover/tv",
@@ -541,7 +511,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "series-policier",
-            collection = true,
             title = "Policier",
             titleEn = "Crime",
             path = "/discover/tv",
@@ -551,7 +520,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "series-sf-fantastique",
-            collection = true,
             title = "Science-fiction et fantastique",
             titleEn = "Sci-fi and fantasy",
             path = "/discover/tv",
@@ -561,7 +529,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "series-comedies",
-            collection = true,
             title = "Comédies",
             titleEn = "Comedies",
             path = "/discover/tv",
@@ -571,7 +538,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "series-drames",
-            collection = true,
             title = "Drames",
             titleEn = "Dramas",
             path = "/discover/tv",
@@ -581,7 +547,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "series-documentaires",
-            collection = true,
             title = "Documentaires",
             titleEn = "Documentaries",
             path = "/discover/tv",
@@ -591,7 +556,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "series-francaises",
-            collection = true,
             title = "Séries françaises",
             titleEn = "French shows",
             path = "/discover/tv",
@@ -610,7 +574,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "series-animees",
-            collection = true,
             title = "Séries animées",
             titleEn = "Animated shows",
             path = "/discover/tv",
@@ -620,7 +583,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "series-mystere",
-            collection = true,
             title = "Mystère",
             titleEn = "Mystery",
             path = "/discover/tv",
@@ -630,7 +592,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "series-familiales",
-            collection = true,
             title = "En famille",
             titleEn = "Family",
             path = "/discover/tv",
@@ -640,7 +601,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "series-jeunesse",
-            collection = true,
             title = "Jeunesse",
             titleEn = "Kids",
             path = "/discover/tv",
@@ -651,7 +611,6 @@ object RowRegistry {
         // `with_type` 2 : mini-séries, au sens de TMDB (une seule saison prévue).
         RowSpec(
             id = "series-mini",
-            collection = true,
             title = "Mini-séries",
             titleEn = "Miniseries",
             path = "/discover/tv",
@@ -661,7 +620,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "series-telerealite",
-            collection = true,
             title = "Téléréalité",
             titleEn = "Reality",
             path = "/discover/tv",
@@ -671,7 +629,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "series-guerre-politique",
-            collection = true,
             title = "Guerre et politique",
             titleEn = "War and politics",
             path = "/discover/tv",
@@ -682,7 +639,6 @@ object RowRegistry {
         // L'ancienne grille « Séries », un « Voir plus » plus loin.
         RowSpec(
             id = "catalogue-series",
-            collection = true,
             title = "Tout le catalogue",
             titleEn = "Full catalogue",
             path = "/discover/tv",
@@ -710,7 +666,6 @@ object RowRegistry {
         // des épisodes, donc une série de 1999 encore en cours y figure — c'est voulu.
         RowSpec(
             id = "animes-en-cours",
-            collection = true,
             title = "Diffusion en cours",
             titleEn = "Airing now",
             path = "/discover/tv",
@@ -748,7 +703,6 @@ object RowRegistry {
         // saisons d'anciennes séries — c'est la rangée du dessus.
         RowSpec(
             id = "animes-nouveaux",
-            collection = true,
             title = "Nouveaux animés",
             titleEn = "New anime",
             path = "/discover/tv",
@@ -767,7 +721,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "animes-films",
-            collection = true,
             title = "Films d’animation japonais",
             titleEn = "Anime movies",
             path = "/discover/movie",
@@ -784,7 +737,6 @@ object RowRegistry {
         // trois titres.
         RowSpec(
             id = "donghua",
-            collection = true,
             title = "Donghua, l’animation chinoise",
             titleEn = "Donghua, Chinese animation",
             path = "/discover/tv",
@@ -799,7 +751,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "animation-coreenne",
-            collection = true,
             title = "L’animation coréenne",
             titleEn = "Korean animation",
             path = "/discover/tv",
@@ -814,7 +765,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "animes-classiques",
-            collection = true,
             title = "Les classiques",
             titleEn = "Classics",
             path = "/discover/tv",
@@ -830,7 +780,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "animes-action",
-            collection = true,
             title = "Action et aventure",
             titleEn = "Action and adventure",
             path = "/discover/tv",
@@ -845,7 +794,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "animes-sf-fantastique",
-            collection = true,
             title = "Science-fiction et fantastique",
             titleEn = "Sci-fi and fantasy",
             path = "/discover/tv",
@@ -862,7 +810,6 @@ object RowRegistry {
         // titres : la collection existe pour les cinq qui ne tiennent pas dans la première page.
         RowSpec(
             id = "ghibli",
-            collection = true,
             title = "Studio Ghibli",
             titleEn = "Studio Ghibli",
             path = "/discover/movie",
@@ -881,7 +828,6 @@ object RowRegistry {
         // fiches ici sont peu votées, et une affiche manquante est déjà écartée.
         RowSpec(
             id = "hentai",
-            collection = true,
             title = "Hentai",
             titleEn = "Hentai",
             path = "/discover/tv",
@@ -898,7 +844,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "animes-comedies",
-            collection = true,
             title = "Comédies",
             titleEn = "Comedies",
             path = "/discover/tv",
@@ -913,7 +858,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "animes-drames",
-            collection = true,
             title = "Drames",
             titleEn = "Dramas",
             path = "/discover/tv",
@@ -928,7 +872,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "animes-mystere",
-            collection = true,
             title = "Mystère",
             titleEn = "Mystery",
             path = "/discover/tv",
@@ -943,7 +886,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "animes-jeunesse",
-            collection = true,
             title = "Jeunesse",
             titleEn = "Kids",
             path = "/discover/tv",
@@ -959,7 +901,6 @@ object RowRegistry {
         /* Rangées 11 à 20 de la page Animés. */
         RowSpec(
             id = "animes-populaires",
-            collection = true,
             title = "Les plus populaires",
             titleEn = "Most popular",
             path = "/discover/tv",
@@ -969,7 +910,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "animes-policier",
-            collection = true,
             title = "Policier",
             titleEn = "Crime",
             path = "/discover/tv",
@@ -979,7 +919,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "animes-familial",
-            collection = true,
             title = "En famille",
             titleEn = "Family",
             path = "/discover/tv",
@@ -989,7 +928,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "animes-mieux-notes",
-            collection = true,
             title = "Les mieux notés",
             titleEn = "Top rated",
             path = "/discover/tv",
@@ -999,7 +937,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "animes-annees-2010",
-            collection = true,
             title = "Les années 2010",
             titleEn = "The 2010s",
             path = "/discover/tv",
@@ -1017,7 +954,6 @@ object RowRegistry {
         // `with_status` 3 : séries terminées, à regarder d'une traite.
         RowSpec(
             id = "animes-termines",
-            collection = true,
             title = "Séries terminées",
             titleEn = "Finished shows",
             path = "/discover/tv",
@@ -1028,7 +964,6 @@ object RowRegistry {
         // Pas de borne haute dans le TS d'origine : seule la date minimale glisse.
         RowSpec(
             id = "animes-films-recents",
-            collection = true,
             title = "Films d’animation récents",
             titleEn = "Recent anime movies",
             path = "/discover/movie",
@@ -1046,7 +981,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "animes-films-cultes",
-            collection = true,
             title = "Films d’animation cultes",
             titleEn = "Cult anime movies",
             path = "/discover/movie",
@@ -1057,7 +991,6 @@ object RowRegistry {
         // Catalogue d'anime-sama (Main API) : seulement des œuvres qu'on peut lire.
         RowSpec(
             id = "animes-vf",
-            collection = true,
             title = "Disponibles en VF",
             titleEn = "Dubbed in French",
             path = "/anime/catalogue",
@@ -1068,7 +1001,6 @@ object RowRegistry {
         ),
         RowSpec(
             id = "animes-catalogue",
-            collection = true,
             title = "Tout le catalogue des animés",
             titleEn = "Full anime catalogue",
             path = "/anime/catalogue",
@@ -1081,7 +1013,6 @@ object RowRegistry {
         // attend en fin de parcours.
         RowSpec(
             id = "catalogue-animes",
-            collection = true,
             title = "Tout le catalogue",
             titleEn = "Full catalogue",
             path = "/discover/tv",

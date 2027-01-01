@@ -297,6 +297,7 @@ fun TmdbDetails.toDetails(type: MediaType, language: String = "fr"): Details {
         rating = voteAverage?.takeIf { it > 0 },
         year = (releaseDate ?: firstAirDate)?.take(4)?.takeIf { it.length == 4 },
         adult = adult,
+        date = releaseDate ?: firstAirDate,
     )
     val shown = Seasons.shown(this)
     val certification = when (type) {
@@ -304,10 +305,10 @@ fun TmdbDetails.toDetails(type: MediaType, language: String = "fr"): Details {
         MediaType.MOVIE -> releaseDates?.results?.firstOrNull { it.country == "FR" }
             ?.dates?.firstOrNull { it.certification.isNotBlank() }?.certification
     }?.takeIf { it.isNotBlank() }
-    val trailer = videos?.results
-        ?.filter { it.site == "YouTube" }
-        ?.sortedWith(compareBy({ it.type != "Trailer" }, { it.language != language }))
-        ?.firstOrNull()?.key
+    // Bandes-annonces d'abord, dans la langue de l'appli d'abord, puis teasers, extraits, coulisses.
+    val clips = videos?.results.orEmpty().filter { it.site == "YouTube" && it.key.isNotBlank() }
+        .sortedWith(compareBy({ VIDEO_ORDER.indexOf(it.type).let { i -> if (i < 0) VIDEO_ORDER.size else i } }, { if (it.language == language) 0 else 1 }, { if (it.official) 0 else 1 }))
+        .distinctBy { it.key }.take(12)
     return Details(
         item = item,
         genres = genres.filter { it.name.isNotBlank() },
@@ -316,7 +317,7 @@ fun TmdbDetails.toDetails(type: MediaType, language: String = "fr"): Details {
         upcomingSeasons = shown.filterNot { Seasons.started(it, this) }.map { it.seasonNumber }.toSet(),
         studio = (networks.firstOrNull() ?: companies.firstOrNull())?.name,
         certification = certification,
-        trailerKey = trailer,
+        trailerKey = clips.firstOrNull()?.key,
         imdbId = externalIds?.imdbId?.takeIf { it.startsWith("tt") },
         animation = genres.any { it.id == ANIMATION_GENRE },
         episodeCounts = seasons.associate { it.seasonNumber to it.episodeCount },
@@ -330,11 +331,7 @@ fun TmdbDetails.toDetails(type: MediaType, language: String = "fr"): Details {
             .mapNotNull { it.toMediaItem(type) }.filter { it.id != id && it.posterPath != null }.take(20),
         cast = credits?.cast.orEmpty().sortedBy { it.order }.filter { it.name.isNotBlank() }.take(20)
             .map { CastMember(it.name, it.character?.takeIf { c -> c.isNotBlank() }, it.profilePath, it.id) },
-        // Bandes-annonces d'abord, dans la langue de l'appli d'abord, puis teasers, extraits, coulisses.
-        videos = videos?.results.orEmpty().filter { it.site == "YouTube" && it.key.isNotBlank() }
-            .sortedWith(compareBy({ VIDEO_ORDER.indexOf(it.type).let { i -> if (i < 0) VIDEO_ORDER.size else i } }, { if (it.language == language) 0 else 1 }, { if (it.official) 0 else 1 }))
-            .distinctBy { it.key }.take(12)
-            .map { VideoClip(it.key, it.name, it.type) },
+        videos = clips.map { VideoClip(it.key, it.name, it.type) },
         // Mêmes données que `/movie/{id}/release_dates` et `/tv/{id}/content_ratings` : aucune requête de plus.
         age = if (adult) 18 else when (type) {
             MediaType.TV -> com.movix.tv.data.age.AgeRules.tvAge(contentRatings?.results.orEmpty())

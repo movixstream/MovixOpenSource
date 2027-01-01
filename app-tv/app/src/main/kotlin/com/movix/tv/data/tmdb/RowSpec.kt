@@ -25,10 +25,6 @@ enum class RowLayout { POSTER, STILL, RANK }
  *   retirer le n° 3 parce qu'il figure dans la sélection juste au-dessus décalerait tous les
  *   rangs suivants. Les titres de la rangée sont néanmoins enregistrés comme vus, pour les
  *   rangées qui suivent.
- * @property collection fait apparaître la carte « Voir tout » en fin de rangée, qui ouvre la
- *   liste complète de la rangée, paginée (`Route.Collection`, `CollectionScreen`). Volontairement
- *   absent des instantanés (tendances, sélection, Top 10) et des rangées génériques : réservée
- *   aux rangées qui portent une vraie collection, elle devient une information.
  */
 data class RowSpec(
     val id: String,
@@ -41,7 +37,6 @@ data class RowSpec(
     val layout: RowLayout = RowLayout.POSTER,
     val limit: Int? = null,
     val dedupe: Boolean = true,
-    val collection: Boolean = false,
     val source: RowSource = RowSource.TMDB,
     /** Laisse de côté les titres sans résumé, comme la recherche du site. */
     val described: Boolean = false,

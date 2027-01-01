@@ -260,9 +260,10 @@ class CatalogRepository(
         // en a des centaines, un âge à vérifier chacun), en une seule passe.
         val movies = page.movies.take(PERSON_CHECKED)
         val series = page.series.take(PERSON_CHECKED)
-        val kept = allowed(movies + series, limit) { TitleRef(it.item.type, it.item.id, it.item.adult) }
+        val made = page.made.take(PERSON_CHECKED)
+        val kept = allowed((movies + series + made).distinctBy { it.item.key }, limit) { TitleRef(it.item.type, it.item.id, it.item.adult) }
             .mapTo(HashSet()) { it.item.key }
-        return page.copy(movies = movies.filter { it.item.key in kept }, series = series.filter { it.item.key in kept })
+        return page.copy(movies = movies.filter { it.item.key in kept }, series = series.filter { it.item.key in kept }, made = made.filter { it.item.key in kept })
     }
 
     private suspend fun rawPerson(id: Int): PersonPage {

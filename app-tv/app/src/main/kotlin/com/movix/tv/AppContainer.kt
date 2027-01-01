@@ -141,6 +141,15 @@ class AppContainer(context: Context) {
     private val vodixSources = com.movix.tv.data.movix.VodixSources(movix, http, json) { codecSupport.decodes2160p }
     val sources = SourceRepository(movix, json, animeSources::load, vodixSources::load)
     val sync = SyncManager(appScope, store, accountApi, accounts, json)
+
+    /** Nouvelle adresse de Movix acceptée : le compte et la clé VIP y sont relus. */
+    fun acceptDomain(domain: String) {
+        appScope.launch(Dispatchers.IO) {
+            apiHost.accept(domain)
+            sync.onForeground()
+            vip.refresh()
+        }
+    }
     val swiftflux = SwiftFluxClient(http, json, movix.baseUrl)
     val voltaflux = VoltaFluxClient(http, json, movix.baseUrl)
     /** Rangée « Reprendre » lue sur le serveur (historique en base). */
@@ -188,7 +197,7 @@ class AppContainer(context: Context) {
             sync.start()
             sync.onForeground()
         }
-        // En arrière-plan, au plus une fois toutes les 12 h.
+        // En arrière-plan, au plus une fois par jour.
         updates.start()
     }
     /** Bloqueur du lecteur web (moteur adblock-rust, chargé à la première ouverture). */
@@ -208,7 +217,8 @@ class AppContainer(context: Context) {
     private val appContext = context.applicationContext
 
     /** Langue de l'appli, choisie dans les réglages ou celle de la télé : titres TMDB, sous-titres en premier. */
-    fun uiLanguage(): String = UiPrefs.language(store.values.value) ?: appContext.resources.configuration.locales[0].language
+    fun uiLanguage(): String =
+        UiPrefs.language(store.values.value) ?: if (appContext.resources.configuration.locales[0].language == "fr") "fr" else "en"
 
     /** Langue des titres demandés à TMDB : « en », sinon « fr ». */
     fun titleLanguage(): String = tmdb.language().take(2)

@@ -92,7 +92,6 @@ object Genres {
             fallbackType = if (tv) MediaType.TV else MediaType.MOVIE,
             tier = 1,
             params = { params },
-            collection = true,
         )
     }
 }

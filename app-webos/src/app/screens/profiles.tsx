@@ -35,7 +35,7 @@ export function ProfilesScreen({ from, manage, code: given }: { from?: string; m
   const [code, setCode] = useState(given);
   const [error, setError] = useState('');
   /** Ce qui prend le focus à l'ouverture d'une vue. */
-  const [aim, setAim] = useState(me ? me.profileId : '');
+  const [aim, setAim] = useState(!me ? '' : account.profileGone() ? list[0].id : me.profileId);
 
   useEffect(() => {
     let alive = true;
@@ -101,7 +101,7 @@ export function ProfilesScreen({ from, manage, code: given }: { from?: string; m
       };
       if (retryWithCode(e, again)) return;
       const why = account.failure(e);
-      if (why !== 'signed_out') setError(t(why === 'refused' ? refused : 'profiles_network'));
+      if (why !== 'signed_out') setError(t(why === 'refused' || what === 'profiles_switching' ? refused : 'profiles_network'));
     }
     setBusy('');
   };
@@ -113,7 +113,7 @@ export function ProfilesScreen({ from, manage, code: given }: { from?: string; m
     }
     if (p.id === me.profileId) return close();
     withCode(parental.guards(account.ageOf(p)), () =>
-      run('profiles_switching', 'profiles_network', async () => {
+      run('profiles_switching', 'profiles_switch_error', async () => {
         await account.switchProfile(p);
         if (from) close();
         else nav.root(nav.routes()[0].name);
@@ -129,7 +129,7 @@ export function ProfilesScreen({ from, manage, code: given }: { from?: string; m
     });
   const add = () => {
     const used = list.map((p) => p.avatar);
-    setDraft({ original: null, name: t('profiles_new_default_name'), avatar: STARTERS.filter((a) => used.indexOf(a) < 0)[0] || STARTERS[0], limit: 7 });
+    setDraft({ original: null, name: t('profiles_new_default_name'), avatar: STARTERS.filter((a) => used.indexOf(a) < 0)[0] || STARTERS[0], limit: 0 });
     show('edit', 'save');
   };
   const save = () => {
@@ -233,12 +233,13 @@ export function ProfilesScreen({ from, manage, code: given }: { from?: string; m
     );
   }
   const { prompt } = store.prefs();
+  const gone = !managing && account.profileGone();
   const waiting = !list.length && !failed;
   const broken = !list.length && failed;
   return (
     <div class="pick" key="list">
       <h1 class="hh">{t(managing ? 'profiles_manage' : 'profiles_title')}</h1>
-      <p class="body">{t(managing ? 'profiles_manage_body' : 'profiles_body')}</p>
+      <p class={gone ? 'body red' : 'body'}>{t(managing ? 'profiles_manage_body' : gone ? 'profiles_gone' : 'profiles_body')}</p>
       <div class="zone">
         {waiting && <div class="mt">{t('profiles_loading')}</div>}
         {broken && <p class="body red">{t('profiles_error')}</p>}

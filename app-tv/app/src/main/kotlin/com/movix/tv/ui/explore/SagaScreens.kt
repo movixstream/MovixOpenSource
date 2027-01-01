@@ -119,7 +119,7 @@ private fun SagaFilms(films: List<MediaItem>, watched: List<Int>, onOpen: (Media
     Strip(18.dp) {
         items(films, key = { it.key }) { f ->
             Column {
-                PosterCard(TmdbImage.poster(f.posterPath), { onOpen(f) }, {}, at(f), onHold = { menu(f) }, corner = if (f.id in watched) ({ SeenMark() }) else null)
+                PosterCard(TmdbImage.poster(f.posterPath), { onOpen(f) }, {}, at(f), onHold = { menu(f) }, title = f.title, corner = if (f.id in watched) ({ SeenMark() }) else null)
                 Text(f.year ?: "—", style = MovixType.CardSub, modifier = Modifier.padding(top = 7.dp))
             }
         }

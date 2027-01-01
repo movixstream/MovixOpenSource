@@ -1,5 +1,6 @@
 package com.movix.tv.ui.home
 
+import android.provider.Settings
 import com.movix.tv.ui.components.stars
 import android.os.SystemClock
 import com.movix.tv.ui.components.MovixIcons
@@ -68,6 +69,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -211,7 +213,9 @@ fun BrowseScreen(
     // Carte arrêtée 2 s : sa bande-annonce, muette, remplace l'image du bandeau.
     // Arrêt dès que le focus bouge, quitte la page, ou que l'appli passe en fond.
     val trailer = rememberBannerTrailer()
-    val bannerVideo = UiPrefs.flag(values, UiKeys.BANNER_VIDEO)
+    // Télé réglée sans animations : pas de bande-annonce non plus.
+    val bannerVideo = UiPrefs.flag(values, UiKeys.BANNER_VIDEO) &&
+        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
     val lifeState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val resumed = lifeState.isAtLeast(Lifecycle.State.RESUMED)
     // « Reprendre » relu sur le serveur au retour au premier plan (appli, lecteur, fiche).
@@ -311,6 +315,12 @@ fun BrowseScreen(
                 action = stringResource(R.string.action_retry),
                 onAction = vm::load,
             )
+            BrowseStatus.AgeUnknown -> Message(
+                title = stringResource(R.string.age_unknown_title),
+                body = stringResource(R.string.age_unknown_body),
+                action = stringResource(R.string.action_retry),
+                onAction = vm::load,
+            )
             // Profil enfant : tout ce que la page propose dépasse sa restriction d'âge.
             BrowseStatus.OnlyHidden -> Message(
                 title = stringResource(R.string.age_page_empty_title),
@@ -379,8 +389,8 @@ fun BrowseScreen(
                                     restoreRequester = restore,
                                     onFocus = { focusedHero = it.hero(); heroPaused = false; lastKey = "${row.spec.id}|${it.key}" },
                                     onOpen = onOpen,
-                                    // Rangée qui porte une vraie collection : sa liste complète, paginée.
-                                    onSeeAll = if (row.spec.collection) ({ onOpenCollection(row.spec.id) }) else null,
+                                    // Liste complète, paginée ; un Top 10 n'a pas de suite.
+                                    onSeeAll = if (row.spec.layout != RowLayout.RANK) ({ onOpenCollection(row.spec.id) }) else null,
                                     onSeeAllFocus = { heroPaused = true; lastKey = "${row.spec.id}|$SEE_ALL_KEY" },
                                 )
                             }
@@ -508,6 +518,7 @@ private fun MediaRow(
                     onClick = { onOpen(item) },
                     onFocused = { onFocus(item) },
                     onHold = { menu(item) },
+                    title = item.title,
                     rank = if (layout == RowLayout.RANK) index + 1 else null,
                     modifier = Modifier
                         .then(if (index == 0 && firstRequester != null) Modifier.focusRequester(firstRequester) else Modifier)
@@ -550,7 +561,7 @@ private fun ContinueRow(
         LazyRow(
             Modifier.fillMaxWidth().padding(start = RailWidth).focusRestorer(),
             contentPadding = PaddingValues(start = RowInset + 12.dp, end = 48.dp, top = 10.dp, bottom = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(24.dp),
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             items(entries, key = { it.card }, contentType = { "continue" }) { e ->
                 val title = e.meta?.title ?: ""
@@ -633,15 +644,18 @@ private fun continueHero(e: ContinueEntry, context: android.content.Context) = H
     kicker = if (e.season != null) context.getString(R.string.resume_kicker, e.season, e.episode) else null,
 )
 
+/** Message plein écran, à 280 et 300 px ; [start] tient compte du menu déjà mis à gauche. */
 @Composable
-internal fun Message(title: String, body: String, action: String, onAction: () -> Unit) {
+internal fun Message(title: String, body: String, action: String? = null, start: Dp = 140.dp, onAction: () -> Unit = {}) {
     val requester = remember { FocusRequester() }
-    Column(Modifier.fillMaxSize().padding(start = 140.dp, top = 150.dp).width(520.dp)) {
+    Column(Modifier.fillMaxSize().padding(start = start, top = 150.dp).width(520.dp)) {
         Text(title, style = MovixType.Title.copy(fontSize = MovixType.Title.fontSize * 0.8f))
         Spacer(Modifier.height(14.dp))
         Text(body, style = MovixType.Body)
-        Spacer(Modifier.height(22.dp))
-        PillButton(action, onAction, Modifier.focusRequester(requester))
+        if (action != null) {
+            Spacer(Modifier.height(22.dp))
+            PillButton(action, onAction, Modifier.focusRequester(requester))
+            LaunchedEffect(Unit) { delay(32); runCatching { requester.requestFocus() } }
+        }
     }
-    LaunchedEffect(Unit) { delay(32); runCatching { requester.requestFocus() } }
 }

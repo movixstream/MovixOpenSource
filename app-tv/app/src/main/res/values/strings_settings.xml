@@ -8,6 +8,8 @@
     <string name="profiles_loading">Chargement des profils…</string>
     <string name="profiles_switching">Changement de profil…</string>
     <string name="profiles_error">Le serveur Movix ne répond pas. Vérifie la connexion.</string>
+    <string name="profiles_switch_error">Le serveur Movix ne répond pas. Réessaie dans un instant.</string>
+    <string name="profiles_gone">Ton profil a été supprimé sur le site : choisis-en un autre.</string>
     <string name="profiles_retry">Réessayer</string>
     <string name="profiles_dont_ask">Ne plus demander au lancement</string>
 
@@ -120,4 +122,7 @@
     <string name="playback_remember">Retenir mes derniers choix</string>
     <string name="playback_remember_body">Sous-titres, langue audio et version choisis pendant la lecture deviennent les préférences.</string>
     <string name="playback_prefs_reset">Rétablir les préférences par défaut</string>
+    <string name="playback_prefs_reset_title">Rétablir les préférences de lecture ?</string>
+    <string name="playback_prefs_reset_body">Audio, version, qualité et sous-titres reviennent aux choix de départ pour ce profil sur cette télé.</string>
+    <string name="playback_prefs_reset_do">Rétablir</string>
 </resources>

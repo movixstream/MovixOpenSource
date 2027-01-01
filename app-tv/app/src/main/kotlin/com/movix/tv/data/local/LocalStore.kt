@@ -80,6 +80,8 @@ object TvKeys {
     const val CONTINUE_HIDDEN = "movix_tv_continue_hidden"
     /** Clé VIP (`VIP-…`), envoyée en `x-access-key` à la Main API. */
     const val VIP_KEY = "movix_tv_vip_key"
+    /** Clé supprimée sur la télé, tant que le profil l'a encore : elle n'est pas reprise. */
+    const val VIP_REMOVED = "movix_tv_vip_removed"
     /** Préférences du lecteur : langue d'abord, sous-titres, décalage, format. */
     const val PLAYER_PREFS = "movix_tv_player_prefs"
     /** Compte relié (jeton de session, profil). Jamais synchronisé. */

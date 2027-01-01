@@ -27,6 +27,12 @@
     <string name="season_n">Saison %d</string>
     <string name="season_upcoming">%s · À venir</string>
     <string name="scheduled_date">Diffusion prévue le %s</string>
+    <string name="upcoming_title">Épisode à venir</string>
+    <string name="upcoming_movie_title">Film à venir</string>
+    <string name="release_date">Sortie prévue le %s</string>
+    <string name="not_released">Pas sorti · %s</string>
+    <string name="upcoming_body">%s. Les lecteurs peuvent être indisponibles. Vous pouvez tout de même essayer de lancer la lecture.</string>
+    <string name="upcoming_continue">Continuer quand même</string>
     <string name="episode_short">É%d</string>
     <string name="episode_n">Épisode %d</string>
     <string name="minutes_left">il reste %d min</string>
@@ -98,10 +104,14 @@
     <string name="settings_tmdb_ok">Clé acceptée.</string>
     <string name="settings_tmdb_bad">TMDB refuse cette clé. Vérifie-la puis réessaie.</string>
     <string name="settings_tmdb_network">TMDB ne répond pas. Vérifie la connexion.</string>
+    <string name="settings_tmdb_reset">Revenir à la clé de Movix</string>
+    <string name="settings_tmdb_default">La clé de Movix est de nouveau utilisée.</string>
     <string name="settings_language">Langue</string>
     <string name="lang_auto">Langue de la télé</string>
     <string name="settings_about">À propos</string>
     <string name="settings_version">Version %s</string>
+    <string name="settings_about_tmdb">Ce produit utilise l\'API de TMDB sans être approuvé ni certifié par TMDB.</string>
+    <string name="settings_about_license">Code ouvert sous licence CC BY-NC 4.0.</string>
 
     <string name="link_title">Connecte ta télé à ton compte Movix</string>
     <string name="link_step1_before">"Sur ton téléphone, ouvre "</string>
@@ -122,6 +132,10 @@
     <string name="settings_logout_body">L\'historique et les listes seront effacés de cette télé, pas de ton compte. La clé VIP est retirée de la télé.</string>
     <string name="settings_account_synced">Reprise, historique et « À voir » synchronisés avec le site.</string>
 
+    <string name="address_title">Nouvelle adresse de Movix ?</string>
+    <string name="address_body">Une liste publique annonce %1$s, que l\'appli ne connaît pas. Accepte seulement si c\'est bien l\'adresse du site que tu utilises : ton compte et ta clé VIP y seront envoyés.</string>
+    <string name="address_use">Utiliser %1$s</string>
+    <string name="address_later">Plus tard</string>
     <string name="settings_vip_title">Clé VIP</string>
     <string name="settings_vip_body">Ta clé VIP Movix (VIP-…). La télé lit toutes les sources, avec ou sans clé.</string>
     <string name="settings_vip_save">Vérifier et enregistrer</string>
@@ -130,6 +144,10 @@
     <string name="settings_vip_lifetime">VIP actif, sans date de fin.</string>
     <string name="settings_vip_none">Aucune clé VIP.</string>
     <string name="settings_vip_bad">Cette clé n\'est pas VIP, ou elle a expiré.</string>
+    <string name="settings_vip_unknown">Le serveur ne reconnaît pas cette clé.</string>
+    <string name="settings_vip_expired">Cette clé a expiré.</string>
+    <string name="settings_vip_inactive">Cette clé n\'est plus active.</string>
+    <string name="settings_vip_unavailable">Service temporairement indisponible.</string>
     <string name="settings_vip_network">Le serveur Movix ne répond pas. Vérifie la connexion.</string>
 
     <string name="player_extracting">Extraction du lecteur sur la télé…</string>
@@ -154,6 +172,8 @@
     <string name="player_audio">Audio</string>
     <string name="player_subtitles">Sous-titres</string>
     <string name="player_offset">Décalage</string>
+    <string name="player_offset_reset">Réinitialiser</string>
+    <string name="player_subtitles_failed">Ces sous-titres ne se chargent pas.</string>
     <string name="player_speed">Vitesse</string>
     <string name="player_format">Format</string>
     <string name="player_group_server">Serveur Movix</string>

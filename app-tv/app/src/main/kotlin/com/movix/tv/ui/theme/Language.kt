@@ -13,13 +13,14 @@ import java.util.Locale
 @Composable
 fun appLanguage(): String = LocalConfiguration.current.locales[0].language
 
-/** Affiche [content] dans [language], sans redémarrer l'appli ; `null` : la langue de la télé. */
+/** Affiche [content] dans [language], sans redémarrer l'appli ; `null` : la langue de la télé, l'anglais si l'appli ne la parle pas. */
 @Composable
 fun AppLanguage(language: String?, content: @Composable () -> Unit) {
     val base = LocalContext.current
     val device = LocalConfiguration.current
     val config = remember(device, language) {
-        Configuration(device).apply { if (language != null) setLocale(Locale.forLanguageTag(language)) }
+        val shown = language ?: "en".takeIf { device.locales[0].language !in setOf("fr", "en") }
+        Configuration(device).apply { if (shown != null) setLocale(Locale.forLanguageTag(shown)) }
     }
     // Enveloppe, et non le contexte traduit seul : la dictée retrouve l'activité à travers elle.
     val context = remember(base, config) {
