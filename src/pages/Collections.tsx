@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Film, Search } from 'lucide-react';
 import AddToListMenu from '../components/AddToListMenu';
 import { getTmdbLanguage } from '../i18n';
-import { SAGA_IDS } from '@/utils/sagaInfo';
+import { SAGA_IDS } from '@/utils/catalogRows';
 import { SagaCard } from '@/components/sagas/SagaCard';
 import {
   SAGA_GRID_CLASS,

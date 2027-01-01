@@ -14,11 +14,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -157,15 +160,25 @@ internal fun rememberCardFocus(ready: Boolean, focus: ReturnFocus, opening: Stri
     return { key -> Modifier.focusRequester(card).onFocusChanged { if (it.hasFocus) landed = true }.then(focus.at(key)) }
 }
 
+/** Focus d'une rangée : sa dernière carte choisie, sinon [first], tant que cette carte est affichée. */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+internal fun Modifier.restoreOrFirst(state: LazyListState, first: FocusRequester): Modifier {
+    val atStart by remember(state) { derivedStateOf { state.firstVisibleItemIndex == 0 } }
+    return focusRestorer(if (atStart) first else FocusRequester.Default)
+}
+
 /** Rangée horizontale dont l'élément choisi vient au bord gauche du contenu ; [start] : ce qui reste caché sous le menu. */
 @OptIn(ExperimentalComposeUiApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-internal fun Strip(gap: Dp, start: Dp = 0.dp, inset: Dp = ContentStart - start, modifier: Modifier = Modifier, vertical: Dp = 8.dp, content: LazyListScope.() -> Unit) {
+internal fun Strip(gap: Dp, start: Dp = 0.dp, inset: Dp = ContentStart - start, modifier: Modifier = Modifier, vertical: Dp = 8.dp, first: FocusRequester = FocusRequester.Default, content: LazyListScope.() -> Unit) {
+    val state = rememberLazyListState()
     val density = LocalDensity.current
     val pivot = remember(density, inset) { PivotBringIntoViewSpec(with(density) { inset.toPx() }) }
     CompositionLocalProvider(LocalBringIntoViewSpec provides pivot) {
         LazyRow(
-            modifier.fillMaxWidth().padding(start = start).focusRestorer(),
+            modifier.fillMaxWidth().padding(start = start).restoreOrFirst(state, first),
+            state = state,
             contentPadding = PaddingValues(start = inset, end = 48.dp, top = vertical, bottom = vertical),
             horizontalArrangement = Arrangement.spacedBy(gap),
             content = content,

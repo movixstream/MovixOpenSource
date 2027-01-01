@@ -110,7 +110,6 @@ import com.movix.tv.ui.components.Badge
 import com.movix.tv.ui.components.HeaderBringIntoViewSpec
 import com.movix.tv.ui.components.LandscapeCard
 import com.movix.tv.ui.components.MovixIcons
-import com.movix.tv.ui.components.IconPill
 import com.movix.tv.ui.components.PillButton
 import com.movix.tv.ui.library.ListPicker
 import com.movix.tv.ui.components.PivotBringIntoViewSpec

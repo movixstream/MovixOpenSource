@@ -12,6 +12,7 @@ import com.movix.tv.data.tmdb.MediaItem
 import com.movix.tv.data.tmdb.MediaType
 import com.movix.tv.data.tmdb.TmdbApi
 import com.movix.tv.data.tmdb.TmdbItem
+import com.movix.tv.data.tmdb.RowRegistry
 import com.movix.tv.data.tmdb.TmdbProvider
 import com.movix.tv.data.tmdb.toMediaItem
 import java.io.IOException
@@ -103,14 +104,20 @@ class ExploreRepository(private val api: TmdbApi, private val catalog: CatalogRe
     /** Durée de tous les films, en minutes ; un film injoignable ou sans durée ne compte pas. */
     suspend fun sagaRuntime(films: List<MediaItem>): Int = each(films, 5) { catalog.info(MediaType.MOVIE, it.id).runtime ?: 0 }.sum()
 
-    suspend fun sagas(): List<Saga> {
-        val found = each(SAGAS, 8) { saga(it) }
+    suspend fun sagas(count: Int = RowRegistry.sagas.size): List<Saga> {
+        val found = each(RowRegistry.sagas.take(count), 8) { saga(it) }
         if (found.isEmpty()) throw IOException("aucune saga")
         return found.filter { it.films.isNotEmpty() }
     }
 
     /** Les plus connues d'abord. */
     suspend fun providers(type: MediaType = MediaType.MOVIE): List<TmdbProvider> = api.providers(type).sortedBy { it.rank }.take(24)
+
+    /** Plateformes de l'accueil, dans l'ordre de la liste commune. */
+    suspend fun homeProviders(): List<TmdbProvider> {
+        val found = api.providers(MediaType.MOVIE).associateBy { it.id }
+        return RowRegistry.providers.mapNotNull { found[it] }
+    }
 
     /** Ce que regardent les membres de Movix. */
     suspend fun topTen(kind: TopKind, period: TopPeriod): List<MediaItem> {
@@ -247,11 +254,5 @@ class ExploreRepository(private val api: TmdbApi, private val catalog: CatalogRe
 
     private companion object {
         const val SEARCH_TIMEOUT_MS = 3_000L
-
-        /** Sagas toujours proposées, dans cet ordre : même liste que `SAGA_IDS` (`src/utils/sagaInfo.ts`). */
-        val SAGAS = listOf(
-            10, 1241, 531241, 748, 2344, 8091, 9485, 86311, 131295, 131296, 131292, 119, 121938, 1570, 528, 328, 295,
-            87359, 2150, 645, 230, 1575, 84, 2806, 10194, 86066, 8354, 33514, 131635, 404609, 556, 263, 448150, 173710,
-        )
     }
 }

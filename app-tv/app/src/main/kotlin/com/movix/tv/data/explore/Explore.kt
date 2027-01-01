@@ -81,7 +81,7 @@ data class DiscoverFilter(
         }
     }
 
-    fun spec() = RowSpec(id = "discover", title = "", titleEn = "", path = "/discover/${type.path}", fallbackType = type, tier = 1, params = { params() }, described = true)
+    fun spec() = RowSpec(id = "discover", title = "", titleEn = "", path = "/discover/${type.path}", fallbackType = type, params = { params() }, described = true)
 
     /** Même filtre pour l'autre type ; un genre sans équivalent est retiré. */
     fun with(type: MediaType): DiscoverFilter {

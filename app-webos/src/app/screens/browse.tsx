@@ -1,32 +1,55 @@
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { stripSagaSuffix } from '../../../../src/utils/sagaInfo';
 import { account, continueRow, hideContinue } from '../lib/account';
 import { limit } from '../lib/age';
-import { focusDefault, untouched } from '../lib/focus';
+import { sagaProgress } from '../lib/explore';
+import { focus, focusDefault, untouched } from '../lib/focus';
 import { genresText, lengthText, stars, t, uiLang } from '../lib/i18n';
 import * as library from '../lib/library';
 import { isMarked, toggleMarked } from '../lib/marks';
 import * as nav from '../lib/nav';
-import { HOME_EXTRAS, PAGES, ROWS } from '../lib/rows';
+import { Tastes, tastes, tastesOn } from '../lib/members';
+import { homeProviders, Provider, Saga, sagas } from '../lib/releases';
+import { groupRow, HOME_EXTRAS, inSeason, PAGES, ROWS } from '../lib/rows';
 import { trailerUrl } from '../lib/service';
 import * as shelves from '../lib/shelves';
 import { start } from '../lib/start';
 import { hides } from '../lib/spoiler';
 import * as store from '../lib/store';
 import { allowed, Details, details, Episode, episodes, image, Item, keyOf, list, Page, RowSpec, tmdb, toItem } from '../lib/tmdb';
-import { Action, bgImage, Button, Chip, ContinueCard, FocusProps, Menu, Message, placeholder, Poster, SeeAll, Strip } from '../ui/parts';
+import { Action, bgImage, Brackets, Button, Chip, ContinueCard, F, FocusProps, Menu, Message, placeholder, Poster, SeeAll, Strip } from '../ui/parts';
 
 export const openItem = (i: Item) => nav.open('details', { type: i.type, id: i.id, preview: i });
 /** Affiche d'un titre : OK ouvre sa fiche, l'appui long son menu. */
 export const TitlePoster = ({ item, ...p }: FocusProps & { item: Item; rank?: number }) => <Poster onOk={() => openItem(item)} {...p} item={item} onHold={() => nav.open('titlemenu', { item })} />;
+/** Plateforme : OK ouvre ses films, filtre déjà choisi. */
+export const ProviderCard = ({ p, ...rest }: FocusProps & { p: Provider }) => (
+  <F {...rest} class="card prov" onOk={() => nav.open('discover', { filter: { type: 'movie', provider: p.id } })}>
+    <div class="fw">
+      <div class="im" style={bgImage(image(p.logo, 'w185'))} />
+      <Brackets />
+    </div>
+  </F>
+);
+export const Watched = ({ s, watched }: { s: Saga; watched: number[] }) => <span>{t('saga_watched', watched.length, s.films.length)}</span>;
+export const SagaCard = ({ s, ...rest }: FocusProps & { s: Saga }) => (
+  <div class="nc">
+    <Poster {...rest} item={s} onOk={() => nav.open('saga', { id: s.id })} />
+    <div class="ct clamp two">{stripSagaSuffix(s.name)}</div>
+    <div class="cs">
+      <Watched s={s} watched={sagaProgress(s.films).watched} />
+    </div>
+  </div>
+);
 const titleOf = (r: RowSpec) => (uiLang() === 'fr' ? r.fr : r.en);
 
-/** Rangées de l'accueil (port de `RowRegistry.homeRows`) : les six premières tant que rien n'est réglé. */
+/** Rangées de l'accueil (port de `RowRegistry.homeRows`) : l'ordre choisi, puis les autres ; tout caché, la disposition d'office. */
 export function homeRows(): string[] {
   const { rowOrder, rowHidden } = store.prefs();
   const known = PAGES.home.concat(HOME_EXTRAS);
   const picked = rowOrder.filter((id, i) => known.indexOf(id) >= 0 && rowOrder.indexOf(id) === i);
-  const rows = (rowOrder.length ? picked.concat(PAGES.home.filter((id) => picked.indexOf(id) < 0)) : PAGES.home).filter((id) => rowHidden.indexOf(id) < 0);
-  return rows.length ? (rowOrder.length ? rows : rows.slice(0, 6)) : PAGES.home.slice(0, 6);
+  const rows = picked.concat(PAGES.home.filter((id) => picked.indexOf(id) < 0)).filter((id) => rowHidden.indexOf(id) < 0);
+  return rows.length ? rows : PAGES.home;
 }
 export const homeChoices = () => PAGES.home.concat(HOME_EXTRAS).map((id) => ({ id, title: titleOf(ROWS[id]) }));
 
@@ -284,13 +307,54 @@ const ResumeMenu = ({ held: { entry }, item, onHide, onClose }: { held: Resume[0
   />
 );
 
+/** Contenu d'une rangée : des titres, ou des cartes qui mènent à une page. */
+interface Row extends Page {
+  sagas?: Saga[];
+  providers?: Provider[];
+}
+const HOME_SAGAS = 20;
+/** Cartes d'Explorer : plateformes et sagas. */
+const Links = ({ row, auto, onFocus }: { row: Row; auto: boolean; onFocus: () => void }) => (
+  <>
+    {(row.providers || []).map((p, k) => (
+      <ProviderCard key={p.id} p={p} auto={auto && k === 0} onFocus={onFocus} />
+    ))}
+    {(row.sagas || []).map((s, k) => (
+      <SagaCard key={s.id} s={s} auto={auto && k === 0} onFocus={onFocus} />
+    ))}
+  </>
+);
+/** Un groupe recommandé peut être court : le serveur en donne trois titres au moins. */
+const enough = (r: RowSpec) => (r.rank || r.kind ? 3 : 6);
+async function load(s: RowSpec): Promise<Row> {
+  const none = { items: [], more: false };
+  if (s.kind === 'sagas') return { ...none, sagas: await sagas(HOME_SAGAS) };
+  if (s.kind === 'providers') return { ...none, providers: await homeProviders() };
+  return list(s);
+}
+
 export function Browse({ page }: { page: string }) {
   const home = page === 'home';
-  const specs = (home ? homeRows() : (PAGES as { [p: string]: string[] })[page]).map((id) => ROWS[id]);
+  const chosen = home ? inSeason(homeRows()) : PAGES[page];
+  /** Recommandations du profil ; `null` : pas encore là. */
+  const [taste, setTaste] = useState<Tastes | null>(null);
+  const specs = useMemo(
+    () =>
+      chosen.reduce((all: RowSpec[], id) => {
+        const s = ROWS[id];
+        const groups = s.kind && s.kind !== 'providers' && s.kind !== 'sagas' ? (taste && taste[s.kind]) || [] : null;
+        return all.concat(groups ? groups.map((g) => (s.each ? groupRow(s, g.key, g.name) : s)) : s);
+      }, []),
+    [chosen.join(), taste],
+  );
+  /** Groupe recommandé d'une rangée, déjà rempli. */
+  const personalOf = (s: RowSpec) => (taste && s.kind && taste[s.kind] ? taste[s.kind].filter((g) => s.id === (s.each ? `${s.id.split(':')[0]}:${g.key}` : s.id))[0] : null);
   const [genre, setGenre] = useState(0);
   const [hero, setHero] = useState<HeroInfo | null>(null);
-  const [rows, setRows] = useState<{ [id: string]: Page | 'error' }>({});
-  const [at, setAt] = useState(0);
+  const [rows, setRows] = useState<{ [id: string]: Row | 'error' }>({});
+  /** Rangée qui a le focus : par son nom, car les recommandations arrivent au-dessus. */
+  const [atId, setAt] = useState('');
+  const at = Math.max(0, specs.map((s) => s.id).indexOf(atId));
   /** Carte « Reprendre » qui a le focus. */
   const [card0, setCard0] = useState(0);
   const [resume, setResume] = useState<Resume>([]);
@@ -300,14 +364,30 @@ export function Browse({ page }: { page: string }) {
   const asked = useRef<{ [id: string]: boolean }>({});
   const timer = useRef<any>(null);
   const linked = account();
-  const scope = [specs.map((s) => s.id).join(), limit(), uiLang(), linked ? linked.profileId : '', again].join('|');
+  const scope = [chosen.join(), limit(), uiLang(), linked ? linked.profileId : '', again].join('|');
 
   useEffect(() => {
     asked.current = {};
     setRows({});
     setHero(null);
-    setAt(0);
+    setAt('');
   }, [scope]);
+
+  const personal = chosen.some((id) => ['because', 'genres', 'also'].indexOf(ROWS[id].kind || '') >= 0);
+  useEffect(() => {
+    setTaste(null);
+    if (!personal) return;
+    let alive = true;
+    tastes().then((found) => alive && setTaste(found));
+    return () => {
+      alive = false;
+    };
+  }, [scope, tastesOn()]);
+  // Rangées arrivées au-dessus du focus : la page se recale sur lui.
+  useLayoutEffect(() => {
+    const now = document.activeElement as HTMLElement | null;
+    if (taste && now && list0.current && list0.current.contains(now)) focus(now);
+  }, [taste]);
 
   // Reprise : relue à chaque retour sur l'accueil.
   const front = nav.top()!.name === page;
@@ -349,17 +429,17 @@ export function Browse({ page }: { page: string }) {
     specs.forEach((s, n) => {
       // Trois rangées d'avance ; une rangée en panne ne compte pas, la suivante est essayée.
       if (n > at && rows[s.id] !== 'error') ahead++;
-      if (ahead > 3 || asked.current[s.id]) return;
+      if (ahead > 3 || asked.current[s.id] || personalOf(s)) return;
       asked.current[s.id] = true;
       const marks = asked.current;
-      const put = (p: Page | 'error') => marks === asked.current && setRows((r) => ({ ...r, [s.id]: p }));
-      list(s).then(put, () => put('error'));
+      const put = (p: Row | 'error') => marks === asked.current && setRows((r) => ({ ...r, [s.id]: p }));
+      load(s).then(put, () => put('error'));
     });
     return () => {
       alive = false;
       void alive;
     };
-  }, [at, scope, rows]);
+  }, [at, scope, rows, specs]);
 
   const show = (info: HeroInfo) => {
     clearTimeout(timer.current);
@@ -387,17 +467,18 @@ export function Browse({ page }: { page: string }) {
   const shown = useMemo(() => {
     const seen = new Set<string>();
     return specs.map((spec) => {
-      const p = rows[spec.id];
-      if (!p || p === 'error') return { spec, items: null, error: p === 'error' };
+      const group = personalOf(spec);
+      const p = group ? { items: group.items, more: false } : rows[spec.id];
+      if (!p || p === 'error') return { spec, items: null, error: p === 'error', cards: null };
       const fresh = p.items.filter((i) => !seen.has(keyOf(i)));
       const items = spec.rank || fresh.length < 8 ? p.items : fresh;
       if (!spec.rank) items.forEach((i) => seen.add(keyOf(i)));
-      return { spec, items, error: false };
+      return { spec, items, error: false, cards: p as Row };
     });
-  }, [rows, scope]);
+  }, [rows, scope, specs]);
 
   if (shown.every((r) => r.error)) return <Message title={t('error_title')} body={t('error_body')} action={t('action_retry')} onOk={() => setAgain(again + 1)} />;
-  if (shown.every((r) => r.items && !r.items.length))
+  if (shown.every((r) => r.items && !r.items.length && !r.cards.sagas && !r.cards.providers))
     return <Message title={t('age_page_empty_title')} body={t('age_page_empty_body', limit())} action={t('action_retry')} onOk={() => setAgain(again + 1)} />;
 
   const resumeHero = ({ entry, item, ep }: Resume[0]): HeroInfo => {
@@ -431,7 +512,7 @@ export function Browse({ page }: { page: string }) {
                 far={Math.abs(k - card0) > 8}
                 onHold={() => setHeld(r)}
                 onFocus={() => {
-                  setAt(0);
+                  setAt('');
                   setCard0(k);
                   show(resumeHero(r));
                 }}
@@ -445,13 +526,15 @@ export function Browse({ page }: { page: string }) {
           </Strip>
         )}
         {!genre &&
-          shown.map(({ spec, items, error }, n) => {
-            if (error || (items && items.length < (spec.rank ? 3 : 6))) return null;
+          shown.map(({ spec, items, error, cards }, n) => {
+            const links = cards && (cards.providers || cards.sagas);
+            if (error || (links ? !links.length : items && items.length < enough(spec))) return null;
             // Rangées loin du focus : cases vides, pour ménager la mémoire de la télé.
             const near = Math.abs(n - at) <= 3;
             return (
               <Strip title={titleOf(spec)} key={spec.id}>
-                {(!items || !near) &&
+                {links && <Links row={cards!} auto={n === 0 && !resume.length} onFocus={() => (setAt(spec.id), rest())} />}
+                {!links && (!items || !near) &&
                   [0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
                     <div class="card post" key={`vide${i}`}>
                       <div class="im" />
@@ -465,15 +548,15 @@ export function Browse({ page }: { page: string }) {
                       rank={spec.rank ? k + 1 : undefined}
                       auto={n === 0 && k === 0 && !resume.length}
                       onFocus={() => {
-                        setAt(n);
+                        setAt(spec.id);
                         show({ item: i });
                       }}
                     />
                   ))}
-                {items && near && !spec.rank && (
+                {items && near && !spec.rank && !spec.kind && (
                   <SeeAll
                     onFocus={() => {
-                      setAt(n);
+                      setAt(spec.id);
                       rest();
                     }}
                     onOk={() => nav.open('collection', { spec })}

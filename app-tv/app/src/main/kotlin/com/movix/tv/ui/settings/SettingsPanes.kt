@@ -184,7 +184,7 @@ private fun SubtitlePreview(style: SubtitleStyle) {
     val backdrop by produceState<String?>(null, ageLimit) {
         value = null
         value = runCatching {
-            container.catalog.page(RowRegistry.home.first(), 1).items.firstNotNullOfOrNull { TmdbUrls.backdrop(it.backdropPath) }
+            container.catalog.page(RowRegistry.home.first { it.kind == null && it.month == null }, 1).items.firstNotNullOfOrNull { TmdbUrls.backdrop(it.backdropPath) }
         }.getOrNull()
     }
     Box(

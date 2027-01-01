@@ -275,6 +275,7 @@ fun MovixRoot(onExit: () -> Unit) {
                             modifier = contentModifier,
                             // Ignoré si un écran est déjà par-dessus (double appui sur OK pendant le fondu).
                             onOpenCollection = { if (nav.current is Route.Main) nav.push(Route.Collection(it)) },
+                            onRoute = { if (nav.current is Route.Main) nav.push(it) },
                         )
                     }
                 }

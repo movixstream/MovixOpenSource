@@ -1,9 +1,10 @@
 import { toDateKey } from '../../../../src/utils/calendarEntries';
 import { MediaType } from '../../shared/types';
-import { SAGA_IDS, sagaOrder } from '../../../../src/utils/sagaInfo';
+import { sagaOrder } from '../../../../src/utils/sagaInfo';
 import { AIRING_GENRES_EXCLUDED, airingShows, hasLatinTitle } from '../../../../src/utils/calendarRules';
 import { alertEvents, animeEvents, CALENDAR_DAYS, Event, followedShows } from './explore';
 import { api } from './service';
+import { PROVIDERS, SAGAS } from './rows';
 import * as shelves from './shelves';
 import { allowed, Item, keyOf, tmdb, toItem } from './tmdb';
 
@@ -34,8 +35,8 @@ async function each<A, B>(all: A[], size: number, work: (a: A) => Promise<B>): P
 /** Durée de tous les films, en minutes ; un film injoignable ou sans durée ne compte pas. */
 export const sagaRuntime = async (films: Item[]): Promise<number> =>
   (await each(films, 5, (f) => tmdb(`/movie/${f.id}`))).reduce((sum: number, d: any) => sum + ((d && d.runtime) || 0), 0);
-export async function sagas(): Promise<Saga[]> {
-  const found = (await each(SAGA_IDS.slice(), 8, saga)).filter(Boolean) as Saga[];
+export async function sagas(count = SAGAS.length): Promise<Saga[]> {
+  const found = (await each(SAGAS.slice(0, count), 8, saga)).filter(Boolean) as Saga[];
   if (!found.length) throw new Error('sagas');
   return found.filter((s) => s.films.length);
 }
@@ -46,10 +47,16 @@ export interface Provider {
   logo: string;
 }
 /** Plateformes proposées en France, les plus connues d'abord. */
-export async function providers(type: MediaType = 'movie'): Promise<Provider[]> {
+async function allProviders(type: MediaType): Promise<Provider[]> {
   const r = await tmdb(`/watch/providers/${type}`, { watch_region: 'FR' });
   const rank = (x: any) => (typeof x.display_priority === 'number' ? x.display_priority : 999);
-  return ((r.results || []) as any[]).slice().sort((a, b) => rank(a) - rank(b)).slice(0, 24).map((x) => ({ id: x.provider_id, name: x.provider_name, logo: x.logo_path }));
+  return ((r.results || []) as any[]).slice().sort((a, b) => rank(a) - rank(b)).map((x) => ({ id: x.provider_id, name: x.provider_name, logo: x.logo_path }));
+}
+export const providers = async (type: MediaType = 'movie') => (await allProviders(type)).slice(0, 24);
+/** Plateformes de l'accueil, dans l'ordre de la liste commune. */
+export async function homeProviders(): Promise<Provider[]> {
+  const all = await allProviders('movie');
+  return PROVIDERS.map((id) => all.filter((p) => p.id === id)[0]).filter(Boolean);
 }
 
 export const TOP_KINDS = ['movies', 'tv', 'anime'];

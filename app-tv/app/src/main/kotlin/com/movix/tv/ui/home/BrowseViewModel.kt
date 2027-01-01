@@ -10,13 +10,19 @@ import com.movix.tv.data.age.AgeLimitUnknownException
 import com.movix.tv.data.age.TitleRef
 import com.movix.tv.data.local.ContinueEntry
 import com.movix.tv.data.local.ContinueHidden
+import com.movix.tv.data.explore.TasteGroup
 import com.movix.tv.data.local.Library
 import com.movix.tv.data.tmdb.CatalogRepository
 import com.movix.tv.data.tmdb.CatalogRow
 import com.movix.tv.data.tmdb.MissingTmdbKeyException
+import com.movix.tv.data.tmdb.RowKind
 import com.movix.tv.data.tmdb.RowRegistry
 import com.movix.tv.data.tmdb.RowSpec
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,10 +36,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
 
 @Immutable
 sealed interface BrowseStatus {
@@ -118,6 +126,8 @@ class BrowseViewModel(private val container: AppContainer, private var specs: Li
     // Rangées déjà chargées : un changement de rangées (réglage de l'accueil)
     // ne charge que les nouvelles.
     private val fetched = HashMap<String, Result<List<com.movix.tv.data.tmdb.MediaItem>>>()
+    // Rangées qui ne viennent pas d'une demande TMDB (plateformes, sagas, recommandations), par identifiant du registre.
+    private val special = HashMap<String, List<CatalogRow>>()
     private var job: Job? = null
 
     // Titres demandés à TMDB pour « Reprendre » (une fois par entrée et par séance).
@@ -133,6 +143,11 @@ class BrowseViewModel(private val container: AppContainer, private var specs: Li
         // les rangées sont rechargées et filtrées pour elle.
         viewModelScope.launch {
             container.catalog.ageLimit.collect { if (it != _state.value.limit) load() }
+        }
+        // Autre profil, ou recommandations coupées ou remises sur le site : les rangées personnelles suivent.
+        if (withContinue) viewModelScope.launch {
+            combine(container.accounts.state, container.store.values) { account, values -> account?.profileId to Library.recommendationsEnabled(values) }
+                .distinctUntilChanged().drop(1).collect { load() }
         }
         // Entrées venues du site (liste `continueWatching`, ids seuls) ou sans
         // fiche connue : titre, image et nom d'épisode demandés à TMDB, comme
@@ -257,12 +272,55 @@ class BrowseViewModel(private val container: AppContainer, private var specs: Li
         if (newSpecs.map { it.id } == specs.map { it.id }) return
         specs = newSpecs
         val ready = _state.value.status == BrowseStatus.Ready
-        if (!ready || newSpecs.any { it.id !in fetched || fetched[it.id]?.isFailure == true }) {
+        if (!ready || newSpecs.any(::missing)) {
             if (ready) refill() else load()
             return
         }
-        val rows = CatalogRepository.assemble(specs, fetched)
+        val rows = CatalogRepository.assemble(specs, fetched, special)
         _state.value = settled(rows, _state.value.limit)
+    }
+
+    private fun missing(spec: RowSpec) = if (spec.kind != null) spec.id !in special else fetched[spec.id]?.isSuccess != true
+
+    /** Rangées de [spec] ; en panne, elle manque seulement. */
+    private suspend fun specialRows(spec: RowSpec, limit: Int?, tastes: Deferred<Map<RowKind, List<TasteGroup>>>): List<CatalogRow> = try {
+        when (spec.kind) {
+            RowKind.PROVIDERS -> container.explore.homeProviders().takeIf { it.isNotEmpty() }?.let { listOf(CatalogRow(spec, emptyList(), providers = it)) }.orEmpty()
+            RowKind.SAGAS -> container.explore.sagas(HOME_SAGAS).takeIf { it.isNotEmpty() }?.let { listOf(CatalogRow(spec, emptyList(), sagas = it)) }.orEmpty()
+            else -> tastes.await()[spec.kind].orEmpty().map { g ->
+                CatalogRow(if (spec.each != null) spec.group(g.key, g.name) else spec, container.catalog.allowedOnly(g.items, limit) { TitleRef(it.type, it.id, it.adult) })
+            }
+        }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        android.util.Log.w("MovixPerf", "rangée ${spec.id} : $e")
+        emptyList()
+    }
+
+    /** Charge les rangées de [wanted] qui ne viennent pas de TMDB, chacune affichée dès qu'elle arrive. */
+    private fun CoroutineScope.loadSpecial(wanted: List<RowSpec>, limit: Int?, shown: () -> Unit): Map<RowKind?, Job> {
+        val tastes = async<Map<RowKind, List<TasteGroup>>>(start = CoroutineStart.LAZY) {
+            val account = container.accounts.current
+            if (account == null || !Library.recommendationsEnabled(container.store.values.value)) emptyMap()
+            else try {
+                container.members.tastes(account, container.tmdb.language())
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("MovixPerf", "recommandations : $e")
+                emptyMap()
+            }
+        }
+        val jobs = wanted.filter { it.kind != null }.associate { spec ->
+            spec.kind to launch {
+                special[spec.id] = specialRows(spec, limit, tastes)
+                shown()
+            }
+        }
+        // Personne ne l'attend : la page ne se terminerait jamais.
+        if (wanted.none { it.kind?.personal == true }) tastes.cancel()
+        return jobs
     }
 
     /** Charge les rangées manquantes sans vider l'écran. */
@@ -271,10 +329,14 @@ class BrowseViewModel(private val container: AppContainer, private var specs: Li
         val wanted = specs
         val limit = _state.value.limit
         job = viewModelScope.launch {
-            val missing = wanted.filter { it.id !in fetched || fetched[it.id]?.isFailure == true }
-            fetched += container.catalog.fetch(missing)
-            val rows = CatalogRepository.assemble(wanted, fetched)
-            if (rows.isNotEmpty()) _state.value = BrowseState(BrowseStatus.Ready, rows, limit)
+            val missing = wanted.filter(::missing)
+            val show = {
+                val rows = CatalogRepository.assemble(wanted, fetched, special)
+                if (rows.isNotEmpty()) _state.value = BrowseState(BrowseStatus.Ready, rows, limit)
+            }
+            loadSpecial(missing, limit, show)
+            fetched += container.catalog.fetch(missing.filter { it.kind == null })
+            show()
         }
     }
 
@@ -284,22 +346,32 @@ class BrowseViewModel(private val container: AppContainer, private var specs: Li
         val limit = container.catalog.ageLimit.value
         _state.value = BrowseState(limit = limit)
         fetched.clear()
+        special.clear()
         job?.cancel()
         val wanted = specs
         job = viewModelScope.launch {
             val t0 = android.os.SystemClock.elapsedRealtime()
-            for ((step, wave) in RowRegistry.waves(wanted).withIndex()) {
+            var started = false
+            val early = loadSpecial(wanted, limit) {
+                val rows = CatalogRepository.assemble(wanted, fetched, special)
+                if (started && rows.isNotEmpty()) _state.value = BrowseState(BrowseStatus.Ready, rows, limit)
+            }
+            for ((step, wave) in RowRegistry.waves(wanted.filter { it.kind == null }).withIndex()) {
                 fetched += container.catalog.fetch(wave)
                 android.util.Log.i("MovixPerf", "étape ${step + 1} chargée en ${android.os.SystemClock.elapsedRealtime() - t0} ms")
                 if (fetched.values.any { it.exceptionOrNull() is MissingTmdbKeyException }) {
                     _state.value = BrowseState(BrowseStatus.NoKey, limit = limit)
                     return@launch
                 }
-                val rows = CatalogRepository.assemble(wanted, fetched)
+                // Les recommandations viennent au-dessus : un court délai évite que la page bouge sous le focus.
+                if (!started) withTimeoutOrNull(SPECIAL_WAIT_MS) { (early - RowKind.SAGAS).values.joinAll() }
+                started = true
+                val rows = CatalogRepository.assemble(wanted, fetched, special)
                 if (rows.isNotEmpty()) _state.update { BrowseState(BrowseStatus.Ready, rows, limit) }
                 // Réseau coupé : l'erreur s'affiche sans attendre l'échec de toutes les autres rangées.
-                else if (fetched.size >= RowRegistry.DEFAULT_VISIBLE_ROWS && fetched.values.all { it.isFailure }) break
+                else if (fetched.values.all { it.isFailure }) break
             }
+            early.values.joinAll()
             if (_state.value.rows.isEmpty()) _state.value = settled(emptyList(), limit)
         }
     }
@@ -324,5 +396,9 @@ class BrowseViewModel(private val container: AppContainer, private var specs: Li
         const val PERIODIC_MS = 3 * 60_000L
         /** Fiches de « Reprendre » demandées à TMDB en même temps, au plus. */
         const val ENRICH_CONCURRENCY = 4
+        /** Attente des plateformes et des recommandations avant le premier affichage. */
+        const val SPECIAL_WAIT_MS = 2_500L
+        /** Sagas montrées sur l'accueil ; les autres sont dans Explorer. */
+        const val HOME_SAGAS = 20
     }
 }

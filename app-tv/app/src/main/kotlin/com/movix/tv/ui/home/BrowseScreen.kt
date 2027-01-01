@@ -77,6 +77,8 @@ import androidx.tv.material3.Text
 import com.movix.tv.R
 import com.movix.tv.container
 import com.movix.tv.data.local.ContinueEntry
+import com.movix.tv.data.explore.DiscoverFilter
+import com.movix.tv.data.tmdb.CatalogRow
 import com.movix.tv.data.tmdb.Details
 import com.movix.tv.data.tmdb.Genres
 import com.movix.tv.data.tmdb.MediaItem
@@ -95,6 +97,11 @@ import com.movix.tv.ui.components.genresText
 import com.movix.tv.ui.components.lengthText
 import com.movix.tv.ui.theme.appLanguage
 import com.movix.tv.ui.components.rememberAgeLimit
+import com.movix.tv.ui.explore.SagaCard
+import com.movix.tv.ui.explore.Strip
+import com.movix.tv.ui.explore.Tile
+import com.movix.tv.ui.explore.restoreOrFirst
+import com.movix.tv.ui.nav.Route
 import com.movix.tv.ui.nav.Section
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
@@ -140,6 +147,8 @@ fun BrowseScreen(
     modifier: Modifier = Modifier,
     // « Voir tout » d'une rangée (identifiant du registre).
     onOpenCollection: (String) -> Unit = {},
+    // Plateforme ou saga choisie sur l'accueil.
+    onRoute: (Route) -> Unit = {},
 ) {
     val context = LocalContext.current
     val values by context.container.store.values.collectAsStateWithLifecycle()
@@ -150,7 +159,7 @@ fun BrowseScreen(
             Section.MOVIES -> RowRegistry.movies
             Section.SERIES -> RowRegistry.series
             Section.ANIME -> RowRegistry.anime
-            else -> RowRegistry.homeRows(homeRows?.order.orEmpty(), homeRows?.hidden.orEmpty())
+            else -> RowRegistry.inSeason(RowRegistry.homeRows(homeRows?.order.orEmpty(), homeRows?.hidden.orEmpty()))
         }
     }
     // Autre langue : rangées rechargées dans cette langue.
@@ -235,7 +244,7 @@ fun BrowseScreen(
         trailer.play(h)
     }
     LaunchedEffect(state.rows) {
-        if (hero == null) hero = state.rows.firstOrNull()?.items?.firstOrNull()?.hero()
+        if (hero == null) hero = state.rows.firstTitle()?.hero()
     }
 
     val firstCard = remember { FocusRequester() }
@@ -253,7 +262,7 @@ fun BrowseScreen(
     // Carte « Reprendre » disparue (film fini, titre retiré) : la première de la rangée, sinon la première affiche.
     val gone = lastKey?.startsWith(CONTINUE_PREFIX) == true && continueRow.none { it.card == lastKey }
     val restoreKey = if (!gone) lastKey else continueRow.firstOrNull()?.card
-        ?: state.rows.firstOrNull()?.let { r -> r.items.firstOrNull()?.let { "${r.spec.id}|${it.key}" } }
+        ?: state.rows.firstOrNull { it.items.isNotEmpty() }?.let { r -> "${r.spec.id}|${r.items.first().key}" }
     val restore = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         if (focusedOnce && lastKey != null) { delay(48); runCatching { restore.requestFocus() } }
@@ -287,7 +296,7 @@ fun BrowseScreen(
             scope.launch { runCatching { listState.scrollToItem(0) } }
             if (id == GENRE_ALL) {
                 genreHeroPending = false
-                state.rows.firstOrNull()?.items?.firstOrNull()?.let { focusedHero = it.hero() }
+                state.rows.firstTitle()?.let { focusedHero = it.hero() }
             } else {
                 genreHeroPending = true
             }
@@ -378,19 +387,30 @@ fun BrowseScreen(
                                 }
                             }
                         }
-                        if (!showGrid) itemsIndexed(state.rows, key = { _, r -> r.spec.id }, contentType = { _, r -> r.spec.layout }) { index, row ->
+                        if (!showGrid) itemsIndexed(state.rows, key = { _, r -> r.spec.id }, contentType = { _, r -> r.spec.kind?.takeIf { r.items.isEmpty() } ?: r.spec.layout }) { index, row ->
                             CompositionLocalProvider(LocalBringIntoViewSpec provides rowSpec) {
-                                MediaRow(
+                                val first = if (index == 0 && continueRow.isEmpty() && !focusedOnce) firstCard else null
+                                val restored = restoreKey?.takeIf { it.startsWith("${row.spec.id}|") }?.removePrefix("${row.spec.id}|")
+                                if (row.sagas.isNotEmpty() || row.providers.isNotEmpty()) LinksRow(
+                                    title = row.spec.titleIn(language),
+                                    row = row,
+                                    values = values,
+                                    firstRequester = first,
+                                    restoreKey = restored,
+                                    restoreRequester = restore,
+                                    onFocus = { heroPaused = true; lastKey = "${row.spec.id}|$it" },
+                                    onRoute = onRoute,
+                                ) else MediaRow(
                                     title = row.spec.titleIn(language),
                                     items = row.items,
                                     layout = row.spec.layout,
-                                    firstRequester = if (index == 0 && continueRow.isEmpty() && !focusedOnce) firstCard else null,
-                                    restoreKey = restoreKey?.takeIf { it.startsWith("${row.spec.id}|") }?.removePrefix("${row.spec.id}|"),
+                                    firstRequester = first,
+                                    restoreKey = restored,
                                     restoreRequester = restore,
                                     onFocus = { focusedHero = it.hero(); heroPaused = false; lastKey = "${row.spec.id}|${it.key}" },
                                     onOpen = onOpen,
-                                    // Liste complète, paginée ; un Top 10 n'a pas de suite.
-                                    onSeeAll = if (row.spec.layout != RowLayout.RANK) ({ onOpenCollection(row.spec.id) }) else null,
+                                    // Liste complète, paginée ; un Top 10 ou une recommandation n'a pas de suite.
+                                    onSeeAll = if (row.spec.layout != RowLayout.RANK && row.spec.kind == null) ({ onOpenCollection(row.spec.id) }) else null,
                                     onSeeAllFocus = { heroPaused = true; lastKey = "${row.spec.id}|$SEE_ALL_KEY" },
                                 )
                             }
@@ -503,10 +523,13 @@ private fun MediaRow(
     onSeeAllFocus: () -> Unit = {},
 ) {
     val menu = LocalTitleMenu.current
+    val state = rememberLazyListState()
+    val first = remember { FocusRequester() }
     Column {
         Text(title, style = MovixType.Row, modifier = Modifier.padding(start = ContentStart, bottom = 10.dp))
         LazyRow(
-            Modifier.fillMaxWidth().padding(start = RailWidth).focusRestorer(),
+            Modifier.fillMaxWidth().padding(start = RailWidth).restoreOrFirst(state, first),
+            state = state,
             contentPadding = PaddingValues(start = RowInset, end = 48.dp, top = 8.dp, bottom = 8.dp),
             // 18 dp : place pour les crochets (barre de 5 dp à 6 dp de la carte)
             // sans mordre sur les affiches voisines.
@@ -521,6 +544,7 @@ private fun MediaRow(
                     title = item.title,
                     rank = if (layout == RowLayout.RANK) index + 1 else null,
                     modifier = Modifier
+                        .then(if (index == 0) Modifier.focusRequester(first) else Modifier)
                         .then(if (index == 0 && firstRequester != null) Modifier.focusRequester(firstRequester) else Modifier)
                         .then(if (item.key == restoreKey) Modifier.focusRequester(restoreRequester) else Modifier),
                 )
@@ -535,6 +559,40 @@ private fun MediaRow(
                     )
                 }
             }
+        }
+    }
+}
+
+private fun List<CatalogRow>.firstTitle(): MediaItem? = firstNotNullOfOrNull { it.items.firstOrNull() }
+
+/** Rangée qui mène à une page : plateformes ou sagas, avec les cartes d'Explorer. */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun LinksRow(
+    title: String,
+    row: CatalogRow,
+    values: Map<String, String>,
+    firstRequester: FocusRequester?,
+    restoreKey: String?,
+    restoreRequester: FocusRequester,
+    onFocus: (String) -> Unit,
+    onRoute: (Route) -> Unit,
+) {
+    val first = remember { FocusRequester() }
+    fun card(index: Int, id: Int) = Modifier
+        .then(if (index == 0) Modifier.focusRequester(first) else Modifier)
+        .then(if (index == 0 && firstRequester != null) Modifier.focusRequester(firstRequester) else Modifier)
+        .then(if ("$id" == restoreKey) Modifier.focusRequester(restoreRequester) else Modifier)
+        .onFocusChanged { if (it.isFocused) onFocus("$id") }
+    Column {
+        Text(title, style = MovixType.Row, modifier = Modifier.padding(start = ContentStart, bottom = 10.dp))
+        Strip(18.dp, RailWidth, first = first) {
+            itemsIndexed(row.providers, key = { _, p -> p.id }) { i, p ->
+                Tile(70.dp, 70.dp, 14.dp, { onRoute(Route.Discover(DiscoverFilter(provider = p.id))) }, card(i, p.id)) {
+                    TmdbImage(p.logo?.let { "https://image.tmdb.org/t/p/w185$it" }, 70.dp, 70.dp, Modifier.fillMaxSize())
+                }
+            }
+            itemsIndexed(row.sagas, key = { _, s -> s.id }) { i, s -> SagaCard(s, values, { onRoute(Route.Saga(s.id)) }, card(i, s.id)) }
         }
     }
 }

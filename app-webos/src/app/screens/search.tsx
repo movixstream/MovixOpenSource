@@ -9,8 +9,7 @@ import * as nav from '../lib/nav';
 import * as store from '../lib/store';
 import { Found, keyOf, search } from '../lib/tmdb';
 import { Button, CastCard, F, Icon, Poster } from '../ui/parts';
-import { openItem, TitlePoster } from './browse';
-import { Watched } from './explore';
+import { openItem, TitlePoster, Watched } from './browse';
 
 /** Clavier : six touches par ligne (port de `SearchInput.kt`). */
 const PAGES: Array<[string, string]> = [

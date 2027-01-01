@@ -65,10 +65,10 @@ import com.movix.tv.data.live.LiveChannel
 import com.movix.tv.data.live.LiveRules
 import com.movix.tv.ui.components.MovixIcons
 import com.movix.tv.ui.components.PillButton
+import com.movix.tv.ui.components.Spinner
 import com.movix.tv.ui.home.PlaybackActivity
 import com.movix.tv.ui.player.Chip
 import com.movix.tv.ui.player.CircleButton
-import com.movix.tv.ui.player.Spinner
 import com.movix.tv.ui.profiles.tryFocus
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType

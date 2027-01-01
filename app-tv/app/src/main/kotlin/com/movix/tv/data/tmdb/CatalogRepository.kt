@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withTimeoutOrNull
 
 @Immutable
-data class CatalogRow(val spec: RowSpec, val items: List<MediaItem>)
+data class CatalogRow(val spec: RowSpec, val items: List<MediaItem>, val sagas: List<com.movix.tv.data.explore.Saga> = emptyList(), val providers: List<TmdbProvider> = emptyList())
 
 /** Une recherche : la grille, et les titres assez connus pour être proposés au-dessus. [hidden] : titres masqués par la restriction d'âge. */
 @Immutable
@@ -352,6 +352,8 @@ class CatalogRepository(
     companion object {
         const val MIN_ROW_ITEMS = 8
         const val HIDE_BELOW = 6
+        /** Un groupe recommandé peut être court : le serveur en donne trois titres au moins. */
+        const val HIDE_PERSONAL_BELOW = 3
         /** Rôles vérifiés par rangée (films, séries) sur l'écran d'un acteur, pour un profil limité. */
         const val PERSON_CHECKED = 40
         // IMDb hors de son cache (≈ 0,6 s) puis /find : plus d'une seconde sur une télé lente.
@@ -402,13 +404,19 @@ class CatalogRepository(
          *   moins [MIN_ROW_ITEMS] titres (on réintègre les doublons) ;
          * - une rangée exemptée (`dedupe = false`, un classement) garde ses rangs,
          *   et ses titres comptent quand même comme vus ;
-         * - une rangée de moins de [HIDE_BELOW] titres, ou en erreur, disparaît.
+         * - une rangée de moins de [HIDE_BELOW] titres, ou en erreur, disparaît ;
+         * - [special] : rangées déjà faites, à la place de celle du registre.
          */
-        fun assemble(specs: List<RowSpec>, fetched: Map<String, Result<List<MediaItem>>>): List<CatalogRow> {
+        fun assemble(specs: List<RowSpec>, fetched: Map<String, Result<List<MediaItem>>>, special: Map<String, List<CatalogRow>> = emptyMap()): List<CatalogRow> {
             val seen = HashSet<String>()
             val rows = ArrayList<CatalogRow>(specs.size)
-            for (spec in specs) {
-                val all = fetched[spec.id]?.getOrNull() ?: continue
+            val found = specs.flatMap { spec -> special[spec.id] ?: listOfNotNull(fetched[spec.id]?.getOrNull()?.let { CatalogRow(spec, it) }) }
+            for (row in found) {
+                if (row.sagas.isNotEmpty() || row.providers.isNotEmpty()) {
+                    rows += row
+                    continue
+                }
+                val (spec, all) = row
                 val withPoster = all.filter { it.posterPath != null }.distinctBy { it.key }
                 val items = if (!spec.dedupe) {
                     withPoster
@@ -422,7 +430,7 @@ class CatalogRepository(
                     }
                 }.let { list -> spec.limit?.let { list.take(it) } ?: list }
                 items.forEach { seen += it.key }
-                if (items.size >= HIDE_BELOW) rows += CatalogRow(spec, items)
+                if (items.size >= if (spec.kind != null) HIDE_PERSONAL_BELOW else HIDE_BELOW) rows += CatalogRow(spec, items)
             }
             return rows
         }

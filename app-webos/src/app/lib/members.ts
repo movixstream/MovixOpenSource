@@ -2,7 +2,10 @@ import { WRAPPED_GENRE_IDS, wrappedGenreKey } from '../../../../src/utils/wrappe
 import { defaultWrappedYear } from '../../../../src/utils/wrappedYear';
 import { MediaType } from '../../shared/types';
 import { account, bearer, guarded } from './account';
+import { tmdbLang } from './i18n';
 import { api } from './service';
+import { get } from './store';
+import { allowed, Item, toItem } from './tmdb';
 
 const list = (x: any): any[] => (Array.isArray(x) ? x.filter(Boolean) : []);
 const num = (x: any): number | null => (typeof x === 'number' ? x : null);
@@ -69,6 +72,39 @@ export function toReview(r: any): { review: Review | null; percent: number; need
 }
 export const review = async (year: number) =>
   toReview(await guarded(api(`api/wrapped/generate/${year}?profileId=${encodeURIComponent(account()!.profileId)}`, { headers: bearer(), timeoutMs: 20000 })));
+
+// ---------- Recommandations du profil (`recommendationRoutes.js`) ----------
+
+/** `name` : titre regardé ou genre ; vide pour « Ceux qui ont tes goûts ». */
+export interface TasteGroup {
+  key: string;
+  name: string;
+  items: Item[];
+}
+export type Tastes = { [kind: string]: TasteGroup[] };
+const tasteItems = (found: any): Item[] =>
+  list(found)
+    .map((x) => toItem({ id: x.id, title: x.title, media_type: x.mediaType, poster_path: x.posterPath, backdrop_path: x.backdropPath, overview: x.overview, vote_average: x.voteAverage, release_date: x.releaseDate }))
+    .filter((i) => i && i.poster) as Item[];
+export const toTastes = (r: any): Tastes => ({
+  because: list(r.becauseYouWatched).filter((g) => g.title).map((g) => ({ key: `${g.sourceType}-${g.sourceId}`, name: g.title, items: tasteItems(g.items) })),
+  genres: list(r.topGenres).filter((g) => g.genreName).map((g) => ({ key: String(g.genreId), name: g.genreName, items: tasteItems(g.items) })),
+  also: [{ key: '', name: '', items: tasteItems(r.usersAlsoWatched) }],
+});
+/** Coupées avec leur réglage du site ou avec la collecte des données. */
+export const tastesOn = () => get('settings_disable_recommendations') !== 'true' && get('privacy_data_collection') !== 'false';
+/** Sans compte, coupées ou en panne : rien. */
+export async function tastes(): Promise<Tastes> {
+  const a = account();
+  if (!a || !tastesOn()) return {};
+  try {
+    const found = toTastes(await guarded(api(`api/recommendations/personalized?profileId=${encodeURIComponent(a.profileId)}&language=${tmdbLang()}`, { headers: bearer(), timeoutMs: 20000 })));
+    await Promise.all(Object.keys(found).map((kind) => Promise.all(found[kind].map(async (g) => void (g.items = await allowed(g.items))))));
+    return found;
+  } catch (e) {
+    return {};
+  }
+}
 
 // ---------- Demandes (« Greenlight » du site, `wishboardRoutes.js`) ----------
 

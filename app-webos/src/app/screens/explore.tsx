@@ -14,7 +14,7 @@ import { start } from '../lib/start';
 import * as store from '../lib/store';
 import { image, Item, keyOf, list } from '../lib/tmdb';
 import { bgImage, Brackets, Button, Chip, F, Icon, IconButton, Message, Poster, Spinner, Strip, useFirstCard, useLoad } from '../ui/parts';
-import { Badge, openItem, PosterGrid, TitlePoster, usePages } from './browse';
+import { Badge, openItem, PosterGrid, ProviderCard, SagaCard, TitlePoster, usePages, Watched } from './browse';
 
 const PAGES: Array<[string, string]> = [['topten', 'trophy'], ['sagas', 'layers'], ['calendar', 'cal'], ['surprise', 'dice'], ['discover', 'sliders'],
   ['cinegraph', 'graph'], ['shared', 'people'], ['year', 'chart'], ['requests', 'listplus']];
@@ -48,12 +48,7 @@ export function ExploreScreen() {
       {all.length > 0 && (
         <Strip title={t('explore_providers')} pad={168}>
           {all.map((p) => (
-            <F key={p.id} class="card prov" onOk={() => open({ type: 'movie', provider: p.id })}>
-              <div class="fw">
-                <div class="im" style={bgImage(image(p.logo, 'w185'))} />
-                <Brackets />
-              </div>
-            </F>
+            <ProviderCard key={p.id} p={p} />
           ))}
         </Strip>
       )}
@@ -103,7 +98,6 @@ export function TopTenScreen() {
   );
 }
 
-export const Watched = ({ s, watched }: { s: Saga; watched: number[] }) => <span>{t('saga_watched', watched.length, s.films.length)}</span>;
 export function SagasScreen() {
   store.useStore();
   const l = useLoad(sagas, [limit()]);
@@ -115,13 +109,7 @@ export function SagasScreen() {
       {l.value && !l.value.length && <p class="body none">{t('age_grid_empty')}</p>}
       <div class="grid named">
         {(l.value || []).map((s, n) => (
-          <div class="nc" key={s.id}>
-            <Poster item={s} auto={n === 0} onOk={() => nav.open('saga', { id: s.id })} />
-            <div class="ct clamp two">{stripSagaSuffix(s.name)}</div>
-            <div class="cs">
-              <Watched s={s} watched={sagaProgress(s.films).watched} />
-            </div>
-          </div>
+          <SagaCard key={s.id} s={s} auto={n === 0} />
         ))}
       </div>
     </div>

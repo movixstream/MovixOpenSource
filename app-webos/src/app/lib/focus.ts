@@ -4,7 +4,7 @@
  * `[data-row]` : bande horizontale qui se souvient de son dernier élément ; avec
  * `[data-wrap]`, elle peut passer à la ligne : Haut et Bas vont d'une ligne à l'autre.
  * `[data-sx]` / `[data-sy]` : zones qui défilent pour suivre le focus ; avec
- * `[data-pin]`, la carte choisie reste calée à gauche. `data-sy` : `row` (le
+ * `[data-pin]`, la carte choisie reste calée à gauche, et la bande jamais visitée s'ouvre sur sa première carte. `data-sy` : `row` (le
  * bloc `[data-block]` se cale à `data-off` px du haut) ou un nombre (la carte).
  * `[data-memo]` : colonne qui se souvient de son dernier élément ;
  * `[data-left]` / `[data-right]` : où aller en sortant de ce côté.
@@ -182,7 +182,7 @@ export function move(code: number): boolean {
   if (target && target !== row && !horizontal) {
     const old = last.get(target);
     if (old && old.isConnected && target.contains(old)) best = old;
-    else best = target.querySelector<HTMLElement>('[data-current]') || best;
+    else best = target.querySelector<HTMLElement>('[data-current]') || (target.hasAttribute('data-pin') ? usable(target)[0] : null) || best;
   }
   return focus(best);
 }

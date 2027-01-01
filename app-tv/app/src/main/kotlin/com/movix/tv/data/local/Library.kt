@@ -57,6 +57,7 @@ object Library {
     private const val END_SECONDS = 35.0
     /** Réglage « désactiver l'historique » du site. */
     const val HISTORY_DISABLED_KEY = "settings_disable_history"
+    const val RECOMMENDATIONS_DISABLED_KEY = "settings_disable_recommendations"
     /** Plus court : pas un film ni un épisode (vidéo d'erreur d'une source). Même seuil que le serveur. */
     private const val MIN_MARKED_SECONDS = 60.0
 
@@ -88,6 +89,9 @@ object Library {
     /** Valeur à écrire pour une position donnée par [positionToSave]. */
     fun encodeProgress(position: Double, duration: Double, now: Instant = Instant.now()): String =
         json.encodeToString(Progress.serializer(), Progress(position, duration, now.toString()))
+
+    /** Recommandations du profil : coupées avec leur réglage du site ou avec la collecte des données. */
+    fun recommendationsEnabled(values: Map<String, String>) = values[RECOMMENDATIONS_DISABLED_KEY] != "true" && values[TvKeys.DATA_COLLECTION] != "false"
 
     fun historyDisabled(values: Map<String, String>) = values[HISTORY_DISABLED_KEY] == "true"
 

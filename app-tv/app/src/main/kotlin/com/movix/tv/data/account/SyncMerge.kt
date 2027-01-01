@@ -39,7 +39,7 @@ object SyncMerge {
     )
 
     /** Réglages du site : reçus, jamais envoyés, pour qu'une vieille valeur de la télé ne les change pas. */
-    private val RECEIVED = setOf(Library.HISTORY_DISABLED_KEY, SkipSettings.KEY)
+    private val RECEIVED = setOf(Library.HISTORY_DISABLED_KEY, Library.RECOMMENDATIONS_DISABLED_KEY, SkipSettings.KEY)
 
     fun isSynced(key: String): Boolean = key in RECEIVED || SYNCED.any { it.matches(key) }
 

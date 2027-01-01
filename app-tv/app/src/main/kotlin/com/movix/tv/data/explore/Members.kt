@@ -4,6 +4,9 @@ import com.movix.tv.data.account.Account
 import com.movix.tv.data.account.SessionRevokedException
 import com.movix.tv.data.tmdb.MediaItem
 import com.movix.tv.data.tmdb.MediaType
+import com.movix.tv.data.tmdb.RowKind
+import com.movix.tv.data.tmdb.TmdbItem
+import com.movix.tv.data.tmdb.toMediaItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -201,9 +204,36 @@ data class RequestPage(val items: List<TitleRequest>, val more: Boolean) {
     }
 }
 
+/** Recommandations du profil (`recommendationRoutes.js`). [name] : titre regardé ou genre ; vide pour « Ceux qui ont tes goûts ». */
+data class TasteGroup(val key: String, val name: String, val items: List<MediaItem>) {
+    companion object {
+        fun of(answer: JsonObject): Map<RowKind, List<TasteGroup>> = mapOf(
+            RowKind.BECAUSE to answer.objects("becauseYouWatched").mapNotNull { g -> g.text("title")?.let { TasteGroup("${g.text("sourceType")}-${g.text("sourceId")}", it, items(g.objects("items"))) } },
+            RowKind.GENRES to answer.objects("topGenres").mapNotNull { g -> g.text("genreName")?.let { TasteGroup("${g.text("genreId")}", it, items(g.objects("items"))) } },
+            RowKind.ALSO to listOf(TasteGroup("", "", items(answer.objects("usersAlsoWatched")))),
+        )
+
+        private fun items(found: List<JsonObject>) = found.mapNotNull { x ->
+            TmdbItem(
+                id = x.int("id") ?: return@mapNotNull null,
+                title = x.text("title"),
+                mediaType = x.text("mediaType"),
+                posterPath = x.text("posterPath"),
+                backdropPath = x.text("backdropPath"),
+                overview = x.text("overview"),
+                voteAverage = (x["voteAverage"] as? JsonPrimitive)?.doubleOrNull,
+                releaseDate = x.text("releaseDate"),
+            ).toMediaItem(MediaType.MOVIE)
+        }
+    }
+}
+
 class MembersApi(private val client: OkHttpClient, private val json: Json, private val baseUrl: HttpUrl) {
     suspend fun year(account: Account, year: Int): YearAnswer =
         YearAnswer.of(get("api/wrapped/generate/$year", mapOf("profileId" to account.profileId), account.token))
+
+    suspend fun tastes(account: Account, language: String): Map<RowKind, List<TasteGroup>> =
+        TasteGroup.of(get("api/recommendations/personalized", mapOf("profileId" to account.profileId, "language" to language), account.token))
 
     /** Voter demande la vérification anti-robot du site, absente ici. */
     suspend fun requests(sort: TitleRequest.Sort, status: TitleRequest.Status?, profileId: String?, page: Int): RequestPage =

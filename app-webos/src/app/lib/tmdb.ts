@@ -32,6 +32,12 @@ export interface RowSpec {
   rank?: boolean;
   /** Catalogue d'anime-sama, par la Main API. */
   anime?: boolean;
+  /** Rangée remplie autrement que par une liste TMDB ; les trois dernières sont les recommandations du profil. */
+  kind?: 'providers' | 'sagas' | 'because' | 'genres' | 'also';
+  /** La rangée n'existe que ce mois-là. */
+  month?: number;
+  /** Titre de chaque groupe ; `{{name}}` est remplacé. */
+  each?: { fr: string; en: string };
 }
 export interface Page {
   items: Item[];
