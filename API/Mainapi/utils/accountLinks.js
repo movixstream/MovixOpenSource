@@ -1,6 +1,6 @@
 const { getPool } = require('../mysqlPool');
 
-const SUPPORTED_PROVIDERS = ['discord', 'google', 'bip39'];
+const SUPPORTED_PROVIDERS = ['discord', 'google', 'apple', 'bip39'];
 const SUPPORTED_USER_TYPES = ['oauth', 'bip39'];
 
 let ensureAccountLinksStoragePromise = null;
@@ -26,7 +26,7 @@ async function ensureAccountLinksStorage() {
 
     await pool.execute(`
       CREATE TABLE IF NOT EXISTS account_links (
-        provider ENUM('discord', 'google', 'bip39') NOT NULL,
+        provider ENUM('discord', 'google', 'apple', 'bip39') NOT NULL,
         provider_user_id VARCHAR(255) NOT NULL,
         target_user_type ENUM('oauth', 'bip39') NOT NULL,
         target_user_id VARCHAR(255) NOT NULL,
