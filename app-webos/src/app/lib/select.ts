@@ -107,11 +107,7 @@ export function rate(p: Probe | undefined, ok: (codec: string) => boolean = supp
 export function byQuality(list: Source[], ratings: { [id: string]: Rating }, prefer: Lang, quality: QualitySort = 'manual', limit: MaxQuality = 0): Source[] {
   return sortBy(list, (s) => {
     const r = ratings[s.id];
-    const h = heightOf(s, ratings);
-    const [rank, value] = qualityKey(h, !!r && (!!r.dead || r.missing.length > 0), quality, limit);
-    // « Auto » des télés : 720p et plus à égalité, avant les inconnues, avant les plus basses.
-    if (quality === 'manual' && rank === 1 && h !== null) return [at(LANGS[prefer], s.language), h >= 720 ? 0 : 1.5, h >= 720 ? 0 : -h];
-    return [at(LANGS[prefer], s.language), rank, value];
+    return [at(LANGS[prefer], s.language), ...qualityKey(heightOf(s, ratings), !!r && (!!r.dead || r.missing.length > 0), quality, limit)];
   });
 }
 export function toProbe(list: Source[], tv: boolean): Source[] {

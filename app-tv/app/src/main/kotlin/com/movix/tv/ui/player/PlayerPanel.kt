@@ -109,7 +109,8 @@ private fun Modifier.stopAtEnds(first: Boolean, last: Boolean): Modifier =
         e.type == KeyEventType.KeyDown && ((last && e.key == Key.DirectionDown) || (first && e.key == Key.DirectionUp))
     }
 
-private val SPEEDS = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
+/** Mêmes vitesses que le lecteur du site. */
+private val SPEEDS = listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 private val OFFSETS = (-10..10).map { it * 500L }
 
 /**

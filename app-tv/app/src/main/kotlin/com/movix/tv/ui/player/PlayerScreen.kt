@@ -214,7 +214,7 @@ fun PlayerScreen(target: PlayTarget, onExit: () -> Unit, seat: PartySeat? = null
     // Retour ferme le bouton « Passer… » de ce passage, comme sur Netflix,
     // au lieu de quitter l'épisode.
     var dismissedSegment by remember(c.target.request) { mutableStateOf<Segment?>(null) }
-    val segment = c.activeSegment?.takeUnless { c.guided || (c.isClosing(it) && c.next != null) || it == dismissedSegment }
+    val segment = c.offeredSegment?.takeUnless { c.guided || (c.isClosing(it) && c.next != null) || it == dismissedSegment }
     var creditsKept by remember(c.target.request) { mutableStateOf(false) }
     // Au bout de la vidéo, la carte revient même si on l'avait fermée pour regarder le générique.
     val nextCard = !c.guided && ((c.nearEnd && !creditsKept) || (c.ended && c.next != null)) && !c.stillWatching

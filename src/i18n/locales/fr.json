@@ -2048,7 +2048,7 @@
     "seekStreaming": "SeekStreaming",
     "seekStreamingNumber": "SeekStreaming {{number}}",
     "serverNumber": "Serveur {{number}}",
-    "seekSourceFallback": "Serveur indisponible, essai du serveur suivant",
+    "sourceFailed": "Cette source ne marche pas, essai de la suivante…",
     "embedPlayers": "Lecteurs Embed",
     "voVostfrPlayer": "Lecteur VO/VOSTFR {{n}}",
     "voVostfrPlayers": "Lecteurs VO/VOSTFR",
@@ -2273,9 +2273,6 @@
     "castingInProgress": "Diffusion en cours",
     "loadingTip": "Astuce: si le chargement est long, essayez de changer de source si disponible.",
     "back": "Retour",
-    "error403": "Erreur 403",
-    "accessDenied": "Accès refusé au flux vidéo",
-    "changePlayer": "Changer de lecteur",
     "airplayTo": "AirPlay vers :",
     "castTo": "Cast vers :",
     "streamTo": "Diffuser vers :",
@@ -2429,15 +2426,6 @@
       "launchSub_other": "{{count}} prêts, sans attendre les autres",
       "launchWaiting": "dès qu’un lecteur est prêt",
       "preparingEpisode": "Préparation de l’épisode",
-      "notFound": {
-        "kicker": "Recherche terminée",
-        "title": "Pas de version française pour l’instant",
-        "movieDesc": "On n’a trouvé ce film dans aucune de nos sources en français. Il reste les lecteurs en VO ou en VOSTFR.",
-        "episodeDesc": "On n’a trouvé cet épisode dans aucune de nos sources en français. Il reste les lecteurs en VO ou en VOSTFR.",
-        "warning": "Les sous-titres ne sont pas garantis, et un lecteur VO peut parfois se tromper de film ou mal marcher.",
-        "cta": "Voir les lecteurs VO",
-        "ctaSub": "VO · VOSTFR"
-      },
       "notReleased": {
         "kicker": "Pas encore sorti",
         "title": "Cet épisode n’est pas encore sorti",
@@ -2451,6 +2439,7 @@
     "optimizingConnection": "On graisse les tuyaux pour un flux bien fluide…",
     "pleaseWait": "Les bonnes choses se chargent lentement… (sauf si le serveur s'est rendormi).",
     "changeSource": "Changer de source",
+    "languageMissing": "Pas de {{wanted}}, lecture en {{launched}}.",
     "loadingVostfrSources": "Chargement des sources VO/VOSTFR...",
     "openInNewPage": "Ouvrir dans une nouvelle page",
     "loadingTmdb": "Chargement TMDB...",
@@ -3480,7 +3469,7 @@
         "lowest": "Plus basse qualité"
       },
       "qualitySortHint": {
-        "manual": "Le site lance la première source disponible, dans l'ordre des sources ci-dessous.",
+        "manual": "Ta langue préférée d'abord, puis une source en 720p ou plus. L'ordre des sources ci-dessous départage.",
         "best": "Le site mesure les sources allumées et lance la meilleure. L'ordre ne compte plus.",
         "lowest": "Le site mesure les sources allumées et lance la plus légère. L'ordre ne compte plus."
       },
@@ -3496,7 +3485,7 @@
       "sectionHostersAnime": "Ordre des hosters",
       "sectionLanguages": "Langues",
       "sectionMovieLanguages": "Langue préférée",
-      "sectionMovieLanguagesDescription": "S'applique aux sources avec plusieurs versions (FStream, Lynx, Viper). Glisse pour réordonner, désactive les langues que tu ne veux jamais en auto.",
+      "sectionMovieLanguagesDescription": "La langue passe avant l'ordre des sources. Glisse pour réordonner, désactive les langues que tu ne veux jamais en auto.",
       "sectionAdvanced": "Hosters personnalisés & regex (avancé)",
       "sectionAdvancedDescription": "Ajouter des domaines à un hoster built-in ou créer vos propres hosters.",
       "sectionBuiltinHosters": "Hosters built-in",

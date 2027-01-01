@@ -150,7 +150,8 @@ interface Line {
   onOk?: () => void;
 }
 const FORMATS: Array<[Player['format'], string]> = [['contain', 'player_format_fit'], ['cover', 'player_format_fill'], ['fill', 'player_format_stretch']];
-const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
+/** Mêmes vitesses que le lecteur du site. */
+const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const TITLES: { [page: string]: string } = {
   source: 'player_source', quality: 'player_quality', audio: 'player_audio', subs: 'player_subtitles', style: 'player_st_title', offset: 'player_offset', speed: 'player_speed', format: 'player_format',
   'subs/lang': 'player_subtitle_lang', 'subs/to': 'player_translate', 'style/size': 'player_st_size', 'style/color': 'player_st_color', 'style/font': 'subs_font', 'style/background': 'player_st_background',

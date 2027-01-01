@@ -2,7 +2,8 @@
 import { getSourcePriorityPrefs } from './sourcePriorityPrefs';
 import { getRememberLastPlayer, getLastPlayer, getLastHoster } from './lastPlayerPref';
 import { detectHoster } from './hosterRegistry';
-import { compareHeights, compareLanguages, isItemOverLimit, type QualityItem } from './sourceQuality';
+import { compareHeights, compareLanguages, isItemOverLimit, type QualityItem, sourceLanguage } from './sourceQuality';
+import { isLanguageMissing } from './missingLanguage';
 import type {
   TopLevelSourceId, HosterId, LanguageId, PriorityCategory,
 } from '../types/sourcePriority';
@@ -25,7 +26,8 @@ const enabledIds = (order: Array<{ id: string; enabled: boolean }>): string[] =>
  * ET qu'un dernier lecteur est sauvé ET qu'il est disponible dans la liste,
  * il l'emporte sur le tri user. Fallback sur l'ordre user sinon.
  *
- * Tri par qualité : langue préférée, puis hauteur ; l'ordre user départage.
+ * La langue préférée passe avant l'ordre des sources, comme sur les télés ;
+ * puis la hauteur (en « Auto », 720p ou plus d'abord). L'ordre user départage.
  *
  * La qualité maximale passe avant tout le reste sauf la langue, même en ordre
  * user et pour le dernier lecteur : l'appareil peut ne pas savoir lire plus.
@@ -36,10 +38,8 @@ export function pickAutoSelectedSource(
   // Fix N2 — Map pour O(1) lookup au lieu de array.find() O(n) par itération.
   const availMap = new Map(availability.map((a) => [a.id, a.hasData]));
 
-  const { sourceOrder, qualitySort, languageOrder } = getSourcePriorityPrefs().categories.moviesTv;
-  const languages = enabledIds(languageOrder);
-  const compare = (a: QualityItem, b: QualityItem) =>
-    compareLanguages(a, b, languages) || compareHeights(a, b, qualitySort);
+  const { sourceOrder, qualitySort, pinnedSource } = getSourcePriorityPrefs().categories.moviesTv;
+  const compare = launchOrder();
   const topOf = (id: TopLevelSourceId): QualityItem =>
     [...(availability.find((a) => a.id === id)?.items ?? [])].sort(compare)[0] ?? {};
 
@@ -52,11 +52,69 @@ export function pickAutoSelectedSource(
     .filter(({ id, enabled }) => enabled && availMap.get(id))
     .map(({ id }) => ({ id, top: topOf(id) }));
   if (candidates.length === 0) return null;
-  if (qualitySort !== 'manual') return candidates.sort((a, b) => compare(a.top, b.top))[0].id;
-  // Ordre user : la première source, sauf si la limite la recule derrière une autre d'aussi bonne langue.
-  return candidates
-    .filter(({ top }) => compareLanguages(top, candidates[0].top, languages) <= 0)
-    .sort((a, b) => compareHeights(a.top, b.top, 'manual'))[0].id;
+  const [first] = candidates;
+  if (qualitySort === 'manual') {
+    // Une source épinglée est un choix explicite : seule la limite la recule.
+    if (first.id === pinnedSource?.id && !isItemOverLimit(first.top)) return first.id;
+    // Beaucoup de lecteurs directs n'annoncent pas leur langue : sans défaut connu, la première reste première.
+    if (compare(first.top, {}) === 0) return first.id;
+  }
+  return candidates.sort((a, b) => compare(a.top, b.top))[0].id;
+}
+
+/** Langue préférée, puis hauteur si la qualité ou la limite décide. À égalité, l'ordre réglé par la personne reste. */
+function launchOrder(): (a: QualityItem, b: QualityItem) => number {
+  const { qualitySort, languageOrder } = getSourcePriorityPrefs().categories.moviesTv;
+  const languages = enabledIds(languageOrder);
+  return (a, b) => compareLanguages(a, b, languages)
+    || compareHeights(a, b, qualitySort);
+}
+
+/** Lecteur à essayer après une panne. [type] : nom du lecteur pour la page ; [source] : son nom dans les réglages. */
+export interface FallbackSource extends QualityItem {
+  source: TopLevelSourceId;
+  type: string;
+  url: string;
+}
+
+/**
+ * Source suivante quand une source casse : même ordre qu'au lancement, sans
+ * revenir sur celles déjà en panne. Une source éteinte n'est jamais lancée.
+ */
+export function nextFallbackSource(
+  sources: FallbackSource[],
+  hasFailed: (url: string) => boolean,
+): FallbackSource | null {
+  const order = enabledIds(getSourcePriorityPrefs().categories.moviesTv.sourceOrder);
+  const compare = launchOrder();
+  return sources
+    .filter(({ source, url }) => url && order.includes(source) && !hasFailed(url))
+    .sort((a, b) => compare(a, b) || order.indexOf(a.source) - order.indexOf(b.source))[0] ?? null;
+}
+
+/** Langue voulue et langue lancée, à dire à la personne. */
+export interface MissingLanguage { wanted: string; launched: string }
+
+/**
+ * Rien dans la première langue voulue : de quoi le dire, sinon `null`.
+ * [launched] : la source lancée, ou `null` pour le lecteur VO de dernier recours.
+ */
+export function findMissingLanguage(
+  launched: TopLevelSourceId | null,
+  availability: SourceAvailability[],
+): MissingLanguage | null {
+  const { languageOrder } = getSourcePriorityPrefs().categories.moviesTv;
+  const languages = enabledIds(languageOrder);
+  if (!languages.length) return null;
+  const nameOf = (item: QualityItem) => sourceLanguage(item)?.toUpperCase() ?? 'UNKNOWN';
+  const itemsOf = (source: SourceAvailability): QualityItem[] => (source.items?.length ? source.items : [{}]);
+  const found = availability.filter((source) => source.hasData);
+  const source = found.find(({ id }) => id === launched);
+  const lang = source
+    ? nameOf([...itemsOf(source)].sort((a, b) => compareLanguages(a, b, languages))[0])
+    : 'VO';
+  const wanted = languages[0].toUpperCase();
+  return isLanguageMissing(wanted, lang, found.flatMap((s) => itemsOf(s).map(nameOf))) ? { wanted, launched: lang } : null;
 }
 
 /**

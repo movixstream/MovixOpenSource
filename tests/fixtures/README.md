@@ -4,6 +4,15 @@ Le site, Android TV, Apple TV et LG doivent se comporter pareil. Chaque règle e
 
 Le site et LG partagent le même code. Kotlin et Swift réécrivent la règle et jouent les mêmes cas.
 
+## Son et sous-titres d'office
+
+Cas partagés : `sous-titres.json`. Code du site et de LG : `src/utils/autoTracks.ts`.
+
+- Une préférence réglée passe avant tout.
+- Son étranger : les français complets de la source, sinon le premier trouvé en ligne.
+- VOSTFR : les français de la source, jamais en ligne (ils sont presque toujours dans l'image). Le son d'origine se lance.
+- Son français : seulement les français forcés.
+
 ## Synchronisation
 
 Cas partagés : `synchro.json` et `refus.json`. Code du site et de LG : `src/utils/syncOps.ts`.
@@ -55,7 +64,8 @@ Cas partagés : `sources.json`. Code du site et de LG : `src/utils/qualityRule.t
 - La version préférée passe avant la qualité. Une source sans langue annoncée passe après les versions voulues.
 - Dans une même version : d'abord les sources sous la qualité maximale, puis celles de hauteur inconnue, puis celles au-dessus (la plus basse d'abord), enfin les liens muets ou illisibles.
 - « Auto », « Meilleure qualité » et « Plus basse qualité » s'enregistrent `manual`, `best` et `lowest`.
-- En « Auto », le site suit l'ordre des sources choisi ; les télés prennent d'abord une source en 720p ou plus.
+- En « Auto », dans la langue préférée, une source en 720p ou plus passe d'abord ; l'ordre habituel départage.
+  Les télés mesurent les sources ; le site lit la qualité annoncée, et une source qui n'annonce rien garde sa place.
 - La qualité maximale (sans limite, 1080p, 720p, 480p) est propre à l'appareil et n'est jamais synchronisée. Elle borne aussi l'image d'un flux à plusieurs définitions. Un choix fait dans le lecteur l'emporte.
 
 ## Favoris et listes
@@ -117,6 +127,16 @@ Cas partagés : `watchparty-tv.json` (télés) et `watchpartySyncPolicy.json` (s
 - Un flux qui demande des en-têtes, ou lié à l'appareil, n'est pas proposé aux autres.
 - Un salon réunit des inconnus : les télés masquent la WatchParty pour un profil limité, et quittent le salon si la limite arrive en cours de route.
 - Restent sur le site : exclure quelqu'un, reprendre les commandes, le minuteur et le vote de pause.
+
+## Passer l'intro
+
+Cas partagés : `passer.json`. Code du site et de LG : `src/utils/segmentConsensus.ts` et `src/utils/skipSegmentPrefs.ts`.
+
+- Les choix se font sur le site ; les télés les reçoivent du compte et ne les envoient jamais.
+- Rien, bouton ou saut tout seul, type par type. Sans choix : le bouton.
+- Un passage est sauté tout seul une fois ; revenir en arrière permet de le revoir.
+- Un type coupé n'a ni bouton, ni marque sur la barre, et n'annonce plus la fin de l'épisode.
+- Salon conduit par quelqu'un d'autre : rien n'est sauté.
 
 ## Recherche d'une saga ou d'une personne
 

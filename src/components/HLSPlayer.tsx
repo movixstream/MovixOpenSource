@@ -74,12 +74,14 @@ import { markVideoUndecodable } from '../utils/videoCodecSupport';
 import { isUserVip } from '../utils/authUtils';
 import { isExtensionAvailable } from '../utils/extensionProxy';
 import { isDnsLikeError, notifyDnsBlocked } from '../utils/dnsErrorDetection';
+import { playerNotice } from '../utils/playerNotice';
 import { isPlayerControlInteractionTarget } from '../utils/playerControlInteraction';
 import { focusPlayerControl, getPlayerNavigationKey } from '../utils/playerKeyboardNavigation';
 import { isLowLatencyEnabled } from '../utils/lowLatencyPref';
 import { SeekThumbnailer } from '../services/seekThumbnails/seekThumbnailer';
 import { getSeekSpritesUrl, SpriteThumbnails, type SpriteFrame } from '../services/seekThumbnails/spriteSheet';
 import { watchFrameDrops } from '../utils/frameDropWatch';
+import { playheadPosition } from '../utils/playheadPosition';
 import { attachBufferBudget, initialHlsBufferConfig } from '../utils/hlsBufferBudget';
 import {
   findFragmentAt,
@@ -144,7 +146,7 @@ import {
   unpinHoster,
 } from '../utils/sourcePriorityPrefs';
 import { detectHoster } from '../utils/hosterRegistry';
-import { sortHostersByPriority } from '../utils/sourceAutoSelect';
+import { nextFallbackSource, sortHostersByPriority, type FallbackSource } from '../utils/sourceAutoSelect';
 import { isEmbedOriginUrl } from '../utils/embedOrigin';
 import type {
   HosterId, TopLevelSourceId, LanguageId, PriorityCategory,
@@ -216,6 +218,8 @@ import type { SubtitleTrack } from '../services/subtitles/index.ts';
 import { translateSubtitleTexts } from '../services/subtitles/translate.ts';
 import { getEmbeddedSubtitleContent, getEmbeddedSubtitleTracks, type EmbeddedSubtitleTrack } from '../utils/embeddedSubtitles.ts';
 import { audioLanguageOf, pickAutoEmbeddedSubtitle } from '../utils/autoEmbeddedSubtitle.ts';
+import { type AutoTrack, pickAutoAudio, pickAutoSubtitle } from '../utils/autoTracks.ts';
+import { isVostfrSource } from '../utils/sourceQuality.ts';
 import { displayLanguageName, resolveLanguageCode } from '../utils/languageAliases.ts';
 import { bitmapCueUrl, bitmapCuesToWebVtt, nextBitmapFrame } from '../utils/bitmapSubtitles.ts';
 import { isHiddenOnTv } from '@/routing/registry';
@@ -292,6 +296,9 @@ const hlsQualityPreferences = new Map<string, HlsQualityPreference>();
 const rememberedQualityPreference = (contentKey: string): HlsQualityPreference =>
   hlsQualityPreferences.get(contentKey) ?? 'auto';
 const hlsAudioPreferences = new Map<string, { language: string; name: string }>();
+// Sous-titres coupés à la main : rien ne s'ouvre plus d'office depuis le flux ou
+// internet, jusqu'au prochain choix. Gardé hors du composant, remonté à chaque source.
+let subtitlesTurnedOff = false;
 
 function getCastRelayErrorTranslationKey(error: unknown): string {
   const code = typeof error === 'string'
@@ -428,15 +435,6 @@ function decideHlsVideoFallback({
   return { action: 'switch-source' };
 }
 
-// Média que hls.js rattache (nouveau décodeur) : vide et à 0 jusqu'au retour à
-// sa position. La position lue est alors celle où la lecture reprend, pour
-// qu'une watch party ne reçoive pas ce 0.
-function playheadPosition(video: HTMLVideoElement, internalSeekAt: number | null): number {
-  const reattaching = internalSeekAt !== null && video.currentTime === 0
-    && video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA;
-  return reattaching ? internalSeekAt : video.currentTime;
-}
-
 // Add TMDB API key
 const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
 
@@ -470,52 +468,6 @@ const normalizeUqloadEmbedUrl = (url: string): string => {
 
   parsed.hostname = 'uqload.is';
   return parsed.toString();
-};
-
-// On DNS-level ISP blocks, cascading through every remaining HLS source is
-// wasteful: they all use similar domains that the ISP is likely blocking
-// the same way. This helper short-circuits the cascade by dispatching a
-// sourceChange event for the first available embed (Omega, then Coflix).
-// Returns true if an embed was dispatched (caller should skip the normal
-// HLS cascade), false if no embed available.
-const dispatchDnsEmbedFallback = (
-  currentSrc: string,
-  omegaSources?: unknown[],
-  coflixSources?: unknown[]
-): boolean => {
-  if (omegaSources && omegaSources.length > 0) {
-    const omega = omegaSources[0] as { link?: string };
-    if (omega?.link) {
-      console.log('🎬 DNS block detected — jumping straight to Omega embed');
-      window.dispatchEvent(new CustomEvent('sourceChange', {
-        detail: {
-          type: 'omega',
-          id: 'omega_0',
-          url: omega.link,
-          origin: 'dns-auto-fallback',
-          fromSrc: currentSrc,
-        },
-      }));
-      return true;
-    }
-  }
-  if (coflixSources && coflixSources.length > 0) {
-    const coflix = coflixSources[0];
-    if (coflix) {
-      console.log('🎬 DNS block detected — jumping straight to Coflix embed');
-      window.dispatchEvent(new CustomEvent('sourceChange', {
-        detail: {
-          type: 'coflix',
-          id: 'coflix_0',
-          url: getCoflixPreferredUrl(coflix),
-          origin: 'dns-auto-fallback',
-          fromSrc: currentSrc,
-        },
-      }));
-      return true;
-    }
-  }
-  return false;
 };
 
 const SOURCE_STREAM_QUALITY_CACHE_EVENT = 'movix:source-stream-quality-cache-updated';
@@ -1058,6 +1010,8 @@ interface HLSPlayerProps {
   kisskhSubtitles?: KisskhSubtitleTrack[];
   loadingKisskh?: boolean;
   onlyQualityMenu?: boolean; // Ajout pour l'affichage du menu qualité seul
+  /** Version lue, quand la page la connaît (animés) ; sinon retrouvée dans les listes de sources. */
+  vostfr?: boolean;
   embedType?: string; // Type de la source embed actuellement sélectionnée
   embedUrl?: string;  // URL de la source embed actuellement sélectionnée
   adFreeM3u8Url?: string | null; // URL du m3u8 Lumedia
@@ -1329,6 +1283,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   kisskhSubtitles = EMPTY_KISSKH_SUBTITLES,
   loadingKisskh = false,
   onlyQualityMenu = false,
+  vostfr,
   embedType,
   embedUrl,
   adFreeM3u8Url = null,
@@ -1370,7 +1325,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   const videoRef = useRef<HTMLVideoElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const hlsRef = useRef<HlsType | null>(null);
-  const handleHlsErrorRef = useRef<(() => Promise<void>) | null>(null);
+  const handleHlsErrorRef = useRef<(() => boolean) | null>(null);
   const kisskhFallbackGenerationRef = useRef(0);
   const kisskhFallbackAbortRef = useRef<AbortController | null>(null);
   const consumedKisskhFallbackTokensRef = useRef(new Set<string>());
@@ -1624,22 +1579,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   const focusControlsOnRevealRef = useRef(false);
   const [buffered, setBuffered] = useState<TimeRanges | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [show403Error, setShow403Error] = useState(false);
-  const show403ErrorRef = useRef(false);
-  const forbiddenSourceSwitchInFlightRef = useRef(false);
-  
-  // Sync ref with state
-  useEffect(() => {
-    show403ErrorRef.current = show403Error;
-  }, [show403Error]);
-
-  useEffect(() => {
-    forbiddenSourceSwitchInFlightRef.current = false;
-    show403ErrorRef.current = false;
-    setShow403Error(false);
-  }, [src]);
-  
-  const [, setIsBuffering] = useState(false);
+const [, setIsBuffering] = useState(false);
   const bufferingTimeoutRef = useRef<NodeJS.Timeout | null>(null); // Timeout ref for buffering indicator delay
   const sourceTimeoutRef = useRef<NodeJS.Timeout | null>(null); // Timeout ref for automatic source switching
   const [showSettings, setShowSettings] = useState(false);
@@ -1669,7 +1609,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     if (performFallback) {
       performFallback();
     } else {
-      void handleHlsErrorRef.current?.();
+      handleHlsErrorRef.current?.();
     }
     return decision;
   }, [resolvedAutoFallbackGuard, src]);
@@ -1827,6 +1767,8 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   // Sous-titres externes : la recherche vit desormais dans le registre de
   // providers (src/services/subtitles). Le panneau filtre en local.
   const externalQuery = useMemo(() => {
+    // Numéros d'anime-sama : les sous-titres du même numéro TMDB seraient ceux d'un autre épisode.
+    if (isAnime) return null;
     if (tvShowId && seasonNumber != null && episodeNumber != null) {
       return {
         type: 'tv' as const,
@@ -1839,7 +1781,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
       return { type: 'movie' as const, tmdbId: String(movieId) };
     }
     return null;
-  }, [movieId, tvShowId, seasonNumber, episodeNumber]);
+  }, [isAnime, movieId, tvShowId, seasonNumber, episodeNumber]);
 
   const preferredSubtitleLang = (i18n.language || 'fr').split('-')[0];
   const {
@@ -1869,9 +1811,19 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   const playingAudioLanguage = audioLanguageOf(audioTracks.find(track => track.id === currentAudioTrack)?.language);
   const playingAudioLanguageRef = useRef(playingAudioLanguage);
   playingAudioLanguageRef.current = playingAudioLanguage;
+  const playingVostfr = vostfr ?? [
+    darkinoSources, mp4Sources, nexusHlsSources, nexusFileSources, purstreamSources,
+    fstreamSources, wiflixSources, j1fSources, swiftflowSources, viperSources,
+  ].some(list => list?.some(source => (source.m3u8 ?? source.url) === src && isVostfrSource(source)));
+  const playingVostfrRef = useRef(playingVostfr);
+  playingVostfrRef.current = playingVostfr;
   // Sous-titres intégrés ouverts par l'automatisme (« internal:N » ou « off ») ;
   // null dès que le spectateur en a choisi d'autres : on n'y touche plus.
   const embeddedAutoSubtitleRef = useRef<string | null>(null);
+  // Même chose pour ceux du flux ou trouvés en ligne : source et son concernés.
+  const autoSubtitleRef = useRef<{ key: string; selection?: string; online?: SubtitleTrack } | null>(null);
+  /** Source dont `audioTracks` donne les pistes : après un changement, l'état est encore celui de la précédente. */
+  const audioTracksSrcRef = useRef<string | null>(null);
   // Nouvel état pour la largeur du menu paramètres
   const [settingsMenuWidth, setSettingsMenuWidth] = useState(0);
   const settingsMenuRef = useRef<HTMLDivElement>(null);
@@ -1983,13 +1935,6 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   const [hasLoadedProgress, setHasLoadedProgress] = useState(false);
   const progressSaveInterval = useRef<NodeJS.Timeout>();
-  const [, setSelectedSource] = useState<string | null>(null);
-  const [currentDarkiIndex, setCurrentDarkiIndex] = useState(0);
-  const [currentNexusHlsIndex, setCurrentNexusHlsIndex] = useState(0);
-  const [currentNexusFileIndex, setCurrentNexusFileIndex] = useState(0);
-  const [currentBravoIndex, setCurrentBravoIndex] = useState(0);
-  const [, setM3u8Url] = useState<string | null>(null);
-  const [, setLoadingError] = useState(false);
   const [, setSelectedSubtitleUrl] = useState<string | null>(null);
   const [, setSelectedSubtitleLang] = useState<string | null>(null);
   const [hoverState, setHoverState] = useState<{
@@ -3837,68 +3782,6 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // Réinitialiser les index quand la source change
-  useEffect(() => {
-    // Détecter le type de source actuelle et ajuster les index
-    let foundDarkinoIndex = -1;
-    let foundNexusHlsIndex = -1;
-    let foundNexusFileIndex = -1;
-    let foundBravoIndex = -1;
-
-    // Chercher dans les sources Nightflix
-    if (darkinoSources && darkinoSources.length > 0) {
-      foundDarkinoIndex = darkinoSources.findIndex(source => source.m3u8 === src);
-    }
-
-    // Chercher dans les sources Nexus HLS
-    if (nexusHlsSources && nexusHlsSources.length > 0) {
-      foundNexusHlsIndex = nexusHlsSources.findIndex(source => source.url === src);
-    }
-
-    // Chercher dans les sources Nexus File
-    if (nexusFileSources && nexusFileSources.length > 0) {
-      foundNexusFileIndex = nexusFileSources.findIndex(source => source.url === src);
-    }
-
-    if (purstreamSources && purstreamSources.length > 0) {
-      foundBravoIndex = purstreamSources.findIndex(source => source.url === src);
-    }
-
-    // Mettre à jour les index selon la source trouvée
-    if (foundDarkinoIndex >= 0) {
-      setCurrentDarkiIndex(foundDarkinoIndex);
-      setCurrentNexusHlsIndex(0);
-      setCurrentNexusFileIndex(0);
-      setCurrentBravoIndex(0);
-      console.log(`🔥 Current source is Nightflix #${foundDarkinoIndex + 1}`);
-    } else if (foundNexusHlsIndex >= 0) {
-      setCurrentDarkiIndex(darkinoSources?.length || 0); // Marquer comme épuisé
-      setCurrentNexusHlsIndex(foundNexusHlsIndex);
-      setCurrentNexusFileIndex(0);
-      setCurrentBravoIndex(0);
-      console.log(`🚀 Current source is Nexus HLS #${foundNexusHlsIndex + 1}`);
-    } else if (foundNexusFileIndex >= 0) {
-      setCurrentDarkiIndex(darkinoSources?.length || 0); // Marquer comme épuisé
-      setCurrentNexusHlsIndex(nexusHlsSources?.length || 0); // Marquer comme épuisé
-      setCurrentNexusFileIndex(foundNexusFileIndex);
-      setCurrentBravoIndex(0);
-      console.log(`🚀 Current source is Nexus File #${foundNexusFileIndex + 1}`);
-    } else if (foundBravoIndex >= 0) {
-      setCurrentDarkiIndex(darkinoSources?.length || 0); // Marquer comme épuisé
-      setCurrentNexusHlsIndex(nexusHlsSources?.length || 0); // Marquer comme épuisé
-      setCurrentNexusFileIndex(nexusFileSources?.length || 0); // Marquer comme épuisé
-      setCurrentBravoIndex(foundBravoIndex);
-      console.log(`🦁 Current source is Bravo #${foundBravoIndex + 1}`);
-    } else {
-      // Source inconnue, réinitialiser tous les index
-      setCurrentDarkiIndex(0);
-      setCurrentNexusHlsIndex(0);
-      setCurrentNexusFileIndex(0);
-      setCurrentBravoIndex(0);
-      console.log('🔄 Unknown source, reset all indexes');
-    }
-  }, [src, darkinoSources, nexusHlsSources, nexusFileSources, purstreamSources]);
-
   useEffect(() => {
     if (isCasting) {
       postCastPlaybackSuppressedRef.current = true;
@@ -4065,6 +3948,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
         video,
         () => hlsAudioPreferences.get(contentQualityKey) ?? null,
         (tracks, selectedIndex) => {
+          audioTracksSrcRef.current = src;
           setAudioTracks(tracks);
           setCurrentAudioTrack(selectedIndex);
         },
@@ -4328,10 +4212,14 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
           language: track.lang || 'unknown',
           groupId: track.groupId
         }));
+        audioTracksSrcRef.current = src;
         setAudioTracks(audioTracksList);
 
         const rememberedAudio = hlsAudioPreferences.get(contentQualityKey) || null;
-        const restoredAudioIndex = selectAudioTrackIndex(data.audioTracks || [], rememberedAudio);
+        // Sans choix fait à la main, seule une VOSTFR change le son du flux : elle garde celui d'origine.
+        const restoredAudioIndex = !rememberedAudio && playingVostfrRef.current
+          ? pickAutoAudio(tracks.map(track => audioLanguageOf(track.lang)), 'fr', true)
+          : selectAudioTrackIndex(tracks, rememberedAudio);
         if (restoredAudioIndex >= 0) {
           hls.audioTrack = restoredAudioIndex;
           setCurrentAudioTrack(restoredAudioIndex);
@@ -4820,11 +4708,8 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
             let host: string | undefined;
             try { host = new URL(src).hostname; } catch { /* ignore */ }
             requestHlsFallback(() => {
-              const switched = dispatchDnsEmbedFallback(src, omegaSources, coflixSources);
+              const switched = handleHlsErrorRef.current?.() ?? false;
               notifyDnsBlocked({ host, details: data.details, switched });
-              if (!switched) {
-                void handleHlsErrorRef.current?.();
-              }
             });
             return;
           }
@@ -4856,11 +4741,8 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
             let host: string | undefined;
             try { host = new URL(src).hostname; } catch { /* ignore */ }
             requestHlsFallback(() => {
-              const switched = dispatchDnsEmbedFallback(src, omegaSources, coflixSources);
+              const switched = handleHlsErrorRef.current?.() ?? false;
               notifyDnsBlocked({ host, details: data.details, switched });
-              if (!switched) {
-                void handleHlsErrorRef.current?.();
-              }
             });
             return;
           }
@@ -5359,7 +5241,9 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   }, [isCasting, preparedKisskhSubtitles]);
 
   // Load selected external subtitle into the video by creating a <track> element
-  const loadExternalSubtitle = async (sub: SubtitleTrack) => {
+  // `wanted` : relu après le téléchargement, pour ne pas poser une piste ouverte
+  // d'office sur une autre source ou par-dessus un choix fait entre-temps.
+  const loadExternalSubtitle = async (sub: SubtitleTrack, wanted: () => boolean = () => true) => {
     if (!videoRef.current || !sub) return;
     // Piste Uqload déjà présente dans les sous-titres intégrés : on la
     // sélectionne au lieu d'en ajouter un doublon.
@@ -5499,10 +5383,12 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
         }
       }
 
+      if (!wanted()) return;
       video.appendChild(trackEl);
 
       // Wait for the browser to parse the VTT and populate cues.
       const enableTrack = (textTrack?: TextTrack | null) => {
+        if (!wanted()) return true;
         const added = textTrack || Array.from(video.textTracks).find(t => (t as any).label === trackEl.label || t.language === trackEl.srclang);
         if (added) {
           const tracks = Array.from(video.textTracks);
@@ -5568,7 +5454,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   // (son étranger → français complets). Uqload : sa piste « default ».
   const autoEmbeddedSubtitle = (): EmbeddedSubtitleTrack | null => {
     const audioAware = embeddedSubtitleTracks.some(track => track.provider === 'vodix');
-    return pickAutoEmbeddedSubtitle(embeddedSubtitleTracks, audioAware ? playingAudioLanguageRef.current : null);
+    return pickAutoEmbeddedSubtitle(embeddedSubtitleTracks, audioAware ? playingAudioLanguageRef.current : null, playingVostfr);
   };
 
   // Pistes du lecteur de l'hébergeur (Uqload, Vodix) : toutes ajoutées comme
@@ -5663,6 +5549,57 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
   // Les fonctions lues ici sont recréées à chaque rendu ; seule la langue compte.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playingAudioLanguage]);
+
+  // Sans piste fournie par l'hébergeur : celles du flux, puis la recherche en
+  // ligne (règle : `autoTracks.ts`). Une seule fois par source et par son.
+  useEffect(() => {
+    const key = `${src}|${playingAudioLanguage ?? ''}`;
+    const previous = autoSubtitleRef.current;
+    if (previous && previous.key !== key) {
+      autoSubtitleRef.current = null;
+      const stillOpen = previous.online
+        ? selectedExternalSub?.id === previous.online.id
+        : currentSubtitleRef.current === previous.selection;
+      if (stillOpen) handleSubtitleChange('off');
+    }
+    if (isCasting || autoSubtitleRef.current || audioTracksSrcRef.current !== src) return;
+    if (currentSubtitleRef.current !== 'off' || autoEmbeddedSubtitle()) return;
+    if (kisskhSources.some(source => source.url === src)) return;
+
+    type Candidate = AutoTrack & { selection?: string; online?: SubtitleTrack };
+    const textTracks = Array.from(videoRef.current?.textTracks ?? []);
+    const stream = (hlsRef.current?.subtitleTracks ?? []).flatMap((track): Candidate[] => {
+      const index = textTracks.findIndex(item => item.label === track.name && item.language === (track.lang ?? ''));
+      return index < 0 ? [] : [{ lang: audioLanguageOf(track.lang || track.name), forced: track.forced, isDefault: track.default, selection: `internal:${index}` }];
+    });
+    const found = pickAutoSubtitle<Candidate>({
+      wanted: subtitlesTurnedOff ? 'off' : null,
+      audio: playingAudioLanguage,
+      vostfr: playingVostfr,
+      source: stream,
+      online: externalLoading ? [] : externalTracks.map(track => ({ lang: track.lang, online: track })),
+    });
+    if (!found) return;
+    const auto = { key, selection: found.selection, online: found.online };
+    autoSubtitleRef.current = auto;
+    if (found.selection) handleSubtitleChange(found.selection);
+    else if (found.online) {
+      void loadExternalSubtitle(found.online, () => autoSubtitleRef.current === auto && currentSubtitleRef.current === 'off' && !subtitlesTurnedOff);
+    }
+  // Les fonctions lues ici sont recréées à chaque rendu ; seules ces valeurs comptent.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [src, audioTracks, playingAudioLanguage, playingVostfr, subtitles, externalTracks, externalLoading, isCasting]);
+
+  /** Choix fait à la main : il passe avant tout automatisme. */
+  const chooseSubtitle = (subtitleId: string | null) => {
+    subtitlesTurnedOff = !subtitleId || subtitleId === 'off';
+    handleSubtitleChange(subtitleId);
+  };
+  const chooseExternalSubtitle = (sub: SubtitleTrack) => {
+    subtitlesTurnedOff = false;
+    autoSubtitleRef.current = { key: `${src}|${playingAudioLanguage ?? ''}` };
+    return loadExternalSubtitle(sub);
+  };
 
   // Helper function to detect text encoding from byte array (exact same logic as server.js)
   const detectEncoding = (buffer: Uint8Array): string => {
@@ -8280,8 +8217,9 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     currentTime,
     playbackStarted,
     // Un invité de watch party ne pilote pas la lecture : lui proposer un saut
-    // désynchroniserait la salle.
-    enabled: !isWatchPartyGuest && !disableSegmentSkips,
+    // désynchroniserait la salle. Un anime suit les numéros d'anime-sama, les
+    // passages ceux de TMDB : ils viendraient d'un autre épisode.
+    enabled: !isWatchPartyGuest && !disableSegmentSkips && !isAnime,
   });
 
   // Courbe « moments les plus vus », demandée une fois la lecture lancée.
@@ -9109,7 +9047,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
               nextLabel = subEntries[currentIdx + 1].label;
             }
           }
-          handleSubtitleChange(nextId);
+          chooseSubtitle(nextId);
           showOsd(`Sous-titres : ${nextLabel}`);
           return;
         }
@@ -9403,271 +9341,53 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     };
   }, [preventSyntheticClick]);
 
-  const tryNextDarkiSource = useCallback(async () => {
-    // Utiliser darkinoSources au lieu de darkiSources
-    if (currentDarkiIndex < darkinoSources.length - 1) {
-      setLoadingError(false);
-      const nextIndex = currentDarkiIndex + 1;
-      setCurrentDarkiIndex(nextIndex);
-      setSelectedSource(`darki-${nextIndex}`);
-      const nextSource = darkinoSources[nextIndex];
+  // Sources que la page sait lancer après une panne.
+  const fallbackSources = useMemo<FallbackSource[]>(() => {
+    if (priorityCategory !== 'moviesTv') return [];
+    const path = movieId ? `movie/${movieId}` : `tv/${tvShowId}/${seasonNumber}/${episodeNumber}`;
+    const list = (source: TopLevelSourceId, items?: any[], type: string = source): FallbackSource[] =>
+      (items ?? []).map((item) => ({ ...item, source, type, url: item.url ?? item.m3u8 ?? item.link }));
+    return [
+      ...(mp4Sources ?? []).map((item) => ({ ...item, source: item.vodix ? 'vodix' as const : 'mp4' as const, type: 'mp4' })),
+      ...list('darkino', darkinoSources),
+      ...list('nexus_hls', nexusHlsSources),
+      ...list('nexus_hls', nexusFileSources, 'nexus_file'),
+      ...list('bravo', isUserVip() || isExtensionAvailable() ? purstreamSources : []),
+      ...list('fstream', fstreamSources),
+      ...list('wiflix', wiflixSources),
+      ...list('j1f', j1fSources),
+      ...list('swiftflow', swiftflowSources),
+      ...list('omega', omegaSources),
+      ...list('coflix', coflixSources?.map((item) => ({ ...item, url: getCoflixPreferredUrl(item) }))),
+      ...list('viper', viperSources),
+      ...list('vox', voxSources),
+      ...list('custom', customSources?.map((url) => ({ url }))),
+      ...list('frembed', frembedAvailable
+        ? [{ url: `${getFrembedBase()}/api/${movieId ? `film.php?id=${movieId}` : `serie.php?id=${tvShowId}&sa=${seasonNumber}&epi=${episodeNumber}`}` }]
+        : []),
+      { source: 'vostfr', type: 'vostfr', language: 'VO', url: `https://player.videasy.net/${path}` },
+    ];
+  }, [priorityCategory, movieId, tvShowId, seasonNumber, episodeNumber, mp4Sources, darkinoSources, nexusHlsSources,
+    nexusFileSources, purstreamSources, fstreamSources, wiflixSources, j1fSources, swiftflowSources, omegaSources,
+    coflixSources, viperSources, voxSources, customSources, frembedAvailable]);
 
-      console.log(`Trying Nightflix source ${nextIndex + 1}/${darkinoSources.length}:`, nextSource);
-
-      try {
-        // Directement utiliser l'URL m3u8 de la source Darkino
-        const m3u8Url = nextSource.m3u8;
-
-        if (m3u8Url && typeof m3u8Url === 'string') {
-          console.log('Switching to Nightflix source:', m3u8Url);
-
-          // Dispatch event to change source
-          const sourceChangeEvent = new CustomEvent('sourceChange', {
-            detail: {
-              type: 'darkino',
-              id: `darkino_${nextIndex}`,
-              url: m3u8Url,
-              origin: 'auto-fallback',
-              fromSrc: src
-            }
-          });
-          window.dispatchEvent(sourceChangeEvent);
-
-          setM3u8Url(m3u8Url);
-          return true;
-        }
-      } catch (error) {
-        console.error('Erreur lors du changement vers la source Nightflix:', error);
-        // Essayer la source suivante récursivement
-        return await tryNextDarkiSource();
-      }
+  /** Lance la source suivante. `false` : il n'y en a plus, la page décide. */
+  const handleHlsError = (): boolean => {
+    const next = nextFallbackSource(fallbackSources, resolvedAutoFallbackGuard.hasFailed);
+    if (!next) {
+      onError?.();
+      return false;
     }
-
-    console.log('Toutes les sources Nightflix ont été épuisées');
-    setLoadingError(true);
-    return false;
-  }, [currentDarkiIndex, darkinoSources, src]);
-
-
-
-  // Fonction pour essayer la prochaine source Nexus HLS
-  const tryNextNexusHlsSource = useCallback(async () => {
-    if (nexusHlsSources && currentNexusHlsIndex < nexusHlsSources.length - 1) {
-      const nextIndex = currentNexusHlsIndex + 1;
-      setCurrentNexusHlsIndex(nextIndex);
-      const nextSource = nexusHlsSources[nextIndex];
-      const currentSource = nexusHlsSources[currentNexusHlsIndex];
-
-      console.log(`Trying Nexus HLS source ${nextIndex + 1}/${nexusHlsSources.length}:`, nextSource);
-
-      if (currentSource?.seekKind === 'cfNative' && nextSource.seekKind === 'source') {
-        showOsd(t('watch.seekSourceFallback'));
-      }
-
-      const sourceChangeEvent = new CustomEvent('sourceChange', {
-        detail: {
-          type: 'nexus_hls',
-          id: `nexus_hls_${nextIndex}`,
-          url: nextSource.url,
-          origin: 'auto-fallback',
-          fromSrc: src
-        }
-      });
-      window.dispatchEvent(sourceChangeEvent);
-      return true;
-    }
-    return false;
-  }, [nexusHlsSources, currentNexusHlsIndex, showOsd, src, t]);
-
-  // Fonction pour essayer la prochaine source Nexus File
-  const tryNextNexusFileSource = useCallback(async () => {
-    if (nexusFileSources && currentNexusFileIndex < nexusFileSources.length - 1) {
-      const nextIndex = currentNexusFileIndex + 1;
-      setCurrentNexusFileIndex(nextIndex);
-      const nextSource = nexusFileSources[nextIndex];
-
-      console.log(`Trying Nexus File source ${nextIndex + 1}/${nexusFileSources.length}:`, nextSource);
-
-      const sourceChangeEvent = new CustomEvent('sourceChange', {
-        detail: {
-          type: 'nexus_file',
-          id: `nexus_file_${nextIndex}`,
-          url: nextSource.url,
-          origin: 'auto-fallback',
-          fromSrc: src
-        }
-      });
-      window.dispatchEvent(sourceChangeEvent);
-      return true;
-    }
-    return false;
-  }, [nexusFileSources, currentNexusFileIndex, src]);
-
-  // Fonction pour essayer la prochaine source Bravo (PurStream)
-  const tryNextBravoSource = useCallback(async () => {
-    if (purstreamSources && currentBravoIndex < purstreamSources.length - 1) {
-      const nextIndex = currentBravoIndex + 1;
-      setCurrentBravoIndex(nextIndex);
-      const nextSource = purstreamSources[nextIndex];
-
-      console.log(`Trying Bravo source ${nextIndex + 1}/${purstreamSources.length}:`, nextSource);
-
-      const sourceChangeEvent = new CustomEvent('sourceChange', {
-        detail: {
-          type: 'bravo',
-          id: `bravo_${nextIndex}`,
-          url: nextSource.url,
-          origin: 'auto-fallback',
-          fromSrc: src
-        }
-      });
-      window.dispatchEvent(sourceChangeEvent);
-      return true;
-    }
-    return false;
-  }, [purstreamSources, currentBravoIndex, src]);
-
-  const handleHlsError = async () => {
-    console.log('🔄 Source loading failed or timeout occurred');
-    let savedPosition = 0;
-    if (videoRef.current) {
-      savedPosition = videoRef.current.currentTime;
-      setCurrentTime(savedPosition);
-      console.log(`💾 Saved position: ${savedPosition}s`);
-    }
-
-    let switched = false;
-
-    const currentSrc = src || '';
-
-    // 1. Essayer la prochaine source Nightflix (Darkino) si disponible
-    if (!switched && darkinoSources && darkinoSources.length > 0 && currentDarkiIndex < darkinoSources.length - 1) {
-      console.log(`🔥 Switching to next Nightflix source: ${currentDarkiIndex + 2} of ${darkinoSources.length}`);
-      switched = await tryNextDarkiSource();
-    }
-
-    // 2. Si les sources Nightflix sont épuisées, essayer les sources Nexus HLS
-    if (!switched && nexusHlsSources && nexusHlsSources.length > 0) {
-      const isCurrentNexusHls = nexusHlsSources.some(s => s.url === currentSrc);
-      if (currentNexusHlsIndex < nexusHlsSources.length - 1) {
-        console.log(`🚀 Switching to next Nexus HLS source: ${currentNexusHlsIndex + 2} of ${nexusHlsSources.length}`);
-        switched = await tryNextNexusHlsSource();
-      } else if (!isCurrentNexusHls && currentNexusHlsIndex === 0 && currentDarkiIndex >= (darkinoSources?.length || 0)) {
-        // Si on n'a pas encore essayé la première source Nexus HLS et que Nightflix est épuisé
-        console.log('🚀 Switching to first Nexus HLS source');
-        const sourceChangeEvent = new CustomEvent('sourceChange', {
-          detail: {
-            type: 'nexus_hls',
-            id: 'nexus_hls_0',
-            url: nexusHlsSources[0].url,
-            origin: 'auto-fallback',
-            fromSrc: currentSrc
-          }
-        });
-        window.dispatchEvent(sourceChangeEvent);
-        setCurrentNexusHlsIndex(0);
-        switched = true;
-      }
-    }
-
-    // 3. Si les sources Nexus HLS sont épuisées, essayer les sources Nexus File
-    if (!switched && nexusFileSources && nexusFileSources.length > 0) {
-      const isCurrentNexusFile = nexusFileSources.some(s => s.url === currentSrc);
-      if (currentNexusFileIndex < nexusFileSources.length - 1) {
-        console.log(`🚀 Switching to next Nexus File source: ${currentNexusFileIndex + 2} of ${nexusFileSources.length}`);
-        switched = await tryNextNexusFileSource();
-      } else if (!isCurrentNexusFile && currentNexusFileIndex === 0 && currentNexusHlsIndex >= (nexusHlsSources?.length || 0)) {
-        // Si on n'a pas encore essayé la première source Nexus File et que Nexus HLS est épuisé
-        console.log('🚀 Switching to first Nexus File source');
-        const sourceChangeEvent = new CustomEvent('sourceChange', {
-          detail: {
-            type: 'nexus_file',
-            id: 'nexus_file_0',
-            url: nexusFileSources[0].url,
-            origin: 'auto-fallback',
-            fromSrc: currentSrc
-          }
-        });
-        window.dispatchEvent(sourceChangeEvent);
-        setCurrentNexusFileIndex(0);
-        switched = true;
-      }
-    }
-
-    // 3.5. Si les sources Nexus File sont épuisées, essayer les sources Bravo (PurStream)
-    if (!switched && purstreamSources && purstreamSources.length > 0) {
-      const isCurrentBravo = purstreamSources.some(s => s.url === currentSrc);
-      if (currentBravoIndex < purstreamSources.length - 1) {
-        console.log(`🦁 Switching to next Bravo source: ${currentBravoIndex + 2} of ${purstreamSources.length}`);
-        switched = await tryNextBravoSource();
-      } else if (!isCurrentBravo && currentBravoIndex === 0 && currentNexusFileIndex >= (nexusFileSources?.length || 0)) {
-        // Si on n'a pas encore essayé la première source Bravo et que les sources précédentes sont épuisées
-        console.log('🦁 Switching to first Bravo source');
-        const sourceChangeEvent = new CustomEvent('sourceChange', {
-          detail: {
-            type: 'bravo',
-            id: 'bravo_0',
-            url: purstreamSources[0].url,
-            origin: 'auto-fallback',
-            fromSrc: currentSrc
-          }
-        });
-        window.dispatchEvent(sourceChangeEvent);
-        setCurrentBravoIndex(0);
-        switched = true;
-      }
-    }
-
-    // 4. Si aucune source HLS n'a fonctionné, essayer les sources embed
-    if (!switched && omegaSources && omegaSources.length > 0) {
-      console.log('🎬 Switching to Omega embed sources');
-      const omegaEvent = new CustomEvent('sourceChange', {
-        detail: {
-          type: 'omega',
-          id: 'omega_0',
-          url: omegaSources[0].link,
-          origin: 'auto-fallback',
-          fromSrc: currentSrc
-        }
-      });
-      window.dispatchEvent(omegaEvent);
-      switched = true;
-    }
-
-    if (!switched && coflixSources && coflixSources.length > 0) {
-      console.log('🎬 Switching to Multi embed sources');
-      const coflixEvent = new CustomEvent('sourceChange', {
-        detail: {
-          type: 'coflix',
-          id: 'coflix_0',
-          url: getCoflixPreferredUrl(coflixSources[0]),
-          origin: 'auto-fallback',
-          fromSrc: currentSrc
-        }
-      });
-      window.dispatchEvent(coflixEvent);
-      switched = true;
-    }
-
-    // 5. Si aucun changement automatique n'a fonctionné
-    if (!switched) {
-      console.log("❌ No automatic source switching available");
-      if (onError) {
-        console.log("📞 Calling parent onError");
-        onError();
-      } else {
-        setLoadingError(true);
-      }
-    } else {
-      console.log("✅ Successfully switched to alternative source");
-      // Restaurer la position sauvegardée après un délai
-      setTimeout(() => {
-        if (videoRef.current && savedPosition > 0) {
-          seekVideoSafely(videoRef.current, savedPosition);
-          console.log(`⏰ Restored position: ${savedPosition}s`);
-        }
-      }, 1000);
-    }
+    playerNotice(t('watch.sourceFailed'));
+    const savedPosition = videoRef.current?.currentTime ?? 0;
+    window.dispatchEvent(new CustomEvent('sourceChange', {
+      detail: { type: next.type, id: `${next.type}_auto`, url: next.url, origin: 'auto-fallback', fromSrc: src },
+    }));
+    // Même lecteur gardé par la page : la position revient une fois la source chargée.
+    setTimeout(() => {
+      if (videoRef.current && savedPosition > 0) seekVideoSafely(videoRef.current, savedPosition);
+    }, 1000);
+    return true;
   };
   handleHlsErrorRef.current = handleHlsError;
 
@@ -9738,11 +9458,8 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
               try { host = new URL(src).hostname; } catch { /* ignore */ }
               requestHlsFallback(() => {
                 if (isStale()) return;
-                const switched = dispatchDnsEmbedFallback(src, omegaSources, coflixSources);
+                const switched = handleHlsErrorRef.current?.() ?? false;
                 notifyDnsBlocked({ host, details: `videoErrorCode${mediaError.code}`, switched });
-                if (!switched) {
-                  void handleHlsErrorRef.current?.();
-                }
               });
               return;
             }
@@ -12536,51 +12253,6 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
         </div>
       )}
 
-      {/* Message d'erreur 403 */ }
-      {show403Error && (
-        <div className="absolute inset-0 flex items-center justify-center bg-black z-[9000]" style={{ pointerEvents: 'auto' }}>
-          {/* Bouton retour en cas d'erreur */}
-          <button
-            onClick={() => navigate(-1)}
-            className="absolute top-4 left-4 z-[9001] flex items-center gap-2 px-3 py-2 rounded-lg bg-black/70 hover:bg-black/90 text-white shadow-lg transition-all duration-200"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-            </svg>
-            {t('watch.back')}
-          </button>
-
-          <div className="bg-gray-900/90 p-8 rounded-xl border border-red-500/50 max-w-lg text-center backdrop-blur-sm shadow-2xl relative">
-            <div className="mx-auto w-16 h-16 bg-red-500/20 rounded-full flex items-center justify-center mb-4 animate-pulse">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-              </svg>
-            </div>
-            <h3 className="text-xl font-bold text-white mb-2">{t('watch.error403')}</h3>
-            <p className="text-gray-300 mb-6 font-medium">
-              {t('watch.accessDenied')}
-            </p>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                if (onShowSources) {
-                  onShowSources();
-                } else {
-                  // Fallback: dispatch event to show sources
-                  window.dispatchEvent(new CustomEvent('showSourcesMenu'));
-                }
-              }}
-              className="px-6 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-bold transition-all transform hover:scale-105 shadow-lg flex items-center justify-center mx-auto gap-2"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                <path d="M7 3a1 1 0 000 2h6a1 1 0 100-2H7zM4 7a1 1 0 011-1h10a1 1 0 110 2H5a1 1 0 01-1-1zM2 11a2 2 0 012-2h12a2 2 0 012 2v4a2 2 0 01-2 2H4a2 2 0 01-2-2v-4z" />
-              </svg>
-              {t('watch.changePlayer')}
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Animation de lecture */}
       <motion.div
         initial={{ opacity: 0, scale: 0.3 }}
@@ -13732,7 +13404,8 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
 
       {nextEpisodePromptVisible && nextEpisode && (
         <UpNextPanel
-          visible
+          // Cachée pendant qu'on choisit un autre épisode ; le décompte repart du début ensuite, comme sur les télés.
+          visible={!showInternalEpisodesMenu}
           display={nextPrefs.display}
           autoplaySeconds={nextPrefs.autoplaySeconds}
           paused={!isPlaying}
@@ -13876,7 +13549,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
             currentAudioTrack,
             handleAudioTrackChange,
             currentSubtitle,
-            handleSubtitleChange,
+            handleSubtitleChange: chooseSubtitle,
             episodeNumber,
             seasonNumber,
             movieId,
@@ -13894,7 +13567,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
             startSubtitleTranslation,
             cancelSubtitleTranslation,
             loadingSubtitle,
-            loadExternalSubtitle,
+            loadExternalSubtitle: chooseExternalSubtitle,
             setLoadingSubtitle,
             selectedExternalSub,
             setCurrentSubtitle,

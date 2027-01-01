@@ -6,7 +6,6 @@ import { useTmdbImages } from '@/hooks/useTmdbImages';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import { motion, AnimatePresence } from 'framer-motion';
-import useWatchStatus from '../../hooks/useWatchStatus';
 import { searchWithFallback, getSearchNameForId, getAnimeMatcherForId, getAnimeMatchTerms } from '../../utils/searchUtils';
 import { getTmdbId, encodeId } from '../../utils/idEncoder';
 import HLSPlayer from '../../components/HLSPlayer';
@@ -16,6 +15,9 @@ import { serverResolveRequest } from '../../utils/serverResolveRequest';
 import { registerServerResolvedSources } from '../../utils/extractM3u8';
 import { fetchAnimeByTmdb, fetchAnimeEpisodeLinks, hasPendingAnimeLinks } from '../../services/animeSamaService';
 import { runExtractionPass } from '../../utils/runExtractionPass';
+import { playerNotice } from '../../utils/playerNotice';
+import { measureDirectSources } from '../../utils/sourceQualitySort';
+import { nextAnimeSource, orderAnimeSources } from '../../utils/animeSources';
 import { pickAutoSelectedLanguage, sortHostersByPriority } from '../../utils/sourceAutoSelect';
 import { detectHoster, toCanonicalHosterDomain, getHosterDisplayName } from '../../utils/hosterRegistry';
 import { getOverlayPortalRoot } from '../../utils/overlayPortal';
@@ -36,7 +38,7 @@ import {
   syncHlsActiveSource,
 } from '../../utils/hlsAutoFallbackGuard';
 import { markEpisodeHandoff } from '../../utils/playerFullscreenPersistence';
-import { writeLocalStorage } from '../../utils/browserStorage';
+import { useEnterResume } from '../../hooks/useEnterResume';
 import { safeEmbedUrl } from '../../utils/safeEmbedUrl';
 
 const MAIN_API = import.meta.env.VITE_MAIN_API;
@@ -142,22 +144,6 @@ interface VideoSource {
   hosterId?: string;
 }
 
-interface ContinueWatchingTvEntry {
-  id: number;
-  currentEpisode?: {
-    season: number;
-    episode: number;
-  };
-  lastAccessed?: string;
-  [key: string]: unknown;
-}
-
-interface ContinueWatchingStore {
-  movies: unknown[];
-  tv: ContinueWatchingTvEntry[];
-}
-
-
 /**
  * Calculates similarity between two titles to avoid false positives in anime matching
  * @param title1 First title
@@ -222,10 +208,14 @@ const calculateTitleSimilarity = (title1: string, title2: string): number => {
   return Math.min(totalSimilarity, 1.0);
 };
 
+/** Le tri par qualité vaut pour tout ce qui se regarde, comme sur les télés. */
+const animeQualitySort = () => getSourcePriorityPrefs().categories.moviesTv.qualitySort;
+
 const WatchAnime: React.FC = () => {
   const { id: encodedId, season, episode } = useParams<{ id: string; season: string; episode: string }>();
   const id = encodedId ? getTmdbId(encodedId) : null;
-  const autoFallbackGuard = useMemo(() => createHlsAutoFallbackGuard(2), [id, season, episode]);
+  // Pas de limite : la page ne reprend jamais une source en panne, la liste finit toujours.
+  const autoFallbackGuard = useMemo(() => createHlsAutoFallbackGuard(Infinity), [id, season, episode]);
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { currentProfile } = useProfile();
@@ -295,39 +285,14 @@ const WatchAnime: React.FC = () => {
     );
   }, [autoFallbackGuard, embedUrl, hlsPlayerSrc, showHLSPlayer]);
 
-  // Episode progress tracking
-  const { isWatched, toggleWatched } = useWatchStatus({
-    id: id ? Number(id) : 0,
-    type: 'tv',
-    title: showDetails?.name || '',
-    poster_path: showDetails?.poster_path || '',
-    episodeInfo: {
-      season: Number(season),
-      episode: Number(episode)
-    }
-  });
-
   // Ad-free popup context
   const {
     showPopupForPlayer
   } = useAdFreePopup();
 
-  const acceptAnimeSource = useCallback((source: VideoSource) => {
-    if (!source.url) return;
-
+  const playAnimeSource = useCallback((source: VideoSource) => {
     syncHlsActiveSource(autoFallbackGuard, currentActiveUrlRef, source.url);
     setSelectedSource(source);
-
-    const playerType = source.player.toLowerCase();
-    if (playerType.includes('vidmoly')) {
-      showPopupForPlayer('vidmoly');
-    } else if (playerType.includes('sibnet')) {
-      showPopupForPlayer('vidmoly');
-    } else if (playerType.includes('oneupload')) {
-      showPopupForPlayer('omega');
-    } else {
-      showPopupForPlayer('adfree');
-    }
 
     if (source.isM3u8) {
       setHlsPlayerSrc(source.url);
@@ -338,7 +303,22 @@ const WatchAnime: React.FC = () => {
       setShowHLSPlayer(false);
       setHlsPlayerSrc('');
     }
-  }, [autoFallbackGuard, showPopupForPlayer]);
+  }, [autoFallbackGuard]);
+
+  const acceptAnimeSource = useCallback((source: VideoSource) => {
+    if (!source.url) return;
+
+    const playerType = source.player.toLowerCase();
+    if (playerType.includes('vidmoly') || playerType.includes('sibnet')) {
+      showPopupForPlayer('vidmoly');
+    } else if (playerType.includes('oneupload')) {
+      showPopupForPlayer('omega');
+    } else {
+      showPopupForPlayer('adfree');
+    }
+
+    playAnimeSource(source);
+  }, [playAnimeSource, showPopupForPlayer]);
 
   // État pour le menu d'épisodes
   const [showEpisodesMenu, setShowEpisodesMenu] = useState(false);
@@ -355,46 +335,7 @@ const WatchAnime: React.FC = () => {
   const settledEpisodeLinksRef = useRef<Set<string>>(new Set());
   const [episodeLinksVersion, setEpisodeLinksVersion] = useState(0);
 
-  const updateAnimeContinueWatching = useCallback(() => {
-    const showIdInt = id ? parseInt(id) : NaN;
-    const seasonNumber = Number(season);
-    const episodeNumber = Number(episode);
-
-    if (!Number.isFinite(showIdInt) || !Number.isFinite(seasonNumber) || !Number.isFinite(episodeNumber)) {
-      return;
-    }
-
-    try {
-      const storage = window.localStorage;
-      if (storage.getItem('settings_disable_history') === 'true') return;
-
-      const continueWatching = JSON.parse(storage.getItem('continueWatching') ?? '{"movies": [], "tv": []}') as ContinueWatchingStore;
-      if (!continueWatching || typeof continueWatching !== 'object' || Array.isArray(continueWatching)) return;
-      if (continueWatching.movies === undefined) continueWatching.movies = [];
-      else if (!Array.isArray(continueWatching.movies)) return;
-      if (continueWatching.tv === undefined) continueWatching.tv = [];
-      else if (!Array.isArray(continueWatching.tv)) return;
-
-      const existingShow = continueWatching.tv.find((tvShow) => tvShow?.id === showIdInt);
-      const updatedShow = {
-        ...(existingShow || {}),
-        id: showIdInt,
-        currentEpisode: {
-          season: seasonNumber,
-          episode: episodeNumber
-        },
-        lastAccessed: new Date().toISOString()
-      };
-
-      continueWatching.tv = continueWatching.tv.filter((tvShow) => tvShow?.id !== showIdInt);
-      continueWatching.tv.unshift(updatedShow);
-      // Pas de limite, comme les pages film et série : couper la liste ici
-      // retirait les autres séries de « Reprendre » (et les masquait côté serveur).
-      writeLocalStorage('continueWatching', JSON.stringify(continueWatching));
-    } catch {
-      // L'opt-out inconnu ou un historique illisible interdit toute réécriture.
-    }
-  }, [id, season, episode]);
+  useEnterResume(id, Boolean(embedUrl) && !showHLSPlayer && !loading, Number(season), Number(episode));
 
   // Movix Wrapped 2026 - Track anime viewing time
   useWrappedTracker({
@@ -441,10 +382,6 @@ const WatchAnime: React.FC = () => {
       fetchShowDetails();
     }
   }, [id]);
-
-  useEffect(() => {
-    updateAnimeContinueWatching();
-  }, [updateAnimeContinueWatching]);
 
   // Pas de fetch TMDB pour les détails d'épisode anime - le numérotage ne correspond pas
 
@@ -974,12 +911,12 @@ const WatchAnime: React.FC = () => {
       }
     }
 
+    await measureDirectSources(sources);
+
     // Tri par priorité hoster selon prefs utilisateur.
     // On annote chaque source avec son `type` détecté (via detectHoster, qui utilise
     // les regex du registre + overrides user), puis on trie avec `sortHostersByPriority`
     // dans le contexte `anime` + langue courante (permet override par langue si défini).
-    // Fallback legacy : Vidmoly > Sibnet > OneUpload > autres (préservé via l'ordre
-    // par défaut construit dans buildDefaults si aucun override user n'est présent).
     const prefs = getSourcePriorityPrefs();
     const annotated = sources.map((s) => {
       // `hosterId` prime : une URL extraite ne contient plus le nom du hoster
@@ -1005,154 +942,9 @@ const WatchAnime: React.FC = () => {
     // L'utilisateur doit maintenant sélectionner manuellement une nouvelle source dans la langue choisie
   };
 
-  // Fonction pour sélectionner automatiquement la meilleure source
   const selectBestSource = useCallback(() => {
-    if (videoSources.length === 0) return;
-
-    // Filtrer les sources par langue sélectionnée
-    const filteredSources = videoSources.filter(source =>
-      source.language?.toLowerCase() === selectedLanguage.toLowerCase()
-    );
-
-    let sourceToSelect = null;
-
-    console.log('Auto-selecting source. Available sources:', videoSources.map(s => ({
-      player: s.player,
-      language: s.language,
-      isM3u8: s.isM3u8,
-      label: s.label
-    })));
-    console.log('Selected language:', selectedLanguage);
-    console.log('Filtered sources for language:', filteredSources.map(s => ({
-      player: s.player,
-      language: s.language,
-      isM3u8: s.isM3u8,
-      label: s.label
-    })));
-
-    // Utiliser les sources filtrées pour la sélection
-    const sourcesToSearch = filteredSources.length > 0 ? filteredSources : videoSources;
-
-    // Priority 1: Vidmoly HLS source in VF (always prioritize VF if available)
-    if (!sourceToSelect) {
-      sourceToSelect = sourcesToSearch.find(source =>
-        source.isM3u8 &&
-        source.player === 'Vidmoly' &&
-        source.language?.toLowerCase() === 'vf'
-      );
-      if (sourceToSelect) {
-        console.log('Selected Vidmoly VF HLS source:', sourceToSelect.label);
-      }
-    }
-
-    // Priority 2: Vidmoly HLS source in current language (non-VF)
-    if (!sourceToSelect && selectedLanguage && selectedLanguage !== 'vf') {
-      sourceToSelect = sourcesToSearch.find(source =>
-        source.isM3u8 &&
-        source.player === 'Vidmoly' &&
-        source.language?.toLowerCase() === selectedLanguage.toLowerCase()
-      );
-      if (sourceToSelect) {
-        console.log('Selected Vidmoly HLS source in current language:', sourceToSelect.label);
-      }
-    }
-
-    // Priority 3: Sibnet HLS source in VF (always prioritize VF if available)
-    if (!sourceToSelect) {
-      sourceToSelect = sourcesToSearch.find(source =>
-        source.isM3u8 &&
-        source.player === 'Sibnet' &&
-        source.language?.toLowerCase() === 'vf'
-      );
-      if (sourceToSelect) {
-        console.log('Selected Sibnet VF HLS source:', sourceToSelect.label);
-      }
-    }
-
-    // Priority 4: Sibnet HLS source in current language (non-VF)
-    if (!sourceToSelect && selectedLanguage && selectedLanguage !== 'vf') {
-      sourceToSelect = sourcesToSearch.find(source =>
-        source.isM3u8 &&
-        source.player === 'Sibnet' &&
-        source.language?.toLowerCase() === selectedLanguage.toLowerCase()
-      );
-      if (sourceToSelect) {
-        console.log('Selected Sibnet HLS source in current language:', sourceToSelect.label);
-      }
-    }
-
-    // Priority 5: OneUpload HLS source in VF (always prioritize VF if available)
-    if (!sourceToSelect) {
-      sourceToSelect = sourcesToSearch.find(source =>
-        source.isM3u8 &&
-        source.player === 'OneUpload' &&
-        source.language?.toLowerCase() === 'vf'
-      );
-      if (sourceToSelect) {
-        console.log('Selected OneUpload VF HLS source:', sourceToSelect.label);
-      }
-    }
-
-    // Priority 6: OneUpload HLS source in current language (non-VF)
-    if (!sourceToSelect && selectedLanguage && selectedLanguage !== 'vf') {
-      sourceToSelect = sourcesToSearch.find(source =>
-        source.isM3u8 &&
-        source.player === 'OneUpload' &&
-        source.language?.toLowerCase() === selectedLanguage.toLowerCase()
-      );
-      if (sourceToSelect) {
-        console.log('Selected OneUpload HLS source in current language:', sourceToSelect.label);
-      }
-    }
-
-    // Priority 7: Any HLS source in VF (always prioritize VF if available)
-    if (!sourceToSelect) {
-      sourceToSelect = sourcesToSearch.find(source =>
-        source.isM3u8 &&
-        source.language?.toLowerCase() === 'vf'
-      );
-      if (sourceToSelect) {
-        console.log('Selected VF HLS source:', sourceToSelect.label);
-      }
-    }
-
-    // Priority 8: Any HLS source in current language
-    if (!sourceToSelect && selectedLanguage) {
-      sourceToSelect = sourcesToSearch.find(source =>
-        source.isM3u8 &&
-        source.language?.toLowerCase() === selectedLanguage.toLowerCase()
-      );
-      if (sourceToSelect) {
-        console.log('Selected HLS source in current language:', sourceToSelect.label);
-      }
-    }
-
-    // Priority 9: Any HLS source
-    if (!sourceToSelect) {
-      sourceToSelect = sourcesToSearch.find(source => source.isM3u8);
-      if (sourceToSelect) {
-        console.log('Selected any HLS source:', sourceToSelect.label);
-      }
-    }
-
-    // Priority 10: First available source in current language
-    if (!sourceToSelect && selectedLanguage) {
-      sourceToSelect = sourcesToSearch.find(source =>
-        source.language?.toLowerCase() === selectedLanguage.toLowerCase()
-      );
-      if (sourceToSelect) {
-        console.log('Selected first source in current language:', sourceToSelect.label);
-      }
-    }
-
-    // Priority 11: First available source
-    if (!sourceToSelect) {
-      sourceToSelect = sourcesToSearch[0];
-      console.log('Selected first available source:', sourceToSelect.label);
-    }
-
-    console.log('Final selected source:', sourceToSelect);
-    acceptAnimeSource(sourceToSelect);
+    const [best] = orderAnimeSources(videoSources, selectedLanguage, animeQualitySort());
+    if (best) acceptAnimeSource(best);
   }, [acceptAnimeSource, videoSources, selectedLanguage]);
 
   // Sélection automatique du premier lecteur disponible (seulement au chargement initial)
@@ -1180,6 +972,20 @@ const WatchAnime: React.FC = () => {
     // Progress saving functionality removed
   }, [acceptAnimeSource]);
 
+  // Une source casse : la suivante, dans la langue regardée. Le lecteur reste
+  // monté et reprend à la même position.
+  const failedSourcesRef = useRef<Set<string>>(new Set());
+  const handleSourceError = useCallback(() => {
+    failedSourcesRef.current.add(hlsPlayerSrc);
+    const next = nextAnimeSource(videoSources, selectedSource?.language || selectedLanguage, failedSourcesRef.current, animeQualitySort());
+    if (!next) {
+      setShowEmbedQuality(true);
+      return;
+    }
+    playerNotice(t('watch.sourceFailed'));
+    playAnimeSource(next);
+  }, [hlsPlayerSrc, videoSources, selectedSource, selectedLanguage, playAnimeSource, t]);
+
   // Listener pour l'événement showSourcesMenu (déclenché par HLSPlayer en cas d'erreur 403)
   useEffect(() => {
     const handleShowSourcesMenu = () => {
@@ -1190,25 +996,6 @@ const WatchAnime: React.FC = () => {
       window.removeEventListener('showSourcesMenu', handleShowSourcesMenu);
     };
   }, []);
-
-  // Watch progress functionality removed
-
-
-  // Handle page unload to mark episode as watched
-  useEffect(() => {
-    const handleBeforeUnload = () => {
-      if (!isWatched) {
-        toggleWatched();
-      }
-    };
-
-    window.addEventListener('beforeunload', handleBeforeUnload);
-
-    return () => {
-      window.removeEventListener('beforeunload', handleBeforeUnload);
-      handleBeforeUnload();
-    };
-  }, [isWatched, toggleWatched]);
 
   // Handle next episode (for HLSPlayer)
   const handleNextEpisodeFromPlayer = (seasonNum: number, episodeNum: number) => {
@@ -1835,6 +1622,8 @@ const WatchAnime: React.FC = () => {
               priorityCategory="anime"
               autoFallbackGuard={autoFallbackGuard}
               src={hlsPlayerSrc}
+              onError={handleSourceError}
+              vostfr={selectedSource?.language?.toLowerCase() === 'vostfr'}
               autoPlay={true}
               controls={true}
               // Le lecteur remplit déjà la fenêtre ici : le plein écran est

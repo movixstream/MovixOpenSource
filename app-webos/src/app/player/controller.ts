@@ -1,4 +1,5 @@
 import Hls from 'hls.js';
+import { playheadPosition } from '../../../../src/utils/playheadPosition';
 import { AnimeTarget, Lang, MediaType, Source, SourceRequest, Subtitle } from '../../shared/types';
 import { playedHeight } from '../../../../src/utils/qualityRule';
 import * as account from '../lib/account';
@@ -9,11 +10,14 @@ import { creditsStartOf } from '../../../../src/utils/watchProgress';
 import * as library from '../lib/library';
 import * as select from '../lib/select';
 import * as service from '../lib/service';
-import { deviceId, playback, prefs, setPlayback } from '../lib/store';
+import { deviceId, get, playback, prefs, setPlayback } from '../lib/store';
+import { applyProviderPreferences, mergeTrustedProposals } from '../../../../src/utils/segmentConsensus';
+import { hasAnyActiveSegmentKind, parseSkipSettings, resolveSegmentMode, SegmentKind, STORAGE_KEY as SKIP_KEY } from '../../../../src/utils/skipSegmentPrefs';
 import { Cue, langOf, parseSubtitles, searchSubtitles, textAt, translate } from '../lib/subs';
 import * as tmdb from '../lib/tmdb';
 import { viewOf, watchedTime } from '../lib/watched';
 import { startWrappedSending } from '../../../../src/utils/wrappedTrackerCore';
+import { AutoTrack, pickAutoAudio, pickAutoSubtitle } from '../../../../src/utils/autoTracks';
 
 /** Lecture d'un film ou d'un épisode, du choix de la source à la suite (port de `PlayerController.kt`). */
 export interface Target {
@@ -27,7 +31,7 @@ export interface Target {
   animeMode?: boolean;
 }
 export interface Segment {
-  kind: string;
+  kind: SegmentKind;
   start: number;
   end: number;
 }
@@ -415,15 +419,22 @@ export class Player {
     hls.on(Hls.Events.ERROR, (_e, data) => {
       if (!data.fatal || hls !== this.hls) return;
       console.warn('hls', data.type, data.details);
-      if (this.recovered++ < 2 && this.started) {
-        if (data.type === Hls.ErrorTypes.NETWORK_ERROR) return hls.startLoad();
-        if (data.type === Hls.ErrorTypes.MEDIA_ERROR) return hls.recoverMediaError();
-      }
+      if (data.type === Hls.ErrorTypes.MEDIA_ERROR && this.redecode()) return;
+      if (data.type === Hls.ErrorTypes.NETWORK_ERROR && this.started && this.recovered++ < 2) return hls.startLoad();
       this.broken(url);
     });
     hls.loadSource(url);
     hls.attachMedia(this.video);
     this.video.playbackRate = this.speed;
+  }
+  /** Nouveau décodeur, deux fois au plus par source : hls.js remet la position, pas la lecture. */
+  private redecode(): boolean {
+    if (!this.hls || !this.started || this.recovered++ >= 2) return false;
+    if (!this.paused) this.hls.once(Hls.Events.MEDIA_ATTACHED, () => this.resume());
+    this.waiting = true;
+    this.hls.recoverMediaError();
+    this.video.playbackRate = this.speed;
+    return true;
   }
   /** Lecture cassée : lecteur HLS de la télé, puis l'autre type de flux, puis la source suivante. */
   private broken(url?: string): void {
@@ -437,7 +448,7 @@ export class Player {
       return;
     }
     if (url && this.hls && this.video.canPlayType('application/vnd.apple.mpegurl')) {
-      this.startAt = this.video.currentTime || this.startAt;
+      if (this.started) this.startAt = this.position;
       this.hls.destroy();
       this.hls = null;
       this.native(url);
@@ -571,12 +582,13 @@ export class Player {
     const v = this.video;
     if (this.phase !== 'playing' || this.closed) return;
     if (v.duration > 0 && isFinite(v.duration)) this.duration = v.duration;
-    if (this.started) this.position = v.currentTime;
+    if (this.started) this.position = playheadPosition(v, this.position);
     for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= v.currentTime + 0.5) this.buffered = v.buffered.end(i);
     if (v.videoHeight) this.height = Math.max(v.videoHeight, Math.floor((v.videoWidth * 9) / 16));
     this.subtitle = this.sub.kind === 'off' ? '' : textAt(this.activeCues(), v.currentTime - this.subOffset, (x) => this.translated.get(x) || x);
     if (this.started && !v.paused && Date.now() - this.lastSave > 10000) this.save();
     if (!this.asked && this.duration > 60) this.loadSegments();
+    if (this.started && !this.ended) this.autoSkip();
     this.changed();
   };
   private onPlaying = () => {
@@ -607,8 +619,10 @@ export class Player {
     this.changed();
   };
   private onError = () => {
-    // Les erreurs d'un flux lu par hls.js passent par lui.
-    if (!this.hls && this.video.getAttribute('src')) this.broken();
+    // hls.js ne répare une panne du décodeur qu'à l'ajout d'un morceau : jamais si l'avance est pleine.
+    if (this.hls) {
+      if (this.video.error && !this.redecode()) this.broken(this.hls.url || undefined);
+    } else if (this.video.getAttribute('src')) this.broken();
   };
   save(ended = false): void {
     if (!this.started || !this.duration) return;
@@ -694,8 +708,14 @@ export class Player {
     if (this.hls) this.hls.audioTrack = id;
     const a = this.audios()[id];
     if (a && a.lang && playback().remember) setPlayback({ audio: a.lang });
-    if (!this.subManual) this.autoSubtitle();
+    this.audioChanged();
     this.changed();
+  }
+  /** Le son change de langue : les sous-titres ouverts d'office sont rechoisis. */
+  private audioChanged(): void {
+    if (this.subManual) return;
+    this.setSub({ kind: 'off' }, false);
+    this.autoSubtitle();
   }
   private audioChosen: Hls | null = null;
   private autoAudio(): void {
@@ -703,12 +723,14 @@ export class Player {
     if (!this.hls || !list.length || this.audioChosen === this.hls) return;
     this.audioChosen = this.hls;
     const lang = playback().audio;
-    const original = this.prefer !== 'VF' && lang === 'fr';
-    const want = list.filter((a) => (original ? a.lang && a.lang !== 'fr' : a.lang === lang))[0];
-    if (want && want.id !== this.hls.audioTrack) this.hls.audioTrack = want.id;
+    const original = this.prefer !== 'VF' || (!!this.current && this.current.language === 'VOSTFR');
+    const want = pickAutoAudio(list.map((a) => a.lang || null), lang, original);
+    if (want < 0 || want === this.hls.audioTrack) return;
+    this.hls.audioTrack = want;
+    this.audioChanged();
   }
-  streamSubs(): Array<{ id: number; name: string; lang: string; forced: boolean }> {
-    return this.hls ? this.hls.subtitleTracks.map((s, id) => ({ id, name: s.name || s.lang || t('player_track_n', id + 1), lang: langOf(s.lang || s.name), forced: !!s.forced })) : [];
+  streamSubs(): Array<{ id: number; name: string; lang: string; forced: boolean; isDefault: boolean }> {
+    return this.hls ? this.hls.subtitleTracks.map((s, id) => ({ id, name: s.name || s.lang || t('player_track_n', id + 1), lang: langOf(s.lang || s.name), forced: !!s.forced, isDefault: !!s.default })) : [];
   }
   async setSub(c: SubChoice, manual = true): Promise<void> {
     if (manual) {
@@ -828,46 +850,40 @@ export class Player {
     const s = this.current;
     if (this.subManual || !s || this.sub.kind !== 'off') return;
     const pref = playback().subtitles[this.version];
-    if (pref === 'off') return;
     const heard = this.audios()[this.audio];
-    const foreign = !!heard && !!heard.lang && heard.lang !== 'fr';
-    const original = foreign || s.language === 'VOSTFR';
-    const own = s.subtitles.filter((x) => !foreign || !x.forced);
-    if (!pref) {
-      const fr = own.filter((x) => langOf(x.lang) === 'fr' && (!original || !x.forced))[0] || own.filter((x) => x.isDefault)[0];
-      if (fr && (original || fr.isDefault)) this.setSub({ kind: 'file', track: fr }, false);
-      else if (original) {
-        const inside = this.streamSubs().filter((x) => x.lang === 'fr' && !x.forced)[0];
-        // Une VOSTFR sans piste a presque toujours ses sous-titres dans l'image.
-        const online = foreign && s.language !== 'VOSTFR' ? this.searched.filter((x) => x.lang === 'fr')[0] : undefined;
-        if (inside) this.setSub({ kind: 'stream', id: inside.id }, false);
-        else if (online) this.setSub({ kind: 'file', track: online }, false);
-      }
-      return;
-    }
-    const file = own.filter((x) => langOf(x.lang) === pref)[0];
-    const inside = this.streamSubs().filter((x) => x.lang === pref && !x.forced)[0];
-    const online = this.searched.filter((x) => x.lang === pref)[0];
-    if (file) this.setSub({ kind: 'file', track: file }, false);
-    else if (inside) this.setSub({ kind: 'stream', id: inside.id }, false);
-    else if (online) this.setSub({ kind: 'file', track: online }, false);
+    const audio = (heard && heard.lang) || null;
+    type Track = AutoTrack & { choice: SubChoice };
+    const file = (x: Subtitle): Track => ({ lang: langOf(x.lang), forced: x.forced, isDefault: x.isDefault, choice: { kind: 'file', track: x } });
+    const stream = this.streamSubs().map((x): Track => ({ ...x, choice: { kind: 'stream', id: x.id } }));
+    const found = pickAutoSubtitle({ wanted: pref, audio, vostfr: s.language === 'VOSTFR', source: s.subtitles.map(file).concat(stream), online: this.searched.map(file) });
+    if (found) this.setSub(found.choice, false);
   }
 
   // ---------- passages ----------
 
+  private skipSettings = parseSkipSettings(null);
+  /** Passages déjà sautés tout seuls : revenir en arrière permet de les revoir. */
+  private autoSkipped: { [start: number]: true } = {};
+  /** Salon conduit par quelqu'un d'autre : rien à sauter ici. */
+  guided = false;
+
   private async loadSegments(): Promise<void> {
     this.asked = true;
     const { type, id, season, episode, animeMode } = this.target;
-    if (animeMode) return;
+    // Choix du site, reçus du compte ; la télé ne les modifie pas.
+    const settings = (this.skipSettings = parseSkipSettings(get(SKIP_KEY)));
+    this.autoSkipped = {};
+    if (animeMode || !hasAnyActiveSegmentKind(settings)) return;
     const run = this.run;
     const total = this.duration;
     const query = `duration=${Math.floor(total)}${type === 'tv' ? `&season=${season}&episode=${episode}` : ''}`;
     const r = await service.api(`api/segments/${type}/${id}?${query}`).catch(() => null);
     if (run !== this.run || !r || !Array.isArray(r.segments)) return;
-    this.segments = r.segments
-      .map((s: any) => ({ kind: String(s.type), start: Number(s.start), end: Number(s.end) }))
-      .filter((s: Segment) => ['intro', 'recap', 'outro', 'credits', 'preview'].indexOf(s.kind) >= 0 && s.end > s.start && s.end - s.start <= total / 2 && !(/intro|recap/.test(s.kind) && s.end - s.start > 600))
-      .sort((a: Segment, b: Segment) => a.start - b.start);
+    let found = applyProviderPreferences(r.segments, settings, total);
+    if (settings.trustPendingProposals) found = mergeTrustedProposals(found, r.community || [], settings, total);
+    this.segments = found
+      .filter((s) => s.start >= 0 && s.end > s.start && s.end <= total + 1 && resolveSegmentMode(settings, s.type) !== 'off')
+      .map((s) => ({ kind: s.type, start: s.start, end: s.end }));
     this.changed();
   }
   isClosing(s: Segment): boolean {
@@ -877,8 +893,20 @@ export class Player {
   private get creditsStart(): number | null {
     return creditsStartOf(this.segments.filter((s) => this.isClosing(s)).map((s) => s.start), this.duration);
   }
-  get segment(): Segment | null {
+  private get passage(): Segment | null {
     return this.segments.filter((s) => this.position >= s.start && this.position < s.end - 1)[0] || null;
+  }
+  /** Passage en cours à proposer de sauter. */
+  get segment(): Segment | null {
+    const s = this.passage;
+    return s && resolveSegmentMode(this.skipSettings, s.kind) === 'button' && this.position >= s.start + this.skipSettings.promptDelay ? s : null;
+  }
+  /** Saut tout seul, une fois par passage. Un générique qui mène au bout termine la vidéo. */
+  private autoSkip(): void {
+    const s = this.passage;
+    if (!s || this.guided || this.autoSkipped[s.start] || resolveSegmentMode(this.skipSettings, s.kind) !== 'auto') return;
+    this.autoSkipped[s.start] = true;
+    this.seek(/outro|credits/.test(s.kind) && this.duration - s.end < 5 ? this.duration : s.end);
   }
   skip(): boolean {
     const s = this.segment;

@@ -73,7 +73,7 @@ export interface CustomHoster {
 }
 
 export interface SourcePriorityPrefs {
-  version: 5;
+  version: 6;
   categories: {
     moviesTv: MoviesTvPrefs;
     anime: AnimePrefs;

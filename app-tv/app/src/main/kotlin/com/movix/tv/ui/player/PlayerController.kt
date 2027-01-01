@@ -70,10 +70,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.doubleOrNull
 import okhttp3.Request
 import kotlin.math.roundToInt
 
@@ -94,6 +91,8 @@ data class TrackOption(
     val number: Int = 0,
     /** Code de langue normalisé (« fr », « en »), `null` si le flux n'en donne pas. */
     val language: String? = null,
+    val forced: Boolean = false,
+    val isDefault: Boolean = false,
 )
 
 /** Types de passage de `api/segments` (Main API, `mediaSegments/constants.js`). */
@@ -217,9 +216,6 @@ class PlayerController(
     var speed by mutableFloatStateOf(1f); private set
     var format by mutableStateOf(VideoFormat.FIT); private set
 
-    /** Intro à passer (ms), début du générique de fin (ms), épisode suivant. */
-    var intro by mutableStateOf<LongRange?>(null); private set
-    var outroStartMs by mutableStateOf<Long?>(null); private set
     /** Passages connus (route `api/segments`, comme le lecteur du site). */
     var segments by mutableStateOf<List<Segment>>(emptyList()); private set
     var next by mutableStateOf<Pair<Int, Int>?>(null); private set
@@ -278,6 +274,8 @@ class PlayerController(
     private var subsManual = false
     /** L'automatisme a trouvé une piste dans la langue voulue : il s'arrête là. */
     private var subsAutoDone = false
+    /** Son d'office déjà décidé pour la source en cours. */
+    private var audioAutoDone = false
 
     private var externalCues: List<SubtitleCue> = emptyList()
     private var embeddedCueText: String? = null
@@ -293,6 +291,12 @@ class PlayerController(
     private var subsJob: Job? = null
     private var noticeJob: Job? = null
     private var segmentsRequested = false
+
+    /** Choix du compte pour les passages, lus au lancement de chaque titre. */
+    private var skipSettings = SkipSettings.of(null)
+
+    /** Début des passages déjà sautés tout seuls : revenir en arrière permet de les revoir. */
+    private val autoSkipped = HashSet<Long>()
     private var metaWritten = false
     private var pendingStartMs = 0L
     /** Appli en fond ou télé en veille ([onBackground]) : rien ne lance la lecture d'office. */
@@ -421,11 +425,13 @@ class PlayerController(
         extracted.clear(); inFlight.values.forEach { it.cancel() }; inFlight.clear(); extractingId = null; extractFailed = emptySet()
         sources = emptyList(); deviceSources = emptyList(); webSources = emptyList(); webSource = null; current = null
         searchedSubtitles = emptyList()
-        failed.clear(); ratings = emptyMap(); intro = null; outroStartMs = null; segments = emptyList(); next = null; nextEpisode = null; episodeTitle = null
+        failed.clear(); ratings = emptyMap(); segments = emptyList(); next = null; nextEpisode = null; episodeTitle = null
+        skipSettings = SkipSettings.of(container.store.values.value[SkipSettings.KEY]); autoSkipped.clear()
         segmentsRequested = false; metaWritten = false; formatIssue = null; stillWatching = false
         // Nouvel épisode : les préférences décident à nouveau (un choix manuel ne vaut que pour l'épisode).
         subsManual = false; subsAutoDone = false
         applySubtitle(SubtitleChoice.Off)
+        subtitleOffsetMs = 0L
         preferredVersion = SourceSelector.versionOf(prefs().version)
         val prefer = preferredVersion
         player.stop()
@@ -647,6 +653,7 @@ class PlayerController(
     /** Nouvelle source : les pistes choisies sur l'autre ne valent plus ; langue audio préférée. */
     private fun resetTracks() {
         selectedAudio = null
+        audioAutoDone = false
         selectedVideo = null
         // Une piste choisie à la main passe outre ; seules des pistes trop grandes : la plus basse.
         val ceiling = SourceSelector.ceiling(maxQuality)
@@ -866,46 +873,36 @@ class PlayerController(
     private suspend fun loadSegments() {
         val req = target.request
         // Passages relevés sur la numérotation TMDB : faux pour un épisode d'anime-sama.
-        if (req.isAnimeMode) return
+        if (req.isAnimeMode || skipSettings.allOff) return
         val body = withContext(Dispatchers.IO) {
             runCatching {
                 container.movix.segments(if (req.isTv) "tv" else "movie", req.tmdbId, (durationMs / 1000).toInt(), req.season, req.episode)
             }.getOrNull()
         } ?: return
         val root = runCatching { container.json.parseToJsonElement(body) }.getOrNull() as? JsonObject ?: return
-        val segs = (root["segments"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
-        fun num(o: JsonObject, k: String) = (o[k] as? JsonPrimitive)?.doubleOrNull
-        val found = ArrayList<Segment>()
-        for (seg in segs) {
-            val type = (seg["type"] as? JsonPrimitive)?.content ?: continue
-            val start = num(seg, "start") ?: continue
-            val end = num(seg, "end") ?: continue
-            if (end <= start) continue
-            // Relevé fait sur une autre version : une intro d'une heure, ou un
-            // passage qui couvre la moitié du flux, n'est pas à proposer.
-            if ((type == "intro" || type == "recap") && end - start > 600) continue
-            if (durationMs > 0 && (end - start) * 1000 > durationMs / 2) continue
-            val range = (start * 1000).toLong() until (end * 1000).toLong()
-            when (type) {
-                "intro", "recap" -> if (intro == null) intro = range
-                // Un « générique » en début d'épisode (TheIntroDB marque ainsi
-                // les génériques d'ouverture) n'annonce pas la fin.
-                "outro", "credits" -> if (outroStartMs == null && isClosingStart(range.first)) outroStartMs = range.first
-            }
-            SegmentKind.of(type)?.let { found += Segment(it, range) }
-        }
-        segments = found.sortedBy { it.range.first }
+        if (req != target.request) return
+        segments = SkipRules.segments(root, durationMs / 1000.0, skipSettings)
     }
 
-    /** Un générique qui commence dans la seconde moitié : celui de fin, pas d'ouverture. */
-    private fun isClosingStart(startMs: Long): Boolean = durationMs > 0 && startMs >= durationMs / 2
+    /** Générique de fin, dans la seconde moitié (pas celui d'ouverture) : c'est lui qui mène à la suite. */
+    fun isClosing(s: Segment): Boolean = s.kind.isEnd && durationMs > 0 && s.range.first >= durationMs / 2
 
-    /** Générique de fin (pas celui d'ouverture) : c'est lui qui mène à la suite. */
-    fun isClosing(s: Segment): Boolean = s.kind.isEnd && isClosingStart(s.range.first)
+    private val activeSegment: Segment?
+        get() = segments.firstOrNull { positionMs in it.range && it.range.last - positionMs > 1_000 }
 
     /** Passage en cours à proposer de sauter (intro, récap, générique, aperçu), ou `null`. */
-    val activeSegment: Segment?
-        get() = segments.firstOrNull { positionMs in it.range && it.range.last - positionMs > 1_000 }
+    val offeredSegment: Segment?
+        get() = activeSegment?.takeIf { skipSettings.offers(it, positionMs) }
+
+    /** Passage à sauter tout seul, une fois. Un générique qui mène au bout termine la vidéo, comme si elle s'achevait. */
+    private fun autoSkip() {
+        val s = activeSegment ?: return
+        if (guided || skipSettings.mode(s.kind) != SkipMode.AUTO || !autoSkipped.add(s.range.first)) return
+        val end = s.range.last + 1
+        val to = if (s.kind.isEnd && durationMs - end < 5_000) durationMs else end
+        player.seekTo(to)
+        positionMs = to
+    }
 
     /**
      * Fin d'épisode façon Netflix : générique de fin annoncé, ou à défaut les
@@ -914,7 +911,7 @@ class PlayerController(
     val nearEnd: Boolean
         get() {
             if (next == null || durationMs <= 0 || durationMs - positionMs <= 1_000) return false
-            val outro = outroStartMs ?: segments.firstOrNull { isClosing(it) }?.range?.first
+            val outro = segments.firstOrNull { isClosing(it) }?.range?.first
             return if (outro != null) positionMs >= outro else durationMs - positionMs <= 25_000
         }
 
@@ -940,6 +937,7 @@ class PlayerController(
                 positionMs = player.currentPosition.coerceAtLeast(0)
                 bufferedMs = player.bufferedPosition.coerceAtLeast(0)
                 if (player.duration > 0) durationMs = player.duration
+                autoSkip()
                 if (subtitle is SubtitleChoice.External) {
                     val t = Subtitles.textAt(externalCues, positionMs - subtitleOffsetMs)
                     if (t != subtitleText) { subtitleText = t; t?.let(::translateLive) }
@@ -992,10 +990,6 @@ class PlayerController(
         val to = (player.currentPosition + deltaMs).coerceIn(0, dur)
         player.seekTo(to)
         positionMs = to
-    }
-
-    fun skipIntro() {
-        intro?.let { player.seekTo(it.last + 1); positionMs = it.last + 1 }
     }
 
     fun selectSource(source: PlaybackSource) {
@@ -1122,13 +1116,17 @@ class PlayerController(
     }
 
     fun selectAudio(option: TrackOption) {
+        applyAudio(option)
+        option.language?.let { lang -> rememberChoice { it.copy(audio = lang) } }
+    }
+
+    private fun applyAudio(option: TrackOption) {
         val group = player.currentTracks.groups.getOrNull(option.groupIndex) ?: return
         selectedAudio = option
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
             .addOverride(TrackSelectionOverride(group.mediaTrackGroup, option.trackIndex))
             .build()
-        option.language?.let { lang -> rememberChoice { it.copy(audio = lang) } }
         // Le son change de langue, donc peut-être de version : la préférence de
         // sous-titres de celle-ci s'applique, sauf choix manuel.
         if (!subsManual) {
@@ -1293,6 +1291,15 @@ class PlayerController(
         format = value
     }
 
+    /** Le lecteur prend déjà la langue réglée : reste le son d'origine d'une version originale sous-titrée. */
+    private fun autoAudio() {
+        if (audioAutoDone || audioTracks.isEmpty()) return
+        audioAutoDone = true
+        val original = preferredVersion != Lang.VF || current?.language == Lang.VOSTFR
+        val option = audioTracks.getOrNull(SubtitleAuto.audio(audioTracks.map { it.language }, prefs().audio, original)) ?: return
+        if (option != selectedAudio) applyAudio(option)
+    }
+
     private fun readTracks(tracks: Tracks) {
         val video = ArrayList<TrackOption>()
         val audio = ArrayList<TrackOption>()
@@ -1310,7 +1317,10 @@ class PlayerController(
                         val cc = f.sampleMimeType == androidx.media3.common.MimeTypes.APPLICATION_CEA608 ||
                             f.sampleMimeType == androidx.media3.common.MimeTypes.APPLICATION_CEA708
                         if (!cc || !f.label.isNullOrBlank() || languageCode(f.language) != null) {
-                            text += TrackOption(trackName(f.label), gi, ti, number = text.size + 1, language = languageCode(f.language))
+                            text += TrackOption(
+                                trackName(f.label), gi, ti, number = text.size + 1, language = languageCode(f.language),
+                                forced = f.selectionFlags and C.SELECTION_FLAG_FORCED != 0, isDefault = f.selectionFlags and C.SELECTION_FLAG_DEFAULT != 0,
+                            )
                         }
                     }
                 }
@@ -1323,6 +1333,7 @@ class PlayerController(
         audioTracks = audio
         embeddedTextTracks = text
         checkFormats(tracks)
+        autoAudio()
         // Pistes du flux connues (et langue du son lu) : la préférence de sous-titres peut s'y trouver.
         autoSubtitles()
     }

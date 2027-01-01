@@ -142,6 +142,7 @@ export function PlayerScreen({ target, seat }: { target: Target; seat?: Seat }) 
   }, [limited]);
 
   const p = player.current;
+  if (p) p.guided = guided;
   const playing = !!p && p.phase === 'playing';
   const wake = () => {
     setShown(true);

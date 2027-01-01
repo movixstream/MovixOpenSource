@@ -1,7 +1,7 @@
 // Règle de qualité commune au site et à l'appli LG, sans dépendance. Android TV et
 // Apple TV la réécrivent ; tests/fixtures/sources.json vérifie que toutes disent pareil.
 
-/** `manual` = « Auto », l'ordre habituel ; sinon la qualité des sources décide. */
+/** `manual` = « Auto », l'ordre habituel dès 720p ; sinon la qualité des sources décide. */
 export const QUALITY_SORTS = ['manual', 'best', 'lowest'] as const;
 export type QualitySort = typeof QUALITY_SORTS[number];
 
@@ -23,13 +23,14 @@ export function playedHeight(heights: number[], limit: MaxQuality): number {
 /**
  * Clé de tri d'une source : sous la limite selon [sort], puis hauteur inconnue, puis
  * au-dessus de la limite (la plus basse d'abord), puis lien muet ou illisible.
- * En `manual`, les sources sous la limite restent à égalité.
+ * En `manual`, 720p et plus sont à égalité ; les plus basses passent après les inconnues.
  */
 export function qualityKey(
   height: number | null, dead: boolean, sort: QualitySort, limit: MaxQuality,
 ): [rank: number, value: number] {
   if (dead) return [3, 0];
   if (isOverLimit(height, limit)) return [2, height!];
-  if (!height || sort === 'manual') return [1, 0];
+  if (!height) return [1, 0];
+  if (sort === 'manual') return height >= 720 ? [0, 0] : [1.5, -height];
   return [0, sort === 'lowest' ? height : -height];
 }

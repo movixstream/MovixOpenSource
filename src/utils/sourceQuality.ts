@@ -1,6 +1,6 @@
 import {
   isOverLimit, MAX_QUALITIES, playedHeight as playedHeightUnder, qualityKey, type MaxQuality, type QualitySort,
-} from './qualityRule';
+} from './qualityRule.ts';
 
 export interface QualityItem {
   url?: string | null;
@@ -56,14 +56,28 @@ function sourceHeight(item: QualityItem): number {
     ?? (heightOf(item.quality) || heightOf(item.label));
 }
 
-/** Rang de langue. MULTI ou langue inconnue : rien ne dit qu'elle ne convient pas, rang 0. */
+const versionText = (item: QualityItem): string =>
+  [item.language, item.category, item.label].filter(Boolean).join(' ').toLowerCase();
+
+/** Version annoncée VOSTFR. MULTI n'en est pas une, même si son libellé cite les deux. */
+export function isVostfrSource(item: QualityItem): boolean {
+  const text = versionText(item);
+  return !/multi/.test(text) && (!!item.isVostfr || /vostfr/.test(text));
+}
+
+/** Langue annoncée (`vf`, `vostfr`, `vo`…). `undefined` : MULTI ou inconnue. */
+export function sourceLanguage(item: QualityItem): string | undefined {
+  const text = versionText(item);
+  if (/multi/.test(text)) return undefined;
+  if (isVostfrSource(item)) return 'vostfr';
+  if (/\b(vf[fqi]?|(true)?french|fran[cç]ais)\b/.test(text)) return 'vf';
+  return /\b(vo|vj|va|vkr|vcn)\b/.exec(text)?.[1];
+}
+
+/** Rang de langue. MULTI : rang 0, rien ne dit que la langue voulue manque. */
 function languageRank(item: QualityItem, languages: readonly string[]): number {
-  const text = [item.language, item.category, item.label].filter(Boolean).join(' ').toLowerCase();
-  if (/multi/.test(text)) return 0;
-  let language: string | undefined;
-  if (item.isVostfr || /vostfr/.test(text)) language = 'vostfr';
-  else if (/\b(vf[fqi]?|(true)?french|fran[cç]ais)\b/.test(text)) language = 'vf';
-  else language = /\b(vo|vj|va|vkr|vcn)\b/.exec(text)?.[1];
+  if (/multi/.test(versionText(item))) return 0;
+  const language = sourceLanguage(item);
   // Langue non annoncée : après les langues voulues, avant celles qui sont éteintes.
   if (!language) return languages.length;
   const rank = languages.indexOf(language);
@@ -79,11 +93,15 @@ export const isQualityActive = (sort: QualitySort): boolean => sort !== 'manual'
 
 export const isItemOverLimit = (item: QualityItem): boolean => isOverLimit(sourceHeight(item), getMaxQuality());
 
-/** En « Auto », seuls reculent les sources au-dessus de la limite et les liens illisibles. */
+/**
+ * En « Auto », seules reculent les sources sous 720p, au-dessus de la limite ou illisibles.
+ * Le site n'y mesure rien : une hauteur non annoncée n'est pas un défaut, la source garde sa place.
+ */
 export function compareHeights(a: QualityItem, b: QualityItem, sort: QualitySort): number {
-  if (!isQualityActive(sort)) return 0;
-  const [[rankA, valueA], [rankB, valueB]] = [a, b].map((item) => (
-    qualityKey(sourceHeight(item), measuredHeights.get(item.url ?? '') === 0, sort, getMaxQuality())
-  ));
+  const [[rankA, valueA], [rankB, valueB]] = [a, b].map((item) => {
+    const dead = measuredHeights.get(item.url ?? '') === 0;
+    if (sort === 'manual' && !dead && !sourceHeight(item)) return [0, 0];
+    return qualityKey(sourceHeight(item), dead, sort, getMaxQuality());
+  });
   return rankA - rankB || valueA - valueB;
 }

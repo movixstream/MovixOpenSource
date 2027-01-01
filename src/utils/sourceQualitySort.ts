@@ -116,6 +116,17 @@ export async function sortSourcesByQuality<
   };
 }
 
+/**
+ * Animés : lit la hauteur des flux que Movix joue lui-même, si la qualité
+ * décide du lancement. Le réglage est celui des films et séries, comme sur les télés.
+ */
+export async function measureDirectSources(sources: Array<{ url: string; isM3u8?: boolean }>): Promise<void> {
+  if (getSourcePriorityPrefs().categories.moviesTv.qualitySort === 'manual') return;
+  await measureHeights(sources
+    .filter(({ isM3u8 }) => isM3u8)
+    .map(({ url }) => ({ url, isFile: !/\.m3u8(\?|$)/i.test(url) })));
+}
+
 export function sortByQuality<T extends QualityItem>(items: T[], topLevel: TopLevelSourceId): T[] {
   const { patternOverrides, customHosters } = getSourcePriorityPrefs();
   const options = { patternOverrides, customHosters };

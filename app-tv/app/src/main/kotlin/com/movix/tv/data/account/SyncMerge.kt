@@ -2,6 +2,7 @@ package com.movix.tv.data.account
 
 import com.movix.tv.data.local.AntiSpoiler
 import com.movix.tv.data.local.Library
+import com.movix.tv.ui.player.SkipSettings
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -29,7 +30,6 @@ object SyncMerge {
         Regex("^watched_(movie|tv)$"),
         Regex("^watched_episodes_tv_\\d+$"),
         Regex("^${AntiSpoiler.KEY}$"),
-        Regex("^${Library.HISTORY_DISABLED_KEY}$"),
         Regex("^favorite_(movie|collections)$"),
         Regex("^favorites_tv$"),
         Regex("^watchlist_collections$"),
@@ -38,7 +38,10 @@ object SyncMerge {
         Regex("^episodeReleaseAlerts$"),
     )
 
-    fun isSynced(key: String): Boolean = SYNCED.any { it.matches(key) }
+    /** Réglages du site : reçus, jamais envoyés, pour qu'une vieille valeur de la télé ne les change pas. */
+    private val RECEIVED = setOf(Library.HISTORY_DISABLED_KEY, SkipSettings.KEY)
+
+    fun isSynced(key: String): Boolean = key in RECEIVED || SYNCED.any { it.matches(key) }
 
     private fun isProgress(key: String) = key.startsWith("progress_")
 
@@ -59,9 +62,8 @@ object SyncMerge {
             val l = local[key]
             val r = remote[key]
             if (l == r) continue
-            // Réglage du site : reçu, jamais envoyé, pour qu'une vieille valeur de la télé ne le change pas.
             // Profil entièrement vide (serveur en panne) : gardé.
-            if (key == Library.HISTORY_DISABLED_KEY) {
+            if (key in RECEIVED) {
                 if (remote.isNotEmpty()) apply[key] = r
                 continue
             }
@@ -145,7 +147,7 @@ object SyncMerge {
      * autre appareil vient d'y ajouter. Vide si rien n'a changé.
      */
     fun ops(key: String, value: String?, baseRaw: String?): List<SyncOp> {
-        if (key == Library.HISTORY_DISABLED_KEY) return emptyList()
+        if (key in RECEIVED) return emptyList()
         if (value == null) return listOf(SyncOp(key, null))
         if (value == baseRaw) return emptyList()
         val new = if (isProgress(key)) null else parse(value)

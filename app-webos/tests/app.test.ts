@@ -20,6 +20,11 @@ import * as marks from '../src/app/lib/marks';
 import { antiSpoiler, hides, toggleAntiSpoiler } from '../src/app/lib/spoiler';
 import { positionToSave } from '../../src/utils/watchProgress';
 import { langOf, parseSubtitles, textAt } from '../src/app/lib/subs';
+import { AutoTrack, pickAutoAudio, pickAutoSubtitle } from '../../src/utils/autoTracks';
+import auto from '../../tests/fixtures/sous-titres.json';
+import passer from '../../tests/fixtures/passer.json';
+import { applyProviderPreferences, mergeTrustedProposals } from '../../src/utils/segmentConsensus';
+import { parseSkipSettings, resolveSegmentMode } from '../../src/utils/skipSegmentPrefs';
 
 const src = (o: Partial<Source>): Source => ({ id: Math.random().toString(), provider: 'FSTREAM', label: '', language: 'VF', kind: 'hls', headers: {}, subtitles: [], ...o } as Source);
 
@@ -32,6 +37,12 @@ test('sous-titres : SRT, WebVTT et répliques qui se chevauchent', () => {
   eq(langOf('fre'), 'fr');
   eq(langOf('fr-CA'), 'fr');
 });
+for (const c of auto.subtitles as any[])
+  test(`sous-titres d’office : ${c.name}`, () => {
+    const found = pickAutoSubtitle<AutoTrack & { id: string }>(c);
+    eq(found ? found.id : null, c.expected);
+  });
+for (const c of auto.audio) test(`son d’office : ${c.name}`, () => eq(pickAutoAudio(c.tracks, c.wanted, c.original), c.expected));
 test('sources : langue voulue d’abord, sans doublon', () => {
   const all = [src({ streamUrl: 'a', language: 'VOSTFR' }), src({ streamUrl: 'b', provider: 'PURSTREAM' }), src({ streamUrl: 'c', provider: 'VODIX' }), src({ streamUrl: 'c', provider: 'LINKS' })];
   same(playable(all, 'VF').map((s) => s.streamUrl), ['c', 'b', 'a']);
@@ -175,6 +186,16 @@ test('lecteurs : une vidéo disparue se distingue d’un hébergeur en panne', (
   ['Vidara: HTTP 404', 'VOE: No M3U8 source found', 'Uqload: File was deleted'].forEach((e) => eq(isGone(e), true, e));
   ['LuluStream: HTTP 521', 'DoodStream: HTTP 403', 'timeout', null].forEach((e) => eq(isGone(e), false, String(e)));
 });
+
+const skipSettings = (value: any) => parseSkipSettings(value === null ? null : JSON.stringify(value));
+for (const c of passer.mode as any[]) test(`passer, mode : ${c.name}`, () => eq(resolveSegmentMode(skipSettings(c.settings), c.kind), c.mode));
+for (const c of passer.segments as any[])
+  test(`passer : ${c.name}`, () => {
+    const settings = skipSettings(c.settings);
+    let found = applyProviderPreferences(c.segments, settings, c.duration);
+    if (settings.trustPendingProposals) found = mergeTrustedProposals(found, c.community, settings, c.duration);
+    eq(JSON.stringify(found.filter((s) => resolveSegmentMode(settings, s.type) !== 'off').map((s) => [s.type, s.start, s.end])), JSON.stringify(c.expected));
+  });
 
 test('bandeau : saisons ou durée, puis deux genres', () => {
   // Les textes sont vides ici : seule leur clé est rendue.
