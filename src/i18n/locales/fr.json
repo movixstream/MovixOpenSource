@@ -3470,16 +3470,20 @@
       "sectionSources": "Sources",
       "qualitySortLabel": "Choix de la source au lancement",
       "qualitySort": {
-        "manual": "Mon ordre",
+        "manual": "Auto",
         "best": "Meilleure qualité",
         "lowest": "Plus basse qualité"
       },
       "qualitySortHint": {
-        "manual": "Le site lance la première source disponible de la liste ci-dessous.",
+        "manual": "Le site lance la première source disponible, dans l'ordre des sources ci-dessous.",
         "best": "Le site mesure les sources allumées et lance la meilleure. L'ordre ne compte plus.",
         "lowest": "Le site mesure les sources allumées et lance la plus légère. L'ordre ne compte plus."
       },
-      "qualitySortSources": "Sources que le site peut lancer",
+      "maxQuality": "Qualité maximale",
+      "maxQualityNone": "Sans limite",
+      "maxQualityHint": "Sur cet appareil seulement. Une image plus grande n'est lancée que s'il n'y a rien d'autre dans la langue préférée.",
+      "sourceOrderAdvanced": "Ordre des sources et des hosters (avancé)",
+      "qualitySortSources": "Sources que le site peut lancer (avancé)",
       "sources": {
         "kisskh": "KissKH"
       },

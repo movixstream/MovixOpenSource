@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import type { MaxQuality, QualitySort } from '../../../../src/utils/qualityRule';
 
 /** Clés enregistrées sur la télé. Mêmes noms que ceux du site pour ce qui se synchronise. */
 type Values = { [key: string]: string };
@@ -93,9 +94,11 @@ export interface Prefs {
   rowHidden: string[];
   sub: SubStyle;
   kids: number;
+  /** Qualité maximale, propre à la télé ; 0 : sans limite. */
+  maxQuality: MaxQuality;
   tmdbKey: string;
 }
-const DEFAULTS: Prefs = { lang: '', accent: 'red', autoplay: true, banner: true, saver: 5, prompt: true, railHidden: [], rowOrder: [], rowHidden: [], sub: SUB_STYLE, kids: 0, tmdbKey: '' };
+const DEFAULTS: Prefs = { lang: '', accent: 'red', autoplay: true, banner: true, saver: 5, prompt: true, railHidden: [], rowOrder: [], rowHidden: [], sub: SUB_STYLE, kids: 0, maxQuality: 0, tmdbKey: '' };
 export const prefs = (): Prefs => ({ ...DEFAULTS, ...json<Partial<Prefs>>('tv_prefs', {}) });
 export const setPrefs = (p: Partial<Prefs>) => setJson('tv_prefs', { ...prefs(), ...p });
 
@@ -103,11 +106,13 @@ export const setPrefs = (p: Partial<Prefs>) => setJson('tv_prefs', { ...prefs(),
 export interface Playback {
   audio: string;
   version: 'VF' | 'VOSTFR' | 'VO';
+  /** Choix de la source au lancement, mêmes valeurs que le site. */
+  quality: QualitySort;
   /** Par version : `off` ou une langue ; absente : choix automatique. */
   subtitles: { [version: string]: string };
   remember: boolean;
 }
-export const PLAYBACK: Playback = { audio: 'fr', version: 'VF', subtitles: {}, remember: true };
+export const PLAYBACK: Playback = { audio: 'fr', version: 'VF', quality: 'manual', subtitles: {}, remember: true };
 const playbackKey = () => {
   const a = json<any>('tv_account', null);
   return a ? `tv_playback_${a.userId}_${a.profileId}` : 'tv_playback';

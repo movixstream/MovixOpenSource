@@ -3461,16 +3461,20 @@
       "sectionSources": "Sources",
       "qualitySortLabel": "How the source is picked at launch",
       "qualitySort": {
-        "manual": "My order",
+        "manual": "Auto",
         "best": "Best quality",
         "lowest": "Lowest quality"
       },
       "qualitySortHint": {
-        "manual": "The site launches the first available source in the list below.",
+        "manual": "The site launches the first available source, following the source order below.",
         "best": "The site measures the enabled sources and launches the best one. The order no longer matters.",
         "lowest": "The site measures the enabled sources and launches the lightest one. The order no longer matters."
       },
-      "qualitySortSources": "Sources the site can launch",
+      "maxQuality": "Maximum quality",
+      "maxQualityNone": "No limit",
+      "maxQualityHint": "On this device only. A larger picture is launched only when nothing else exists in the preferred language.",
+      "sourceOrderAdvanced": "Source and host order (advanced)",
+      "qualitySortSources": "Sources the site can launch (advanced)",
       "sources": {
         "kisskh": "KissKH"
       },

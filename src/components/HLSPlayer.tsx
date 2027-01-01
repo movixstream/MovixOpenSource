@@ -46,6 +46,7 @@ import type {
 import axios from 'axios';
 import type pakoType from 'pako';
 import { loadHlsModule } from '../utils/loadHlsModule';
+import { getMaxQuality } from '../utils/sourceQuality';
 import { noteHlsCreation } from '../utils/hlsReloadWatch';
 import { createEditListFragmentLoader } from '../utils/fmp4EditList';
 
@@ -1851,7 +1852,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
     hlsQualityPreferences.set(contentQualityKey, preference);
     if (!hls) return;
 
-    const target = selectLevelForPreference(qualitiesRef.current, preference, 1080);
+    const target = selectLevelForPreference(qualitiesRef.current, preference, getMaxQuality() || 1080);
     if (preference === 'auto') {
       hls.autoLevelCapping = target;
       hls.currentLevel = -1;
@@ -4300,7 +4301,7 @@ const HLSPlayer = forwardRef<HLSPlayerRef, HLSPlayerProps>(({
         setQualities(nextOptions);
 
         const requested = nextOptions.length === 0 ? 'auto' : qualityPreferenceRef.current;
-        const targetLevel = selectLevelForPreference(nextOptions, requested, 1080);
+        const targetLevel = selectLevelForPreference(nextOptions, requested, getMaxQuality() || 1080);
         if (requested === 'auto') {
           hls.autoLevelCapping = targetLevel;
           hls.startLevel = targetLevel;

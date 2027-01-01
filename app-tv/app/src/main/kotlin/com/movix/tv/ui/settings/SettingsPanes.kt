@@ -363,6 +363,23 @@ internal fun PlaybackPane() {
                 { save(prefs.copy(version = it)) },
             )
         }
+        PrefBlock(stringResource(R.string.playback_quality), stringResource(R.string.playback_quality_body)) {
+            ChoiceRow(
+                "",
+                PlaybackPrefs.QUALITIES.zip(listOf(R.string.playback_quality_manual, R.string.playback_quality_best, R.string.playback_quality_lowest))
+                    .map { (mode, label) -> mode to stringResource(label) },
+                prefs.quality.takeIf { it in PlaybackPrefs.QUALITIES } ?: "manual",
+                { save(prefs.copy(quality = it)) },
+            )
+        }
+        PrefBlock(stringResource(R.string.playback_max), stringResource(R.string.playback_max_body)) {
+            ChoiceRow(
+                "",
+                UiPrefs.MAX_QUALITIES.map { it to if (it == 0) stringResource(R.string.playback_max_none) else "${it}p" },
+                UiPrefs.maxQuality(values),
+                { write(UiKeys.MAX_QUALITY, if (it == 0) null else it.toString()) },
+            )
+        }
         PrefBlock(stringResource(R.string.playback_subs), stringResource(R.string.playback_subs_body)) {
             // Une préférence par version : couper les sous-titres d'une VF ne les coupe pas en VOSTFR.
             listOf(

@@ -1,3 +1,4 @@
+import { MAX_QUALITIES, MaxQuality, QUALITY_SORTS, QualitySort } from '../../../../src/utils/qualityRule';
 import { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import * as account from '../lib/account';
@@ -277,7 +278,7 @@ const RailPane = () => {
 
 const Playback = () => {
   const p = store.playback();
-  const { autoplay } = store.prefs();
+  const { autoplay, maxQuality } = store.prefs();
   const a = account.account();
   const langs = (now?: string): Choices<string> => ['fr', 'en'].concat(now && ['fr', 'en', 'off'].indexOf(now) < 0 ? now : []).map((c) => [c, langName(c)] as [string, string]);
   return (
@@ -291,6 +292,12 @@ const Playback = () => {
       </Block>
       <Block title={t('playback_version')} body={t('playback_version_body')}>
         <Choice options={(['VF', 'VOSTFR', 'VO'] as const).map((v) => [v, v] as [store.Playback['version'], string])} value={p.version} onPick={(version) => store.setPlayback({ version })} />
+      </Block>
+      <Block title={t('playback_quality')} body={t('playback_quality_body')}>
+        <Choice options={QUALITY_SORTS.map((q) => [q, t(`playback_quality_${q}`)] as [QualitySort, string])} value={p.quality} onPick={(quality) => store.setPlayback({ quality })} />
+      </Block>
+      <Block title={t('playback_max')} body={t('playback_max_body')}>
+        <Choice options={MAX_QUALITIES.map((q) => [q, q ? `${q}p` : t('playback_max_none')] as [MaxQuality, string])} value={maxQuality} onPick={(max) => store.setPrefs({ maxQuality: max })} />
       </Block>
       <Block title={t('playback_subs')} body={t('playback_subs_body')}>
         {['VO', 'VOSTFR', 'VF'].map((v) => (

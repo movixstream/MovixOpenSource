@@ -1,11 +1,13 @@
 // src/utils/sourcePriorityPrefs.ts
+import { QUALITY_SORTS } from './qualityRule';
 import {
-  TOP_LEVEL_SOURCE_IDS, BUILTIN_HOSTER_IDS, LANGUAGE_IDS, QUALITY_SORTS,
+  TOP_LEVEL_SOURCE_IDS, BUILTIN_HOSTER_IDS, LANGUAGE_IDS,
   DEPRECATED_SOURCE_IDS, DEPRECATED_HOSTER_IDS,
   type TopLevelSourceId, type HosterId, type LanguageId,
   type SourcePriorityPrefs, type PriorityCategory,
   type MoviesTvPrefs, type AnimePrefs, type CustomHoster,
 } from '../types/sourcePriority';
+import { setMaxQuality } from './sourceQuality';
 
 const STORAGE_KEY = 'settings_source_priority_prefs';
 const CHANGE_EVENT = 'movix-source-priority-changed';
@@ -449,6 +451,7 @@ export function setSourcePriorityPrefs(next: SourcePriorityPrefs): void {
 export function resetSourcePriorityPrefs(): void {
   if (typeof window === 'undefined') return;
   setSourcePriorityPrefs(buildDefaults());
+  setMaxQuality(0);
 }
 
 export function subscribeToPriorityChanges(cb: (prefs: SourcePriorityPrefs) => void): () => void {
