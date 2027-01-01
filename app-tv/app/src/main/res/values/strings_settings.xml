@@ -47,6 +47,7 @@
     <string name="subs_color_yellow">Jaune</string>
     <string name="subs_color_cyan">Cyan</string>
     <string name="subs_color_green">Vert</string>
+    <string name="subs_color_other">Autre</string>
     <string name="subs_font">Police</string>
     <string name="subs_font_standard">Standard</string>
     <string name="subs_font_atkinson">Atkinson Hyperlegible</string>
@@ -76,6 +77,7 @@
     <string name="home_screensaver_body">Après ce délai sans toucher la télécommande.</string>
     <string name="home_screensaver_off">Coupé</string>
     <string name="home_screensaver_min">%1$d min</string>
+    <string name="home_screensaver_sec">%1$d s</string>
 
     <!-- Menu de gauche -->
     <string name="rail_body">Cache les entrées dont tu ne te sers pas. Paramètres reste toujours là.</string>

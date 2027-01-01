@@ -84,7 +84,6 @@ import androidx.tv.material3.Text
 import com.movix.tv.R
 import com.movix.tv.container
 import com.movix.tv.data.local.SubtitleStyle
-import com.movix.tv.data.local.UiKeys
 import com.movix.tv.data.local.UiPrefs
 import com.movix.tv.data.movix.PlayRequest
 import com.movix.tv.data.party.PartyEnding
@@ -232,7 +231,7 @@ fun PlayerScreen(target: PlayTarget, onExit: () -> Unit, seat: PartySeat? = null
     var creditsKept by remember(c.target.request) { mutableStateOf(false) }
     // Au bout de la vidéo, la carte revient même si on l'avait fermée pour regarder le générique.
     val nextCard = !c.guided && ((c.nearEnd && !creditsKept) || (c.ended && c.next != null)) && !c.stillWatching
-    val autoplay = UiPrefs.flag(values, UiKeys.AUTOPLAY_NEXT)
+    val autoplay = UiPrefs.autoplayNext(values)
     var countdown by remember { mutableIntStateOf(NEXT_COUNTDOWN_S) }
     LaunchedEffect(episodesOpen) { c.choosingEpisode = episodesOpen }
     // Vidéo finie : les commandes ne se cachent plus seules et masqueraient le compte à rebours.
@@ -246,7 +245,7 @@ fun PlayerScreen(target: PlayTarget, onExit: () -> Unit, seat: PartySeat? = null
         while (countdown > 0) { delay(1_000); countdown-- }
         c.autoAdvance()
     }
-    val subStyle = remember(values[UiKeys.SUBTITLE_STYLE]) { UiPrefs.subtitleStyle(values) }
+    val subStyle = remember(values) { UiPrefs.subtitleStyle(values) }
 
     // Bouton du coin : ce que propose le salon, sinon passer le passage en cours.
     val voting = c.party?.takeIf { it.vote?.voted == false && it.voteLeft > 0 }
@@ -874,7 +873,7 @@ private fun StillWatching(c: PlayerController, onContinue: () -> Unit, onStop: (
 @Composable
 private fun SubtitleText(text: String, style: SubtitleStyle) {
     val scale = style.size.coerceIn(50, 300) / 100f
-    val color = Color(SubtitleStyle.COLORS[style.color] ?: 0xFFFFFFFF)
+    val color = Color(SubtitleStyle.argb(style.color))
     val base = MovixType.Button.copy(fontFamily = subtitleFontFamily(style.font), fontSize = 21.sp * scale, lineHeight = 28.sp * scale)
     val bgAlpha = style.background.coerceIn(0, 100) / 100f
     val outlinePx = with(LocalDensity.current) { (3.5f * scale).dp.toPx() }

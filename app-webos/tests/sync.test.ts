@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import deconnexion from '../../tests/fixtures/deconnexion.json';
 import refus from '../../tests/fixtures/refus.json';
 import cases from '../../tests/fixtures/synchro.json';
+import { isFollowed } from '../src/app/lib/followed';
 import * as account from '../src/app/lib/account';
 import * as library from '../src/app/lib/library';
 import * as marks from '../src/app/lib/marks';
@@ -47,13 +48,27 @@ let during: (() => void) | null = null;
   if (status !== 200 && /api\/sync$|\/a\/data$|api\/check-vip$/.test(url)) return { ok: true, json: async () => ({ status, body: '{}' }) };
   let out: any = {};
   if (url.endsWith('api/check-vip')) out = { vip: o.body.indexOf('CLE-') >= 0, expiresAt: '2030-01-01', reason: o.body.indexOf('finie') >= 0 ? 'key_expired' : undefined };
-  else if (url.endsWith('/data')) out = { data: raw(server[url.split('/').slice(-2)[0]]) };
+  else if (url.endsWith('/data')) {
+    const data = server[url.split('/').slice(-2)[0]];
+    out = { data: raw(data) };
+    Object.keys(data).filter(isFollowed).forEach((k) => (out.data[k] = data[k]));
+  }
   else if (url.endsWith('api/sync')) {
     const b = JSON.parse(body);
     const data = server[b.profileId];
     for (const op of b.ops as SyncOp[]) {
       if (op.op === 'remove') {
         delete data[op.key];
+        continue;
+      }
+      if (op.op === 'objPatch') {
+        data[op.key] = { ...JSON.parse(data[op.key] || '{}'), ...op.delta!.set };
+        op.delta!.remove.forEach((k) => delete data[op.key][k]);
+        data[op.key] = JSON.stringify(data[op.key]);
+        continue;
+      }
+      if (op.op === 'set' && isFollowed(op.key)) {
+        data[op.key] = op.value;
         continue;
       }
       const list = (data[op.key] || []).filter((x: any) => !op.value || x.id !== op.value.id);
@@ -326,4 +341,73 @@ test('« Vu » : écrit même si TMDB ne répond pas, sauf un épisode pas encor
   eq(marks.isMarked(show), true);
   await marks.toggleMarked(show, false);
   eq(marks.isMarked(show), false);
+});
+
+const b = { id: 'b', name: 'B', avatar: null };
+const fresh = async (tv: () => void) => {
+  await account.logout();
+  ['tv_prefs', 'tv_playback', 'tv_playback_u_a', 'tv_playback_u_b', 'tv_followed', 'tv_party_name'].forEach((k) => store.set(k, null));
+  tv();
+};
+test('réglages : le choix fait sur la télé avant la mise à jour part une fois par profil, puis le compte commande', async () => {
+  await fresh(() => {
+    store.setPrefs({ lang: 'en', saver: 10, accent: 'blue' });
+    store.setPlayback({ version: 'VOSTFR' });
+  });
+  await link([1]);
+  same([server.a.user_language, server.a.screensaver_enabled, server.a.screensaver_timeout, server.a.playerAutoNextEpisodePref], ['en', 'true', '600', undefined]);
+  eq(JSON.parse(server.a.settings_source_priority_prefs).categories.moviesTv.languageOrder[0].id, 'vostfr');
+  // Changé sur le site : suivi, même pour revenir à l'origine ou tout effacer.
+  server.a.user_language = 'fr';
+  server.a.screensaver_enabled = 'false';
+  await account.sync();
+  same([store.prefs().lang, store.prefs().saver, store.prefs().accent], ['fr', 0, 'blue']);
+  delete server.a.screensaver_enabled;
+  delete server.a.screensaver_timeout;
+  await account.sync();
+  eq(store.prefs().saver, 5);
+  eq(server.a.screensaver_enabled, undefined);
+  // Autre profil, jamais réglé : le choix d'avant la mise à jour, pas celui du premier.
+  await account.switchProfile(b);
+  await account.push();
+  same([store.prefs().lang, store.prefs().saver, server.b.user_language], ['en', 10, 'en']);
+  // Retour : le premier profil garde les siens, rien n'est renvoyé.
+  await account.switchProfile({ id: 'a', name: 'A', avatar: null });
+  await account.push();
+  same([store.prefs().lang, store.prefs().saver, server.a.screensaver_enabled], ['fr', 5, undefined]);
+});
+test('réglages : changés sur la télé, seul leur champ part ; profil vide (panne) : gardés', async () => {
+  await fresh(() => {});
+  await link([1]);
+  server.a.subtitleStyle = '{"version":3,"color":"#ffffff","delay":2}';
+  await account.sync();
+  store.setPrefs({ sub: { ...store.prefs().sub, color: 'yellow' }, autoplay: false });
+  store.setPlayback({ audio: 'en', version: 'VF' });
+  server.a.subtitleStyle = '{"version":3,"color":"#ffffff","delay":2,"fontFamily":"lexend"}';
+  await account.push();
+  same(JSON.parse(server.a.subtitleStyle), { version: 3, color: '#ffe066', delay: 2, fontFamily: 'lexend' });
+  same([server.a.playerAutoNextEpisodePref, server.a.settings_source_priority_prefs], ['false', undefined]);
+  const kept = server.a;
+  server.a = {};
+  await account.sync();
+  same([store.prefs().autoplay, store.prefs().sub.color], [false, 'yellow']);
+  server.a = kept;
+});
+test('réglages : « Langue de la télé » ne suit pas le compte et n’y écrit rien ; la déconnexion garde les derniers', async () => {
+  await fresh(() => {});
+  await link([1]);
+  server.a.user_language = 'en';
+  server.a.playerAutoNextEpisodePref = 'false';
+  server.a.watchPartyNickname = 'Léa';
+  await account.sync();
+  same([store.prefs().lang, store.partyName()], ['en', 'Léa']);
+  store.setPrefs({ lang: '' });
+  await account.push();
+  same([store.prefs().lang, server.a.user_language], ['', 'en']);
+  store.setPrefs({ lang: 'fr' });
+  await account.push();
+  same([store.prefs().lang, server.a.user_language], ['fr', 'fr']);
+  await account.logout();
+  same([store.prefs().lang, store.prefs().autoplay, store.partyName(), store.get('user_language')], ['fr', false, '', null]);
+  await fresh(() => {});
 });

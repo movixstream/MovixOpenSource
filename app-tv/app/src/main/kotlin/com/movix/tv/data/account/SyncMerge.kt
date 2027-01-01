@@ -1,6 +1,7 @@
 package com.movix.tv.data.account
 
 import com.movix.tv.data.local.AntiSpoiler
+import com.movix.tv.data.local.FollowedSettings
 import com.movix.tv.data.local.Library
 import com.movix.tv.ui.player.SkipSettings
 import kotlinx.serialization.json.Json
@@ -41,7 +42,7 @@ object SyncMerge {
     /** Réglages du site : reçus, jamais envoyés, pour qu'une vieille valeur de la télé ne les change pas. */
     private val RECEIVED = setOf(Library.HISTORY_DISABLED_KEY, Library.RECOMMENDATIONS_DISABLED_KEY, SkipSettings.KEY)
 
-    fun isSynced(key: String): Boolean = key in RECEIVED || SYNCED.any { it.matches(key) }
+    fun isSynced(key: String): Boolean = key in RECEIVED || key in FollowedSettings.KEYS || SYNCED.any { it.matches(key) }
 
     private fun isProgress(key: String) = key.startsWith("progress_")
 
@@ -62,6 +63,8 @@ object SyncMerge {
             val l = local[key]
             val r = remote[key]
             if (l == r) continue
+            // Réglage, profil entièrement vide (panne ?) : gardé.
+            if (remote.isEmpty() && key in FollowedSettings.KEYS && key !in pending) continue
             // Profil entièrement vide (serveur en panne) : gardé.
             if (key in RECEIVED) {
                 if (remote.isNotEmpty()) apply[key] = r

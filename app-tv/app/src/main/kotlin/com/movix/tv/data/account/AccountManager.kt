@@ -8,6 +8,7 @@ import com.movix.tv.data.age.AgeLimits
 import com.movix.tv.data.age.AgeRules
 import com.movix.tv.data.local.LocalStore
 import com.movix.tv.data.local.TvKeys
+import com.movix.tv.data.local.UiPrefs
 import com.movix.tv.data.movix.VipManager
 import com.movix.tv.data.movix.VipSubmitResult
 import kotlinx.coroutines.CancellationException
@@ -440,7 +441,11 @@ class AccountManager(
         val account = current ?: return
         if (remote) account.sessionId?.let { api.deleteSession(account.token, it) }
         if (parental.hasCode.value) saveLocalLimit(ParentalRules.limitAfterSignOut(account.ageRestriction, localLimit))
-        store.writeAll(SyncManager.libraryKeys(store.snapshot()).plus(listOf(TvKeys.ACCOUNT, TvKeys.VIP_REMOVED, PROFILES_CACHE)).associateWith { null })
+        val values = store.snapshot()
+        store.writeAll(
+            SyncManager.libraryKeys(values).plus(listOf(TvKeys.ACCOUNT, TvKeys.VIP_REMOVED, PROFILES_CACHE)).associateWith { null } +
+                UiPrefs.keep(values, UiPrefs.playbackScope(account.userId, account.profileId)),
+        )
         parental.noteUnlinked()
         publish(null)
         vip.clear()

@@ -156,14 +156,14 @@ private fun View.busy(): Boolean {
 fun ScreensaverHost() {
     val context = LocalContext.current
     val values by context.container.store.values.collectAsStateWithLifecycle()
-    val minutes = UiPrefs.screensaverMinutes(values)
+    val seconds = UiPrefs.screensaverSeconds(values)
     val view = LocalView.current
     val lifeState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val resumed = lifeState.isAtLeast(Lifecycle.State.RESUMED)
 
-    LaunchedEffect(minutes, resumed) {
-        if (minutes <= 0 || !resumed) return@LaunchedEffect
-        val timeout = minutes * 60_000L
+    LaunchedEffect(seconds, resumed) {
+        if (seconds <= 0 || !resumed) return@LaunchedEffect
+        val timeout = seconds * 1_000L
         while (isActive) {
             val wait = timeout - Screensaver.idleMs
             if (wait > 0) { delay(wait.coerceAtMost(CHECK_EVERY_MS)); continue }

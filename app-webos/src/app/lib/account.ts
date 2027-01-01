@@ -112,12 +112,14 @@ function forget(): void {
   const a = account();
   // Avec un code parental, perdre le compte ne lève pas la limite.
   if (a && hasCode()) store.setPrefs({ kids: limitAfterSignOut(a.age, store.prefs().kids) });
-  clearLibrary();
+  store.keepSettings(() => {
+    clearLibrary();
+    store.set('tv_account', null);
+  });
   store.set('tv_watch_meta', null);
   store.set(PENDING, null);
   store.set(SENT_AT, null);
   store.set(CACHED, null);
-  store.set('tv_account', null);
   store.set('tv_vip', null);
   store.set(REMOVED, null);
   noteUnlinked();
@@ -224,6 +226,7 @@ export const switchProfile = (p: Profile): Promise<void> =>
     Object.keys(remote).filter(isSynced).forEach((k) => store.set(k, remote[k], true));
     dataCollection(remote);
     store.setJson('tv_account', { ...a, profileId: p.id, name: p.name, avatar: p.avatar, age: ageLimit(p.ageRestriction) });
+    if (Object.keys(remote).length) store.settle([]);
     profileVip(a, remote);
   });
 
@@ -385,6 +388,8 @@ export const sync = (): Promise<void> =>
     const bases: Pending = {};
     Object.keys(waiting).concat(toSend).forEach((k) => (bases[k] = k in remote ? remote[k] : null));
     store.setJson(PENDING, bases);
+    // Profil entièrement vide : peut-être une panne, à refaire.
+    if (Object.keys(remote).length) store.settle(Object.keys(waiting));
     profileVip(a, remote);
     await send();
   });

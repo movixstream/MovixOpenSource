@@ -476,7 +476,8 @@ private fun colorLabel(id: String, context: android.content.Context): String = c
         "yellow" -> R.string.player_st_yellow
         "cyan" -> R.string.player_st_cyan
         "green" -> R.string.player_st_green
-        else -> R.string.player_st_white
+        "white" -> R.string.player_st_white
+        else -> R.string.subs_color_other
     },
 )
 

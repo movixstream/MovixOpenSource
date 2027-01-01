@@ -4,6 +4,7 @@ import android.util.Log
 import com.movix.tv.data.local.LocalStore
 import com.movix.tv.data.local.Shelves
 import com.movix.tv.data.local.TvKeys
+import com.movix.tv.data.local.UiPrefs
 import com.movix.tv.data.movix.MovixHttpException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -237,11 +238,20 @@ class SyncManager(
             synchronized(outbox) { outbox.clear() }
             persistOutbox()
             accounts.useProfile(profile)
+            if (remote.isNotEmpty()) settle(account.copy(profileId = profile.id), emptySet())
             lastPullAt = System.currentTimeMillis()
         }
         accounts.syncProfileVip(account, remote["access_code"])
         Log.i("MovixSync", "profil changé : ${remote.count { SyncMerge.isSynced(it.key) }} clé(s) reçue(s)")
         return true
+    }
+
+    /** Première synchronisation des réglages du profil : le choix fait sur la télé est envoyé si le compte n'en a pas. */
+    private suspend fun settle(account: Account, pending: Set<String>) {
+        val values = store.snapshot()
+        val sent = UiPrefs.settle(values, UiPrefs.playbackScope(account.userId, account.profileId), pending) ?: return
+        store.writeAll(mapOf(TvKeys.SETTLED to listOfNotNull(values[TvKeys.SETTLED], account.libraryOwner).joinToString("\n")))
+        sent.forEach { (key, value) -> store.set(key, value) }
     }
 
     /** Choix de collecte du profil ; `null` tant qu'il n'est pas connu (profil entièrement vide : peut-être une panne). */
@@ -276,6 +286,8 @@ class SyncManager(
             // Profil entièrement vide : peut-être une panne du serveur, le refus connu reste.
             store.writeAll(if (remote.isEmpty()) result.applyLocal else result.applyLocal + dataCollection(remote))
             synchronized(outbox) { (outbox.keys + result.push).toList().forEach { outbox[it] = remote[it] } }
+            // Profil entièrement vide : peut-être une panne, à refaire.
+            if (remote.isNotEmpty()) settle(account, pending.keys)
             persistOutbox()
             Log.i("MovixSync", "profil fusionné : ${result.applyLocal.size} reçue(s), ${result.push.size} à envoyer")
             false

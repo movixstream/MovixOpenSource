@@ -40,6 +40,7 @@ import androidx.tv.material3.Text
 import com.movix.tv.R
 import com.movix.tv.container
 import com.movix.tv.data.local.AccentColor
+import com.movix.tv.data.local.FollowedSettings
 import com.movix.tv.data.local.HomeRows
 import com.movix.tv.data.local.PlaybackPrefs
 import com.movix.tv.data.local.SubtitleStyle
@@ -74,6 +75,17 @@ private fun rememberUiValues(): Pair<Map<String, String>, (String, String?) -> U
     val values by container.store.values.collectAsStateWithLifecycle()
     return values to { k, v -> scope.launch { container.store.set(k, v) } }
 }
+
+/** Change un réglage qui suit le compte. */
+@Composable
+private fun rememberFollow(): (FollowedSettings) -> Unit {
+    val store = LocalContext.current.container.store
+    val scope = rememberCoroutineScope()
+    return { scope.launch { store.save(it) } }
+}
+
+/** Valeur choisie sur le site et absente de la liste : ajoutée au bout. */
+private fun <T> List<Pair<T, String>>.withCurrent(value: T, name: String) = if (any { it.first == value }) this else this + (value to name)
 
 private val PaneScroll = Modifier.fillMaxSize()
 
@@ -117,9 +129,10 @@ internal fun AppearancePane() {
 
 @Composable
 internal fun SubtitlesPane() {
-    val (values, write) = rememberUiValues()
+    val (values, _) = rememberUiValues()
     val style = UiPrefs.subtitleStyle(values)
-    fun save(next: SubtitleStyle) = write(UiKeys.SUBTITLE_STYLE, if (next == SubtitleStyle()) null else UiPrefs.encode(next))
+    val follow = rememberFollow()
+    fun save(next: SubtitleStyle) = follow(FollowedSettings(subtitles = next))
 
     Column(Modifier.fillMaxSize()) {
         PaneHeader(stringResource(R.string.settings_section_subtitles))
@@ -129,7 +142,8 @@ internal fun SubtitlesPane() {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             ChoiceRow(
                 stringResource(R.string.subs_size),
-                listOf(75, 100, 125, 150, 200).map { it to stringResource(R.string.subs_percent, it) },
+                listOf(75, 100, 125, 150, 200).map { it to stringResource(R.string.subs_percent, it) }
+                    .withCurrent(style.size, stringResource(R.string.subs_percent, style.size)),
                 style.size,
                 { save(style.copy(size = it)) },
             )
@@ -140,7 +154,7 @@ internal fun SubtitlesPane() {
                     "yellow" to stringResource(R.string.subs_color_yellow),
                     "cyan" to stringResource(R.string.subs_color_cyan),
                     "green" to stringResource(R.string.subs_color_green),
-                ),
+                ).withCurrent(style.color, stringResource(R.string.subs_color_other)),
                 style.color,
                 { save(style.copy(color = it)) },
             )
@@ -152,7 +166,8 @@ internal fun SubtitlesPane() {
             )
             ChoiceRow(
                 stringResource(R.string.subs_background),
-                listOf(0, 25, 45, 75).map { it to if (it == 0) stringResource(R.string.subs_bg_none) else stringResource(R.string.subs_percent, it) },
+                listOf(0, 25, 45, 75).map { it to if (it == 0) stringResource(R.string.subs_bg_none) else stringResource(R.string.subs_percent, it) }
+                    .withCurrent(style.background, stringResource(R.string.subs_percent, style.background)),
                 style.background,
                 { save(style.copy(background = it)) },
             )
@@ -195,7 +210,7 @@ private fun SubtitlePreview(style: SubtitleStyle) {
             .background(Brush.verticalGradient(listOf(Color(0xFF3A4A5C), Color(0xFF1C232B), Color(0xFF2B2118)))),
     ) {
         if (backdrop != null) TmdbImage(backdrop, 520.dp, 150.dp, Modifier.fillMaxSize())
-        val color = Color(SubtitleStyle.COLORS[style.color] ?: 0xFFFFFFFF)
+        val color = Color(SubtitleStyle.argb(style.color))
         // 100 % ≈ la taille du lecteur ramenée à la largeur de l'aperçu.
         val size = (13f * style.size.coerceIn(50, 250) / 100f).sp
         val base = TextStyle(fontFamily = subtitleFontFamily(style.font), fontWeight = FontWeight.SemiBold, fontSize = size, lineHeight = size * 1.25f, textAlign = TextAlign.Center)
@@ -219,11 +234,13 @@ private fun SubtitlePreview(style: SubtitleStyle) {
 @Composable
 internal fun LanguageRow() {
     val (values, write) = rememberUiValues()
+    val follow = rememberFollow()
     ChoiceRow(
         "",
         listOf(null to stringResource(R.string.lang_auto), "fr" to "Français", "en" to "English"),
         UiPrefs.language(values),
-        { write(UiKeys.LANGUAGE, it) },
+        // « Langue de la télé » reste sur la télé : le compte garde la sienne.
+        { if (it == null) write(UiKeys.LANGUAGE, UiKeys.FOLLOW_TV) else follow(FollowedSettings(language = it)) },
     )
 }
 
@@ -235,6 +252,7 @@ private val HeaderGap = 4.dp
 @Composable
 internal fun HomePane() {
     val (values, write) = rememberUiValues()
+    val follow = rememberFollow()
     val language = appLanguage()
     val choices = remember(language) { RowRegistry.homeChoices().map { it.id to it.titleIn(language) } }
     val titles = remember(choices) { choices.toMap() }
@@ -261,15 +279,16 @@ internal fun HomePane() {
             { write(UiKeys.BANNER_VIDEO, if (UiPrefs.flag(values, UiKeys.BANNER_VIDEO)) "0" else null) },
             body = stringResource(R.string.home_banner_video_body),
         )
-        val minutes = UiPrefs.screensaverMinutes(values)
+        val seconds = UiPrefs.screensaverSeconds(values)
         Column(Modifier.fillMaxWidth().background(MovixColors.Panel, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 8.dp)) {
             Text(stringResource(R.string.home_screensaver), style = MovixType.Button)
             Text(stringResource(R.string.home_screensaver_body), style = MovixType.Meta)
             ChoiceRow(
                 "",
-                listOf(0, 2, 5, 10, 30).map { it to if (it == 0) stringResource(R.string.home_screensaver_off) else stringResource(R.string.home_screensaver_min, it) },
-                minutes,
-                { write(UiKeys.SCREENSAVER_MIN, if (it == 5) null else it.toString()) },
+                listOf(0, 2, 5, 10, 30).map { it * 60 to if (it == 0) stringResource(R.string.home_screensaver_off) else stringResource(R.string.home_screensaver_min, it) }
+                    .withCurrent(seconds, if (seconds % 60 == 0) stringResource(R.string.home_screensaver_min, seconds / 60) else stringResource(R.string.home_screensaver_sec, seconds)),
+                seconds,
+                { follow(FollowedSettings(saver = it)) },
             )
         }
         Spacer(Modifier.height(10.dp))
@@ -347,16 +366,19 @@ internal fun PlaybackPane() {
     val account by container.accounts.state.collectAsStateWithLifecycle()
     val scope = UiPrefs.playbackScope(account?.userId, account?.profileId)
     val prefs = UiPrefs.playback(values, scope)
-    fun save(next: PlaybackPrefs) =
-        write(UiPrefs.playbackKey(scope), if (scope == null && next == PlaybackPrefs()) null else UiPrefs.encode(next))
+    val follow = rememberFollow()
+    val coroutine = rememberCoroutineScope()
+    fun save(next: PlaybackPrefs) {
+        coroutine.launch { container.store.savePlayback(scope, next) }
+    }
 
     Column(PaneScroll.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PaneHeader(stringResource(R.string.settings_section_playback), bottom = HeaderGap)
-        val autoplay = UiPrefs.flag(values, UiKeys.AUTOPLAY_NEXT)
+        val autoplay = UiPrefs.autoplayNext(values)
         ToggleRow(
             stringResource(R.string.playback_autoplay),
             autoplay,
-            { write(UiKeys.AUTOPLAY_NEXT, if (autoplay) "0" else null) },
+            { follow(FollowedSettings(autoplay = !autoplay)) },
             body = stringResource(R.string.playback_autoplay_body),
         )
         val spoiler = AntiSpoiler.read(values)

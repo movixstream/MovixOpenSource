@@ -9,7 +9,7 @@ import * as nav from '../lib/nav';
 import { EMOJIS, join, Party, publicRooms, Room, roomOf, Ticket } from '../lib/party';
 import { codeIn, gapText, lengthText, requestOf } from '../lib/partyRules';
 import { HttpError, siteNow } from '../lib/service';
-import { get, set } from '../lib/store';
+import { partyName as chosenName, setPartyName } from '../lib/store';
 import { useSides } from '../player/panels';
 import { Brackets, Button, F, Field, Icon, Message, Spinner, useLoad } from '../ui/parts';
 import { qr } from './account';
@@ -19,14 +19,13 @@ export interface Seat {
   ticket: Ticket;
   room: Room;
 }
-const NAME = 'tv_party_name';
 /** Nom proposé dans un salon : le dernier choisi, sinon celui du profil. */
 export function partyName(): string {
   const mine = account();
   const profile = mine && cachedProfiles().filter((p) => p.id === mine.profileId)[0];
-  return get(NAME) || (profile ? profile.name : '');
+  return chosenName() || (profile ? profile.name : '');
 }
-export const rememberName = (name: string) => set(NAME, name);
+export const rememberName = setPartyName;
 export function problem(e: any): string {
   const known = e instanceof HttpError && [400, 404, 429, 503].indexOf(e.status) >= 0;
   return t(known ? `party_error_${e.status}` : 'party_error');

@@ -2,9 +2,13 @@ package com.movix.tv.data.account
 
 import android.content.Context
 import android.content.ContextWrapper
+import com.movix.tv.data.local.FollowedSettings
 import com.movix.tv.data.local.LocalStore
+import com.movix.tv.data.local.PlaybackPrefs
 import com.movix.tv.data.local.Shelves
 import com.movix.tv.data.local.TvKeys
+import com.movix.tv.data.local.UiKeys
+import com.movix.tv.data.local.UiPrefs
 import com.movix.tv.data.movix.MovixApi
 import com.movix.tv.data.movix.VipManager
 import kotlinx.coroutines.CoroutineScope
@@ -122,6 +126,11 @@ class SyncManagerTest {
             "remove" -> data.remove(key)
             "arrayAdd" -> if (list.none { id(it) == id(item) }) data[key] = JsonArray(list + item!!).toString()
             "arrayRemove" -> data[key] = JsonArray(list.filter { id(it) != id(item) }).toString()
+            "objPatch" -> {
+                val delta = op.getValue("delta").jsonObject
+                val old = data[key]?.let { json.parseToJsonElement(it).jsonObject }.orEmpty()
+                data[key] = JsonObject(old + delta["set"]?.jsonObject.orEmpty() - delta["remove"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty().toSet()).toString()
+            }
             else -> error(name)
         }
     }
@@ -420,6 +429,73 @@ class SyncManagerTest {
         sync.flush()
         assertEquals(setOf(1, 2, 3), items(p1["custom_lists"]))
         assertEquals(setOf(1, 2, 3), items(store.read("custom_lists")))
+    }
+
+    @Test
+    fun `les réglages de la télé partent une fois par profil, puis le compte commande`() = runBlocking {
+        val p2 = profiles.getValue("p2")
+        // Un profil entièrement vide passe pour une panne : rien n'y part.
+        p1[LIST] = list(1)
+        p2[LIST] = list(2)
+        store.save(FollowedSettings(language = "en", saver = 600))
+        store.savePlayback(null, PlaybackPrefs(version = "VOSTFR"))
+        link("p1")
+        assertEquals(listOf("en", "true", "600", null), listOf("user_language", "screensaver_enabled", "screensaver_timeout", "playerAutoNextEpisodePref").map(p1::get))
+        assertEquals("VOSTFR", FollowedSettings.read(p1).version)
+        // Changé sur le site : suivi, même pour revenir à l'origine ou tout effacer.
+        p1["user_language"] = "fr"
+        p1["screensaver_enabled"] = "false"
+        sync.pull(force = true)
+        assertEquals("fr", UiPrefs.language(store.snapshot()))
+        assertEquals(0, UiPrefs.screensaverSeconds(store.snapshot()))
+        p1 -= listOf("screensaver_enabled", "screensaver_timeout")
+        sync.pull(force = true)
+        assertEquals(300, UiPrefs.screensaverSeconds(store.snapshot()))
+        assertNull(p1["screensaver_enabled"])
+        // Autre profil, jamais réglé : le choix d'avant la mise à jour, pas celui du premier.
+        sync.switchProfile(LinkedProfile("p2", "B", null))
+        sync.flush()
+        assertEquals("en", p2["user_language"])
+        assertEquals(600, UiPrefs.screensaverSeconds(store.snapshot()))
+        sync.switchProfile(LinkedProfile("p1", "A", null))
+        sync.flush()
+        assertEquals("fr", UiPrefs.language(store.snapshot()))
+        assertNull(p1["screensaver_enabled"])
+    }
+
+    @Test
+    fun `un réglage changé sur la télé envoie seulement son champ, une panne n'efface rien`() = runBlocking {
+        p1["subtitleStyle"] = """{"version":3,"color":"#ffffff","delay":2}"""
+        link("p1")
+        val scope = UiPrefs.playbackScope("u-p1", "p1")
+        store.save(FollowedSettings(subtitles = UiPrefs.subtitleStyle(store.snapshot()).copy(color = "yellow"), autoplay = false))
+        store.savePlayback(scope, UiPrefs.playback(store.snapshot(), scope).copy(audio = "en"))
+        p1["subtitleStyle"] = """{"version":3,"color":"#ffffff","delay":2,"fontFamily":"lexend"}"""
+        sync.flush()
+        assertEquals(json.parseToJsonElement("""{"version":3,"color":"#ffe066","delay":2,"fontFamily":"lexend"}"""), json.parseToJsonElement(p1["subtitleStyle"]!!))
+        assertEquals("false", p1["playerAutoNextEpisodePref"])
+        assertNull("rien d'autre que l'audio n'a changé", p1["settings_source_priority_prefs"])
+        dataBody = """{"data":{}}"""
+        sync.pull(force = true)
+        assertEquals(false, UiPrefs.autoplayNext(store.snapshot()))
+        assertEquals("yellow", UiPrefs.subtitleStyle(store.snapshot()).color)
+    }
+
+    @Test
+    fun `« Langue de la télé » ne suit pas le compte, la déconnexion garde les derniers réglages`() = runBlocking {
+        p1 += mapOf("user_language" to "en", "screensaver_enabled" to "true", "screensaver_timeout" to "30", "watchPartyNickname" to "Léa")
+        link("p1")
+        assertEquals("en", UiPrefs.language(store.snapshot()))
+        store.set(UiKeys.LANGUAGE, UiKeys.FOLLOW_TV)
+        sync.flush()
+        assertNull(UiPrefs.language(store.snapshot()))
+        assertEquals("en", p1["user_language"])
+        store.save(FollowedSettings(language = "fr"))
+        sync.flush()
+        assertEquals("fr", p1["user_language"])
+        logout()
+        val left = store.snapshot()
+        assertEquals(listOf("fr", 30, null, null), listOf(UiPrefs.language(left), UiPrefs.screensaverSeconds(left), UiPrefs.partyName(left), left["user_language"]))
     }
 
     private companion object {

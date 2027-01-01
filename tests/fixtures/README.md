@@ -25,6 +25,18 @@ Cas partagés : `synchro.json` et `refus.json`. Code du site et de LG : `src/uti
 - Profil entièrement vide reçu du serveur : les reprises de l'appareil sont gardées.
 - « Historique désactivé » vient du compte. Les télés le suivent, sans le modifier.
 
+## Réglages qui suivent le compte
+
+Cas partagés : `reglages.json`. Code de LG : `app-webos/src/app/lib/followed.ts`.
+
+- Langue, épisode suivant, écran de veille, style des sous-titres, choix de la source, version préférée et nom dans la WatchParty ont la même valeur sur le site et les télés, par profil. Sans compte, ils restent sur l'appareil.
+- Première synchronisation d'un profil : le vrai choix du compte gagne. S'il n'a rien, ou la valeur d'origine du site, le vrai choix de l'appareil y est envoyé. Ensuite, la dernière modification gagne.
+- Une télé réécrit seulement le champ changé, jamais un format plus récent qu'elle.
+- « Langue de la télé » : cet appareil ne suit pas la langue du compte, qui ne change pas.
+- « VO » n'existe pas sur le site : elle reste sur la télé.
+- Qualité maximale, son 5.1 et DNS chiffré restent sur l'appareil.
+- Se déconnecter laisse les derniers réglages sur l'appareil, sauf le nom de WatchParty du compte : il partirait dans le compte suivant. Celui tapé sur l'appareil avant de relier un compte revient.
+
 ## « Vu » et reprise
 
 Cas partagés : `vu.json`. Code du site et de LG : `src/utils/watchProgress.ts`. Épisode suivant de LG : `API/Mainapi/utils/historyRules.js`.

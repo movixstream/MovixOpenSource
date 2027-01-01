@@ -59,6 +59,16 @@ class LocalStore(context: Context, scope: CoroutineScope) {
         onWrite?.invoke(key, before)
     }
 
+    /** Change des réglages : sur le compte relié pour ceux qui le suivent, sur la télé sinon ([UiPrefs.changes]). */
+    suspend fun save(change: FollowedSettings) = UiPrefs.changes(snapshot(), change).forEach { (key, value) -> set(key, value) }
+
+    /** Préférences de lecture du profil [scope] ; la version et la qualité suivent le compte. */
+    suspend fun savePlayback(scope: String?, prefs: PlaybackPrefs) {
+        val now = UiPrefs.playback(snapshot(), scope)
+        set(UiPrefs.playbackKey(scope), if (scope == null && prefs == PlaybackPrefs()) null else UiPrefs.encode(prefs))
+        if (scope != null) save(FollowedSettings(quality = prefs.quality.takeIf { it != now.quality }, version = prefs.version.takeIf { it != now.version }))
+    }
+
     /** Écritures venues du serveur : en un seul passage, sans prévenir [onWrite]. */
     suspend fun writeAll(values: Map<String, String?>) {
         if (values.isEmpty()) return
@@ -92,6 +102,8 @@ object TvKeys {
     const val SYNC_OUTBOX = "movix_tv_sync_outbox"
     /** Compte et profil à qui appartient la bibliothèque ; absent : télé jamais reliée. */
     const val LIBRARY_OWNER = "movix_tv_library_owner"
+    /** Profils dont la première synchronisation des réglages est faite, un par ligne : voir [UiPrefs.settle]. */
+    const val SETTLED = "movix_tv_settings_followed"
     /** Collecte de données choisie sur le site pour ce profil : « false » = refusée. */
     const val DATA_COLLECTION = "movix_tv_data_collection"
     /** L'écran de connexion a déjà été proposé au premier lancement. */

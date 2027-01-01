@@ -50,7 +50,8 @@ import androidx.tv.material3.Text
 import com.movix.tv.AppContainer
 import com.movix.tv.R
 import com.movix.tv.container
-import com.movix.tv.data.local.TvKeys
+import com.movix.tv.data.local.FollowedSettings
+import com.movix.tv.data.local.UiPrefs
 import com.movix.tv.data.movix.MovixHttpException
 import com.movix.tv.data.party.PartySeat
 import com.movix.tv.data.party.PartySync
@@ -74,7 +75,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Nom proposé dans un salon : le dernier choisi, sinon celui du profil. */
-internal suspend fun AppContainer.partyName(): String = store.read(TvKeys.PARTY_NAME)?.takeIf { it.isNotBlank() }
+internal suspend fun AppContainer.partyName(): String = UiPrefs.partyName(store.snapshot())
     ?: accounts.current?.let { a -> accounts.cachedProfiles().firstOrNull { it.id == a.profileId }?.name }.orEmpty()
 
 /** Pourquoi le salon ne s'ouvre pas. */
@@ -148,7 +149,7 @@ private fun Rooms(onJoin: (PlayTarget, PartySeat) -> Unit, modifier: Modifier) {
                 val request = room.media.request
                 if (request == null) wrong = R.string.party_error_title
                 else {
-                    container.store.set(TvKeys.PARTY_NAME, nickname)
+                    container.store.save(FollowedSettings(partyName = nickname))
                     onJoin(PlayTarget(request, room.media.title, null), PartySeat(ticket, room))
                 }
             } catch (e: CancellationException) {

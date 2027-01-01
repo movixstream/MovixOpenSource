@@ -23,6 +23,7 @@ import com.movix.tv.AppContainer
 import com.movix.tv.data.account.WrappedTracker
 import com.movix.tv.data.account.WrappedView
 import com.movix.tv.data.local.Library
+import com.movix.tv.data.local.FollowedSettings
 import com.movix.tv.data.local.PlaybackPrefs
 import com.movix.tv.data.local.SubtitleStyle
 import com.movix.tv.data.local.TvKeys
@@ -341,7 +342,7 @@ class PlayerController(
             }
             if (state == Player.STATE_ENDED) {
                 saveProgress(ended = true)
-                val autoplay = UiPrefs.flag(container.store.values.value, UiKeys.AUTOPLAY_NEXT)
+                val autoplay = UiPrefs.autoplayNext(container.store.values.value)
                 if (!guided && !choosingEpisode && EndOfVideo.of(next != null, autoplay) == EndOfVideo.SUITE) autoAdvance()
             }
         }
@@ -1153,7 +1154,7 @@ class PlayerController(
 
     /** Écrit le style des sous-titres choisi dans le panneau (appliqué en direct). */
     fun setSubtitleStyle(style: SubtitleStyle) {
-        container.appScope.launch { container.store.set(UiKeys.SUBTITLE_STYLE, UiPrefs.encode(style)) }
+        container.appScope.launch { container.store.save(FollowedSettings(subtitles = style)) }
     }
 
     fun selectVideo(option: TrackOption?) {
@@ -1254,9 +1255,9 @@ class PlayerController(
         val next = update(now)
         if (next == now) return
         savedPrefs = next
-        val key = UiPrefs.playbackKey(prefScope)
+        val scope = prefScope
         // Portée de l'appli : l'écriture finit même si le lecteur se ferme.
-        container.appScope.launch { container.store.set(key, UiPrefs.encode(next)) }
+        container.appScope.launch { container.store.savePlayback(scope, next) }
     }
 
     private fun applySubtitle(choice: SubtitleChoice) {
