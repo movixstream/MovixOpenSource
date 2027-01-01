@@ -21,16 +21,6 @@
         }
       }
     },
-    "%@ · a les commandes" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · has the controls"
-          }
-        }
-      }
-    },
     "Actuel" : {
       "localizations" : {
         "en" : {
@@ -6678,16 +6668,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Themes in common: %@"
-          }
-        }
-      }
-    },
-    "Tirage impossible. Vérifie la connexion." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn't pick a title. Check your connection."
           }
         }
       }

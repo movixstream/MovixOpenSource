@@ -76,15 +76,18 @@ struct ExploreScreen: View {
     var body: some View {
         ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: Theme.Layout.rowGap) {
-                ScreenTitle(text: Text("Explorer"))
-                    .padding(.leading, Theme.Layout.contentLeading)
-                row(nil) {
-                    ForEach(Array(pages.enumerated()), id: \.offset) { index, entry in
-                        Button { router.path.append(.explore(entry.page)) } label: {
-                            ExploreTile(title: Text(entry.title), icon: entry.icon)
+                // Les cartes gardent 20 px au-dessus d'elles pour leur zoom.
+                VStack(alignment: .leading, spacing: Theme.Layout.titleGap - 20) {
+                    ScreenTitle(text: Text("Explorer"))
+                        .padding(.leading, Theme.Layout.contentLeading)
+                    row(nil) {
+                        ForEach(Array(pages.enumerated()), id: \.offset) { index, entry in
+                            Button { router.path.append(.explore(entry.page)) } label: {
+                                ExploreTile(title: Text(entry.title), icon: entry.icon)
+                            }
+                            .buttonStyle(CardButtonStyle())
+                            .prefersRootFocus(index == 0, in: rootFocus)
                         }
-                        .buttonStyle(CardButtonStyle())
-                        .prefersRootFocus(index == 0, in: rootFocus)
                     }
                 }
                 if !providers.isEmpty {

@@ -28,7 +28,7 @@ struct PartyOverlay: View {
         }
         .animation(.easeOut(duration: 0.25), value: recent)
         .animation(.easeOut(duration: 0.25), value: model.partyPanel)
-        .animation(.easeOut(duration: 0.25), value: model.party?.reaction)
+        .animation(.easeOut(duration: 0.25), value: model.party?.reactions)
         .allowsHitTesting(false)
         .onChange(of: menuState, initial: true) { controller.refreshControls() }
         .onChange(of: model.party?.messages ?? []) { old, new in announce(old, new) }
@@ -64,7 +64,7 @@ struct PartyOverlay: View {
     private var menuState: MenuState {
         guard let party = model.party else { return MenuState(lost: model.partyLost != nil) }
         return MenuState(party: ObjectIdentifier(party),
-                         room: [party.room.syncMode, party.room.controlMode, "\(party.room.isPublic == true)\(party.room.chatEnabled != false)",
+                         room: [party.room.syncMode, party.room.controlMode, "\(party.room.isPublic == true)\(party.room.chatEnabled != false)\(party.room.maxParticipants ?? 0)\(party.room.hostId ?? "")",
                                 "\(party.isHost)\(party.canControl)\(party.asked)\(model.partyPanel)\(party.gap != nil)\(party.skippable.first?.id ?? "")\(party.waitingFor.count > 1)\(party.voting)\(party.canCancelPause)"].map { $0 ?? "" }
                              + party.members.map(\.id),
                          // À part : une demande acceptée passe d'une liste à l'autre.
@@ -91,6 +91,7 @@ struct PartyOverlay: View {
         PlayerNotices {
             if let notice = controller.notice { PlayerNotice(Text(verbatim: notice)) }
             if party.status == .reconnecting { PlayerNotice(Text("Connexion au salon perdue, nouvel essai…")) }
+            if party.skipped, party.room.mode == .synchro { PlayerNotice(Text("Le salon ne t'attend plus : ton lecteur se recale sur les autres.")) }
             if party.awaiting { PlayerNotice(Text("En attente du salon")) }
             if let gap = party.gap {
                 let text = PartySync.gapText(Double(gap))
@@ -102,7 +103,7 @@ struct PartyOverlay: View {
             if party.pauseLeft > 0 { PlayerNotice(Text("Pause : reprise dans \(PartySync.gapText(Double(party.pauseLeft)))")) }
             if party.resumeIn > 0 { PlayerNotice(Text("Reprise dans \(party.resumeIn) s")) }
             if party.waitedFor { PlayerNotice(Text("Le salon attend que ta vidéo charge…")) } else if !party.waitingFor.isEmpty { PlayerNotice(Text("Le salon attend \(L10n.names(party.waitingFor.map(\.nickname), in: model.language.resolved))")) }
-            if let reaction = party.reaction { PlayerNotice(Text(verbatim: "\(reaction.emoji)  \(reaction.nickname)")) }
+            ForEach(party.reactions) { PlayerNotice(Text(verbatim: "\($0.emoji)  \($0.nickname)")) }
             if party.isHost, let request = party.requests.first { PlayerNotice(Text("\(request.nickname) demande les commandes")) }
             ForEach(recent) { message in
                 PlayerNotice(Text(line(message)))
@@ -124,7 +125,7 @@ struct PartyOverlay: View {
     }
 
     private func line(_ message: PartyMessage) -> AttributedString {
-        let shown = model.language.resolved == .en ? message.textEn ?? message.text : message.text
+        let shown = PartyMessage.plain(model.language.resolved == .en ? message.textEn ?? message.text : message.text)
         var text = AttributedString(shown), name = AttributedString(message.senderNickname + "  ")
         text.foregroundColor = message.isSystem ? Theme.textMuted : Theme.text
         name.foregroundColor = Theme.accent
@@ -141,7 +142,7 @@ private struct PartyInvitation: View {
         VStack(spacing: 24) {
             Text("Regarder ensemble").font(Theme.display(34)).foregroundStyle(Theme.text)
             QRCodeView(text: SiteLink.page("watchparty/join/\(party.ticket.roomCode)", host: host).absoluteString)
-                .padding(20)
+                .padding(24)
                 .frame(width: 300, height: 300)
                 .background(Theme.text, in: RoundedRectangle(cornerRadius: 24))
             Text(verbatim: party.ticket.roomCode)
@@ -157,12 +158,12 @@ private struct PartyInvitation: View {
                 .foregroundStyle(Theme.textMuted)
                 .multilineTextAlignment(.center)
         }
-        .padding(32)
-        .frame(width: 400)
+        .padding(36)
+        .frame(width: 440)
         .background(.black.opacity(0.85), in: RoundedRectangle(cornerRadius: 36))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
         .padding(.trailing, 96)
-        .padding(.top, 56)
+        .padding(.top, 80)
         .ignoresSafeArea()
     }
 }

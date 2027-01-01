@@ -8,19 +8,21 @@ struct UpdateNotice: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        HStack(alignment: .center, spacing: 120) {
+        HStack(alignment: .top, spacing: 80) {
             VStack(alignment: .leading, spacing: 28) {
                 Text("Mise à jour \(manifest.versionName) disponible")
-                    .font(Theme.display(64))
+                    .font(Theme.display(64, extraBold: true))
                     .foregroundStyle(Theme.text)
                 Text(verbatim: manifest.notes(english: L10n.language == .en))
-                    .font(Theme.body(30))
-                    .foregroundStyle(Theme.text)
-                    .frame(maxWidth: 900, alignment: .leading)
+                    .font(Theme.body(27))
+                    .lineSpacing(8)
+                    .foregroundStyle(Theme.textSoft)
+                    .frame(maxWidth: 1040, alignment: .leading)
                 Text("Pour l'installer, ouvre la page du projet sur ton téléphone ou ton ordinateur et suis les mêmes étapes que la première fois.")
-                    .font(Theme.body(26))
+                    .font(Theme.body(27))
+                    .lineSpacing(8)
                     .foregroundStyle(Theme.textMuted)
-                    .frame(maxWidth: 900, alignment: .leading)
+                    .frame(maxWidth: 1040, alignment: .leading)
                 Button(action: onLater) { Text("Plus tard") }
                     .buttonStyle(PillButtonStyle())
                     .focused($focused)
@@ -36,8 +38,9 @@ struct UpdateNotice: View {
                     .foregroundStyle(Theme.textMuted)
             }
         }
-        .padding(120)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.leading, Theme.Layout.message.x)
+        .padding(.top, Theme.Layout.message.y)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.background)
         .ignoresSafeArea()
         .onExitCommand(perform: onLater)

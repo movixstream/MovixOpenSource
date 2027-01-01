@@ -4,9 +4,16 @@ import Testing
 
 /// WatchParty : protocole du salon, horloge, et ce qu'il faut faire d'un écart.
 struct PartyTests {
+    @Test func messagesLoseTheirMarkup() {
+        #expect(PartyMessage.plain("**Gras** et _penché_, `code`") == "Gras et penché, code")
+        #expect(PartyMessage.plain("2 * 3 = 6") == "2 * 3 = 6")
+    }
+
     @Test func codesComeAloneOrInALink() {
         #expect(PartyTicket.code(in: " ab2cd3 ") == "AB2CD3")
         #expect(PartyTicket.code(in: "https://movix.example/watchparty/join/AB2CD3") == "AB2CD3")
+        #expect(PartyTicket.code(in: "https://movix.example/watchparty/join/AB2CD3?src=qr#chat") == "AB2CD3")
+        #expect(PartyTicket.code(in: "AB2CD3?x=1") == "AB2CD3")
         #expect(PartyTicket.code(in: "AB2CD") == nil && PartyTicket.code(in: "https://movix.example/") == nil)
     }
 
@@ -126,7 +133,8 @@ struct SharedPartyTests {
             let name: String, seen: Seen, now: Double, position: Double, playing: Bool, rate: Double, gesture: Expected?
         }
         struct Code: Decodable { let name: String, typed: String, code: String? }
-        let move: [Move], roomJump: [Jump], gap: [Gap], length: [Gap], left: [Left], gesture: [Gesture], code: [Code]
+        struct Plain: Decodable { let name: String, text: String, plain: String }
+        let move: [Move], roomJump: [Jump], gap: [Gap], length: [Gap], left: [Left], gesture: [Gesture], code: [Code], plain: [Plain]
     }
 
     private let cases: Cases
@@ -134,6 +142,10 @@ struct SharedPartyTests {
 
     init() throws {
         cases = try JSONDecoder().decode(Cases.self, from: Data(contentsOf: Self.fixtures.appending(path: "watchparty-tv.json")))
+    }
+
+    @Test func messagesLoseTheirMarks() {
+        for c in cases.plain { #expect(PartyMessage.plain(c.text) == c.plain, "\(c.name)") }
     }
 
     @Test func followingTheRoom() throws {

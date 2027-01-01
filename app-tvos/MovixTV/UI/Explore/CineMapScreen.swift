@@ -100,6 +100,8 @@ private struct CineStartScreen: View {
                 found = nil
                 if trending.isEmpty { trending = try await model.cineGraph.trending() }
             } else {
+                // Une recherche par pause dans la frappe, pas par lettre.
+                try await Task.sleep(for: .milliseconds(300))
                 let results = try await model.cineGraph.search(typed)
                 try Task.checkCancellation()
                 found = results
@@ -171,6 +173,7 @@ private struct CineMapScreen: View {
             if let map {
                 CineWhyScreen(map: map, key: selection.id, open: open, explore: explore)
                     .environment(\.locale, model.language.locale)
+                    .followsReducedMotion()
             }
         }
     }
@@ -206,7 +209,14 @@ private struct CineMapScreen: View {
 
     private func explore(_ entity: CineEntity) {
         selected = nil
-        router.path.append(.explore(.cineGraph(entity)))
+        // Titre déjà sur le chemin : on y revient, au lieu de l'ajouter une seconde fois.
+        if let known = router.path.indices.suffix(trail.count).first(where: {
+            if case .explore(.cineGraph(let step)) = router.path[$0] { step?.id == entity.id } else { false }
+        }) {
+            router.path.removeSubrange((known + 1)...)
+        } else {
+            router.path.append(.explore(.cineGraph(entity)))
+        }
     }
 }
 
@@ -281,9 +291,7 @@ private struct CineCard: View {
         VStack(spacing: 16) {
             if entity.kind == .person {
                 PersonPhoto(name: entity.title, path: entity.image, size: CastCard.photo)
-                    .overlay(Circle().stroke(Theme.text, lineWidth: state.focused ? 4 : 0))
-                    .scaleEffect(state.pressed ? 0.95 : (state.focused ? 1.08 : 1))
-                    .animation(.spring(response: 0.25, dampingFraction: 0.7), value: state)
+                    .cardFocusEffect(state)
             } else {
                 CineImage(entity: entity, size: Theme.Layout.poster.width).cardFocusEffect(state)
             }
@@ -319,7 +327,7 @@ private struct CineMeta: View {
             if let year = entity.year { Text(verbatim: year) }
             if let rating = entity.rating {
                 HStack(spacing: 6) {
-                    Image(systemName: "star.fill").font(.system(size: 21))
+                    Image(systemName: "star.fill").font(.system(size: 22))
                     Text(verbatim: Format.rating(rating, locale: locale))
                 }
                 .foregroundStyle(Theme.text)
@@ -351,6 +359,10 @@ private struct CineWhyScreen: View {
                             Text(verbatim: item.entity.title)
                                 .font(Theme.display(80, extraBold: true)).foregroundStyle(Theme.text).lineLimit(2)
                             CineMeta(entity: item.entity)
+                            if let overview = item.entity.overview, !overview.isEmpty {
+                                Text(verbatim: overview).font(Theme.body(27)).foregroundStyle(Theme.textSoft).lineLimit(4)
+                                    .frame(maxWidth: 1040, alignment: .leading)
+                            }
                         }
                         link(item)
                         VStack(alignment: .leading, spacing: 12) {

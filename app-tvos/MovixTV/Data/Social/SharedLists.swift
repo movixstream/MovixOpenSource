@@ -62,9 +62,14 @@ nonisolated extension SharedList: Decodable {
 
     /// Par nom de liste, membre, code ou titre contenu.
     static func search(_ lists: [SharedList], _ query: String) -> [SharedList] {
-        let wanted = LiveTv.key(query)
+        let wanted = key(query)
         guard !wanted.isEmpty else { return lists }
-        return lists.filter { list in ([list.name, list.author, list.code] + list.items.map(\.title)).contains { LiveTv.key($0).contains(wanted) } }
+        return lists.filter { list in ([list.name, list.author, list.code] + list.items.map(\.title)).contains { key($0).contains(wanted) } }
+    }
+
+    /// Sans accents ni majuscules, rien de plus : comme sur le site.
+    private static func key(_ text: String) -> String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines).folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
     }
 
     /// Sagas de la liste, dans leur propre rangée ; leurs films sont filtrés par âge à l'ouverture.

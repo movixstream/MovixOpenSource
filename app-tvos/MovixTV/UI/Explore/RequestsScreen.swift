@@ -61,7 +61,7 @@ struct RequestsScreen: View {
     @ViewBuilder
     private var content: some View {
         if feed.failed {
-            LoadFailure("Demandes injoignables") { attempt += 1 }
+            LoadFailure("Demandes injoignables", movix: true) { attempt += 1 }
         } else if let requests = feed.items {
             if requests.isEmpty {
                 Text(scope == .all && filter.status != nil ? "Aucune demande ne correspond à ce filtre." : "Aucune demande. Une demande se fait sur le site Movix.").font(Theme.body(28)).foregroundStyle(Theme.textMuted)
@@ -142,6 +142,7 @@ struct RequestScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
     @State private var item: MediaItem?
+    @FocusState private var onSheet: Bool
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -161,8 +162,9 @@ struct RequestScreen: View {
                 }
                 .font(Theme.body(27, weight: .medium))
                 .foregroundStyle(Theme.textMuted)
-                Button { router.open(item ?? request.card()) } label: { Text("Voir la fiche") }
+                Button { router.open(item ?? request.card()) } label: { Label("Voir la fiche", systemImage: "info.circle") }
                     .buttonStyle(PillButtonStyle())
+                    .focused($onSheet)
                 if let overview = item?.overview, !overview.isEmpty {
                     Text(verbatim: overview).foregroundStyle(Theme.text.opacity(0.85)).lineLimit(4)
                 }
@@ -179,7 +181,7 @@ struct RequestScreen: View {
                         ForEach(Array(request.history.enumerated().reversed()), id: \.offset) { _, step in
                             HStack(spacing: 20) {
                                 StatusBadge(status: step.status, size: 24)
-                                if let date = step.date { Text(date, format: .dateTime.day().month().year()).foregroundStyle(Theme.textMuted) }
+                                if let date = step.date { Text(date, format: .dateTime.day().month(.wide).year()).foregroundStyle(Theme.textMuted) }
                                 if let reason = step.reason { Text(verbatim: reason).foregroundStyle(Theme.text).lineLimit(1) }
                             }
                             .accessibilityElement(children: .combine)
@@ -197,6 +199,7 @@ struct RequestScreen: View {
         }
         .ignoresSafeArea()
         .toolbar(.hidden, for: .navigationBar)
+        .defaultFocus($onSheet, true)
         .task(id: model.catalogRevision) { item = await model.title(of: request) }
     }
 

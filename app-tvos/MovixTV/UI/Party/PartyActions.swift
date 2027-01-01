@@ -1,10 +1,15 @@
 import SwiftUI
 
 extension AppModel {
+    /// Nom d'un salon ouvert sans profil ni nom choisi.
+    static let partyFallbackName = "Apple TV"
+
     /// Nom proposé dans un salon : le dernier choisi, sinon celui du profil.
     var partyName: String {
-        UserDefaults.standard.string(forKey: PartyName.key) ?? accounts.profiles.first { $0.id == accounts.account?.profileId }?.name ?? ""
+        UserDefaults.standard.string(forKey: PartyName.key) ?? profileName
     }
+
+    private var profileName: String { accounts.profiles.first { $0.id == accounts.account?.profileId }?.name ?? "" }
 
     /// Entre dans un salon ; rend le titre à lire.
     func joinParty(code: String, name: String) async throws -> PlayTarget {
@@ -58,6 +63,8 @@ extension AppModel {
         partyLost = nil
         next.siteHost = accounts.siteHost
         party = next
+        // Seul un nom tapé se garde : celui du profil suit le profil.
+        guard name != partyName, name != Self.partyFallbackName else { return }
         UserDefaults.standard.set(name, forKey: PartyName.key)
         settings.save(FollowedSettings(partyName: name))
     }
@@ -71,7 +78,7 @@ enum PartyProblem: Error {
         case PartyProblem.unknownTitle: String(localized: "Ce salon passe une vidéo que l'appli ne sait pas retrouver.", bundle: L10n.bundle)
         case PartyProblem.limited: WatchParty.Ending.limited.text
         case AccountError.http(404): String(localized: "Aucun salon avec ce code.", bundle: L10n.bundle)
-        case AccountError.http(400): String(localized: "Ce salon est complet.", bundle: L10n.bundle)
+        case AccountError.partyFull: String(localized: "Ce salon est complet.", bundle: L10n.bundle)
         case AccountError.http(429): String(localized: "Trop d'essais ou de salons ouverts. Réessaie dans quelques minutes.", bundle: L10n.bundle)
         case AccountError.http(503): String(localized: "Plus de place sur le serveur pour l'instant.", bundle: L10n.bundle)
         default: String(localized: "Salons injoignables. Réessaie plus tard.", bundle: L10n.bundle)

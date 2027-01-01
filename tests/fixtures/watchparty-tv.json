@@ -76,5 +76,12 @@
     {"name": "Épisode spécial (saison 0)", "media": {"title": "A", "mediaType": "tv", "mediaId": "94997", "seasonNumber": 0, "episodeNumber": 2, "isAnime": false}, "request": {"type": "tv", "id": 94997, "season": 0, "episode": 2, "animeMode": false}},
     {"name": "Film", "media": {"title": "A", "mediaType": "movie", "mediaId": "27205", "seasonNumber": null}, "request": {"type": "movie", "id": 27205}},
     {"name": "Titre inconnu", "media": {"title": "A", "mediaType": "movie", "mediaId": null}, "request": null}
+  ],
+  "plain": [
+    {"name": "Message : Gras, italique et barré", "text": "**Bravo** à *tous*, ~~non~~", "plain": "Bravo à tous, non"},
+    {"name": "Message : Lien et code", "text": "[ici](https://exemple.test) et `mot`", "plain": "ici et mot"},
+    {"name": "Message : Titre et citation", "text": "# Pause\n> ok", "plain": "Pause\nok"},
+    {"name": "Message : Gras et italique ensemble", "text": "***vite***", "plain": "vite"},
+    {"name": "Message : Calcul et nom à tirets bas : gardés", "text": "2 * 3 * 4 = mon_nom_long", "plain": "2 * 3 * 4 = mon_nom_long"}
   ]
 }

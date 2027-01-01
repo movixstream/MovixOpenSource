@@ -28,9 +28,12 @@ extension CineZoneKind {
 enum CineText {
     private static func text(_ value: String.LocalizationValue) -> String { String(localized: value, bundle: L10n.bundle) }
 
-    /// « A et B », « A, B et C ».
+    /// « A et B », « A, B et C » ; quatre noms au plus, puis « et 2 autres ».
     static func names(_ people: [CineEntity]) -> String {
-        L10n.names(people.map(\.title))
+        let more = people.count - 4
+        guard more > 0 else { return L10n.names(people.map(\.title)) }
+        let shown = people.prefix(4).map(\.title).joined(separator: ", ")
+        return more == 1 ? text("\(shown) et 1 autre") : text("\(shown) et \(more) autres")
     }
 
     static func title(_ zone: CineZone, _ map: CineMap) -> String {

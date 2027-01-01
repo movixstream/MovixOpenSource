@@ -36,15 +36,22 @@ extension PlayerMenus {
         actions.append(UIMenu(title: String(localized: "Réagir", bundle: L10n.bundle), image: UIImage(systemName: "face.smiling"), children: WatchParty.emojis.map { emoji in
             UIAction(title: emoji) { [weak party] _ in party?.react(emoji) }
         }))
-        if party.canChat {
+        if !party.canChat {
+            actions.append(UIAction(title: String(localized: "Le chat est désactivé", bundle: L10n.bundle), image: UIImage(systemName: "text.bubble"), attributes: .disabled) { _ in })
+        } else {
             actions.append(UIAction(title: String(localized: "Écrire un message", bundle: L10n.bundle), image: UIImage(systemName: "text.bubble")) { [weak self, weak party] _ in
                 self?.write(to: party)
             })
         }
+        actions.append(people(party))
         if party.isHost {
-            if !party.others.isEmpty { actions.append(people(party)) }
             actions.append(settings(party))
-        } else if !party.canControl {
+        } else {
+            // Tout le monde voit le mode ; l'hôte seul le change.
+            actions.append(UIAction(title: String(localized: "Mode : \(party.room.mode.label)", bundle: L10n.bundle), subtitle: party.room.mode.hint,
+                                    image: UIImage(systemName: "arrow.triangle.2.circlepath"), attributes: .disabled) { _ in })
+        }
+        if !party.isHost, !party.canControl {
             actions.append(UIAction(title: party.asked ? String(localized: "Demande envoyée à l'hôte", bundle: L10n.bundle) : String(localized: "Demander les commandes", bundle: L10n.bundle),
                                     image: UIImage(systemName: "hand.raised"), attributes: party.asked ? .disabled : []) { [weak party] _ in party?.askControl() })
         }
@@ -56,8 +63,13 @@ extension PlayerMenus {
     }
 
     private func people(_ party: WatchParty) -> UIMenu {
-        UIMenu(title: String(localized: "Personnes", bundle: L10n.bundle), image: UIImage(systemName: "person.2"), children: party.others.map { member in
-            let inControl = party.inControl(member.id)
+        let count = party.room.maxParticipants.map { "\(party.members.count)/\($0)" } ?? "\(party.members.count)"
+        return UIMenu(title: String(localized: "Participants (\(count))", bundle: L10n.bundle), image: UIImage(systemName: "person.2"), children: party.members.map { member -> UIMenuElement in
+            let inControl = party.inControl(member.id), isHost = member.id == party.room.hostId
+            guard party.isHost, !party.isMe(member) else {
+                let role = isHost ? String(localized: "Hôte", bundle: L10n.bundle) : inControl ? String(localized: "Co-hôte", bundle: L10n.bundle) : nil
+                return UIAction(title: member.nickname, subtitle: role, attributes: .disabled) { _ in }
+            }
             var actions: [UIAction] = []
             if inControl {
                 actions.append(UIAction(title: String(localized: "Reprendre les commandes", bundle: L10n.bundle)) { [weak party] _ in party?.takeBack(from: member) })
@@ -65,7 +77,7 @@ extension PlayerMenus {
             actions.append(UIAction(title: String(localized: "Retirer du salon", bundle: L10n.bundle), attributes: .destructive) { [weak self, weak party] _ in
                 self?.askToRemove(member, from: party)
             })
-            return UIMenu(title: inControl ? String(localized: "\(member.nickname) · a les commandes", bundle: L10n.bundle) : member.nickname, options: .displayInline, children: actions)
+            return UIMenu(title: inControl ? String(localized: "\(member.nickname) · co-hôte", bundle: L10n.bundle) : member.nickname, options: .displayInline, children: actions)
         })
     }
 
@@ -77,24 +89,41 @@ extension PlayerMenus {
     }
 
     private func settings(_ party: WatchParty) -> UIMenu {
-        let modes = PartyMode.allCases.map { mode in
+        // Classique ne se choisit plus : il reste le secours d'un serveur qui ne connaît pas les deux autres.
+        let modes = PartyMode.allCases.filter { $0 != .classic || party.room.mode == .classic }.map { mode in
             UIAction(title: mode.label, subtitle: mode.hint, state: mode == party.room.mode ? .on : .off) { [weak party] _ in party?.set(mode) }
         }
         let shared = party.room.controlMode == "democratic", isPublic = party.room.isPublic == true, chat = party.room.chatEnabled != false
+        let seats = party.room.maxParticipants ?? 10
+        let choices = Set(WatchParty.seats + [seats]).sorted().filter { $0 >= party.members.count }.map { count in
+            UIAction(title: "\(count)", state: count == seats ? .on : .off) { [weak party] _ in party?.setSeats(count) }
+        }
         return UIMenu(title: String(localized: "Paramètres du salon", bundle: L10n.bundle), image: UIImage(systemName: "slider.horizontal.3"), children: [
             UIMenu(title: String(localized: "Mode", bundle: L10n.bundle), options: .displayInline, children: modes),
             UIAction(title: String(localized: "Tout le monde commande", bundle: L10n.bundle), state: shared ? .on : .off) { [weak party] _ in party?.share(control: !shared) },
             UIAction(title: String(localized: "Visible dans les salons publics", bundle: L10n.bundle), state: isPublic ? .on : .off) { [weak party] _ in party?.setPublic(!isPublic) },
             UIAction(title: String(localized: "Chat ouvert", bundle: L10n.bundle), state: chat ? .on : .off) { [weak party] _ in party?.setChat(!chat) },
+            UIMenu(title: String(localized: "Participants maximum", bundle: L10n.bundle), children: choices),
         ])
     }
 
     /// Le clavier du système, par-dessus la vidéo qui continue.
     private func write(to party: WatchParty?) {
         let alert = UIAlertController(title: String(localized: "Écrire un message", bundle: L10n.bundle), message: party.flatMap { lastMessages(of: $0) }, preferredStyle: .alert)
-        alert.addTextField { $0.placeholder = String(localized: "Message", bundle: L10n.bundle) }
+        alert.addTextField { field in
+            field.placeholder = String(localized: "Message", bundle: L10n.bundle)
+            field.text = party?.draft
+            // Gardé à mesure : fermer le clavier ne perd rien.
+            field.addAction(UIAction { [weak field, weak party] _ in
+                guard let field else { return }
+                let text = field.text ?? ""
+                if text.count > WatchParty.longestMessage { field.text = String(text.prefix(WatchParty.longestMessage)) }
+                party?.draft = field.text ?? ""
+            }, for: .editingChanged)
+        }
         alert.addAction(UIAlertAction(title: String(localized: "Envoyer", bundle: L10n.bundle), style: .default) { [weak alert, weak party] _ in
             party?.say(alert?.textFields?.first?.text ?? "")
+            party?.draft = ""
         })
         alert.preferredAction = alert.actions.first
         alert.addAction(UIAlertAction(title: String(localized: "Annuler", bundle: L10n.bundle), style: .cancel))
@@ -107,7 +136,8 @@ extension PlayerMenus {
         guard !last.isEmpty else { return nil }
         return last.map { m in
             let name = party.isMine(m) ? String(localized: "Toi", bundle: L10n.bundle) : m.senderNickname
-            return "\(name) : " + (m.text.count > 120 ? String(m.text.prefix(119)) + "…" : m.text)
+            let text = PartyMessage.plain(m.text)
+            return "\(name) : " + (text.count > 120 ? String(text.prefix(119)) + "…" : text)
         }.joined(separator: "\n")
     }
 
@@ -132,7 +162,7 @@ extension PlayerController {
         Task {
             defer { openingParty = false }
             do {
-                try await model.createParty(self, name: model.partyName.isEmpty ? "Apple TV" : model.partyName, mode: mode, isPublic: false)
+                try await model.createParty(self, name: model.partyName.isEmpty ? AppModel.partyFallbackName : model.partyName, mode: mode, isPublic: false)
                 model.partyPanel = true
             } catch {
                 show(PartyProblem.text(error))

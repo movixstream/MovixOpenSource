@@ -218,6 +218,8 @@ struct AlertBanner: ViewModifier {
     @Environment(AppModel.self) private var model
     let active: Bool
     @State private var shown: [EpisodeAlert] = []
+    /// Changement de jour, pour une télé laissée allumée.
+    @State private var day = 0
 
     func body(content: Content) -> some View {
         content
@@ -241,7 +243,8 @@ struct AlertBanner: ViewModifier {
                 }
             }
             // Relu quand la synchro apporte les alertes posées sur le site.
-            .task(id: "\(active)|\(model.store[Library.alertsKey] ?? "")") {
+            .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in day += 1 }
+            .task(id: "\(active)|\(day)|\(model.store[Library.alertsKey] ?? "")") {
                 guard active, shown.isEmpty else { return }
                 let (due, changes) = Library.dueAlerts(model.store.values)
                 model.store.setAll(changes)

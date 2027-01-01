@@ -18,20 +18,26 @@ final class WatchParty {
 
     static let emojis = ["😂", "❤️", "🔥", "👏", "😍", "🥳"]
     static let longestMessage = 500
+    static let longestName = 32
+    /// Places d'un salon proposées par l'hôte ; le serveur en accepte 2 à 50.
+    static let seats = [2, 3, 4, 5, 6, 8, 10, 15, 20, 30, 50]
 
     let ticket: PartyTicket
     private(set) var status: Status = .connecting
     private(set) var room: PartyRoom
     private(set) var members: [PartyMember] = []
     private(set) var messages: [PartyMessage] = []
-    private(set) var unread = 0
     /// Demandes de prendre les commandes, pour l'hôte.
     private(set) var requests: [PartyControl.Request] = []
     /// Synchro : qui le salon attend.
     private(set) var waitingFor: [PartyMember] = []
     /// Invité : lecture demandée alors que le salon est en pause ; elle partira avec lui.
     private(set) var awaiting = false
-    private(set) var reaction: Reaction?
+    /// Réactions des trois dernières secondes.
+    private(set) var reactions: [Reaction] = []
+    @ObservationIgnored private var reactedAt = 0.0
+    /// Message commencé, retrouvé en rouvrant le clavier.
+    @ObservationIgnored var draft = ""
     private(set) var asked = false
     /// Retard en secondes, quand la personne peut choisir de rejoindre le salon ; négatif : avance.
     private(set) var gap: Int?
@@ -41,8 +47,6 @@ final class WatchParty {
     private(set) var pauseLeft = 0
     /// Synchro : ce lecteur, en avance, repart dans tant de secondes.
     private(set) var resumeIn = 0
-    /// Le panneau est ouvert : les messages sont lus.
-    var reading = false { didSet { if reading { unread = 0 } } }
 
     /// Domaine du site du moment.
     @ObservationIgnored var siteHost: String?
@@ -81,7 +85,7 @@ final class WatchParty {
     /// Retour après une coupure : le premier état du salon n'est pas un saut à suivre.
     @ObservationIgnored private var returning = false
     /// Synchro : quelqu'un a choisi de ne plus attendre ce lecteur, qui suit alors comme en Fluide.
-    private var skipped = false
+    private(set) var skipped = false
     @ObservationIgnored private var pauseEnd = 0.0
     @ObservationIgnored private var savedAt = 0.0
     /// Coupure trop courte pour être une absence, en millisecondes (même délai que le serveur).
@@ -106,6 +110,8 @@ final class WatchParty {
     @ObservationIgnored private var lastBeat = 0.0
     @ObservationIgnored private var ended = false
     @ObservationIgnored private var shared: PlayRequest?
+    /// Titre que l'hôte prépare, déjà annoncé au salon.
+    @ObservationIgnored private var announced: PlayRequest?
 
     init(ticket: PartyTicket, room: PartyRoom, leads: Bool, api: AccountApi, session: URLSession, stays: Bool = false) {
         self.ticket = ticket
@@ -130,8 +136,6 @@ final class WatchParty {
     var voting: Bool { vote?.voted == false && voteLeft > 0 }
     /// Le serveur ne laisse annuler une pause qu'à l'hôte et aux co-hôtes.
     var canCancelPause: Bool { pauseLeft > 0 && (isHost || inControl(me)) }
-    /// Les autres personnes du salon.
-    var others: [PartyMember] { members.filter { !isMe($0) } }
     var canChat: Bool { room.chatEnabled != false || isHost }
     func isMine(_ message: PartyMessage) -> Bool { message.senderId == me }
     func isMe(_ member: PartyMember) -> Bool { member.id == me }
@@ -175,8 +179,10 @@ final class WatchParty {
         socket = nil
         controller?.guided = false
         controller?.inParty = false
-        controller?.player.defaultRate = 1
-        if let player = controller?.player, player.rate != 0 { player.rate = 1 }
+        // La vitesse du salon s'arrête avec lui : celle de la personne revient.
+        let speed = PlayerController.savedSpeed
+        controller?.player.defaultRate = speed
+        if let player = controller?.player, player.rate != 0 { player.rate = speed }
         controller = nil
     }
 
@@ -273,7 +279,6 @@ final class WatchParty {
             // L'historique arrive après l'annonce de notre propre entrée.
             messages.insert(message, at: (messages.lastIndex { $0.timestamp <= message.timestamp } ?? -1) + 1)
             if messages.count > 200 { messages.removeFirst(messages.count - 200) }
-            if !reading, !message.isSystem, !isMine(message) { unread += 1 }
         case "message:deleted":
             struct Gone: Decodable { let messageId: String }
             if let gone = read(Gone.self) { messages.removeAll { $0.id == gone.messageId } }
@@ -300,10 +305,10 @@ final class WatchParty {
             struct Sent: Decodable { let id, emoji, senderNickname: String }
             guard let sent = read(Sent.self) else { return }
             let next = Reaction(id: sent.id, emoji: sent.emoji, nickname: sent.senderNickname)
-            reaction = next
+            reactions = Array((reactions + [next]).suffix(6))
             Task { [weak self] in
-                try? await Task.sleep(for: .seconds(2.5))
-                if self?.reaction == next { self?.reaction = nil }
+                try? await Task.sleep(for: .seconds(3))
+                self?.reactions.removeAll { $0 == next }
             }
         case "vote:started":
             struct Asked: Decodable { let requestedByNickname: String, requestedDuration: Double, endTime: Double }
@@ -335,11 +340,16 @@ final class WatchParty {
         if !text.isEmpty { socket?.emit("chat:message", ["text": text]) }
     }
 
-    func react(_ emoji: String) { socket?.emit("reaction:send", ["emoji": emoji]) }
-    func delete(_ message: PartyMessage) { socket?.emit("message:delete", ["messageId": message.id]) }
+    /// Une par seconde au plus, comme sur le site.
+    func react(_ emoji: String) {
+        guard Self.now - reactedAt >= 1000 else { return }
+        reactedAt = Self.now
+        socket?.emit("reaction:send", ["emoji": emoji])
+    }
     func remove(_ member: PartyMember) { socket?.emit("participant:kick", ["participantId": member.id]) }
     func set(_ mode: PartyMode) { socket?.emit("sync:setMode", ["mode": mode.rawValue]) }
     func setPublic(_ on: Bool) { socket?.emit("room:setVisibility", ["isPublic": on]) }
+    func setSeats(_ count: Int) { socket?.emit("room:setMaxParticipants", ["max": count]) }
     func setChat(_ on: Bool) { socket?.emit("room:toggleChat", ["enabled": on]) }
     func share(control: Bool) { socket?.emit("control:setMode", ["mode": control ? "democratic" : "host-only"]) }
     func stopWaiting(for member: PartyMember) { socket?.emit("lossless:skip", ["participantId": member.id]) }
@@ -372,10 +382,21 @@ final class WatchParty {
         controller.open(PlayTarget(request: wanted, title: room.media.title))
     }
 
+    /// L'hôte a choisi un autre titre : le salon le sait pendant que sa vidéo se prépare, et lui garde sa place.
+    private func announceChoice(_ controller: PlayerController) {
+        guard isHost, !leads, let shared else { return }
+        let wanted = controller.target.request
+        guard !wanted.sameTitle(as: shared) else { return announced = nil }
+        guard announced != wanted else { return }
+        announced = wanted
+        socket?.emit("media:preparing")
+    }
+
     /// Épisode changé par l'hôte dans l'appli : le salon suit une fois la vidéo lancée.
     private func shareNewTitle(_ controller: PlayerController) {
         let target = controller.target
         shared = target.request
+        announced = nil
         let media = PartyShare.media(target, sources: controller.sources, current: controller.current, position: 0, page: Self.page(target.request, host: siteHost))
         leads = true
         socket?.emit("media:change", media)
@@ -492,6 +513,7 @@ final class WatchParty {
         let guided = !isHost && !leads
         if controller.guided != guided { controller.guided = guided }
         applyPlanned()
+        announceChoice(controller)
         let player = controller.player
         guard controller.phase == .playing, controller.started, let current = player.currentItem else {
             setGap(nil)
@@ -592,14 +614,9 @@ final class WatchParty {
         }
         awaiting = false
         guard canControl else {
-            switch gesture {
-            case .pause: apart = !atEnd
-            case .play:
-                apart = false
-                if let playback { align(to: playback, exactly: true) }
-            case .seek, .speed:
-                if !apart, let playback { align(to: playback, exactly: true) }
-            }
+            // Classique : le lecteur de l'hôte fait foi, celui-ci y revient aussitôt.
+            guard gesture != .pause || !atEnd else { return }
+            if let playback { align(to: playback, exactly: true) }
             if gesture != .play, !atEnd { refuse(controller) }
             return
         }
@@ -617,7 +634,9 @@ final class WatchParty {
     }
 
     private func refuse(_ controller: PlayerController) {
-        controller.show(String(localized: "Le salon garde sa lecture : seul l'hôte la commande.", bundle: L10n.bundle))
+        controller.show(room.coHosts?.isEmpty == false
+            ? String(localized: "Le salon garde sa lecture : seuls l'hôte et ses co-hôtes la commandent.", bundle: L10n.bundle)
+            : String(localized: "Le salon garde sa lecture : seul l'hôte la commande.", bundle: L10n.bundle))
     }
 
     /// Fluide et Synchro : geste d'un invité sans contrôle, pour lui seul.
@@ -786,7 +805,8 @@ final class WatchParty {
         let ahead = item.loadedTimeRanges.map(\.timeRangeValue)
             .first { $0.start.seconds <= position + 0.1 && $0.end.seconds > position }.map { $0.end.seconds - position } ?? 0
         let remaining = item.duration.seconds.isFinite ? item.duration.seconds - position : .infinity
-        let ready = ahead >= min(needed, remaining - 0.1) || item.isPlaybackBufferFull
+        // À ×2, la même réserve dure deux fois moins longtemps.
+        let ready = ahead >= min(needed * max(1, playback?.rate ?? 1), remaining - 0.1) || item.isPlaybackBufferFull
         // Sans cela, un lecteur en pause resterait sous la réserve exigée, et le salon l'attendrait sans fin.
         if !ready { wakeLoading(player) }
         send(waiting: late, position: position.isFinite ? position : nil, ready: ready)

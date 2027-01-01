@@ -10,6 +10,8 @@ struct PartiesScreen: View {
     @State private var failed = false
     @State private var joining: String?
     @State private var problem: String?
+    /// Salon du code tapé.
+    @State private var info: PartyInfo?
 
     private var trimmedName: String { name.trimmingCharacters(in: .whitespaces) }
 
@@ -30,8 +32,8 @@ struct PartiesScreen: View {
 
     private var layout: some View {
         ScrollView(.vertical) {
-            VStack(alignment: .leading, spacing: 56) {
-                VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: Theme.Layout.tabsGap) {
+                VStack(alignment: .leading, spacing: Theme.Layout.titleGap) {
                     ScreenTitle(text: Text(verbatim: "WatchParty"))
                     Text("Regarde à plusieurs, chacun chez soi : la lecture reste commune, avec l'appli comme avec le site. Pour ouvrir un salon, lance un film ou un épisode, puis « Regarder ensemble » dans la barre de lecture.")
                         .font(Theme.body(28))
@@ -72,6 +74,25 @@ struct PartiesScreen: View {
                 // Toujours atteignable : ce qui manque est dit à l'appui.
             }
             .focusSection()
+            .onChange(of: name) { if name.count > WatchParty.longestName { name = String(name.prefix(WatchParty.longestName)) } }
+            .task(id: PartyTicket.code(in: code)) {
+                (info, problem) = (nil, nil)
+                guard let code = PartyTicket.code(in: code) else { return }
+                try? await Task.sleep(for: .milliseconds(300))
+                guard !Task.isCancelled else { return }
+                // Une panne ne se dit qu'à l'appui sur « Rejoindre ».
+                do { info = try await model.accounts.api.partyInfo(code: code) } catch AccountError.http(404) {
+                    if !Task.isCancelled { problem = PartyProblem.text(AccountError.http(404)) }
+                } catch {}
+            }
+            if let info {
+                HStack(spacing: 14) {
+                    Text(verbatim: info.title).foregroundStyle(Theme.text).lineLimit(1)
+                    Text(info.participantCount >= info.maxParticipants ? "Complet" : "\(info.participantCount) sur \(info.maxParticipants)").foregroundStyle(Theme.textMuted)
+                }
+                .font(Theme.body(28))
+                .accessibilityElement(children: .combine)
+            }
             if let problem { Text(verbatim: problem).font(Theme.body(26)).foregroundStyle(Theme.error) }
         }
     }
@@ -80,7 +101,7 @@ struct PartiesScreen: View {
         VStack(alignment: .leading, spacing: 28) {
             Text("Salons publics").font(Theme.display(38)).foregroundStyle(Theme.text)
             if let rooms, !rooms.isEmpty {
-                LazyVGrid(columns: Array(repeating: GridItem(.fixed(540), spacing: 24, alignment: .top), count: 3), alignment: .leading, spacing: 32) {
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(500), spacing: 40, alignment: .top), count: 3), alignment: .leading, spacing: 44) {
                     ForEach(rooms) { room in
                         Button { join(room.code) } label: { RoomCard(room: room, joining: joining == room.code) }
                             .buttonStyle(CardButtonStyle())
@@ -90,11 +111,7 @@ struct PartiesScreen: View {
             } else if rooms != nil {
                 Text("Aucun salon public en ce moment.").font(Theme.body(28)).foregroundStyle(Theme.textMuted)
             } else if failed {
-                VStack(alignment: .leading, spacing: 24) {
-                    Text("Salons injoignables").font(Theme.display(34)).foregroundStyle(Theme.text)
-                    Text("Vérifie la connexion de la télé, puis réessaie.").font(Theme.body(28)).foregroundStyle(Theme.textMuted)
-                    Button { Task { await load() } } label: { Text("Réessayer") }.buttonStyle(PillButtonStyle())
-                }
+                LoadFailure("Salons injoignables", movix: true) { Task { await load() } }
             } else {
                 Waiting()
             }
@@ -146,7 +163,7 @@ private struct RoomCard: View {
         }
         .multilineTextAlignment(.leading)
         .padding(28)
-        .frame(width: 540, alignment: .leading)
+        .frame(width: 500, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: Theme.Layout.cornerRadius).fill(Theme.surface))
         .cardFocusEffect(state)
         .accessibilityElement(children: .combine)

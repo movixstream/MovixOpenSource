@@ -11,7 +11,7 @@ struct SharedListsScreen: View {
     @State private var unknown = false
     @FocusState private var card: String?
 
-    private let columns = Array(repeating: GridItem(.fixed(536), spacing: 24, alignment: .top), count: 3)
+    private let columns = Array(repeating: GridItem(.fixed(516), spacing: 54, alignment: .top), count: 3)
 
     private var shown: [SharedList] { SharedList.search(lists ?? [], query) }
 
@@ -52,13 +52,16 @@ struct SharedListsScreen: View {
     @ViewBuilder
     private var content: some View {
         if failed {
-            LoadFailure("Listes injoignables") { Task { await load() } }
+            LoadFailure("Listes injoignables", movix: true) { Task { await load() } }
         } else if lists == nil {
             Waiting()
+        } else if shown.isEmpty, unknown {
+            // La phrase d'erreur, au-dessus, suffit.
+            EmptyView()
         } else if shown.isEmpty {
             Text("Aucune liste").font(Theme.body(28)).foregroundStyle(Theme.textMuted)
         } else {
-            LazyVGrid(columns: columns, alignment: .leading, spacing: 48) {
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 44) {
                 ForEach(shown) { list in
                     Button { router.path.append(.explore(.sharedList(list))) } label: { SharedListCard(list: list) }
                         .buttonStyle(CardButtonStyle())
@@ -91,16 +94,16 @@ private struct SharedListCard: View {
     @Environment(\.cardState) private var state
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 20) {
             HStack(spacing: 4) {
                 ForEach(0..<4, id: \.self) { index in
                     RemoteImage(url: TmdbImage.poster(list.items.indices.contains(index) ? list.items[index].posterPath : nil), maxPixel: 300)
-                        .frame(width: 132, height: 198)
+                        .frame(width: 126, height: 188)
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: Theme.Layout.cornerRadius))
-            .cardFocusEffect(state, scale: 1.04)
-            VStack(alignment: .leading, spacing: 8) {
+            .cardFocusEffect(state)
+            VStack(alignment: .leading, spacing: 10) {
                 Text(verbatim: list.name).font(Theme.body(28, weight: .semibold)).foregroundStyle(Theme.text)
                 HStack(spacing: 14) {
                     ProfileAvatar(profile: LinkedProfile(id: list.author, name: list.author, avatar: list.avatar), siteHost: model.accounts.siteHost, size: 34)
@@ -110,14 +113,14 @@ private struct SharedListCard: View {
                         HStack(spacing: 6) { Image(systemName: "hand.thumbsup"); Text(list.likes, format: .number) }
                     }
                 }
-                .font(Theme.body(23))
+                .font(Theme.body(24))
                 .foregroundStyle(Theme.textMuted)
             }
             .lineLimit(1)
             .offset(y: state.focused ? 12 : 0)
             .animation(.easeOut(duration: 0.15), value: state.focused)
         }
-        .frame(width: 536, alignment: .leading)
+        .frame(width: 516, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 }

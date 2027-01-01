@@ -13,12 +13,12 @@ struct SurpriseScreen: View {
             }
         }
 
-        var filter: DiscoverFilter {
+        var filters: [DiscoverFilter] {
             switch self {
-            case .movie: DiscoverFilter(type: .movie, minRating: 6)
-            case .series: DiscoverFilter(type: .tv, minRating: 6)
-            // Séries seulement, comme sur le site.
-            case .anime: DiscoverFilter(type: .tv, genres: [16], minRating: 6, anime: true)
+            case .movie: [DiscoverFilter(type: .movie, minRating: 6)]
+            case .series: [DiscoverFilter(type: .tv, minRating: 6)]
+            // Films et séries, la définition du site.
+            case .anime: [MediaType.movie, .tv].map { DiscoverFilter(type: $0, genres: [16], minRating: 6, anime: true) }
             }
         }
     }
@@ -46,16 +46,17 @@ struct SurpriseScreen: View {
                 if failure == .nothing {
                     NothingForProfile()
                 } else if failure == .down {
-                    Text("Tirage impossible. Vérifie la connexion.")
-                        .font(Theme.body(30))
-                        .foregroundStyle(Theme.textMuted)
+                    LoadFailure("Tirage impossible") { Task { await draw() } }
                 } else if pick == nil {
                     Waiting()
                 }
                 HStack(spacing: Theme.Layout.buttonSpacing) {
-                    Button { Task { await draw() } } label: { Label("Relancer", systemImage: "dice") }
-                        .buttonStyle(PillButtonStyle())
-                        .focused($againFocused)
+                    // En panne, « Réessayer » fait la même chose.
+                    if failure != .down {
+                        Button { Task { await draw() } } label: { Label("Relancer", systemImage: "dice") }
+                            .buttonStyle(PillButtonStyle())
+                            .focused($againFocused)
+                    }
                     if let pick {
                         Button { router.open(pick) } label: { Label("Voir la fiche", systemImage: "info.circle") }
                             .buttonStyle(PillButtonStyle())
@@ -81,7 +82,8 @@ struct SurpriseScreen: View {
         }
         .ignoresSafeArea()
         .toolbar(.hidden, for: .navigationBar)
-        .onChange(of: model.catalogRevision) { pool = [:] }
+        // Autre limite d'âge : le titre tiré avant ne reste pas à l'écran.
+        .onChange(of: model.catalogRevision) { (pool, pick) = ([:], nil) }
         .task(id: "\(kind)|\(model.catalogRevision)") { await draw() }
     }
 
@@ -91,7 +93,7 @@ struct SurpriseScreen: View {
             // Trois pages au hasard parmi les vingt premières ; un profil limité en a moins.
             var found: [[MediaItem]?] = []
             for page in (Array((2...20).shuffled().prefix(2)) + [1]) where Lucky.pool(found).titles.count < 30 {
-                found.append(try? await model.catalog.page(kind.filter.spec, page: page).items)
+                for filter in kind.filters { found.append(try? await model.catalog.page(filter.spec, page: page).items) }
             }
             guard !Task.isCancelled else { return }
             let drawn = Lucky.pool(found)

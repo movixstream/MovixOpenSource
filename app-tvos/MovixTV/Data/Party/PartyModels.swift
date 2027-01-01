@@ -42,6 +42,7 @@ nonisolated struct PartyRoom: Decodable, Sendable {
     var chatEnabled: Bool?
     var controlMode: String?
     var coHosts: [String]?
+    var maxParticipants: Int?
     var media: PartyMedia
     var participants: [PartyMember]?
 
@@ -74,6 +75,14 @@ nonisolated struct PartyMessage: Decodable, Equatable, Identifiable, Sendable {
     let timestamp: Double
 
     var isSystem: Bool { type != "chat" }
+
+    /// Le site met les messages en forme (« **gras** ») : ici, les mots sans les signes.
+    static func plain(_ text: String) -> String {
+        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        // Titres et citations : le signe est en début de ligne.
+        let text = text.replacing(#/^[ \t]*(?:\#{1,6}|>)[ \t]+/#.anchorsMatchLineEndings(), with: "")
+        return (try? AttributedString(markdown: text, options: options)).map { String($0.characters) } ?? text
+    }
 }
 
 nonisolated struct PartyControl: Decodable, Sendable {
@@ -102,6 +111,13 @@ nonisolated struct PublicParty: Decodable, Identifiable, Equatable, Sendable {
     var isFull: Bool { participantCount >= maxParticipants }
 }
 
+/// Salon dont on a tapé le code, avant d'y entrer.
+nonisolated struct PartyInfo: Decodable, Equatable, Sendable {
+    let title: String
+    let participantCount: Int
+    let maxParticipants: Int
+}
+
 /// Droit d'entrer dans un salon, donné une fois par le serveur.
 nonisolated struct PartyTicket: Decodable, Equatable, Sendable {
     let roomId: String
@@ -113,8 +129,9 @@ nonisolated struct PartyTicket: Decodable, Equatable, Sendable {
 
     /// Code dans une saisie : le code seul, ou l'adresse d'invitation du site.
     static func code(in text: String) -> String? {
-        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let last = text.contains("/") ? URL(string: text)?.lastPathComponent ?? "" : text
+        // « ?… » et « #… » ne font pas partie du code.
+        let address = text.trimmingCharacters(in: .whitespacesAndNewlines).prefix { $0 != "?" && $0 != "#" }
+        let last = address.split(separator: "/").last ?? ""
         let code = last.uppercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) }
         return code.count == codeLength ? code : nil
     }
@@ -143,6 +160,12 @@ extension AccountApi {
     func publicParties() async throws -> [PublicParty] {
         struct Answer: Decodable { let rooms: [Lenient<PublicParty>] }
         return try decode(Answer.self, await send("GET", "api/watchparty/public", body: nil, token: nil, service: Self.partyService)).rooms.compactMap(\.value)
+    }
+
+    /// Titre et places d'un salon, d'après son code seul.
+    func partyInfo(code: String) async throws -> PartyInfo {
+        struct Answer: Decodable { let room: PartyInfo }
+        return try decode(Answer.self, await send("GET", "api/watchparty/info/\(Self.segment(code))", body: nil, token: nil, service: Self.partyService)).room
     }
 
     /// `seat` : jeton de la dernière place, que le serveur rend si elle est à ce salon.

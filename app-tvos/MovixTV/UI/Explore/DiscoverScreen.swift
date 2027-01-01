@@ -6,12 +6,13 @@ struct DiscoverScreen: View {
 
     @Environment(AppModel.self) private var model
     @State private var providers: [StreamingProvider] = []
+    @State private var providersType: MediaType?
     @State private var opened: DiscoverPart?
     @FocusState private var onType: Bool
 
     var body: some View {
         PagedGrid(spec: filter.spec) {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: Theme.Layout.titleGap - 12) {
                 ScreenTitle(text: title)
                 ScrollView(.horizontal) {
                     HStack(spacing: Theme.Layout.buttonSpacing) { controls }
@@ -23,7 +24,11 @@ struct DiscoverScreen: View {
             }
         }
         .task(id: "\(model.catalogRevision)|\(filter.type)") {
-            providers = (try? await model.api.providers(filter.type)) ?? providers
+            let type = filter.type
+            // Jamais la liste de l'autre type, même si celle-ci ne vient pas.
+            if providersType != type { providers = [] }
+            guard let found = try? await model.api.providers(type), !Task.isCancelled else { return }
+            (providers, providersType) = (found, type)
         }
     }
 
