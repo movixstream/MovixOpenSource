@@ -1,7 +1,7 @@
 # Movix pour LG webOS
 
 Appli Movix pour les télés LG (webOS TV 5 et plus), pensée pour la
-télécommande : catalogue, recherche, Explorer, fiches, animes, lecteur, WatchParty,
+télécommande : catalogue, recherche, Explorer, fiches, animes, TV en direct, lecteur, WatchParty,
 À voir, compte, profils, mode enfant et code parental facultatif.
 
 Elle a deux parties :
