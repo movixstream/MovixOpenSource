@@ -9652,7 +9652,7 @@
       "switchTitle": "Changer de profil",
       "switchBody": "Tu peux switcher de profil sans te reconnecter : clique sur ton avatar en haut à droite → « Changer de profil » → choisis un autre profil. Ton historique et tes listes suivent le profil actif, pas le compte. La page <1>Sélection de profil</1> s'affiche aussi à chaque nouveau login.",
       "limitsTitle": "Limites",
-      "limitsBody": "Pas de PIN / mot de passe par profil pour l'instant : n'importe qui ayant accès au compte peut switcher vers n'importe quel profil. Si tu as besoin de vraiment bloquer l'accès à un profil (ex : un enfant curieux), crée un compte séparé pour lui. Les restrictions d'âge protègent contre l'affichage accidentel, pas contre un utilisateur déterminé."
+      "limitsBody": "Un code parental à 4 chiffres, facultatif, protège les limites d'âge. Crée-le dans « Gérer les profils ». Il est demandé sur tous les appareils du compte pour lever une limite, ajouter ou supprimer un profil, ou passer sur un profil moins limité. Sans code, toute personne qui a accès au compte peut changer de profil. Code oublié : reconnecte-toi au compte pour en choisir un autre."
     },
     "vip": {
       "title": "Devenir VIP",

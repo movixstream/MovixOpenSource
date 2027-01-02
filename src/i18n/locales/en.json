@@ -9640,7 +9640,7 @@
       "switchTitle": "Switching profiles",
       "switchBody": "You can switch profiles without logging out: click your avatar top-right → « Switch profile » → pick another one. History and lists follow the active profile, not the account. The <1>Profile selection</1> page also shows up on every new login.",
       "limitsTitle": "Limits",
-      "limitsBody": "No per-profile PIN / password yet: anyone with account access can switch to any profile. If you really need to block access to a profile (e.g. a curious child), create a separate account for them. Age restrictions protect against accidental display, not against a determined user."
+      "limitsBody": "An optional 4-digit parental code protects age limits. Create it in \"Manage Profiles\". It is asked on every device of the account to lift a limit, add or delete a profile, or switch to a less restricted one. Without a code, anyone with access to the account can switch profiles. Forgot it? Sign in to the account again to choose a new one."
     },
     "vip": {
       "title": "Become VIP",
