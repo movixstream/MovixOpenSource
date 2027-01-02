@@ -83,8 +83,9 @@ Ce que tvOS change par rapport à Android TV :
 12. **Top Shelf** : rangée « Reprendre » en haut de l'écran d'accueil de
     l'Apple TV quand l'icône Movix a le focus.
 
-**À voir** réunit quatre sortes de listes, en onglets : À voir, Favoris,
-Déjà vus et les listes perso (créer, renommer, supprimer).
+**À voir** réunit, en onglets, les trois états d'un titre (À voir, En cours,
+Vu ; un seul à la fois, le serveur tient la règle), les Favoris et les listes
+perso (créer, renommer, supprimer).
 
 **Explorer** mène au Top 10 des membres, aux sagas (films vus, prochain à
 voir), au calendrier des trente prochains jours, au tirage au hasard et à la
@@ -99,7 +100,7 @@ réseau de `Config/Info.plist` ne couvre qu'elles, les domaines restent en HTTPS
 
 **France TV** n'est pas repris : ses vidéos sont protégées (DRM), dans un format qu'AVPlayer ne lit pas.
 
-**Alertes** : posées par appui long sur un épisode à venir, au format du site.
+**Alertes** : posées par appui long sur un épisode à venir, ou depuis la fiche d'un film pas encore sorti, au format du site.
 tvOS n'affiche pas de notification : l'appli montre un bandeau à l'ouverture.
 
 **Anti-spoiler** : masque titre, image et résumé des épisodes pas encore vus,

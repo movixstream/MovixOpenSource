@@ -2,7 +2,7 @@ import Foundation
 
 /// Listes de titres du site, une clé par type (`{id, type, title, poster_path, addedAt}`).
 nonisolated enum Shelf: String, CaseIterable, Sendable {
-    case watchlist, favorites, watched
+    case watchlist, watched, favorites
 
     /// Les favoris n'ont pas la même forme de clé pour les films et les séries : c'est celle du site.
     func key(_ type: MediaType) -> String {
@@ -151,6 +151,67 @@ nonisolated extension Library {
             changes[key] = text(list.filter { idOf($0) != show.id })
         }
         return changes
+    }
+
+    // MARK: « À voir »
+
+    // Un titre a un seul état à la fois. Mêmes cas que le site : `tests/fixtures/quitte-a-voir.json`.
+
+    static func isWatched(_ values: [String: String], _ type: MediaType, _ id: Int) -> Bool {
+        ids(values[Shelf.watched.key(type)]).contains(id)
+    }
+
+    /// Un film, ou une série avec ses épisodes, quitte « À voir ».
+    static func leaveWatchlist(_ values: [String: String], _ type: MediaType, _ id: Int) -> [String: String?] {
+        var changes: [String: String?] = [:]
+        for key in type == .movie ? ["watchlist_movie"] : ["watchlist_tv", "watchlist_tv_episodes"] {
+            let list = array(values[key]), kept = list.filter { idOf($0) != id }
+            if kept.count != list.count { changes[key] = text(kept) }
+        }
+        // Sans ces clés d'épisodes, la série reviendrait dans la liste du site.
+        let episodes = "watchlist_episodes_tv_\(id)"
+        if type == .tv, values[episodes] != nil { changes.updateValue(nil, forKey: episodes) }
+        return changes
+    }
+
+    /// Titres que le serveur dit sortis d'« À voir ».
+    static func leftWatchlist(_ values: [String: String], _ titles: [TitleRef]) -> [String: String?] {
+        var now = values, changes: [String: String?] = [:]
+        for title in titles {
+            for (key, value) in leaveWatchlist(now, title.type, title.id) {
+                changes.updateValue(value, forKey: key)
+                now[key] = value
+            }
+        }
+        return changes
+    }
+
+    /// Sans compte, c'est la télé qui retire d'« À voir » les titres commencés depuis leur ajout, ou vus.
+    static func settleWatchlist(_ values: [String: String]) -> [String: String?] {
+        let titles = MediaType.allCases.flatMap { type in
+            array(values[watchlistKey(type)]).compactMap { entry -> TitleRef? in
+                guard let id = idOf(entry) else { return nil }
+                let added = ((entry as? [String: Any])?["addedAt"] as? String).flatMap(ContinueHidden.date) ?? .distantPast
+                return isWatched(values, type, id) || played(values, type, id).contains { $0 > added } ? TitleRef(type: type, id: id) : nil
+            }
+        }
+        return leftWatchlist(values, titles)
+    }
+
+    /// Au moins 5 % vus sur cette télé.
+    static func isStarted(_ values: [String: String], _ type: MediaType, _ id: Int) -> Bool { !played(values, type, id).isEmpty }
+
+    /// Un titre en cours ou vu ne s'ajoute pas à « À voir » ; il peut toujours en sortir. `inProgress` : ce qu'en dit le compte.
+    static func canWatchlist(_ values: [String: String], _ item: MediaItem, inProgress: Bool? = nil) -> Bool {
+        isInWatchlist(values, item) || !(isWatched(values, item.type, item.id) || inProgress ?? isStarted(values, item.type, item.id))
+    }
+
+    /// Dates des lectures d'au moins 5 %.
+    private static func played(_ values: [String: String], _ type: MediaType, _ id: Int) -> [Date] {
+        let keys = type == .movie ? [movieProgressKey(id)] : values.keys.filter { $0.hasPrefix("progress_tv_\(id)_s") }
+        return keys.compactMap { progress(values, $0) }
+            .filter { $0.duration >= minDuration && $0.position / $0.duration >= 0.05 }
+            .map { ContinueHidden.date($0.timestamp) ?? .distantFuture }
     }
 
     // MARK: Listes perso

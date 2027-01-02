@@ -42,6 +42,10 @@ nonisolated struct ContinueEntry: Sendable, Identifiable, Equatable {
     var openedAt: String?
     /// Numéro qui suit un épisode fini, d'après la télé seule : il n'existe peut-être pas.
     var guessed = false
+    /// Affiche donnée par le serveur.
+    var posterPath: String?
+    /// Série vue, puis une nouvelle saison est sortie.
+    var newSeason = false
 
     var ratio: Double { progress.duration > 0 ? progress.position / progress.duration : 0 }
     var remainingSeconds: Int { max(0, Int(progress.duration - progress.position)) }
@@ -56,7 +60,7 @@ nonisolated enum Library {
     static let historyDisabledKey = "settings_disable_history"
     static let dataCollectionKey = "privacy_data_collection"
     /// Plus court : la vidéo d'une source en erreur, pas un titre (comme le site et le serveur).
-    private static let minDuration = 60.0
+    static let minDuration = 60.0
 
     static func movieProgressKey(_ id: Int) -> String { "progress_\(id)" }
     static func episodeProgressKey(_ id: Int, season: Int, episode: Int) -> String { "progress_tv_\(id)_s\(season)_e\(episode)" }
@@ -337,6 +341,15 @@ nonisolated enum Library {
             var updated = entry
             updated.progress = p
             return updated
+        }
+    }
+
+    /// « En cours » sans compte, ou sans réponse du serveur : 5 % vus ou un épisode vu, et pas « Vu ».
+    /// shortcut: une série dont des épisodes sont marqués sans lecture sur cette télé n'y est pas ; le serveur, lui, la donne.
+    static func started(_ values: [String: String]) -> [ContinueEntry] {
+        continueWatching(values).filter { entry in
+            !isWatched(values, entry.type, entry.id)
+                && (isStarted(values, entry.type, entry.id) || (entry.type == .tv && !watchedEpisodes(values, entry.id).isEmpty))
         }
     }
 

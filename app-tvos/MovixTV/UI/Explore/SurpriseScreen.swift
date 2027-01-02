@@ -60,9 +60,11 @@ struct SurpriseScreen: View {
                     if let pick {
                         Button { router.open(pick) } label: { Label("Voir la fiche", systemImage: "info.circle") }
                             .buttonStyle(PillButtonStyle())
-                        let listed = model.isInWatchlist(pick)
-                        Button { model.toggleWatchlist(pick) } label: { Label(listed ? "Retirer de « À voir »" : "À voir", systemImage: listed ? "checkmark" : "plus") }
-                            .buttonStyle(PillButtonStyle())
+                        if model.canWatchlist(pick) {
+                            let listed = model.isInWatchlist(pick)
+                            Button { model.toggleWatchlist(pick) } label: { Label(listed ? "Retirer de « À voir »" : "À voir", systemImage: listed ? "checkmark" : "plus") }
+                                .buttonStyle(PillButtonStyle())
+                        }
                     }
                     HStack(spacing: Theme.Layout.choiceSpacing) {
                         ForEach(Kind.allCases, id: \.self) { value in

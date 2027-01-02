@@ -6,7 +6,7 @@ sans le lecteur web : tvOS n'a pas de WebView.
 
 - Catalogue TMDB : accueil, Films, Séries, Animés, « Voir tout », fiches avec
   saisons, épisodes et distribution, filmographie des acteurs.
-- À voir, favoris, titres déjà vus et listes perso, depuis la fiche ou un
+- À voir, En cours, Vu, favoris et listes perso, depuis la fiche ou un
   appui long sur une carte ; un épisode ou une saison se cochent de la même façon.
 - Explorer : Top 10 de Movix, sagas, calendrier des sorties, titre au hasard,
   filtres par genre, année, note, plateforme et origine.
@@ -15,7 +15,7 @@ sans le lecteur web : tvOS n'a pas de WebView.
 - Bilan de l'année du profil, relevé par le site.
 - Avis et commentaires des membres sur la fiche, en lecture.
 - Demandes de titres absents de Movix : leur état et leur historique.
-- Alerte dans l'appli le jour de sortie d'un épisode, et anti-spoiler.
+- Alerte dans l'appli le jour de sortie d'un épisode ou d'un film, et anti-spoiler.
 - TV en direct : chaînes par pays et par genre, recherche, favoris réunis dans
   leur liste, choix du serveur, changement de chaîne et décalage du son sans
   quitter le lecteur ; rencontres sportives avec une clé VIP.
@@ -31,7 +31,7 @@ sans le lecteur web : tvOS n'a pas de WebView.
 - Bandes-annonces YouTube en plein écran depuis la fiche, ou muettes dans le
   bandeau de l'accueil.
 - Liaison au compte Movix par un code ou un QR affiché sur la télé ; listes,
-  reprise et « Déjà vu » synchronisés avec le site.
+  reprise et « Vu » synchronisés avec le site.
 - Profils gérés depuis « Qui regarde ? » : création, avatar, nom, limite
   d'âge, suppression. Mode enfant réglable sur la télé, avec ou sans compte,
   et code parental facultatif.

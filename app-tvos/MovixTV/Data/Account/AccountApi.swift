@@ -74,6 +74,27 @@ nonisolated struct AccountApi: Sendable {
         return (row.items ?? []).compactMap { $0.value?.entry(language: language) }
     }
 
+    /// Titres « En cours » du profil : le serveur tient la règle.
+    func inProgress(token: String, profileId: String, language: String) async throws -> [ContinueEntry] {
+        // Le plus que le serveur accepte par page.
+        let size = 50
+        var all: [ContinueEntry] = [], page = 1
+        while true {
+            let data = try await send("GET", "api/history/list?profileId=\(Self.segment(profileId))&status=in_progress&page=\(page)&pageSize=\(size)&language=\(language)", body: nil, token: token)
+            let found = try decode(ServerContinueRow.self, data)
+            let items = found.items ?? []
+            all += items.compactMap { $0.value?.entry(language: language) }
+            if items.isEmpty || page * size >= found.total ?? 0 { return all }
+            page += 1
+        }
+    }
+
+    /// « En cours » ou non d'après le compte ; `nil` : il ne connaît pas ce titre.
+    func isInProgress(token: String, profileId: String, type: MediaType, id: Int) async throws -> Bool? {
+        let data = try await send("GET", "api/history/title?profileId=\(Self.segment(profileId))&type=\(type.path)&id=\(id)", body: nil, token: token)
+        return try decode(TitleAnswer.self, data).title.map { $0.status == "in_progress" && $0.retired != true }
+    }
+
     /// Recommandations du profil ; le serveur les calcule au premier appel, puis les garde.
     func recommendations(token: String, profileId: String, language: String) async throws -> Recommendations {
         let data = try await send("GET", "api/recommendations/personalized?profileId=\(Self.segment(profileId))&language=\(language)", body: nil, token: token)
@@ -101,14 +122,20 @@ nonisolated struct AccountApi: Sendable {
         return values.compactMapValues(Self.storedString)
     }
 
-    func sync(token: String, userType: String, userId: String, profileId: String, ops: [SyncOp]) async throws {
-        guard !ops.isEmpty else { return }
-        _ = try await send("POST", "api/sync", body: [
+    /// Rend les titres que le serveur a retirés d'« À voir » : commencés ou vus.
+    @discardableResult
+    func sync(token: String, userType: String, userId: String, profileId: String, ops: [SyncOp]) async throws -> [TitleRef] {
+        guard !ops.isEmpty else { return [] }
+        let data = try await send("POST", "api/sync", body: [
             "userType": userType,
             "userId": userId,
             "profileId": profileId,
             "ops": ops.map(\.body),
         ], token: token)
+        // L'envoi est fait : une réponse illisible ne doit pas le refaire.
+        return ((try? decode(SyncAnswer.self, data))?.leftWatchlist ?? []).compactMap { title in
+            MediaType(rawValue: title.mediaType).map { TitleRef(type: $0, id: title.tmdbId) }
+        }
     }
 
     /// Nombres de votes d'un titre, visibles sans compte ; avec lui, son vote aussi.
@@ -242,10 +269,21 @@ private nonisolated struct ProfileResponse: Decodable {
     let profile: LinkedProfile?
 }
 
-/// Réponse de `GET /api/history/continue`, fiche TMDB comprise (`HistoryApi.kt`).
+private nonisolated struct SyncAnswer: Decodable {
+    struct Title: Decodable { var mediaType: String; var tmdbId: Int }
+    var leftWatchlist: [Title]?
+}
+
+private nonisolated struct TitleAnswer: Decodable {
+    struct Title: Decodable { var status: String?; var retired: Bool? }
+    var title: Title?
+}
+
+/// Réponse de `GET /api/history/continue` et `/list`, fiche TMDB comprise (`HistoryApi.kt`).
 private nonisolated struct ServerContinueRow: Decodable {
     var items: [Lenient<Item>]?
     var complete: Bool?
+    var total: Int?
 
     nonisolated struct Item: Decodable, Sendable {
         var mediaType: String
@@ -264,6 +302,7 @@ private nonisolated struct ServerContinueRow: Decodable {
         var episodeName: String?
         var episodeOverview: String?
         var animeMode: Bool?
+        var newSeason: Bool?
 
         /// `nil` : type inconnu ou titre absent de TMDB.
         func entry(language: String) -> ContinueEntry? {
@@ -277,7 +316,7 @@ private nonisolated struct ServerContinueRow: Decodable {
                 meta: WatchMeta(title: title, backdropPath: backdropPath ?? posterPath, episodeName: episodeName,
                                 overview: episodeOverview.flatMap { $0.isEmpty ? nil : $0 } ?? overview,
                                 rating: rating, year: year.map(String.init), language: language),
-                animeMode: animeMode)
+                animeMode: animeMode, posterPath: posterPath, newSeason: newSeason ?? false)
         }
     }
 }

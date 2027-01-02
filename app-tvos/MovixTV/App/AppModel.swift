@@ -464,6 +464,68 @@ final class AppModel {
         }.filter { !ContinueHidden.isHidden($0, in: hidden) }
     }
 
+    /// Titres « En cours », et ceux que la télé savait déjà vus en les lisant.
+    struct InProgress {
+        fileprivate var entries: [ContinueEntry]
+        fileprivate var watched: Set<String>
+    }
+
+    /// Ceux du serveur, qui tient la règle ; sans compte ou sans réponse, ceux de la télé.
+    func loadInProgress() async -> InProgress {
+        var entries: [ContinueEntry]?
+        if let account = accounts.account {
+            // Ce qui vient d'être regardé compte.
+            await sync.flush()
+            do {
+                entries = try await accounts.api.inProgress(token: account.token, profileId: account.profileId, language: language.tmdbCode)
+            } catch {
+                accounts.leaveIfRevoked(error, token: account.token)
+            }
+        }
+        let found = entries ?? Library.started(store.values)
+        return InProgress(entries: found, watched: Set(found.filter { Library.isWatched(store.values, $0.type, $0.id) }.map(\.mediaKey)))
+    }
+
+    /// Marqué « Vu » ou retiré depuis la lecture : le titre sort tout de suite de la liste.
+    func stillInProgress(_ loaded: InProgress) -> [ContinueEntry] {
+        _ = continueHiddenRevision
+        let hidden = ContinueHidden.load(scope: PlaybackSettings.scope(accounts.account))
+        return loaded.entries.filter { entry in
+            (!Library.isWatched(store.values, entry.type, entry.id) || loaded.watched.contains(entry.mediaKey)) && !ContinueHidden.isHidden(entry, in: hidden)
+        }
+    }
+
+    /// Ce que le compte dit d'un titre ; `nil` : sans compte, inconnu ou pas de réponse.
+    func isInProgress(_ item: MediaItem) async -> Bool? {
+        guard let account = accounts.account else { return nil }
+        do {
+            return try await accounts.api.isInProgress(token: account.token, profileId: account.profileId, type: item.type, id: item.id)
+        } catch {
+            accounts.leaveIfRevoked(error, token: account.token)
+            return nil
+        }
+    }
+
+    func canWatchlist(_ item: MediaItem, inProgress: Bool? = nil) -> Bool {
+        Library.canWatchlist(store.values, item, inProgress: inProgress)
+    }
+
+    @ObservationIgnored private var alertDatesRead = Date.distantPast
+
+    /// Dates des alertes relues, au plus une fois par heure : une sortie peut être repoussée après la pose de l'alerte.
+    /// Faux sans réponse : une alerte passée est alors gardée, sa date a pu changer.
+    func refreshAlertDates() async -> Bool {
+        let keys = [Library.alertsKey, ReleaseAlerts.moviesKey]
+        let items = Set(keys.flatMap { Library.alertMap(store[$0]).values.compactMap(ReleaseAlerts.key) }).sorted()
+        guard !items.isEmpty, Date.now.timeIntervalSince(alertDatesRead) > 3600 else { return true }
+        guard let dates = await movix.releaseDates(items) else { return false }
+        alertDatesRead = .now
+        for key in keys {
+            if let moved = ReleaseAlerts.withDates(store[key], dates) { store.set(key, moved) }
+        }
+        return true
+    }
+
     nonisolated struct NextEpisode: Equatable, Sendable { var season: Int, episode: Int }
     /// Suite réelle des épisodes finis sur la télé, d'après la fiche ; valeur `nil` : aucune.
     private var nextEpisodes: [String: NextEpisode?] = [:]

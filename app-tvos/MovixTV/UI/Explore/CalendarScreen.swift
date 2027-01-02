@@ -125,8 +125,11 @@ struct CalendarScreen: View {
     /// Le plus long, une fois la page déjà montrée : alertes, animés et séries populaires non suivies.
     private func loadMore(_ shows: [Int], from: String, to: String) async {
         let alerted = await model.catalog.alertedEpisodes(Library.alerts(model.store.values), from: from, to: to)
+        let movies = await model.catalog.alertedMovies(model.store[ReleaseAlerts.moviesKey], from: from, to: to)
         guard !Task.isCancelled else { return }
         lists.append(alerted)
+        // En premier : la sortie attendue passe avant une autre sortie du même film.
+        lists.insert(movies, at: 0)
         let planned = await model.movix.animePlanning(from: Date(), to: Date().addingTimeInterval(Double(ReleaseCalendar.days) * 86_400))
         let animes = await marked(model.catalog.animeReleases(planned ?? [], from: from, to: to))
         guard !Task.isCancelled else { return }
@@ -230,7 +233,7 @@ extension View {
 struct AlertBanner: ViewModifier {
     @Environment(AppModel.self) private var model
     let active: Bool
-    @State private var shown: [EpisodeAlert] = []
+    @State private var shown: [DueAlert] = []
     /// Changement de jour, pour une télé laissée allumée.
     @State private var day = 0
 
@@ -239,11 +242,10 @@ struct AlertBanner: ViewModifier {
             .overlay(alignment: .top) {
                 if active, let first = shown.first {
                     Label {
-                        let out = ReleaseCalendar.outOn(first.airDate)
                         switch shown.count {
-                        case 1: Text("\(first.showName) S\(first.season) É\(first.episode) \(out)")
-                        case 2: Text("\(first.showName) S\(first.season) É\(first.episode) \(out), et une autre sortie")
-                        default: Text("\(first.showName) S\(first.season) É\(first.episode) \(out), et \(shown.count - 1) autres sorties")
+                        case 1: text(first)
+                        case 2: text(first) + Text(", et une autre sortie")
+                        default: text(first) + Text(", et \(shown.count - 1) autres sorties")
                         }
                     } icon: { Image(systemName: "bell.fill").foregroundStyle(Theme.accent) }
                     .topNotice()
@@ -251,9 +253,11 @@ struct AlertBanner: ViewModifier {
             }
             // Relu quand la synchro apporte les alertes posées sur le site.
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in day += 1 }
-            .task(id: "\(active)|\(day)|\(model.store[Library.alertsKey] ?? "")") {
+            .task(id: "\(active)|\(day)|\(model.store[Library.alertsKey] ?? "")|\(model.store[ReleaseAlerts.moviesKey] ?? "")") {
                 guard active, shown.isEmpty else { return }
-                let (due, changes) = Library.dueAlerts(model.store.values)
+                // Dans sa propre tâche : une date changée relance celle-ci.
+                let fresh = await Task { await model.refreshAlertDates() }.value
+                let (due, changes) = Library.dueAlerts(model.store.values, fresh: fresh)
                 model.store.setAll(changes)
                 guard !due.isEmpty else { return }
                 Task {
@@ -262,5 +266,14 @@ struct AlertBanner: ViewModifier {
                     withAnimation { shown = [] }
                 }
             }
+    }
+
+    private func text(_ alert: DueAlert) -> Text {
+        let out = ReleaseCalendar.outOn(alert.airDate)
+        return switch alert.release {
+        case .home: Text("\(alert.title) \(out) à la maison")
+        case .cinema: Text("\(alert.title) \(out) au cinéma")
+        case nil: Text("\(alert.title) S\(alert.season ?? 1) É\(alert.episode ?? 1) \(out)")
+        }
     }
 }

@@ -10,6 +10,8 @@ struct PlacedSaga {
 struct PosterGrid<Header: View>: View {
     let items: [MediaItem]
     var sagas: [PlacedSaga] = []
+    /// Titres « En cours », par clé.
+    var started: [String: ContinueEntry] = [:]
     var onReachEnd: (() -> Void)?
     /// Chargement en échec : « Réessayer », à la place de la grille vide ou sous les titres déjà là.
     var onRetry: (() -> Void)?
@@ -25,6 +27,8 @@ struct PosterGrid<Header: View>: View {
     private static var ahead: Int { 21 }
 
     @FocusState private var focused: String?
+    /// Dernière affiche choisie : son menu ouvert, `focused` est vide.
+    @State private var last: String?
     @Environment(Router.self) private var router
     @Environment(\.rootFocus) private var rootFocus
 
@@ -59,8 +63,8 @@ struct PosterGrid<Header: View>: View {
                             Group {
                                 switch cell {
                                 case .title(let index, let item):
-                                    Button { router.open(item) } label: { PosterCard(item: item) }
-                                        .titleMenu(item)
+                                    Button { router.open(item) } label: { PosterCard(item: item, started: started[item.key]) }
+                                        .titleMenu(item, started: started[item.key])
                                         .onAppear {
                                             if index >= items.count - Self.ahead { onReachEnd?() }
                                         }
@@ -101,6 +105,19 @@ struct PosterGrid<Header: View>: View {
             .padding(.bottom, 120)
         }
         .scrollClipDisabled()
+        .onChange(of: focused) { if let focused { last = focused } }
+        .onChange(of: cells.map(\.id)) { old, new in
+            // Le titre choisi vient d'être retiré : son voisin prend la sélection, ou l'onglet s'il était seul.
+            guard tabbed, let rootFocus, rootFocus.wrappedValue == nil,
+                  let place = old.firstIndex(where: { $0 == last }), new == old.filter({ $0 != last }) else { return }
+            Task { @MainActor in
+                if new.isEmpty {
+                    await holdFocus(rootFocus, on: .content)
+                } else {
+                    await holdFocus($focused, on: new[min(place, new.count - 1)])
+                }
+            }
+        }
         .onChange(of: focused) { if let onFocus, let item = items.first(where: { $0.key == focused }) { onFocus(item) } }
     }
 }

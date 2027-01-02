@@ -116,7 +116,7 @@ private struct EpisodeMenu: ViewModifier {
             if !isAired, episode.airDate != nil {
                 let alerted = model.hasAlert(show, season: season, episode: episode.number)
                 Button { model.toggleAlert(show, season: season, episode: episode) } label: {
-                    Label(alerted ? "Ne plus me prévenir" : "Me prévenir de la sortie", systemImage: alerted ? "bell.slash" : "bell")
+                    Label(alerted ? "Alerte activée" : "M'alerter", systemImage: alerted ? "bell.fill" : "bell")
                 }
             }
             if isAired || watched {

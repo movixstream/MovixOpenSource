@@ -125,7 +125,7 @@ struct ExploreTests {
         let day = try #require(ISO8601DateFormatter().date(from: "2026-05-01T12:00:00Z"))
         let json = #"{"7_s1_e1":{"showId":"7","showName":"A","season":1,"episode":1,"airDate":"2026-05-01"},"8_s1_e1":{"showId":8,"season":1,"episode":1,"airDate":"2026-05-03"},"9_s1_e1":{"showId":"9","season":1,"episode":1,"airDate":"2026-04-20"}}"#
         let first = Library.dueAlerts([Library.alertsKey: json], now: day, in: .gmt)
-        #expect(first.due.map(\.showId) == [7])
+        #expect(first.due.map(\.id) == ["7_s1_e1"])
         let after = try #require(first.changes[Library.alertsKey] ?? nil)
         #expect(Library.alerts([Library.alertsKey: after]).map(\.showId) == [7, 8])
         // Montrée : elle attend.

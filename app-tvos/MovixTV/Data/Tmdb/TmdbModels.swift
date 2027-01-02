@@ -3,7 +3,7 @@ import Foundation
 // Réponses TMDB : seuls les champs lus sont déclarés. Port de
 // app-tv/.../data/tmdb/TmdbModels.kt.
 
-nonisolated enum MediaType: String, Codable, Sendable, Hashable {
+nonisolated enum MediaType: String, Codable, Sendable, Hashable, CaseIterable {
     case movie, tv
 
     /// Segment d'URL TMDB (`/movie/…`, `/tv/…`).
@@ -157,6 +157,12 @@ nonisolated struct TmdbReleaseDate: Decodable, Sendable {
     var certification: String?
     /// Type de sortie TMDB : 2 et 3 = en salle (préférées pour l'âge).
     var type: Int?
+    var day: String?
+
+    enum CodingKeys: String, CodingKey {
+        case certification, type
+        case day = "release_date"
+    }
 }
 
 nonisolated struct TmdbReleaseCountry: Decodable, Sendable {
@@ -294,7 +300,8 @@ nonisolated struct TmdbDetails: Decodable, Sendable {
             airedCount: airedCount(started.map(\.seasonNumber), shown: shown, today: today),
             ended: ended,
             status: type == .tv ? status : nil,
-            saga: collection?.saga
+            saga: collection?.saga,
+            releases: type == .movie ? ReleaseAlerts.days(releaseDates?.results ?? [], primary: releaseDate) : [:]
         )
     }
 }
@@ -442,6 +449,8 @@ nonisolated struct Details: Sendable {
     var status: String? = nil
     /// Saga du film, sans la liste de ses films.
     var saga: Saga?
+    /// Jours de sortie d'un film, pour son alerte ; absente : inconnue.
+    var releases: [MovieRelease: String] = [:]
 }
 
 nonisolated struct TmdbExternalIds: Decodable, Sendable {

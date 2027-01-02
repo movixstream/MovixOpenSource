@@ -66,16 +66,27 @@ final class LibraryNavigationTests: XCTestCase {
         // Ma liste est vide : le focus va à son onglet.
         snapshot("ma-liste")
         XCTAssertEqual(focused(app), "À voir")
-        press(.right)
-        XCTAssertEqual(focused(app), "Favoris")
+        for tab in ["En cours", "Vu", "Favoris"] {
+            press(.right)
+            XCTAssertEqual(focused(app), tab)
+        }
         press(.select)
         snapshot("favoris")
-        press(.right)
+        press(.left)
         press(.select)
         snapshot("vus")
-        XCTAssertEqual(focused(app), "Déjà vu")
+        XCTAssertEqual(focused(app), "Vu")
         press(.down)
         snapshot("vus-affiche")
         XCTAssertTrue(focused(app).hasPrefix("Arcane"))
+        // Regarder, favoris, puis « Retirer de « Vu » ».
+        XCUIRemote.shared.press(.select, forDuration: 1.5)
+        Thread.sleep(forTimeInterval: 2)
+        press(.down, times: 2)
+        snapshot("vus-menu")
+        press(.select)
+        Thread.sleep(forTimeInterval: 3)
+        snapshot("vus-vide")
+        XCTAssertEqual(focused(app), "Vu", "le seul titre retiré, la sélection ne va pas à l'onglet")
     }
 }

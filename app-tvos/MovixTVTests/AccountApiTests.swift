@@ -285,6 +285,26 @@ struct AccountApiTests {
         }
     }
 
+    @Test func inProgressReadsEveryPage() async throws {
+        StubMainApi.reset { request in
+            let first = request.absoluteString.contains("page=1&")
+            let id = first ? 7 : 8
+            return (200, #"{"items":[{"mediaType":"tv","tmdbId":\#(id),"season":4,"episode":1,"title":"A","posterPath":"/p.jpg","newSeason":\#(first)}],"total":51}"#)
+        }
+        let found = try await StubMainApi.api().inProgress(token: "t", profileId: "p1", language: "fr-FR")
+        #expect(found.map(\.id) == [7, 8] && found.map(\.newSeason) == [true, false] && found[0].posterPath == "/p.jpg")
+        #expect(StubMainApi.received[0].url.query()?.contains("status=in_progress") == true)
+    }
+
+    @Test func accountTellsIfATitleIsInProgress() async throws {
+        let cases: [(String, Bool?)] = [(#"{"title":{"status":"in_progress","retired":false}}"#, true), (#"{"title":{"status":"in_progress","retired":true}}"#, false),
+                                        (#"{"title":{"status":"watched"}}"#, false), (#"{"title":null}"#, nil)]
+        for (body, expected) in cases {
+            StubMainApi.reset { _ in (200, body) }
+            #expect(try await StubMainApi.api().isInProgress(token: "t", profileId: "p1", type: .movie, id: 7) == expected, "\(body)")
+        }
+    }
+
     @Test func emptySyncSendsNothing() async throws {
         StubMainApi.reset { _ in (200, "{}") }
         try await StubMainApi.api().sync(token: "t", userType: "oauth", userId: "1", profileId: "p", ops: [])

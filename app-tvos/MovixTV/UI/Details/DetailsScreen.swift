@@ -25,6 +25,8 @@ struct DetailsScreen: View {
     @State private var clips: [VideoClip] = []
     @State private var votes = TitleVotes()
     @State private var trailer: VideoClip?
+    /// « En cours » d'après le compte ; `nil` : inconnu, la télé décide.
+    @State private var inProgress: Bool?
     @FocusState private var focusedPlay: Bool
 
     var body: some View {
@@ -54,6 +56,10 @@ struct DetailsScreen: View {
         .task(id: SeasonKey(season: season, anime: animeMode)) { await loadEpisodes() }
         .task(id: item.key) {
             clips = (try? await model.api.videos(type: item.type, id: item.id, language: Settings.language.tmdbCode)) ?? []
+        }
+        .task(id: model.accounts.account?.profileId) {
+            inProgress = nil
+            inProgress = await model.isInProgress(item)
         }
         // Autre compte : son propre vote.
         .task(id: model.accounts.account?.token) { await votes.load(item, accounts: model.accounts) }
@@ -203,6 +209,9 @@ struct DetailsScreen: View {
                         Label(inList ? "Retirer de « À voir »" : "À voir", systemImage: inList ? "checkmark" : "plus")
                     }
                     .buttonStyle(PillButtonStyle())
+                    .disabled(!model.canWatchlist(details.item, inProgress: inProgress))
+
+                    MovieAlertButton(item: details.item, releases: details.releases)
 
                     TitleActions(item: details.item)
                     CineGraphButton(entity: CineEntity(details.item))

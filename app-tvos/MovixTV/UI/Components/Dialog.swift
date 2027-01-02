@@ -9,11 +9,11 @@ struct DialogAction {
 extension View {
     /// Question dans une boîte au centre de l'écran, la même que sur Android TV et LG. Le premier
     /// bouton a le focus : y mettre la réponse sans risque. Menu ferme sans rien
-    /// faire, sauf si une réponse est obligatoire (`dismissible: false`).
+    /// faire, sauf si une réponse est obligatoire (`dismissible: false`). `stacked` : réponses longues, une par ligne.
     func dialog(_ title: LocalizedStringKey, message: LocalizedStringKey, isPresented: Binding<Bool>,
-                dismissible: Bool = true, actions: [DialogAction]) -> some View {
+                dismissible: Bool = true, stacked: Bool = false, actions: [DialogAction]) -> some View {
         dialogCover(isPresented: isPresented, dismissible: dismissible) { choose in
-            DialogQuestion(title: title, message: message, actions: actions, onChoose: choose)
+            DialogQuestion(title: title, message: message, actions: actions, stacked: stacked, onChoose: choose)
         }
     }
 
@@ -62,6 +62,7 @@ private struct DialogQuestion: View {
     let title: LocalizedStringKey
     let message: LocalizedStringKey
     let actions: [DialogAction]
+    let stacked: Bool
     let onChoose: (@escaping () -> Void) -> Void
     @FocusState private var focused: Int?
 
@@ -75,7 +76,7 @@ private struct DialogQuestion: View {
                 .lineSpacing(8)
                 .foregroundStyle(Theme.textSoft)
                 .padding(.top, 32)
-            HStack(spacing: Theme.Layout.buttonSpacing) {
+            (stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Layout.buttonSpacing)) : AnyLayout(HStackLayout(spacing: Theme.Layout.buttonSpacing))) {
                 ForEach(actions.indices, id: \.self) { index in
                     Button { onChoose(actions[index].action) } label: { Text(actions[index].label) }
                         .buttonStyle(PillButtonStyle())

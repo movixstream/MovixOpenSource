@@ -8,7 +8,10 @@ extension AppModel {
 
     func toggle(_ shelf: Shelf, _ item: MediaItem) {
         guard shelf == .watched, item.type == .tv, !isIn(.watched, item) else {
-            return store.setAll(Library.toggle(store.values, shelf, item))
+            store.setAll(Library.toggle(store.values, shelf, item))
+            // Vu : le titre quitte « À voir » tout de suite, sans attendre le serveur.
+            if shelf == .watched, isIn(.watched, item) { store.setAll(Library.leaveWatchlist(store.values, item.type, item.id)) }
+            return
         }
         // Série cochée : tous ses épisodes diffusés le sont aussi. TMDB muet : rien n'est marqué, plutôt que la série seule.
         let profile = accounts.account?.profileId
@@ -17,6 +20,7 @@ extension AppModel {
                   accounts.account?.profileId == profile, !isIn(.watched, item) else { return }
             store.setAll(Library.toggle(store.values, .watched, item))
             store.setAll(Library.settle(store.values, item, aired: aired))
+            store.setAll(Library.leaveWatchlist(store.values, item.type, item.id))
         }
     }
 
@@ -26,13 +30,22 @@ extension AppModel {
             .sorted { $0.addedAt > $1.addedAt }
     }
 
+    /// Sans compte, c'est la télé qui range « À voir » ; sinon le serveur le dit.
+    func tidyWatchlist() {
+        guard accounts.account == nil, !Library.historyDisabled(store.values) else { return }
+        store.setAll(Library.settleWatchlist(store.values))
+    }
+
     // MARK: Épisodes vus
 
     func setWatched(_ watched: Bool, show: MediaItem, season: Int, episodes: [Int]) {
         let names = episodes.map { "S\(season)E\($0)" }
         store.setAll(watched ? Library.markEpisodes(store.values, tvId: show.id, names)
                              : Library.unmarkEpisodes(store.values, tvId: show.id, names))
-        if watched { settle(show) }
+        guard watched else { return }
+        // Épisode vu : la série est commencée.
+        store.setAll(Library.leaveWatchlist(store.values, show.type, show.id))
+        settle(show)
     }
 
     /// Série et épisodes remis d'accord dès que TMDB a donné les épisodes diffusés.

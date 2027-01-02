@@ -10,6 +10,8 @@ struct PosterCard: View {
     var next = false
     /// « Actuel » : le film de la fiche ouverte.
     var current = false
+    /// Titre « En cours » : barre de progression, et « Nouvelle saison » s'il y en a une.
+    var started: ContinueEntry?
     @Environment(\.cardState) private var state
     /// Affiche annoncée, mais illisible.
     @State private var missing = false
@@ -32,9 +34,25 @@ struct PosterCard: View {
             .overlay(alignment: .topTrailing) {
                 if current { CornerBadge(text: "Actuel").padding(12) } else if watched { WatchedBadge().padding(12) } else if next { CornerBadge(text: "À suivre").padding(12) }
             }
+            .overlay(alignment: .top) {
+                if started?.newSeason == true {
+                    Text("Nouvelle saison")
+                        .font(Theme.body(20, weight: .bold))
+                        .foregroundStyle(Theme.text)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 4)
+                        .background(RoundedRectangle(cornerRadius: 8).fill(.black.opacity(0.7)))
+                        .padding(8)
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if let ratio = started?.ratio, ratio > 0 { ProgressBar(ratio: ratio) }
+            }
             .clipShape(RoundedRectangle(cornerRadius: Theme.Layout.cornerRadius))
             .cardFocusEffect(state)
-            .accessibilityLabel(current ? Text("\(item.title), actuel") : watched ? Text("\(item.title), vu") : next ? Text("\(item.title), à suivre") : Text(verbatim: item.title))
+            .accessibilityLabel(started?.newSeason == true ? Text("\(item.title), nouvelle saison") : current ? Text("\(item.title), actuel") : watched ? Text("\(item.title), vu") : next ? Text("\(item.title), à suivre") : Text(verbatim: item.title))
     }
 }
 

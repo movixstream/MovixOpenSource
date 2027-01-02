@@ -201,6 +201,16 @@ extension Catalog {
         return await allowedOnly(events) { TitleRef(type: .tv, id: $0.item.id, adult: $0.item.adult) }
     }
 
+    /// Films qui ont une alerte, le jour de la sortie choisie.
+    func alertedMovies(_ raw: String?, from: String, to: String) async -> [CalendarEvent] {
+        var events: [CalendarEvent] = []
+        for alert in ReleaseAlerts.movies(raw) where alert.airDate >= from && alert.airDate <= to {
+            guard let movie = try? await details(type: .movie, id: alert.id).item else { continue }
+            events.append(CalendarEvent(day: alert.airDate, item: movie, kind: alert.release == .cinema ? .cinema : .digital, mine: true))
+        }
+        return await allowedOnly(events) { TitleRef(type: .movie, id: $0.item.id, adult: $0.item.adult) }
+    }
+
     /// Sorties du planning d'anime-sama ; sans fiche TMDB, une ligne ne mènerait nulle part.
     func animeReleases(_ entries: [AnimePlanning.Entry], from: String, to: String) async -> [CalendarEvent] {
         let events = entries.compactMap { $0.event(from: from, to: to) }
@@ -301,6 +311,16 @@ nonisolated struct EpisodeAlert: Sendable, Equatable, Identifiable {
     var airDate: String
 }
 
+/// Alerte à montrer ; `release` : sortie d'un film, `nil` pour un épisode.
+nonisolated struct DueAlert: Sendable, Equatable {
+    var id: String
+    var title: String
+    var season: Int?
+    var episode: Int?
+    var release: MovieRelease?
+    var airDate: String
+}
+
 nonisolated extension Library {
     static let alertsKey = "episodeReleaseAlerts"
 
@@ -313,14 +333,14 @@ nonisolated extension Library {
 
     static func alertId(_ showId: Int, _ season: Int, _ episode: Int) -> String { "\(showId)_s\(season)_e\(episode)" }
 
-    private static func alertMap(_ values: [String: String]) -> [String: [String: Any]] {
-        (json(values[alertsKey]) as? [String: Any] ?? [:]).compactMapValues { $0 as? [String: Any] }
+    static func alertMap(_ raw: String?) -> [String: [String: Any]] {
+        (json(raw) as? [String: Any] ?? [:]).compactMapValues { $0 as? [String: Any] }
     }
 
-    private static func int(_ any: Any?) -> Int? { (any as? NSNumber)?.intValue ?? (any as? String).flatMap { Int($0) } }
+    static func int(_ any: Any?) -> Int? { (any as? NSNumber)?.intValue ?? (any as? String).flatMap { Int($0) } }
 
     static func alerts(_ values: [String: String]) -> [EpisodeAlert] {
-        return alertMap(values).compactMap { id, raw in
+        return alertMap(values[alertsKey]).compactMap { id, raw in
             guard let show = int(raw["showId"]), let season = int(raw["season"]), let episode = int(raw["episode"]),
                   let date = raw["airDate"] as? String else { return nil }
             return EpisodeAlert(id: id, showId: show, showName: raw["showName"] as? String ?? "", season: season, episode: episode,
@@ -331,7 +351,7 @@ nonisolated extension Library {
     /// Prévenue un jour avant la sortie, comme sur le site.
     static func toggleAlert(_ values: [String: String], show: MediaItem, season: Int, episode: Episode, airDate: String,
                             now: String = now()) -> [String: String?] {
-        var map = alertMap(values)
+        var map = alertMap(values[alertsKey])
         let id = alertId(show.id, season, episode.number)
         if map.removeValue(forKey: id) == nil {
             var alert: [String: Any] = ["id": id, "showId": String(show.id), "showName": show.title, "season": season, "episode": episode.number,
@@ -342,23 +362,33 @@ nonisolated extension Library {
         return [alertsKey: text(map)]
     }
 
-    /// Alertes à montrer maintenant, et la liste mise à jour : celles d'un
-    /// épisode sorti hier ou avant partent, une alerte montrée attend 12 h.
-    static func dueAlerts(_ values: [String: String], now date: Date = Date(), in zone: TimeZone = .current) -> (due: [EpisodeAlert], changes: [String: String?]) {
-        var map = alertMap(values)
-        let before = map.count
+    /// Alertes à montrer maintenant, épisodes et films, et les listes mises à jour : celles d'un titre sorti hier
+    /// ou avant partent, sauf si sa date n'a pas pu être relue (`fresh` faux) ; une alerte montrée attend 12 h.
+    static func dueAlerts(_ values: [String: String], now date: Date = Date(), in zone: TimeZone = .current,
+                          fresh: Bool = true) -> (due: [DueAlert], changes: [String: String?]) {
         let today = RowSpec.isoDay(date, in: zone)
-        var due: [EpisodeAlert] = []
-        for alert in alerts(values) {
-            guard alert.airDate >= today else { map[alert.id] = nil; continue }
-            let raw = map[alert.id] ?? [:]
-            if raw["dismissed"] as? Bool == true { continue }
-            let days = (raw["notifyBeforeDays"] as? NSNumber)?.doubleValue ?? 0
-            guard RowSpec.isoDay(date.addingTimeInterval(days * 86_400), in: zone) >= alert.airDate else { continue }
-            if let last = raw["lastNotified"] as? String, last > iso(date.addingTimeInterval(-12 * 3600)) { continue }
-            due.append(alert)
-            map[alert.id]?["lastNotified"] = iso(date)
+        var due: [DueAlert] = [], changes: [String: String?] = [:]
+        for key in [alertsKey, ReleaseAlerts.moviesKey] {
+            let all = alertMap(values[key])
+            var map = all, shown = false
+            for (id, raw) in all {
+                // Sans date connue, l'alerte attend.
+                guard let airDate = (raw["airDate"] as? String).map({ String($0.prefix(10)) }) else { continue }
+                guard airDate >= today else {
+                    if fresh { map[id] = nil }
+                    continue
+                }
+                if raw["dismissed"] as? Bool == true { continue }
+                let days = (raw["notifyBeforeDays"] as? NSNumber)?.doubleValue ?? 0
+                guard RowSpec.isoDay(date.addingTimeInterval(days * 86_400), in: zone) >= airDate else { continue }
+                if let last = raw["lastNotified"] as? String, last > iso(date.addingTimeInterval(-12 * 3600)) { continue }
+                due.append(DueAlert(id: id, title: (raw["showName"] ?? raw["title"]) as? String ?? "", season: int(raw["season"]), episode: int(raw["episode"]),
+                                    release: (raw["release"] as? String).flatMap(MovieRelease.init), airDate: airDate))
+                map[id]?["lastNotified"] = iso(date)
+                shown = true
+            }
+            if shown || map.count != all.count { changes[key] = text(map) }
         }
-        return (due, due.isEmpty && map.count == before ? [:] : [alertsKey: text(map)])
+        return (due.sorted { ($0.airDate, $0.id) < ($1.airDate, $1.id) }, changes)
     }
 }

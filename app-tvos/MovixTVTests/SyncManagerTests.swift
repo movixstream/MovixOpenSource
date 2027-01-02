@@ -122,6 +122,16 @@ struct SyncManagerTests {
         #expect(store[TvKeys.syncOutbox] == nil)
     }
 
+    /// Commencé ou vu : le serveur l'a déjà retiré, la télé suit sans rien lui renvoyer.
+    @Test func startedTitlesLeaveTheWatchlist() async {
+        store.setAll(["watchlist_movie": #"[{"id":1},{"id":2}]"#], notify: false)
+        SyncStubServer.reset(["/api/sync": .init(body: #"{"success":true,"leftWatchlist":[{"mediaType":"movie","tmdbId":1},{"mediaType":"inconnu","tmdbId":2}]}"#)])
+        store.set("progress_1", #"{"position":600,"duration":6000,"timestamp":"2027-01-02T10:00:00.000Z"}"#)
+        await sync.flush()
+        #expect(store["watchlist_movie"] == #"[{"id":2}]"#)
+        #expect(sync.pendingKeys.isEmpty)
+    }
+
     @Test func pullMergesRemoteAndPushesNewerLocal() async {
         store.setAll(["progress_1": #"{"timestamp":"2026-12-10"}"#, "progress_2": #"{"timestamp":"2026-01-01"}"#], notify: false)
         SyncStubServer.reset(["/api/profiles/p1/data": .init(body: """

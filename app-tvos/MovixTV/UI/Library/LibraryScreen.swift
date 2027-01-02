@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// Titres gardés : Ma liste, favoris, déjà vus et listes perso, le dernier ajouté d'abord.
+/// Titres gardés : « À voir », « En cours », « Vu », favoris et listes perso, le dernier ajouté d'abord.
 struct LibraryScreen: View {
     enum Tab: Hashable {
         case shelf(Shelf)
+        /// Pas une étagère : le serveur le calcule.
+        case inProgress
         case list(String)
     }
 
@@ -15,6 +17,8 @@ struct LibraryScreen: View {
     /// Titres visibles pour un profil limité.
     @State private var allowed: [MediaItem]?
     @State private var allowedKey: LoadKey?
+    /// « En cours » ; `nil` : pas encore lu.
+    @State private var loaded: AppModel.InProgress?
     @State private var creating = false
     @State private var renaming = false
     @State private var deleting = false
@@ -24,6 +28,13 @@ struct LibraryScreen: View {
         var revision: Int
         var keys: [String]
     }
+
+    private struct StartedKey: Equatable {
+        var open: Bool
+        var profileId: String?
+    }
+
+    private var started: [ContinueEntry] { tab == .inProgress ? loaded.map(model.stillInProgress) ?? [] : [] }
 
     private var list: CustomList? {
         guard case .list(let id) = tab else { return nil }
@@ -37,21 +48,29 @@ struct LibraryScreen: View {
             }
         }
         var seen = Set<String>()
-        let all = if case .shelf(let shelf) = tab {
-            model.entries(shelf).compactMap { item($0.id, $0.type, $0.title, $0.poster_path) }
-        } else {
-            (list?.items ?? []).compactMap { item($0.id, $0.type, $0.title, $0.posterPath) }
+        let all = switch tab {
+        case .shelf(let shelf): model.entries(shelf).compactMap { item($0.id, $0.type, $0.title, $0.poster_path) }
+        case .inProgress: started.compactMap { item($0.id, $0.type.path, $0.meta?.title ?? "", $0.posterPath) }
+        case .list: (list?.items ?? []).compactMap { item($0.id, $0.type, $0.title, $0.posterPath) }
         }
         return all.filter { seen.insert($0.key).inserted }.map { filled[$0.key] ?? $0 }
+    }
+
+    /// Un titre retiré ne fait pas tout relire : ce qui reste est déjà vérifié.
+    private func allowedItems(_ key: LoadKey) -> [MediaItem]? {
+        guard let allowedKey, allowedKey.revision == key.revision, Set(key.keys).isSubset(of: allowedKey.keys) else { return nil }
+        return allowed?.filter { key.keys.contains($0.key) }
     }
 
     var body: some View {
         let all = stored
         let key = LoadKey(revision: model.catalogRevision, keys: all.map(\.key))
         // Sans restriction : la liste telle quelle, sans attendre.
-        let items = model.accounts.ageLimit == 0 ? all : (allowedKey == key ? allowed : nil)
-        PosterGrid(items: items ?? [], sagas: items == nil ? [] : sagas, tabbed: true) {
-            header
+        let waiting = tab == .inProgress && loaded == nil
+        let items = waiting ? nil : model.accounts.ageLimit == 0 ? all : allowedItems(key)
+        PosterGrid(items: items ?? [], sagas: items == nil ? [] : sagas,
+                   started: Dictionary(started.map { ($0.mediaKey, $0) }) { first, _ in first }, tabbed: true) {
+            header(hint: tab == .inProgress && items?.isEmpty == false)
             if items == nil {
                 Waiting()
             } else if items?.isEmpty == true, sagas.isEmpty {
@@ -62,6 +81,13 @@ struct LibraryScreen: View {
             }
         }
         .claimRootFocus(on: 0)
+        .task { model.tidyWatchlist() }
+        .task(id: StartedKey(open: tab == .inProgress, profileId: model.accounts.account?.profileId)) {
+            loaded = nil
+            guard tab == .inProgress else { return }
+            let found = await model.loadInProgress()
+            if !Task.isCancelled { loaded = found }
+        }
         .task(id: key) {
             await fill(all)
             guard model.accounts.ageLimit != 0 else { return }
@@ -97,7 +123,7 @@ struct LibraryScreen: View {
     private var sagas: [PlacedSaga] {
         guard model.accounts.ageLimit == 0 else { return [] }
         switch tab {
-        case .shelf(.watched):
+        case .shelf(.watched), .inProgress:
             return []
         case .shelf(let shelf):
             let dates = model.entries(shelf).filter { MediaType(rawValue: $0.type) != nil }.map(\.addedAt)
@@ -119,15 +145,26 @@ struct LibraryScreen: View {
 
     // MARK: En-tête
 
-    private var header: some View {
+    private func header(hint: Bool) -> some View {
         VStack(alignment: .leading, spacing: Theme.Layout.titleGap - 12) {
-            ScreenTitle(text: title(tab))
-                .lineLimit(1)
+            HStack(alignment: .firstTextBaseline) {
+                ScreenTitle(text: title(tab))
+                    .lineLimit(1)
+                Spacer()
+                // « Retirer » est dans ce menu.
+                if hint {
+                    Text("Maintenir OK pour les options")
+                        .font(Theme.body(24))
+                        .foregroundStyle(Theme.textMuted)
+                }
+            }
             ScrollView(.horizontal) {
                 HStack(spacing: Theme.Layout.choiceSpacing) {
                     ForEach(Shelf.allCases, id: \.self) { shelf in
                         pill(.shelf(shelf))
                             .focused($focusedShelf, equals: shelf)
+                        // Les trois états d'un titre, puis les favoris.
+                        if shelf == .watchlist { pill(.inProgress) }
                     }
                     ForEach(model.customLists) { pill(.list($0.id)) }
                     Button { creating = true } label: { Label("Nouvelle liste", systemImage: "plus") }
@@ -158,7 +195,8 @@ struct LibraryScreen: View {
         switch tab {
         case .shelf(.watchlist): Text("À voir")
         case .shelf(.favorites): Text("Favoris")
-        case .shelf(.watched): Text("Déjà vu")
+        case .shelf(.watched): Text("Vu")
+        case .inProgress: Text("En cours")
         case .list(let id): Text(verbatim: model.customLists.first { $0.id == id }?.name ?? "")
         }
     }
@@ -168,6 +206,7 @@ struct LibraryScreen: View {
         case .shelf(.watchlist): "Ta liste est vide. Ajoute un film ou une série depuis sa fiche."
         case .shelf(.favorites): "Ajoute un favori depuis une fiche, avec le cœur."
         case .shelf(.watched): "Les films et les séries vus en entier arrivent ici."
+        case .inProgress: "Les films et les séries commencés arrivent ici."
         case .list: "Cette liste est vide. Ajoute un titre depuis sa fiche, avec le bouton « Listes »."
         }
     }

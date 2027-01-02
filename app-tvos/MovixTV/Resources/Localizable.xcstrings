@@ -1,6 +1,189 @@
 {
   "sourceLanguage" : "fr",
   "strings" : {
+    "En cours" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In progress"
+          }
+        }
+      }
+    },
+    "Nouvelle saison" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New season"
+          }
+        }
+      }
+    },
+    "%@, nouvelle saison" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, new season"
+          }
+        }
+      }
+    },
+    "Retirer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
+          }
+        }
+      }
+    },
+    "Les films et les séries commencés arrivent ici." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The movies and shows you start appear here."
+          }
+        }
+      }
+    },
+    "M'alerter" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alert me"
+          }
+        }
+      }
+    },
+    "Quelle sortie attends-tu ?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Which release are you waiting for?"
+          }
+        }
+      }
+    },
+    "Quand te prévenir ?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When should we alert you?"
+          }
+        }
+      }
+    },
+    "Sortie à la maison · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Home release · %@"
+          }
+        }
+      }
+    },
+    "Sortie au cinéma · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Theatrical release · %@"
+          }
+        }
+      }
+    },
+    "Date à venir" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Date to be announced"
+          }
+        }
+      }
+    },
+    "Le jour même" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same day"
+          }
+        }
+      }
+    },
+    "1 jour avant" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 day before"
+          }
+        }
+      }
+    },
+    "7 jours avant" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7 days before"
+          }
+        }
+      }
+    },
+    "%@ %@ à la maison" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@ at home"
+          }
+        }
+      }
+    },
+    "%@ %@ au cinéma" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@ in theaters"
+          }
+        }
+      }
+    },
+    ", et une autre sortie" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", and one more release"
+          }
+        }
+      }
+    },
+    ", et %lld autres sorties" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", and %lld more releases"
+          }
+        }
+      }
+    },
+    "%@" : {
+      "shouldTranslate" : false
+    },
     "%@ au total" : {
       "localizations" : {
         "en" : {
@@ -657,26 +840,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ S%2$lld E%3$lld %4$@"
-          }
-        }
-      }
-    },
-    "%@ S%lld É%lld %@, et %lld autres sorties" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ S%2$lld E%3$lld %4$@, and %5$lld more"
-          }
-        }
-      }
-    },
-    "%@ S%lld É%lld %@, et une autre sortie" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ S%2$lld E%3$lld %4$@, and one more"
           }
         }
       }
@@ -2705,16 +2868,6 @@
         }
       }
     },
-    "Déjà vu" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Watched"
-          }
-        }
-      }
-    },
     "Désactivé" : {
       "localizations" : {
         "en" : {
@@ -4169,16 +4322,6 @@
         }
       }
     },
-    "Me prévenir de la sortie" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notify me when it's out"
-          }
-        }
-      }
-    },
     "Meilleure et Plus basse mesurent d'abord les sources de la version préférée." : {
       "localizations" : {
         "en" : {
@@ -4530,12 +4673,12 @@
         }
       }
     },
-    "Ne plus me prévenir" : {
+    "Alerte activée" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stop notifying me"
+            "value" : "Alert on"
           }
         }
       }

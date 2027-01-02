@@ -1,9 +1,14 @@
 import SwiftUI
 
 extension View {
-    /// Appui long sur l'affiche d'un titre : lire tout de suite, listes, déjà vu.
-    func titleMenu(_ item: MediaItem) -> some View {
-        modifier(TitleMenu(item: item))
+    /// Appui long sur l'affiche d'un titre : lire tout de suite, listes, vu. `started` : titre « En cours », avec « Retirer ».
+    @ViewBuilder
+    func titleMenu(_ item: MediaItem, started: ContinueEntry? = nil) -> some View {
+        if let started {
+            modifier(ContinueMenu(entry: started, item: item, remove: "Retirer"))
+        } else {
+            modifier(TitleMenu(item: item))
+        }
     }
 
     /// Appui long sur une carte « Reprendre » : fiche, Ma liste, retrait.
@@ -44,6 +49,7 @@ private struct TitleMenu: ViewModifier {
 private struct ContinueMenu: ViewModifier {
     let entry: ContinueEntry
     let item: MediaItem
+    var remove: LocalizedStringKey = "Retirer de « Reprendre »"
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
 
@@ -52,24 +58,28 @@ private struct ContinueMenu: ViewModifier {
             Button { router.open(item) } label: {
                 Label("Voir la fiche", systemImage: "info.circle")
             }
-            ShelfButtons(item: item)
+            ShelfButtons(item: item, started: true)
             Button(role: .destructive) { model.hideFromContinue(entry) } label: {
-                Label("Retirer de « Reprendre »", systemImage: "minus.circle")
+                Label(remove, systemImage: "minus.circle")
             }
         }
     }
 }
 
-/// Ma liste, favoris, déjà vu et listes perso.
+/// Ma liste, favoris, vu et listes perso.
 private struct ShelfButtons: View {
     let item: MediaItem
+    /// Titre en cours : il ne va plus dans « À voir ».
+    var started = false
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
 
     var body: some View {
         let listed = model.isIn(.watchlist, item), favorite = model.isIn(.favorites, item), watched = model.isIn(.watched, item)
-        Button { toggle(.watchlist) } label: {
-            Label(listed ? "Retirer de « À voir »" : "Ajouter à « À voir »", systemImage: listed ? "minus" : "plus")
+        if listed || (!started && model.canWatchlist(item)) {
+            Button { toggle(.watchlist) } label: {
+                Label(listed ? "Retirer de « À voir »" : "Ajouter à « À voir »", systemImage: listed ? "minus" : "plus")
+            }
         }
         Button { toggle(.favorites) } label: {
             Label(favorite ? "Retirer des favoris" : "Ajouter aux favoris", systemImage: favorite ? "heart.slash" : "heart")

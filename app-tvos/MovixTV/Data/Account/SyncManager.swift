@@ -199,11 +199,12 @@ final class SyncManager {
                 let values = store.values
                 let sent = outbox
                 let ops = sent.flatMap { SyncMerge.ops(key: $0, value: values[$0], base: base[$0]) }
+                var left: [TitleRef] = []
                 for start in stride(from: 0, to: ops.count, by: 100) {
                     let chunk = Array(ops[start..<min(start + 100, ops.count)])
                     do {
-                        try await accounts.api.sync(token: account.token, userType: account.userType, userId: account.userId,
-                                                    profileId: account.profileId, ops: chunk)
+                        left += try await accounts.api.sync(token: account.token, userType: account.userType, userId: account.userId,
+                                                            profileId: account.profileId, ops: chunk)
                     } catch AccountError.http(let code) where SyncMerge.isRefused(code) {
                         // Refus définitif (profil supprimé…) : gardé, ce lot bloquerait la file et le changement de profil.
                         log.warning("envoi refusé, abandonné : \(code, privacy: .public)")
@@ -217,6 +218,8 @@ final class SyncManager {
                 let done = Set(sent.filter { now[$0] == values[$0] })
                 for key in sent { base[key] = values[key] }
                 setOutbox(outbox.filter { !done.contains($0) })
+                // Commencés ou vus : le serveur les a déjà retirés d'« À voir », rien à lui renvoyer.
+                store.setAll(Library.leftWatchlist(store.values, left), notify: false)
                 retryTask?.cancel()
                 retryTask = nil
                 onSynced?()
