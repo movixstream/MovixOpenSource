@@ -9411,7 +9411,7 @@
       "introTitle": "Deux sources de sous-titres",
       "introBody": "Sur Movix, les sous-titres viennent soit du flux HLS directement (piste embarquée par l'uploader), soit de sources externes récupérées à la demande. Le menu engrenage du lecteur HLS est ton point de contrôle unique.",
       "hlsTitle": "En lecteur HLS",
-      "hlsBody": "Ouvre le menu engrenage, va dans la section « Sous-titres ». Tu trouves toutes les pistes natives du flux + celles téléchargées depuis les sources externes. Clique sur une piste pour l'activer. Clique à nouveau pour désactiver.",
+      "hlsBody": "Ouvre le menu engrenage, va dans la section « Sous-titres ». Tu trouves toutes les pistes natives du flux + celles téléchargées depuis les sources externes. Clique sur une piste pour l'activer. Clique à nouveau pour désactiver. Sans choix de ta part, Movix active les sous-titres français quand le son est étranger, et les cherche en ligne si la source n'en a pas (sauf en VOSTFR).",
       "externalTitle": "Sources externes (téléchargement à la demande)",
       "externalBody": "Si la source native n'a pas ta langue, Movix interroge plusieurs fournisseurs de sous-titres pour ce film ou cet épisode et affiche tout d'un coup. Filtre par langue, par source, ou tape un bout de nom de release pour retrouver la version qui colle à ta vidéo. Clique sur un résultat : la piste est téléchargée à la volée et devient active.",
       "translateTitle": "Traduction automatique",
@@ -9768,7 +9768,7 @@
     "prioriteSources": {
       "title": "Priorité des sources",
       "heroSub": "Réordonner les sources et les hosters, épingler tes préférés, créer des hosters perso avec regex.",
-      "introBody": "Quand tu lances un film ou un épisode, Movix essaie plusieurs sources en parallèle (FStream, Lynx, Nightflix, Omega, Multi, Frembed, Viper, Vox, Nexus, Bravo…) et auto-sélectionne la première disponible. Par défaut l'ordre est figé. Cette section te permet de définir TON ordre — pour favoriser les sources que tu trouves les plus fiables ou les plus rapides chez toi.",
+      "introBody": "Quand tu lances un film ou un épisode, Movix essaie plusieurs sources en parallèle (FStream, Lynx, Nightflix, Omega, Multi, Frembed, Viper, Vox, Nexus, Bravo…) et en choisit une : ta langue préférée d'abord, puis une source en 720p ou plus. L'ordre des sources départage, et une source épinglée passe devant. Cette section te permet de définir TON ordre — pour favoriser les sources que tu trouves les plus fiables ou les plus rapides chez toi.",
       "whereTitle": "Où ça se trouve",
       "whereBody": "Va dans Réglages → Priorité. Deux onglets : Films & Séries d'un côté, Animes de l'autre (les animes sont triés par langue : VF, VOSTFR, VJ, VA…). Chaque onglet a une liste Sources (top-level) et une liste Ordre des hosters (Voe, Uqload, etc.).",
       "stepsTitle": "Les 4 actions principales",

@@ -9399,7 +9399,7 @@
       "introTitle": "Two subtitle sources",
       "introBody": "On Movix, subtitles come either from the HLS stream directly (track embedded by the uploader) or from external sources fetched on demand. The HLS gear menu is your single control point.",
       "hlsTitle": "In an HLS player",
-      "hlsBody": "Open the gear menu, go to the 'Subtitles' section. You get every native track in the stream plus anything downloaded from external sources. Click a track to activate, click again to turn off.",
+      "hlsBody": "Open the gear menu, go to the 'Subtitles' section. You get every native track in the stream plus anything downloaded from external sources. Click a track to activate, click again to turn off. If you don't choose, Movix turns on French subtitles when the audio is foreign, and looks online if the source has none (except for VOSTFR).",
       "externalTitle": "External sources (on-demand download)",
       "externalBody": "If the native source doesn't have your language, Movix queries several subtitle providers for the movie or episode and shows everything at once. Filter by language, by source, or type part of a release name to find the version matching your video. Click a result: the track downloads on the fly and becomes active.",
       "translateTitle": "Auto-translation",
@@ -9756,7 +9756,7 @@
     "prioriteSources": {
       "title": "Source priority",
       "heroSub": "Reorder sources and hosters, pin your favorites, create custom hosters with regex.",
-      "introBody": "When you launch a movie or episode, Movix tries multiple sources in parallel (FStream, Lynx, Nightflix, Omega, Multi, Frembed, Viper, Vox, Nexus, Bravo…) and auto-selects the first available one. By default the order is fixed. This section lets you define YOUR order — to favor sources you find most reliable or fastest at home.",
+      "introBody": "When you launch a movie or episode, Movix tries multiple sources in parallel (FStream, Lynx, Nightflix, Omega, Multi, Frembed, Viper, Vox, Nexus, Bravo…) and picks one: your preferred language first, then a source in 720p or higher. The source order breaks ties, and a pinned source goes first. This section lets you define YOUR order — to favor sources you find most reliable or fastest at home.",
       "whereTitle": "Where to find it",
       "whereBody": "Go to Settings → Priority. Two tabs: Movies & Series on one side, Anime on the other (anime is sorted by language: VF, VOSTFR, VJ, VA…). Each tab has a Sources list (top-level) and a Hoster Order list (Voe, Uqload, etc.).",
       "stepsTitle": "The 4 main actions",
