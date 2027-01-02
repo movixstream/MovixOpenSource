@@ -91,6 +91,58 @@ object WatchMarks {
         return if (add(values + writes, item.id, aired).isEmpty()) writes else writes + without(values, MediaType.TV, item.id)
     }
 
+    // « À voir » : un titre a un seul état à la fois. Mêmes cas que le site : `tests/fixtures/quitte-a-voir.json`.
+
+    /** Un film, ou une série avec ses épisodes, quitte « À voir ». */
+    fun leaveWatchlist(values: Map<String, String>, type: MediaType, id: Int): Map<String, String?> {
+        val lists = if (type == MediaType.MOVIE) listOf("watchlist_movie") else listOf("watchlist_tv", "watchlist_tv_episodes")
+        val writes = lists.mapNotNull { key ->
+            val list = array(values[key])
+            val kept = list.filter { idOf(it) != id }
+            if (kept.size == list.size) null else key to JsonArray(kept).toString()
+        }.toMap()
+        // Sans ces clés d'épisodes, la série reviendrait dans la liste du site.
+        val episodes = "watchlist_episodes_tv_$id"
+        return if (type == MediaType.TV && episodes in values) writes + (episodes to null) else writes
+    }
+
+    /** Titres que le serveur dit sortis d'« À voir ». */
+    fun leftWatchlist(values: Map<String, String>, titles: List<Pair<MediaType, Int>>): Map<String, String?> =
+        titles.fold(emptyMap()) { writes, (type, id) -> writes + leaveWatchlist(after(values, writes), type, id) }
+
+    /** Sans compte, c'est la télé qui retire d'« À voir » les titres commencés depuis leur ajout, ou vus. */
+    fun settleWatchlist(values: Map<String, String>): Map<String, String?> = leftWatchlist(values, MediaType.entries.flatMap { type ->
+        array(values["watchlist_${type.path}"]).mapNotNull { entry ->
+            val id = idOf(entry) ?: return@mapNotNull null
+            val added = ((entry as? JsonObject)?.get("addedAt") as? JsonPrimitive)?.contentOrNull?.let(::instant) ?: Instant.EPOCH
+            (type to id).takeIf { Library.isWatched(values, type, id) || played(values, type, id).any { it > added } }
+        }
+    })
+
+    /** « En cours » : ce qu'en dit le compte ([server]), sinon au moins 5 % vus sur cette télé. */
+    fun isInProgress(server: TitleHistory?, values: Map<String, String>, type: MediaType, id: Int): Boolean =
+        if (server != null) server.status == "in_progress" && !server.retired else played(values, type, id).isNotEmpty()
+
+    /** Un titre en cours ou vu ne s'ajoute pas à « À voir ». */
+    fun canWatchlist(values: Map<String, String>, entry: ShelfEntry, server: TitleHistory? = null): Boolean {
+        val type = MediaType.entries.firstOrNull { it.path == entry.type } ?: return true
+        return Shelves.has(values, Shelf.WATCHLIST, entry) || !(Library.isWatched(values, type, entry.id) || isInProgress(server, values, type, entry.id))
+    }
+
+    /** Dates des lectures d'au moins 5 %. */
+    private fun played(values: Map<String, String>, type: MediaType, id: Int): List<Instant> {
+        val keys = if (type == MediaType.MOVIE) listOf(Library.movieProgressKey(id)) else values.keys.filter { it.startsWith("progress_tv_${id}_s") }
+        return keys.mapNotNull { Library.progress(values, it) }
+            .filter { it.duration >= Library.MIN_MARKED_SECONDS && it.position / it.duration >= STARTED_RATIO }
+            .map { instant(it.timestamp) ?: Instant.MAX }
+    }
+
+    private const val STARTED_RATIO = 0.05
+
+    private fun instant(s: String): Instant? = runCatching { Instant.parse(s) }.getOrNull()
+    private fun after(values: Map<String, String>, writes: Map<String, String?>): Map<String, String> =
+        values - writes.keys + writes.mapNotNull { (k, v) -> v?.let { k to it } }
+
     private fun add(values: Map<String, String>, id: Int, episodes: List<AiredEpisode>): Map<String, String> {
         val record = record(values, id)
         // Anciennes versions du site : « s1e3 ».
@@ -106,7 +158,8 @@ object WatchMarks {
     }
 
     private fun parse(raw: String?): JsonElement? = raw?.let { runCatching { Json.parseToJsonElement(it) }.getOrNull() }
-    private fun list(values: Map<String, String>, type: MediaType): List<JsonElement> = (parse(values[listKey(type)]) as? JsonArray).orEmpty()
+    private fun array(raw: String?): List<JsonElement> = (parse(raw) as? JsonArray).orEmpty()
+    private fun list(values: Map<String, String>, type: MediaType): List<JsonElement> = array(values[listKey(type)])
     private fun record(values: Map<String, String>, id: Int): Map<String, JsonElement> = (parse(values[Library.watchedEpisodesKey(id)]) as? JsonObject).orEmpty()
     private fun idOf(e: JsonElement): Int? = ((if (e is JsonObject) e["id"] else e) as? JsonPrimitive)?.contentOrNull?.toIntOrNull()
 }

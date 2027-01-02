@@ -38,7 +38,9 @@ import com.movix.tv.R
 import com.movix.tv.container
 import com.movix.tv.data.explore.AnimeRelease
 import com.movix.tv.data.explore.CalendarEvent
-import com.movix.tv.data.explore.EpisodeAlert
+import com.movix.tv.data.explore.DueAlert
+import com.movix.tv.data.explore.MovieRelease
+import com.movix.tv.data.explore.ReleaseAlerts
 import com.movix.tv.data.explore.Explore
 import com.movix.tv.data.local.ContinueHidden
 import com.movix.tv.data.tmdb.MediaItem
@@ -57,6 +59,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
@@ -159,16 +162,19 @@ fun AlertBanner(active: Boolean, modifier: Modifier = Modifier) {
     val container = LocalContext.current.container
     val values by container.store.values.collectAsStateWithLifecycle()
     // Relu quand la synchro apporte les alertes posées ailleurs.
-    val raw = values[Explore.ALERTS]
-    var shown by remember { mutableStateOf(emptyList<EpisodeAlert>()) }
+    val raw = listOf(Explore.ALERTS, ReleaseAlerts.MOVIES).associateWith { values[it] }
+    var shown by remember { mutableStateOf(emptyList<DueAlert>()) }
     // Télé laissée allumée : relu aussi au changement de jour.
     val today by produceState(LocalDate.now()) { while (true) { delay(60_000); value = LocalDate.now() } }
     LaunchedEffect(active, raw, today) {
-        if (!active || raw == null || shown.isNotEmpty()) return@LaunchedEffect
-        val (due, kept) = Explore.dueAlerts(raw)
-        shown = due
-        // Hors de cet effet : l'écriture change `raw`, qui le relance.
-        if (runCatching { Json.parseToJsonElement(raw) }.getOrNull() != Json.parseToJsonElement(kept)) container.appScope.launch { container.store.set(Explore.ALERTS, kept) }
+        if (!active || raw.values.all { it == null } || shown.isNotEmpty()) return@LaunchedEffect
+        // Les écritures se font hors de cet effet : elles changent `raw`, qui le relance.
+        val fresh = container.appScope.async { container.alertDates.refresh() }.await()
+        val now = container.store.snapshot()
+        val found = raw.keys.mapNotNull { key -> now[key]?.let { key to Explore.dueAlerts(it, fresh = fresh) } }
+        shown = found.flatMap { it.second.first }.sortedWith(compareBy({ it.airDate }, { it.id }))
+        val writes = found.filter { (key, result) -> runCatching { Json.parseToJsonElement(now.getValue(key)) }.getOrNull() != Json.parseToJsonElement(result.second) }
+        if (writes.isNotEmpty()) container.appScope.launch { writes.forEach { (key, result) -> container.store.set(key, result.second) } }
     }
     LaunchedEffect(shown) {
         if (shown.isEmpty()) return@LaunchedEffect
@@ -180,10 +186,14 @@ fun AlertBanner(active: Boolean, modifier: Modifier = Modifier) {
     val more = shown.size - 1
     // Le site permet d’être prévenu jusqu’à sept jours avant.
     val out = outOn(LocalContext.current, a.airDate)
-    val text = when (more) {
-        0 -> stringResource(R.string.alert_due, a.showName, a.season ?: 1, a.episode ?: 1, out)
-        1 -> stringResource(R.string.alert_due_one, a.showName, a.season ?: 1, a.episode ?: 1, out)
-        else -> stringResource(R.string.alert_due_more, a.showName, a.season ?: 1, a.episode ?: 1, out, more)
+    val text = when (a.release) {
+        null -> stringResource(R.string.alert_due, a.title, a.season ?: 1, a.episode ?: 1, out)
+        MovieRelease.HOME -> stringResource(R.string.alert_due_home, a.title, out)
+        MovieRelease.CINEMA -> stringResource(R.string.alert_due_cinema, a.title, out)
+    } + when (more) {
+        0 -> ""
+        1 -> stringResource(R.string.alert_due_and_one)
+        else -> stringResource(R.string.alert_due_and_more, more)
     }
     Banner(text, modifier, MovixIcons.Bell)
 }

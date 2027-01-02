@@ -6,7 +6,7 @@ Jetpack Compose for TV et Media3.
 - Catalogue par genre, fiches, filmographie des acteurs, épisodes, recherche,
   À voir et réglages.
 - Explorer : Top 10 des membres, sagas, calendrier des sorties, titre au hasard et
-  grille filtrée ; alerte à la sortie d'un épisode.
+  grille filtrée ; alerte à la sortie d'un épisode ou d'un film.
 - Lecteur natif avec les sources du serveur Movix, reprise et épisode suivant.
 - WatchParty : regarder à plusieurs avec les salons du site ; lecture commune,
   messages, réactions et invitation par code ou QR.

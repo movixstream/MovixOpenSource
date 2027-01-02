@@ -56,6 +56,8 @@ class SyncManagerTest {
     @Volatile private var offline = false
     /** Profils du compte. */
     @Volatile private var people = """[{"id":"p1","name":"A"},{"id":"p2","name":"B"}]"""
+    /** Corps de la réponse de `/api/sync`. */
+    @Volatile private var syncBody = "{}"
     /** Réponse de `/api/sync` ; `null` : pas de réponse. */
     @Volatile private var syncStatus: Int? = 200
     @Volatile private var dataBody: String? = null
@@ -83,7 +85,7 @@ class SyncManagerTest {
                     val body = json.parseToJsonElement(request.body!!.utf8()).jsonObject
                     val data = profiles.getValue(body.getValue("profileId").jsonPrimitive.content)
                     body.getValue("ops").jsonArray.forEach { apply(data, it.jsonObject) }
-                    return MockResponse(body = "{}")
+                    return MockResponse(body = syncBody)
                 }
                 if (path == "/api/check-vip") return MockResponse(body = """{"vip":true}""")
                 if (path == "/api/profiles") return MockResponse(body = """{"profiles":$people,"parentalCode":true}""")
@@ -153,6 +155,20 @@ class SyncManagerTest {
     private fun list(vararg ids: Int) = ids.joinToString(",", "[", "]") { """{"id":$it,"type":"movie"}""" }
     private fun ids(raw: String?) = raw?.let { v -> json.parseToJsonElement(v).jsonArray.map { it.jsonObject.getValue("id").jsonPrimitive.content.toInt() } }.orEmpty().toSet()
     private val p1 get() = profiles.getValue("p1")
+
+    @Test
+    fun `un titre commencé quitte « À voir » quand le serveur le dit, sans rien lui renvoyer`() = runBlocking {
+        link("p1")
+        p1["watchlist_movie"] = list(1, 2)
+        sync.pull(force = true)
+        // Le serveur retire le film en recevant la lecture.
+        duringSync = { p1["watchlist_movie"] = list(2) }
+        syncBody = """{"leftWatchlist":[{"mediaType":"movie","tmdbId":1}]}"""
+        store.set("progress_1", """{"position":600,"duration":6000,"timestamp":"2027-01-02T10:00:00.000Z"}""")
+        sync.flush()
+        assertEquals(setOf(2), ids(store.snapshot()["watchlist_movie"]))
+        assertNull(store.read(TvKeys.SYNC_OUTBOX))
+    }
 
     @Test
     fun `une télé tout juste reliée sait que le compte a un code parental`() = runBlocking {

@@ -15,6 +15,10 @@ data class TitleHistory(
     val episode: Int? = null,
     val lastWatchedAt: String? = null,
     val episodes: List<Episode> = emptyList(),
+    /** `in_progress`, `watched`… : l'état du titre, décidé par le serveur. */
+    val status: String? = null,
+    /** Retiré d'« En cours » à la main, et pas relu depuis. */
+    val retired: Boolean = false,
 ) {
     @Serializable
     data class Episode(val season: Int, val episode: Int, val position: Double? = null, val duration: Double? = null, val watched: Boolean = false) {

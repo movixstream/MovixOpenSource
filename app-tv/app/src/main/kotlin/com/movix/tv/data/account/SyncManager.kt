@@ -5,7 +5,9 @@ import com.movix.tv.data.local.LocalStore
 import com.movix.tv.data.local.Shelves
 import com.movix.tv.data.local.TvKeys
 import com.movix.tv.data.local.UiPrefs
+import com.movix.tv.data.local.WatchMarks
 import com.movix.tv.data.movix.MovixHttpException
+import com.movix.tv.data.tmdb.MediaType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -177,9 +179,10 @@ class SyncManager(
             refreshLists(account)
             val pending = synchronized(outbox) { outbox.toMap() }
             val sent = store.snapshot()
+            val left = ArrayList<LeftTitle>()
             pending.flatMap { (key, base) -> SyncMerge.ops(key, sent[key], base) }.chunked(100).forEach { ops ->
                 try {
-                    api.sync(account.token, account.userType, account.userId, account.profileId, ops)
+                    left += api.sync(account.token, account.userType, account.userId, account.profileId, ops)
                 } catch (e: MovixHttpException) {
                     // Refus définitif (profil supprimé…) : gardé, ce lot bloquerait la file et le changement de profil.
                     if (!isRefused(e.code)) throw e
@@ -191,6 +194,8 @@ class SyncManager(
             val now = store.snapshot()
             synchronized(outbox) { pending.keys.forEach { k -> if (now[k] == sent[k]) outbox.remove(k) else outbox[k] = sent[k] } }
             persistOutbox()
+            // Commencés ou vus : le serveur les a déjà retirés d'« À voir », rien à lui renvoyer.
+            store.writeAll(WatchMarks.leftWatchlist(store.snapshot(), left.mapNotNull { t -> MediaType.entries.firstOrNull { it.path == t.mediaType }?.let { it to t.tmdbId } }))
             if (synchronized(outbox) { outbox.isEmpty() }) store.writeAll(mapOf(TvKeys.SENT_AT to startedAt))
         } catch (e: SessionRevokedException) {
             return@withLock true

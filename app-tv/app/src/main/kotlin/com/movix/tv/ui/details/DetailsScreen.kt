@@ -76,6 +76,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -106,13 +107,17 @@ import com.movix.tv.container
 import com.movix.tv.data.anime.AnimeMode
 import com.movix.tv.data.anime.AnimeWork
 import com.movix.tv.data.explore.Explore
+import com.movix.tv.data.explore.MovieRelease
+import com.movix.tv.data.explore.ReleaseAlerts
 import com.movix.tv.data.local.Library
 import com.movix.tv.ui.components.rememberAgeLimit
 import com.movix.tv.ui.explore.SagaRow
 import com.movix.tv.ui.explore.outOn
 import java.time.Instant
+import java.time.LocalDate
 import com.movix.tv.data.local.Shelf
 import com.movix.tv.data.local.Shelves
+import com.movix.tv.data.local.WatchMarks
 import com.movix.tv.data.local.toShelfEntry
 import com.movix.tv.data.movix.PlayRequest
 import com.movix.tv.data.tmdb.Details
@@ -207,14 +212,14 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
     val spoiler = remember(values[AntiSpoiler.KEY]) { AntiSpoiler.read(values) }
     // Épisode dont le menu est ouvert.
     var held by remember { mutableStateOf<Episode?>(null) }
-    // Ce que le compte sait de la série, lecteurs web du site compris ; sans réponse, la télé seule.
+    // Ce que le compte sait du titre, lecteurs web du site compris ; sans réponse, la télé seule.
     val account by container.accounts.state.collectAsStateWithLifecycle()
     val profileId = account?.profileId
-    val history by produceState<TitleHistory?>(null, item.id, profileId) {
+    val known by produceState<TitleHistory?>(null, item.key, profileId) {
         value = null
         val who = container.accounts.current
-        if (item.type == MediaType.TV && who != null) value = try {
-            container.history.series(who.token, who.profileId, item.id, container.tmdb.language())
+        if (who != null) value = try {
+            container.history.title(who.token, who.profileId, item.type, item.id, container.tmdb.language())
         } catch (e: SessionRevokedException) {
             container.accounts.logout(remote = false)
             null
@@ -222,6 +227,7 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
             null
         }
     }
+    val history = known.takeIf { item.type == MediaType.TV }
     // `null` : nombres pas reçus, les pouces restent seuls.
     var votes by remember(item.key, profileId) { mutableStateOf<Votes?>(null) }
     var voting by remember(item.key, profileId) { mutableStateOf(false) }
@@ -260,6 +266,12 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
     val liked = Shelves.has(values, Shelf.FAVORITES, entry)
     val inCustomList = remember(values[Shelves.LISTS], entry) { Shelves.lists(values[Shelves.LISTS]).any { entry in it } }
     var pickingList by remember { mutableStateOf(false) }
+    val listable = WatchMarks.canWatchlist(values, entry, known)
+    val awaited = remember(d.releases) { if (d.releases.isEmpty()) emptyList() else ReleaseAlerts.awaited(d.releases, Explore.day(Instant.now())) }
+    val filmAlert = item.type == MediaType.MOVIE && ReleaseAlerts.has(values[ReleaseAlerts.MOVIES], item.id)
+    // Alerte du film en cours de réglage : la sortie (`null` s'il faut la choisir), puis le délai.
+    var asking by remember { mutableStateOf(false) }
+    var release by remember { mutableStateOf<MovieRelease?>(null) }
     fun toggle(shelf: Shelf) {
         scope.launch { container.store.update(shelf.key(entry.type)!!) { Shelves.toggle(it, entry) } }
     }
@@ -438,6 +450,15 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
                     stringResource(if (inList) R.string.action_watchlist_remove else R.string.action_watchlist_add),
                     onClick = { toggle(Shelf.WATCHLIST) },
                     icon = if (inList) MovixIcons.Check else MovixIcons.Plus,
+                    enabled = listable,
+                )
+                if (filmAlert || awaited.isNotEmpty()) PillButton(
+                    stringResource(if (filmAlert) R.string.alert_active else R.string.alert_add),
+                    onClick = {
+                        if (filmAlert) container.appScope.launch { container.store.update(ReleaseAlerts.MOVIES) { ReleaseAlerts.remove(it, item.id) } }
+                        else { release = awaited.singleOrNull(); asking = true }
+                    },
+                    icon = MovixIcons.Bell,
                 )
                 IconPill(
                     if (liked) MovixIcons.HeartFull else MovixIcons.Heart,
@@ -577,6 +598,23 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
                 onClose = { held = null },
             )
         }
+        if (asking) key(release) {
+            fun named(r: MovieRelease) = context.getString(if (r == MovieRelease.HOME) R.string.alert_home else R.string.alert_cinema) + " · " +
+                (d.releases[r]?.let { EpisodeDates.format(LocalDate.parse(it), EpisodeDates.locale(context)) } ?: context.getString(R.string.alert_date_unknown))
+            val picked = release
+            HoldMenu(
+                title = item.title,
+                subtitle = picked?.let(::named) ?: stringResource(R.string.alert_which),
+                imageUrl = TmdbImage.landscape(item.backdropPath) ?: TmdbImage.poster(item.posterPath).orEmpty(),
+                actions = if (picked == null) awaited.map { r -> HoldAction(if (r == MovieRelease.HOME) MovixIcons.Home else MovixIcons.Film, named(r)) { release = r; asking = true } }
+                else listOf(0 to R.string.alert_same_day, 1 to R.string.alert_day_before, 7 to R.string.alert_week_before).map { (days, label) ->
+                    HoldAction(MovixIcons.Bell, stringResource(label)) {
+                        container.appScope.launch { container.store.update(ReleaseAlerts.MOVIES) { ReleaseAlerts.add(it, item.id, item.title, picked, d.releases[picked], days) } }
+                    }
+                },
+                onClose = { asking = false },
+            )
+        }
         video?.let { clip -> TrailerOverlay(clip, onClose = { video = null }) }
     }
     LaunchedEffect(item.id) {
@@ -710,9 +748,9 @@ internal fun CastCard(c: CastMember, onClick: () -> Unit, modifier: Modifier = M
     }
 }
 
-/** « Maintenir OK pour les options », à côté des saisons. */
+/** « Maintenir OK pour les options ». */
 @Composable
-private fun HoldHint(modifier: Modifier) {
+internal fun HoldHint(modifier: Modifier) {
     val (start, end) = stringResource(R.string.hold_hint).split("OK").map { it.trim() }
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(start, style = MovixType.Meta.copy(fontSize = 11.sp))

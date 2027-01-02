@@ -17,8 +17,8 @@ import java.time.format.DateTimeFormatter
 /** Étagères de « Ma liste » et leurs clés : le site ne nomme pas de la même façon les favoris des films et ceux des séries. */
 enum class Shelf(private val movie: String, private val tv: String, private val collection: String?) {
     WATCHLIST("watchlist_movie", "watchlist_tv", "watchlist_collections"),
-    FAVORITES("favorite_movie", "favorites_tv", "favorite_collections"),
-    WATCHED("watched_movie", "watched_tv", null);
+    WATCHED("watched_movie", "watched_tv", null),
+    FAVORITES("favorite_movie", "favorites_tv", "favorite_collections");
 
     fun key(type: String): String? = when (type) { "movie" -> movie; "tv" -> tv; else -> collection }
 }

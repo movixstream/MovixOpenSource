@@ -52,6 +52,28 @@ class WatchMarksTest {
     fun episodesWithoutTmdbDoNotMarkTheSeries() =
         assertEquals(mapOf("watched_episodes_tv_7" to """{"S1E1":true,"S1E2":true}"""), WatchMarks.addEpisodes(mapOf("watched_episodes_tv_7" to """{"S1E1":true}"""), 7, 1, listOf(1, 2)))
 
+    /** `tests/fixtures/quitte-a-voir.json`. */
+    @Test
+    fun startedOrSeenLeavesTheWatchlist() =
+        Json.parseToJsonElement(File("../../tests/fixtures/quitte-a-voir.json").readText()).jsonArray.map { it.jsonObject }.forEach { c ->
+            val writes = WatchMarks.settleWatchlist(c.getValue("before").jsonObject.mapValues { it.value.toString() })
+            assertEquals(c.str("nom"), c.getValue("after").jsonObject.toMap(), writes.mapValues { (_, v) -> v?.let(Json::parseToJsonElement) ?: JsonNull })
+        }
+
+    @Test
+    fun oneStateAtATime() {
+        val film = ShelfEntry(1, "movie", "", null)
+        val started = mapOf("progress_1" to """{"position":300,"duration":6000,"timestamp":"2027-01-02T10:00:00.000Z"}""")
+        assertEquals(true, WatchMarks.canWatchlist(emptyMap(), film))
+        assertEquals(false, WatchMarks.canWatchlist(started, film))
+        assertEquals("déjà dans la liste : il peut en sortir", true, WatchMarks.canWatchlist(started + ("watchlist_movie" to """[{"id":1}]"""), film))
+        assertEquals("retiré d'« En cours »", true, WatchMarks.canWatchlist(started, film, TitleHistory(status = "in_progress", retired = true)))
+        assertEquals("commencé ailleurs", false, WatchMarks.canWatchlist(emptyMap(), film, TitleHistory(status = "in_progress")))
+        assertEquals("une saga n'a pas d'état", true, WatchMarks.canWatchlist(started, film.copy(type = "collection")))
+        assertEquals(listOf(1), Library.started(started).map { it.id })
+        assertEquals("vu et relancé : il reste vu", emptyList<Int>(), Library.started(started + ("watched_movie" to """[{"id":1}]""")).map { it.id })
+    }
+
     @Test
     fun hiddenFromContinue() = each("hidden") { c, name ->
         val values = c.str("hiddenAt")?.let { mapOf(ContinueHidden.key("p") to ContinueHidden.hide(emptyMap(), "p", MediaType.MOVIE, 7, Instant.parse(it))) }.orEmpty()

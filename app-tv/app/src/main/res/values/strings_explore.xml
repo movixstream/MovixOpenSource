@@ -80,8 +80,6 @@
     <string name="alert_on">sort le %s</string>
     <string name="alert_today">sort aujourd’hui</string>
     <string name="alert_due">%1$s S%2$d É%3$d %4$s</string>
-    <string name="alert_due_one">%1$s S%2$d É%3$d %4$s, et une autre sortie</string>
-    <string name="alert_due_more">%1$s S%2$d É%3$d %4$s, et %5$d autres sorties</string>
     <string name="alert_due_home">%1$s %2$s à la maison</string>
     <string name="alert_due_cinema">%1$s %2$s au cinéma</string>
     <string name="alert_due_and_one">, et une autre sortie</string>

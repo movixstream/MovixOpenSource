@@ -162,6 +162,15 @@ fun BoxScope.SeenMark() {
     }
 }
 
+/** « Nouvelle saison », en haut de l'affiche. */
+@Composable
+fun BoxScope.NewSeasonMark() = Text(
+    stringResource(R.string.library_new_season),
+    style = MovixType.Badge.copy(fontSize = 9.5.sp, lineHeight = 14.sp, textAlign = TextAlign.Center),
+    maxLines = 1,
+    modifier = Modifier.align(Alignment.TopCenter).padding(4.dp).fillMaxWidth().background(Color(0xB30A0A0A), RoundedCornerShape(4.dp)).padding(vertical = 1.dp),
+)
+
 /** « À suivre » ou « Actuel » : le prochain film d'une saga, ou celui dont la fiche est ouverte. */
 @Composable
 fun BoxScope.SagaMark(label: Int) = Text(

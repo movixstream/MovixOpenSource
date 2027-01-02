@@ -132,6 +132,13 @@ data class LinkPoll(
  */
 data class SyncOp(val key: String, val value: String?, val op: String = if (value == null) "remove" else "set")
 
+/** Titre sorti d'« À voir ». */
+@Serializable
+data class LeftTitle(val mediaType: String = "", val tmdbId: Int = 0)
+
+@Serializable
+private data class SyncAnswer(val leftWatchlist: List<LeftTitle> = emptyList())
+
 /**
  * Liaison de la télé au compte (code à 5 caractères) et synchronisation.
  * Contrat : `app-tv/docs/plans/2026-10-15-phase4-liaison-compte.md`.
@@ -266,8 +273,9 @@ class AccountApi(private val client: OkHttpClient, private val json: Json, priva
         }
     }
 
-    suspend fun sync(token: String, userType: String, userId: String, profileId: String, ops: List<SyncOp>) {
-        if (ops.isEmpty()) return
+    /** @return titres que le serveur a retirés d'« À voir » : commencés ou vus. */
+    suspend fun sync(token: String, userType: String, userId: String, profileId: String, ops: List<SyncOp>): List<LeftTitle> {
+        if (ops.isEmpty()) return emptyList()
         val body = buildJsonObject {
             put("userType", userType)
             put("userId", userId)
@@ -286,7 +294,8 @@ class AccountApi(private val client: OkHttpClient, private val json: Json, priva
                 }
             })
         }
-        post("api/sync", body, token) { }
+        // L'envoi est fait : une réponse illisible ne doit pas le refaire.
+        return post("api/sync", body, token) { raw -> runCatching { json.decodeFromString(SyncAnswer.serializer(), raw).leftWatchlist }.getOrDefault(emptyList()) }
     }
 
     /** Supprime la session de la télé côté serveur (« Se déconnecter »). */

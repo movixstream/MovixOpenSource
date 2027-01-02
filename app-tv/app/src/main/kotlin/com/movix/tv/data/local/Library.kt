@@ -41,6 +41,10 @@ data class ContinueEntry(
     val meta: WatchMeta?,
     /** Mode anime donné par le serveur ; `null` : choisi par le lecteur. */
     val anime: Boolean? = null,
+    /** Affiche donnée par le serveur. */
+    val posterPath: String? = null,
+    /** Série vue, puis une nouvelle saison est sortie. */
+    val newSeason: Boolean = false,
 ) {
     val ratio: Float get() = if (progress.duration > 0) (progress.position / progress.duration).toFloat() else 0f
     val remainingSeconds: Int get() = (progress.duration - progress.position).toInt().coerceAtLeast(0)
@@ -59,7 +63,7 @@ object Library {
     const val HISTORY_DISABLED_KEY = "settings_disable_history"
     const val RECOMMENDATIONS_DISABLED_KEY = "settings_disable_recommendations"
     /** Plus court : pas un film ni un épisode (vidéo d'erreur d'une source). Même seuil que le serveur. */
-    private const val MIN_MARKED_SECONDS = 60.0
+    internal const val MIN_MARKED_SECONDS = 60.0
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val tvKey = Regex("""^progress_tv_(\d+)_s(\d+)_e(\d+)$""")
@@ -233,6 +237,15 @@ object Library {
             offer(ContinueEntry(key, s.id, s.type, null, null, p ?: Progress(0.0, 0.0, recency), meta[key]), recency)
         }
         return best.values.filterNot { (e, recency) -> ContinueHidden.isHidden(hidden, e.type, e.id, recency) }.sortedByDescending { it.second }.map { it.first }
+    }
+
+    /**
+     * « En cours » sans compte, ou sans réponse du serveur : 5 % vus ou un épisode vu, et pas « Vu ».
+     * shortcut: une série dont des épisodes sont marqués sans lecture sur cette télé n'y est pas ; le serveur, lui, la donne.
+     */
+    fun started(values: Map<String, String>, hidden: Map<String, String> = emptyMap()): List<ContinueEntry> = continueWatching(values, hidden).filter {
+        !isWatched(values, it.type, it.id) &&
+            (WatchMarks.isInProgress(null, values, it.type, it.id) || (it.type == MediaType.TV && watchedEpisodes(values, it.id).isNotEmpty()))
     }
 
     /**

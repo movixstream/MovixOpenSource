@@ -196,7 +196,7 @@ class ExploreRepository(private val api: TmdbApi, private val catalog: CatalogRe
         return json.decodeFromString<AnimePlanning>(body).events(from, to)
     }
 
-    private suspend fun alerted(events: List<CalendarEvent>): List<Pair<CalendarEvent, MediaItem>> = each(events, 6) { it to catalog.info(MediaType.TV, it.id).item }
+    private suspend fun alerted(events: List<CalendarEvent>): List<Pair<CalendarEvent, MediaItem>> = each(events, 6) { it to catalog.info(it.type, it.id).item }
 
     private suspend fun released(type: MediaType, params: Map<String, String>, kind: Kind, pages: Int): List<Pair<CalendarEvent, MediaItem>> {
         val out = ArrayList<Pair<CalendarEvent, MediaItem>>()

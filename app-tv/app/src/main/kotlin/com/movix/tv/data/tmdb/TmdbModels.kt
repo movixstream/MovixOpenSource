@@ -1,6 +1,8 @@
 package com.movix.tv.data.tmdb
 
 import com.movix.tv.R
+import com.movix.tv.data.explore.MovieRelease
+import com.movix.tv.data.explore.ReleaseAlerts
 import androidx.compose.runtime.Immutable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -128,7 +130,7 @@ data class TmdbRatings(val results: List<TmdbRating> = emptyList())
 
 /** Une sortie d'un pays : `type` 2 et 3 = en salle (préférées pour l'âge, comme sur le site). */
 @Serializable
-data class TmdbReleaseDate(val certification: String = "", val type: Int = 0)
+data class TmdbReleaseDate(val certification: String = "", val type: Int = 0, @SerialName("release_date") val day: String? = null)
 
 @Serializable
 data class TmdbReleaseCountry(
@@ -288,6 +290,8 @@ data class Details(
     val airedEpisodes: Int = 0,
     /** Statut TMDB d'une série (« Ended »…). */
     val status: String? = null,
+    /** Jours de sortie d'un film, pour son alerte ; vide pour une série et pour un aperçu. */
+    val releases: Map<MovieRelease, String?> = emptyMap(),
 )
 
 @Immutable
@@ -358,6 +362,7 @@ fun TmdbDetails.toDetails(type: MediaType, language: String = "fr"): Details {
             played.filter { p -> made.none { it.id == p.id } }.take(20).map { it.member() },
         makers = made.map { it.name },
         videos = clips.map { VideoClip(it.key, it.name, it.type) },
+        releases = if (type == MediaType.MOVIE) ReleaseAlerts.days(releaseDates?.results.orEmpty(), releaseDate) else emptyMap(),
         // Mêmes données que `/movie/{id}/release_dates` et `/tv/{id}/content_ratings` : aucune requête de plus.
         age = if (adult) 18 else when (type) {
             MediaType.TV -> com.movix.tv.data.age.AgeRules.tvAge(contentRatings?.results.orEmpty())

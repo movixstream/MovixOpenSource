@@ -53,6 +53,7 @@ import com.movix.tv.data.explore.DiscoverFilter
 import com.movix.tv.data.explore.Explore
 import com.movix.tv.data.local.Shelf
 import com.movix.tv.data.local.Shelves
+import com.movix.tv.data.local.WatchMarks
 import com.movix.tv.data.local.toShelfEntry
 import com.movix.tv.data.explore.DiscoverOrigin
 import com.movix.tv.data.explore.TopKind
@@ -333,7 +334,7 @@ fun SurpriseScreen(session: String, onOpen: (MediaItem) -> Unit, modifier: Modif
                 PillButton(stringResource(R.string.surprise_again), vm::draw, focus.at("again", default = true), icon = MovixIcons.Dice)
                 Spacer(Modifier.width(10.dp))
                 if (pick != null) PillButton(stringResource(R.string.action_open), { onOpen(pick) }, focus.at("open"), icon = MovixIcons.Info)
-                if (pick != null) {
+                if (pick != null && WatchMarks.canWatchlist(values, pick.toShelfEntry())) {
                     val entry = pick.toShelfEntry()
                     val listed = Shelves.has(values, Shelf.WATCHLIST, entry)
                     Spacer(Modifier.width(10.dp))

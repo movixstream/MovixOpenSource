@@ -10,12 +10,10 @@ import com.movix.tv.data.tmdb.MediaItem
 import com.movix.tv.data.tmdb.MediaType
 import com.movix.tv.data.tmdb.RowSpec
 import com.movix.tv.data.tmdb.TmdbItem
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import java.time.Duration
 import java.time.Instant
@@ -120,8 +118,8 @@ data class CalendarEvent(
 /** Sortie d'un animé : heure d'ici, épisode et langue. */
 data class AnimeRelease(val time: String?, val label: String, val lang: String, val delayed: Boolean, val estimated: Boolean)
 
-/** Alerte de sortie d'un épisode. */
-data class EpisodeAlert(val id: String, val showName: String, val season: Int?, val episode: Int?, val airDate: String)
+/** Alerte à montrer ; [release] : sortie d'un film, `null` pour un épisode. */
+data class DueAlert(val id: String, val title: String, val season: Int?, val episode: Int?, val release: MovieRelease?, val airDate: String)
 
 /** Règles d'« Explorer » (cas communs : `tests/fixtures/explorer.json`). Fonctions pures. */
 object Explore {
@@ -168,12 +166,18 @@ object Explore {
         return (resumed.take(100) + listed.take(100)).distinct()
     }
 
-    /** Une alerte vaut pour son épisode, pas pour toute la série. */
-    fun alertEvents(values: Map<String, String>): List<CalendarEvent> = alerts(values[ALERTS]).values.mapNotNull { raw ->
+    /** Une alerte vaut pour son épisode, pas pour toute la série ; celle d'un film, pour la sortie choisie. */
+    fun alertEvents(values: Map<String, String>): List<CalendarEvent> = episodeEvents(values) + readAlerts(values[ReleaseAlerts.MOVIES]).values.mapNotNull { raw ->
+        val alert = raw as? JsonObject ?: return@mapNotNull null
+        val kind = if (alert.field("release") == MovieRelease.CINEMA.path) CalendarEvent.Kind.CINEMA else CalendarEvent.Kind.DIGITAL
+        CalendarEvent(alert.field("airDate")?.take(10) ?: return@mapNotNull null, MediaType.MOVIE, alert.field("movieId")?.toIntOrNull() ?: return@mapNotNull null, kind, true)
+    }
+
+    private fun episodeEvents(values: Map<String, String>): List<CalendarEvent> = readAlerts(values[ALERTS]).values.mapNotNull { raw ->
         val alert = raw as? JsonObject ?: return@mapNotNull null
         CalendarEvent(
-            alert.text("airDate")?.take(10) ?: return@mapNotNull null, MediaType.TV, alert.text("showId")?.toIntOrNull() ?: return@mapNotNull null,
-            CalendarEvent.Kind.EPISODE, true, alert.text("season")?.toIntOrNull() ?: return@mapNotNull null, alert.text("episode")?.toIntOrNull() ?: return@mapNotNull null,
+            alert.field("airDate")?.take(10) ?: return@mapNotNull null, MediaType.TV, alert.field("showId")?.toIntOrNull() ?: return@mapNotNull null,
+            CalendarEvent.Kind.EPISODE, true, alert.field("season")?.toIntOrNull() ?: return@mapNotNull null, alert.field("episode")?.toIntOrNull() ?: return@mapNotNull null,
         )
     }
 
@@ -231,11 +235,11 @@ object Explore {
 
     fun alertId(show: Int, season: Int, episode: Int) = "${show}_s${season}_e$episode"
 
-    fun hasAlert(raw: String?, show: Int, season: Int, episode: Int) = alertId(show, season, episode) in alerts(raw)
+    fun hasAlert(raw: String?, show: Int, season: Int, episode: Int) = alertId(show, season, episode) in readAlerts(raw)
 
     /** Pose ou retire une alerte, au format du site. */
     fun toggleAlert(raw: String?, show: Int, showName: String, season: Int, episode: Int, episodeName: String, airDate: String, now: Instant = Instant.now()): String {
-        val all = alerts(raw)
+        val all = readAlerts(raw)
         val id = alertId(show, season, episode)
         if (id in all) return JsonObject(all - id).toString()
         return JsonObject(all + (id to buildJsonObject {
@@ -252,27 +256,26 @@ object Explore {
         })).toString()
     }
 
-    /** Alertes à montrer, et la valeur à garder : un épisode déjà sorti part, une alerte montrée attend 12 h. */
-    fun dueAlerts(raw: String?, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): Pair<List<EpisodeAlert>, String> {
-        val due = mutableListOf<EpisodeAlert>()
+    /**
+     * Alertes à montrer, et la valeur à garder : un titre déjà sorti part, sauf si sa date n'a pas pu être relue
+     * ([fresh] faux) ; une alerte montrée attend 12 h.
+     */
+    fun dueAlerts(raw: String?, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault(), fresh: Boolean = true): Pair<List<DueAlert>, String> {
+        val due = mutableListOf<DueAlert>()
         val kept = linkedMapOf<String, JsonElement>()
-        for ((id, value) in alerts(raw).toSortedMap()) {
+        for ((id, value) in readAlerts(raw).toSortedMap()) {
             kept[id] = value
             val alert = value as? JsonObject ?: continue
-            val airDate = alert.text("airDate")?.take(10) ?: continue
-            if (airDate < day(now, zone)) { kept -= id; continue }
-            val ready = day(now + Duration.ofDays(alert.text("notifyBeforeDays")?.toLongOrNull() ?: 0), zone) >= airDate
-            val recent = alert.text("lastNotified")?.let { it > iso(now - Duration.ofHours(12)) } == true
-            if (!ready || recent || alert.text("dismissed") == "true") continue
-            due += EpisodeAlert(id, alert.text("showName").orEmpty(), alert.text("season")?.toIntOrNull(), alert.text("episode")?.toIntOrNull(), airDate)
+            val airDate = alert.field("airDate")?.take(10) ?: continue
+            if (airDate < day(now, zone)) { if (fresh) kept -= id; continue }
+            val ready = day(now + Duration.ofDays(alert.field("notifyBeforeDays")?.toLongOrNull() ?: 0), zone) >= airDate
+            val recent = alert.field("lastNotified")?.let { it > iso(now - Duration.ofHours(12)) } == true
+            if (!ready || recent || alert.field("dismissed") == "true") continue
+            val release = MovieRelease.entries.firstOrNull { it.path == alert.field("release") }
+            due += DueAlert(id, (alert.field("showName") ?: alert.field("title")).orEmpty(), alert.field("season")?.toIntOrNull(), alert.field("episode")?.toIntOrNull(), release, airDate)
             kept[id] = JsonObject(alert + ("lastNotified" to JsonPrimitive(iso(now))))
         }
         // La première sortie est la seule nommée ; le même jour, l'ordre des numéros.
         return due.sortedBy { it.airDate } to JsonObject(kept).toString()
     }
-
-    private fun alerts(raw: String?): Map<String, JsonElement> =
-        raw?.let { runCatching { Json.parseToJsonElement(it) }.getOrNull() } as? JsonObject ?: emptyMap()
-
-    private fun JsonObject.text(name: String): String? = (this[name] as? JsonPrimitive)?.contentOrNull
 }

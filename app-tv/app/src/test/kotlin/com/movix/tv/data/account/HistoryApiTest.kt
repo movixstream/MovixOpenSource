@@ -72,6 +72,17 @@ class HistoryApiTest {
         assertEquals("Bearer tok", req.headers["Authorization"])
     }
 
+    @Test
+    fun `« En cours » lu page après page`() = runTest {
+        val row = """{"mediaType":"tv","tmdbId":%d,"title":"S","posterPath":"/p.jpg","position":1,"duration":2,"newSeason":true}"""
+        server.enqueue(MockResponse.Builder().body("""{"items":[${List(50) { row.format(it + 1) }.joinToString()}],"total":51}""").build())
+        server.enqueue(MockResponse.Builder().body("""{"items":[${row.format(51)}],"total":51}""").build())
+        val items = api.inProgress("tok", "p1", "fr-FR")
+        assertEquals(51, items.size)
+        assertEquals(listOf("/p.jpg", true), items.last().toContinueEntry()!!.let { listOf(it.posterPath, it.newSeason) })
+        assertEquals(listOf("1", "2"), List(2) { server.takeRequest() }.map { assertEquals("in_progress", it.url.queryParameter("status")); it.url.queryParameter("page") })
+    }
+
     @Test(expected = SessionRevokedException::class)
     fun `401 donne SessionRevokedException`() = runTest {
         server.enqueue(MockResponse.Builder().code(401).body("""{"error":"Unauthorized"}""").build())

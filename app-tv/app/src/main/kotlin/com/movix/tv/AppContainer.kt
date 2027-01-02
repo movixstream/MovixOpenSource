@@ -129,6 +129,7 @@ class AppContainer(context: Context) {
     val catalog = CatalogRepository(tmdb, imdb, ages, accounts, anime)
     /** Pages d'« Explorer ». */
     val explore = com.movix.tv.data.explore.ExploreRepository(tmdb, catalog, movix, json)
+    val alertDates = com.movix.tv.data.explore.AlertDates(movix, store)
     /** « Mon année » et « Demandes ». */
     val members = com.movix.tv.data.explore.MembersApi(http, json, movix.baseUrl)
     val sharedLists = com.movix.tv.data.explore.SharedLists(movix, json)

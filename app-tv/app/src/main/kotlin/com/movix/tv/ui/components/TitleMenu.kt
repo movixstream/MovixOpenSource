@@ -12,6 +12,7 @@ import com.movix.tv.data.local.Library
 import com.movix.tv.data.local.Shelf
 import com.movix.tv.data.local.ShelfEntry
 import com.movix.tv.data.local.Shelves
+import com.movix.tv.data.local.WatchMarks
 import com.movix.tv.data.local.toShelfEntry
 import com.movix.tv.data.movix.PlayRequest
 import com.movix.tv.data.setMarked
@@ -24,9 +25,9 @@ import kotlinx.coroutines.launch
 /** Ouvre le menu de l'appui long d'une affiche, posé par la racine sur n'importe quel écran. */
 val LocalTitleMenu = staticCompositionLocalOf<(MediaItem) -> Unit> { {} }
 
-/** Ma liste, favoris, « Vu » et listes perso : communs aux deux menus de l'appui long. [onLists] : ouvre le choix d'une liste. */
+/** Ma liste, favoris, « Vu » et listes perso : communs aux deux menus de l'appui long. [onLists] : ouvre le choix d'une liste ; [started] : titre en cours. */
 @Composable
-fun shelfActions(item: MediaItem, onLists: (ShelfEntry) -> Unit): List<HoldAction> {
+fun shelfActions(item: MediaItem, onLists: (ShelfEntry) -> Unit, started: Boolean = false): List<HoldAction> {
     val container = LocalContext.current.container
     val values by container.store.values.collectAsStateWithLifecycle()
     val listed = Shelves.has(values, Shelf.WATCHLIST, item.toShelfEntry())
@@ -39,8 +40,9 @@ fun shelfActions(item: MediaItem, onLists: (ShelfEntry) -> Unit): List<HoldActio
         }
     }
     fun toggle(shelf: Shelf) = withPoster { container.store.update(shelf.key(it.type.path)!!) { raw -> Shelves.toggle(raw, it.toShelfEntry()) } }
-    return listOf(
-        HoldAction(if (listed) MovixIcons.Check else MovixIcons.Plus, stringResource(if (listed) R.string.action_watchlist_remove else R.string.menu_watchlist_add), toggle(Shelf.WATCHLIST)),
+    return listOfNotNull(
+        if (!listed && (started || !WatchMarks.canWatchlist(values, item.toShelfEntry()))) null
+        else HoldAction(if (listed) MovixIcons.Check else MovixIcons.Plus, stringResource(if (listed) R.string.action_watchlist_remove else R.string.menu_watchlist_add), toggle(Shelf.WATCHLIST)),
         HoldAction(MovixIcons.Heart, stringResource(if (liked) R.string.action_favorite_remove else R.string.menu_favorite_add), toggle(Shelf.FAVORITES)),
         HoldAction(
             if (seen) MovixIcons.EyeOff else MovixIcons.Eye,

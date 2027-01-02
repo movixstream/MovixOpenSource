@@ -37,10 +37,15 @@ data class ServerContinueItem(
     val episodeOverview: String? = null,
     val stillPath: String? = null,
     val animeMode: Boolean? = null,
+    /** Série vue, puis une nouvelle saison est sortie. */
+    val newSeason: Boolean = false,
 )
 
 @Serializable
 internal data class ContinueResponse(val items: List<ServerContinueItem> = emptyList(), val complete: Boolean = false)
+
+@Serializable
+private data class ListResponse(val items: List<ServerContinueItem> = emptyList(), val total: Int = 0)
 
 @Serializable
 internal data class TitleResponse(val title: TitleHistory? = null)
@@ -71,7 +76,7 @@ fun ServerContinueItem.toContinueEntry(): ContinueEntry? {
             year = year?.toString(),
         )
     }
-    return ContinueEntry(key, tmdbId, type, season, episode, Progress(position, duration, lastWatchedAt), meta, anime = animeMode.takeIf { type == MediaType.TV })
+    return ContinueEntry(key, tmdbId, type, season, episode, Progress(position, duration, lastWatchedAt), meta, anime = animeMode.takeIf { type == MediaType.TV }, posterPath = posterPath, newSeason = newSeason)
 }
 
 /**
@@ -89,30 +94,39 @@ class HistoryApi(private val client: OkHttpClient, private val json: Json, priva
      *   déployée) ou liste incomplète (`complete: false`) : la télé garde sa
      *   rangée locale.
      */
-    suspend fun continueWatching(token: String, profileId: String, language: String): List<ServerContinueItem> = withContext(Dispatchers.IO) {
-        val url = baseUrl.newBuilder().addPathSegments("api/history/continue")
-            .addQueryParameter("profileId", profileId)
-            .addQueryParameter("language", language)
-            .build()
-        // Jamais lue dans le cache HTTP de l'appli : la rangée change à chaque visionnage.
-        val req = Request.Builder().url(url).header("Authorization", "Bearer $token").cacheControl(CacheControl.FORCE_NETWORK).build()
-        client.newCall(req).execute().use { res ->
-            if (res.code == 401) throw SessionRevokedException()
-            if (!res.isSuccessful) throw IOException("history continue ${res.code}")
-            val body = json.decodeFromString(ContinueResponse.serializer(), res.body.string())
-            if (!body.complete) throw IOException("history continue incomplète")
-            body.items.filter { !it.title.isNullOrBlank() }
+    suspend fun continueWatching(token: String, profileId: String, language: String): List<ServerContinueItem> {
+        val body = json.decodeFromString(ContinueResponse.serializer(), read(token, "continue", "profileId" to profileId, "language" to language))
+        if (!body.complete) throw IOException("history continue incomplète")
+        return body.items.filter { !it.title.isNullOrBlank() }
+    }
+
+    /** Titres « En cours » du profil : le serveur tient la règle. @throws SessionRevokedException, IOException comme [continueWatching]. */
+    suspend fun inProgress(token: String, profileId: String, language: String): List<ServerContinueItem> {
+        val all = ArrayList<ServerContinueItem>()
+        var page = 1
+        while (true) {
+            val body = json.decodeFromString(
+                ListResponse.serializer(),
+                read(token, "list", "profileId" to profileId, "status" to "in_progress", "page" to "$page", "pageSize" to "$PAGE", "language" to language),
+            )
+            all += body.items
+            if (body.items.isEmpty() || page * PAGE >= body.total) return all
+            page++
         }
     }
 
-    /** Ce que le compte sait d'une série ; `null` : rien. @throws SessionRevokedException, IOException comme [continueWatching]. */
-    suspend fun series(token: String, profileId: String, id: Int, language: String): TitleHistory? = withContext(Dispatchers.IO) {
-        val url = baseUrl.newBuilder().addPathSegments("api/history/title").addQueryParameter("profileId", profileId)
-            .addQueryParameter("type", "tv").addQueryParameter("id", id.toString()).addQueryParameter("language", language).build()
-        client.newCall(Request.Builder().url(url).header("Authorization", "Bearer $token").cacheControl(CacheControl.FORCE_NETWORK).build()).execute().use { res ->
+    /** Ce que le compte sait d'un titre ; `null` : rien. @throws SessionRevokedException, IOException comme [continueWatching]. */
+    suspend fun title(token: String, profileId: String, type: MediaType, id: Int, language: String): TitleHistory? =
+        json.decodeFromString(TitleResponse.serializer(), read(token, "title", "profileId" to profileId, "type" to type.path, "id" to "$id", "language" to language)).title
+
+    private suspend fun read(token: String, route: String, vararg query: Pair<String, String>): String = withContext(Dispatchers.IO) {
+        val url = baseUrl.newBuilder().addPathSegments("api/history/$route").apply { query.forEach { (k, v) -> addQueryParameter(k, v) } }.build()
+        // Jamais lu dans le cache HTTP de l'appli : l'historique change à chaque visionnage.
+        val req = Request.Builder().url(url).header("Authorization", "Bearer $token").cacheControl(CacheControl.FORCE_NETWORK).build()
+        client.newCall(req).execute().use { res ->
             if (res.code == 401) throw SessionRevokedException()
-            if (!res.isSuccessful) throw IOException("history title ${res.code}")
-            json.decodeFromString(TitleResponse.serializer(), res.body.string()).title
+            if (!res.isSuccessful) throw IOException("history $route ${res.code}")
+            res.body.string()
         }
     }
 
@@ -126,6 +140,9 @@ class HistoryApi(private val client: OkHttpClient, private val json: Json, priva
     }
 
     companion object {
+        /** Le plus que le serveur accepte par page. */
+        private const val PAGE = 50
+
         /** Langue de l'appli (« fr », « en ») vers celle de TMDB acceptée par le serveur. */
         fun tmdbLanguage(uiLanguage: String): String = if (uiLanguage == "en") "en-US" else "fr-FR"
     }

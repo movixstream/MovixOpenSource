@@ -670,18 +670,21 @@ private fun hides(e: ContinueEntry, context: android.content.Context, what: (Ant
     return spoiler.hides(what(spoiler), Library.watchedEpisodes(values, e.id), e.season, e.episode)
 }
 
-/** Appui long sur une carte « Reprendre ». */
+/** Appui long sur une carte « Reprendre », ou sur un titre « En cours » ([remove] : mot du bouton). */
 @Composable
-private fun ContinueMenu(e: ContinueEntry, onDetails: (MediaItem) -> Unit, onLists: (ShelfEntry) -> Unit, onClose: () -> Unit) {
+internal fun ContinueMenu(e: ContinueEntry, onDetails: (MediaItem) -> Unit, onLists: (ShelfEntry) -> Unit, remove: Int = R.string.action_continue_remove, onClose: () -> Unit) {
     val container = LocalContext.current.container
-    val item = MediaItem(e.id, e.type, e.meta?.title.orEmpty(), null, e.meta?.backdropPath, "", e.meta?.rating, e.meta?.year)
+    val item = MediaItem(e.id, e.type, e.meta?.title.orEmpty(), e.posterPath, e.meta?.backdropPath, "", e.meta?.rating, e.meta?.year)
     HoldMenu(
         title = item.title,
-        subtitle = if (e.season != null) stringResource(R.string.player_episode_short, e.season, e.episode ?: 1) else stringResource(R.string.badge_movie),
+        subtitle = listOfNotNull(
+            if (e.season != null) stringResource(R.string.player_episode_short, e.season, e.episode ?: 1) else stringResource(R.string.badge_movie),
+            if (e.newSeason) stringResource(R.string.library_new_season) else null,
+        ).joinToString(" · "),
         imageUrl = TmdbImage.landscape(e.meta?.backdropPath).orEmpty(),
         actions = listOf(HoldAction(MovixIcons.Info, stringResource(R.string.action_open)) { onDetails(item) }) +
-            shelfActions(item, onLists) +
-            HoldAction(MovixIcons.Minus, stringResource(R.string.action_continue_remove)) { container.hideContinue(e.type, e.id) },
+            shelfActions(item, onLists, started = true) +
+            HoldAction(MovixIcons.Minus, stringResource(remove)) { container.hideContinue(e.type, e.id) },
         onClose = onClose,
     )
 }
