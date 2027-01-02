@@ -10012,7 +10012,7 @@
       "keepTitle": "Garder l'appli",
       "keepBody": "Le mode développeur dure 1000 heures, soit environ 41 jours. Ensuite, LG retire l'appli, et il faut tout recommencer. Avant la fin, ouvre Developer Mode sur la télé et appuie sur « Extend ». Dev Manager peut aussi le faire : ouvre « Info », puis « Renew session ». Une télé rootée garde l'appli.",
       "updateTitle": "Mettre à jour",
-      "updateBody": "L'appli LG ne cherche pas encore les mises à jour. Télécharge de nouveau <4>movix-webos.ipk</4> et installe-le de la même façon.",
+      "updateBody": "L'appli te prévient quand une version sort, mais ne s'installe pas toute seule. Télécharge de nouveau <4>movix-webos.ipk</4> et installe-le de la même façon.",
       "troubleTitle": "Ça bloque ?",
       "troubleIntro": "Trouve ton souci : la solution est juste en dessous.",
       "causeConnectTitle": "Dev Manager ne trouve pas la télé",

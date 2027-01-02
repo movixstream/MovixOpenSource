@@ -183,7 +183,7 @@ function ComputerStep({ step, device }: { step: StepId; device: TvDeviceId }) {
     <div className="space-y-5">
       <PathTrail items={path} />
       {!STEPS_WITHOUT_NOTE.includes(step) && (
-        <p className="text-sm leading-relaxed text-zinc-400">{t(`tvApp.install.steps.${step}.note`)}</p>
+        <p className="text-sm leading-relaxed text-gray-400">{t(`tvApp.install.steps.${step}.note`)}</p>
       )}
       {link && (
         <a

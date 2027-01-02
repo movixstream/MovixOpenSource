@@ -8973,7 +8973,7 @@
         },
         "update": {
           "q": "How do I update the app?",
-          "a": "On Fire TV, Google TV and Android TV, the app looks for updates on its own and shows a banner when there is one. You can also go to Settings › Update. On Apple TV, the app tells you, then you reinstall the new file. On LG, it doesn't tell you: reinstall the file from this page."
+          "a": "On Fire TV, Google TV and Android TV, the app looks for updates on its own and shows a banner when there is one. You can also go to Settings › Update. On LG and Apple TV, the app tells you, then you reinstall the new file."
         },
         "playProtect": {
           "q": "Play Protect blocks the install.",
@@ -10000,7 +10000,7 @@
       "keepTitle": "Keep the app",
       "keepBody": "Developer mode lasts 1000 hours, about 41 days. After that, LG removes the app and you have to start over. Before it ends, open Developer Mode on the TV and press “Extend”. Dev Manager can do it too: open “Info”, then “Renew session”. A rooted TV keeps the app.",
       "updateTitle": "Update",
-      "updateBody": "The LG app doesn't look for updates yet. Download <4>movix-webos.ipk</4> again and install it the same way.",
+      "updateBody": "The app tells you when a new version is out, but doesn't install it by itself. Download <4>movix-webos.ipk</4> again and install it the same way.",
       "troubleTitle": "Stuck?",
       "troubleIntro": "Find your problem: the fix is right below.",
       "causeConnectTitle": "Dev Manager can't reach the TV",

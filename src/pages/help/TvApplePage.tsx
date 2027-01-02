@@ -74,7 +74,7 @@ const TvApplePage: React.FC = () => {
 
   return (
     <TutoLayout
-      icon={<Tv2 className="w-10 h-10 text-blue-400" />}
+      icon={<Tv2 className="w-10 h-10 text-red-400" />}
       title={t('help.tvApple.title')}
       heroSub={t('help.tvApple.heroSub')}
       sections={sections}
