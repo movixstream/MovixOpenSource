@@ -41,6 +41,7 @@ let complete = true;
 let people: any[] = [];
 let poll: any = {};
 let during: (() => void) | null = null;
+let left: any[] = [];
 /** Le prochain profil lu revient vide, comme quand le serveur n'a pas pu lire son fichier. */
 let blank = false;
 (globalThis as any).location = { search: '' };
@@ -86,9 +87,13 @@ let blank = false;
     }
     if (during) during();
     during = null;
+    out = { leftWatchlist: left };
   } else if (url.endsWith('api/profiles')) out = { profiles: people };
   else if (url.endsWith('link/poll')) out = poll;
-  else if (url.includes('history/continue')) out = { items: row, complete };
+  else if (url.includes('history/list')) {
+    const page = Number(/[?&]page=(\d+)/.exec(url)![1]);
+    out = { items: row.slice(page * 50 - 50, page * 50), total: row.length };
+  } else if (url.includes('history/continue')) out = { items: row, complete };
   else if (url.includes('themoviedb')) return { ok: false, status: 503, json: async () => ({}) };
   return { ok: true, json: async () => ({ status: 200, body: JSON.stringify(out) }) };
 };
@@ -452,4 +457,43 @@ test('réglages : « Langue de la télé » ne suit pas le compte et n’y écri
   await account.logout();
   same([store.prefs().lang, store.prefs().autoplay, store.partyName(), store.get('user_language')], ['fr', false, '', null]);
   await fresh(() => {});
+});
+test('« À voir » : un titre que le serveur dit commencé en part, sans rien renvoyer', async () => {
+  await link([1, 2]);
+  left = [{ mediaType: 'movie', tmdbId: 1 }];
+  store.setJson('favorite_movie', [film(1)]);
+  await account.push();
+  left = [];
+  same(mine(), [2]);
+  same(ids(store.json<any[]>('favorite_movie', [])), [1]);
+  same(Object.keys(store.json<any>('tv_pending', {})), []);
+  await account.logout();
+});
+test('« En cours » : toutes les pages du serveur, « Retirer », puis la télé seule quand il ne répond pas', async () => {
+  await link([1]);
+  const at = new Date(Date.now() - 60000).toISOString();
+  row = Array.from({ length: 51 }, (_x, n) => ({ mediaType: 'tv', tmdbId: 100 + n, season: 2, episode: 1, title: `Série ${n}`, position: 0, duration: 0, lastWatchedAt: at, newSeason: n === 0 }));
+  const all = await account.inProgress();
+  same([all.length, all[0].newSeason, all[1].newSeason], [51, true, false]);
+  account.hideContinue('tv', 100);
+  same((await account.inProgress()).length, 50);
+  row = [];
+  down = true;
+  store.setJson('progress_7', { position: 300, duration: 6000, timestamp: at }); // 5 %
+  store.setJson('progress_8', { position: 299, duration: 6000, timestamp: at });
+  store.setJson('progress_9', { position: 3000, duration: 6000, timestamp: at });
+  store.setJson('watched_movie', [film(9)]); // vu, puis relancé : il reste « Vu »
+  same((await account.inProgress()).map((c) => c.id), [7]);
+  down = false;
+  await account.logout();
+});
+test('sans compte : la télé range « À voir » elle-même, et « Vu » en retire tout de suite', () => {
+  store.setJson('watchlist_movie', [film(7), film(8), film(9)]);
+  store.setJson('progress_7', { position: 3000, duration: 6000, timestamp: new Date().toISOString() });
+  library.tidyWatchlist();
+  same(mine(), [8, 9]);
+  const item = { ...film(8), title: '', poster: null, backdrop: null, overview: '', year: '', rating: 0 } as any;
+  marks.setMarked(item, true);
+  same([mine(), marks.canWatchlist(item), marks.canWatchlist({ ...item, id: 7 }), marks.canWatchlist({ ...item, id: 10 })], [[9], false, false, true]);
+  ['watchlist_movie', 'watched_movie', 'progress_7'].forEach((k) => store.set(k, null));
 });

@@ -2,7 +2,9 @@ import { toDateKey } from '../../../../src/utils/calendarEntries';
 import { MediaType } from '../../shared/types';
 import { sagaOrder } from '../../../../src/utils/sagaInfo';
 import { AIRING_GENRES_EXCLUDED, airingShows, hasLatinTitle, NEW_SHOW_GENRES_EXCLUDED, releaseRegion } from '../../../../src/utils/calendarRules';
-import { alertEvents, animeEvents, CALENDAR_DAYS, Event, followedShows } from './explore';
+import { readReleaseDates, withReleaseDate } from '../../../../src/utils/releaseAlerts';
+import * as store from './store';
+import { ALERTS, alertEvents, alerts, animeEvents, CALENDAR_DAYS, Event, followedShows, MOVIE_ALERTS, movieAlerts } from './explore';
 import { api } from './service';
 import { PROVIDERS, SAGAS } from './rows';
 import * as shelves from './shelves';
@@ -99,11 +101,11 @@ async function episodes(shows: number[], from: string, to: string, mine: boolean
   });
   return found.reduce<Release[]>((all, l) => all.concat(l || []), []);
 }
-/** Prochains épisodes des séries suivies, et ceux qui ont une alerte. */
+/** Prochains épisodes des séries suivies, et les sorties qui ont une alerte. */
 async function upcoming(from: string, to: string): Promise<Release[]> {
   const found = await episodes(followedShows(), from, to, true);
   const alerted = await each(alertEvents().filter((e) => e.day >= from && e.day <= to), 6, async (e) => {
-    const item = toItem(await tmdb(`/tv/${e.id}`), 'tv');
+    const item = toItem(await tmdb(`/${e.type}/${e.id}`), e.type);
     return item ? [{ ...e, item }] : [];
   });
   return permitted(alerted.reduce<Release[]>((all, l) => all.concat(l || []), found));
@@ -160,4 +162,28 @@ export async function releases(now = new Date()): Promise<{ from: string; to: st
   if (!all && !mine.length) throw new Error('calendrier');
   const followed = new Set(shelves.entries('watchlist').map(keyOf));
   return { from, to, partial, lists: [mine].concat((all || ([] as Release[][])).concat(more).map((l) => l.map((e) => ({ ...e, mine: followed.has(keyOf(e)) })))) };
+}
+
+let datesReadAt = 0;
+/**
+ * Relit les dates des alertes, au plus une fois par heure : une sortie peut être repoussée après la pose de l'alerte.
+ * Faux sans réponse : une alerte passée est alors gardée, sa date a pu changer.
+ */
+export async function refreshAlertDates(): Promise<boolean> {
+  const both = [...Object.values(alerts()), ...Object.values(movieAlerts())].filter((a) => a && a.id) as Array<Parameters<typeof withReleaseDate>[0]>;
+  if (!both.length || Date.now() - datesReadAt < 3600000) return true;
+  try {
+    const dates = await readReleaseDates(both, (path) => api(path));
+    datesReadAt = Date.now();
+    // Relues après la réponse : elles ont pu changer pendant l'appel.
+    const update = (key: string, all: { [id: string]: any }) => {
+      const next = Object.fromEntries(Object.entries(all).map(([id, a]) => [id, a && a.id ? withReleaseDate(a, dates) : a]));
+      if (Object.keys(all).some((id) => next[id] !== all[id])) store.setJson(key, next);
+    };
+    update(ALERTS, alerts());
+    update(MOVIE_ALERTS, movieAlerts());
+    return true;
+  } catch (e) {
+    return false;
+  }
 }

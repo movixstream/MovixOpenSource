@@ -2,13 +2,15 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { parseDateKey, toDateKey } from '../../../../src/utils/calendarEntries';
 import { localDay } from '../../../../src/utils/tvSeasons';
 import { getSagaRating, getSagaYears, stripSagaSuffix } from '../../../../src/utils/sagaInfo';
+import type { MovieAlert } from '../../../../src/types/alerts';
 import { MediaType } from '../../shared/types';
 import { limit } from '../lib/age';
-import { Alert, ALERTS, alerts, ANIME_KEYWORD, calendar, discover, dueAlerts, Filter, GENRES, ORIGINS, sagaProgress, shows, SORTS, withType, lucky } from '../lib/explore';
+import { Alert, ALERTS, alerts, ANIME_KEYWORD, calendar, discover, dueAlerts, Filter, GENRES, MOVIE_ALERTS, movieAlerts, ORIGINS, sagaProgress, shows, SORTS, withType, lucky } from '../lib/explore';
 import { current, focus } from '../lib/focus';
 import { duration, failure, stars, t, tmdbLang } from '../lib/i18n';
+import { canWatchlist } from '../lib/marks';
 import * as nav from '../lib/nav';
-import { providers, Release, releases, Saga, saga, sagaRuntimes, sagas, TOP_KINDS, TOP_PERIODS, topTen } from '../lib/releases';
+import { providers, refreshAlertDates, Release, releases, Saga, saga, sagaRuntimes, sagas, TOP_KINDS, TOP_PERIODS, topTen } from '../lib/releases';
 import * as shelves from '../lib/shelves';
 import { start } from '../lib/start';
 import * as store from '../lib/store';
@@ -356,7 +358,7 @@ export function SurpriseScreen() {
       <div class="btns" data-row>
         <Button auto icon="dice" label={t('surprise_again')} onOk={draw} />
         {pick && <Button icon="info" label={t('action_open')} onOk={() => openItem(pick)} />}
-        {pick && <Button icon={listed ? 'check' : 'plus'} label={t(listed ? 'action_watchlist_remove' : 'action_watchlist_add')} onOk={() => shelves.toggle('watchlist', pick)} />}
+        {pick && canWatchlist(pick) && <Button icon={listed ? 'check' : 'plus'} label={t(listed ? 'action_watchlist_remove' : 'action_watchlist_add')} onOk={() => shelves.toggle('watchlist', pick)} />}
         <i class="sep" />
         {Object.keys(LUCKY).map((k) => (
           <Chip key={k} label={t(LUCKY[k][0])} on={k === kind} onOk={() => setKind(k)} />
@@ -439,7 +441,7 @@ export const BANNER_MS = 8000;
 /** Alertes à montrer aujourd’hui, affichées quelques secondes ; jamais par-dessus une lecture ou le choix du profil. */
 export function AlertBanner() {
   store.useStore();
-  const [shown, setShown] = useState<Alert[]>([]);
+  const [shown, setShown] = useState<Array<Alert | MovieAlert>>([]);
   const top = nav.top();
   const active = !!top && ['player', 'channel', 'trailer', 'profiles', 'link'].indexOf(top.name) < 0;
   // Télé laissée allumée : relu aussi au changement de jour.
@@ -451,11 +453,25 @@ export function AlertBanner() {
   // Relu quand la synchro apporte les alertes posées ailleurs.
   useEffect(() => {
     if (!active || shown.length) return;
-    const all = alerts();
-    const { due, next } = dueAlerts(all);
-    if (due.length || Object.keys(next).length !== Object.keys(all).length) store.setJson(ALERTS, next);
-    setShown(due);
-  }, [active, store.get(ALERTS), today]);
+    let alive = true;
+    refreshAlertDates().then((fresh) => {
+      if (!alive) return;
+      const all = { ...alerts(), ...movieAlerts() };
+      const { due, next } = dueAlerts<Alert | MovieAlert>(all, new Date(), fresh);
+      const keep = (key: string, ids: string[]) => {
+        const kept = ids.filter((id) => id in next);
+        if (kept.length !== ids.length || due.some((a) => ids.indexOf(a.id) >= 0)) store.setJson(key, Object.fromEntries(kept.map((id) => [id, next[id]])));
+      };
+      const films = Object.keys(movieAlerts());
+      const episodes = Object.keys(alerts());
+      keep(ALERTS, episodes);
+      keep(MOVIE_ALERTS, films);
+      setShown(due);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [active, shown.length, store.get(ALERTS), store.get(MOVIE_ALERTS), today]);
   useEffect(() => {
     if (!shown.length) return;
     const timer = setTimeout(() => setShown([]), BANNER_MS);
@@ -464,10 +480,11 @@ export function AlertBanner() {
   const a = shown[0];
   if (!a || !active) return null;
   const more = shown.length - 1;
+  const when = outOn(a.airDate!.slice(0, 10));
   return (
     <div class="alrt">
       <Icon name="bell" />
-      {t(more > 1 ? 'alert_due_more' : more ? 'alert_due_one' : 'alert_due', a.showName, a.season, a.episode, outOn(a.airDate.slice(0, 10)), more)}
+      {('movieId' in a ? t(`alert_due_${a.release}`, a.title, when) : t('alert_due', a.showName, a.season, a.episode, when)) + (more > 1 ? t('alert_due_and_more', more) : more ? t('alert_due_and_one') : '')}
     </div>
   );
 }

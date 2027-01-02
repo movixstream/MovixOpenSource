@@ -3,7 +3,7 @@ import * as store from './store';
 
 /** Étagères et listes perso : mêmes clés et mêmes règles que le site (cas communs : `tests/fixtures/listes.json`). */
 export type Shelf = 'watchlist' | 'favorites' | 'watched';
-export const SHELVES: Shelf[] = ['watchlist', 'favorites', 'watched'];
+export const SHELVES: Shelf[] = ['watchlist', 'watched', 'favorites'];
 /** Le site ne nomme pas de la même façon les favoris des films et ceux des séries. */
 const KEYS: { [s in Shelf]: { movie: string; tv: string; collection?: string } } = {
   watchlist: { movie: 'watchlist_movie', tv: 'watchlist_tv', collection: 'watchlist_collections' },

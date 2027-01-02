@@ -2,7 +2,11 @@
 <resources>
     <!-- Page « À voir » : favoris, déjà vus et listes perso. -->
     <string name="library_favorites">Favoris</string>
-    <string name="library_watched">Déjà vu</string>
+    <string name="library_watched">Vu</string>
+    <string name="library_in_progress">En cours</string>
+    <string name="library_empty_in_progress">Les films et les séries commencés arrivent ici.</string>
+    <string name="library_new_season">Nouvelle saison</string>
+    <string name="action_retire">Retirer</string>
     <string name="library_empty_favorites">Ajoute un favori depuis une fiche, avec le cœur.</string>
     <string name="library_empty_watched">Les films et les séries vus en entier arrivent ici.</string>
     <string name="library_empty_list">Cette liste est vide. Ajoute un titre depuis sa fiche, avec le bouton « Listes ».</string>

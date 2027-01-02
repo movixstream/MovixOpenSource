@@ -1,3 +1,4 @@
+import { movieReleaseDays, parseMovieReleases } from '../../../../src/utils/movieRelease';
 import { pickTrailer, sortDetailsVideos } from '../../../../src/components/details/videos';
 import { airedEpisodeCount, localDay, SeasonSummary, seasonStarted, shownSeasons } from '../../../../src/utils/tvSeasons';
 import { MediaType } from '../../shared/types';
@@ -205,6 +206,8 @@ export interface Details extends Item {
   similar: Item[];
   age: number | null;
   studio: string;
+  /** Jours de sortie d'un film, pour son alerte ; absent d'une série. */
+  releases?: ReturnType<typeof movieReleaseDays>;
   /** Classification française telle quelle (« 12 », « TP »). */
   rated: string;
 }
@@ -258,6 +261,7 @@ export async function details(type: MediaType, id: number, related = true): Prom
     videos: sortDetailsVideos<any>(videos),
     similar: await allowed(unique(close.map((x: any) => toItem(x, type)).filter((i: Item | null) => i && i.poster && i.id !== id) as Item[]).slice(0, 20)),
     age: a,
+    releases: type === 'movie' ? movieReleaseDays(parseMovieReleases(d.release_dates, d.release_date)) : undefined,
     studio: ((d.networks && d.networks[0]) || (d.production_companies && d.production_companies[0]) || {}).name || '',
     rated: type === 'movie' ? ((french.release_dates || []).filter((r: any) => (r.certification || '').trim())[0] || {}).certification || '' : french.rating || '',
   };

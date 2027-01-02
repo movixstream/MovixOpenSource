@@ -1,4 +1,6 @@
-import { AiredEpisode, EpisodeRef, markEpisodes, markSeries, markTitle, readAiredEpisodes, serverMarkWrites, settleSeries, unmarkTitle } from '../../../../src/components/profile/watchMarks';
+import { AiredEpisode, EpisodeRef, isTitleInProgress, leaveWatchlist, markEpisodes, markSeries, markTitle, readAiredEpisodes, serverMarkWrites, settleSeries, unmarkTitle } from '../../../../src/components/profile/watchMarks';
+import type { TitleHistory } from '../../../../src/services/historyService';
+import * as shelves from './shelves';
 import * as store from './store';
 import { Item, tmdb } from './tmdb';
 
@@ -9,10 +11,17 @@ const now = () => new Date().toISOString();
 
 export const isMarked = (i: { type: string; id: number }) => store.json<any[]>(`watched_${i.type}`, []).some((x) => Number(x && x.id) === i.id);
 
+/** Un titre en cours ou vu ne s'ajoute pas à « À voir » : un seul état à la fois. [server] : ce que le compte sait du titre. */
+export const canWatchlist = (i: shelves.Entry, server: TitleHistory | null = null): boolean =>
+  i.type === 'collection' || shelves.has('watchlist', i) || !(isMarked(i) || isTitleInProgress(server, Object.keys(store.all()), store.get, i.type, i.id));
+/** Vu : le titre quitte « À voir » tout de suite, sans attendre le serveur. */
+const leave = (i: Item) => write(leaveWatchlist(store.get, i.type, i.id));
+
 /** Film ou série entière. [aired] : épisodes diffusés de la série. */
 export function setMarked(i: Item, seen: boolean, aired: AiredEpisode[] = [], at = now()): void {
   const change = !seen ? unmarkTitle(store.get, i.type, i.id) : i.type === 'tv' ? markSeries(store.get, series(i), aired, at) : markTitle(store.get, 'movie', series(i), at);
   write(change && change.after);
+  if (seen) leave(i);
 }
 /** Épisodes d'une série ; ceux qui ne sont pas encore diffusés ne sont pas marqués. */
 export function setEpisodes(i: Item, episodes: EpisodeRef[], seen: boolean, aired: AiredEpisode[], at = now()): void {
@@ -21,6 +30,7 @@ export function setEpisodes(i: Item, episodes: EpisodeRef[], seen: boolean, aire
   const { change } = markEpisodes(store.get, i.id, out);
   write(change && change.after);
   if (change) write(settleSeries(store.get, series(i), aired, at));
+  if (change) leave(i);
 }
 /** Épisodes déjà diffusés ; `null` : TMDB ne répond pas. */
 const aired = (id: number) => readAiredEpisodes(id, (path) => tmdb(path)).catch(() => null);
@@ -41,6 +51,7 @@ export async function toggleEpisodes(i: Item, season: number, list: Array<{ numb
   if (!seen) return setEpisodes(i, refs(list), false, []);
   const { change } = markEpisodes(store.get, i.id, refs(list.filter((e) => e.airDate && e.airDate <= now().slice(0, 10))));
   write(change && change.after);
+  if (change) leave(i);
   const all = await aired(i.id);
   if (!all) return;
   setEpisodes(i, refs(list.filter((e) => !e.airDate)), true, all);

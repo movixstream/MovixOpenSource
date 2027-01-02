@@ -7,7 +7,7 @@ import { sagaProgress } from '../lib/explore';
 import { focus, focusDefault, untouched } from '../lib/focus';
 import { failure, genresText, lengthText, stars, t, uiLang } from '../lib/i18n';
 import * as library from '../lib/library';
-import { isMarked, toggleMarked } from '../lib/marks';
+import { canWatchlist, isMarked, toggleMarked } from '../lib/marks';
 import * as nav from '../lib/nav';
 import { Tastes, tastes, tastesOn } from '../lib/members';
 import { homeProviders, Provider, Saga, sagas } from '../lib/releases';
@@ -261,12 +261,12 @@ export const PosterGrid = ({ pages, auto, onFocus }: { pages: ReturnType<typeof 
 };
 
 /** Ma liste, favoris, « Vu » et listes perso : communs aux deux menus de l'appui long. */
-function shelfActions(item: Item): Action[] {
+function shelfActions(item: Item, started = false): Action[] {
   const listed = shelves.has('watchlist', item);
   const liked = shelves.has('favorites', item);
   const seen = isMarked(item);
   return [
-    { icon: listed ? 'check' : 'plus', label: t(listed ? 'action_watchlist_remove' : 'menu_watchlist_add'), onOk: () => shelves.toggle('watchlist', item) },
+    ...(listed || (!started && canWatchlist(item)) ? [{ icon: listed ? 'check' : 'plus', label: t(listed ? 'action_watchlist_remove' : 'menu_watchlist_add'), onOk: () => shelves.toggle('watchlist', item) }] : []),
     { icon: 'heart', label: t(liked ? 'action_favorite_remove' : 'menu_favorite_add'), onOk: () => shelves.toggle('favorites', item) },
     {
       icon: seen ? 'eyeoff' : 'eye',
@@ -300,19 +300,19 @@ export function TitleMenu({ item }: { item: Item }) {
     />
   );
 }
-/** Appui long sur une carte « Reprendre ». */
-const ResumeMenu = ({ held: { entry }, item, onHide, onClose }: { held: Resume[0]; item: Item; onHide: () => void; onClose: () => void }) => (
+/** Appui long sur une carte « Reprendre », ou sur un titre « En cours » ([remove] : mot du bouton). */
+export const ResumeMenu = ({ held: { entry }, item, remove = 'action_continue_remove', onHide, onClose }: { held: Pick<Resume[0], 'entry'>; item: Item; remove?: string; onHide: () => void; onClose: () => void }) => (
   <Menu
     title={item.title}
-    sub={entry.type === 'tv' ? t('player_episode_short', entry.season!, entry.episode!) : t('badge_movie')}
+    sub={[entry.type === 'tv' ? t('player_episode_short', entry.season!, entry.episode!) : t('badge_movie'), entry.newSeason ? t('library_new_season') : ''].filter(Boolean).join(' · ')}
     picture={image(item.backdrop, 'w500')}
     onClose={onClose}
     actions={[
       { icon: 'info', label: t('action_open'), onOk: () => openItem(item) },
-      ...shelfActions(item),
+      ...shelfActions(item, true),
       {
         icon: 'minus',
-        label: t('action_continue_remove'),
+        label: t(remove),
         onOk: () => {
           hideContinue(entry.type, entry.id);
           onHide();

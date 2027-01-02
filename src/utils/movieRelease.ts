@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
-import type { MovieAlertRelease } from '@/types/alerts';
-import type { MovieReleaseCatalog, MovieReleaseEntry, MovieReleaseType } from '@/types/movieRelease';
+import type { MovieAlertRelease } from '../types/alerts';
+import type { MovieReleaseCatalog, MovieReleaseEntry, MovieReleaseType } from '../types/movieRelease';
 
 const RELEASE_ADVANCE_MS = 6 * 60 * 60_000;
 

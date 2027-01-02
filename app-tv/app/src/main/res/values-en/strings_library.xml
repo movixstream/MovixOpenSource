@@ -2,6 +2,10 @@
 <resources>
     <string name="library_favorites">Favorites</string>
     <string name="library_watched">Watched</string>
+    <string name="library_in_progress">In progress</string>
+    <string name="library_empty_in_progress">The movies and shows you start appear here.</string>
+    <string name="library_new_season">New season</string>
+    <string name="action_retire">Remove</string>
     <string name="library_empty_favorites">Add a favorite from a title\'s page, with the heart.</string>
     <string name="library_empty_watched">Movies and shows you\'ve watched in full show up here.</string>
     <string name="library_empty_list">This list is empty. Add a title from its page, with the “Lists” button.</string>

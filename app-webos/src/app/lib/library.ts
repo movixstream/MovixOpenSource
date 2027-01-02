@@ -1,10 +1,11 @@
 import { nextPointer, returningEpisode } from '../../../../API/Mainapi/utils/historyRules';
-import { markTitle } from '../../../../src/components/profile/watchMarks';
+import { isTitleInProgress, markTitle, seenEpisodes, settleWatchlist } from '../../../../src/components/profile/watchMarks';
 import { toDateKey } from '../../../../src/utils/calendarEntries';
 import type { TitleHistory } from '../../../../src/services/historyService';
 import { seriesResume } from '../../../../src/utils/titleHistoryMerge';
 import { positionToSave } from '../../../../src/utils/watchProgress';
 import { MediaType } from '../../shared/types';
+import * as shelves from './shelves';
 import * as store from './store';
 import type { Item } from './tmdb';
 
@@ -32,6 +33,8 @@ export interface Continue {
   episodeOverview?: string;
   /** Mode anime donné par le serveur ; absent : choisi par le lecteur. */
   animeMode?: boolean;
+  /** Série vue, puis une nouvelle saison est sortie. */
+  newSeason?: boolean;
 }
 const FINISHED = 0.95;
 /** Fin d'un épisode : rien n'est enregistré dans les 30 dernières secondes (comme le site). */
@@ -159,6 +162,20 @@ export function continueWatching(): Continue[] {
       const key = progressKey(type, id, s, e);
       return { key, id, type, season: s, episode: e, progress: p || { position: 0, duration: 0, timestamp: at }, meta: metas[key] || null };
     });
+}
+/**
+ * « En cours » sans compte, ou sans réponse du serveur : 5 % vus ou un épisode vu, et pas « Vu ».
+ * shortcut: une série dont des épisodes sont marqués sans lecture sur cette télé n'y est pas ; le serveur, lui, la donne.
+ */
+export const started = (): Continue[] =>
+  continueWatching().filter(
+    (c) => !shelves.has('watched', c) && (isTitleInProgress(null, Object.keys(store.all()), store.get, c.type, c.id) || (c.type === 'tv' && seenEpisodes(store.get, c.id).size > 0)),
+  );
+/** Sans compte, c'est la télé qui retire d'« À voir » les titres commencés ou vus ; sinon le serveur le dit. */
+export function tidyWatchlist(): void {
+  if (historyDisabled() || store.get('tv_account')) return;
+  const left = settleWatchlist(Object.keys(store.all()), store.get);
+  Object.keys(left).forEach((k) => store.set(k, left[k]));
 }
 const time = (p: Progress) => Date.parse(p.timestamp) || 0;
 /**

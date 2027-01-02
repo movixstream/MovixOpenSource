@@ -1,16 +1,22 @@
 import { useEffect, useState } from 'preact/hooks';
+import { account, inProgress } from '../lib/account';
 import { limit } from '../lib/age';
 import { t } from '../lib/i18n';
+import { Continue, ratio, tidyWatchlist } from '../lib/library';
 import * as nav from '../lib/nav';
 import * as shelves from '../lib/shelves';
 import { Entry, Shelf, SHELVES } from '../lib/shelves';
 import { useStore } from '../lib/store';
 import { allowed, Item, keyOf, tmdb } from '../lib/tmdb';
-import { Button, Chip, F, Field, Icon, Poster, useLoad } from '../ui/parts';
-import { TitlePoster } from './browse';
+import { Bar, Button, Chip, F, Field, Icon, Poster, useLoad } from '../ui/parts';
+import { openItem, ResumeMenu, TitlePoster } from './browse';
+import { HoldHint } from './details';
 
-const TITLES: { [s in Shelf]: string } = { watchlist: 'nav_watchlist', favorites: 'library_favorites', watched: 'library_watched' };
-const EMPTY: { [s in Shelf]: string } = { watchlist: 'empty_watchlist', favorites: 'library_empty_favorites', watched: 'library_empty_watched' };
+/** Les trois états d'un titre, puis les favoris. « En cours » n'est pas une étagère : le serveur le calcule. */
+type Tab = Shelf | 'in_progress';
+const TABS: Tab[] = [SHELVES[0], 'in_progress' as Tab].concat(SHELVES.slice(1));
+const TITLES: { [s in Tab]: string } = { in_progress: 'library_in_progress', watchlist: 'nav_watchlist', favorites: 'library_favorites', watched: 'library_watched' };
+const EMPTY: { [s in Tab]: string } = { in_progress: 'library_empty_in_progress', watchlist: 'empty_watchlist', favorites: 'library_empty_favorites', watched: 'library_empty_watched' };
 export const isSaga = (i: Entry) => i.type === 'collection';
 export const toCard = (e: Entry) => ({ id: e.id, type: e.type, title: e.title, poster: e.poster, overview: '', backdrop: null, year: '', rating: 0 }) as Item;
 
@@ -44,6 +50,14 @@ function useFilled(list: Entry[]): { [key: string]: Entry } {
   return filled;
 }
 
+/** Titre commencé : sa progression sur l'affiche ; « Retirer » est dans le menu de l'appui long. */
+const StartedPoster = ({ entry, item, onHold }: { entry: Continue; item: Item; onHold: () => void }) => (
+  <Poster item={item} onOk={() => openItem(item)} onHold={onHold}>
+    {entry.newSeason && <span class="n">{t('library_new_season')}</span>}
+    {ratio(entry.progress) > 0 && <Bar ratio={ratio(entry.progress)} />}
+  </Poster>
+);
+
 /** « Ma liste » : étagères et listes perso, un onglet chacune. */
 export function LibraryScreen() {
   useStore();
@@ -51,18 +65,33 @@ export function LibraryScreen() {
   const lists = shelves.lists();
   const own = lists.filter((l) => l.id === chosen)[0];
   // Liste supprimée sur le site pendant qu'elle est ouverte.
-  const shelf: Shelf | null = own ? null : SHELVES.filter((s) => s === chosen)[0] || 'watchlist';
+  const shelf: Tab | null = own ? null : TABS.filter((s) => s === chosen)[0] || 'watchlist';
+  const now = shelf === 'in_progress';
+  useEffect(tidyWatchlist, []);
+  // Relu en revenant d'une fiche ou du lecteur.
+  const front = nav.top()!.name === 'watchlist';
+  // Et après le menu : « Vu » ou « Retirer » en font sortir un titre.
+  const [turn, setTurn] = useState(0);
+  const started = useLoad(async () => (now && front ? inProgress() : null), [now, front, turn, (account() || { profileId: '' }).profileId]);
+  const [cards, setCards] = useState<Continue[] | null>(null);
+  useEffect(() => {
+    if (started.value) setCards(started.value);
+  }, [started.value]);
+  const [held, setHeld] = useState<Continue | null>(null);
   const seen = new Set<string>();
-  const all = (own ? own.items : shelves.entries(shelf!)).filter((i) => !seen.has(keyOf(i)) && !!seen.add(keyOf(i)));
+  const all = (own ? own.items : now ? (cards || []).map((c): Entry => ({ id: c.id, type: c.type, title: (c.item && c.item.title) || (c.meta && c.meta.title) || '', poster: (c.item && c.item.poster) || null })) : shelves.entries(shelf as Shelf)).filter((i) => !seen.has(keyOf(i)) && !!seen.add(keyOf(i)));
   const filled = useFilled(all);
   const age = limit();
   const ok = useLoad(async () => new Set((age ? await allowed(all.filter((i) => !isSaga(i)).map(toCard)) : []).map(keyOf)), [all.map(keyOf).join(), age]);
-  const shown = age ? (ok.value ? all.filter((i) => ok.value!.has(keyOf(i))) : null) : all;
+  const cardOf = (e: Entry) => (cards || []).filter((c) => keyOf(c) === keyOf(e))[0];
+  const itemOf = (e: Entry) => ({ ...toCard(e), backdrop: (cardOf(e).meta || { backdrop: null }).backdrop });
+  const heldEntry = held && all.filter((e) => keyOf(e) === keyOf(held))[0];
+  const shown = now && !cards ? null : age ? (ok.value ? all.filter((i) => ok.value!.has(keyOf(i))) : null) : all;
   return (
     <div class={own ? 'page lib own' : 'page lib'}>
       <h1 class="tt cut">{own ? own.name : t(TITLES[shelf!])}</h1>
       <div class="chips" data-row data-sx="24">
-        {SHELVES.map((s) => (
+        {TABS.map((s) => (
           <Chip key={s} label={t(TITLES[s])} on={s === shelf} onOk={() => setTab(s)} />
         ))}
         {lists.map((l) => (
@@ -99,16 +128,29 @@ export function LibraryScreen() {
           />
         </div>
       )}
+      {now && !!shown && shown.length > 0 && <HoldHint />}
       <div class="wish" data-sy key={own ? own.id : shelf!}>
         <div class="grid">
           {(shown || []).map((e) => {
             const i = filled[keyOf(e)] || e;
-            return <EntryPoster key={keyOf(i)} entry={i} />;
+            return now ? <StartedPoster key={keyOf(i)} entry={cardOf(i)} item={itemOf(i)} onHold={() => setHeld(cardOf(i))} /> : <EntryPoster key={keyOf(i)} entry={i} />;
           })}
         </div>
         {!shown && <p class="body">{t('grid_loading')}</p>}
         {shown && !shown.length && <p class="body">{t(all.length ? 'age_watchlist_hidden' : own ? 'library_empty_list' : EMPTY[shelf!])}</p>}
       </div>
+      {held && heldEntry && (
+        <ResumeMenu
+          held={{ entry: held }}
+          item={itemOf(filled[keyOf(heldEntry)] || heldEntry)}
+          remove="action_retire"
+          onClose={() => {
+            setHeld(null);
+            setTurn(turn + 1);
+          }}
+          onHide={() => setCards((cards || []).filter((c) => c !== held))}
+        />
+      )}
     </div>
   );
 }

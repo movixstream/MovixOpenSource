@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import type { MovieAlertRelease } from '../../../../src/types/alerts';
 import { toDateKey } from '../../../../src/utils/calendarEntries';
 import { MediaType } from '../../shared/types';
 import { allows, certificationAge, limit } from '../lib/age';
+import { awaitedReleases, formatMovieReleaseDate } from '../../../../src/utils/movieRelease';
 import { serverEpisodeMap } from '../../../../src/utils/titleHistoryMerge';
 import * as account from '../lib/account';
 import * as anime from '../lib/anime';
-import { alertId, ALERTS, alerts, toggleAlert } from '../lib/explore';
+import { addMovieAlert, alertId, ALERTS, alerts, movieAlertId, movieAlerts, removeMovieAlert, toggleAlert } from '../lib/explore';
 import { KEY, onKeys, untouched } from '../lib/focus';
-import { episodesText, failure, genresText, lengthText, seasonName, showStatus, stars, t, unreleased } from '../lib/i18n';
+import { episodesText, failure, genresText, lengthText, seasonName, showStatus, stars, t, tmdbLang, unreleased } from '../lib/i18n';
 import * as library from '../lib/library';
-import { isMarked, settle, toggleEpisodes, toggleMarked } from '../lib/marks';
+import { canWatchlist, isMarked, settle, toggleEpisodes, toggleMarked } from '../lib/marks';
 import * as nav from '../lib/nav';
 import { trailerUrl } from '../lib/service';
 import * as shelves from '../lib/shelves';
@@ -50,7 +52,10 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
   const [season, setSeason] = useState(0);
   /** Épisode dont le menu est ouvert. */
   const [held, setHeld] = useState<Episode | null>(null);
-  const history = useLoad(() => (tv ? account.titleHistory('tv', id) : Promise.resolve(null)), [type, id]).value || null;
+  const known = useLoad(() => account.titleHistory(type, id), [type, id]).value || null;
+  const history = tv ? known : null;
+  /** Alerte d'un film en cours de réglage : la sortie, puis le délai. */
+  const [asking, setAsking] = useState<MovieAlertRelease | 'which' | null>(null);
   const me = (account.account() || { profileId: '' }).profileId;
   /** `null` : nombres pas reçus, les pouces restent seuls. */
   const [votes, setVotes] = useState<Votes | null>(null);
@@ -152,6 +157,10 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
   const from = at || { season: seasons[0] ? seasons[0].number : 1, episode: 1 };
   const listed = shelves.has('watchlist', d);
   const liked = shelves.has('favorites', d);
+  const listable = canWatchlist(d, known);
+  const awaited = d.releases ? awaitedReleases(d.releases, toDateKey(new Date())) : [];
+  const filmAlert = !tv && !!movieAlerts()[movieAlertId(id)];
+  const releaseDay = (r: MovieAlertRelease) => formatMovieReleaseDate(d.releases![r], tmdbLang()) || t('alert_date_unknown');
   const video = d.trailer;
   /** Une série ne se lit pas encore vue : son résumé suit celui des épisodes, comme sur le site. */
   const secret = tv && antiSpoiler().enabled && antiSpoiler().episodeOverviews;
@@ -199,7 +208,10 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
             onOk={() => (tv ? play(from.season, from.episode) : play())}
           />
           {video && <Button icon="film" label={t('action_trailer')} onOk={() => nav.open('trailer', { video: video.key, name: video.name })} />}
-          <Button icon={listed ? 'check' : 'plus'} label={t(listed ? 'action_watchlist_remove' : 'action_watchlist_add')} onOk={() => shelves.toggle('watchlist', d)} />
+          <Button class={listable ? '' : 'no'} icon={listed ? 'check' : 'plus'} label={t(listed ? 'action_watchlist_remove' : 'action_watchlist_add')} onOk={() => listable && shelves.toggle('watchlist', d)} />
+          {(filmAlert || awaited.length > 0) && (
+            <Button icon="bell" label={t(filmAlert ? 'alert_active' : 'alert_add')} onOk={() => (filmAlert ? removeMovieAlert(id) : setAsking(awaited.length > 1 ? 'which' : awaited[0]))} />
+          )}
           <IconButton icon="heart" full={liked} label={t(liked ? 'action_favorite_remove' : 'action_favorite_add')} onOk={() => shelves.toggle('favorites', d)} />
           <IconButton
             icon="eye"
@@ -279,7 +291,7 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
           onClose={() => setHeld(null)}
           actions={[
             ...(undated ? [] : [soon
-              ? { icon: 'bell', label: t(alerted ? 'alert_remove' : 'alert_add'), onOk: () => setJson(ALERTS, toggleAlert(alerts(), d, season, held, held.airDate!)) }
+              ? { icon: 'bell', label: t(alerted ? 'alert_active' : 'alert_add'), onOk: () => setJson(ALERTS, toggleAlert(alerts(), d, season, held, held.airDate!)) }
               : { icon: heldSeen ? 'eyeoff' : 'eye', label: t(heldSeen ? 'action_watched_remove' : 'action_watched_add'), onOk: () => mark([held], !heldSeen) }]),
             // Marqué par erreur avant sa sortie : la marque se retire.
             ...((soon || undated) && heldSeen ? [{ icon: 'eyeoff', label: t('action_watched_remove'), onOk: () => mark([held], false) }] : []),
@@ -289,13 +301,27 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
           ]}
         />
       )}
+      {asking && (
+        <Menu
+          key={asking}
+          title={d.title}
+          sub={asking === 'which' ? t('alert_which') : `${t(`alert_${asking}`)} · ${releaseDay(asking)}`}
+          picture={image(d.backdrop, 'w500') || image(d.poster, 'w342')}
+          onClose={() => setAsking(null)}
+          actions={
+            asking === 'which'
+              ? awaited.map((r) => ({ icon: r === 'home' ? 'home' : 'film', label: `${t(`alert_${r}`)} · ${releaseDay(r)}`, onOk: () => setAsking(r) }))
+              : ([[0, 'alert_same_day'], [1, 'alert_day_before'], [7, 'alert_week_before']] as Array<[0 | 1 | 7, string]>).map(([days, label]) => ({ icon: 'bell', label: t(label), onOk: () => addMovieAlert(d, asking, d.releases![asking], days) }))
+          }
+        />
+      )}
       {notice && <div class="alrt">{t(notice)}</div>}
     </div>
   );
 }
 
 /** « Maintenir OK pour les options », à côté des saisons. */
-const HoldHint = () => {
+export const HoldHint = () => {
   const [start, end] = t('hold_hint').split('OK');
   return (
     <div class="hint">

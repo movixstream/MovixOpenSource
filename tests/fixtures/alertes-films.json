@@ -37,5 +37,17 @@
       "alert": { "id": "7_s1_e3", "showId": "7", "showName": "Série", "season": 1, "episode": 3, "airDate": "2027-01-11T00:00:00.000Z", "notifyBeforeDays": 0, "createdAt": "2027-01-01T10:00:00.000Z", "dismissed": false },
       "server": { "tv:7:1:3": null },
       "after": { "airDate": "2027-01-11T00:00:00.000Z", "dismissed": false, "lastNotified": null } }
+  ],
+  "rappels": [
+    { "nom": "film demain, alerte la veille : montrée ; sans date : elle attend ; déjà sorti : retirée", "now": "2027-01-10T12:00:00.000Z", "fresh": true,
+      "alerts": {
+        "movie_1": { "id": "movie_1", "movieId": 1, "title": "A", "release": "cinema", "airDate": "2027-01-11", "notifyBeforeDays": 1, "createdAt": "2027-01-01T10:00:00.000Z", "dismissed": false },
+        "movie_2": { "id": "movie_2", "movieId": 2, "title": "B", "release": "home", "airDate": null, "notifyBeforeDays": 7, "createdAt": "2027-01-01T10:00:00.000Z", "dismissed": false },
+        "movie_3": { "id": "movie_3", "movieId": 3, "title": "C", "release": "home", "airDate": "2027-01-09", "notifyBeforeDays": 0, "createdAt": "2027-01-01T10:00:00.000Z", "dismissed": false }
+      },
+      "due": ["movie_1"], "kept": ["movie_1", "movie_2"] },
+    { "nom": "dates pas relues : l'alerte passée reste, la sortie a pu être repoussée", "now": "2027-01-10T12:00:00.000Z", "fresh": false,
+      "alerts": { "movie_3": { "id": "movie_3", "movieId": 3, "title": "C", "release": "home", "airDate": "2027-01-09", "notifyBeforeDays": 0, "createdAt": "2027-01-01T10:00:00.000Z", "dismissed": false } },
+      "due": [], "kept": ["movie_3"] }
   ]
 }
