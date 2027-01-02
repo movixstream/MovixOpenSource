@@ -1,10 +1,17 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnimatePresence, LayoutGroup, motion, useMotionValueEvent, useScroll } from 'framer-motion';
-import { ArrowRight, BookOpen, Cast, Flame, Tv, type LucideIcon } from 'lucide-react';
+import { ArrowRight, BookOpen, Cast, ExternalLink, Flame, MonitorPlay, Tv, Tv2, type LucideIcon } from 'lucide-react';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import { cn } from '@/lib/utils';
-import { TV_APP_DOWNLOADER_CODE } from '@/config/tvApp';
+import {
+  ATVLOADLY_URL,
+  DEV_MANAGER_URL,
+  LG_DEVELOPER_URL,
+  TV_APP_APPLE_URL,
+  TV_APP_DOWNLOADER_CODE,
+  TV_APP_LG_URL,
+} from '@/config/tvApp';
 import { FocusBrackets } from './FocusBrackets';
 import { DownloaderTarget, PathTrail } from './TvInstallVisuals';
 import { useLabelList } from './useLabelList';
@@ -29,16 +36,40 @@ import type { TvAppRelease } from './useTvAppRelease';
  *   l'autre ; sur téléphone, rien ne colle et chaque visuel suit son étape.
  */
 
-export type TvDeviceId = 'fire' | 'google' | 'android';
+export type TvDeviceId = 'fire' | 'google' | 'android' | 'lg' | 'apple';
 
 const DEVICES: Array<{ id: TvDeviceId; icon: LucideIcon; guide: string }> = [
   { id: 'fire', icon: Flame, guide: '/help/fire-tv' },
   { id: 'google', icon: Cast, guide: '/help/google-tv' },
   { id: 'android', icon: Tv, guide: '/help/android-tv' },
+  { id: 'lg', icon: MonitorPlay, guide: '/help/lg-tv' },
+  { id: 'apple', icon: Tv2, guide: '/help/apple-tv' },
 ];
 
-const STEPS = ['downloader', 'unlock', 'code', 'install', 'open'] as const;
-type StepId = (typeof STEPS)[number];
+const ANDROID_STEPS = ['downloader', 'unlock', 'code', 'install', 'open'] as const;
+const LG_STEPS = ['devMode', 'devManager', 'ipk', 'open'] as const;
+const APPLE_STEPS = ['atvloadly', 'pair', 'ipa', 'open'] as const;
+type ComputerStepId = Exclude<(typeof LG_STEPS | typeof APPLE_STEPS)[number], 'open'>;
+type StepId = (typeof ANDROID_STEPS)[number] | ComputerStepId;
+
+const DEVICE_STEPS: Record<TvDeviceId, readonly StepId[]> = {
+  fire: ANDROID_STEPS,
+  google: ANDROID_STEPS,
+  android: ANDROID_STEPS,
+  lg: LG_STEPS,
+  apple: APPLE_STEPS,
+};
+
+const STEP_LINKS: Partial<Record<StepId, string>> = {
+  devMode: LG_DEVELOPER_URL,
+  devManager: DEV_MANAGER_URL,
+  ipk: TV_APP_LG_URL,
+  atvloadly: ATVLOADLY_URL,
+  ipa: TV_APP_APPLE_URL,
+};
+
+// Étapes de ces deux listes sans note sous le chemin.
+const STEPS_WITHOUT_NOTE: readonly StepId[] = ['ipk', 'pair'];
 
 const DESKTOP_QUERY = '(min-width: 1024px)';
 
@@ -145,6 +176,33 @@ function DevicePicker({ value, onChange }: DevicePickerProps) {
   );
 }
 
+// ─── Étape faite depuis un ordinateur (LG, Apple TV) ────────────────────────
+function ComputerStep({ step, device }: { step: StepId; device: TvDeviceId }) {
+  const { t } = useTranslation();
+  const path = useLabelList(`tvApp.install.paths.${device}.${step}`);
+  const link = STEP_LINKS[step];
+
+  return (
+    <div className="space-y-5">
+      <PathTrail items={path} />
+      {!STEPS_WITHOUT_NOTE.includes(step) && (
+        <p className="text-sm leading-relaxed text-zinc-400">{t(`tvApp.install.steps.${step}.note`)}</p>
+      )}
+      {link && (
+        <a
+          href={link}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-white underline decoration-white/30 underline-offset-4 transition-colors hover:decoration-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+        >
+          {t(`tvApp.install.steps.${step}.link`)}
+          <ExternalLink className="h-4 w-4" aria-hidden="true" />
+        </a>
+      )}
+    </div>
+  );
+}
+
 // ─── Visuel d'une étape ─────────────────────────────────────────────────────
 interface StepVisualProps {
   step: StepId;
@@ -215,7 +273,7 @@ function StepVisual({ step, device, calm, release }: StepVisualProps) {
         </div>
       );
     default:
-      return null;
+      return <ComputerStep step={step} device={device} />;
   }
 }
 
@@ -229,6 +287,8 @@ export function TvInstallGuide({ calm, release }: TvInstallGuideProps) {
   const { t } = useTranslation();
   const [device, setDevice] = useState<TvDeviceId>('fire');
   const [active, setActive] = useState(0);
+  const steps = DEVICE_STEPS[device];
+  const activeStep = steps[Math.min(active, steps.length - 1)];
   const isDesktop = useIsDesktop();
   const listRef = useRef<HTMLOListElement>(null);
   const hasCode = Boolean(TV_APP_DOWNLOADER_CODE?.trim());
@@ -238,7 +298,7 @@ export function TvInstallGuide({ calm, release }: TvInstallGuideProps) {
   // tranche égale de la progression.
   const { scrollYProgress } = useScroll({ target: listRef, offset: ['start 55%', 'end 55%'] });
   useMotionValueEvent(scrollYProgress, 'change', (latest) => {
-    const next = Math.min(STEPS.length - 1, Math.max(0, Math.floor(latest * STEPS.length)));
+    const next = Math.min(steps.length - 1, Math.max(0, Math.floor(latest * steps.length)));
     setActive((previous) => (previous === next ? previous : next));
   });
 
@@ -271,8 +331,8 @@ export function TvInstallGuide({ calm, release }: TvInstallGuideProps) {
       <div className="mt-12 lg:mt-16 lg:grid lg:grid-cols-12 lg:gap-12">
         <LayoutGroup id="tv-install-steps">
           <ol ref={listRef} className="lg:col-span-5">
-            {STEPS.map((step, index) => {
-              const isActive = index === active;
+            {steps.map((step, index) => {
+              const isActive = step === activeStep;
               return (
                 <li
                   key={step}
@@ -280,6 +340,7 @@ export function TvInstallGuide({ calm, release }: TvInstallGuideProps) {
                 >
                   <motion.div
                     className="w-full"
+                    initial={false}
                     animate={{ opacity: isDesktop && !isActive ? 0.32 : 1 }}
                     transition={{ duration: calm ? 0 : 0.3, ease: 'easeOut' }}
                   >
@@ -318,14 +379,14 @@ export function TvInstallGuide({ calm, release }: TvInstallGuideProps) {
               <div className="relative min-h-[22rem] overflow-hidden rounded-2xl bg-zinc-950/85 p-8 ring-1 ring-inset ring-white/10 backdrop-blur-sm">
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.div
-                    key={`${device}-${STEPS[active]}`}
+                    key={`${device}-${activeStep}`}
                     initial={{ opacity: 0, y: 14 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -10 }}
                     transition={{ duration: calm ? 0 : 0.28, ease: TV_EASE }}
                   >
-                    <p className="mb-5 text-sm font-semibold text-zinc-400">{stepTitle(STEPS[active])}</p>
-                    <StepVisual step={STEPS[active]} device={device} calm={calm} release={release} />
+                    <p className="mb-5 text-sm font-semibold text-zinc-400">{stepTitle(activeStep)}</p>
+                    <StepVisual step={activeStep} device={device} calm={calm} release={release} />
                   </motion.div>
                 </AnimatePresence>
               </div>

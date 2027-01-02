@@ -59,6 +59,8 @@ import ApparencePage from './ApparencePage';
 import TvFirePage from './TvFirePage';
 import TvGooglePage from './TvGooglePage';
 import TvAndroidPage from './TvAndroidPage';
+import TvLgPage from './TvLgPage';
+import TvApplePage from './TvApplePage';
 
 export type TutoAccent = 'red' | 'blue' | 'green' | 'orange' | 'purple';
 
@@ -727,5 +729,60 @@ export const TUTO_REGISTRY: TutoMeta[] = [
       'help.tvAndroid.causeVideoBody',
     ],
   },
+  {
+    slug: 'lg-tv',
+    component: TvLgPage,
+    titleKey: 'help.hub.cardTvLgTitle',
+    subKey: 'help.hub.cardTvLgSub',
+    icon: <MonitorPlay className="w-8 h-8" />,
+    accent: 'red',
+    searchKeys: [
+      'help.tvLg.title',
+      'help.tvLg.heroSub',
+      'help.tvLg.introBody',
+      'help.tvLg.beforeBody',
+      'help.tvLg.step1',
+      'help.tvLg.step2',
+      'help.tvLg.step3',
+      'help.tvLg.step4',
+      'help.tvLg.step5',
+      'help.tvLg.step6',
+      'help.tvLg.step7',
+      'help.tvLg.step8',
+      'help.tvLg.keepBody',
+      'help.tvLg.updateBody',
+      'help.tvLg.causeConnectTitle',
+      'help.tvLg.causeConnectBody',
+      'help.tvLg.causeGoneTitle',
+      'help.tvLg.causeGoneBody',
+    ],
+  },
+  {
+    slug: 'apple-tv',
+    component: TvApplePage,
+    titleKey: 'help.hub.cardTvAppleTitle',
+    subKey: 'help.hub.cardTvAppleSub',
+    icon: <Tv2 className="w-8 h-8" />,
+    accent: 'blue',
+    searchKeys: [
+      'help.tvApple.title',
+      'help.tvApple.heroSub',
+      'help.tvApple.introBody',
+      'help.tvApple.beforeBody',
+      'help.tvApple.step1',
+      'help.tvApple.step2',
+      'help.tvApple.step3',
+      'help.tvApple.step4',
+      'help.tvApple.step5',
+      'help.tvApple.step6',
+      'help.tvApple.keepBody',
+      'help.tvApple.updateBody',
+      'help.tvApple.causeFindTitle',
+      'help.tvApple.causeFindBody',
+      'help.tvApple.causeGoneTitle',
+      'help.tvApple.causeGoneBody',
+      'help.tvApple.causeTopTitle',
+      'help.tvApple.causeTopBody',
+    ],
+  },
 ];
-

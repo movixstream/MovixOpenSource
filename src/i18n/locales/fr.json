@@ -8765,12 +8765,12 @@
   "tvApp": {
     "footerLink": "Appli TV",
     "meta": {
-      "title": "Appli TV Movix pour Fire TV, Google TV et Android TV"
+      "title": "Appli TV Movix pour Fire TV, Google TV, Android TV, LG et Apple TV"
     },
     "hero": {
       "title": "Movix sur ta télé",
       "words": ["Movix", "sur", "ta", "télé"],
-      "subtitle": "L'appli pour Fire TV, Google TV et Android TV, pilotée à la télécommande. Tu reprends où tu t'es arrêté.",
+      "subtitle": "L'appli pour Fire TV, Google TV, Android TV, LG et Apple TV, pilotée à la télécommande. Tu reprends où tu t'es arrêté.",
       "install": "Installer",
       "apk": "Télécharger l'APK"
     },
@@ -8784,7 +8784,7 @@
     },
     "screens": {
       "title": "L'appli, écran par écran",
-      "subtitle": "Des captures de l'appli, sans retouche. Change d'écran au clic ou avec les flèches du clavier.",
+      "subtitle": "Des captures de l'appli Android TV, sans retouche. Change d'écran au clic ou avec les flèches du clavier.",
       "tabsLabel": "Écrans de l'appli",
       "items": {
         "home": {
@@ -8833,7 +8833,7 @@
     },
     "install": {
       "title": "Installer l'appli",
-      "subtitle": "Ouvre cette page sur ton téléphone et suis les étapes devant ta télé. Compte une dizaine de minutes.",
+      "subtitle": "Ouvre cette page sur ton téléphone et suis les étapes devant ta télé. Compte une dizaine de minutes sur Fire TV, Google TV et Android TV. Pour LG et Apple TV, il faut aussi un ordinateur.",
       "deviceLegend": "Ta télé",
       "devices": {
         "fire": {
@@ -8847,10 +8847,18 @@
         "android": {
           "name": "TV et box Android TV",
           "models": "Télés Android TV ou Google TV, Mi Box, Nvidia Shield, Freebox Pop et Ultra"
+        },
+        "lg": {
+          "name": "LG",
+          "models": "Télés LG sous webOS TV 5 ou plus récent"
+        },
+        "apple": {
+          "name": "Apple TV",
+          "models": "Boîtiers Apple TV sous tvOS 17 ou plus récent"
         }
       },
-      "incompatible": "Ne marche pas sur : Samsung (Tizen), LG (webOS), Hisense (VIDAA), Panasonic (My Home Screen), Roku, Apple TV, consoles de jeu, Fire TV récentes sous Vega OS, Fire TV Stick 2e génération et plus anciennes.",
-      "minimum": "Il faut Android 7.1 ou plus récent.",
+      "incompatible": "Ne marche pas sur : Samsung (Tizen), Hisense (VIDAA), Panasonic (My Home Screen), Roku, consoles de jeu, Fire TV récentes sous Vega OS, Fire TV Stick 2e génération et plus anciennes.",
+      "minimum": "Il faut au moins Android 7.1, webOS TV 5 ou tvOS 17.",
       "guide": "Guide complet et dépannage",
       "steps": {
         "downloader": {
@@ -8898,6 +8906,39 @@
           "body": "Au premier lancement, la télé affiche un code et un QR. Scanne le QR avec ton téléphone ou tape le code plus bas. Tu peux aussi choisir Plus tard.",
           "cta": "Relier ma télé",
           "alt": "Accueil de l'appli Movix sur la télé, avec la rangée Reprendre"
+        },
+        "devMode": {
+          "title": "Active le mode développeur",
+          "lg": "Crée un compte développeur LG sur son site. Sur la télé, installe l'appli Developer Mode, connecte-toi avec ce compte, puis active Dev Mode Status. La télé redémarre.",
+          "note": "Le mode développeur dure 1000 heures, soit environ 41 jours. Ensuite, LG retire l'appli. Pour la garder, appuie sur Extend dans Developer Mode avant la fin.",
+          "link": "Site développeur de LG"
+        },
+        "devManager": {
+          "title": "Relie la télé à l'ordinateur",
+          "lg": "Installe Dev Manager sur un ordinateur, sur le même réseau que la télé. Sur la télé, rouvre Developer Mode et active Key Server. Ajoute ensuite la télé dans Dev Manager, avec son adresse IP et la Passphrase affichée.",
+          "note": "Dev Manager est un outil libre de webOS Homebrew, pour Windows, Mac et Linux.",
+          "link": "Télécharger Dev Manager"
+        },
+        "ipk": {
+          "title": "Installe Movix",
+          "lg": "Télécharge le fichier de Movix sur l'ordinateur. Dans Dev Manager, ouvre Apps, appuie sur Install et choisis ce fichier.",
+          "link": "Télécharger Movix pour LG"
+        },
+        "atvloadly": {
+          "title": "Installe atvloadly",
+          "apple": "atvloadly installe Movix sur l'Apple TV. Il tourne sur un Mac, un PC Windows ou un serveur Linux, sur le même réseau. Suis son guide pour l'installer.",
+          "note": "Il demande un identifiant Apple. Son auteur conseille d'en créer un réservé à cet usage. atvloadly n'a pas de mot de passe : ne l'ouvre pas sur Internet.",
+          "link": "Guide d'atvloadly"
+        },
+        "pair": {
+          "title": "Jumelle l'Apple TV",
+          "apple": "Ouvre ce menu sur l'Apple TV et laisse-le affiché. Dans la page d'atvloadly, choisis ton Apple TV et termine le jumelage."
+        },
+        "ipa": {
+          "title": "Installe Movix",
+          "apple": "Télécharge le fichier de Movix sur l'ordinateur. Dans atvloadly, choisis ton Apple TV, sélectionne ce fichier, puis appuie sur Install.",
+          "note": "Avec un identifiant Apple gratuit, la signature dure 7 jours. atvloadly la renouvelle tout seul, s'il reste allumé.",
+          "link": "Télécharger Movix pour Apple TV"
         }
       },
       "paths": {
@@ -8918,6 +8959,15 @@
           "devMode": ["Paramètres", "Préférences de l'appareil", "À propos", "Build, 7 fois OK"],
           "allow": ["Préférences de l'appareil", "Sécurité et restrictions", "Sources inconnues", "Downloader"],
           "install": ["Installer", "Plus de détails", "Installer quand même"]
+        },
+        "lg": {
+          "devMode": ["LG Content Store", "Developer Mode", "Dev Mode Status"],
+          "devManager": ["Connection Mode", "Setup Developer Mode", "Setup Device", "Finish"],
+          "ipk": ["Apps", "Install", "movix-webos.ipk"]
+        },
+        "apple": {
+          "pair": ["Réglages", "Télécommandes et appareils", "App Remote et appareils"],
+          "ipa": ["Apple TV", "movix-tvos.ipa", "Install"]
         }
       }
     },
@@ -8937,7 +8987,7 @@
         },
         "lg": {
           "q": "J'ai une télé LG, je fais comment ?",
-          "a": "Cette appli ne marche pas sur les télés LG. Ouvre movix.online dans le navigateur de la télé, puis choisis l'adresse proposée. Si une adresse Movix affiche une page vide, reviens sur movix.online et prends-en une autre."
+          "a": "Choisis LG dans « Installer l'appli » : il y a une appli pour webOS TV 5 et plus récent. Si ta télé est plus ancienne, ouvre movix.online dans son navigateur, puis choisis l'adresse proposée. Si une adresse Movix affiche une page vide, reviens sur movix.online et prends-en une autre."
         },
         "vip": {
           "q": "Mon VIP marche sur la télé ?",
@@ -8945,7 +8995,7 @@
         },
         "update": {
           "q": "Comment je mets l'appli à jour ?",
-          "a": "L'appli cherche les mises à jour toute seule et affiche un bandeau quand il y en a une. Tu peux aussi passer par Réglages › Mise à jour. Pas besoin de refaire le tuto."
+          "a": "Sur Fire TV, Google TV et Android TV, l'appli cherche les mises à jour toute seule et affiche un bandeau quand il y en a une. Tu peux aussi passer par Réglages › Mise à jour. Sur Apple TV, l'appli te prévient, puis tu réinstalles le nouveau fichier. Sur LG, elle ne prévient pas : réinstalle le fichier de cette page."
         },
         "playProtect": {
           "q": "Play Protect bloque l'installation.",
@@ -9349,7 +9399,11 @@
       "cardTvGoogleTitle": "Movix TV sur Google TV",
       "cardTvGoogleSub": "Chromecast avec Google TV et Google TV Streamer : installer Movix TV et régler les blocages.",
       "cardTvAndroidTitle": "Movix TV sur Android TV",
-      "cardTvAndroidSub": "Télés Sony, Philips, TCL, Xiaomi et box Android : installer Movix TV et régler les blocages."
+      "cardTvAndroidSub": "Télés Sony, Philips, TCL, Xiaomi et box Android : installer Movix TV et régler les blocages.",
+      "cardTvLgTitle": "Movix TV sur LG",
+      "cardTvLgSub": "Télés LG sous webOS : installer Movix TV avec un ordinateur et garder l'appli.",
+      "cardTvAppleTitle": "Movix TV sur Apple TV",
+      "cardTvAppleSub": "Installer Movix TV avec atvloadly, et garder l'appli signée."
     },
     "changerLecteur": {
       "title": "Changer de lecteur",
@@ -9909,7 +9963,7 @@
       "heroSub": "Installer l'appli télé sur une télé ou une box Android, et la dépanner.",
       "introBody": "Movix TV, l'appli télé de Movix, s'installe hors du Play Store, avec son fichier <1>APK</1> et l'appli gratuite Downloader. Ce tuto reprend la page <2>Appli TV</2> pas à pas, avec les solutions quand ça bloque.",
       "beforeTitle": "Avant de commencer",
-      "beforeBody": "Ce tuto vaut pour les télés sous Android TV ou Google TV (Sony, Philips, TCL, Xiaomi…) et pour les box Android : Mi Box, Nvidia Shield, Freebox Pop et Freebox Ultra. Pour un Chromecast avec Google TV, suis plutôt le tuto <1>Google TV</1>. Il faut Android 7.1 minimum. Pas compatibles : les télés Samsung (Tizen), LG (webOS), Hisense (VIDAA) et Panasonic (My Home Screen), Roku, l'Apple TV et les consoles. Les menus changent selon la marque : si un chemin ne colle pas, regarde « Ça bloque ? » en bas. Compte une dizaine de minutes, et garde cette page ouverte sur ton téléphone pour la suivre.",
+      "beforeBody": "Ce tuto vaut pour les télés sous Android TV ou Google TV (Sony, Philips, TCL, Xiaomi…) et pour les box Android : Mi Box, Nvidia Shield, Freebox Pop et Freebox Ultra. Pour un Chromecast avec Google TV, suis plutôt le tuto <1>Google TV</1>. Il faut Android 7.1 minimum. Pas compatibles : les télés Samsung (Tizen), Hisense (VIDAA) et Panasonic (My Home Screen), Roku et les consoles. Pour une télé LG ou une Apple TV, suis les tutos <2>LG</2> et <3>Apple TV</3>. Les menus changent selon la marque : si un chemin ne colle pas, regarde « Ça bloque ? » en bas. Compte une dizaine de minutes, et garde cette page ouverte sur ton téléphone pour la suivre.",
       "installTitle": "Installer l'appli",
       "step1": "Ouvre le Play Store de ta télé ou de ta box. Cherche « Downloader » et installe l'appli de l'éditeur AFTVnews.",
       "step2": "Va dans Paramètres › Préférences de l'appareil › Sécurité et restrictions › Sources inconnues. C'est le chemin le plus courant sur Android TV 8 à 10. Sinon, regarde « Ça bloque ? » plus bas.",
@@ -9949,6 +10003,58 @@
       "submit": "Envoyer",
       "thanks": "Merci pour ton retour — c'est ce qui nous aide à améliorer le hub.",
       "error": "L'envoi a échoué. Réessaie dans un instant."
+    },
+    "tvLg": {
+      "title": "Movix TV sur LG",
+      "heroSub": "Installer l'appli sur une télé LG, et la garder.",
+      "introBody": "Movix TV n'est pas dans le magasin de LG. Tu l'installes depuis un ordinateur, avec le mode développeur de la télé et l'outil gratuit <1>Dev Manager</1>. Ce tuto reprend la page <2>Appli TV</2> pas à pas.",
+      "beforeTitle": "Avant de commencer",
+      "beforeBody": "Il faut une télé LG sous webOS TV 5 ou plus récent, un ordinateur (Windows 10 ou plus récent, Mac ou Linux) sur le même réseau, et un compte développeur LG. Un compte ne sert que sur une télé à la fois. Si ta télé est rootée, tu n'as pas besoin du mode développeur : ajoute-la dans Dev Manager avec le choix « Use SSH Server by Homebrew Channel », puis passe à l'étape 7.",
+      "installTitle": "Installer l'appli",
+      "step1": "Sur <3>le site développeur de LG</3>, choisis « Sign in » et crée un compte.",
+      "step2": "Sur la télé, ouvre LG Content Store (ou LG Apps), cherche « Developer Mode » et installe-la.",
+      "step3": "Ouvre Developer Mode, connecte-toi avec ce compte et active « Dev Mode Status ». La télé redémarre.",
+      "step4": "Rouvre Developer Mode. Vérifie que « Dev Mode Status » est sur ON, puis active « Key Server ». Garde l'écran affiché : il montre la « Passphrase ».",
+      "step5": "Sur l'ordinateur, installe <1>Dev Manager</1> et ouvre-le. Garde « Use Developer Mode », puis appuie sur « Next » jusqu'à « Setup Device ».",
+      "step6": "Entre l'adresse IP de la télé et la Passphrase, en respectant les majuscules. Appuie sur « Finish ».",
+      "step7": "Télécharge <4>movix-webos.ipk</4> sur l'ordinateur. Dans Dev Manager, ouvre « Apps », appuie sur « Install » et choisis ce fichier.",
+      "step8": "Ouvre Movix depuis les applis de la télé, puis <2>relie-la à ton compte</2> avec le code affiché.",
+      "keepTitle": "Garder l'appli",
+      "keepBody": "Le mode développeur dure 1000 heures, soit environ 41 jours. Ensuite, LG retire l'appli, et il faut tout recommencer. Avant la fin, ouvre Developer Mode sur la télé et appuie sur « Extend ». Dev Manager peut aussi le faire : ouvre « Info », puis « Renew session ». Une télé rootée garde l'appli.",
+      "updateTitle": "Mettre à jour",
+      "updateBody": "L'appli LG ne cherche pas encore les mises à jour. Télécharge de nouveau <4>movix-webos.ipk</4> et installe-le de la même façon.",
+      "troubleTitle": "Ça bloque ?",
+      "troubleIntro": "Trouve ton souci : la solution est juste en dessous.",
+      "causeConnectTitle": "Dev Manager ne trouve pas la télé",
+      "causeConnectBody": "Vérifie que la télé et l'ordinateur sont sur le même réseau, que « Key Server » est actif et que l'adresse IP est la bonne : elle peut changer. Si ça bloque encore, regarde les accords d'utilisation dans les paramètres de la télé, puis active « Key Server » de nouveau.",
+      "causeGoneTitle": "L'appli a disparu",
+      "causeGoneBody": "Le mode développeur a expiré. Connecte-toi de nouveau dans Developer Mode, puis reprends les étapes."
+    },
+    "tvApple": {
+      "title": "Movix TV sur Apple TV",
+      "heroSub": "Installer l'appli sur une Apple TV, et la garder signée.",
+      "introBody": "Movix TV n'est ni sur l'App Store ni sur TestFlight. L'outil <1>atvloadly</1> la signe avec un identifiant Apple et l'installe. Ce tuto reprend la page <2>Appli TV</2> pas à pas.",
+      "beforeTitle": "Avant de commencer",
+      "beforeBody": "Il faut une Apple TV sous tvOS 17 ou plus récent, et un Mac, un PC Windows ou un serveur Linux (Docker) sur le même réseau. Il faut aussi un identifiant Apple, gratuit ou payant. L'auteur d'atvloadly conseille d'en créer un réservé à cet usage, car Apple peut bloquer le compte. atvloadly n'a pas de mot de passe : ne l'ouvre pas sur Internet.",
+      "installTitle": "Installer l'appli",
+      "step1": "Installe atvloadly en suivant <1>son guide</1>, puis ouvre sa page.",
+      "step2": "Sur l'Apple TV, ouvre Réglages › Télécommandes et appareils › App Remote et appareils, et laisse cet écran affiché.",
+      "step3": "Dans la page d'atvloadly, choisis ton Apple TV et termine le jumelage.",
+      "step4": "Télécharge <4>movix-tvos.ipa</4>. Dans atvloadly, choisis l'Apple TV jumelée, sélectionne ce fichier et appuie sur « Install ».",
+      "step5": "Si Apple envoie un code de vérification, entre-le sans attendre.",
+      "step6": "Ouvre Movix sur l'Apple TV, puis <2>relie-la à ton compte</2> avec le code affiché.",
+      "keepTitle": "Garder l'appli",
+      "keepBody": "Avec un identifiant Apple gratuit, la signature dure 7 jours. atvloadly la renouvelle tout seul, mais il doit rester allumé. Un compte gratuit est aussi limité à 3 applis actives : au-delà, les plus anciennes ne s'ouvrent plus.",
+      "updateTitle": "Mettre à jour",
+      "updateBody": "L'appli te prévient quand une version sort, mais ne s'installe pas toute seule. Télécharge de nouveau <4>movix-tvos.ipa</4> et installe-le avec atvloadly.",
+      "troubleTitle": "Ça bloque ?",
+      "troubleIntro": "Trouve ton souci : la solution est juste en dessous.",
+      "causeFindTitle": "atvloadly ne trouve pas l'Apple TV",
+      "causeFindBody": "Coupe le VPN, redémarre l'Apple TV et rouvre l'écran de jumelage. Vérifie que les deux sont sur le même réseau. Après une mise à jour de tvOS, il faut parfois jumeler de nouveau.",
+      "causeGoneTitle": "L'appli ne s'ouvre plus",
+      "causeGoneBody": "La signature a sans doute expiré. Rallume atvloadly et renouvelle ou réinstalle Movix.",
+      "causeTopTitle": "La rangée « Reprendre » de l'écran d'accueil reste vide",
+      "causeTopBody": "Ça dépend de la signature. Dans l'appli, la reprise marche quand même."
     }
   },
   "referral": {

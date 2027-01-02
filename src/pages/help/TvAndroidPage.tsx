@@ -35,6 +35,8 @@ const TvAndroidPage: React.FC = () => {
       bodyKey: 'help.tvAndroid.beforeBody',
       components: {
         1: <TutoLink to="/help/google-tv" />,
+        2: <TutoLink to="/help/lg-tv" />,
+        3: <TutoLink to="/help/apple-tv" />,
       },
     },
     {
