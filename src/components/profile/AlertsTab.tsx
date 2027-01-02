@@ -1,13 +1,15 @@
-// Onglet « Mes alertes » : épisodes à venir pour lesquels l'utilisateur veut
-// être prévenu. Les données viennent d'AlertService (localStorage).
+// Onglet « Mes alertes » : épisodes et films à venir pour lesquels l'utilisateur
+// veut être prévenu. Les données viennent d'AlertService (localStorage).
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Bell, Calendar, Clock, Pencil, Trash2 } from 'lucide-react';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
-import CustomDropdown from '@/components/CustomDropdown';
+import { Select } from '@/components/ui/select';
 import { AlertService } from '@/services/alertService';
-import type { EpisodeAlert, NotifyBeforeDays } from '@/types/alerts';
+import type { NotifyBeforeDays, ReleaseAlert } from '@/types/alerts';
+import { isMovieAlert, isShowAlert } from '@/utils/releaseAlerts';
+import { encodeId } from '@/utils/idEncoder';
 import { Button, EmptyState, IconButton } from './ui';
 
 type AirStatus = 'passed' | 'today' | 'soon' | 'upcoming';
@@ -24,10 +26,10 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 
-function loadSortedAlerts(): EpisodeAlert[] {
-  return Object.values(AlertService.getAllAlerts()).sort(
-    (a, b) => new Date(a.airDate).getTime() - new Date(b.airDate).getTime(),
-  );
+function loadSortedAlerts(): ReleaseAlert[] {
+  // Sans date, en dernier.
+  const time = ({ airDate }: ReleaseAlert) => (airDate ? new Date(airDate).getTime() : Number.MAX_SAFE_INTEGER);
+  return AlertService.listAlerts().sort((a, b) => time(a) - time(b));
 }
 
 interface AlertsTabProps {
@@ -37,7 +39,7 @@ interface AlertsTabProps {
 export default function AlertsTab({ onCountChange }: AlertsTabProps) {
   const { t, i18n } = useTranslation();
   // Lues au montage : elles ont pu changer depuis une page série.
-  const [alerts, setAlerts] = useState<EpisodeAlert[]>(() => loadSortedAlerts());
+  const [alerts, setAlerts] = useState<ReleaseAlert[]>(() => loadSortedAlerts());
   const [editingId, setEditingId] = useState<string | null>(null);
   const [selectedDays, setSelectedDays] = useState<NotifyBeforeDays>(1);
 
@@ -57,7 +59,8 @@ export default function AlertsTab({ onCountChange }: AlertsTabProps) {
   );
 
   /** Écart en jours calendaires (et non en tranches de 24 h depuis maintenant). */
-  const describeAirDate = (dateString: string): { text: string; status: AirStatus; daysText: string } => {
+  const describeAirDate = (dateString: string | null): { text: string; status: AirStatus; daysText: string } => {
+    if (!dateString) return { text: '', status: 'upcoming', daysText: t('alerts.dateUnknown') };
     const date = new Date(dateString);
     if (Number.isNaN(date.getTime())) {
       return { text: dateString, status: 'upcoming', daysText: '' };
@@ -76,13 +79,13 @@ export default function AlertsTab({ onCountChange }: AlertsTabProps) {
     return { text, status: 'upcoming', daysText: t('profilePage.dates.inDays', { count: diffDays }) };
   };
 
-  const startEdit = (alert: EpisodeAlert) => {
+  const startEdit = (alert: ReleaseAlert) => {
     setEditingId(alert.id);
     setSelectedDays(alert.notifyBeforeDays);
   };
 
-  const saveEdit = (alert: EpisodeAlert) => {
-    if (AlertService.updateAlert(alert.showId, alert.season, alert.episode, selectedDays)) {
+  const saveEdit = (alert: ReleaseAlert) => {
+    if (AlertService.updateAlert(alert.id, selectedDays)) {
       setAlerts((prev) => prev.map((item) => (item.id === alert.id ? { ...item, notifyBeforeDays: selectedDays } : item)));
       setEditingId(null);
     }
@@ -111,38 +114,44 @@ export default function AlertsTab({ onCountChange }: AlertsTabProps) {
       {alerts.map((alert) => {
         const air = describeAirDate(alert.airDate);
         const isEditing = editingId === alert.id;
+        const movie = isMovieAlert(alert) ? alert : null;
+        const show = isShowAlert(alert) ? alert : null;
+        const episode = isMovieAlert(alert) || isShowAlert(alert) ? null : alert;
 
         return (
-          <li key={alert.id} className="rounded-xl bg-gray-900 p-4 sm:p-5">
+          <li key={alert.id} className="rounded-xl bg-white/5 p-4 sm:p-5">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0 flex-1 space-y-2">
-                {/* Série et épisode */}
+                {/* Film et sortie attendue, série entière, ou série et épisode */}
                 <div className="min-w-0">
                   <Link
-                    to={`/tv/${alert.showId}`}
+                    to={movie ? `/movie/${encodeId(movie.movieId)}` : `/tv/${(show ?? episode)?.showId}`}
                     className="text-base font-semibold text-white transition-colors hover:text-red-400 focus-visible:outline-none focus-visible:underline"
                   >
-                    {alert.showName}
+                    {movie?.title ?? (show ?? episode)?.showName}
                   </Link>
                   <p className="mt-0.5 text-[15px] text-white/60 tabular-nums">
-                    {t('profilePage.alerts.seasonEpisodeLine', {
-                      season: alert.season,
-                      episode: alert.episode,
+                    {movie && t(`alerts.movie.${movie.release}`)}
+                    {show && t('alerts.show.all')}
+                    {show?.airDate && ` · ${t('alerts.show.next', { season: show.season, episode: show.episode })}`}
+                    {episode && t('profilePage.alerts.seasonEpisodeLine', {
+                      season: episode.season,
+                      episode: episode.episode,
                       defaultValue: 'Saison {{season}}, épisode {{episode}}',
                     })}
-                    {alert.episodeName ? ` – ${alert.episodeName}` : ''}
+                    {episode?.episodeName ? ` – ${episode.episodeName}` : ''}
                   </p>
                 </div>
 
                 {/* Date de sortie et statut */}
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[15px] text-white/60">
-                  <span className="inline-flex items-center gap-2">
+                  {air.text && <span className="inline-flex items-center gap-2">
                     <Calendar className="h-4 w-4 shrink-0 text-white opacity-45" aria-hidden="true" />
                     <span>
                       {t('profilePage.alerts.releasesOn')}{' '}
                       <span className="text-white/85 tabular-nums">{air.text}</span>
                     </span>
-                  </span>
+                  </span>}
                   {air.daysText && (
                     <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium tabular-nums ${STATUS_PILL[air.status]}`}>
                       {air.daysText}
@@ -156,18 +165,17 @@ export default function AlertsTab({ onCountChange }: AlertsTabProps) {
                   <span>{t('profilePage.alerts.alertLabelSpaced', 'Alerte :')}</span>
                   {isEditing ? (
                     <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-                      <CustomDropdown
+                      <Select
                         options={notifyOptions}
                         value={String(selectedDays)}
                         onChange={(value) => setSelectedDays(Number(value) as NotifyBeforeDays)}
                         className="min-w-[160px]"
-                        position="bottom"
                       />
-                      <Button variant="primary" size="sm" onClick={() => saveEdit(alert)}>
-                        {t('profilePage.alerts.save')}
-                      </Button>
-                      <Button variant="ghost" size="sm" onClick={() => setEditingId(null)}>
+                      <Button variant="secondary" size="sm" onClick={() => setEditingId(null)}>
                         {t('profilePage.alerts.cancel')}
+                      </Button>
+                      <Button size="sm" onClick={() => saveEdit(alert)}>
+                        {t('profilePage.alerts.save')}
                       </Button>
                     </div>
                   ) : (

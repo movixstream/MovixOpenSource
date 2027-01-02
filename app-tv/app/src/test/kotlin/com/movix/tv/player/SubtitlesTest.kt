@@ -16,6 +16,12 @@ class SubtitlesTest {
     }
 
     @Test
+    fun decodesEscapedCharactersOnce() {
+        val cues = Subtitles.parse("1\n00:00:01,000 --> 00:00:02,000\n<i>Tom &amp; Jerry</i> &lt;3 &amp;lt;")
+        assertEquals("Tom & Jerry <3 &lt;", cues[0].text)
+    }
+
+    @Test
     fun parsesVttShortTimesAndSettings() {
         val cues = Subtitles.parse("WEBVTT\n\nNOTE rien\n\n00:05.000 --> 00:07.000 align:center\nSalut\n\n1:00:00.000 --> 1:00:01.000\nTard")
         assertEquals(listOf(5_000L, 3_600_000L), cues.map { it.startMs })

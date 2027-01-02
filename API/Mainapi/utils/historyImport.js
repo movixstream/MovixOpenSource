@@ -409,7 +409,7 @@ async function importProfile(historyStore, owner, profileData, options = {}) {
     for (const title of latestProgress.keys()) {
       if (listed.has(title) || finishedMovies.has(title)) continue;
       const [mediaType, tmdbId] = title.split(':');
-      await historyStore.hide(owner, mediaType, Number(tmdbId));
+      await historyStore.hide(owner, mediaType, Number(tmdbId), { fromImport: true });
       hidden++;
     }
   }

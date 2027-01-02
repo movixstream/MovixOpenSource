@@ -20,15 +20,18 @@ data class VipState(
      * relue du stockage peut être périmée : on ne la recopie pas dans le compte.
      */
     val checked: Boolean = false,
-)
+) {
+    /** Clé gardée, mais que le serveur ne reconnaît plus. */
+    val refused: Boolean get() = key != null && !vip && checked
+}
 
 /** Résultat d'une saisie de clé dans les réglages. */
-enum class VipSubmitResult { OK, INVALID, NETWORK }
+enum class VipSubmitResult { OK, UNKNOWN, EXPIRED, INACTIVE, UNAVAILABLE, NETWORK }
 
 /**
  * État de la clé VIP, comme l'ancienne appli TV : vérifiée au démarrage puis
- * toutes les 10 min. `vip:false` efface la clé ; une erreur réseau ne change
- * rien (on ne punit pas une coupure de box).
+ * toutes les 10 min. `vip:false` désactive la clé, gardée pour le dire dans les
+ * réglages et la revérifier ; une erreur réseau ne change rien (on ne punit pas une coupure de box).
  *
  * `read`/`write` lisent et écrivent la clé dans le stockage local : le
  * gestionnaire reste testable sans Android.
@@ -69,19 +72,29 @@ class VipManager(
     suspend fun refresh() {
         val key = _state.value.key ?: return
         val check = runCatching { api.checkVip(key) }.getOrNull() ?: return
-        if (check.vip) {
-            _state.value = VipState(key, true, check.expiresAtText, checked = true)
-        } else if (_state.value.key == key) {
-            write(null)
-            _state.value = VipState()
-        }
+        if (_state.value.key != key) return
+        _state.value = VipState(key, check.vip, check.expiresAtText, checked = true)
     }
 
-    suspend fun submit(raw: String): VipSubmitResult {
+    /**
+     * [typed] : clé tapée, dont le serveur peut corriger une lettre confondue.
+     * [wanted] : relu après la réponse, pour ne pas ranger la clé d'un compte déconnecté entre-temps.
+     */
+    suspend fun submit(raw: String, typed: Boolean = false, wanted: () -> Boolean = { true }): VipSubmitResult {
         val key = raw.trim()
-        if (key.isEmpty()) return VipSubmitResult.INVALID
-        val check = runCatching { api.checkVip(key) }.getOrNull() ?: return VipSubmitResult.NETWORK
-        if (!check.vip) return VipSubmitResult.INVALID
+        if (key.isEmpty()) return VipSubmitResult.UNKNOWN
+        val check = runCatching { api.checkVip(key) }.getOrElse {
+            return if (it is MovixHttpException) VipSubmitResult.UNAVAILABLE else VipSubmitResult.NETWORK
+        }
+        if (!check.vip) return when (check.reason) {
+            "key_expired" -> VipSubmitResult.EXPIRED
+            "key_inactive" -> VipSubmitResult.INACTIVE
+            else -> {
+                val exact = if (typed) runCatching { api.exactVipKey(key) }.getOrNull() else null
+                if (exact != null && exact != key) submit(exact, wanted = wanted) else VipSubmitResult.UNKNOWN
+            }
+        }
+        if (!wanted()) return VipSubmitResult.UNKNOWN
         write(key)
         _state.value = VipState(key, true, check.expiresAtText, checked = true)
         return VipSubmitResult.OK

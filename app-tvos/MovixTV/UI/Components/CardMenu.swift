@@ -1,9 +1,14 @@
 import SwiftUI
 
 extension View {
-    /// Appui long sur l'affiche d'un titre : lire tout de suite, Ma liste.
-    func titleMenu(_ item: MediaItem) -> some View {
-        modifier(TitleMenu(item: item))
+    /// Appui long sur l'affiche d'un titre : lire tout de suite, listes, vu. `started` : titre « En cours », avec « Retirer ».
+    @ViewBuilder
+    func titleMenu(_ item: MediaItem, started: ContinueEntry? = nil) -> some View {
+        if let started {
+            modifier(ContinueMenu(entry: started, item: item, remove: "Retirer"))
+        } else {
+            modifier(TitleMenu(item: item))
+        }
     }
 
     /// Appui long sur une carte « Reprendre » : fiche, Ma liste, retrait.
@@ -19,27 +24,32 @@ private struct TitleMenu: ViewModifier {
 
     func body(content: Content) -> some View {
         content.contextMenu {
-            let resume = model.continueWatching.first { $0.type == item.type && $0.id == item.id }
-            Button { play(resume) } label: {
-                Label(resume == nil ? "Lire" : "Reprendre", systemImage: "play.fill")
+            Button { play() } label: {
+                Label(started ? "Reprendre" : "Regarder", systemImage: "play.fill")
             }
-            WatchlistMenuButton(item: item)
+            ShelfButtons(item: item)
         }
     }
 
-    /// Film : lu depuis la reprise ou le début. Série : l'épisode à reprendre, sinon S1 É1.
-    private func play(_ resume: ContinueEntry?) {
-        let request = item.type == .movie
-            ? PlayRequest(type: .movie, tmdbId: item.id)
-            : PlayRequest(type: .tv, tmdbId: item.id, season: resume?.season ?? 1, episode: resume?.episode ?? 1)
-        router.play(PlayTarget(request: request, title: item.title, backdropPath: item.backdropPath,
-                               episodeTitle: resume?.meta?.episodeName))
+    /// D'après l'historique, comme la fiche : un titre retiré de « Reprendre » reste commencé.
+    private var started: Bool {
+        if item.type == .tv { return Library.resumeEpisode(model.store.values, tvId: item.id) != nil }
+        guard let p = Library.progress(model.store.values, Library.movieProgressKey(item.id)) else { return false }
+        return p.position > 0 && !Library.isFinished(p)
+    }
+
+    private func play() {
+        Task {
+            let request = item.type == .movie ? PlayRequest(type: .movie, tmdbId: item.id) : await model.episodeToPlay(item.id)
+            router.launch(PlayTarget(request: request, title: item.title, backdropPath: item.backdropPath), model: model)
+        }
     }
 }
 
 private struct ContinueMenu: ViewModifier {
     let entry: ContinueEntry
     let item: MediaItem
+    var remove: LocalizedStringKey = "Retirer de « Reprendre »"
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
 
@@ -48,33 +58,47 @@ private struct ContinueMenu: ViewModifier {
             Button { router.open(item) } label: {
                 Label("Voir la fiche", systemImage: "info.circle")
             }
-            WatchlistMenuButton(item: item)
+            ShelfButtons(item: item, started: true)
             Button(role: .destructive) { model.hideFromContinue(entry) } label: {
-                Label("Retirer de « Reprendre »", systemImage: "eye.slash")
+                Label(remove, systemImage: "minus.circle")
             }
         }
     }
 }
 
-/// Ajoute à Ma liste ou en retire ; sans affiche connue, la fiche est lue d'abord
-/// pour que Ma liste ait son image, comme depuis la fiche.
-private struct WatchlistMenuButton: View {
+/// Ma liste, favoris, vu et listes perso.
+private struct ShelfButtons: View {
     let item: MediaItem
+    /// Titre en cours : il ne va plus dans « À voir ».
+    var started = false
     @Environment(AppModel.self) private var model
+    @Environment(Router.self) private var router
 
     var body: some View {
-        let inList = model.isInWatchlist(item)
-        Button {
-            Task {
-                var target = item
-                if target.posterPath == nil || target.title.isEmpty,
-                   let details = try? await model.catalog.details(type: item.type, id: item.id) {
-                    target = details.item
-                }
-                model.toggleWatchlist(target)
+        let listed = model.isIn(.watchlist, item), favorite = model.isIn(.favorites, item), watched = model.isIn(.watched, item)
+        if listed || (!started && model.canWatchlist(item)) {
+            Button { toggle(.watchlist) } label: {
+                Label(listed ? "Retirer de « À voir »" : "Ajouter à « À voir »", systemImage: listed ? "minus" : "plus")
             }
-        } label: {
-            Label(inList ? "Retirer de ma liste" : "Ajouter à ma liste", systemImage: inList ? "minus" : "plus")
+        }
+        Button { toggle(.favorites) } label: {
+            Label(favorite ? "Retirer des favoris" : "Ajouter aux favoris", systemImage: favorite ? "heart.slash" : "heart")
+        }
+        Button { toggle(.watched) } label: {
+            Label(watched ? "Retirer de « Vu »" : "Marquer comme vu", systemImage: watched ? "eye.slash" : "eye")
+        }
+        Button { router.overlay = .lists(item.listItem) } label: { Label("Ajouter à une liste", systemImage: "bookmark") }
+    }
+
+    /// Sans affiche connue, la fiche est lue d'abord : le titre a son image dans la liste.
+    private func toggle(_ shelf: Shelf) {
+        Task {
+            var target = item
+            if target.posterPath == nil || target.title.isEmpty,
+               let details = try? await model.catalog.details(type: item.type, id: item.id) {
+                target = details.item
+            }
+            model.toggle(shelf, target)
         }
     }
 }

@@ -194,6 +194,15 @@ test('le cache de compte ne partage pas les mutations entre appelants', async t 
   assert.equal((await f.request([])).statusCode, 404);
 });
 
+test('profil illisible : null si demandé, sinon vide comme avant ; fichier absent : profil vide', async t => {
+  const f = await fixture(t);
+  await fs.writeFile(f.profilePath, '{"settings_return_finished_series":"fal');
+  assert.equal(await f.router.readProfileData('oauth', 'user', 'profile-one', { nullIfUnreadable: true }), null);
+  assert.deepEqual({ ...await f.router.readProfileData('oauth', 'user', 'profile-one') }, {});
+  await fs.rm(f.profilePath);
+  assert.deepEqual({ ...await f.router.readProfileData('oauth', 'user', 'profile-one', { nullIfUnreadable: true }) }, {});
+});
+
 test('le nettoyage d’un GET attend le verrou et ne remplace pas une sync plus récente', async t => {
   const f = await fixture(t, { user_language: 'fr', auth: 'obsolete' });
   let release;

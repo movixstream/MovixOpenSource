@@ -5,7 +5,8 @@ on:
   pull_request:
     paths:
       - 'app-tvos/**'
-      - 'app-tv/app/src/main/kotlin/com/movix/tv/data/tmdb/RowRegistry.kt'
+      - 'src/data/rows.json'
+      - 'src/services/cineGraph/keywords.ts'
       - '.github/workflows/tvos.yml'
   push:
     tags:
@@ -66,10 +67,10 @@ jobs:
       - name: Check that every string has an English translation
         run: python3 app-tvos/scripts/check-strings.py app-tvos/build/DerivedData
 
-      - name: Check that the row registry matches Android TV
+      - name: Check that the keyword list matches the site
         run: |
-          python3 app-tvos/scripts/export-rows.py
-          git diff --exit-code -- app-tvos/MovixTV/Resources/rows.json
+          python3 app-tvos/scripts/export-keywords.py
+          git diff --exit-code -- app-tvos/MovixTV/Resources/keywords.json
 
       # La clé TMDB est celle du site, déjà publique dans PreMid/ : sans elle,
       # l'appli s'ouvrirait sur un catalogue vide.

@@ -35,7 +35,7 @@ async function tmdbKey() {
 /** Textes de l'appli Android TV, réutilisés tels quels (`res/values*`). */
 async function strings(folder) {
   const all = {};
-  for (const part of ['', '_age', '_catalog', '_person', '_player', '_profiles', '_settings', '_update']) {
+  for (const part of ['', '_age', '_catalog', '_cinegraph', '_explore', '_library', '_live', '_party', '_person', '_player', '_profiles', '_settings', '_shared', '_social', '_update']) {
     const file = join(tv, 'app/src/main/res', folder, `strings${part}.xml`);
     if (!existsSync(file)) continue;
     const xml = await readFile(file, 'utf8');

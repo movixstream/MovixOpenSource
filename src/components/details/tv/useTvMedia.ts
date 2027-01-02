@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { getTmdbLanguage } from '@/i18n';
 import type { DetailsImageSet, DetailsTmdbImage } from '../DetailsImagesGallery';
-import { sortDetailsVideos, type DetailsVideo } from '../videos';
+import { pickTrailer, type DetailsVideo } from '../videos';
 
 const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
 
@@ -31,15 +31,15 @@ export function useTvImagesAndTrailer(id: string | null) {
           setBestBackdrop([...backdrops].sort((a, b) => b.width - a.width)[0]);
         }
 
-        // Bande-annonce dans la langue du site, à défaut en anglais.
         const url = `https://api.themoviedb.org/3/tv/${id}/videos`;
         const localized = await axios.get(url, { params: { api_key: TMDB_API_KEY, language: getTmdbLanguage() } });
-        let found: DetailsVideo | undefined = sortDetailsVideos<DetailsVideo>(localized.data.results).find((video) => video.type === 'Trailer');
-        if (!found) {
+        const videos: DetailsVideo[] = localized.data.results;
+        let english: DetailsVideo[] = [];
+        if (!videos.some((video) => video.type === 'Trailer')) {
           const en = await axios.get(url, { params: { api_key: TMDB_API_KEY, language: 'en-US' } });
-          found = sortDetailsVideos<DetailsVideo>(en.data.results).find((video) => video.type === 'Trailer');
+          english = en.data.results;
         }
-        setTrailer(found ?? null);
+        setTrailer(pickTrailer(videos, english) ?? null);
       } catch (error) {
         console.error('Error fetching backdrop and trailer:', error);
         setTrailer(null);

@@ -9,7 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { stripSagaSuffix } from './sagaFormat';
+import { stripSagaSuffix } from '@/utils/sagaInfo';
 import type { SagaSummary } from './types';
 
 export interface SagaActionHandlers {
@@ -32,7 +32,7 @@ interface SagaActionsProps extends SagaActionHandlers {
 const ROUND_BUTTON =
   'inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border transition-[background-color,border-color,transform] duration-200 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-reduce:transition-none';
 const ROUND_BUTTON_OFF = 'border-white/20 bg-black/65 hover:border-white/45 hover:bg-black/85';
-const ROUND_BUTTON_ON = 'border-white bg-white hover:bg-white/90';
+const ROUND_BUTTON_ON = 'border-red-600 bg-red-600 hover:bg-red-700';
 
 /**
  * Les trois actions d'une collection : à voir (watchlist), favoris, ajouter à
@@ -113,7 +113,7 @@ export const SagaActions: React.FC<SagaActionsProps> = ({
         className={cn(ROUND_BUTTON, inWatchlist ? ROUND_BUTTON_ON : ROUND_BUTTON_OFF)}
       >
         <Bookmark
-          className={cn('h-[17px] w-[17px]', inWatchlist ? 'fill-current text-black' : 'text-white')}
+          className={cn('h-[17px] w-[17px] text-white', inWatchlist && 'fill-current')}
           aria-hidden="true"
         />
       </button>
@@ -126,7 +126,7 @@ export const SagaActions: React.FC<SagaActionsProps> = ({
         className={cn(ROUND_BUTTON, isFavorite ? ROUND_BUTTON_ON : ROUND_BUTTON_OFF)}
       >
         <Heart
-          className={cn('h-[17px] w-[17px]', isFavorite ? 'fill-current text-black' : 'text-white')}
+          className={cn('h-[17px] w-[17px] text-white', isFavorite && 'fill-current')}
           aria-hidden="true"
         />
       </button>

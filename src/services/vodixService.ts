@@ -336,6 +336,11 @@ export function vodixCodeFromPartyRef(value: string | null | undefined): string 
   return code || null;
 }
 
+/** Page d'un titre sur le site, donnée par une télé dont aucun flux ne se partage : ce n'est pas une vidéo. */
+export function isTitlePage(value: string | null | undefined): boolean {
+  return /^https?:\/\/[^/]+\/watch\/(movie|tv)\//.test(value || '');
+}
+
 const LANGUAGE_RANK = ['MULTI', 'VFF', 'TRUEFRENCH', 'VF', 'FRENCH', 'VFQ', 'VOSTFR', 'VO'];
 
 function rankOf(value: string | undefined, list: string[]): number {

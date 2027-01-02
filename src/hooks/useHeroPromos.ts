@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useProfile } from '../context/ProfileContext';
+import { useAgeLimit } from './useAgeUnrestricted';
 import { isContentAllowedForAge } from '../utils/contentAgeFilter';
 import {
   ensureHeroPromosFresh,
@@ -63,8 +63,7 @@ const EMPTY_PROMOS: PublicHeroPromo[] = [];
  */
 export function useHeroPromos(page: HeroPromoPage | undefined): HeroPromoDisplay[] {
   const { i18n } = useTranslation();
-  const { currentProfile } = useProfile();
-  const ageRestriction = currentProfile?.ageRestriction || 0;
+  const ageRestriction = useAgeLimit();
   const [config, setConfig] = useState<PublicHeroPromoConfig>(getHeroPromoConfig);
   const [now, setNow] = useState(() => Date.now());
 

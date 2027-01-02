@@ -366,12 +366,17 @@ test('touch, hide et listProgress : requêtes paramétrées par propriétaire', 
   assert.match(touch.sql, /ON DUPLICATE KEY UPDATE/);
 
   await store.hide(OWNER, 'movie', 550);
-  const hide = fake.callsMatching('UPDATE watch_history SET hidden = 1')[0];
-  assert.deepEqual(hide.params, ['oauth', 'u-1', 'p-1', 'movie', 550]);
-  assert.match(hide.sql, /AND tmdb_id = \?$/);
+  // Crée la ligne si elle manque (série dont des épisodes sont seulement cochés).
+  const hide = fake.callsMatching('INSERT INTO watch_history')[1];
+  assert.deepEqual(hide.params.slice(0, 5), ['oauth', 'u-1', 'p-1', 'movie', 550]);
+  assert.match(hide.sql, /ON DUPLICATE KEY UPDATE hidden = 1, hidden_at = VALUES\(hidden_at\)$/);
   // Retrait recopié de la liste du navigateur : un titre fini reste tel quel.
   await store.hide(OWNER, 'tv', 1399, { unfinishedOnly: true });
-  assert.match(fake.callsMatching('UPDATE watch_history SET hidden = 1')[1].sql, /AND tmdb_id = \? AND finished = 0$/);
+  await store.hide(OWNER, 'tv', 1399, { fromImport: true });
+  const [copied, imported] = fake.callsMatching('UPDATE watch_history SET hidden = 1');
+  assert.match(copied.sql, /AND tmdb_id = \? AND finished = 0$/);
+  assert.ok(copied.params[0] instanceof Date);
+  assert.equal(imported.params[0], null);
 
   const progress = await store.listProgress(OWNER, 'tv', 1399);
   assert.deepEqual(progress, [{ season: 1, episode: 2, position: 30, duration: 60, updatedAt: AT.toISOString() }]);
@@ -388,9 +393,10 @@ test('hideAll masque toutes les cartes visibles du profil en une seule requête'
   const call = fake.calls[0];
   assert.equal(
     call.sql,
-    'UPDATE watch_history SET hidden = 1 WHERE user_type = ? AND user_id = ? AND profile_id = ? AND hidden = 0',
+    'UPDATE watch_history SET hidden = 1, hidden_at = ? WHERE user_type = ? AND user_id = ? AND profile_id = ? AND hidden = 0',
   );
-  assert.deepEqual(call.params, ['oauth', 'u-1', 'p-1']);
+  // Historique désactivé : sans date, les titres restent « En cours ».
+  assert.deepEqual(call.params, [null, 'oauth', 'u-1', 'p-1']);
 });
 
 test('hideAll onlyCards (« Tout retirer ») : seules les cartes affichées, une série finie pas encore revenue reste prête à revenir', async () => {
@@ -411,13 +417,14 @@ test('hideAll onlyCards (« Tout retirer ») : seules les cartes affichées, une
     // Saison 3 pas encore diffusée : pas de carte.
     'tv:94605': { mediaType: 'tv', tmdbId: 94605, seasons: [{ season: 1, episodes: 9 }, { season: 2, episodes: 9 }, { season: 3, episodes: 9 }], lastAired: { season: 2, episode: 9 } },
   });
-  const prefix = 'UPDATE watch_history SET hidden = 1 WHERE user_type = ? AND user_id = ? AND profile_id = ? AND hidden = 0';
+  const prefix = 'UPDATE watch_history SET hidden = 1, hidden_at = ? WHERE user_type = ? AND user_id = ? AND profile_id = ? AND hidden = 0';
 
   const on = createFakeHistoryPool(handler);
   await createHistoryStore({ pool: on.pool, mediaStore: media }).hideAll(OWNER, { onlyCards: true, returnFinishedSeries: true });
   const update = on.callsMatching('UPDATE watch_history')[0];
   assert.equal(update.sql, `${prefix} AND (finished = 0 OR (media_type = 'tv' AND tmdb_id IN (?)))`);
-  assert.deepEqual(update.params, ['oauth', 'u-1', 'p-1', 1399]);
+  assert.ok(update.params[0] instanceof Date);
+  assert.deepEqual(update.params.slice(1), ['oauth', 'u-1', 'p-1', 1399]);
 
   // Réglage désactivé : aucune série finie n'est une carte, rien à lire.
   const off = createFakeHistoryPool(handler);
@@ -610,7 +617,7 @@ test('listHistory : séries — épisode vu par sa marque seule, démarrée à 5
     mediaType: 'tv', tmdbId: 201, season: 1, episode: 3, position: 2900, duration: 3000,
     lastWatchedAt: T(1).toISOString(), title: 'Série 201', overview: null, posterPath: null,
     backdropPath: null, year: null, rating: null, episodeName: 'Trois', episodeOverview: 'Fin.', stillPath: '/s1e3.jpg',
-    finished: false, estimated: false, markedWatched: false, episodesWatched: 1, episodesTotal: 3, animeMode: false,
+    finished: false, estimated: false, markedWatched: false, episodesWatched: 1, episodesTotal: 3, newSeason: false, animeMode: false,
   });
   const series = (id) => {
     const item = items.get(id);
@@ -682,7 +689,7 @@ test('listHistory : 4 lectures du profil, temps des lecteurs web filtré comme G
 
   const selects = fake.calls.filter((call) => call.sql.startsWith('SELECT'));
   assert.deepEqual(selects.map((call) => call.sql), [
-    'SELECT media_type, tmdb_id, season, episode, finished, last_watched_at FROM watch_history WHERE user_type = ? AND user_id = ? AND profile_id = ?',
+    'SELECT media_type, tmdb_id, season, episode, finished, hidden, hidden_at, last_watched_at FROM watch_history WHERE user_type = ? AND user_id = ? AND profile_id = ?',
     'SELECT media_type, tmdb_id, season, episode, position_sec, duration_sec FROM watch_progress WHERE user_type = ? AND user_id = ? AND profile_id = ?',
     'SELECT media_type, tmdb_id, season, episode, marked_at FROM watch_marks WHERE user_type = ? AND user_id = ? AND profile_id = ?',
     "SELECT content_type, content_id, season_number, episode_number, SUM(watch_duration) AS seconds, MAX(created_at) AS last_at FROM wrapped_viewing_data WHERE user_id = ? AND profile_id <=> ? AND content_type IN ('movie', 'tv', 'anime') GROUP BY content_type, content_id, season_number, episode_number",
@@ -690,7 +697,7 @@ test('listHistory : 4 lectures du profil, temps des lecteurs web filtré comme G
   for (const call of selects.slice(0, 3)) assert.deepEqual(call.params, ['oauth', 'u-1', 'p-1']);
   assert.deepEqual(selects[3].params, ['u-1', 'p-1']);
   // Masqués compris : aucune lecture ne filtre `hidden`.
-  for (const call of selects) assert.doesNotMatch(call.sql, /hidden/);
+  for (const call of selects) assert.doesNotMatch(call.sql, /WHERE.*hidden/);
   // 600 s sur 100 min = 10 % → en cours, estimé. Id illisible, série sans
   // épisode, autre type : ignorés.
   assert.deepEqual(pick(result.items[0]), { finished: false, estimated: true, markedWatched: false, position: 600, duration: 6000 });
@@ -917,7 +924,7 @@ test('titleDetails (pur) : film exact, estimé, marqué ; titre absent → null'
   const overview = classify(index, { media: new Map([['movie:13', { runtimeMinutes: 120 }]]) });
 
   assert.deepEqual(titleDetails(overview, 'movie', 550), {
-    mediaType: 'movie', tmdbId: 550, status: 'in_progress', markedWatched: false, animeMode: false, estimated: false,
+    mediaType: 'movie', tmdbId: 550, status: 'in_progress', retired: false, markedWatched: false, animeMode: false, estimated: false,
     position: 1556, duration: 7200, season: null, episode: null, episodesWatched: null, episodesTotal: null, lastWatchedAt: T(1).toISOString(), episodes: null,
   });
   // 7000 s sur 120 min = 97 %, sans marque → en cours, estimé.
@@ -974,7 +981,7 @@ test('titleDetails (pur) : série — un épisode par progression exacte, estim�
   assert.deepEqual(
     { ...details, episodes: undefined },
     {
-      mediaType: 'tv', tmdbId: 42009, status: 'in_progress', markedWatched: false, animeMode: false, estimated: false,
+      mediaType: 'tv', tmdbId: 42009, status: 'in_progress', retired: false, markedWatched: false, animeMode: false, estimated: false,
       position: 1556, duration: 2873, season: 7, episode: 5, episodesWatched: 2, episodesTotal: 33, lastWatchedAt: T(1).toISOString(), episodes: undefined,
     },
   );
@@ -1133,7 +1140,7 @@ test('getMovieTitles : nombre de requêtes SQL constant (1 film ou 60), listes I
   assert.equal(sixty.calls.length, 5);
 
   assert.deepEqual(one.calls.map((call) => call.sql), [
-    "SELECT media_type, tmdb_id, season, episode, finished, last_watched_at FROM watch_history WHERE user_type = ? AND user_id = ? AND profile_id = ? AND media_type = 'movie' AND tmdb_id IN (?)",
+    "SELECT media_type, tmdb_id, season, episode, finished, hidden, hidden_at, last_watched_at FROM watch_history WHERE user_type = ? AND user_id = ? AND profile_id = ? AND media_type = 'movie' AND tmdb_id IN (?)",
     "SELECT media_type, tmdb_id, season, episode, position_sec, duration_sec FROM watch_progress WHERE user_type = ? AND user_id = ? AND profile_id = ? AND media_type = 'movie' AND tmdb_id IN (?)",
     "SELECT media_type, tmdb_id, season, episode, marked_at FROM watch_marks WHERE user_type = ? AND user_id = ? AND profile_id = ? AND media_type = 'movie' AND tmdb_id IN (?)",
     "SELECT content_id, SUM(watch_duration) AS seconds FROM wrapped_viewing_data WHERE user_id = ? AND profile_id <=> ? AND content_type = 'movie' AND content_id IN (?) GROUP BY content_id",
@@ -1378,7 +1385,7 @@ const finishedMedia = () => fakeMediaStore({
 test('listHistory : sans marque, une lecture finie (exacte ou lecteur web) n\'est pas « Vu »', async () => {
   const store = createHistoryStore({ pool: overviewPool(finishedFixture()).pool, mediaStore: finishedMedia() });
   const { tabs, items } = await allTabs(store);
-  assert.deepEqual(tabs, { in_progress: [1, 2, 3, 9], finished: [], not_started: [] });
+  assert.deepEqual(tabs, { in_progress: [1, 2, 9], finished: [], not_started: [3] });
   assert.equal(items.get(9).episodesWatched, 0);
 });
 
@@ -1439,26 +1446,29 @@ test('listContinue : film marqué depuis sa dernière lecture retiré, relancé 
   ]);
 });
 
-test('viewingJustFinished : vrai seulement à l\'envoi qui passe 95 % de la durée, sans position exacte', async () => {
+test('viewingStep : seuil franchi par cet envoi, 5 % ou 95 % de la durée, sans position exacte', async () => {
   const check = (seconds, { exact = false, viewing = { contentType: 'movie', contentId: '2', seasonNumber: null, episodeNumber: null } } = {}) => {
     const fake = createFakeHistoryPool((sql) => {
       if (sql.includes('FROM wrapped_viewing_data')) return [{ seconds: String(seconds) }];
       if (sql.includes('FROM watch_progress')) return exact ? [{ found: 1 }] : [];
       return undefined;
     });
-    return createHistoryStore({ pool: fake.pool, mediaStore: finishedMedia() }).viewingJustFinished(OWNER, viewing, 30);
+    return createHistoryStore({ pool: fake.pool, mediaStore: finishedMedia() }).viewingStep(OWNER, viewing, 30);
   };
-  assert.equal(await check(5699), false);
-  assert.equal(await check(5700), true); // 95 % de 100 min
-  assert.equal(await check(5729), true);
-  assert.equal(await check(5730), false); // déjà passé avant cet envoi
-  assert.equal(await check(5700, { exact: true }), false);
+  assert.equal(await check(5699), null);
+  assert.equal(await check(5700), 'finished'); // 95 % de 100 min
+  assert.equal(await check(5729), 'finished');
+  assert.equal(await check(5730), null); // déjà passé avant cet envoi
+  assert.equal(await check(5700, { exact: true }), null);
+  assert.equal(await check(299), null);
+  assert.equal(await check(300), 'started'); // 5 %
+  assert.equal(await check(330), null);
   // Épisode : durée type de la série, faute de durée propre.
-  assert.equal(await check(2280, { viewing: { contentType: 'tv', contentId: '9', seasonNumber: 1, episodeNumber: 1 } }), true);
+  assert.equal(await check(2280, { viewing: { contentType: 'tv', contentId: '9', seasonNumber: 1, episodeNumber: 1 } }), 'finished');
   // Durée inconnue, épisode inconnu, télé en direct : jamais.
-  assert.equal(await check(99999, { viewing: { contentType: 'movie', contentId: '404', seasonNumber: null, episodeNumber: null } }), false);
-  assert.equal(await check(2280, { viewing: { contentType: 'tv', contentId: '9', seasonNumber: null, episodeNumber: null } }), false);
-  assert.equal(await check(5700, { viewing: { contentType: 'live-tv', contentId: '2', seasonNumber: null, episodeNumber: null } }), false);
+  assert.equal(await check(99999, { viewing: { contentType: 'movie', contentId: '404', seasonNumber: null, episodeNumber: null } }), null);
+  assert.equal(await check(2280, { viewing: { contentType: 'tv', contentId: '9', seasonNumber: null, episodeNumber: null } }), null);
+  assert.equal(await check(5700, { viewing: { contentType: 'live-tv', contentId: '2', seasonNumber: null, episodeNumber: null } }), null);
 });
 
 test('airedEpisodes : séries en mode anime écartées (numéros anime-sama)', async () => {
@@ -1467,4 +1477,42 @@ test('airedEpisodes : séries en mode anime écartées (numéros anime-sama)', a
   const media = { ...fakeMediaStore(), async getAiredEpisodes(ids) { asked.push(...ids); return new Map(ids.map((id) => [id, []])); } };
   await createHistoryStore({ pool: fake.pool, mediaStore: media }).airedEpisodes(OWNER, [9, 10]);
   assert.deepEqual(asked, [10]);
+});
+
+test('« Retirer » : le titre quitte « En cours » avec sa progression, et revient s\'il est coché ou relancé', async () => {
+  const retired = (at) => ({ ...hist('movie', 1, { at: T(5) }), hidden: 1, hidden_at: at });
+  const tabsOf = async (data) => (await allTabs(createHistoryStore({ pool: overviewPool(data).pool, mediaStore: fakeMediaStore() }))).tabs.in_progress;
+  const progress = [prog('movie', 1, 0, 0, 600, 6000)];
+  assert.deepEqual(await tabsOf({ history: [retired(T(4))], progress }), []);
+  // Masqué avant cette règle ou par l'historique désactivé : toujours « En cours ».
+  assert.deepEqual(await tabsOf({ history: [retired(null)], progress }), [1]);
+  // Relancé : la ligne n'est plus masquée.
+  assert.deepEqual(await tabsOf({ history: [{ ...retired(T(4)), hidden: 0 }], progress }), [1]);
+
+  const series = { ...hist('tv', 9, { at: T(5) }), hidden: 1, hidden_at: T(4) };
+  const media = { 'tv:9': { mediaType: 'tv', tmdbId: 9, title: 'S', seasons: [{ season: 1, episodes: 3 }] } };
+  const marked = async (at) => (await createHistoryStore({
+    pool: overviewPool({ history: [series], marks: [mark('tv', 9, 1, 1, at)] }).pool, mediaStore: fakeMediaStore(media),
+  }).listHistory(OWNER, query('in_progress'))).total;
+  assert.equal(await marked(T(5)), 0);
+  assert.equal(await marked(T(3)), 1);
+});
+
+test('« Nouvelle saison » : anciennes saisons vues, nouvelle pas commencée et sortie depuis la dernière lecture', async () => {
+  const list = async ({ marks = [[1, 1], [1, 2]], airedOn = '2026-12-01', progress = [], seasons = [2, 1] } = {}) => {
+    const media = { ...fakeMediaStore({
+      'tv:9': { mediaType: 'tv', tmdbId: 9, title: 'S', seasons: seasons.map((episodes, i) => ({ season: i + 1, episodes })), lastAired: { season: 2, episode: 1, on: airedOn } },
+    }), async getAiredEpisodes(ids) { return new Map(ids.map((id) => [id, [{ season: 2, episode: 1, airedOn }]])); } };
+    const store = createHistoryStore({
+      pool: overviewPool({ history: [hist('tv', 9, { season: 1, episode: 2, at: T(5) })], marks: marks.map(([s, e]) => mark('tv', 9, s, e, T(5))), progress }).pool,
+      mediaStore: media,
+    });
+    const [item] = (await store.listHistory(OWNER, query('in_progress'))).items;
+    return [item.newSeason, item.season, item.episode];
+  };
+  assert.deepEqual(await list(), [true, 2, 1]);
+  // Saison déjà sortie quand la personne a fini la précédente : elle enchaîne.
+  assert.deepEqual(await list({ airedOn: '2020-01-01' }), [false, 1, 2]);
+  assert.deepEqual(await list({ marks: [[1, 1]] }), [false, 1, 2]);
+  assert.deepEqual(await list({ progress: [prog('tv', 9, 2, 1, 300, 3000)] }), [false, 1, 2]);
 });

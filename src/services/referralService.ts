@@ -1,6 +1,7 @@
 import { MAIN_API } from '../config/runtime';
 import { getSessionClientId } from '../utils/sessionClientId';
 import { getAccessKey } from '../utils/vipUtils';
+import { formatDuration } from '../utils/duration';
 
 // Parrainage : appels à /api/referral/* et /api/admin/referral*, plus le code
 // gardé en attente dans ce navigateur jusqu'à la connexion. Mêmes formes que
@@ -293,11 +294,7 @@ export function getReferralConfig(): Promise<ReferralPublicConfig> {
 
 /** « 1 h », « 1 h 30 », « 45 min ». */
 export function formatWatchDuration(minutes: number): string {
-  const safe = Math.max(0, Math.round(minutes));
-  if (safe < 60) return `${safe} min`;
-  const hours = Math.floor(safe / 60);
-  const rest = safe % 60;
-  return rest ? `${hours} h ${String(rest).padStart(2, '0')}` : `${hours} h`;
+  return formatDuration(Math.round(minutes));
 }
 
 export async function getReferralMe(): Promise<ReferralMe> {

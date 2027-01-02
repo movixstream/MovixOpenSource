@@ -16,6 +16,8 @@ nonisolated enum ProxyKind: String, Sendable {
     case playlist = "p"
     /// Segment (ou `EXT-X-MAP`) chargé en entier, débarrassé de ses enveloppes.
     case segment = "s"
+    /// En-tête MP4 fabriqué pour une chaîne en HEVC (`HevcFragments`).
+    case initialization = "i"
     /// Petite ressource passée telle quelle (clé, données de session).
     case resource = "k"
 }
@@ -48,6 +50,38 @@ nonisolated enum HlsRewriter {
         if let type = contentType?.lowercased(), type.contains("mpegurl") { return true }
         if let prefix, startsWithExtM3U(prefix) { return true }
         return url.pathExtension.lowercased() == "m3u8" && prefix == nil
+    }
+
+    /// Playlist d'un seul fichier, long de `duration` secondes.
+    static func playlist(duration: Double, file: String) -> String {
+        let length = max(1, duration)
+        return """
+            #EXTM3U
+            #EXT-X-VERSION:6
+            #EXT-X-TARGETDURATION:\(Int(length.rounded(.up)))
+            #EXT-X-MEDIA-SEQUENCE:0
+            #EXT-X-PLAYLIST-TYPE:VOD
+            #EXTINF:\(String(format: "%.3f", locale: Locale(identifier: "en_US_POSIX"), length)),
+            \(file)
+            #EXT-X-ENDLIST
+
+            """
+    }
+
+    /// Lecture depuis le début du manifeste : un son décalé et son image ne sont pas dans le même segment.
+    static func startEarly(_ playlist: String) -> String {
+        guard let first = playlist.range(of: "#EXTINF") else { return playlist }
+        return playlist.replacingCharacters(in: first.lowerBound..<first.lowerBound, with: "#EXT-X-START:TIME-OFFSET=0\n")
+    }
+
+    /// Manifeste de segments MPEG-TS remis en MP4 : version et en-tête qui vont avec.
+    static func addInitialization(_ file: String, to playlist: String) -> String {
+        var lines = playlist.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        guard let first = lines.firstIndex(where: { $0.hasPrefix("#EXTINF") }) else { return playlist }
+        lines.insert("#EXT-X-MAP:URI=\"\(file)\"", at: first)
+        lines.removeAll { $0.hasPrefix("#EXT-X-VERSION") }
+        lines.insert("#EXT-X-VERSION:7", at: 1)
+        return lines.joined(separator: "\n")
     }
 
     static func startsWithExtM3U(_ data: Data) -> Bool {

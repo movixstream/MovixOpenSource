@@ -191,8 +191,6 @@ export interface AnimeHomePayload {
   shows: AnimeHomeShow[];
   /** Affiches des tuiles « Parcourir par genre », par ID de genre TMDB. */
   genrePosters: Record<number, string[]>;
-  /** Rangées du catalogue de la source anime : en cours, et doublées en VF. */
-  siteRows: { airing: AnimeHomeShow[]; dubbed: AnimeHomeShow[] };
 }
 
 /**
@@ -210,10 +208,6 @@ export const fetchAnimeHome = async (language: string): Promise<AnimeHomePayload
       updatedAt: Number(data.updatedAt) || 0,
       shows: data.shows,
       genrePosters: data.genrePosters ?? {},
-      siteRows: {
-        airing: Array.isArray(data.siteRows?.airing) ? data.siteRows.airing : [],
-        dubbed: Array.isArray(data.siteRows?.dubbed) ? data.siteRows.dubbed : [],
-      },
     };
   } catch {
     return null;

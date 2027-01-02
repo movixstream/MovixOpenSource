@@ -28,7 +28,7 @@ const LierComptePage: React.FC = () => {
 
   return (
     <TutoLayout
-      icon={<LinkIcon className="w-10 h-10 text-purple-400" />}
+      icon={<LinkIcon className="w-10 h-10 text-red-400" />}
       title={t('help.lierCompte.title')}
       heroSub={t('help.lierCompte.heroSub')}
       sections={sections}

@@ -1,3 +1,4 @@
+import { DETAILS_GRID } from '@/components/details/layout';
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
@@ -39,13 +40,13 @@ const benefitsData = [
     icon: <MonitorSmartphone className="w-6 h-6" />,
     titleKey: 'extension.benefitSameDeviceTitle',
     descKey: 'extension.benefitSameDeviceDesc',
-    color: '#3b82f6',
+    color: '#ef4444',
   },
   {
     icon: <Lock className="w-6 h-6" />,
     titleKey: 'extension.benefitCORSTitle',
     descKey: 'extension.benefitCORSDesc',
-    color: '#a855f7',
+    color: '#ef4444',
   },
 ];
 
@@ -137,8 +138,8 @@ const ExtensionPage: React.FC = () => {
   };
 
   return (
-    <SquareBackground squareSize={48} borderColor="rgba(99, 102, 241, 0.12)" className="min-h-screen bg-black text-white">
-      <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-12 relative z-10 h-full overflow-y-auto">
+    <SquareBackground squareSize={48} borderColor="rgba(255, 255, 255, 0.12)" className="min-h-screen bg-black text-white">
+      <div className={`${DETAILS_GRID} py-8 sm:py-12 relative z-10 h-full overflow-y-auto`}>
         {/* Back Button */}
         <Link to="/" className="inline-flex items-center text-white/50 hover:text-white transition-colors mb-8 group/icon">
           <ArrowLeft className="w-5 h-5 mr-2 text-white opacity-50 group-hover/icon:opacity-100 transition-[color,opacity]" />
@@ -152,12 +153,12 @@ const ExtensionPage: React.FC = () => {
             animate={{ opacity: 1, scale: 1 }}
             className="mb-6 relative"
           >
-            <div className="inline-flex items-center justify-center p-3 bg-indigo-500/10 rounded-full mb-4 ring-1 ring-indigo-500/50">
-              <Puzzle className="w-8 h-8 text-indigo-500" />
+            <div className="inline-flex items-center justify-center p-3 bg-white/10 rounded-full mb-4 ring-1 ring-white/20">
+              <Puzzle className="w-8 h-8 text-red-500" />
             </div>
-            <h1 className="flex flex-col gap-2 text-4xl md:text-6xl font-black tracking-tight mb-4 pb-4">
-              <ShinyText text={t('extension.heroTitle1')} speed={3} color="#ffffff" shineColor="#6366f1" className="block py-2 leading-tight" />
-              <ShinyText text={t('extension.heroTitle2')} speed={2} color="#6366f1" shineColor="#ffffff" className="block py-2 leading-tight" />
+            <h1 className="flex flex-col gap-2 text-3xl md:text-5xl font-bold tracking-tight mb-4 pb-4">
+              <ShinyText text={t('extension.heroTitle1')} speed={3} color="#ffffff" shineColor="#ef4444" className="block py-2 leading-tight" />
+              <ShinyText text={t('extension.heroTitle2')} speed={2} color="#ef4444" shineColor="#ffffff" className="block py-2 leading-tight" />
             </h1>
             <BlurText
               text={t('extension.heroDesc')}
@@ -209,7 +210,7 @@ const ExtensionPage: React.FC = () => {
           {/* Diagram explaining the problem */}
           <motion.div variants={itemVariants} className="mb-12">
             <AnimatedBorderCard
-              highlightColor="99 102 241"
+              highlightColor="220 38 38"
               backgroundColor="10 10 10"
               className="p-6 sm:p-8 backdrop-blur-sm"
             >
@@ -217,13 +218,13 @@ const ExtensionPage: React.FC = () => {
                 {/* Without Extension */}
                 <div className="space-y-4">
                   <div className="flex items-center gap-2 mb-4">
-                    <div className="p-2 rounded-lg bg-red-500/10">
+                    <div className="p-2 rounded-lg bg-white/10">
                       <AlertTriangle className="w-5 h-5 text-red-500" />
                     </div>
                     <h3 className="text-lg font-semibold text-red-400">{t('extension.withoutExtension')}</h3>
                   </div>
                   <div className="space-y-3">
-                    <div className="flex items-start gap-3 p-3 rounded-lg bg-white/5 border border-red-500/10">
+                    <div className="flex items-start gap-3 p-3 rounded-lg bg-white/5 border border-white/10">
                       <Globe className="w-5 h-5 text-white opacity-40 mt-0.5 flex-shrink-0" />
                       <div>
                         <p className="text-sm text-white/70">{t('extension.diagramRequestServer')}</p>
@@ -234,14 +235,14 @@ const ExtensionPage: React.FC = () => {
                         </div>
                       </div>
                     </div>
-                    <div className="flex items-start gap-3 p-3 rounded-lg bg-white/5 border border-red-500/10">
+                    <div className="flex items-start gap-3 p-3 rounded-lg bg-white/5 border border-white/10">
                       <Server className="w-5 h-5 text-white opacity-40 mt-0.5 flex-shrink-0" />
                       <div>
                         <p className="text-sm text-white/70">{t('extension.diagramServerExtract')}</p>
                         <p className="text-xs text-red-400 mt-1">{t('extension.diagramDiffIP')}</p>
                       </div>
                     </div>
-                    <div className="flex items-start gap-3 p-3 rounded-lg bg-red-500/10 border border-red-500/20">
+                    <div className="flex items-start gap-3 p-3 rounded-lg bg-white/10 border border-white/10">
                       <Lock className="w-5 h-5 text-red-500 mt-0.5 flex-shrink-0" />
                       <div>
                         <p className="text-sm text-red-300 font-medium">{t('extension.diagramBlocked')}</p>
@@ -379,7 +380,7 @@ const ExtensionPage: React.FC = () => {
           </motion.div>
 
           <AnimatedBorderCard
-            highlightColor="99 102 241"
+            highlightColor="220 38 38"
             backgroundColor="10 10 10"
             className="p-6 sm:p-8 backdrop-blur-sm"
           >
@@ -389,7 +390,7 @@ const ExtensionPage: React.FC = () => {
               transition={{ duration: 0.18, ease: 'easeOut' }}
               className="space-y-6"
             >
-              <div className="rounded-2xl border border-indigo-500/25 bg-indigo-500/8 p-4 sm:p-5">
+              <div className="rounded-xl border border-white/20 bg-white/10 p-4 sm:p-5">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-white/35">
                   {t('extension.installMethodLabel')}
                 </p>
@@ -400,11 +401,11 @@ const ExtensionPage: React.FC = () => {
               {installTutorial.steps.map((step, index) => (
                 <div key={`userscript-${step.step}`} className="flex gap-4">
                   <div className="flex-shrink-0">
-                    <div className="w-10 h-10 rounded-full bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400 font-bold text-sm">
+                    <div className="w-10 h-10 rounded-full bg-white/10 border border-white/20 flex items-center justify-center text-red-400 font-bold text-sm">
                       {step.step}
                     </div>
                     {index < installTutorial.steps.length - 1 && (
-                      <div className="w-px h-8 bg-indigo-500/20 mx-auto mt-2" />
+                      <div className="w-px h-8 bg-white/10 mx-auto mt-2" />
                     )}
                   </div>
                   <div className="pt-1.5">
@@ -429,9 +430,9 @@ const ExtensionPage: React.FC = () => {
                     href={action.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className={`inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg px-6 sm:px-8 text-sm sm:text-base font-semibold transition-all duration-200 active:scale-95 ${
+                    className={`inline-flex h-12 w-full items-center justify-center gap-2 rounded-[14px] px-6 sm:px-8 text-sm sm:text-base font-semibold transition-all duration-200 active:scale-95 ${
                       action.variant === 'primary'
-                        ? 'bg-orange-600 text-white shadow-lg shadow-orange-500/20 hover:bg-orange-700'
+                        ? 'bg-red-600 text-white hover:bg-red-700'
                         : 'bg-white/10 text-white hover:bg-white/20'
                     }`}
                   >
@@ -450,7 +451,7 @@ const ExtensionPage: React.FC = () => {
                 href={MOVIX_OPEN_SOURCE_GITHUB_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg border border-white/20 px-6 sm:px-8 text-sm sm:text-base font-semibold text-white transition-all duration-200 hover:border-white/40 hover:bg-white/10 active:scale-95"
+                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-[14px] border border-white/20 px-6 sm:px-8 text-sm sm:text-base font-semibold text-white transition-all duration-200 hover:border-white/40 hover:bg-white/10 active:scale-95"
               >
                 <Github className="w-5 h-5 flex-shrink-0" />
                 <span className="truncate">{t('extension.viewOpenSourceGithub')}</span>
@@ -475,7 +476,7 @@ const ExtensionPage: React.FC = () => {
             {faqItemsData.map((faq, index) => (
               <motion.div key={index} variants={itemVariants}>
                 <AnimatedBorderCard
-                  highlightColor="99 102 241"
+                  highlightColor="220 38 38"
                   backgroundColor="12 12 12"
                   className="overflow-hidden"
                 >
@@ -519,11 +520,11 @@ const ExtensionPage: React.FC = () => {
           className="max-w-2xl mx-auto text-center pb-12"
         >
           <AnimatedBorderCard
-            highlightColor="99 102 241"
+            highlightColor="220 38 38"
             backgroundColor="10 10 10"
             className="p-8 backdrop-blur-sm"
           >
-            <Puzzle className="w-10 h-10 text-indigo-500 mx-auto mb-4" />
+            <Puzzle className="w-10 h-10 text-red-500 mx-auto mb-4" />
             <h3 className="text-xl font-bold text-white mb-2">{t('extension.ctaTitle')}</h3>
             <p className="text-white/50 text-sm mb-6 max-w-md mx-auto">
               {t('extension.ctaDesc')}
@@ -561,7 +562,7 @@ const ExtensionPage: React.FC = () => {
 // Helper: convert hex color to RGB string for AnimatedBorderCard
 function hexToRgb(hex: string): string {
   const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-  if (!result) return '99 102 241';
+  if (!result) return '220 38 38';
   return `${parseInt(result[1], 16)} ${parseInt(result[2], 16)} ${parseInt(result[3], 16)}`;
 }
 

@@ -77,7 +77,7 @@ export const FavoriteStarPillButton: React.FC<FavoriteStarPillButtonProps> = ({
           'group/icon inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-all duration-200',
           active
             ? 'border-yellow-400/30 bg-yellow-500/12 text-yellow-300'
-            : 'border-white/10 bg-white/5 text-white/70 hover:border-purple-500/35 hover:bg-purple-500/10 hover:text-white',
+            : 'border-white/10 bg-white/5 text-white/70 hover:border-white/30 hover:bg-white/15 hover:text-white',
           className
         )}
       >

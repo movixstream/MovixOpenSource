@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/profile/ui';
 import { IX_MATRIX_URL } from '@/config/community';
 import { useEffect, useMemo, useState, Fragment } from 'react';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
@@ -8,21 +9,22 @@ import { ExternalLink, ArrowRight, Search, X } from 'lucide-react';
 import { SquareBackground } from '../../components/ui/square-background';
 import ShinyText from '../../components/ui/shiny-text';
 import { TUTO_REGISTRY, TutoAccent } from './tutoRegistry';
+import { Input } from '@/components/ui/input';
 
 /** Tailwind class helpers keyed by accent color */
 const ACCENT_BORDER: Record<TutoAccent, string> = {
   red: 'border-red-500/20 group-hover:border-red-500/50',
-  blue: 'border-blue-500/20 group-hover:border-blue-500/50',
+  blue: 'border-white/20 group-hover:border-white/30',
   green: 'border-green-500/20 group-hover:border-green-500/50',
   orange: 'border-orange-500/20 group-hover:border-orange-500/50',
-  purple: 'border-purple-500/20 group-hover:border-purple-500/50',
+  purple: 'border-white/20 group-hover:border-white/30',
 };
 const ACCENT_TEXT: Record<TutoAccent, string> = {
   red: 'text-red-400',
-  blue: 'text-blue-400',
+  blue: 'text-white/80',
   green: 'text-green-400',
   orange: 'text-orange-400',
-  purple: 'text-purple-400',
+  purple: 'text-white/80',
 };
 
 interface Match {
@@ -156,7 +158,7 @@ const HelpHubPage: React.FC = () => {
         className="max-w-4xl mx-auto px-4 sm:px-6 py-10"
       >
         <motion.header variants={itemVariants} className="mb-8 text-center">
-          <h1 className="text-3xl sm:text-4xl font-bold mb-3">
+          <h1 className="text-3xl md:text-5xl font-bold mb-3">
             <ShinyText
               text={t('help.hub.title')}
               color="#ffffff"
@@ -164,29 +166,29 @@ const HelpHubPage: React.FC = () => {
               speed={3}
             />
           </h1>
-          <p className="text-lg text-zinc-300">{t('help.hub.heroSub')}</p>
+          <p className="text-lg text-gray-300">{t('help.hub.heroSub')}</p>
         </motion.header>
 
         <motion.div variants={itemVariants} className="mb-8">
           <div className="relative max-w-xl mx-auto">
             <Search
-              className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-500 pointer-events-none"
+              className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500 pointer-events-none"
               aria-hidden="true"
             />
-            <input
+            <Input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t('help.hub.searchPlaceholder')}
               aria-label={t('help.hub.searchPlaceholder')}
-              className="w-full rounded-xl border border-white/10 bg-white/[0.04] pl-10 pr-10 py-3 text-white placeholder:text-zinc-500 outline-none focus:border-red-500/60 focus:bg-white/[0.06] transition-colors"
+              className="h-12 pl-10 pr-10"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery('')}
                 aria-label={t('help.hub.clearSearch')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-zinc-400 hover:text-white hover:bg-white/10 transition-colors"
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -195,12 +197,9 @@ const HelpHubPage: React.FC = () => {
         </motion.div>
 
         {results.length === 0 ? (
-          <motion.p
-            variants={itemVariants}
-            className="text-center text-zinc-400 py-10"
-          >
-            {t('help.hub.noResults')}
-          </motion.p>
+          <motion.div variants={itemVariants}>
+            <EmptyState icon={<Search />} title={t('help.hub.noResults')} />
+          </motion.div>
         ) : (
           <motion.div
             variants={itemVariants}
@@ -210,7 +209,7 @@ const HelpHubPage: React.FC = () => {
               <Link
                 key={r.slug}
                 to={`/help/${r.slug}`}
-                className={`group rounded-xl border bg-white/[0.03] hover:bg-white/[0.06] p-5 transition-colors ${ACCENT_BORDER[r.accent]}`}
+                className={`group rounded-[14px] border bg-white/[0.03] hover:bg-white/[0.06] p-5 transition-colors ${ACCENT_BORDER[r.accent]}`}
               >
                 <div className="flex items-start gap-3 mb-2">
                   <span className={ACCENT_TEXT[r.accent]}>{r.icon}</span>
@@ -218,16 +217,16 @@ const HelpHubPage: React.FC = () => {
                     {renderHighlighted(String(t(r.titleKey)), query)}
                   </h2>
                   <ArrowRight
-                    className="w-5 h-5 text-zinc-500 group-hover:text-white transition-colors shrink-0 mt-1"
+                    className="w-5 h-5 text-gray-500 group-hover:text-white transition-colors shrink-0 mt-1"
                     aria-hidden="true"
                   />
                 </div>
-                <p className="text-sm text-zinc-400 leading-relaxed">
+                <p className="text-sm text-gray-400 leading-relaxed">
                   {renderHighlighted(String(t(r.subKey)), query)}
                 </p>
                 {r.firstBodyMatch && query && (
-                  <p className="mt-3 text-xs text-zinc-500 leading-relaxed border-t border-white/5 pt-2">
-                    <span className="text-zinc-400 font-semibold">
+                  <p className="mt-3 text-xs text-gray-500 leading-relaxed border-t border-white/5 pt-2">
+                    <span className="text-gray-400 font-semibold">
                       {t('help.hub.foundIn')}
                     </span>{' '}
                     <span className="italic">
@@ -247,14 +246,14 @@ const HelpHubPage: React.FC = () => {
           variants={itemVariants}
           className="rounded-xl border border-white/10 bg-white/[0.03] p-5 text-center"
         >
-          <p className="text-sm text-zinc-300 mb-3">
+          <p className="text-sm text-gray-300 mb-3">
             {t('help.hub.bottomCta')}
           </p>
           <a
             href={import.meta.env.VITE_SUPPORT_TELEGRAM_URL || IX_MATRIX_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold text-sm transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-[14px] bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold text-sm transition-colors"
           >
             {t('help.common.contactTelegram')}
             <ExternalLink className="w-4 h-4" />

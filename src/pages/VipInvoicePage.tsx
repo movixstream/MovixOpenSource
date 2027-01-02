@@ -1,3 +1,4 @@
+import { DETAILS_GRID } from '@/components/details/layout';
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useParams, useSearchParams } from 'react-router-dom';
@@ -71,7 +72,7 @@ const STATUS_STYLE: Record<VipInvoiceStatus, { tone: string; icon: LucideIcon; i
   paid: { tone: 'border-emerald-300/35 bg-emerald-500/15 text-emerald-100', icon: CheckCircle2 },
   delivered: { tone: 'border-emerald-300/35 bg-emerald-500/15 text-emerald-100', icon: CheckCircle2 },
   expired: { tone: 'border-white/20 bg-white/10 text-white/80', icon: TimerOff, iconTone: 'text-white opacity-80' },
-  cancelled: { tone: 'border-red-400/35 bg-red-500/15 text-red-100', icon: XCircle }
+  cancelled: { tone: 'border-white/10 bg-white/10 text-red-400', icon: XCircle }
 };
 
 // Statuts où le don peut encore avancer : la page se revérifie toute seule.
@@ -84,10 +85,10 @@ const CRYPTO_UNITS = 1e8;
 const COUNTDOWN_TICK_MS = 15000;
 const POLL_INTERVAL_MS = 30000;
 
-const PANEL_CLASS = 'rounded-2xl border border-white/10 bg-[#0a0a0a]/90';
-const GOLD_BUTTON_CLASS = 'bg-yellow-500 text-black shadow-yellow-500/20 hover:bg-yellow-400 focus-visible:ring-yellow-400/50';
-const GOLD_LINK_CLASS = 'inline-flex items-center justify-center gap-2 rounded-lg bg-yellow-500 px-5 text-sm font-semibold text-black shadow-lg shadow-yellow-500/20 transition-colors hover:bg-yellow-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400/50';
-const OUTLINE_LINK_CLASS = 'inline-flex items-center justify-center gap-2 rounded-lg border border-white/15 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30';
+const PANEL_CLASS = 'rounded-xl border border-white/10 bg-[#0a0a0a]/90';
+const GOLD_BUTTON_CLASS = 'bg-yellow-500 text-black hover:bg-yellow-400 focus-visible:ring-white';
+const GOLD_LINK_CLASS = 'inline-flex items-center justify-center gap-2 rounded-lg bg-yellow-500 px-5 text-sm font-semibold text-black shadow-lg transition-colors hover:bg-yellow-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white';
+const OUTLINE_LINK_CLASS = 'inline-flex items-center justify-center gap-2 rounded-lg border border-white/15 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white';
 
 const toCryptoUnits = (value: number | null | undefined) => (
   typeof value === 'number' && Number.isFinite(value) ? Math.round(value * CRYPTO_UNITS) : 0
@@ -142,7 +143,7 @@ const CopyIconButton: React.FC<{ label: string; onClick: () => void }> = ({ labe
     onClick={onClick}
     aria-label={label}
     title={label}
-    className="group/icon shrink-0 rounded-lg border border-white/10 p-2 transition-colors hover:border-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400/50"
+    className="group/icon shrink-0 rounded-lg border border-white/10 p-2 transition-colors hover:border-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
   >
     <Copy className="h-4 w-4 text-white opacity-60 transition-[color,opacity] group-hover/icon:opacity-100" />
   </button>
@@ -438,7 +439,7 @@ const VipInvoicePage: React.FC = () => {
     return renderShell(
       <div className="flex min-h-screen items-center justify-center px-4">
         <div className="text-center" role="status">
-          <Loader2 className="mx-auto h-10 w-10 animate-spin text-yellow-400" />
+          <Loader2 className="mx-auto h-10 w-10 animate-spin text-white" />
           <p className="mt-4 text-sm text-white/60">{t('vipDonations.track.loading')}</p>
         </div>
       </div>
@@ -548,7 +549,7 @@ const VipInvoicePage: React.FC = () => {
       </p>
       <Button
         variant="outline"
-        className="h-10 w-full shrink-0 border-white/15 focus-visible:ring-white/30 sm:w-auto"
+        className="h-10 w-full shrink-0 border-white/15 focus-visible:ring-white sm:w-auto"
         onClick={handleCheckNow}
         disabled={isChecking}
       >
@@ -653,7 +654,7 @@ const VipInvoicePage: React.FC = () => {
                 speed={2.5}
                 color="#fbbf24"
                 shineColor="#ffffff"
-                className="min-w-0 break-all text-2xl font-black sm:text-3xl"
+                className="min-w-0 break-all text-2xl font-bold sm:text-3xl"
               />
               <CopyIconButton
                 label={t('vipDonations.track.crypto.copyAmount')}
@@ -773,7 +774,7 @@ const VipInvoicePage: React.FC = () => {
           <button
             type="button"
             onClick={() => handleCopy(checkoutUrl, t('vipDonations.track.linkCopied'))}
-            className="group/icon inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium text-white/55 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
+            className="group/icon inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium text-white/55 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
             <Copy className="h-3.5 w-3.5 text-white opacity-55 transition-[color,opacity] group-hover/icon:opacity-100" />
             {t('vipDonations.track.hosted.copyLink')}
@@ -849,7 +850,7 @@ const VipInvoicePage: React.FC = () => {
   }
 
   return renderShell(
-    <div className="container relative z-10 mx-auto px-4 py-8 sm:px-6 sm:py-12">
+    <div className={`${DETAILS_GRID} relative z-10 py-8 sm:py-12`}>
       <div className="mx-auto w-full max-w-2xl">
         <Link
           to="/vip"
@@ -900,7 +901,7 @@ const VipInvoicePage: React.FC = () => {
           )}
 
           {showKeepLinkNote && (
-            <div className="flex items-start gap-3 rounded-2xl border border-yellow-500/20 bg-yellow-500/[0.06] px-4 py-3.5">
+            <div className="flex items-start gap-3 rounded-xl border border-yellow-500/20 bg-yellow-500/[0.06] px-4 py-3.5">
               <Bookmark className="mt-1 h-4 w-4 shrink-0 text-yellow-400" />
               <div className="min-w-0 text-sm leading-6 text-yellow-50/80">
                 <p>
@@ -920,7 +921,7 @@ const VipInvoicePage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleCopy(pageUrl, t('vipDonations.track.linkCopied'))}
-                  className="group/icon mt-1 inline-flex items-center gap-1.5 rounded text-xs font-semibold text-yellow-300/90 transition-colors hover:text-yellow-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400/50"
+                  className="group/icon mt-1 inline-flex items-center gap-1.5 rounded text-xs font-semibold text-yellow-300/90 transition-colors hover:text-yellow-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
                   <Copy className="h-3.5 w-3.5 text-yellow-300 opacity-90 transition-[color,opacity] group-hover/icon:text-yellow-200 group-hover/icon:opacity-100" />
                   {t('vipDonations.track.keepLink.copy')}

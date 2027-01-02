@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Écran d'un acteur, ouvert depuis la distribution d'une fiche : photo, nom,
-/// biographie, puis ses films et ses séries, les plus connus d'abord (filtrés
+/// biographie, puis ses films, ses séries et ce qu'il a réalisé ou écrit, les plus connus d'abord (filtrés
 /// pour un profil limité). Nom et photo de la fiche s'affichent tout de suite,
 /// pendant le chargement.
 struct PersonScreen: View {
@@ -15,9 +15,6 @@ struct PersonScreen: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             Theme.background.ignoresSafeArea()
-            // Image du titre le plus connu derrière l'en-tête, comme sur la fiche.
-            HeroBackdrop(path: backdrop)
-
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 48) {
                     header
@@ -25,8 +22,10 @@ struct PersonScreen: View {
                     content
                 }
                 .padding(.leading, 168)
-                .padding(.trailing, 80)
+                .padding(.trailing, Theme.Layout.pageTrailing)
                 .padding(.bottom, 100)
+                // Image du titre le plus connu derrière l'en-tête, comme sur la fiche.
+                .cornerBackdrop(backdrop, wideText: true)
             }
             .scrollClipDisabled()
         }
@@ -37,7 +36,7 @@ struct PersonScreen: View {
     }
 
     private var backdrop: String? {
-        page.flatMap { ($0.movies.first ?? $0.series.first)?.item.backdropPath }
+        page.flatMap { (($0.madeFirst ? $0.made.first : nil) ?? $0.movies.first ?? $0.series.first)?.item.backdropPath }
     }
 
     private var name: String {
@@ -54,7 +53,6 @@ struct PersonScreen: View {
                     .font(Theme.display(72))
                     .foregroundStyle(Theme.text)
                     .lineLimit(2)
-                    .minimumScaleFactor(0.6)
                 if let meta {
                     Text(verbatim: meta)
                         .font(Theme.body(27, weight: .medium))
@@ -65,7 +63,11 @@ struct PersonScreen: View {
                     Text(verbatim: bio)
                         .font(Theme.body(26))
                         .foregroundStyle(Theme.text.opacity(0.85))
-                        .lineLimit(4)
+                        .lineLimit(3)
+                        .padding(.top, 6)
+                }
+                if page != nil {
+                    CineGraphButton(entity: CineEntity(kind: .person, tmdbId: person.id, title: name, image: page?.profilePath ?? person.profilePath))
                         .padding(.top, 6)
                 }
             }
@@ -78,10 +80,14 @@ struct PersonScreen: View {
         guard let page else { return nil }
         let life: String? = switch (page.birthYear, page.deathYear) {
         case let (born?, died?): "\(born) – \(died)"
-        case let (born?, nil): String(localized: "Naissance en \(born)", bundle: L10n.bundle)
+        case let (born?, nil):
+            [String(localized: "Naissance en \(born)", bundle: L10n.bundle), page.age.map { String(localized: "\($0) ans", bundle: L10n.bundle) }]
+                .compactMap { $0 }.joined(separator: " · ")
         default: nil
         }
-        let parts = [life, page.placeOfBirth].compactMap { $0 }
+        let seen = Library.ids(model.store[Shelf.watched.key(.movie)]).intersection(page.movies.map(\.item.id)).count
+        let watched = seen == 0 ? nil : String(localized: "Films vus : \(seen)", bundle: L10n.bundle)
+        let parts = [life, page.placeOfBirth, watched].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
@@ -90,29 +96,29 @@ struct PersonScreen: View {
     @ViewBuilder
     private var content: some View {
         if let page {
-            if page.movies.isEmpty && page.series.isEmpty {
+            if page.isEmpty {
                 state(message: Text("Aucun film ni aucune série à montrer pour \(name)."), action: "Retour") {
                     if !router.path.isEmpty { router.path.removeLast() }
                 }
             } else {
+                if page.madeFirst { made(page) }
                 if !page.movies.isEmpty {
-                    CreditRow(title: Text("Films · \(page.movies.count)"), credits: page.movies)
+                    CreditRow(title: Text("Films · \(page.movies.count)"), credits: page.movies, first: !page.madeFirst)
                 }
                 if !page.series.isEmpty {
-                    CreditRow(title: Text("Séries · \(page.series.count)"), credits: page.series)
+                    CreditRow(title: Text("Séries · \(page.series.count)"), credits: page.series, first: page.movies.isEmpty && !page.madeFirst)
                 }
+                if !page.madeFirst, !page.made.isEmpty { made(page) }
             }
         } else if failed {
-            state(message: Text("Impossible de charger la filmographie. Vérifie la connexion de l'Apple TV, puis réessaie."),
-                  action: "Réessayer") { Task { await load() } }
+            LoadFailure("Filmographie injoignable") { Task { await load() } }
         } else {
-            HStack(spacing: 20) {
-                ProgressView()
-                Text("Chargement de la filmographie…")
-                    .font(Theme.body(27))
-                    .foregroundStyle(Theme.textMuted)
-            }
+            Waiting()
         }
+    }
+
+    private func made(_ page: PersonPage) -> some View {
+        CreditRow(title: Text("Réalisation et scénario · \(page.made.count)"), credits: page.made, first: page.madeFirst)
     }
 
     /// Chargement raté ou filmographie vide : un message et un bouton qui prend le focus.
@@ -145,15 +151,18 @@ struct PersonScreen: View {
 private struct CreditRow: View {
     let title: Text
     let credits: [PersonCredit]
+    /// Sa première affiche prend le focus à l'arrivée, plutôt que le bouton de l'en-tête.
+    let first: Bool
 
     @Environment(Router.self) private var router
     @FocusState private var focused: String?
+    @State private var claimed = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             HStack(alignment: .firstTextBaseline, spacing: 24) {
                 title
-                    .font(Theme.display(34))
+                    .font(Theme.display(30))
                     .foregroundStyle(Theme.text)
                 if let caption {
                     Text(verbatim: caption)
@@ -176,6 +185,11 @@ private struct CreditRow: View {
             .scrollClipDisabled()
         }
         .focusSection()
+        .onAppear {
+            guard first, !claimed else { return }
+            claimed = true
+            focused = credits.first?.item.key
+        }
     }
 
     private var caption: String? {

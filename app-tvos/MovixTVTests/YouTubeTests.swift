@@ -86,10 +86,10 @@ struct YouTubeTests {
         #expect(clips.first?.key == "en")
     }
 
-    @Test func clipsAreDistinctAndCapped() {
+    @Test func clipsAreDistinct() {
         let many = (0..<20).map { entry("k\($0)", "Featurette") } + [entry("k0", "Trailer")]
         let clips = VideoClips.sorted(many, language: "fr")
-        #expect(clips.count == VideoClips.maxCount)
+        #expect(clips.count == 20)
         #expect(clips.first?.key == "k0")
         #expect(clips.first?.type == "Trailer")
         #expect(Set(clips.map(\.key)).count == clips.count)

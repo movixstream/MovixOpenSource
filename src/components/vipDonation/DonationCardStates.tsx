@@ -39,7 +39,7 @@ export const DonationPausedCard: React.FC<{ message: string }> = ({ message }) =
 
   return (
     <div className="rounded-[1.25rem] border border-white/10 bg-[#0c0c0c] p-6 text-center sm:p-8">
-      <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white/[0.06] text-yellow-300">
+      <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-white/[0.06] text-yellow-300">
         <PauseCircle className="h-6 w-6" aria-hidden="true" />
       </span>
       <h2 className="mt-4 text-lg font-semibold text-white">{t('vipDonations.donate.paused.title')}</h2>

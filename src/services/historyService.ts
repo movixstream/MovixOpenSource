@@ -55,17 +55,19 @@ export type HistoryStatus = 'in_progress' | 'finished' | 'not_started';
 
 /** Ligne de l'historique : un titre, avec son avancement de série. */
 export interface HistoryListItem extends Omit<ContinueItem, 'position' | 'duration'> {
-  /** Secondes ; null pour un film marqué « Déjà vu » sans aucune progression. */
+  /** Secondes ; null pour un film marqué « Vu » sans aucune progression. */
   position: number | null;
   duration: number | null;
   finished: boolean;
   /** Position/durée (film) ou épisode affiché tirés du temps passé dans un lecteur web. */
   estimated: boolean;
-  /** Titre marqué « Déjà vu » (film vu, série entière vue). */
+  /** Titre marqué « Vu » (film vu, série entière vue). */
   markedWatched: boolean;
+  /** Série vue dont une nouvelle saison est sortie : la ligne mène à son premier épisode. */
+  newSeason: boolean;
   /** Série en mode animé : episodesTotal à null, lien vers le lecteur animé. */
   animeMode: boolean;
-  /** Série : épisodes vus (progression, marque « Déjà vu » ou estimé). Film : null. */
+  /** Série : épisodes vus (progression, marque « Vu » ou estimé). Film : null. */
   episodesWatched: number | null;
   /** Série : épisodes connus (saison 0 exclue), null si inconnu. Film : null. */
   episodesTotal: number | null;
@@ -129,24 +131,39 @@ const DEFAULT_LANGUAGE = 'fr-FR';
 const READ_TIMEOUT_MS = 5000;
 const WRITE_TIMEOUT_MS = 15000;
 
-// Titres retirés pendant cette session (`type:id` → heure du retrait). Une
+// Titres retirés ici (`profil:type:id` → heure du retrait), gardés sur l'appareil. Une
 // lecture du serveur partie avant la fin du retrait, ou un retrait refusé
-// (réseau, limite de débit), ne doit pas faire revenir la carte. Un titre
-// relancé après le retrait (lastWatchedAt plus récent) revient normalement.
-const recentlyHidden = new Map<string, number>();
+// (réseau, limite de débit), ne doit pas faire revenir la carte, même après un
+// rechargement. Un titre relancé après le retrait (lastWatchedAt plus récent) revient normalement.
+const HIDDEN_KEY = 'movix_continue_hidden';
+const HIDDEN_MAX = 300;
 // Retraits en cours : une lecture attend qu'ils soient finis avant de partir.
 const pendingHides = new Set<Promise<boolean>>();
 
+function readHidden(): Record<string, number> {
+  try {
+    const parsed: unknown = JSON.parse(readStorage(HIDDEN_KEY) || '{}');
+    return isObject(parsed) ? parsed as Record<string, number> : {};
+  } catch {
+    return {};
+  }
+}
+
 function hiddenKey(type: string, id: number): string {
-  return `${type}:${id}`;
+  return `${readStorage('selected_profile_id') ?? ''}:${type}:${id}`;
 }
 
 function markHidden(type: string, id: number, at: number): void {
-  recentlyHidden.set(hiddenKey(type, id), at);
+  const kept = Object.entries({ ...readHidden(), [hiddenKey(type, id)]: at })
+    .sort(([, one], [, other]) => other - one)
+    .slice(0, HIDDEN_MAX);
+  try {
+    localStorage.setItem(HIDDEN_KEY, JSON.stringify(Object.fromEntries(kept)));
+  } catch { /* mémoire pleine : le retrait envoyé au serveur suffit d'ordinaire */ }
 }
 
 function isRecentlyHidden(item: ContinueItem): boolean {
-  const hiddenAt = recentlyHidden.get(hiddenKey(item.mediaType, item.tmdbId));
+  const hiddenAt = readHidden()[hiddenKey(item.mediaType, item.tmdbId)];
   if (hiddenAt === undefined) return false;
   const watchedAt = Date.parse(item.lastWatchedAt);
   return !Number.isFinite(watchedAt) || watchedAt <= hiddenAt;
@@ -236,6 +253,7 @@ export async function fetchContinueWatching(language: string): Promise<ContinueI
   // Un retrait en cours d'envoi passe avant : sinon la lecture pourrait
   // renvoyer la carte qu'on vient de retirer.
   if (pendingHides.size > 0) await Promise.allSettled([...pendingHides]);
+  const askedAt = new Date().toISOString();
   try {
     const response = await axios.get(`${MAIN_API}/api/history/continue`, {
       params: {
@@ -247,10 +265,31 @@ export async function fetchContinueWatching(language: string): Promise<ContinueI
     });
     const data = response?.data;
     if (!data || data.complete !== true || !Array.isArray(data.items)) return null;
-    return (data.items as ContinueItem[]).filter((item) => !isRecentlyHidden(item));
+    lastRow = { profileId: owner.profileId, language, askedAt, items: data.items };
+    return lastRow.items.filter((item) => !isRecentlyHidden(item));
   } catch {
     return null;
   }
+}
+
+/** Dernière rangée complète reçue : gardée quand le serveur ne répond pas, comme sur les télés. */
+let lastRow: { profileId: string; language: string; askedAt: string; items: ContinueItem[] } | null = null;
+
+/**
+ * Dernière bonne rangée du profil en cours, ou null.
+ * `askedAt` : ce qui a été lu ici après cet instant n'y est peut-être pas.
+ */
+export function lastContinueRow(language: string): { askedAt: string; items: ContinueItem[] } | null {
+  if (!lastRow || isHistoryDisabled()) return null;
+  if (readOwner()?.profileId !== lastRow.profileId || lastRow.language !== language) return null;
+  return { askedAt: lastRow.askedAt, items: lastRow.items.filter((item) => !isRecentlyHidden(item)) };
+}
+
+/** Titres lus ici depuis `askedAt`, puis la dernière bonne rangée sans eux. */
+export function mergeRecentLocal<T extends { id: number; media_type: string; lastAccessed: string }>(row: T[], askedAt: string, local: T[]): T[] {
+  const recent = local.filter((item) => Date.parse(item.lastAccessed) > Date.parse(askedAt));
+  const seen = new Set(recent.map((item) => `${item.media_type}:${item.id}`));
+  return [...recent, ...row.filter((item) => !seen.has(`${item.media_type}:${item.id}`))];
 }
 
 /** true si l'utilisateur a coupé l'historique dans ses réglages. */
@@ -281,6 +320,7 @@ function toHistoryItem(raw: unknown): HistoryListItem | null {
     finished: raw.finished === true,
     estimated: raw.estimated === true,
     markedWatched: raw.markedWatched === true,
+    newSeason: raw.newSeason === true,
     animeMode: raw.animeMode === true,
     episodesWatched: finiteOrNull(raw.episodesWatched),
     episodesTotal: finiteOrNull(raw.episodesTotal),
@@ -305,7 +345,7 @@ function apiHost(): string | null {
 }
 
 /**
- * Lit une page de l'historique complet du profil (onglet « Historique »).
+ * Lit une page des titres du profil (onglet « En cours »).
  * Les valeurs hors limites sont ramenées aux défauts de la route.
  * @returns `{ ok: true, data }` avec la réponse nettoyée (champs absents →
  *   false / null / 0, lignes sans type ni identifiant TMDB écartées), sinon
@@ -386,11 +426,13 @@ export interface TitleHistoryEpisode {
   marked: boolean;
 }
 
-/** Ce que le serveur sait d'un titre, avec le même classement que l'onglet « Historique ». */
+/** Ce que le serveur sait d'un titre, avec le même classement que les onglets du profil. */
 export interface TitleHistory {
   mediaType: 'movie' | 'tv';
   tmdbId: number;
   status: HistoryStatus;
+  /** Retiré d'« En cours » : il n'a plus d'état jusqu'à la prochaine lecture. */
+  retired: boolean;
   markedWatched: boolean;
   animeMode: boolean;
   /** La position (film, ou épisode courant) vient d'un lecteur web. */
@@ -438,6 +480,7 @@ function toTitleHistory(raw: unknown): TitleHistory | null {
     mediaType: raw.mediaType,
     tmdbId: raw.tmdbId,
     status: HISTORY_STATUSES.includes(raw.status as HistoryStatus) ? (raw.status as HistoryStatus) : 'not_started',
+    retired: raw.retired === true,
     markedWatched: raw.markedWatched === true,
     animeMode: raw.animeMode === true,
     estimated: raw.estimated === true,
@@ -576,7 +619,7 @@ async function sendDelete(path: string): Promise<boolean> {
 
 /**
  * « Supprimer de l'historique » : efface vraiment un titre côté serveur
- * (progression, historique, marques « Déjà vu », statistiques). Définitif.
+ * (progression, historique, marques « Vu », statistiques). Définitif.
  * @returns true si le serveur a accepté (204), false sinon (invité, erreur,
  *   route pas encore déployée) : l'appelant n'efface alors rien en local.
  */
@@ -585,7 +628,8 @@ export function deleteTitleHistory(type: 'movie' | 'tv', id: number): Promise<bo
 }
 
 /**
- * Retire un titre de la rangée « Reprendre » côté serveur.
+ * « Retirer » : enlève un titre d'« En cours » et de « Reprendre » côté serveur.
+ * La progression reste ; le titre revient à la prochaine lecture.
  * @returns true si le serveur a accepté, false sinon (invité, erreur).
  */
 export function hideContinueWatching(type: 'movie' | 'tv', id: number): Promise<boolean> {

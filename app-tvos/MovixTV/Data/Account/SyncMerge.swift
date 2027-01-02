@@ -17,6 +17,13 @@ nonisolated enum SyncMerge {
         let push: Set<String>
     }
 
+    /// Refus définitif de `POST /api/sync` : le même envoi serait toujours refusé, il est abandonné.
+    /// Gardés pour plus tard : 401 (session à renouveler), 408, 429, 5xx et pas de réponse.
+    static func isRefused(_ status: Int?) -> Bool {
+        guard let status else { return false }
+        return (400..<500).contains(status) && ![401, 408, 429].contains(status)
+    }
+
     // Propriétés calculées : un `Regex` n'est pas Sendable, il ne peut pas être stocké en statique.
     private static var syncedPatterns: [Regex<Substring>] {
         [
@@ -26,13 +33,27 @@ nonisolated enum SyncMerge {
             /watchlist_(?:movie|tv)/,
             /watched_(?:movie|tv)/,
             /watched_episodes_tv_\d+/,
+            /favorite_(?:movie|collections)/,
+            /favorites_tv/,
+            /watchlist_collections/,
+            /custom_lists/,
+            /(?:episode|movie|show)ReleaseAlerts/,
+            /live_tv_favorite_channels/,
+            /anti_spoiler/,
+            /settings_disable_history/,
+            /playerSkipSegments/,
+            /privacy_data_collection/,
+            /settings_disable_recommendations/,
         ]
     }
+
+    /// Réglages du site : reçus, jamais envoyés, pour qu'une vieille valeur de la télé ne les change pas.
+    private static let received = [Library.historyDisabledKey, Library.dataCollectionKey, SkipSettings.key, Recommendations.disabledKey]
 
     /// Clé du site recopiée entre la télé et le profil. Les clés propres à la
     /// télé (`movix_tv_*`) et la clé VIP (`access_code`) n'en sont jamais.
     static func isSynced(_ key: String) -> Bool {
-        syncedPatterns.contains { key.wholeMatch(of: $0) != nil }
+        FollowedSettings.keys.contains(key) || syncedPatterns.contains { key.wholeMatch(of: $0) != nil }
     }
 
     private static func isProgress(_ key: String) -> Bool { key.hasPrefix("progress_") }
@@ -46,12 +67,20 @@ nonisolated enum SyncMerge {
             let l = local[key]
             let r = remote[key]
             if l == r { continue }
+            // Profil entièrement vide (serveur en panne) : gardé.
+            if received.contains(key) {
+                if !remote.isEmpty { apply.updateValue(r, forKey: key) }
+                continue
+            }
+            // Réglage qui suit le compte, profil entièrement vide : gardé aussi.
+            if remote.isEmpty, FollowedSettings.keys.contains(key), !pending.contains(key) { continue }
             // `updateValue` : une affectation de `nil` par l'indice retirerait la clé au lieu d'y ranger « supprimer ».
             if isProgress(key) {
                 if l == nil || r == nil {
                     // Absente d'un côté : écrite ou supprimée sur la télé et pas encore envoyée, elle part ;
-                    // sinon c'est le serveur qui l'a ajoutée ou supprimée.
-                    if pending.contains(key), l != nil || r == base[key] { push.insert(key) } else { apply.updateValue(r, forKey: key) }
+                    // sinon c'est le serveur qui l'a ajoutée ou supprimée. Profil entièrement vide : le
+                    // serveur répond ainsi quand il n'a pas pu lire son fichier, rien n'est effacé.
+                    if remote.isEmpty || (pending.contains(key) && (l != nil || r == base[key])) { push.insert(key) } else { apply.updateValue(r, forKey: key) }
                 } else if timestamp(of: r!) > timestamp(of: l!) {
                     apply.updateValue(r, forKey: key)
                 } else {
@@ -119,6 +148,13 @@ nonisolated enum SyncMerge {
         if same(local, base) { return remote }
         // Titre ouvert des deux côtés : la dernière ouverture gagne.
         if let l = lastAccessed(local), let r = lastAccessed(remote), r > l { return remote }
+        // Liste perso changée des deux côtés : ses titres sont réunis.
+        if var l = local as? [String: Any], let r = remote as? [String: Any], let li = l["items"] as? [Any], let ri = r["items"] as? [Any] {
+            let b = base as? [String: Any]
+            l["items"] = unionLists(li, ri, base: b?["items"] as? [Any] ?? [])
+            if same(l["name"], b?["name"]) { l["name"] = r["name"] }
+            return l
+        }
         return local
     }
 
@@ -139,6 +175,7 @@ nonisolated enum SyncMerge {
     /// `base`, comme le site : envoyer la valeur entière effacerait ce qu'un
     /// autre appareil vient d'y ajouter. Vide si rien n'a changé.
     static func ops(key: String, value: String?, base baseRaw: String?) -> [SyncOp] {
+        if received.contains(key) { return [] }
         guard let value else { return [SyncOp(key: key, value: nil)] }
         guard !isProgress(key), let new = parse(value) else { return [SyncOp(key: key, value: value)] }
         let base = baseRaw.flatMap(parse)
@@ -153,7 +190,8 @@ nonisolated enum SyncMerge {
         var patches: [[String: Any]] = []
         var set: [(String, Any)] = []
         for (name, value) in object.sorted(by: { $0.key < $1.key }) where !same(value, old[name]) {
-            guard let list = value as? [Any] else { set.append((name, value)); continue }
+            // Le serveur perdrait les éléments sans identifiant (anciens films, un simple nombre) : liste entière.
+            guard let list = value as? [Any], !list.contains(where: { serverIdentity($0) == nil }) else { set.append((name, value)); continue }
             let (added, removed) = changes(list, base: old[name] as? [Any] ?? [])
             // Les ajouts remplacent ici l'élément de même identité : seuls les disparus sont à retirer.
             let kept = Set(list.map(identity))
@@ -177,9 +215,13 @@ nonisolated enum SyncMerge {
     }
 
     private static func identity(_ element: Any) -> String {
-        guard let object = element as? [String: Any] else { return serialize(element) ?? "" }
+        serverIdentity(element) ?? serialize(element) ?? ""
+    }
+
+    private static func serverIdentity(_ element: Any) -> String? {
+        guard let object = element as? [String: Any] else { return nil }
         let id = ["id", "type", "season", "episode"].map { primitiveText(object[$0]) ?? "" }.joined(separator: "|")
-        return id == "|||" ? (serialize(element) ?? "") : id
+        return id == "|||" ? nil : id
     }
 
     /// Texte d'une valeur JSON simple (chaîne, nombre, booléen) ; `nil` pour

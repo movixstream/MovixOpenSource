@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { settleStoredSeries } from '@/components/profile/seriesMarks';
-import { applyValues, unmarkEpisode, unmarkTitle } from '@/components/profile/watchMarks';
+import { applyValues, leaveWatchlist, seenEpisodes, unmarkEpisode, unmarkTitle } from '@/components/profile/watchMarks';
 import type { DetailsStoredMedia } from '../storedLists';
 
 export interface TvWatchStatus {
@@ -42,7 +42,7 @@ function readTvWatchStatus(id: string): TvWatchStatus {
     status.favorite = has(SERIES_KEYS.favorite);
     status.watched = has(SERIES_KEYS.watched);
     status.episodeWatchlist = lowerCaseKeys(JSON.parse(localStorage.getItem(`watchlist_episodes_tv_${id}`) || '{}'));
-    status.episodeWatched = lowerCaseKeys(JSON.parse(localStorage.getItem(`watched_episodes_tv_${id}`) || '{}'));
+    status.episodeWatched = lowerCaseKeys(Object.fromEntries([...seenEpisodes(readLocal, Number(id))].map((name) => [name, true])));
   } catch (error) {
     console.error('Error loading watch status from localStorage:', error);
   }
@@ -68,6 +68,12 @@ function persistEpisode(id: string, type: EpisodeStatus, episodeKey: string, val
     console.error(`Error updating ${type} in localStorage:`, error);
     return false;
   }
+}
+
+/** Une série vue ou commencée quitte « À voir » tout de suite, sans attendre la réponse du serveur. */
+function dropFromWatchlist(id: string): Partial<TvWatchStatus> {
+  applyValues(localStorage, leaveWatchlist(readLocal, 'tv', Number(id)));
+  return { watchlist: false, episodeWatchlist: {} };
 }
 
 /** Ajoute ou retire la série d'une liste locale. */
@@ -121,7 +127,8 @@ export function useTvWatchStatus(id: string | null, tvShow: { name: string; post
     // Fiche pas encore chargée : l'état seul change.
     if (id && tvShow && !persistSeries(id, tvShow, type, value)) return;
     const unmarked = type === 'watched' && !value;
-    setWatchStatus((previous) => ({ ...previous, [type]: value, ...(unmarked ? { episodeWatched: {} } : {}) }));
+    const left = id && type === 'watched' && value ? dropFromWatchlist(id) : {};
+    setWatchStatus((previous) => ({ ...previous, ...left, [type]: value, ...(unmarked ? { episodeWatched: {} } : {}) }));
     if (type === 'watched') void settle();
   };
 
@@ -129,8 +136,10 @@ export function useTvWatchStatus(id: string | null, tvShow: { name: string; post
     const value = !watchStatus[type][episodeKey];
     if (id && !persistEpisode(id, type, episodeKey, value)) return;
     const unmarked = type === 'episodeWatched' && !value;
+    const left = id && type === 'episodeWatched' && value ? dropFromWatchlist(id) : {};
     setWatchStatus((previous) => ({
       ...previous,
+      ...left,
       watched: previous.watched && !unmarked,
       [type]: { ...previous[type], [episodeKey]: value },
     }));

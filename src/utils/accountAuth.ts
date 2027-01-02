@@ -1,3 +1,5 @@
+import { clearLibrary, SYNC_OUTBOX_STORAGE_KEY } from './syncStorage.ts';
+
 export type AuthMethod = 'discord' | 'google' | 'bip39';
 export type ResolvedUserType = 'oauth' | 'bip39';
 
@@ -30,7 +32,15 @@ interface PendingOauthAuthorizeAction {
   createdAt: number;
 }
 
-type PendingAuthAction = PendingAuthLinkAction | PendingOauthAuthorizeAction;
+/** Code parental oublié : se reconnecter, puis revenir choisir un autre code. */
+interface PendingParentalResetAction {
+  type: 'parental-reset';
+  provider: AuthMethod;
+  returnTo: string;
+  createdAt: number;
+}
+
+type PendingAuthAction = PendingAuthLinkAction | PendingOauthAuthorizeAction | PendingParentalResetAction;
 
 interface ResolvedAccountPayload {
   userType?: ResolvedUserType;
@@ -125,6 +135,15 @@ function isPendingOauthAuthorizeAction(value: PendingAuthAction | null): value i
   );
 }
 
+function isPendingParentalResetAction(value: PendingAuthAction | null): value is PendingParentalResetAction {
+  return Boolean(
+    value &&
+    value.type === 'parental-reset' &&
+    isAuthMethod(value.provider) &&
+    typeof value.returnTo === 'string'
+  );
+}
+
 function readCookie(name: string): string | null {
   if (typeof document === 'undefined') return null;
 
@@ -170,6 +189,10 @@ function parsePendingAuthAction(raw: string | null): PendingAuthAction | null {
     }
 
     if (isFresh && isPendingOauthAuthorizeAction(parsed)) {
+      return parsed;
+    }
+
+    if (isFresh && isPendingParentalResetAction(parsed)) {
       return parsed;
     }
   } catch {
@@ -376,13 +399,74 @@ export function setPendingAuthAuthorize(returnTo: string, clientId?: string | nu
   persistPendingAuthAction(payload);
 }
 
+export function setPendingParentalReset(provider: AuthMethod, returnTo = '/profile-management') {
+  persistPendingAuthAction({ type: 'parental-reset', provider, returnTo, createdAt: Date.now() });
+}
+
 export function clearPendingAuthAction() {
   localStorage.removeItem(PENDING_AUTH_ACTION_KEY);
   clearCookie(PENDING_AUTH_ACTION_COOKIE);
 }
 
-export function clearStoredAuthSession() {
+function clearVip() {
+  ['is_vip', 'access_code', 'access_code_expires'].forEach((key) => localStorage.removeItem(key));
+}
+
+function clearStoredAuthSession() {
   AUTH_KEYS.forEach((key) => localStorage.removeItem(key));
+}
+
+type SyncWindow = Window & {
+  /** Posée par la synchronisation (PersistenceManager, dans App.tsx). */
+  sendPendingSync?: () => Promise<void>;
+  __forceClearInProgress?: boolean;
+};
+
+/** Attend `work` sans jamais échouer ni dépasser le délai : un serveur muet ne doit pas empêcher de se déconnecter. */
+export async function waitBeforeLogout(work: Promise<unknown>, timeoutMs: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<void>((resolve) => { timer = setTimeout(resolve, timeoutMs); });
+  try {
+    await Promise.race([work, deadline]);
+  } catch (error) {
+    console.error('Déconnexion : le serveur n’a pas répondu', error);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** À attendre avant de fermer la session sur le serveur : après, plus rien ne passe. */
+export async function sendPendingSync(): Promise<void> {
+  await waitBeforeLogout((async () => (window as SyncWindow).sendPendingSync?.())(), 15_000);
+}
+
+/**
+ * Déconnecte ce navigateur : oublie le compte, sa clé VIP, son historique et ses listes, même
+ * ce qui n'a pas pu être envoyé. Le compte, lui, garde tout.
+ */
+export function endSession(): void {
+  const syncWindow = window as SyncWindow;
+  // Un visiteur n'a rien sur un serveur : ce qu'il a ici est la seule copie.
+  const isSynced = Boolean(
+    getResolvedAccountContext().userType
+    && localStorage.getItem('auth_token')
+    && localStorage.getItem('selected_profile_id')
+  );
+  const hasAccount = Boolean(localStorage.getItem('auth_token'));
+  // L'effacement ne concerne que ce navigateur : il ne doit pas partir au compte.
+  syncWindow.__forceClearInProgress = true;
+  setTimeout(() => { syncWindow.__forceClearInProgress = false; }, 1000);
+  clearStoredAuthSession();
+  localStorage.removeItem(SYNC_OUTBOX_STORAGE_KEY);
+  if (isSynced) {
+    clearLibrary();
+    // Choix du compte sans copie sur l'appareil, comme sur les télés ; les autres réglages restent.
+    // `movix_continue_hidden` nomme des titres vus.
+    ['anti_spoiler', 'watchPartyNickname', 'movix_continue_hidden'].forEach((key) => localStorage.removeItem(key));
+  }
+  // La clé reste sur le compte ; un visiteur garde celle qu'il a saisie ici.
+  if (hasAccount) clearVip();
+  broadcastAuthChange();
 }
 
 export function broadcastAuthChange() {
@@ -545,8 +629,6 @@ export function persistTvLinkedSession(payload: TvLinkedSessionPayload): void {
       localStorage.setItem('access_code_expires', 'never');
     }
   } else {
-    localStorage.removeItem('is_vip');
-    localStorage.removeItem('access_code');
-    localStorage.removeItem('access_code_expires');
+    clearVip();
   }
 }

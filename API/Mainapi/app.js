@@ -554,6 +554,9 @@ app.use('/api', require('./routes/referral').router);
 app.use('/api', require('./routes/heroPromos').router);
 // « Moments les plus vus » du lecteur : /api/watch-heat/*.
 app.use('/api', require('./routes/watchHeat'));
+// Titres proposés dès le début d'un mot : /api/title-suggestions.
+app.use('/api', require('./routes/titleSuggestions'));
+app.use('/api', require('./routes/releases'));
 app.use('/api/darkiworld', darkiworldRouter);
 app.use('/api/drama', voirdramaRouter);
 app.use('/api/ftv', francetvRouter);
@@ -788,6 +791,9 @@ const appReady = (async () => {
       await ensureColumn('tmdb_media', 'last_aired_on', 'last_aired_on VARCHAR(10) DEFAULT NULL');
       // Anciens titres finis convertis en « Vu », une fois par profil.
       await ensureColumn('watch_history_imports', 'finished_converted_at', 'finished_converted_at DATETIME DEFAULT NULL');
+      // Date de « Retirer » (En cours), et listes « À voir » d'avant leur premier rangement.
+      await ensureColumn('watch_history', 'hidden_at', 'hidden_at DATETIME(3) DEFAULT NULL');
+      await ensureColumn('watch_history_imports', 'watchlist_before', 'watchlist_before JSON DEFAULT NULL');
       // Une série est « Vu » quand tous ses épisodes diffusés le sont.
       await ensureColumn('tmdb_episodes', 'air_date', 'air_date VARCHAR(10) DEFAULT NULL');
       console.log('History tables initialized successfully');

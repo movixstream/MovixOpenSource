@@ -65,7 +65,7 @@ export const PinButton: React.FC<PinButtonProps> = ({
               'transition-transform duration-150 active:scale-90 hover:scale-110',
               isPinned
                 ? 'text-amber-400 hover:text-amber-500'
-                : 'text-neutral-400 hover:text-neutral-100',
+                : 'text-gray-400 hover:text-gray-100',
               className,
             )}
             aria-label={label}

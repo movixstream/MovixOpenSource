@@ -28,6 +28,20 @@ struct PlaybackSaverTests {
         #expect(saver.resumePosition(episode) == 900)
     }
 
+    @Test func watchedRemovedDuringTheCreditsStaysRemoved() {
+        let saver = PlaybackSaver(store: store)
+        saver.save(episode, position: 2900, duration: 3000, ended: false)
+        #expect(Library.watchedEpisodes(store.values, 7) == ["S1E2"])
+        store.setAll(Library.unmarkEpisodes(store.values, tvId: 7, ["S1E2"]))
+        saver.save(episode, position: 2950, duration: 3000, ended: false)
+        #expect(Library.watchedEpisodes(store.values, 7).isEmpty)
+    }
+
+    @Test func aFewSecondsOfErrorVideoIsNotWatched() {
+        PlaybackSaver(store: store).save(episode, position: 8, duration: 8, ended: true)
+        #expect(Library.watchedEpisodes(store.values, 7).isEmpty)
+    }
+
     @Test func nothingIsSavedWithoutADuration() {
         PlaybackSaver(store: store).save(episode, position: 10, duration: 0, ended: true)
         #expect(store[episode.progressKey] == nil)

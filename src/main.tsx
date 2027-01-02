@@ -2,7 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { HelmetProvider } from 'react-helmet-async'
 import ErrorBoundary from './components/ErrorBoundary'
-import './i18n' // Initialize i18n before App
+import i18n from './i18n' // Initialize i18n before App
 import App from './App.tsx'
 import axios from 'axios'
 import { api } from './services/api'
@@ -13,6 +13,7 @@ import { installHttpCache } from './utils/httpCache'
 import { persistTvPlatformFromUrl } from './utils/tvPlatform'
 import { installSegmentedSeasons } from './utils/segmentedSeasons'
 import { installManualEpisodes } from './utils/manualEpisodes'
+import { installGenreNames } from './utils/genreNames'
 import './index.css'
 import './styles/light-mode.css'
 import './styles/halloween.css'
@@ -225,6 +226,9 @@ installSegmentedSeasons(api)
 
 // Compléments locaux aux épisodes absents de TMDB, communs aux fiches et lecteurs.
 installManualEpisodes(axios)
+
+// Noms de genres de Movix à la place de ceux de TMDB, posé après le cache.
+installGenreNames(axios, i18n.t)
 
 // ---------------------------------------------------------------------------
 // Resilience patches — run before the app mounts.

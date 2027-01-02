@@ -25,7 +25,7 @@ class HistoryApiTest {
     private val sample = """{"items":[
         {"mediaType":"tv","tmdbId":1399,"season":2,"episode":1,"position":120.5,"duration":3000,
          "lastWatchedAt":"2026-10-16T10:00:00.000Z","title":"GoT","overview":"Hiver.","posterPath":"/got.jpg",
-         "backdropPath":null,"year":2011,"rating":8.4,"episodeName":"Nord","episodeOverview":"Le mur.","stillPath":"/s.jpg"},
+         "backdropPath":null,"year":2011,"rating":8.4,"episodeName":"Nord","episodeOverview":"Le mur.","stillPath":"/s.jpg","animeMode":true},
         {"mediaType":"movie","tmdbId":550,"season":null,"episode":null,"position":600,"duration":8000,
          "lastWatchedAt":"2026-10-15T10:00:00.000Z","title":null,"overview":null,"posterPath":null,
          "backdropPath":null,"year":null,"rating":null,"episodeName":null,"episodeOverview":null,"stillPath":null}
@@ -63,6 +63,26 @@ class HistoryApiTest {
         assertEquals("2011", item.toContinueEntry()!!.meta?.year)
     }
 
+    @Test
+    fun `retirer de « Reprendre » appelle la route du site`() = runTest {
+        server.enqueue(MockResponse.Builder().code(204).build())
+        api.hide("tok", "p1", MediaType.TV, 1399)
+        val req = server.takeRequest()
+        assertEquals("DELETE /api/history/continue/tv/1399 p1", "${req.method} ${req.url.encodedPath} ${req.url.queryParameter("profileId")}")
+        assertEquals("Bearer tok", req.headers["Authorization"])
+    }
+
+    @Test
+    fun `« En cours » lu page après page`() = runTest {
+        val row = """{"mediaType":"tv","tmdbId":%d,"title":"S","posterPath":"/p.jpg","position":1,"duration":2,"newSeason":true}"""
+        server.enqueue(MockResponse.Builder().body("""{"items":[${List(50) { row.format(it + 1) }.joinToString()}],"total":51}""").build())
+        server.enqueue(MockResponse.Builder().body("""{"items":[${row.format(51)}],"total":51}""").build())
+        val items = api.inProgress("tok", "p1", "fr-FR")
+        assertEquals(51, items.size)
+        assertEquals(listOf("/p.jpg", true), items.last().toContinueEntry()!!.let { listOf(it.posterPath, it.newSeason) })
+        assertEquals(listOf("1", "2"), List(2) { server.takeRequest() }.map { assertEquals("in_progress", it.url.queryParameter("status")); it.url.queryParameter("page") })
+    }
+
     @Test(expected = SessionRevokedException::class)
     fun `401 donne SessionRevokedException`() = runTest {
         server.enqueue(MockResponse.Builder().code(401).body("""{"error":"Unauthorized"}""").build())
@@ -85,6 +105,7 @@ class HistoryApiTest {
     fun `élément converti en entrée de « Reprendre » avec la clé de Library`() {
         val item = json.decodeFromString(ContinueResponse.serializer(), sample).items.first()
         val e = item.toContinueEntry()!!
+        assertEquals(true, item.copy(animeMode = true).toContinueEntry()!!.anime)
         assertEquals("progress_tv_1399_s2_e1", e.key)
         assertEquals(MediaType.TV, e.type)
         assertEquals(2, e.season); assertEquals(1, e.episode)
@@ -97,6 +118,7 @@ class HistoryApiTest {
         val movie = ServerContinueItem(mediaType = "movie", tmdbId = 27205, position = 1.0, duration = 2.0, lastWatchedAt = "x", title = "Inception")
         assertEquals("progress_27205", movie.toContinueEntry()!!.key)
         assertNull(movie.toContinueEntry()!!.season)
+        assertNull(movie.copy(animeMode = false).toContinueEntry()!!.anime)
     }
 
     @Test

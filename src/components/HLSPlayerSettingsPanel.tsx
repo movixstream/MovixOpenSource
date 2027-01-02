@@ -1,13 +1,17 @@
+import { formatSpeed } from '../utils/playerText';
 import React, {
   useCallback, useEffect, useMemo, useRef, useState,
 } from 'react';
+import { CHOICE_BADGE, CHOICE_OFF, CHOICE_ON } from './playerChoice';
+import { SwitchMark } from '@/components/ui/switch';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useLightMode } from '../context/LightModeContext';
 import { ChevronRight, ExternalLink, Gauge, Loader2 } from 'lucide-react';
+import { SmoothRange } from '@/components/ui/SmoothRange';
+import { Tabs } from '@/components/ui/Tabs';
 import ReactCountryFlag from 'react-country-flag';
 import { isPlainLanguageLabel, resolveLanguageCode } from '../utils/languageAliases';
-import { Select, SelectTrigger, SelectContent, SelectItem } from '@/components/ui/select';
-import CustomDropdown from './CustomDropdown';
+import { Select } from '@/components/ui/select';
 import { computeFacets, filterTracks } from '../services/subtitles/index.ts';
 import type { SubtitleFilters, SubtitleTrack } from '../services/subtitles/index.ts';
 import { SubtitleDelayControl } from './subtitles/SubtitleDelayControl';
@@ -44,6 +48,7 @@ import {
   type NextContentPrefs,
 } from '../utils/nextContentPrefs';
 import { PLAYER_CINEMA_ROOMS, type PlayerCinemaRoom } from '@/utils/playerCinemaRoom';
+import { Input } from '@/components/ui/input';
 
 /**
  * Milestone 4 — mapping des `source_main` types (labels internes du panneau
@@ -301,13 +306,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
   const choiceClass = (active: boolean) =>
     `flex-1 px-3 py-2 text-sm rounded-lg transition-colors ${active
       ? 'bg-red-600 text-white font-medium'
-      : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`;
-
-  /** Remplissage rouge d'un curseur, comme les autres réglages du panneau. */
-  const sliderFill = (value: number, min: number, max: number) => {
-    const ratio = max > min ? ((value - min) / (max - min)) * 100 : 0;
-    return `linear-gradient(to right, #dc2626 0%, #dc2626 ${ratio}%, #374151 ${ratio}%, #374151 100%)`;
-  };
+      : 'bg-white/5 text-gray-300 hover:bg-white/10'}`;
 
   const [subtitleFilters, setSubtitleFilters] = useState<SubtitleFilters>({
     lang: 'all',
@@ -534,9 +533,9 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
         bottom: 0,
         maxWidth: '90vw'
       }}
-      className="bg-black z-[10002] flex flex-col border-l border-gray-800 shadow-xl"
+      className="bg-gray-800 z-[10002] flex flex-col border-l border-white/10 shadow-xl"
     >
-            <div className="flex flex-col border-b border-gray-800 mb-4">
+            <div className="flex flex-col border-b border-white/10 mb-4">
               <div className="flex justify-between items-center mb-3 px-4 pt-4">
                 <h3 className="text-white font-medium text-lg">{t('watch.settingsTitle')}</h3>
                 <button
@@ -550,118 +549,33 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                 </button>
               </div>
               {/* Updated Tab Button Container with Horizontal Scrolling */}
-              <div className="relative border-b border-gray-700/60">
+              <div className="relative border-b border-white/10">
                 {/* Scroll Hint for Mobile */}
-                <div className="md:hidden text-xs text-gray-400 text-center py-1 bg-gray-800/50">
+                <div className="md:hidden text-xs text-gray-400 text-center py-1 bg-white/5">
                   {t('watch.swipeForMore')}
                 </div>
 
-                {/* Scrollable Tabs Container */}
-                <div
-                  ref={tabsContainerRef}
-                  className="flex items-center px-2 space-x-1 overflow-x-auto scrollbar-hide scroll-smooth"
-                  style={{
-                    scrollbarWidth: 'none',
-                    msOverflowStyle: 'none'
-                  }}
-                >
-                  {/* Left Scroll Indicator */}
+                {/* `tabsContainerRef` : la largeur du panneau se calcule sur les onglets. */}
+                <div ref={tabsContainerRef} className="px-2">
                   <div className="absolute left-0 top-0 bottom-0 w-4 bg-gradient-to-r from-gray-900 to-transparent pointer-events-none z-10 md:hidden" />
-
-                  {/* Right Scroll Indicator */}
                   <div className="absolute right-0 top-0 bottom-0 w-4 bg-gradient-to-l from-gray-900 to-transparent pointer-events-none z-10 md:hidden" />
-                  {/* Only show Quality tab if not in anime HLS mode */}
-                  {!(isAnime && tvShowId && src.includes('.m3u8')) && (
-                    <motion.button
-                      onClick={() => setSettingsTab('quality')}
-                      className={`relative py-2 px-3 text-sm font-medium rounded-t-md transition-colors duration-200 ease-out flex-shrink-0 min-w-max ${settingsTab === 'quality' ? 'text-white' : 'text-gray-400 hover:text-gray-200'
-                        }`}
-                      whileTap={tapProp({ scale: 0.97 })}
-                    >
-                      {t('watch.qualityTab')}
-                      {settingsTab === 'quality' && <motion.div layoutId="activeSettingsTab" className="absolute bottom-0 left-0 right-0 h-0.5 bg-red-600" />}
-                    </motion.button>
-                  )}
-                  <motion.button
-                    onClick={() => setSettingsTab('format')}
-                    className={`relative py-2 px-3 text-sm font-medium rounded-t-md transition-colors duration-200 ease-out flex-shrink-0 min-w-max ${settingsTab === 'format' ? 'text-white' : 'text-gray-400 hover:text-gray-200'
-                      }`}
-                    whileTap={tapProp({ scale: 0.97 })}
-                  >
-                    {t('watch.formatTab')}
-                    {settingsTab === 'format' && <motion.div layoutId="activeSettingsTab" className="absolute bottom-0 left-0 right-0 h-0.5 bg-red-600" />}
-                  </motion.button>
-                  <motion.button
-                    onClick={() => setSettingsTab('speed')}
-                    className={`relative py-2 px-3 text-sm font-medium rounded-t-md transition-colors duration-200 ease-out flex-shrink-0 min-w-max ${settingsTab === 'speed' ? 'text-white' : 'text-gray-400 hover:text-gray-200'
-                      }`}
-                    whileTap={tapProp({ scale: 0.97 })}
-                  >
-                    {t('watch.speedTab')}
-                    {settingsTab === 'speed' && <motion.div layoutId="activeSettingsTab" className="absolute bottom-0 left-0 right-0 h-0.5 bg-red-600" />}
-                  </motion.button>
-                  {/* Conditional rendering for HLS-specific tabs */}
-                  {audioTracks.length > 0 && (
-                    <motion.button
-                      onClick={() => setSettingsTab('audio')}
-                      className={`relative py-2 px-3 text-sm font-medium rounded-t-md transition-colors duration-200 ease-out flex-shrink-0 min-w-max ${settingsTab === 'audio' ? 'text-white' : 'text-gray-400 hover:text-gray-200'
-                        }`}
-                      whileTap={tapProp({ scale: 0.97 })}
-                    >
-                      {t('watch.audioTab')}
-                      {settingsTab === 'audio' && <motion.div layoutId="activeSettingsTab" className="absolute bottom-0 left-0 right-0 h-0.5 bg-red-600" />}
-                    </motion.button>
-                  )}
-                  {/* Show subtitles tab for all content - it provides external subtitle search and style options */}
-                  <motion.button
-                    onClick={() => setSettingsTab('subtitles')}
-                    className={`relative py-2 px-3 text-sm font-medium rounded-t-md transition-colors duration-200 ease-out flex-shrink-0 min-w-max ${settingsTab === 'subtitles' ? 'text-white' : 'text-gray-400 hover:text-gray-200'
-                      }`}
-                    whileTap={tapProp({ scale: 0.97 })}
-                  >
-                    {t('watch.subtitlesTab')}
-                    {settingsTab === 'subtitles' && <motion.div layoutId="activeSettingsTab" className="absolute bottom-0 left-0 right-0 h-0.5 bg-red-600" />}
-                  </motion.button>
-                  {/* Style tab for subtitle appearance - always visible as it can be useful for future subtitles */}
-                  <motion.button
-                    onClick={() => setSettingsTab('style')}
-                    className={`relative py-2 px-3 text-sm font-medium rounded-t-md transition-colors duration-200 ease-out flex-shrink-0 min-w-max ${settingsTab === 'style' ? 'text-white' : 'text-gray-400 hover:text-gray-200'
-                      }`}
-                    whileTap={tapProp({ scale: 0.97 })}
-                  >
-                    {t('watch.styleST')}
-                    {settingsTab === 'style' && <motion.div layoutId="activeSettingsTab" className="absolute bottom-0 left-0 right-0 h-0.5 bg-red-600" />}
-                  </motion.button>
-                  {/* Add the Progression Tab button */}
-                  <motion.button
-                    onClick={() => setSettingsTab('progression')}
-                    className={`relative py-2 px-3 text-sm font-medium rounded-t-md transition-colors duration-200 ease-out flex-shrink-0 min-w-max ${settingsTab === 'progression' ? 'text-white' : 'text-gray-400 hover:text-gray-200'
-                      }`}
-                    whileTap={tapProp({ scale: 0.97 })}
-                  >
-                    {t('watch.progressionTab')}
-                    {settingsTab === 'progression' && <motion.div layoutId="activeSettingsTab" className="absolute bottom-0 left-0 right-0 h-0.5 bg-red-600" />}
-                  </motion.button>
-                  {/* Audio Enhancer Tab */}
-                  <motion.button
-                    onClick={() => setSettingsTab('enhancer')}
-                    className={`relative py-2 px-3 text-sm font-medium rounded-t-md transition-colors duration-200 ease-out flex-shrink-0 min-w-max ${settingsTab === 'enhancer' ? 'text-white' : 'text-gray-400 hover:text-gray-200'
-                      }`}
-                    whileTap={tapProp({ scale: 0.97 })}
-                  >
-                    {t('watch.audioPlusTab')}
-                    {settingsTab === 'enhancer' && <motion.div layoutId="activeSettingsTab" className="absolute bottom-0 left-0 right-0 h-0.5 bg-red-600" />}
-                  </motion.button>
-                  {/* Video OLED Tab */}
-                  <motion.button
-                    onClick={() => setSettingsTab('oled')}
-                    className={`relative py-2 px-3 text-sm font-medium rounded-t-md transition-colors duration-200 ease-out flex-shrink-0 min-w-max ${settingsTab === 'oled' ? 'text-white' : 'text-gray-400 hover:text-gray-200'
-                      }`}
-                    whileTap={tapProp({ scale: 0.97 })}
-                  >
-                    {t('watch.oledTab')}
-                    {settingsTab === 'oled' && <motion.div layoutId="activeSettingsTab" className="absolute bottom-0 left-0 right-0 h-0.5 bg-red-600" />}
-                  </motion.button>
+                  <Tabs
+                    label={t('watch.settingsTitle')}
+                    active={settingsTab}
+                    onChange={setSettingsTab}
+                    tabs={[
+                      // Pas de qualité à choisir pour un anime en HLS.
+                      ...(isAnime && tvShowId && src.includes('.m3u8') ? [] : [{ id: 'quality' as const, label: t('watch.qualityTab') }]),
+                      { id: 'format', label: t('watch.formatTab') },
+                      { id: 'speed', label: t('watch.speedTab') },
+                      ...(audioTracks.length > 0 ? [{ id: 'audio' as const, label: t('watch.audioTab') }] : []),
+                      { id: 'subtitles', label: t('watch.subtitlesTab') },
+                      { id: 'style', label: t('watch.styleST') },
+                      { id: 'progression', label: t('watch.progressionTab') },
+                      { id: 'enhancer', label: t('watch.audioPlusTab') },
+                      { id: 'oled', label: t('watch.oledTab') },
+                    ]}
+                  />
                 </div>
               </div>
             </div>
@@ -705,7 +619,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                               <button
                                 onClick={runHlsQualityScan}
                                 title={t('watch.qualityCheckTitle')}
-                                className="flex items-center gap-1 text-xs px-2 py-1 rounded-md bg-gray-800/70 hover:bg-gray-700 text-gray-300 hover:text-white whitespace-nowrap"
+                                className="flex items-center gap-1 text-xs px-2 py-1 rounded-[10px] bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white whitespace-nowrap"
                               >
                                 <Gauge className="w-3.5 h-3.5" />
                                 {t('watch.qualityCheck')}
@@ -765,13 +679,10 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                 <button
                                   onClick={() => handleSourceChange(source.type, source.id, source.url)}
                                   disabled={source.type === 'kisskh_main' && loadingKisskh}
-                                  className={`w-full flex-1 px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center ${isActive ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'
-                                    } ${onlyQualityMenu && embedType && embedUrl && source.type === embedType && source.url === embedUrl ? 'ring-2 ring-red-500 bg-gray-800/80' : ''} ${''
-                                    }`}
+                                  className={`w-full flex-1 px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center ${isActive || (onlyQualityMenu && embedType && embedUrl && source.type === embedType && source.url === embedUrl) ? CHOICE_ON : CHOICE_OFF}`}
                                 >
                                   <div className="min-w-0 flex flex-1 flex-col">
-                                    <span className={`${isActive ? 'text-red-600 font-medium' : 'text-white'} ${''
-                                      }`}>
+                                    <span>
                                       {source.type === 'vodix_main' && <VodixMark className="mr-2 inline-block h-[1.15em] w-[1.15em] align-[-0.2em]" />}
                                       {source.label}
                                       {topLevelForPin && pinnedSourceId === topLevelForPin && (
@@ -798,9 +709,9 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                       />
                                     )}
                                     {onlyQualityMenu && embedType && embedUrl && source.type === embedType && source.url === embedUrl && (
-                                      <span className="ml-2 text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.inProgress')}</span>
+                                      <span className={CHOICE_BADGE}>{t('watch.inProgress')}</span>
                                     )}
-                                    {isActive && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                                    {isActive && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                                   </div>
                                 </button>
                                 {topLevelForPin && (
@@ -825,7 +736,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                       animate={{ opacity: 1, y: 0 }}
                                       exit={{ opacity: 0 }}
                                       transition={getTransition({ duration: 0.15 })}
-                                      className="ml-4 pl-2 border-l-2 border-gray-700 mb-2"
+                                      className="ml-4 pl-2 border-l-2 border-white/10 mb-2"
                                     >
                                       {sortedDarkinoMemo.map((darkiSource, index) => {
                                         // Updated isActive for individual Darkino sources
@@ -840,11 +751,10 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                           >
                                             <button
                                               onClick={() => handleSourceChange('darkino', `darkino_${index}`, darkiSource.m3u8 || '')}
-                                              className={`w-full flex-1 px-4 py-2 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center ${isDarkinoSourceActive ? 'bg-gray-800/80 border-l-2 border-red-600 pl-3' : 'bg-gray-900/40 text-gray-300'
-                                                }`}
+                                              className={`w-full flex-1 px-4 py-2 text-sm text-left rounded-lg flex justify-between items-center ${isDarkinoSourceActive ? CHOICE_ON : CHOICE_OFF}`}
                                             >
                                               <div className="min-w-0 flex flex-1 flex-col">
-                                                <span className={isDarkinoSourceActive ? 'text-red-600 font-medium' : 'text-white'}>
+                                                <span>
                                                   {darkiSource.label || darkiSource.quality || `Source ${index + 1}`}
                                                   {pinnedHosterId === darkiSource.type && darkiSource.type !== 'unknown' && (
                                                     <span className="ml-2 text-xs text-amber-400 font-semibold">#1</span>
@@ -854,7 +764,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                               </div>
                                               <div className="ml-3 flex items-center gap-2">
                                                 <span className="text-xs text-gray-400">{darkiSource.language || t('watch.french')}</span>
-                                                {isDarkinoSourceActive && <span className="text-xs px-2 py-0.5 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                                                {isDarkinoSourceActive && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                                               </div>
                                             </button>
                                             {renderHosterPin(darkiSource.type)}
@@ -874,7 +784,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                       animate={{ opacity: 1, scale: 1 }}
                                       exit={{ opacity: 0, scale: 0.95 }}
                                       transition={getTransition({ duration: 0.2, ease: "easeOut" })}
-                                      className="ml-4 pl-2 border-l-2 border-gray-700 mb-2"
+                                      className="ml-4 pl-2 border-l-2 border-white/10 mb-2"
                                     >
                                       {seekStreamingNexusGroupsMemo.map((group, groupIndex) => (
                                         <HLSServerSelector
@@ -923,11 +833,10 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                           >
                                             <button
                                               onClick={() => handleSourceChange('nexus_hls', `nexus_hls_${sourceIndex}`, nexusSource.url || '')}
-                                              className={`w-full flex-1 px-4 py-2 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center ${isNexusHlsActive ? 'bg-gray-800/80 border-l-2 border-red-600 pl-3' : 'bg-gray-900/40 text-gray-300'
-                                                }`}
+                                              className={`w-full flex-1 px-4 py-2 text-sm text-left rounded-lg flex justify-between items-center ${isNexusHlsActive ? CHOICE_ON : CHOICE_OFF}`}
                                             >
                                               <div className="min-w-0 flex flex-1 flex-col">
-                                                <span className={isNexusHlsActive ? 'text-red-600 font-medium' : 'text-white'}>
+                                                <span>
                                               🚀 {nexusSource.label || `Nexus HLS ${index + 1}`}
                                               {pinnedHosterId === nexusSource.type && nexusSource.type !== 'unknown' && (
                                                 <span className="ml-2 text-xs text-amber-400 font-semibold">#1</span>
@@ -935,7 +844,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                             </span>
                                                 {renderSourceQualityMeta(nexusSource.url, isNexusHlsActive, undefined, nexusSource.label || `Nexus HLS ${index + 1}`)}
                                               </div>
-                                              {isNexusHlsActive && <span className="ml-2 text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                                              {isNexusHlsActive && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                                             </button>
                                             {renderHosterPin(nexusSource.type)}
                                             {renderCopySourceButton(nexusSource.url)}
@@ -956,11 +865,10 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                           >
                                             <button
                                               onClick={() => handleSourceChange('nexus_file', `nexus_file_${index}`, nexusSource.url || '')}
-                                              className={`w-full flex-1 px-4 py-2 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center ${isNexusFileActive ? 'bg-gray-800/80 border-l-2 border-red-600 pl-3' : 'bg-gray-900/40 text-gray-300'
-                                                }`}
+                                              className={`w-full flex-1 px-4 py-2 text-sm text-left rounded-lg flex justify-between items-center ${isNexusFileActive ? CHOICE_ON : CHOICE_OFF}`}
                                             >
                                               <div className="min-w-0 flex flex-1 flex-col">
-                                                <span className={isNexusFileActive ? 'text-red-600 font-medium' : 'text-white'}>
+                                                <span>
                                               📁 {nexusSource.label || `Nexus File ${index + 1}`}
                                               {pinnedHosterId === nexusSource.type && nexusSource.type !== 'unknown' && (
                                                 <span className="ml-2 text-xs text-amber-400 font-semibold">#1</span>
@@ -968,7 +876,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                             </span>
                                                 {renderSourceQualityMeta(nexusSource.url, isNexusFileActive, undefined, nexusSource.label || `Nexus File ${index + 1}`)}
                                               </div>
-                                              {isNexusFileActive && <span className="ml-2 text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                                              {isNexusFileActive && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                                             </button>
                                             {renderHosterPin(nexusSource.type)}
                                             {renderCopySourceButton(nexusSource.url)}
@@ -987,7 +895,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                       animate={{ opacity: 1, y: 0 }}
                                       exit={{ opacity: 0 }}
                                       transition={getTransition({ duration: 0.15 })}
-                                      className="ml-4 pl-2 border-l-2 border-gray-700 mb-2"
+                                      className="ml-4 pl-2 border-l-2 border-white/10 mb-2"
                                     >
                                       {omegaSources && omegaSources.length > 0 && (
                                         <div className="mb-2 mr-2 px-3 py-2 bg-yellow-500/10 border border-yellow-500/20 rounded text-xs text-yellow-500 italic flex items-center gap-2">
@@ -1005,7 +913,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                               animate={{ opacity: 1 }}
                                               transition={getTransition({ duration: 0.1, delay: index * 0.02 })}
                                               onClick={() => handleSourceChange('omega', `omega_${index}`, omegaSource.link || '')}
-                                              className={`w-full flex-1 px-4 py-2 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center bg-gray-900/40 text-gray-300 ${isEmbedActive ? 'ring-2 ring-red-500 bg-gray-800/80' : ''}`}
+                                              className={`w-full flex-1 px-4 py-2 text-sm text-left rounded-lg flex justify-between items-center ${isEmbedActive ? CHOICE_ON : CHOICE_OFF}`}
                                             >
                                               <span>
                                                 {capitalizeFirstLetter(omegaSource.player || t('watch.playerN', { n: index + 1 }))}
@@ -1016,7 +924,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                               {(omegaSource.player?.toLowerCase().includes('supervideo') || omegaSource.player?.toLowerCase().includes('dropload')) && (
                                                 <span className="text-xs text-gray-400">{t('watch.noAds')}</span>
                                               )}
-                                              {isEmbedActive && <span className="ml-2 text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.inProgress')}</span>}
+                                              {isEmbedActive && <span className={CHOICE_BADGE}>{t('watch.inProgress')}</span>}
                                             </motion.button>
                                             {renderHosterPin(hosterId)}
                                           </div>
@@ -1034,7 +942,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                       animate={{ opacity: 1, y: 0 }}
                                       exit={{ opacity: 0 }}
                                       transition={getTransition({ duration: 0.15 })}
-                                      className="ml-4 pl-2 border-l-2 border-gray-700 mb-2"
+                                      className="ml-4 pl-2 border-l-2 border-white/10 mb-2"
                                     >
                                       {coflixSources && coflixSources.length > 0 && coflixSources.map((coflixSource: any, index: number) => {
                                         const coflixUrl = getCoflixPreferredUrl(coflixSource);
@@ -1047,7 +955,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                               animate={{ opacity: 1 }}
                                               transition={getTransition({ duration: 0.1, delay: index * 0.02 })}
                                               onClick={() => handleSourceChange('coflix', `coflix_${index}`, coflixUrl)}
-                                              className={`w-full flex-1 px-4 py-2 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center bg-gray-900/40 text-gray-300 ${isCoflixActive ? 'ring-2 ring-red-500 bg-gray-800/80' : ''}`}
+                                              className={`w-full flex-1 px-4 py-2 text-sm text-left rounded-lg flex justify-between items-center ${isCoflixActive ? CHOICE_ON : CHOICE_OFF}`}
                                             >
                                               <span>
                                                 {(coflixSource.quality || `Source ${index + 1}`).split('/')[0].trim() || `Source ${index + 1}`}
@@ -1056,7 +964,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                                 )}
                                               </span>
                                               <span className="text-xs text-gray-400">{coflixSource.language || t('watch.french')}</span>
-                                              {isCoflixActive && <span className="ml-2 text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.inProgress')}</span>}
+                                              {isCoflixActive && <span className={CHOICE_BADGE}>{t('watch.inProgress')}</span>}
                                             </motion.button>
                                             {renderHosterPin(hosterId)}
                                           </div>
@@ -1074,7 +982,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                       animate={{ opacity: 1, y: 0 }}
                                       exit={{ opacity: 0 }}
                                       transition={getTransition({ duration: 0.15 })}
-                                      className="ml-4 pl-2 border-l-2 border-gray-700 mb-2"
+                                      className="ml-4 pl-2 border-l-2 border-white/10 mb-2"
                                     >
                                       {fstreamSources && fstreamSources.length > 0 && (() => {
                                         const sourcesByCategory = fstreamSources.reduce((acc: Record<string, any[]>, s: any) => {
@@ -1110,7 +1018,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                                       animate={{ opacity: 1 }}
                                                       transition={getTransition({ duration: 0.1, delay: index * 0.02 })}
                                                       onClick={() => handleSourceChange('fstream', `fstream_${index}`, fstreamSource.decoded_url || '')}
-                                                      className={`w-full flex-1 px-4 py-2 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center bg-gray-900/40 text-gray-300 ${isFstreamActive ? 'ring-2 ring-red-500 bg-gray-800/80' : ''}`}
+                                                      className={`w-full flex-1 px-4 py-2 text-sm text-left rounded-lg flex justify-between items-center ${isFstreamActive ? CHOICE_ON : CHOICE_OFF}`}
                                                     >
                                                       <span>
                                                         {fstreamSource.label}
@@ -1120,7 +1028,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                                       </span>
                                                       <div className="flex items-center gap-2">
                                                         <span className="text-xs text-gray-500">{fstreamSource.category}</span>
-                                                        {isFstreamActive && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.inProgress')}</span>}
+                                                        {isFstreamActive && <span className={CHOICE_BADGE}>{t('watch.inProgress')}</span>}
                                                       </div>
                                                     </motion.button>
                                                     {renderHosterPin(hosterId)}
@@ -1144,7 +1052,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                       animate={{ opacity: 1, y: 0 }}
                                       exit={{ opacity: 0 }}
                                       transition={getTransition({ duration: 0.15 })}
-                                      className="ml-4 pl-2 border-l-2 border-gray-700 mb-2"
+                                      className="ml-4 pl-2 border-l-2 border-white/10 mb-2"
                                     >
                                       {wiflixSources && wiflixSources.length > 0 && (() => {
                                         const sourcesByCategory = wiflixSources.reduce((acc: Record<string, any[]>, s: any) => {
@@ -1177,7 +1085,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                                       animate={{ opacity: 1 }}
                                                       transition={getTransition({ duration: 0.1, delay: index * 0.02 })}
                                                       onClick={() => handleSourceChange('wiflix', `wiflix_${index}`, wiflixSource.url || '')}
-                                                      className={`w-full flex-1 px-4 py-2 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center bg-gray-900/40 text-gray-300 ${isWiflixActive ? 'ring-2 ring-red-500 bg-gray-800/80' : ''}`}
+                                                      className={`w-full flex-1 px-4 py-2 text-sm text-left rounded-lg flex justify-between items-center ${isWiflixActive ? CHOICE_ON : CHOICE_OFF}`}
                                                     >
                                                       <span>
                                                         {wiflixSource.label}
@@ -1187,7 +1095,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                                       </span>
                                                       <div className="flex items-center gap-2">
                                                         <span className="text-xs text-gray-500">{wiflixSource.category}</span>
-                                                        {isWiflixActive && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.inProgress')}</span>}
+                                                        {isWiflixActive && <span className={CHOICE_BADGE}>{t('watch.inProgress')}</span>}
                                                       </div>
                                                     </motion.button>
                                                     {renderHosterPin(hosterId)}
@@ -1211,7 +1119,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                       animate={{ opacity: 1, y: 0 }}
                                       exit={{ opacity: 0 }}
                                       transition={getTransition({ duration: 0.15 })}
-                                      className="ml-4 pl-2 border-l-2 border-gray-700 mb-2"
+                                      className="ml-4 pl-2 border-l-2 border-white/10 mb-2"
                                     >
                                       {j1fSources && j1fSources.length > 0 && (() => {
                                         const sourcesByCategory = j1fSources.reduce((acc: Record<string, any[]>, s: any) => {
@@ -1244,7 +1152,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                                       animate={{ opacity: 1 }}
                                                       transition={getTransition({ duration: 0.1, delay: index * 0.02 })}
                                                       onClick={() => handleSourceChange('j1f', `j1f_${index}`, j1fSource.url || '')}
-                                                      className={`w-full flex-1 px-4 py-2 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center bg-gray-900/40 text-gray-300 ${isJ1fActive ? 'ring-2 ring-red-500 bg-gray-800/80' : ''}`}
+                                                      className={`w-full flex-1 px-4 py-2 text-sm text-left rounded-lg flex justify-between items-center ${isJ1fActive ? CHOICE_ON : CHOICE_OFF}`}
                                                     >
                                                       <span>
                                                         {j1fSource.label}
@@ -1254,7 +1162,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                                       </span>
                                                       <div className="flex items-center gap-2">
                                                         <span className="text-xs text-gray-500">{j1fSource.category}</span>
-                                                        {isJ1fActive && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.inProgress')}</span>}
+                                                        {isJ1fActive && <span className={CHOICE_BADGE}>{t('watch.inProgress')}</span>}
                                                       </div>
                                                     </motion.button>
                                                     {renderHosterPin(hosterId)}
@@ -1278,7 +1186,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                       animate={{ opacity: 1, y: 0 }}
                                       exit={{ opacity: 0 }}
                                       transition={getTransition({ duration: 0.15 })}
-                                      className="ml-4 pl-2 border-l-2 border-gray-700 mb-2"
+                                      className="ml-4 pl-2 border-l-2 border-white/10 mb-2"
                                     >
                                       {swiftflowSources && swiftflowSources.length > 0 && (() => {
                                         const sourcesByCategory = swiftflowSources.reduce((acc: Record<string, any[]>, s: any) => {
@@ -1311,7 +1219,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                                       animate={{ opacity: 1 }}
                                                       transition={getTransition({ duration: 0.1, delay: index * 0.02 })}
                                                       onClick={() => handleSourceChange('swiftflow', `swiftflow_${index}`, swiftflowSource.url || '')}
-                                                      className={`w-full flex-1 px-4 py-2 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center bg-gray-900/40 text-gray-300 ${isSwiftflowActive ? 'ring-2 ring-red-500 bg-gray-800/80' : ''}`}
+                                                      className={`w-full flex-1 px-4 py-2 text-sm text-left rounded-lg flex justify-between items-center ${isSwiftflowActive ? CHOICE_ON : CHOICE_OFF}`}
                                                     >
                                                       <span>
                                                         {swiftflowSource.label}
@@ -1321,7 +1229,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                                       </span>
                                                       <div className="flex items-center gap-2">
                                                         <span className="text-xs text-gray-500">{swiftflowSource.category}</span>
-                                                        {isSwiftflowActive && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.inProgress')}</span>}
+                                                        {isSwiftflowActive && <span className={CHOICE_BADGE}>{t('watch.inProgress')}</span>}
                                                       </div>
                                                     </motion.button>
                                                     {renderHosterPin(hosterId)}
@@ -1345,7 +1253,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                       animate={{ opacity: 1, y: 0 }}
                                       exit={{ opacity: 0 }}
                                       transition={getTransition({ duration: 0.15 })}
-                                      className="ml-4 pl-2 border-l-2 border-gray-700 mb-2"
+                                      className="ml-4 pl-2 border-l-2 border-white/10 mb-2"
                                     >
                                       {viperSources && viperSources.length > 0 && sortedViperMemo.map((viperSource: any, index: number) => {
                                         const isViperActive = embedType === 'viper' && embedUrl === viperSource.url;
@@ -1356,7 +1264,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                               animate={{ opacity: 1 }}
                                               transition={getTransition({ duration: 0.1, delay: index * 0.02 })}
                                               onClick={() => handleSourceChange('viper', `viper_${index}`, viperSource.url || '')}
-                                              className={`w-full flex-1 px-4 py-2 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center bg-gray-900/40 text-gray-300 ${isViperActive ? 'ring-2 ring-red-500 bg-gray-800/80' : ''}`}
+                                              className={`w-full flex-1 px-4 py-2 text-sm text-left rounded-lg flex justify-between items-center ${isViperActive ? CHOICE_ON : CHOICE_OFF}`}
                                             >
                                               <span>
                                                 {viperSource.label}
@@ -1367,7 +1275,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                               <div className="flex items-center gap-2">
                                                 <span className="text-xs text-gray-400">{viperSource.quality}</span>
                                                 <span className="text-xs text-gray-500">{viperSource.language}</span>
-                                                {isViperActive && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.inProgress')}</span>}
+                                                {isViperActive && <span className={CHOICE_BADGE}>{t('watch.inProgress')}</span>}
                                               </div>
                                             </motion.button>
                                             {renderHosterPin(viperSource.type)}
@@ -1388,7 +1296,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                       animate={{ opacity: 1, scale: 1 }}
                                       exit={{ opacity: 0, scale: 0.95 }}
                                       transition={getTransition({ duration: 0.2, ease: "easeOut" })}
-                                      className="ml-4 pl-2 border-l-2 border-gray-700 mb-2"
+                                      className="ml-4 pl-2 border-l-2 border-white/10 mb-2"
                                     >
                                       {sortedVoxMemo.map((vSource, index) => {
                                         const isVoxSourceActive = embedType === 'vox' && embedUrl === vSource.link;
@@ -1399,17 +1307,17 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                               animate={{ opacity: 1, x: 0 }}
                                               transition={getTransition({ duration: 0.2, delay: index * 0.03 })}
                                               onClick={() => handleSourceChange('vox', index.toString(), vSource.link)}
-                                              className={`w-full flex-1 px-4 py-2 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center bg-gray-900/40 text-gray-300 ${isVoxSourceActive ? 'ring-2 ring-red-500 bg-gray-800/80' : ''}`}
+                                              className={`w-full flex-1 px-4 py-2 text-sm text-left rounded-lg flex justify-between items-center ${isVoxSourceActive ? CHOICE_ON : CHOICE_OFF}`}
                                             >
                                               <div className="flex flex-col">
-                                                <span className={isVoxSourceActive ? 'text-red-600 font-medium' : 'text-white'}>
+                                                <span>
                                                   {vSource.name}
                                                   {pinnedHosterId === vSource.type && vSource.type !== 'unknown' && (
                                                     <span className="ml-2 text-xs text-amber-400 font-semibold">#1</span>
                                                   )}
                                                 </span>
                                               </div>
-                                              {isVoxSourceActive && <span className="text-xs px-2 py-0.5 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                                              {isVoxSourceActive && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                                             </motion.button>
                                             {renderHosterPin(vSource.type)}
                                           </div>
@@ -1429,7 +1337,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                       animate={{ opacity: 1, y: 0 }}
                                       exit={{ opacity: 0 }}
                                       transition={getTransition({ duration: 0.15 })}
-                                      className="ml-4 pl-2 border-l-2 border-gray-700 mb-2"
+                                      className="ml-4 pl-2 border-l-2 border-white/10 mb-2"
                                     >
                                       {[
                                         { id: 'vidy', label: 'Vidy' },
@@ -1468,11 +1376,11 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                             animate={{ opacity: 1 }}
                                             transition={getTransition({ duration: 0.1, delay: index * 0.02 })}
                                             onClick={() => handleSourceChange('vostfr', vostfrSource.id, sourceUrl)}
-                                            className={`w-full px-4 py-2 text-sm text-left hover:bg-gray-800/80 rounded-lg mb-2 flex justify-between items-center bg-gray-900/40 text-gray-300 ${isVostfrActive ? 'ring-2 ring-red-500 bg-gray-800/80' : ''}`}
+                                            className={`w-full px-4 py-2 text-sm text-left rounded-lg mb-2 flex justify-between items-center ${isVostfrActive ? CHOICE_ON : CHOICE_OFF}`}
                                           >
                                             <span>{vostfrSource.label}</span>
                                             <span className="text-xs text-gray-400">{t('watch.voVostfr')}</span>
-                                            {isVostfrActive && <span className="ml-2 text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.inProgress')}</span>}
+                                            {isVostfrActive && <span className={CHOICE_BADGE}>{t('watch.inProgress')}</span>}
                                           </motion.button>
                                         );
                                       })}
@@ -1489,7 +1397,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                       animate={{ opacity: 1, scale: 1 }}
                                       exit={{ opacity: 0, scale: 0.95 }}
                                       transition={{ duration: 0.2, ease: "easeOut" }}
-                                      className="ml-4 pl-2 border-l-2 border-gray-700 mb-2"
+                                      className="ml-4 pl-2 border-l-2 border-white/10 mb-2"
                                     >
                                       {(source.children ?? []).map((version: { id: string; label: string; detail?: string; url: string }, index: number) => {
                                         const isVersionActive = src === version.url;
@@ -1503,14 +1411,14 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                           >
                                             <button
                                               onClick={() => handleSourceChange('mp4', version.id, version.url)}
-                                              className={`w-full flex-1 px-4 py-2 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center bg-gray-900/40 text-gray-300 ${isVersionActive ? 'ring-2 ring-red-500 bg-gray-800/80' : ''}`}
+                                              className={`w-full flex-1 px-4 py-2 text-sm text-left rounded-lg flex justify-between items-center ${isVersionActive ? CHOICE_ON : CHOICE_OFF}`}
                                             >
                                               <div className="min-w-0 flex flex-1 flex-col">
-                                                <span className={isVersionActive ? 'text-red-600 font-medium' : 'text-white'}>{version.label}</span>
+                                                <span>{version.label}</span>
                                                 {version.detail && <span className="text-xs text-gray-400">{version.detail}</span>}
                                                 {renderSourceQualityMeta(version.url, isVersionActive, undefined, version.label)}
                                               </div>
-                                              {isVersionActive && <span className="text-xs px-2 py-0.5 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                                              {isVersionActive && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                                             </button>
                                             {renderCopySourceButton(version.url)}
                                           </motion.div>
@@ -1529,7 +1437,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                       animate={{ opacity: 1, scale: 1 }}
                                       exit={{ opacity: 0, scale: 0.95 }}
                                       transition={getTransition({ duration: 0.2, ease: "easeOut" })}
-                                      className="ml-4 pl-2 border-l-2 border-gray-700 mb-2"
+                                      className="ml-4 pl-2 border-l-2 border-white/10 mb-2"
                                     >
                                       {purstreamSources && purstreamSources.length > 0 ? (
                                         sortedBravoMemo.map((bravoSource, index) => {
@@ -1544,10 +1452,10 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                             >
                                               <button
                                                 onClick={() => handleSourceChange('bravo', `bravo_${index}`, bravoSource.url)}
-                                                className={`w-full flex-1 px-4 py-2 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center bg-gray-900/40 text-gray-300 ${isBravoActive ? 'ring-2 ring-red-500 bg-gray-800/80' : ''}`}
+                                                className={`w-full flex-1 px-4 py-2 text-sm text-left rounded-lg flex justify-between items-center ${isBravoActive ? CHOICE_ON : CHOICE_OFF}`}
                                               >
                                                 <div className="min-w-0 flex flex-1 flex-col">
-                                                  <span className={isBravoActive ? 'text-red-600 font-medium' : 'text-white'}>
+                                                  <span>
                                                     {bravoSource.label}
                                                     {pinnedHosterId === bravoSource.type && bravoSource.type !== 'unknown' && (
                                                       <span className="ml-2 text-xs text-amber-400 font-semibold">#1</span>
@@ -1555,7 +1463,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                                   </span>
                                                   {renderSourceQualityMeta(bravoSource.url, isBravoActive, undefined, bravoSource.label)}
                                                 </div>
-                                                {isBravoActive && <span className="text-xs px-2 py-0.5 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                                                {isBravoActive && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                                               </button>
                                               {renderHosterPin(bravoSource.type)}
                                               {renderCopySourceButton(bravoSource.url)}
@@ -1580,7 +1488,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                       animate={{ opacity: 1, y: 0 }}
                                       exit={{ opacity: 0 }}
                                       transition={getTransition({ duration: 0.15 })}
-                                      className="ml-4 pl-2 border-l-2 border-gray-700 mb-2"
+                                      className="ml-4 pl-2 border-l-2 border-white/10 mb-2"
                                     >
                                       {sortedViperMemo.map((vSource, index) => {
                                         const isViperSourceActive = embedType === 'viper' && embedUrl === vSource.url && onlyQualityMenu === false;
@@ -1592,11 +1500,10 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                               animate={{ opacity: 1 }}
                                               transition={getTransition({ duration: 0.1, delay: index * 0.02 })}
                                               onClick={() => handleSourceChange('viper', index.toString(), vSource.url)}
-                                              className={`w-full flex-1 px-3 py-2 text-xs text-left hover:bg-gray-800 rounded-md flex justify-between items-center ${isViperSourceActive ? 'bg-gray-800/80' : 'text-gray-300'
-                                                }`}
+                                              className={`w-full flex-1 px-3 py-2 text-xs text-left rounded-md flex justify-between items-center ${isViperSourceActive ? CHOICE_ON : CHOICE_OFF}`}
                                             >
                                               <div className="flex flex-col">
-                                                <span className={`${isViperSourceActive ? 'text-red-500 font-medium' : 'text-gray-300'}`}>
+                                                <span>
                                                   {vSource.label}
                                                   {pinnedHosterId === vSource.type && vSource.type !== 'unknown' && (
                                                     <span className="ml-2 text-[10px] text-amber-400 font-semibold">#1</span>
@@ -1639,10 +1546,9 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                         setVideoAspectRatio('cover');
                         // setShowSettings(false); // REMOVED
                       }}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg mb-2 flex justify-between items-center ${videoAspectRatio === 'cover' ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'
-                        }`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg mb-2 flex justify-between items-center ${videoAspectRatio === 'cover' ? CHOICE_ON : CHOICE_OFF}`}
                     >
-                      <span className={videoAspectRatio === 'cover' ? 'text-red-600 font-medium' : 'text-white'}>{t('watch.formatFill')}</span>
+                      <span>{t('watch.formatFill')}</span>
                       <span className="text-xs text-gray-400">{t('watch.formatFillDesc')}</span>
                     </button>
                     <button
@@ -1650,10 +1556,9 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                         setVideoAspectRatio('contain');
                         // setShowSettings(false); // REMOVED
                       }}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg mb-2 flex justify-between items-center ${videoAspectRatio === 'contain' ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'
-                        }`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg mb-2 flex justify-between items-center ${videoAspectRatio === 'contain' ? CHOICE_ON : CHOICE_OFF}`}
                     >
-                      <span className={videoAspectRatio === 'contain' ? 'text-red-600 font-medium' : 'text-white'}>{t('watch.formatFit')}</span>
+                      <span>{t('watch.formatFit')}</span>
                       <span className="text-xs text-gray-400">{t('watch.formatFitDesc')}</span>
                     </button>
                     <button
@@ -1661,10 +1566,9 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                         setVideoAspectRatio('16:9');
                         // setShowSettings(false); // REMOVED
                       }}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg mb-2 flex justify-between items-center ${videoAspectRatio === '16:9' ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'
-                        }`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg mb-2 flex justify-between items-center ${videoAspectRatio === '16:9' ? CHOICE_ON : CHOICE_OFF}`}
                     >
-                      <span className={videoAspectRatio === '16:9' ? 'text-red-600 font-medium' : 'text-white'}>16:9</span>
+                      <span>16:9</span>
                       <span className="text-xs text-gray-400">{t('watch.formatWide')}</span>
                     </button>
                     <button
@@ -1672,10 +1576,9 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                         setVideoAspectRatio('4:3');
                         // setShowSettings(false); // REMOVED
                       }}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg mb-2 flex justify-between items-center ${videoAspectRatio === '4:3' ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'
-                        }`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg mb-2 flex justify-between items-center ${videoAspectRatio === '4:3' ? CHOICE_ON : CHOICE_OFF}`}
                     >
-                      <span className={videoAspectRatio === '4:3' ? 'text-red-600 font-medium' : 'text-white'}>4:3</span>
+                      <span>4:3</span>
                       <span className="text-xs text-gray-400">{t('watch.formatStandard')}</span>
                     </button>
                     <button
@@ -1683,34 +1586,31 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                         setVideoAspectRatio('original');
                         // setShowSettings(false); // REMOVED
                       }}
-                      className={`w-full px-3 py-2 text-sm text-left hover:bg-gray-800/50 rounded flex justify-between items-center ${videoAspectRatio === 'original' ? 'text-red-600' : 'text-white'
-                        }`}
+                      className={`w-full px-3 py-2 text-sm text-left rounded flex justify-between items-center ${videoAspectRatio === 'original' ? CHOICE_ON : CHOICE_OFF}`}
                     >
                       <span>{t('watch.originalFormat')}</span>
                       <span className="text-xs text-gray-400">{t('watch.formatSource')}</span>
                     </button>
 
-                    <div className="mt-4 pt-4 border-t border-gray-700">
+                    <div className="mt-4 pt-4 border-t border-white/10">
                       <button
                         type="button"
                         role="switch"
                         aria-checked={pauseGrayscaleEnabled}
                         aria-label={t('watch.pauseGrayscale')}
                         onClick={() => handlePauseGrayscaleChange(!pauseGrayscaleEnabled)}
-                        className="w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center gap-4 bg-gray-900/60 hover:bg-gray-800/80 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                        className="w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center gap-4 bg-white/5 hover:bg-white/10 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                       >
                         <span>
                           <span className="block text-white">{t('watch.pauseGrayscale')}</span>
                           <span className="block mt-1 text-xs text-gray-400">{t('watch.pauseGrayscaleDesc')}</span>
                         </span>
-                        <span aria-hidden="true" className={`relative w-10 h-5 shrink-0 rounded-full transition-colors ${pauseGrayscaleEnabled ? 'bg-red-600' : 'bg-gray-600'}`}>
-                          <span className={`absolute top-0.5 left-0.5 h-4 w-4 bg-white rounded-full transition-transform ${pauseGrayscaleEnabled ? 'translate-x-5' : 'translate-x-0'}`} />
-                        </span>
+                        <SwitchMark checked={pauseGrayscaleEnabled} size="sm" />
                       </button>
                     </div>
 
                     {/* Volume Booster Section */}
-                    <div className="mt-4 pt-4 border-t border-gray-700">
+                    <div className="mt-4 pt-4 border-t border-white/10">
                       <h4 className="text-gray-400 text-xs uppercase tracking-wider mb-3 px-2">{t('watch.volumeBooster')}</h4>
                       <div className="px-2">
                         <div className="flex items-center justify-between mb-2">
@@ -1724,18 +1624,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                             </button>
                           )}
                         </div>
-                        <input
-                          type="range"
-                          min="1"
-                          max="3"
-                          step="0.1"
-                          value={volumeBoost}
-                          onChange={(e) => handleVolumeBoostChange(parseFloat(e.target.value))}
-                          className="w-full accent-red-600 appearance-none h-2 rounded-full cursor-pointer"
-                          style={{
-                            background: `linear-gradient(to right, #dc2626 ${((volumeBoost - 1) / 2) * 100}%, rgba(255, 255, 255, 0.2) ${((volumeBoost - 1) / 2) * 100}%)`
-                          }}
-                        />
+                        <SmoothRange className="-my-2" label={t('watch.volumeBooster')} min={1} max={3} step={0.1} value={volumeBoost} onPreview={handleVolumeBoostChange} />
                         <div className="flex justify-between text-xs text-gray-500 mt-1">
                           <span>100%</span>
                           <span>200%</span>
@@ -1764,8 +1653,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                       <button
                         key={track.id}
                         onClick={() => handleAudioTrackChange(track.id)}
-                        className={`w-full px-3 py-2 text-sm text-left hover:bg-gray-800/50 rounded ${currentAudioTrack === track.id ? 'text-red-600' : 'text-white'
-                          }`}
+                        className={`w-full px-3 py-2 text-sm text-left rounded ${currentAudioTrack === track.id ? CHOICE_ON : CHOICE_OFF}`}
                       >
                         {/* La langue d'abord, dans la langue du site et avec son
                             drapeau ; le nom d'origine seulement s'il apprend
@@ -1800,12 +1688,11 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                       <h4 className="text-gray-400 text-xs uppercase tracking-wider mb-2 px-2">{t('watch.subtitleControl')}</h4>
                       <button
                         onClick={() => handleSubtitleChange('off')}
-                        className={`w-full px-3 py-2 text-sm text-left hover:bg-gray-800/50 rounded mb-2 ${currentSubtitle === 'off' ? 'bg-gray-800 border-l-4 border-red-600 pl-3 text-red-600 font-medium' : 'text-white'
-                          }`}
+                        className={`w-full px-3 py-2 text-sm text-left rounded mb-2 ${currentSubtitle === 'off' ? CHOICE_ON : CHOICE_OFF}`}
                       >
                         <div className="flex justify-between items-center">
                           <span>{t('watch.disableAllSubtitles')}</span>
-                          {currentSubtitle === 'off' && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                          {currentSubtitle === 'off' && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                         </div>
                       </button>
                     </div>
@@ -1834,14 +1721,13 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                             <button
                               key={id}
                               onClick={() => handleSubtitleChange(id)}
-                              className={`w-full px-3 py-2 text-sm text-left hover:bg-gray-800/50 rounded mb-2 ${currentSubtitle === id ? 'bg-gray-800 border-l-4 border-red-600 pl-3 text-red-600 font-medium' : 'text-white'
-                                }`}
+                              className={`w-full px-3 py-2 text-sm text-left rounded mb-2 ${currentSubtitle === id ? CHOICE_ON : CHOICE_OFF}`}
                             >
                               <div className="flex justify-between items-center">
                                 <span>{track.label}</span>
                                 <div className="flex items-center gap-2">
                                   <span className="text-xs text-gray-400">{getLanguageName(track.language || 'unknown')}</span>
-                                  {currentSubtitle === id && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                                  {currentSubtitle === id && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                                 </div>
                               </div>
                             </button>
@@ -1849,9 +1735,9 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                         })}
                       </div>
                     ) : (
-                      <div className="mb-4 p-3 bg-gray-800/40 rounded-lg border border-gray-700/50">
+                      <div className="mb-4 p-3 bg-white/5 rounded-lg border border-white/10">
                         <div className="flex items-start space-x-3">
-                          <div className="text-blue-400 text-lg">ℹ️</div>
+                          <div className="text-white/80 text-lg">ℹ️</div>
                           <div className="flex-1">
                             <h4 className="text-sm text-white font-medium mb-1">{t('watch.noBuiltInSubtitles')}</h4>
                             <p className="text-xs text-gray-300 mb-2">
@@ -1866,12 +1752,12 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                     )}
 
                     {/* External subtitles section */}
-                    <div className="mt-4 border-t border-gray-800 pt-3">
+                    <div className="mt-4 border-t border-white/10 pt-3">
                       <h4 className="text-gray-400 text-xs uppercase tracking-wider mb-2 px-2">{t('watch.externalSubtitles')}</h4>
                       <div className="px-2">
                         {/* Show info about what type of content is supported */}
                         {tvShowId && seasonNumber && episodeNumber ? (
-                          <div className="text-xs text-blue-400 mb-2 px-2 py-1 bg-blue-900/20 rounded">
+                          <div className="text-xs text-red-400 mb-2 px-2 py-1 bg-white/10 rounded">
                             {t('watch.tvShowSeasonEp', { season: seasonNumber, episode: episodeNumber })}
                           </div>
                         ) : movieId ? (
@@ -1879,7 +1765,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                             {t('watch.filmLabel')}
                           </div>
                         ) : (
-                          <div className="text-xs text-gray-400 mb-2 px-2 py-1 bg-gray-800/40 rounded">
+                          <div className="text-xs text-gray-400 mb-2 px-2 py-1 bg-white/5 rounded">
                             {t('watch.selectContentForSubs')}
                           </div>
                         )}
@@ -1906,31 +1792,18 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                               <label className="text-xs text-gray-300 block mb-1">{t('watch.chooseLanguage')}</label>
                               <Select
                                 value={subtitleFilters.lang}
-                                onValueChange={(val) => {
+                                onChange={(val) => {
                                   setSubtitleFilters(prev => ({ ...prev, lang: val }));
                                   setVisibleResultCount(60);
                                 }}
-                              >
-                                <SelectTrigger>
-                                  <span className="flex items-center gap-2 truncate">
-                                    {subtitleFilters.lang === 'all'
-                                      ? t('watch.filterAllLanguages')
-                                      : getLanguageName?.(subtitleFilters.lang)}
-                                  </span>
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {subtitleFacets.languages.map(option => (
-                                    <SelectItem key={option.value} value={option.value}>
-                                      <span className="flex items-center gap-2">
-                                        {option.value === 'all'
-                                          ? t('watch.filterAllLanguages')
-                                          : getLanguageName?.(option.value)}
-                                        <span className="text-gray-500 text-xs">({option.count})</span>
-                                      </span>
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
+                                placeholder={t('watch.filterAllLanguages')}
+                                options={subtitleFacets.languages.map(option => ({
+                                  value: option.value,
+                                  label: option.value === 'all' ? t('watch.filterAllLanguages') : getLanguageName?.(option.value) ?? option.value,
+                                  count: option.count,
+                                  pinned: option.value === 'all',
+                                }))}
+                              />
                             </div>
 
                             {/* Filtre source */}
@@ -1947,8 +1820,8 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                     }}
                                     className={`px-2.5 py-1 text-xs rounded-full border transition-colors ${
                                       subtitleFilters.source === option.value
-                                        ? 'bg-red-800/60 border-red-600 text-white'
-                                        : 'bg-gray-900/40 border-gray-700/60 text-gray-300 hover:bg-gray-800/60'
+                                        ? 'bg-red-600 border-red-600 text-white [&_span]:text-white'
+                                        : 'bg-white/5 border-white/10 text-gray-300 hover:bg-white/10'
                                     }`}
                                   >
                                     {option.value === 'all' ? t('watch.filterAllSources') : option.value}
@@ -1960,7 +1833,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
 
                             {/* Recherche libre */}
                             <div className="mb-2">
-                              <input
+                              <Input
                                 type="text"
                                 value={subtitleFilters.query}
                                 onChange={(e) => {
@@ -1969,7 +1842,6 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                   setVisibleResultCount(60);
                                 }}
                                 placeholder={t('watch.searchByRelease')}
-                                className="w-full px-3 py-2 text-sm bg-gray-900/60 border border-gray-700/60 rounded text-white placeholder:text-white/30 focus:outline-none focus:border-red-600"
                               />
                             </div>
 
@@ -1989,10 +1861,8 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                   <button
                                     key={track.id}
                                     onClick={() => loadExternalSubtitle(track)}
-                                    className={`w-full px-3 py-2 text-sm text-left hover:bg-gray-800/50 rounded flex justify-between items-center ${
-                                      selectedExternalSub?.id === track.id
-                                        ? 'bg-red-800/60 ring-1 ring-red-600'
-                                        : 'bg-gray-900/40 text-white'
+                                    className={`w-full px-3 py-2 text-sm text-left rounded flex justify-between items-center ${
+                                      selectedExternalSub?.id === track.id ? CHOICE_ON : CHOICE_OFF
                                     }`}
                                   >
                                     <div className="min-w-0 flex-1 pr-3">
@@ -2003,7 +1873,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                         <span>{getLanguageName?.(track.lang) || track.lang}</span>
                                         <span>•</span>
                                         <span>{track.format}</span>
-                                        <span className="px-1.5 py-0.5 rounded bg-gray-800/80 text-gray-300">
+                                        <span className="px-1.5 py-0.5 rounded bg-white/5 text-gray-300">
                                           {track.source}
                                         </span>
                                       </div>
@@ -2020,7 +1890,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                               <button
                                 type="button"
                                 onClick={() => setVisibleResultCount(count => count + 60)}
-                                className="mt-2 w-full px-3 py-2 text-sm text-white bg-gray-900/60 hover:bg-gray-800 rounded-lg border border-gray-700/60 transition-colors"
+                                className="mt-2 w-full px-3 py-2 text-sm text-white bg-white/5 hover:bg-white/10 rounded-[14px] border border-white/10 transition-colors"
                               >
                                 {t('watch.showMoreResults')}
                               </button>
@@ -2041,47 +1911,23 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                         <label className="text-xs text-gray-300 block mb-1">{t('watch.translateTo')}</label>
                         <Select
                           value={translateSubsTo || ''}
-                          onValueChange={(val) => setTranslateSubsTo(val || null)}
-                        >
-                          <SelectTrigger>
-                            {translateSubsTo && TRANSLATION_LANGS.find(l => l.code === translateSubsTo) ? (
-                              <span className="flex items-center gap-2 truncate">
-                                <ReactCountryFlag
-                                  countryCode={TRANSLATION_LANGS.find(l => l.code === translateSubsTo)!.country}
-                                  svg
-                                  style={{ width: 18, height: 18, borderRadius: '3px' }}
-                                />
-                                {t(`watch.translationLanguages.${translateSubsTo}`)}
-                              </span>
-                            ) : (
-                              <span className="truncate">{t('watch.noTranslation')}</span>
-                            )}
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="">
-                              {t('watch.noTranslation')}
-                            </SelectItem>
-                            {TRANSLATION_LANGS.map((lang) => (
-                              <SelectItem key={lang.code} value={lang.code}>
-                                <span className="flex items-center gap-2">
-                                  <ReactCountryFlag
-                                    countryCode={lang.country}
-                                    svg
-                                    style={{ width: 18, height: 18, borderRadius: '3px' }}
-                                  />
-                                  {t(`watch.translationLanguages.${lang.code}`)}
-                                </span>
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                          onChange={(val) => setTranslateSubsTo(val || null)}
+                          options={[
+                            { value: '', label: t('watch.noTranslation'), pinned: true },
+                            ...TRANSLATION_LANGS.map((lang) => ({
+                              value: lang.code,
+                              label: t(`watch.translationLanguages.${lang.code}`),
+                              icon: <ReactCountryFlag countryCode={lang.country} svg style={{ width: 18, height: 18, borderRadius: '3px' }} />,
+                            })),
+                          ]}
+                        />
                       </div>
 
                       {/* Translate / Cancel button */}
                       {translateSubsTo && !translationProgress && (
                         <button
                           onClick={startSubtitleTranslation}
-                          className="w-full mt-2 px-3 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded transition-colors"
+                          className="w-full mt-2 px-3 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-[14px] transition-colors"
                         >
                           {t('watch.translateButton')}
                         </button>
@@ -2094,7 +1940,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                             <span>{t('watch.translating')}</span>
                             <span>{translationProgress.done}/{translationProgress.total}</span>
                           </div>
-                          <div className="w-full h-2 bg-gray-700 rounded-full overflow-hidden">
+                          <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden">
                             <div
                               className="h-full bg-red-600 rounded-full transition-all duration-300"
                               style={{ width: `${(translationProgress.done / translationProgress.total) * 100}%` }}
@@ -2102,7 +1948,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                           </div>
                           <button
                             onClick={cancelSubtitleTranslation}
-                            className="w-full px-3 py-1.5 bg-gray-700 hover:bg-gray-600 text-white text-xs rounded transition-colors"
+                            className="w-full px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white text-xs rounded-[10px] transition-colors"
                           >
                             {t('watch.cancelTranslation')}
                           </button>
@@ -2124,7 +1970,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                     </div>
 
                     {translatedSubtitleHistory.length > 0 && (
-                      <div className="mb-4 border-t border-gray-800 pt-3">
+                      <div className="mb-4 border-t border-white/10 pt-3">
                         <h4 className="text-gray-400 text-xs uppercase tracking-wider mb-2 px-2">
                           {t('watch.translatedSubtitles')}
                         </h4>
@@ -2136,9 +1982,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                 type="button"
                                 key={entry.id}
                                 onClick={() => activateTranslatedSubtitle(entry.id)}
-                                className={`w-full px-3 py-2.5 text-left rounded-lg transition-colors ${isActive
-                                  ? 'bg-red-950/50 ring-1 ring-red-600/80'
-                                  : 'bg-gray-900/40 hover:bg-gray-800/70'}`}
+                                className={`w-full px-3 py-2.5 text-left rounded-lg transition-colors ${isActive ? CHOICE_ON : CHOICE_OFF}`}
                               >
                                 <div className="flex items-start justify-between gap-3">
                                   <div className="min-w-0 flex-1">
@@ -2152,7 +1996,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                     </div>
                                   </div>
                                   {isActive && (
-                                    <span className="shrink-0 text-xs px-2 py-1 bg-red-600 text-white rounded-full">
+                                    <span className={CHOICE_BADGE}>
                                       {t('watch.active')}
                                     </span>
                                   )}
@@ -2209,78 +2053,17 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                         {t(canChangePlaybackSpeed ? 'watch.roomSpeedShared' : 'watch.roomSpeedLocked')}
                       </p>
                     )}
-                    <button
-                      disabled={!canChangePlaybackSpeed}
-                      onClick={() => handlePlaybackSpeedChange(0.25)}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg mb-2 disabled:cursor-not-allowed disabled:opacity-50 flex justify-between items-center ${playbackSpeed === 0.25 ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'
-                        }`}
-                    >
-                      <span className={playbackSpeed === 0.25 ? 'text-red-600 font-medium' : 'text-white'}>0.25×</span>
-                      {playbackSpeed === 0.25 && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
-                    </button>
-                    <button
-                      disabled={!canChangePlaybackSpeed}
-                      onClick={() => handlePlaybackSpeedChange(0.5)}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg mb-2 disabled:cursor-not-allowed disabled:opacity-50 flex justify-between items-center ${playbackSpeed === 0.5 ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'
-                        }`}
-                    >
-                      <span className={playbackSpeed === 0.5 ? 'text-red-600 font-medium' : 'text-white'}>0.5×</span>
-                      {playbackSpeed === 0.5 && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
-                    </button>
-                    <button
-                      disabled={!canChangePlaybackSpeed}
-                      onClick={() => handlePlaybackSpeedChange(0.75)}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg mb-2 disabled:cursor-not-allowed disabled:opacity-50 flex justify-between items-center ${playbackSpeed === 0.75 ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'
-                        }`}
-                    >
-                      <span className={playbackSpeed === 0.75 ? 'text-red-600 font-medium' : 'text-white'}>0.75×</span>
-                      {playbackSpeed === 0.75 && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
-                    </button>
-                    <button
-                      disabled={!canChangePlaybackSpeed}
-                      onClick={() => handlePlaybackSpeedChange(1)}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg mb-2 disabled:cursor-not-allowed disabled:opacity-50 flex justify-between items-center ${playbackSpeed === 1 ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'
-                        }`}
-                    >
-                      <span className={playbackSpeed === 1 ? 'text-red-600 font-medium' : 'text-white'}>{t('watch.normalSpeedLabel')}</span>
-                      {playbackSpeed === 1 && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
-                    </button>
-                    <button
-                      disabled={!canChangePlaybackSpeed}
-                      onClick={() => handlePlaybackSpeedChange(1.25)}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg mb-2 disabled:cursor-not-allowed disabled:opacity-50 flex justify-between items-center ${playbackSpeed === 1.25 ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'
-                        }`}
-                    >
-                      <span className={playbackSpeed === 1.25 ? 'text-red-600 font-medium' : 'text-white'}>1.25×</span>
-                      {playbackSpeed === 1.25 && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
-                    </button>
-                    <button
-                      disabled={!canChangePlaybackSpeed}
-                      onClick={() => handlePlaybackSpeedChange(1.5)}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg mb-2 disabled:cursor-not-allowed disabled:opacity-50 flex justify-between items-center ${playbackSpeed === 1.5 ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'
-                        }`}
-                    >
-                      <span className={playbackSpeed === 1.5 ? 'text-red-600 font-medium' : 'text-white'}>1.5×</span>
-                      {playbackSpeed === 1.5 && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
-                    </button>
-                    <button
-                      disabled={!canChangePlaybackSpeed}
-                      onClick={() => handlePlaybackSpeedChange(1.75)}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg mb-2 disabled:cursor-not-allowed disabled:opacity-50 flex justify-between items-center ${playbackSpeed === 1.75 ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'
-                        }`}
-                    >
-                      <span className={playbackSpeed === 1.75 ? 'text-red-600 font-medium' : 'text-white'}>1.75×</span>
-                      {playbackSpeed === 1.75 && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
-                    </button>
-                    <button
-                      disabled={!canChangePlaybackSpeed}
-                      onClick={() => handlePlaybackSpeedChange(2)}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg mb-2 disabled:cursor-not-allowed disabled:opacity-50 flex justify-between items-center ${playbackSpeed === 2 ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'
-                        }`}
-                    >
-                      <span className={playbackSpeed === 2 ? 'text-red-600 font-medium' : 'text-white'}>2×</span>
-                      {playbackSpeed === 2 && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
-                    </button>
+                    {[0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((speed) => (
+                      <button
+                        key={speed}
+                        disabled={!canChangePlaybackSpeed}
+                        onClick={() => handlePlaybackSpeedChange(speed)}
+                        className={`w-full px-4 py-3 text-sm text-left rounded-lg mb-2 disabled:cursor-not-allowed disabled:opacity-50 flex justify-between items-center ${playbackSpeed === speed ? CHOICE_ON : CHOICE_OFF}`}
+                      >
+                        <span>{speed === 1 ? t('watch.normalSpeedLabel') : formatSpeed(speed, preferredSubtitleLang)}</span>
+                        {playbackSpeed === speed && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
+                      </button>
+                    ))}
                   </motion.div>
                 )}
 
@@ -2298,62 +2081,47 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                     <div className="mb-3">
                       <h3 className="text-base font-semibold text-white mb-2">{t('watch.autoSave')}</h3>
                       <button
+                        type="button"
+                        role="switch"
+                        aria-checked={saveProgressEnabled}
                         onClick={() => setSaveProgressEnabled(!saveProgressEnabled)}
-                        className={`w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center transition-colors ${saveProgressEnabled ? 'bg-green-600/30 hover:bg-green-600/40 text-green-300' : 'bg-red-600/30 hover:bg-red-600/40 text-red-300'
-                          }`}
+                        className="w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center bg-white/5 text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                       >
                         <span>{saveProgressEnabled ? t('watch.enabled') : t('watch.disabled')}</span>
-                        <div className={`w-10 h-5 flex items-center rounded-full p-1 transition-colors ${saveProgressEnabled ? 'bg-green-500' : 'bg-gray-600'}`}>
-                          <motion.div
-                            className="w-3.5 h-3.5 bg-white rounded-full shadow-md"
-                            layout
-                            transition={getTransition({ type: "spring", stiffness: 700, damping: 30 })}
-                            style={{ marginLeft: saveProgressEnabled ? 'auto' : '0px' }}
-                          />
-                        </div>
+                        <SwitchMark checked={saveProgressEnabled} size="sm" />
                       </button>
                       <p className="text-xs text-gray-400 mt-1 px-1">{t('watch.saveProgressDesc')}</p>
                     </div>
 
                     {/* Toggle Auto Next Episode */}
-                    <div className="mb-3 pt-4 border-t border-gray-700/60">
+                    <div className="mb-3 pt-4 border-t border-white/10">
                       <h3 className="text-base font-semibold text-white mb-2">{t('watch.autoNextEpisode')}</h3>
                       <button
+                        type="button"
+                        role="switch"
+                        aria-checked={autoNextEpisodeEnabled}
                         onClick={() => setAutoNextEpisodeEnabled(!autoNextEpisodeEnabled)}
-                        className={`w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center transition-colors ${autoNextEpisodeEnabled ? 'bg-green-600/30 hover:bg-green-600/40 text-green-300' : 'bg-red-600/30 hover:bg-red-600/40 text-red-300'
-                          }`}
+                        className="w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center bg-white/5 text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                       >
                         <span>{autoNextEpisodeEnabled ? t('watch.enabled') : t('watch.disabled')}</span>
-                        <div className={`w-10 h-5 flex items-center rounded-full p-1 transition-colors ${autoNextEpisodeEnabled ? 'bg-green-500' : 'bg-gray-600'}`}>
-                          <motion.div
-                            className="w-3.5 h-3.5 bg-white rounded-full shadow-md"
-                            layout
-                            transition={getTransition({ type: "spring", stiffness: 700, damping: 30 })}
-                            style={{ marginLeft: autoNextEpisodeEnabled ? 'auto' : '0px' }}
-                          />
-                        </div>
+                        <SwitchMark checked={autoNextEpisodeEnabled} size="sm" />
                       </button>
                       <p className="text-xs text-gray-400 mt-1 px-1">{t('watch.autoNextEpisodeDesc')}</p>
                     </div>
 
                     {/* Toggle Keep Fullscreen On Episode Change (séries / animes uniquement) */}
                     {(tvShowId || isAnime) && (
-                      <div className="mb-3 pt-4 border-t border-gray-700/60">
+                      <div className="mb-3 pt-4 border-t border-white/10">
                         <h3 className="text-base font-semibold text-white mb-2">{t('watch.keepFullscreen')}</h3>
                         <button
+                          type="button"
+                          role="switch"
+                          aria-checked={keepFullscreenOnEpisodeChange}
                           onClick={() => setKeepFullscreenOnEpisodeChange(!keepFullscreenOnEpisodeChange)}
-                          className={`w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center transition-colors ${keepFullscreenOnEpisodeChange ? 'bg-green-600/30 hover:bg-green-600/40 text-green-300' : 'bg-red-600/30 hover:bg-red-600/40 text-red-300'
-                            }`}
+                          className="w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center bg-white/5 text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                         >
                           <span>{keepFullscreenOnEpisodeChange ? t('watch.enabled') : t('watch.disabled')}</span>
-                          <div className={`w-10 h-5 flex items-center rounded-full p-1 transition-colors ${keepFullscreenOnEpisodeChange ? 'bg-green-500' : 'bg-gray-600'}`}>
-                            <motion.div
-                              className="w-3.5 h-3.5 bg-white rounded-full shadow-md"
-                              layout
-                              transition={getTransition({ type: "spring", stiffness: 700, damping: 30 })}
-                              style={{ marginLeft: keepFullscreenOnEpisodeChange ? 'auto' : '0px' }}
-                            />
-                          </div>
+                          <SwitchMark checked={keepFullscreenOnEpisodeChange} size="sm" />
                         </button>
                         <p className="text-xs text-gray-400 mt-1 px-1">{t('watch.keepFullscreenDesc')}</p>
                       </div>
@@ -2361,22 +2129,17 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
 
                     {/* Toggle Resume Playback On Episode Change (séries / animes uniquement) */}
                     {(tvShowId || isAnime) && (
-                      <div className="mb-3 pt-4 border-t border-gray-700/60">
+                      <div className="mb-3 pt-4 border-t border-white/10">
                         <h3 className="text-base font-semibold text-white mb-2">{t('watch.resumePlayback')}</h3>
                         <button
+                          type="button"
+                          role="switch"
+                          aria-checked={resumePlaybackOnEpisodeChange}
                           onClick={() => setResumePlaybackOnEpisodeChange(!resumePlaybackOnEpisodeChange)}
-                          className={`w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center transition-colors ${resumePlaybackOnEpisodeChange ? 'bg-green-600/30 hover:bg-green-600/40 text-green-300' : 'bg-red-600/30 hover:bg-red-600/40 text-red-300'
-                            }`}
+                          className="w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center bg-white/5 text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                         >
                           <span>{resumePlaybackOnEpisodeChange ? t('watch.enabled') : t('watch.disabled')}</span>
-                          <div className={`w-10 h-5 flex items-center rounded-full p-1 transition-colors ${resumePlaybackOnEpisodeChange ? 'bg-green-500' : 'bg-gray-600'}`}>
-                            <motion.div
-                              className="w-3.5 h-3.5 bg-white rounded-full shadow-md"
-                              layout
-                              transition={getTransition({ type: "spring", stiffness: 700, damping: 30 })}
-                              style={{ marginLeft: resumePlaybackOnEpisodeChange ? 'auto' : '0px' }}
-                            />
-                          </div>
+                          <SwitchMark checked={resumePlaybackOnEpisodeChange} size="sm" />
                         </button>
                         <p className="text-xs text-gray-400 mt-1 px-1">{t('watch.resumePlaybackDesc')}</p>
                       </div>
@@ -2384,29 +2147,24 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
 
                     {/* Toggle Keep PiP On Episode Change (séries / animes uniquement) */}
                     {(tvShowId || isAnime) && (
-                      <div className="mb-3 pt-4 border-t border-gray-700/60">
+                      <div className="mb-3 pt-4 border-t border-white/10">
                         <h3 className="text-base font-semibold text-white mb-2">{t('watch.keepPip')}</h3>
                         <button
+                          type="button"
+                          role="switch"
+                          aria-checked={keepPipOnEpisodeChange}
                           onClick={() => setKeepPipOnEpisodeChange(!keepPipOnEpisodeChange)}
-                          className={`w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center transition-colors ${keepPipOnEpisodeChange ? 'bg-green-600/30 hover:bg-green-600/40 text-green-300' : 'bg-red-600/30 hover:bg-red-600/40 text-red-300'
-                            }`}
+                          className="w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center bg-white/5 text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                         >
                           <span>{keepPipOnEpisodeChange ? t('watch.enabled') : t('watch.disabled')}</span>
-                          <div className={`w-10 h-5 flex items-center rounded-full p-1 transition-colors ${keepPipOnEpisodeChange ? 'bg-green-500' : 'bg-gray-600'}`}>
-                            <motion.div
-                              className="w-3.5 h-3.5 bg-white rounded-full shadow-md"
-                              layout
-                              transition={getTransition({ type: "spring", stiffness: 700, damping: 30 })}
-                              style={{ marginLeft: keepPipOnEpisodeChange ? 'auto' : '0px' }}
-                            />
-                          </div>
+                          <SwitchMark checked={keepPipOnEpisodeChange} size="sm" />
                         </button>
                         <p className="text-xs text-gray-400 mt-1 px-1">{t('watch.keepPipDesc')}</p>
                       </div>
                     )}
 
                     {/* Proposition « À suivre » : forme, déclenchement, décompte */}
-                    <div className="mb-3 pt-4 border-t border-gray-700/60">
+                    <div className="mb-3 pt-4 border-t border-white/10">
                       <h3 className="text-base font-semibold text-white mb-2">{t('watch.nextContentPopup')}</h3>
 
                       {/* Forme */}
@@ -2496,15 +2254,14 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                               {t('watch.atPercentOfVideo', { value: nextContent.percentage.toFixed(0) })}
                             </span>
                           </div>
-                          <input
-                            type="range"
+                          <SmoothRange
+                            className="-my-2"
+                            label={t('watch.atPercentOfVideo', { value: nextContent.percentage.toFixed(0) })}
                             min={PERCENTAGE_MIN}
                             max={PERCENTAGE_MAX}
-                            step="1"
+                            step={1}
                             value={nextContent.percentage}
-                            onChange={(e) => setNextContent({ percentage: parseFloat(e.target.value) })}
-                            className="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-red-600"
-                            style={{ background: sliderFill(nextContent.percentage, PERCENTAGE_MIN, PERCENTAGE_MAX) }}
+                            onPreview={(percentage) => setNextContent({ percentage })}
                           />
                           <div className="flex justify-between text-xs text-gray-400 mt-1">
                             <span>{PERCENTAGE_MIN}%</span>
@@ -2524,18 +2281,17 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                                 : t('watch.secondsBeforeEnd', { sec: nextContent.timeBeforeEnd })}
                             </span>
                           </div>
-                          <input
-                            type="range"
+                          <SmoothRange
+                            className="-my-2"
+                            label={t('watch.timeBeforeEnd')}
                             min={TIME_BEFORE_END_MIN}
                             max={TIME_BEFORE_END_MAX}
-                            step="10"
+                            step={5}
                             value={nextContent.timeBeforeEnd}
-                            onChange={(e) => setNextContent({ timeBeforeEnd: parseFloat(e.target.value) })}
-                            className="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-red-600"
-                            style={{ background: sliderFill(nextContent.timeBeforeEnd, TIME_BEFORE_END_MIN, TIME_BEFORE_END_MAX) }}
+                            onPreview={(timeBeforeEnd) => setNextContent({ timeBeforeEnd })}
                           />
                           <div className="flex justify-between text-xs text-gray-400 mt-1">
-                            <span>{t('watch.subtitleDelayPreset30Seconds')}</span>
+                            <span>{TIME_BEFORE_END_MIN}s</span>
                             <span>{t('watch.subtitleDelayPreset2Minutes30')}</span>
                             <span>{t('watch.subtitleDelayPreset5Minutes')}</span>
                           </div>
@@ -2552,15 +2308,14 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                               : t('watch.autoplayAfter', { sec: nextContent.autoplaySeconds })}
                           </span>
                         </div>
-                        <input
-                          type="range"
+                        <SmoothRange
+                          className="-my-2"
+                          label={t('watch.autoplayCountdown')}
                           min={0}
                           max={AUTOPLAY_SECONDS_MAX}
-                          step="1"
+                          step={1}
                           value={nextContent.autoplaySeconds}
-                          onChange={(e) => setNextContent({ autoplaySeconds: parseFloat(e.target.value) })}
-                          className="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-red-600"
-                          style={{ background: sliderFill(nextContent.autoplaySeconds, 0, AUTOPLAY_SECONDS_MAX) }}
+                          onPreview={(autoplaySeconds) => setNextContent({ autoplaySeconds })}
                         />
                         <p className="text-xs text-gray-400 mt-1 px-1">{t('watch.autoplayCountdownDesc')}</p>
                       </div>
@@ -2571,7 +2326,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                     </div>
 
                     {skipSettings && (
-                      <div className="pt-4 border-t border-gray-700/60">
+                      <div className="pt-4 border-t border-white/10">
                         <SkipSegmentsPanel
                           settings={skipSettings}
                           providerStatus={segmentProviderStatus}
@@ -2589,11 +2344,11 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                     )}
 
                     {/* Reset Current Progress */}
-                    <div className="mb-3 pt-4 border-t border-gray-700/60">
+                    <div className="mb-3 pt-4 border-t border-white/10">
                       <h3 className="text-base font-semibold text-white mb-2">{t('watch.reset')}</h3>
                       <button
                         onClick={resetCurrentProgress}
-                        className="w-full px-4 py-3 text-sm text-center rounded-lg bg-red-800/80 hover:bg-red-700/90 text-red-100 transition-colors focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 focus:ring-offset-black/50"
+                        className="w-full px-4 py-3 text-sm text-center rounded-[14px] bg-red-600 hover:bg-red-700 text-white transition-colors focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-black/50"
                       >
                         {t('watch.resetProgress')}
                       </button>
@@ -2602,7 +2357,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                         <>
                           <button
                             onClick={resetSeriesProgress}
-                            className="w-full mt-3 px-4 py-3 text-sm text-center rounded-lg bg-red-800/80 hover:bg-red-700/90 text-red-100 transition-colors focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 focus:ring-offset-black/50"
+                            className="w-full mt-3 px-4 py-3 text-sm text-center rounded-[14px] bg-red-600 hover:bg-red-700 text-white transition-colors focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-black/50"
                           >
                             {t('watch.resetSeriesProgress')}
                           </button>
@@ -2632,61 +2387,61 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                     {/* Off */}
                     <button
                       onClick={() => handleAudioEnhancerChange('off')}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center transition-colors ${audioEnhancerMode === 'off' ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'}`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center transition-colors ${audioEnhancerMode === 'off' ? CHOICE_ON : CHOICE_OFF}`}
                     >
                       <div className="flex flex-col">
-                        <span className={audioEnhancerMode === 'off' ? 'text-red-500 font-medium' : 'text-white'}>{t('watch.audioOff')}</span>
+                        <span>{t('watch.audioOff')}</span>
                         <span className="text-xs text-gray-500">{t('watch.audioOffDesc')}</span>
                       </div>
-                      {audioEnhancerMode === 'off' && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                      {audioEnhancerMode === 'off' && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                     </button>
 
                     {/* Cinema */}
                     <button
                       onClick={() => handleAudioEnhancerChange('cinema')}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center transition-colors ${audioEnhancerMode === 'cinema' ? 'bg-gray-800 border-l-4 border-purple-600 pl-3' : 'bg-gray-900/60 text-white'}`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center transition-colors ${audioEnhancerMode === 'cinema' ? CHOICE_ON : CHOICE_OFF}`}
                     >
                       <div className="flex flex-col">
-                        <span className={audioEnhancerMode === 'cinema' ? 'text-purple-400 font-medium' : 'text-white'}>{t('watch.audioCinema')}</span>
+                        <span>{t('watch.audioCinema')}</span>
                         <span className="text-xs text-gray-500">{t('watch.audioCinemaDesc')}</span>
                       </div>
-                      {audioEnhancerMode === 'cinema' && <span className="text-xs px-2 py-1 bg-purple-600 text-white rounded-full">{t('watch.active')}</span>}
+                      {audioEnhancerMode === 'cinema' && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                     </button>
 
                     {/* Music */}
                     <button
                       onClick={() => handleAudioEnhancerChange('music')}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center transition-colors ${audioEnhancerMode === 'music' ? 'bg-gray-800 border-l-4 border-blue-600 pl-3' : 'bg-gray-900/60 text-white'}`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center transition-colors ${audioEnhancerMode === 'music' ? CHOICE_ON : CHOICE_OFF}`}
                     >
                       <div className="flex flex-col">
-                        <span className={audioEnhancerMode === 'music' ? 'text-blue-400 font-medium' : 'text-white'}>{t('watch.audioMusic')}</span>
+                        <span>{t('watch.audioMusic')}</span>
                         <span className="text-xs text-gray-500">{t('watch.audioMusicDesc')}</span>
                       </div>
-                      {audioEnhancerMode === 'music' && <span className="text-xs px-2 py-1 bg-blue-600 text-white rounded-full">{t('watch.active')}</span>}
+                      {audioEnhancerMode === 'music' && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                     </button>
 
                     {/* Dialogue */}
                     <button
                       onClick={() => handleAudioEnhancerChange('dialogue')}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center transition-colors ${audioEnhancerMode === 'dialogue' ? 'bg-gray-800 border-l-4 border-green-600 pl-3' : 'bg-gray-900/60 text-white'}`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center transition-colors ${audioEnhancerMode === 'dialogue' ? CHOICE_ON : CHOICE_OFF}`}
                     >
                       <div className="flex flex-col">
-                        <span className={audioEnhancerMode === 'dialogue' ? 'text-green-400 font-medium' : 'text-white'}>{t('watch.audioDialogue')}</span>
+                        <span>{t('watch.audioDialogue')}</span>
                         <span className="text-xs text-gray-500">{t('watch.audioDialogueDesc')}</span>
                       </div>
-                      {audioEnhancerMode === 'dialogue' && <span className="text-xs px-2 py-1 bg-green-600 text-white rounded-full">{t('watch.active')}</span>}
+                      {audioEnhancerMode === 'dialogue' && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                     </button>
 
                     {/* Custom */}
                     <button
                       onClick={() => handleAudioEnhancerChange('custom')}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center transition-colors ${audioEnhancerMode === 'custom' ? 'bg-gray-800 border-l-4 border-orange-600 pl-3' : 'bg-gray-900/60 text-white'}`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center transition-colors ${audioEnhancerMode === 'custom' ? CHOICE_ON : CHOICE_OFF}`}
                     >
                       <div className="flex flex-col">
-                        <span className={audioEnhancerMode === 'custom' ? 'text-orange-400 font-medium' : 'text-white'}>{t('watch.audioCustom')}</span>
+                        <span>{t('watch.audioCustom')}</span>
                         <span className="text-xs text-gray-500">{t('watch.audioCustomDesc')}</span>
                       </div>
-                      {audioEnhancerMode === 'custom' && <span className="text-xs px-2 py-1 bg-orange-600 text-white rounded-full">{t('watch.active')}</span>}
+                      {audioEnhancerMode === 'custom' && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                     </button>
 
                     {/* Custom Audio Sliders */}
@@ -2695,153 +2450,120 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                         initial={{ opacity: 0, height: 0 }}
                         animate={{ opacity: 1, height: 'auto' }}
                         exit={{ opacity: 0, height: 0 }}
-                        className="mt-3 p-4 bg-gray-900/80 rounded-xl border border-orange-600/30 space-y-4"
+                        className="mt-3 p-4 bg-white/5 rounded-xl border border-white/10 space-y-4"
                       >
-                        <h4 className="text-sm font-semibold text-orange-400 mb-2">{t('watch.equalizer')}</h4>
+                        <h4 className="text-sm font-semibold text-white mb-2">{t('watch.equalizer')}</h4>
 
                         {/* Bass Gain */}
                         <div>
                           <div className="flex justify-between items-center mb-1">
                             <span className="text-xs text-gray-300">{t('watch.bassGain')}</span>
-                            <span className="text-xs text-orange-400 font-mono">{customAudio.bassGain > 0 ? '+' : ''}{customAudio.bassGain} dB</span>
+                            <span className="text-xs tabular-nums text-white">{customAudio.bassGain > 0 ? '+' : ''}{customAudio.bassGain} dB</span>
                           </div>
-                          <input type="range" min="-10" max="15" step="0.5" value={customAudio.bassGain}
-                            onChange={(e) => handleCustomAudioChange('bassGain', parseFloat(e.target.value))}
-                            className="w-full h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-orange-500"
-                            style={{ background: `linear-gradient(to right, #ea580c 0%, #ea580c ${((customAudio.bassGain + 10) / 25) * 100}%, #374151 ${((customAudio.bassGain + 10) / 25) * 100}%, #374151 100%)` }}
-                          />
+                          <SmoothRange className="-my-2" label={t('watch.bassGain')} min={-10} max={15} step={0.5} value={customAudio.bassGain}
+                            onPreview={(value) => handleCustomAudioChange('bassGain', value)} />
                         </div>
 
                         {/* Bass Frequency */}
                         <div>
                           <div className="flex justify-between items-center mb-1">
                             <span className="text-xs text-gray-300">{t('watch.bassFreq')}</span>
-                            <span className="text-xs text-orange-400 font-mono">{customAudio.bassFreq} Hz</span>
+                            <span className="text-xs tabular-nums text-white">{customAudio.bassFreq} Hz</span>
                           </div>
-                          <input type="range" min="60" max="400" step="10" value={customAudio.bassFreq}
-                            onChange={(e) => handleCustomAudioChange('bassFreq', parseFloat(e.target.value))}
-                            className="w-full h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-orange-500"
-                            style={{ background: `linear-gradient(to right, #ea580c 0%, #ea580c ${((customAudio.bassFreq - 60) / 340) * 100}%, #374151 ${((customAudio.bassFreq - 60) / 340) * 100}%, #374151 100%)` }}
-                          />
+                          <SmoothRange className="-my-2" label={t('watch.bassFreq')} min={60} max={400} step={10} value={customAudio.bassFreq}
+                            onPreview={(value) => handleCustomAudioChange('bassFreq', value)} />
                         </div>
 
                         {/* Mid Gain */}
                         <div>
                           <div className="flex justify-between items-center mb-1">
                             <span className="text-xs text-gray-300">{t('watch.midGain')}</span>
-                            <span className="text-xs text-orange-400 font-mono">{customAudio.midGain > 0 ? '+' : ''}{customAudio.midGain} dB</span>
+                            <span className="text-xs tabular-nums text-white">{customAudio.midGain > 0 ? '+' : ''}{customAudio.midGain} dB</span>
                           </div>
-                          <input type="range" min="-10" max="15" step="0.5" value={customAudio.midGain}
-                            onChange={(e) => handleCustomAudioChange('midGain', parseFloat(e.target.value))}
-                            className="w-full h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-orange-500"
-                            style={{ background: `linear-gradient(to right, #ea580c 0%, #ea580c ${((customAudio.midGain + 10) / 25) * 100}%, #374151 ${((customAudio.midGain + 10) / 25) * 100}%, #374151 100%)` }}
-                          />
+                          <SmoothRange className="-my-2" label={t('watch.midGain')} min={-10} max={15} step={0.5} value={customAudio.midGain}
+                            onPreview={(value) => handleCustomAudioChange('midGain', value)} />
                         </div>
 
                         {/* Mid Frequency */}
                         <div>
                           <div className="flex justify-between items-center mb-1">
                             <span className="text-xs text-gray-300">{t('watch.midFreq')}</span>
-                            <span className="text-xs text-orange-400 font-mono">{customAudio.midFreq} Hz</span>
+                            <span className="text-xs tabular-nums text-white">{customAudio.midFreq} Hz</span>
                           </div>
-                          <input type="range" min="500" max="5000" step="100" value={customAudio.midFreq}
-                            onChange={(e) => handleCustomAudioChange('midFreq', parseFloat(e.target.value))}
-                            className="w-full h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-orange-500"
-                            style={{ background: `linear-gradient(to right, #ea580c 0%, #ea580c ${((customAudio.midFreq - 500) / 4500) * 100}%, #374151 ${((customAudio.midFreq - 500) / 4500) * 100}%, #374151 100%)` }}
-                          />
+                          <SmoothRange className="-my-2" label={t('watch.midFreq')} min={500} max={5000} step={100} value={customAudio.midFreq}
+                            onPreview={(value) => handleCustomAudioChange('midFreq', value)} />
                         </div>
 
                         {/* Mid Q */}
                         <div>
                           <div className="flex justify-between items-center mb-1">
                             <span className="text-xs text-gray-300">{t('watch.midQ')}</span>
-                            <span className="text-xs text-orange-400 font-mono">{customAudio.midQ.toFixed(1)}</span>
+                            <span className="text-xs tabular-nums text-white">{customAudio.midQ.toFixed(1)}</span>
                           </div>
-                          <input type="range" min="0.1" max="5" step="0.1" value={customAudio.midQ}
-                            onChange={(e) => handleCustomAudioChange('midQ', parseFloat(e.target.value))}
-                            className="w-full h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-orange-500"
-                            style={{ background: `linear-gradient(to right, #ea580c 0%, #ea580c ${((customAudio.midQ - 0.1) / 4.9) * 100}%, #374151 ${((customAudio.midQ - 0.1) / 4.9) * 100}%, #374151 100%)` }}
-                          />
+                          <SmoothRange className="-my-2" label={t('watch.midQ')} min={0.1} max={5} step={0.1} value={customAudio.midQ}
+                            onPreview={(value) => handleCustomAudioChange('midQ', value)} />
                         </div>
 
                         {/* Treble Gain */}
                         <div>
                           <div className="flex justify-between items-center mb-1">
                             <span className="text-xs text-gray-300">{t('watch.trebleGain')}</span>
-                            <span className="text-xs text-orange-400 font-mono">{customAudio.trebleGain > 0 ? '+' : ''}{customAudio.trebleGain} dB</span>
+                            <span className="text-xs tabular-nums text-white">{customAudio.trebleGain > 0 ? '+' : ''}{customAudio.trebleGain} dB</span>
                           </div>
-                          <input type="range" min="-10" max="15" step="0.5" value={customAudio.trebleGain}
-                            onChange={(e) => handleCustomAudioChange('trebleGain', parseFloat(e.target.value))}
-                            className="w-full h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-orange-500"
-                            style={{ background: `linear-gradient(to right, #ea580c 0%, #ea580c ${((customAudio.trebleGain + 10) / 25) * 100}%, #374151 ${((customAudio.trebleGain + 10) / 25) * 100}%, #374151 100%)` }}
-                          />
+                          <SmoothRange className="-my-2" label={t('watch.trebleGain')} min={-10} max={15} step={0.5} value={customAudio.trebleGain}
+                            onPreview={(value) => handleCustomAudioChange('trebleGain', value)} />
                         </div>
 
                         {/* Treble Frequency */}
                         <div>
                           <div className="flex justify-between items-center mb-1">
                             <span className="text-xs text-gray-300">{t('watch.trebleFreq')}</span>
-                            <span className="text-xs text-orange-400 font-mono">{customAudio.trebleFreq} Hz</span>
+                            <span className="text-xs tabular-nums text-white">{customAudio.trebleFreq} Hz</span>
                           </div>
-                          <input type="range" min="3000" max="16000" step="500" value={customAudio.trebleFreq}
-                            onChange={(e) => handleCustomAudioChange('trebleFreq', parseFloat(e.target.value))}
-                            className="w-full h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-orange-500"
-                            style={{ background: `linear-gradient(to right, #ea580c 0%, #ea580c ${((customAudio.trebleFreq - 3000) / 13000) * 100}%, #374151 ${((customAudio.trebleFreq - 3000) / 13000) * 100}%, #374151 100%)` }}
-                          />
+                          <SmoothRange className="-my-2" label={t('watch.trebleFreq')} min={3000} max={16000} step={500} value={customAudio.trebleFreq}
+                            onPreview={(value) => handleCustomAudioChange('trebleFreq', value)} />
                         </div>
 
-                        <h4 className="text-sm font-semibold text-orange-400 mt-4 mb-2 pt-3 border-t border-gray-700/50">{t('watch.compressorTitle')}</h4>
+                        <h4 className="text-sm font-semibold text-orange-400 mt-4 mb-2 pt-3 border-t border-white/10">{t('watch.compressorTitle')}</h4>
 
                         {/* Compressor Threshold */}
                         <div>
                           <div className="flex justify-between items-center mb-1">
                             <span className="text-xs text-gray-300">{t('watch.thresholdLabel')}</span>
-                            <span className="text-xs text-orange-400 font-mono">{customAudio.compThreshold} dB</span>
+                            <span className="text-xs tabular-nums text-white">{customAudio.compThreshold} dB</span>
                           </div>
-                          <input type="range" min="-50" max="0" step="1" value={customAudio.compThreshold}
-                            onChange={(e) => handleCustomAudioChange('compThreshold', parseFloat(e.target.value))}
-                            className="w-full h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-orange-500"
-                            style={{ background: `linear-gradient(to right, #ea580c 0%, #ea580c ${((customAudio.compThreshold + 50) / 50) * 100}%, #374151 ${((customAudio.compThreshold + 50) / 50) * 100}%, #374151 100%)` }}
-                          />
+                          <SmoothRange className="-my-2" label={t('watch.thresholdLabel')} min={-50} max={0} step={1} value={customAudio.compThreshold}
+                            onPreview={(value) => handleCustomAudioChange('compThreshold', value)} />
                         </div>
 
                         {/* Compressor Ratio */}
                         <div>
                           <div className="flex justify-between items-center mb-1">
                             <span className="text-xs text-gray-300">{t('watch.ratioLabel')}</span>
-                            <span className="text-xs text-orange-400 font-mono">{customAudio.compRatio}:1</span>
+                            <span className="text-xs tabular-nums text-white">{customAudio.compRatio}:1</span>
                           </div>
-                          <input type="range" min="1" max="20" step="0.5" value={customAudio.compRatio}
-                            onChange={(e) => handleCustomAudioChange('compRatio', parseFloat(e.target.value))}
-                            className="w-full h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-orange-500"
-                            style={{ background: `linear-gradient(to right, #ea580c 0%, #ea580c ${((customAudio.compRatio - 1) / 19) * 100}%, #374151 ${((customAudio.compRatio - 1) / 19) * 100}%, #374151 100%)` }}
-                          />
+                          <SmoothRange className="-my-2" label={t('watch.ratioLabel')} min={1} max={20} step={0.5} value={customAudio.compRatio}
+                            onPreview={(value) => handleCustomAudioChange('compRatio', value)} />
                         </div>
 
                         {/* Compressor Attack */}
                         <div>
                           <div className="flex justify-between items-center mb-1">
                             <span className="text-xs text-gray-300">{t('watch.attackLabel')}</span>
-                            <span className="text-xs text-orange-400 font-mono">{(customAudio.compAttack * 1000).toFixed(0)} ms</span>
+                            <span className="text-xs tabular-nums text-white">{(customAudio.compAttack * 1000).toFixed(0)} ms</span>
                           </div>
-                          <input type="range" min="0" max="0.1" step="0.001" value={customAudio.compAttack}
-                            onChange={(e) => handleCustomAudioChange('compAttack', parseFloat(e.target.value))}
-                            className="w-full h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-orange-500"
-                            style={{ background: `linear-gradient(to right, #ea580c 0%, #ea580c ${(customAudio.compAttack / 0.1) * 100}%, #374151 ${(customAudio.compAttack / 0.1) * 100}%, #374151 100%)` }}
-                          />
+                          <SmoothRange className="-my-2" label={t('watch.attackLabel')} min={0} max={0.1} step={0.001} value={customAudio.compAttack}
+                            onPreview={(value) => handleCustomAudioChange('compAttack', value)} />
                         </div>
 
                         {/* Compressor Release */}
                         <div>
                           <div className="flex justify-between items-center mb-1">
                             <span className="text-xs text-gray-300">{t('watch.releaseLabel')}</span>
-                            <span className="text-xs text-orange-400 font-mono">{(customAudio.compRelease * 1000).toFixed(0)} ms</span>
+                            <span className="text-xs tabular-nums text-white">{(customAudio.compRelease * 1000).toFixed(0)} ms</span>
                           </div>
-                          <input type="range" min="0.01" max="1" step="0.01" value={customAudio.compRelease}
-                            onChange={(e) => handleCustomAudioChange('compRelease', parseFloat(e.target.value))}
-                            className="w-full h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-orange-500"
-                            style={{ background: `linear-gradient(to right, #ea580c 0%, #ea580c ${((customAudio.compRelease - 0.01) / 0.99) * 100}%, #374151 ${((customAudio.compRelease - 0.01) / 0.99) * 100}%, #374151 100%)` }}
-                          />
+                          <SmoothRange className="-my-2" label={t('watch.releaseLabel')} min={0.01} max={1} step={0.01} value={customAudio.compRelease}
+                            onPreview={(value) => handleCustomAudioChange('compRelease', value)} />
                         </div>
 
                         {/* Reset custom audio */}
@@ -2852,7 +2574,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                             localStorage.setItem('playerCustomAudio', JSON.stringify(defaults));
                             applyAudioEnhancerPreset('custom', defaults);
                           }}
-                          className="w-full mt-2 px-3 py-2 text-xs text-center rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 transition-colors border border-gray-700/50"
+                          className="w-full mt-2 px-3 py-2 text-xs text-center rounded-[10px] bg-white/5 hover:bg-white/10 text-gray-300 transition-colors border border-white/10"
                         >
                           {t('watch.resetValues')}
                         </button>
@@ -2860,7 +2582,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                     )}
 
                     {/* Info */}
-                    <div className="mt-4 p-3 bg-gray-800/50 rounded-lg border border-gray-700/50">
+                    <div className="mt-4 p-3 bg-white/5 rounded-lg border border-white/10">
                       <p className="text-xs text-gray-400">
                         {t('watch.audioEnhancerInfo')}
                       </p>
@@ -2886,61 +2608,61 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                     {/* Off */}
                     <button
                       onClick={() => handleVideoOledChange('off')}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center transition-colors ${videoOledMode === 'off' ? 'bg-gray-800 border-l-4 border-red-600 pl-3' : 'bg-gray-900/60 text-white'}`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center transition-colors ${videoOledMode === 'off' ? CHOICE_ON : CHOICE_OFF}`}
                     >
                       <div className="flex flex-col">
-                        <span className={videoOledMode === 'off' ? 'text-red-500 font-medium' : 'text-white'}>{t('watch.oledOff')}</span>
+                        <span>{t('watch.oledOff')}</span>
                         <span className="text-xs text-gray-500">{t('watch.oledOffDesc')}</span>
                       </div>
-                      {videoOledMode === 'off' && <span className="text-xs px-2 py-1 bg-red-600 text-white rounded-full">{t('watch.active')}</span>}
+                      {videoOledMode === 'off' && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                     </button>
 
                     {/* Natural OLED */}
                     <button
                       onClick={() => handleVideoOledChange('natural')}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center transition-colors ${videoOledMode === 'natural' ? 'bg-gray-800 border-l-4 border-emerald-600 pl-3' : 'bg-gray-900/60 text-white'}`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center transition-colors ${videoOledMode === 'natural' ? CHOICE_ON : CHOICE_OFF}`}
                     >
                       <div className="flex flex-col">
-                        <span className={videoOledMode === 'natural' ? 'text-emerald-400 font-medium' : 'text-white'}>{t('watch.oledNatural')}</span>
+                        <span>{t('watch.oledNatural')}</span>
                         <span className="text-xs text-gray-500">{t('watch.oledNaturalDesc')}</span>
                       </div>
-                      {videoOledMode === 'natural' && <span className="text-xs px-2 py-1 bg-emerald-600 text-white rounded-full">{t('watch.active')}</span>}
+                      {videoOledMode === 'natural' && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                     </button>
 
                     {/* Cinema OLED */}
                     <button
                       onClick={() => handleVideoOledChange('cinema')}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center transition-colors ${videoOledMode === 'cinema' ? 'bg-gray-800 border-l-4 border-amber-600 pl-3' : 'bg-gray-900/60 text-white'}`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center transition-colors ${videoOledMode === 'cinema' ? CHOICE_ON : CHOICE_OFF}`}
                     >
                       <div className="flex flex-col">
-                        <span className={videoOledMode === 'cinema' ? 'text-amber-400 font-medium' : 'text-white'}>{t('watch.oledCinema')}</span>
+                        <span>{t('watch.oledCinema')}</span>
                         <span className="text-xs text-gray-500">{t('watch.oledCinemaDesc')}</span>
                       </div>
-                      {videoOledMode === 'cinema' && <span className="text-xs px-2 py-1 bg-amber-600 text-white rounded-full">{t('watch.active')}</span>}
+                      {videoOledMode === 'cinema' && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                     </button>
 
                     {/* Vivid OLED */}
                     <button
                       onClick={() => handleVideoOledChange('vivid')}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center transition-colors ${videoOledMode === 'vivid' ? 'bg-gray-800 border-l-4 border-pink-600 pl-3' : 'bg-gray-900/60 text-white'}`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center transition-colors ${videoOledMode === 'vivid' ? CHOICE_ON : CHOICE_OFF}`}
                     >
                       <div className="flex flex-col">
-                        <span className={videoOledMode === 'vivid' ? 'text-pink-400 font-medium' : 'text-white'}>{t('watch.oledVivid')}</span>
+                        <span>{t('watch.oledVivid')}</span>
                         <span className="text-xs text-gray-500">{t('watch.oledVividDesc')}</span>
                       </div>
-                      {videoOledMode === 'vivid' && <span className="text-xs px-2 py-1 bg-pink-600 text-white rounded-full">{t('watch.active')}</span>}
+                      {videoOledMode === 'vivid' && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                     </button>
 
                     {/* Custom OLED */}
                     <button
                       onClick={() => handleVideoOledChange('custom')}
-                      className={`w-full px-4 py-3 text-sm text-left hover:bg-gray-800/80 rounded-lg flex justify-between items-center transition-colors ${videoOledMode === 'custom' ? 'bg-gray-800 border-l-4 border-cyan-600 pl-3' : 'bg-gray-900/60 text-white'}`}
+                      className={`w-full px-4 py-3 text-sm text-left rounded-lg flex justify-between items-center transition-colors ${videoOledMode === 'custom' ? CHOICE_ON : CHOICE_OFF}`}
                     >
                       <div className="flex flex-col">
-                        <span className={videoOledMode === 'custom' ? 'text-cyan-400 font-medium' : 'text-white'}>{t('watch.oledCustom')}</span>
+                        <span>{t('watch.oledCustom')}</span>
                         <span className="text-xs text-gray-500">{t('watch.oledCustomDesc')}</span>
                       </div>
-                      {videoOledMode === 'custom' && <span className="text-xs px-2 py-1 bg-cyan-600 text-white rounded-full">{t('watch.active')}</span>}
+                      {videoOledMode === 'custom' && <span className={CHOICE_BADGE}>{t('watch.active')}</span>}
                     </button>
 
                     {/* Custom OLED Sliders */}
@@ -2949,19 +2671,16 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                         initial={{ opacity: 0, height: 0 }}
                         animate={{ opacity: 1, height: 'auto' }}
                         exit={{ opacity: 0, height: 0 }}
-                        className="mt-3 p-4 bg-gray-900/80 rounded-xl border border-cyan-600/30 space-y-4"
+                        className="mt-3 p-4 bg-white/5 rounded-xl border border-white/10 space-y-4"
                       >
                         {/* Contrast */}
                         <div>
                           <div className="flex justify-between items-center mb-1">
                             <span className="text-xs text-gray-300">{t('watch.contrastLabel')}</span>
-                            <span className="text-xs text-cyan-400 font-mono">{(customOled.contrast ?? 1).toFixed(2)}</span>
+                            <span className="text-xs tabular-nums text-white">{(customOled.contrast ?? 1).toFixed(2)}</span>
                           </div>
-                          <input type="range" min="0.5" max="2" step="0.01" value={customOled.contrast ?? 1}
-                            onChange={(e) => handleCustomOledChange('contrast', parseFloat(e.target.value))}
-                            className="w-full h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-cyan-500"
-                            style={{ background: `linear-gradient(to right, #06b6d4 0%, #06b6d4 ${(((customOled.contrast ?? 1) - 0.5) / 1.5) * 100}%, #374151 ${(((customOled.contrast ?? 1) - 0.5) / 1.5) * 100}%, #374151 100%)` }}
-                          />
+                          <SmoothRange className="-my-2" label={t('watch.contrastLabel')} min={0.5} max={2} step={0.01} value={customOled.contrast ?? 1}
+                            onPreview={(value) => handleCustomOledChange('contrast', value)} />
                           <div className="flex justify-between text-[10px] text-gray-500 mt-0.5"><span>0.50</span><span>1.00</span><span>2.00</span></div>
                         </div>
 
@@ -2969,13 +2688,10 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                         <div>
                           <div className="flex justify-between items-center mb-1">
                             <span className="text-xs text-gray-300">{t('watch.saturationLabel')}</span>
-                            <span className="text-xs text-cyan-400 font-mono">{(customOled.saturate ?? 1).toFixed(2)}</span>
+                            <span className="text-xs tabular-nums text-white">{(customOled.saturate ?? 1).toFixed(2)}</span>
                           </div>
-                          <input type="range" min="0" max="3" step="0.01" value={customOled.saturate ?? 1}
-                            onChange={(e) => handleCustomOledChange('saturate', parseFloat(e.target.value))}
-                            className="w-full h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-cyan-500"
-                            style={{ background: `linear-gradient(to right, #06b6d4 0%, #06b6d4 ${((customOled.saturate ?? 1) / 3) * 100}%, #374151 ${((customOled.saturate ?? 1) / 3) * 100}%, #374151 100%)` }}
-                          />
+                          <SmoothRange className="-my-2" label={t('watch.saturationLabel')} min={0} max={3} step={0.01} value={customOled.saturate ?? 1}
+                            onPreview={(value) => handleCustomOledChange('saturate', value)} />
                           <div className="flex justify-between text-[10px] text-gray-500 mt-0.5"><span>{t('watch.bwLabel')}</span><span>{t('watch.normalLabel')}</span><span>3.00</span></div>
                         </div>
 
@@ -2983,13 +2699,10 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                         <div>
                           <div className="flex justify-between items-center mb-1">
                             <span className="text-xs text-gray-300">{t('watch.brightnessLabel')}</span>
-                            <span className="text-xs text-cyan-400 font-mono">{(customOled.brightness ?? 1).toFixed(2)}</span>
+                            <span className="text-xs tabular-nums text-white">{(customOled.brightness ?? 1).toFixed(2)}</span>
                           </div>
-                          <input type="range" min="0.3" max="1.8" step="0.01" value={customOled.brightness ?? 1}
-                            onChange={(e) => handleCustomOledChange('brightness', parseFloat(e.target.value))}
-                            className="w-full h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-cyan-500"
-                            style={{ background: `linear-gradient(to right, #06b6d4 0%, #06b6d4 ${(((customOled.brightness ?? 1) - 0.3) / 1.5) * 100}%, #374151 ${(((customOled.brightness ?? 1) - 0.3) / 1.5) * 100}%, #374151 100%)` }}
-                          />
+                          <SmoothRange className="-my-2" label={t('watch.brightnessLabel')} min={0.3} max={1.8} step={0.01} value={customOled.brightness ?? 1}
+                            onPreview={(value) => handleCustomOledChange('brightness', value)} />
                           <div className="flex justify-between text-[10px] text-gray-500 mt-0.5"><span>{t('watch.darkLabel')}</span><span>{t('watch.normalLabel')}</span><span>{t('watch.brightLabel')}</span></div>
                         </div>
 
@@ -2997,13 +2710,10 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                         <div>
                           <div className="flex justify-between items-center mb-1">
                             <span className="text-xs text-gray-300">{t('watch.sepiaLabel')}</span>
-                            <span className="text-xs text-cyan-400 font-mono">{(customOled.sepia ?? 0).toFixed(2)}</span>
+                            <span className="text-xs tabular-nums text-white">{(customOled.sepia ?? 0).toFixed(2)}</span>
                           </div>
-                          <input type="range" min="0" max="1" step="0.01" value={customOled.sepia ?? 0}
-                            onChange={(e) => handleCustomOledChange('sepia', parseFloat(e.target.value))}
-                            className="w-full h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-cyan-500"
-                            style={{ background: `linear-gradient(to right, #06b6d4 0%, #06b6d4 ${(customOled.sepia ?? 0) * 100}%, #374151 ${(customOled.sepia ?? 0) * 100}%, #374151 100%)` }}
-                          />
+                          <SmoothRange className="-my-2" label={t('watch.sepiaLabel')} min={0} max={1} step={0.01} value={customOled.sepia ?? 0}
+                            onPreview={(value) => handleCustomOledChange('sepia', value)} />
                           <div className="flex justify-between text-[10px] text-gray-500 mt-0.5"><span>0</span><span>0.50</span><span>1.00</span></div>
                         </div>
 
@@ -3014,7 +2724,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                             setCustomOled(defaults);
                             localStorage.setItem('playerCustomOled', JSON.stringify(defaults));
                           }}
-                          className="w-full mt-2 px-3 py-2 text-xs text-center rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 transition-colors border border-gray-700/50"
+                          className="w-full mt-2 px-3 py-2 text-xs text-center rounded-[10px] bg-white/5 hover:bg-white/10 text-gray-300 transition-colors border border-white/10"
                         >
                           {t('watch.resetValues')}
                         </button>
@@ -3026,10 +2736,10 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                       <motion.div
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
-                        className="mt-4 p-3 bg-gradient-to-r from-gray-800/80 to-gray-900/80 rounded-lg border border-gray-700/50"
+                        className="mt-4 p-3 bg-white/5 rounded-lg border border-white/10"
                       >
                         <div className="flex items-center gap-2 mb-2">
-                          <div className={`w-2 h-2 rounded-full animate-pulse ${videoOledMode === 'natural' ? 'bg-emerald-500' : videoOledMode === 'cinema' ? 'bg-amber-500' : videoOledMode === 'custom' ? 'bg-cyan-500' : 'bg-pink-500'}`} />
+                          <div className="w-2 h-2 rounded-full animate-pulse bg-red-500" />
                           <span className="text-xs font-medium text-white">{t('watch.activeFilter')}</span>
                         </div>
                         <p className="text-xs text-gray-400 font-mono">
@@ -3039,7 +2749,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                     )}
 
                     {/* Info */}
-                    <div className="mt-3 p-3 bg-gray-800/50 rounded-lg border border-gray-700/50">
+                    <div className="mt-3 p-3 bg-white/5 rounded-lg border border-white/10">
                       <p className="text-xs text-gray-400">
                         {t('watch.oledInfo')}
                       </p>
@@ -3047,7 +2757,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
 
                     {/* Salle 3D : la vidéo passe sur l'écran d'une vraie salle de ciné en 3D */}
                     {handleCinemaRoomChange && (
-                      <div className="pt-4 mt-2 border-t border-gray-800">
+                      <div className="pt-4 mt-2 border-t border-white/10">
                         <h3 className="text-base font-semibold text-white mb-1">{t('watch.cinemaRoom.title')}</h3>
                         <p className="text-xs text-gray-400 mb-3">{t('watch.cinemaRoom.desc')}</p>
                         <div className="grid grid-cols-2 gap-2">
@@ -3057,7 +2767,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                               type="button"
                               aria-pressed={cinemaRoom === room}
                               onClick={() => handleCinemaRoomChange(room)}
-                              className={`min-h-11 px-3 py-2 text-sm text-left rounded-lg transition-colors ${cinemaRoom === room ? 'bg-red-600 text-white font-medium' : 'bg-gray-900/60 text-gray-200 hover:bg-gray-800/80'}`}
+                              className={`min-h-11 px-3 py-2 text-sm text-left rounded-lg transition-colors ${cinemaRoom === room ? 'bg-red-600 text-white font-medium' : 'bg-white/5 text-gray-200 hover:bg-white/10'}`}
                             >
                               {t(`watch.cinemaRoom.rooms.${room}`)}
                             </button>
@@ -3067,7 +2777,7 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                           <button
                             type="button"
                             onClick={openCinemaSeatPicker}
-                            className="mt-2 w-full min-h-11 px-3 py-2 text-sm text-left rounded-lg bg-gray-900/60 text-gray-200 hover:bg-gray-800/80 transition-colors"
+                            className="mt-2 w-full min-h-11 px-3 py-2 text-sm text-left rounded-lg bg-white/5 text-gray-200 hover:bg-white/10 transition-colors"
                           >
                             {t('watch.cinemaRoom.chooseSeat')}
                           </button>

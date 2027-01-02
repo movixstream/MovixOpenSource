@@ -23,16 +23,16 @@ struct ProfileDraft: Equatable {
                      limit: AgeRules.profileLimit(profile.ageRestriction))
     }
 
-    /// Nouveau profil : un avatar que les autres n'ont pas, limite 7+ (on peut tout changer).
-    static func new(name: String, others: [LinkedProfile]) -> ProfileDraft {
-        ProfileDraft(original: nil, name: name, avatar: ProfileRules.newProfileAvatar(taken: others.map(\.avatar)),
+    /// Nouveau profil : nom à remplir, un avatar que les autres n'ont pas, sans limite d'âge (on peut tout changer).
+    static func new(others: [LinkedProfile]) -> ProfileDraft {
+        ProfileDraft(original: nil, name: "", avatar: ProfileRules.newProfileAvatar(taken: others.map(\.avatar)),
                      limit: ProfileRules.newProfileLimit)
     }
 }
 
 /// Élément de l'éditeur qui prend le focus quand il s'affiche.
 enum EditorEntry {
-    /// Ouverture : « Créer le profil » pour un nouveau profil (un appui suffit), l'avatar sinon.
+    /// Ouverture : le nom pour un nouveau profil, puisqu'il est vide ; l'avatar sinon.
     case open
     /// Retour du choix de l'avatar.
     case avatar
@@ -55,11 +55,10 @@ enum ProfileBusy {
 
 /// Dernier échec d'un réglage de profil.
 enum ProfileFailure {
-    case nameEmpty, createRefused, editRefused, deleteRefused, network
+    case createRefused, editRefused, deleteRefused, network
 
     var text: LocalizedStringKey {
         switch self {
-        case .nameEmpty: "Donne un nom au profil."
         case .createRefused: "Le serveur a refusé ce profil : nom non accepté, ou cinq profils déjà."
         case .editRefused: "Le serveur a refusé ces changements : nom non accepté, ou profil supprimé entre-temps. Rien n'a changé."
         case .deleteRefused: "Le serveur a refusé la suppression. Rien n'a changé."
@@ -70,7 +69,7 @@ enum ProfileFailure {
 
 /// Éditeur d'un profil : avatar (OK ouvre le choix), nom (clavier du
 /// système), limite d'âge, puis Créer ou Enregistrer, Annuler et, pour un
-/// profil existant, Supprimer. Le focus n'arrive jamais seul sur le nom.
+/// profil existant, Supprimer.
 struct ProfileEditorView: View {
     @Binding var draft: ProfileDraft
     let siteHost: String?
@@ -86,7 +85,9 @@ struct ProfileEditorView: View {
 
     @FocusState private var focus: Field?
 
-    private enum Field: Hashable { case avatar, name, limit(Int), primary, cancel, delete }
+    @FocusState private var nameFocus: Bool
+
+    private enum Field: Hashable { case avatar, limit(Int), primary, cancel, delete }
 
     private var creating: Bool { draft.original == nil }
 
@@ -101,68 +102,78 @@ struct ProfileEditorView: View {
 
             VStack(alignment: .leading, spacing: 20) {
                 label("Nom")
-                TextField(String(localized: "Nom du profil", bundle: L10n.bundle), text: $draft.name)
-                    .frame(width: 720)
-                    .focused($focus, equals: .name)
+                InputField(label: String(localized: "Nom du profil", bundle: L10n.bundle), text: $draft.name, focus: $nameFocus)
+                    .frame(width: 720, height: 92)
                     .disabled(busy != nil)
                     .onChange(of: draft.name) { _, now in
                         let clipped = ProfileRules.clip(now)
                         if clipped != now { draft.name = clipped }
                     }
 
-                label("Limite d'âge")
+                label("Restriction d'âge")
                     .padding(.top, 12)
-                HStack(spacing: 16) {
+                Text("Limite le contenu visible selon la classification d'âge.")
+                    .font(Theme.body(26))
+                    .foregroundStyle(Theme.textMuted)
+                HStack(spacing: Theme.Layout.choiceSpacing) {
                     ForEach(draft.choices, id: \.self) { value in
                         Button { draft.limit = value } label: {
-                            if value == 0 { Text("Aucune") } else { Text(verbatim: "\(value)+") }
+                            if value == 0 { Text("Aucune restriction") } else { Text(verbatim: "\(value)+") }
                         }
-                        .buttonStyle(PillButtonStyle(selected: value == draft.limit))
+                        .buttonStyle(PillButtonStyle(selected: value == draft.limit, compact: true))
                         .focused($focus, equals: .limit(value))
                         .disabled(busy != nil)
                     }
                 }
                 Group {
-                    if draft.limit <= 0 || draft.limit >= 18 {
+                    if draft.limit <= 0 {
                         Text("Tous les titres sont proposés.")
+                    } else if draft.limit >= 18 {
+                        Text("18+ : tout le catalogue est proposé.")
                     } else {
-                        Text("Seuls les titres jusqu'à \(draft.limit) ans sont proposés.")
+                        Text("Restriction d'âge : \(draft.limit)+. Seuls les titres classés pour cet âge sont proposés.")
                     }
                 }
                 .font(Theme.body(26))
                 .foregroundStyle(Theme.textMuted)
 
-                HStack(spacing: 16) {
+                HStack(spacing: Theme.Layout.buttonSpacing) {
                     Button(action: onSave) {
                         if creating { Text("Créer le profil") } else { Text("Enregistrer") }
                     }
                     .buttonStyle(PillButtonStyle())
                     .focused($focus, equals: .primary)
+                    // Sans nom, le bouton est grisé, comme sur le site.
+                    .disabled(ProfileRules.profileName(draft.name) == nil)
                     Button(action: onCancel) { Text("Annuler") }
                         .buttonStyle(PillButtonStyle())
                         .focused($focus, equals: .cancel)
                     if !creating && deleteBlock == nil {
                         Button(action: onDelete) {
-                            Label("Supprimer le profil", systemImage: "trash")
+                            Text("Supprimer le profil")
                         }
                         .buttonStyle(PillButtonStyle())
                         .focused($focus, equals: .delete)
                     }
                 }
                 .disabled(busy != nil)
+                .focusSection()
+                // Le champ est large : sans cela, descendre viserait « Annuler », plus proche de son milieu.
+                .defaultFocus($focus, .primary, priority: .userInitiated)
                 .padding(.top, 20)
 
                 if !creating, let deleteBlock {
                     Group {
                         switch deleteBlock {
                         case .current:
-                            Text("Le profil qui regarde ne peut pas être supprimé : passe d'abord sur un autre profil.")
+                            Text("Le profil en cours d'utilisation ne peut pas être supprimé : passe d'abord sur un autre profil.")
                         case .last:
                             Text("Le dernier profil du compte ne peut pas être supprimé.")
                         }
                     }
                     .font(Theme.body(24))
                     .foregroundStyle(Theme.textMuted)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
 
                 ProfileStatusLine(busy: busy, failure: failure)
@@ -171,13 +182,13 @@ struct ProfileEditorView: View {
             .focusSection()
         }
         .onAppear {
-            let target: Field = switch entry {
-            case .open: creating ? .primary : .avatar
+            let target: Field? = switch entry {
+            case .open: creating ? nil : .avatar
             case .avatar: .avatar
             case .delete: deleteBlock == nil && !creating ? .delete : .primary
             }
             // Un tour de boucle : l'élément visé doit déjà être dans la hiérarchie.
-            Task { @MainActor in focus = target }
+            Task { @MainActor in if target == nil { nameFocus = true } else { focus = target } }
         }
     }
 
@@ -197,14 +208,18 @@ private struct EditorAvatar: View {
 
     var body: some View {
         VStack(spacing: 24) {
-            ProfileAvatar(profile: profile, siteHost: siteHost, size: 260)
+            ProfileAvatar(profile: profile, siteHost: siteHost, size: 248)
                 .overlay(alignment: .bottomTrailing) {
+                    if let limit = profile.ageRestriction, limit > 0 { ProfileAgeBadge(limit: limit).offset(x: 2, y: 2) }
+                }
+                .overlay(alignment: .topTrailing) {
                     Image(systemName: "pencil")
                         .font(.system(size: 30, weight: .bold))
                         .foregroundStyle(Theme.text)
                         .frame(width: 64, height: 64)
                         .background(Circle().fill(Theme.surface))
                         .overlay(Circle().stroke(Theme.background, lineWidth: 6))
+                        .offset(x: 6, y: -6)
                 }
                 .cardFocusEffect(state)
             Text("Changer l'avatar")
@@ -224,7 +239,7 @@ struct ProfileStatusLine: View {
             if let busy {
                 Text(busy.text).foregroundStyle(Theme.textMuted)
             } else if let failure {
-                Text(failure.text).foregroundStyle(Theme.accent)
+                Text(failure.text).foregroundStyle(Theme.error)
             }
         }
         .font(Theme.body(26))
@@ -247,25 +262,33 @@ struct ProfileDeleteConfirm: View {
     private enum Choice: Hashable { case keep, delete }
 
     var body: some View {
-        VStack(spacing: 40) {
-            ProfileAvatar(profile: profile, siteHost: siteHost, size: 200)
-            Text("Son historique, sa reprise et Ma liste seront effacés pour de bon, sur la télé comme sur le site. Ça ne pourra pas être annulé.")
-                .font(Theme.body(30))
-                .foregroundStyle(Theme.textMuted)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 1100)
-            HStack(spacing: 16) {
+        // Une question comme les autres : boîte au centre, réponse sans risque d'abord.
+        VStack(alignment: .leading, spacing: 32) {
+            HStack(spacing: 28) {
+                ProfileAvatar(profile: profile, siteHost: siteHost, size: 96)
+                Text("Supprimer « \(profile.name) » ?")
+                    .font(Theme.display(44))
+                    .foregroundStyle(Theme.text)
+                    .lineLimit(2)
+            }
+            Text("Son historique, sa reprise et « À voir » seront effacés pour de bon, sur la télé comme sur le site. Ça ne pourra pas être annulé.")
+                .font(Theme.body(27))
+                .lineSpacing(8)
+                .foregroundStyle(Theme.textSoft)
+            HStack(spacing: Theme.Layout.buttonSpacing) {
                 Button(action: onKeep) { Text("Garder le profil") }
                     .buttonStyle(PillButtonStyle())
                     .focused($focus, equals: .keep)
-                Button(action: onConfirm) { Label("Supprimer définitivement", systemImage: "trash") }
+                Button(action: onConfirm) { Text("Supprimer définitivement") }
                     .buttonStyle(PillButtonStyle())
                     .focused($focus, equals: .delete)
             }
             .disabled(busy != nil)
-            ProfileStatusLine(busy: busy, failure: failure)
-                .multilineTextAlignment(.center)
+            if busy != nil || failure != nil { ProfileStatusLine(busy: busy, failure: failure) }
         }
+        .padding(56)
+        .frame(width: 1040, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 28).fill(Theme.surface))
         .onAppear { Task { @MainActor in focus = .keep } }
     }
 }

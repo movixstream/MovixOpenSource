@@ -14,12 +14,13 @@ nonisolated enum PlayerMenuRules {
     /// Lecteurs encore à extraire montrés au plus dans le menu Source.
     static let maxDeviceRows = 30
 
-    /// Vitesses proposées dans la barre de lecture.
-    static let speeds: [Float] = [0.5, 0.75, 1, 1.25, 1.5, 2]
+    /// Vitesses proposées dans la barre de lecture, celles du site.
+    static let speeds: [Float] = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
 
-    /// « 0,75× » ou « 0.75× » selon la langue de l'appli.
+    /// « ×0,75 » (virgule ou point selon la langue) et « Normale », comme sur les autres télés.
     static func speedLabel(_ rate: Float, locale: Locale) -> String {
-        Double(rate).formatted(.number.precision(.fractionLength(0...2)).locale(locale)) + "×"
+        guard rate != 1 else { return String(localized: "Normale", bundle: L10n.bundle) }
+        return "×" + Double(rate).formatted(.number.precision(.fractionLength(0...2)).locale(locale))
     }
 
     /// Lignes « Extraction sur la télé », dans l'ordre des lecteurs trouvés :
@@ -46,8 +47,10 @@ nonisolated enum PlayerMenuRules {
     }
 
     /// Note d'une ligne : l'état de l'extraction passe avant celui de la mesure.
-    static func note(result: QualityResult?, extraction: ExtractionState?, playable: Bool) -> String? {
+    /// `failed` : source tombée en panne pendant cette lecture.
+    static func note(result: QualityResult?, extraction: ExtractionState?, playable: Bool, failed: Bool = false) -> String? {
         if extraction == .running, !playable { return String(localized: "extraction…", bundle: L10n.bundle) }
+        if failed, result != .checking { return String(localized: "ne répond pas", bundle: L10n.bundle) }
         switch result {
         case .checking:
             return String(localized: "vérification…", bundle: L10n.bundle)
@@ -69,16 +72,18 @@ nonisolated enum PlayerMenuRules {
         }
     }
 
-    /// Titre d'une ligne du menu Source : nom, qualité (mesurée, sinon
-    /// annoncée), puis la note. Une source du serveur se nomme par sa route et
-    /// sa version, un lecteur à extraire par son hébergeur.
+    /// Titre d'une ligne du menu Source : langue, qualité (mesurée, sinon
+    /// annoncée), fournisseur, puis la note. Une source du serveur se nomme par
+    /// sa route, un lecteur à extraire par son hébergeur.
     static func title(_ s: PlaybackSource, device: Bool, result: QualityResult?, note: String?) -> String {
-        let name = device || s.extracted ? s.label : [s.provider.label, s.langLabel].compactMap { $0 }.joined(separator: " · ")
+        let lang = s.langLabel
+        // « Voe VF » : la langue est déjà dite.
+        let name = device || s.extracted ? lang.map { s.label.hasSuffix(" \($0)") ? String(s.label.dropLast($0.count + 1)) : s.label } ?? s.label : s.provider.label
         var measured: String?
         if case .measured(let rating) = result, let h = rating.height { measured = qualityLabel(width: 0, height: h) }
         let quality = measured ?? s.quality.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 }
-        let base = [name, quality].compactMap { $0 }.joined(separator: " · ")
-        return note.map { "\(base) — \($0)" } ?? base
+        let base = [lang, quality, name].compactMap { $0 }.joined(separator: " · ")
+        return note.map { "\(base) · \($0)" } ?? base
     }
 
     /// Ligne « Vérifier la qualité » en tête du menu Source : titre et texte

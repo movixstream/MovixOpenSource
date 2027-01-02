@@ -1,7 +1,6 @@
-// Onglet « Historique » : tout ce que le profil a ouvert ou marqué « Déjà vu »,
-// lu sur le serveur (GET /api/history/list). En haut les chiffres, puis trois
-// statuts (en cours, vus, non démarrés), une ligne par titre et la
-// pagination. Un clic sur une ligne relance le lecteur, comme le panneau
+// Onglet « En cours » : les titres commencés et pas finis, lus sur le serveur
+// (GET /api/history/list). En haut les chiffres, puis une ligne par titre, son
+// bouton « Retirer », et la pagination. Un clic sur une ligne relance le lecteur, comme le panneau
 // « Reprendre ». Un film vu dans un lecteur web affiche « ≈ 47 % · estimé ».
 //
 // Focus clavier : changer de page le pose sur la liste (le bouton pressé peut
@@ -18,18 +17,17 @@ import { useAgeRestrictedContent } from '@/hooks/useAgeRestrictedContent';
 import {
   deleteTitleHistory,
   fetchHistoryList,
+  hideContinueWatching,
   isHistoryDisabled,
   type HistoryFailureInfo,
   type HistoryListFailure,
   type HistoryListItem,
   type HistoryListResponse,
-  type HistoryStatus,
 } from '@/services/historyService';
 import DeleteTitleDialog from './DeleteTitleDialog';
 import { EstimateInfoDialog } from './EstimateInfo';
 import HistoryRow, { HistoryRowsSkeleton } from './HistoryRow';
 import HistoryStats from './HistoryStats';
-import HistoryStatusSwitch from './HistoryStatusSwitch';
 import { historyRowKey, pageCount } from './historyFormat';
 import { fetchAiredEpisodes } from './seriesMarks';
 import { fetchTmdb } from './storage';
@@ -58,9 +56,7 @@ const REFETCH_FALLBACK_MS = 3000;
 const SYNC_IGNORE_MS = 1200;
 // Import pas fini : une seule relance automatique, le temps qu'il se termine.
 const AUTO_RETRY_MS = 4000;
-const LIST_ID = 'profile-history-list';
-const statusTabId = (status: HistoryStatus) => `profile-history-${status}`;
-const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:ring-offset-2 focus-visible:ring-offset-black';
+const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black';
 
 type Row = HistoryListItem & { id: number; media_type: 'movie' | 'tv' };
 type View = 'list' | 'failure';
@@ -82,10 +78,9 @@ function hasSession(): boolean {
 }
 
 
-export default function HistoryTab() {
+export default function HistoryTab({ onCountChange }: { onCountChange: (count: number) => void }) {
   const { t, i18n } = useTranslation();
   const reduceMotion = useReducedMotion();
-  const [status, setStatus] = useState<HistoryStatus>('in_progress');
   const [page, setPage] = useState(1);
   const [data, setData] = useState<HistoryListResponse | null>(null);
   const [failure, setFailure] = useState<HistoryListFailure | null>(null);
@@ -111,12 +106,12 @@ export default function HistoryTab() {
     }
     let cancelled = false;
     setLoading(true);
-    void fetchHistoryList({ status, page, pageSize: PAGE_SIZE, language }).then((result) => {
+    void fetchHistoryList({ status: 'in_progress', page, pageSize: PAGE_SIZE, language }).then((result) => {
       if (cancelled) return;
       if (result.ok && result.data.items.length === 0) {
         const last = pageCount(result.data.total, PAGE_SIZE);
         if (page > last) {
-          // Page vidée entre-temps (titres passés dans un autre statut) : on
+          // Page vidée entre-temps (titres finis ou retirés) : on
           // va sur la dernière page, sans afficher de liste vide trompeuse.
           setPage(last);
           return;
@@ -140,7 +135,12 @@ export default function HistoryTab() {
     return () => {
       cancelled = true;
     };
-  }, [status, page, language, reloadKey, disabled, signedIn]);
+  }, [page, language, reloadKey, disabled, signedIn]);
+
+  const count = data?.counts.inProgress;
+  useEffect(() => {
+    if (count !== undefined) onCountChange(count);
+  }, [count, onCountChange]);
 
   // L'élément focalisé vient de disparaître (liste ↔ message) : le focus suit.
   useEffect(() => {
@@ -179,11 +179,6 @@ export default function HistoryTab() {
     };
   }, [i18n.language]);
 
-  const changeStatus = useCallback((next: HistoryStatus) => {
-    setStatus(next);
-    setPage(1);
-  }, []);
-
   const explainEstimate = useCallback(() => setEstimateOpen(true), []);
 
   // Après une marque : relecture du serveur quand la synchro a envoyé les
@@ -219,12 +214,11 @@ export default function HistoryTab() {
 
   // Vue et lignes affichées, lues après l'attente d'une saison ou au clic sur
   // « Annuler » : on ne touche pas à une autre vue que celle de l'action.
-  const viewKey = `${status}:${page}`;
-  const viewKeyRef = useRef(viewKey);
+  const viewKeyRef = useRef(page);
   const dataRef = useRef(data);
   const visibleKeysRef = useRef<string[]>([]);
   useEffect(() => {
-    viewKeyRef.current = viewKey;
+    viewKeyRef.current = page;
     dataRef.current = data;
     visibleKeysRef.current = visible.map(historyRowKey);
   });
@@ -244,7 +238,6 @@ export default function HistoryTab() {
 
   const markItem = useCallback(async (item: HistoryListItem, action: MarkAction) => {
     const actionView = viewKeyRef.current;
-    const actionStatus = status;
     const original = item;
     const index = dataRef.current?.items.findIndex((entry) => historyRowKey(entry) === historyRowKey(item)) ?? -1;
     const saveError = t('profilePage.header.saveError', 'Impossible d’enregistrer pour l’instant. Réessaie dans un moment.');
@@ -300,12 +293,12 @@ export default function HistoryTab() {
     const markEffect = effect;
     const optimistic = markEffect !== null && viewKeyRef.current === actionView && index >= 0;
     if (optimistic && markEffect) {
-      if ('finished' in markEffect && actionStatus !== 'finished') {
+      if ('finished' in markEffect) {
         const keys = visibleKeysRef.current;
         const position = keys.indexOf(historyRowKey(item));
         focusAfterMark.current = keys[position + 1] ?? keys[position - 1] ?? 'list';
       }
-      setData((current) => (current ? optimisticUpdate(current, actionStatus, item, markEffect) : current));
+      setData((current) => (current ? optimisticUpdate(current, 'in_progress', item, markEffect) : current));
     }
     scheduleRefetch();
 
@@ -325,13 +318,34 @@ export default function HistoryTab() {
             return;
           }
           if (optimistic && markEffect && viewKeyRef.current === actionView) {
-            setData((current) => (current ? revertOptimistic(current, actionStatus, original, index, markEffect) : current));
+            setData((current) => (current ? revertOptimistic(current, 'in_progress', original, index, markEffect) : current));
           }
           scheduleRefetch();
         },
       },
     });
-  }, [status, t, scheduleRefetch]);
+  }, [t, scheduleRefetch]);
+
+  /** La ligne quitte la page affichée ; le focus passe à sa voisine. */
+  const dropRow = (item: HistoryListItem) => {
+    const keys = visibleKeysRef.current;
+    const position = keys.indexOf(historyRowKey(item));
+    focusAfterMark.current = keys[position + 1] ?? keys[position - 1] ?? 'list';
+    setData((current) => (current ? optimisticUpdate(current, 'in_progress', item, { removed: true }) : current));
+  };
+
+  // « Retirer » : hors d'« En cours » et de « Reprendre », la progression reste.
+  const retire = async (item: HistoryListItem) => {
+    const title = item.title || t('profilePage.history.untitled', 'Titre inconnu');
+    const actionView = viewKeyRef.current;
+    if (!await hideContinueWatching(item.mediaType, item.tmdbId)) {
+      toast.error(t('profilePage.header.saveError', 'Impossible d’enregistrer pour l’instant. Réessaie dans un moment.'));
+      return;
+    }
+    if (viewKeyRef.current === actionView) dropRow(item);
+    scheduleRefetch();
+    toast(t('profilePage.media.removed', { title, defaultValue: '« {{title}} » retiré' }));
+  };
 
   // « Supprimer de l'historique » : confirmation, appel serveur, puis
   // effacement des mêmes clés locales (sinon le navigateur les renverrait).
@@ -369,7 +383,6 @@ export default function HistoryTab() {
     const item = pendingDelete;
     if (!item || deleting) return;
     const actionView = viewKeyRef.current;
-    const actionStatus = status;
     setDeleting(true);
     const ok = await deleteTitleHistory(item.mediaType, item.tmdbId);
     setDeleting(false);
@@ -384,12 +397,7 @@ export default function HistoryTab() {
     } catch {
       // Stockage inaccessible : le serveur a déjà tout effacé, la relecture suit.
     }
-    if (viewKeyRef.current === actionView) {
-      const keys = visibleKeysRef.current;
-      const position = keys.indexOf(historyRowKey(item));
-      focusAfterMark.current = keys[position + 1] ?? keys[position - 1] ?? 'list';
-      setData((current) => (current ? optimisticUpdate(current, actionStatus, item, { removed: true }) : current));
-    }
+    if (viewKeyRef.current === actionView) dropRow(item);
     scheduleRefetch();
     toast.success(t('profilePage.history.delete.done', 'Supprimé de l’historique'));
   };
@@ -485,19 +493,9 @@ export default function HistoryTab() {
 
   const showSkeleton = !data || (isFiltering && visible.length === 0);
   const busy = loading || isFiltering;
-  const emptyText: Record<HistoryStatus, { title: string; description: string }> = {
-    in_progress: {
-      title: t('profilePage.history.empty.inProgressTitle', 'Rien en cours'),
-      description: t('profilePage.history.empty.inProgressDesc', 'Lance un film ou un épisode : il apparaîtra ici tant que tu ne l’as pas fini.'),
-    },
-    finished: {
-      title: t('profilePage.history.empty.finishedTitle', 'Aucun titre vu'),
-      description: t('profilePage.history.empty.finishedDesc', 'Les films et séries que tu finis ou marques « Vu » arrivent ici.'),
-    },
-    not_started: {
-      title: t('profilePage.history.empty.notStartedTitle', 'Aucun titre en attente'),
-      description: t('profilePage.history.empty.notStartedDesc', 'Les titres ouverts mais à peine commencés arrivent ici.'),
-    },
+  const empty = {
+    title: t('profilePage.history.empty.inProgressTitle', 'Rien en cours'),
+    description: t('profilePage.history.empty.inProgressDesc', 'Lance un film ou un épisode : il apparaîtra ici tant que tu ne l’as pas fini.'),
   };
 
   return (
@@ -511,30 +509,20 @@ export default function HistoryTab() {
       ) : (
         <div className="space-y-5">
           <HistoryStats data={data} />
-          <HistoryStatusSwitch
-            active={status}
-            counts={data?.counts ?? null}
-            onChange={changeStatus}
-            panelId={LIST_ID}
-            tabId={statusTabId}
-          />
 
           <div
             ref={listRef}
-            id={LIST_ID}
-            role="tabpanel"
             tabIndex={-1}
-            aria-labelledby={statusTabId(status)}
             aria-busy={busy}
             className={`scroll-mt-24 rounded-xl ${FOCUS_RING}`}
           >
             {showSkeleton ? (
               <HistoryRowsSkeleton count={6} />
             ) : visible.length === 0 ? (
-              busy ? <HistoryRowsSkeleton count={6} /> : <EmptyState icon={<History />} {...emptyText[status]} />
+              busy ? <HistoryRowsSkeleton count={6} /> : <EmptyState icon={<History />} {...empty} />
             ) : (
               <ul
-                className={`divide-y divide-white/[0.06] overflow-hidden rounded-xl bg-gray-900 transition-opacity duration-150 ${busy ? 'opacity-60' : 'opacity-100'}`}
+                className={`divide-y divide-white/[0.06] overflow-hidden rounded-xl bg-white/5 transition-opacity duration-150 ${busy ? 'opacity-60' : 'opacity-100'}`}
               >
                 {visible.map((item) => (
                   <HistoryRow
@@ -543,6 +531,7 @@ export default function HistoryTab() {
                     dateFormat={dateFormat}
                     onExplainEstimate={explainEstimate}
                     onMark={(target, action) => void markItem(target, action)}
+                    onRetire={(target) => void retire(target)}
                     onDelete={openDelete}
                   />
                 ))}

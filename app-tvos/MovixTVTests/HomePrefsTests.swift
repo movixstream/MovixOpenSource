@@ -24,18 +24,18 @@ struct HomePrefsTests {
         #expect(d.object(forKey: HomePrefs.rowsKey) == nil)
     }
 
-    @Test func defaultLayoutTakesTheFirstRows() {
-        let ids = registry.homeRows(HomeRows()).map(\.id)
-        #expect(ids == Array(home.prefix(registry.defaultVisibleRows)))
-        // Une rangée cachée laisse sa place à la suivante.
-        let hidden = registry.homeRows(HomeRows(hidden: [home[0]])).map(\.id)
-        #expect(hidden == Array(home.dropFirst().prefix(registry.defaultVisibleRows)))
+    @Test func defaultLayoutShowsEveryRowOfTheSeason() {
+        #expect(registry.homeRows(HomeRows(), month: nil).map(\.id) == home)
+        #expect(registry.homeRows(HomeRows(hidden: [home[0]]), month: nil).map(\.id) == Array(home.dropFirst()))
+        #expect(registry.homeRows(HomeRows(), month: 12).map(\.id) == home.filter { $0 != "halloween" })
+        #expect(registry.homeRows(HomeRows(), month: 10).map(\.id) == home.filter { $0 != "noel" })
+        #expect(registry.homeRows(HomeRows(), month: 5).map(\.id) == home.filter { $0 != "noel" && $0 != "halloween" })
     }
 
     @Test func customOrderPutsPickedRowsFirstThenTheRest() throws {
         let extra = try #require(registry.homeExtras.first?.id)
         let rows = HomeRows(order: [extra, home[2], "inconnue", extra], hidden: [home[0]])
-        let ids = registry.homeRows(rows).map(\.id)
+        let ids = registry.homeRows(rows, month: nil).map(\.id)
         #expect(ids.prefix(2) == [extra, home[2]])
         #expect(!ids.contains(home[0]) && !ids.contains("inconnue"))
         #expect(ids.count == home.count - 1 + 1)
@@ -44,7 +44,7 @@ struct HomePrefsTests {
     @Test func emptyHomeFallsBackToDefaults() {
         let all = registry.homeOrder(HomeRows())
         let rows = RowRegistry.customRows(order: all, visible: [])
-        #expect(registry.homeRows(rows).map(\.id) == Array(home.prefix(registry.defaultVisibleRows)))
+        #expect(registry.homeRows(rows, month: nil).map(\.id) == home)
     }
 
     @Test func settingsOrderListsEveryChoiceOnce() {
@@ -55,7 +55,7 @@ struct HomePrefsTests {
         // Le réglage produit par l'écran redonne exactement ce qui est visible.
         let visible: Set<String> = [order[1], order[5]]
         let rows = RowRegistry.customRows(order: order, visible: visible)
-        #expect(Set(registry.homeRows(rows).map(\.id)) == visible)
+        #expect(Set(registry.homeRows(rows, month: nil).map(\.id)) == visible)
     }
 
     @Test func railHiddenUsesAndroidNamesAndKeepsOneEntry() {
@@ -68,8 +68,15 @@ struct HomePrefsTests {
         #expect(d.string(forKey: HomePrefs.railHiddenKey) == "SEARCH,WATCHLIST")
         HomePrefs.saveRailHidden([], defaults: d)
         #expect(d.object(forKey: HomePrefs.railHiddenKey) == nil)
+        // Android écrit PARTY et LIVE : mêmes noms ici.
+        d.set("PARTY,LIVE", forKey: HomePrefs.railHiddenKey)
+        #expect(Section.railHidden(defaults: d) == [.party, .live])
         #expect(Section.firstVisible(hidden: [.search]) == .home)
         #expect(Section.firstVisible(hidden: [.search, .home]) == .movies)
+        // La recherche en dernier choix.
+        #expect(Section.firstVisible(hidden: [.home]) == .movies)
+        #expect(Section.firstVisible(hidden: Set(Section.hideable).subtracting([.search])) == .search)
+        #expect(Section.firstVisible(hidden: Set(Section.hideable)) == .settings)
     }
 
     @Test func accentReadsAndroidIdsAndForgetsRed() {

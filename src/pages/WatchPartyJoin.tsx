@@ -1,3 +1,4 @@
+import { DETAILS_GRID } from '@/components/details/layout';
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
@@ -5,10 +6,12 @@ import { motion } from 'framer-motion';
 import axios from 'axios';
 import { ArrowLeft, Users, Play, Film, Tv, Hash, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { useTranslation } from 'react-i18next';
 import { WATCHPARTY_API } from '../config/runtime';
-import { storeRoomToken } from '../utils/watchparty';
+import { useProfile } from '../context/ProfileContext';
+import { getRoomSeat, partyCodeFrom, partyProblem, storeRoomToken } from '../utils/watchparty';
 
 const MAIN_API = WATCHPARTY_API;
 
@@ -16,6 +19,7 @@ const WatchPartyJoin: React.FC = () => {
   const { code } = useParams<{ code?: string }>();
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const { currentProfile } = useProfile();
 
   const [nickname, setNickname] = useState('');
   const [roomCode, setRoomCode] = useState(code || '');
@@ -24,17 +28,16 @@ const WatchPartyJoin: React.FC = () => {
   const [roomInfo, setRoomInfo] = useState<{ title?: string; mediaType?: string } | null>(null);
 
   useEffect(() => {
-    // Try to get saved nickname from localStorage
-    const savedNickname = localStorage.getItem('watchPartyNickname');
-    if (savedNickname) {
-      setNickname(savedNickname);
-    }
-
     // If we have a room code from the URL, try to get room info
     if (code) {
       fetchRoomInfo(code);
     }
   }, [code]);
+
+  // Dernier nom choisi, sinon celui du profil.
+  useEffect(() => {
+    setNickname((name) => name || localStorage.getItem('watchPartyNickname') || currentProfile?.name || '');
+  }, [currentProfile?.name]);
 
   const fetchRoomInfo = async (roomCode: string) => {
     try {
@@ -49,7 +52,7 @@ const WatchPartyJoin: React.FC = () => {
   };
 
   const handleCodeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const value = partyCodeFrom(e.target.value);
     setRoomCode(value);
 
     // Clear any previous errors
@@ -84,7 +87,9 @@ const WatchPartyJoin: React.FC = () => {
 
       const response = await axios.post(`${MAIN_API}/api/watchparty/join`, {
         roomCode,
-        nickname
+        nickname,
+        // De retour après une fermeture : le salon lui rend sa place s'il l'a gardée.
+        token: getRoomSeat()?.token
       });
 
       if (response.data.success) {
@@ -100,11 +105,11 @@ const WatchPartyJoin: React.FC = () => {
           }
         });
       } else {
-        setError(response.data.message || t('watchParty.cannotJoin'));
+        setError(t(partyProblem(null)));
       }
     } catch (err: any) {
       console.error('Error joining watch party:', err);
-      setError(err.response?.data?.message || t('watchParty.errorOccurred'));
+      setError(t(partyProblem(err)));
     } finally {
       setIsJoining(false);
     }
@@ -116,8 +121,8 @@ const WatchPartyJoin: React.FC = () => {
       <div className="fixed inset-0 h-52 z-0 bg-gradient-to-t from-transparent to-black/50 pointer-events-none" />
 
       {/* Back link */}
-      <div className="w-full absolute top-8 z-20">
-        <div className="container px-6 md:px-10">
+      <div className="w-full absolute top-24 z-20">
+        <div className={DETAILS_GRID}>
           <Link
             to="/"
             className="inline-flex items-center gap-2 text-sm text-white/70 transition-colors hover:text-white group/icon"
@@ -128,14 +133,14 @@ const WatchPartyJoin: React.FC = () => {
         </div>
       </div>
 
-      <div className="container px-4 py-20 mx-auto max-w-lg relative z-10 flex items-center justify-center min-h-[80vh]">
+      <div className="container px-4 pt-32 pb-20 mx-auto max-w-lg relative z-10 flex items-center justify-center min-h-[80vh]">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           className="bg-white/5 border border-white/10 rounded-xl overflow-hidden backdrop-blur-sm w-full shadow-2xl"
         >
           <div className="p-8">
-            <h1 className="text-2xl md:text-3xl font-bold mb-8 text-center flex items-center justify-center gap-3">
+            <h1 className="text-3xl font-bold mb-8 text-center flex items-center justify-center gap-3">
               <Users className="h-8 w-8 text-red-500" />
               {roomInfo ? t('watchParty.joinSession') : t('watchParty.joinParty')}
             </h1>
@@ -144,10 +149,10 @@ const WatchPartyJoin: React.FC = () => {
               <motion.div
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}
-                className="mb-8 p-4 bg-white/5 border border-white/10 rounded-lg"
+                className="mb-8 p-4 bg-white/5 border border-white/10 rounded-xl"
               >
                 <div className="flex items-start gap-4">
-                  <div className="p-3 bg-red-500/10 rounded-lg shrink-0 text-red-400">
+                  <div className="p-3 bg-white/10 rounded-lg shrink-0 text-red-400">
                     {roomInfo.mediaType === 'movie' ? <Film size={24} /> : <Tv size={24} />}
                   </div>
                   <div>
@@ -165,14 +170,13 @@ const WatchPartyJoin: React.FC = () => {
                 <label htmlFor="roomCode" className="block text-sm font-medium mb-2 text-white/80 flex items-center gap-2">
                   <Hash className="h-4 w-4 text-red-500" /> {t('watchParty.watchPartyCode')}
                 </label>
-                <input
+                <Input
                   type="text"
                   id="roomCode"
                   value={roomCode}
                   onChange={handleCodeChange}
-                  maxLength={6}
                   placeholder={t('watchParty.code')}
-                  className="w-full px-4 py-4 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 tracking-[0.5em] uppercase font-mono text-center text-xl text-white placeholder-white/20 transition-all"
+                  className="h-12 px-4 tracking-[0.5em] uppercase font-mono text-center text-xl md:text-xl"
                   autoComplete="off"
                 />
               </div>
@@ -181,35 +185,35 @@ const WatchPartyJoin: React.FC = () => {
                 <label htmlFor="nickname" className="block text-sm font-medium mb-2 text-white/80 flex items-center gap-2">
                   <User className="h-4 w-4 text-red-500" /> {t('watchParty.yourPseudo')}
                 </label>
-                <input
+                <Input
                   type="text"
                   id="nickname"
                   value={nickname}
                   onChange={(e) => setNickname(e.target.value)}
                   placeholder={t('watchParty.enterPseudo')}
-                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 text-white placeholder-white/30 transition-all"
+                  className="h-12 px-4"
                   maxLength={32}
                 />
               </div>
 
               {error && (
-                <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-center">
+                <div className="p-3 bg-white/10 border border-white/10 rounded-lg text-center">
                   <p className="text-red-400 text-sm">{error}</p>
                 </div>
               )}
 
               <Button
                 type="submit"
-                disabled={isJoining || !roomCode || !nickname}
+                disabled={isJoining}
                 className={`
-                  w-full h-12 text-base rounded-lg transition-all shadow-lg hover:shadow-red-600/20 hover:scale-[1.02]
-                  ${isJoining || !roomCode || !nickname ? 'bg-white/10 text-white/50 cursor-not-allowed' : 'bg-red-600 hover:bg-red-700 text-white border-0'}
+                  w-full h-12 text-base transition-all shadow-lg hover:shadow-red-600/20 hover:scale-[1.02]
+                  ${isJoining ? 'bg-white/10 text-white/50 cursor-not-allowed' : 'bg-red-600 hover:bg-red-700 text-white border-0'}
                 `}
               >
                 {isJoining ? (
                   <>{t('watchParty.connectingLabel')}</>
                 ) : (
-                  <><Play className={`h-4 w-4 mr-2 transition-[color,opacity] ${(isJoining || !roomCode || !nickname ? "text-white opacity-50" : "text-white opacity-100")}`} /> {t('watchParty.joinLabel')}</>
+                  <><Play className={`h-4 w-4 mr-2 transition-[color,opacity] ${(isJoining ? "text-white opacity-50" : "text-white opacity-100")}`} /> {t('watchParty.joinLabel')}</>
                 )}
               </Button>
             </form>

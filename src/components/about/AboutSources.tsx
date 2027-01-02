@@ -44,13 +44,13 @@ const ROW_GRID = 'grid grid-cols-[16px_minmax(6rem,1fr)_auto_28px] items-center 
 
 const Group: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
   <div className="mt-10">
-    <h3 className="mb-1.5 text-base font-medium text-zinc-400">{title}</h3>
+    <h3 className="mb-1.5 text-base font-medium text-gray-400">{title}</h3>
     <ul>{children}</ul>
   </div>
 );
 
 const Tag: React.FC<{ children: React.ReactNode; strong?: boolean }> = ({ children, strong }) => (
-  <span className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] ${strong ? 'bg-zinc-800 text-zinc-200' : 'bg-[#1f1f1f] text-zinc-400'}`}>
+  <span className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] ${strong ? 'bg-gray-800 text-gray-200' : 'bg-[#1f1f1f] text-gray-400'}`}>
     {children}
   </span>
 );
@@ -59,8 +59,8 @@ const RetiredRow: React.FC<{ name: string; tag: string; archived?: boolean; chil
   <li>
     <details className="group/row">
       <summary className={`${ROW_GRID} min-h-[44px] cursor-pointer list-none rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-white [&::-webkit-details-marker]:hidden`}>
-        <span className="h-3 w-3 justify-self-center rounded-full border-2 border-zinc-600" />
-        <span className="truncate text-base font-medium text-zinc-400 line-through decoration-zinc-600">{name}</span>
+        <span className="h-3 w-3 justify-self-center rounded-full border-2 border-gray-600" />
+        <span className="truncate text-base font-medium text-gray-400 line-through decoration-gray-600">{name}</span>
         <Tag strong={archived}>{tag}</Tag>
         <span
           aria-hidden="true"
@@ -89,15 +89,15 @@ const AboutSources: React.FC = () => {
       <div className={ABOUT_CONTAINER}>
         <div className="mx-auto max-w-[680px]">
           <h2 className="text-3xl font-bold leading-tight tracking-tight sm:text-4xl lg:text-[44px]">{t('whatIsMovix.sources.title')}</h2>
-          <p className="mt-3.5 text-zinc-400">{t('whatIsMovix.sources.intro')}</p>
+          <p className="mt-3.5 text-gray-400">{t('whatIsMovix.sources.intro')}</p>
 
           <ul className="mt-10 grid grid-cols-3 gap-4 sm:gap-6" aria-label={t('whatIsMovix.sources.statsLabel')}>
             {stats.map((stat) => (
               <li key={stat.key}>
-                <b className={`block text-5xl font-extrabold leading-none tracking-[-0.04em] tabular-nums sm:text-6xl ${stat.red ? 'text-red-600' : ''}`}>
+                <b className={`block text-5xl font-bold leading-none tracking-[-0.04em] tabular-nums sm:text-6xl ${stat.red ? 'text-red-600' : ''}`}>
                   {stat.value}
                 </b>
-                <span className="mt-2 block text-sm text-zinc-400 sm:text-[15px]">{t(`whatIsMovix.sources.stats.${stat.key}`)}</span>
+                <span className="mt-2 block text-sm text-gray-400 sm:text-[15px]">{t(`whatIsMovix.sources.stats.${stat.key}`)}</span>
               </li>
             ))}
           </ul>
@@ -106,7 +106,7 @@ const AboutSources: React.FC = () => {
             <li className={`${ROW_GRID} min-h-[44px]`}>
               <span className="h-3.5 w-3.5 justify-self-center rounded-full bg-red-600" />
               <span className="truncate text-xl font-bold">Vodix</span>
-              <span className="text-right text-sm text-zinc-400">{t('whatIsMovix.sources.kinds.vodix')}</span>
+              <span className="text-right text-sm text-gray-400">{t('whatIsMovix.sources.kinds.vodix')}</span>
             </li>
           </Group>
 
@@ -118,7 +118,7 @@ const AboutSources: React.FC = () => {
                   <span className="truncate text-base font-medium">{source.name}</span>
                   {source.tag && <Tag>{t(`whatIsMovix.sources.tags.${source.tag}`)}</Tag>}
                 </span>
-                <span className="text-right text-sm text-zinc-400">{t(`whatIsMovix.sources.kinds.${source.kind}`)}</span>
+                <span className="text-right text-sm text-gray-400">{t(`whatIsMovix.sources.kinds.${source.kind}`)}</span>
               </li>
             ))}
           </Group>
@@ -142,7 +142,7 @@ const AboutSources: React.FC = () => {
             ))}
           </Group>
 
-          <p className="mt-12 text-sm text-zinc-500">{t('whatIsMovix.sources.updated')}</p>
+          <p className="mt-12 text-sm text-gray-500">{t('whatIsMovix.sources.updated')}</p>
         </div>
       </div>
     </section>

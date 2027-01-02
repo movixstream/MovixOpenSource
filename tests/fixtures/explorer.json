@@ -1,0 +1,99 @@
+{
+  "discover": [
+    {"name": "Filtre vide : les films populaires", "now": "2026-05-01T12:00:00Z", "filter": {"type": "movie"}, "path": "/discover/movie", "params": {"sort_by": "popularity.desc", "include_adult": "false", "primary_release_date.lte": "2026-05-01"}},
+    {"name": "Tous les filtres d'une série", "now": "2026-05-01T12:00:00Z", "filter": {"type": "tv", "genres": [18, 16], "sort": "rating", "years": [1990, 1999], "minRating": 7, "origin": "korean", "provider": 8}, "path": "/discover/tv", "params": {"sort_by": "vote_average.desc", "include_adult": "false", "with_genres": "16,18", "first_air_date.gte": "1990-01-01", "first_air_date.lte": "1999-12-31", "vote_average.gte": "7", "vote_count.gte": "100", "with_origin_country": "KR", "with_original_language": "ko", "with_watch_providers": "8", "watch_region": "FR"}},
+    {"name": "Plus récents : rien après aujourd'hui", "now": "2026-05-01T12:00:00Z", "filter": {"type": "movie", "sort": "newest"}, "path": "/discover/movie", "params": {"sort_by": "primary_release_date.desc", "include_adult": "false", "primary_release_date.lte": "2026-05-01", "vote_count.gte": "5"}},
+    {"name": "Année en cours : rien après aujourd'hui", "now": "2026-05-01T12:00:00Z", "filter": {"type": "tv", "years": [2026, 2026]}, "path": "/discover/tv", "params": {"sort_by": "popularity.desc", "include_adult": "false", "first_air_date.gte": "2026-01-01", "first_air_date.lte": "2026-05-01"}},
+    {"name": "K-Drama : pays, langue et genre du raccourci du site", "now": "2026-05-01T12:00:00Z", "filter": {"type": "tv", "origin": "korean"}, "path": "/discover/tv", "params": {"sort_by": "popularity.desc", "include_adult": "false", "with_genres": "18", "first_air_date.lte": "2026-05-01", "with_origin_country": "KR", "with_original_language": "ko"}},
+    {"name": "Animé : genre Animation et mot-clé « anime »", "now": "2026-05-01T12:00:00Z", "filter": {"type": "tv", "genres": [16], "minRating": 6, "keyword": 210024}, "path": "/discover/tv", "params": {"sort_by": "popularity.desc", "include_adult": "false", "with_genres": "16", "with_keywords": "210024", "first_air_date.lte": "2026-05-01", "vote_average.gte": "6", "vote_count.gte": "100"}}
+  ],
+  "withType": [
+    {"name": "Films vers séries : l'horreur n'existe pas", "filter": {"type": "movie", "genres": [28, 18, 27]}, "type": "tv", "genres": [10759, 18]},
+    {"name": "Séries vers films", "filter": {"type": "tv", "genres": [10759, 18]}, "type": "movie", "genres": [28, 18]},
+    {"name": "Deux genres réunis en un seul", "filter": {"type": "movie", "genres": [28, 12]}, "type": "tv", "genres": [10759]}
+  ],
+  "sagaOrder": [
+    {"name": "Ordre de sortie, sans date à la fin", "parts": [{"id": 3, "release_date": ""}, {"id": 2, "release_date": "1980-05-20"}, {"id": 1, "release_date": "1977-05-25"}], "ids": [1, 2, 3]}
+  ],
+  "sagaName": [
+    { "name": "Nom de saga : « - Saga »", "full": "Harry Potter - Saga", "shown": "Harry Potter" },
+    { "name": "Nom de saga : tiret long", "full": "Alien – Saga", "shown": "Alien" },
+    { "name": "Nom de saga : « Collection », en anglais", "full": "Harry Potter Collection", "shown": "Harry Potter" },
+    { "name": "Nom de saga : deux-points et « collection »", "full": "Star Wars : collection", "shown": "Star Wars" },
+    { "name": "Nom de saga : le mot au milieu reste", "full": "La Saga des étoiles", "shown": "La Saga des étoiles" },
+    { "name": "Nom de saga : rien d'autre que le suffixe", "full": "- Saga", "shown": "- Saga" }
+  ],
+  "sagaFacts": [
+    { "name": "Infos d'une saga : première et dernière année, moyenne", "films": [{ "date": "2001-11-16", "rating": 8 }, { "date": "2011-07-13", "rating": 7 }], "years": "2001 – 2011", "rating": 7.5 },
+    { "name": "Infos d'une saga : une seule année", "films": [{ "date": "2001-11-16", "rating": 8 }], "years": "2001", "rating": 8 },
+    { "name": "Infos d'une saga : film sans date ni note, pas compté", "films": [{ "date": "2001-11-16", "rating": 8 }, { "date": "", "rating": 0 }], "years": "2001", "rating": 8 },
+    { "name": "Infos d'une saga : rien de connu", "films": [{ "date": "", "rating": 0 }], "years": null, "rating": null }
+  ],
+  "sagaProgress": [
+    {"name": "Un film vu : le suivant", "now": "2026-05-01T12:00:00Z", "films": [{"id": 1, "date": "2001-06-01"}, {"id": 2, "date": "2002-06-01"}, {"id": 3, "date": "2030-06-01"}], "values": {"watched_movie": "[{\"id\":1}]"}, "watched": [1], "next": 2},
+    {"name": "Fini dans le lecteur, sans la marque « Vu » : pas compté", "now": "2026-05-01T12:00:00Z", "films": [{"id": 1, "date": "2001-06-01"}, {"id": 2, "date": "2002-06-01"}], "values": {"progress_1": "{\"position\":6000,\"duration\":6000,\"timestamp\":\"2026-04-30T20:00:00Z\"}"}, "watched": [], "next": 1},
+    {"name": "Reste un film pas sorti : aucun prochain", "now": "2026-05-01T12:00:00Z", "films": [{"id": 1, "date": "2001-06-01"}, {"id": 3, "date": "2030-06-01"}, {"id": 4, "date": ""}], "values": {"watched_movie": "[{\"id\":1}]"}, "watched": [1], "next": null},
+    {"name": "Sort plus tard cette année : pas encore à voir", "now": "2026-05-01T12:00:00Z", "films": [{"id": 1, "date": "2001-06-01"}, {"id": 2, "date": "2026-12-16"}], "values": {"watched_movie": "[{\"id\":1}]"}, "watched": [1], "next": null},
+    {"name": "Sort aujourd'hui : à voir", "now": "2026-05-01T12:00:00Z", "films": [{"id": 1, "date": "2026-05-01"}], "values": {}, "watched": [], "next": 1}
+  ],
+  "calendar": [
+    {"name": "Un titre une fois, titres suivis d'abord", "from": "2026-01-01", "to": "2026-01-31", "lists": [[{"day": "2026-01-02", "type": "movie", "id": 1, "kind": "cinema", "mine": false}, {"day": "2026-01-01", "type": "movie", "id": 2, "kind": "cinema", "mine": false}, {"day": "2026-03-01", "type": "movie", "id": 9, "kind": "cinema", "mine": false}], [{"day": "2026-01-05", "type": "movie", "id": 1, "kind": "digital", "mine": false}, {"day": "2026-01-02", "type": "movie", "id": 3, "kind": "digital", "mine": true}]], "days": [{"day": "2026-01-01", "ids": [2]}, {"day": "2026-01-02", "ids": [3, 1]}]},
+    {"name": "Épisodes d'une saison le même jour : une seule carte", "from": "2026-01-01", "to": "2026-01-31", "lists": [[{"day": "2026-01-02", "type": "tv", "id": 7, "kind": "episode", "season": 1, "episode": 2, "mine": true}, {"day": "2026-01-02", "type": "tv", "id": 7, "kind": "episode", "season": 1, "episode": 1, "mine": true}, {"day": "2026-01-02", "type": "tv", "id": 7, "kind": "episode", "season": 1, "episode": 3, "mine": true}, {"day": "2026-01-09", "type": "tv", "id": 7, "kind": "episode", "season": 1, "episode": 4, "mine": true}, {"day": "2026-01-02", "type": "tv", "id": 7, "kind": "episode", "season": 2, "episode": 1, "mine": true}], [{"day": "2026-01-02", "type": "tv", "id": 7, "kind": "episode", "season": 1, "episode": 3, "mine": true}]], "days": [{"day": "2026-01-02", "ids": [7, 7], "episodes": [[1, 3], [1]]}, {"day": "2026-01-09", "ids": [7], "episodes": [[4]]}]},
+    {"name": "« Nouvelle série » s'efface devant son épisode du même jour ; deux langues d'un animé restent", "from": "2026-01-01", "to": "2026-01-31", "lists": [[{"day": "2026-01-02", "type": "tv", "id": 7, "kind": "series", "mine": false}, {"day": "2026-01-03", "type": "tv", "id": 8, "kind": "series", "mine": false}], [{"day": "2026-01-02", "type": "tv", "id": 7, "kind": "episode", "season": 1, "episode": 1, "mine": false}], [{"day": "2026-01-02", "type": "tv", "id": 9, "kind": "anime", "mine": false, "label": "Épisode 1", "lang": "VF"}, {"day": "2026-01-02", "type": "tv", "id": 9, "kind": "anime", "mine": false, "label": "Épisode 1", "lang": "VOSTFR"}]], "days": [{"day": "2026-01-02", "ids": [7, 9, 9], "episodes": [[1], [], []]}, {"day": "2026-01-03", "ids": [8]}]}
+  ],
+  "airingShows": [
+    {"name": "Les plus populaires d'abord, sans journaux ni feuilletons, puis les plus connues", "today": [{"id": 1, "popularity": 5, "genre_ids": [18]}, {"id": 2, "popularity": 900, "genre_ids": [10766]}], "week": [{"id": 3, "popularity": 50, "genre_ids": []}], "airing": [{"id": 4, "popularity": 80, "genre_ids": [18]}, {"id": 1, "popularity": 60, "genre_ids": [18]}], "known": [{"id": 5, "popularity": 1}, {"id": 4, "popularity": 80}], "ids": [4, 1, 3, 5]},
+    {"name": "Sans réponse : rien", "today": [], "week": [], "airing": [], "known": [], "ids": []}
+  ],
+  "readableTitle": [
+    {"name": "Titre français", "title": "L'Été où tout a changé", "readable": true},
+    {"name": "Titre mixte", "title": "Baki Hanma 刃牙", "readable": true},
+    {"name": "Titre sans lettres", "title": "1917", "readable": true},
+    {"name": "Titre japonais", "title": "進撃の巨人", "readable": false},
+    {"name": "Titre russe", "title": "Слово пацана", "readable": false}
+  ],
+  "animeReleases": [
+    {"name": "Heure de sortie, retard et prévision ; sans fiche TMDB ou hors période : écartée", "from": "2026-05-01", "to": "2026-05-31", "entries": [{"day": "2026-05-02", "name": "A", "lang": "vostfr", "releaseAt": 1777743000, "label": "Épisode 5", "state": "scheduled", "estimated": false, "tmdb": {"type": "tv", "id": 7}, "posterPath": "/a.jpg"}, {"day": "2026-05-03", "name": "B", "lang": "vf", "releaseAt": null, "label": "Épisode 2", "state": "delayed", "estimated": true, "tmdb": {"type": "movie", "id": 8}, "posterPath": null}, {"day": "2026-05-03", "name": "C", "lang": "vf", "releaseAt": null, "label": "", "state": "scheduled", "tmdb": null}, {"day": "2026-06-03", "name": "D", "lang": "vf", "releaseAt": null, "label": "", "state": "scheduled", "tmdb": {"type": "tv", "id": 9}}], "events": [{"day": "2026-05-02", "type": "tv", "id": 7, "time": "17:30", "label": "Épisode 5", "lang": "VOSTFR", "delayed": false, "estimated": false}, {"day": "2026-05-03", "type": "movie", "id": 8, "time": null, "label": "Épisode 2", "lang": "VF", "delayed": true, "estimated": true}]}
+  ],
+  "toggleAlert": [
+    {"name": "Alerte posée, au format du site", "now": "2026-04-01T12:00:00.000Z", "before": {}, "show": {"id": 7, "title": "A"}, "season": 2, "episode": {"number": 3, "title": "Le Nom"}, "airDate": "2026-05-01",
+      "after": {"7_s2_e3": {"id": "7_s2_e3", "showId": "7", "showName": "A", "season": 2, "episode": 3, "airDate": "2026-05-01", "notifyBeforeDays": 1, "createdAt": "2026-04-01T12:00:00.000Z", "dismissed": false, "episodeName": "Le Nom"}}},
+    {"name": "Alerte déjà posée : retirée", "now": "2026-04-01T12:00:00.000Z", "before": {"7_s2_e3": {"id": "7_s2_e3", "airDate": "2026-05-01"}}, "show": {"id": 7, "title": "A"}, "season": 2, "episode": {"number": 3, "title": ""}, "airDate": "2026-05-01", "after": {}}
+  ],
+  "dueAlerts": [
+    {"name": "Le jour même : montrée ; plus tard : gardée ; déjà sortie : retirée", "now": "2026-05-01T12:00:00.000Z", "alerts": {"7_s1_e1": {"airDate": "2026-05-01"}, "8_s1_e1": {"airDate": "2026-05-03"}, "9_s1_e1": {"airDate": "2026-04-20"}}, "due": ["2026-05-01"], "kept": ["7_s1_e1", "8_s1_e1"]},
+    {"name": "Montrée il y a une heure : elle attend", "now": "2026-05-01T13:00:00.000Z", "alerts": {"7_s1_e1": {"airDate": "2026-05-01", "lastNotified": "2026-05-01T12:00:00.000Z"}}, "due": [], "kept": ["7_s1_e1"]},
+    {"name": "Prévenir deux jours avant", "now": "2026-05-01T12:00:00.000Z", "alerts": {"8_s1_e1": {"airDate": "2026-05-03", "notifyBeforeDays": 2}}, "due": ["2026-05-03"], "kept": ["8_s1_e1"]},
+    {"name": "Fermée pour de bon sur le site", "now": "2026-05-01T12:00:00.000Z", "alerts": {"7_s1_e1": {"airDate": "2026-05-01", "dismissed": true}}, "due": [], "kept": ["7_s1_e1"]},
+    {"name": "Plusieurs alertes : la première sortie passe devant", "now": "2026-05-01T12:00:00.000Z", "alerts": {"7_s1_e1": {"id": "7_s1_e1", "airDate": "2026-05-03", "notifyBeforeDays": 2}, "8_s1_e1": {"id": "8_s1_e1", "airDate": "2026-05-02", "notifyBeforeDays": 2}}, "due": ["2026-05-02", "2026-05-03"], "kept": ["7_s1_e1", "8_s1_e1"]}
+  ],
+  "followedShows": [
+    {"name": "« À voir » seulement ; ni favori, ni alerte, ni film, ni saga", "values": {"watchlist_tv": "[{\"id\":7}]", "watchlist_movie": "[{\"id\":1}]", "watchlist_collections": "[{\"id\":2}]", "favorites_tv": "[{\"id\":7},{\"id\":8}]", "episodeReleaseAlerts": "{\"9_s1_e1\":{\"showId\":\"9\"}}"}, "ids": [7]}
+  ],
+  "alertEvents": [
+    {"name": "Une alerte vaut pour son épisode", "values": {"episodeReleaseAlerts": "{\"9_s2_e3\":{\"showId\":\"9\",\"season\":2,\"episode\":3,\"airDate\":\"2026-05-01T00:00:00Z\"}}"}, "events": [{"day": "2026-05-01", "id": 9, "season": 2, "episode": 3}]},
+    {"name": "Alerte incomplète ou liste d'une ancienne API : rien", "values": {"episodeReleaseAlerts": "[{\"showId\":\"9\"}]"}, "events": []},
+    {"name": "Alerte sans date : rien", "values": {"episodeReleaseAlerts": "{\"9_s2_e3\":{\"showId\":\"9\",\"season\":2,\"episode\":3}}"}, "events": []}
+  ],
+  "filterGenres": [
+    {"name": "Genres d'un film : avec Téléfilm", "type": "movie", "ids": [12, 14, 16, 18, 27, 28, 35, 36, 37, 53, 80, 99, 878, 9648, 10402, 10749, 10751, 10752, 10770]},
+    {"name": "Genres d'une série : avec Actualités et Talk-show", "type": "tv", "ids": [16, 18, 35, 37, 80, 99, 9648, 10751, 10759, 10762, 10763, 10764, 10765, 10766, 10767, 10768]}
+  ],
+  "region": [
+    {"name": "Dates de sortie en France", "language": "fr-FR", "region": "FR"},
+    {"name": "Dates de sortie aux États-Unis", "language": "en-US", "region": "US"},
+    {"name": "Langue sans pays : France", "language": "fr", "region": "FR"}
+  ],
+  "lucky": [
+    {"name": "Au hasard : tout est en panne", "pages": [null, null], "ids": [], "error": "down"},
+    {"name": "Au hasard : une page en panne, l'autre vide", "pages": [[], null], "ids": [], "error": "down"},
+    {"name": "Au hasard : une page en panne n'empêche pas de tirer", "pages": [null, [{"id": 1, "overview": "Résumé"}]], "ids": [1], "error": null},
+    {"name": "Au hasard : tout a répondu, rien pour ce profil", "pages": [[], []], "ids": [], "error": "none"},
+    {"name": "Au hasard : ni titre sans résumé, ni titre en double", "pages": [[{"id": 1, "overview": "Résumé"}, {"id": 2, "overview": " "}], [{"id": 1, "overview": "Résumé"}]], "ids": [1], "error": null},
+    {"name": "Au hasard : une image suffit, affiche ou grande image", "pages": [[{"id": 1, "overview": "Résumé", "poster": "/p.jpg"}, {"id": 2, "overview": "Résumé", "backdrop": "/b.jpg"}, {"id": 3, "overview": "Résumé", "bare": true}]], "ids": [1, 2], "error": null}
+  ],
+  "pages": [
+    {"name": "Sans limite d'âge : toutes les pages, même sans compte", "age": 0, "pages": ["topten", "sagas", "calendar", "surprise", "cinegraph", "shared", "year", "requests"]},
+    {"name": "Profil limité : ni CinéGraph, ni listes, ni bilan, ni demandes", "age": 12, "pages": ["topten", "sagas", "calendar", "surprise"]}
+  ]
+}

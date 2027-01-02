@@ -1,0 +1,7 @@
+[
+  { "name": "un appui court : 10 s", "press": 1, "seconds": 10 },
+  { "name": "8e appui rapproché : encore 10 s", "press": 8, "seconds": 10 },
+  { "name": "9e : 30 s", "press": 9, "seconds": 30 },
+  { "name": "20e : encore 30 s", "press": 20, "seconds": 30 },
+  { "name": "21e : 60 s", "press": 21, "seconds": 60 }
+]

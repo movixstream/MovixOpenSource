@@ -34,6 +34,18 @@ struct PlayerSwitchTests {
         return done()
     }
 
+    /// Limite d'âge reçue pendant un film : plus rien ne joue, et l'écran dit pourquoi.
+    @Test func aTitleRefusedWhilePlayingStopsWithItsReason() async throws {
+        let c = controller()
+        c.select(try film("refus"))
+        #expect(try await wait { c.started })
+        c.refuse(.blocked(age: 16, limit: 12))
+        #expect(c.phase == .blocked(age: 16, limit: 12))
+        #expect(c.player.currentItem == nil)
+        c.refuse(nil)
+        #expect(c.phase == .unchecked)
+    }
+
     /// Source choisie à la main qui ne répond jamais : elle ne doit pas compter comme démarrée.
     @Test func aSilentSourceChosenWhilePlayingIsNotStarted() async throws {
         let listener = try NWListener(using: .tcp, on: .any)
@@ -90,8 +102,8 @@ struct PlayerSwitchTests {
         #expect(c.started)
     }
 
-    /// Mis en pause par tvOS au moment de quitter l'appli, le film repart.
-    @Test func aFilmPausedByTheSystemResumesAfterSleep() async throws {
+    /// Retour dans l'appli : la vidéo revient à sa place et attend la personne, comme sur les autres télés.
+    @Test func aFilmWaitsForThePersonAfterSleep() async throws {
         let c = controller()
         defer { c.stop() }
         c.select(try film("lecture"))
@@ -102,7 +114,9 @@ struct PlayerSwitchTests {
         c.enterBackground()
         try await Task.sleep(for: .seconds(1))
         c.enterForeground()
-        #expect(try await wait { c.player.currentItem !== before && c.player.timeControlStatus == .playing }, "film resté en pause")
+        #expect(try await wait { c.player.currentItem != nil && c.player.currentItem !== before && c.started }, "film pas revenu")
+        try await Task.sleep(for: .seconds(1))
+        #expect(c.player.rate == 0, "film reparti seul")
     }
 }
 

@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { LoadFailure } from '@/components/LoadFailure';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { AlertTriangle, Loader2, RefreshCw } from 'lucide-react';
+import { AlertTriangle, Loader2 } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import {
@@ -18,7 +19,7 @@ import {
 } from '@/services/commentsAiAdminService';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import { Select } from './ui/select';
 import { Switch } from './ui/switch';
 import { Textarea } from './ui/textarea';
 
@@ -142,19 +143,7 @@ const AdminCommentsAiSettings: React.FC = () => {
   useEffect(() => { void load(); }, [load]);
 
   if (loadError) {
-    return (
-      <div className="flex flex-col items-center gap-4 rounded-2xl border border-red-500/25 bg-red-500/[0.06] px-6 py-10 text-center">
-        <AlertTriangle className="h-8 w-8 text-red-300" aria-hidden="true" />
-        <div>
-          <p className="font-semibold text-white">{t('comments.aiAdmin.loadError')}</p>
-          <p className="mt-1 text-sm text-white/55">{loadError}</p>
-        </div>
-        <Button type="button" variant="outline" onClick={() => void load()}>
-          <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
-          {t('comments.aiAdmin.retry')}
-        </Button>
-      </div>
-    );
+    return <LoadFailure title={t('comments.aiAdmin.loadError')} description={loadError} onRetry={() => void load()} />;
   }
 
   if (!draft || !saved || !options) {
@@ -267,16 +256,13 @@ const AdminCommentsAiSettings: React.FC = () => {
       <label htmlFor={`comments-ai-${key}-effort`} className="block text-sm font-medium text-white/80">
         {t('comments.aiAdmin.effort')}
       </label>
-      <Select value={draft[key].effort} onValueChange={(effort) => setProvider(key, { effort })}>
-        <SelectTrigger id={`comments-ai-${key}-effort`} className="mt-1.5 bg-black/30">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {efforts.map((effort) => (
-            <SelectItem key={effort} value={effort}>{t(`comments.aiAdmin.efforts.${effort}`, effort)}</SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <Select
+        value={draft[key].effort}
+        onChange={(effort) => setProvider(key, { effort })}
+        className="mt-1.5"
+        id={`comments-ai-${key}-effort`}
+        options={efforts.map((effort) => ({ value: effort, label: t(`comments.aiAdmin.efforts.${effort}`, effort) }))}
+      />
       <p className="mt-1 text-xs text-white/40">{t('comments.aiAdmin.effortHint')}</p>
     </div>
   );
@@ -299,8 +285,8 @@ const AdminCommentsAiSettings: React.FC = () => {
                 aria-checked={checked}
                 onClick={() => setDraft({ ...draft, provider })}
                 className={cn(
-                  'rounded-xl border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60',
-                  checked ? 'border-white/70 bg-white/[0.08]' : 'border-white/10 bg-white/[0.02] hover:border-white/25 hover:bg-white/[0.05]'
+                  'rounded-xl border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
+                  checked ? 'border-red-600 bg-red-600 [&_*]:text-white' : 'border-white/10 bg-white/[0.02] hover:border-white/25 hover:bg-white/[0.05]'
                 )}
               >
                 <span className="flex items-center gap-2 text-sm font-semibold text-white">
@@ -358,16 +344,13 @@ const AdminCommentsAiSettings: React.FC = () => {
             <label htmlFor="comments-ai-claude-model" className="block text-sm font-medium text-white/80">
               {t('comments.aiAdmin.model')}
             </label>
-            <Select value={draft.claude.model} onValueChange={(model) => setProvider('claude', { model })}>
-              <SelectTrigger id="comments-ai-claude-model" className="mt-1.5 bg-black/30">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {claudeModels.map((model) => (
-                  <SelectItem key={model.id} value={model.id}>{model.label}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Select
+              value={draft.claude.model}
+              onChange={(model) => setProvider('claude', { model })}
+              className="mt-1.5"
+              id="comments-ai-claude-model"
+              options={claudeModels.map((model) => ({ value: model.id, label: model.label }))}
+            />
             <p className="mt-1 text-xs text-white/40">
               {claudeChoice && claudeChoice.perComment !== null
                 ? t('comments.aiAdmin.cost', { perComment: money(claudeChoice.perComment), firstOfHour: money(claudeChoice.firstOfHour) })
@@ -434,16 +417,17 @@ const AdminCommentsAiSettings: React.FC = () => {
         <div className="mt-3 flex flex-wrap items-end gap-3">
           <div>
             <label htmlFor="comments-ai-test-type" className="block text-xs text-white/60">{t('comments.aiAdmin.testWork')}</label>
-            <Select value={testMediaType} onValueChange={(value) => setTestMediaType(value as 'none' | 'movie' | 'tv')}>
-              <SelectTrigger id="comments-ai-test-type" className="mt-1 w-[140px] bg-black/30">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">{t('comments.aiAdmin.testWorkNone')}</SelectItem>
-                <SelectItem value="movie">{t('comments.aiAdmin.movie')}</SelectItem>
-                <SelectItem value="tv">{t('comments.aiAdmin.tv')}</SelectItem>
-              </SelectContent>
-            </Select>
+            <Select
+              value={testMediaType}
+              onChange={(value) => setTestMediaType(value as 'none' | 'movie' | 'tv')}
+              className="mt-1 w-[140px]"
+              id="comments-ai-test-type"
+              options={[
+                { value: 'none', label: t('comments.aiAdmin.testWorkNone') },
+                { value: 'movie', label: t('comments.aiAdmin.movie') },
+                { value: 'tv', label: t('comments.aiAdmin.tv') },
+              ]}
+            />
           </div>
           {testMediaType !== 'none' && (
             <div>
@@ -480,7 +464,7 @@ const AdminCommentsAiSettings: React.FC = () => {
               <div className="flex flex-wrap gap-2">
                 <span className={cn(
                   'inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium',
-                  decision.flagged ? 'border-red-400/30 bg-red-500/10 text-red-200' : 'border-emerald-400/30 bg-emerald-500/10 text-emerald-200'
+                  decision.flagged ? 'border-white/10 bg-white/10 text-red-400' : 'border-emerald-400/30 bg-emerald-500/10 text-emerald-200'
                 )}
                 >
                   {decision.flagged

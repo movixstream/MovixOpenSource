@@ -15,4 +15,9 @@ nonisolated enum L10n {
     }
 
     static var locale: Locale { Settings.language.locale }
+
+    /// « A et B », « A, B et C ». L'anglais britannique n'a pas de virgule avant « and », comme sur les autres plateformes.
+    static func names(_ list: [String], in language: AppLanguage = language) -> String {
+        list.formatted(.list(type: .and).locale(Locale(identifier: language == .en ? "en_GB" : "fr")))
+    }
 }

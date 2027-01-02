@@ -120,7 +120,7 @@ const DonButton: React.FC = () => {
               position: 'relative',
               width: '100%',
               maxWidth: '500px',
-              backgroundColor: 'rgba(17, 24, 39, 0.98)',
+              backgroundColor: '#1f1f1f',
               backdropFilter: 'blur(20px)',
               border: '1px solid rgba(75, 85, 99, 0.6)',
               borderRadius: '20px',
@@ -130,12 +130,12 @@ const DonButton: React.FC = () => {
               transform: 'translateZ(0)'
             }}
           >
-            <div className="bg-gray-900 rounded-lg p-6 max-w-md mx-4 relative">
+            <div className="bg-gray-800 border border-white/10 rounded-2xl p-6 max-w-md mx-4 relative">
               <motion.button
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 onClick={handleClose}
-                className="absolute top-4 right-4 text-gray-400 hover:text-white p-2 rounded-lg hover:bg-gray-800 transition-colors"
+                className="absolute top-4 right-4 text-gray-400 hover:text-white p-2 rounded-lg hover:bg-white/10 transition-colors"
               >
                 <X className="w-5 h-5" />
               </motion.button>
@@ -151,13 +151,13 @@ const DonButton: React.FC = () => {
                   <Trans
                     i18nKey="donate.donationVipInfo"
                     components={{
-                      1: <span className="font-bold text-blue-400" />,
+                      1: <span className="font-bold text-red-400" />,
                       2: <span className="font-bold text-yellow-400" />
                     }}
                   />
                 </p>
                 
-                <div className="bg-gray-800 rounded-lg p-4">
+                <div className="bg-white/5 rounded-xl p-4">
                   <p className="text-sm text-gray-400 mb-2">{t('donate.recoverVipAfterDonation')}</p>
                   <div className="space-y-2">
                     <p className="text-sm">
@@ -169,7 +169,7 @@ const DonButton: React.FC = () => {
                         href={IX_MATRIX_URL}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-blue-400 hover:text-blue-300 underline transition-colors"
+                        className="text-red-400 hover:text-red-300 underline transition-colors"
                       >
                         {IX_MATRIX_ADDRESS}
                       </a>
@@ -186,7 +186,7 @@ const DonButton: React.FC = () => {
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
                   onClick={handleClose}
-                  className="flex-1 px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600 transition-colors"
+                  className="flex-1 px-4 py-2 bg-white/10 hover:bg-white/20 text-white rounded-[14px] transition-colors"
                 >
                   {t('common.cancel')}
                 </motion.button>
@@ -194,7 +194,7 @@ const DonButton: React.FC = () => {
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
                   onClick={handleDonateClick}
-                  className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center gap-2"
+                  className="flex-1 px-4 py-2 bg-red-600 text-white rounded-[14px] hover:bg-red-700 transition-colors flex items-center justify-center gap-2"
                 >
                   <Heart className="w-4 h-4" />
                   {t('donate.donate')}

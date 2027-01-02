@@ -172,4 +172,24 @@ struct ImdbSuggestionsTests {
         // 38 votes suffisent pour un titre d'IMDb, pas 20 pour un titre de TMDB.
         #expect(merged.known.map(\.id) == [2])
     }
+
+    /// Cas communs : `tests/fixtures/filmographie.json`.
+    @Test func sharedFilmography() throws {
+        let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let all = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: root.appending(path: "tests/fixtures/filmographie.json"))) as? [String: [[String: Any]]])
+        for c in try #require(all["cases"]) {
+            let page = try JSONDecoder().decode(TmdbPerson.self, from: JSONSerialization.data(withJSONObject: try #require(c["person"]))).toPersonPage()
+            #expect(Set((page.movies + page.series).map(\.item.key)) == Set(c["played"] as? [String] ?? []), "\(c["name"] ?? "")")
+            #expect(page.made.map(\.item.key) == c["made"] as? [String], "\(c["name"] ?? "")")
+            #expect(page.knownForMaking == c["madeFirst"] as? Bool, "\(c["name"] ?? "")")
+        }
+    }
+
+    @Test func directedAndWrittenTitlesAreKept() throws {
+        let json = #"{"id":1,"name":"A","birthday":"1980-06-15","combined_credits":{"cast":[],"crew":[{"id":5,"media_type":"movie","title":"F","poster_path":"/p","vote_count":9,"release_date":"2020-01-01","genre_ids":[18],"department":"Directing","job":"Director"},{"id":6,"media_type":"movie","title":"G","poster_path":"/p","vote_count":9,"release_date":"2021-01-01","genre_ids":[18],"department":"Writing"},{"id":7,"media_type":"movie","title":"H","poster_path":"/p","vote_count":9,"release_date":"2021-01-01","genre_ids":[18],"department":"Sound"}]}}"#
+        let page = try JSONDecoder().decode(TmdbPerson.self, from: Data(json.utf8)).toPersonPage()
+        #expect(page.made.map(\.item.id) == [5, 6] && page.madeFirst && page.movies.isEmpty)
+        #expect(TmdbPerson.age(born: "1980-06-15", today: "2026-06-14") == 45)
+        #expect(TmdbPerson.age(born: "1980-06-15", today: "2026-06-15") == 46)
+    }
 }

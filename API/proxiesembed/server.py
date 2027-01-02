@@ -2581,10 +2581,10 @@ class ProxyServer:
         lower_message = provider_message.lower()
 
         if status_code == 429 or any(marker in lower_message for marker in ('rate limit', 'daily limit', 'quota')):
-            message = 'Limite DebridR atteinte. Attendez avant de réessayer.'
+            message = 'Limite DebridR atteinte. Attends avant de réessayer.'
             response_status = 429
         elif status_code in (401, 403) or 'proof-of-work' in lower_message:
-            message = 'DebridR a refusé la demande. Réessayez plus tard depuis le site DebridR.'
+            message = 'DebridR a refusé la demande. Réessaie plus tard depuis le site DebridR.'
             response_status = 403
         elif 500 <= status_code:
             message = 'DebridR est temporairement indisponible.'
@@ -2684,7 +2684,7 @@ class ProxyServer:
         if not parsed_link or parsed_link.scheme not in ('http', 'https') or not source_host:
             return web.json_response({
                 'status': 'error',
-                'error': 'Lien invalide. Utilisez une URL HTTP ou HTTPS complète.'
+                'error': 'Lien invalide. Utilise une URL HTTP ou HTTPS complète.'
             }, status=400)
 
         if source_host == 'debridr.com' or source_host.endswith('.debridr.com'):
@@ -2730,7 +2730,7 @@ class ProxyServer:
                     logger.warning('[DEBRID][DEBRIDR] Proof-of-work could not be completed within the configured limit')
                     return web.json_response({
                         'status': 'error',
-                        'error': 'DebridR demande une vérification qui n’a pas pu être finalisée. Réessayez plus tard.'
+                        'error': 'DebridR demande une vérification qui n’a pas pu être finalisée. Réessaie plus tard.'
                     }, status=503)
 
                 payload = {'url': link, 'pow_seed': seed, 'pow_nonce': str(nonce)}
@@ -2767,7 +2767,7 @@ class ProxyServer:
         except (aiohttp.ClientError, asyncio.TimeoutError):
             return web.json_response({
                 'status': 'error',
-                'error': 'Impossible de joindre DebridR. Réessayez dans quelques instants.'
+                'error': 'Impossible de joindre DebridR. Réessaie dans quelques instants.'
             }, status=502)
 
         if not 200 <= result_status < 300:

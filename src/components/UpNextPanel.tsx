@@ -28,6 +28,7 @@ import { motion, AnimatePresence, useDragControls } from 'framer-motion';
 import type { PanInfo } from 'framer-motion';
 import { Play, X, Eye } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Button } from './ui/button';
 import { useLightMode } from '../context/LightModeContext';
 import { readViewportShape, resolveUpNextShape } from '../utils/playerPromptOffset';
 import type { ViewportShape } from '../utils/playerPromptOffset';
@@ -70,10 +71,14 @@ interface UpNextPanelProps {
   spoiler?: UpNextSpoiler | null;
   /** 0 = pas de compte à rebours, on attend un clic. */
   autoplaySeconds: number;
+  /** Vidéo en pause : le décompte attend. */
+  paused?: boolean;
   showKeyboardHint?: boolean;
   primaryLabel: string;
   secondaryLabel: string;
   onPrimary: () => void;
+  /** Fin du décompte ; par défaut, la même action que le bouton principal. */
+  onCountdownEnd?: () => void;
   onSecondary: () => void;
   /** Croix de fermeture. Souvent la même action que le bouton secondaire. */
   onDismiss: () => void;
@@ -156,10 +161,12 @@ const UpNextPanel: React.FC<UpNextPanelProps> = ({
   meta,
   spoiler,
   autoplaySeconds,
+  paused = false,
   showKeyboardHint = true,
   primaryLabel,
   secondaryLabel,
   onPrimary,
+  onCountdownEnd = onPrimary,
   onSecondary,
   onDismiss,
 }) => {
@@ -202,18 +209,18 @@ const UpNextPanel: React.FC<UpNextPanelProps> = ({
   }, [autoplaySeconds, visible, title]);
 
   useEffect(() => {
-    if (!countdownEnabled || cancelled) return;
+    if (!countdownEnabled || cancelled || paused) return;
     const id = window.setInterval(() => {
       setRemaining((value) => (value > 0 ? value - 1 : 0));
     }, 1000);
     return () => window.clearInterval(id);
-  }, [countdownEnabled, cancelled]);
+  }, [countdownEnabled, cancelled, paused]);
 
   useEffect(() => {
     if (!countdownEnabled || cancelled || remaining > 0 || firedRef.current) return;
     firedRef.current = true;
-    onPrimary();
-  }, [countdownEnabled, cancelled, remaining, onPrimary]);
+    onCountdownEnd();
+  }, [countdownEnabled, cancelled, remaining, onCountdownEnd]);
 
   const cancelCountdown = useCallback(() => { setCancelled(true); }, []);
 
@@ -273,7 +280,7 @@ const UpNextPanel: React.FC<UpNextPanelProps> = ({
           <button
             type="button"
             onClick={(event) => { stop(event); setRevealed(true); }}
-            className="flex items-center gap-1.5 rounded bg-white/10 px-2 py-1 text-[11px] text-gray-200 transition-colors hover:bg-white/20"
+            className="flex items-center gap-1.5 rounded-[10px] bg-white/10 px-2 py-1 text-[11px] text-gray-200 transition-colors hover:bg-white/20"
           >
             <Eye size={12} />
             <span>{t('watch.revealAnyway')}</span>
@@ -309,31 +316,23 @@ const UpNextPanel: React.FC<UpNextPanelProps> = ({
   );
 
   const primaryButton = (
-    <button
-      type="button"
-      onClick={handlePrimary}
-      className="flex items-center justify-center gap-2 rounded bg-white px-4 py-2 text-sm font-medium text-black transition-colors hover:bg-gray-200"
-    >
+    <Button type="button" onClick={handlePrimary} className="gap-2 rounded-[14px] shadow-none">
       {showCountdown
         ? <CountdownRing remaining={remaining} total={autoplaySeconds} animated={animated} />
         : <Play size={14} className="fill-current" />}
       <span>{primaryText}</span>
       {showKeyboardHint && (
-        <kbd className="ml-0.5 hidden rounded border border-black/25 px-1 py-0.5 text-[10px] font-normal uppercase tracking-wide opacity-60 md:inline">
+        <kbd className="ml-0.5 hidden rounded border border-white/40 px-1 py-0.5 text-[10px] font-normal uppercase tracking-wide opacity-80 md:inline">
           {t('watch.enterKey')}
         </kbd>
       )}
-    </button>
+    </Button>
   );
 
   const secondaryButton = (
-    <button
-      type="button"
-      onClick={handleSecondary}
-      className="rounded bg-gray-600/50 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-gray-600"
-    >
+    <Button type="button" variant="secondary" onClick={handleSecondary} className="rounded-[14px] backdrop-blur-md">
       {secondaryLabel}
-    </button>
+    </Button>
   );
 
   const heading = (
@@ -487,7 +486,7 @@ const UpNextPanel: React.FC<UpNextPanelProps> = ({
               dragConstraints={{ top: 0, bottom: 0 }}
               dragElastic={{ top: 0, bottom: 0.9 }}
               onDragEnd={handleDrawerDragEnd}
-              className="absolute inset-x-0 bottom-0 z-[60] flex max-h-[85%] flex-col gap-2 rounded-t-2xl bg-neutral-950/95 px-4 pb-5 pt-2 backdrop-blur-md"
+              className="absolute inset-x-0 bottom-0 z-[60] flex max-h-[85%] flex-col gap-2 rounded-t-2xl border-t border-white/10 bg-gray-800 px-4 pb-5 pt-2"
             >
               {/* Zone de prise du balayage : poignée + en-tête. `touch-none`
                   pour que le navigateur ne confisque pas le geste vertical

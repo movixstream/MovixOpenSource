@@ -1,4 +1,5 @@
 // src/types/sourcePriority.ts
+import type { QualitySort } from '../utils/qualityRule';
 
 /** Sources top-level disponibles pour Films/Séries. Ordre = default hardcodé actuel. */
 export const TOP_LEVEL_SOURCE_IDS = [
@@ -33,16 +34,14 @@ export type HosterId = BuiltinHosterId | string; // string = custom_...
 
 /** Langues supportées par les animes (anime-sama). */
 export const LANGUAGE_IDS = ['vf', 'vostfr', 'vj', 'va', 'vkr', 'vcn'] as const;
+/** Versions d'un film ou d'une série : la VO en plus. */
+export const MOVIE_LANGUAGE_IDS = ['vf', 'vostfr', 'vo', 'vj', 'va', 'vkr', 'vcn'] as const;
 export type LanguageId = typeof LANGUAGE_IDS[number] | string;
 
 export interface PinSnapshot<T extends string> {
   id: T;
   snapshot: Array<{ id: T; enabled: boolean }>;
 }
-
-/** `manual` = ordre de la liste ; sinon la qualité des sources allumées décide. */
-export const QUALITY_SORTS = ['manual', 'best', 'lowest'] as const;
-export type QualitySort = typeof QUALITY_SORTS[number];
 
 export interface MoviesTvPrefs {
   qualitySort: QualitySort;
@@ -76,7 +75,7 @@ export interface CustomHoster {
 }
 
 export interface SourcePriorityPrefs {
-  version: 5;
+  version: 6;
   categories: {
     moviesTv: MoviesTvPrefs;
     anime: AnimePrefs;
