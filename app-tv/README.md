@@ -8,6 +8,7 @@ Jetpack Compose for TV et Media3.
 - Explorer : Top 10 des membres, sagas, calendrier des sorties, titre au hasard et
   grille filtrée ; CinéGraph, listes partagées, bilan de l'année et demandes ;
   alerte à la sortie d'un épisode.
+- Vote « J'aime » ou « Je n'aime pas » sur la fiche, avec un compte relié.
 - Lecteur natif avec les sources du serveur Movix, reprise et épisode suivant.
 - WatchParty : regarder à plusieurs avec les salons du site ; lecture commune,
   messages, réactions et invitation par code ou QR.

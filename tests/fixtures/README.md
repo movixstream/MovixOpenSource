@@ -91,6 +91,13 @@ Cas partagés : `listes.json`.
 - Un nom vide ne crée pas et ne renomme pas de liste.
 - Une saga ouvre sa collection. Elle n'a pas d'âge : elle est masquée pour un profil limité.
 
+## Vote « J'aime »
+
+Cas partagés : `votes.json`.
+
+- Un vote par compte, le même pour tous ses profils. Le même choix une seconde fois le retire ; l'autre choix le remplace.
+- Une télé reliée par code vote sans captcha, sur les films et les séries seulement.
+
 ## TV en direct
 
 Cas partagés : `tv-direct.json`. Code du site et de LG : `src/utils/vavooChannelGroups.ts`.
