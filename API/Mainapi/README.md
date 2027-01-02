@@ -89,6 +89,7 @@ Démarrer ou redémarrer Main API après l’installation des fichiers. Sans ces
 - auth et profils : `routes/authRoutes.js`, `routes/sessions.js`, `routes/profiles.js`
 - persistance frontend : `routes/sync.js`, historique et progression : `routes/history.js`
 - recherche et catalogues : `routes/search.js`, `routes/tmdb.js`, et `routes/titleSuggestions.js` (titres dès le début d'un mot)
+- dates de sortie à jour pour les alertes : `routes/releases.js`
 - scraping / lecture : `routes/cpasmal.js`, `routes/fstream.js`, `routes/wiflix.js`, `liveTvRoutes.js`
 - Ibdov (films, spectacles, documentaires ; domaine changeable par `IBDOV_BASE_URL`) : `routes/ibdov.js`, `GET /api/ibdov/movie/<id TMDB>`
 - communautaire : `commentsRoutes.js`, `likesRoutes.js`, `sharedListsRoutes.js`, `wishboardRoutes.js`, `linkSubmissionsRoutes.js`
@@ -102,19 +103,21 @@ Démarrer ou redémarrer Main API après l’installation des fichiers. Sans ces
 
 L'historique, la progression et les marques « Déjà vu » sont stockés en MySQL (`db/schema/history.js`) : `watch_progress`, `watch_history`, `watch_marks`, plus un cache TMDB permanent (`tmdb_media`, `tmdb_episodes`). Les clients continuent d'écrire via `/api/sync` ; le serveur recopie ces clés dans les tables et importe une fois les anciennes données de chaque profil. Quand une progression reçue passe à « finie » (95 %), le serveur marque aussi le film ou l'épisode « Vu » ; la réponse de `/api/sync` liste ces marques (`marked`).
 
-Code : `routes/history.js`, `utils/historyStore.js` (rangée « Reprendre »), `utils/historyOverview.js` (onglet Historique du profil), `utils/historyImport.js`, `utils/mediaStore.js` (cache TMDB).
+Code : `routes/history.js`, `utils/historyStore.js` (rangée « Reprendre »), `utils/historyOverview.js` (états « En cours » et « Vu »), `utils/historyImport.js`, `utils/mediaStore.js` (cache TMDB).
 
 Routes sous `/api/history`, pour les comptes connectés (OAuth ou BIP39) :
 
 | Route | Rôle |
 | --- | --- |
 | `GET /continue` | rangée « Reprendre » ; avec le réglage « Faire revenir les séries terminées » (activé par défaut), aussi les séries finies dont l'épisode suivant est diffusé (leur « Vu » de série, s'il date d'avant cette diffusion, est alors retiré) |
-| `GET /list` | onglet Historique (filtre `status`, pagination) |
+| `GET /list` | titres d'un état (filtre `status`, pagination) et chiffres du profil |
 | `GET /title` | avancement d'un film ou d'une série |
 | `GET /titles` | avancement de plusieurs films en un appel (`type=movie`, `ids=1,2,3`) |
 | `GET` / `POST /progress` | position de lecture |
-| `DELETE /continue/:type/:id`, `DELETE /continue` | retirer une carte, ou toutes |
+| `DELETE /continue/:type/:id`, `DELETE /continue` | retirer un titre d'« En cours » et de « Reprendre », ou toutes les cartes |
 | `DELETE /title/:type/:id` | supprimer un titre de l'historique |
+
+Un titre a un seul état : « À voir », « En cours » (5 %) ou « Vu ». Celui qui avance quitte « À voir » ; la réponse de `/api/sync` liste ces titres (`leftWatchlist`). Pour revenir à une version sans ces états : arrêter l'API, puis `node scripts/restoreWatchlists.js` remet les listes « À voir » d'avant.
 
 ## Liaison d'une télé
 

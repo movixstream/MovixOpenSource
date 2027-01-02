@@ -14,6 +14,9 @@ const {
   unmarkSeries,
   reconcileSeries,
   settleSeriesMarks,
+  leaveWatchlist,
+  restoreWatchlist,
+  watchlistOf,
 } = require('../historyRules');
 const vu = require('../../../../tests/fixtures/vu.json');
 
@@ -441,4 +444,16 @@ test('cas communs : épisode suivant', () => {
   for (const { name, seasons, lastAired, season, episode, next } of vu.next) {
     assert.deepEqual(returningEpisode({ season, episode, seasons, lastAired }), next, name);
   }
+});
+
+test('restoreWatchlist : remet les titres sortis, garde les ajouts faits depuis', () => {
+  const before = { watchlist_movie: JSON.stringify([{ id: 1 }, { id: 2 }]), watchlist_episodes_tv_9: JSON.stringify({ s1e1: true }) };
+  const data = { ...before, watchlist_movie: JSON.stringify([{ id: 2 }]), watched_movie: '[]' };
+  const saved = watchlistOf(before);
+  leaveWatchlist(data, [{ mediaType: 'tv', tmdbId: 9 }]);
+  data.watchlist_movie = JSON.stringify([{ id: 3 }, { id: 2 }]);
+  assert.equal(restoreWatchlist(data, saved), true);
+  assert.deepEqual(JSON.parse(data.watchlist_movie).map((item) => item.id), [3, 2, 1]);
+  assert.deepEqual(JSON.parse(data.watchlist_episodes_tv_9), { s1e1: true });
+  assert.equal(restoreWatchlist(data, saved), false);
 });

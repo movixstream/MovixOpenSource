@@ -15,6 +15,7 @@ const SYNCABLE_EXACT_KEYS = new Set([
   'continueWatching',
   'custom_lists',
   'episodeReleaseAlerts',
+  'movieReleaseAlerts',
   'favorite_collections',
   'favorite_movie',
   'favorite_movies',

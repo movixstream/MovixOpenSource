@@ -48,6 +48,25 @@ Cas partagés : `vu.json`. Code du site et de LG : `src/utils/watchProgress.ts`.
 - « Reprendre » montre la rangée du serveur, avec seulement ce que l'appareil a changé depuis : un titre retiré ailleurs ne revient pas. Historique désactivé : rien, même sans réseau (`reprendre.json`).
 - La fiche d'une série propose le dernier épisode regardé. S'il est fini, elle propose le suivant, saison suivante comprise, seulement s'il est déjà diffusé.
 
+## Un titre, un seul état
+
+Règle du serveur : `API/Mainapi/utils/historyRules.js` (`advancedTitles`, `leaveWatchlist`) et `historyOverview.js`. Les applis l'affichent, elles ne la recalculent pas.
+
+- « À voir » : ajouté, pas commencé. « En cours » : au moins 5 % vus, ou un épisode vu. « Vu » : film fini, ou série dont tous les épisodes sortis sont vus. Sous 5 %, rien ne change.
+- Un titre qui avance quitte « À voir ». La réponse de `/api/sync` le dit (`leftWatchlist`). Favoris et listes ne bougent pas.
+- « En cours » se lit sur `/api/history/list?status=in_progress`. Un nouvel épisode sorti y remet une série vue ; `newSeason` annonce une nouvelle saison.
+- « Retirer » enlève d'« En cours » et de « Reprendre », et garde la progression. Le titre revient à la prochaine lecture.
+- Film vu relancé : il reste « Vu » et apparaît aussi dans « Reprendre ».
+- Historique désactivé : une lecture ne change pas l'état d'un titre, une marque posée à la main si.
+
+## Alertes de sortie
+
+Cas partagés : `dates-de-sortie.json`. Dates données par le serveur : `GET /api/releases`.
+
+- Épisode : clé `episodeReleaseAlerts`. Film : clé `movieReleaseAlerts`, une alerte par film, pour la sortie choisie (`home` ou `cinema`).
+- Film sans date connue : `airDate` vaut `null`, l'alerte attend.
+- Les dates sont relues avant de montrer une alerte. Si une date change, l'alerte la suit et redevient active. Sans réponse, la date connue reste.
+
 ## Épisode suivant
 
 Cas partagés : `next` de `vu.json`.

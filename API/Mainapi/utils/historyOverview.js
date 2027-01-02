@@ -13,11 +13,12 @@
 // (`wrapped_viewing_data`) rapporté à la durée TMDB.
 
 // Lecture finie à partir de 95 % (le seuil « fini » du serveur et des
-// lecteurs), titre démarré à partir de 5 %.
+// lecteurs), titre démarré à partir de 5 % (`isStarted`).
 const DONE_PERCENT = 95;
-const STARTED_PERCENT = 5;
 
-const { MAX_INT, MAX_SMALLINT, MIN_MARKED_DURATION_SECONDS, toBoundedInt, toDate } = require('./historyRules');
+const {
+  MAX_INT, MAX_SMALLINT, MIN_MARKED_DURATION_SECONDS, STARTED_PERCENT, isStarted, toBoundedInt, toDate,
+} = require('./historyRules');
 
 /** Statut demandé → clé de `counts`. */
 const STATUS_KEYS = { in_progress: 'inProgress', finished: 'finished', not_started: 'notStarted' };
@@ -121,6 +122,9 @@ function buildIndex({ historyRows = [], progressRows = [], markRows = [], viewin
       episode,
       finished: Number(row.finished) === 1,
       lastWatchedAt: toTime(row.last_watched_at),
+      // « Retirer » : masqué avec une date. Sans date (masqué avant cette
+      // règle, ou historique désactivé), le titre reste « En cours ».
+      retiredAt: Number(row.hidden) === 1 && row.hidden_at ? toTime(row.hidden_at) : null,
     };
   }
 
@@ -221,6 +225,12 @@ function compareTitles(a, b) {
     || (b.tmdbId - a.tmdbId);
 }
 
+// Retiré d'« En cours » à la main, et pas coché depuis ; une nouvelle lecture
+// enlève déjà le masquage (voir `UPSERT_HISTORY_SQL`).
+function isRetired({ history, lastMarkAt }) {
+  return Boolean(history && history.retiredAt !== null && !(lastMarkAt > history.retiredAt));
+}
+
 function sortedTitles(index) {
   return [...index.titles.values()]
     .map((title) => ({ title, date: dateOf(title), mediaType: title.mediaType, tmdbId: title.tmdbId }))
@@ -269,7 +279,7 @@ function classifyMovie(title, progress, viewing, info) {
   if (isExact(exact)) {
     position = exact.position;
     duration = exact.duration;
-    started = atLeast(exact.position, exact.duration, STARTED_PERCENT);
+    started = isStarted(exact.position, exact.duration);
   } else {
     const seconds = viewing.get(MOVIE_EPISODE) || 0;
     const minutes = info && info.runtimeMinutes;
@@ -277,7 +287,7 @@ function classifyMovie(title, progress, viewing, info) {
       duration = minutes * 60;
       position = Math.min(seconds, duration);
       estimated = true;
-      started = atLeast(seconds, duration, STARTED_PERCENT);
+      started = isViewingStarted(seconds, minutes);
     }
   }
 
@@ -355,13 +365,12 @@ function classifySeries(title, progress, viewing, info, runtimeOf, animeMode = f
   let started = watched.size > 0;
 
   for (const entry of progress.values()) {
-    if (isExact(entry) && atLeast(entry.position, entry.duration, STARTED_PERCENT)) started = true;
+    if (isStarted(entry.position, entry.duration)) started = true;
   }
   for (const [key, seconds] of viewing) {
     if (isExact(progress.get(key))) continue;
     const minutes = runtimeOf(key);
-    if (!(minutes > 0)) continue;
-    if (atLeast(seconds, minutes * 60, STARTED_PERCENT)) started = true;
+    if (isViewingStarted(seconds, minutes)) started = true;
   }
 
   let watchedCount = 0;
@@ -424,6 +433,26 @@ function classifySeries(title, progress, viewing, info, runtimeOf, animeMode = f
 }
 
 /**
+ * Série « En cours » parce qu'une nouvelle saison vient de sortir : toutes les
+ * saisons d'avant sont vues, rien de la nouvelle n'est commencé, et elle est
+ * sortie après la dernière lecture (sinon c'est une ancienne saison qu'on
+ * enchaîne). `airedOn` : jour (AAAA-MM-JJ) de son premier épisode.
+ * @returns {number|null} numéro de la nouvelle saison
+ */
+function newSeasonOf(title, info) {
+  const season = info && info.lastAired ? info.lastAired.season : null;
+  if (!season || season < 2 || title.mediaType !== 'tv' || title.status !== 'in_progress' || title.animeMode) return null;
+  const { marks, progress, viewing } = title.episodeSource;
+  const counts = new Map();
+  for (const key of marks) counts.set(parseEpisodeKey(key).season, (counts.get(parseEpisodeKey(key).season) || 0) + 1);
+  if (counts.has(season)) return null;
+  for (const [key, entry] of progress) if (parseEpisodeKey(key).season === season && entry.position > 0) return null;
+  for (const key of viewing.keys()) if (parseEpisodeKey(key).season === season) return null;
+  const before = (info.seasons || []).filter((entry) => entry.season > 0 && entry.season < season && entry.episodes > 0);
+  return before.length > 0 && before.every((entry) => (counts.get(entry.season) || 0) >= entry.episodes) ? season : null;
+}
+
+/**
  * Fiche d'un titre (GET /history/title) tirée du classement de l'onglet :
  * même statut, mêmes positions, mêmes épisodes vus. Position ni exacte ni
  * estimée (ou pas d'épisode courant) → `position` / `duration` null. Une
@@ -439,6 +468,7 @@ function titleDetails(overview, mediaType, tmdbId) {
     mediaType: title.mediaType,
     tmdbId: title.tmdbId,
     status: title.status,
+    retired: title.retired,
     markedWatched: title.markedWatched,
     animeMode: title.animeMode,
     estimated: title.estimated,
@@ -469,6 +499,11 @@ function runtimeFor(tmdbId, info, episodeRuntimes) {
 /** Temps du lecteur web qui vaut une lecture finie. */
 function isViewingFinished(seconds, minutes) {
   return minutes > 0 && atLeast(seconds, minutes * 60, DONE_PERCENT);
+}
+
+/** Temps du lecteur web qui fait passer un titre « En cours ». */
+function isViewingStarted(seconds, minutes) {
+  return minutes > 0 && atLeast(seconds, minutes * 60, STARTED_PERCENT);
 }
 
 /**
@@ -532,10 +567,11 @@ function classify(index, { media = new Map(), episodeRuntimes = new Map() } = {}
       ? classifyMovie(title, progress, viewing, info)
       : classifySeries(title, progress, viewing, info, runtimeFor(title.tmdbId, info, episodeRuntimes),
         Boolean(index.animeTitles && index.animeTitles.has(title.tmdbId)));
-    counts[STATUS_KEYS[result.status]]++;
+    const retired = result.status === 'in_progress' && isRetired(title);
+    if (!retired) counts[STATUS_KEYS[result.status]]++;
     if (title.mediaType === 'movie' && result.status === 'finished') moviesFinished++;
     if (title.mediaType === 'tv') episodesFinished += result.episodesWatched;
-    return { mediaType: title.mediaType, tmdbId: title.tmdbId, date, ...result };
+    return { mediaType: title.mediaType, tmdbId: title.tmdbId, date, retired, ...result };
   });
 
   // Temps vu : positions exactes (bornées à leur durée), plus le temps des
@@ -576,7 +612,9 @@ module.exports = {
   episodesTotalOf,
   finishedWithoutMark,
   isViewingFinished,
+  isViewingStarted,
   animeModeTitles,
   lookupsFor,
+  newSeasonOf,
   titleDetails,
 };

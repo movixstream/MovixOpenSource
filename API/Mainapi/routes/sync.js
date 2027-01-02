@@ -33,8 +33,10 @@ const {
 } = require('../utils/historyImport');
 const {
   addMarksToProfile,
+  advancedTitles,
   isHistoryRowFresh,
   isProgressHeartbeat,
+  leaveWatchlist,
   markFinishedProgress,
   parseMarksKey,
   parseProgressKey,
@@ -42,6 +44,7 @@ const {
   removeTitleFromProfile,
   settleSeriesMarks,
   unmarkSeries,
+  watchlistOf,
 } = require('../utils/historyRules');
 const { createHistoryStore } = require('../utils/historyStore');
 const { createDefaultMediaStore } = require('../utils/mediaStore');
@@ -317,13 +320,15 @@ async function convertFinishedTitles(owner) {
 }
 
 /**
- * Lecteur web : pose « Vu » quand le temps passé vient d'atteindre 95 % de la
- * durée (même règle qu'une position exacte dans POST /sync).
+ * Lecteur web : le temps passé vient d'atteindre 5 % de la durée, le titre
+ * quitte « À voir » ; 95 %, il est aussi « Vu » (même règle qu'une position
+ * exacte dans POST /sync).
  * @param {object} viewing - voir `normalizeViewing` (wrappedTrackInput.js)
  * @param {number} addedSeconds - temps que cet envoi vient d'ajouter
  */
 async function markFinishedViewing(owner, viewing, addedSeconds) {
-  if (!(await getHistoryStore().viewingJustFinished(owner, viewing, addedSeconds))) return;
+  const step = await getHistoryStore().viewingStep(owner, viewing, addedSeconds);
+  if (!step) return;
   const isMovie = viewing.contentType === 'movie';
   const mark = {
     mediaType: isMovie ? 'movie' : 'tv',
@@ -335,10 +340,13 @@ async function markFinishedViewing(owner, viewing, addedSeconds) {
   await withProfileSyncLock(owner.userType, owner.userId, owner.profileId, async () => {
     const data = await readProfileImportData(owner.userType, owner.userId, owner.profileId);
     if (data.settings_disable_history === 'true') return;
-    const written = await changeProfileMarks(owner, (profile) => addMarksToProfile(profile, [mark]));
+    const written = await changeProfileMarks(owner, (profile) => {
+      const { previous } = step === 'finished' ? addMarksToProfile(profile, [mark]) : { previous: new Map() };
+      return { previous: new Map([...previous, ...leaveWatchlist(profile, [mark]).previous]) };
+    });
     if (written) await applyProfileMarkChanges(owner, written.before, written.after);
   });
-  if (!isMovie) await reconcileProfileSeries(owner, [mark.tmdbId]);
+  if (!isMovie && step === 'finished') await reconcileProfileSeries(owner, [mark.tmdbId]);
 }
 
 /**
@@ -375,22 +383,42 @@ async function reconcileSeriesForResponse(owner, tmdbIds) {
   return result;
 }
 
-// Un nouvel épisode peut sortir à tout moment : toutes les séries marquées du
-// profil sont revues au plus une fois par heure et par worker, à la lecture de
-// l'historique, sans la faire attendre.
-const SERIES_CHECK_INTERVAL_MS = 60 * 60 * 1000;
-const seriesCheckedAt = new Map();
+/**
+ * Un seul état à la fois : sort d'« À voir » tout titre « En cours » ou « Vu ».
+ * Sert au premier passage des anciens profils (leurs listes sont d'abord
+ * gardées, voir `scripts/restoreWatchlists.js`), puis rattrape ce qu'un envoi
+ * ne voit pas (API OAuth, ancien client). Historique désactivé : seuls les
+ * titres « Vu » sortent.
+ */
+async function settleProfileWatchlist(owner) {
+  const store = getHistoryStore();
+  const advanced = await store.listAdvanced(owner);
+  await withProfileSyncLock(owner.userType, owner.userId, owner.profileId, async () => {
+    const data = await readProfileImportData(owner.userType, owner.userId, owner.profileId);
+    const titles = data.settings_disable_history === 'true' ? advanced.filter(({ status }) => status === 'finished') : advanced;
+    if (leaveWatchlist({ ...data }, titles).left.length === 0) return;
+    await store.saveWatchlistOnce(owner, watchlistOf(data));
+    await changeProfileMarks(owner, (profile) => leaveWatchlist(profile, titles));
+  });
+}
 
-function startSeriesCheck(owner) {
+// Un nouvel épisode peut sortir à tout moment : les séries marquées et les
+// listes « À voir » du profil sont revues au plus une fois par heure et par
+// worker, à la lecture du profil ou de l'historique, sans la faire attendre.
+const PROFILE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
+const profileCheckedAt = new Map();
+
+function startProfileCheck(owner) {
   const key = markOwnerKey(owner);
-  if (Date.now() - (seriesCheckedAt.get(key) ?? 0) < SERIES_CHECK_INTERVAL_MS) return;
-  if (seriesCheckedAt.size >= MAX_VERIFIED_MARK_OWNERS) seriesCheckedAt.clear();
-  seriesCheckedAt.set(key, Date.now());
+  if (Date.now() - (profileCheckedAt.get(key) ?? 0) < PROFILE_CHECK_INTERVAL_MS) return;
+  if (profileCheckedAt.size >= MAX_VERIFIED_MARK_OWNERS) profileCheckedAt.clear();
+  profileCheckedAt.set(key, Date.now());
   (async () => {
     const { marks } = marksOfProfile(await readProfileImportData(owner.userType, owner.userId, owner.profileId));
     const tmdbIds = [...new Set(marks.filter((mark) => mark.mediaType === 'tv').map((mark) => mark.tmdbId))];
     if (tmdbIds.length > 0) await reconcileProfileSeries(owner, tmdbIds);
-  })().catch((error) => console.warn('[HISTORY] Séries non vérifiées:', error && error.message ? error.message : error));
+    await settleProfileWatchlist(owner);
+  })().catch((error) => console.warn('[HISTORY] Profil non vérifié:', error && error.message ? error.message : error));
 }
 
 /**
@@ -431,7 +459,7 @@ async function ensureProfileMarks(owner) {
   const verified = verifiedMarkOwners.has(key);
   if (verified) rememberVerifiedMarks(key);
   else if (!(await resyncProfileMarks(owner))) return false;
-  startSeriesCheck(owner);
+  startProfileCheck(owner);
   return true;
 }
 
@@ -545,6 +573,19 @@ async function runHistoryImport(owner, profileData) {
     console.warn('[HISTORY] Import du profil impossible, synchro poursuivie:', error && error.message ? error.message : error);
     return 'failed';
   }
+}
+
+// Lecture du profil : mêmes vérifications que la lecture de l'historique, sans
+// la faire attendre ; un appareil qui n'ouvre jamais l'historique a ainsi un
+// profil rangé à sa lecture suivante.
+function startProfileCare(owner) {
+  trackHistoryWork(owner, (async () => {
+    const status = await ensureImported(getPool(), lazyHistoryStore, owner, readProfileImportData, {
+      withLock: withMysqlAdvisoryLock,
+      afterImport: resyncProfileMarks,
+    });
+    if (status === 'imported' || status === 'already') await ensureProfileMarks(owner);
+  })().catch((error) => console.warn('[HISTORY] Profil non vérifié:', error && error.message ? error.message : error)));
 }
 
 // Profil supprimé : efface sa progression et son historique. Au mieux : ne
@@ -1171,7 +1212,10 @@ router.post('/sync', syncRateLimit, rejectOversizedSync, authorizeSyncWrite, ...
         console.warn(`[HISTORY] « Vu » non posé (limites du profil) pour ${userType}:${finalUserId}:${profileId}`);
       }
       const markedPrevious = new Map([...(marked.length > 0 ? finished.previous : []), ...settled.previous]);
-      const allPrevious = new Map([...markedPrevious, ...previousValues]);
+      // Un seul état à la fois : un titre qui avance quitte « À voir ».
+      const watchlist = leaveWatchlist(serverData,
+        advancedTitles(importSource, serverData, new Set([...previousValues.keys(), ...markedPrevious.keys()])));
+      const allPrevious = new Map([...watchlist.previous, ...markedPrevious, ...previousValues]);
 
       // Le stockage synchronisé ne contient que des chaînes : undefined
       // distingue donc une clé absente sans comparer/sérialiser tout le profil.
@@ -1209,6 +1253,7 @@ router.post('/sync', syncRateLimit, rejectOversizedSync, authorizeSyncWrite, ...
         owner,
         marked,
         unmarked: settled.unmarked,
+        leftWatchlist: watchlist.left,
         seriesToCheck: [...new Set([...settled.toCheck, ...marked.filter(mark => mark.mediaType === 'tv').map(mark => mark.tmdbId)])],
         vipChange: touchesVipKeys(ops) ? {
           previousCode: importSource.access_code,
@@ -1238,7 +1283,9 @@ router.post('/sync', syncRateLimit, rejectOversizedSync, authorizeSyncWrite, ...
       },
       // Marques « Vu » posées ou retirées par le serveur, à reporter côté client.
       ...(marked.length > 0 ? { marked } : {}),
-      ...(unmarked.length > 0 ? { unmarked } : {})
+      ...(unmarked.length > 0 ? { unmarked } : {}),
+      // Titres sortis d'« À voir » parce qu'ils ont avancé.
+      ...(syncResult.leftWatchlist.length > 0 ? { leftWatchlist: syncResult.leftWatchlist } : {})
     });
   } catch (error) {
     if (error instanceof SyncPolicyError) {
@@ -1338,6 +1385,7 @@ router.get('/sync/:userType/:userId/:profileId?', async (req, res) => {
     if (profileId) {
       getOwnedProfile(userData, profileId);
       data = await readProfileData(userType, userId, profileId);
+      startProfileCare({ userType, userId, profileId });
     } else {
       data = sanitizeLegacySyncData(userData).data;
       lastUpdated = normalizeLastUpdated(userData?.lastUpdated);

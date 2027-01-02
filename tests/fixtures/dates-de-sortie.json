@@ -1,0 +1,12 @@
+[
+  { "nom": "cinéma passé, maison à venir : la première date de chaque sortie, tous pays confondus", "date": "2026-08-01",
+    "sorties": [["US", 3, "2026-08-01"], ["FR", 3, "2026-08-12"], ["US", 4, "2026-09-09"], ["FR", 5, "2026-12-01"]], "cinema": "2026-08-01", "home": "2026-09-09" },
+  { "nom": "festival et cinéma limité", "date": "2026-01-01",
+    "sorties": [["FR", 1, "2026-01-01"], ["FR", 2, "2026-05-01"], ["FR", 3, "2026-05-07"]], "cinema": "2026-05-01", "home": null },
+  { "nom": "disque ou télévision : sortie à la maison", "date": "2026-05-01",
+    "sorties": [["FR", 3, "2026-05-01"], ["FR", 6, "2026-09-01"], ["FR", 5, "2026-08-01"]], "cinema": "2026-05-01", "home": "2026-08-01" },
+  { "nom": "film de plateforme : pas de sortie au cinéma", "date": "2027-03-05", "sorties": [["US", 4, "2027-03-05"]], "cinema": null, "home": "2027-03-05" },
+  { "nom": "seulement la date principale : cinéma", "date": "2027-12-17", "sorties": [], "cinema": "2027-12-17", "home": null },
+  { "nom": "aucune date", "date": "", "sorties": [], "cinema": null, "home": null },
+  { "nom": "date impossible ignorée", "date": "2027-02-31", "sorties": [["FR", 4, "2027-02-31"]], "cinema": null, "home": null }
+]
