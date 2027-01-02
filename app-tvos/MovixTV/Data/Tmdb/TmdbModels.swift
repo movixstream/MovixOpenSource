@@ -301,7 +301,10 @@ nonisolated struct TmdbDetails: Decodable, Sendable {
             ended: ended,
             status: type == .tv ? status : nil,
             saga: collection?.saga,
-            releases: type == .movie ? ReleaseAlerts.days(releaseDates?.results ?? [], primary: releaseDate) : [:]
+            releases: type == .movie ? ReleaseAlerts.days(releaseDates?.results ?? [], primary: releaseDate) : [:],
+            next: nextEpisode.flatMap { next in
+                (next.airDate ?? "").isEmpty ? nil : DatedEpisode(season: next.seasonNumber, episode: next.episodeNumber, airDate: next.airDate ?? "")
+            }
         )
     }
 }
@@ -451,6 +454,8 @@ nonisolated struct Details: Sendable {
     var saga: Saga?
     /// Jours de sortie d'un film, pour son alerte ; absente : inconnue.
     var releases: [MovieRelease: String] = [:]
+    /// Prochain épisode daté d'une série, pour son alerte.
+    var next: DatedEpisode?
 }
 
 nonisolated struct TmdbExternalIds: Decodable, Sendable {

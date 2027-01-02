@@ -253,7 +253,7 @@ struct AlertBanner: ViewModifier {
             }
             // Relu quand la synchro apporte les alertes posées sur le site.
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in day += 1 }
-            .task(id: "\(active)|\(day)|\(model.store[Library.alertsKey] ?? "")|\(model.store[ReleaseAlerts.moviesKey] ?? "")") {
+            .task(id: "\(active)|\(day)|\(ReleaseAlerts.keys.map { model.store[$0] ?? "" })") {
                 guard active, shown.isEmpty else { return }
                 // Dans sa propre tâche : une date changée relance celle-ci.
                 let fresh = await Task { await model.refreshAlertDates() }.value

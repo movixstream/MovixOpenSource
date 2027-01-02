@@ -212,6 +212,7 @@ struct DetailsScreen: View {
                     .disabled(!model.canWatchlist(details.item, inProgress: inProgress))
 
                     MovieAlertButton(item: details.item, releases: details.releases)
+                    ShowAlertButton(details: details)
 
                     TitleActions(item: details.item)
                     CineGraphButton(entity: CineEntity(details.item))

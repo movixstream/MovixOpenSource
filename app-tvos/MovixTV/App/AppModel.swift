@@ -515,7 +515,7 @@ final class AppModel {
     /// Dates des alertes relues, au plus une fois par heure : une sortie peut être repoussée après la pose de l'alerte.
     /// Faux sans réponse : une alerte passée est alors gardée, sa date a pu changer.
     func refreshAlertDates() async -> Bool {
-        let keys = [Library.alertsKey, ReleaseAlerts.moviesKey]
+        let keys = ReleaseAlerts.keys
         let items = Set(keys.flatMap { Library.alertMap(store[$0]).values.compactMap(ReleaseAlerts.key) }).sorted()
         guard !items.isEmpty, Date.now.timeIntervalSince(alertDatesRead) > 3600 else { return true }
         guard let dates = await movix.releaseDates(items) else { return false }

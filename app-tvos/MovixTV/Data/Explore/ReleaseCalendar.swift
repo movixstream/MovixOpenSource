@@ -191,7 +191,7 @@ extension Catalog {
         return (ReleaseCalendar.airingShows(today: a.items, week: b.items, airing: c.items, known: d.items), a.partial || b.partial || c.partial || d.partial)
     }
 
-    /// Épisodes qui ont une alerte : elle vaut pour le sien, pas pour toute la série.
+    /// Épisodes qui ont une alerte, et prochain épisode des séries qui en ont une.
     func alertedEpisodes(_ alerts: [EpisodeAlert], from: String, to: String) async -> [CalendarEvent] {
         var events: [CalendarEvent] = []
         for alert in alerts where alert.airDate >= from && alert.airDate <= to {
@@ -340,7 +340,8 @@ nonisolated extension Library {
     static func int(_ any: Any?) -> Int? { (any as? NSNumber)?.intValue ?? (any as? String).flatMap { Int($0) } }
 
     static func alerts(_ values: [String: String]) -> [EpisodeAlert] {
-        return alertMap(values[alertsKey]).compactMap { id, raw in
+        // D'abord la cloche de l'épisode : le calendrier garde la première.
+        return [alertsKey, ReleaseAlerts.showsKey].flatMap { alertMap(values[$0]) }.compactMap { id, raw in
             guard let show = int(raw["showId"]), let season = int(raw["season"]), let episode = int(raw["episode"]),
                   let date = raw["airDate"] as? String else { return nil }
             return EpisodeAlert(id: id, showId: show, showName: raw["showName"] as? String ?? "", season: season, episode: episode,
@@ -362,22 +363,26 @@ nonisolated extension Library {
         return [alertsKey: text(map)]
     }
 
-    /// Alertes à montrer maintenant, épisodes et films, et les listes mises à jour : celles d'un titre sorti hier
+    /// Alertes à montrer maintenant, épisodes, films et séries, et les listes mises à jour : celles d'un titre sorti hier
     /// ou avant partent, sauf si sa date n'a pas pu être relue (`fresh` faux) ; une alerte montrée attend 12 h.
+    /// Celle d'une série reste, et se tait si l'épisode a déjà sa cloche.
     static func dueAlerts(_ values: [String: String], now date: Date = Date(), in zone: TimeZone = .current,
                           fresh: Bool = true) -> (due: [DueAlert], changes: [String: String?]) {
         let today = RowSpec.isoDay(date, in: zone)
         var due: [DueAlert] = [], changes: [String: String?] = [:]
-        for key in [alertsKey, ReleaseAlerts.moviesKey] {
+        let episodes = alertMap(values[alertsKey])
+        for key in ReleaseAlerts.keys {
             let all = alertMap(values[key])
             var map = all, shown = false
             for (id, raw) in all {
                 // Sans date connue, l'alerte attend.
                 guard let airDate = (raw["airDate"] as? String).map({ String($0.prefix(10)) }) else { continue }
                 guard airDate >= today else {
-                    if fresh { map[id] = nil }
+                    if fresh, !ReleaseAlerts.isShow(raw) { map[id] = nil }
                     continue
                 }
+                if ReleaseAlerts.isShow(raw), let show = int(raw["showId"]), let season = int(raw["season"]), let episode = int(raw["episode"]),
+                   episodes[alertId(show, season, episode)] != nil { continue }
                 if raw["dismissed"] as? Bool == true { continue }
                 let days = (raw["notifyBeforeDays"] as? NSNumber)?.doubleValue ?? 0
                 guard RowSpec.isoDay(date.addingTimeInterval(days * 86_400), in: zone) >= airDate else { continue }

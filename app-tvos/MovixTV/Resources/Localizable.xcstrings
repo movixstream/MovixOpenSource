@@ -71,6 +71,16 @@
         }
       }
     },
+    "Tous les nouveaux épisodes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All new episodes"
+          }
+        }
+      }
+    },
     "Quand te prévenir ?" : {
       "localizations" : {
         "en" : {

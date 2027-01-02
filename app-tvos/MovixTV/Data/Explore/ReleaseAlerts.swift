@@ -3,12 +3,17 @@ import Foundation
 /// Sortie d'un film attendue par son alerte ; le nom est le mot du site et du serveur.
 nonisolated enum MovieRelease: String, CaseIterable, Sendable { case home, cinema }
 
-/// Alertes d'un film pas encore sorti, et dates relues de toutes les alertes.
+/// Prochain épisode daté d'une série.
+nonisolated struct DatedEpisode: Sendable { var season: Int, episode: Int, airDate: String }
+
+/// Alertes d'un film pas encore sorti ou de toute une série, et dates relues de toutes les alertes.
 /// Port de `movieRelease.ts` et `releaseAlerts.ts` du site, mêmes cas de test
-/// (`tests/fixtures/alertes-films.json`). Fonctions pures.
+/// (`tests/fixtures/alertes-films.json`, `alertes-series.json`). Fonctions pures.
 nonisolated enum ReleaseAlerts {
-    /// Clé à part : les anciennes versions ne lisent que des épisodes dans `episodeReleaseAlerts`.
+    /// Clés à part : les anciennes versions ne lisent que des épisodes dans `episodeReleaseAlerts`.
     static let moviesKey = "movieReleaseAlerts"
+    static let showsKey = "showReleaseAlerts"
+    static let keys = [Library.alertsKey, moviesKey, showsKey]
 
     private static func day(_ raw: String?) -> String? {
         guard let raw, raw.prefix(10).wholeMatch(of: /\d{4}-\d{2}-\d{2}/) != nil else { return nil }
@@ -54,6 +59,27 @@ nonisolated enum ReleaseAlerts {
         return Library.text(map)
     }
 
+    private static func showId(_ show: Int) -> String { "show_\(show)" }
+
+    static func isShow(_ alert: [String: Any]) -> Bool { (alert["id"] as? String ?? "").hasPrefix("show_") }
+
+    static func hasShow(_ raw: String?, _ show: Int) -> Bool { Library.alertMap(raw)[showId(show)] != nil }
+
+    /// Pose l'alerte de toute une série ; sans date connue, elle attend.
+    static func addShow(_ raw: String?, show: MediaItem, next: DatedEpisode?, daysBefore: Int, now: String = Library.now()) -> String {
+        var map = Library.alertMap(raw)
+        map[showId(show.id)] = ["id": showId(show.id), "showId": String(show.id), "showName": show.title, "season": next.map { $0.season as Any } ?? NSNull(),
+                                "episode": next.map { $0.episode as Any } ?? NSNull(), "airDate": next.map { $0.airDate as Any } ?? NSNull(),
+                                "notifyBeforeDays": daysBefore, "createdAt": now, "dismissed": false] as [String: Any]
+        return Library.text(map)
+    }
+
+    static func removeShow(_ raw: String?, _ show: Int) -> String {
+        var map = Library.alertMap(raw)
+        map[showId(show)] = nil
+        return Library.text(map)
+    }
+
     /// Films attendus et leur date, pour le calendrier.
     static func movies(_ raw: String?) -> [(id: Int, release: MovieRelease, airDate: String)] {
         Library.alertMap(raw).values.compactMap { alert in
@@ -65,14 +91,28 @@ nonisolated enum ReleaseAlerts {
     /// Titre d'une alerte pour `GET /api/releases`.
     static func key(_ alert: [String: Any]) -> String? {
         if let movie = Library.int(alert["movieId"]) { return "movie:\(movie)" }
+        if isShow(alert) { return Library.int(alert["showId"]).map { "tv:\($0)" } }
         guard let show = Library.int(alert["showId"]), let season = Library.int(alert["season"]), let episode = Library.int(alert["episode"]) else { return nil }
         return "tv:\(show):\(season):\(episode)"
     }
 
     /// L'alerte avec la date du serveur, de nouveau active ; `nil` : rien ne change.
     /// Titre absent de la réponse, ou épisode sans date : la date connue reste.
+    /// Une série passe à son prochain épisode.
     static func moved(_ alert: [String: Any], _ dates: [String: Any]) -> [String: Any]? {
         guard let found = key(alert).flatMap({ dates[$0] }) else { return nil }
+        if isShow(alert) {
+            let to = found as? [String: Any] ?? [:]
+            let season = Library.int(to["season"]), episode = Library.int(to["episode"]), airDate = to["airDate"] as? String
+            guard season != Library.int(alert["season"]) || episode != Library.int(alert["episode"]) || airDate != alert["airDate"] as? String else { return nil }
+            var next = alert
+            next["season"] = season.map { $0 as Any } ?? NSNull()
+            next["episode"] = episode.map { $0 as Any } ?? NSNull()
+            next["airDate"] = airDate.map { $0 as Any } ?? NSNull()
+            next["dismissed"] = false
+            next["lastNotified"] = nil
+            return next
+        }
         let airDate: String?
         if alert["movieId"] != nil {
             guard let days = found as? [String: Any] else { return nil }

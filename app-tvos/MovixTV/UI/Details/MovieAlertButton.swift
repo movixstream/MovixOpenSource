@@ -1,5 +1,33 @@
 import SwiftUI
 
+/// Délais proposés, pour un film comme pour une série.
+private func delays(_ set: (Int) -> () -> Void) -> [DialogAction] {
+    [DialogAction(label: "Le jour même", action: set(0)), DialogAction(label: "1 jour avant", action: set(1)), DialogAction(label: "7 jours avant", action: set(7))]
+}
+
+/// « M'alerter » pour toute une série : chaque nouvel épisode. Rien pour une série finie, sauf pour retirer une alerte posée.
+struct ShowAlertButton: View {
+    let details: Details
+    @Environment(AppModel.self) private var model
+    @State private var asking = false
+
+    var body: some View {
+        let raw = model.store[ReleaseAlerts.showsKey], id = details.item.id
+        let alerted = ReleaseAlerts.hasShow(raw, id)
+        if details.item.type == .tv, alerted || (details.status != nil && !details.ended) {
+            Button {
+                if alerted { model.store.set(ReleaseAlerts.showsKey, ReleaseAlerts.removeShow(raw, id)) } else { asking = true }
+            } label: {
+                Label(alerted ? "Alerte activée" : "M'alerter", systemImage: alerted ? "bell.fill" : "bell")
+            }
+            .buttonStyle(PillButtonStyle())
+            .dialog("Quand te prévenir ?", message: "Tous les nouveaux épisodes", isPresented: $asking, stacked: true, actions: delays { days in
+                { model.store.set(ReleaseAlerts.showsKey, ReleaseAlerts.addShow(model.store[ReleaseAlerts.showsKey], show: details.item, next: details.next, daysBefore: days)) }
+            })
+        }
+    }
+}
+
 /// « M'alerter » pour un film pas encore sorti : la sortie attendue, puis le délai. Rien pour un film sorti.
 struct MovieAlertButton: View {
     let item: MediaItem
@@ -27,11 +55,7 @@ struct MovieAlertButton: View {
             .dialog("Quelle sortie attends-tu ?", message: "\(item.title)", isPresented: $choosing, stacked: true,
                     actions: awaited.map { choice in DialogAction(label: named(choice)) { release = choice } })
             .dialog("Quand te prévenir ?", message: named(release ?? .home), isPresented: Binding { release != nil } set: { if !$0 { release = nil } },
-                    stacked: true, actions: [
-                        DialogAction(label: "Le jour même", action: set(0)),
-                        DialogAction(label: "1 jour avant", action: set(1)),
-                        DialogAction(label: "7 jours avant", action: set(7)),
-                    ])
+                    stacked: true, actions: delays(set))
         }
     }
 

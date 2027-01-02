@@ -9,11 +9,14 @@ private func fixture(_ file: String) throws -> Any {
 
 private func name(_ c: [String: Any]) -> String { c["nom"] as? String ?? "" }
 
-/// Alertes de films : `tests/fixtures/alertes-films.json`, les cas de toutes les plateformes.
+/// Alertes de films : `tests/fixtures/alertes-films.json` et `alertes-series.json`, les cas de toutes les plateformes.
 struct ReleaseAlertsTests {
     private let rules: [String: [[String: Any]]]
 
-    init() throws { rules = try #require(fixture("alertes-films.json") as? [String: [[String: Any]]]) }
+    init() throws {
+        let films = try #require(fixture("alertes-films.json") as? [String: [[String: Any]]])
+        rules = films.merging(try #require(fixture("alertes-series.json") as? [String: [[String: Any]]])) { $0 + $1 }
+    }
 
     private func days(_ c: [String: Any]) -> [MovieRelease: String] {
         var days: [MovieRelease: String] = [:]
@@ -34,18 +37,23 @@ struct ReleaseAlertsTests {
             let now = try #require(Library.alertMap(ReleaseAlerts.withDates(raw, c["server"] as? [String: Any] ?? [:]) ?? raw)["a"])
             #expect(now["airDate"] as? String == after["airDate"] as? String, "\(name(c))")
             #expect(now["dismissed"] as? Bool == after["dismissed"] as? Bool, "\(name(c))")
+            #expect(Library.int(now["season"]) == Library.int((after["season"] == nil ? alert : after)["season"]), "\(name(c))")
+            #expect(Library.int(now["episode"]) == Library.int((after["episode"] == nil ? alert : after)["episode"]), "\(name(c))")
             #expect(now["lastNotified"] as? String == after["lastNotified"] as? String, "\(name(c))")
         }
     }
 
     @Test func reminders() throws {
         for c in try #require(rules["rappels"]) {
-            let values = [ReleaseAlerts.moviesKey: Library.text(c["alerts"] ?? [:])]
+            let alerts = try #require(c["alerts"] as? [String: Any])
+            func stored(_ test: (String) -> Bool) -> String { Library.text(alerts.filter { test($0.key) }) }
+            let values = [ReleaseAlerts.moviesKey: stored { $0.hasPrefix("movie_") }, ReleaseAlerts.showsKey: stored { $0.hasPrefix("show_") },
+                          Library.alertsKey: stored { !$0.hasPrefix("movie_") && !$0.hasPrefix("show_") }]
             let now = try #require(ContinueHidden.date(c["now"] as? String ?? ""))
             let (due, changes) = Library.dueAlerts(values, now: now, in: .gmt, fresh: c["fresh"] as? Bool ?? true)
             #expect(due.map(\.id) == c["due"] as? [String], "\(name(c))")
-            let kept = Library.alertMap(changes[ReleaseAlerts.moviesKey] ?? values[ReleaseAlerts.moviesKey])
-            #expect(kept.keys.sorted() == c["kept"] as? [String], "\(name(c))")
+            let kept = ReleaseAlerts.keys.flatMap { key in Library.alertMap(changes[key] ?? values[key]).keys }
+            #expect(kept.sorted() == c["kept"] as? [String], "\(name(c))")
         }
     }
 
@@ -55,6 +63,15 @@ struct ReleaseAlertsTests {
         #expect(ReleaseAlerts.days(countries, primary: nil) == [.home: "2027-06-01", .cinema: "2027-03-01"])
         #expect(ReleaseAlerts.days([], primary: "2027-10-01") == [.cinema: "2027-10-01"])
         #expect(ReleaseAlerts.days([], primary: "").isEmpty)
+    }
+
+    @Test func oneAlertPerShow() {
+        let show = MediaItem(id: 7, type: .tv, title: "Série", posterPath: nil, backdropPath: nil, overview: "", rating: nil, year: nil)
+        let waiting = ReleaseAlerts.addShow(nil, show: show, next: nil, daysBefore: 1)
+        #expect(ReleaseAlerts.hasShow(waiting, 7) && Library.alerts([ReleaseAlerts.showsKey: waiting]).isEmpty)
+        let dated = ReleaseAlerts.addShow(waiting, show: show, next: DatedEpisode(season: 2, episode: 1, airDate: "2027-03-01"), daysBefore: 1)
+        #expect(Library.alerts([ReleaseAlerts.showsKey: dated]).map { [$0.showId, $0.season, $0.episode] } == [[7, 2, 1]])
+        #expect(ReleaseAlerts.removeShow(dated, 7) == "{}" && SyncMerge.isSynced(ReleaseAlerts.showsKey))
     }
 
     @Test func oneAlertPerMovie() throws {

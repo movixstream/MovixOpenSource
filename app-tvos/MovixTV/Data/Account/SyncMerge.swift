@@ -37,7 +37,7 @@ nonisolated enum SyncMerge {
             /favorites_tv/,
             /watchlist_collections/,
             /custom_lists/,
-            /(?:episode|movie)ReleaseAlerts/,
+            /(?:episode|movie|show)ReleaseAlerts/,
             /live_tv_favorite_channels/,
             /anti_spoiler/,
             /settings_disable_history/,
