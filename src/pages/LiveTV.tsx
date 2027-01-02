@@ -21,7 +21,7 @@ import { hasAdToOpen } from '../services/monetizationConfig';
 import { isUserVip } from '../utils/authUtils';
 import { cn } from '../lib/utils';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../components/ui/tooltip';
-import { groupVavooChannels, type VavooChannelVariant } from '../utils/vavooChannelGroups';
+import { groupVavooChannels, logosFirst, searchChannels, type VavooChannelVariant } from '../utils/vavooChannelGroups';
 
 interface Catalog {
   type: string;
@@ -574,25 +574,21 @@ const LiveTV: React.FC = () => {
     isSourceFree(source) ? true : hasFullAccess;
   const hasAccess = isSourceAccessible(selectedSource);
 
-  const groupedChannels = useMemo(
-    () => selectedSource === 'vavoo' ? groupVavooChannels(channels) : channels,
-    [channels, selectedSource]
-  );
+  const groupedChannels = useMemo(() => {
+    if (selectedSource !== 'vavoo') return channels;
+    // Meilleur serveur sans logo : celui d'un autre serveur de la même chaîne.
+    const posters = new Map(channels.map((channel) => [channel.id, channel.poster]));
+    const grouped = groupVavooChannels(channels).map((channel) => ({
+      ...channel,
+      poster: channel._vavooVariants.map((variant) => posters.get(variant.id)).find(Boolean) ?? channel.poster,
+    }));
+    return logosFirst(grouped, (channel) => Boolean(channel.poster));
+  }, [channels, selectedSource]);
 
   const filteredChannels = useMemo(() => {
-    const normalizedSearch = searchQuery.trim().toLocaleLowerCase();
-
-    return groupedChannels.filter((channel) => {
-      // Exclure les chaînes désactivées (nom contenant # au début et à la fin)
-      const name = channel.name.trim();
-      if (name.startsWith('#') && name.endsWith('#')) return false;
-      if (!normalizedSearch) return true;
-
-      return name.toLocaleLowerCase().includes(normalizedSearch)
-        || channel._vavooVariants?.some((variant) => (
-          variant.originalName.toLocaleLowerCase().includes(normalizedSearch)
-        ));
-    });
+    // Exclure les chaînes désactivées (nom contenant # au début et à la fin)
+    const shown = groupedChannels.filter(({ name }) => !/^#.*#$/.test(name.trim()));
+    return searchChannels<Channel>(shown, searchQuery, (channel) => channel._vavooVariants?.map((variant) => variant.originalName) ?? []);
   }, [groupedChannels, searchQuery]);
 
   const favoriteChannelKeys = useMemo(

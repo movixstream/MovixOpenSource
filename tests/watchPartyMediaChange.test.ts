@@ -5,14 +5,21 @@ import ts from 'typescript';
 import { sourceEffect, sourceFunction, sourceSocketHandler } from './helpers/sourceFunction.mjs';
 
 type Module = typeof import('../src/utils/watchPartyMediaChange.ts');
-type Seasons = Record<number, { episode_number: number; name?: string }[]>;
+type Seasons = Record<number, Episode[]>;
 
 const ROOM = 'src/pages/WatchPartyRoom.tsx';
 const PLAYER = 'src/components/HLSPlayer.tsx';
 
-// Charge le module transpilé avec un faux sessionStorage, un faux TMDB (épisodes
-// existants listés dans `tmdb`) et une éventuelle liste TVmaze.
-function load({ tmdb = [] as string[], tvmaze = null as Seasons | null, now = () => 1_000_000 } = {}) {
+type Episode = { season_number: number; episode_number: number; name?: string; still_path?: string; air_date?: string };
+type Show = { seasons: { season_number: number; episode_count: number }[]; last_episode_to_air: { season_number: number; episode_number: number } | null };
+
+const transpile = (path: string) => ts.transpileModule(readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
+}).outputText;
+
+// Charge le module transpilé avec un faux sessionStorage, une fausse série TMDB
+// (`show`, dont chaque épisode annoncé a sa fiche) et une éventuelle liste TVmaze.
+function load({ show = null as Show | null, tvmaze = null as Seasons | null, now = () => 1_000_000 } = {}) {
   const storage: Record<string, string> = {};
   const sessionStorage = {
     getItem: (key: string) => (key in storage ? storage[key] : null),
@@ -20,35 +27,33 @@ function load({ tmdb = [] as string[], tvmaze = null as Seasons | null, now = ()
     removeItem: (key: string) => { delete storage[key]; },
   };
   const tmdbCalls: string[] = [];
-  const axios = {
-    async get(url: string) {
-      tmdbCalls.push(url);
-      const match = url.match(/\/tv\/(\d+)\/season\/(\d+)\/episode\/(\d+)$/);
-      const key = match && `${match[1]}:${match[2]}:${match[3]}`;
-      if (!key || !tmdb.includes(key)) throw new Error('404');
-      return { data: { name: `Épisode ${key}`, still_path: '/still.jpg' } };
-    },
+  const fetchTmdb = async (path: string) => {
+    tmdbCalls.push(path);
+    if (path === '/tv/200') return show;
+    const [, season, episode] = path.match(/^\/tv\/200\/season\/(\d+)\/episode\/(\d+)$/)!.map(Number);
+    const listed = show?.seasons.find((item) => item.season_number === season);
+    return listed && episode <= listed.episode_count
+      ? { season_number: season, episode_number: episode, name: `Épisode ${season}:${episode}`, still_path: '/still.jpg' } : null;
   };
-  const source = readFileSync(new URL('../src/utils/watchPartyMediaChange.ts', import.meta.url), 'utf8');
-  const js = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  }).outputText;
-  const exports = {};
-  const modules: Record<string, unknown> = {
-    axios,
-    '../config/config': { TMDB_API_KEY: 'cle', TMDB_API_URL: 'https://tmdb.test/3' },
-    '../i18n': { getTmdbLanguage: () => 'fr-FR' },
-    '../services/tvmazeEpisodeList': { getTvmazeSeasonsOverride: async () => tvmaze },
-    './idEncoder': { encodeId: (id: string) => String(id) },
+  // Les vraies règles ; seuls le réseau, l'encodage et l'heure sont remplacés.
+  const fakes: Record<string, unknown> = {
+    'components/profile/storage': { fetchTmdb },
+    'services/tvmazeEpisodeList': { getTvmazeSeasonsOverride: async () => tvmaze },
+    'utils/idEncoder': { encodeId: (id: string) => String(id) },
   };
-  const require = (name: string) => {
-    if (!(name in modules)) throw new Error(`module inattendu : ${name}`);
-    return modules[name];
+  const real = ['services/nextEpisode', 'utils/nextEpisode', 'utils/tvAiring', 'utils/dateParts'];
+  const run = (path: string, date: unknown): unknown => {
+    const exports = {};
+    const require = (name: string): unknown => {
+      const target = name.startsWith('@/') ? name.slice(2) : new URL(name, `file:///${path}`).pathname.slice(1);
+      if (target in fakes) return fakes[target];
+      if (!real.includes(target)) throw new Error(`module inattendu : ${name}`);
+      return run(target, Date);
+    };
+    new Function('exports', 'require', 'sessionStorage', 'Date', transpile(`${path}.ts`))(exports, require, sessionStorage, date);
+    return exports;
   };
-  new Function('exports', 'require', 'sessionStorage', 'Date', js)(
-    exports, require, sessionStorage, { now },
-  );
-  return { mod: exports as Module, storage, tmdbCalls };
+  return { mod: run('utils/watchPartyMediaChange', { now }) as Module, storage, tmdbCalls };
 }
 
 const EPISODE_2 = { mediaType: 'tv' as const, mediaId: '200', seasonNumber: 1, episodeNumber: 2 };
@@ -88,23 +93,40 @@ test('un changement trop ancien est ignoré', () => {
   assert.equal(mod.pendingMediaChangeRoom(), null);
 });
 
+// Saison 2 encore vide ; saison 3 annoncée en entier, mais diffusée jusqu'au premier épisode.
+const SHOW: Show = {
+  seasons: [{ season_number: 1, episode_count: 3 }, { season_number: 2, episode_count: 0 }, { season_number: 3, episode_count: 2 }],
+  last_episode_to_air: { season_number: 3, episode_number: 1 },
+};
+
 test('épisode suivant dans la saison, puis début de la saison suivante, puis fin de série', async () => {
-  const { mod } = load({ tmdb: ['200:1:3', '200:2:1'] });
-  const next = await mod.findNextEpisode('200', 1, 2);
+  const { mod } = load({ show: SHOW });
+  const next = await mod.findRoomNextEpisode('200', 1, 2);
   assert.deepEqual(
     { seasonNumber: next?.seasonNumber, episodeNumber: next?.episodeNumber, name: next?.name, still_path: next?.still_path },
-    { seasonNumber: 1, episodeNumber: 3, name: 'Épisode 200:1:3', still_path: '/still.jpg' },
+    { seasonNumber: 1, episodeNumber: 3, name: 'Épisode 1:3', still_path: '/still.jpg' },
   );
-  const nextSeason = await mod.findNextEpisode('200', 1, 3);
-  assert.deepEqual([nextSeason?.seasonNumber, nextSeason?.episodeNumber], [2, 1]);
-  assert.equal(await mod.findNextEpisode('200', 2, 1), null);
+  // La saison 2 est vide : elle est sautée.
+  const nextSeason = await mod.findRoomNextEpisode('200', 1, 3);
+  assert.deepEqual([nextSeason?.seasonNumber, nextSeason?.episodeNumber], [3, 1]);
+  assert.equal(await mod.findRoomNextEpisode('200', 3, 2), null);
+});
+
+test('un épisode annoncé mais pas encore diffusé n’est pas proposé au salon', async () => {
+  const { mod, tmdbCalls } = load({ show: SHOW });
+  assert.equal(await mod.findRoomNextEpisode('200', 3, 1), null);
+  assert.ok(tmdbCalls.includes('/tv/200/season/3/episode/2'));
 });
 
 test('la liste TVmaze active remplace TMDB', async () => {
-  const { mod, tmdbCalls } = load({ tvmaze: { 1: [{ episode_number: 11, name: 'Onze' }] } });
-  const next = await mod.findNextEpisode('200', 1, 10);
+  const { mod, tmdbCalls } = load({ tvmaze: { 1: [
+    { season_number: 1, episode_number: 11, name: 'Onze', air_date: '2020-01-01' },
+    { season_number: 1, episode_number: 12, name: 'Douze', air_date: '2999-01-01' },
+  ] } });
+  const next = await mod.findRoomNextEpisode('200', 1, 10);
   assert.deepEqual([next?.seasonNumber, next?.episodeNumber, next?.name], [1, 11, 'Onze']);
-  assert.equal(await mod.findNextEpisode('200', 1, 11), null);
+  assert.equal(await mod.findRoomNextEpisode('200', 1, 11), null);
+  assert.equal(await mod.findRoomNextEpisode('200', 1, 12), null);
   assert.deepEqual(tmdbCalls, []);
 });
 
@@ -163,7 +185,7 @@ function roomHandlers(mod: Module) {
 // Page de lecture de S01E02 avec des sources fictives. `locationState` : état de
 // son entrée d'historique, posé par le salon qui y a mené.
 type Visit = string | number;
-function watchPage(mod: Module, visited: Visit[], locationState: unknown) {
+function watchPage(mod: Module, visited: Visit[], locationState: unknown, watchPartyAllowed = true) {
   const listeners: Record<string, () => void> = {};
   const video = {
     currentTime: 42,
@@ -202,6 +224,7 @@ function watchPage(mod: Module, visited: Visit[], locationState: unknown) {
   });
   const effect = sourceEffect(PLAYER, "'canplay', bringMediaToRoom", {
     ...props,
+    watchPartyAllowed,
     mediaChangeRoomFor: mod.mediaChangeRoomFor,
     toggleWatchPartyRef: { current: toggleWatchParty },
   });
@@ -247,6 +270,8 @@ test('parcours complet : l’épisode suivant part du salon et revient avec ses 
   // 2. Page de lecture : la source se lit, le lecteur repart vers le salon en
   // reculant d'une page. L'historique redevient celui d'avant le changement :
   // « Retour » ne relance pas l'épisode en solo et ne rouvre pas le salon.
+  // Passé entre-temps sur un profil avec limite d'âge : aucun retour vers le salon.
+  assert.deepEqual(watchPage(mod, [], room.states[0], false), {});
   const visited: Visit[] = [...room.visited];
   const listeners = watchPage(mod, visited, room.states[0]);
   listeners.canplay();
@@ -281,11 +306,11 @@ test('parcours complet : l’épisode suivant part du salon et revient avec ses 
 
 test('pas d’épisode suivant TMDB pour un invité ni pour un salon créé depuis la page anime', () => {
   const asked: unknown[][] = [];
-  const run = (currentMedia: Record<string, unknown>, isCurrentUserHost = true) => sourceEffect(ROOM, 'findNextEpisode(currentMedia.mediaId', {
+  const run = (currentMedia: Record<string, unknown>, isCurrentUserHost = true) => sourceEffect(ROOM, 'findRoomNextEpisode(currentMedia.mediaId', {
     isCurrentUserHost,
     currentMedia,
     setNextEpisode: () => {},
-    findNextEpisode: (...args: unknown[]) => { asked.push(args); return Promise.resolve(null); },
+    findRoomNextEpisode: (...args: unknown[]) => { asked.push(args); return Promise.resolve(null); },
   })();
   const episode = { mediaType: 'tv', mediaId: '200', seasonNumber: 2, episodeNumber: 5 };
   run({ ...episode, isAnime: true });
@@ -351,17 +376,28 @@ test('sur la page de lecture, l’hôte voit comment envoyer le contenu ou reven
 
 test('l’hôte revenu attend le nouveau contenu, qui part du début', () => {
   // `media:updated` : le lecteur repart de 0, même si l'état reçu avant (l'ancien
-  // contenu) avait une position, et il peut s'afficher.
+  // contenu) avait une position, et il peut s'afficher. La place gardée par un hôte
+  // qui revient au salon est celle de l'ancien contenu : elle est oubliée.
   const calls: [string, unknown][] = [];
+  const resumePositionRef: { current: number | null } = { current: 42.8 };
   const onUpdated = sourceSocketHandler(ROOM, 'media:updated', {
     mounted: true,
     playerRef: { current: null },
     setRoomInfo: () => {},
     setLocalPlayerVisualState: (value: unknown) => { calls.push(['local', value]); },
     setAwaitingChosenMedia: (value: unknown) => { calls.push(['awaiting', value]); },
+    resumePositionRef,
+    syncModeRef: { current: 'pro' },
+    usesSyncEngine: () => true,
+    postSyncWorkerMessage: (value: unknown) => { calls.push(['worker', value]); },
   });
   onUpdated({ title: 'Série - S01E02' });
-  assert.deepEqual(calls, [['local', { isPlaying: false, position: 0 }], ['awaiting', false]]);
+  assert.equal(resumePositionRef.current, null);
+  assert.deepEqual(calls, [
+    ['local', { isPlaying: false, position: 0 }],
+    ['worker', { type: 'source-changed', sameMedia: false }],
+    ['awaiting', false],
+  ]);
 });
 
 test('changement refusé ou resté sans réponse : l’hôte retrouve le lecteur et est prévenu', () => {

@@ -1,0 +1,81 @@
+{
+  "marks": [
+    {
+      "name": "Film : marqué, en tête de liste",
+      "action": "mark", "type": "movie", "episodes": null,
+      "before": { "watched_movie": [{ "id": 5, "type": "movie", "title": "Autre", "poster_path": "", "addedAt": "2026-01-01T00:00:00.000Z" }] },
+      "after": { "watched_movie": [{ "id": 7, "type": "movie", "title": "Titre", "poster_path": "/p.jpg", "addedAt": "2026-12-30T12:00:00.000Z" }, { "id": 5, "type": "movie", "title": "Autre", "poster_path": "", "addedAt": "2026-01-01T00:00:00.000Z" }] }
+    },
+    {
+      "name": "Film retiré : les autres restent",
+      "action": "unmark", "type": "movie", "episodes": null,
+      "before": { "watched_movie": [{ "id": 7, "type": "movie", "title": "Titre" }, { "id": 5, "type": "movie", "title": "Autre" }] },
+      "after": { "watched_movie": [{ "id": 5, "type": "movie", "title": "Autre" }] }
+    },
+    {
+      "name": "Série marquée : ses épisodes diffusés aussi, pas celui de demain",
+      "action": "mark", "type": "tv", "episodes": null,
+      "before": { "watched_episodes_tv_7": { "S1E1": true } },
+      "after": { "watched_episodes_tv_7": { "S1E1": true, "S1E2": true, "S2E1": true }, "watched_tv": [{ "id": 7, "type": "tv", "title": "Titre", "poster_path": "/p.jpg", "addedAt": "2026-12-30T12:00:00.000Z" }] }
+    },
+    {
+      "name": "Série retirée : ses épisodes aussi",
+      "action": "unmark", "type": "tv", "episodes": null,
+      "before": { "watched_episodes_tv_7": { "S1E1": true, "S1E2": true }, "watched_tv": [{ "id": 7, "type": "tv", "title": "Titre" }] },
+      "after": { "watched_tv": [] }
+    },
+    {
+      "name": "Épisode marqué : la série ne l'est pas encore",
+      "action": "mark", "type": "tv", "episodes": [[1, 2]],
+      "before": { "watched_episodes_tv_7": { "S1E1": true } },
+      "after": { "watched_episodes_tv_7": { "S1E1": true, "S1E2": true } }
+    },
+    {
+      "name": "Dernier épisode diffusé marqué : la série l'est aussi",
+      "action": "mark", "type": "tv", "episodes": [[2, 1]],
+      "before": { "watched_episodes_tv_7": { "S1E1": true, "S1E2": true } },
+      "after": { "watched_episodes_tv_7": { "S1E1": true, "S1E2": true, "S2E1": true }, "watched_tv": [{ "id": 7, "type": "tv", "title": "Titre", "poster_path": "/p.jpg", "addedAt": "2026-12-30T12:00:00.000Z" }] }
+    },
+    {
+      "name": "Épisode pas encore diffusé : rien",
+      "action": "mark", "type": "tv", "episodes": [[2, 2]],
+      "before": {},
+      "after": {}
+    },
+    {
+      "name": "Saison retirée : la série ne l'est plus, l'autre saison reste",
+      "action": "unmark", "type": "tv", "episodes": [[1, 1], [1, 2]],
+      "before": { "watched_episodes_tv_7": { "S1E1": true, "S1E2": true, "S2E1": true }, "watched_tv": [{ "id": 7, "type": "tv", "title": "Titre", "addedAt": "2026-12-30T12:00:00.000Z" }] },
+      "after": { "watched_episodes_tv_7": { "S2E1": true }, "watched_tv": [] }
+    },
+    {
+      "name": "Épisode déjà vu, ancienne écriture en minuscules : pas de doublon",
+      "action": "mark", "type": "tv", "episodes": [[1, 1]],
+      "before": { "watched_episodes_tv_7": { "s1e1": true } },
+      "after": { "watched_episodes_tv_7": { "s1e1": true } }
+    }
+  ],
+  "item": { "id": 7, "title": "Titre", "poster": "/p.jpg" },
+  "now": "2026-12-30T12:00:00.000Z",
+  "seasons": [
+    { "season_number": 1, "episodes": [{ "episode_number": 1, "air_date": "2025-01-01" }, { "episode_number": 2, "air_date": "2025-01-08" }] },
+    { "season_number": 2, "episodes": [{ "episode_number": 1, "air_date": "2026-12-30" }, { "episode_number": 2, "air_date": "2026-12-31" }, { "episode_number": 3, "air_date": null }] }
+  ],
+  "hidden": [
+    { "name": "Jamais retiré : affiché", "hiddenAt": null, "watchedAt": "2026-12-30T10:00:00.000Z", "hidden": false },
+    { "name": "Retiré après la lecture : caché", "hiddenAt": "2026-12-30T11:00:00.000Z", "watchedAt": "2026-12-30T10:00:00.000Z", "hidden": true },
+    { "name": "Relu après le retrait : de retour", "hiddenAt": "2026-12-30T11:00:00.000Z", "watchedAt": "2026-12-30T11:00:01Z", "hidden": false },
+    { "name": "Sans date de lecture : caché", "hiddenAt": "2026-12-30T11:00:00.000Z", "watchedAt": "", "hidden": true }
+  ],
+  "spoiler": [
+    { "name": "Rien d'enregistré : éteint", "saved": null, "enabled": false, "toggled": { "enabled": true, "seasonImages": false, "episodeNames": true, "episodeImages": true, "episodeOverviews": true, "nextEpisodeInfo": true } },
+    { "name": "Choix déjà faits : gardés", "saved": { "enabled": false, "episodeImages": true }, "enabled": false, "toggled": { "enabled": true, "seasonImages": false, "episodeNames": false, "episodeImages": true, "episodeOverviews": false, "nextEpisodeInfo": false } },
+    { "name": "Allumé : s'éteint, les choix restent", "saved": { "enabled": true, "episodeNames": true, "nextEpisodeInfo": true }, "enabled": true, "toggled": { "enabled": false, "seasonImages": false, "episodeNames": true, "episodeImages": false, "episodeOverviews": false, "nextEpisodeInfo": true } }
+  ],
+  "hides": [
+    { "name": "Allumé, épisode pas encore vu : titre masqué", "saved": { "enabled": true, "episodeNames": true }, "watched": ["S1E1"], "episode": [1, 2], "hidden": true },
+    { "name": "Allumé, épisode déjà vu : titre visible", "saved": { "enabled": true, "episodeNames": true }, "watched": ["S1E1"], "episode": [1, 1], "hidden": false },
+    { "name": "Allumé, titres non choisis : visible", "saved": { "enabled": true, "episodeImages": true }, "watched": [], "episode": [1, 2], "hidden": false },
+    { "name": "Éteint : visible", "saved": { "enabled": false, "episodeNames": true }, "watched": [], "episode": [1, 2], "hidden": false }
+  ]
+}

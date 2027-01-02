@@ -23,7 +23,7 @@ import SEO from '@/components/SEO';
 import { getTmdbLanguage } from '@/i18n';
 import i18n from '@/i18n';
 import { useProfile } from '@/context/ProfileContext';
-import { getClassificationLabel as getClassificationLabelUtil, isContentAllowed } from '@/utils/certificationUtils';
+import { getBlockedMessage, getClassificationLabel as getClassificationLabelUtil, isContentAllowed, pickMovieCertification } from '@/utils/certificationUtils';
 import CharactersSection from '@/components/CharactersSection';
 import DetailExtraMetadata from '@/components/DetailExtraMetadata';
 import { isLikelyAnime } from '@/utils/animeSignals';
@@ -1038,7 +1038,7 @@ const MovieDetails = (): JSX.Element => {
   const [loadingCollection, setLoadingCollection] = useState(false);
   const [images, setImages] = useState<MovieImages | null>(null);
   const [loadingImages, setLoadingImages] = useState(false);
-  const [certifications, setCertifications] = useState<{ [key: string]: string }>({});
+  const [contentCert, setContentCert] = useState('');
 
   // État pour la popup vidéo
   const [showVideoPopup, setShowVideoPopup] = useState(false);
@@ -1187,25 +1187,7 @@ const MovieDetails = (): JSX.Element => {
       );
       // La même réponse alimente les dates et les classifications existantes.
       setReleaseDates({ id, data: releaseDatesResponse.data });
-      const releaseDatesData = releaseDatesResponse.data.results;
-      const newCertifications: { [key: string]: string } = {};
-      const frRelease = releaseDatesData.find((r: any) => r.iso_3166_1 === 'FR');
-      if (frRelease && frRelease.release_dates) {
-        const theatricalRelease = frRelease.release_dates.find((rd: any) => rd.type === 3 || rd.type === 2); // Theatrical or Theatrical (limited)
-        if (theatricalRelease && theatricalRelease.certification) {
-          newCertifications['FR'] = theatricalRelease.certification;
-        }
-      }
-      if (!newCertifications['FR']) {
-        const usRelease = releaseDatesData.find((r: any) => r.iso_3166_1 === 'US');
-        if (usRelease && usRelease.release_dates) {
-          const theatricalRelease = usRelease.release_dates.find((rd: any) => rd.certification !== "");
-          if (theatricalRelease && theatricalRelease.certification) {
-            newCertifications['US'] = theatricalRelease.certification;
-          }
-        }
-      }
-      setCertifications(newCertifications);
+      setContentCert(pickMovieCertification(releaseDatesResponse.data.results));
 
       // Check if movie belongs to a collection (Loaded lazily on tab click)
       // if (response.data.belongs_to_collection) {
@@ -1862,9 +1844,8 @@ const MovieDetails = (): JSX.Element => {
   if (!movie) return <div className="text-center">{t('details.movieNotFound')}</div>;
 
   // Age restriction check
-  const contentCert = certifications['FR'] || certifications['US'] || '';
   const profileAgeRestriction = currentProfile?.ageRestriction ?? 0;
-  if (contentCert && profileAgeRestriction > 0 && !isContentAllowed(contentCert, profileAgeRestriction)) {
+  if (!isContentAllowed(contentCert, profileAgeRestriction)) {
     return (
       <div className="min-h-screen bg-gradient-to-b from-gray-900 to-black flex items-center justify-center px-4">
         <div className="text-center max-w-md">
@@ -1875,7 +1856,7 @@ const MovieDetails = (): JSX.Element => {
           </div>
           <h2 className="text-2xl font-bold text-white mb-3">{t('details.contentBlocked')}</h2>
           <p className="text-gray-400 mb-6">
-            {t('details.contentBlockedDesc', { rating: getClassificationLabel(contentCert, t), age: profileAgeRestriction })}
+            {getBlockedMessage(contentCert, profileAgeRestriction, t)}
           </p>
           <button
             onClick={() => navigate(-1)}
@@ -2488,13 +2469,9 @@ const MovieDetails = (): JSX.Element => {
                     <div>
                       <h3 className="text-lg font-semibold mb-2">{t('details.classificationLabel')}</h3>
                       <div className="flex items-center gap-2">
-                        {certifications['FR'] ? (
+                        {contentCert ? (
                           <span className="bg-red-600/70 text-white px-3 py-1 rounded-md font-bold">
-                            {getClassificationLabel(certifications['FR'], t)}
-                          </span>
-                        ) : certifications['US'] ? (
-                          <span className="bg-red-600/70 text-white px-3 py-1 rounded-md font-bold">
-                            {getClassificationLabel(certifications['US'], t)}
+                            {getClassificationLabel(contentCert, t)}
                           </span>
                         ) : (
                           <span className="text-gray-400">{t('details.notClassified')}</span>

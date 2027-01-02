@@ -53,5 +53,6 @@ test('les menus et le lecteur masquent les entrées hors périmètre TV', async 
   assert.equal(profileMenu.match(/showVipButton && \(/g)?.length, 2);
 
   const player = await read('components/HLSPlayer.tsx');
-  assert.match(player, /\{!isHiddenOnTv\('\/watchparty\/create'\) && \(\s*<div[^>]*>\s*<button\s*onClick=\{toggleWatchParty\}/);
+  assert.match(player, /const watchPartyShown = watchPartyAllowed && !isHiddenOnTv\('\/watchparty\/create'\)/);
+  assert.match(player, /\{watchPartyShown && \(\s*<div[^>]*>\s*<button\s*onClick=\{toggleWatchParty\}/);
 });

@@ -1,0 +1,21 @@
+{
+  "tracker": [
+    {"name": "Lecture continue : 30 s envoyées toutes les 30 s", "steps": [{"target": "film"}, {"active": true}, {"wait": 30}, {"tick": true}, {"wait": 30}, {"tick": true}], "sent": [["film", 30], ["film", 30]]},
+    {"name": "Pause : son temps ne compte pas", "steps": [{"target": "film"}, {"active": true}, {"wait": 10}, {"active": false}, {"wait": 40}, {"active": true}, {"wait": 10}, {"tick": true}], "sent": [["film", 20]]},
+    {"name": "Appli cachée : le temps compté part tout de suite, la suite ne compte pas", "steps": [{"target": "film"}, {"active": true}, {"wait": 20}, {"visible": false}, {"wait": 50}, {"visible": true}, {"wait": 4}, {"target": null}], "sent": [["film", 20], ["film", 4]]},
+    {"name": "Veille de l'appareil : le trou ne compte pas", "steps": [{"target": "film"}, {"active": true}, {"wait": 600}, {"tick": true}, {"wait": 30}, {"tick": true}], "sent": [["film", 30]]},
+    {"name": "Épisode suivant : le reste part à l'ancien", "steps": [{"target": "épisode 1"}, {"active": true}, {"wait": 25}, {"target": "épisode 2"}, {"wait": 30}, {"tick": true}], "sent": [["épisode 1", 25], ["épisode 2", 30]]},
+    {"name": "Lecteur fermé en pause : le reste part", "steps": [{"target": "film"}, {"active": true}, {"wait": 12}, {"active": false}, {"target": null}], "sent": [["film", 12]]},
+    {"name": "Moins de 5 s : pas d'envoi périodique, mais envoyé à la fermeture", "steps": [{"target": "film"}, {"active": true}, {"wait": 3}, {"tick": true}, {"target": null}], "sent": [["film", 3]]},
+    {"name": "Réseau coupé : le temps est gardé et part une seule fois au nouvel essai", "steps": [{"target": "film"}, {"active": true}, {"network": false}, {"wait": 30}, {"tick": true}, {"network": true}, {"wait": 4}, {"tick": true}, {"tick": true}], "sent": [["film", 34]]},
+    {"name": "Réseau coupé longtemps : 60 s au plus sont gardées", "steps": [{"target": "film"}, {"active": true}, {"network": false}, {"wait": 30}, {"tick": true}, {"wait": 30}, {"tick": true}, {"wait": 30}, {"tick": true}, {"wait": 30}, {"tick": true}, {"network": true}, {"tick": true}], "sent": [["film", 60]]},
+    {"name": "Collecte refusée : rien ne part", "steps": [{"collection": false}, {"target": "film"}, {"active": true}, {"wait": 20}, {"visible": false}, {"visible": true}, {"wait": 20}, {"target": "autre film"}, {"wait": 30}, {"tick": true}, {"target": null}], "sent": []},
+    {"name": "Collecte refusée pendant la lecture : le temps déjà compté est jeté", "steps": [{"target": "film"}, {"active": true}, {"wait": 20}, {"collection": false}, {"target": null}], "sent": []}
+  ],
+  "view": [
+    {"name": "Film", "type": "movie", "id": 550, "season": null, "episode": null, "anime": null, "view": {"contentType": "movie", "contentId": "550", "seasonNumber": null, "episodeNumber": null}},
+    {"name": "Épisode", "type": "tv", "id": 1399, "season": 2, "episode": 3, "anime": false, "view": {"contentType": "tv", "contentId": "1399", "seasonNumber": 2, "episodeNumber": 3}},
+    {"name": "Épisode en numérotation d'anime", "type": "tv", "id": 37854, "season": 1, "episode": 4, "anime": true, "view": {"contentType": "anime", "contentId": "37854", "seasonNumber": 1, "episodeNumber": 4}},
+    {"name": "Numérotation pas encore décidée : on attend", "type": "tv", "id": 1399, "season": 2, "episode": 3, "anime": null, "view": null}
+  ]
+}

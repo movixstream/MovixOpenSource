@@ -85,7 +85,7 @@ interface AnimatedCollapsibleProps {
   summaryClassName?: string;
   defaultOpen?: boolean;
 }
-const AnimatedCollapsible: React.FC<AnimatedCollapsibleProps> = ({
+export const AnimatedCollapsible: React.FC<AnimatedCollapsibleProps> = ({
   summary, children, className, summaryClassName, defaultOpen = false,
 }) => {
   const [open, setOpen] = useState(defaultOpen);
@@ -124,7 +124,7 @@ const AnimatedCollapsible: React.FC<AnimatedCollapsibleProps> = ({
   );
 };
 
-const AnimatedChevron: React.FC<{ open: boolean; size?: number; className?: string }> = ({
+export const AnimatedChevron: React.FC<{ open: boolean; size?: number; className?: string }> = ({
   open, size = 16, className,
 }) => (
   <ChevronDown

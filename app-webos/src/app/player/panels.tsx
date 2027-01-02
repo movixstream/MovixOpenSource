@@ -4,10 +4,11 @@ import { current, focus, focusDefault, KEY, onKeys } from '../lib/focus';
 import { LANGUAGE_CODES, langName, t, uiLang } from '../lib/i18n';
 import * as library from '../lib/library';
 import { codecName, declaredHeight, quality } from '../lib/select';
+import { hides } from '../lib/spoiler';
 import * as store from '../lib/store';
 import { langOf } from '../lib/subs';
 import { Episode, image } from '../lib/tmdb';
-import { Bar, bgImage, Chip, F, Icon } from '../ui/parts';
+import { Bar, bgImage, Chip, F, Icon, Masked } from '../ui/parts';
 import { setSub, SUB_CHOICES } from '../screens/settings';
 import { Player } from './controller';
 
@@ -27,12 +28,18 @@ export function NextInfo({ player: p }: { player: Player }) {
       alive = false;
     };
   }, [next.season, next.episode]);
+  // Mode anime : le nom est déjà un numéro.
+  const hide = (what: 'episodeNames' | 'episodeImages') =>
+    !p.target.animeMode && (hides('nextEpisodeInfo', p.target.id, next.season, next.episode) || hides(what, p.target.id, next.season, next.episode));
+  const masked = hide('episodeImages');
   return (
     <div class="inf">
-      <div class="im" style={bgImage(image((ep && ep.still) || p.target.backdrop, 'w300'))} />
+      <div class="im" style={masked ? {} : bgImage(image((ep && ep.still) || p.target.backdrop, 'w300'))}>
+        {masked && <Masked />}
+      </div>
       <div>
         <div class="kick">{t('player_next_kicker', next.season, next.episode)}</div>
-        <div class="nmb clamp">{ep && ep.title}</div>
+        <div class="nmb clamp">{hide('episodeNames') ? t('episode_n', next.episode) : ep && ep.title}</div>
       </div>
     </div>
   );
@@ -52,7 +59,7 @@ export function NextCard({ player: p, count, total, onOk }: { player: Player; co
         {label}
         <b style={{ width: count === null ? '100%' : `${((total - count) / total) * 100}%` }}>{label}</b>
       </div>
-      <div class="keysh mt">{t('player_next_keys')}</div>
+      <div class="keysh mt">{t(p.ended ? 'player_next_keys_end' : 'player_next_keys')}</div>
     </F>
   );
 }
@@ -96,7 +103,8 @@ export function Episodes({ player: p, onClose }: { player: Player; onClose: () =
             {list.map((e) => {
               const now = season === p.target.season && e.number === p.target.episode;
               const seen = library.progress(library.progressKey(type, id, season, e.number));
-              const done = library.watched(id, season, e.number) || library.finished(seen);
+              const done = library.watched(id, season, e.number);
+              const hide = (what: 'episodeNames' | 'episodeImages') => !p.target.animeMode && hides(what, id, season, e.number);
               return (
                 <F
                   class="epc"
@@ -108,16 +116,17 @@ export function Episodes({ player: p, onClose }: { player: Player; onClose: () =
                     if (!now) p.go(season, e.number);
                   }}
                 >
-                  <div class="im" style={bgImage(image(e.still || p.target.backdrop, 'w500'))}>
+                  <div class="im" style={hide('episodeImages') ? {} : bgImage(image(e.still || p.target.backdrop, 'w500'))}>
+                    {hide('episodeImages') && <Masked />}
                     {now && <span class="now">{t('player_eps_now')}</span>}
                     {done && (
                       <span class="seen">
                         <Icon name="check" />
                       </span>
                     )}
-                    {!done && !!library.ratio(seen) && <Bar ratio={library.ratio(seen)} />}
+                    {!done && !library.finished(seen) && !!library.ratio(seen) && <Bar ratio={library.ratio(seen)} />}
                   </div>
-                  <div class="nmb cut">{t('player_eps_number', e.number, e.title)}</div>
+                  <div class="nmb cut">{hide('episodeNames') ? t('episode_n', e.number) : t('player_eps_number', e.number, e.title)}</div>
                   {e.runtime > 0 && <div class="mt">{t('duration_min', e.runtime)}</div>}
                 </F>
               );
@@ -157,7 +166,28 @@ const styleName = (key: string, v: any): string => {
   if (key === 'outline') return t(v ? 'player_st_outline_on' : 'player_st_outline_off');
   return key === 'background' && !v ? t('player_st_no_background') : t('player_st_percent', v);
 };
-export const parentOf = (page: string): string | null => (page.indexOf('/') > 0 ? page.split('/')[0] : page ? '' : null);
+export const parentOf = (page: string): string | null => (page.indexOf('/') > 0 ? page.split('/')[0] : page && page !== 'party' ? '' : null);
+/** Panneau en deux colonnes : la liste à droite, le détail ouvert à sa gauche ; Gauche et Droite passent de l'une à l'autre. */
+export function useSides(page: string, open: (page: string | null) => void, opened: () => Element | null | undefined) {
+  const main = useRef<HTMLDivElement>(null);
+  const side = useRef<HTMLDivElement>(null);
+  const latest = useRef<(code: number) => boolean>(() => false);
+  latest.current = (code) => {
+    const el = current();
+    if (el instanceof HTMLInputElement && !el.readOnly) return false;
+    const inSide = !!el && !!side.current && side.current.contains(el);
+    if (code === KEY.left) {
+      open(inSide || !page ? parentOf(page) : null);
+      return true;
+    }
+    if (code !== KEY.right) return false;
+    if (inSide) focus(opened() as HTMLElement);
+    else if (el && el.classList.contains('orow')) el.click();
+    return true;
+  };
+  useEffect(() => onKeys((code) => latest.current(code)), []);
+  return { main, side };
+}
 
 /** Réglages de lecture : la liste à droite, le réglage ouvert à sa gauche. [open] : `null` ferme tout. */
 export function Panel({ player: p, page, open }: { player: Player; page: string; open: (page: string | null) => void }) {
@@ -167,9 +197,8 @@ export function Panel({ player: p, page, open }: { player: Player; page: string;
   const root = page.split('/')[0];
   const from = useRef(root || 'source');
   if (root) from.current = root;
-  const main = useRef<HTMLDivElement>(null);
-  const side = useRef<HTMLDivElement>(null);
   const rowOf = (name: string) => main.current && main.current.children[ROOTS.indexOf(name) + 1];
+  const { main, side } = useSides(page, open, () => rowOf(root));
   useEffect(() => {
     if (page) focusDefault(side.current!);
     else focus(rowOf(from.current) as HTMLElement);
@@ -177,20 +206,6 @@ export function Panel({ player: p, page, open }: { player: Player; page: string;
   useEffect(() => {
     if (page === 'source') p.checkDevice();
   }, [page, p.device.length]);
-  const latest = useRef<(code: number) => boolean>(() => false);
-  latest.current = (code) => {
-    const el = current();
-    const inSide = !!el && !!side.current && side.current.contains(el);
-    if (code === KEY.left) {
-      open(inSide || !page ? parentOf(page) : null);
-      return true;
-    }
-    if (code !== KEY.right) return false;
-    if (inSide) focus(rowOf(root) as HTMLElement);
-    else if (el) el.click();
-    return true;
-  };
-  useEffect(() => onKeys((code) => latest.current(code)), []);
 
   const audios = p.audios();
   const audioName = (a: { id: number; name: string; lang: string }) => a.name || (a.lang ? langName(a.lang) : t('player_track_n', a.id + 1));

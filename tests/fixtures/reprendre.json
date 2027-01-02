@@ -1,0 +1,49 @@
+{
+  "row": [
+    {
+      "name": "Historique désactivé, sans réseau : rien",
+      "values": {"settings_disable_history": true, "progress_1": {"position": 600, "duration": 6000, "timestamp": "2026-12-10T10:00:00Z"}},
+      "readAt": null, "server": null, "row": []
+    },
+    {
+      "name": "Historique désactivé, rangée du serveur vide : rien",
+      "values": {"settings_disable_history": true, "progress_1": {"position": 600, "duration": 6000, "timestamp": "2026-12-12T10:00:00Z"}},
+      "readAt": "2026-12-11T00:00:00Z", "server": [], "row": []
+    },
+    {
+      "name": "Sans réseau : les titres de la télé",
+      "values": {"progress_1": {"position": 600, "duration": 6000, "timestamp": "2026-12-10T10:00:00Z"}, "progress_2": {"position": 600, "duration": 6000, "timestamp": "2026-12-12T10:00:00Z"}},
+      "readAt": null, "server": null, "row": ["progress_2", "progress_1"]
+    },
+    {
+      "name": "Titre le plus récent retiré sur le site : il ne revient pas",
+      "values": {"progress_1": {"position": 600, "duration": 6000, "timestamp": "2026-12-09T10:00:00Z"}, "progress_2": {"position": 600, "duration": 6000, "timestamp": "2026-12-10T10:00:00Z"}},
+      "readAt": "2026-12-11T00:00:00Z", "server": ["progress_1"], "row": ["progress_1"]
+    },
+    {
+      "name": "Tous retirés sur le site : rien",
+      "values": {"progress_1": {"position": 600, "duration": 6000, "timestamp": "2026-12-10T10:00:00Z"}},
+      "readAt": "2026-12-11T00:00:00Z", "server": [], "row": []
+    },
+    {
+      "name": "Titre commencé sur la télé depuis : ajouté en tête",
+      "values": {"progress_2": {"position": 600, "duration": 6000, "timestamp": "2026-12-12T10:00:00Z"}},
+      "readAt": "2026-12-11T00:00:00Z", "server": ["progress_1"], "row": ["progress_2", "progress_1"]
+    },
+    {
+      "name": "Titre repris sur la télé depuis : remonté, sans doublon",
+      "values": {"progress_2": {"position": 900, "duration": 6000, "timestamp": "2026-12-12T10:00:00Z"}},
+      "readAt": "2026-12-11T00:00:00Z", "server": ["progress_1", "progress_2"], "row": ["progress_2", "progress_1"]
+    },
+    {
+      "name": "Film fini sur la télé depuis : retiré",
+      "values": {"progress_1": {"position": 6000, "duration": 6000, "timestamp": "2026-12-12T10:00:00Z"}},
+      "readAt": "2026-12-11T00:00:00Z", "server": ["progress_1", "progress_2"], "row": ["progress_2"]
+    },
+    {
+      "name": "Épisode fini sur la télé depuis : le suivant, déjà commencé",
+      "values": {"progress_tv_3_s1_e1": {"position": 1000, "duration": 1000, "timestamp": "2026-12-12T10:00:00Z"}, "progress_tv_3_s1_e2": {"position": 100, "duration": 1000, "timestamp": "2026-12-01T10:00:00Z"}},
+      "readAt": "2026-12-11T00:00:00Z", "server": ["progress_1", "progress_tv_3_s1_e1"], "row": ["progress_1", "progress_tv_3_s1_e2"]
+    }
+  ]
+}

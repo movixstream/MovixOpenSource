@@ -2528,14 +2528,14 @@ const HLSPlayerSettingsPanel = (props: HLSPlayerSettingsPanelProps) => {
                             type="range"
                             min={TIME_BEFORE_END_MIN}
                             max={TIME_BEFORE_END_MAX}
-                            step="10"
+                            step="5"
                             value={nextContent.timeBeforeEnd}
                             onChange={(e) => setNextContent({ timeBeforeEnd: parseFloat(e.target.value) })}
                             className="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-red-600"
                             style={{ background: sliderFill(nextContent.timeBeforeEnd, TIME_BEFORE_END_MIN, TIME_BEFORE_END_MAX) }}
                           />
                           <div className="flex justify-between text-xs text-gray-400 mt-1">
-                            <span>{t('watch.subtitleDelayPreset30Seconds')}</span>
+                            <span>{TIME_BEFORE_END_MIN}s</span>
                             <span>{t('watch.subtitleDelayPreset2Minutes30')}</span>
                             <span>{t('watch.subtitleDelayPreset5Minutes')}</span>
                           </div>

@@ -63,6 +63,15 @@ class HistoryApiTest {
         assertEquals("2011", item.toContinueEntry()!!.meta?.year)
     }
 
+    @Test
+    fun `retirer de « Reprendre » appelle la route du site`() = runTest {
+        server.enqueue(MockResponse.Builder().code(204).build())
+        api.hide("tok", "p1", MediaType.TV, 1399)
+        val req = server.takeRequest()
+        assertEquals("DELETE /api/history/continue/tv/1399 p1", "${req.method} ${req.url.encodedPath} ${req.url.queryParameter("profileId")}")
+        assertEquals("Bearer tok", req.headers["Authorization"])
+    }
+
     @Test(expected = SessionRevokedException::class)
     fun `401 donne SessionRevokedException`() = runTest {
         server.enqueue(MockResponse.Builder().code(401).body("""{"error":"Unauthorized"}""").build())

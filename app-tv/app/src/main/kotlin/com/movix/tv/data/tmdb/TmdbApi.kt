@@ -26,7 +26,8 @@ class TmdbApi(
     private val language: String = "fr-FR",
 ) {
     suspend fun list(path: String, params: Map<String, String>, page: Int = 1): TmdbPage =
-        get(path, params + mapOf("page" to page.toString(), "include_adult" to (params["include_adult"] ?: "false")))
+        get<TmdbPage>(path, params + mapOf("page" to page.toString(), "include_adult" to (params["include_adult"] ?: "false")))
+            .let { if (it.parts.isEmpty()) it else it.copy(results = it.parts) }
 
     suspend fun details(type: MediaType, id: Int): TmdbDetails {
         val extra = if (type == MediaType.TV) "content_ratings" else "release_dates"

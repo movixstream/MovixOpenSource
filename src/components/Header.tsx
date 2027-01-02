@@ -33,6 +33,7 @@ import { useIsDesktopNav } from '../hooks/useIsDesktopNav';
 import { APRIL_FOOLS_ADMIN_PATH, isAprilFoolsAdminEnabled } from '../utils/aprilFools';
 import { getOverlayPortalRoot } from '../utils/overlayPortal';
 import { useAgeRestrictedContent } from '../hooks/useAgeRestrictedContent';
+import { useAgeUnrestricted } from '../hooks/useAgeUnrestricted';
 import { readLocalStorage } from '../utils/browserStorage';
 import CommunityMenu from './header/CommunityMenu';
 import { AMBIENT_TOGGLE_EVENT, readAmbientActive } from './ambient/ambientOptions';
@@ -155,6 +156,7 @@ const Header: React.FC = () => {
 
   // Groupes du mega menu — rangés par intention plutôt que par type de contenu :
   // ce que je cherche à voir / avec qui / ce qui passe maintenant / le reste.
+  const ageUnrestricted = useAgeUnrestricted();
   const exploreGroups: ExploreGroup[] = useMemo(() => [
     {
       // Trouver quoi regarder, du plus dirigé au plus sérendipitaire.
@@ -175,7 +177,7 @@ const Header: React.FC = () => {
       // Tout ce qui implique d'autres utilisateurs — Watch Party compris.
       title: t('nav.groupCommunity'),
       items: [
-        { name: t('nav.watchParty'), path: '/watchparty/list', icon: <Users size={18} />, desc: t('nav.watchPartyDesc') },
+        ...(ageUnrestricted ? [{ name: t('nav.watchParty'), path: '/watchparty/list', icon: <Users size={18} />, desc: t('nav.watchPartyDesc') }] : []),
         { name: t('nav.sharedLists'), path: '/list-catalog', icon: <List size={18} />, desc: t('nav.sharedListsDesc') },
         { name: t('nav.greenlight'), path: '/wishboard', icon: <Lightbulb size={18} />, desc: t('nav.greenlightDesc') },
       ]
@@ -184,8 +186,8 @@ const Header: React.FC = () => {
       // Ce qui passe en ce moment, puis ce qui arrive bientôt.
       title: t('nav.groupLive'),
       items: [
-        { name: t('nav.liveTV'), path: '/live-tv', icon: <Tv size={18} />, desc: t('nav.liveTVDesc') },
-        ...(isVip ? [{ name: t('nav.francetv'), path: '/ftv', icon: <Radio size={18} />, desc: t('nav.francetvDesc') }] : []),
+        ...(ageUnrestricted ? [{ name: t('nav.liveTV'), path: '/live-tv', icon: <Tv size={18} />, desc: t('nav.liveTVDesc') }] : []),
+        ...(isVip && ageUnrestricted ? [{ name: t('nav.francetv'), path: '/ftv', icon: <Radio size={18} />, desc: t('nav.francetvDesc') }] : []),
         { name: t('nav.calendar'), path: '/calendar', icon: <CalendarDays size={18} />, desc: t('nav.calendarDesc') },
       ]
     },
@@ -213,7 +215,7 @@ const Header: React.FC = () => {
     // Sur TV, les entrées hors périmètre V1 (CinéGraph, Watch Party) mèneraient
     // à <NotFound /> : on les retire, puis on écarte les groupes vidés.
     .map(g => ({ ...g, items: g.items.filter(item => !isHiddenOnTv(item.path)) }))
-    .filter(g => g.items.length > 0), [t, isVip, wrappedEntry]);
+    .filter(g => g.items.length > 0), [t, isVip, wrappedEntry, ageUnrestricted]);
 
   // Auth
   useEffect(() => {

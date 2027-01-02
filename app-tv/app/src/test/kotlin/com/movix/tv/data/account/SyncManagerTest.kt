@@ -3,20 +3,25 @@ package com.movix.tv.data.account
 import android.content.Context
 import android.content.ContextWrapper
 import com.movix.tv.data.local.LocalStore
+import com.movix.tv.data.local.TvKeys
 import com.movix.tv.data.movix.MovixApi
 import com.movix.tv.data.movix.VipManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.job
 import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -24,6 +29,7 @@ import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
+import mockwebserver3.SocketEffect
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -31,6 +37,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
+import java.io.File
 import java.nio.file.Files
 
 /** Synchronisation de bout en bout, face à un petit serveur qui applique les opérations comme `/api/sync`. */
@@ -42,9 +49,13 @@ class SyncManagerTest {
     /** Données de chaque profil sur le serveur. */
     private val profiles = mutableMapOf("p1" to mutableMapOf<String, String>(), "p2" to mutableMapOf())
     @Volatile private var offline = false
+    /** Réponse de `/api/sync` ; `null` : pas de réponse. */
+    @Volatile private var syncStatus: Int? = 200
     @Volatile private var dataBody: String? = null
     /** Appelé pendant un tirage, une fois les données lues et avant la réponse. */
     @Volatile private var duringPull: (() -> Unit)? = null
+    /** Appelé pendant un envoi, avant la réponse. */
+    @Volatile private var duringSync: (() -> Unit)? = null
 
     private lateinit var store: LocalStore
     private lateinit var accounts: AccountManager
@@ -57,6 +68,9 @@ class SyncManagerTest {
                 if (offline) return MockResponse(code = 503)
                 val path = request.url.encodedPath
                 if (path == "/api/sync") {
+                    duringSync?.also { duringSync = null }?.invoke()
+                    val status = syncStatus ?: return MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build()
+                    if (status != 200) return MockResponse(code = status)
                     val body = json.parseToJsonElement(request.body!!.utf8()).jsonObject
                     val data = profiles.getValue(body.getValue("profileId").jsonPrimitive.content)
                     body.getValue("ops").jsonArray.forEach { apply(data, it.jsonObject) }
@@ -147,16 +161,45 @@ class SyncManagerTest {
     }
 
     @Test
-    fun `un retrait fait avant une déconnexion hors ligne part au retour sur le même compte`() = runBlocking {
+    fun `une déconnexion pendant un envoi ne laisse rien pour le compte suivant`() = runBlocking {
+        p1[LIST] = list(1, 2)
+        link("p1")
+        profiles.getValue("p2")[LIST] = list(1, 2)
+        store.set(LIST, list(4, 1, 2))
+        lateinit var leaving: Job
+        var left: String? = ""
+        duringSync = {
+            leaving = scope.launch { accounts.logout(remote = false) }
+            while (accounts.current != null) Thread.sleep(5)
+            left = runBlocking { store.read(LIST) }
+        }
+        sync.flush()
+        leaving.join()
+        assertNull("effacé sans attendre la fin de l'envoi", left)
+        assertNull(store.read(LIST))
+        assertNull(store.read(TvKeys.SYNC_OUTBOX))
+        link("p2")
+        assertEquals(setOf(1, 2), ids(profiles.getValue("p2")[LIST]))
+        assertEquals(setOf(1, 2), ids(store.read(LIST)))
+    }
+
+    /** Cas communs à toutes les plateformes : `tests/fixtures/deconnexion.json`, à la racine du dépôt. */
+    @Test
+    fun `se déconnecter hors ligne efface tout de la télé et rien du compte`() = runBlocking {
         p1[LIST] = list(1, 2)
         link("p1")
         offline = true
-        store.set(LIST, list(2))
+        val cases = shared("deconnexion.json").getValue("logout").jsonArray.map { it.jsonObject }
+        cases.forEach { store.set(it.getValue("key").jsonPrimitive.content, it.getValue("value").toString()) }
+        store.set(TvKeys.PLAYER_PREFS, "{}")
         logout()
-        startApp()
+        cases.forEach { assertNull(it.getValue("name").jsonPrimitive.content, store.read(it.getValue("key").jsonPrimitive.content)) }
+        assertNull(store.read(TvKeys.SYNC_OUTBOX))
+        assertEquals("{}", store.read(TvKeys.PLAYER_PREFS))
         offline = false
         link("p1")
-        assertEquals(setOf(2), ids(p1[LIST]))
+        assertEquals(mapOf(LIST to list(1, 2)), p1)
+        assertEquals(setOf(1, 2), ids(store.read(LIST)))
     }
 
     @Test
@@ -215,6 +258,82 @@ class SyncManagerTest {
         sync.pull(force = true)
         assertNotNull(store.read(LIST))
         assertNotNull(store.read(PROGRESS))
+    }
+
+    @Test
+    fun `le refus de collecte du profil est suivi`() = runBlocking {
+        p1["privacy_data_collection"] = "false"
+        link("p1")
+        assertEquals("false", store.read(TvKeys.DATA_COLLECTION))
+        p1.clear()
+        sync.pull(force = true)
+        assertEquals("false", store.read(TvKeys.DATA_COLLECTION))
+        profiles.getValue("p2")["user_language"] = "fr"
+        sync.switchProfile(LinkedProfile("p2", "Autre", null))
+        assertEquals("true", store.read(TvKeys.DATA_COLLECTION))
+    }
+
+    @Test
+    fun `profil rendu vide par une panne - le choix de collecte connu reste, jamais celui d'un autre profil`() = runBlocking {
+        p1["user_language"] = "fr"
+        link("p1")
+        p1.clear()
+        sync.pull(force = true)
+        assertEquals("true", store.read(TvKeys.DATA_COLLECTION))
+        // p2 est vide aussi : son choix, peut-être un refus, n'est pas connu.
+        sync.switchProfile(LinkedProfile("p2", "Autre", null))
+        assertNull(store.read(TvKeys.DATA_COLLECTION))
+        profiles.getValue("p2")["privacy_data_collection"] = "false"
+        sync.pull(force = true)
+        assertEquals("false", store.read(TvKeys.DATA_COLLECTION))
+    }
+
+    @Test
+    fun `le choix de collecte est inconnu tant que le compte ne l'a pas donné`() = runBlocking {
+        p1["user_language"] = "fr"
+        assertNull(store.read(TvKeys.DATA_COLLECTION))
+        link("p1")
+        assertEquals("true", store.read(TvKeys.DATA_COLLECTION))
+        logout()
+        offline = true
+        link("p2")
+        assertNull(store.read(TvKeys.DATA_COLLECTION))
+    }
+
+    /** Cas communs à toutes les plateformes : `tests/fixtures/refus.json`, à la racine du dépôt. */
+    @Test
+    fun `un envoi refusé pour de bon ne bloque pas le changement de profil`() = runBlocking {
+        shared("refus.json").getValue("refus").jsonArray.map { it.jsonObject }.forEachIndexed { film, case ->
+            val name = case.getValue("name").jsonPrimitive.content
+            val status = case.getValue("status").jsonPrimitive.intOrNull
+            val dropped = case.getValue("dropped").jsonPrimitive.boolean
+            assertEquals(name, dropped, SyncManager.isRefused(status))
+            // 401 : la télé se déconnecte, il n'y a plus de profil à changer.
+            if (status == 401) return@forEachIndexed
+            syncStatus = 200
+            link("p1")
+            store.set(LIST, list(film))
+            syncStatus = status
+            assertEquals(name, dropped, sync.switchProfile(LinkedProfile("p2", "Autre", null)))
+            assertEquals(name, if (dropped) "p2" else "p1", accounts.current?.profileId)
+            if (!dropped) assertEquals(name, setOf(film), ids(store.read(LIST)))
+        }
+    }
+
+    private fun shared(name: String) =
+        json.parseToJsonElement(generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "tests/fixtures/$name") }.first { it.exists() }.readText()).jsonObject
+
+    @Test
+    fun `un titre ajouté ailleurs dans une liste perso juste avant l'envoi n'est pas perdu`() = runBlocking {
+        fun lists(vararg ids: Int) = """[{"id":"100","name":"Soirée","items":${list(*ids)}}]"""
+        fun items(raw: String?) = ids(json.parseToJsonElement(raw!!).jsonArray.single().jsonObject.getValue("items").toString())
+        p1["custom_lists"] = lists(1)
+        link("p1")
+        p1["custom_lists"] = lists(2, 1)
+        store.set("custom_lists", lists(3, 1))
+        sync.flush()
+        assertEquals(setOf(1, 2, 3), items(p1["custom_lists"]))
+        assertEquals(setOf(1, 2, 3), items(store.read("custom_lists")))
     }
 
     private companion object {

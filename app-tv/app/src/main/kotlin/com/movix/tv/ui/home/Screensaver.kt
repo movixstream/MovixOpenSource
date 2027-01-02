@@ -92,6 +92,8 @@ object Screensaver {
     /** Dernière touche reçue (`elapsedRealtime`). */
     @Volatile
     private var lastInput = SystemClock.elapsedRealtime()
+    // Début du dernier appui (`uptimeMillis`) : son relâchement ne compte pas pour un nouvel appui.
+    private var lastPress = 0L
     // Touche qui a fermé l'écran de veille : son relâchement est avalé aussi.
     private var swallowKeyCode = KeyEvent.KEYCODE_UNKNOWN
 
@@ -100,6 +102,9 @@ object Screensaver {
 
     /** Remet le minuteur à zéro (retour au premier plan, mouvement de souris…). */
     fun touch() { lastInput = SystemClock.elapsedRealtime() }
+
+    /** Aucun appui commencé depuis [since] (`uptimeMillis`) : l'écran peut encore choisir où se pose le focus. */
+    internal fun untouched(since: Long): Boolean = lastPress < since
 
     internal val idleMs: Long get() = SystemClock.elapsedRealtime() - lastInput
 
@@ -114,6 +119,7 @@ object Screensaver {
      */
     fun onKey(event: KeyEvent): Boolean {
         touch()
+        lastPress = event.downTime
         if (visible) {
             if (event.action == KeyEvent.ACTION_DOWN) {
                 visible = false

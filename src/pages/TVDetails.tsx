@@ -43,7 +43,7 @@ import {
   DetailsStickyBar, DetailsSynopsis, DetailsSynopsisBlock, DetailsTitle, DetailsTmdbNote, DetailsVideoGallery, sortDetailsVideos,
   DetailsVideoModal,
   detailsClassificationPill, detailsHeroImages, detailsImageStats, formatDetailsClock, formatDetailsCount,
-  formatDetailsLongDate, formatDetailsRating, pickDetailsCertification, scrollToDetailsSection, toDetailsPeople,
+  formatDetailsLongDate, formatDetailsRating, scrollToDetailsSection, toDetailsPeople,
   useDetailsImageSizing, useDetailsModal, useExpandableSections,
   type DetailsSectionLink, type DetailsVideo, type DetailsVideoGroup,
 } from '@/components/details';
@@ -103,7 +103,7 @@ const TVDetails = (): JSX.Element => {
   }, [id, resetVipStatus]);
 
   const details = useTvShowDetails(id);
-  const { tvShow, loading, error, certifications, videos, seasonVideos, cast, crew, recommendations, characters } = details;
+  const { tvShow, loading, error, certification: contentCert, videos, seasonVideos, cast, crew, recommendations, characters } = details;
   const airing = useTvAiringSchedule(id, String(tvShow?.id) === id ? tvShow?.external_ids : undefined);
   const { schedule: airingSchedule, now: airingNow } = airing;
   const lists = useTvEpisodeLists(id, tvShow, details.tmdbSeasonsDetails, airing);
@@ -295,9 +295,8 @@ const TVDetails = (): JSX.Element => {
   if (!tvShow) return <div className="min-h-screen bg-black px-4 pt-32 text-center text-white">{t('details.tvNotFound')}</div>;
 
   // Restriction d'âge du profil
-  const contentCert = pickDetailsCertification(certifications);
   const profileAgeRestriction = currentProfile?.ageRestriction ?? 0;
-  if (contentCert && profileAgeRestriction > 0 && !isContentAllowed(contentCert, profileAgeRestriction)) {
+  if (!isContentAllowed(contentCert, profileAgeRestriction)) {
     return <DetailsAgeBlocked certification={contentCert} ageRestriction={profileAgeRestriction} />;
   }
 
@@ -441,7 +440,7 @@ const TVDetails = (): JSX.Element => {
   // En grille, la taille de la vignette attend la mesure du conteneur.
   const thumbCssWidth = effectiveView !== 'grid' ? tvEpisodeRowThumbWidth(viewportWidth)
     : episodesSlot.width > 0 ? tvEpisodeCardWidth(episodesSlot.width, viewportWidth) : null;
-  const episodeName = (episode: TvEpisode) => (hideNames
+  const episodeName = (episode: TvEpisode) => (shouldHide('episodeNames', watchStates.get(episode.episode_number)?.seen)
     ? getMaskedContent(episode.name, 'episodeNames', undefined, episode.episode_number)
     : `${episode.episode_number}. ${episode.name}`);
 
@@ -555,7 +554,7 @@ const TVDetails = (): JSX.Element => {
   const averageRuntimeLabel = averageRuntime > 0 ? tvRuntimeText(averageRuntime, t) : null;
   const mainNetwork = networks[0]?.name ?? null;
   // Dernier épisode diffusé et prochain épisode, masqués par l'anti-spoil.
-  const broadcastValue = (episode: TvEpisodeDate & { name: string }, date: string | null) => (hideNames
+  const broadcastValue = (episode: TvEpisodeDate & { name: string }, date: string | null) => (shouldHide('episodeNames', watchStatus.episodeWatched[`s${episode.season_number}e${episode.episode_number}`])
     ? getMaskedContent(t('details.maskedInfo'), 'episodeNames')
     : (
       <>

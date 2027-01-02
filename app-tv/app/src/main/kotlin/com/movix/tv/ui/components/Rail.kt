@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -58,6 +57,8 @@ private val Entries = listOf(
     RailEntry(Section.MOVIES, MovixIcons.Film, R.string.nav_movies),
     RailEntry(Section.SERIES, MovixIcons.Tv, R.string.nav_series),
     RailEntry(Section.ANIME, MovixIcons.Spark, R.string.nav_anime),
+    RailEntry(Section.LIVE, MovixIcons.Live, R.string.nav_live),
+    RailEntry(Section.PARTY, MovixIcons.People, R.string.nav_party),
     RailEntry(Section.WATCHLIST, MovixIcons.Plus, R.string.nav_watchlist),
 )
 private val SettingsEntry = RailEntry(Section.SETTINGS, MovixIcons.Gear, R.string.nav_settings)
@@ -122,7 +123,7 @@ fun Rail(
             .onFocusChanged { expanded = it.hasFocus; onFocusChanged(it.hasFocus) }
             .focusGroup()
             .padding(top = 26.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Image(
             painterResource(R.drawable.ic_movix_mark),
@@ -133,9 +134,10 @@ fun Rail(
         Entries.filter { it.section !in hidden }.forEach { e -> key(e.section) {
             RailItem(e, e.section == current, expanded, if (e.section == current) currentRequester else null) { onSelect(e.section) }
         } }
-        Spacer(Modifier.weight(1f))
-        RailItem(SettingsEntry, current == Section.SETTINGS, expanded, if (current == Section.SETTINGS) currentRequester else null) {
-            onSelect(Section.SETTINGS)
+        Box(Modifier.weight(1f), contentAlignment = Alignment.BottomStart) {
+            RailItem(SettingsEntry, current == Section.SETTINGS, expanded, if (current == Section.SETTINGS) currentRequester else null) {
+                onSelect(Section.SETTINGS)
+            }
         }
     }
 }

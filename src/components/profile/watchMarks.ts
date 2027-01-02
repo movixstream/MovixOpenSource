@@ -119,6 +119,20 @@ function legacyEpisodeNames(read: ReadStorage, showId: number): string[] {
   });
 }
 
+/** Épisodes vus d'une série (« S1E3 »), anciens formats compris. */
+export function seenEpisodes(read: ReadStorage, showId: number): Set<string> {
+  const record = parseRecord(read(episodesKey(showId)));
+  return new Set([
+    ...Object.keys(record).filter((name) => record[name]),
+    ...legacyEpisodeNames(read, showId),
+  ].map((name) => name.toUpperCase()));
+}
+
+/** Anti-spoil : ce détail d'un épisode est masqué si le réglage est allumé et l'épisode pas encore vu. */
+export function hidesSpoiler<K extends string>(settings: { enabled: boolean } & Record<K, boolean>, what: K, seen: boolean): boolean {
+  return settings.enabled && settings[what] && !seen;
+}
+
 /**
  * Épisodes vus (`S1E3: true`). Un épisode déjà vu — clé de n'importe quelle
  * casse (« s1e3 » des anciennes versions) ou ancien tableau
@@ -127,10 +141,7 @@ function legacyEpisodeNames(read: ReadStorage, showId: number): string[] {
 export function markEpisodes(read: ReadStorage, showId: number, episodes: EpisodeRef[]): { change: StorageChange | null; added: number } {
   const key = episodesKey(showId);
   const record = parseRecord(read(key));
-  const present = new Set([
-    ...Object.keys(record).filter((name) => record[name]),
-    ...legacyEpisodeNames(read, showId),
-  ].map((name) => name.toUpperCase()));
+  const present = seenEpisodes(read, showId);
   const next: Record<string, unknown> = { ...record };
   const created: string[] = [];
   for (const { season, episode } of episodes) {
@@ -194,6 +205,16 @@ export function airedEpisodes(seasons: unknown[], ended: boolean, now: string): 
       .map((episode) => ({ ...episode, airedOn: dates.get(episode.episode) as string | null }))
       .filter(({ airedOn }) => (airedOn === null ? ended : airedOn <= today));
   });
+}
+
+/** Épisodes déjà diffusés d'une série, lus par [get] (chemin TMDB → réponse, ou null) ; null si TMDB ne les donne pas tous. */
+export async function readAiredEpisodes(showId: number, get: (path: string) => Promise<unknown>): Promise<AiredEpisode[] | null> {
+  const show = await get(`/tv/${showId}`) as { status?: string; seasons?: Array<{ season_number: number; episode_count?: number }> } | null;
+  if (!Array.isArray(show?.seasons)) return null;
+  const numbers = show.seasons.filter((season) => season.season_number > 0 && season.episode_count !== 0).map((season) => season.season_number);
+  const seasons = await Promise.all(numbers.map((number) => get(`/tv/${showId}/season/${number}`)));
+  if (seasons.some((season) => season === null)) return null;
+  return airedEpisodes(seasons, show.status === 'Ended' || show.status === 'Canceled', new Date().toISOString());
 }
 
 /**

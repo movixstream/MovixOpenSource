@@ -51,6 +51,12 @@ const SYNCABLE_PREFIXES = [
 // localStorage. See ProfileContext.replayOutboxIfAny.
 export const SYNC_OUTBOX_STORAGE_KEY = '__movix_sync_outbox';
 
+/** Opérations par envoi : le serveur en refuse plus de 200 (SYNC_LIMITS.maxOpsPerRequest). */
+export const MAX_SYNC_OPS_PER_REQUEST = 100;
+
+/** Attente avant de refaire un envoi raté ; le retour du réseau le refait tout de suite. */
+export const SYNC_RETRY_MS = 60_000;
+
 const BLOCKED_SYNC_KEYS = new Set([
   SYNC_OUTBOX_STORAGE_KEY,
   'access_token',
@@ -272,24 +278,4 @@ export function formatStorageBytes(bytes: number) {
 
   const decimals = size >= 10 || unitIndex === 0 ? 0 : 1;
   return `${size.toFixed(decimals)} ${units[unitIndex]}`;
-}
-
-/** Changements par `objPatch` acceptés par le serveur (SYNC_LIMITS.maxDeltaProperties). */
-const MAX_DELTA_PROPERTIES = 200;
-
-/** Découpe un `objPatch` trop gros (longue série cochée d'un coup), que le serveur refuserait. */
-export function splitObjectDelta(delta: { set: Record<string, unknown>; remove: string[] }) {
-  const changes = [
-    ...Object.entries(delta.set).map((entry) => ({ entry, name: null })),
-    ...delta.remove.map((name) => ({ entry: null, name })),
-  ];
-  const parts: Array<{ set: Record<string, unknown>; remove: string[] }> = [];
-  for (let index = 0; index < changes.length; index += MAX_DELTA_PROPERTIES) {
-    const part = changes.slice(index, index + MAX_DELTA_PROPERTIES);
-    parts.push({
-      set: Object.fromEntries(part.flatMap(({ entry }) => (entry ? [entry] : []))),
-      remove: part.flatMap(({ name }) => (name === null ? [] : [name])),
-    });
-  }
-  return parts;
 }
