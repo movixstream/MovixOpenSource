@@ -113,7 +113,6 @@ export function TvEpisodesToolbar({ seasonLayout, episodeList, animeMode, view, 
             value={animeMode.active ? 'anime' : 'standard'}
             onChange={animeMode.onToggle}
             disabled={animeMode.loading}
-            tone="accent"
             options={[
               { value: 'anime', label: t('details.animeModeLabel') },
               { value: 'standard', label: t('details.standardMode') },

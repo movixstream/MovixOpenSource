@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/profile/ui';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -8,13 +9,7 @@ import {
 } from 'lucide-react';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from './ui/select';
+import { Select } from './ui/select';
 import ReusableModal from './ui/reusable-modal';
 import { getTmdbLanguage } from '../i18n';
 
@@ -258,30 +253,32 @@ const AdminReports: React.FC = () => {
 
             {/* Filters */}
             <div className="flex flex-wrap gap-3 items-center">
-                <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v)}>
-                    <SelectTrigger className="w-[160px] bg-gray-800 border-gray-700">
-                        <SelectValue placeholder={t('admin.status')} />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="pending">{t('admin.pending')}</SelectItem>
-                        <SelectItem value="resolved">{t('admin.resolvedPlural')}</SelectItem>
-                        <SelectItem value="dismissed">{t('admin.rejectedPlural')}</SelectItem>
-                        <SelectItem value="all">{t('common.all')}</SelectItem>
-                    </SelectContent>
-                </Select>
+                <Select
+                  value={statusFilter}
+                  onChange={(v) => setStatusFilter(v)}
+                  className="w-[160px]"
+                  placeholder={t('admin.status')}
+                  options={[
+                    { value: 'pending', label: t('admin.pending') },
+                    { value: 'resolved', label: t('admin.resolvedPlural') },
+                    { value: 'dismissed', label: t('admin.rejectedPlural') },
+                    { value: 'all', label: t('common.all') },
+                  ]}
+                />
 
-                <Select value={typeFilter} onValueChange={(v) => setTypeFilter(v)}>
-                    <SelectTrigger className="w-[180px] bg-gray-800 border-gray-700">
-                        <SelectValue placeholder={t('admin.type')} />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="all">{t('admin.allTypes')}</SelectItem>
-                        <SelectItem value="comment">{t('admin.comments')}</SelectItem>
-                        <SelectItem value="reply">{t('admin.replies')}</SelectItem>
-                        <SelectItem value="shared_list">{t('admin.sharedLists')}</SelectItem>
-                        <SelectItem value="segment">{t('admin.segments')}</SelectItem>
-                    </SelectContent>
-                </Select>
+                <Select
+                  value={typeFilter}
+                  onChange={(v) => setTypeFilter(v)}
+                  className="w-[180px]"
+                  placeholder={t('admin.type')}
+                  options={[
+                    { value: 'all', label: t('admin.allTypes') },
+                    { value: 'comment', label: t('admin.comments') },
+                    { value: 'reply', label: t('admin.replies') },
+                    { value: 'shared_list', label: t('admin.sharedLists') },
+                    { value: 'segment', label: t('admin.segments') },
+                  ]}
+                />
 
                 <Button variant="secondary" onClick={() => fetchReports(1)} disabled={loading}>
                     <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
@@ -291,7 +288,7 @@ const AdminReports: React.FC = () => {
 
             {/* Error message */}
             {fetchError && (
-                <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-lg flex items-start gap-3">
+                <div className="p-4 bg-white/10 border border-white/10 rounded-lg flex items-start gap-3">
                     <AlertCircle className="h-5 w-5 text-red-400 shrink-0 mt-0.5" />
                     <div>
                         <p className="text-sm text-red-200 font-medium">{t('errors.loadingFailed')}</p>
@@ -303,9 +300,7 @@ const AdminReports: React.FC = () => {
 
             {/* Reports List */}
             {loading ? (
-                <div className="flex justify-center py-12">
-                    <Loader2 className="w-8 h-8 text-orange-500 animate-spin" />
-                </div>
+                <Spinner />
             ) : groupedReports.length === 0 && !fetchError ? (
                 <div className="text-center py-12 text-gray-500">
                     <Flag className="w-12 h-12 mx-auto mb-3 opacity-30" />
@@ -351,7 +346,7 @@ const AdminReports: React.FC = () => {
                                                 </Badge>
 
                                                 {report.report_count > 1 && (
-                                                    <Badge className="bg-red-500/20 text-red-400 text-[10px] px-2 py-0.5 border border-red-500/30">
+                                                    <Badge className="bg-white/10 text-red-400 text-[10px] px-2 py-0.5 border border-white/10">
                                                         {t('admin.reportCountPlural', { count: report.report_count })}
                                                     </Badge>
                                                 )}
@@ -475,7 +470,7 @@ const AdminReports: React.FC = () => {
                 className="max-w-md"
             >
                 <div className="space-y-6">
-                    <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-lg flex items-start gap-3">
+                    <div className="p-4 bg-white/10 border border-white/10 rounded-lg flex items-start gap-3">
                         <AlertCircle className="h-5 w-5 text-red-400 shrink-0 mt-0.5" />
                         <div>
                             <p className="text-sm text-red-200 font-medium">{t('admin.irreversibleAction')}</p>

@@ -117,7 +117,7 @@ const GiftCardDonation: React.FC<GiftCardDonationProps> = ({ settings, exampleAm
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={t('vipDonations.donate.giftCard.buyAria', { name: card.name })}
-                      className="inline-flex w-fit items-center gap-1.5 rounded-md text-sm font-medium text-yellow-300 transition-colors hover:text-yellow-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400/60"
+                      className="inline-flex w-fit items-center gap-1.5 rounded-md text-sm font-medium text-yellow-300 transition-colors hover:text-yellow-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                     >
                       {t('vipDonations.donate.giftCard.buy')}
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -169,7 +169,7 @@ const GiftCardDonation: React.FC<GiftCardDonationProps> = ({ settings, exampleAm
                         onClick={() => void handleCopy(contact.value)}
                         aria-label={t('vipDonations.donate.giftCard.copyAria', { value: contact.value })}
                         title={t('common.copy')}
-                        className="group flex h-9 w-9 items-center justify-center rounded-lg transition-colors hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400/60"
+                        className="group flex h-9 w-9 items-center justify-center rounded-lg transition-colors hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                       >
                         <Copy className="h-4 w-4 text-white opacity-60 transition-opacity group-hover:opacity-100" aria-hidden="true" />
                       </button>
@@ -180,7 +180,7 @@ const GiftCardDonation: React.FC<GiftCardDonationProps> = ({ settings, exampleAm
                           aria-label={isEmail
                             ? t('vipDonations.donate.giftCard.writeAria')
                             : t('vipDonations.donate.giftCard.openAria', { label })}
-                          className="group inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg border border-white/10 px-2.5 text-xs font-medium text-white/80 transition-colors hover:border-yellow-400/40 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400/60"
+                          className="group inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg border border-white/10 px-2.5 text-xs font-medium text-white/80 transition-colors hover:border-yellow-400/40 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                         >
                           {isEmail
                             ? <Mail className="h-3.5 w-3.5 text-white opacity-80 transition-opacity group-hover:opacity-100" aria-hidden="true" />

@@ -46,7 +46,7 @@ export {
 } from './DetailsSectionNav';
 export { scrollToDetailsSection, useActiveSection } from './useActiveSection';
 export {
-  DETAILS_CAROUSEL_ALIGN, DetailsCarouselTitle, DetailsSection, DetailsSectionHeader,
+  DETAILS_CAROUSEL_ALIGN, DETAILS_CAROUSEL_TITLE, DetailsSection, DetailsSectionHeader,
   type DetailsSectionHeaderProps, type DetailsSectionProps,
 } from './DetailsSection';
 export { DetailsFacts, type DetailsFact, type DetailsFactsProps } from './DetailsFacts';
@@ -57,7 +57,7 @@ export {
 } from './DetailsPeopleRow';
 export { DetailsMediaRow, DetailsVideoTile, type DetailsMediaRowProps, type DetailsVideoTileProps } from './DetailsVideoTile';
 export { DetailsVideoGallery, type DetailsVideoGalleryProps, type DetailsVideoGroup } from './DetailsVideoGallery';
-export { describeDetailsVideo, detailsVideoThumbnail, sortDetailsVideos, type DetailsVideo } from './videos';
+export { describeDetailsVideo, detailsVideoThumbnail, pickTrailer, sortDetailsVideos, type DetailsVideo } from './videos';
 export {
   DetailsImagesGallery,
   type DetailsImageSet, type DetailsImagesGalleryProps, type DetailsTmdbImage,
@@ -77,13 +77,14 @@ export {
   type DetailsCastMember, type DetailsCrewMember, type DetailsGroupedCrewMember, type DetailsProfileUrl,
 } from './credits';
 export {
-  detailsClassificationPill, pickDetailsCertification, type DetailsCertifications,
+  detailsClassificationPill,
 } from './certification';
 export { detailsHeroImages, detailsImageStats, useDetailsImageSizing, type DetailsImageSizing } from './images';
 export { readStoredMediaList, updateStoredMediaList, type DetailsStoredMedia } from './storedLists';
 export { useExpandableSections, type DetailsExpandableSection } from './useExpandableSections';
 export { useDetailsModal } from './useDetailsModal';
 export { useDetailCharacters } from './useDetailCharacters';
+export { DetailsLoadError } from './DetailsLoadError';
 export { DetailsAgeBlocked, type DetailsAgeBlockedProps } from './DetailsAgeBlocked';
 export {
   DetailsInlineLinks, DetailsMovixRatingValue, DetailsSynopsisBlock, DetailsTmdbNote,

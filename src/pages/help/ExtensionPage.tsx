@@ -32,7 +32,7 @@ const ExtensionPage: React.FC = () => {
             href={MOVIX_OPEN_SOURCE_GITHUB_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="font-medium text-indigo-400 hover:text-indigo-300 underline underline-offset-2 decoration-indigo-500/40 hover:decoration-indigo-400"
+            className="font-medium text-red-400 hover:text-red-300 underline underline-offset-2 decoration-red-500/40 hover:decoration-red-400"
           />
         ),
       },
@@ -48,7 +48,7 @@ const ExtensionPage: React.FC = () => {
             href={MOVIX_OPEN_SOURCE_GITHUB_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="font-medium text-indigo-400 hover:text-indigo-300 underline underline-offset-2 decoration-indigo-500/40 hover:decoration-indigo-400"
+            className="font-medium text-red-400 hover:text-red-300 underline underline-offset-2 decoration-red-500/40 hover:decoration-red-400"
           />
         ),
       },

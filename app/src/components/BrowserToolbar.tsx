@@ -1,4 +1,5 @@
 import React from 'react';
+import { COLORS } from '../theme';
 import {
   View,
   TouchableOpacity,
@@ -59,7 +60,7 @@ export default function BrowserToolbar({
         <View style={styles.urlBar}>
           {dnsEnabled && <View style={styles.dnsIndicator} />}
           {loading ? (
-            <ActivityIndicator size="small" color="#8b5cf6" style={styles.loadingIndicator} />
+            <ActivityIndicator size="small" color={COLORS.red} style={styles.loadingIndicator} />
           ) : (
             <Text style={styles.lockIcon}>🔒</Text>
           )}
@@ -75,14 +76,14 @@ export default function BrowserToolbar({
             onPress={onGoBack}
             disabled={!canGoBack}
             style={styles.navButton}>
-            <IconBack size={22} color={canGoBack ? '#ffffff' : '#444444'} />
+            <IconBack size={22} color={canGoBack ? '#ffffff' : '#6b7280'} />
           </TouchableOpacity>
 
           <TouchableOpacity
             onPress={onGoForward}
             disabled={!canGoForward}
             style={styles.navButton}>
-            <IconForward size={22} color={canGoForward ? '#ffffff' : '#444444'} />
+            <IconForward size={22} color={canGoForward ? '#ffffff' : '#6b7280'} />
           </TouchableOpacity>
 
           <TouchableOpacity onPress={onReload} style={styles.navButton}>
@@ -108,15 +109,15 @@ export default function BrowserToolbar({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#111111',
+    backgroundColor: COLORS.background,
     borderTopWidth: 1,
-    borderTopColor: '#1f1f1f',
+    borderTopColor: COLORS.border,
     paddingBottom: 4,
   },
   urlBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1a1a1a',
+    backgroundColor: COLORS.surface,
     marginHorizontal: 12,
     marginTop: 8,
     marginBottom: 4,
@@ -128,7 +129,7 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#22c55e',
+    backgroundColor: COLORS.success,
     marginRight: 6,
   },
   loadingIndicator: {
@@ -139,7 +140,7 @@ const styles = StyleSheet.create({
     marginRight: 6,
   },
   urlText: {
-    color: '#a0a0a0',
+    color: COLORS.textMuted,
     fontSize: 13,
     flex: 1,
   },

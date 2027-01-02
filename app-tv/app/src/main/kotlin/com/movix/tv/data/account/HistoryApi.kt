@@ -35,6 +35,7 @@ data class ServerContinueItem(
     val episodeName: String? = null,
     val episodeOverview: String? = null,
     val stillPath: String? = null,
+    val animeMode: Boolean? = null,
 )
 
 @Serializable
@@ -66,7 +67,7 @@ fun ServerContinueItem.toContinueEntry(): ContinueEntry? {
             year = year?.toString(),
         )
     }
-    return ContinueEntry(key, tmdbId, type, season, episode, Progress(position, duration, lastWatchedAt), meta)
+    return ContinueEntry(key, tmdbId, type, season, episode, Progress(position, duration, lastWatchedAt), meta, anime = animeMode.takeIf { type == MediaType.TV })
 }
 
 /**
@@ -97,6 +98,15 @@ class HistoryApi(private val client: OkHttpClient, private val json: Json, priva
             val body = json.decodeFromString(ContinueResponse.serializer(), res.body.string())
             if (!body.complete) throw IOException("history continue incomplète")
             body.items.filter { !it.title.isNullOrBlank() }
+        }
+    }
+
+    /** Retire un titre de « Reprendre » sur le compte. @throws SessionRevokedException, IOException comme [continueWatching]. */
+    suspend fun hide(token: String, profileId: String, type: MediaType, id: Int): Unit = withContext(Dispatchers.IO) {
+        val url = baseUrl.newBuilder().addPathSegments("api/history/continue/${type.path}/$id").addQueryParameter("profileId", profileId).build()
+        client.newCall(Request.Builder().url(url).header("Authorization", "Bearer $token").delete().build()).execute().use { res ->
+            if (res.code == 401) throw SessionRevokedException()
+            if (!res.isSuccessful) throw IOException("history hide ${res.code}")
         }
     }
 

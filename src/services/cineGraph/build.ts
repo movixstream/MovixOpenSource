@@ -964,5 +964,6 @@ export function toSearchHits(results: RawSearchResult[], options: BuildOptions):
       rating: result.vote_average || undefined,
     });
   }
-  return hits;
+  // Un même résultat n'est montré qu'une fois.
+  return hits.filter((hit, n) => hits.findIndex((other) => other.type === hit.type && other.id === hit.id) === n);
 }

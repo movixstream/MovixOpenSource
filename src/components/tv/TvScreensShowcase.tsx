@@ -147,7 +147,7 @@ export function TvScreensShowcase({ calm }: TvScreensShowcaseProps) {
                     className={cn(
                       'block aspect-video overflow-hidden rounded-lg ring-1 transition-opacity',
                       selected ? 'opacity-100 ring-white/25' : 'opacity-60 ring-white/10 group-hover:opacity-90',
-                      'group-focus-visible:ring-2 group-focus-visible:ring-white/80',
+                      'group-focus-visible:ring-2 group-focus-visible:ring-white',
                     )}
                   >
                     <img

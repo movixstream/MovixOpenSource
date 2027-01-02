@@ -79,7 +79,7 @@ function createLimiter(prefix, max, windowMs) {
     passOnStoreError: true,
     standardHeaders: true,
     legacyHeaders: false,
-    message: { success: false, error: 'Trop de requêtes. Réessayez dans un instant.', code: 'RATE_LIMITED' },
+    message: { success: false, error: 'Trop de requêtes. Réessaie dans un instant.', code: 'RATE_LIMITED' },
     keyGenerator: clientIpKey,
     validate: { xForwardedForHeader: false, ip: false }
   });
@@ -122,7 +122,7 @@ function fail(res, status, code, error) {
 function requirePool(res) {
   const pool = getPool();
   if (!pool) {
-    fail(res, 503, 'DB_UNAVAILABLE', 'Base de données indisponible, réessayez plus tard');
+    fail(res, 503, 'DB_UNAVAILABLE', 'Base de données indisponible, réessaie plus tard');
     return null;
   }
   return pool;
@@ -134,7 +134,7 @@ function handle(label, handler) {
       await handler(req, res);
     } catch (error) {
       console.error(`[Promos carrousel] ${label} :`, error?.message || error);
-      if (!res.headersSent) fail(res, 500, 'SERVER_ERROR', 'Erreur des promos du carrousel, réessayez plus tard');
+      if (!res.headersSent) fail(res, 500, 'SERVER_ERROR', 'Erreur des promos du carrousel, réessaie plus tard');
     }
   };
 }

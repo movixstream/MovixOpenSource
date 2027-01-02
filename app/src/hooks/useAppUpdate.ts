@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, type AppStateStatus, Platform } from 'react-native';
 
-import { UPDATE_CHECK } from '../config';
+import { ALTSTORE_PAL_SOURCE_URL, UPDATE_CHECK } from '../config';
 import {
   canInstallApks,
   installApk,
@@ -18,11 +18,17 @@ import {
   queryDownload,
   type DownloadProgress,
 } from '../services/updateDownloader';
-import { fetchLatestVersion, type Manifest } from '../services/versionCheck';
+import {
+  fetchAltStoreRelease,
+  fetchLatestVersion,
+  type AltStoreRelease,
+  type Manifest,
+} from '../services/versionCheck';
 import {
   canReusePendingApk,
   decideUpdateForegroundAction,
 } from './updateResume';
+import { t } from '../i18n';
 
 export type UpdateStage =
   | 'idle'
@@ -42,6 +48,7 @@ export type UpdateError =
 
 export type IosUpdateAction = Readonly<{
   url: string;
+  altStore?: boolean;
 }>;
 
 export type UpdateManifest = Manifest & {
@@ -253,6 +260,28 @@ export function releasePageUrl(githubUrl: string): string | null {
   return `${parsed.origin}${repositoryPath}/releases/latest`;
 }
 
+export function altStoreManifest(
+  release: AltStoreRelease,
+  official: Manifest | null,
+): UpdateManifest {
+  // version.json peut déjà décrire une version qu'Apple n'a pas encore acceptée.
+  const sameVersion = official?.version === release.version ? official : null;
+  return {
+    version: release.version,
+    buildNumber: release.buildNumber,
+    apkUrl: '',
+    apkSizeBytes: 0,
+    apkSha256: '',
+    mandatory: sameVersion?.mandatory ?? false,
+    releasedAt: sameVersion?.releasedAt ?? '',
+    releaseNotes: sameVersion?.releaseNotes ?? { fr: '', en: '' },
+    iosAction: {
+      url: `altstore-pal://viewapp?bundleid=${encodeURIComponent(release.bundleIdentifier)}`,
+      altStore: true,
+    },
+  };
+}
+
 export function useAppUpdate(githubUrl: string | null) {
   const [state, setState] = useState<UpdateState>(initialState);
   const cancelRef = useRef(false);
@@ -291,21 +320,31 @@ export function useAppUpdate(githubUrl: string | null) {
 
       void (async () => {
         try {
-          const [result, localVersion] = await Promise.all([
+          const [result, localVersion, altStoreRelease] = await Promise.all([
             fetchLatestVersion(githubUrl),
             getLocalVersionName(),
+            ALTSTORE_PAL_SOURCE_URL
+              ? fetchAltStoreRelease(ALTSTORE_PAL_SOURCE_URL)
+              : null,
           ]);
-          if (cancelled || result.kind !== 'update-available') return;
-          if (!isNewerSemanticVersion(result.remote.version, localVersion)) return;
+          if (cancelled) return;
+          const official =
+            result.kind === 'update-available' ? result.remote : null;
+          let manifest: UpdateManifest | null = null;
+          if (ALTSTORE_PAL_SOURCE_URL) {
+            manifest =
+              altStoreRelease && altStoreManifest(altStoreRelease, official);
+          } else if (official) {
+            manifest = { ...official, iosAction: { url: iosReleasePageUrl } };
+          }
+          if (!manifest) return;
+          if (!isNewerSemanticVersion(manifest.version, localVersion)) return;
 
           setState({
             ...initialState,
             // Reuse the existing full-screen state; iOS performs no permission flow.
             stage: 'need_permission',
-            manifest: {
-              ...result.remote,
-              iosAction: { url: iosReleasePageUrl },
-            },
+            manifest,
           });
         } catch (err) {
           console.warn('[useAppUpdate] iOS version check failed', err);
@@ -567,7 +606,7 @@ export function useAppUpdate(githubUrl: string | null) {
 
     try {
       const fileName = fileNameForBuild(manifest.buildNumber);
-      const title = `Mise à jour Movix ${manifest.version}`;
+      const title = t('Mise à jour Movix {version}', { version: manifest.version });
       const { downloadId, filePath } = await enqueueDownload(
         manifest.apkUrl,
         fileName,

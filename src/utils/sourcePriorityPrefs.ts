@@ -1,11 +1,13 @@
 // src/utils/sourcePriorityPrefs.ts
+import { QUALITY_SORTS } from './qualityRule';
 import {
-  TOP_LEVEL_SOURCE_IDS, BUILTIN_HOSTER_IDS, LANGUAGE_IDS, QUALITY_SORTS,
+  TOP_LEVEL_SOURCE_IDS, BUILTIN_HOSTER_IDS, LANGUAGE_IDS,
   DEPRECATED_SOURCE_IDS, DEPRECATED_HOSTER_IDS,
   type TopLevelSourceId, type HosterId, type LanguageId,
   type SourcePriorityPrefs, type PriorityCategory,
   type MoviesTvPrefs, type AnimePrefs, type CustomHoster,
 } from '../types/sourcePriority';
+import { setMaxQuality } from './sourceQuality';
 
 const STORAGE_KEY = 'settings_source_priority_prefs';
 const CHANGE_EVENT = 'movix-source-priority-changed';
@@ -34,16 +36,21 @@ const CHANGE_EVENT = 'movix-source-priority-changed';
  * **v4 → v5** (2026-12-10) : `vodix` devient une source classable comme les
  * autres. Elle entre en tête de liste, là où le lecteur la plaçait déjà
  * d'office — voir migrateV4toV5.
+ *
+ * **v5 → v6** (2026-12-31) : ordre par défaut des hébergeurs d'animés, le même
+ * que sur les télés (`voe` d'abord). Un ordre changé à la main est gardé —
+ * voir migrateV5toV6.
  */
-const SCHEMA_VERSION = 5 as const;
-type LegacySourcePriorityPrefs<V extends 1 | 2 | 3 | 4> = Omit<SourcePriorityPrefs, 'version'> & {
+const SCHEMA_VERSION = 6 as const;
+type LegacySourcePriorityPrefs<V extends 1 | 2 | 3 | 4 | 5> = Omit<SourcePriorityPrefs, 'version'> & {
   version: V;
 };
 type PersistedSourcePriorityPrefs = SourcePriorityPrefs
   | LegacySourcePriorityPrefs<1>
   | LegacySourcePriorityPrefs<2>
   | LegacySourcePriorityPrefs<3>
-  | LegacySourcePriorityPrefs<4>;
+  | LegacySourcePriorityPrefs<4>
+  | LegacySourcePriorityPrefs<5>;
 
 /** Ancien ordre built-in (pré-v3). Sert au comparateur du migrator v2→v3. */
 const V2_DEFAULT_BUILTIN_HOSTER_ORDER: readonly string[] = [
@@ -81,18 +88,18 @@ const DEFAULT_MOVIES_TV_ORDER: readonly TopLevelSourceId[] = [
 ];
 
 /**
- * Ordre par défaut des hosters pour la catégorie Animes.
- * Scope volontairement restreint (anime-sama ne renvoie qu'un sous-ensemble) :
- * vidmoly, sibnet, smoothpre, seekstreaming (détection # incluse), minochinos,
- * puis voe et uqload, que anime-sama sert sur presque chaque épisode. Ils sont
- * en fin de liste : `mergeOrderedList` les ajoute aussi en fin de liste chez
- * ceux qui ont déjà un ordre enregistré, les deux cas restent identiques.
+ * Ordre par défaut des hosters pour la catégorie Animes : celui des télés.
+ * Scope volontairement restreint (anime-sama ne renvoie qu'un sous-ensemble).
  * Cette liste sert aussi de filtre à la passe d'extraction de WatchAnime :
  * un hoster absent d'ici n'est lu qu'en embed.
  */
 const DEFAULT_ANIME_HOSTER_ORDER: readonly HosterId[] = [
-  'vidmoly', 'sibnet', 'smoothpre', 'seekstreaming', 'minochinos',
-  'voe', 'uqload',
+  'voe', 'vidmoly', 'uqload', 'sibnet', 'seekstreaming', 'smoothpre', 'minochinos',
+];
+
+/** Ancien ordre (pré-v6). Sert au comparateur de migrateV5toV6. */
+const V5_DEFAULT_ANIME_HOSTER_ORDER: readonly HosterId[] = [
+  'vidmoly', 'sibnet', 'smoothpre', 'seekstreaming', 'minochinos', 'voe', 'uqload',
 ];
 
 export function buildDefaults(): SourcePriorityPrefs {
@@ -140,7 +147,8 @@ export const DEFAULT_SOURCE_PRIORITY_PREFS: SourcePriorityPrefs = buildDefaults(
 function isValidPrefs(obj: unknown): obj is PersistedSourcePriorityPrefs {
   if (!obj || typeof obj !== 'object') return false;
   const p = obj as Partial<Omit<SourcePriorityPrefs, 'version'>> & { version?: unknown };
-  const versionOk = p.version === 1 || p.version === 2 || p.version === 3 || p.version === 4 || p.version === 5;
+  const versionOk = p.version === 1 || p.version === 2 || p.version === 3 || p.version === 4 || p.version === 5
+    || p.version === 6;
   return versionOk
     && !!p.categories
     && !!p.categories.moviesTv
@@ -275,7 +283,7 @@ function migrateV3toV4(
  */
 function migrateV4toV5(
   parsed: LegacySourcePriorityPrefs<4>,
-): SourcePriorityPrefs {
+): LegacySourcePriorityPrefs<5> {
   const moviesTv = parsed.categories.moviesTv;
   const vodix = { id: 'vodix' as TopLevelSourceId, enabled: true };
   const withVodix = (
@@ -297,6 +305,28 @@ function migrateV4toV5(
         sourceOrder: withVodix(moviesTv.sourceOrder, pin ? 1 : 0),
         pinnedSource: pin ? { ...pin, snapshot: withVodix(pin.snapshot, 0) } : null,
       },
+    },
+  };
+}
+
+/**
+ * Migration v5 → v6 : `voe` en tête des animés, comme sur les télés. Un ordre
+ * jamais touché est resté l'ancien défaut (`voe` et `uqload` peuvent y manquer :
+ * ils ont été ajoutés après) ; tout autre ordre est un choix, on le garde.
+ */
+function migrateV5toV6(
+  parsed: LegacySourcePriorityPrefs<5>,
+): SourcePriorityPrefs {
+  const { anime } = parsed.categories;
+  const order = anime.hosterOrder ?? [];
+  const isUntouched = !anime.pinnedHoster
+    && V5_DEFAULT_ANIME_HOSTER_ORDER.slice(0, order.length).join() === order.join();
+  return {
+    ...parsed,
+    version: 6,
+    categories: {
+      ...parsed.categories,
+      anime: { ...anime, hosterOrder: isUntouched ? [...DEFAULT_ANIME_HOSTER_ORDER] : order },
     },
   };
 }
@@ -429,7 +459,11 @@ export function getSourcePriorityPrefs(): SourcePriorityPrefs {
     const v5 = v4.version === 4
       ? migrateV4toV5(v4)
       : v4;
-    return mergeWithDefaults(v5);
+    // Migration v5 → v6 (animés : voe en tête)
+    const v6 = v5.version === 5
+      ? migrateV5toV6(v5)
+      : v5;
+    return mergeWithDefaults(v6);
   } catch {
     return buildDefaults();
   }
@@ -449,6 +483,7 @@ export function setSourcePriorityPrefs(next: SourcePriorityPrefs): void {
 export function resetSourcePriorityPrefs(): void {
   if (typeof window === 'undefined') return;
   setSourcePriorityPrefs(buildDefaults());
+  setMaxQuality(0);
 }
 
 export function subscribeToPriorityChanges(cb: (prefs: SourcePriorityPrefs) => void): () => void {

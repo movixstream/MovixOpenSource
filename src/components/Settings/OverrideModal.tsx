@@ -30,38 +30,7 @@ import {
 import type {
   HosterId, TopLevelSourceId, LanguageId, PriorityCategory,
 } from '../../types/sourcePriority';
-
-/**
- * Switch local (même style que ceux de SourceCard/LanguageCard pour la
- * cohérence visuelle). Inliné ici pour éviter de créer un primitive
- * `src/components/ui/switch.tsx` (défèré à M9).
- */
-interface SwitchProps {
-  checked: boolean;
-  onCheckedChange: (v: boolean) => void;
-  ariaLabel?: string;
-}
-const Switch: React.FC<SwitchProps> = ({ checked, onCheckedChange, ariaLabel }) => (
-  <button
-    type="button"
-    role="switch"
-    aria-checked={checked}
-    aria-label={ariaLabel}
-    onClick={(e) => {
-      e.stopPropagation();
-      onCheckedChange(!checked);
-    }}
-    className={`relative w-10 h-6 rounded-full transition-colors duration-200 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 ${
-      checked ? 'bg-indigo-500' : 'bg-gray-600'
-    }`}
-  >
-    <span
-      className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transform transition-transform duration-200 ${
-        checked ? 'translate-x-4' : 'translate-x-0'
-      }`}
-    />
-  </button>
-);
+import { Switch } from '../ui/switch';
 
 interface OverrideModalProps {
   open: boolean;
@@ -135,7 +104,7 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
           <Switch
             checked={useGlobal}
             onCheckedChange={setUseGlobal}
-            ariaLabel={t('settings.sourcePriority.useGlobalOrder')}
+            aria-label={t('settings.sourcePriority.useGlobalOrder')}
           />
         </div>
 

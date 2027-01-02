@@ -85,7 +85,7 @@ const COPY = {
     defaultImageAlt:
       "Logo Movix devant un mur d'affiches de films, séries et animés",
     defaultDescription:
-      "Des milliers de films, séries et animés en streaming gratuit, en VF et VOSTFR. À regarder seul ou entre amis en Watch Party.",
+      "Des milliers de films, séries et animés en streaming gratuit, en VF et VOSTFR. À regarder seul ou entre amis en WatchParty.",
     movieWord: "films",
     tvWord: "séries",
     providerFallback: "Plateforme",
@@ -110,8 +110,8 @@ const COPY = {
     watchMovieLabel: "Regarder le film",
     watchSeriesLabel: "Regarder la série",
     watchAnimeLabel: "Regarder l’anime",
-    watchPartyRoomLabel: "Watch Party",
-    watchPartyJoinLabel: "Rejoindre la Watch Party",
+    watchPartyRoomLabel: "WatchParty",
+    watchPartyJoinLabel: "Rejoindre la WatchParty",
     downloadMovieLabel: "Télécharger le film",
     downloadSeriesLabel: "Télécharger la série",
     participantsLabel: "Participants",
@@ -129,12 +129,12 @@ const COPY = {
     sharedListTitle: "Liste partagée - Movix",
     sharedListDescription:
       "Consultez une liste partagée par la communauté Movix.",
-    watchPartyTitle: "Watch Party - Movix",
+    watchPartyTitle: "WatchParty - Movix",
     watchPartyDescription:
-      "Créez, rejoignez et partagez une watch party synchronisée sur Movix.",
+      "Créez, rejoignez et partagez une WatchParty synchronisée sur Movix.",
     homeTitle: "Movix — Films, séries et animés en streaming gratuit",
     homeDescription:
-      "Des milliers de films, séries et animés en streaming gratuit, en VF et VOSTFR. À regarder seul ou entre amis en Watch Party.",
+      "Des milliers de films, séries et animés en streaming gratuit, en VF et VOSTFR. À regarder seul ou entre amis en WatchParty.",
     searchTitle: "Recherche - Movix",
     searchDescription:
       "Cherchez un film, une série, une collection ou une personne sur Movix.",
@@ -202,7 +202,7 @@ const COPY = {
     defaultImageAlt:
       "Movix logo in front of a wall of movie, TV and anime posters",
     defaultDescription:
-      "Thousands of movies, TV shows and anime streaming for free, dubbed or subtitled. Watch alone or with friends in a Watch Party.",
+      "Thousands of movies, TV shows and anime streaming for free, dubbed or subtitled. Watch alone or with friends in a WatchParty.",
     movieWord: "movies",
     tvWord: "TV shows",
     providerFallback: "Platform",
@@ -226,8 +226,8 @@ const COPY = {
     watchMovieLabel: "Watch movie",
     watchSeriesLabel: "Watch series",
     watchAnimeLabel: "Watch anime",
-    watchPartyRoomLabel: "Watch Party",
-    watchPartyJoinLabel: "Join Watch Party",
+    watchPartyRoomLabel: "WatchParty",
+    watchPartyJoinLabel: "Join WatchParty",
     downloadMovieLabel: "Download movie",
     downloadSeriesLabel: "Download series",
     participantsLabel: "Participants",
@@ -244,12 +244,12 @@ const COPY = {
     tvLabel: "TV Show",
     sharedListTitle: "Shared List - Movix",
     sharedListDescription: "Browse a list shared by the Movix community.",
-    watchPartyTitle: "Watch Party - Movix",
+    watchPartyTitle: "WatchParty - Movix",
     watchPartyDescription:
-      "Create, join and share synchronized watch parties on Movix.",
+      "Create, join and share synchronized WatchParties on Movix.",
     homeTitle: "Movix — Free movies, TV shows and anime streaming",
     homeDescription:
-      "Thousands of movies, TV shows and anime streaming for free, dubbed or subtitled. Watch alone or with friends in a Watch Party.",
+      "Thousands of movies, TV shows and anime streaming for free, dubbed or subtitled. Watch alone or with friends in a WatchParty.",
     searchTitle: "Search - Movix",
     searchDescription:
       "Search for a movie, TV show, collection or person on Movix.",
@@ -871,8 +871,8 @@ function buildWatchPartyMetadata(requestUrl, roomData, previewLanguage, mode) {
   ];
   const descriptionBody = titleText
     ? previewLanguage === "fr"
-      ? `Rejoignez cette Watch Party Movix pour regarder ${titleText}${episodePart} en synchronisation.`
-      : `Join this Movix Watch Party to watch ${titleText}${episodePart} in sync.`
+      ? `Rejoignez cette WatchParty Movix pour regarder ${titleText}${episodePart} en synchronisation.`
+      : `Join this Movix WatchParty to watch ${titleText}${episodePart} in sync.`
     : copy.watchPartyDescription;
 
   return buildBaseMetadata(requestUrl, previewLanguage, {
@@ -882,7 +882,7 @@ function buildWatchPartyMetadata(requestUrl, roomData, previewLanguage, mode) {
       requestUrl.origin,
       media.poster || roomData.poster,
     ),
-    imageAlt: titleText ? `${titleText} - Watch Party` : "Watch Party - Movix",
+    imageAlt: titleText ? `${titleText} - WatchParty` : "WatchParty - Movix",
     ogType: "website",
   });
 }

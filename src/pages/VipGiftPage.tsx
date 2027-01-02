@@ -282,7 +282,7 @@ const VipGiftPage: React.FC = () => {
                     {gift.vipKey && (
                       <>
                         <Button
-                          className="mt-4 h-12 w-full bg-cyan-400 text-slate-950 shadow-cyan-500/20 hover:bg-cyan-300 focus-visible:ring-cyan-300/50"
+                          className="mt-4 h-12 w-full bg-cyan-400 text-slate-950 shadow-cyan-500/20 hover:bg-cyan-300 focus-visible:ring-white"
                           onClick={handleActivateKey}
                         >
                           <KeyRound className="mr-2 h-4 w-4" />

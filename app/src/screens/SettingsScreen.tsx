@@ -6,7 +6,6 @@ import {
   Switch,
   StyleSheet,
   ScrollView,
-  Alert,
   NativeModules,
   Platform,
   Linking,
@@ -14,6 +13,9 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import AppButton from '../components/AppButton';
+import { DialogProvider, showDialog } from '../components/Dialog';
+import { useReduceMotion } from '../hooks/useReduceMotion';
+import { COLORS, RADIUS } from '../theme';
 import { CONFIG } from '../config';
 import { useBrowserUIPrefs } from '../hooks/useBrowserUIPrefs';
 import { useAddress } from '../context/AddressContext';
@@ -25,6 +27,7 @@ import {
   loadNetworkJournalPreference,
   setNetworkJournalEnabled,
 } from '../services/networkJournal';
+import { t } from '../i18n';
 
 const { DnsModule } = NativeModules;
 
@@ -32,11 +35,11 @@ const { DnsModule } = NativeModules;
 // seule la couleur active est fixée, sans forcer le pouce ni le rail éteint.
 function switchColors(value: boolean) {
   if (Platform.OS === 'ios') {
-    return { trackColor: { false: undefined, true: '#8b5cf6' } };
+    return { trackColor: { false: undefined, true: COLORS.red } };
   }
   return {
-    trackColor: { false: '#333333', true: '#8b5cf6' },
-    thumbColor: value ? '#ffffff' : '#888888',
+    trackColor: { false: '#3f3f43', true: COLORS.red },
+    thumbColor: COLORS.text,
   };
 }
 
@@ -60,6 +63,7 @@ const buildDefaultExtractionPrefs = (): ExtractionPrefs => ({
 export default function SettingsScreen() {
   const { config } = useAddress();
   const primaryUrl = config?.primaryUrl ?? CONFIG.SITE_URL;
+  const reduceMotion = useReduceMotion();
   const [dnsEnabled, setDnsEnabled] = useState(false);
   const [dnsStatus, setDnsStatus] = useState<'off' | 'connecting' | 'active' | 'error'>('off');
   const [appVersion, setAppVersion] = useState<string>('—');
@@ -94,7 +98,7 @@ export default function SettingsScreen() {
     try {
       await shareDiagnostics();
     } catch {
-      Alert.alert('Journal réseau', 'Impossible de partager le fichier. Tu peux utiliser « Copier les logs ».');
+      showDialog(t('Journal réseau'), t('Impossible de partager le fichier. Tu peux utiliser « Copier les logs ».'));
     } finally {
       setExportingJournal(false);
     }
@@ -103,9 +107,9 @@ export default function SettingsScreen() {
   const copyJournal = useCallback(async (includeNetwork = true) => {
     try {
       await copyDiagnostics(includeNetwork);
-      Alert.alert('Diagnostic Movix', 'Les logs sont copiés dans le presse-papiers.');
+      showDialog(t('Diagnostic Movix'), t('Les logs sont copiés dans le presse-papiers.'));
     } catch {
-      Alert.alert('Diagnostic Movix', 'Copie impossible. Essaie de partager le fichier .txt.');
+      showDialog(t('Diagnostic Movix'), t('Copie impossible. Essaie de partager le fichier .txt.'));
     }
   }, []);
 
@@ -179,9 +183,9 @@ export default function SettingsScreen() {
 
   const toggleDns = useCallback(async (value: boolean) => {
     if (!DnsModule) {
-      Alert.alert(
-        'Module DNS indisponible',
-        'Le module natif DNS n\'est pas disponible sur cette plateforme.',
+      showDialog(
+        t('Module DNS indisponible'),
+        t("Le module natif DNS n'est pas disponible sur cette plateforme."),
       );
       return;
     }
@@ -196,10 +200,10 @@ export default function SettingsScreen() {
           setDnsStatus('off');
           setDnsEnabled(false);
           await AsyncStorage.setItem('dns_enabled', 'false');
-          Alert.alert(
-            'Activation DNS requise',
-            'La configuration est installée. Active-la manuellement dans Réglages > Général > VPN et gestion de l’appareil > DNS.',
-            [{ text: 'Compris' }],
+          showDialog(
+            t('Activation DNS requise'),
+            t('La configuration est installée. Active-la manuellement dans Réglages > Général > VPN et gestion de l’appareil > DNS.'),
+            [{ text: t('Compris') }],
           );
           return;
         }
@@ -208,7 +212,7 @@ export default function SettingsScreen() {
       } catch (err: any) {
         setDnsStatus('error');
         setDnsEnabled(false);
-        Alert.alert('Erreur DNS', err?.message || 'Impossible d\'activer le DNS');
+        showDialog(t('Erreur DNS'), err?.message || t("Impossible d'activer le DNS"));
       }
     } else {
       try {
@@ -216,30 +220,30 @@ export default function SettingsScreen() {
         setDnsStatus('off');
         await AsyncStorage.setItem('dns_enabled', 'false');
       } catch (err: any) {
-        Alert.alert('Erreur DNS', err?.message || 'Impossible de désactiver le DNS');
+        showDialog(t('Erreur DNS'), err?.message || t('Impossible de désactiver le DNS'));
       }
     }
   }, []);
 
   const statusColor = {
-    off: '#666666',
-    connecting: '#f59e0b',
-    active: '#22c55e',
-    error: '#ef4444',
+    off: COLORS.textMuted,
+    connecting: COLORS.warning,
+    active: COLORS.success,
+    error: COLORS.error,
   }[dnsStatus];
 
   const statusLabel = {
-    off: 'Désactivé',
-    connecting: 'Connexion...',
-    active: 'Actif — 1.1.1.1',
-    error: 'Erreur',
+    off: t('Désactivé'),
+    connecting: t('Connexion...'),
+    active: t('Actif — 1.1.1.1'),
+    error: t('Erreur'),
   }[dnsStatus];
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       {/* DNS Section */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>DNS Cloudflare</Text>
+        <Text style={styles.sectionTitle}>{t('DNS Cloudflare')}</Text>
 
         <View style={styles.card}>
           <View style={styles.row}>
@@ -262,61 +266,60 @@ export default function SettingsScreen() {
           <View style={styles.divider} />
 
           <View style={styles.infoBlock}>
-            <Text style={styles.infoLabel}>DNS Primaire</Text>
+            <Text style={styles.infoLabel}>{t('DNS Primaire')}</Text>
             <Text style={styles.infoValue}>{CONFIG.DNS_PRIMARY}</Text>
           </View>
           <View style={styles.infoBlock}>
-            <Text style={styles.infoLabel}>DNS Secondaire</Text>
+            <Text style={styles.infoLabel}>{t('DNS Secondaire')}</Text>
             <Text style={styles.infoValue}>{CONFIG.DNS_SECONDARY}</Text>
           </View>
           <View style={styles.infoBlock}>
-            <Text style={styles.infoLabel}>Méthode</Text>
+            <Text style={styles.infoLabel}>{t('Méthode')}</Text>
             <Text style={styles.infoValue}>
-              {Platform.OS === 'android' ? 'VPN local (pas de données envoyées)' : 'Configuration DNS système'}
+              {Platform.OS === 'android' ? t('VPN local (pas de données envoyées)') : t('Configuration DNS système')}
             </Text>
           </View>
         </View>
 
         <Text style={styles.hint}>
           {Platform.OS === 'android'
-            ? 'Un VPN local est créé pour rediriger les requêtes DNS vers Cloudflare 1.1.1.1. Aucune donnée ne transite par un serveur tiers.'
-            : 'Le DNS système est configuré pour utiliser Cloudflare 1.1.1.1 via DNS-over-HTTPS.'}
+            ? t('Un VPN local est créé pour rediriger les requêtes DNS vers Cloudflare 1.1.1.1. Aucune donnée ne transite par un serveur tiers.')
+            : t('Le DNS système est configuré pour utiliser Cloudflare 1.1.1.1 via DNS-over-HTTPS.')}
         </Text>
       </View>
 
       {/* Extension Section */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Extension Movix</Text>
+        <Text style={styles.sectionTitle}>{t('Extension Movix')}</Text>
 
         <View style={styles.card}>
           <View style={styles.row}>
             <View style={styles.rowLeft}>
-              <Text style={styles.rowTitle}>Proxy intégré</Text>
+              <Text style={styles.rowTitle}>{t('Proxy intégré')}</Text>
               <Text style={styles.rowSubtitle}>
-                Bypass CORS, injection headers, extraction sources
+                {t('Bypass CORS, injection headers, extraction sources')}
               </Text>
             </View>
             <View style={[styles.badge, styles.badgeActive]}>
-              <Text style={styles.badgeText}>Actif</Text>
+              <Text style={styles.badgeText}>{t('Actif')}</Text>
             </View>
           </View>
         </View>
 
         <Text style={styles.hint}>
-          L'extension Movix est intégrée directement dans l'application. Elle remplace
-          le userscript Tampermonkey et l'extension Chrome/Firefox.
+          {t("L'extension Movix est intégrée directement dans l'application. Elle remplace le userscript Tampermonkey et l'extension Chrome/Firefox.")}
         </Text>
       </View>
 
       {/* Affichage Section */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Affichage</Text>
+        <Text style={styles.sectionTitle}>{t('Affichage')}</Text>
 
         <View style={styles.card}>
           <View style={styles.row}>
             <View style={styles.rowLeft}>
-              <Text style={styles.rowTitle}>Barre d'adresse</Text>
-              <Text style={styles.rowSubtitle}>Cadenas + domaine en haut du toolbar</Text>
+              <Text style={styles.rowTitle}>{t("Barre d'adresse")}</Text>
+              <Text style={styles.rowSubtitle}>{t('Cadenas + domaine en haut du toolbar')}</Text>
             </View>
             <Switch
               value={uiPrefs.showUrlBar}
@@ -329,9 +332,9 @@ export default function SettingsScreen() {
 
           <View style={styles.row}>
             <View style={styles.rowLeft}>
-              <Text style={styles.rowTitle}>Contrôles de navigation</Text>
+              <Text style={styles.rowTitle}>{t('Contrôles de navigation')}</Text>
               <Text style={styles.rowSubtitle}>
-                Boutons back / forward / home / cast / réglages
+                {t('Boutons back / forward / home / cast / réglages')}
               </Text>
             </View>
             <Switch
@@ -343,8 +346,7 @@ export default function SettingsScreen() {
         </View>
 
         <Text style={styles.hint}>
-          Quand les deux sont désactivés, un petit indicateur en bas permet de
-          rouvrir les réglages.
+          {t('Quand les deux sont désactivés, un petit indicateur en bas permet de rouvrir les réglages.')}
         </Text>
       </View>
 
@@ -353,7 +355,7 @@ export default function SettingsScreen() {
         <Text style={styles.sectionTitle}>Extractions</Text>
 
         <View style={styles.card}>
-          <Text style={[styles.rowTitle, { marginBottom: 8 }]}>Extracteurs m3u8</Text>
+          <Text style={[styles.rowTitle, { marginBottom: 8 }]}>{t('Extracteurs m3u8')}</Text>
           {M3U8_KEYS.map((key) => (
             <View key={key} style={styles.row}>
               <Text style={styles.rowSubtitle}>{key}</Text>
@@ -367,7 +369,7 @@ export default function SettingsScreen() {
         </View>
 
         <View style={[styles.card, { marginTop: 12 }]}>
-          <Text style={[styles.rowTitle, { marginBottom: 8 }]}>Sources Live TV</Text>
+          <Text style={[styles.rowTitle, { marginBottom: 8 }]}>{t('Sources Live TV')}</Text>
           {LIVETV_KEYS.map((key) => (
             <View key={key} style={styles.row}>
               <Text style={styles.rowSubtitle}>{key}</Text>
@@ -381,37 +383,34 @@ export default function SettingsScreen() {
         </View>
 
         <Text style={styles.hint}>
-          Ces réglages s'appliquent à l'extraction native de l'app. Pour régler l'extension ou le userscript, va sur {primaryUrl.replace(/^https?:\/\//, '')}/settings#extractions.
+          {t("Ces réglages s'appliquent à l'extraction native de l'app. Pour régler l'extension ou le userscript, va sur {site}/settings#extractions.", { site: primaryUrl.replace(/^https?:\/\//, '') })}
         </Text>
       </View>
 
       {/* Débogage Section */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Débogage</Text>
+        <Text style={styles.sectionTitle}>{t('Débogage')}</Text>
 
         <View style={styles.card}>
-          <Text style={styles.rowTitle}>Diagnostic Cast</Text>
+          <Text style={styles.rowTitle}>{t('Diagnostic Cast')}</Text>
           <Text style={styles.rowSubtitle}>
-            Les dernières étapes et erreurs de diffusion sont conservées pendant cette session, sur Android et iOS.
+            {t('Les dernières étapes et erreurs de diffusion sont conservées pendant cette session, sur Android et iOS.')}
           </Text>
           <AppButton
-            title="Copier les logs Cast"
+            title={t('Copier les logs Cast')}
             systemImage="doc.on.doc"
             compact
             onPress={() => copyJournal(false)}
             style={{ marginTop: 12 }}
-            fallbackStyle={styles.linkButton}
-            fallbackTextStyle={styles.linkText}
           />
         </View>
 
         <View style={styles.card}>
           <View style={styles.row}>
             <View style={{ flex: 1, paddingRight: 12 }}>
-              <Text style={styles.rowTitle}>Journal réseau</Text>
+              <Text style={styles.rowTitle}>{t('Journal réseau')}</Text>
               <Text style={styles.rowSubtitle}>
-                Enregistre chaque requête média : en-têtes réellement émis, code
-                de réponse, en-têtes reçus.
+                {t('Enregistre chaque requête média : en-têtes réellement émis, code de réponse, en-têtes reçus.')}
               </Text>
             </View>
             <Switch
@@ -424,35 +423,29 @@ export default function SettingsScreen() {
           {journalEnabled && (
             <View style={{ marginTop: 12 }}>
               <AppButton
-                title="Voir le journal"
+                title={t('Voir le journal')}
                 systemImage="list.bullet.rectangle"
                 compact
                 onPress={openJournal}
                 style={{ marginTop: 12 }}
-                fallbackStyle={styles.linkButton}
-                fallbackTextStyle={styles.linkText}
               />
               <AppButton
-                title={exportingJournal ? 'Préparation du partage…' : 'Partager le fichier .txt'}
+                title={exportingJournal ? t('Préparation du partage…') : t('Partager le fichier .txt')}
                 systemImage="square.and.arrow.up"
                 compact
                 onPress={shareJournal}
                 disabled={exportingJournal}
                 style={{ marginTop: 8 }}
-                fallbackStyle={styles.linkButton}
-                fallbackTextStyle={styles.linkText}
               />
               <AppButton
-                title="Copier les logs"
+                title={t('Copier les logs')}
                 systemImage="doc.on.doc"
                 compact
                 onPress={() => copyJournal()}
                 style={{ marginTop: 8 }}
-                fallbackStyle={styles.linkButton}
-                fallbackTextStyle={styles.linkText}
               />
               <AppButton
-                title="Vider le journal"
+                title={t('Vider le journal')}
                 systemImage="trash"
                 variant="destructive"
                 compact
@@ -461,80 +454,70 @@ export default function SettingsScreen() {
                   setJournalEntries([]);
                 }}
                 style={{ marginTop: 8 }}
-                fallbackStyle={styles.linkButton}
-                fallbackTextStyle={styles.linkText}
               />
             </View>
           )}
         </View>
 
         <Text style={styles.hint}>
-          Active le journal, recharge la page et reproduis le problème. La capture
-          réseau est effacée en coupant l'interrupteur ou en fermant l'app.
-          L'export crée un fichier temporaire .txt ; la copie garde les dernières
-          lignes si le journal est volumineux. Les données sensibles reconnues
-          sont masquées dans les exports. Rien n'est envoyé automatiquement.
+          {t("Active le journal, recharge la page et reproduis le problème. La capture réseau est effacée en coupant l'interrupteur ou en fermant l'app. L'export crée un fichier temporaire .txt ; la copie garde les dernières lignes si le journal est volumineux. Les données sensibles reconnues sont masquées dans les exports. Rien n'est envoyé automatiquement.")}
         </Text>
       </View>
 
       <Modal
         visible={journalVisible}
-        animationType="slide"
+        animationType={reduceMotion ? 'none' : 'slide'}
         onRequestClose={() => setJournalVisible(false)}>
-        <View style={styles.container}>
-          <View style={styles.journalHeader}>
-            <Text style={styles.sectionTitle}>
-              Journal réseau ({journalEntries.length})
-            </Text>
-            <AppButton
-              title="Fermer"
-              compact
-              onPress={() => setJournalVisible(false)}
-              style={Platform.OS === 'ios' ? { width: 100 } : undefined}
-              fallbackTextStyle={styles.linkText}
-            />
-          </View>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 20 }}>
-            <AppButton
-              title="Copier les logs"
-              systemImage="doc.on.doc"
-              compact
-              onPress={() => copyJournal()}
-              style={[{ marginTop: 12 }, Platform.OS === 'ios' && { flex: 1 }]}
-              fallbackStyle={styles.linkButton}
-              fallbackTextStyle={styles.linkText}
-            />
-            <AppButton
-              title={exportingJournal ? 'Préparation…' : 'Partager le fichier .txt'}
-              systemImage="square.and.arrow.up"
-              compact
-              onPress={shareJournal}
-              disabled={exportingJournal}
-              style={[{ marginTop: 12 }, Platform.OS === 'ios' && { flex: 1 }]}
-              fallbackStyle={styles.linkButton}
-              fallbackTextStyle={styles.linkText}
-            />
-          </View>
-          <ScrollView contentContainerStyle={styles.content} horizontal={false}>
-            {journalEntries.length === 0 ? (
-              <Text style={styles.hint}>
-                Aucune requête enregistrée. Lance une lecture, puis rouvre cet
-                écran.
+        <DialogProvider>
+          <View style={styles.container}>
+            <View style={styles.journalHeader}>
+              <Text style={styles.sectionTitle}>
+                {t('Journal réseau')} ({journalEntries.length})
               </Text>
-            ) : (
-              journalEntries.map((entry, index) => (
-                <Text key={index} selectable style={styles.journalEntry}>
-                  {entry}
+              <AppButton
+                title={t('Fermer')}
+                compact
+                onPress={() => setJournalVisible(false)}
+                style={Platform.OS === 'ios' ? { width: 100 } : undefined}
+              />
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 20 }}>
+              <AppButton
+                title={t('Copier les logs')}
+                systemImage="doc.on.doc"
+                compact
+                onPress={() => copyJournal()}
+                style={[{ marginTop: 12 }, Platform.OS === 'ios' && { flex: 1 }]}
+              />
+              <AppButton
+                title={exportingJournal ? t('Préparation…') : t('Partager le fichier .txt')}
+                systemImage="square.and.arrow.up"
+                compact
+                onPress={shareJournal}
+                disabled={exportingJournal}
+                style={[{ marginTop: 12 }, Platform.OS === 'ios' && { flex: 1 }]}
+              />
+            </View>
+            <ScrollView contentContainerStyle={styles.content} horizontal={false}>
+              {journalEntries.length === 0 ? (
+                <Text style={styles.hint}>
+                  {t('Aucune requête enregistrée. Lance une lecture, puis rouvre cet écran.')}
                 </Text>
-              ))
-            )}
-          </ScrollView>
-        </View>
+              ) : (
+                journalEntries.map((entry, index) => (
+                  <Text key={index} selectable style={styles.journalEntry}>
+                    {entry}
+                  </Text>
+                ))
+              )}
+            </ScrollView>
+          </View>
+        </DialogProvider>
       </Modal>
 
       {/* About Section */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>À propos</Text>
+        <Text style={styles.sectionTitle}>{t('À propos')}</Text>
 
         <View style={styles.card}>
           <View style={styles.infoBlock}>
@@ -542,7 +525,7 @@ export default function SettingsScreen() {
             <Text style={styles.infoValue}>{appVersion}</Text>
           </View>
           <View style={styles.infoBlock}>
-            <Text style={styles.infoLabel}>Plateforme</Text>
+            <Text style={styles.infoLabel}>{t('Plateforme')}</Text>
             <Text style={styles.infoValue}>
               {Platform.OS === 'android' ? 'Android' : 'iOS'} ({Platform.Version})
             </Text>
@@ -550,15 +533,13 @@ export default function SettingsScreen() {
         </View>
 
         <AppButton
-          title={`Visiter ${primaryUrl.replace(/^https?:\/\//, '')}`}
+          title={t('Visiter {site}', { site: primaryUrl.replace(/^https?:\/\//, '') })}
           systemImage="safari"
           variant="primary"
           compact
           accessibilityRole="link"
           onPress={() => Linking.openURL(primaryUrl)}
           style={{ marginTop: 12 }}
-          fallbackStyle={styles.linkButton}
-          fallbackTextStyle={styles.linkText}
         />
       </View>
     </ScrollView>
@@ -568,7 +549,7 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0a0a0a',
+    backgroundColor: COLORS.background,
   },
   content: {
     padding: 16,
@@ -578,7 +559,7 @@ const styles = StyleSheet.create({
     marginBottom: 28,
   },
   sectionTitle: {
-    color: '#8b5cf6',
+    color: COLORS.textMuted,
     fontSize: 13,
     fontWeight: '600',
     textTransform: 'uppercase',
@@ -587,11 +568,11 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
   card: {
-    backgroundColor: '#151515',
-    borderRadius: 12,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.card,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#1f1f1f',
+    borderColor: COLORS.border,
   },
   row: {
     flexDirection: 'row',
@@ -603,12 +584,12 @@ const styles = StyleSheet.create({
     marginRight: 12,
   },
   rowTitle: {
-    color: '#ffffff',
+    color: COLORS.text,
     fontSize: 16,
     fontWeight: '600',
   },
   rowSubtitle: {
-    color: '#888888',
+    color: COLORS.textMuted,
     fontSize: 13,
     marginTop: 2,
   },
@@ -629,7 +610,7 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: 1,
-    backgroundColor: '#1f1f1f',
+    backgroundColor: COLORS.border,
     marginVertical: 12,
   },
   infoBlock: {
@@ -638,16 +619,16 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   infoLabel: {
-    color: '#888888',
+    color: COLORS.textMuted,
     fontSize: 14,
   },
   infoValue: {
-    color: '#ffffff',
+    color: COLORS.text,
     fontSize: 14,
     fontWeight: '500',
   },
   hint: {
-    color: '#666666',
+    color: COLORS.textMuted,
     fontSize: 12,
     marginTop: 8,
     marginLeft: 4,
@@ -659,21 +640,12 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   badgeActive: {
-    backgroundColor: '#22c55e20',
+    backgroundColor: 'rgba(34, 197, 94, 0.2)',
   },
   badgeText: {
-    color: '#22c55e',
+    color: COLORS.success,
     fontSize: 13,
     fontWeight: '600',
-  },
-  linkButton: {
-    alignItems: 'center',
-    paddingVertical: 10,
-  },
-  linkText: {
-    color: '#8b5cf6',
-    fontSize: 14,
-    fontWeight: '500',
   },
   journalHeader: {
     flexDirection: 'row',
@@ -683,7 +655,7 @@ const styles = StyleSheet.create({
     paddingTop: 16,
   },
   journalEntry: {
-    color: '#d4d4d4',
+    color: COLORS.textSoft,
     fontFamily: Platform.OS === 'android' ? 'monospace' : 'Menlo',
     fontSize: 11,
     lineHeight: 15,

@@ -43,7 +43,7 @@ const segmentsRateLimit = rateLimit({
   passOnStoreError: true,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { success: false, error: 'Trop de requetes de segments. Reessayez dans une minute.' },
+  message: { success: false, error: 'Trop de requetes de segments. Reessaie dans une minute.' },
   keyGenerator: (req) =>
     req.headers['cf-connecting-ip'] ||
     req.headers['x-forwarded-for']?.split(',')[0].trim() ||
@@ -62,7 +62,7 @@ const communityWriteRateLimit = rateLimit({
   passOnStoreError: true,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { success: false, error: 'Trop de contributions en peu de temps. Reessayez dans une minute.' },
+  message: { success: false, error: 'Trop de contributions en peu de temps. Reessaie dans une minute.' },
   keyGenerator: (req) =>
     req.headers['cf-connecting-ip'] ||
     req.headers['x-forwarded-for']?.split(',')[0].trim() ||

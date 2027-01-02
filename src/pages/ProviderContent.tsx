@@ -1,14 +1,17 @@
+import { EmptyState, Spinner } from '@/components/profile/ui';
+import { LoadFailure } from '@/components/LoadFailure';
+import { formatRating } from '@/components/sagas/sagaFormat';
+import i18n from '@/i18n';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
-import { Loader, ChevronRight, Film, Tv, Flame } from 'lucide-react';
+import { ChevronRight, Film, Tv, Flame } from 'lucide-react';
 
 import HeroSlider from '../components/HeroSlider';
 import CarouselTitle from '../components/CarouselTitle';
 import EmblaCarousel from '../components/EmblaCarousel';
-import ContentRowSkeleton from '../components/skeletons/ContentRowSkeleton';
 import LazySection from '../components/LazySection';
 import { getTmdbLanguage } from '../i18n';
 import { getMinimumCarouselCategoryItems, makeExclusiveCategories } from '../utils/exclusiveCategories';
@@ -52,60 +55,6 @@ const sliderStyles = `
 
 .hero-slide-exit {
   z-index: 0;
-}
-
-.section-title {
-  font-size: 1.5rem;
-  font-weight: 700;
-  position: relative;
-  background: linear-gradient(90deg, #ffffff, #e2e2e2);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  text-shadow: 0px 2px 4px rgba(0, 0, 0, 0.3);
-  letter-spacing: 0.5px;
-  padding-bottom: 0.5rem;
-  text-transform: uppercase;
-  display: inline-block;
-  animation: fadeInTitle 0.8s ease-out forwards;
-  transition: all 0.3s ease;
-}
-
-.section-title:hover {
-  background: linear-gradient(90deg, #ff3333, #ff9999);
-  -webkit-background-clip: text;
-  background-clip: text;
-  transform: translateY(-2px);
-  text-shadow: 0px 4px 8px rgba(255, 51, 51, 0.4);
-}
-
-@keyframes fadeInTitle {
-  0% { opacity: 0; transform: translateY(10px); }
-  100% { opacity: 1; transform: translateY(0); }
-}
-
-.section-title::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 40px;
-  height: 3px;
-  background: linear-gradient(90deg, #f11 0%, #f66 100%);
-  border-radius: 3px;
-  animation: expandWidth 0.6s ease-out forwards 0.3s;
-  transform-origin: left;
-  transition: all 0.3s ease;
-}
-
-.section-title:hover::after {
-  width: 100%;
-  background: linear-gradient(90deg, #ff3333, #ff9999);
-}
-
-@keyframes expandWidth {
-  0% { width: 0; }
-  100% { width: 40px; }
 }
 
 .content-row-container {
@@ -196,7 +145,7 @@ const sliderStyles = `
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: #141414;
+  background-color: #1a1a1a;
   opacity: 0;
   display: flex;
   flex-direction: column;
@@ -263,9 +212,9 @@ const sliderStyles = `
 }
 
 .provider-tab.active {
-  background: linear-gradient(135deg, #e50914, #b20710);
+  background: rgb(var(--movix-red-600));
   color: white;
-  box-shadow: 0 4px 15px rgba(229, 9, 20, 0.4);
+  box-shadow: 0 4px 15px rgb(var(--movix-red-600) / 0.4);
 }
 
 .provider-tab:not(.active) {
@@ -330,7 +279,7 @@ const sliderStyles = `
 
 .see-all-btn:hover {
   color: #fff;
-  background: rgba(229, 9, 20, 0.3);
+  background: rgb(var(--movix-red-600) / 0.3);
 }
 
 .category-header {
@@ -450,7 +399,7 @@ const PROVIDER_VIDEOS: Record<number, ProviderVideo> = {
   }
 };
 
-// Genre IDs from TMDB - names come from translation keys providerCatalog.genres.*
+// Genre IDs from TMDB - names come from translation keys genres.id_*
 const GENRE_IDS = [28, 12, 16, 35, 80, 99, 18, 10751, 14, 36, 27, 10402, 9648, 10749, 878, 10770, 53, 10752, 37, 10759, 10762, 10763, 10764, 10765, 10766, 10767, 10768];
 
 const inferMediaType = (item: any): 'tv' | 'movie' =>
@@ -540,7 +489,7 @@ ProviderCategoryRow.displayName = 'ProviderCategoryRow';
 const ProviderContent: React.FC = () => {
   const { providerId } = useParams<{ providerId: string }>();
   const { t } = useTranslation();
-  const getGenreName = (id: number): string => t(`providerCatalog.genres.${id}`, { defaultValue: String(id) });
+  const getGenreName = (id: number): string => t(`genres.id_${id}`, { defaultValue: String(id) });
   const [content, setContent] = useState<Media[]>([]);
   const [verifiedContent, setVerifiedContent] = useState<Media[]>([]);
   const [topContent, setTopContent] = useState<Media[]>([]);
@@ -550,6 +499,7 @@ const ProviderContent: React.FC = () => {
   const [currentHeroIndex, setCurrentHeroIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [page, setPage] = useState(1);
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -882,7 +832,7 @@ const ProviderContent: React.FC = () => {
       setSearchResults(verifiedResults);
     } catch (error) {
       console.error('Search error:', error);
-      setError(t('providerCatalog.searchError'));
+      setError(t('errors.serverSilent'));
     } finally {
       setIsSearching(false);
     }
@@ -1025,7 +975,7 @@ const ProviderContent: React.FC = () => {
         organizeContentByCategories(availableContent);
       } catch (error) {
         console.error('Error:', error);
-        setError(t('providerCatalog.loadingError'));
+        setError(t('errors.serverSilent'));
       } finally {
         setLoading(false);
       }
@@ -1033,7 +983,7 @@ const ProviderContent: React.FC = () => {
 
     setLoading(true);
     loadContent();
-  }, [providerId]);
+  }, [providerId, attempt]);
 
   // Set simple title
   useEffect(() => {
@@ -1068,8 +1018,6 @@ const ProviderContent: React.FC = () => {
       setFeaturedContent(heroItems[currentHeroIndex]);
     }
   }, [currentHeroIndex, heroItems]);
-
-
 
   const toggleSearch = () => {
     setShowSearch(!showSearch);
@@ -1172,11 +1120,9 @@ const ProviderContent: React.FC = () => {
       <div className="relative bg-black">
 
         {loading ? (
-          <div className="flex justify-center items-center h-screen">
-            <Loader className="animate-spin text-red-600" size={48} />
-          </div>
+          <Spinner className="h-screen" />
         ) : error ? (
-          <div className="text-center text-red-500 mt-24 pt-16">{error}</div>
+          <div className="pt-24"><LoadFailure title={error} onRetry={() => { setError(null); setAttempt((n) => n + 1); }} /></div>
         ) : (
           <div className="pb-12 -mt-8">
             {/* Featured Content/Hero Banner */}
@@ -1204,9 +1150,7 @@ const ProviderContent: React.FC = () => {
                 <div className="mt-24 pt-4">
                   <h2 className="text-xl font-bold mb-4">{t('providerCatalog.searchResultsFor', { query: searchQuery })}</h2>
                   {isSearching ? (
-                    <div className="flex justify-center py-8">
-                      <Loader className="animate-spin" />
-                    </div>
+                    <Spinner />
                   ) : searchResults.length > 0 ? (
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
                       {searchResults.map(item => (
@@ -1236,7 +1180,7 @@ const ProviderContent: React.FC = () => {
                             <div>
                               <h3 className="text-lg font-bold">{item.title || item.name}</h3>
                               <div className="mt-2 text-sm">
-                                {t('providerCatalog.rating')}: {item.vote_average?.toFixed(1)}/10
+                                {t('providerCatalog.rating')}: {item.vote_average != null && formatRating(item.vote_average, i18n.language)}/10
                               </div>
                               <div className="mt-1 text-sm text-gray-300">
                                 {item.media_type === 'movie' ? t('providerCatalog.filmLabel') : t('providerCatalog.seriesLabel')}
@@ -1248,9 +1192,7 @@ const ProviderContent: React.FC = () => {
                       ))}
                     </div>
                   ) : (
-                    <div className="text-center py-8 text-gray-400">
-                      {t('providerCatalog.noResultsFor', { query: searchQuery })}
-                    </div>
+                    <EmptyState icon={<Film />} title={t('providerCatalog.noResultsFor', { query: searchQuery })} />
                   )}
                 </div>
               </div>

@@ -87,14 +87,14 @@ const extractRateLimit = buildRateLimit({
     prefix: 'rate-limit:media:extract:',
     windowMs: 5 * 60 * 1000,
     max: 120,
-    message: "Trop d'extractions. Réessayez dans quelques minutes.",
+    message: "Trop d'extractions. Réessaie dans quelques minutes.",
 });
 
 const debridRateLimit = buildRateLimit({
     prefix: 'rate-limit:media:debrid:',
     windowMs: 10 * 60 * 1000,
     max: 30,
-    message: 'Trop de débridages. Réessayez dans quelques minutes.',
+    message: 'Trop de débridages. Réessaie dans quelques minutes.',
 });
 
 // ---------------------------------------------------------------------------

@@ -406,7 +406,7 @@ router.get('/download/:type/:id', async (req, res) => {
     const { season, episode, tmdbId } = req.query;
 
     if (!['movie', 'tv'].includes(type)) {
-      return res.status(400).json({ success: false, error: 'Type invalide. Utilisez "movie" ou "tv"' });
+      return res.status(400).json({ success: false, error: 'Type invalide. Utilise "movie" ou "tv"' });
     }
     if (type === 'tv' && (!season || !episode)) {
       return res.status(400).json({ success: false, error: 'Pour les séries, les paramètres season et episode sont requis' });

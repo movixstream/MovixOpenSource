@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Switch } from '@/components/ui/switch';
 import { Check, Plus } from 'lucide-react';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import { ABOUT_CONTAINER } from './aboutLayout';
@@ -37,7 +38,7 @@ function Segmented<T extends string>({ name, label, value, options, onChange }: 
             onChange={() => onChange(option.value)}
             className="peer absolute inset-0 cursor-pointer opacity-0"
           />
-          <span className="block rounded-full px-4 py-2.5 text-[15px] text-zinc-400 transition-colors peer-checked:bg-white peer-checked:text-black peer-focus-visible:ring-2 peer-focus-visible:ring-white">
+          <span className="block rounded-full px-4 py-2.5 text-[15px] text-zinc-400 transition-colors peer-checked:bg-red-600 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-white">
             {option.label}
           </span>
         </label>
@@ -67,7 +68,7 @@ const AboutFeatures: React.FC<{ backdropUrl: string | null }> = ({ backdropUrl }
     <div className="w-full max-w-[400px] overflow-hidden rounded-2xl bg-black text-sm text-white">
       {backdropUrl
         ? <img src={backdropUrl} alt="" width={780} height={439} loading="lazy" decoding="async" className="aspect-[16/6] w-full object-cover md:aspect-video" />
-        : <div className="aspect-[16/6] w-full bg-[#0b1020] md:aspect-video" />}
+        : <div className="aspect-[16/6] w-full bg-gray-800 md:aspect-video" />}
       <div className="p-4">
         <div className="flex items-center justify-between gap-3">
           <h3 className="text-[22px] font-bold tracking-tight">Interstellar</h3>
@@ -91,13 +92,13 @@ const AboutFeatures: React.FC<{ backdropUrl: string | null }> = ({ backdropUrl }
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Link
             to={`/watch/movie/${INTERSTELLAR_ID}`}
-            className="inline-flex h-[38px] items-center rounded-full bg-red-600 px-4 text-sm font-semibold transition-colors hover:bg-red-700"
+            className="inline-flex h-[38px] items-center rounded-[14px] bg-red-600 px-4 text-sm font-semibold transition-colors hover:bg-red-700"
           >
             {t('whatIsMovix.radar.watch')}
           </Link>
           <span
             className={`inline-flex h-[38px] items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors ${
-              inList ? 'bg-white text-black' : 'border border-white/15'
+              inList ? 'bg-red-600 text-white' : 'border border-white/15'
             }`}
           >
             {inList ? <Check className="h-4 w-4" aria-hidden="true" /> : <Plus className="h-4 w-4" aria-hidden="true" />}
@@ -125,13 +126,7 @@ const AboutFeatures: React.FC<{ backdropUrl: string | null }> = ({ backdropUrl }
 
           <Block first title={t('whatIsMovix.features.party.title')} text={t('whatIsMovix.features.party.text')}>
             <label className="inline-flex cursor-pointer items-center gap-3 text-base">
-              <input
-                type="checkbox"
-                checked={party}
-                onChange={(event) => setParty(event.target.checked)}
-                className="peer sr-only"
-              />
-              <span className="relative h-[30px] w-[52px] rounded-full bg-[#262626] transition-colors peer-checked:bg-emerald-500 peer-focus-visible:ring-2 peer-focus-visible:ring-white after:absolute after:left-1 after:top-1 after:h-[22px] after:w-[22px] after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-[22px]" />
+              <Switch checked={party} onCheckedChange={setParty} />
               {t('whatIsMovix.features.party.control')}
             </label>
           </Block>
@@ -141,7 +136,7 @@ const AboutFeatures: React.FC<{ backdropUrl: string | null }> = ({ backdropUrl }
               type="button"
               aria-pressed={inList}
               onClick={() => setInList((value) => !value)}
-              className="h-11 rounded-full border border-white/15 px-[18px] text-[15px] font-medium transition-colors hover:bg-white/10 active:scale-[0.97]"
+              className="h-11 rounded-full border border-white/15 px-[18px] text-[15px] font-medium transition-colors hover:bg-white/10 active:scale-95"
             >
               {inList ? t('whatIsMovix.features.list.remove') : t('whatIsMovix.features.list.add')}
             </button>

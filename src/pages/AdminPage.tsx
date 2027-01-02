@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/profile/ui';
 import React, { useState, useEffect } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -58,10 +59,7 @@ const AdminPage: React.FC = () => {
         borderColor="rgba(251, 191, 36, 0.12)"
         className="min-h-screen bg-black text-white flex items-center justify-center"
       >
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-white mx-auto mb-4"></div>
-          <p>{t('admin.verifyingRights')}</p>
-        </div>
+        <Spinner label={t('admin.verifyingRights')} />
       </SquareBackground>
     );
   }

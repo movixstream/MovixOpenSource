@@ -1,8 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Movix</string>
-    <string name="pip_rewind_10">Reculer de 10 secondes</string>
-    <string name="pip_play">Lecture</string>
+    <string name="app_name" translatable="false">Movix</string>
+    <string name="pip_rewind_10">Rewind 10 seconds</string>
+    <string name="pip_play">Play</string>
     <string name="pip_pause">Pause</string>
-    <string name="pip_forward_10">Avancer de 10 secondes</string>
+    <string name="pip_forward_10">Forward 10 seconds</string>
+    <string name="cast_title">Movix is casting to %1$s</string>
+    <string name="cast_text">The phone is relaying the video</string>
+    <string name="cast_relay_stop">Stop</string>
+    <string name="cast_channel">Chromecast casting</string>
+    <string name="diagnostic_share">Share the Movix diagnostics</string>
+    <string name="update_download">Downloading the Movix update</string>
 </resources>

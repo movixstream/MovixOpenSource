@@ -1,8 +1,11 @@
+import { Spinner } from '@/components/profile/ui';
+import { LoadFailure } from '@/components/LoadFailure';
+import { formatRating } from '@/components/sagas/sagaFormat';
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
-import { Download, Calendar, Star, Loader, AlertCircle, Copy, ExternalLink, X, Crown, Unlock } from 'lucide-react';
+import { Download, Calendar, Star, Loader, AlertCircle, Copy, ExternalLink, Crown, Unlock } from 'lucide-react';
 import AdFreePlayerAds from '../components/AdFreePlayerAds';
 import { toast } from 'sonner';
 import { getTmdbLanguage } from '../i18n';
@@ -14,6 +17,8 @@ import { decodeDownloadLink } from '@/services/downloadLinksService';
 import { hasAdToOpen } from '@/services/monetizationConfig';
 import { TURNSTILE_SITE_KEY } from '@/utils/turnstileKeys';
 import { copyText } from '@/utils/clipboard';
+import ReusableModal from '@/components/ui/reusable-modal';
+import { Input } from '@/components/ui/input';
 
 const MAIN_API = import.meta.env.VITE_MAIN_API;
 const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
@@ -330,7 +335,7 @@ const SeasonDropdown: React.FC<{
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.2, ease: "easeInOut" }}
-            className="absolute top-full left-0 right-0 mt-1 bg-gray-900/95 border border-gray-700 rounded-xl shadow-xl max-h-60 overflow-y-auto z-50"
+            className="absolute top-full left-0 right-0 mt-1 bg-gray-800 border border-gray-700 rounded-xl shadow-xl max-h-60 overflow-y-auto z-50"
             ref={scrollRef}
             data-lenis-prevent
           >
@@ -347,8 +352,8 @@ const SeasonDropdown: React.FC<{
                 }}
                 className={`w-full text-left px-4 py-3 text-sm transition-colors duration-150 ${
                   isDarkiWorld 
-                    ? (selectedDarkiWorldSeason?.id === (season as DarkiWorldSeason).id ? 'bg-red-600/20 text-red-400' : 'text-gray-200 hover:bg-gray-700')
-                    : (selectedSeason === (season as Season).season_number ? 'bg-red-600/20 text-red-400' : 'text-gray-200 hover:bg-gray-700')
+                    ? (selectedDarkiWorldSeason?.id === (season as DarkiWorldSeason).id ? 'bg-red-600 text-white' : 'text-gray-200 hover:bg-gray-700')
+                    : (selectedSeason === (season as Season).season_number ? 'bg-red-600 text-white' : 'text-gray-200 hover:bg-gray-700')
                 }`}
               >
                 {isDarkiWorld
@@ -477,7 +482,7 @@ const EpisodeDropdown: React.FC<{
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.2, ease: "easeInOut" }}
-            className="absolute top-full left-0 right-0 mt-1 bg-gray-900/95 border border-gray-700 rounded-xl shadow-xl max-h-60 overflow-y-auto z-50"
+            className="absolute top-full left-0 right-0 mt-1 bg-gray-800 border border-gray-700 rounded-xl shadow-xl max-h-60 overflow-y-auto z-50"
             ref={scrollRef}
             data-lenis-prevent
           >
@@ -494,8 +499,8 @@ const EpisodeDropdown: React.FC<{
                 }}
                 className={`w-full text-left px-4 py-3 text-sm transition-colors duration-150 ${
                   isDarkiWorld 
-                    ? (selectedDarkiWorldEpisode?.id === (episode as DarkiWorldEpisode).id ? 'bg-red-600/20 text-red-400' : 'text-gray-200 hover:bg-gray-700')
-                    : (selectedEpisode === (episode as Episode).episode_number ? 'bg-red-600/20 text-red-400' : 'text-gray-200 hover:bg-gray-700')
+                    ? (selectedDarkiWorldEpisode?.id === (episode as DarkiWorldEpisode).id ? 'bg-red-600 text-white' : 'text-gray-200 hover:bg-gray-700')
+                    : (selectedEpisode === (episode as Episode).episode_number ? 'bg-red-600 text-white' : 'text-gray-200 hover:bg-gray-700')
                 }`}
               >
                 {isDarkiWorld
@@ -545,7 +550,6 @@ const LinkSelector: React.FC<{
   onDecode: (token: string) => void;
 }> = ({ isOpen, onClose, title, selectedLink, isDecoding, decodedLink, error, onDecode }) => {
   const { t, i18n } = useTranslation();
-  const [isClosing, setIsClosing] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState('');
   const isVipUser = localStorage.getItem('is_vip') === 'true';
   const navigate = useNavigate();
@@ -555,20 +559,6 @@ const LinkSelector: React.FC<{
     const url = typeof link.embed_url === 'string' ? link.embed_url : link.embed_url?.lien || '';
     return url.toLowerCase().includes('1fichier');
   };
-
-  // Disable body scroll when modal is open
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const body = document.body;
-    if (!body) return;
-    const originalOverflow = body.style.overflow;
-    body.style.overflow = 'hidden';
-
-    return () => {
-      body.style.overflow = originalOverflow;
-    };
-  }, [isOpen]);
 
   const copyToClipboard = (text: string) => {
     if (!text) return;
@@ -613,193 +603,150 @@ const LinkSelector: React.FC<{
     return t('download.unknownSize');
   };
 
-  const handleClose = () => {
-    setIsClosing(true);
-    setTimeout(() => {
-      onClose();
-      setIsClosing(false);
-    }, 300); // Durée de l'animation de fermeture
-  };
-
-  if (!isOpen) return null;
-
   return (
-    <AnimatePresence mode="wait">
-      {isOpen && !isClosing && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.3 }}
-          className="fixed inset-0 bg-black/80 flex items-center justify-center p-2 sm:p-4 z-[100000]"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) handleClose();
-          }}
-        >
-          <motion.div
-            initial={{ scale: 0.9, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0.95, opacity: 0 }}
-            transition={{ duration: 0.3 }}
-            className="bg-gray-900/95 backdrop-blur-sm rounded-xl max-w-4xl w-full max-h-[95vh] sm:max-h-[90vh] overflow-hidden border border-gray-700/50"
-          >
-            <div className="flex items-center justify-between p-3 sm:p-6 border-b border-gray-700">
-              <h2 className="text-lg sm:text-xl font-bold text-white truncate pr-2">{t('download.linksForTitle', { title })}</h2>
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                onClick={handleClose}
-                className="text-gray-400 hover:text-white p-2 rounded-lg hover:bg-gray-800 transition-colors flex-shrink-0"
-              >
-                <X className="w-5 h-5 sm:w-6 sm:h-6" />
-              </motion.button>
-            </div>
-
-            <div className="p-3 sm:p-6 overflow-y-auto max-h-[calc(95vh-80px)] sm:max-h-[calc(90vh-120px)]">
-              {/* Zone d'affichage du lien décodé */}
-              {selectedLink && (
-                 <div className="mt-4 sm:mt-6 p-3 sm:p-4 bg-gray-800/50 rounded-xl border border-gray-700/50">
-                  <h3 className="text-base sm:text-lg font-semibold text-white mb-3 sm:mb-4">
-                    {t('download.decodedLinkTitle', { provider: selectedLink.provider })}
-                  </h3>
-                  
-                  {TURNSTILE_SITE_KEY && !isDecoding && !decodedLink ? (
-                    <div className="flex flex-col items-center gap-4 py-4">
-                      {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
-                      <p className="text-sm text-gray-300 text-center">{t('download.turnstileRequired')}</p>
-                      <TurnstileWidget
-                        onTokenChange={setTurnstileToken}
-                        className="origin-center scale-[0.85] sm:scale-100"
-                      />
+    <ReusableModal isOpen={isOpen} onClose={onClose} title={t('download.linksForTitle', { title })} className="max-w-4xl">
+      <div>
+        {/* Zone d'affichage du lien décodé */}
+        {selectedLink && (
+           <div className="mt-4 sm:mt-6 p-3 sm:p-4 bg-white/5 rounded-xl border border-white/10">
+            <h3 className="text-base sm:text-lg font-semibold text-white mb-3 sm:mb-4">
+              {t('download.decodedLinkTitle', { provider: selectedLink.provider })}
+            </h3>
+            
+            {TURNSTILE_SITE_KEY && !isDecoding && !decodedLink ? (
+              <div className="flex flex-col items-center gap-4 py-4">
+                {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+                <p className="text-sm text-gray-300 text-center">{t('download.turnstileRequired')}</p>
+                <TurnstileWidget
+                  onTokenChange={setTurnstileToken}
+                  className="origin-center scale-[0.85] sm:scale-100"
+                />
+                <button
+                  type="button"
+                  onClick={() => onDecode(turnstileToken)}
+                  disabled={!turnstileToken}
+                  className="rounded-[14px] bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {t('download.decodeLink')}
+                </button>
+              </div>
+            ) : isDecoding ? (
+              <div className="flex flex-col items-center justify-center py-6 sm:py-8 gap-2">
+                <div className="flex items-center">
+                  <Loader className="w-6 h-6 sm:w-8 sm:h-8 animate-spin text-red-500" />
+                  <span className="ml-2 text-white text-sm sm:text-base">{t('download.decoding')}</span>
+                </div>
+              </div>
+            ) : error ? (
+              <div className="flex items-center text-red-400 text-sm sm:text-base">
+                <div className="flex items-center">
+                  <AlertCircle className="w-4 h-4 sm:w-5 sm:h-5 mr-2 flex-shrink-0" />
+                  <span className="break-words">{error}</span>
+                </div>
+              </div>
+            ) : decodedLink ? (
+              <div className="space-y-3 sm:space-y-4">
+                
+                 <div className="bg-white/5 p-2 sm:p-3 rounded-xl border border-white/10">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs sm:text-sm text-gray-400">{t('download.downloadLink')}</span>
+                    <div className="flex items-center gap-1 sm:gap-2">
                       <button
-                        type="button"
-                        onClick={() => onDecode(turnstileToken)}
-                        disabled={!turnstileToken}
-                        className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
+                        onClick={(e) => { e.stopPropagation(); copyToClipboard(getEmbedUrl(decodedLink)); }}
+                        className="text-red-400 hover:text-red-300 transition-colors p-1"
+                        title={t('download.copyBtn')}
                       >
-                        {t('download.decodeLink')}
+                        <Copy className="w-3 h-3 sm:w-4 sm:h-4" />
+                      </button>
+                      <button
+                        onClick={(e) => { e.stopPropagation(); openInNewTab(getEmbedUrl(decodedLink)); }}
+                        className="text-red-400 hover:text-red-300 transition-colors p-1"
+                        title={t('download.openNewTab')}
+                      >
+                        <ExternalLink className="w-3 h-3 sm:w-4 sm:h-4" />
                       </button>
                     </div>
-                  ) : isDecoding ? (
-                    <div className="flex flex-col items-center justify-center py-6 sm:py-8 gap-2">
-                      <div className="flex items-center">
-                        <Loader className="w-6 h-6 sm:w-8 sm:h-8 animate-spin text-blue-500" />
-                        <span className="ml-2 text-white text-sm sm:text-base">{t('download.decoding')}</span>
-                      </div>
-                    </div>
-                  ) : error ? (
-                    <div className="flex items-center text-red-400 text-sm sm:text-base">
-                      <div className="flex items-center">
-                        <AlertCircle className="w-4 h-4 sm:w-5 sm:h-5 mr-2 flex-shrink-0" />
-                        <span className="break-words">{error}</span>
-                      </div>
-                    </div>
-                  ) : decodedLink ? (
-                    <div className="space-y-3 sm:space-y-4">
-                      
-                       <div className="bg-gray-900/50 p-2 sm:p-3 rounded-xl border border-gray-700/50">
-                        <div className="flex items-center justify-between mb-2">
-                          <span className="text-xs sm:text-sm text-gray-400">{t('download.downloadLink')}</span>
-                          <div className="flex items-center gap-1 sm:gap-2">
-                            <button
-                              onClick={(e) => { e.stopPropagation(); copyToClipboard(getEmbedUrl(decodedLink)); }}
-                              className="text-blue-400 hover:text-blue-300 transition-colors p-1"
-                              title={t('download.copyBtn')}
-                            >
-                              <Copy className="w-3 h-3 sm:w-4 sm:h-4" />
-                            </button>
-                            <button
-                              onClick={(e) => { e.stopPropagation(); openInNewTab(getEmbedUrl(decodedLink)); }}
-                              className="text-blue-400 hover:text-blue-300 transition-colors p-1"
-                              title={t('download.openNewTab')}
-                            >
-                              <ExternalLink className="w-3 h-3 sm:w-4 sm:h-4" />
-                            </button>
-                          </div>
-                        </div>
-                        <p className="text-white text-xs sm:text-sm break-all leading-relaxed">{getEmbedUrl(decodedLink)}</p>
-                      </div>
+                  </div>
+                  <p className="text-white text-xs sm:text-sm break-all leading-relaxed">{getEmbedUrl(decodedLink)}</p>
+                </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 text-xs sm:text-sm">
-                        {typeof decodedLink.embed_url === 'object' && (
-                          <>
-                            {selectedLink?.quality && (
-                              <div>
-                                <span className="text-gray-400">{t('download.quality')}</span>
-                                <span className="text-white ml-2">{selectedLink.quality}</span>
-                              </div>
-                            )}
-                            <div>
-                              <span className="text-gray-400">{t('download.sizeLabel')}</span>
-                              <span className="text-white ml-2">{getLinkSize(decodedLink)}</span>
-                            </div>
-                            {decodedLink.embed_url.view && (
-                              <div>
-                                <span className="text-gray-400">{t('download.viewsLabel')}</span>
-                                <span className="text-white ml-2">{decodedLink.embed_url.view}</span>
-                              </div>
-                            )}
-                            {decodedLink.embed_url.created_at && (
-                              <div>
-                                <span className="text-gray-400">{t('download.uploadDateLabel')}</span>
-                                <span className="text-white ml-2">{new Date(decodedLink.embed_url.created_at).toLocaleDateString(i18n.language)}</span>
-                              </div>
-                            )}
-                            {decodedLink.embed_url.id_user && (
-                              <div>
-                                <span className="text-gray-400">{t('download.uploadedBy')}</span>
-                                <span className="text-white ml-2">{decodedLink.embed_url.id_user}</span>
-                              </div>
-                            )}
-                          </>
-                        )}
-                        {/* Langue / sous-titres : download-premium ne les retourne pas,
-                            on retombe sur selectedLink (issu de /download/:type/:id). */}
-                        {(decodedLink.metadata?.language || selectedLink?.language) && (
-                          <div>
-                            <span className="text-gray-400">{t('download.languageLabel')}</span>
-                            <span className="text-white ml-2">{decodedLink.metadata?.language || selectedLink?.language}</span>
-                          </div>
-                        )}
-                        {(decodedLink.metadata?.sub || selectedLink?.sub) && (
-                          <div>
-                            <span className="text-gray-400">{t('download.subtitlesLabel')}</span>
-                            <span className="text-white ml-2">{decodedLink.metadata?.sub || selectedLink?.sub}</span>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Debrid section - VIP + 1fichier only */}
-                      {isVipUser && is1FichierLink(decodedLink) && (
-                        <div className="mt-3 p-3 sm:p-4 bg-gradient-to-r from-yellow-900/20 to-amber-900/20 rounded-xl border border-yellow-500/30">
-                          <div className="flex items-center gap-2 mb-2">
-                            <Crown className="w-4 h-4 text-yellow-400" />
-                            <span className="text-sm font-medium text-yellow-300">{t('download.vipDebridTitle')}</span>
-                          </div>
-                          <button
-                            onClick={() => {
-                              const linkUrl = getEmbedUrl(decodedLink!);
-                              if (linkUrl) navigate(`/debrid?link=${encodeURIComponent(linkUrl)}`);
-                            }}
-                            className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-yellow-600 hover:bg-yellow-700 rounded-lg text-white text-sm font-medium transition-colors"
-                          >
-                            <Unlock className="w-4 h-4" />
-                            {t('download.debridBtn')}
-                          </button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 text-xs sm:text-sm">
+                  {typeof decodedLink.embed_url === 'object' && (
+                    <>
+                      {selectedLink?.quality && (
+                        <div>
+                          <span className="text-gray-400">{t('download.quality')}</span>
+                          <span className="text-white ml-2">{selectedLink.quality}</span>
                         </div>
                       )}
-
+                      <div>
+                        <span className="text-gray-400">{t('download.sizeLabel')}</span>
+                        <span className="text-white ml-2">{getLinkSize(decodedLink)}</span>
+                      </div>
+                      {decodedLink.embed_url.view && (
+                        <div>
+                          <span className="text-gray-400">{t('download.viewsLabel')}</span>
+                          <span className="text-white ml-2">{decodedLink.embed_url.view}</span>
+                        </div>
+                      )}
+                      {decodedLink.embed_url.created_at && (
+                        <div>
+                          <span className="text-gray-400">{t('download.uploadDateLabel')}</span>
+                          <span className="text-white ml-2">{new Date(decodedLink.embed_url.created_at).toLocaleDateString(i18n.language)}</span>
+                        </div>
+                      )}
+                      {decodedLink.embed_url.id_user && (
+                        <div>
+                          <span className="text-gray-400">{t('download.uploadedBy')}</span>
+                          <span className="text-white ml-2">{decodedLink.embed_url.id_user}</span>
+                        </div>
+                      )}
+                    </>
+                  )}
+                  {/* Langue / sous-titres : download-premium ne les retourne pas,
+                      on retombe sur selectedLink (issu de /download/:type/:id). */}
+                  {(decodedLink.metadata?.language || selectedLink?.language) && (
+                    <div>
+                      <span className="text-gray-400">{t('download.languageLabel')}</span>
+                      <span className="text-white ml-2">{decodedLink.metadata?.language || selectedLink?.language}</span>
                     </div>
-                  ) : null}
-
-                  <SourceBanner />
+                  )}
+                  {(decodedLink.metadata?.sub || selectedLink?.sub) && (
+                    <div>
+                      <span className="text-gray-400">{t('download.subtitlesLabel')}</span>
+                      <span className="text-white ml-2">{decodedLink.metadata?.sub || selectedLink?.sub}</span>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+
+                {/* Debrid section - VIP + 1fichier only */}
+                {isVipUser && is1FichierLink(decodedLink) && (
+                  <div className="mt-3 p-3 sm:p-4 bg-gradient-to-r from-yellow-900/20 to-amber-900/20 rounded-xl border border-yellow-500/30">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Crown className="w-4 h-4 text-yellow-400" />
+                      <span className="text-sm font-medium text-yellow-300">{t('download.vipDebridTitle')}</span>
+                    </div>
+                    <button
+                      onClick={() => {
+                        const linkUrl = getEmbedUrl(decodedLink!);
+                        if (linkUrl) navigate(`/debrid?link=${encodeURIComponent(linkUrl)}`);
+                      }}
+                      className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-yellow-600 hover:bg-yellow-700 rounded-lg text-white text-sm font-medium transition-colors"
+                    >
+                      <Unlock className="w-4 h-4" />
+                      {t('download.debridBtn')}
+                    </button>
+                  </div>
+                )}
+
+              </div>
+            ) : null}
+
+            <SourceBanner />
+          </div>
+        )}
+      </div>
+    </ReusableModal>
   );
 };
 
@@ -869,6 +816,7 @@ const DownloadPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [loadingLinks, setLoadingLinks] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   
   // États pour les dropdowns
   const [isSeasonDropdownOpen, setIsSeasonDropdownOpen] = useState(false);
@@ -928,6 +876,7 @@ const DownloadPage: React.FC = () => {
     const fetchTMDBDetails = async () => {
       try {
         setLoading(true);
+        setError(null);
         const response = await axios.get(
           `https://api.themoviedb.org/3/${type}/${id}?api_key=${TMDB_API_KEY}&language=${getTmdbLanguage()}`
         );
@@ -937,7 +886,7 @@ const DownloadPage: React.FC = () => {
           setSeasons(response.data.seasons);
         }
       } catch (err) {
-        setError(t('download.errorLoadingDetails'));
+        setError(t('errors.serverSilent'));
       } finally {
         setLoading(false);
       }
@@ -946,7 +895,7 @@ const DownloadPage: React.FC = () => {
     if (id) {
       fetchTMDBDetails();
     }
-  }, [id, type]);
+  }, [id, type, attempt]);
 
   // Récupérer les épisodes pour la saison sélectionnée
   useEffect(() => {
@@ -1446,10 +1395,7 @@ const DownloadPage: React.FC = () => {
   if (loading) {
     return (
       <div className="min-h-screen bg-black flex items-center justify-center">
-        <div className="flex flex-col items-center justify-center">
-          <div className="animate-spin rounded-full h-16 w-16 border-t-2 border-red-500 mb-4"></div>
-          <p className="text-gray-400 text-center">{t('download.loadingDetails')}</p>
-        </div>
+        <Spinner label={t('download.loadingDetails')} />
       </div>
     );
   }
@@ -1459,10 +1405,7 @@ const DownloadPage: React.FC = () => {
   if (error && !tmdbDetails) {
     return (
       <div className="min-h-screen bg-black flex items-center justify-center">
-        <div className="text-center">
-          <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
-          <p className="text-white text-lg">{error}</p>
-        </div>
+        <LoadFailure title={error} onRetry={() => setAttempt((n) => n + 1)} />
       </div>
     );
   }
@@ -1470,7 +1413,7 @@ const DownloadPage: React.FC = () => {
   if (tmdbDetails && isFilteringDetailsByAge) {
     return (
       <div className="min-h-screen bg-black flex items-center justify-center">
-        <div className="animate-spin rounded-full h-16 w-16 border-t-2 border-b-2 border-red-500" />
+        <Spinner />
       </div>
     );
   }
@@ -1485,7 +1428,7 @@ const DownloadPage: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 lg:gap-8">
             {/* Informations du contenu */}
             <div className="lg:col-span-1">
-              <div className="bg-gray-800/50 rounded-xl p-4 sm:p-6 border border-gray-700/50">
+              <div className="bg-white/5 rounded-xl p-4 sm:p-6 border border-white/10">
                 <img
                   src={`https://image.tmdb.org/t/p/w500${tmdbDetails.poster_path}`}
                   alt={tmdbDetails.name || tmdbDetails.title}
@@ -1502,7 +1445,7 @@ const DownloadPage: React.FC = () => {
                 <div className="flex items-center gap-4 text-sm">
                   <div className="flex items-center gap-1">
                     <Star className="w-4 h-4 text-yellow-500" />
-                    <span>{Number(tmdbDetails.vote_average ?? 0).toFixed(1)}</span>
+                    <span>{formatRating(Number(tmdbDetails.vote_average ?? 0), i18n.language)}</span>
                   </div>
                   <div className="flex items-center gap-1">
                     <Calendar className="w-4 h-4 text-gray-400" />
@@ -1514,7 +1457,7 @@ const DownloadPage: React.FC = () => {
 
             {/* Sélection et liens */}
             <div className="lg:col-span-2">
-              <div className="bg-gray-800/50 rounded-xl p-4 sm:p-6 border border-gray-700/50">
+              <div className="bg-white/5 rounded-xl p-4 sm:p-6 border border-white/10">
                 {type === 'tv' ? (
                   <div className="space-y-4 sm:space-y-6">
                     {/* Sélection de saison */}
@@ -1563,13 +1506,13 @@ const DownloadPage: React.FC = () => {
                     <div className="space-y-2">
                       <div className="flex items-center gap-2">
                         <div className="relative">
-                          <input
+                          <Input
                             type="number"
                             value={directEpisodeInput}
                             onChange={(e) => setDirectEpisodeInput(e.target.value)}
                             placeholder={t('download.episodePlaceholder')}
                             min="1"
-                            className="w-32 px-3 py-2 pr-8 bg-white/5 border border-gray-700/50 rounded-xl text-white placeholder-gray-400 focus:outline-none focus:border-red-500/50 transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            className="w-32 pr-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                             onKeyPress={(e) => {
                               if (e.key === 'Enter') {
                                 handleDirectEpisodeSelect();
@@ -1609,7 +1552,7 @@ const DownloadPage: React.FC = () => {
                         <button
                           onClick={handleDirectEpisodeSelect}
                           disabled={loadingLinks}
-                          className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 disabled:cursor-not-allowed rounded-xl text-white text-sm transition-colors"
+                          className="px-4 py-2 bg-red-600 hover:bg-red-700 disabled:bg-white/10 disabled:cursor-not-allowed rounded-[14px] text-white text-sm transition-colors"
                         >
                           {loadingLinks ? t('download.loadingMore') : t('download.goBtn')}
                         </button>
@@ -1631,15 +1574,15 @@ const DownloadPage: React.FC = () => {
                   href="https://loadix.fun"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-4 sm:mt-6 flex items-center gap-3 sm:gap-4 p-3 sm:p-4 bg-gray-800/50 rounded-xl border border-gray-700/50 hover:border-red-500/50 transition-colors cursor-pointer group"
+                  className="mt-4 sm:mt-6 flex items-center gap-3 sm:gap-4 p-3 sm:p-4 bg-white/10 hover:bg-white/20 rounded-[14px] border border-white/10 hover:border-red-500/50 transition-colors cursor-pointer group"
                 >
-                  <div className="flex items-center justify-center w-10 h-10 sm:w-12 sm:h-12 rounded-lg bg-red-600/10 border border-red-500/20 shrink-0">
+                  <div className="flex items-center justify-center w-10 h-10 sm:w-12 sm:h-12 rounded-lg bg-white/10 border border-white/10 shrink-0">
                     <Download className="w-5 h-5 sm:w-6 sm:h-6 text-red-500" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-0.5">
                       <span className="text-sm sm:text-base font-semibold text-white group-hover:text-red-400 transition-colors">{t('download.adTitle')}</span>
-                      <span className="px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider rounded bg-red-500/10 text-red-400 border border-red-500/20">{t('download.adTag')}</span>
+                      <span className="px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider rounded bg-white/10 text-red-400 border border-white/10">{t('download.adTag')}</span>
                     </div>
                     <p className="text-xs sm:text-sm text-gray-400 leading-relaxed truncate">{t('download.adDescription')}</p>
                   </div>
@@ -1651,7 +1594,7 @@ const DownloadPage: React.FC = () => {
                   <button
                     onClick={handleGetLinks}
                     disabled={loadingLinks}
-                    className="w-full flex items-center justify-center gap-2 px-4 sm:px-6 py-3 bg-red-600 hover:bg-red-700 disabled:bg-gray-600 rounded-xl transition-colors text-sm sm:text-base"
+                    className="w-full flex items-center justify-center gap-2 px-4 sm:px-6 py-3 bg-red-600 hover:bg-red-700 disabled:bg-white/10 rounded-[14px] transition-colors text-sm sm:text-base"
                   >
                     {loadingLinks ? (
                       <Loader className="w-5 h-5 animate-spin" />
@@ -1677,7 +1620,7 @@ const DownloadPage: React.FC = () => {
                       {sortDownloadLinks(downloadLinks).map((link) => (
                         <div
                           key={link.id}
-                          className="p-3 sm:p-4 bg-gray-800/50 rounded-xl border border-gray-700/50 cursor-pointer hover:border-red-500/50 transition-colors duration-200"
+                          className="p-3 sm:p-4 bg-white/5 rounded-xl border border-white/10 cursor-pointer hover:border-red-500/50 transition-colors duration-200"
                           onClick={() => handleLinkSelect(link)}
                         >
                           <div className="flex items-center justify-between mb-2">
@@ -1693,7 +1636,7 @@ const DownloadPage: React.FC = () => {
                               <span className="font-medium text-sm sm:text-base truncate">{link.provider}</span>
                               {link.source === 'movix' && (
                                 <span
-                                  className="inline-block ml-2 px-2 py-0.5 text-xs font-semibold rounded bg-blue-500 text-white"
+                                  className="inline-block ml-2 px-2 py-0.5 text-xs font-semibold rounded bg-red-600 text-white"
                                   title={
                                     link.added_by
                                       ? `Ajouté par ${link.added_by.username}${link.added_at ? ` le ${new Date(link.added_at).toLocaleDateString(i18n.language)}` : ''}`
@@ -1710,7 +1653,7 @@ const DownloadPage: React.FC = () => {
                               )}
                             </div>
                             {link.quality && (
-                              <span className="text-xs bg-blue-600 text-white px-1.5 py-0.5 sm:px-2 sm:py-1 rounded flex-shrink-0">
+                              <span className="text-xs bg-red-600 text-white px-1.5 py-0.5 sm:px-2 sm:py-1 rounded flex-shrink-0">
                                 {link.quality}
                               </span>
                             )}
@@ -1749,7 +1692,7 @@ const DownloadPage: React.FC = () => {
                 )}
 
                 {error && (
-                  <div className="mt-4 p-3 sm:p-4 bg-red-900/20 border border-red-500/50 rounded-xl backdrop-blur-sm">
+                  <div className="mt-4 p-3 sm:p-4 bg-white/10 border border-white/10 rounded-xl backdrop-blur-sm">
                     <div className="flex flex-col gap-2">
                       <div className="flex items-center gap-2 text-red-400 text-sm sm:text-base">
                         <AlertCircle className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0" />

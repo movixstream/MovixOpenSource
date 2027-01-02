@@ -65,6 +65,48 @@ function isValidManifest(obj: unknown): obj is Manifest {
   );
 }
 
+export type AltStoreRelease = Readonly<{
+  version: string;
+  buildNumber: number;
+  bundleIdentifier: string;
+}>;
+
+/** Dernière version installable depuis une source AltStore, ou null. */
+export async function fetchAltStoreRelease(
+  sourceUrl: string,
+): Promise<AltStoreRelease | null> {
+  try {
+    const res = await fetchWithTimeout(
+      `${sourceUrl}?_=${Date.now()}`,
+      UPDATE_CHECK.TIMEOUT_MS,
+    );
+    if (!res.ok) {
+      console.warn('[versionCheck] AltStore source status', res.status);
+      return null;
+    }
+    const app = (await res.json())?.apps?.[0];
+    // Une source AltStore liste ses versions de la plus récente à la plus ancienne.
+    const latest = app?.versions?.[0];
+    const buildNumber = Number(latest?.buildVersion);
+    if (
+      typeof app?.bundleIdentifier !== 'string' ||
+      typeof latest?.version !== 'string' ||
+      !Number.isSafeInteger(buildNumber)
+    ) {
+      console.warn('[versionCheck] AltStore source invalid');
+      return null;
+    }
+    return {
+      version: latest.version,
+      buildNumber,
+      bundleIdentifier: app.bundleIdentifier,
+    };
+  } catch (err) {
+    console.warn('[versionCheck] AltStore source error', err);
+    return null;
+  }
+}
+
 export async function fetchLatestVersion(
   githubUrl: string,
 ): Promise<VersionCheckResult> {

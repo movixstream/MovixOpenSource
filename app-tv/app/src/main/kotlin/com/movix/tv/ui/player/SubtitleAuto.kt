@@ -15,33 +15,42 @@ object SubtitleAuto {
     const val OFF = PlaybackPrefs.OFF
 
     /**
-     * Choix à appliquer pour [pref] (`null` : règle d'origine, [OFF], ou un
+     * Choix à appliquer pour [pref] (`null` : règle d'office, [OFF], ou un
      * code de langue), ou `null` s'il faut attendre : rien dans la langue
-     * voulue pour l'instant. Ordre de recherche : sous-titres de la source
-     * (la piste « par défaut » d'abord), pistes du flux, puis en ligne
-     * ([searched] arrive trié, les plus téléchargés d'abord).
-     *
-     * [audioLang] : langue du son lu (« fr », « ja »…), `null` si inconnue.
-     * Son étranger (japonais, anglais…) : jamais de sous-titres « forcés »,
-     * qui ne traduisent que quelques passages ; sans préférence, les
-     * français complets de la source s'ouvrent d'office.
+     * voulue pour l'instant. [searched] arrive trié, les plus téléchargés
+     * d'abord. [audioLang] : langue du son lu (« fr », « ja »…), `null` si
+     * inconnue. Même règle que `src/utils/autoTracks.ts`, qui l'explique.
      */
     fun pick(pref: String?, source: PlaybackSource, embedded: List<TrackOption>, searched: List<SubtitleTrack>, audioLang: String? = null): SubtitleChoice? {
         val foreign = audioLang != null && audioLang != "fr"
-        val subtitles = if (foreign) source.subtitles.filterNot { it.forced } else source.subtitles
-        if (pref == null) {
-            if (foreign) subtitles.firstOrNull { langOf(it.lang) == "fr" }?.let { return SubtitleChoice.External(it) }
-            // Règle d'avant les préférences : français d'office pour une VOSTFR, ou la piste par défaut.
-            val fr = subtitles.firstOrNull { it.lang.startsWith("fr") } ?: subtitles.firstOrNull { it.isDefault }
-            return if (fr != null && (source.language == Lang.VOSTFR || fr.isDefault)) SubtitleChoice.External(fr) else SubtitleChoice.Off
-        }
         if (pref == OFF) return SubtitleChoice.Off
-        val own = subtitles.filter { langOf(it.lang) == pref }
-        (own.firstOrNull { it.isDefault } ?: own.firstOrNull())?.let { return SubtitleChoice.External(it) }
-        embedded.firstOrNull { langOf(it.language) == pref }?.let { return SubtitleChoice.Embedded(it) }
-        searched.firstOrNull { langOf(it.lang) == pref }?.let { return SubtitleChoice.External(it) }
+        val own = source.subtitles.map { Track(SubtitleChoice.External(it), langOf(it.lang), it.forced, it.isDefault) } +
+            embedded.map { Track(SubtitleChoice.Embedded(it), langOf(it.language), it.forced, it.isDefault) }
+        val online = searched.map { Track(SubtitleChoice.External(it), langOf(it.lang), it.forced, it.isDefault) }
+        if (pref == null) {
+            val vostfr = source.language == Lang.VOSTFR
+            val full = { t: Track -> t.lang == "fr" && !t.forced }
+            val found = when {
+                audioLang == "fr" -> own.firstOrNull { it.lang == "fr" && it.forced }
+                audioLang == null && !vostfr -> own.firstOrNull { it.isDefault }
+                else -> own.firstOrNull(full) ?: online.takeIf { foreign && !vostfr }?.firstOrNull(full)
+            }
+            return found?.choice ?: SubtitleChoice.Off
+        }
+        val right = { t: Track -> t.lang == pref && !(foreign && t.forced) }
+        (own.firstOrNull { right(it) && it.isDefault } ?: own.firstOrNull(right) ?: online.firstOrNull(right))?.let { return it.choice }
         return null
     }
+
+    private class Track(val choice: SubtitleChoice, val lang: String?, val forced: Boolean, val isDefault: Boolean)
+
+    /**
+     * Piste audio à lancer, -1 pour garder celle du lecteur. [wanted] : langue
+     * réglée, français au départ. Une version originale sous-titrée garde le
+     * son d'origine.
+     */
+    fun audio(languages: List<String?>, wanted: String, original: Boolean): Int =
+        languages.indexOfFirst { if (original && wanted == "fr") it != null && it != "fr" else it == wanted }
 
     /**
      * Version qui sert de clé à la préférence de sous-titres : le son lu

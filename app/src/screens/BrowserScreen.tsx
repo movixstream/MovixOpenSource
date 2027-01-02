@@ -6,10 +6,8 @@ import {
   BackHandler,
   Platform,
   Modal,
-  TouchableOpacity,
   ActivityIndicator,
   AppState,
-  PlatformColor,
   StatusBar,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,11 +18,13 @@ import WebViewBrowser, { type WebViewBrowserRef } from '../components/WebViewBro
 import BrowserToolbar from '../components/BrowserToolbar';
 import IOSBrowserToolbar from '../components/ios/IOSBrowserToolbar';
 import AppButton from '../components/AppButton';
+import { DialogProvider } from '../components/Dialog';
 import MiniPill from '../components/MiniPill';
 import MirrorErrorScreen from '../components/MirrorErrorScreen';
 import { setLocalPlaybackAwake } from '../services/playbackAwake';
 import { setPictureInPicturePlaybackActive } from '../services/pictureInPicture';
 import { useBrowserUIPrefs } from '../hooks/useBrowserUIPrefs';
+import { useReduceMotion } from '../hooks/useReduceMotion';
 import {
   getAppChromeState,
   resetAppChromeState,
@@ -34,6 +34,8 @@ import { setSystemBarsImmersive } from '../services/systemBars';
 import { APP_EXIT_FULLSCREEN_EVENT } from '../injection/app-chrome-shim';
 import { useAddress } from '../context/AddressContext';
 import SettingsScreen from './SettingsScreen';
+import { t } from '../i18n';
+import { COLORS } from '../theme';
 
 const MAX_NETWORK_RETRIES = 2;
 const NETWORK_RETRY_WINDOW_MS = 30_000;
@@ -43,6 +45,7 @@ const EXIT_FULLSCREEN_GRACE_MS = 400;
 
 export default function BrowserScreen() {
   const insets = useSafeAreaInsets();
+  const reduceMotion = useReduceMotion();
   const webViewRef = useRef<WebViewBrowserRef>(null);
   const { prefs: uiPrefs } = useBrowserUIPrefs();
   const { config, isLoading, refresh } = useAddress();
@@ -205,7 +208,7 @@ export default function BrowserScreen() {
   if (isLoading || !config) {
     return (
       <View style={[styles.container, styles.centered, { paddingTop: insets.top }]}>
-        <ActivityIndicator size="large" color="#8b5cf6" />
+        <ActivityIndicator size="large" color={COLORS.red} />
       </View>
     );
   }
@@ -269,34 +272,26 @@ export default function BrowserScreen() {
 
       <Modal
         visible={!isPictureInPictureActive && settingsVisible}
-        animationType="slide"
+        animationType={reduceMotion ? 'none' : 'slide'}
         onRequestClose={closeSettings}>
-        <View style={[styles.modalContainer, { paddingTop: insets.top }]}>
-          {Platform.OS === 'ios' ? (
-            // Pas de surface en verre sous le bouton : Liquid Glass ne doit
-            // pas s'empiler sur une autre couche de verre.
-            <View style={styles.modalHeaderIOS}>
-              <AppButton
-                title="Fermer"
-                compact
-                accessibilityLabel="Fermer les paramètres"
-                onPress={closeSettings}
-                style={styles.closeButtonIOS}
-              />
-              <Text style={styles.modalTitle}>Paramètres</Text>
-              <View style={styles.closeButtonIOS} />
-            </View>
-          ) : (
+        <DialogProvider>
+          <View style={[styles.modalContainer, { paddingTop: insets.top }]}>
+            {/* Pas de surface en verre sous le bouton : Liquid Glass ne doit
+                pas s'empiler sur une autre couche de verre. */}
             <View style={styles.modalHeader}>
-              <TouchableOpacity onPress={closeSettings} style={styles.closeButton}>
-                <Text style={styles.closeText}>Fermer</Text>
-              </TouchableOpacity>
-              <Text style={styles.modalTitle}>Paramètres</Text>
+              <AppButton
+                title={t('Fermer')}
+                compact
+                accessibilityLabel={t('Fermer les paramètres')}
+                onPress={closeSettings}
+                style={styles.closeButton}
+              />
+              <Text style={styles.modalTitle}>{t('Paramètres')}</Text>
               <View style={styles.closeButton} />
             </View>
-          )}
-          <SettingsScreen />
-        </View>
+            <SettingsScreen />
+          </View>
+        </DialogProvider>
       </Modal>
 
       {!isPictureInPictureActive && !immersive && navBarHidden && (
@@ -309,7 +304,7 @@ export default function BrowserScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0a0a0a',
+    backgroundColor: COLORS.background,
   },
   centered: {
     justifyContent: 'center',
@@ -320,41 +315,23 @@ const styles = StyleSheet.create({
   },
   modalContainer: {
     flex: 1,
-    backgroundColor: '#0a0a0a',
+    backgroundColor: COLORS.background,
   },
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 14,
-    backgroundColor: '#111111',
+    paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#1f1f1f',
-  },
-  modalHeaderIOS: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    minHeight: 56,
+    borderBottomColor: COLORS.border,
   },
   modalTitle: {
-    color: Platform.OS === 'ios' ? PlatformColor('labelColor') : '#ffffff',
+    color: COLORS.text,
     fontSize: 17,
     fontWeight: '600',
   },
   closeButton: {
-    width: 60,
-    minHeight: 44,
-    justifyContent: 'center',
-  },
-  closeButtonIOS: {
     width: 100,
-  },
-  closeText: {
-    color: Platform.OS === 'ios' ? PlatformColor('systemPurpleColor') : '#8b5cf6',
-    fontSize: 15,
-    fontWeight: '500',
   },
 });

@@ -59,7 +59,7 @@ class AccountApiTest {
         server.enqueue(MockResponse.Builder().body("""{"success":true,"profiles":[
             {"id":"a","ageRestriction":12},{"id":"b","ageRestriction":"16"},{"id":"c","ageRestriction":7.0},
             {"id":"d"},{"id":"e","ageRestriction":null},{"id":"f","ageRestriction":"abc"},{"id":"g","ageRestriction":true}]}""").build())
-        val list = api.profiles("jwt")
+        val list = api.profiles("jwt").profiles
         assertEquals(listOf("a", "b", "c", "d", "e", "f", "g"), list.map { it.id })
         assertEquals(12, list[0].ageRestriction)
         assertEquals(16, list[1].ageRestriction)

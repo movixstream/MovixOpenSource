@@ -71,8 +71,8 @@ class UpdateRulesTest {
     fun checkAtMostEvery12Hours() {
         val h = 60L * 60 * 1000
         assertTrue(UpdateRules.isCheckDue(null, 100 * h))
-        assertFalse(UpdateRules.isCheckDue(100 * h, 111 * h))
-        assertTrue(UpdateRules.isCheckDue(100 * h, 112 * h))
+        assertFalse(UpdateRules.isCheckDue(100 * h, 123 * h))
+        assertTrue(UpdateRules.isCheckDue(100 * h, 124 * h))
         // Horloge revenue en arrière (télé sans heure réseau) : on revérifie.
         assertTrue(UpdateRules.isCheckDue(100 * h, 50 * h))
     }

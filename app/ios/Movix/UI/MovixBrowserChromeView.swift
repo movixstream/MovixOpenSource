@@ -144,32 +144,32 @@ struct MovixBrowserChromeContent: View {
     .frame(maxWidth: .infinity, minHeight: 44)
     .modifier(MovixGlassCapsule())
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel(Text("Adresse"))
-    .accessibilityValue(Text(model.dnsEnabled ? "\(model.domain), DNS sécurisé activé" : model.domain))
+    .accessibilityLabel(Text(NSLocalizedString("Adresse", comment: "")))
+    .accessibilityValue(Text(model.dnsEnabled ? String(format: NSLocalizedString("%@, DNS sécurisé activé", comment: ""), model.domain) : model.domain))
   }
 
   private var navigationBar: some View {
     HStack(spacing: 6) {
-      iconButton("chevron.backward", label: "Page précédente", enabled: model.canGoBack) {
+      iconButton("chevron.backward", label: NSLocalizedString("Page précédente", comment: ""), enabled: model.canGoBack) {
         model.onGoBack?()
       }
       Spacer(minLength: 0)
-      iconButton("chevron.forward", label: "Page suivante", enabled: model.canGoForward) {
+      iconButton("chevron.forward", label: NSLocalizedString("Page suivante", comment: ""), enabled: model.canGoForward) {
         model.onGoForward?()
       }
       Spacer(minLength: 0)
       iconButton(
         model.loading ? "xmark" : "arrow.clockwise",
-        label: model.loading ? "Arrêter le chargement" : "Recharger"
+        label: model.loading ? NSLocalizedString("Arrêter le chargement", comment: "") : NSLocalizedString("Recharger", comment: "")
       ) {
         model.onReload?()
       }
       Spacer(minLength: 0)
-      iconButton("house", label: "Accueil") {
+      iconButton("house", label: NSLocalizedString("Accueil", comment: "")) {
         model.onHome?()
       }
       Spacer(minLength: 0)
-      iconButton("gearshape", label: "Réglages") {
+      iconButton("gearshape", label: NSLocalizedString("Réglages", comment: "")) {
         model.onSettings?()
       }
     }

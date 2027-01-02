@@ -101,7 +101,7 @@ const HeroPromoImageField: React.FC<HeroPromoImageFieldProps> = ({ id, label, hi
               type="button"
               onClick={() => inputRef.current?.click()}
               disabled={uploading}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/15 px-3 text-xs font-medium text-white/80 transition-colors hover:border-white/30 hover:bg-white/5 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50 disabled:opacity-40"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/15 px-3 text-xs font-medium text-white/80 transition-colors hover:border-white/30 hover:bg-white/5 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-40"
             >
               <Upload className="h-3.5 w-3.5 text-white opacity-70" aria-hidden="true" />
               {uploading
@@ -113,7 +113,7 @@ const HeroPromoImageField: React.FC<HeroPromoImageFieldProps> = ({ id, label, hi
                 type="button"
                 onClick={() => onChange('')}
                 disabled={uploading}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-red-400/25 px-3 text-xs font-medium text-red-200 transition-colors hover:border-red-400/45 hover:bg-red-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50 disabled:opacity-40"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/10 px-3 text-xs font-medium text-red-400 transition-colors hover:border-white/10 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-40"
               >
                 <Trash2 className="h-3.5 w-3.5 text-red-300" aria-hidden="true" />
                 {t('heroPromo.admin.fields.remove')}

@@ -1,7 +1,7 @@
 import type { KeyboardEvent, ReactNode, RefObject } from 'react';
-import { Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import MarkdownToolbar from '@/components/MarkdownToolbar';
+import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
 import { DetailsButton } from '../DetailsButton';
 import { commentMarkdownComponents } from './markdownComponents';
@@ -31,29 +31,13 @@ export interface CommentBoxProps {
   className?: string;
 }
 
-/** Case « Spoiler » : une vraie case à cocher, dessinée aux couleurs des fiches. */
+/** Case « Spoiler », avec une zone à toucher de 44 px sur téléphone. */
 function SpoilerCheck({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
   const { t } = useTranslation();
   return (
     <label className="group inline-flex min-h-11 cursor-pointer select-none items-center gap-2 md:min-h-0">
-      <input
-        type="checkbox"
-        className="peer sr-only"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-      />
-      <span
-        aria-hidden="true"
-        className={cn(
-          'flex size-[18px] flex-none items-center justify-center rounded-[5px] border border-white/35',
-          'transition-colors duration-200 group-hover:border-white/60 motion-reduce:transition-none',
-          'peer-checked:border-red-600 peer-checked:bg-red-600 peer-focus-visible:ring-2 peer-focus-visible:ring-white',
-          '[&>svg]:opacity-0 peer-checked:[&>svg]:opacity-100',
-        )}
-      >
-        <Check className="size-3 text-white transition-opacity duration-150 motion-reduce:transition-none" strokeWidth={3} />
-      </span>
-      <span className="transition-colors duration-200 group-hover:text-white peer-checked:text-white motion-reduce:transition-none">
+      <Checkbox checked={checked} onCheckedChange={onChange} />
+      <span className={cn('transition-colors duration-200 group-hover:text-white motion-reduce:transition-none', checked && 'text-white')}>
         {t('common.spoiler')}
       </span>
     </label>

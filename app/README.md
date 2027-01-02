@@ -25,6 +25,7 @@ app/
 │   │   ├── bridge-runtime.ts     # JS injecté dans le WebView (API GM_*)
 │   │   ├── inject.ts             # Assembleur bridge + userscript
 │   │   └── userscript-source.ts  # Source du userscript (auto-généré)
+│   ├── i18n/                     # Français et anglais
 │   └── config/
 │       └── index.ts              # Configuration de l'app
 ├── android/                       # Code natif Android (VPN DNS)
@@ -126,6 +127,8 @@ Dans SideStore ou AltStore : **Sources → + → coller cette URL**. Movix appar
 
 L'identifiant de la source (`com.movix.source`) et celui de l'app (`com.movix.app`) ne doivent jamais changer : les stores s'en servent comme clés primaires.
 
+Pour une version publiée sur AltStore PAL, ajouter l'adresse de sa source dans `app.json`, clé `altStorePalSourceUrl`, avant la compilation : l'appli annonce alors seulement les versions de cette source et ouvre AltStore pour l'installer.
+
 ### Scarlet
 
 Scarlet a son propre format ; le même job génère `app/movix-scarlet-source.json`, qui pointe vers la même IPA :
@@ -168,3 +171,4 @@ Puis rebuild l'app.
 - Pour iOS, le bridging header doit pointer vers `Movix-Bridging-Header.h`
 - L'app reste dans le VPN DNS (sinon le WebView contournerait le DNS) ; ses propres sockets vers Cloudflare sont protégées par `protect()` pour éviter les boucles
 - Le mode audio en arrière-plan est activé pour la lecture vidéo continue
+- Langue : français si le téléphone est en français, sinon anglais. Un texte nouveau s'ajoute dans `src/i18n/en.json`, la phrase française servant de clé. Les textes natifs sont dans `res/values*` (Android) et `*.lproj` (iOS).

@@ -2,6 +2,8 @@ import React, { createContext, useContext, useState, useEffect, useMemo, useRef,
 import axios from 'axios';
 import i18n from '../i18n';
 import { searchIndexedMedia, type IndexedMedia } from '../utils/mediaSearchIndex';
+import { fetchPopularTitles } from '../services/popularTitles';
+import { popularFirst } from '../utils/popularFirst';
 import { getTmdbLanguage } from '../i18n';
 import { TmdbKeyword, fetchTmdbMediaKeywordIds, searchTmdbKeywords } from '../utils/tmdbKeywords';
 import { hasUsefulContent, isReleased } from '../utils/searchResultFilters';
@@ -44,7 +46,8 @@ const mergeAltOverviews = (primary: any[], alt: any[]): any[] => {
 // note entre en jeu (filtre ou tri), on exige un minimum de votes : mesuré sur
 // TMDB, « documentaires, note ≥ 8, français » renvoyait 187 pages dont la
 // médiane était à 1 vote par fiche.
-export const MIN_VOTE_COUNT_WHEN_RATING_MATTERS = 5;
+// Même seuil que « Filtrer » sur les applis télé.
+export const MIN_VOTE_COUNT_WHEN_RATING_MATTERS = 100;
 
 // Une recherche texte combinée à des filtres (genre, note, langue, année,
 // pays) ne peut pas être filtrée par TMDB : `search/*` n'accepte aucun de ces
@@ -216,37 +219,6 @@ export const useSearch = () => {
     throw new Error('useSearch must be used within a SearchProvider');
   }
   return context;
-};
-
-// Ajout du mapping statique des genres TMDB -> français
-const GENRES_FR: Record<number, string> = {
-  28: 'Action',
-  12: 'Aventure',
-  16: 'Animation',
-  35: 'Comédie',
-  80: 'Crime',
-  99: 'Documentaire',
-  18: 'Drame',
-  10751: 'Famille',
-  14: 'Fantastique',
-  36: 'Histoire',
-  27: 'Horreur',
-  10402: 'Musique',
-  9648: 'Mystère',
-  10749: 'Romance',
-  878: 'Science-Fiction',
-  10770: 'Téléfilm',
-  53: 'Thriller',
-  10752: 'Guerre',
-  37: 'Western',
-  10759: 'Action & Aventure',
-  10762: 'Enfants',
-  10763: 'Actualités',
-  10764: 'Téléréalité',
-  10765: 'Science-Fiction & Fantastique',
-  10766: 'Feuilleton',
-  10767: 'Talk-show',
-  10768: 'Guerre & Politique'
 };
 
 /** Une entrée du catalogue local, au format des résultats TMDB. */
@@ -424,9 +396,10 @@ export const SearchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         sort_by: 'popularity.desc'
       };
 
-      const [response, altResults] = await Promise.all([
+      const [response, altResults, popular] = await Promise.all([
         axios.get(`https://api.themoviedb.org/3/search/multi`, { params }),
-        fetchAltLanguageResults(`https://api.themoviedb.org/3/search/multi`, params)
+        fetchAltLanguageResults(`https://api.themoviedb.org/3/search/multi`, params),
+        fetchPopularTitles(searchQuery)
       ]);
 
       let rawResults = mergeAltOverviews(response.data.results, altResults)
@@ -457,9 +430,9 @@ export const SearchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         rawResults = [...movieResults, ...tvResults].filter((item: any) => item.poster_path);
       }
 
-      const suggestions = rawResults
-        // Tri par popularité décroissante pour afficher d'abord les plus populaires
-        .sort((a: any, b: any) => b.popularity - a.popularity)
+      // Tri par popularité décroissante pour afficher d'abord les plus populaires
+      rawResults.sort((a: any, b: any) => b.popularity - a.popularity);
+      const suggestions = popularFirst(popular, rawResults)
         .slice(0, 5); // Limit to 5 suggestions
 
       setAutocompleteSuggestions(suggestions);
@@ -598,8 +571,10 @@ export const SearchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setError(null);
 
     try {
+      const popularTitles = query && !hasFilters && pageNum === 1 ? fetchPopularTitles(query) : null;
       let searchResults: SearchResult[] = [];
       let tmdbInitialResults: any[] = [];
+      let tmdbFailure: unknown = null;
       let currentTotalPages = 0;
 
       // Filtres que TMDB n'applique pas sur `search/*` : vérifiés côté client.
@@ -808,6 +783,7 @@ export const SearchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           console.log('Initial TMDB results count:', tmdbInitialResults.length);
         } catch (error) {
           console.error('Error getting initial TMDB results:', error);
+          tmdbFailure = error;
         }
 
         tmdbInitialResults = tmdbInitialResults.filter(matchesQueryFilters);
@@ -849,6 +825,9 @@ export const SearchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         // client élimine ensuite page après page. Désactivable dans l'UI.
         if (filterLowVotes && (minRating > 0 || sortBy.startsWith('vote_average'))) {
           baseParams['vote_count.gte'] = MIN_VOTE_COUNT_WHEN_RATING_MATTERS;
+        } else if (filterLowVotes && sortBy.startsWith('primary_release_date')) {
+          // Le tri par date commence sinon par des fiches vides.
+          baseParams['vote_count.gte'] = 5;
         }
         if (selectedLanguage) {
           baseParams.with_original_language = selectedLanguage;
@@ -868,9 +847,9 @@ export const SearchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           if (peopleIds) baseParams.with_people = peopleIds;
         }
         // Paramètres propres à chaque endpoint : TMDB ignore en silence
-        // `primary_release_year` et `with_release_type` sur discover/tv, donc
-        // en mode « tout » les séries n'étaient pas filtrées par année.
-        const movieParams: Record<string, unknown> = { ...baseParams, with_release_type: '2|3' };
+        // `primary_release_year` sur discover/tv, donc en mode « tout » les
+        // séries n'étaient pas filtrées par année.
+        const movieParams: Record<string, unknown> = { ...baseParams };
         const tvParams: Record<string, unknown> = { ...baseParams };
         if (year) {
           movieParams.primary_release_year = year;
@@ -951,6 +930,8 @@ export const SearchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         }
       }
 
+      if (popularTitles) searchResults = popularFirst((await popularTitles).filter(matchesQueryFilters), searchResults);
+
       // Le catalogue local prolonge TMDB là où il est aveugle : mots-clés,
       // titres alternatifs, thèmes et personnages des fiches déjà ouvertes.
       // Uniquement en première page, et derrière les résultats de TMDB — ce
@@ -968,6 +949,12 @@ export const SearchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         searchResults = [...searchResults, ...fromIndex];
       }
 
+      // Le catalogue local peut répondre quand TMDB est en panne : on montre ce qu'il a.
+      if (tmdbFailure) {
+        if (searchResults.length === 0) throw tmdbFailure;
+        setError(i18n.t('search.searchError'));
+      }
+
       if (isNewSearch) {
         setResults(searchResults);
       } else {
@@ -978,6 +965,11 @@ export const SearchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     } catch (error) {
       console.error('Error searching:', error);
       setError(i18n.t('search.searchError'));
+      // Page suivante en panne : les titres déjà affichés restent.
+      if (pageNum === 1) {
+        setResults([]);
+        setTotalPages(0);
+      }
     } finally {
       setLoading(false);
       setIsLoading(false);
@@ -1102,11 +1094,7 @@ export const SearchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             .map((genre) => JSON.parse(genre));
         }
 
-        // Remplacement des noms par les noms français
-        setGenres(filteredGenres.map((genre: Genre) => ({
-          ...genre,
-          name: genre.name || GENRES_FR[genre.id] || ''
-        })));
+        setGenres(filteredGenres);
         // Garder les genres encore valables pour ce type au lieu de tout vider.
         const validIds = new Set(filteredGenres.map((genre) => genre.id));
         setSelectedGenres((prev) => prev.filter((id) => validIds.has(id)));

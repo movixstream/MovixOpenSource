@@ -88,10 +88,10 @@ fun LinkScreen(onLinked: () -> Unit, onUseVipKey: () -> Unit, onLater: () -> Uni
             val poll = runCatching { container.accountApi.poll(s.deviceCode) }.getOrNull() ?: continue
             when (poll.status) {
                 "approved" -> {
-                    if (container.accounts.onLinked(poll) != null) {
-                        container.sync.onLinked()
-                        onLinked()
-                    }
+                    // Réponse incomplète : ce code ne servira plus, un nouveau est demandé.
+                    if (container.accounts.onLinked(poll) == null) break
+                    container.sync.onLinked()
+                    onLinked()
                     return@LaunchedEffect
                 }
                 "slow_down" -> interval += 5_000
@@ -150,7 +150,7 @@ fun LinkScreen(onLinked: () -> Unit, onUseVipKey: () -> Unit, onLater: () -> Uni
                     start == null -> stringResource(R.string.link_loading)
                     else -> stringResource(R.string.link_expires, remaining / 60, remaining % 60)
                 },
-                style = MovixType.Meta.copy(color = if (failed) MovixColors.Red else MovixColors.Muted),
+                style = MovixType.Meta.copy(color = if (failed) MovixColors.Error else MovixColors.Muted),
             )
         }
 
@@ -194,7 +194,7 @@ private fun Step(n: Int, text: androidx.compose.ui.text.AnnotatedString) {
 
 /** QR dessiné à la main (modules noirs sur la carte claire), recalculé seulement si l'URL change. */
 @Composable
-private fun Qr(content: String, modifier: Modifier) {
+internal fun Qr(content: String, modifier: Modifier) {
     val qr = remember(content) { runCatching { QrCode.encodeText(content, QrCode.Ecc.MEDIUM) }.getOrNull() } ?: return
     Canvas(modifier) {
         val cell = size.minDimension / qr.size

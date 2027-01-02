@@ -13,7 +13,9 @@ import { useVipModal } from '../context/VipModalContext';
 import { isUserVip } from '../utils/authUtils';
 import { checkVipStatus } from '../utils/vipUtils';
 import { useProfile } from '../context/ProfileContext';
-import { broadcastAuthChange, clearStoredAuthSession } from '../utils/accountAuth';
+import { useParentalCode } from '../context/ParentalCodeContext';
+import { limitOf, loosens } from '../utils/parentalCode';
+import { endSession, sendPendingSync, waitBeforeLogout } from '../utils/accountAuth';
 import { readLocalStorage } from '../utils/browserStorage';
 import { isTvPlatform } from '../utils/tvPlatform';
 import { getOverlayPortalRoot } from '../utils/overlayPortal';
@@ -61,7 +63,7 @@ const ICON_CLASS = 'h-[18px] w-[18px] shrink-0 text-white opacity-45 transition-
 const SHEET_HOVER = '[@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/[0.05]';
 
 const rowClass = (variant: MenuVariant, extra?: string) => cn(
-  'group flex w-full items-center gap-3 rounded-xl px-3 text-left outline-none transition-colors duration-150 active:bg-white/[0.07] focus-visible:ring-1 focus-visible:ring-white/25',
+  'group flex w-full items-center gap-3 rounded-xl px-3 text-left outline-none transition-colors duration-150 active:bg-white/[0.07] focus-visible:ring-2 focus-visible:ring-white',
   variant === 'sheet' ? cn('py-3 text-base', SHEET_HOVER) : 'py-2.5 text-sm',
   extra ?? 'text-white/85',
 );
@@ -108,6 +110,8 @@ const ProfileMenu: React.FC = () => {
   } catch {
     // ProfileProvider might not be available yet
   }
+
+  const { hasCode, askCode } = useParentalCode();
 
   const profileImage = currentProfile?.avatar || DEFAULT_AVATAR;
   const username = currentProfile?.name || '';
@@ -243,28 +247,30 @@ const ProfileMenu: React.FC = () => {
   useSheetScrollLock(isOpen && !isDesktopNav, scrollerRef);
 
   const handleLogout = async () => {
+    // Se déconnecter fait sortir de la limite d'âge : même règle que les télés.
+    if (hasCode && loosens(limitOf(currentProfile), 0) && await askCode() === null) return;
+    await sendPendingSync();
     const sessionId = localStorage.getItem('session_id');
     const token = localStorage.getItem('auth_token');
 
     // Tenter de supprimer la session courante côté serveur si possible
     try {
       if (sessionId && token) {
-        await fetch(`${import.meta.env.VITE_MAIN_API}/api/sessions/delete`, {
+        await waitBeforeLogout(fetch(`${import.meta.env.VITE_MAIN_API}/api/sessions/delete`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${token}`
           },
           body: JSON.stringify({ sessionId })
-        });
+        }), 5_000);
       }
     } catch (err) {
       console.error('Erreur suppression de la session lors de la déconnexion:', err);
     }
 
     try {
-      clearStoredAuthSession();
-      broadcastAuthChange();
+      endSession();
     } catch { /* Stockage inaccessible : la redirection déconnecte quand même l'affichage. */ }
     setIsAuthenticated(false);
     setIsOpen(false);
@@ -493,7 +499,7 @@ const ProfileMenu: React.FC = () => {
         aria-label={isAuthenticated ? (username || t('header.profile')) : t('auth.login')}
         onClick={() => setIsOpen((open) => !open)}
         className={cn(
-          'flex h-9 min-w-9 shrink-0 items-center justify-center gap-2 rounded-full border outline-none transition-[color,background-color,border-color] duration-200 focus-visible:ring-2 focus-visible:ring-white/40 sm:pl-1 sm:pr-2.5',
+          'flex h-9 min-w-9 shrink-0 items-center justify-center gap-2 rounded-full border outline-none transition-[color,background-color,border-color] duration-200 focus-visible:ring-2 focus-visible:ring-white sm:pl-1 sm:pr-2.5',
           isOpen
             ? 'border-transparent bg-transparent text-white'
             : 'border-transparent text-white/85 hover:text-white sm:border-white/10 sm:hover:border-white/20 sm:hover:bg-white/5',

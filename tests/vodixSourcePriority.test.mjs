@@ -122,3 +122,19 @@ test('réglages v4 avec une source épinglée : elle reste première', () => {
   assert.equal(moviesTv.pinnedSource.snapshot[0].id, 'vodix');
   assert.equal(mod.pickAutoSelectedSource(both), 'fstream');
 });
+
+test('animés : l’ancien ordre par défaut devient celui des télés, un ordre choisi reste', () => {
+  const read = (hosterOrder) => {
+    const prefs = mod.buildDefaults();
+    prefs.version = 5;
+    prefs.categories.anime.hosterOrder = hosterOrder;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+    return mod.getSourcePriorityPrefs().categories.anime.hosterOrder;
+  };
+  const tv = ['voe', 'vidmoly', 'uqload', 'sibnet', 'seekstreaming', 'smoothpre', 'minochinos'];
+  assert.deepEqual(read(['vidmoly', 'sibnet', 'smoothpre', 'seekstreaming', 'minochinos', 'voe', 'uqload']), tv);
+  assert.deepEqual(read(['vidmoly', 'sibnet', 'smoothpre', 'seekstreaming', 'minochinos']), tv);
+  const chosen = ['sibnet', 'vidmoly', 'smoothpre', 'seekstreaming', 'minochinos', 'voe', 'uqload'];
+  assert.deepEqual(read(chosen), chosen);
+  store.clear();
+});

@@ -24,7 +24,7 @@ import { DETAILS_EASE_OUT, DetailsCollapse } from './details/motion';
  */
 
 /** Pastille de la fiche, identique à celle des pays et des langues. */
-const PILL = 'bg-gray-800 px-3 py-2 rounded-lg border border-gray-700 text-sm';
+const PILL = 'bg-white/5 px-3 py-2 rounded-lg border border-white/10 text-sm';
 
 const PILL_HOVER = {
   backgroundColor: 'rgba(75,85,99, 0.8)',
@@ -258,7 +258,7 @@ const DetailExtraMetadata: React.FC<DetailExtraMetadataProps> = ({
                       {titlesByRegion.map(([region, entries], index) => (
                         <motion.div
                           key={region}
-                          className="bg-gray-800 p-3 rounded-lg"
+                          className="bg-white/5 p-3 rounded-lg"
                           initial={{ opacity: 0, y: 20 }}
                           animate={{ opacity: 1, y: 0 }}
                           transition={{ delay: stagger(index) }}

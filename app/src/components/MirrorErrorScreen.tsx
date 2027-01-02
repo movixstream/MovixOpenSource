@@ -8,6 +8,9 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppButton from './AppButton';
+import StatusIcon from './StatusIcon';
+import { COLORS } from '../theme';
+import { t } from '../i18n';
 
 interface Props {
   telegramUrl: string;
@@ -24,30 +27,26 @@ export default function MirrorErrorScreen({ telegramUrl, onRetry }: Props) {
         { paddingTop: insets.top, paddingBottom: insets.bottom },
       ]}>
       <View style={styles.content}>
-        <Text style={styles.title}>Movix injoignable</Text>
+        <StatusIcon icon="wifi-off" />
+        <Text style={styles.title}>{t('Movix injoignable')}</Text>
         <Text style={styles.body}>
-          Tous les domaines Movix semblent bloqués ou hors ligne. Rejoins le
-          canal Matrix pour récupérer le nouveau lien officiel.
+          {t('Tous les domaines Movix semblent bloqués ou hors ligne. Rejoins le canal Matrix pour récupérer le nouveau lien officiel.')}
         </Text>
 
         <AppButton
-          title="Ouvrir Matrix"
+          title={t('Ouvrir Matrix')}
           variant="primary"
           systemImage="bubble.left.and.bubble.right.fill"
           accessibilityRole="link"
           onPress={() => Linking.openURL(telegramUrl)}
           style={[styles.buttonLayout, { marginBottom: 12 }]}
-          fallbackStyle={styles.primaryButton}
-          fallbackTextStyle={styles.primaryText}
         />
 
         <AppButton
-          title="Réessayer"
+          title={t('Réessayer')}
           systemImage="arrow.clockwise"
           onPress={onRetry}
           style={styles.buttonLayout}
-          fallbackStyle={styles.secondaryButton}
-          fallbackTextStyle={styles.secondaryText}
         />
       </View>
     </View>
@@ -57,7 +56,7 @@ export default function MirrorErrorScreen({ telegramUrl, onRetry }: Props) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0a0a0a',
+    backgroundColor: COLORS.background,
   },
   content: {
     flex: 1,
@@ -66,14 +65,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   title: {
-    color: '#ffffff',
+    color: COLORS.text,
     fontSize: 24,
     fontWeight: '700',
     marginBottom: 12,
     textAlign: 'center',
   },
   body: {
-    color: '#a1a1aa',
+    color: COLORS.textMuted,
     fontSize: 15,
     lineHeight: 22,
     textAlign: 'center',
@@ -81,30 +80,5 @@ const styles = StyleSheet.create({
   },
   buttonLayout: {
     minWidth: 200,
-  },
-  primaryButton: {
-    backgroundColor: '#8b5cf6',
-    paddingVertical: 14,
-    paddingHorizontal: 32,
-    borderRadius: 10,
-    alignItems: 'center',
-  },
-  primaryText: {
-    color: '#ffffff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  secondaryButton: {
-    paddingVertical: 14,
-    paddingHorizontal: 32,
-    borderRadius: 10,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#27272a',
-  },
-  secondaryText: {
-    color: '#ffffff',
-    fontSize: 15,
-    fontWeight: '500',
   },
 });

@@ -60,6 +60,8 @@
 		C10000000000000000000009 /* CastModule.m in Sources */ = {isa = PBXBuildFile; fileRef = C20000000000000000000009 /* CastModule.m */; };
 		C1000000000000000000000A /* MediaProxyJournalTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2000000000000000000000A /* MediaProxyJournalTests.swift */; };
 		F2CF01DFE0E74439BE9CF2E3 /* CastBootstrap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F54E1A48D134E25843FFA93 /* CastBootstrap.swift */; };
+		A11000000000000000000000 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = A21000000000000000000000 /* InfoPlist.strings */; };
+		A11000000000000000000001 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = A21000000000000000000001 /* Localizable.strings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -137,6 +139,10 @@
 		C2000000000000000000000A /* MediaProxyJournalTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaProxyJournalTests.swift; sourceTree = "<group>"; };
 		6F54E1A48D134E25843FFA93 /* CastBootstrap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CastBootstrap.swift; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
+		A31000000000000000000000 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = Movix/fr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		A41000000000000000000000 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = Movix/en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		A31000000000000000000001 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = Movix/fr.lproj/Localizable.strings; sourceTree = "<group>"; };
+		A41000000000000000000001 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = Movix/en.lproj/Localizable.strings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -185,6 +191,8 @@
 				13B07FB01A68108700A75B9A /* AppDelegate.mm */,
 				A10000000000000000000006 /* Images.xcassets */,
 				13B07FB61A68108700A75B9A /* Info.plist */,
+				A21000000000000000000000 /* InfoPlist.strings */,
+				A21000000000000000000001 /* Localizable.strings */,
 				81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */,
 				A20000000000000000000004 /* Movix.entitlements */,
 				A20000000000000000000005 /* Movix-Bridging-Header.h */,
@@ -389,6 +397,7 @@
 			knownRegions = (
 				en,
 				Base,
+				fr,
 			);
 			mainGroup = 83CBB9F61A601CBA00E9B192;
 			productRefGroup = 83CBBA001A601CBA00E9B192 /* Products */;
@@ -414,6 +423,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10000000000000000000005 /* Images.xcassets in Resources */,
+				A11000000000000000000000 /* InfoPlist.strings in Resources */,
+				A11000000000000000000001 /* Localizable.strings in Resources */,
 				81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */,
 				A10000000000000000000001 /* PrivacyInfo.xcprivacy in Resources */,
 			);
@@ -624,6 +635,27 @@
 			targetProxy = 00E356F41AD99517003FC87E /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
+
+/* Begin PBXVariantGroup section */
+		A21000000000000000000000 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				A31000000000000000000000 /* fr */,
+				A41000000000000000000000 /* en */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+		A21000000000000000000001 /* Localizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				A31000000000000000000001 /* fr */,
+				A41000000000000000000001 /* en */,
+			);
+			name = Localizable.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
 		00E356F61AD99517003FC87E /* Debug */ = {

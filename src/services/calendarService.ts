@@ -43,6 +43,7 @@ import { getTmdbLanguage } from '../i18n';
 import { parseDateKey, toDateKey, todayKey } from '../utils/calendarEntries';
 import { readContinueWatchingShows, readWatchlist } from '../utils/calendarSources';
 import { calendarCacheKey, readCalendarWindow, writeCalendarWindow } from '../utils/calendarCache';
+import { AIRING_GENRES_EXCLUDED, airingShows, animeReleaseAt, hasLatinTitle, NEW_SHOW_GENRES_EXCLUDED, releaseRegion } from '../utils/calendarRules';
 import { encodeId } from '../utils/idEncoder';
 import i18n from '../i18n';
 import type { CalendarCategory, CalendarOccurrence, CalendarSource } from '../types/calendar';
@@ -121,8 +122,6 @@ interface TmdbDiscoverResult {
 /** Identifiants de genres TMDB dont on tire la catégorie d'une sortie. */
 const GENRE_ANIMATION = 16;
 const GENRE_DOCUMENTARY = 99;
-/** Talk-shows et journaux télévisés : du bruit dans un calendrier de sorties. */
-const TV_GENRES_EXCLUDED = '10763,10767';
 
 /**
  * Pages de `/discover` parcourues par requête, à vingt résultats la page.
@@ -143,17 +142,6 @@ const DISCOVER_PAGES = 4;
 const DISCOVER_PAGES_SECONDARY = 2;
 
 /**
- * Séries en cours de diffusion dont on va chercher les épisodes. Chacune coûte
- * deux requêtes — la fiche, puis la saison ; au-delà, le mois met trop
- * longtemps à s'afficher pour ce que ça rapporte. Quarante, soit les deux pages
- * de `/discover` : la liste est triée par popularité, et personne ne suit la
- * trois-centième série du moment sans l'avoir mise en watchlist — auquel cas
- * l'autre source la couvre. Les séries très connues mais peu agitées passent
- * en plus de ce plafond (voir `airingEpisodesOf`).
- */
-const MAX_AIRING_SHOWS = 40;
-
-/**
  * Saisons interrogées par série pour une même fenêtre. Deux suffisent : une
  * fenêtre de six semaines ne chevauche jamais plus d'une fin et d'un début.
  */
@@ -164,15 +152,6 @@ const MAX_SEASONS_PER_SHOW = 2;
  * quotidien placerait quarante lignes dans le mois et noierait tout le reste.
  */
 const MAX_EPISODES_PER_SHOW = 12;
-
-/**
- * Genres écartés de la diffusion du moment : journaux (10763), talk-shows
- * (10767), téléréalité (10764) et feuilletons quotidiens (10766). Tous
- * diffusent chaque jour ouvré ; les laisser passer reviendrait à remplir le
- * calendrier de bruit. Une série de ces genres suivie en watchlist reste
- * affichée, elle, par sa propre source.
- */
-const TV_GENRES_EXCLUDED_AIRING = '10763,10767,10764,10766';
 
 /** Exécute `task` sur chaque élément, `CONCURRENCY` à la fois. */
 const mapLimited = async <T, R>(
@@ -223,18 +202,14 @@ const tmdbGet = async <T>(
       params: { api_key: TMDB_API_KEY, language: getTmdbLanguage(), ...params },
     });
     return response.data;
-  } catch {
-    networkFailures += 1;
+  } catch (error) {
+    // Une fiche retirée de TMDB n'est pas une panne : réessayer n'y changerait rien.
+    if (!axios.isAxiosError(error) || error.response?.status !== 404) networkFailures += 1;
     return null;
   }
 };
 
-/**
- * Pays des sorties, déduit de la langue TMDB (`fr-FR` → `FR`). Une date de
- * sortie n'a de sens que rapportée à un pays : « Dune 3 » ne sort pas le même
- * jour à Paris et à Los Angeles.
- */
-const tmdbRegion = (): string => getTmdbLanguage().split('-')[1] || 'FR';
+const tmdbRegion = (): string => releaseRegion(getTmdbLanguage());
 
 interface TmdbPage {
   results?: TmdbDiscoverResult[];
@@ -269,7 +244,7 @@ const discoverAll = async (
 };
 
 const episodeLabel = (season: number, episode: number): string =>
-  `S${season}E${String(episode).padStart(2, '0')}`;
+  i18n.t('watch.seasonEpisodeShort', { season: season, episode: episode });
 
 /**
  * Fiches de séries déjà récupérées pendant cette construction. La watchlist et
@@ -398,7 +373,7 @@ const episodesOf = async (
     const last = sorted[sorted.length - 1];
     const label = first === last
       ? episodeLabel(first.season, first.episode)
-      : `${episodeLabel(first.season, first.episode)}–E${String(last.episode).padStart(2, '0')}`;
+      : `${episodeLabel(first.season, first.episode)}–${i18n.t('uhd.episodeShort', { list: last.episode })}`;
     const detail = first === last
       ? first.name
       : i18n.t('calendar.episodeBatch', { count: sorted.length });
@@ -418,36 +393,6 @@ const episodesOf = async (
 };
 
 /**
- * Le seul prochain épisode d'une série, sans requête supplémentaire. Utilisé
- * pour « Reprendre la lecture », où l'on veut seulement savoir quand reprendre :
- * la saison entière relève de la watchlist.
- */
-const nextEpisodeOf = (
-  show: TmdbShow,
-  fromKey: string,
-  toKey: string,
-  source: CalendarSource,
-): CalendarOccurrence[] => {
-  const next = show.next_episode_to_air;
-  if (!next?.air_date || typeof next.season_number !== 'number') return [];
-  if (typeof next.episode_number !== 'number') return [];
-  if (next.air_date < fromKey || next.air_date > toKey) return [];
-
-  const label = episodeLabel(next.season_number, next.episode_number);
-  return [{
-    key: `${source}:tv:${show.id}:${next.season_number}:${next.episode_number}`,
-    source,
-    category: 'tv',
-    date: next.air_date,
-    title: show.name ?? '',
-    subtitle: next.name ? `${label} · ${next.name}` : label,
-    posterPath: show.poster_path ?? undefined,
-    href: `/tv/${encodeId(show.id)}`,
-    popularity: show.popularity,
-  }];
-};
-
-/**
  * Catégorie d'une sortie, déduite de ses genres. Sans ça tout tomberait dans
  * « Film » ou « Série », et le filtre par catégorie n'aurait rien à filtrer.
  */
@@ -458,25 +403,6 @@ const releaseCategory = (item: TmdbDiscoverResult, media: 'movie' | 'tv'): Calen
   // pays d'origine qui tranche.
   if (genres.includes(GENRE_ANIMATION) && (item.origin_country ?? []).includes('JP')) return 'anime';
   return media;
-};
-
-/**
- * Vrai si le titre est lisible pour le public du site — écriture latine
- * dominante. TMDB, interrogé en `fr-FR`, retombe sur le titre original quand
- * aucune traduction française n'existe : les sorties régionales sans
- * traduction arrivaient donc en sinogrammes, en thaï ou en coréen. Un titre
- * qu'on ne peut pas lire n'annonce rien — ces entrées sont écartées des
- * sources publiques. Celles que l'utilisateur suit lui-même (watchlist,
- * alertes) ne passent pas par ce filtre : c'est son choix, pas le nôtre.
- *
- * Le seuil à la moitié laisse passer les titres mixtes (« Baki Hanma 2 »)
- * et un titre sans lettres (« 1917 ») est réputé lisible.
- */
-const hasLatinTitle = (title: string): boolean => {
-  const letters = title.match(/\p{L}/gu);
-  if (!letters || letters.length === 0) return true;
-  const latin = title.match(/\p{Script=Latin}/gu)?.length ?? 0;
-  return latin * 2 >= letters.length;
 };
 
 /** Même déduction, sur une fiche complète : `/tv/{id}` rend des objets, pas des identifiants. */
@@ -545,7 +471,7 @@ const newReleasesOf = async (fromKey: string, toKey: string): Promise<CalendarOc
     discoverAll('/discover/tv', {
       'first_air_date.gte': fromKey,
       'first_air_date.lte': toKey,
-      without_genres: TV_GENRES_EXCLUDED,
+      without_genres: NEW_SHOW_GENRES_EXCLUDED,
       ...common,
     }),
     discoverAll('/discover/tv', {
@@ -673,55 +599,21 @@ const airingEpisodesOf = async (
     discoverAll('/discover/tv', {
       'air_date.gte': fromKey,
       'air_date.lte': toKey,
-      without_genres: TV_GENRES_EXCLUDED_AIRING,
+      without_genres: AIRING_GENRES_EXCLUDED,
       sort_by: 'popularity.desc',
       include_adult: 'false',
     }, DISCOVER_PAGES_SECONDARY),
-    // Les mêmes séries, classées par nombre de votes : voir `knownIds` plus bas.
+    // Les mêmes séries, classées par nombre de votes : voir `airingShows`.
     discoverAll('/discover/tv', {
       'air_date.gte': fromKey,
       'air_date.lte': toKey,
-      without_genres: TV_GENRES_EXCLUDED_AIRING,
+      without_genres: AIRING_GENRES_EXCLUDED,
       sort_by: 'vote_count.desc',
       include_adult: 'false',
     }, DISCOVER_PAGES_SECONDARY),
   ]);
 
-  // `/tv/airing_today` et `/tv/on_the_air` n'acceptent pas `without_genres` :
-  // le tri par genre se fait ici, sur ce que la réponse porte déjà.
-  const excluded = new Set(TV_GENRES_EXCLUDED_AIRING.split(',').map(Number));
-  const keep = (item: TmdbDiscoverResult): boolean =>
-    !(item.genre_ids ?? []).some((genre) => excluded.has(genre));
-
-  /**
-   * Les trois listes fusionnées, puis **retriées par popularité** avant d'être
-   * coupées. L'ordre d'arrivée ne vaut rien ici : `/tv/airing_today` remonte
-   * surtout des quotidiennes internationales, qui épuisaient le plafond avant
-   * que la série que tout le monde attend ce soir ait sa chance d'y entrer.
-   */
-  const candidates = new Map<number, number>();
-  for (const item of [...today.filter(keep), ...week.filter(keep), ...airing]) {
-    const best = Math.max(candidates.get(item.id) ?? 0, item.popularity ?? 0);
-    candidates.set(item.id, best);
-  }
-
-  const popularIds = [...candidates.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, MAX_AIRING_SHOWS)
-    .map(([id]) => id);
-
-  /**
-   * La popularité TMDB mesure l'agitation du moment, pas la notoriété : elle
-   * grimpe après une sortie, pas avant. Le jour où Lupin a sorti sa saison 3,
-   * la série pesait 43 quand il en fallait 107 pour entrer dans les quarante —
-   * elle n'apparaissait nulle part, alors que c'était l'épisode attendu ce
-   * jour-là. Le nombre de votes dit, lui, qu'une série est connue : ces
-   * séries-là passent en plus du plafond, sans y prendre de place. Elles
-   * recoupent presque toutes la liste par popularité ; une dizaine au plus
-   * s'y ajoute.
-   */
-  const knownIds = known.map((item) => item.id);
-  const ids = [...new Set([...popularIds, ...knownIds])];
+  const ids = airingShows(today, week, airing, known);
 
   const perShow = await mapLimited(ids, async (id) => {
     const show = await getShow(cache, id);
@@ -759,13 +651,11 @@ const animeReleasesOf = async (fromKey: string, toKey: string): Promise<Calendar
     return [];
   }
 
-  const twoDigits = (value: number): string => String(value).padStart(2, '0');
   const occurrences: CalendarOccurrence[] = [];
   for (const entry of entries) {
     if (!entry.tmdb) continue;
-    const releasedAt = entry.releaseAt ? new Date(entry.releaseAt * 1000) : null;
-    const date = releasedAt ? toDateKey(releasedAt) : entry.day;
-    if (date < fromKey || date > toKey) continue;
+    const release = animeReleaseAt(entry, fromKey, toKey);
+    if (!release) continue;
 
     const subtitle = [
       entry.label,
@@ -778,8 +668,8 @@ const animeReleasesOf = async (fromKey: string, toKey: string): Promise<Calendar
       key: `animeReleases:${entry.slug}:${entry.seasonPath}:${entry.lang}:${entry.day}`,
       source: 'animeReleases',
       category: 'anime',
-      date,
-      time: releasedAt ? `${twoDigits(releasedAt.getHours())}:${twoDigits(releasedAt.getMinutes())}` : undefined,
+      date: release.day,
+      time: release.time ?? undefined,
       title: entry.name,
       subtitle,
       posterPath: entry.posterPath ?? undefined,
@@ -796,6 +686,12 @@ export interface BuildCalendarOptions {
   toKey: string;
   /** Sources à interroger. Les autres ne déclenchent aucune requête. */
   sources: CalendarSource[];
+}
+
+export interface CalendarBuild {
+  occurrences: CalendarOccurrence[];
+  /** Une requête a échoué : il manque peut-être des sorties. */
+  partial: boolean;
 }
 
 /** Clé de cache de la fenêtre, langue comprise : les titres en dépendent. */
@@ -821,11 +717,11 @@ export const readCachedCalendarOccurrences = (
  */
 export const buildCalendarOccurrences = async (
   options: BuildCalendarOptions,
-): Promise<CalendarOccurrence[]> => {
+): Promise<CalendarBuild> => {
   const { fromKey, toKey, sources } = options;
   const cacheKey = windowKey(options);
   const cached = readCalendarWindow(cacheKey);
-  if (cached?.fresh) return cached.occurrences;
+  if (cached?.fresh) return { occurrences: cached.occurrences, partial: false };
 
   const failuresBefore = networkFailures;
   const wanted = new Set(sources);
@@ -873,15 +769,13 @@ export const buildCalendarOccurrences = async (
     for (const list of perShow) collected.push(...list);
   }
 
-  // ── Séries en cours : uniquement le prochain épisode ───────────────────────
-  // La saison entière relève de la watchlist ; ici on veut juste savoir quand
-  // reprendre.
+  // ── Séries en cours : tous les épisodes à venir, comme les applis télé ─────
   if (wanted.has('continueWatching')) {
     const history = readContinueWatchingShows().slice(0, MAX_ITEMS_PER_SOURCE);
     const perShow = await mapLimited(history, async (item) => {
       const show = await getShow(showCache, item.id);
       if (!show) return null;
-      return nextEpisodeOf(show, fromKey, toKey, 'continueWatching');
+      return episodesOf(show, fromKey, toKey, 'continueWatching');
     });
     for (const list of perShow) collected.push(...list);
   }
@@ -957,10 +851,11 @@ export const buildCalendarOccurrences = async (
   // Seule une construction complète est figée. Sans clé TMDB, ou dès qu'une
   // requête a échoué, le résultat est lacunaire : le garder une demi-heure
   // afficherait un mois troué alors que le réseau est revenu.
-  if (TMDB_API_KEY && networkFailures === failuresBefore) {
+  const partial = networkFailures !== failuresBefore;
+  if (TMDB_API_KEY && !partial) {
     writeCalendarWindow(cacheKey, occurrences);
   }
-  return occurrences;
+  return { occurrences, partial };
 };
 
 /** Fenêtre couvrant le mois affiché, débords compris, pour la grille. */

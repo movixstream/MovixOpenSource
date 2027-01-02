@@ -41,6 +41,7 @@ import androidx.tv.material3.Text
 import com.movix.tv.R
 import com.movix.tv.container
 import com.movix.tv.data.tmdb.VideoClip
+import com.movix.tv.ui.components.Loading
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
 import kotlinx.coroutines.delay
@@ -117,7 +118,7 @@ fun TrailerOverlay(clip: VideoClip, onClose: () -> Unit) {
             modifier = Modifier.fillMaxSize(),
         )
         when (state) {
-            TrailerState.LOADING -> Text(stringResource(R.string.trailer_loading), style = MovixType.Body, modifier = Modifier.align(Alignment.Center))
+            TrailerState.LOADING -> Loading()
             TrailerState.FAILED -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(R.string.trailer_failed), style = MovixType.Body)
                 Spacer(Modifier.height(6.dp))
@@ -127,7 +128,7 @@ fun TrailerOverlay(clip: VideoClip, onClose: () -> Unit) {
                 Text(
                     clip.name, style = MovixType.Button,
                     modifier = Modifier.align(Alignment.TopStart).padding(start = 48.dp, top = 32.dp)
-                        .background(MovixColors.Ink.copy(alpha = 0.7f), RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
+                        .background(MovixColors.Ink.copy(alpha = 0.85f), RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
                 )
             }
         }

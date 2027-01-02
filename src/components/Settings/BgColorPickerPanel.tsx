@@ -1,5 +1,6 @@
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { HexColorPicker } from 'react-colorful';
+import { Input } from '@/components/ui/input';
 
 interface BgColorPickerPanelProps {
   /** Couleur committée (utilisée pour synchroniser quand un preset est cliqué). */
@@ -110,7 +111,7 @@ export const BgColorPickerPanel = memo(function BgColorPickerPanel({
           />
           <div className="flex-1 relative">
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm select-none pointer-events-none">#</span>
-            <input
+            <Input
               type="text"
               aria-label={label ?? hint}
               value={draft.replace('#', '').toUpperCase()}
@@ -119,7 +120,7 @@ export const BgColorPickerPanel = memo(function BgColorPickerPanel({
               onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
               placeholder="EF4444"
               maxLength={6}
-              className="w-full bg-gray-800/60 border border-gray-700/40 rounded-lg px-6 py-2 text-sm text-white font-mono tracking-wider focus:outline-none focus:border-indigo-500/60"
+              className="px-6 font-mono tracking-wider"
               style={{ colorScheme: 'dark' }}
             />
           </div>

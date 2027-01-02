@@ -117,7 +117,7 @@ class UpdateModule(private val reactContext: ReactApplicationContext) :
 
             val request = DownloadManager.Request(parsed)
                 .setTitle(title)
-                .setDescription("Téléchargement de la mise à jour Movix")
+                .setDescription(reactApplicationContext.getString(com.movix.app.R.string.update_download))
                 .setMimeType("application/vnd.android.package-archive")
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 .setAllowedOverMetered(true)

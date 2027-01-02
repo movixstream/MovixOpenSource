@@ -1,3 +1,4 @@
+import WrappedYears from '@/components/wrapped/WrappedYears';
 import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -62,7 +63,7 @@ function WrappedContent({ year, session, version, onClose }: { year: number; ses
     }, [year, session, retry]);
 
     if (failed) return <WrappedGate title={t('wrappedStory.loadErrorTitle')} onClose={onClose}>
-        <p className="text-white/75">{t('wrappedStory.loadErrorCaption')}</p>
+        <p className="text-white/75">{t('errors.checkConnection')}</p>
         <button type="button" onClick={() => setRetry(value => value + 1)} className="min-h-12 rounded-xl bg-[#a9dfff] px-6 font-bold text-[#101318]">{t('wrappedStory.retry')}</button>
     </WrappedGate>;
 
@@ -82,7 +83,7 @@ function WrappedContent({ year, session, version, onClose }: { year: number; ses
             </section>}
             <button type="button" onClick={() => navigate('/')} className="min-h-12 rounded-xl bg-[#a9dfff] px-6 font-bold text-[#101318]">{t('wrapped.backToHome')}</button>
             {/* Dès février, /wrapped ouvre la nouvelle année, presque vide : l'année terminée reste à un clic. */}
-            {year - 1 >= 2024 && <button type="button" onClick={() => navigate(`/wrapped/${year - 1}`)} className="min-h-11 underline underline-offset-4">{t('wrapped.viewPreviousYear', { year: year - 1 })}</button>}
+            <WrappedYears year={year} />
         </WrappedGate>;
     }
 

@@ -96,7 +96,7 @@ const CommunityMenu: React.FC = () => {
         aria-controls={isOpen ? menuId : undefined}
         whileTap={isDesktopNav ? undefined : { scale: 0.9 }}
         onClick={() => setIsOpen((open) => !open)}
-        className="group pointer-events-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+        className="group pointer-events-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white outline-none focus-visible:ring-2 focus-visible:ring-white"
       >
         {/* Couleur pleine et opacité sur l'icône seule : une couleur
             translucide éclaircirait le croisement de ses tracés. */}

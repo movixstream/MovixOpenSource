@@ -129,7 +129,7 @@ class MediaProxyModule(
                         val activity = currentActivity
                             ?.takeUnless { it.isFinishing || it.isDestroyed }
                             ?: throw IllegalStateException("No foreground activity")
-                        activity.startActivity(android.content.Intent.createChooser(intent, "Partager le diagnostic Movix"))
+                        activity.startActivity(android.content.Intent.createChooser(intent, activity.getString(com.movix.app.R.string.diagnostic_share)))
                         promise.resolve(true)
                     } catch (_: Exception) {
                         promise.reject("DIAGNOSTICS_SHARE_FAILED", "Partage impossible")

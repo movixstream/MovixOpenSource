@@ -14,7 +14,8 @@ import { detailsHeroImages, useDetailsImageSizing } from '@/components/details/i
 import type { UhdAvailable, UhdUpcoming } from '@/services/uhdService';
 import { UhdSoonProgress } from './UhdSoonProgress';
 import type { UhdRates, UhdSteps } from './uhdProgress';
-import { episodesText, runtimeText } from './uhdText';
+import { formatDuration } from '@/utils/duration';
+import { episodesText } from './uhdText';
 import { uhdDetailsPath, uhdWatchPath } from './uhdPaths';
 import { showsBest, UHD_BEST_LABEL, useUhdTranslation } from './uhdQuality';
 
@@ -75,7 +76,7 @@ function UhdHeroBackdrop({ backdropUrl }: { backdropUrl: string | null }) {
  * reste en place.
  */
 export function UhdHero({ item, soon, now, toolbar }: UhdHeroProps) {
-  const { t, quality } = useUhdTranslation();
+  const { t, i18n, quality } = useUhdTranslation();
   const sizing = useDetailsImageSizing();
   const urlsOf = (entry: UhdHeroItem) => detailsHeroImages(sizing, { backdrop: entry.backdrop, poster: entry.poster, logo: entry.logo });
 
@@ -147,7 +148,7 @@ export function UhdHero({ item, soon, now, toolbar }: UhdHeroProps) {
   const isNew = Number.isFinite(addedAt) && now - addedAt < NEW_FOR_MS;
 
   const meta = [
-    shownItem.kind === 'movie' && shownItem.runtime ? { key: 'runtime', content: runtimeText(t, shownItem.runtime) } : null,
+    shownItem.kind === 'movie' && shownItem.runtime ? { key: 'runtime', content: formatDuration(shownItem.runtime, i18n.language) } : null,
     shownItem.kind === 'tv' ? { key: 'episodes', content: episodesText(t, shownItem) } : null,
     shownItem.genres?.length ? { key: 'genres', content: shownItem.genres.join(', ') } : null,
   ];

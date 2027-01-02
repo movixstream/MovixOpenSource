@@ -54,10 +54,15 @@ import com.movix.tv.data.tmdb.MediaItem
 import com.movix.tv.data.tmdb.PersonCredit
 import com.movix.tv.data.tmdb.PersonPage
 import com.movix.tv.data.tmdb.TmdbImage
+import com.movix.tv.ui.components.IconPill
+import com.movix.tv.ui.components.Loading
+import com.movix.tv.ui.components.MovixIcons
 import com.movix.tv.ui.components.PillButton
 import com.movix.tv.ui.components.PivotBringIntoViewSpec
+import com.movix.tv.ui.components.LocalTitleMenu
 import com.movix.tv.ui.components.PosterCard
 import com.movix.tv.ui.components.TmdbImage
+import com.movix.tv.ui.components.rememberAgeLimit
 import com.movix.tv.ui.theme.LocalLowRam
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
@@ -85,6 +90,8 @@ fun PersonScreen(
     profilePath: String?,
     onOpen: (MediaItem) -> Unit,
     onBack: () -> Unit,
+    /** Bouton « CinéGraph », avec le nom de l'artiste. */
+    onCineGraph: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val container = LocalContext.current.container
@@ -111,15 +118,19 @@ fun PersonScreen(
     val action = remember { FocusRequester() }
     val moviesState = rememberLazyListState()
     val seriesState = rememberLazyListState()
+    val madeState = rememberLazyListState()
 
     LaunchedEffect(page) {
         val p = page ?: return@LaunchedEffect
         val target = openedKey?.takeIf { focusedOnce }
         val inMovies = target?.let { k -> p.movies.indexOfFirst { it.item.key == k } } ?: -1
         val inSeries = target?.let { k -> p.series.indexOfFirst { it.item.key == k } } ?: -1
+        val inMade = target?.let { k -> p.made.indexOfFirst { MADE + it.item.key == k } } ?: -1
         when {
             inMovies >= 0 -> { moviesState.scrollToItem(inMovies); restore.requestFocusSoon { hasFocus } }
             inSeries >= 0 -> { seriesState.scrollToItem(inSeries); restore.requestFocusSoon { hasFocus } }
+            inMade >= 0 -> { madeState.scrollToItem(inMade); restore.requestFocusSoon { hasFocus } }
+            p.made.isNotEmpty() && (p.madeFirst || p.movies.isEmpty() && p.series.isEmpty()) -> { madeState.scrollToItem(0); firstCard.requestFocusSoon { hasFocus } }
             p.movies.isNotEmpty() -> { moviesState.scrollToItem(0); firstCard.requestFocusSoon { hasFocus } }
             p.series.isNotEmpty() -> { seriesState.scrollToItem(0); firstCard.requestFocusSoon { hasFocus } }
             else -> action.requestFocusSoon { hasFocus }
@@ -137,13 +148,13 @@ fun PersonScreen(
     Box(modifier.onFocusChanged { hasFocus = it.hasFocus }.background(MovixColors.Ink)) {
         // Image du titre le plus connu derrière l'en-tête, comme sur la fiche
         // (pas en mode léger : une grande image de moins en mémoire).
-        val backdrop = page?.let { p -> (p.movies.firstOrNull() ?: p.series.firstOrNull())?.item?.backdropPath }
+        val backdrop = page?.let { p -> (p.made.takeIf { p.madeFirst }?.firstOrNull() ?: p.movies.firstOrNull() ?: p.series.firstOrNull() ?: p.made.firstOrNull())?.item?.backdropPath }
         if (!lowRam && backdrop != null) {
             Box(Modifier.align(Alignment.TopEnd).width(640.dp).height(400.dp)) {
                 TmdbImage(TmdbImage.backdrop(backdrop), 640.dp, 400.dp, Modifier.fillMaxSize())
                 Box(
                     Modifier.fillMaxSize().background(
-                        Brush.horizontalGradient(0f to MovixColors.Ink, 0.35f to MovixColors.Ink.copy(alpha = 0.7f), 0.75f to MovixColors.Ink.copy(alpha = 0.15f)),
+                        Brush.horizontalGradient(0f to MovixColors.Ink, 0.55f to MovixColors.Ink.copy(alpha = 0.9f), 0.8f to MovixColors.Ink.copy(alpha = 0.35f), 1f to MovixColors.Ink.copy(alpha = 0.15f)),
                     ),
                 )
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to MovixColors.Ink.copy(alpha = 0f), 0.98f to MovixColors.Ink)))
@@ -152,24 +163,34 @@ fun PersonScreen(
 
         CompositionLocalProvider(LocalBringIntoViewSpec provides columnSpec) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 48.dp, bottom = 48.dp)) {
-                PersonHeader(page?.name?.ifBlank { null } ?: name, page?.profilePath ?: profilePath, page)
+                PersonHeader(page?.name?.ifBlank { null } ?: name, page?.profilePath ?: profilePath, page, onCineGraph)
                 when {
-                    result == null -> Text(
-                        stringResource(R.string.person_loading),
-                        style = MovixType.Meta,
-                        modifier = Modifier.padding(start = Start, top = 32.dp),
-                    )
+                    result == null -> Loading()
                     page == null -> StateMessage(stringResource(R.string.person_error), stringResource(R.string.action_retry), action) { reload++ }
-                    page.movies.isEmpty() && page.series.isEmpty() ->
+                    page.movies.isEmpty() && page.series.isEmpty() && page.made.isEmpty() ->
                         StateMessage(stringResource(R.string.person_empty, page.name.ifBlank { name }), stringResource(R.string.person_back), action, onBack)
                     else -> CompositionLocalProvider(LocalBringIntoViewSpec provides rowSpec) {
                         val open = { c: PersonCredit -> openedKey = c.item.key; onOpen(c.item) }
+                        val madeFirst = page.made.isNotEmpty() && (page.madeFirst || page.movies.isEmpty() && page.series.isEmpty())
+                        val made = @Composable {
+                            CreditRow(
+                                title = stringResource(R.string.person_made, page.made.size),
+                                credits = page.made,
+                                state = madeState,
+                                firstRequester = if (madeFirst) firstCard else null,
+                                restoreKey = openedKey?.takeIf { it.startsWith(MADE) }?.removePrefix(MADE),
+                                restoreRequester = restore,
+                                // Le même titre peut être dans deux rangées : le focus revient dans la bonne.
+                                onOpen = { c -> openedKey = MADE + c.item.key; onOpen(c.item) },
+                            )
+                        }
+                        if (madeFirst) made()
                         if (page.movies.isNotEmpty()) {
                             CreditRow(
                                 title = stringResource(R.string.person_movies, page.movies.size),
                                 credits = page.movies,
                                 state = moviesState,
-                                firstRequester = firstCard,
+                                firstRequester = if (madeFirst) null else firstCard,
                                 restoreKey = openedKey,
                                 restoreRequester = restore,
                                 onOpen = open,
@@ -180,12 +201,13 @@ fun PersonScreen(
                                 title = stringResource(R.string.person_series, page.series.size),
                                 credits = page.series,
                                 state = seriesState,
-                                firstRequester = if (page.movies.isEmpty()) firstCard else null,
+                                firstRequester = if (page.movies.isEmpty() && !madeFirst) firstCard else null,
                                 restoreKey = openedKey,
                                 restoreRequester = restore,
                                 onOpen = open,
                             )
                         }
+                        if (page.made.isNotEmpty() && !madeFirst) made()
                     }
                 }
             }
@@ -193,9 +215,12 @@ fun PersonScreen(
     }
 }
 
+/** Devant la clé d'un titre ouvert depuis « Réalisation et scénario ». */
+private const val MADE = "made|"
+
 /** Photo ronde (comme la carte de la distribution), nom, dates et lieu de naissance, biographie. */
 @Composable
-private fun PersonHeader(name: String, profilePath: String?, page: PersonPage?) {
+private fun PersonHeader(name: String, profilePath: String?, page: PersonPage?, onCineGraph: (String) -> Unit) {
     Row(Modifier.padding(start = Start, end = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(112.dp).clip(CircleShape).background(MovixColors.Chip), contentAlignment = Alignment.Center) {
             if (profilePath != null) {
@@ -213,7 +238,7 @@ private fun PersonHeader(name: String, profilePath: String?, page: PersonPage?) 
                 page?.birthYear != null -> stringResource(R.string.person_born, page.birthYear)
                 else -> null
             }
-            val meta = listOfNotNull(life, page?.placeOfBirth).joinToString(" · ")
+            val meta = listOfNotNull(life, page?.age?.let { stringResource(R.string.person_age, it) }, page?.placeOfBirth).joinToString(" · ")
             if (meta.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
                 Text(meta, style = MovixType.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -223,6 +248,7 @@ private fun PersonHeader(name: String, profilePath: String?, page: PersonPage?) 
                 Spacer(Modifier.height(10.dp))
                 Text(bio, style = MovixType.Body, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
+            if (page != null && rememberAgeLimit() == 0) IconPill(MovixIcons.Graph, stringResource(R.string.cinegraph_title), { onCineGraph(name) }, Modifier.padding(top = 14.dp))
         }
     }
 }
@@ -244,10 +270,11 @@ private fun CreditRow(
     onOpen: (PersonCredit) -> Unit,
 ) {
     val context = LocalContext.current
+    val menu = LocalTitleMenu.current
     var focused by remember { mutableStateOf<PersonCredit?>(null) }
     Column {
         Row(
-            Modifier.padding(start = Start, end = 48.dp, top = 24.dp, bottom = 6.dp),
+            Modifier.padding(start = Start, end = 48.dp, top = 26.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -269,6 +296,8 @@ private fun CreditRow(
                     imageUrl = TmdbImage.poster(c.item.posterPath),
                     onClick = { onOpen(c) },
                     onFocused = { focused = c },
+                    onHold = { menu(c.item) },
+                    title = c.item.title,
                     modifier = Modifier
                         .then(if (index == 0 && firstRequester != null) Modifier.focusRequester(firstRequester) else Modifier)
                         .then(if (c.item.key == restoreKey) Modifier.focusRequester(restoreRequester) else Modifier),

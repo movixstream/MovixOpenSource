@@ -179,7 +179,7 @@ test('noms : un long nom se réduit pour tenir, jamais sous la moitié', () => {
 test('noms : aucun genre ni aucun mois ne se coupe en plein mot, à côté d’une affiche comme sur un téléphone', () => {
     const names = ['Action', 'Aventure', 'Animation', 'Comédie', 'Crime', 'Documentaire', 'Drame', 'Familial', 'Fantastique', 'Histoire', 'Horreur', 'Musique', 'Mystère', 'Romance',
         'Science-Fiction', 'Téléfilm', 'Thriller', 'Guerre', 'Western', 'Action & Adventure', 'Science-Fiction & Fantastique', 'War & Politics', 'Kids', 'Reality', 'Soap', 'Talk',
-        'Film', 'Série', 'Anime', 'Science-fiction et fantastique', 'Action et aventure', 'Guerre et politique',
+        'Film', 'Série', 'Animé', 'Science-fiction et fantastique', 'Action et aventure', 'Guerre et politique',
         'Janvier', 'Février', 'Septembre', 'Novembre', 'Décembre', 'September', 'November', 'December'];
     // Vue en largeur (nom sur toute la vue, puis à côté d'une affiche), vue en hauteur d'un téléphone : corps de base et place.
     for (const [base, room] of [[97.8, 841], [97.8, 450], [33, 215], [38, 215]] as const) {

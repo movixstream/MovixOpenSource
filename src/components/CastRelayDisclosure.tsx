@@ -58,12 +58,12 @@ export function CastRelayDisclosure({
         <DialogPrimitive.Overlay className="fixed inset-0 z-[100000] bg-black/80 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 duration-200 motion-reduce:animate-none" />
         <DialogPrimitive.Content
           aria-describedby="cast-relay-disclosure-description"
-          className="fixed left-1/2 top-1/2 z-[100001] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-xl border border-white/10 bg-gray-900/95 p-6 shadow-2xl backdrop-blur-md focus:outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 duration-200 motion-reduce:animate-none"
+          className="fixed left-1/2 top-1/2 z-[100001] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-xl border border-white/10 bg-gray-800 p-6 shadow-2xl backdrop-blur-md focus:outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 duration-200 motion-reduce:animate-none"
           onEscapeKeyDown={(event) => event.preventDefault()}
           onPointerDownOutside={(event) => event.preventDefault()}
         >
           <div className="flex items-start gap-3">
-            <div className="rounded-lg bg-red-500/15 p-2.5 text-red-300">
+            <div className="rounded-lg bg-white/10 p-2.5 text-red-400">
               <Wifi className="h-5 w-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">

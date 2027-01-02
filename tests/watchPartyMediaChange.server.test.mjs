@@ -141,7 +141,7 @@ test('la place gardée ne fait pas dépasser la limite de places à son porteur 
   });
   t.after(() => extra.disconnect());
   const refused = waitFor(extra, 'error');
-  assert.equal((await refused).message, 'This watch party is full.');
+  assert.equal((await refused).message, 'This WatchParty is full.');
 });
 
 test('un salon resté sans hôte revient au premier arrivé', { skip }, async (t) => {

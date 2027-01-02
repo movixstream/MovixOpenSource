@@ -12,6 +12,9 @@ import {
 } from 'react-native';
 
 import AppButton from '../components/AppButton';
+import StatusIcon from '../components/StatusIcon';
+import { useReduceMotion } from '../hooks/useReduceMotion';
+import { COLORS, RADIUS } from '../theme';
 import type { DownloadProgress } from '../services/updateDownloader';
 import type {
   UpdateError,
@@ -19,6 +22,7 @@ import type {
   UpdateStage,
 } from '../hooks/useAppUpdate';
 import { isValidHttpsUpdateUrl } from '../hooks/useAppUpdate';
+import { t } from '../i18n';
 
 type Props = {
   manifest: UpdateManifest;
@@ -32,8 +36,8 @@ type Props = {
 };
 
 function formatBytes(bytes: number): string {
-  if (bytes <= 0) return '0 MB';
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes <= 0) return t('{size} Mo', { size: 0 });
+  return t('{size} Mo', { size: (bytes / (1024 * 1024)).toFixed(1) });
 }
 
 function formatEta(bytesRemaining: number, bytesPerSecond: number): string {
@@ -48,16 +52,16 @@ function formatEta(bytesRemaining: number, bytesPerSecond: number): string {
 function errorLabel(error: UpdateError | null): string {
   switch (error) {
     case 'network':
-      return 'Problème de connexion';
+      return t('Problème de connexion');
     case 'sha_mismatch':
-      return 'Fichier corrompu, réessaye';
+      return t('Fichier corrompu, réessaye');
     case 'disk':
-      return 'Espace insuffisant sur l\'appareil';
+      return t("Espace insuffisant sur l'appareil");
     case 'install_denied':
-      return 'Installation annulée ou bloquée. Tu peux réessayer sans retélécharger.';
+      return t('Installation annulée ou bloquée. Tu peux réessayer sans retélécharger.');
     case 'unknown':
     default:
-      return 'Erreur inattendue';
+      return t('Erreur inattendue');
   }
 }
 
@@ -71,14 +75,22 @@ export default function UpdateScreen({
   onOpenSettings,
   onRetry,
 }: Props) {
+  const reduceMotion = useReduceMotion();
   const barAnim = useRef(new Animated.Value(0)).current;
   const lastTick = useRef<{ t: number; b: number } | null>(null);
   const [bps, setBps] = useState(0);
   const [iosOpenError, setIosOpenError] = useState(false);
   const iosUpdateUrl = manifest.iosAction?.url ?? null;
+  const opensAltStore = manifest.iosAction?.altStore === true;
 
   const openIosUpdatePage = useCallback(async () => {
     setIosOpenError(false);
+    if (opensAltStore && iosUpdateUrl) {
+      // canOpenURL refuserait ce schéma, absent d'Info.plist ; openURL échoue
+      // de lui-même si AltStore n'est pas installé.
+      Linking.openURL(iosUpdateUrl).catch(() => setIosOpenError(true));
+      return;
+    }
     if (!isValidHttpsUpdateUrl(iosUpdateUrl)) {
       setIosOpenError(true);
       return;
@@ -94,7 +106,7 @@ export default function UpdateScreen({
     } catch {
       setIosOpenError(true);
     }
-  }, [iosUpdateUrl]);
+  }, [iosUpdateUrl, opensAltStore]);
 
   // Compute bytes-per-second from last 3 ticks (rolling average)
   const bpsSamples = useRef<number[]>([]);
@@ -127,11 +139,11 @@ export default function UpdateScreen({
   useEffect(() => {
     Animated.timing(barAnim, {
       toValue: percent,
-      duration: 400,
+      duration: reduceMotion ? 0 : 400,
       easing: Easing.out(Easing.quad),
       useNativeDriver: false,
     }).start();
-  }, [percent, barAnim]);
+  }, [percent, barAnim, reduceMotion]);
 
   const notes =
     manifest.releaseNotes[locale] || manifest.releaseNotes.fr || '';
@@ -154,33 +166,38 @@ export default function UpdateScreen({
             style={styles.icon}
             resizeMode="contain"
           />
-          <Text style={styles.title}>Mise à jour vers {manifest.version}</Text>
+          <Text style={styles.title}>{t('Mise à jour vers {version}', { version: manifest.version })}</Text>
           {!!notes && (
             <View style={styles.notesCard}>
-              <Text style={styles.notesTitle}>Nouveautés</Text>
+              <Text style={styles.notesTitle}>{t('Nouveautés')}</Text>
               <ScrollView style={styles.notesScroll} nestedScrollEnabled>
                 <Text style={styles.notes}>{notes}</Text>
               </ScrollView>
             </View>
           )}
           <Text style={styles.statusText}>
-            La page de la version iOS s’ouvre dans votre navigateur. Le fichier
-            doit ensuite être signé et installé avec un outil externe.
+            {opensAltStore
+              ? t('Cette version est prête dans AltStore. Sur la page de Movix, touche le bouton de mise à jour.')
+              : t('La page de la version iOS s’ouvre dans ton navigateur. Le fichier doit ensuite être signé et installé avec un outil externe.')}
           </Text>
           {iosOpenError && (
             <Text style={styles.errorText}>
-              Impossible d’ouvrir la page de mise à jour sécurisée.
+              {opensAltStore
+                ? t('Impossible d’ouvrir AltStore. Ouvre-le toi-même pour mettre Movix à jour.')
+                : t('Impossible d’ouvrir la page de mise à jour sécurisée.')}
             </Text>
           )}
           <UpdateButton
-            title="Télécharger l’IPA"
+            title={opensAltStore ? t('Ouvrir AltStore') : t('Télécharger l’IPA')}
             primary
             link
-            systemImage="arrow.down.circle"
+            systemImage={
+              opensAltStore ? 'arrow.up.forward.square' : 'arrow.down.circle'
+            }
             onPress={openIosUpdatePage}
           />
           {!manifest.mandatory && (
-            <UpdateButton title="Plus tard" onPress={onCancel} />
+            <UpdateButton title={t('Plus tard')} onPress={onCancel} />
           )}
         </View>
       </View>
@@ -190,20 +207,22 @@ export default function UpdateScreen({
   return (
     <View style={styles.container}>
       <View style={styles.inner}>
-        <Image
-          source={require('../../android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png')}
-          style={styles.icon}
-          resizeMode="contain"
-        />
+        {stage === 'error' ? <StatusIcon icon={error === 'network' ? 'wifi-off' : 'error'} /> : (
+          <Image
+            source={require('../../android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png')}
+            style={styles.icon}
+            resizeMode="contain"
+          />
+        )}
         <Text style={styles.title}>
           {stage === 'error'
-            ? 'Échec de la mise à jour'
-            : `Mise à jour vers ${manifest.version}`}
+            ? t('Échec de la mise à jour')
+            : t('Mise à jour vers {version}', { version: manifest.version })}
         </Text>
 
         {!!notes && stage !== 'error' && (
           <View style={styles.notesCard}>
-            <Text style={styles.notesTitle}>Nouveautés</Text>
+            <Text style={styles.notesTitle}>{t('Nouveautés')}</Text>
             <ScrollView style={styles.notesScroll} nestedScrollEnabled>
               <Text style={styles.notes}>{notes}</Text>
             </ScrollView>
@@ -221,39 +240,39 @@ export default function UpdateScreen({
             </Text>
             <Text style={styles.progressDetail}>
               {bps > 0
-                ? `${(bps / (1024 * 1024)).toFixed(1)} MB/s · ${formatEta(remaining, bps)} restantes`
-                : 'Démarrage…'}
+                ? t('{speed} Mo/s · {time} restantes', { speed: (bps / (1024 * 1024)).toFixed(1), time: formatEta(remaining, bps) })
+                : t('Démarrage…')}
             </Text>
 
             {!manifest.mandatory && (
-              <UpdateButton title="Annuler" onPress={onCancel} />
+              <UpdateButton title={t('Annuler')} onPress={onCancel} />
             )}
           </>
         )}
 
         {stage === 'verifying' && (
-          <Text style={styles.statusText}>Vérification du fichier…</Text>
+          <Text style={styles.statusText}>{t('Vérification du fichier…')}</Text>
         )}
 
         {stage === 'installing' && (
           <Text style={styles.statusText}>
-            Ouverture du programme d'installation…
+            {t("Ouverture du programme d'installation…")}
           </Text>
         )}
 
         {stage === 'need_permission' && (
           <>
             <Text style={styles.statusText}>
-              Autorise Movix à installer des APK pour continuer.
+              {t('Autorise Movix à installer des APK pour continuer.')}
             </Text>
             <UpdateButton
-              title="Ouvrir les réglages"
+              title={t('Ouvrir les réglages')}
               primary
               systemImage="gearshape"
               onPress={onOpenSettings}
             />
             {!manifest.mandatory && (
-              <UpdateButton title="Annuler" onPress={onCancel} />
+              <UpdateButton title={t('Annuler')} onPress={onCancel} />
             )}
           </>
         )}
@@ -262,13 +281,13 @@ export default function UpdateScreen({
           <>
             <Text style={styles.errorText}>{errorLabel(error)}</Text>
             <UpdateButton
-              title="Réessayer"
+              title={t('Réessayer')}
               primary
               systemImage="arrow.clockwise"
               onPress={onRetry}
             />
             {!manifest.mandatory && (
-              <UpdateButton title="Plus tard" onPress={onCancel} />
+              <UpdateButton title={t('Plus tard')} onPress={onCancel} />
             )}
           </>
         )}
@@ -298,8 +317,6 @@ function UpdateButton({
       systemImage={systemImage}
       accessibilityRole={link ? 'link' : 'button'}
       style={styles.buttonLayout}
-      fallbackStyle={[styles.button, primary ? styles.buttonPrimary : styles.buttonSecondary]}
-      fallbackTextStyle={primary ? styles.buttonTextPrimary : styles.buttonTextSecondary}
     />
   );
 }
@@ -307,7 +324,7 @@ function UpdateButton({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0a0a0a',
+    backgroundColor: COLORS.background,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
@@ -324,7 +341,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
   },
   title: {
-    color: '#ffffff',
+    color: COLORS.text,
     fontSize: 22,
     fontWeight: '700',
     marginBottom: 16,
@@ -332,15 +349,15 @@ const styles = StyleSheet.create({
   },
   notesCard: {
     width: '100%',
-    backgroundColor: '#151515',
-    borderRadius: 12,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.card,
     borderWidth: 1,
-    borderColor: '#1f1f1f',
+    borderColor: COLORS.border,
     padding: 14,
     marginBottom: 24,
   },
   notesTitle: {
-    color: '#c4c4c4',
+    color: COLORS.textMuted,
     fontSize: 13,
     fontWeight: '600',
     marginBottom: 6,
@@ -351,43 +368,43 @@ const styles = StyleSheet.create({
     maxHeight: 120,
   },
   notes: {
-    color: '#d0d0d0',
+    color: COLORS.textSoft,
     fontSize: 14,
     lineHeight: 20,
   },
   barOuter: {
     width: '100%',
     height: 10,
-    backgroundColor: '#1c1c1c',
+    backgroundColor: COLORS.fill,
     borderRadius: 5,
     overflow: 'hidden',
     marginBottom: 10,
   },
   barInner: {
     height: '100%',
-    backgroundColor: '#8b5cf6',
+    backgroundColor: COLORS.red,
     borderRadius: 5,
   },
   progressPercent: {
-    color: '#ffffff',
+    color: COLORS.text,
     fontSize: 16,
     fontWeight: '600',
     marginBottom: 8,
   },
   progressDetail: {
-    color: '#8a8a8a',
+    color: COLORS.textMuted,
     fontSize: 13,
     marginBottom: 4,
   },
   statusText: {
-    color: '#c4c4c4',
+    color: COLORS.textMuted,
     fontSize: 15,
     marginTop: 16,
     marginBottom: 16,
     textAlign: 'center',
   },
   errorText: {
-    color: '#ff6b6b',
+    color: COLORS.error,
     fontSize: 15,
     marginTop: 16,
     marginBottom: 24,
@@ -396,30 +413,5 @@ const styles = StyleSheet.create({
   buttonLayout: {
     width: '100%',
     marginTop: 12,
-  },
-  button: {
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  buttonPrimary: {
-    backgroundColor: '#8b5cf6',
-  },
-  buttonSecondary: {
-    backgroundColor: 'transparent',
-    borderWidth: 1,
-    borderColor: '#333333',
-  },
-  buttonTextPrimary: {
-    color: '#ffffff',
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  buttonTextSecondary: {
-    color: '#c4c4c4',
-    fontSize: 15,
-    fontWeight: '500',
   },
 });
