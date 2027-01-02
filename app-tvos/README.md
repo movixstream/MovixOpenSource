@@ -13,7 +13,7 @@ sans le lecteur web : tvOS n'a pas de WebView.
 - CinéGraph : la carte de ce qui est lié à un titre ou à un artiste, et pourquoi.
 - Listes partagées par les membres, à parcourir, à ouvrir par leur code et à copier dans les siennes.
 - Bilan de l'année du profil, relevé par le site.
-- Vote « J'aime » ou « Je n'aime pas » avec un compte relié ; avis et commentaires des membres sur la fiche, en lecture.
+- Vote « J'aime » ou « Je n'aime pas » sur la fiche, avec un compte relié.
 - Demandes de titres absents de Movix : leur état et leur historique.
 - Alerte dans l'appli le jour de sortie d'un épisode ou d'un film, et anti-spoiler.
 - TV en direct : chaînes par pays et par genre, recherche, favoris réunis dans
