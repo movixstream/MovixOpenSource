@@ -77,7 +77,7 @@ export {
   type DetailsCastMember, type DetailsCrewMember, type DetailsGroupedCrewMember, type DetailsProfileUrl,
 } from './credits';
 export {
-  detailsClassificationPill, pickDetailsCertification, type DetailsCertifications,
+  detailsClassificationPill,
 } from './certification';
 export { detailsHeroImages, detailsImageStats, useDetailsImageSizing, type DetailsImageSizing } from './images';
 export { readStoredMediaList, updateStoredMediaList, type DetailsStoredMedia } from './storedLists';

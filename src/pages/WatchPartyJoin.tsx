@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useTranslation } from 'react-i18next';
 import { WATCHPARTY_API } from '../config/runtime';
-import { storeRoomToken } from '../utils/watchparty';
+import { getRoomSeat, storeRoomToken } from '../utils/watchparty';
 
 const MAIN_API = WATCHPARTY_API;
 
@@ -84,7 +84,9 @@ const WatchPartyJoin: React.FC = () => {
 
       const response = await axios.post(`${MAIN_API}/api/watchparty/join`, {
         roomCode,
-        nickname
+        nickname,
+        // De retour après une fermeture : le salon lui rend sa place s'il l'a gardée.
+        token: getRoomSeat()?.token
       });
 
       if (response.data.success) {

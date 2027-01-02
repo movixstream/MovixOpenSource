@@ -39,6 +39,7 @@ import androidx.tv.material3.Text
 import com.movix.tv.R
 import com.movix.tv.data.tmdb.MediaItem
 import com.movix.tv.data.tmdb.TmdbImage
+import com.movix.tv.ui.components.LocalTitleMenu
 import com.movix.tv.ui.components.MovixIcons
 import com.movix.tv.ui.components.PillButton
 import com.movix.tv.ui.components.PosterCard
@@ -85,6 +86,8 @@ internal fun LazyListScope.posterGrid(
     onOpen: (MediaItem) -> Unit,
     onRetry: () -> Unit,
     retryRequester: FocusRequester? = null,
+    /** Ajout de l'écran sur chaque affiche. */
+    at: (MediaItem) -> Modifier = { Modifier },
 ) {
     val list = titles.items
     val rows = (list.size + columns - 1) / columns
@@ -97,11 +100,13 @@ internal fun LazyListScope.posterGrid(
             for (i in r * columns until minOf((r + 1) * columns, list.size)) {
                 val item = list[i]
                 key(item.key) {
+                    val menu = LocalTitleMenu.current
                     PosterCard(
                         imageUrl = TmdbImage.poster(item.posterPath),
                         onClick = { onOpen(item) },
                         onFocused = { onFocus(i, item) },
-                        modifier = Modifier
+                        onHold = { menu(item) },
+                        modifier = at(item)
                             .then(if (i == 0 && firstRequester != null) Modifier.focusRequester(firstRequester) else Modifier)
                             .then(if (item.key == restoreKey) Modifier.focusRequester(restoreRequester) else Modifier),
                     )

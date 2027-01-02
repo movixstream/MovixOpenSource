@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { serverStorageWrites } from '../src/components/profile/watchMarks.ts';
-import { splitObjectDelta } from '../src/utils/syncStorage.ts';
+import { computeObjectPatch, computeSyncOps, splitObjectDelta } from '../src/utils/syncOps.ts';
 import { sourceEffect } from './helpers/sourceFunction.mjs';
 
 // Reproduit le contrôle de marque des méthodes natives de Storage : appelées
@@ -108,7 +108,8 @@ test('retour sur l’onglet : les « Vu » du serveur remplacent ceux d’ici, s
     replayOutboxIfAny: async () => {},
     serverStorageWrites: (_keys: string[], read: (key: string) => string | null, data: unknown) => serverStorageWrites([...storage.data.keys()], read, data),
     serverMarkWrites: () => ({}),
-    splitObjectDelta,
+    computeObjectPatch,
+    computeSyncOps,
     axios: {
       get: async () => { gets++; return { data: { data: { watched_movie: '[{"id":2}]' } } }; },
       post: async (_url: string, body: unknown) => { posts.push(body); return { data: {} }; },

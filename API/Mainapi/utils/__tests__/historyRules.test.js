@@ -15,6 +15,7 @@ const {
   reconcileSeries,
   settleSeriesMarks,
 } = require('../historyRules');
+const vu = require('../../../../tests/fixtures/vu.json');
 
 // Valeur `progress_*` du lecteur, horodatée `seconds` après 10 h 00.
 function progressAt(position, seconds, duration = 3600, extra = {}) {
@@ -424,4 +425,20 @@ test('reconcileSeries : dernier épisode vu → série vue ; ancienne clé compt
   assert.equal(reconcileSeries({}, new Map([[9, []]]), NOW).previous.size, 0);
   assert.equal(reconcileSeries({ watched_tv: 'abîmé', watched_episodes_tv_9: '{"S1E1":true}' }, aired('2026-12-01'), NOW).previous.size, 0);
   assert.equal(reconcileSeries({ watched_episodes_tv_9: 'abîmé' }, aired('2026-12-01'), NOW).previous.size, 0);
+});
+
+// Règles communes au site, au serveur et aux applis télé (tests/fixtures/vu.json).
+test('cas communs : marquage « Vu » au passage du seuil', () => {
+  for (const { name, before, after, duration, historyDisabled, marks } of vu.mark) {
+    const key = 'progress_tv_1399_s1_e1';
+    const data = { [key]: progressAt(after, 60, duration), settings_disable_history: String(historyDisabled) };
+    const previous = before === null ? undefined : progressAt(before, 0, duration);
+    assert.equal(markFinishedProgress(data, new Map([[key, previous]])).added.length, marks ? 1 : 0, name);
+  }
+});
+
+test('cas communs : épisode suivant', () => {
+  for (const { name, seasons, lastAired, season, episode, next } of vu.next) {
+    assert.deepEqual(returningEpisode({ season, episode, seasons, lastAired }), next, name);
+  }
 });

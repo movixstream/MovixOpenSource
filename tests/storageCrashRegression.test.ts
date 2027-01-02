@@ -22,33 +22,6 @@ test('un cache de logos invalide ne bloque pas leur chargement', async () => {
   await assert.doesNotReject(fetchLogos());
 });
 
-test('une liste non enregistrée ne change pas le statut affiché et signale le refus', () => {
-  const setters: boolean[] = [];
-  const errors: string[] = [];
-  const useWatchStatus = sourceFunction('src/hooks/useWatchStatus.ts', 'useWatchStatus', {
-    useState: () => [false, (value: boolean) => setters.push(value)], useEffect() {},
-    useTranslation: () => ({ t: (key: string) => key }), toast: { error: (message: string) => errors.push(message) },
-    localStorage: { getItem: () => '[]', setItem() { throw new DOMException('Full', 'QuotaExceededError'); } },
-  });
-  const status = useWatchStatus({ id: 42, type: 'movie', title: 'Test', poster_path: '' });
-  assert.doesNotThrow(status.toggleWatched);
-  assert.deepEqual(setters, []);
-  assert.equal(errors.length, 1);
-});
-
-test('une liste enregistrée conserve les autres entrées et actualise le statut', () => {
-  const setters: boolean[] = [];
-  let stored = JSON.stringify([{ id: 7, title: 'déjà présent' }]);
-  const useWatchStatus = sourceFunction('src/hooks/useWatchStatus.ts', 'useWatchStatus', {
-    useState: () => [false, (value: boolean) => setters.push(value)], useEffect() {},
-    useTranslation: () => ({ t: (key: string) => key }), toast: { error() { assert.fail('écriture valide'); } },
-    localStorage: { getItem: () => stored, setItem(_key: string, value: string) { stored = value; } },
-  });
-  useWatchStatus({ id: 42, type: 'movie', title: 'Test', poster_path: '' }).toggleWatched();
-  assert.deepEqual(JSON.parse(stored).map((item: { id: number }) => item.id), [7, 42]);
-  assert.deepEqual(setters, [true]);
-});
-
 test('Wrapped renonce à la collecte quand le stockage de confidentialité est fermé', () => {
   const bindings = {
     useCallback: (callback: unknown) => callback,

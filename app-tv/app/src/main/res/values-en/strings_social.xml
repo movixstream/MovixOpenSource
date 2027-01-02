@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- « Mon année » and « Demandes » pages: same wording as the Apple TV app. -->
+    <string name="year_none">Link your Movix account to see your year.</string>
+    <string name="year_error">Review unavailable</string>
+    <string name="year_empty">No review yet</string>
+    <string name="year_empty_body">You need to have watched a few more titles that year.</string>
+    <string name="year_watched">watched in %d</string>
+    <string name="year_titles">Titles</string>
+    <string name="year_days">Active days</string>
+    <string name="year_streak">Days in a row</string>
+    <string name="year_rank">of members watched less</string>
+    <string name="year_top">Your titles of the year</string>
+    <string name="year_months">Month by month</string>
+    <string name="year_genres">Genres</string>
+    <string name="requests_all">All</string>
+    <string name="requests_made">My requests</string>
+    <string name="requests_voted">My votes</string>
+    <string name="requests_votes_desc">Most requested</string>
+    <string name="requests_date_desc">Most recent</string>
+    <string name="requests_any">Any status</string>
+    <string name="requests_empty">No requests</string>
+    <string name="requests_error">Requests unavailable</string>
+    <string name="request_pending">Pending</string>
+    <string name="request_searching">Searching</string>
+    <string name="request_added">Added</string>
+    <string name="request_rejected">Declined</string>
+    <string name="request_not_found">Not found</string>
+    <string name="request_not_found_recent">Too recent</string>
+    <string name="request_show">Whole show</string>
+    <string name="request_note">Note from the team</string>
+    <string name="request_history">History</string>
+</resources>

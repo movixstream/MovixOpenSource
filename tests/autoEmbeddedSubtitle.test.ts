@@ -36,3 +36,7 @@ test('langue du son inconnue : la piste par défaut de la source', () => {
   assert.equal(pickAutoEmbeddedSubtitle(tracks, null), forcedFr);
   assert.equal(pickAutoEmbeddedSubtitle([fullFr, fullEn], null), null);
 });
+
+test('VOSTFR au son inconnu : les français complets, pas la piste par défaut', () => {
+  assert.equal(pickAutoEmbeddedSubtitle([forcedFr, fullFr], null, true), fullFr);
+});

@@ -42,6 +42,9 @@ class ApiHostResolver(context: Context, base: OkHttpClient, private val json: Js
 
     @Volatile private var host: String? = prefs.getString(KEY, null)
 
+    /** Domaine du site déjà connu, sans recherche ; `null` avant la première. */
+    val site: String? get() = host?.removePrefix("api.")
+
     /** Hôte à utiliser : celui gardé, sinon une recherche bloquante (premier lancement). */
     fun current(): String = host ?: synchronized(lock) { host ?: resolve(exclude = null) }
 

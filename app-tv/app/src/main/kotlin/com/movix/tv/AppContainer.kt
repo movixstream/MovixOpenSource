@@ -12,6 +12,7 @@ import com.movix.tv.data.imdb.ImdbSuggestions
 import com.movix.tv.data.local.LocalStore
 import kotlinx.coroutines.launch
 import com.movix.tv.data.local.TvKeys
+import com.movix.tv.data.local.UiPrefs
 import com.movix.tv.data.movix.MovixApi
 import com.movix.tv.data.movix.SourceRepository
 import com.movix.tv.data.movix.StreamProbe
@@ -80,7 +81,7 @@ class AppContainer(context: Context) {
     fun tmdbKey(): String? = store.get(TvKeys.TMDB_KEY)?.takeIf { it.isNotBlank() }
         ?: BuildConfig.TMDB_KEY.takeIf { it.isNotBlank() }
 
-    val tmdb = TmdbApi(http, json, ::tmdbKey)
+    val tmdb = TmdbApi(http, json, ::tmdbKey, language = { HistoryApi.tmdbLanguage(uiLanguage()) })
     /** Titres connus en tête de la recherche (barre de recherche d'imdb.com). */
     val imdb = ImdbSuggestions(http, json)
 
@@ -112,12 +113,25 @@ class AppContainer(context: Context) {
         { store.set(TvKeys.VIP_KEY, it) },
     )
 
+    val live = com.movix.tv.data.live.LiveTv(movix) { vip.activeKey }
+
+    /** Salons WatchParty, sur le service du site. */
+    val party = com.movix.tv.data.party.PartyApi(http, json, context.getSharedPreferences("movix_party", Context.MODE_PRIVATE))
+
     val accountApi = AccountApi(http, json, movix.baseUrl)
     val accounts = AccountManager(context.applicationContext, store, accountApi, vip, json)
     /** Routes `/anime` : sources anime-sama et rangées du catalogue anime. */
     val anime = com.movix.tv.data.anime.AnimeApi(http, json, movix.baseUrl)
     /** Tous les titres affichés passent par ici, filtrés pour le profil qui regarde (restriction d'âge). */
     val catalog = CatalogRepository(tmdb, imdb, ages, accounts, anime)
+    /** Pages d'« Explorer ». */
+    val explore = com.movix.tv.data.explore.ExploreRepository(tmdb, catalog, movix, json)
+    /** « Mon année » et « Demandes ». */
+    val members = com.movix.tv.data.explore.MembersApi(http, json, movix.baseUrl)
+    val sharedLists = com.movix.tv.data.explore.SharedLists(movix, json)
+    val cineGraph = com.movix.tv.data.cinegraph.CineGraphRepository(tmdb) {
+        json.decodeFromString(context.assets.open("cinegraph/keywords.json").bufferedReader().use { it.readText() })
+    }
     /** Œuvres d'anime-sama des titres ouverts : mode anime de la fiche et sources de lecture. */
     val animeWorks = com.movix.tv.data.anime.AnimeWorks(anime)
     private val animeSources = com.movix.tv.data.anime.AnimeSources(animeWorks, anime) { type, id ->
@@ -193,8 +207,11 @@ class AppContainer(context: Context) {
 
     private val appContext = context.applicationContext
 
-    /** Langue de l'appli (« fr », « en ») : ses sous-titres passent devant. */
-    fun uiLanguage(): String = appContext.resources.configuration.locales[0].language
+    /** Langue de l'appli, choisie dans les réglages ou celle de la télé : titres TMDB, sous-titres en premier. */
+    fun uiLanguage(): String = UiPrefs.language(store.values.value) ?: appContext.resources.configuration.locales[0].language
+
+    /** Langue des titres demandés à TMDB : « en », sinon « fr ». */
+    fun titleLanguage(): String = tmdb.language().take(2)
 
     val streamProbe = StreamProbe(http, context.applicationContext)
     val codecSupport = CodecSupport(context.applicationContext)

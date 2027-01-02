@@ -38,7 +38,7 @@ import {
   DetailsStickyBar, DetailsSynopsis, DetailsSynopsisBlock, DetailsTitle, DetailsTmdbNote, DetailsVideoGallery, sortDetailsVideos,
   DetailsVideoModal,
   detailsClassificationPill, detailsHeroImages, detailsImageStats, formatDetailsClock, formatDetailsCompactMoney,
-  formatDetailsCount, formatDetailsLongDate, formatDetailsRating, pickDetailsCertification, toDetailsPeople,
+  formatDetailsCount, formatDetailsLongDate, formatDetailsRating, toDetailsPeople,
   useDetailsImageSizing, useDetailsModal, useExpandableSections,
   type DetailsSectionLink, type DetailsVideo,
 } from '@/components/details';
@@ -87,7 +87,7 @@ const MovieDetails = (): JSX.Element => {
   }, [id, resetVipStatus]);
 
   const {
-    movie, loading, error, cast, crew, alternateTitles, keywords, movieReleases, certifications,
+    movie, loading, error, cast, crew, alternateTitles, keywords, movieReleases, certification: contentCert,
     bestBackdrop, recommendations, characters, charactersLoading, hasCharactersTab,
   } = useMovieDetails(id);
   const { watchStatus, toggleWatchStatus, localResume, serverResume, seedServerResume } = useMovieWatchState(id, movie);
@@ -159,9 +159,8 @@ const MovieDetails = (): JSX.Element => {
   if (!movie) return <div className="min-h-screen bg-black px-4 pt-32 text-center text-white">{t('details.movieNotFound')}</div>;
 
   // Restriction d'âge du profil
-  const contentCert = pickDetailsCertification(certifications);
   const profileAgeRestriction = currentProfile?.ageRestriction ?? 0;
-  if (contentCert && profileAgeRestriction > 0 && !isContentAllowed(contentCert, profileAgeRestriction)) {
+  if (!isContentAllowed(contentCert, profileAgeRestriction)) {
     return <DetailsAgeBlocked certification={contentCert} ageRestriction={profileAgeRestriction} />;
   }
 

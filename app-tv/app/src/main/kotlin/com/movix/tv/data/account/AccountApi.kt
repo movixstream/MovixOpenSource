@@ -1,6 +1,7 @@
 package com.movix.tv.data.account
 
 import com.movix.tv.data.age.AgeRules
+import com.movix.tv.data.movix.MovixHttpException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
@@ -255,7 +256,7 @@ class AccountApi(private val client: OkHttpClient, private val json: Json, priva
             .build()
         client.newCall(req).execute().use { res ->
             if (res.code == 401 && token != null) throw SessionRevokedException()
-            if (!res.isSuccessful) throw IOException("$path ${res.code}")
+            if (!res.isSuccessful) throw MovixHttpException(res.code, "$path ${res.code}")
             parse(res.body.string())
         }
     }

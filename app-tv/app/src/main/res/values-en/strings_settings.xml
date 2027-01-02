@@ -83,6 +83,13 @@
     <!-- Playback -->
     <string name="playback_autoplay">Play next episode automatically</string>
     <string name="playback_autoplay_body">When an episode ends, the next one starts on its own.</string>
+    <string name="spoiler_title">Anti-spoiler</string>
+    <string name="spoiler_body">Hides episodes you haven\'t watched yet. Synced with the website.</string>
+    <string name="spoiler_what">What\'s hidden</string>
+    <string name="spoiler_episodeNames">Titles</string>
+    <string name="spoiler_episodeImages">Images</string>
+    <string name="spoiler_episodeOverviews">Overviews</string>
+    <string name="spoiler_nextEpisodeInfo">Next episode</string>
     <string name="playback_dolby">5.1 sound as Dolby Digital</string>
     <string name="playback_dolby_body">For a soundbar or receiver that only gets stereo. Applies from the next video.</string>
     <string name="playback_dolby_auto">Auto (soundbar)</string>
@@ -95,6 +102,14 @@
     <string name="playback_audio_body">Track picked by default when the source has several.</string>
     <string name="playback_version">Preferred version</string>
     <string name="playback_version_body">Used to pick the source when a movie or an episode starts.</string>
+    <string name="playback_quality">How the source is picked at launch</string>
+    <string name="playback_quality_body">Best and Lowest first measure the sources of the preferred version.</string>
+    <string name="playback_quality_manual">Auto</string>
+    <string name="playback_quality_best">Best quality</string>
+    <string name="playback_quality_lowest">Lowest quality</string>
+    <string name="playback_max">Maximum quality</string>
+    <string name="playback_max_body">On this TV, for every profile. A larger picture is launched only when nothing else exists in the preferred version.</string>
+    <string name="playback_max_none">No limit</string>
     <string name="playback_subs">Subtitles</string>
     <string name="playback_subs_body">Per version, looked for in the source, in the stream, then online. Auto: French by default on a VOSTFR that has them.</string>
     <string name="playback_subs_vo">In VO</string>

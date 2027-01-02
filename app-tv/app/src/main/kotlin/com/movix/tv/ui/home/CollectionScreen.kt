@@ -43,6 +43,7 @@ import com.movix.tv.data.tmdb.RowRegistry
 import com.movix.tv.ui.components.Badge
 import com.movix.tv.ui.components.PivotBringIntoViewSpec
 import com.movix.tv.ui.theme.MovixColors
+import com.movix.tv.ui.theme.appLanguage
 import com.movix.tv.ui.theme.MovixType
 import java.util.Locale
 import kotlinx.coroutines.delay
@@ -99,7 +100,7 @@ fun CollectionScreen(
     Column(modifier.background(MovixColors.Ink)) {
         Column(Modifier.fillMaxWidth().padding(start = ContentStart, end = 48.dp, top = 34.dp)) {
             Text(
-                spec?.title.orEmpty(),
+                spec?.titleIn(appLanguage()).orEmpty(),
                 style = MovixType.Title.copy(fontSize = 30.sp, lineHeight = 34.sp),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

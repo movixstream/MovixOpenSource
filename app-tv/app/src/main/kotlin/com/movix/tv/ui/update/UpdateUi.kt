@@ -14,13 +14,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.os.ConfigurationCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Text
 import com.movix.tv.BuildConfig
@@ -35,6 +33,7 @@ import com.movix.tv.ui.components.PillButton
 import com.movix.tv.ui.components.ProgressLine
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
+import com.movix.tv.ui.theme.appLanguage
 
 /**
  * Section « Mise à jour » des réglages : version installée, recherche à la
@@ -162,8 +161,3 @@ private fun statusText(state: UpdateState): String? = when (state.phase) {
         },
     )
 }
-
-/** Langue de l'interface, pour choisir les notes FR ou EN du manifeste. */
-@Composable
-private fun appLanguage(): String =
-    ConfigurationCompat.getLocales(LocalConfiguration.current).get(0)?.language.orEmpty()

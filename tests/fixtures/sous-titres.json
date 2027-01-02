@@ -1,0 +1,27 @@
+{
+  "subtitles": [
+    {"name": "Son étranger : français complets, pas les forcés", "audio": "ja", "vostfr": false, "source": [{"id": "force", "lang": "fr", "forced": true, "isDefault": true}, {"id": "complet", "lang": "fr"}], "online": [{"id": "ligne", "lang": "fr"}], "expected": "complet"},
+    {"name": "Son étranger, rien en français dans la source : le premier en ligne", "audio": "en", "vostfr": false, "source": [{"id": "anglais", "lang": "en", "isDefault": true}], "online": [{"id": "ligne-en", "lang": "en"}, {"id": "ligne-1", "lang": "fr"}, {"id": "ligne-2", "lang": "fr"}], "expected": "ligne-1"},
+    {"name": "Son étranger, seulement des forcés : en ligne", "audio": "ja", "vostfr": false, "source": [{"id": "force", "lang": "fr", "forced": true}], "online": [{"id": "ligne", "lang": "fr"}], "expected": "ligne"},
+    {"name": "Son étranger, rien nulle part", "audio": "ja", "vostfr": false, "source": [], "online": [], "expected": null},
+    {"name": "VOSTFR avec son fichier français", "audio": null, "vostfr": true, "source": [{"id": "anglais", "lang": "en", "isDefault": true}, {"id": "francais", "lang": "fr"}], "online": [], "expected": "francais"},
+    {"name": "VOSTFR sans fichier : rien, déjà dans l'image", "audio": "ja", "vostfr": true, "source": [], "online": [{"id": "ligne", "lang": "fr"}], "expected": null},
+    {"name": "VOSTFR sans fichier, son inconnu : rien", "audio": null, "vostfr": true, "source": [], "online": [{"id": "ligne", "lang": "fr"}], "expected": null},
+    {"name": "Son français : les forcés", "audio": "fr", "vostfr": false, "source": [{"id": "complet", "lang": "fr"}, {"id": "force", "lang": "fr", "forced": true}], "online": [], "expected": "force"},
+    {"name": "Son français sans forcés : rien", "audio": "fr", "vostfr": false, "source": [{"id": "complet", "lang": "fr", "isDefault": true}], "online": [{"id": "ligne", "lang": "fr"}], "expected": null},
+    {"name": "VOSTFR écoutée en français : pas de français complets", "audio": "fr", "vostfr": true, "source": [{"id": "complet", "lang": "fr"}], "online": [], "expected": null},
+    {"name": "Son inconnu : la piste par défaut", "audio": null, "vostfr": false, "source": [{"id": "complet", "lang": "fr"}, {"id": "defaut", "lang": "en", "isDefault": true}], "online": [{"id": "ligne", "lang": "fr"}], "expected": "defaut"},
+    {"name": "Son inconnu sans piste par défaut : rien", "audio": null, "vostfr": false, "source": [{"id": "complet", "lang": "fr"}], "online": [{"id": "ligne", "lang": "fr"}], "expected": null},
+    {"name": "Préférence coupée : rien, même en VOSTFR", "wanted": "off", "audio": "ja", "vostfr": true, "source": [{"id": "francais", "lang": "fr", "isDefault": true}], "online": [], "expected": null},
+    {"name": "Préférence réglée : elle passe avant la règle d'office", "wanted": "en", "audio": "ja", "vostfr": false, "source": [{"id": "francais", "lang": "fr"}, {"id": "anglais", "lang": "en"}], "online": [], "expected": "anglais"},
+    {"name": "Préférence réglée, absente de la source : en ligne, même en VOSTFR", "wanted": "en", "audio": "ja", "vostfr": true, "source": [{"id": "francais", "lang": "fr"}], "online": [{"id": "ligne", "lang": "en"}], "expected": "ligne"},
+    {"name": "Préférence réglée introuvable : rien d'autre à la place", "wanted": "de", "audio": "ja", "vostfr": false, "source": [{"id": "francais", "lang": "fr"}], "online": [], "expected": null}
+  ],
+  "audio": [
+    {"name": "VF : le français", "tracks": ["en", "fr"], "wanted": "fr", "original": false, "expected": 1},
+    {"name": "VOSTFR : le son d'origine", "tracks": ["fr", "ja"], "wanted": "fr", "original": true, "expected": 1},
+    {"name": "VOSTFR : une langue inconnue n'est pas choisie", "tracks": ["fr", null], "wanted": "fr", "original": true, "expected": -1},
+    {"name": "Autre langue réglée : elle passe avant", "tracks": ["fr", "ja", "en"], "wanted": "en", "original": true, "expected": 2},
+    {"name": "Langue réglée absente : le choix du flux", "tracks": ["en", "ja"], "wanted": "fr", "original": false, "expected": -1}
+  ]
+}

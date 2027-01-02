@@ -21,6 +21,10 @@ const MAX_CUES = 20000;
 const nextFrames = new Map<string, string>();
 const MAX_NEXT_FRAMES = 60000;
 
+// Dossiers des listes lues. Un sous-titre en texte, trouvé en ligne, peut imiter
+// la marque : sans ce contrôle, il ferait charger une image de son choix.
+const knownFolders = new Set<string>();
+
 function vttTime(seconds: number): string {
   const total = Math.max(0, Math.round(seconds * 1000));
   const pad = (value: number, size: number) => String(value).padStart(size, '0');
@@ -60,6 +64,7 @@ export function bitmapCuesToWebVtt(json: string, base: string): string | null {
     }
     previous = image;
   }
+  if (blocks.length) knownFolders.add(`${origin}${folder}`);
   return blocks.length ? `WEBVTT\n\n${blocks.join('\n\n')}\n` : null;
 }
 
@@ -67,7 +72,8 @@ export function bitmapCuesToWebVtt(json: string, base: string): string | null {
 export function bitmapCueUrl(text: string | undefined | null): string | null {
   if (!text || !text.startsWith(BITMAP_CUE_PREFIX)) return null;
   const url = text.slice(BITMAP_CUE_PREFIX.length).trim();
-  return /^https:\/\/[^\s"'<>]+\/sub-\d{1,3}-frame-\d+\.png$/.test(url) ? url : null;
+  if (!/^https:\/\/[^\s"'<>]+\/sub-\d{1,3}-frame-\d+\.png$/.test(url)) return null;
+  return knownFolders.has(url.slice(0, url.lastIndexOf('/') + 1)) ? url : null;
 }
 
 /** Image de la réplique suivante de la même piste, à charger d'avance. */
