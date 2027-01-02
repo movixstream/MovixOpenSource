@@ -8,6 +8,7 @@ import {
   persistResolvedSession,
 } from '../utils/accountAuth';
 import { getSessionCreationHeaders } from '../utils/sessionClientId';
+import { storeResetProof } from '../utils/parentalCode';
 
 const sleep = (ms: number) => new Promise(res => setTimeout(res, ms));
 type GoogleAuthWindow = Window & { __google_verify_done?: boolean };
@@ -44,6 +45,13 @@ const GoogleAuth: React.FC = () => {
         : null;
 
       try {
+        if (pendingAction?.type === 'parental-reset' && pendingAction.provider === 'google') {
+          storeResetProof({ provider: 'google', access_token: accessToken });
+          clearPendingAuthAction();
+          window.location.replace(pendingAction.returnTo);
+          return;
+        }
+
         if (isLinkAction) {
           const authToken = localStorage.getItem('auth_token');
           if (!authToken) {

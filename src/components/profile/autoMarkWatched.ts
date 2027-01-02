@@ -8,6 +8,7 @@
 // fetchTmdb, mis en cache et lancés en parallèle.
 
 import { getResolvedAccountContext } from '../../utils/accountAuth';
+import { airedEpisodeCount } from '../../utils/tvSeasons';
 import { settleStoredSeries } from './seriesMarks';
 import { fetchTmdb, readJson, readStoredArray, readStoredRecord } from './storage';
 
@@ -108,9 +109,9 @@ export async function autoMarkWatched(unknown: UnknownTitles, force = false): Pr
   const markedAt = new Map(watchedTv.map((item) => [item?.id, item?.addedAt?.slice(0, 10) ?? '']));
   const candidates = [...new Set([...showsWithEpisodes, ...markedAt.keys()])].filter((id): id is number => typeof id === 'number');
   const settled = await Promise.all(candidates.map(async (id) => {
-    const data = await fetchTmdb<{ name?: string; poster_path?: string; number_of_episodes?: number; last_episode_to_air?: { air_date?: string } | null }>(`/tv/${id}`);
+    const data = await fetchTmdb<{ name?: string; poster_path?: string } & Parameters<typeof airedEpisodeCount>[0]>(`/tv/${id}`);
     const seen = Object.keys(readStoredRecord(`watched_episodes_tv_${id}`)).length;
-    const total = data?.number_of_episodes || 0;
+    const total = data ? airedEpisodeCount(data) : 0;
     const day = markedAt.get(id);
     const outdated = day === undefined
       ? total > 0 && seen >= total

@@ -55,6 +55,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { getVipHeaders, isUserVip } from '../utils/vipUtils';
 import { releaseTvSpatialNav, suppressTvSpatialNav } from '@/utils/tvSpatialNav';
+import { followPlayback } from '@/utils/playerActivity';
 import {
     initializeCastApi,
     requestCastSession,
@@ -1077,6 +1078,9 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
     const hasActiveStream = !!activeStream;
     const isEmbedStream = !!activeStream?._isEmbed;
     const activeEmbedUrl = activeStream?.originalUrl || activeStream?.url || '';
+
+    // Temps regardé : ni pause, ni chargement. Une chaîne diffusée continue de compter.
+    useEffect(() => followPlayback(videoRef.current, isCasting || undefined), [isEmbedStream, isCasting]);
 
     // Initialize Player (HLS or DASH)
     useEffect(() => {

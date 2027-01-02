@@ -1,0 +1,98 @@
+import { defaultWrappedYear } from '../../../../src/utils/wrappedYear';
+import { MediaType } from '../../shared/types';
+import { account, bearer, guarded } from './account';
+import { api } from './service';
+
+const list = (x: any): any[] => (Array.isArray(x) ? x.filter(Boolean) : []);
+const num = (x: any): number | null => (typeof x === 'number' ? x : null);
+
+// ---------- Mon année (« Wrapped » du site, `wrappedRoutes.js`) ----------
+
+export interface Review {
+  minutes: number;
+  titles: number;
+  days: number | null;
+  streak: number | null;
+  /** Part des membres qui ont moins regardé. */
+  rank: number | null;
+  /** Écrit en français seulement par le serveur. */
+  persona: { title: string; emoji: string; subtitle: string } | null;
+  top: Array<{ id: number; type: MediaType; title: string; poster: string | null; minutes: number }>;
+  genres: Array<{ name: string; percent: number }>;
+  /** Minutes de janvier à décembre. */
+  months: number[];
+}
+export const defaultYear = defaultWrappedYear;
+/** La plus récente d'abord. */
+export const years = (now = new Date()) => Array.from({ length: Math.max(1, now.getFullYear() - 2023) }, (_x, n) => Math.max(2024, now.getFullYear()) - n);
+/** Heures dès une heure, minutes avant. */
+export const amount = (minutes: number): [number, string] => (minutes < 60 ? [minutes, 'min'] : [Math.round(minutes / 60), 'h']);
+/** Heures marquées à gauche du graphique : zéro, puis trois traits au plus. */
+export function axis(months: number[]): number[] {
+  const hours = Math.max(...months) / 60;
+  const step = [1, 2, 5, 10, 20, 50, 100, 200, 250].filter((s) => hours / s <= 3)[0] || 250;
+  return Array.from({ length: Math.max(1, Math.ceil(hours / step)) + 1 }, (_x, n) => n * step);
+}
+
+/** Bilan, ou avancement vers lui quand l'année n'est pas assez remplie. */
+export function toReview(r: any): { review: Review | null; percent: number } {
+  const w = r.wrapped;
+  if (!w) return { review: null, percent: (r.progress && num(r.progress.completionPercent)) || 0 };
+  const s = w.stats;
+  const months = Array.from({ length: 12 }, (_x, n) => (list(w.monthlyGraph).filter((m) => m.month === n + 1 && num(m.minutes))[0] || { minutes: 0 }).minutes as number);
+  const p = w.persona;
+  return {
+    review: {
+      minutes: s.totalMinutes, titles: s.uniqueTitles, days: num(s.totalActiveDays), streak: num(s.longestStreak), rank: num(s.percentile),
+      persona: p && p.title ? { title: p.title, emoji: p.emoji || '', subtitle: p.subtitle || '' } : null,
+      // La TV en direct n'a pas de fiche ; un animé est une série.
+      top: list(w.topContent)
+        .filter((x) => num(x.tmdbId) && x.title && num(x.minutes) !== null && ['movie', 'tv', 'anime'].indexOf(x.type) >= 0)
+        .slice(0, 5)
+        .map((x) => ({ id: x.tmdbId, type: x.type === 'movie' ? 'movie' : 'tv', title: x.title, poster: x.poster_path || null, minutes: x.minutes })),
+      genres: list(w.topGenres).filter((g) => g.name && num(g.percent) !== null).slice(0, 5).map((g) => ({ name: g.name, percent: g.percent })),
+      months,
+    },
+    percent: 0,
+  };
+}
+export const review = async (year: number) =>
+  toReview(await guarded(api(`api/wrapped/generate/${year}?profileId=${encodeURIComponent(account()!.profileId)}`, { headers: bearer(), timeoutMs: 20000 })));
+
+// ---------- Demandes (« Greenlight » du site, `wishboardRoutes.js`) ----------
+
+export const STATUSES = ['pending', 'searching', 'added', 'rejected', 'not_found', 'not_found_recent'];
+export const SORTS = ['votes_desc', 'date_desc'];
+export interface Request {
+  id: number;
+  tmdbId: number;
+  type: MediaType;
+  /** `null` : le film, ou toute la série. */
+  season: number | null;
+  status: string;
+  votes: number;
+  voted: boolean;
+  /** Notes publiques de l'équipe. */
+  notes: string[];
+  history: Array<{ status: string; reason: string | null; date: string | null }>;
+}
+export const toRequests = (r: any): { items: Request[]; more: boolean } => ({
+  items: list(r.requests)
+    .filter((x) => num(x.id) && num(x.tmdb_id) && (x.media_type === 'movie' || x.media_type === 'tv'))
+    .map((x) => ({
+      id: x.id, tmdbId: x.tmdb_id, type: x.media_type, season: num(x.season_number) || null,
+      status: STATUSES.indexOf(x.status) >= 0 ? x.status : 'pending', votes: num(x.vote_count) || 0, voted: x.has_voted === true,
+      notes: list(x.notes).map((n) => n.note).filter(Boolean),
+      history: list(x.statusHistory).filter((h) => STATUSES.indexOf(h.status) >= 0).map((h) => ({ status: h.status, reason: h.reason || null, date: h.changed_at || null })),
+    })),
+  more: r.has_more === true,
+});
+/** Voter demande la vérification anti-robot du site, absente ici. */
+export async function requests(sort: string, status: string, page: number) {
+  const a = account();
+  return toRequests(await api(`api/wishboard?page=${page}&limit=30&sort=${sort}${status && `&status=${status}`}${a ? `&profileId=${encodeURIComponent(a.profileId)}` : ''}`));
+}
+export const ownRequests = async (kind: 'requests' | 'votes') => ({
+  items: toRequests(await guarded(api(`api/wishboard/user/${kind}?profileId=${encodeURIComponent(account()!.profileId)}`, { headers: bearer() }))).items,
+  more: false,
+});

@@ -9,7 +9,7 @@ class CatalogRepositoryTest {
         MediaItem(id, MediaType.MOVIE, "T$id", if (poster) "/$id.jpg" else null, null, "", null, null)
 
     private fun spec(id: String, dedupe: Boolean = true, limit: Int? = null) =
-        RowSpec(id = id, title = id, path = "/x", fallbackType = MediaType.MOVIE, tier = 1, dedupe = dedupe, limit = limit)
+        RowSpec(id = id, title = id, titleEn = id, path = "/x", fallbackType = MediaType.MOVIE, tier = 1, dedupe = dedupe, limit = limit)
 
     @Test
     fun duplicatesAreRemovedInDisplayOrder() {

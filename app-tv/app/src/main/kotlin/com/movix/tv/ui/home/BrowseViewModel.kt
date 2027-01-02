@@ -4,15 +4,16 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.movix.tv.AppContainer
-import com.movix.tv.data.account.HistoryApi
 import com.movix.tv.data.account.SessionRevokedException
 import com.movix.tv.data.account.toContinueEntry
 import com.movix.tv.data.age.TitleRef
 import com.movix.tv.data.local.ContinueEntry
+import com.movix.tv.data.local.ContinueHidden
 import com.movix.tv.data.local.Library
 import com.movix.tv.data.tmdb.CatalogRepository
 import com.movix.tv.data.tmdb.CatalogRow
 import com.movix.tv.data.tmdb.MissingTmdbKeyException
+import com.movix.tv.data.tmdb.RowRegistry
 import com.movix.tv.data.tmdb.RowSpec
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -52,16 +53,16 @@ data class BrowseState(val status: BrowseStatus = BrowseStatus.Loading, val rows
 data class ContinueRowState(val limit: Int?, val entries: List<ContinueEntry>)
 
 /**
- * Une page de rangées (accueil, films, séries, animés). Palier 1 d'abord pour
- * remplir le premier écran vite, palier 2 ensuite ; l'assemblage (doublons,
- * rangées trop courtes) est refait à chaque palier dans l'ordre d'affichage.
+ * Une page de rangées (accueil, films, séries, animés). Le premier écran d'abord,
+ * la suite ensuite ([RowRegistry.waves]) ; l'assemblage (doublons, rangées trop
+ * courtes) est refait à chaque étape dans l'ordre d'affichage.
  */
 class BrowseViewModel(private val container: AppContainer, private var specs: List<RowSpec>, withContinue: Boolean) : ViewModel() {
     private val _state = MutableStateFlow(BrowseState())
     val state: StateFlow<BrowseState> = _state.asStateFlow()
 
     /** Rangée « Reprendre » lue sur le serveur pour un profil ; `null` : repli sur la rangée locale. */
-    private data class ServerRow(val profileId: String, val entries: List<ContinueEntry>)
+    private data class ServerRow(val profileId: String, val readAt: java.time.Instant, val entries: List<ContinueEntry>)
 
     /** Rangée affichée et son origine (celle du serveur n'a pas besoin de TMDB). */
     private data class ContinueSource(val entries: List<ContinueEntry>, val fromServer: Boolean)
@@ -72,10 +73,12 @@ class BrowseViewModel(private val container: AppContainer, private var specs: Li
         if (!withContinue) MutableStateFlow(ContinueSource(emptyList(), false))
         else combine(container.store.values, serverRow, container.accounts.state) { values, server, account ->
             // Compte lié et réponse du serveur pour ce profil : la rangée du serveur,
-            // corrigée par les positions locales plus récentes.
+            // avec ce que la télé a changé depuis.
             // Sinon (invité, routes absentes, jamais de réponse) : la rangée locale.
-            if (account != null && server != null && server.profileId == account.profileId) ContinueSource(Library.overlayLocal(server.entries, values), true)
-            else ContinueSource(Library.continueWatching(values), false)
+            // Titres retirés à la main : cachés tout de suite, sans attendre le serveur.
+            val hidden = ContinueHidden.read(values, account?.profileId)
+            if (account != null && server != null && server.profileId == account.profileId) ContinueSource(Library.overlayLocal(server.entries, values, server.readAt, hidden), true)
+            else ContinueSource(Library.continueWatching(values, hidden), false)
         }.stateIn(viewModelScope, SharingStarted.Eagerly, ContinueSource(emptyList(), false))
 
     private val continueRow: StateFlow<List<ContinueEntry>> =
@@ -126,10 +129,10 @@ class BrowseViewModel(private val container: AppContainer, private var specs: Li
         // le fait le site, puis gardés dans WATCH_META.
         // Rangée du serveur : déjà remplie, rien à demander à TMDB.
         if (withContinue) viewModelScope.launch {
-            // Fiche absente ou incomplète (sans titre ni image : écrite autrefois par une reprise sans titre).
+            // Fiche absente, dans une autre langue ou incomplète (sans titre ni image : écrite autrefois par une reprise sans titre).
             continueSource.collect { source ->
                 if (source.fromServer) return@collect
-                source.entries.filter { (it.meta == null || it.meta.title.isBlank() || it.meta.backdropPath == null || it.meta.overview == null) && enriching.add(it.key) }.forEach { enrich(it) }
+                source.entries.filter { (it.meta == null || it.meta.title.isBlank() || it.meta.lang != container.titleLanguage() || it.meta.backdropPath == null || it.meta.overview == null) && enriching.add(it.key) }.forEach { enrich(it) }
             }
         }
         if (withContinue) {
@@ -188,11 +191,12 @@ class BrowseViewModel(private val container: AppContainer, private var specs: Li
 
     private suspend fun fetchServerRow() {
         val account = container.accounts.current ?: run { serverRow.value = null; return }
+        val readAt = java.time.Instant.now()
         try {
-            val items = container.history.continueWatching(account.token, account.profileId, HistoryApi.tmdbLanguage(container.uiLanguage()))
+            val items = container.history.continueWatching(account.token, account.profileId, container.tmdb.language())
             // Profil changé pendant l'appel : cette liste est celle de l'ancien.
             if (container.accounts.current?.profileId != account.profileId) return
-            serverRow.value = ServerRow(account.profileId, items.mapNotNull { it.toContinueEntry() })
+            serverRow.value = ServerRow(account.profileId, readAt, items.mapNotNull { it.toContinueEntry() })
             android.util.Log.i("MovixContinue", "rangée du serveur relue : ${items.size} titre(s)")
         } catch (e: SessionRevokedException) {
             serverRow.value = null
@@ -211,6 +215,7 @@ class BrowseViewModel(private val container: AppContainer, private var specs: Li
     }
 
     private suspend fun enrichNow(e: ContinueEntry) {
+        val lang = container.titleLanguage()
         val d = runCatching { container.catalog.info(e.type, e.id) }
             .onFailure { android.util.Log.w("MovixContinue", "fiche ${e.type.path} ${e.id} introuvable : $it") }
             .getOrNull() ?: return
@@ -225,6 +230,7 @@ class BrowseViewModel(private val container: AppContainer, private var specs: Li
             overview = episode?.overview?.takeIf { it.isNotBlank() } ?: d.item.overview,
             rating = d.item.rating,
             year = d.item.year,
+            lang = lang,
         )
         // Une écriture à la fois, relue sur disque : les fiches demandées en parallèle
         // s'écrasaient sinon les unes les autres (chacune partait de la même carte).
@@ -272,15 +278,17 @@ class BrowseViewModel(private val container: AppContainer, private var specs: Li
         val wanted = specs
         job = viewModelScope.launch {
             val t0 = android.os.SystemClock.elapsedRealtime()
-            for (tier in wanted.map { it.tier }.distinct().sorted()) {
-                fetched += container.catalog.fetch(wanted.filter { it.tier == tier })
-                android.util.Log.i("MovixPerf", "palier $tier chargé en ${android.os.SystemClock.elapsedRealtime() - t0} ms")
+            for ((step, wave) in RowRegistry.waves(wanted).withIndex()) {
+                fetched += container.catalog.fetch(wave)
+                android.util.Log.i("MovixPerf", "étape ${step + 1} chargée en ${android.os.SystemClock.elapsedRealtime() - t0} ms")
                 if (fetched.values.any { it.exceptionOrNull() is MissingTmdbKeyException }) {
                     _state.value = BrowseState(BrowseStatus.NoKey, limit = limit)
                     return@launch
                 }
                 val rows = CatalogRepository.assemble(wanted, fetched)
                 if (rows.isNotEmpty()) _state.update { BrowseState(BrowseStatus.Ready, rows, limit) }
+                // Réseau coupé : l'erreur s'affiche sans attendre l'échec de toutes les autres rangées.
+                else if (fetched.size >= RowRegistry.DEFAULT_VISIBLE_ROWS && fetched.values.all { it.isFailure }) break
             }
             if (_state.value.rows.isEmpty()) _state.value = settled(emptyList(), limit)
         }

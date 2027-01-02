@@ -15,7 +15,10 @@
     <string name="rating_all_ages">All ages</string>
     <string name="season_one">1 season</string>
     <string name="season_n">Season %d</string>
+    <string name="season_upcoming">%s · Upcoming</string>
+    <string name="scheduled_date">Scheduled for %s</string>
     <string name="episode_short">E%d</string>
+    <string name="episode_n">Episode %d</string>
     <string name="minutes_left">%d min left</string>
     <string name="hours_minutes_left">%1$d h %2$02d left</string>
     <string name="resume_episode">Resume S%1$d E%2$d</string>
@@ -25,6 +28,16 @@
     <string name="watched">Watched</string>
     <string name="action_watchlist_add">My list</string>
     <string name="action_watchlist_remove">Remove from my list</string>
+    <string name="action_watched_add">Mark as watched</string>
+    <string name="action_watched_remove">Remove from Watched</string>
+    <string name="action_watched_upto">Mark watched up to here</string>
+    <string name="action_season_watched">Mark season as watched</string>
+    <string name="action_season_unwatched">Mark season as unwatched</string>
+    <string name="action_open">View details</string>
+    <string name="action_continue_remove">Remove from Continue watching</string>
+    <string name="hold_hint">Hold OK for options</string>
+    <string name="spoiler_image">Image hidden</string>
+    <string name="spoiler_overview">Overview hidden</string>
     <string name="action_trailer">Trailer</string>
     <string name="action_anime_mode">Anime mode</string>
     <string name="details_videos">Trailers and extras</string>
@@ -58,6 +71,11 @@
     <string name="search_voice">Voice search</string>
     <string name="search_voice_prompt">Say the title of a movie or show</string>
     <string name="search_loading">Searching…</string>
+    <string name="search_people">People</string>
+    <string name="search_titles">Movies and TV shows</string>
+    <string name="search_job_actress">Actress</string>
+    <string name="search_job_actor">Actor</string>
+    <string name="search_job_directing">Directing</string>
     <string name="search_recent">Recent searches</string>
     <string name="search_recent_clear">Clear history</string>
     <string name="search_start">Type a title with the keyboard. Accented letters are in the “àéç” tab, numbers and symbols in “123 &amp;?”.</string>
@@ -69,6 +87,8 @@
     <string name="settings_tmdb_ok">Key accepted.</string>
     <string name="settings_tmdb_bad">TMDB rejected this key. Check it and try again.</string>
     <string name="settings_tmdb_network">TMDB isn\'t responding. Check the connection.</string>
+    <string name="settings_language">Language</string>
+    <string name="lang_auto">TV language</string>
     <string name="settings_about">About</string>
     <string name="settings_version">Version %s</string>
 
@@ -87,6 +107,8 @@
     <string name="settings_account_link">Connect my account</string>
     <string name="settings_account_profile">Profile %s</string>
     <string name="settings_account_logout">Sign out</string>
+    <string name="settings_logout_title">Sign out?</string>
+    <string name="settings_logout_body">History and lists will be erased from this TV, not from your account. The VIP key is removed from the TV.</string>
     <string name="settings_account_synced">Resume, history and My list are synced with the website.</string>
 
     <string name="settings_vip_title">VIP key</string>
@@ -112,6 +134,7 @@
     <string name="player_skip_preview">Skip preview</string>
     <string name="player_next_in">Next episode in %d s</string>
     <string name="player_next_keys">OK: play · Back: watch credits</string>
+    <string name="player_next_keys_end">OK: play · Back: exit</string>
     <string name="player_episode_title">S%1$d E%2$d, %3$s</string>
     <string name="player_episode_short">S%1$d E%2$d</string>
     <string name="player_settings">Settings</string>

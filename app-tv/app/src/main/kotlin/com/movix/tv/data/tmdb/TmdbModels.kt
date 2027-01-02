@@ -40,10 +40,52 @@ data class TmdbFind(
 data class TmdbNamed(val id: Int = 0, val name: String = "")
 
 @Serializable
+data class TmdbCollection(
+    val name: String? = null,
+    val overview: String? = null,
+    @SerialName("poster_path") val posterPath: String? = null,
+    @SerialName("backdrop_path") val backdropPath: String? = null,
+    val parts: List<TmdbItem> = emptyList(),
+)
+
+/** Personne trouvée par `/search/person`. */
+@Serializable
+data class TmdbPersonHit(
+    val id: Int = 0,
+    val name: String = "",
+    val gender: Int = 0,
+    @SerialName("profile_path") val profilePath: String? = null,
+    @SerialName("known_for_department") val department: String? = null,
+    @SerialName("known_for") val knownFor: List<TmdbItem> = emptyList(),
+)
+
+@Serializable
+data class TmdbPeople(val results: List<TmdbPersonHit> = emptyList())
+
+@Serializable
+data class TmdbProvider(
+    @SerialName("provider_id") val id: Int,
+    @SerialName("provider_name") val name: String = "",
+    @SerialName("logo_path") val logo: String? = null,
+    @SerialName("display_priority") val rank: Int = 999,
+)
+
+@Serializable
+data class TmdbProviders(val results: List<TmdbProvider> = emptyList())
+
+@Serializable
 data class TmdbSeasonSummary(
     @SerialName("season_number") val seasonNumber: Int,
     val name: String? = null,
     @SerialName("episode_count") val episodeCount: Int = 0,
+    @SerialName("air_date") val airDate: String? = null,
+)
+
+@Serializable
+data class TmdbLastEpisode(
+    @SerialName("season_number") val seasonNumber: Int = 0,
+    @SerialName("episode_number") val episodeNumber: Int = 0,
+    @SerialName("air_date") val airDate: String? = null,
 )
 
 @Serializable
@@ -111,6 +153,10 @@ data class TmdbDetails(
     val networks: List<TmdbNamed> = emptyList(),
     @SerialName("production_companies") val companies: List<TmdbNamed> = emptyList(),
     val seasons: List<TmdbSeasonSummary> = emptyList(),
+    val status: String? = null,
+    @SerialName("last_episode_to_air") val lastEpisode: TmdbLastEpisode? = null,
+    @SerialName("next_episode_to_air") val nextEpisode: TmdbLastEpisode? = null,
+    @SerialName("belongs_to_collection") val collection: TmdbNamed? = null,
     val videos: TmdbVideos? = null,
     @SerialName("content_ratings") val contentRatings: TmdbRatings? = null,
     @SerialName("release_dates") val releaseDates: TmdbReleaseDates? = null,
@@ -130,6 +176,7 @@ data class TmdbEpisode(
     val overview: String? = null,
     @SerialName("still_path") val stillPath: String? = null,
     val runtime: Int? = null,
+    @SerialName("air_date") val airDate: String? = null,
 )
 
 @Serializable
@@ -152,6 +199,8 @@ data class MediaItem(
     val year: String?,
     /** Titre marqué adulte par TMDB : 18 ans pour la restriction d'âge, sans requête. */
     val adult: Boolean = false,
+    /** Sortie, `AAAA-MM-JJ`. */
+    val date: String? = null,
 ) {
     /** Identifiant stable pour les `key` des listes : un film et une série peuvent partager un id TMDB. */
     val key: String get() = "${type.path}:$id"
@@ -175,6 +224,7 @@ fun TmdbItem.toMediaItem(fallback: MediaType): MediaItem? {
         rating = voteAverage?.takeIf { it > 0 },
         year = (releaseDate ?: firstAirDate)?.take(4)?.takeIf { it.length == 4 },
         adult = adult,
+        date = releaseDate ?: firstAirDate,
     )
 }
 
@@ -185,12 +235,14 @@ data class Episode(
     val overview: String,
     val stillPath: String?,
     val runtime: Int?,
+    /** `AAAA-MM-JJ`. */
+    val airDate: String? = null,
 )
 
 @Immutable
 data class Details(
     val item: MediaItem,
-    val genres: List<String>,
+    val genres: List<TmdbNamed>,
     val runtime: Int?,
     val seasonNumbers: List<Int>,
     val studio: String?,
@@ -211,6 +263,14 @@ data class Details(
     val animation: Boolean = false,
     /** Nombre d'épisodes de chaque saison (saison 0 comprise), pour relier les épisodes d'anime-sama. */
     val episodeCounts: Map<Int, Int> = emptyMap(),
+    /** Dernier épisode diffusé (saison, numéro), hors épisodes spéciaux ; `null` : inconnu. */
+    val lastAired: Pair<Int, Int>? = null,
+    /** Série terminée ou annulée. */
+    val ended: Boolean = false,
+    /** Saga d'un film. */
+    val saga: TmdbNamed? = null,
+    /** Saisons montrées dont le premier épisode n'est pas sorti : pas comptées. */
+    val upcomingSeasons: Set<Int> = emptySet(),
 )
 
 @Immutable
@@ -220,7 +280,7 @@ data class CastMember(val name: String, val character: String?, val profilePath:
 @Immutable
 data class VideoClip(val key: String, val name: String, val type: String)
 
-fun TmdbDetails.toDetails(type: MediaType): Details {
+fun TmdbDetails.toDetails(type: MediaType, language: String = "fr"): Details {
     val item = MediaItem(
         id = id,
         type = type,
@@ -232,8 +292,7 @@ fun TmdbDetails.toDetails(type: MediaType): Details {
         year = (releaseDate ?: firstAirDate)?.take(4)?.takeIf { it.length == 4 },
         adult = adult,
     )
-    // La saison 0 (« épisodes spéciaux ») est masquée, comme sur le site.
-    val seasons = seasons.map { it.seasonNumber }.filter { it > 0 }.distinct().sorted()
+    val shown = Seasons.shown(this)
     val certification = when (type) {
         MediaType.TV -> contentRatings?.results?.firstOrNull { it.country == "FR" }?.rating
         MediaType.MOVIE -> releaseDates?.results?.firstOrNull { it.country == "FR" }
@@ -241,27 +300,31 @@ fun TmdbDetails.toDetails(type: MediaType): Details {
     }?.takeIf { it.isNotBlank() }
     val trailer = videos?.results
         ?.filter { it.site == "YouTube" }
-        ?.sortedByDescending { it.type == "Trailer" }
+        ?.sortedWith(compareBy({ it.type != "Trailer" }, { it.language != language }))
         ?.firstOrNull()?.key
     return Details(
         item = item,
-        genres = genres.map { it.name }.filter { it.isNotBlank() },
+        genres = genres.filter { it.name.isNotBlank() },
         runtime = runtime ?: episodeRunTime.firstOrNull(),
-        seasonNumbers = seasons,
+        seasonNumbers = shown.map { it.seasonNumber },
+        upcomingSeasons = shown.filterNot { Seasons.started(it, this) }.map { it.seasonNumber }.toSet(),
         studio = (networks.firstOrNull() ?: companies.firstOrNull())?.name,
         certification = certification,
         trailerKey = trailer,
         imdbId = externalIds?.imdbId?.takeIf { it.startsWith("tt") },
         animation = genres.any { it.id == ANIMATION_GENRE },
-        episodeCounts = this.seasons.associate { it.seasonNumber to it.episodeCount },
+        episodeCounts = seasons.associate { it.seasonNumber to it.episodeCount },
+        lastAired = lastEpisode?.takeIf { it.seasonNumber > 0 }?.let { it.seasonNumber to it.episodeNumber },
+        saga = collection,
+        ended = status == "Ended" || status == "Canceled",
         // Recommandations TMDB, sinon titres « similaires » ; sans le titre lui-même.
         similar = (recommendations?.results.orEmpty().ifEmpty { similar?.results.orEmpty() })
             .mapNotNull { it.toMediaItem(type) }.filter { it.id != id && it.posterPath != null }.take(20),
         cast = credits?.cast.orEmpty().sortedBy { it.order }.filter { it.name.isNotBlank() }.take(20)
             .map { CastMember(it.name, it.character?.takeIf { c -> c.isNotBlank() }, it.profilePath, it.id) },
-        // Bandes-annonces d'abord, en français d'abord, puis teasers, extraits, coulisses.
+        // Bandes-annonces d'abord, dans la langue de l'appli d'abord, puis teasers, extraits, coulisses.
         videos = videos?.results.orEmpty().filter { it.site == "YouTube" && it.key.isNotBlank() }
-            .sortedWith(compareBy({ VIDEO_ORDER.indexOf(it.type).let { i -> if (i < 0) VIDEO_ORDER.size else i } }, { if (it.language == "fr") 0 else 1 }, { if (it.official) 0 else 1 }))
+            .sortedWith(compareBy({ VIDEO_ORDER.indexOf(it.type).let { i -> if (i < 0) VIDEO_ORDER.size else i } }, { if (it.language == language) 0 else 1 }, { if (it.official) 0 else 1 }))
             .distinctBy { it.key }.take(12)
             .map { VideoClip(it.key, it.name, it.type) },
         // Mêmes données que `/movie/{id}/release_dates` et `/tv/{id}/content_ratings` : aucune requête de plus.
@@ -283,6 +346,7 @@ fun TmdbEpisode.toEpisode() = Episode(
     overview = overview.orEmpty(),
     stillPath = stillPath,
     runtime = runtime,
+    airDate = airDate?.takeIf { it.isNotBlank() },
 )
 
 /** Tailles d'image TMDB : jamais `original` dans une liste (mémoire des petits appareils). */

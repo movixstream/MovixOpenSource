@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ChevronDown, Eye, ListVideo, Trash2, X } from 'lucide-react';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
+import { airedEpisodeCount } from '../../utils/tvSeasons';
 import type { WatchItem } from './types';
 import { fetchTmdb, readStoredArray, readStoredRecord } from './storage';
 import { applyValues, unmarkEpisode } from './watchMarks';
@@ -218,14 +219,14 @@ export default function TvEpisodePanel({ showId, showTitle, listType, onClose, d
     setState({ episodes: readEpisodeKeys(showId, episodeList), isFullSeries: isInWholeSeriesList(showId, episodeList) });
   }, [showId, episodeList]);
 
-  // « Vus » : la série compte comme entière si tous les épisodes TMDB sont vus.
+  // « Vus » : la série compte comme entière si tous ses épisodes sortis sont vus.
   useEffect(() => {
     if (episodeList !== 'watched') return;
     let cancelled = false;
-    const watchedCount = Object.keys(readStoredRecord(`watched_episodes_tv_${showId}`)).length;
+    const watchedCount = Object.keys(readStoredRecord(`watched_episodes_tv_${showId}`)).filter((key) => !key.startsWith('S0E')).length;
     if (watchedCount === 0) return;
-    fetchTmdb<{ number_of_episodes?: number }>(`/tv/${showId}`).then((data) => {
-      const total = data?.number_of_episodes ?? 0;
+    fetchTmdb<Parameters<typeof airedEpisodeCount>[0]>(`/tv/${showId}`).then((data) => {
+      const total = data ? airedEpisodeCount(data) : 0;
       if (!cancelled && total > 0 && watchedCount >= total) {
         setState((prev) => ({ ...prev, isFullSeries: true }));
       }

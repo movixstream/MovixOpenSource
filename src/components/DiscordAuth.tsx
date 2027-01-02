@@ -8,6 +8,7 @@ import {
   persistResolvedSession,
 } from '../utils/accountAuth';
 import { getSessionCreationHeaders } from '../utils/sessionClientId';
+import { storeResetProof } from '../utils/parentalCode';
 
 const sleep = (ms: number) => new Promise(res => setTimeout(res, ms));
 type DiscordAuthWindow = Window & { __discord_verify_done?: boolean };
@@ -44,6 +45,13 @@ const DiscordAuth: React.FC = () => {
 
     const handleAuth = async () => {
       try {
+        if (pendingAction?.type === 'parental-reset' && pendingAction.provider === 'discord') {
+          storeResetProof({ provider: 'discord', access_token: accessToken });
+          clearPendingAuthAction();
+          window.location.replace(pendingAction.returnTo);
+          return;
+        }
+
         if (isLinkAction) {
           const authToken = localStorage.getItem('auth_token');
           if (!authToken) {

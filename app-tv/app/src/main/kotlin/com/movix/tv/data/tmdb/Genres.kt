@@ -87,6 +87,7 @@ object Genres {
         return RowSpec(
             id = "genre-${page.name.lowercase()}-$genreId",
             title = "",
+            titleEn = "",
             path = if (tv) "/discover/tv" else "/discover/movie",
             fallbackType = if (tv) MediaType.TV else MediaType.MOVIE,
             tier = 1,

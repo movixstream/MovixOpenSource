@@ -1,0 +1,68 @@
+{
+  "code": [
+    {"name": "Code seul, en minuscules et avec des espaces", "typed": " ab2cd3 ", "code": "AB2CD3"},
+    {"name": "Adresse d'invitation", "typed": "https://exemple.test/watchparty/join/AB2CD3", "code": "AB2CD3"},
+    {"name": "Code trop court", "typed": "AB2CD", "code": null},
+    {"name": "Adresse sans code", "typed": "https://exemple.test/", "code": null}
+  ],
+  "read": [
+    {"name": "Session ouverte : silence permis", "text": "0{\"sid\":\"a\",\"upgrades\":[],\"pingInterval\":25000,\"pingTimeout\":20000}", "packet": {"kind": "open", "silence": 45000, "interval": 25000}},
+    {"name": "Signe de vie", "text": "2", "packet": {"kind": "ping"}},
+    {"name": "Connexion fermée", "text": "1", "packet": {"kind": "closed"}},
+    {"name": "Salon fermé par le serveur", "text": "41/watchparty,", "packet": {"kind": "closed"}},
+    {"name": "Entrée acceptée", "text": "40/watchparty,{\"sid\":\"moi\"}", "packet": {"kind": "joined", "id": "moi"}},
+    {"name": "Entrée refusée", "text": "44/watchparty,{\"message\":\"non\"}", "packet": {"kind": "refused"}},
+    {"name": "Réponse à un envoi", "text": "43/watchparty,12[]", "packet": {"kind": "answer", "id": 12}},
+    {"name": "Message avec contenu", "text": "42/watchparty,[\"a:b\",{\"x\":1}]", "packet": {"kind": "event", "event": "a:b", "payload": {"x": 1}}},
+    {"name": "Message sans contenu", "text": "42/watchparty,[\"seul\"]", "packet": {"kind": "event", "event": "seul", "payload": null}},
+    {"name": "Autre espace : ignoré", "text": "42/autre,[]", "packet": null},
+    {"name": "Texte vide : ignoré", "text": "", "packet": null},
+    {"name": "Texte cassé : ignoré", "text": "42/watchparty,cassé", "packet": null}
+  ],
+  "write": [
+    {"name": "Sans contenu", "event": "control:request", "payload": null, "answer": null, "text": "42/watchparty,[\"control:request\"]"},
+    {"name": "Avec contenu et réponse attendue", "event": "chat:message", "payload": {"text": "a"}, "answer": 3, "text": "42/watchparty,3[\"chat:message\",{\"text\":\"a\"}]"}
+  ],
+  "gesture": [
+    {"name": "Lecture normale", "seen": {"at": 0, "position": 50, "playing": true, "rate": 1}, "now": 250, "position": 50.25, "playing": true, "rate": 1, "gesture": null},
+    {"name": "Vidéo qui charge : pas un geste", "seen": {"at": 0, "position": 50, "playing": true, "rate": 1}, "now": 5000, "position": 50, "playing": true, "rate": 1, "gesture": null},
+    {"name": "Pause", "seen": {"at": 0, "position": 50, "playing": true, "rate": 1}, "now": 250, "position": 50.2, "playing": false, "rate": 1, "gesture": {"kind": "pause"}},
+    {"name": "Saut en avant", "seen": {"at": 0, "position": 50, "playing": true, "rate": 1}, "now": 250, "position": 60, "playing": true, "rate": 1, "gesture": {"kind": "seek"}},
+    {"name": "Saut en arrière", "seen": {"at": 0, "position": 50, "playing": true, "rate": 1}, "now": 250, "position": 40, "playing": true, "rate": 1, "gesture": {"kind": "seek"}},
+    {"name": "Autre vitesse", "seen": {"at": 0, "position": 50, "playing": true, "rate": 1}, "now": 250, "position": 50.3, "playing": true, "rate": 1.5, "gesture": {"kind": "speed", "rate": 1.5}},
+    {"name": "Correction de 3 % : pas un geste", "seen": {"at": 0, "position": 50, "playing": true, "rate": 1}, "now": 250, "position": 50.26, "playing": true, "rate": 1.03, "gesture": null},
+    {"name": "En pause, rien ne bouge", "seen": {"at": 0, "position": 50, "playing": false, "rate": 1}, "now": 9000, "position": 50, "playing": false, "rate": 1, "gesture": null},
+    {"name": "Reprise", "seen": {"at": 0, "position": 50, "playing": false, "rate": 1}, "now": 9000, "position": 50, "playing": true, "rate": 1, "gesture": {"kind": "play"}},
+    {"name": "Saut pendant la pause", "seen": {"at": 0, "position": 50, "playing": false, "rate": 1}, "now": 9000, "position": 52, "playing": false, "rate": 1, "gesture": {"kind": "seek"}}
+  ],
+  "move": [
+    {"name": "Fluide : petit écart, rien", "mode": "pro", "drift": 0.3, "roomRate": 1, "action": "rate", "rate": 1},
+    {"name": "Fluide : 4 s d'avance, ralentit de 3 %", "mode": "pro", "drift": -4, "roomRate": 1, "action": "rate", "rate": 0.97},
+    {"name": "Fluide : 6 s de retard, accélère et la personne peut rejoindre", "mode": "pro", "drift": 6, "roomRate": 1, "action": "ask", "rate": 1.03},
+    {"name": "Fluide à 2× : 8 s de vidéo, soit 4 s réelles", "mode": "pro", "drift": 8, "roomRate": 2, "action": "rate", "rate": 2.06},
+    {"name": "Classique : 3,5 s de retard, se replace", "mode": "classic", "drift": 3.5, "roomRate": 1, "action": "jump", "rate": 1},
+    {"name": "Classique : 2 s d'avance, se replace", "mode": "classic", "drift": -2, "roomRate": 1, "action": "jump", "rate": 1},
+    {"name": "Classique : 1,2 s de retard, rien", "mode": "classic", "drift": 1.2, "roomRate": 1, "action": "rate", "rate": 1},
+    {"name": "Synchro : 0,5 s de retard, la vitesse corrige", "mode": "lossless", "drift": 0.5, "roomRate": 1, "action": "rate", "rate": 1.05},
+    {"name": "Synchro : 2 s de retard, le salon attend", "mode": "lossless", "drift": 2, "roomRate": 1, "action": "wait", "rate": 1},
+    {"name": "Synchro : 2 s d'avance, attend sur place", "mode": "lossless", "drift": -2, "roomRate": 1, "action": "hold", "rate": 1},
+    {"name": "Synchro : 40 s de retard, le salon attend sans limite", "mode": "lossless", "drift": 40, "roomRate": 1, "action": "wait", "rate": 1}
+  ],
+  "roomJump": [
+    {"name": "Le salon avance normalement", "before": {"isPlaying": true, "position": 100, "updatedAt": 0, "playbackRate": 1}, "after": {"isPlaying": true, "position": 110.4, "updatedAt": 10000, "playbackRate": 1}, "jump": false},
+    {"name": "Le salon avance à 2×", "before": {"isPlaying": true, "position": 100, "updatedAt": 0, "playbackRate": 2}, "after": {"isPlaying": false, "position": 120, "updatedAt": 10000, "playbackRate": 2}, "jump": false},
+    {"name": "Quelqu'un avance de 10 s", "before": {"isPlaying": true, "position": 100, "updatedAt": 0, "playbackRate": 1}, "after": {"isPlaying": true, "position": 120, "updatedAt": 10000, "playbackRate": 1}, "jump": true},
+    {"name": "Saut en arrière à l'arrêt", "before": {"isPlaying": false, "position": 100, "updatedAt": 0, "playbackRate": 1}, "after": {"isPlaying": false, "position": 90, "updatedAt": 10000, "playbackRate": 1}, "jump": true},
+    {"name": "Premier état reçu", "before": null, "after": {"isPlaying": true, "position": 0, "updatedAt": 0, "playbackRate": 1}, "jump": true}
+  ],
+  "gap": [
+    {"name": "Écart en secondes", "seconds": -11.6, "text": "12 s"},
+    {"name": "Écart en minutes", "seconds": 65, "text": "1 min 05"},
+    {"name": "Écart en heures", "seconds": 3725, "text": "1 h 02"}
+  ],
+  "title": [
+    {"name": "Épisode", "media": {"title": "A", "mediaType": "tv", "mediaId": "94997", "seasonNumber": 2, "episodeNumber": 3, "isAnime": false}, "request": {"type": "tv", "id": 94997, "season": 2, "episode": 3, "animeMode": false}},
+    {"name": "Film", "media": {"title": "A", "mediaType": "movie", "mediaId": "27205", "seasonNumber": null}, "request": {"type": "movie", "id": 27205}},
+    {"name": "Titre inconnu", "media": {"title": "A", "mediaType": "movie", "mediaId": null}, "request": null}
+  ]
+}

@@ -3,9 +3,11 @@ import * as account from '../lib/account';
 import { KEY, onKeys } from '../lib/focus';
 import { t } from '../lib/i18n';
 import * as nav from '../lib/nav';
+import * as parental from '../lib/parental';
 import * as store from '../lib/store';
 import { AgeMark, Face, groups, locate, Tile } from '../ui/avatar';
 import { Button, Chip, F, Field, Icon } from '../ui/parts';
+import { retryWithCode, withCode } from './code';
 import { ageChoices, ageState, Choice } from './settings';
 
 interface Draft {
@@ -19,7 +21,7 @@ const STARTERS = ['pixar/pixar_avatar_1', 'mickey/mickey_avatar_1', 'pixar/pixar
 type View = 'list' | 'edit' | 'avatars' | 'delete';
 
 /** « Qui regarde ? », et la gestion des profils (port de `ProfilePickerScreen.kt`). */
-export function ProfilesScreen({ from, manage }: { from?: string; manage?: boolean }) {
+export function ProfilesScreen({ from, manage, code: given }: { from?: string; manage?: boolean; code?: string }) {
   store.useStore();
   const me = account.account();
   const [list, setList] = useState(account.cachedProfiles());
@@ -29,6 +31,8 @@ export function ProfilesScreen({ from, manage }: { from?: string; manage?: boole
   const [view, setView] = useState<View>('list');
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState('');
+  /** Code parental donné dans cet écran : le serveur le demande à chaque changement protégé. */
+  const [code, setCode] = useState(given);
   const [error, setError] = useState('');
   /** Ce qui prend le focus à l'ouverture d'une vue. */
   const [aim, setAim] = useState(me ? me.profileId : '');
@@ -84,31 +88,45 @@ export function ProfilesScreen({ from, manage }: { from?: string; manage?: boole
       </div>
     );
 
-  const run = async (what: string, refused: string, work: () => Promise<void>) => {
+  const run = async (what: string, refused: string, work: (code?: string) => Promise<void>, withThis = code) => {
     setError('');
     setBusy(t(what));
     try {
-      await work();
+      await work(withThis);
     } catch (e) {
+      setBusy('');
+      const again = (typed?: string) => {
+        setCode(typed);
+        run(what, refused, work, typed);
+      };
+      if (retryWithCode(e, again)) return;
       const why = account.failure(e);
       if (why !== 'signed_out') setError(t(why === 'refused' ? refused : 'profiles_network'));
     }
     setBusy('');
   };
-  const choose = async (p: account.Profile) => {
+  const choose = (p: account.Profile) => {
     if (busy) return;
     if (managing) {
       setDraft({ original: p, name: p.name, avatar: p.avatar, limit: account.ageOf(p) });
       return show('edit', 'avatar');
     }
     if (p.id === me.profileId) return close();
-    setBusy(t('profiles_switching'));
-    await account.switchProfile(p);
-    setBusy('');
-    if (from) close();
-    else nav.root(nav.routes()[0].name);
-    nav.refresh();
+    withCode(parental.guards(account.ageOf(p)), () =>
+      run('profiles_switching', 'profiles_network', async () => {
+        await account.switchProfile(p);
+        if (from) close();
+        else nav.root(nav.routes()[0].name);
+        nav.refresh();
+      }),
+    );
   };
+  /** Déjà en gestion, le code a été donné à l'ouverture. */
+  const unlocked = (then: () => void) =>
+    withCode(!managing && parental.locked(), (typed) => {
+      if (typed) setCode(typed);
+      then();
+    });
   const add = () => {
     const used = list.map((p) => p.avatar);
     setDraft({ original: null, name: t('profiles_new_default_name'), avatar: STARTERS.filter((a) => used.indexOf(a) < 0)[0] || STARTERS[0], limit: 7 });
@@ -120,17 +138,17 @@ export function ProfilesScreen({ from, manage }: { from?: string; manage?: boole
     if (busy) return;
     if (!name) return setError(t('profiles_new_name_empty'));
     const old = d.original;
-    run(old ? 'profiles_saving' : 'profiles_new_creating', old ? 'profiles_edit_refused' : 'profiles_new_refused', async () => {
+    run(old ? 'profiles_saving' : 'profiles_new_creating', old ? 'profiles_edit_refused' : 'profiles_new_refused', async (typed) => {
       if (old) {
         const changes: account.Draft = {};
         if (name !== old.name) changes.name = name;
         if (d.avatar !== old.avatar) changes.avatar = d.avatar;
         if (d.limit !== account.ageOf(old)) changes.ageRestriction = d.limit;
-        if (Object.keys(changes).length) await account.updateProfile(old.id, changes);
+        if (Object.keys(changes).length) await account.updateProfile(old.id, changes, typed);
         setList(list.map((p) => (p.id === old.id ? { ...p, ...changes } : p)));
         return toList(old.id);
       }
-      const r = await account.createProfile({ name, avatar: d.avatar, ageRestriction: d.limit });
+      const r = await account.createProfile({ name, avatar: d.avatar, ageRestriction: d.limit }, typed);
       if (r && r.profile) setList(list.concat(r.profile));
       toList(r && r.profile ? r.profile.id : '');
       setAttempt((n) => n + 1);
@@ -139,8 +157,8 @@ export function ProfilesScreen({ from, manage }: { from?: string; manage?: boole
   const remove = () => {
     const old = draft!.original!;
     if (busy) return;
-    run('profiles_deleting', 'profiles_delete_refused', async () => {
-      await account.deleteProfile(old.id);
+    run('profiles_deleting', 'profiles_delete_refused', async (typed) => {
+      await account.deleteProfile(old.id, typed);
       const at = list.findIndex((p) => p.id === old.id);
       const rest = list.filter((p) => p.id !== old.id);
       setList(rest);
@@ -251,7 +269,7 @@ export function ProfilesScreen({ from, manage }: { from?: string; manage?: boole
               </F>
             ))}
             {list.length < account.MAX_PROFILES && (
-              <F class="tile" auto={aim === 'add'} onOk={add}>
+              <F class="tile" auto={aim === 'add'} onOk={() => !busy && unlocked(add)}>
                 <div class="ring">
                   <div class="face">
                     <Icon name="plus" />
@@ -271,7 +289,7 @@ export function ProfilesScreen({ from, manage }: { from?: string; manage?: boole
             auto={aim === 'manage'}
             icon={managing ? 'check' : 'pencil'}
             label={t(managing ? 'profiles_manage_done' : 'profiles_manage')}
-            onOk={() => (managing ? stopManaging() : !busy && setManaging(true))}
+            onOk={() => (managing ? stopManaging() : !busy && unlocked(() => setManaging(true)))}
           />
         )}
         {!managing && <Button icon={prompt ? undefined : 'check'} label={t('profiles_dont_ask')} onOk={() => store.setPrefs({ prompt: !prompt })} />}

@@ -1,4 +1,5 @@
 import type { EmbeddedSubtitleTrack } from './embeddedSubtitles';
+import { pickAutoSubtitle } from './autoTracks.ts';
 
 // Codes ISO 639-2 et noms courants, tels que les manifestes HLS les écrivent
 // (« fre », « jpn », « French »…), ramenés au code à deux lettres.
@@ -32,16 +33,7 @@ export function audioLanguageOf(raw: string | null | undefined): string | null {
 
 type AutoCandidate = Pick<EmbeddedSubtitleTrack, 'lang' | 'forced' | 'isDefault'>;
 
-/**
- * Sous-titres intégrés à ouvrir d'office d'après la langue du son lu :
- * - son étranger (japonais, anglais…) : les français complets, jamais les
- *   « forcés », qui ne traduisent que quelques passages ;
- * - son français : les français forcés s'il y en a, sinon rien ;
- * - langue du son inconnue : la piste « par défaut » annoncée par la source.
- */
-export function pickAutoEmbeddedSubtitle<T extends AutoCandidate>(tracks: readonly T[], audioLanguage: string | null): T | null {
-  if (!audioLanguage) return tracks.find((track) => track.isDefault) ?? null;
-  const french = tracks.filter((track) => track.lang === 'fr');
-  if (audioLanguage === 'fr') return french.find((track) => track.forced) ?? null;
-  return french.find((track) => !track.forced) ?? null;
+/** Sous-titres intégrés à ouvrir d'office d'après la langue du son lu (règle : `autoTracks.ts`). */
+export function pickAutoEmbeddedSubtitle<T extends AutoCandidate>(tracks: readonly T[], audioLanguage: string | null, vostfr = false): T | null {
+  return pickAutoSubtitle({ audio: audioLanguage, vostfr, source: tracks, online: [] });
 }

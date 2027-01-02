@@ -3,7 +3,7 @@ import { getTmdbLanguage } from '@/i18n';
 import type { TvExternalIds } from '@/types/tvAiring';
 import type { AnimeSamaCandidate } from '@/utils/animeMatcher';
 import type { TmdbKeywordsResponse } from '@/utils/animeSignals';
-import type { DetailsCertifications } from '../certification';
+import { pickTvCertification } from '@/utils/certificationUtils';
 import type { DetailsVideo } from '../videos';
 
 const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
@@ -117,22 +117,14 @@ export const fetchSeasonDetails = async (
   return null;
 };
 
-/** Classification française, à défaut américaine (`/content_ratings`). */
-async function fetchTvCertifications(id: string): Promise<DetailsCertifications> {
+/** Classification de la série, vide si aucune (`/content_ratings`). */
+export async function fetchTvCertification(id: string): Promise<string> {
   try {
     const response = await axios.get(`https://api.themoviedb.org/3/tv/${id}/content_ratings?api_key=${TMDB_API_KEY}`);
-    const ratings: Array<{ iso_3166_1: string; rating?: string }> = response.data.results;
-    const certifications: DetailsCertifications = {};
-    const fr = ratings.find((entry) => entry.iso_3166_1 === 'FR');
-    if (fr?.rating) certifications['FR'] = fr.rating;
-    if (!certifications['FR']) {
-      const us = ratings.find((entry) => entry.iso_3166_1 === 'US');
-      if (us?.rating) certifications['US'] = us.rating;
-    }
-    return certifications;
+    return pickTvCertification(response.data.results);
   } catch (error) {
     console.error('Error fetching content ratings:', error);
-    return {};
+    return '';
   }
 }
 
@@ -177,7 +169,7 @@ export interface TvShowData {
     keywords?: TmdbKeywordsResponse | null;
     alternative_titles?: { results?: Array<{ iso_3166_1?: string; title?: string }> };
   };
-  certifications: DetailsCertifications;
+  certification: string;
   videos: DetailsVideo[];
   /** Détail TMDB de chaque saison, épisodes compris (saison 0 incluse). */
   seasonsDetails: Record<number, TvSeason>;
@@ -196,7 +188,7 @@ export async function fetchTvShowData(id: string): Promise<TvShowData> {
     },
   });
   const show: TvShowData['show'] = response.data;
-  const certifications = await fetchTvCertifications(id);
+  const certification = await fetchTvCertification(id);
   const videos = await fetchTvVideos(id);
 
   const seasonsDetails: Record<number, TvSeason> = {};
@@ -213,5 +205,5 @@ export async function fetchTvShowData(id: string): Promise<TvShowData> {
     if (multiLang) seasonMultiLangVideos[season] = found;
   }));
 
-  return { show, certifications, videos, seasonsDetails, seasonVideos, seasonMultiLangVideos };
+  return { show, certification, videos, seasonsDetails, seasonVideos, seasonMultiLangVideos };
 }

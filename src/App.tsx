@@ -7,12 +7,15 @@ import Home from './pages/Home';
 import DnsBlockBanner from './components/DnsBlockBanner';
 import DomainMovedNotice from './components/DomainMovedNotice';
 import WatchPartyMediaChangeNotice from './components/WatchPartyMediaChangeNotice';
+import { AgeBlocked } from './components/AgeBlocked';
+import { useAgeUnrestricted } from './hooks/useAgeUnrestricted';
 import { AdFreePopupProvider } from './context/AdFreePopupContext';
 import { SearchProvider } from './context/SearchContext';
 import { AuthProvider } from './context/AuthContext';
 import { AdWarningProvider } from './context/AdWarningContext';
 import { VipModalProvider } from './context/VipModalContext';
-import { ProfileProvider, replayOutboxIfAny, useProfile } from './context/ProfileContext';
+import { isPermanentSyncError, ProfileProvider, replayOutboxIfAny, useProfile } from './context/ProfileContext';
+import { ParentalCodeProvider } from './context/ParentalCodeContext';
 import { TurnstileProvider } from './context/TurnstileContext';
 import { LightModeProvider, useLightMode } from './context/LightModeContext';
 
@@ -46,8 +49,9 @@ import { ChristmasAtmosphere } from './components/ChristmasAtmosphere';
 import { useIdleTimer } from './hooks/useIdleTimer';
 import { startVipVerification } from './utils/vipUtils';
 import { readLocalStorage, readSessionStorage } from './utils/browserStorage';
-import { broadcastAuthChange, clearStoredAuthSession, getResolvedAccountContext } from './utils/accountAuth';
-import { isSyncableStorageKey, splitObjectDelta, SYNC_OUTBOX_STORAGE_KEY } from './utils/syncStorage';
+import { endSession, getResolvedAccountContext } from './utils/accountAuth';
+import { isSyncableStorageKey, MAX_SYNC_OPS_PER_REQUEST, SYNC_OUTBOX_STORAGE_KEY, SYNC_RETRY_MS } from './utils/syncStorage';
+import { computeObjectPatch, computeSyncOps } from './utils/syncOps';
 import { serverMarkWrites, serverStorageWrites } from './components/profile/watchMarks';
 import { isWrappedTestRoute } from './utils/wrappedExperiment';
 import i18n, { detectInitialLanguage } from './i18n';
@@ -76,7 +80,6 @@ detectInitialLanguage();
 
 // Global 401 handler: on any 401 from axios, clear storage and redirect to /
 // 403 is NOT intercepted here — it can come from Turnstile, admin checks, etc.
-// Uses __forceClearInProgress flag to prevent sync operations during forced clear
 (function setupAxios401Handler() {
   if ((window as any).__axios401Set) return;
   (window as any).__axios401Set = true;
@@ -105,19 +108,8 @@ detectInitialLanguage();
 
         // N'appliquer le clear/redirect que pour le domaine API configuré et pas pour /api/admin/check
         if (API_HOSTNAME && hostname === API_HOSTNAME && !isAdminCheckRoute) {
-          // Marquer qu'on est en train de faire un clear forcé pour éviter le sync
-          (window as any).__forceClearInProgress = true;
-
-          try {
-            clearStoredAuthSession();
-            broadcastAuthChange();
-          } catch { }
+          try { endSession(); } catch { }
           try { sessionStorage.clear(); } catch { }
-
-          // Réinitialiser le flag après un court délai
-          setTimeout(() => {
-            (window as any).__forceClearInProgress = false;
-          }, 1000);
 
           window.location.href = '/';
         }
@@ -194,19 +186,18 @@ const AlertNotificationManager: React.FC = () => {
   }, []);
 
   const handleDismissNotification = (notificationId: string) => {
-    setNotifications(prev => prev.filter(n => n.id !== notificationId));
+    setNotifications([]);
     // Dismiss the alert permanently (only when user explicitly clicks "Ignorer")
     AlertService.dismissAlert(notificationId);
   };
 
-  const handleRemindLater = (notificationId: string) => {
-    setNotifications(prev => prev.filter(n => n.id !== notificationId));
-    // Reset notification status so it can be shown again later
-    AlertService.resetNotificationStatus(notificationId);
+  const handleRemindLater = () => {
+    // Déjà marquée comme montrée : elle revient dans 12 h, avec celles annoncées en même temps.
+    setNotifications([]);
   };
 
   const handleGoToShow = (showId: string, notificationId: string) => {
-    setNotifications(prev => prev.filter(n => n.id !== notificationId));
+    setNotifications([]);
     // Mark as dismissed since user took action
     AlertService.dismissAlert(notificationId);
     // Navigation SPA : recharger la page entière pour aller voir une série
@@ -215,18 +206,18 @@ const AlertNotificationManager: React.FC = () => {
     navigate(`/tv/${showId}`);
   };
 
+  // Une seule à l'écran : la première sortie, et le nombre des autres.
+  const [notification, ...others] = notifications;
+  if (!notification) return null;
   return (
-    <>
-      {notifications.map(notification => (
-        <NotificationToast
-          key={notification.id}
-          notification={notification}
-          onDismiss={() => handleDismissNotification(notification.id)}
-          onGoToShow={() => handleGoToShow(notification.showId, notification.id)}
-          onRemindLater={() => handleRemindLater(notification.id)}
-        />
-      ))}
-    </>
+    <NotificationToast
+      key={notification.id}
+      notification={notification}
+      others={others.length}
+      onDismiss={() => handleDismissNotification(notification.id)}
+      onGoToShow={() => handleGoToShow(notification.showId, notification.id)}
+      onRemindLater={handleRemindLater}
+    />
   );
 };
 
@@ -500,6 +491,13 @@ const IOSHomeScreenHandler = () => {
   return null;
 };
 
+const AgeUnrestrictedRoute = ({ reason, children }: { reason: 'liveTV' | 'franceTV' | 'watchParty'; children: React.ReactNode }) => {
+  const { t } = useTranslation();
+  return useAgeUnrestricted()
+    ? children
+    : <AgeBlocked title={t('ageBlocked.title')} description={t(`ageBlocked.${reason}`)} />;
+};
+
 const PrivateRoute = ({ children }: { children: React.ReactNode }) => {
   const isDiscordAuth = readLocalStorage('discord_auth') === 'true';
   const isGoogleAuth = readLocalStorage('google_auth') === 'true';
@@ -589,6 +587,8 @@ const renderRouteEntry = (entry: RouteEntry) => {
   );
   if (entry.guard === 'private') {
     element = <PrivateRoute>{element}</PrivateRoute>;
+  } else if (entry.guard === 'ageUnrestricted') {
+    element = <AgeUnrestrictedRoute reason={entry.path === '/live-tv' ? 'liveTV' : entry.path.startsWith('/ftv') ? 'franceTV' : 'watchParty'}>{element}</AgeUnrestrictedRoute>;
   }
   return <Route key={entry.path} path={entry.path} element={element} />;
 };
@@ -603,7 +603,6 @@ const PersistenceManager = () => {
   const progressOpsMapRef = useRef<Map<string, any>>(new Map());
   const suppressSyncRef = useRef<boolean>(false);
 
-  const MAX_SYNC_OPS_PER_REQUEST = 100;
   const isProgressKey = (k: string) => k.startsWith('progress_');
 
   // Track if we're in the middle of loading profile data to avoid sync.
@@ -820,7 +819,7 @@ const PersistenceManager = () => {
       const isBusy = () => isProfileDataLoadingRef.current || sendsInFlight > 0 || pendingDiffs.length > 0
         || generalOpsRef.current.length > 0 || storage.getItem(SYNC_OUTBOX_STORAGE_KEY) !== null;
       try {
-        await replayOutboxIfAny();
+        await inOrder(replayOutboxIfAny);
         if (isBusy()) return;
         const changesBefore = syncDiag.diffsQueued;
         const response = await axios.get(`${API_URL}/api/profiles/${profileId}/data`, {
@@ -837,6 +836,112 @@ const PersistenceManager = () => {
       }
     };
     const handleStaleMarks = () => void refreshMarks(5_000);
+
+    // Garde des envois pour plus tard, à la suite de ceux du même profil déjà
+    // gardés. Rend le contenu écrit s'il n'y en avait pas, sinon null.
+    const addToOutbox = (pending: Array<Record<string, unknown>>, userInfo: ReturnType<typeof getUserInfo>, authToken: string): string | null => {
+      // Session quittée pendant l'envoi : le navigateur ne garde rien du compte.
+      if (storage.getItem('auth_token') !== authToken) return null;
+      // We MERGE with any existing outbox for the same user/profile rather
+      // than overwriting. Without merge, a chain of partial failures (replay
+      // 5xx → next-session writes → next unload) would silently drop the
+      // older un-replayed ops every cycle. A hard cap on op count prevents
+      // unbounded growth across many failed cycles; oldest ops are dropped
+      // first since newer ops reflect later state and ops are idempotent.
+      // Drop ops whose keys are no longer in the syncable allowlist. Legacy
+      // outboxes may carry keys removed for security (e.g. `is_vip` per audit
+      // P0); leaving them in causes the next replay to 400 → permanent drop
+      // of the entire outbox, including the legitimate ops we just merged.
+      const isValidSyncOp = (op: unknown): op is Record<string, unknown> & { key: string } => {
+        if (!op || typeof op !== 'object') return false;
+        const candidateKey = (op as { key?: unknown }).key;
+        return typeof candidateKey === 'string' && isSyncableStorageKey(candidateKey);
+      };
+
+      let ownOutbox: string | null = null;
+      try {
+        const MAX_OUTBOX_OPS = 10000;
+        let mergedOps: Array<Record<string, unknown>> = pending;
+        try {
+          const existingRaw = localStorage.getItem(SYNC_OUTBOX_STORAGE_KEY);
+          if (existingRaw) {
+            const parsed = JSON.parse(existingRaw) as {
+              userType?: string;
+              profileId?: string;
+              ops?: unknown;
+            } | null;
+            if (parsed
+                && parsed.userType === userInfo.type
+                && parsed.profileId === userInfo.profileId
+                && Array.isArray(parsed.ops)
+                && parsed.ops.length > 0) {
+              const existingOps = (parsed.ops as unknown[]).filter(isValidSyncOp);
+              mergedOps = [
+                ...existingOps,
+                ...pending
+              ];
+            }
+          }
+        } catch { /* noop */ }
+
+        mergedOps = mergedOps.filter(isValidSyncOp);
+
+        if (mergedOps.length > MAX_OUTBOX_OPS) {
+          mergedOps = mergedOps.slice(mergedOps.length - MAX_OUTBOX_OPS);
+        }
+
+        if (mergedOps.length === 0) {
+          try { localStorage.removeItem(SYNC_OUTBOX_STORAGE_KEY); } catch { /* noop */ }
+          return null;
+        }
+
+        const outboxPayload = {
+          userType: userInfo.type,
+          profileId: userInfo.profileId,
+          userId: userInfo.id || undefined,
+          ops: mergedOps,
+          ts: Date.now()
+        };
+        const serialized = JSON.stringify(outboxPayload);
+        localStorage.setItem(SYNC_OUTBOX_STORAGE_KEY, serialized);
+        if (mergedOps.length <= pending.length) ownOutbox = serialized;
+      } catch (outboxErr) {
+        // Quota exceeded or other write error — proceed with keepalive anyway.
+        console.warn('[outbox] failed to persist outbox:', outboxErr);
+      }
+      return ownOutbox;
+    };
+
+    const hasOutboxFor = (profileId: string) => {
+      try {
+        return JSON.parse(storage.getItem(SYNC_OUTBOX_STORAGE_KEY) || 'null')?.profileId === profileId;
+      } catch {
+        return false;
+      }
+    };
+
+    // Un envoi à la fois, dans l'ordre des changements : un envoi raté puis
+    // refait ne passe jamais après un changement plus récent.
+    let lastSend: Promise<unknown> = Promise.resolve();
+    const inOrder = <T,>(work: () => Promise<T>): Promise<T> => {
+      const run = lastSend.then(work);
+      lastSend = run.catch(() => undefined);
+      return run;
+    };
+
+    let retryTimeout: ReturnType<typeof setTimeout> | null = null;
+    const retryOutbox = () => {
+      if (retryTimeout) clearTimeout(retryTimeout);
+      retryTimeout = null;
+      void inOrder(async () => {
+        await replayOutboxIfAny();
+        const { profileId } = getUserInfo();
+        if (profileId && hasOutboxFor(profileId)) scheduleRetry();
+      });
+    };
+    const scheduleRetry = () => {
+      if (!retryTimeout) retryTimeout = setTimeout(retryOutbox, SYNC_RETRY_MS);
+    };
 
     const sendOps = async (ops: any[]) => {
       if (!ops.length) { syncDiag.sendOpsEmpty++; return; }
@@ -863,6 +968,7 @@ const PersistenceManager = () => {
         syncDiag.lastUserInfo = JSON.stringify(userInfo);
         return;
       }
+      const { profileId } = userInfo;
 
       const authToken = localStorage.getItem('auth_token');
       if (!authToken) {
@@ -873,49 +979,55 @@ const PersistenceManager = () => {
       syncDiag.sendOpsAttempted++;
       sendsInFlight++;
 
-      try {
-        for (let index = 0; index < ops.length; index += MAX_SYNC_OPS_PER_REQUEST) {
-          const batch = ops.slice(index, index + MAX_SYNC_OPS_PER_REQUEST);
-          const syncPayload: any = {
-            userType: userInfo.type,
-            profileId: userInfo.profileId,
-            ops: batch
-          };
+      let sent = 0;
+      await inOrder(async () => {
+        try {
+          // Des changements plus anciens attendent : ils partent d'abord.
+          if (hasOutboxFor(profileId)) await replayOutboxIfAny();
+          if (hasOutboxFor(profileId)) {
+            addToOutbox(ops, userInfo, authToken);
+            scheduleRetry();
+            return;
+          }
+          for (let index = 0; index < ops.length; index += MAX_SYNC_OPS_PER_REQUEST) {
+            const batch = ops.slice(index, index + MAX_SYNC_OPS_PER_REQUEST);
+            const syncPayload: any = {
+              userType: userInfo.type,
+              profileId: userInfo.profileId,
+              ops: batch
+            };
 
-          if (userInfo.id) {
-            syncPayload.userId = userInfo.id;
+            if (userInfo.id) {
+              syncPayload.userId = userInfo.id;
+            }
+
+            debugAppLog(`Sending sync request (${batch.length} operations) - route: ${location.pathname}`);
+            const response = await axios.post(`${API_URL}/api/sync`, syncPayload, {
+              headers: { Authorization: `Bearer ${authToken}` }
+            });
+            sent = index + batch.length;
+            // « Vu » posé ou retiré par le serveur (fin de lecture, série et ses
+            // épisodes). Ignoré si le profil ou la session a changé pendant l'envoi.
+            if (storage.getItem('auth_token') === authToken && storage.getItem('selected_profile_id') === userInfo.profileId) {
+              writeFromServer(serverMarkWrites((key) => storage.getItem(key), response.data));
+            }
           }
 
-          debugAppLog(`Sending sync request (${batch.length} operations) - route: ${location.pathname}`);
-          const response = await axios.post(`${API_URL}/api/sync`, syncPayload, {
-            headers: { Authorization: `Bearer ${authToken}` }
-          });
-          // « Vu » posé ou retiré par le serveur (fin de lecture, série et ses
-          // épisodes). Ignoré si le profil a changé pendant l'envoi.
-          if (storage.getItem('selected_profile_id') === userInfo.profileId) {
-            writeFromServer(serverMarkWrites((key) => storage.getItem(key), response.data));
+          syncDiag.sendOpsSuccess++;
+          debugAppLog('Sync request successful');
+          window.dispatchEvent(new CustomEvent('sync_storage_updated'));
+        } catch (e) {
+          syncDiag.sendOpsError++;
+          syncDiag.lastError = (e instanceof Error ? e.message : String(e)).slice(0, 200);
+          console.error('Delta sync failed', e);
+          if (!isPermanentSyncError(e)) {
+            addToOutbox(ops.slice(sent), userInfo, authToken);
+            scheduleRetry();
           }
+        } finally {
+          sendsInFlight--;
         }
-
-        // NOTE: don't clear SYNC_OUTBOX_STORAGE_KEY here. The outbox holds
-        // un-replayed ops from previous sessions; in-session sendOps only
-        // sees current-session ops. The two sets are disjoint, so clearing
-        // here would silently drop a previous session's ops that hadn't yet
-        // succeeded a replay. ProfileContext.replayOutboxIfAny owns the
-        // outbox lifecycle; backend ops are idempotent so leaving stale
-        // outbox entries doesn't cause incorrect state, only one extra POST
-        // on next boot.
-
-        syncDiag.sendOpsSuccess++;
-        debugAppLog('Sync request successful');
-        window.dispatchEvent(new CustomEvent('sync_storage_updated'));
-      } catch (e) {
-        syncDiag.sendOpsError++;
-        syncDiag.lastError = (e instanceof Error ? e.message : String(e)).slice(0, 200);
-        console.error('Delta sync failed', e);
-      } finally {
-        sendsInFlight--;
-      }
+      });
     };
 
     const flushGeneralOps = () => {
@@ -947,174 +1059,6 @@ const PersistenceManager = () => {
       }
       progressOpsMapRef.current.clear();
       if (ops.length) sendOps(ops);
-    };
-
-    const getArrayItemIdentity = (item: any) => {
-      if (!item || typeof item !== 'object') {
-        return null;
-      }
-
-      if (typeof item.shareCode === 'string' && item.shareCode) {
-        return `shareCode:${item.shareCode}`;
-      }
-
-      if (typeof item.key === 'string' && item.key) {
-        return `key:${item.key}`;
-      }
-
-      const parts: string[] = [];
-
-      if ((typeof item.type === 'string' || typeof item.type === 'number') && item.type !== '') {
-        parts.push(`type:${String(item.type)}`);
-      }
-
-      if ((typeof item.id === 'string' || typeof item.id === 'number') && item.id !== '') {
-        parts.push(`id:${String(item.id)}`);
-      }
-
-      if (item.episodeInfo && typeof item.episodeInfo === 'object') {
-        const { season, episode } = item.episodeInfo;
-        if (typeof season === 'string' || typeof season === 'number') {
-          parts.push(`season:${String(season)}`);
-        }
-        if (typeof episode === 'string' || typeof episode === 'number') {
-          parts.push(`episode:${String(episode)}`);
-        }
-      }
-
-      return parts.length ? parts.join('|') : null;
-    };
-
-    const computeArrayDiffOps = (key: string, oldStr: string | null, newStr: string) => {
-      let oldArr: any[] = [];
-      let newArr: any[] = [];
-      try { oldArr = oldStr ? JSON.parse(oldStr) : []; } catch { }
-      try { newArr = newStr ? JSON.parse(newStr) : []; } catch { }
-      // Only handle true top-level arrays; for objects or non-arrays, let object patch handle
-      if (!Array.isArray(oldArr) || !Array.isArray(newArr)) return null as any;
-
-      const oldMapById = new Map<string, any>();
-      oldArr.forEach((it: any) => {
-        const identity = getArrayItemIdentity(it);
-        if (identity) {
-          oldMapById.set(identity, it);
-        }
-      });
-
-      const ops: any[] = [];
-
-      // Additions and updates
-      newArr.forEach((it: any) => {
-        const identity = getArrayItemIdentity(it);
-        if (identity && oldMapById.has(identity)) {
-          const prev = oldMapById.get(identity);
-          if (JSON.stringify(prev) !== JSON.stringify(it)) {
-            // Model as remove then add for updated item
-            ops.push({ op: 'arrayRemove', key, value: prev });
-            ops.push({ op: 'arrayAdd', key, value: it });
-          }
-        } else if (identity) {
-          ops.push({ op: 'arrayAdd', key, value: it });
-        } else {
-          // Primitive arrays or objects without id - fallback to full set
-          ops.length = 0;
-          ops.push({ op: 'set', key, value: newStr });
-        }
-      });
-
-      // Removals
-      const newIds = new Set(
-        newArr
-          .map((item: any) => getArrayItemIdentity(item))
-          .filter((identity): identity is string => Boolean(identity))
-      );
-      oldArr.forEach((it: any) => {
-        const identity = getArrayItemIdentity(it);
-        if (identity && !newIds.has(identity)) {
-          ops.push({ op: 'arrayRemove', key, value: it });
-        }
-      });
-
-      return ops.length ? ops : [{ op: 'set', key, value: newStr }];
-    };
-
-    const computeObjectPatch = (oldStr: string | null, newStr: string) => {
-      let oldObj: any = {};
-      let newObj: any = {};
-      try { oldObj = oldStr ? JSON.parse(oldStr) : {}; } catch { }
-      try { newObj = newStr ? JSON.parse(newStr) : {}; } catch { }
-      if (typeof oldObj !== 'object' || typeof newObj !== 'object') return null;
-      const set: any = {};
-      const remove: string[] = [];
-      const oldKeys = new Set(Object.keys(oldObj));
-      const newKeys = new Set(Object.keys(newObj));
-
-      // Generic nested array diff for any array valued field with identifiable ids
-      for (const k of newKeys) {
-        const oldVal = oldObj[k];
-        const newVal = newObj[k];
-        if (Array.isArray(newVal)) {
-          const oldArr = Array.isArray(oldVal) ? oldVal : [];
-          const newArr = newVal;
-
-          // Build id maps
-          const oldById = new Map<any, any>();
-          oldArr.forEach((it: any) => {
-            const identity = getArrayItemIdentity(it);
-            if (identity) {
-              oldById.set(identity, it);
-            }
-          });
-          const newById = new Map<any, any>();
-          newArr.forEach((it: any) => {
-            const identity = getArrayItemIdentity(it);
-            if (identity) {
-              newById.set(identity, it);
-            }
-          });
-
-          // If items don't have ids, fallback to full set
-          const canId = newArr.every((it: any) => !it || Boolean(getArrayItemIdentity(it)));
-          if (!canId) {
-            if (JSON.stringify(oldArr) !== JSON.stringify(newArr)) set[k] = newArr;
-            continue;
-          }
-
-          const add: any[] = [];
-          const update: any[] = [];
-          const removeIds: Array<string | number> = [];
-
-          newArr.forEach((it: any) => {
-            const id = getArrayItemIdentity(it);
-            if (!id) return;
-            const prev = oldById.get(id);
-            if (!prev) add.push(it);
-            else if (JSON.stringify(prev) !== JSON.stringify(it)) update.push(it);
-          });
-          oldArr.forEach((it: any) => {
-            const id = getArrayItemIdentity(it);
-            if (!id) return;
-            if (!newById.has(id)) removeIds.push(id);
-          });
-
-          if (add.length || update.length || removeIds.length) {
-            set[k] = { __arrayPatch: { add, update, removeIds } };
-          }
-        }
-      }
-      // Changed or added (fallback generic for non-array fields)
-      for (const k of newKeys) {
-        if (Array.isArray(newObj[k])) continue; // handled above
-        if (!oldKeys.has(k) || JSON.stringify(oldObj[k]) !== JSON.stringify(newObj[k])) {
-          set[k] = newObj[k];
-        }
-      }
-      // Removed
-      for (const k of oldKeys) {
-        if (!newKeys.has(k)) remove.push(k);
-      }
-      if (Object.keys(set).length || remove.length) return { set, remove };
-      return null;
     };
 
     const processSet = (key: string, oldVal: string | null, newVal: string) => {
@@ -1154,20 +1098,7 @@ const PersistenceManager = () => {
         return;
       }
 
-      // Try array diff first
-      const arrayOps = computeArrayDiffOps(key, oldVal, newVal);
-      if (arrayOps && arrayOps.length) {
-        arrayOps.forEach(enqueueGeneralOp);
-        return;
-      }
-
-      // Try object patch with generic nested array support
-      const delta = computeObjectPatch(oldVal, newVal);
-      if (delta) {
-        for (const part of splitObjectDelta(delta)) enqueueGeneralOp({ op: 'objPatch', key, delta: part });
-      } else {
-        enqueueGeneralOp({ op: 'set', key, value: newVal });
-      }
+      computeSyncOps(key, oldVal, newVal).forEach(enqueueGeneralOp);
     };
 
     const processRemove = (key: string) => {
@@ -1405,18 +1336,8 @@ const PersistenceManager = () => {
       }
     }, 10000); // every 10s
 
-    // Flush any pending debounced ops when the tab is hidden or unloaded so
-    // fast refresh / close after a toggle doesn't silently drop the change.
-    // Uses fetch with keepalive so the request survives page unload.
-    const flushPendingOpsSync = () => {
-      if (isProfileDataLoadingRef.current) return;
-      if ((window as unknown as { __forceClearInProgress?: boolean }).__forceClearInProgress) return;
-
-      const userInfo = getUserInfo();
-      if (!userInfo.type || !userInfo.profileId || !['oauth', 'bip39'].includes(userInfo.type)) return;
-      const authToken = readLocalStorage('auth_token');
-      if (!authToken) return;
-
+    // Changements pas encore partis, retirés des files d'attente en mémoire.
+    const takePendingOps = () => {
       // Synchronously drain pendingDiffs FIRST. The microtask scheduled by
       // the wrapped setItem/removeItem may not have run yet on Firefox: its
       // unload sequencing can fire pagehide before the microtask checkpoint
@@ -1455,6 +1376,22 @@ const PersistenceManager = () => {
         }
       }
       progressOpsMapRef.current.clear();
+      return pending;
+    };
+
+    // Flush any pending debounced ops when the tab is hidden or unloaded so
+    // fast refresh / close after a toggle doesn't silently drop the change.
+    // Uses fetch with keepalive so the request survives page unload.
+    const flushPendingOpsSync = () => {
+      if (isProfileDataLoadingRef.current) return;
+      if ((window as unknown as { __forceClearInProgress?: boolean }).__forceClearInProgress) return;
+
+      const userInfo = getUserInfo();
+      if (!userInfo.type || !userInfo.profileId || !['oauth', 'bip39'].includes(userInfo.type)) return;
+      const authToken = readLocalStorage('auth_token');
+      if (!authToken) return;
+
+      const pending = takePendingOps();
       if (!pending.length) return;
 
       // Persist a recovery outbox to localStorage BEFORE the keepalive fetch.
@@ -1464,75 +1401,8 @@ const PersistenceManager = () => {
       // server-side, the next page load would otherwise wipe localStorage and
       // restore stale backend state — losing the user's write. ProfileContext
       // .replayOutboxIfAny reads this on boot and POSTs before the wipe runs.
-      //
-      // We MERGE with any existing outbox for the same user/profile rather
-      // than overwriting. Without merge, a chain of partial failures (replay
-      // 5xx → next-session writes → next unload) would silently drop the
-      // older un-replayed ops every cycle. A hard cap on op count prevents
-      // unbounded growth across many failed cycles; oldest ops are dropped
-      // first since newer ops reflect later state and ops are idempotent.
-      // Drop ops whose keys are no longer in the syncable allowlist. Legacy
-      // outboxes may carry keys removed for security (e.g. `is_vip` per audit
-      // P0); leaving them in causes the next replay to 400 → permanent drop
-      // of the entire outbox, including the legitimate ops we just merged.
-      const isValidSyncOp = (op: unknown): op is Record<string, unknown> & { key: string } => {
-        if (!op || typeof op !== 'object') return false;
-        const candidateKey = (op as { key?: unknown }).key;
-        return typeof candidateKey === 'string' && isSyncableStorageKey(candidateKey);
-      };
-
       // Contenu écrit ici, s'il ne reste rien d'une visite précédente.
-      let ownOutbox: string | null = null;
-      try {
-        const MAX_OUTBOX_OPS = 10000;
-        let mergedOps: Array<Record<string, unknown>> = pending;
-        try {
-          const existingRaw = localStorage.getItem(SYNC_OUTBOX_STORAGE_KEY);
-          if (existingRaw) {
-            const parsed = JSON.parse(existingRaw) as {
-              userType?: string;
-              profileId?: string;
-              ops?: unknown;
-            } | null;
-            if (parsed
-                && parsed.userType === userInfo.type
-                && parsed.profileId === userInfo.profileId
-                && Array.isArray(parsed.ops)
-                && parsed.ops.length > 0) {
-              const existingOps = (parsed.ops as unknown[]).filter(isValidSyncOp);
-              mergedOps = [
-                ...existingOps,
-                ...pending
-              ];
-            }
-          }
-        } catch { /* noop */ }
-
-        mergedOps = mergedOps.filter(isValidSyncOp);
-
-        if (mergedOps.length > MAX_OUTBOX_OPS) {
-          mergedOps = mergedOps.slice(mergedOps.length - MAX_OUTBOX_OPS);
-        }
-
-        if (mergedOps.length === 0) {
-          try { localStorage.removeItem(SYNC_OUTBOX_STORAGE_KEY); } catch { /* noop */ }
-          return;
-        }
-
-        const outboxPayload = {
-          userType: userInfo.type,
-          profileId: userInfo.profileId,
-          userId: userInfo.id || undefined,
-          ops: mergedOps,
-          ts: Date.now()
-        };
-        const serialized = JSON.stringify(outboxPayload);
-        localStorage.setItem(SYNC_OUTBOX_STORAGE_KEY, serialized);
-        if (mergedOps.length <= pending.length) ownOutbox = serialized;
-      } catch (outboxErr) {
-        // Quota exceeded or other write error — proceed with keepalive anyway.
-        console.warn('[outbox] failed to persist outbox at unload:', outboxErr);
-      }
+      const ownOutbox = addToOutbox(pending, userInfo, authToken);
 
       try {
         const requests: Array<Promise<boolean>> = [];
@@ -1569,6 +1439,13 @@ const PersistenceManager = () => {
       }
     };
 
+    // Déconnexion (accountAuth.ts) : ce qui attend part avant l'effacement.
+    const syncWindow = window as unknown as { sendPendingSync?: () => Promise<void> };
+    syncWindow.sendPendingSync = () => {
+      const pending = isProfileDataLoadingRef.current ? [] : takePendingOps();
+      return pending.length ? sendOps(pending) : inOrder(replayOutboxIfAny);
+    };
+
     const handlePageHide = () => flushPendingOpsSync();
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') flushPendingOpsSync();
@@ -1576,11 +1453,15 @@ const PersistenceManager = () => {
     };
     window.addEventListener('watch_marks_stale', handleStaleMarks);
     window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('online', retryOutbox);
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
+      delete syncWindow.sendPendingSync;
       window.removeEventListener('storage', storageListener);
       window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('online', retryOutbox);
+      if (retryTimeout) clearTimeout(retryTimeout);
       window.removeEventListener('watch_marks_stale', handleStaleMarks);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       if (generalFlushTimeoutRef.current) clearTimeout(generalFlushTimeoutRef.current);
@@ -2135,6 +2016,7 @@ function App() {
           <AuthProvider>
             <AdWarningProvider>
               <VipModalProvider>
+                <ParentalCodeProvider>
                 <ProfileProvider>
                   <TurnstileProvider>
                     <IntroProvider>
@@ -2150,6 +2032,7 @@ function App() {
                     </IntroProvider>
                   </TurnstileProvider>
                 </ProfileProvider>
+                </ParentalCodeProvider>
               </VipModalProvider>
             </AdWarningProvider>
           </AuthProvider>

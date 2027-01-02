@@ -37,7 +37,7 @@ import java.time.ZoneOffset
  */
 object RowRegistry {
 
-    /** Rangées affichées d'office sur une page : les premières de sa liste (`TV_SHOWN_BY_DEFAULT`). */
+    /** Rangées de l'accueil tant qu'il n'est pas réglé ; ailleurs, celles du premier chargement (voir [waves]). */
     const val DEFAULT_VISIBLE_ROWS: Int = 6
 
     /**
@@ -67,6 +67,7 @@ object RowRegistry {
         RowSpec(
             id = "tendances",
             title = "Tendances du jour",
+            titleEn = "Trending today",
             path = "/trending/all/day",
             fallbackType = MediaType.MOVIE,
             tier = 1,
@@ -75,6 +76,7 @@ object RowRegistry {
             id = "nollywood",
             collection = true,
             title = "Nollywood, le meilleur du Nigéria",
+            titleEn = "Nollywood",
             path = "/discover/movie",
             fallbackType = MediaType.MOVIE,
             tier = 1,
@@ -88,6 +90,7 @@ object RowRegistry {
             id = "k-series",
             collection = true,
             title = "Séoul à l’écran",
+            titleEn = "K-dramas",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 1,
@@ -101,6 +104,7 @@ object RowRegistry {
             id = "animes",
             collection = true,
             title = "Animés",
+            titleEn = "Anime",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 1,
@@ -117,6 +121,7 @@ object RowRegistry {
             id = "action-inde",
             collection = true,
             title = "Films d’action indiens",
+            titleEn = "Indian action",
             path = "/discover/movie",
             fallbackType = MediaType.MOVIE,
             tier = 2,
@@ -134,6 +139,7 @@ object RowRegistry {
             id = "action-asie",
             collection = true,
             title = "Action asiatique",
+            titleEn = "Asian action",
             path = "/discover/movie",
             fallbackType = MediaType.MOVIE,
             tier = 2,
@@ -148,6 +154,7 @@ object RowRegistry {
             id = "films-recents",
             collection = true,
             title = "Films récents",
+            titleEn = "New movies",
             path = "/discover/movie",
             fallbackType = MediaType.MOVIE,
             tier = 2,
@@ -164,6 +171,7 @@ object RowRegistry {
             id = "series-recentes",
             collection = true,
             title = "Séries récentes",
+            titleEn = "New shows",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -179,6 +187,7 @@ object RowRegistry {
         RowSpec(
             id = "films",
             title = "Films populaires",
+            titleEn = "Popular movies",
             path = "/movie/popular",
             fallbackType = MediaType.MOVIE,
             tier = 2,
@@ -186,6 +195,7 @@ object RowRegistry {
         RowSpec(
             id = "series",
             title = "Séries populaires",
+            titleEn = "Popular shows",
             path = "/tv/popular",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -193,6 +203,7 @@ object RowRegistry {
         RowSpec(
             id = "top-films",
             title = "Films les mieux notés",
+            titleEn = "Top rated movies",
             path = "/movie/top_rated",
             fallbackType = MediaType.MOVIE,
             tier = 2,
@@ -206,6 +217,7 @@ object RowRegistry {
         RowSpec(
             id = "films-selection",
             title = "Notre sélection du jour",
+            titleEn = "This week’s picks",
             path = "/trending/movie/week",
             fallbackType = MediaType.MOVIE,
             tier = 1,
@@ -216,6 +228,7 @@ object RowRegistry {
         RowSpec(
             id = "films-top10",
             title = "Top 10 des films aujourd’hui",
+            titleEn = "Top 10 movies today",
             path = "/trending/movie/day",
             fallbackType = MediaType.MOVIE,
             tier = 1,
@@ -227,6 +240,7 @@ object RowRegistry {
             id = "action-coree",
             collection = true,
             title = "Films d’action coréens",
+            titleEn = "Korean action",
             path = "/discover/movie",
             fallbackType = MediaType.MOVIE,
             tier = 1,
@@ -241,6 +255,7 @@ object RowRegistry {
             id = "action-nigeria",
             collection = true,
             title = "Films d’action nigérians",
+            titleEn = "Nigerian action",
             path = "/discover/movie",
             fallbackType = MediaType.MOVIE,
             tier = 1,
@@ -258,6 +273,7 @@ object RowRegistry {
             id = "action-afrique",
             collection = true,
             title = "Films d’action africains",
+            titleEn = "African action",
             path = "/discover/movie",
             fallbackType = MediaType.MOVIE,
             tier = 2,
@@ -272,6 +288,7 @@ object RowRegistry {
             id = "comedies",
             collection = true,
             title = "Comédies",
+            titleEn = "Comedies",
             path = "/discover/movie",
             fallbackType = MediaType.MOVIE,
             tier = 2,
@@ -281,6 +298,7 @@ object RowRegistry {
             id = "thrillers",
             collection = true,
             title = "Thrillers",
+            titleEn = "Thrillers",
             path = "/discover/movie",
             fallbackType = MediaType.MOVIE,
             tier = 2,
@@ -290,6 +308,7 @@ object RowRegistry {
             id = "science-fiction",
             collection = true,
             title = "Science-fiction",
+            titleEn = "Science fiction",
             path = "/discover/movie",
             fallbackType = MediaType.MOVIE,
             tier = 2,
@@ -299,6 +318,7 @@ object RowRegistry {
             id = "animation",
             collection = true,
             title = "Animation",
+            titleEn = "Animation",
             path = "/discover/movie",
             fallbackType = MediaType.MOVIE,
             tier = 2,
@@ -308,6 +328,7 @@ object RowRegistry {
             id = "horreur",
             collection = true,
             title = "Horreur",
+            titleEn = "Horror",
             path = "/discover/movie",
             fallbackType = MediaType.MOVIE,
             tier = 2,
@@ -317,6 +338,7 @@ object RowRegistry {
             id = "drames",
             collection = true,
             title = "Drames",
+            titleEn = "Dramas",
             path = "/discover/movie",
             fallbackType = MediaType.MOVIE,
             tier = 2,
@@ -326,6 +348,7 @@ object RowRegistry {
             id = "documentaires",
             collection = true,
             title = "Documentaires",
+            titleEn = "Documentaries",
             path = "/discover/movie",
             fallbackType = MediaType.MOVIE,
             tier = 2,
@@ -335,6 +358,7 @@ object RowRegistry {
             id = "films-francais",
             collection = true,
             title = "Films français",
+            titleEn = "French movies",
             path = "/discover/movie",
             fallbackType = MediaType.MOVIE,
             tier = 2,
@@ -345,6 +369,7 @@ object RowRegistry {
             id = "action",
             collection = true,
             title = "Films d’action",
+            titleEn = "Action",
             path = "/discover/movie",
             fallbackType = MediaType.MOVIE,
             tier = 1,
@@ -354,6 +379,7 @@ object RowRegistry {
             id = "romance",
             collection = true,
             title = "Romance",
+            titleEn = "Romance",
             path = "/discover/movie",
             fallbackType = MediaType.MOVIE,
             tier = 2,
@@ -364,6 +390,7 @@ object RowRegistry {
             id = "aventure",
             collection = true,
             title = "Aventure",
+            titleEn = "Adventure",
             path = "/discover/movie",
             fallbackType = MediaType.MOVIE,
             tier = 2,
@@ -373,6 +400,7 @@ object RowRegistry {
             id = "films-policier",
             collection = true,
             title = "Policier",
+            titleEn = "Crime",
             path = "/discover/movie",
             fallbackType = MediaType.MOVIE,
             tier = 2,
@@ -382,6 +410,7 @@ object RowRegistry {
             id = "films-fantastique",
             collection = true,
             title = "Fantastique",
+            titleEn = "Fantasy",
             path = "/discover/movie",
             fallbackType = MediaType.MOVIE,
             tier = 2,
@@ -391,6 +420,7 @@ object RowRegistry {
             id = "films-famille",
             collection = true,
             title = "En famille",
+            titleEn = "Family",
             path = "/discover/movie",
             fallbackType = MediaType.MOVIE,
             tier = 2,
@@ -400,6 +430,7 @@ object RowRegistry {
             id = "films-guerre",
             collection = true,
             title = "Guerre",
+            titleEn = "War",
             path = "/discover/movie",
             fallbackType = MediaType.MOVIE,
             tier = 2,
@@ -411,6 +442,7 @@ object RowRegistry {
             id = "catalogue-films",
             collection = true,
             title = "Tout le catalogue",
+            titleEn = "Full catalogue",
             path = "/discover/movie",
             fallbackType = MediaType.MOVIE,
             tier = 2,
@@ -429,6 +461,7 @@ object RowRegistry {
         RowSpec(
             id = "series-selection",
             title = "Notre sélection du jour",
+            titleEn = "This week’s picks",
             path = "/trending/tv/week",
             fallbackType = MediaType.TV,
             tier = 1,
@@ -436,6 +469,7 @@ object RowRegistry {
         RowSpec(
             id = "series-top10",
             title = "Top 10 des séries aujourd’hui",
+            titleEn = "Top 10 shows today",
             path = "/trending/tv/day",
             fallbackType = MediaType.TV,
             tier = 1,
@@ -447,6 +481,7 @@ object RowRegistry {
             id = "series-nigeria",
             collection = true,
             title = "Séries nigérianes",
+            titleEn = "Nigerian shows",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 1,
@@ -460,6 +495,7 @@ object RowRegistry {
             id = "series-inde",
             collection = true,
             title = "Séries indiennes",
+            titleEn = "Indian shows",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -475,6 +511,7 @@ object RowRegistry {
             id = "series-afrique",
             collection = true,
             title = "Séries africaines",
+            titleEn = "African shows",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -487,6 +524,7 @@ object RowRegistry {
         RowSpec(
             id = "top-series",
             title = "Séries les mieux notées",
+            titleEn = "Top rated shows",
             path = "/tv/top_rated",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -495,6 +533,7 @@ object RowRegistry {
             id = "series-action",
             collection = true,
             title = "Action et aventure",
+            titleEn = "Action and adventure",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -504,6 +543,7 @@ object RowRegistry {
             id = "series-policier",
             collection = true,
             title = "Policier",
+            titleEn = "Crime",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -513,6 +553,7 @@ object RowRegistry {
             id = "series-sf-fantastique",
             collection = true,
             title = "Science-fiction et fantastique",
+            titleEn = "Sci-fi and fantasy",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -522,6 +563,7 @@ object RowRegistry {
             id = "series-comedies",
             collection = true,
             title = "Comédies",
+            titleEn = "Comedies",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -531,6 +573,7 @@ object RowRegistry {
             id = "series-drames",
             collection = true,
             title = "Drames",
+            titleEn = "Dramas",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -540,6 +583,7 @@ object RowRegistry {
             id = "series-documentaires",
             collection = true,
             title = "Documentaires",
+            titleEn = "Documentaries",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -549,6 +593,7 @@ object RowRegistry {
             id = "series-francaises",
             collection = true,
             title = "Séries françaises",
+            titleEn = "French shows",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -558,6 +603,7 @@ object RowRegistry {
         RowSpec(
             id = "series-en-cours",
             title = "En cours de diffusion",
+            titleEn = "On the air",
             path = "/tv/on_the_air",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -566,6 +612,7 @@ object RowRegistry {
             id = "series-animees",
             collection = true,
             title = "Séries animées",
+            titleEn = "Animated shows",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -575,6 +622,7 @@ object RowRegistry {
             id = "series-mystere",
             collection = true,
             title = "Mystère",
+            titleEn = "Mystery",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -584,6 +632,7 @@ object RowRegistry {
             id = "series-familiales",
             collection = true,
             title = "En famille",
+            titleEn = "Family",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -593,6 +642,7 @@ object RowRegistry {
             id = "series-jeunesse",
             collection = true,
             title = "Jeunesse",
+            titleEn = "Kids",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -603,6 +653,7 @@ object RowRegistry {
             id = "series-mini",
             collection = true,
             title = "Mini-séries",
+            titleEn = "Miniseries",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -612,6 +663,7 @@ object RowRegistry {
             id = "series-telerealite",
             collection = true,
             title = "Téléréalité",
+            titleEn = "Reality",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -621,6 +673,7 @@ object RowRegistry {
             id = "series-guerre-politique",
             collection = true,
             title = "Guerre et politique",
+            titleEn = "War and politics",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -631,6 +684,7 @@ object RowRegistry {
             id = "catalogue-series",
             collection = true,
             title = "Tout le catalogue",
+            titleEn = "Full catalogue",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -658,6 +712,7 @@ object RowRegistry {
             id = "animes-en-cours",
             collection = true,
             title = "Diffusion en cours",
+            titleEn = "Airing now",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 1,
@@ -675,6 +730,7 @@ object RowRegistry {
         RowSpec(
             id = "animes-top10",
             title = "Top 10 des animés les mieux notés",
+            titleEn = "Top 10 anime",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 1,
@@ -694,6 +750,7 @@ object RowRegistry {
             id = "animes-nouveaux",
             collection = true,
             title = "Nouveaux animés",
+            titleEn = "New anime",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 1,
@@ -712,6 +769,7 @@ object RowRegistry {
             id = "animes-films",
             collection = true,
             title = "Films d’animation japonais",
+            titleEn = "Anime movies",
             path = "/discover/movie",
             fallbackType = MediaType.MOVIE,
             tier = 1,
@@ -728,6 +786,7 @@ object RowRegistry {
             id = "donghua",
             collection = true,
             title = "Donghua, l’animation chinoise",
+            titleEn = "Donghua, Chinese animation",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -742,6 +801,7 @@ object RowRegistry {
             id = "animation-coreenne",
             collection = true,
             title = "L’animation coréenne",
+            titleEn = "Korean animation",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -756,6 +816,7 @@ object RowRegistry {
             id = "animes-classiques",
             collection = true,
             title = "Les classiques",
+            titleEn = "Classics",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -771,6 +832,7 @@ object RowRegistry {
             id = "animes-action",
             collection = true,
             title = "Action et aventure",
+            titleEn = "Action and adventure",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -785,6 +847,7 @@ object RowRegistry {
             id = "animes-sf-fantastique",
             collection = true,
             title = "Science-fiction et fantastique",
+            titleEn = "Sci-fi and fantasy",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -801,6 +864,7 @@ object RowRegistry {
             id = "ghibli",
             collection = true,
             title = "Studio Ghibli",
+            titleEn = "Studio Ghibli",
             path = "/discover/movie",
             fallbackType = MediaType.MOVIE,
             tier = 2,
@@ -819,6 +883,7 @@ object RowRegistry {
             id = "hentai",
             collection = true,
             title = "Hentai",
+            titleEn = "Hentai",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -835,6 +900,7 @@ object RowRegistry {
             id = "animes-comedies",
             collection = true,
             title = "Comédies",
+            titleEn = "Comedies",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -849,6 +915,7 @@ object RowRegistry {
             id = "animes-drames",
             collection = true,
             title = "Drames",
+            titleEn = "Dramas",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -863,6 +930,7 @@ object RowRegistry {
             id = "animes-mystere",
             collection = true,
             title = "Mystère",
+            titleEn = "Mystery",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -877,6 +945,7 @@ object RowRegistry {
             id = "animes-jeunesse",
             collection = true,
             title = "Jeunesse",
+            titleEn = "Kids",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -892,6 +961,7 @@ object RowRegistry {
             id = "animes-populaires",
             collection = true,
             title = "Les plus populaires",
+            titleEn = "Most popular",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -901,6 +971,7 @@ object RowRegistry {
             id = "animes-policier",
             collection = true,
             title = "Policier",
+            titleEn = "Crime",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -910,6 +981,7 @@ object RowRegistry {
             id = "animes-familial",
             collection = true,
             title = "En famille",
+            titleEn = "Family",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -919,6 +991,7 @@ object RowRegistry {
             id = "animes-mieux-notes",
             collection = true,
             title = "Les mieux notés",
+            titleEn = "Top rated",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -928,6 +1001,7 @@ object RowRegistry {
             id = "animes-annees-2010",
             collection = true,
             title = "Les années 2010",
+            titleEn = "The 2010s",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -945,6 +1019,7 @@ object RowRegistry {
             id = "animes-termines",
             collection = true,
             title = "Séries terminées",
+            titleEn = "Finished shows",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -955,6 +1030,7 @@ object RowRegistry {
             id = "animes-films-recents",
             collection = true,
             title = "Films d’animation récents",
+            titleEn = "Recent anime movies",
             path = "/discover/movie",
             fallbackType = MediaType.MOVIE,
             tier = 2,
@@ -972,6 +1048,7 @@ object RowRegistry {
             id = "animes-films-cultes",
             collection = true,
             title = "Films d’animation cultes",
+            titleEn = "Cult anime movies",
             path = "/discover/movie",
             fallbackType = MediaType.MOVIE,
             tier = 2,
@@ -982,6 +1059,7 @@ object RowRegistry {
             id = "animes-vf",
             collection = true,
             title = "Disponibles en VF",
+            titleEn = "Dubbed in French",
             path = "/anime/catalogue",
             fallbackType = MediaType.TV,
             tier = 1,
@@ -992,6 +1070,7 @@ object RowRegistry {
             id = "animes-catalogue",
             collection = true,
             title = "Tout le catalogue anime",
+            titleEn = "Full anime catalogue",
             path = "/anime/catalogue",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -1004,6 +1083,7 @@ object RowRegistry {
             id = "catalogue-animes",
             collection = true,
             title = "Tout le catalogue",
+            titleEn = "Full catalogue",
             path = "/discover/tv",
             fallbackType = MediaType.TV,
             tier = 2,
@@ -1160,10 +1240,10 @@ object RowRegistry {
     val homeDefaultOrder: List<String> = home.map { it.id }
 
     /**
-     * Toutes les rangées proposées pour l'accueil, `id` → titre : d'abord celles de [home]
-     * dans leur ordre par défaut, puis les rangées en plus.
+     * Toutes les rangées proposées pour l'accueil : d'abord celles de [home] dans leur
+     * ordre par défaut, puis les rangées en plus.
      */
-    fun homeChoices(): List<Pair<String, String>> = (home + homeExtras).map { it.id to it.title }
+    fun homeChoices(): List<RowSpec> = home + homeExtras
 
     /**
      * Rangées de l'accueil à afficher selon le réglage de l'utilisateur.
@@ -1180,13 +1260,21 @@ object RowRegistry {
         val rows = if (order.isEmpty()) {
             home.filter { it.id !in hidden }.take(DEFAULT_VISIBLE_ROWS)
         } else {
-            val choices = (home + homeExtras).associateBy { it.id }
+            val choices = homeChoices().associateBy { it.id }
             val picked = order.distinct().mapNotNull { choices[it] }
             val rest = home.filter { spec -> picked.none { it.id == spec.id } }
             (picked + rest).filter { it.id !in hidden }
         }
         return rows.ifEmpty { home.take(DEFAULT_VISIBLE_ROWS) }
     }
+
+    /**
+     * Ordre de chargement d'une page : ses premières rangées, palier par palier, puis les
+     * autres par paquets, dans l'ordre d'affichage (rien ne s'insère au-dessus du focus).
+     */
+    fun waves(specs: List<RowSpec>): List<List<RowSpec>> =
+        specs.take(DEFAULT_VISIBLE_ROWS).groupBy { it.tier }.toSortedMap().values +
+            specs.drop(DEFAULT_VISIBLE_ROWS).chunked(DEFAULT_VISIBLE_ROWS)
 
     /** Une rangée du registre, ou `null` si l'identifiant est inconnu. */
     fun find(id: String): RowSpec? = all[id]

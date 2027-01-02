@@ -5,7 +5,8 @@ import { ChevronUp, Film, Link2, Star, Tv2, User, ZoomIn } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { CineMap, EntityType, MapItem, MapZone } from '@/services/cineGraph/types';
 import { reasonChip } from './reasons';
-import { ZONE_META, zoneDescription, zoneTitle } from './zones';
+import { ZONE_META } from './zoneMeta';
+import { zoneDescription, zoneTitle } from './zones';
 
 export type CardState = 'idle' | 'selected' | 'related' | 'dimmed';
 

@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 const NotificationToast: React.FC<NotificationToastProps> = ({
   notification,
+  others,
   onDismiss,
   onGoToShow,
   onRemindLater
@@ -167,6 +168,7 @@ const NotificationToast: React.FC<NotificationToastProps> = ({
               <div className="mb-3 sm:mb-4">
                 <p className="text-white font-medium text-xs sm:text-sm leading-relaxed">
                   {notification.message}
+                  {others > 0 && ` ${t('alerts.notification.others', { count: others })}`}
                 </p>
 
                 {/* Episode details */}

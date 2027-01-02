@@ -55,6 +55,15 @@ class VipManagerTest {
     }
 
     @Test
+    fun lateAnswerDoesNotBringTheKeyBack() = runTest {
+        server.enqueue(MockResponse.Builder().body("""{"vip":true}""").build())
+        val vip = manager(backgroundScope)
+        assertEquals(VipSubmitResult.INVALID, vip.submit("VIP-abc") { false })
+        assertNull(stored)
+        assertNull(vip.activeKey)
+    }
+
+    @Test
     fun refreshWithVipFalseClearsKey() = runTest {
         stored = "VIP-old"
         server.enqueue(MockResponse.Builder().body("""{"vip":false,"reason":"expired"}""").build())

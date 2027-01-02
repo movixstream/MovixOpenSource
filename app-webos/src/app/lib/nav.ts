@@ -8,7 +8,7 @@ export interface Route {
   props: any;
 }
 /** Menu de gauche ; Réglages, toujours en dernier, ne se cache pas. */
-export const MENU: Array<[string, string]> = [['search', 'search'], ['home', 'home'], ['movies', 'film'], ['series', 'tv'], ['anime', 'spark'], ['watchlist', 'plus'], ['settings', 'gear']];
+export const MENU: Array<[string, string]> = [['search', 'search'], ['home', 'home'], ['movies', 'film'], ['series', 'tv'], ['anime', 'spark'], ['explore', 'compass'], ['live', 'live'], ['party', 'people'], ['watchlist', 'plus'], ['settings', 'gear']];
 export function railHidden(): string[] {
   const hidden = prefs().railHidden.filter((n) => n !== 'settings' && MENU.some((m) => m[0] === n));
   return hidden.length >= MENU.length - 1 ? [] : hidden;

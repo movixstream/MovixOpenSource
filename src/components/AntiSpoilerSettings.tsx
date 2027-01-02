@@ -123,6 +123,18 @@ const AntiSpoilerSettingsModal: React.FC<AntiSpoilerSettingsProps> = ({
     setSettings(prev => ({ ...prev, [key]: value }));
   };
 
+  // Allumé la première fois : tout est coché, sinon rien ne serait caché.
+  const handleMasterToggle = () => {
+    setSettings(prev => {
+      const enabled = !prev.enabled;
+      const { enabled: _enabled, ...hidden } = prev;
+      const empty = Object.values(hidden).every((value) => !value);
+      return enabled && empty
+        ? { seasonImages: true, episodeNames: true, episodeImages: true, episodeOverviews: true, nextEpisodeInfo: true, enabled }
+        : { ...prev, enabled };
+    });
+  };
+
   const handleClose = () => {
     setIsClosing(true);
     setTimeout(() => {
@@ -243,7 +255,7 @@ const AntiSpoilerSettingsModal: React.FC<AntiSpoilerSettingsProps> = ({
                 </div>
               </div>
               <button
-                onClick={() => handleSettingChange('enabled', !settings.enabled)}
+                onClick={handleMasterToggle}
                 className={`relative w-14 h-8 rounded-full transition-colors ${
                   settings.enabled ? 'bg-red-600' : 'bg-gray-600'
                 }`}

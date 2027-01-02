@@ -51,6 +51,16 @@ const SYNCABLE_PREFIXES = [
 // localStorage. See ProfileContext.replayOutboxIfAny.
 export const SYNC_OUTBOX_STORAGE_KEY = '__movix_sync_outbox';
 
+/** Opérations par envoi : le serveur en refuse plus de 200 (SYNC_LIMITS.maxOpsPerRequest). */
+export const MAX_SYNC_OPS_PER_REQUEST = 100;
+
+/** Attente avant de refaire un envoi raté ; le retour du réseau le refait tout de suite. */
+export const SYNC_RETRY_MS = 60_000;
+
+// Historique et listes. Les réglages et la clé VIP n'en font pas partie : ils
+// restent sur l'appareil après une déconnexion, comme sur les télés.
+const LIBRARY_KEY_PATTERN = /^(continueWatching|custom_lists|shared_list_favorites|live_tv_favorite_channels|movixCalendarEntries|episodeReleaseAlerts|(progress|watchlist|watched|favorites?)_.+)$/;
+
 const BLOCKED_SYNC_KEYS = new Set([
   SYNC_OUTBOX_STORAGE_KEY,
   'access_token',
@@ -156,6 +166,13 @@ export function getStorageKeySyncState(
 
 export function isSyncableStorageKey(key: string | null | undefined): key is string {
   return getStorageKeySyncState(key) === 'syncable';
+}
+
+/** Efface l'historique et les listes de ce navigateur, jamais ceux du compte. */
+export function clearLibrary(storage: Storage = window.localStorage) {
+  Object.keys(getAllLocalStorageEntries(storage))
+    .filter((key) => LIBRARY_KEY_PATTERN.test(key))
+    .forEach((key) => storage.removeItem(key));
 }
 
 export function shouldPreserveStorageKeyOnProfileLoad(key: string | null | undefined): key is string {
@@ -272,24 +289,4 @@ export function formatStorageBytes(bytes: number) {
 
   const decimals = size >= 10 || unitIndex === 0 ? 0 : 1;
   return `${size.toFixed(decimals)} ${units[unitIndex]}`;
-}
-
-/** Changements par `objPatch` acceptés par le serveur (SYNC_LIMITS.maxDeltaProperties). */
-const MAX_DELTA_PROPERTIES = 200;
-
-/** Découpe un `objPatch` trop gros (longue série cochée d'un coup), que le serveur refuserait. */
-export function splitObjectDelta(delta: { set: Record<string, unknown>; remove: string[] }) {
-  const changes = [
-    ...Object.entries(delta.set).map((entry) => ({ entry, name: null })),
-    ...delta.remove.map((name) => ({ entry: null, name })),
-  ];
-  const parts: Array<{ set: Record<string, unknown>; remove: string[] }> = [];
-  for (let index = 0; index < changes.length; index += MAX_DELTA_PROPERTIES) {
-    const part = changes.slice(index, index + MAX_DELTA_PROPERTIES);
-    parts.push({
-      set: Object.fromEntries(part.flatMap(({ entry }) => (entry ? [entry] : []))),
-      remove: part.flatMap(({ name }) => (name === null ? [] : [name])),
-    });
-  }
-  return parts;
 }

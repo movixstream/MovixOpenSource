@@ -4,6 +4,16 @@ import com.movix.tv.data.movix.Lang
 import com.movix.tv.data.movix.PlaybackSource
 import com.movix.tv.data.movix.Provider
 import com.movix.tv.data.movix.SubtitleTrack
+import java.io.File
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -39,14 +49,41 @@ class SubtitleAutoTest {
         assertEquals(SubtitleChoice.External(full), SubtitleAuto.pick(null, multi, emptyList(), emptyList(), audioLang = "en"))
         // Préférence « fr » : les complets aussi, pas la piste par défaut forcée.
         assertEquals(SubtitleChoice.External(full), SubtitleAuto.pick("fr", multi, emptyList(), emptyList(), audioLang = "ja"))
-        // Son français ou inconnu : rien ne change.
+        // Son français : les forcés ; inconnu : la piste par défaut de la source.
         assertEquals(SubtitleChoice.External(forced), SubtitleAuto.pick("fr", multi, emptyList(), emptyList(), audioLang = "fr"))
-        assertEquals(SubtitleChoice.Off, SubtitleAuto.pick(null, multi, emptyList(), emptyList(), audioLang = "fr"))
-        assertEquals(SubtitleChoice.Off, SubtitleAuto.pick(null, multi, emptyList(), emptyList(), audioLang = null))
+        assertEquals(SubtitleChoice.External(forced), SubtitleAuto.pick(null, multi, emptyList(), emptyList(), audioLang = "fr"))
+        assertEquals(SubtitleChoice.External(forced), SubtitleAuto.pick(null, multi, emptyList(), emptyList(), audioLang = null))
         // Son étranger et seulement des forcés : rien plutôt que des passages isolés.
         val onlyForced = src(Lang.VF, forced)
         assertEquals(SubtitleChoice.Off, SubtitleAuto.pick(null, onlyForced, emptyList(), emptyList(), audioLang = "ja"))
         assertNull(SubtitleAuto.pick("fr", onlyForced, emptyList(), emptyList(), audioLang = "ja"))
+    }
+
+    /** Cas communs à toutes les plateformes : `tests/fixtures/sous-titres.json`, à la racine du dépôt. */
+    private val cases = Json.parseToJsonElement(
+        generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "tests/fixtures/sous-titres.json") }.first { it.exists() }.readText(),
+    ).jsonObject
+    private fun JsonObject.text(key: String) = (get(key) as? JsonPrimitive)?.contentOrNull
+    private fun JsonObject.flag(key: String) = (get(key) as? JsonPrimitive)?.booleanOrNull == true
+
+    @Test
+    fun sharedSubtitleCases() {
+        for (c in cases.getValue("subtitles").jsonArray.map { it.jsonObject }) {
+            fun tracks(key: String) = c.getValue(key).jsonArray.map { it.jsonObject }.map {
+                SubtitleTrack(it.text("id")!!, it.text("id")!!, it.text("lang")!!, "vtt", it.flag("isDefault"), forced = it.flag("forced"))
+            }
+            val source = src(if (c.flag("vostfr")) Lang.VOSTFR else Lang.VF, *tracks("source").toTypedArray())
+            val pick = SubtitleAuto.pick(c.text("wanted"), source, emptyList(), tracks("online"), c.text("audio"))
+            assertEquals(c.text("name"), c.text("expected"), (pick as? SubtitleChoice.External)?.track?.url)
+        }
+    }
+
+    @Test
+    fun sharedAudioCases() {
+        for (c in cases.getValue("audio").jsonArray.map { it.jsonObject }) {
+            val languages = c.getValue("tracks").jsonArray.map { it.jsonPrimitive.contentOrNull }
+            assertEquals(c.text("name"), c.getValue("expected").jsonPrimitive.int, SubtitleAuto.audio(languages, c.text("wanted")!!, c.flag("original")))
+        }
     }
 
     @Test

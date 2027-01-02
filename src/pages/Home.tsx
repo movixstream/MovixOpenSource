@@ -17,7 +17,7 @@ import { SITE_URL } from '../config/runtime';
 import { getTmdbLanguage } from '../i18n';
 import { encodeId } from '../utils/idEncoder';
 import { getPersonalizedRecommendations, isRecommendationsEnabled, PersonalizedRecommendations } from '../services/recommendationService';
-import { fetchContinueWatching, hideAllContinueWatching, hideContinueWatching, toHomeItem, type HomeContinueItem } from '../services/historyService';
+import { fetchContinueWatching, hideAllContinueWatching, hideContinueWatching, lastContinueRow, mergeRecentLocal, toHomeItem, type HomeContinueItem } from '../services/historyService';
 import CarouselTitle from '../components/CarouselTitle';
 import ConfirmDialog from '../components/ui/confirm-dialog';
 import ContentRowSkeleton from '../components/skeletons/ContentRowSkeleton';
@@ -885,15 +885,18 @@ const Home: React.FC = () => {
   useEffect(() => {
     let cancelled = false;
 
-    // Rangée lue sur le serveur ; null (invité, import pas fini, API
-    // injoignable ou pas encore déployée) → ancienne logique localStorage.
+    // Rangée lue sur le serveur, ou la dernière reçue s'il ne répond pas ;
+    // null (invité, import pas fini, jamais reçue) → logique localStorage.
     const loadServerContinueWatching = async (): Promise<ContinueWatching[] | null> => {
       const serverItems = await fetchContinueWatching(tmdbLanguage);
-      if (!serverItems) return null;
-      return serverItems
-        .map(toHomeItem)
-        .filter((item): item is HomeContinueItem => item !== null)
-        .filter((item) => item.poster_path.trim() !== '');
+      const lastRow = serverItems ? null : lastContinueRow(tmdbLanguage);
+      const items = (serverItems ?? lastRow?.items)
+        ?.map(toHomeItem)
+        .filter((item): item is HomeContinueItem => item !== null);
+      if (!items) return null;
+      return lastRow
+        ? mergeRecentLocal<ContinueWatching>(items, lastRow.askedAt, await loadLocalContinueWatching())
+        : items;
     };
 
     const loadLocalContinueWatching = async (): Promise<ContinueWatching[]> => {
@@ -997,10 +1000,8 @@ const Home: React.FC = () => {
             })
           );
 
-          // Filter out failed items and items without poster_path
-          return enrichedItems
-            .filter((item): item is ContinueWatching => item !== null)
-            .filter((item) => item.poster_path && typeof item.poster_path === 'string' && item.poster_path.trim() !== '');
+          // Sans affiche, la carte prend l'image de remplacement.
+          return enrichedItems.filter((item): item is ContinueWatching => item !== null);
         }
         return [];
       } catch (error) {

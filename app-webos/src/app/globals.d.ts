@@ -16,3 +16,8 @@ declare module 'virtual:avatars' {
   const groups: Array<{ name: string; series: Array<{ name: string; avatars: Array<[string, string]> }> }>;
   export default groups;
 }
+
+/** Le code repris du site lit ses réglages de construction ici ; la télé n'en utilise que des types. */
+interface ImportMeta {
+  env: { [name: string]: string | undefined };
+}

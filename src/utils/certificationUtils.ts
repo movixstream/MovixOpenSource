@@ -31,6 +31,48 @@ export const getClassificationLabel = (certification: string, t: (key: string, o
   return certification;
 };
 
+const normalizeCertification = (certification: string | undefined): string => {
+  const normalized = certification?.trim().toUpperCase() ?? '';
+  return allAgesCerts.has(normalized) || normalized in ageMap ? normalized : '';
+};
+
+/** Pays lus en premier, dans cet ordre, comme sur les télés (`AgeRules`) ; les autres suivent dans l'ordre de TMDB. */
+const orderByCountry = <T extends { iso_3166_1?: string }>(entries: T[], countries: string[]): T[] => [
+  ...countries.flatMap((country) => entries.filter((entry) => entry.iso_3166_1 === country)),
+  ...entries.filter((entry) => !countries.includes(entry.iso_3166_1 ?? '')),
+];
+
+export interface TmdbReleaseRegion {
+  iso_3166_1?: string;
+  release_dates?: Array<{ type?: number; certification?: string }>;
+}
+
+/** Film (`/release_dates`) : première classification qui se lit, sortie en salle d'abord ; vide si aucune. */
+export const pickMovieCertification = (regions: TmdbReleaseRegion[] = []): string => {
+  for (const { release_dates: releases = [] } of orderByCountry(regions, ['FR', 'US', 'GB', 'CA'])) {
+    const release = releases.find(({ type, certification }) => (type === 3 || type === 2) && certification?.trim())
+      ?? releases.find(({ certification }) => certification?.trim());
+    const certification = normalizeCertification(release?.certification);
+    if (certification) return certification;
+  }
+  return '';
+};
+
+/** Série (`/content_ratings`) : première classification qui se lit ; vide si aucune. */
+export const pickTvCertification = (ratings: Array<{ iso_3166_1?: string; rating?: string }> = []): string => {
+  for (const { rating } of orderByCountry(ratings, ['FR', 'US', 'GB', 'CA', 'JP'])) {
+    const certification = normalizeCertification(rating);
+    if (certification) return certification;
+  }
+  return '';
+};
+
+/** Texte de l'écran « Contenu restreint », pour un titre classé ou non. */
+export const getBlockedMessage = (certification: string, age: number, t: (key: string, options?: Record<string, unknown>) => string): string =>
+  certification
+    ? t('details.contentBlockedDesc', { rating: getClassificationLabel(certification, t), age })
+    : t('details.contentUnratedDesc', { age });
+
 /** Get the numeric minimum age for a TMDB certification string. Returns 0 for all-ages or unknown. */
 export const getNumericAge = (certification: string): number => {
   if (allAgesCerts.has(certification)) return 0;

@@ -1,0 +1,6 @@
+[
+  { "name": "suite automatique, épisode suivant", "next": true, "autoplay": true, "expected": "suite" },
+  { "name": "suite coupée, épisode suivant : rien ne part tout seul", "next": true, "autoplay": false, "expected": "carte" },
+  { "name": "film ou dernier épisode, suite automatique", "next": false, "autoplay": true, "expected": "ferme" },
+  { "name": "film ou dernier épisode, suite coupée", "next": false, "autoplay": false, "expected": "ferme" }
+]

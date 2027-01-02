@@ -1,8 +1,8 @@
 # Movix pour LG webOS
 
 Appli Movix pour les télés LG (webOS TV 5 et plus), pensée pour la
-télécommande : catalogue, recherche, fiches, animes, lecteur, Ma liste,
-compte, profils et mode enfant.
+télécommande : catalogue, recherche, Explorer, fiches, animes, TV en direct, lecteur, WatchParty,
+Ma liste, compte, profils, mode enfant et code parental facultatif.
 
 Elle a deux parties :
 
@@ -55,6 +55,14 @@ npx ares-install --device <nom> movix-webos.ipk
 
 En mode développeur, LG retire l'appli quand la session expire ; une télé root
 la garde.
+
+## Code parental oublié
+
+Télé reliée à un compte : choisis-en un nouveau sur le site Movix, dans « Gérer
+les profils ».
+
+Télé sans compte : désinstalle l'appli puis réinstalle-la, le code part avec ses
+données.
 
 ## Pas encore là
 

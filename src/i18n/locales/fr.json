@@ -1787,6 +1787,7 @@
     },
     "contentBlocked": "Contenu restreint",
     "contentBlockedDesc": "Ce contenu est classé {{rating}} et n'est pas disponible pour le profil actuel ({{age}}+).",
+    "contentUnratedDesc": "Ce contenu n'a pas de classification d'âge et n'est pas disponible pour le profil actuel ({{age}}+).",
     "goBack": "Retour"
   },
   "watch": {
@@ -2047,7 +2048,7 @@
     "seekStreaming": "SeekStreaming",
     "seekStreamingNumber": "SeekStreaming {{number}}",
     "serverNumber": "Serveur {{number}}",
-    "seekSourceFallback": "Serveur indisponible, essai du serveur suivant",
+    "sourceFailed": "Cette source ne marche pas, essai de la suivante…",
     "embedPlayers": "Lecteurs Embed",
     "voVostfrPlayer": "Lecteur VO/VOSTFR {{n}}",
     "voVostfrPlayers": "Lecteurs VO/VOSTFR",
@@ -2272,9 +2273,6 @@
     "castingInProgress": "Diffusion en cours",
     "loadingTip": "Astuce: si le chargement est long, essayez de changer de source si disponible.",
     "back": "Retour",
-    "error403": "Erreur 403",
-    "accessDenied": "Accès refusé au flux vidéo",
-    "changePlayer": "Changer de lecteur",
     "airplayTo": "AirPlay vers :",
     "castTo": "Cast vers :",
     "streamTo": "Diffuser vers :",
@@ -2379,7 +2377,11 @@
     "hlsLabel": "HLS",
     "upNext": "À suivre :",
     "upNextTitle": "À suivre",
-    "seasonEpisodeShort": "S{{season}} E{{episode}}",
+    "stillWatchingTitle": "Vous regardez toujours ?",
+    "stillWatchingBody": "La lecture est en pause après plusieurs épisodes enchaînés sans action.",
+    "stillWatchingContinue": "Continuer",
+    "stillWatchingStop": "Arrêter",
+    "seasonEpisodeShort": "S{{season}} É{{episode}}",
     "playbackInSeconds": "Lecture dans {{count}}",
     "revealAnyway": "Afficher quand même",
     "playback": "Lecture",
@@ -2424,15 +2426,6 @@
       "launchSub_other": "{{count}} prêts, sans attendre les autres",
       "launchWaiting": "dès qu’un lecteur est prêt",
       "preparingEpisode": "Préparation de l’épisode",
-      "notFound": {
-        "kicker": "Recherche terminée",
-        "title": "Pas de version française pour l’instant",
-        "movieDesc": "On n’a trouvé ce film dans aucune de nos sources en français. Il reste les lecteurs en VO ou en VOSTFR.",
-        "episodeDesc": "On n’a trouvé cet épisode dans aucune de nos sources en français. Il reste les lecteurs en VO ou en VOSTFR.",
-        "warning": "Les sous-titres ne sont pas garantis, et un lecteur VO peut parfois se tromper de film ou mal marcher.",
-        "cta": "Voir les lecteurs VO",
-        "ctaSub": "VO · VOSTFR"
-      },
       "notReleased": {
         "kicker": "Pas encore sorti",
         "title": "Cet épisode n’est pas encore sorti",
@@ -2446,6 +2439,7 @@
     "optimizingConnection": "On graisse les tuyaux pour un flux bien fluide…",
     "pleaseWait": "Les bonnes choses se chargent lentement… (sauf si le serveur s'est rendormi).",
     "changeSource": "Changer de source",
+    "languageMissing": "Pas de {{wanted}}, lecture en {{launched}}.",
     "loadingVostfrSources": "Chargement des sources VO/VOSTFR...",
     "openInNewPage": "Ouvrir dans une nouvelle page",
     "loadingTmdb": "Chargement TMDB...",
@@ -2755,7 +2749,6 @@
       "expirationChanged": "La date d'expiration de votre clé a été modifiée.",
       "keyNotFound": "Clé d'accès non trouvée.",
       "verificationError": "Erreur lors de la vérification de la clé d'accès.",
-      "rateLimited": "Veuillez attendre {{remaining}} secondes avant de réessayer",
       "invalidCode": "Code d'accès invalide.",
       "expiredKey": "Cette clé a expiré.",
       "serviceUnavailable": "Service temporairement indisponible.",
@@ -2768,6 +2761,31 @@
     "userBip39": "Utilisateur BIP39",
     "userDiscord": "Utilisateur Discord",
     "userGoogle": "Utilisateur Google"
+  },
+  "parentalCode": {
+    "title": "Code parental",
+    "create": "Créer un code",
+    "change": "Changer",
+    "remove": "Retirer",
+    "off": "Sans code, un enfant peut lever sa limite d'âge ou changer de profil. Le code vaut pour tous les appareils du compte.",
+    "on": "Demandé sur tous les appareils du compte pour lever une limite d'âge, ajouter ou supprimer un profil, ou passer sur un profil moins limité.",
+    "enter": "Entre le code parental pour continuer.",
+    "lessLimited": "Ce profil est moins limité. Demande le code à un parent.",
+    "choose": "Choisis un code à 4 chiffres",
+    "confirm": "Confirme le code",
+    "differ": "Les deux codes sont différents. Recommence.",
+    "wrong": "Ce n'est pas le bon code.",
+    "wait": "Trop d'essais : attends une minute.",
+    "unavailable": "Le serveur Movix ne répond pas. Réessaie.",
+    "forgot": "Code oublié ?",
+    "forgotTitle": "Code oublié",
+    "forgotBody": "Reconnecte-toi au compte pour choisir un nouveau code. L'ancien code reste actif jusque-là.",
+    "phrase": "Ta phrase secrète",
+    "continue": "Continuer",
+    "continueWith": "Continuer avec {{provider}}",
+    "otherAccount": "Ce n'est pas le compte ouvert ici. Utilise son moyen de connexion d'origine.",
+    "saved": "Code parental enregistré",
+    "removed": "Code parental retiré"
   },
   "profile": {
     "title": "Profil",
@@ -2815,6 +2833,9 @@
     "notConnected": "Non connecté",
     "connectAccount": "Connecter un compte",
     "connectedUser": "Utilisateur Connecté",
+    "deleteCurrent": "Le profil en cours d'utilisation ne peut pas être supprimé : passe d'abord sur un autre profil.",
+    "loadFailed": "Le serveur Movix ne répond pas. Vérifie la connexion.",
+    "serverSilent": "Le serveur Movix ne répond pas. Réessaie dans un instant.",
     "loadingProfiles": "Chargement des profils...",
     "deleteProfileConfirm": "Supprimer ce profil ?",
     "deleteProfileWarning": "Êtes-vous sûr de vouloir supprimer ce profil ? Cette action est irréversible.",
@@ -3380,7 +3401,6 @@
     "storageLegacyData": "Anciennes données encore présentes côté serveur",
     "storageLegacyDataDesc": "Ce sont d'anciennes clés de sync stockées au niveau du compte avant la sync par profil. Elles ne pilotent plus le profil actif, mais elles occupent encore de la place sur le serveur.",
     "mobileTabsHint": "Glisser pour voir plus",
-    "waitBeforeRetry": "Veuillez attendre {{seconds}} secondes avant de réessayer",
     "extractions": {
       "title": "Contrôle des extractions",
       "description": "Choisis quels extracteurs et quelles sources Live TV l'extension, le userscript et l'app ont le droit d'utiliser.",
@@ -3470,16 +3490,20 @@
       "sectionSources": "Sources",
       "qualitySortLabel": "Choix de la source au lancement",
       "qualitySort": {
-        "manual": "Mon ordre",
+        "manual": "Auto",
         "best": "Meilleure qualité",
         "lowest": "Plus basse qualité"
       },
       "qualitySortHint": {
-        "manual": "Le site lance la première source disponible de la liste ci-dessous.",
+        "manual": "Ta langue préférée d'abord, puis une source en 720p ou plus. L'ordre des sources ci-dessous départage.",
         "best": "Le site mesure les sources allumées et lance la meilleure. L'ordre ne compte plus.",
         "lowest": "Le site mesure les sources allumées et lance la plus légère. L'ordre ne compte plus."
       },
-      "qualitySortSources": "Sources que le site peut lancer",
+      "maxQuality": "Qualité maximale",
+      "maxQualityNone": "Sans limite",
+      "maxQualityHint": "Sur cet appareil seulement. Une image plus grande n'est lancée que s'il n'y a rien d'autre dans la langue préférée.",
+      "sourceOrderAdvanced": "Ordre des sources et des hosters (avancé)",
+      "qualitySortSources": "Sources que le site peut lancer (avancé)",
       "sources": {
         "kisskh": "KissKH"
       },
@@ -3487,7 +3511,7 @@
       "sectionHostersAnime": "Ordre des hosters",
       "sectionLanguages": "Langues",
       "sectionMovieLanguages": "Langue préférée",
-      "sectionMovieLanguagesDescription": "S'applique aux sources avec plusieurs versions (FStream, Lynx, Viper). Glisse pour réordonner, désactive les langues que tu ne veux jamais en auto.",
+      "sectionMovieLanguagesDescription": "La langue passe avant l'ordre des sources. Glisse pour réordonner, désactive les langues que tu ne veux jamais en auto.",
       "sectionAdvanced": "Hosters personnalisés & regex (avancé)",
       "sectionAdvancedDescription": "Ajouter des domaines à un hoster built-in ou créer vos propres hosters.",
       "sectionBuiltinHosters": "Hosters built-in",
@@ -3878,6 +3902,8 @@
     "showLessOptions": "Voir moins d'options",
     "confirm": "Confirmer",
     "notification": {
+      "others_one": "Et une autre sortie.",
+      "others_other": "Et {{count}} autres sorties.",
       "episodeWithName": "L'épisode S{{season}}E{{episode}} \"{{episodeName}}\"",
       "episodeWithoutName": "L'épisode S{{season}}E{{episode}}",
       "airsToday": "{{episodeText}} de {{showName}} sort aujourd'hui !",
@@ -3890,6 +3916,12 @@
   },
   "introAnimation": {
     "skip": "Passer"
+  },
+  "ageBlocked": {
+    "title": "Pas pour ce profil",
+    "watchParty": "WatchParty réunit des inconnus : elle est masquée pour les profils limités.",
+    "liveTV": "La TV en direct n'a pas de restriction d'âge : elle est masquée pour les profils limités.",
+    "franceTV": "France TV n'a pas de restriction d'âge : elle est masquée pour les profils limités."
   },
   "watchParty": {
     "title": "Watch Party",
@@ -3977,7 +4009,8 @@
     "syncModeProDesc": "La vidéo ne s'arrête jamais à cause des autres. Chacun peut faire une pause pour lui seul, puis rejoindre le salon.",
     "syncModeLossless": "Synchro",
     "syncModeLosslessDesc": "Même image pour tous et personne ne rate rien : si quelqu'un rame, le salon l'attend. Idéal en petit groupe.",
-    "losslessWaitingFor": "En attente de {{names}}…",
+    "losslessWaitingFor": "Le salon attend {{names}}",
+    "awaitingRoom": "En attente du salon",
     "losslessWaitingForYou": "Le salon attend que votre vidéo charge…",
     "losslessStopWaiting": "Ne plus attendre {{name}}",
     "losslessResumeIn": "Reprise dans {{seconds}} s",
@@ -3993,20 +4026,18 @@
     "syncHelpLimitsNetwork": "La synchronisation n'enlève pas les buffers, ni une mauvaise connexion.",
     "syncHelpLimitsSource": "Si la source ou le flux est instable, la synchronisation restera limitée par le lecteur.",
     "syncHelpLagTitle": "Quand quelqu'un rame",
-    "syncHelpLagPro": "Fluide : il prend du retard seul. Un petit écart se rattrape en accélérant ou ralentissant à peine la vidéo ; au-delà de 5 secondes, un bandeau lui montre l'écart et il choisit de « Rejoindre » le salon.",
+    "syncHelpLagPro": "Fluide : il prend du retard seul. Un petit écart se rattrape en accélérant ou ralentissant à peine la vidéo ; au-delà de 5 secondes, un bandeau lui montre aussi l'écart et il peut « Rejoindre » le salon.",
     "syncHelpLagLossless": "Synchro : au-delà d'une seconde de retard, le salon l'attend et le chat l'annonce. À la reprise, le plus en retard repart en premier et les autres le rejoignent, avec un compte à rebours.",
     "syncHelpPersonalTitle": "Pause pour soi",
-    "syncHelpPersonalPro": "Fluide : « Pause pour moi » arrête votre lecteur sans arrêter le salon. Vous pouvez ensuite reculer ou avancer pour vous seul ; « Rejoindre » vous remet avec les autres.",
-    "syncHelpPersonalLossless": "Synchro : pas de pause perso. Tout le monde regarde la même image, une pause arrête tout le salon.",
+    "syncHelpPersonalPro": "Fluide : sans les commandes du salon, vos boutons ne valent que pour vous. Après une pause, vous reprenez où vous étiez ; « Rejoindre » vous remet avec les autres.",
+    "syncHelpPersonalLossless": "Synchro : sans les commandes du salon, votre pause n'arrête que vous et le salon n'attend pas. À la lecture, vous revenez sur son image.",
     "syncHelpHostTitle": "Pour l'hôte",
     "syncHelpHostPanel": "Synchro : dans les paramètres, l'hôte et les co-hôtes voient l'écart de chacun, qui est attendu ou charge encore, et combien de fois il a fait attendre le salon ces 2 dernières minutes.",
-    "syncHelpHostSkip": "L'hôte peut « Ne plus attendre » quelqu'un : celui-ci suit alors le salon comme en Fluide, sans le bloquer.",
+    "syncHelpHostSkip": "Qui commande la lecture peut « Ne plus attendre » quelqu'un : celui-ci suit alors le salon comme en Fluide, sans le bloquer.",
     "syncHelpControlTitle": "Hôte seul ou démocratie",
-    "syncHelpControlHostOnly": "Hôte seul : l'hôte et les co-hôtes commandent le salon. En Fluide, la pause ou le saut d'un invité ne vaut que pour lui ; en Synchro, ils sont annulés et il reste avec le salon.",
-    "syncHelpControlDemocratic": "Démocratie : tout le monde commande le salon et chaque geste est signé dans le chat. En Fluide, « Pause pour moi » reste possible pour tous.",
+    "syncHelpControlHostOnly": "Hôte seul : l'hôte et les co-hôtes commandent le salon. La pause d'un invité ne vaut que pour lui. Son saut aussi en Fluide ; en Synchro, il est annulé.",
+    "syncHelpControlDemocratic": "Démocratie : tout le monde commande le salon et chaque geste est signé dans le chat.",
     "syncHelpControlSpeed": "Vitesse de lecture : la même pour tout le salon, choisie par qui commande la lecture. Chacun retrouve la sienne en sortant.",
-    "pauseForMe": "Pause pour moi",
-    "pauseForMeTitle": "Met votre lecteur en pause sans arrêter le salon",
     "fluidGapBehind": "Vous êtes à {{gap}} du salon (en retard)",
     "fluidGapAhead": "Vous êtes à {{gap}} du salon (en avance)",
     "fluidDetached": "Vous regardez de votre côté.",
@@ -9400,7 +9431,7 @@
       "checkYourselfTitle": "Vérifier le flux toi-même",
       "checkYourselfBody": "Si tu veux voir précisément ce qui passe dans l'iframe (URL du flux, résolution réelle, codec, bitrate), tu peux installer une extension de type « video stream detector » — par exemple Video DownloadHelper, Stream Detector, ou HLS Video Saver. Elle sniff les requêtes média en arrière-plan et te liste les flux avec leurs caractéristiques brutes. Ça donne l'info réelle sans dépendre de l'UI du provider.",
       "tipTitle": "Astuce",
-      "tipBody": "Si tu cherches la meilleure qualité : privilégie un lecteur HLS. Parmi les embeds, Doodstream / Seekstream / Vidplay sont les meilleurs plafonds (1080p). Uqload et Sibnet sont à éviter si tu vises 1080p."
+      "tipBody": "Si tu cherches la meilleure qualité : privilégie un lecteur HLS. Parmi les embeds, Doodstream / Seekstream / Vidplay sont les meilleurs plafonds (1080p). Uqload et Sibnet sont à éviter si tu vises 1080p. Connexion lente ou petit écran ? Choisis une « Qualité maximale » dans Paramètres → Priorité. Elle vaut pour cet appareil seulement."
     },
     "sousTitres": {
       "title": "Sous-titres",
@@ -9408,7 +9439,7 @@
       "introTitle": "Deux sources de sous-titres",
       "introBody": "Sur Movix, les sous-titres viennent soit du flux HLS directement (piste embarquée par l'uploader), soit de sources externes récupérées à la demande. Le menu engrenage du lecteur HLS est ton point de contrôle unique.",
       "hlsTitle": "En lecteur HLS",
-      "hlsBody": "Ouvre le menu engrenage, va dans la section « Sous-titres ». Tu trouves toutes les pistes natives du flux + celles téléchargées depuis les sources externes. Clique sur une piste pour l'activer. Clique à nouveau pour désactiver.",
+      "hlsBody": "Ouvre le menu engrenage, va dans la section « Sous-titres ». Tu trouves toutes les pistes natives du flux + celles téléchargées depuis les sources externes. Clique sur une piste pour l'activer. Clique à nouveau pour désactiver. Sans choix de ta part, Movix active les sous-titres français quand le son est étranger, et les cherche en ligne si la source n'en a pas (sauf en VOSTFR).",
       "externalTitle": "Sources externes (téléchargement à la demande)",
       "externalBody": "Si la source native n'a pas ta langue, Movix interroge plusieurs fournisseurs de sous-titres pour ce film ou cet épisode et affiche tout d'un coup. Filtre par langue, par source, ou tape un bout de nom de release pour retrouver la version qui colle à ta vidéo. Clique sur un résultat : la piste est téléchargée à la volée et devient active.",
       "translateTitle": "Traduction automatique",
@@ -9621,7 +9652,7 @@
       "switchTitle": "Changer de profil",
       "switchBody": "Tu peux switcher de profil sans te reconnecter : clique sur ton avatar en haut à droite → « Changer de profil » → choisis un autre profil. Ton historique et tes listes suivent le profil actif, pas le compte. La page <1>Sélection de profil</1> s'affiche aussi à chaque nouveau login.",
       "limitsTitle": "Limites",
-      "limitsBody": "Pas de PIN / mot de passe par profil pour l'instant : n'importe qui ayant accès au compte peut switcher vers n'importe quel profil. Si tu as besoin de vraiment bloquer l'accès à un profil (ex : un enfant curieux), crée un compte séparé pour lui. Les restrictions d'âge protègent contre l'affichage accidentel, pas contre un utilisateur déterminé."
+      "limitsBody": "Un code parental à 4 chiffres, facultatif, protège les limites d'âge. Crée-le dans « Gérer les profils ». Il est demandé sur tous les appareils du compte pour lever une limite, ajouter ou supprimer un profil, ou passer sur un profil moins limité. Sans code, toute personne qui a accès au compte peut changer de profil. Code oublié : reconnecte-toi au compte pour en choisir un autre."
     },
     "vip": {
       "title": "Devenir VIP",
@@ -9743,7 +9774,7 @@
       "extensionTitle": "Certaines sources exigent l'extension",
       "extensionBody": "Quelques sources Live TV (notamment WiFlix et certains flux LiveTV sport) exigent que l'<1>extension navigateur Movix</1> soit installée pour extraire le flux — sinon la page affiche un message « Extension requise ». L'app Android intègre déjà l'extension par défaut, rien à installer dans ce cas.",
       "limitsTitle": "Limites",
-      "limitsBody": "Stabilité variable : les flux TV en direct sont repris de sources tierces qui peuvent tomber sans préavis. La qualité va de 480p à 1080p selon la source. Certaines chaînes françaises (notamment sport) appliquent un géoblocage France — pas de souci si tu es en France. En dehors, utilise un VPN ou un DNS <1>1.1.1.1</1>. Les chaînes enfants n'ont pas de contrôle parental dédié sur Live TV (utilise un profil adulte/enfant Movix séparé). Les matchs en direct peuvent avoir 10-60 secondes de décalage par rapport à la diffusion officielle — c'est le coût de la rediffusion."
+      "limitsBody": "Stabilité variable : les flux TV en direct sont repris de sources tierces qui peuvent tomber sans préavis. La qualité va de 480p à 1080p selon la source. Certaines chaînes françaises (notamment sport) appliquent un géoblocage France — pas de souci si tu es en France. En dehors, utilise un VPN ou un DNS <1>1.1.1.1</1>. Les chaînes n'ont pas de classification d'âge : Live TV est masquée pour un profil limité. Les matchs en direct peuvent avoir 10-60 secondes de décalage par rapport à la diffusion officielle — c'est le coût de la rediffusion."
     },
     "extraction": {
       "title": "Contrôler les extracteurs",
@@ -9765,7 +9796,7 @@
     "prioriteSources": {
       "title": "Priorité des sources",
       "heroSub": "Réordonner les sources et les hosters, épingler tes préférés, créer des hosters perso avec regex.",
-      "introBody": "Quand tu lances un film ou un épisode, Movix essaie plusieurs sources en parallèle (FStream, Lynx, Nightflix, Omega, Multi, Frembed, Viper, Vox, Nexus, Bravo…) et auto-sélectionne la première disponible. Par défaut l'ordre est figé. Cette section te permet de définir TON ordre — pour favoriser les sources que tu trouves les plus fiables ou les plus rapides chez toi.",
+      "introBody": "Quand tu lances un film ou un épisode, Movix essaie plusieurs sources en parallèle (FStream, Lynx, Nightflix, Omega, Multi, Frembed, Viper, Vox, Nexus, Bravo…) et en choisit une : ta langue préférée d'abord, puis une source en 720p ou plus. L'ordre des sources départage, et une source épinglée passe devant. Cette section te permet de définir TON ordre — pour favoriser les sources que tu trouves les plus fiables ou les plus rapides chez toi.",
       "whereTitle": "Où ça se trouve",
       "whereBody": "Va dans Réglages → Priorité. Deux onglets : Films & Séries d'un côté, Animes de l'autre (les animes sont triés par langue : VF, VOSTFR, VJ, VA…). Chaque onglet a une liste Sources (top-level) et une liste Ordre des hosters (Voe, Uqload, etc.).",
       "stepsTitle": "Les 4 actions principales",

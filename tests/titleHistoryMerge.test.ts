@@ -33,16 +33,6 @@ function server(overrides: Record<string, unknown> = {}) {
   };
 }
 
-// --- Film : « Vu » ---------------------------------------------------------------------
-
-test('localProgressFinished : progress_ local à 95 % ou plus', () => {
-  assert.equal(merge.localProgressFinished(JSON.stringify({ position: 5800, duration: 6000 })), true);
-  assert.equal(merge.localProgressFinished(JSON.stringify({ position: 1200, duration: 6000 })), false);
-  assert.equal(merge.localProgressFinished(JSON.stringify({ position: 10, duration: 0 })), false);
-  assert.equal(merge.localProgressFinished('{abîmé'), false);
-  assert.equal(merge.localProgressFinished(null), false);
-});
-
 // --- Film : reprise ----------------------------------------------------------------------
 
 test('movieResume : position locale d’abord (mêmes seuils : > 30 s et < 95 %)', () => {
@@ -235,4 +225,17 @@ test('seedEpisodeProgress : position du serveur datée du serveur, à la place d
   // Sans date du serveur (API plus ancienne) : une clé absente seulement, datée de maintenant.
   assert.deepEqual(JSON.parse(merge.seedEpisodeProgress({ ...resume, updatedAt: 0 }, null, now)!), { ...seeded, timestamp: now });
   assert.equal(merge.seedEpisodeProgress({ ...resume, updatedAt: 0 }, stored(at(0)), now), null);
+});
+
+// Règle commune au site et aux applis télé (tests/fixtures/vu.json).
+test('seriesResume : cas communs, épisode terminé ou à reprendre', () => {
+  const { over } = JSON.parse(readFileSync(new URL('./fixtures/vu.json', import.meta.url), 'utf8'));
+  for (const { name, position, duration, marked, over: expected } of over) {
+    const local = position === null ? noLocal : { ...noLocal, position, duration, hasProgress: true, updatedAt: Date.parse(at(60)) };
+    const history = server({
+      mediaType: 'tv', season: 1, episode: 1, lastWatchedAt: at(0),
+      episodes: [{ season: 1, episode: 1, position: null, duration: null, estimated: false, watched: marked, lastWatchedAt: null }],
+    });
+    assert.equal(merge.seriesResume(local, history, context).next, expected, name);
+  }
 });

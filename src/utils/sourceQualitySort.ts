@@ -2,7 +2,7 @@ import { detectHoster } from './hosterRegistry';
 import { loadHlsModule } from './loadHlsModule';
 import { sortHostersByPriority } from './sourceAutoSelect';
 import { getSourcePriorityPrefs } from './sourcePriorityPrefs';
-import { isHeightMeasured, rememberHeight, type QualityItem } from './sourceQuality';
+import { isHeightMeasured, playedHeight, rememberHeight, type QualityItem } from './sourceQuality';
 import { isHevcPlayable } from './videoCodecSupport';
 import type { TopLevelSourceId } from '../types/sourcePriority';
 
@@ -30,7 +30,7 @@ async function probeHls(url: string, signal: AbortSignal): Promise<number | null
         ? levels
         : levels.filter((level) => !/^(hvc|hev|dvh)/.test(level.videoCodec ?? ''));
       if (playable.length === 0) { finish(0); return; }
-      finish(Math.max(...playable.map((level) => equivalentHeight(level.width, level.height))) || null);
+      finish(playedHeight(playable.map((level) => equivalentHeight(level.width, level.height))) || null);
     });
     hls.on(Hls.Events.ERROR, (_event, { fatal }) => { if (fatal) finish(0); });
     hls.loadSource(url);
@@ -114,6 +114,17 @@ export async function sortSourcesByQuality<
     bravo: sortByQuality(sources.bravo, 'bravo'),
     mp4: sortByQuality(sources.mp4, 'mp4'),
   };
+}
+
+/**
+ * Animés : lit la hauteur des flux que Movix joue lui-même, si la qualité
+ * décide du lancement. Le réglage est celui des films et séries, comme sur les télés.
+ */
+export async function measureDirectSources(sources: Array<{ url: string; isM3u8?: boolean }>): Promise<void> {
+  if (getSourcePriorityPrefs().categories.moviesTv.qualitySort === 'manual') return;
+  await measureHeights(sources
+    .filter(({ isM3u8 }) => isM3u8)
+    .map(({ url }) => ({ url, isFile: !/\.m3u8(\?|$)/i.test(url) })));
 }
 
 export function sortByQuality<T extends QualityItem>(items: T[], topLevel: TopLevelSourceId): T[] {
