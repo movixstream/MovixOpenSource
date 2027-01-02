@@ -87,6 +87,7 @@ Démarrer ou redémarrer Main API après l’installation des fichiers. Sans ces
 ## Points d'entrée utiles
 
 - auth et profils : `routes/authRoutes.js`, `routes/sessions.js`, `routes/profiles.js`
+- code parental du compte (`/api/profiles/parental`, nécessite Redis) : `utils/parentalCode.js`
 - persistance frontend : `routes/sync.js`, historique et progression : `routes/history.js`
 - recherche et catalogues : `routes/search.js`, `routes/tmdb.js`, et `routes/titleSuggestions.js` (titres dès le début d'un mot)
 - scraping / lecture : `routes/cpasmal.js`, `routes/fstream.js`, `routes/wiflix.js`, `liveTvRoutes.js`
