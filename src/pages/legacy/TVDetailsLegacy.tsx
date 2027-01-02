@@ -72,7 +72,7 @@ import { readLocalStorage, writeLocalStorage } from '@/utils/browserStorage';
 import { useTitleHistory } from '@/hooks/useTitleHistory';
 import { mergeEpisode, seedEpisodeProgress, serverEpisodeMap, seriesResume } from '@/utils/titleHistoryMerge';
 import { settleStoredSeries } from '@/components/profile/seriesMarks';
-import { applyValues, unmarkEpisode, unmarkTitle } from '@/components/profile/watchMarks';
+import { applyValues, isTitleInProgress, leaveWatchlist, unmarkEpisode, unmarkTitle } from '@/components/profile/watchMarks';
 import { genreSearchHref } from '@/utils/genreSearchLink';
 import { airedEpisodeCount, countedSeasons, hasEpisodes, seasonStarted } from '@/utils/tvSeasons';
 import { readStoredArray, readStoredRecord } from '@/components/profile/storage';
@@ -1804,6 +1804,10 @@ const TVDetails: React.FC = () => {
           };
         }
       }
+      if (persisted && value && showId && (type === 'watched' || type === 'episodeWatched')) {
+        applyValues(localStorage, leaveWatchlist(key => localStorage.getItem(key), 'tv', Number(showId)));
+        newStatus = { ...newStatus, watchlist: false, episodeWatchlist: {} };
+      }
       return persisted ? newStatus as WatchStatus : prev;
     });
     // Après le rendu : les marques viennent d'être écrites dans la mise à jour d'état.
@@ -1993,6 +1997,8 @@ const TVDetails: React.FC = () => {
   // reprise du plus récent du local et du serveur (voir seriesResume).
   const titleHistory = useTitleHistory('tv', id);
   const serverEpisodes = useMemo(() => serverEpisodeMap(titleHistory), [titleHistory]);
+  const inProgress = useMemo(() => isTitleInProgress(titleHistory, Object.keys(localStorage), (key) => localStorage.getItem(key), 'tv', Number(id)), [id, titleHistory]);
+  const canWatchlist = watchStatus.watchlist || !(watchStatus.watched || inProgress);
   const resumeData = seriesResume(continueWatchingData, titleHistory, {
     pageAnimeMode: animeMode,
     availableEpisodes,
@@ -2118,7 +2124,8 @@ const TVDetails: React.FC = () => {
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
             onClick={() => updateWatchStatus('watchlist', !watchStatus.watchlist)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-[14px] ${watchStatus.watchlist
+            disabled={!canWatchlist}
+            className={`flex items-center gap-2 px-4 py-2 rounded-[14px] disabled:opacity-50 ${watchStatus.watchlist
               ? 'bg-red-600 text-white'
               : 'bg-gray-800 hover:bg-gray-700'
               }`}

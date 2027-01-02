@@ -37,7 +37,9 @@ import { useImageQuality, useImageViewport } from '@/hooks/useImageQuality';
 import { useImageSlot } from '@/hooks/useImageSlot';
 import { getCoverImageWidth, getTmdbImageProps, getTmdbImageUrl } from '@/utils/tmdbImages';
 import { readLocalStorage, writeLocalStorage } from '@/utils/browserStorage';
+import MovieAlertButton from '@/components/MovieAlertButton';
 import { useTitleHistory } from '@/hooks/useTitleHistory';
+import { applyValues, isTitleInProgress, leaveWatchlist } from '@/components/profile/watchMarks';
 import { movieResume, seedProgress } from '@/utils/titleHistoryMerge';
 import { genreSearchHref } from '@/utils/genreSearchLink';
 
@@ -1431,9 +1433,16 @@ const MovieDetails = (): JSX.Element => {
           : existingItems.filter((item: any) => item?.id !== Number(id))
       ));
 
-      return persisted ? newStatus : prev;
+      if (!persisted) return prev;
+      if (type === 'watched' && value) {
+        applyValues(localStorage, leaveWatchlist(readLocalStorage, 'movie', Number(id)));
+        newStatus.watchlist = false;
+      }
+      return newStatus;
     });
   };
+  const inProgress = useMemo(() => isTitleInProgress(titleHistory, Object.keys(localStorage), (key) => localStorage.getItem(key), 'movie', Number(id)), [id, titleHistory]);
+  const canWatchlist = watchStatus.watchlist || !(watchStatus.watched || inProgress);
 
   // Une clé progress_ locale, même finie, gagne : le serveur ne sert que s'il
   // n'y en a pas.
@@ -1550,7 +1559,8 @@ const MovieDetails = (): JSX.Element => {
             whileTap={{ scale: 0.95 }}
             transition={{ type: "spring", stiffness: 400, damping: 17 }}
             onClick={() => updateWatchStatus('watchlist', !watchStatus.watchlist)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-[14px] ${watchStatus.watchlist
+            disabled={!canWatchlist}
+            className={`flex items-center gap-2 px-4 py-2 rounded-[14px] disabled:opacity-50 ${watchStatus.watchlist
               ? 'bg-red-600 text-white'
               : 'bg-gray-800 hover:bg-gray-700'
               }`}
@@ -1608,6 +1618,26 @@ const MovieDetails = (): JSX.Element => {
             </motion.div>
             {t('details.watchedBtn')}
           </motion.button>
+
+          {movie && (
+            <MovieAlertButton
+              key={id}
+              movieId={Number(id)}
+              title={movie.title}
+              releases={movieReleases}
+              renderTrigger={({ icon: Icon, label, active, onClick }) => (
+                <button
+                  type="button"
+                  aria-pressed={active}
+                  onClick={onClick}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-[14px] ${active ? 'bg-red-600 text-white' : 'bg-gray-800 hover:bg-gray-700'}`}
+                >
+                  <Icon className="w-4 h-4" aria-hidden="true" />
+                  {label}
+                </button>
+              )}
+            />
+          )}
 
           <AddToListButton
             mediaId={Number(id)}
@@ -2106,7 +2136,7 @@ const MovieDetails = (): JSX.Element => {
 
             {/* Boutons d'action en-dessous du poster */}
             <div className="mt-6">
-              <WatchButtons />
+              {WatchButtons()}
             </div>
           </motion.div>
 

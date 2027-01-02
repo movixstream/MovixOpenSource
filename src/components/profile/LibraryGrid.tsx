@@ -1,4 +1,4 @@
-// Grille d'affiches des onglets « À voir », « Favoris » et « Déjà vu ».
+// Grille d'affiches des onglets « À voir », « Favoris » et « Vu ».
 // Une série s'ouvre sur place : son panneau d'épisodes prend toute la
 // largeur sous sa rangée (grid-flow-row-dense remonte les affiches
 // suivantes dans les trous de la rangée).

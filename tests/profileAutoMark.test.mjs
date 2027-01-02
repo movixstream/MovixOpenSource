@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { airedEpisodeCount } from '../src/utils/tvSeasons.ts';
+import { applyValues, settleWatchlist } from '../src/components/profile/watchMarks.ts';
 import { sourceFunction } from './helpers/sourceFunction.mjs';
 
 // Passe « Vu » automatique du Profil, invités seulement (pour un compte, le
@@ -33,6 +34,8 @@ function run(userType, entries) {
       ? show
       : { title: 'Film' }),
     airedEpisodeCount,
+    applyValues,
+    settleWatchlist,
     settleStoredSeries: async ({ id }) => { settled.push(id); return true; },
     readJson,
     readStoredArray: (key) => readJson(key, []),

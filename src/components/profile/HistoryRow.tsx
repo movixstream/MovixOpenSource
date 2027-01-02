@@ -1,11 +1,11 @@
-// Une ligne de l'historique : affiche, titre, type, épisode, avancement et
+// Une ligne d'« En cours » : affiche, titre, type, épisode, avancement et
 // date. Le titre est un lien « étiré » (son ::after couvre toute la ligne) :
 // la ligne reste cliquable partout sans mettre de bouton dans un lien, et le
 // bouton « estimé » passe au-dessus. Plus le squelette de la liste.
 
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Film, Play, Tv } from 'lucide-react';
+import { Film, Play, Tv, X } from 'lucide-react';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { encodeId } from '@/utils/idEncoder';
@@ -14,6 +14,7 @@ import { EstimatedProgressButton } from './EstimateInfo';
 import { episodeCode, episodeProgress, historyRowKey, isLastPlayedDate, progressMeta, watchPath } from './historyFormat';
 import HistoryRowActions from './HistoryRowActions';
 import { posterUrl } from './storage';
+import { Button } from './ui';
 import { rowActions, type MarkAction } from './watchMarks';
 
 function Poster({ item }: { item: HistoryListItem }) {
@@ -39,11 +40,13 @@ interface HistoryRowProps {
   onExplainEstimate: () => void;
   /** Action du menu « ⋯ » (marquer comme vu, retirer de « Vu »). */
   onMark: (item: HistoryListItem, action: MarkAction) => void;
+  /** « Retirer » : hors d'« En cours », la progression reste. */
+  onRetire: (item: HistoryListItem) => void;
   /** « Supprimer de l'historique » (ouvre la confirmation). */
   onDelete: (item: HistoryListItem) => void;
 }
 
-export default function HistoryRow({ item, dateFormat, onExplainEstimate, onMark, onDelete }: HistoryRowProps) {
+export default function HistoryRow({ item, dateFormat, onExplainEstimate, onMark, onRetire, onDelete }: HistoryRowProps) {
   const { t, i18n } = useTranslation();
   const isTv = item.mediaType === 'tv';
   const title = item.title || t('profilePage.history.untitled', 'Titre inconnu');
@@ -68,7 +71,9 @@ export default function HistoryRow({ item, dateFormat, onExplainEstimate, onMark
   // Série TMDB : épisodes vus sur le total ; animé : nombre seul ; film : temps.
   const meta = progressMeta(item, i18n.language);
   let progress: ReactNode = null;
-  if (meta.kind === 'watched') {
+  if (item.newSeason) {
+    progress = <span className="font-semibold text-white">{t('profilePage.history.newSeason', 'Nouvelle saison')}</span>;
+  } else if (meta.kind === 'watched') {
     progress = watchedMark;
   } else if (meta.kind === 'episodes') {
     // Avec le pourcentage de l'épisode juste avant, celui de la série serait ambigu : « 3/33 épisodes ».
@@ -143,6 +148,10 @@ export default function HistoryRow({ item, dateFormat, onExplainEstimate, onMark
         className="hidden h-4 w-4 shrink-0 fill-current text-white opacity-0 transition-opacity duration-150 group-hover:opacity-70 group-has-[a:focus-visible]:opacity-70 sm:block"
         aria-hidden="true"
       />
+      <Button size="sm" onClick={() => onRetire(item)} aria-label={t('profilePage.media.removeFrom', { title, defaultValue: 'Retirer « {{title}} »' })} className="relative z-10 px-2.5 sm:px-3">
+        <X className="h-4 w-4 sm:hidden" aria-hidden="true" />
+        <span className="hidden sm:inline">{t('profilePage.history.actions.retire', 'Retirer')}</span>
+      </Button>
       <HistoryRowActions
         rowKey={historyRowKey(item)}
         title={title}

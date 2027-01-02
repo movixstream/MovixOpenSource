@@ -24,6 +24,7 @@ import { ageCertification, getClassificationLabel, isContentAllowed } from '../u
 import CharactersSection from '../components/CharactersSection';
 import DetailExtraMetadata from '../components/DetailExtraMetadata';
 import { DetailsCollapse, DetailsSwap } from '../components/details/motion';
+import MovieAlertButton from '@/components/MovieAlertButton';
 import { formatMovieReleaseDate, getMovieReleaseLabel, isMovieReleaseDatePending, needsMovieReleaseWarning } from '@/utils/movieRelease';
 import { genreSearchHref } from '@/utils/genreSearchLink';
 import { useMovieReleaseWarnings } from '@/hooks/useMovieReleaseWarnings';
@@ -91,7 +92,7 @@ const MovieDetails = ({ onRetry }: { onRetry: () => void }): JSX.Element => {
     movie, loading, error, cast, crew, alternateTitles, keywords, movieReleases, certification: contentCert,
     bestBackdrop, recommendations, characters, charactersLoading, hasCharactersTab,
   } = useMovieDetails(id);
-  const { watchStatus, toggleWatchStatus, localResume, serverResume, seedServerResume } = useMovieWatchState(id, movie);
+  const { watchStatus, canWatchlist, toggleWatchStatus, localResume, serverResume, seedServerResume } = useMovieWatchState(id, movie);
   const videoState = useMovieVideos(id);
   const { videos, loadingVideos, trailerVideoId } = videoState;
   const { images, loadingImages, loadImages } = useMovieImages(id);
@@ -387,6 +388,7 @@ const MovieDetails = ({ onRetry }: { onRetry: () => void }): JSX.Element => {
                 active={watchStatus.watchlist}
                 fillWhenActive
                 aria-pressed={watchStatus.watchlist}
+                disabled={!canWatchlist}
                 onClick={() => toggleWatchStatus('watchlist')}
               />
               <DetailsActionButton
@@ -410,6 +412,15 @@ const MovieDetails = ({ onRetry }: { onRetry: () => void }): JSX.Element => {
                 shortLabel={t('details.listShort')}
                 aria-haspopup="dialog"
                 onClick={() => setShowAddToList(true)}
+              />
+              <MovieAlertButton
+                key={movieId}
+                movieId={Number(movieId)}
+                title={movie.title}
+                releases={movieReleases}
+                renderTrigger={({ onClick, ...button }) => (
+                  <DetailsActionButton {...button} aria-pressed={button.active} onClick={onClick} />
+                )}
               />
               {ageLimit === 0 && (
                 <DetailsActionButton
@@ -456,6 +467,7 @@ const MovieDetails = ({ onRetry }: { onRetry: () => void }): JSX.Element => {
                   active={watchStatus.watchlist}
                   fillWhenActive
                   aria-pressed={watchStatus.watchlist}
+                  disabled={!canWatchlist}
                   onClick={() => toggleWatchStatus('watchlist')}
                 />
                 <DetailsBarIconButton
@@ -753,6 +765,7 @@ const MovieDetails = ({ onRetry }: { onRetry: () => void }): JSX.Element => {
             size="compact"
             aria-label={t('details.toWatchBtn')}
             aria-pressed={watchStatus.watchlist}
+            disabled={!canWatchlist}
             onClick={() => toggleWatchStatus('watchlist')}
             className="w-12 flex-none px-0"
           >

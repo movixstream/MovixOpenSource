@@ -108,6 +108,7 @@ test('retour sur l’onglet : les « Vu » du serveur remplacent ceux d’ici, s
     replayOutboxIfAny: async () => {},
     serverStorageWrites: (_keys: string[], read: (key: string) => string | null, data: unknown) => serverStorageWrites([...storage.data.keys()], read, data),
     serverMarkWrites: () => ({}),
+    leftWatchlistWrites: () => ({}),
     computeObjectPatch,
     computeSyncOps,
     axios: {

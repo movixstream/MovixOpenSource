@@ -7,7 +7,7 @@ import type { NotificationToastProps } from '../types/alerts';
 const TOAST_ID = 'episode-alert';
 const VISIBLE_MS = 15000;
 
-/** Sortie d'un épisode : notification commune du site. La fermer ou la laisser partir vaut « Plus tard ». */
+/** Sortie d'un épisode ou d'un film : notification commune du site. La fermer ou la laisser partir vaut « Plus tard ». */
 const NotificationToast = ({ notification, others, onDismiss, onGoToShow, onRemindLater }: NotificationToastProps) => {
   const { t, i18n } = useTranslation();
 
@@ -31,7 +31,7 @@ const NotificationToast = ({ notification, others, onDismiss, onGoToShow, onRemi
         <>
           <p>{t('alerts.airsOn', { date })}</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button variant="default" size="sm" onClick={act(onGoToShow)}>{t('alerts.viewShow')}</Button>
+            <Button variant="default" size="sm" onClick={act(onGoToShow)}>{t(notification.isMovie ? 'alerts.viewMovie' : 'alerts.viewShow')}</Button>
             <Button size="sm" onClick={act(onRemindLater)}>{t('common.later')}</Button>
             <Button size="sm" onClick={act(onDismiss)} title={t('notifications.ignorePermanently')}>{t('common.ignore')}</Button>
           </div>

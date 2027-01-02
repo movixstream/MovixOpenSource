@@ -1345,7 +1345,7 @@
     },
     "notReleasedBadge": "Not released",
     "imageMasked": "Image hidden",
-    "alreadyWatched": "Already watched",
+    "alreadyWatched": "Watched",
     "currentlyWatching": "Currently watching",
     "resumeEpisode": "Resume episode {{episode}} of {{season}}",
     "continueEpisode": "Continue episode {{episode}} of {{season}}",
@@ -3837,7 +3837,7 @@
     "noAlertsDesc": "Visit a series page and click the alert button on upcoming episodes",
     "browseShows": "Browse shows",
     "seoTitle": "My Alerts - Movix",
-    "seoDescription": "Manage your TV series episode alerts",
+    "seoDescription": "Manage your episode and movie alerts",
     "alertsConfigured": "{{count}} alert(s) configured",
     "alreadyReleased": "Already released",
     "todayRelease": "Today",
@@ -3849,7 +3849,8 @@
     "editAlert": "Edit alert",
     "deleteAlertTooltip": "Delete alert",
     "onSameDay": "On release day",
-    "nDaysBefore": "{{count}} day(s) before",
+    "nDaysBefore_one": "{{count}} day before",
+    "nDaysBefore_other": "{{count}} days before",
     "createAlert": "Create alert",
     "removeAlert": "Remove alert",
     "deleteAlert": "Delete alert",
@@ -3867,9 +3868,11 @@
     "airsOn": "Airs on {{date}}",
     "viewShow": "View the show",
     "onReleaseDay": "on release day",
-    "daysBeforeRelease": "{{count}} day(s) before release",
+    "daysBeforeRelease_one": "{{count}} day before release",
+    "daysBeforeRelease_other": "{{count}} days before release",
     "sameDay": "Same day",
-    "daysBefore": "{{count}} day(s) before",
+    "daysBefore_one": "{{count}} day before",
+    "daysBefore_other": "{{count}} days before",
     "whenNotify": "When would you like to be notified?",
     "notifyText": "You will be notified {{text}}",
     "showMoreOptions": "Show more options (3-7 days)",
@@ -3885,7 +3888,23 @@
       "airsInDays": "{{episodeText}} of {{showName}} airs in {{count}} days!",
       "episodeToday": "Episode S{{season}} E{{episode}} \"{{episodeName}}\" of {{showName}} airs today!",
       "episodeTomorrow": "Episode S{{season}} E{{episode}} \"{{episodeName}}\" of {{showName}} airs tomorrow!",
-      "episodeInDays": "Episode S{{season}} E{{episode}} \"{{episodeName}}\" of {{showName}} airs in {{count}} days!"
+      "episodeInDays": "Episode S{{season}} E{{episode}} \"{{episodeName}}\" of {{showName}} airs in {{count}} days!",
+      "homeToday": "{{title}} is out at home today!",
+      "homeTomorrow": "{{title}} is out at home tomorrow!",
+      "homeInDays": "{{title}} is out at home in {{count}} days!",
+      "cinemaToday": "{{title}} is in theaters today!",
+      "cinemaTomorrow": "{{title}} is in theaters tomorrow!",
+      "cinemaInDays": "{{title}} is in theaters in {{count}} days!"
+    },
+    "dateUnknown": "Date to be announced",
+    "viewMovie": "View the movie",
+    "movie": {
+      "create": "Alert me",
+      "active": "Alert on",
+      "created": "Alert created. If the date changes, it follows.",
+      "which": "Which release are you waiting for?",
+      "home": "Home release",
+      "cinema": "Theatrical release"
     }
   },
   "introAnimation": {
@@ -7166,10 +7185,10 @@
       "watchlist": "Watchlist",
       "favorites": "Favorites",
       "watched": "Watched",
-      "history": "History",
       "alerts": "Alerts",
       "customLists": "Lists",
-      "sessions": "Devices"
+      "sessions": "Devices",
+      "inProgress": "In progress"
     },
     "history": {
       "stats": {
@@ -7187,12 +7206,6 @@
         "positions": "The small one adds up where you stopped in each movie and episode: it grows when you skip ahead or resume somewhere else, and doesn't count rewatches.",
         "ok": "Got it"
       },
-      "statusLabel": "Status",
-      "status": {
-        "inProgress": "In progress",
-        "finished": "Watched",
-        "notStarted": "Not started"
-      },
       "untitled": "Unknown title",
       "watchedMark": "Watched",
       "actions": {
@@ -7209,7 +7222,8 @@
         "seasonError": "Couldn't load this season's episodes. Try again later.",
         "loadingSeason": "Loading the season's episodes…",
         "loadingSeries": "Loading the episodes of the series…",
-        "delete": "Delete from history"
+        "delete": "Delete from history",
+        "retire": "Remove"
       },
       "delete": {
         "title": "Delete “{{title}}” from your history?",
@@ -7228,10 +7242,10 @@
       "episodesSeen_other": "{{count}} episodes watched",
       "lastWatched": "Last watched · {{date}}",
       "disabledTitle": "History is off",
-      "disabledDesc": "You turned history off in settings: nothing is saved for this profile.",
+      "disabledDesc": "You turned history off in settings: nothing is saved for this profile. What you watched stays in Watched.",
       "openSettings": "Open settings",
-      "guestTitle": "Sign in to keep your history",
-      "guestDesc": "Your full history is saved on your account, for each profile. It isn't available as a guest.",
+      "guestTitle": "Sign in to keep track of what you watch",
+      "guestDesc": "Titles in progress are saved on your account, for each profile. They aren't available as a guest.",
       "unavailableTitle": "History unavailable",
       "unavailableDesc": "History can't be loaded right now. Try again a little later.",
       "networkTitle": "Can't reach the server",
@@ -7253,14 +7267,13 @@
         "inProgressTitle": "Nothing in progress",
         "inProgressDesc": "Start a movie or an episode: it shows up here until you finish it.",
         "finishedTitle": "Nothing finished yet",
-        "finishedDesc": "Movies and shows you finish or mark as watched land here.",
-        "notStartedTitle": "Nothing waiting",
-        "notStartedDesc": "Titles you opened but barely started land here."
+        "finishedDesc": "Movies you finish and shows with every released episode watched land here."
       },
       "pagination": "History pages",
       "previous": "Previous",
       "next": "Next",
-      "pageOf": "{{page}} / {{pages}}"
+      "pageOf": "{{page}} / {{pages}}",
+      "newSeason": "New season"
     },
     "dates": {
       "alreadyReleased": "Already released",
@@ -7376,16 +7389,14 @@
     },
     "emptyStates": {
       "watchlistEmpty": "Your watchlist is empty.",
-      "watchlistEmptyDesc": "Add a movie or show from its page.",
+      "watchlistEmptyDesc": "Add a movie or show from its page. It moves to In progress by itself once you start it.",
       "exploreCatalog": "Explore catalog",
       "noFavorites": "You don't have any favorites yet",
       "noFavoritesDesc": "Mark your favorite movies, TV shows, sagas, shared lists and live TV channels as favorites to find them here.",
-      "historyEmpty": "Your history is empty",
-      "historyEmptyDesc": "Movies, TV shows and sagas you watch will appear here.",
       "noSeriesInProgress": "Nothing in progress",
       "noSeriesInProgressDesc": "Movies and shows you start watching will appear here, so you can pick up where you left off.",
       "noAlerts": "No alerts configured",
-      "noAlertsDesc": "Visit a TV show page and click the alert button on upcoming episodes.",
+      "noAlertsDesc": "Open the page of an upcoming show or movie and turn on its alert.",
       "browseSeries": "Browse TV shows"
     },
     "collectionView": {

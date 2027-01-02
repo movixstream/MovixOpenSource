@@ -1,4 +1,4 @@
-// Données des listes « À voir », « Favoris » et « Déjà vu » du profil actif.
+// Données des listes « À voir », « Favoris » et « Vu » du profil actif.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';

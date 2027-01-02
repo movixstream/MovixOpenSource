@@ -269,7 +269,7 @@ test('fetchHistoryList envoie profil, langue, statut, page et jeton', async () =
   // Réponse v1 (sans les champs v2) : estimated / markedWatched complétés à false.
   const expected = {
     ...data,
-    items: data.items.map((item) => ({ ...item, estimated: false, markedWatched: false, animeMode: false })),
+    items: data.items.map((item) => ({ ...item, estimated: false, markedWatched: false, newSeason: false, animeMode: false })),
     stats: { ...data.stats, trackedSeconds: null },
   };
   assert.deepEqual(await service.fetchHistoryList({ status: 'finished', page: 3, pageSize: 10, language: 'en-US' }), { ok: true, data: expected });
@@ -350,8 +350,8 @@ async function readList(data: unknown) {
 }
 
 test('fetchHistoryList v2 garde estimated, markedWatched et un film marqué sans progression (null)', async () => {
-  const marked = { ...continueItem({ mediaType: 'movie', tmdbId: 550, season: null, episode: null }), position: null, duration: null, finished: true, episodesWatched: null, episodesTotal: null, estimated: false, markedWatched: true, animeMode: false };
-  const estimated = { ...continueItem({ mediaType: 'movie', tmdbId: 27205, season: null, episode: null, position: 2820, duration: 6000 }), finished: false, episodesWatched: null, episodesTotal: null, estimated: true, markedWatched: false, animeMode: false };
+  const marked = { ...continueItem({ mediaType: 'movie', tmdbId: 550, season: null, episode: null }), position: null, duration: null, finished: true, episodesWatched: null, episodesTotal: null, estimated: false, markedWatched: true, newSeason: false, animeMode: false };
+  const estimated = { ...continueItem({ mediaType: 'movie', tmdbId: 27205, season: null, episode: null, position: 2820, duration: 6000 }), finished: false, episodesWatched: null, episodesTotal: null, estimated: true, markedWatched: false, newSeason: false, animeMode: false };
   const result = await readList(listResponse({ items: [marked, estimated] }));
   assert.deepEqual(result?.items, [marked, estimated]);
 });
@@ -376,7 +376,7 @@ test('fetchHistoryList complète les champs absents ou abîmés (serveur pas enc
 });
 
 test('fetchHistoryList écarte les lignes sans type ou identifiant TMDB valide', async () => {
-  const good = { ...continueItem(), finished: false, episodesWatched: 1, episodesTotal: 10, estimated: false, markedWatched: false, animeMode: false };
+  const good = { ...continueItem(), finished: false, episodesWatched: 1, episodesTotal: 10, estimated: false, markedWatched: false, newSeason: false, animeMode: false };
   const result = await readList(listResponse({
     items: [null, 'texte', { ...good, mediaType: 'anime' }, { ...good, tmdbId: 'x' }, { ...good, tmdbId: 0 }, good],
   }));
@@ -418,7 +418,7 @@ function titleResponse(overrides: Record<string, unknown> = {}) {
   return {
     complete: true,
     title: {
-      mediaType: 'tv', tmdbId: 42009, status: 'in_progress', markedWatched: false, animeMode: false, estimated: false,
+      mediaType: 'tv', tmdbId: 42009, status: 'in_progress', retired: false, markedWatched: false, animeMode: false, estimated: false,
       position: 1556, duration: 2873, season: 7, episode: 5, episodesWatched: 3, episodesTotal: 33,
       lastWatchedAt: '2026-10-16T10:00:00.000Z',
       episodes: [
@@ -491,7 +491,7 @@ const movieEntry = (tmdbId: number, overrides: Record<string, unknown> = {}) => 
   mediaType: 'movie', tmdbId, status: 'finished', markedWatched: true, estimated: false, position: null, duration: null, ...overrides,
 });
 const movieTitle = (tmdbId: number, overrides: Record<string, unknown> = {}) => ({
-  ...movieEntry(tmdbId, overrides), animeMode: false, season: null, episode: null, episodesWatched: null, episodesTotal: null, lastWatchedAt: null, episodes: [],
+  ...movieEntry(tmdbId, overrides), retired: false, animeMode: false, season: null, episode: null, episodesWatched: null, episodesTotal: null, lastWatchedAt: null, episodes: [],
 });
 
 // Faux serveur : répond à chaque paquet avec les films qu'il connaît.

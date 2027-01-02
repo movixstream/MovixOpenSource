@@ -55,17 +55,19 @@ export type HistoryStatus = 'in_progress' | 'finished' | 'not_started';
 
 /** Ligne de l'historique : un titre, avec son avancement de série. */
 export interface HistoryListItem extends Omit<ContinueItem, 'position' | 'duration'> {
-  /** Secondes ; null pour un film marqué « Déjà vu » sans aucune progression. */
+  /** Secondes ; null pour un film marqué « Vu » sans aucune progression. */
   position: number | null;
   duration: number | null;
   finished: boolean;
   /** Position/durée (film) ou épisode affiché tirés du temps passé dans un lecteur web. */
   estimated: boolean;
-  /** Titre marqué « Déjà vu » (film vu, série entière vue). */
+  /** Titre marqué « Vu » (film vu, série entière vue). */
   markedWatched: boolean;
+  /** Série vue dont une nouvelle saison est sortie : la ligne mène à son premier épisode. */
+  newSeason: boolean;
   /** Série en mode animé : episodesTotal à null, lien vers le lecteur animé. */
   animeMode: boolean;
-  /** Série : épisodes vus (progression, marque « Déjà vu » ou estimé). Film : null. */
+  /** Série : épisodes vus (progression, marque « Vu » ou estimé). Film : null. */
   episodesWatched: number | null;
   /** Série : épisodes connus (saison 0 exclue), null si inconnu. Film : null. */
   episodesTotal: number | null;
@@ -318,6 +320,7 @@ function toHistoryItem(raw: unknown): HistoryListItem | null {
     finished: raw.finished === true,
     estimated: raw.estimated === true,
     markedWatched: raw.markedWatched === true,
+    newSeason: raw.newSeason === true,
     animeMode: raw.animeMode === true,
     episodesWatched: finiteOrNull(raw.episodesWatched),
     episodesTotal: finiteOrNull(raw.episodesTotal),
@@ -342,7 +345,7 @@ function apiHost(): string | null {
 }
 
 /**
- * Lit une page de l'historique complet du profil (onglet « Historique »).
+ * Lit une page des titres du profil (onglet « En cours »).
  * Les valeurs hors limites sont ramenées aux défauts de la route.
  * @returns `{ ok: true, data }` avec la réponse nettoyée (champs absents →
  *   false / null / 0, lignes sans type ni identifiant TMDB écartées), sinon
@@ -423,11 +426,13 @@ export interface TitleHistoryEpisode {
   marked: boolean;
 }
 
-/** Ce que le serveur sait d'un titre, avec le même classement que l'onglet « Historique ». */
+/** Ce que le serveur sait d'un titre, avec le même classement que les onglets du profil. */
 export interface TitleHistory {
   mediaType: 'movie' | 'tv';
   tmdbId: number;
   status: HistoryStatus;
+  /** Retiré d'« En cours » : il n'a plus d'état jusqu'à la prochaine lecture. */
+  retired: boolean;
   markedWatched: boolean;
   animeMode: boolean;
   /** La position (film, ou épisode courant) vient d'un lecteur web. */
@@ -475,6 +480,7 @@ function toTitleHistory(raw: unknown): TitleHistory | null {
     mediaType: raw.mediaType,
     tmdbId: raw.tmdbId,
     status: HISTORY_STATUSES.includes(raw.status as HistoryStatus) ? (raw.status as HistoryStatus) : 'not_started',
+    retired: raw.retired === true,
     markedWatched: raw.markedWatched === true,
     animeMode: raw.animeMode === true,
     estimated: raw.estimated === true,
@@ -613,7 +619,7 @@ async function sendDelete(path: string): Promise<boolean> {
 
 /**
  * « Supprimer de l'historique » : efface vraiment un titre côté serveur
- * (progression, historique, marques « Déjà vu », statistiques). Définitif.
+ * (progression, historique, marques « Vu », statistiques). Définitif.
  * @returns true si le serveur a accepté (204), false sinon (invité, erreur,
  *   route pas encore déployée) : l'appelant n'efface alors rien en local.
  */
@@ -622,7 +628,8 @@ export function deleteTitleHistory(type: 'movie' | 'tv', id: number): Promise<bo
 }
 
 /**
- * Retire un titre de la rangée « Reprendre » côté serveur.
+ * « Retirer » : enlève un titre d'« En cours » et de « Reprendre » côté serveur.
+ * La progression reste ; le titre revient à la prochaine lecture.
  * @returns true si le serveur a accepté, false sinon (invité, erreur).
  */
 export function hideContinueWatching(type: 'movie' | 'tv', id: number): Promise<boolean> {

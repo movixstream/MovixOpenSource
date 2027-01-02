@@ -120,7 +120,9 @@ const TVDetails = ({ onRetry }: { onRetry: () => void }): JSX.Element => {
     alternativeTitles: details.tmdbAlternativeTitles,
   });
   const { animeMode, animeData } = anime;
-  const { resumeData, serverEpisodes } = useTvResume(id, { animeMode, availableSeasons, availableEpisodes, defaultStartSeason });
+  const { resumeData, serverEpisodes, inProgress } = useTvResume(id, { animeMode, availableSeasons, availableEpisodes, defaultStartSeason });
+  // Un seul état à la fois : « À voir » ne se propose pas pour une série en cours ou vue.
+  const canWatchlist = watchStatus.watchlist || !(watchStatus.watched || inProgress);
   const media = useTvImagesAndTrailer(id);
   const { images, loadingImages } = media;
   const multiLang = useTvMultiLangVideos(id, details.autoMultiLangVideos);
@@ -695,6 +697,7 @@ const TVDetails = ({ onRetry }: { onRetry: () => void }): JSX.Element => {
                 active={watchStatus.watchlist}
                 fillWhenActive
                 aria-pressed={watchStatus.watchlist}
+                disabled={!canWatchlist}
                 onClick={() => toggleSeries('watchlist')}
               />
               <DetailsActionButton
@@ -779,6 +782,7 @@ const TVDetails = ({ onRetry }: { onRetry: () => void }): JSX.Element => {
                   active={watchStatus.watchlist}
                   fillWhenActive
                   aria-pressed={watchStatus.watchlist}
+                  disabled={!canWatchlist}
                   onClick={() => toggleSeries('watchlist')}
                 />
                 <DetailsBarIconButton
@@ -1200,6 +1204,7 @@ const TVDetails = ({ onRetry }: { onRetry: () => void }): JSX.Element => {
             size="compact"
             aria-label={t('details.toWatchBtn')}
             aria-pressed={watchStatus.watchlist}
+            disabled={!canWatchlist}
             onClick={() => toggleSeries('watchlist')}
             className="w-12 flex-none px-0"
           >

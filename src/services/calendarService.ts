@@ -756,6 +756,23 @@ export const buildCalendarOccurrences = async (
       } satisfies CalendarOccurrence;
     });
     collected.push(...built);
+
+    const movies = Object.values(AlertService.getMovieAlerts())
+      .filter(({ airDate }) => airDate && airDate >= fromKey && airDate <= toKey);
+    collected.push(...await mapLimited(movies, async (alert) => {
+      const movie = await tmdbGet<TmdbMovie>(`/movie/${alert.movieId}`);
+      return {
+        key: `alerts:${alert.id}`,
+        source: 'alerts' as const,
+        category: 'movie' as const,
+        date: alert.airDate as string,
+        title: alert.title,
+        subtitle: i18n.t(`alerts.movie.${alert.release}`),
+        posterPath: movie?.poster_path ?? undefined,
+        href: `/movie/${encodeId(alert.movieId)}`,
+        popularity: movie?.popularity,
+      } satisfies CalendarOccurrence;
+    }));
   }
 
   // ── Séries de la watchlist : tous les épisodes à venir ─────────────────────

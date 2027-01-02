@@ -1,7 +1,12 @@
-import { EpisodeAlert, AlertStorage, NotificationData, AlertCheckResult, NotifyBeforeDays } from '../types/alerts';
+import { MAIN_API } from '../config/runtime';
+import { EpisodeAlert, AlertStorage, MovieAlert, MovieAlertRelease, NotificationData, AlertCheckResult, NotifyBeforeDays, ReleaseAlert } from '../types/alerts';
 import i18n from '../i18n';
+import { encodeId } from '../utils/idEncoder';
+import { isMovieAlert, readReleaseDates, type ReleaseDates, withReleaseDate } from '../utils/releaseAlerts';
 
 const STORAGE_KEY = 'episodeReleaseAlerts';
+// Clé à part : les anciennes versions des applis ne lisent que des épisodes dans la première.
+const MOVIE_STORAGE_KEY = 'movieReleaseAlerts';
 const LAST_CHECK_KEY = 'episodeAlertsLastCheck';
 const DEBUG_ALERT_LOGS = import.meta.env.VITE_DEBUG_ALERTS === 'true';
 
@@ -9,6 +14,10 @@ const debugAlertLog = (...args: unknown[]) => {
   if (!DEBUG_ALERT_LOGS) return;
   console.log(...args);
 };
+
+// Dates relues au plus une fois par heure.
+const RELEASES_TTL_MS = 60 * 60 * 1000;
+let releasesReadAt = 0;
 
 /** Jours du calendrier entre aujourd'hui, à l'heure de la personne, et le jour de sortie, comme sur les télés. */
 const daysUntil = (airDate: string, now: Date): number => (
@@ -40,6 +49,71 @@ export class AlertService {
     } catch (error) {
       console.error('Error saving alerts to localStorage:', error);
     }
+  }
+
+  static getMovieAlerts(): Record<string, MovieAlert> {
+    try {
+      const alerts = JSON.parse(localStorage.getItem(MOVIE_STORAGE_KEY) || '{}');
+      return alerts && typeof alerts === 'object' && !Array.isArray(alerts) ? alerts : {};
+    } catch {
+      return {};
+    }
+  }
+
+  static getMovieAlert(movieId: number): MovieAlert | null {
+    return this.getMovieAlerts()[`movie_${movieId}`] ?? null;
+  }
+
+  static addMovieAlert(movieId: number, title: string, release: MovieAlertRelease, airDate: string | null, notifyBeforeDays: NotifyBeforeDays): boolean {
+    const id = `movie_${movieId}`;
+    return this.edit(id, () => ({ id, movieId, title, release, airDate, notifyBeforeDays, createdAt: new Date().toISOString(), dismissed: false }));
+  }
+
+  /** Films et épisodes ensemble. */
+  static listAlerts(): ReleaseAlert[] {
+    return [...Object.values(this.getAllAlerts()), ...Object.values(this.getMovieAlerts())];
+  }
+
+  /** Change une alerte de film ou d'épisode ; `undefined` la retire. @returns faux si elle n'existe pas ou si le stockage refuse */
+  private static edit(alertId: string, change: (alert: ReleaseAlert | undefined) => ReleaseAlert | undefined): boolean {
+    const isMovie = alertId.startsWith('movie_');
+    const alerts: Record<string, ReleaseAlert> = isMovie ? this.getMovieAlerts() : this.getAllAlerts();
+    const next = change(alerts[alertId]);
+    if (!next && !alerts[alertId]) return false;
+    if (next) alerts[alertId] = next;
+    else delete alerts[alertId];
+    try {
+      localStorage.setItem(isMovie ? MOVIE_STORAGE_KEY : STORAGE_KEY, JSON.stringify(alerts));
+      return true;
+    } catch (error) {
+      console.error('Error saving alerts to localStorage:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Relit les dates sur le serveur : une sortie peut être repoussée après la pose de l'alerte.
+   * @returns faux sans réponse : une alerte passée n'est alors pas retirée, sa date a pu changer
+   */
+  static async refreshReleaseDates(): Promise<boolean> {
+    const alerts = this.listAlerts();
+    if (alerts.length === 0 || Date.now() - releasesReadAt < RELEASES_TTL_MS) return true;
+    let dates: ReleaseDates;
+    try {
+      dates = await readReleaseDates(alerts, async (path) => {
+        const response = await fetch(`${MAIN_API}/${path}`);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json();
+      });
+    } catch {
+      return false;
+    }
+    releasesReadAt = Date.now();
+    // Alertes relues : elles ont pu changer pendant l'appel.
+    for (const alert of this.listAlerts()) {
+      if (withReleaseDate(alert, dates) !== alert) this.edit(alert.id, (current) => current && withReleaseDate(current, dates));
+    }
+    return true;
   }
 
   /**
@@ -91,15 +165,7 @@ export class AlertService {
    * Remove an alert
    */
   static removeAlert(alertId: string): boolean {
-    try {
-      const alerts = this.getAllAlerts();
-      delete alerts[alertId];
-      this.saveAlerts(alerts);
-      return true;
-    } catch (error) {
-      console.error('Error removing alert:', error);
-      return false;
-    }
+    return this.edit(alertId, () => undefined);
   }
 
   /**
@@ -112,44 +178,17 @@ export class AlertService {
   }
 
   /**
-   * Get a specific alert
-   */
-  static getAlert(showId: string, season: number, episode: number): EpisodeAlert | null {
-    const alerts = this.getAllAlerts();
-    const alertId = this.generateAlertId(showId, season, episode);
-    return alerts[alertId] || null;
-  }
-
-  /**
    * Update an existing alert's notification timing
    */
-  static updateAlert(
-    showId: string,
-    season: number,
-    episode: number,
-    notifyBeforeDays: NotifyBeforeDays
-  ): boolean {
-    try {
-      const alerts = this.getAllAlerts();
-      const alertId = this.generateAlertId(showId, season, episode);
-      
-      if (alerts[alertId]) {
-        alerts[alertId].notifyBeforeDays = notifyBeforeDays;
-        this.saveAlerts(alerts);
-        return true;
-      }
-      return false;
-    } catch (error) {
-      console.error('Error updating alert:', error);
-      return false;
-    }
+  static updateAlert(alertId: string, notifyBeforeDays: NotifyBeforeDays): boolean {
+    return this.edit(alertId, (alert) => alert && { ...alert, notifyBeforeDays });
   }
 
   /**
    * Check which alerts should be triggered now
    */
   static checkAlertsToTrigger(): AlertCheckResult {
-    const alerts = this.getAllAlerts();
+    const alerts = this.listAlerts();
     const now = new Date();
     const alertsToShow: NotificationData[] = [];
     const alertsToRemove: string[] = [];
@@ -157,7 +196,9 @@ export class AlertService {
     debugAlertLog('Current time:', now.toISOString());
     debugAlertLog('All alerts:', alerts);
 
-    Object.values(alerts).forEach(alert => {
+    alerts.forEach(alert => {
+      // Film sans date : l'alerte attend.
+      if (!alert.airDate) return;
       const daysDiff = daysUntil(alert.airDate, now);
 
       debugAlertLog(`Alert ${alert.id}:`, {
@@ -195,11 +236,9 @@ export class AlertService {
         const message = this.generateNotificationMessage(alert, daysDiff);
         alertsToShow.push({
           id: alert.id,
-          showId: alert.showId,
-          showName: alert.showName,
-          season: alert.season,
-          episode: alert.episode,
-          episodeName: alert.episodeName,
+          path: isMovieAlert(alert) ? `/movie/${encodeId(alert.movieId)}` : `/tv/${encodeId(alert.showId)}`,
+          isMovie: isMovieAlert(alert),
+          title: isMovieAlert(alert) ? alert.title : alert.showName,
           airDate: alert.airDate,
           daysUntilAir: daysDiff,
           message
@@ -218,7 +257,11 @@ export class AlertService {
   /**
    * Generate notification message based on days until air
    */
-  static generateNotificationMessage(alert: EpisodeAlert, daysUntilAir: number): string {
+  static generateNotificationMessage(alert: ReleaseAlert, daysUntilAir: number): string {
+    if (isMovieAlert(alert)) {
+      const when = daysUntilAir === 0 ? 'Today' : daysUntilAir === 1 ? 'Tomorrow' : 'InDays';
+      return i18n.t(`alerts.notification.${alert.release}${when}`, { title: alert.title, count: daysUntilAir });
+    }
     const episodeText = alert.episodeName 
       ? i18n.t('alerts.notification.episodeWithName', { season: alert.season, episode: alert.episode, episodeName: alert.episodeName })
       : i18n.t('alerts.notification.episodeWithoutName', { season: alert.season, episode: alert.episode });
@@ -326,41 +369,13 @@ export class AlertService {
    * Mark an alert as notified (update lastNotified timestamp)
    */
   static markAsNotified(alertId: string): boolean {
-    try {
-      const alerts = this.getAllAlerts();
-      if (alerts[alertId]) {
-        alerts[alertId].lastNotified = new Date().toISOString();
-        this.saveAlerts(alerts);
-        return true;
-      }
-      return false;
-    } catch (error) {
-      console.error('Error marking alert as notified:', error);
-      return false;
-    }
+    return this.edit(alertId, (alert) => alert && { ...alert, lastNotified: new Date().toISOString() });
   }
 
   /**
    * Dismiss an alert permanently
    */
   static dismissAlert(alertId: string): boolean {
-    try {
-      const alerts = this.getAllAlerts();
-      debugAlertLog(`Attempting to dismiss alert: ${alertId}`);
-      debugAlertLog(`Alert exists:`, !!alerts[alertId]);
-
-      if (alerts[alertId]) {
-        alerts[alertId].dismissed = true;
-        this.saveAlerts(alerts);
-        debugAlertLog(`Alert ${alertId} dismissed successfully`);
-        debugAlertLog(`Updated alert:`, alerts[alertId]);
-        return true;
-      }
-      debugAlertLog(`Alert ${alertId} not found`);
-      return false;
-    } catch (error) {
-      console.error('Error dismissing alert:', error);
-      return false;
-    }
+    return this.edit(alertId, (alert) => alert && { ...alert, dismissed: true });
   }
 }

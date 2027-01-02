@@ -12,17 +12,35 @@ export interface EpisodeAlert {
   dismissed?: boolean; // Whether the user dismissed the alert permanently
 }
 
+/** Sortie attendue d'un film. */
+export type MovieAlertRelease = 'home' | 'cinema';
+
+/** Alerte d'un film (clé `movieReleaseAlerts`), une par film. */
+export interface MovieAlert {
+  id: string; // `movie_<movieId>`
+  movieId: number;
+  title: string;
+  release: MovieAlertRelease;
+  /** Jour AAAA-MM-JJ ; null : pas encore de date, l'alerte attend. */
+  airDate: string | null;
+  notifyBeforeDays: NotifyBeforeDays;
+  createdAt: string;
+  lastNotified?: string;
+  dismissed?: boolean;
+}
+
+export type ReleaseAlert = EpisodeAlert | MovieAlert;
+
 export interface AlertStorage {
   [alertId: string]: EpisodeAlert;
 }
 
 export interface NotificationData {
   id: string;
-  showId: string;
-  showName: string;
-  season: number;
-  episode: number;
-  episodeName?: string;
+  /** Fiche du titre, ouverte par le bouton de la notification. */
+  path: string;
+  isMovie: boolean;
+  title: string;
   airDate: string;
   daysUntilAir: number;
   message: string;
@@ -39,11 +57,13 @@ export interface AlertMenuProps {
   isOpen: boolean;
   onClose: () => void;
   onConfirm: (notifyBeforeDays: NotifyBeforeDays) => void;
-  showName: string;
-  season: number;
-  episode: number;
-  episodeName?: string;
-  airDate: string;
+  title: string;
+  /** Épisode attendu, sous le titre. */
+  detail?: string;
+  /** null : pas encore de date. */
+  airDate: string | null;
+  /** Délais proposés ; sans eux, trois puis les huit. */
+  delays?: NotifyBeforeDays[];
 }
 
 export interface AlertButtonProps {

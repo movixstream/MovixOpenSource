@@ -1,8 +1,8 @@
 // Page profil (/profile) : la bibliothèque du profil actif.
 //
 // En haut, la carte de membre et le dernier titre en cours ; puis les
-// chiffres de l'année ; puis les onglets À voir, Favoris, Déjà vu,
-// Historique (qui a son propre « En cours »), Alertes et Listes. Les réglages du compte vivent dans /settings.
+// chiffres de l'année ; puis les trois états d'un titre (À voir, En cours, Vu)
+// et les onglets Favoris, Alertes et Listes. Les réglages du compte vivent dans /settings.
 // La logique est rangée dans src/components/profile/.
 
 import { DETAILS_GRID } from '@/components/details/layout';
@@ -15,7 +15,9 @@ import { toast } from 'sonner';
 import { useProfile } from '@/context/ProfileContext';
 import { getResolvedAccountProvider } from '@/utils/accountAuth';
 import { isUserAuthenticated, isUserVip } from '@/utils/authUtils';
+import { getTmdbLanguage } from '@/i18n';
 import { AlertService } from '@/services/alertService';
+import { fetchHistoryList, isHistoryDisabled } from '@/services/historyService';
 import AvatarSelector from '@/components/AvatarSelector';
 import FilterSystem, { type FilterItemType, type FilterOptions } from '@/components/FilterSystem';
 import { useOptimizedFilter } from '@/hooks/useOptimizedFilter';
@@ -36,14 +38,14 @@ import { readJson } from '@/components/profile/storage';
 import { EmptyState, Spinner } from '@/components/profile/ui';
 import type { MainListType, ProfileTabId, WatchItem } from '@/components/profile/types';
 
-const TAB_IDS: ProfileTabId[] = ['watchlist', 'favorites', 'watched', 'history', 'alerts', 'custom-lists', 'sessions'];
+const TAB_IDS: ProfileTabId[] = ['watchlist', 'in-progress', 'watched', 'favorites', 'alerts', 'custom-lists', 'sessions'];
 const FILTERABLE_TABS = new Set<ProfileTabId>(['watchlist', 'favorites', 'watched']);
 const TYPE_ORDER: FilterItemType[] = ['all', 'movie', 'tv', 'collection', 'shared-list', 'live-tv'];
 
 const parseTab = (search: string): ProfileTabId => {
   const value = new URLSearchParams(search).get('tab');
-  // Ancien onglet « En cours » (liens et favoris) : l'historique s'ouvre sur son « En cours ».
-  if (value === 'in-progress') return 'history';
+  // Ancien onglet « Historique » (liens et favoris).
+  if (value === 'history') return 'in-progress';
   return TAB_IDS.includes(value as ProfileTabId) ? (value as ProfileTabId) : 'watchlist';
 };
 
@@ -114,7 +116,17 @@ const Profile: React.FC = () => {
   const [account, setAccount] = useState<StoredUserProfile>(readAccountProfile);
   const [vip, setVip] = useState(() => ({ isVip: isUserVip(), until: readVipUntil() }));
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
-  const [alertCount, setAlertCount] = useState(() => Object.keys(AlertService.getAllAlerts()).length);
+  const [alertCount, setAlertCount] = useState(() => AlertService.listAlerts().length);
+
+  // Compte d'« En cours », lu sur le serveur ; absent tant qu'il est inconnu.
+  const [inProgressCount, setInProgressCount] = useState<number>();
+  useEffect(() => {
+    if (activeTab === 'in-progress' || isHistoryDisabled()) return;
+    void fetchHistoryList({ status: 'in_progress', page: 1, pageSize: 1, language: getTmdbLanguage() })
+      .then((result) => result.ok && setInProgressCount(result.data.counts.inProgress));
+    // À l'ouverture seulement : l'onglet donne ensuite son propre compte.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const library = useProfileLibrary();
   const customLists = useCustomLists();
@@ -221,9 +233,9 @@ const Profile: React.FC = () => {
 
   const tabs: Tab<ProfileTabId>[] = [
     { id: 'watchlist', label: t('profilePage.tabs.watchlist'), count: library.watchlist.length },
-    { id: 'favorites', label: t('profilePage.tabs.favorites'), count: library.favorites.length },
+    { id: 'in-progress', label: t('profilePage.tabs.inProgress', 'En cours'), count: inProgressCount },
     { id: 'watched', label: t('profilePage.tabs.watched'), count: library.watched.length },
-    { id: 'history', label: t('profilePage.tabs.history', 'Historique') },
+    { id: 'favorites', label: t('profilePage.tabs.favorites'), count: library.favorites.length },
     { id: 'alerts', label: t('profilePage.tabs.alerts'), count: alertCount },
     { id: 'custom-lists', label: t('profilePage.tabs.customLists'), count: customLists.lists.length },
   ];
@@ -235,7 +247,7 @@ const Profile: React.FC = () => {
   const emptyStates: Record<MainListType, { icon: React.ReactNode; title: string; description: string }> = {
     watchlist: { icon: <Film />, title: t('profilePage.emptyStates.watchlistEmpty'), description: t('profilePage.emptyStates.watchlistEmptyDesc') },
     favorites: { icon: <Heart />, title: t('profilePage.emptyStates.noFavorites'), description: t('profilePage.emptyStates.noFavoritesDesc') },
-    watched: { icon: <Eye />, title: t('profilePage.emptyStates.historyEmpty'), description: t('profilePage.emptyStates.historyEmptyDesc') },
+    watched: { icon: <Eye />, title: t('profilePage.history.empty.finishedTitle'), description: t('profilePage.history.empty.finishedDesc') },
   };
 
   const renderTab = () => {
@@ -251,7 +263,7 @@ const Profile: React.FC = () => {
       }
       return <LibraryGrid items={filtered} listType={activeTab} onRemove={(item) => removeItem(item, activeTab)} />;
     }
-    if (activeTab === 'history') return <HistoryTab />;
+    if (activeTab === 'in-progress') return <HistoryTab onCountChange={setInProgressCount} />;
     if (activeTab === 'alerts') return <AlertsTab onCountChange={setAlertCount} />;
     if (activeTab === 'custom-lists') {
       return <CustomListsTab lists={customLists.lists} saveLists={customLists.saveLists} loading={customLists.loading} />;

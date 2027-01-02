@@ -55,7 +55,7 @@ import { readLocalStorage, readSessionStorage } from './utils/browserStorage';
 import { endSession, getResolvedAccountContext } from './utils/accountAuth';
 import { isSyncableStorageKey, MAX_SYNC_OPS_PER_REQUEST, SYNC_OUTBOX_STORAGE_KEY, SYNC_RETRY_MS } from './utils/syncStorage';
 import { computeObjectPatch, computeSyncOps } from './utils/syncOps';
-import { serverMarkWrites, serverStorageWrites } from './components/profile/watchMarks';
+import { leftWatchlistWrites, serverMarkWrites, serverStorageWrites } from './components/profile/watchMarks';
 import { isWrappedTestRoute } from './utils/wrappedExperiment';
 import i18n, { detectInitialLanguage } from './i18n';
 import { useTranslation } from 'react-i18next';
@@ -140,7 +140,7 @@ const AlertNotificationManager: React.FC = () => {
   const navigate = useNavigate();
 
   // Function to check and display alerts
-  const checkAlerts = (forceCheck = false) => {
+  const checkAlerts = async (forceCheck = false) => {
     debugAppLog('Checking alerts...', forceCheck ? '(forced)' : '');
 
     // Only proceed if it's time to check (unless forced)
@@ -149,31 +149,27 @@ const AlertNotificationManager: React.FC = () => {
       return;
     }
 
+    // Une sortie repoussée change la date de l'alerte, avant de la montrer ou de la retirer.
+    const datesRead = await AlertService.refreshReleaseDates();
     const { alertsToShow, alertsToRemove } = AlertService.checkAlertsToTrigger();
 
     debugAppLog('Alerts to show:', alertsToShow);
     debugAppLog('Alerts to remove:', alertsToRemove);
 
     // Remove expired alerts
-    alertsToRemove.forEach(alertId => {
-      AlertService.removeAlert(alertId);
-    });
+    if (datesRead) {
+      alertsToRemove.forEach(alertId => {
+        AlertService.removeAlert(alertId);
+      });
+    }
 
     // Show new notifications and mark them as notified
     if (alertsToShow.length > 0) {
-      // Double-check that none of the alerts are dismissed before showing
-      const validAlerts = alertsToShow.filter(alert => {
-        const alertData = AlertService.getAlert(alert.showId, alert.season, alert.episode);
-        return alertData && !alertData.dismissed;
+      setNotifications(prev => [...prev, ...alertsToShow]);
+      // Mark alerts as notified
+      alertsToShow.forEach(alert => {
+        AlertService.markAsNotified(alert.id);
       });
-
-      if (validAlerts.length > 0) {
-        setNotifications(prev => [...prev, ...validAlerts]);
-        // Mark alerts as notified
-        validAlerts.forEach(alert => {
-          AlertService.markAsNotified(alert.id);
-        });
-      }
     }
 
     // Update last check time
@@ -182,10 +178,10 @@ const AlertNotificationManager: React.FC = () => {
 
   useEffect(() => {
     // Force check immediately on mount/refresh (regardless of last check time)
-    checkAlerts(true);
+    void checkAlerts(true);
 
     // Set up interval to check every 5 minutes after the initial check
-    const interval = setInterval(() => checkAlerts(false), 5 * 60 * 1000); // 5 minutes
+    const interval = setInterval(() => void checkAlerts(false), 5 * 60 * 1000); // 5 minutes
 
     return () => clearInterval(interval);
   }, []);
@@ -201,14 +197,14 @@ const AlertNotificationManager: React.FC = () => {
     setNotifications([]);
   };
 
-  const handleGoToShow = (showId: string, notificationId: string) => {
+  const handleGoToTitle = (path: string, notificationId: string) => {
     setNotifications([]);
     // Mark as dismissed since user took action
     AlertService.dismissAlert(notificationId);
     // Navigation SPA : recharger la page entière pour aller voir une série
     // rejetait tout ce qui était déjà chargé — bundle, données, images — pour
     // un déplacement que le routeur fait sans rien perdre.
-    navigate(`/tv/${showId}`);
+    navigate(path);
   };
 
   // Une seule à l'écran : la première sortie, et le nombre des autres.
@@ -220,7 +216,7 @@ const AlertNotificationManager: React.FC = () => {
       notification={notification}
       others={others.length}
       onDismiss={() => handleDismissNotification(notification.id)}
-      onGoToShow={() => handleGoToShow(notification.showId, notification.id)}
+      onGoToShow={() => handleGoToTitle(notification.path, notification.id)}
       onRemindLater={handleRemindLater}
     />
   );
@@ -1016,6 +1012,8 @@ const PersistenceManager = () => {
             // épisodes). Ignoré si le profil ou la session a changé pendant l'envoi.
             if (storage.getItem('auth_token') === authToken && storage.getItem('selected_profile_id') === userInfo.profileId) {
               writeFromServer(serverMarkWrites((key) => storage.getItem(key), response.data));
+              // Un titre commencé ou vu quitte « À voir ».
+              writeFromServer(leftWatchlistWrites((key) => storage.getItem(key), response.data));
             }
           }
 

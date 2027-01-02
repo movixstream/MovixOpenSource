@@ -1,4 +1,4 @@
-// Logique pure de l'onglet « Historique » : durées, épisodes, pages, ligne
+// Logique pure de l'onglet « En cours » : durées, épisodes, pages, ligne
 // de date et lien de reprise. L'encodeur d'identifiant est passé en
 // paramètre : testé directement par node --test.
 
@@ -120,7 +120,7 @@ interface SeriesProgress {
 /**
  * Total connu → « 3/10 épisodes (30 %) » (le serveur met vus = total pour
  * une série marquée en entier) ; total inconnu → « Vu » si la série est
- * marquée « Déjà vu », sinon « 3 épisodes ».
+ * marquée « Vu », sinon « 3 épisodes ».
  */
 export function seriesMeta(item: SeriesProgress): SeriesMeta {
   const watched = typeof item.episodesWatched === 'number' && Number.isFinite(item.episodesWatched) && item.episodesWatched > 0
@@ -190,7 +190,7 @@ export function watchPath(item: WatchTarget, encode: (id: number) => string): st
 
 /**
  * « Dernière lecture · 27 mars » seulement pour une série lancée (comme la
- * maquette). Un film, une série jamais lancée ou seulement marquée « Déjà vu »
+ * maquette). Un film, une série jamais lancée ou seulement marquée « Vu »
  * (date de la marque) affichent la date seule.
  */
 export function isLastPlayedDate(item: { mediaType: 'movie' | 'tv'; position: number | null }): boolean {

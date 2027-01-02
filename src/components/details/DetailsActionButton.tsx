@@ -17,7 +17,7 @@ export interface DetailsActionButtonProps extends Omit<ButtonHTMLAttributes<HTML
 }
 
 const ACTION_CLASS = cn(
-  'flex min-h-[60px] min-w-0 flex-col items-center gap-1.5 rounded-[10px] py-2 text-xs font-medium text-white hover:bg-white/10',
+  'flex min-h-[60px] min-w-0 flex-col items-center gap-1.5 rounded-[10px] py-2 text-xs font-medium text-white hover:bg-white/10 disabled:pointer-events-none disabled:opacity-50',
   'md:inline-flex md:h-11 md:min-h-0 md:flex-row md:gap-2 md:px-3 md:py-0 md:text-sm',
   DETAILS_PRESS,
   DETAILS_FOCUS,
@@ -141,7 +141,7 @@ export function DetailsBarIconButton({
       aria-label={label}
       title={label}
       className={cn(
-        'inline-flex size-10 flex-none items-center justify-center rounded-full border border-white/[.18] bg-white/10 text-white hover:bg-white/20',
+        'inline-flex size-10 flex-none items-center justify-center rounded-full border border-white/[.18] bg-white/10 text-white hover:bg-white/20 disabled:pointer-events-none disabled:opacity-50',
         DETAILS_PRESS,
         DETAILS_FOCUS,
         className,

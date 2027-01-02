@@ -6,15 +6,44 @@ import { AlertMenuProps, NotifyBeforeDays } from '../types/alerts';
 import ReusableModal from '@/components/ui/reusable-modal';
 import { Button } from '@/components/ui/button';
 
-const AlertMenu: React.FC<AlertMenuProps> = ({
+/** Choix exclusif de la fenêtre d'alerte (délai, sortie d'un film). */
+export const AlertOption = ({ name, selected, onSelect, label, hint }: {
+  name: string; selected: boolean; onSelect: () => void; label: string; hint: string;
+}) => (
+  <motion.label
+    className={`flex items-center p-4 rounded-xl border cursor-pointer transition-all focus-within:ring-2 focus-within:ring-white ${selected
+      ? 'border-red-600 bg-red-600 [&_*]:text-white'
+      : 'border-white/10 hover:border-white/20 hover:bg-white/5'
+      }`}
+    whileHover={{ scale: 1.02 }}
+    whileTap={{ scale: 0.98 }}
+    onClick={(e) => e.stopPropagation()}
+  >
+    <input type="radio" name={name} checked={selected} onChange={onSelect} className="sr-only" />
+    <div className={`w-4 h-4 rounded-full border-2 mr-3 flex items-center justify-center ${selected
+      ? 'border-white bg-white/20'
+      : 'border-gray-500'
+      }`}>
+      {selected && (
+        <div className="w-2 h-2 bg-white rounded-full" />
+      )}
+    </div>
+    <div className="flex-1">
+      <div className="text-white font-medium">{label}</div>
+      <div className="text-sm text-gray-400">{hint}</div>
+    </div>
+  </motion.label>
+);
+
+const AlertMenu: React.FC<React.PropsWithChildren<AlertMenuProps>> = ({
   isOpen,
   onClose,
   onConfirm,
-  showName,
-  season,
-  episode,
-  episodeName,
-  airDate
+  title,
+  detail,
+  airDate,
+  delays,
+  children
 }) => {
   const { t, i18n } = useTranslation();
   const [selectedDays, setSelectedDays] = useState<NotifyBeforeDays>(1);
@@ -42,28 +71,9 @@ const AlertMenu: React.FC<AlertMenuProps> = ({
     });
   };
 
-  const getNotificationText = (days: NotifyBeforeDays) => {
-    switch (days) {
-      case 0:
-        return t('alerts.onReleaseDay');
-      case 1:
-        return t('alerts.daysBeforeRelease', { count: 1 });
-      case 2:
-        return t('alerts.daysBeforeRelease', { count: 2 });
-      case 3:
-        return t('alerts.daysBeforeRelease', { count: 3 });
-      case 4:
-        return t('alerts.daysBeforeRelease', { count: 4 });
-      case 5:
-        return t('alerts.daysBeforeRelease', { count: 5 });
-      case 6:
-        return t('alerts.daysBeforeRelease', { count: 6 });
-      case 7:
-        return t('alerts.daysBeforeRelease', { count: 7 });
-      default:
-        return t('alerts.onReleaseDay');
-    }
-  };
+  const getNotificationText = (days: NotifyBeforeDays) => (
+    days === 0 ? t('alerts.onReleaseDay') : t('alerts.daysBeforeRelease', { count: days })
+  );
 
   return (
     <ReusableModal
@@ -74,20 +84,19 @@ const AlertMenu: React.FC<AlertMenuProps> = ({
     >
       {/* Content */}
       <div>
-        {/* Episode Info */}
+        {/* Titre attendu et date */}
         <div className="mb-6 p-4 bg-white/5 rounded-xl border border-white/10">
-          <h3 className="font-semibold text-white mb-2">{showName}</h3>
+          <h3 className="font-semibold text-white mb-2">{title}</h3>
           <div className="text-sm text-gray-300 space-y-1">
-            <div>
-              {t('alerts.season')} {season}, {t('alerts.episode')} {episode}
-              {episodeName && ` - ${episodeName}`}
-            </div>
+            {detail && <div>{detail}</div>}
             <div className="flex items-center gap-2 text-gray-400">
               <Calendar className="w-4 h-4" />
-              <span>{t('alerts.airsOn', { date: formatAirDate(airDate) })}</span>
+              <span>{airDate ? t('alerts.airsOn', { date: formatAirDate(airDate) }) : t('alerts.dateUnknown')}</span>
             </div>
           </div>
         </div>
+
+        {children}
 
         {/* Notification Options */}
         <div className="mb-6">
@@ -98,52 +107,22 @@ const AlertMenu: React.FC<AlertMenuProps> = ({
 
           <div className="space-y-3">
             {/* Show first 3 options (0, 1, 2 days) by default */}
-            {(showAllOptions
+            {(delays ?? (showAllOptions
               ? [0, 1, 2, 3, 4, 5, 6, 7]
               : [0, 1, 2]
-            ).map((days) => (
-              <motion.label
+            )).map((days) => (
+              <AlertOption
                 key={days}
-                className={`flex items-center p-4 rounded-xl border cursor-pointer transition-all ${selectedDays === days
-                  ? 'border-red-600 bg-red-600 [&_*]:text-white'
-                  : 'border-white/10 hover:border-white/20 hover:bg-white/5'
-                  }`}
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSelectedDays(days as NotifyBeforeDays);
-                }}
-              >
-                <input
-                  type="radio"
-                  name="notifyDays"
-                  value={days}
-                  checked={selectedDays === days}
-                  onChange={() => setSelectedDays(days as NotifyBeforeDays)}
-                  className="sr-only"
-                />
-                <div className={`w-4 h-4 rounded-full border-2 mr-3 flex items-center justify-center ${selectedDays === days
-                  ? 'border-white bg-white/20'
-                  : 'border-gray-500'
-                  }`}>
-                  {selectedDays === days && (
-                    <div className="w-2 h-2 bg-white rounded-full" />
-                  )}
-                </div>
-                <div className="flex-1">
-                  <div className="text-white font-medium">
-                    {days === 0 ? t('alerts.sameDay') : t('alerts.daysBefore', { count: days })}
-                  </div>
-                  <div className="text-sm text-gray-400">
-                    {t('alerts.notifyText', { text: getNotificationText(days as NotifyBeforeDays) })}
-                  </div>
-                </div>
-              </motion.label>
+                name="notifyDays"
+                selected={selectedDays === days}
+                onSelect={() => setSelectedDays(days as NotifyBeforeDays)}
+                label={days === 0 ? t('alerts.sameDay') : t('alerts.daysBefore', { count: days })}
+                hint={t('alerts.notifyText', { text: getNotificationText(days as NotifyBeforeDays) })}
+              />
             ))}
 
             {/* Show more/less button */}
-            {!showAllOptions && (
+            {!delays && !showAllOptions && (
               <motion.button
                 onClick={(e) => {
                   e.preventDefault();
@@ -158,7 +137,7 @@ const AlertMenu: React.FC<AlertMenuProps> = ({
               </motion.button>
             )}
 
-            {showAllOptions && (
+            {!delays && showAllOptions && (
               <motion.button
                 onClick={(e) => {
                   e.preventDefault();

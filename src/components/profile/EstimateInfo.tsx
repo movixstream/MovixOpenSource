@@ -1,6 +1,6 @@
 // Avancement « ≈ 47 % · estimé » des lecteurs qui n'enregistrent pas la
 // position, et la bulle qui explique ce calcul. Partagés par la grille
-// « En cours » et l'onglet « Historique » du profil.
+// « Reprendre » et l'onglet « En cours » du profil.
 
 import { useTranslation } from 'react-i18next';
 import { Info } from 'lucide-react';

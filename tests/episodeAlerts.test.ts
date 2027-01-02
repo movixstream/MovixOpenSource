@@ -2,18 +2,21 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
+import * as releaseAlerts from '../src/utils/releaseAlerts.ts';
 
-type Service = typeof import('../src/services/alertService.ts').AlertService;
+type Module = typeof import('../src/services/alertService.ts');
 
-function loadService(): Service {
+function loadModule(): Module {
   const source = readFileSync(new URL('../src/services/alertService.ts', import.meta.url), 'utf8')
     .replaceAll('import.meta.env', '({} as any)');
   const js = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
   }).outputText;
-  const exports = {} as { AlertService: Service };
-  new Function('exports', 'require', js)(exports, () => ({ __esModule: true, default: { t: (key: string) => key } }));
-  return exports.AlertService;
+  const exports = {} as Module;
+  new Function('exports', 'require', js)(exports, () => ({
+    __esModule: true, default: { t: (key: string) => key }, MAIN_API: 'https://api.test', encodeId: String, ...releaseAlerts,
+  }));
+  return exports;
 }
 
 const stored = new Map<string, string>();
@@ -21,14 +24,15 @@ Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
   getItem: (key: string) => stored.get(key) ?? null,
   setItem: (key: string, value: string) => void stored.set(key, value),
 } });
-const service = loadService();
+const { AlertService: service } = loadModule();
+const { withReleaseDate } = releaseAlerts;
 const inHours = (hours: number) => new Date(Date.now() + hours * 3600000).toISOString();
 
 test('plusieurs alertes : la première sortie passe devant', () => {
   stored.clear();
   service.addAlert('1', 'Zèbre', 1, 2, undefined, inHours(60), 7);
   service.addAlert('9', 'Abeille', 1, 1, undefined, inHours(12), 7);
-  assert.deepEqual(service.checkAlertsToTrigger().alertsToShow.map((a) => a.showName), ['Abeille', 'Zèbre']);
+  assert.deepEqual(service.checkAlertsToTrigger().alertsToShow.map((a) => a.title), ['Abeille', 'Zèbre']);
 });
 
 test('une alerte montrée attend 12 h avant de revenir', () => {
@@ -55,4 +59,39 @@ test('les jours se comptent au calendrier, pas en tranches de 24 h', (t) => {
   t.mock.timers.setTime(new Date(2027, 0, 5, 23, 50).getTime());
   assert.equal(days('2027-01-05'), 0);
   assert.equal(days('2027-01-06'), 1);
+});
+
+const cases = JSON.parse(readFileSync(new URL('./fixtures/alertes-films.json', import.meta.url), 'utf8'));
+
+for (const { nom, alert, server, after } of cases.dates) {
+  test(`date relue : ${nom}`, () => {
+    const next = withReleaseDate(alert, server);
+    assert.deepEqual({ airDate: next.airDate, dismissed: next.dismissed, lastNotified: next.lastNotified ?? null }, after);
+  });
+}
+
+test('film : sans date, l’alerte attend ; la date arrivée, elle sonne et mène à la fiche', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2027, 0, 5, 12) });
+  stored.clear();
+  service.addMovieAlert(693134, 'Dune', 'home', null, 7);
+  service.addAlert('1', 'Zèbre', 1, 2, undefined, '2027-01-04', 7);
+  assert.deepEqual(service.checkAlertsToTrigger(), { alertsToShow: [], alertsToRemove: ['1_s1_e2'] });
+
+  const fetched: string[] = [];
+  const answer = t.mock.method(globalThis, 'fetch', async (url: string) => {
+    fetched.push(decodeURIComponent(url));
+    return { ok: false };
+  });
+  assert.equal(await service.refreshReleaseDates(), false);
+  answer.mock.mockImplementation(async () => ({ ok: true, json: async () => ({ dates: { 'movie:693134': { cinema: '2026-12-01', home: '2027-01-06' }, 'tv:1:1:2': '2027-02-01' } }) }) as never);
+  assert.equal(await service.refreshReleaseDates(), true);
+  assert.deepEqual(fetched, ['https://api.test/api/releases?items=tv:1:1:2,movie:693134']);
+
+  const { alertsToShow, alertsToRemove } = service.checkAlertsToTrigger();
+  assert.deepEqual(alertsToRemove, []);
+  assert.deepEqual(alertsToShow.map(({ id, path, daysUntilAir, message }) => [id, path, daysUntilAir, message]), [['movie_693134', '/movie/693134', 1, 'alerts.notification.homeTomorrow']]);
+  service.dismissAlert('movie_693134');
+  assert.equal(service.checkAlertsToTrigger().alertsToShow.length, 0);
+  assert.equal(service.removeAlert('movie_693134'), true);
+  assert.equal(service.listAlerts().length, 1);
 });

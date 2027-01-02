@@ -420,6 +420,32 @@ test('serverStorageWrites : les listes « Vu » du serveur remplacent celles d�
   const writes = marks.serverStorageWrites([...storage.data.keys()], storage.read, { watched_movie: '[{"id":2}]', watched_tv: '[]', progress_1: '{"a":1}' });
   assert.deepEqual(writes, { watched_movie: '[{"id":2}]', watched_episodes_tv_9: null });
   assert.deepEqual(marks.serverStorageWrites([...storage.data.keys()], storage.read, {}), {});
+  // « À voir » suit aussi, chaque liste avec sa propre garde.
+  assert.deepEqual(marks.serverStorageWrites(['watched_movie', 'watchlist_movie'], () => '[{"id":1}]', { watchlist_movie: '[]' }), { watchlist_movie: '[]' });
+});
+
+test('cas communs aux télés (quitte-a-voir.json) : un titre commencé ou vu quitte « À voir »', () => {
+  for (const { nom, before, after } of JSON.parse(readFileSync(new URL('./fixtures/quitte-a-voir.json', import.meta.url), 'utf8'))) {
+    const storage = memoryStorage(Object.fromEntries(Object.entries(before).map(([key, value]) => [key, JSON.stringify(value)])));
+    const writes = marks.settleWatchlist([...storage.data.keys()], storage.read);
+    assert.deepEqual(Object.fromEntries(Object.entries(writes).map(([key, value]) => [key, value && JSON.parse(value)])), after, nom);
+  }
+});
+
+test('leftWatchlistWrites : la réponse du serveur, entrées abîmées ignorées', () => {
+  const storage = memoryStorage({ watchlist_movie: '[{"id":1},{"id":2},{"id":3}]', watchlist_tv: '[{"id":1}]' });
+  const leftWatchlist = [{ mediaType: 'movie', tmdbId: 1 }, { mediaType: 'movie', tmdbId: 3 }, { mediaType: 'x', tmdbId: 2 }, null];
+  assert.deepEqual(marks.leftWatchlistWrites(storage.read, { leftWatchlist }), { watchlist_movie: '[{"id":2}]' });
+  assert.deepEqual(marks.leftWatchlistWrites(storage.read, {}), {});
+});
+
+test('isTitleInProgress : le serveur d’abord, sinon 5 % en local', () => {
+  const storage = memoryStorage({ progress_1: '{"position":300,"duration":6000}', progress_tv_7_s1_e1: '{"position":10,"duration":6000}' });
+  const keys = [...storage.data.keys()];
+  assert.equal(marks.isTitleInProgress(null, keys, storage.read, 'movie', 1), true);
+  assert.equal(marks.isTitleInProgress(null, keys, storage.read, 'tv', 7), false);
+  assert.equal(marks.isTitleInProgress({ status: 'in_progress', retired: true }, keys, storage.read, 'movie', 1), false);
+  assert.equal(marks.isTitleInProgress({ status: 'in_progress', retired: false }, keys, storage.read, 'tv', 7), true);
 });
 
 test('marksDiffer : le serveur et cet appareil ne disent pas la même chose', () => {

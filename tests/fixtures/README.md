@@ -52,6 +52,8 @@ Cas partagés : `vu.json`. Code du site et de LG : `src/utils/watchProgress.ts`.
 
 Règle du serveur : `API/Mainapi/utils/historyRules.js` (`advancedTitles`, `leaveWatchlist`) et `historyOverview.js`. Les applis l'affichent, elles ne la recalculent pas.
 
+Sans compte, il n'y a pas de serveur : l'appli applique elle-même la sortie d'« À voir ». Cas partagés : `quitte-a-voir.json`. Code du site et de LG : `src/components/profile/watchMarks.ts` (`settleWatchlist`).
+
 - « À voir » : ajouté, pas commencé. « En cours » : au moins 5 % vus, ou un épisode vu. « Vu » : film fini, ou série dont tous les épisodes sortis sont vus. Sous 5 %, rien ne change.
 - Un titre qui avance quitte « À voir ». La réponse de `/api/sync` le dit (`leftWatchlist`). Favoris et listes ne bougent pas.
 - « En cours » se lit sur `/api/history/list?status=in_progress`. Un nouvel épisode sorti y remet une série vue ; `newSeason` annonce une nouvelle saison.
@@ -61,10 +63,11 @@ Règle du serveur : `API/Mainapi/utils/historyRules.js` (`advancedTitles`, `leav
 
 ## Alertes de sortie
 
-Cas partagés : `dates-de-sortie.json`. Dates données par le serveur : `GET /api/releases`.
+Cas partagés : `dates-de-sortie.json` (serveur) et `alertes-films.json` (applis). Dates données par le serveur : `GET /api/releases`.
 
 - Épisode : clé `episodeReleaseAlerts`. Film : clé `movieReleaseAlerts`, une alerte par film, pour la sortie choisie (`home` ou `cinema`).
 - Film sans date connue : `airDate` vaut `null`, l'alerte attend.
+- « M'alerter » propose les sorties à venir. Sortie à la maison inconnue : proposée tant que le film est au cinéma depuis moins d'un an. Rien à proposer : pas de bouton. Délais d'un film : le jour même, 1 jour ou 7 jours avant.
 - Les dates sont relues avant de montrer une alerte. Si une date change, l'alerte la suit et redevient active. Sans réponse, la date connue reste.
 
 ## Épisode suivant
@@ -104,7 +107,7 @@ Cas partagés : `sources.json`. Code du site et de LG : `src/utils/qualityRule.t
 
 Cas partagés : `listes.json`.
 
-- Mêmes clés que le site : favoris, « À voir », « Déjà vus » et listes perso suivent le profil.
+- Mêmes clés que le site : favoris, « À voir », « Vu » et listes perso suivent le profil.
 - Le dernier ajouté est en tête. Un titre déjà présent est retiré.
 - Une liste perso modifiée sur deux appareils garde les titres des deux.
 - Un nom vide ne crée pas et ne renomme pas de liste.

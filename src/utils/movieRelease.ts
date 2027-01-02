@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next';
+import type { MovieAlertRelease } from '@/types/alerts';
 import type { MovieReleaseCatalog, MovieReleaseEntry, MovieReleaseType } from '@/types/movieRelease';
 
 const RELEASE_ADVANCE_MS = 6 * 60 * 60_000;
@@ -38,6 +39,24 @@ export const parseMovieReleases = (data: unknown, primaryDate?: string | null): 
     homeVideo: releases.find(({ type }) => type === 4 || type === 5 || type === 6) ?? null,
     referenceDate: dateOnly(primaryDate) ?? releases[0]?.date ?? null,
   };
+};
+
+/** Jours de sortie pour une alerte, comme `GET /api/releases` du serveur. */
+export const movieReleaseDays = ({ theatrical, homeVideo, referenceDate }: MovieReleaseCatalog): Record<MovieAlertRelease, string | null> => ({
+  cinema: theatrical?.date ?? (homeVideo ? null : referenceDate),
+  home: homeVideo?.date ?? null,
+});
+
+/**
+ * Sorties d'un film qu'on peut encore attendre le jour `today` (AAAA-MM-JJ).
+ * Sortie à la maison inconnue : seulement dans l'année du cinéma, TMDB n'a
+ * souvent pas la date des films plus anciens.
+ */
+export const awaitedReleases = ({ cinema, home }: Record<MovieAlertRelease, string | null>, today: string): MovieAlertRelease[] => {
+  const yearAgo = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
+  const homeAwaited = home ? home > today : !cinema || cinema >= yearAgo;
+  const cinemaAwaited = cinema ? cinema > today : !home;
+  return [...(homeAwaited ? ['home' as const] : []), ...(cinemaAwaited ? ['cinema' as const] : [])];
 };
 
 /** Marge d'affichage de six heures avant le début local du jour annoncé. */

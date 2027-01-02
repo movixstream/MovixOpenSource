@@ -1354,7 +1354,7 @@
     },
     "notReleasedBadge": "Pas sorti",
     "imageMasked": "Image masquée",
-    "alreadyWatched": "Déjà vu",
+    "alreadyWatched": "Vu",
     "currentlyWatching": "En cours de visionnage",
     "resumeEpisode": "Reprendre l'épisode {{episode}} de {{season}}",
     "continueEpisode": "Continuer l'épisode {{episode}} de {{season}}",
@@ -2775,7 +2775,7 @@
     "shareList": "Partager la liste",
     "myLists": "Mes listes",
     "watchlist": "À voir",
-    "watched": "Déjà vu",
+    "watched": "Vu",
     "watching": "En cours",
     "dropped": "Abandonné",
     "planToWatch": "À regarder plus tard",
@@ -3846,7 +3846,7 @@
     "noAlertsDesc": "Visite une page de série et clique sur le bouton d'alerte sur les épisodes à venir",
     "browseShows": "Parcourir les séries",
     "seoTitle": "Mes Alertes - Movix",
-    "seoDescription": "Gère tes alertes d'épisodes de séries TV",
+    "seoDescription": "Gère tes alertes d'épisodes et de films",
     "alertsConfigured": "{{count}} alerte(s) configurée(s)",
     "alreadyReleased": "Déjà sorti",
     "todayRelease": "Aujourd'hui",
@@ -3858,7 +3858,8 @@
     "editAlert": "Modifier l'alerte",
     "deleteAlertTooltip": "Supprimer l'alerte",
     "onSameDay": "Le jour même",
-    "nDaysBefore": "{{count}} jour(s) avant",
+    "nDaysBefore_one": "{{count}} jour avant",
+    "nDaysBefore_other": "{{count}} jours avant",
     "createAlert": "Créer une alerte",
     "removeAlert": "Supprimer l'alerte",
     "deleteAlert": "Supprimer l'alerte",
@@ -3876,9 +3877,11 @@
     "airsOn": "Sort le {{date}}",
     "viewShow": "Voir la série",
     "onReleaseDay": "le jour de la sortie",
-    "daysBeforeRelease": "{{count}} jour(s) avant la sortie",
+    "daysBeforeRelease_one": "{{count}} jour avant la sortie",
+    "daysBeforeRelease_other": "{{count}} jours avant la sortie",
     "sameDay": "Le jour même",
-    "daysBefore": "{{count}} jour(s) avant",
+    "daysBefore_one": "{{count}} jour avant",
+    "daysBefore_other": "{{count}} jours avant",
     "whenNotify": "Quand souhaites-tu être alerté ?",
     "notifyText": "Tu seras alerté {{text}}",
     "showMoreOptions": "Voir plus d'options (3-7 jours)",
@@ -3894,7 +3897,23 @@
       "airsInDays": "{{episodeText}} de {{showName}} sort dans {{count}} jours !",
       "episodeToday": "L'épisode S{{season}} É{{episode}} \"{{episodeName}}\" de {{showName}} sort aujourd'hui !",
       "episodeTomorrow": "L'épisode S{{season}} É{{episode}} \"{{episodeName}}\" de {{showName}} sort demain !",
-      "episodeInDays": "L'épisode S{{season}} É{{episode}} \"{{episodeName}}\" de {{showName}} sort dans {{count}} jours !"
+      "episodeInDays": "L'épisode S{{season}} É{{episode}} \"{{episodeName}}\" de {{showName}} sort dans {{count}} jours !",
+      "homeToday": "{{title}} sort à la maison aujourd'hui !",
+      "homeTomorrow": "{{title}} sort à la maison demain !",
+      "homeInDays": "{{title}} sort à la maison dans {{count}} jours !",
+      "cinemaToday": "{{title}} sort au cinéma aujourd'hui !",
+      "cinemaTomorrow": "{{title}} sort au cinéma demain !",
+      "cinemaInDays": "{{title}} sort au cinéma dans {{count}} jours !"
+    },
+    "dateUnknown": "Date à venir",
+    "viewMovie": "Voir le film",
+    "movie": {
+      "create": "M'alerter",
+      "active": "Alerte activée",
+      "created": "Alerte créée. Si la date change, elle suit.",
+      "which": "Quelle sortie attends-tu ?",
+      "home": "Sortie à la maison",
+      "cinema": "Sortie au cinéma"
     }
   },
   "introAnimation": {
@@ -7174,11 +7193,11 @@
     "tabs": {
       "watchlist": "À voir",
       "favorites": "Favoris",
-      "watched": "Déjà vu",
-      "history": "Historique",
+      "watched": "Vu",
       "alerts": "Alertes",
       "customLists": "Listes",
-      "sessions": "Appareils"
+      "sessions": "Appareils",
+      "inProgress": "En cours"
     },
     "history": {
       "stats": {
@@ -7196,12 +7215,6 @@
         "positions": "Le petit additionne l’endroit où tu t’es arrêté dans chaque film et épisode : il grimpe quand tu avances dans la vidéo ou reprends ailleurs, et ne compte pas les revisionnages.",
         "ok": "Compris"
       },
-      "statusLabel": "Statut",
-      "status": {
-        "inProgress": "En cours",
-        "finished": "Vus",
-        "notStarted": "Non démarrés"
-      },
       "untitled": "Titre inconnu",
       "watchedMark": "Vu",
       "actions": {
@@ -7218,7 +7231,8 @@
         "seasonError": "Impossible de charger les épisodes de cette saison. Réessaie plus tard.",
         "loadingSeason": "Chargement des épisodes de la saison…",
         "loadingSeries": "Chargement des épisodes de la série…",
-        "delete": "Supprimer de l’historique"
+        "delete": "Supprimer de l’historique",
+        "retire": "Retirer"
       },
       "delete": {
         "title": "Supprimer « {{title}} » de l’historique ?",
@@ -7240,10 +7254,10 @@
       "episodesSeen_other": "{{count}} épisodes vus",
       "lastWatched": "Dernière lecture · {{date}}",
       "disabledTitle": "Historique désactivé",
-      "disabledDesc": "Tu as coupé l’historique dans les paramètres : rien n’est enregistré pour ce profil.",
+      "disabledDesc": "Tu as coupé l’historique dans les paramètres : rien n’est enregistré pour ce profil. Ce que tu as vu reste dans « Vu ».",
       "openSettings": "Ouvrir les paramètres",
-      "guestTitle": "Connecte-toi pour garder ton historique",
-      "guestDesc": "L’historique complet est enregistré sur ton compte, pour chaque profil. Il n’existe pas en mode invité.",
+      "guestTitle": "Connecte-toi pour suivre ce que tu regardes",
+      "guestDesc": "Les titres en cours sont enregistrés sur ton compte, pour chaque profil. Ils n’existent pas en mode invité.",
       "unavailableTitle": "Historique indisponible",
       "unavailableDesc": "L’historique ne peut pas être chargé pour le moment. Réessaie un peu plus tard.",
       "networkTitle": "Serveur injoignable",
@@ -7265,14 +7279,13 @@
         "inProgressTitle": "Rien en cours",
         "inProgressDesc": "Lance un film ou un épisode : il apparaîtra ici tant que tu ne l’as pas fini.",
         "finishedTitle": "Aucun titre vu",
-        "finishedDesc": "Les films et séries que tu finis ou marques « Vu » arrivent ici.",
-        "notStartedTitle": "Aucun titre en attente",
-        "notStartedDesc": "Les titres ouverts mais à peine commencés arrivent ici."
+        "finishedDesc": "Les films que tu finis et les séries dont tu as vu tous les épisodes sortis arrivent ici."
       },
       "pagination": "Pages de l’historique",
       "previous": "Précédent",
       "next": "Suivant",
-      "pageOf": "{{page}} / {{pages}}"
+      "pageOf": "{{page}} / {{pages}}",
+      "newSeason": "Nouvelle saison"
     },
     "dates": {
       "alreadyReleased": "Déjà sorti",
@@ -7388,16 +7401,14 @@
     },
     "emptyStates": {
       "watchlistEmpty": "Ta liste est vide.",
-      "watchlistEmptyDesc": "Ajoute un film ou une série depuis sa fiche.",
+      "watchlistEmptyDesc": "Ajoute un film ou une série depuis sa fiche. Il passe tout seul dans « En cours » quand tu le commences.",
       "exploreCatalog": "Explorer le catalogue",
       "noFavorites": "Tu n'as pas encore de favoris",
       "noFavoritesDesc": "Marque tes films, séries, sagas, listes partagées et chaînes TV préférés comme favoris pour les retrouver ici.",
-      "historyEmpty": "Ton historique est vide",
-      "historyEmptyDesc": "Les films, séries et sagas que tu regardes apparaîtront ici.",
       "noSeriesInProgress": "Rien en cours",
       "noSeriesInProgressDesc": "Les films et séries que tu commences à regarder apparaîtront ici, pour reprendre là où tu t'es arrêté.",
       "noAlerts": "Aucune alerte configurée",
-      "noAlertsDesc": "Visite une page de série et clique sur le bouton d'alerte sur les épisodes à venir.",
+      "noAlertsDesc": "Visite la fiche d'une série ou d'un film à venir et active son alerte.",
       "browseSeries": "Parcourir les séries"
     },
     "collectionView": {

@@ -1,4 +1,4 @@
-// Marques « Déjà vu » posées depuis l'onglet « Historique ». Mêmes clés et
+// Marques « Vu » posées depuis l'onglet « En cours ». Mêmes clés et
 // même forme que la fiche film (MovieDetails), la fiche série (TVDetails) et
 // le panneau des épisodes (TvEpisodePanel) :
 // - `watched_movie` / `watched_tv` : tableaux de { id, type, title,
@@ -274,6 +274,73 @@ export function markSeries(read: ReadStorage, item: MarkedTitle, aired: AiredEpi
   };
 }
 
+// --- « À voir » : un titre a un seul état à la fois ------------------------------------
+
+/** Un film, ou une série avec ses épisodes, quitte « À voir ». Rien à retirer : aucune écriture. */
+export function leaveWatchlist(read: ReadStorage, type: 'movie' | 'tv', id: number): Record<string, string | null> {
+  const writes: Record<string, string | null> = {};
+  for (const key of type === 'movie' ? ['watchlist_movie'] : ['watchlist_tv', 'watchlist_tv_episodes']) {
+    const list = parseArray(read(key));
+    const kept = list.filter((entry) => Number(entryId(entry)) !== id);
+    if (kept.length !== list.length) writes[key] = JSON.stringify(kept);
+  }
+  // Sans ces clés d'épisodes, la série reviendrait dans la liste.
+  if (type === 'tv' && read(`watchlist_episodes_tv_${id}`) !== null) writes[`watchlist_episodes_tv_${id}`] = null;
+  return writes;
+}
+
+/** Date de la lecture si au moins 5 % sont vus (`isStarted` du serveur), sinon null. */
+function startedAt(raw: string | null): number | null {
+  const { position, duration, timestamp } = parseRecord(raw) as { position?: unknown; duration?: unknown; timestamp?: string | number };
+  if (typeof position !== 'number' || typeof duration !== 'number' || duration < 60 || position / duration < 0.05) return null;
+  return new Date(timestamp ?? NaN).getTime() || Infinity;
+}
+
+const playedKeys = (keys: string[], type: 'movie' | 'tv', id: number): string[] =>
+  (type === 'movie' ? [`progress_${id}`] : keys.filter((key) => key.startsWith(`progress_tv_${id}_s`)));
+
+/**
+ * « En cours » pour une fiche : ce qu'en dit le serveur, sinon la progression locale.
+ * Un titre retiré d'« En cours » n'a plus d'état jusqu'à la prochaine lecture.
+ */
+export function isTitleInProgress(
+  server: { status: string; retired: boolean } | null,
+  keys: string[], read: ReadStorage, type: 'movie' | 'tv', id: number,
+): boolean {
+  if (server) return server.status === 'in_progress' && !server.retired;
+  return playedKeys(keys, type, id).some((key) => startedAt(read(key)) !== null);
+}
+
+/**
+ * Sans compte, personne d'autre ne range « À voir » : les titres commencés
+ * depuis leur ajout, ou vus, en partent. Pour un compte, le serveur le fait
+ * (`leftWatchlist`). Mêmes cas que les télés : tests/fixtures/quitte-a-voir.json.
+ */
+export function settleWatchlist(keys: string[], read: ReadStorage): Record<string, string | null> {
+  const writes: Record<string, string | null> = {};
+  for (const type of ['movie', 'tv'] as const) {
+    const watched = parseArray(read(listKey(type)));
+    for (const entry of parseArray(read(`watchlist_${type}`))) {
+      const id = Number(entryId(entry));
+      const addedAt = Date.parse((entry as { addedAt?: string } | null)?.addedAt ?? '') || 0;
+      const played = playedKeys(keys, type, id);
+      if (!watched.some((mark) => hasId(mark, id)) && !played.some((key) => (startedAt(read(key)) ?? 0) > addedAt)) continue;
+      Object.assign(writes, leaveWatchlist((key) => writes[key] ?? read(key), type, id));
+    }
+  }
+  return writes;
+}
+
+/** Écritures qui retirent d'« À voir » les titres que le serveur dit partis (réponse de `/api/sync`). */
+export function leftWatchlistWrites(read: ReadStorage, answer: { leftWatchlist?: unknown } | null | undefined): Record<string, string | null> {
+  const writes: Record<string, string | null> = {};
+  for (const title of Array.isArray(answer?.leftWatchlist) ? answer.leftWatchlist : []) {
+    if ((title?.mediaType !== 'movie' && title?.mediaType !== 'tv') || !isCount(title.tmdbId, 1)) continue;
+    Object.assign(writes, leaveWatchlist((key) => writes[key] ?? read(key), title.mediaType, title.tmdbId));
+  }
+  return writes;
+}
+
 // --- Marques venues du serveur --------------------------------------------------------
 
 /** Marque « Vu » posée ou retirée par le serveur (réponse de `/api/sync`) ; série sans épisode = série entière. */
@@ -323,19 +390,20 @@ export function serverMarkWrites(read: ReadStorage, answer: { marked?: unknown; 
 }
 
 /**
- * Écritures qui remplacent les listes « Vu » d'ici par celles du profil sur le
- * serveur (marques changées sur un autre appareil). Un profil sans aucune
- * marque ne vide rien : réponse douteuse, comme au chargement du profil.
+ * Écritures qui remplacent les listes « Vu » et « À voir » d'ici par celles du
+ * profil sur le serveur (titres avancés sur un autre appareil). Une liste absente
+ * de la réponse ne vide rien : réponse douteuse, comme au chargement du profil.
  */
 export function serverStorageWrites(keys: string[], read: ReadStorage, data: unknown): Record<string, string | null> {
-  const isMarkKey = (key: string) => key.startsWith('watched_');
-  const server = Object.fromEntries(Object.entries((data ?? {}) as Record<string, unknown>)
-    .filter((entry): entry is [string, string] => isMarkKey(entry[0]) && typeof entry[1] === 'string'));
-  if (Object.keys(server).length === 0) return {};
   const writes: Record<string, string | null> = {};
-  for (const key of new Set([...keys.filter(isMarkKey), ...Object.keys(server)])) {
-    const value = server[key] ?? null;
-    if (value !== read(key)) writes[key] = value;
+  for (const prefix of ['watched_', 'watchlist_']) {
+    const server = Object.fromEntries(Object.entries((data ?? {}) as Record<string, unknown>)
+      .filter((entry): entry is [string, string] => entry[0].startsWith(prefix) && typeof entry[1] === 'string'));
+    if (Object.keys(server).length === 0) continue;
+    for (const key of new Set([...keys.filter((name) => name.startsWith(prefix)), ...Object.keys(server)])) {
+      const value = server[key] ?? null;
+      if (value !== read(key)) writes[key] = value;
+    }
   }
   return writes;
 }
@@ -481,8 +549,7 @@ const COUNT_FIELD: Record<ListStatus, 'inProgress' | 'finished' | 'notStarted'> 
 /**
  * Applique tout de suite l'effet d'une marque à la page affichée, en
  * attendant la relecture du serveur. Titre terminé : il quitte « En cours »
- * ou « Non démarrés » (compteurs mis à jour) ; déjà dans « Vus », il
- * reste, marqué. Épisodes : leur nombre augmente, borné au total connu.
+ * (compteurs mis à jour) ; déjà dans « Vu », il reste, marqué. Épisodes : leur nombre augmente, borné au total connu.
  */
 export function optimisticUpdate<T extends ListItemShape, L extends ListShape<T>>(
   data: L,
