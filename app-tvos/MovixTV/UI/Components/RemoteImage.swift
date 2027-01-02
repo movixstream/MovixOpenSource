@@ -59,6 +59,10 @@ struct RemoteImage: View {
     var maxPixel: Int = 600
     /// Fond tant que l'image n'est pas là (ou introuvable).
     var placeholder: Color = Theme.surface
+    /// Image entière (logo) au lieu de remplir le cadre.
+    var fit = false
+    /// L'image n'existe pas, ou ne se lit pas.
+    var onMissing: () -> Void = {}
 
     @State private var image: UIImage?
 
@@ -68,7 +72,7 @@ struct RemoteImage: View {
             if let image {
                 Image(uiImage: image)
                     .resizable()
-                    .scaledToFill()
+                    .aspectRatio(contentMode: fit ? .fit : .fill)
                     .transition(.opacity)
             }
         }
@@ -82,6 +86,7 @@ struct RemoteImage: View {
             image = nil
             let loaded = await ImagePipeline.shared.image(url, maxPixel: maxPixel)
             guard !Task.isCancelled else { return }
+            if loaded == nil { onMissing() }
             withAnimation(.easeOut(duration: 0.2)) { image = loaded }
         }
     }

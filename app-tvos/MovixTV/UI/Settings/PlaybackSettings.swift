@@ -17,6 +17,7 @@ struct PlaybackSettingsView: View {
                     PlaybackSettings.setAutoplayNext(on)
                 }
             }
+            SpoilerSettings()
             if let account = model.accounts.account {
                 note("Préférences ci-dessous propres au profil \(account.profileName) sur cette télé.")
             } else {
@@ -47,6 +48,9 @@ struct PlaybackSettingsView: View {
             }
             Button { save(PlaybackPrefs()) } label: { Text("Rétablir les préférences par défaut") }
                 .buttonStyle(PillButtonStyle())
+            block("DNS chiffré 1.1.1.1", EncryptedDns.shared.summary) {
+                yesNo(EncryptedDns.shared.wanted) { EncryptedDns.shared.setWanted($0) }
+            }
         }
         .onAppear { prefs = PlaybackSettings.prefs(scope: scope) }
         // Autre profil choisi : ses préférences.

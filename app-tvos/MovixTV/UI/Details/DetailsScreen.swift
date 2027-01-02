@@ -71,6 +71,9 @@ struct DetailsScreen: View {
                     seasonPicker(details)
                     episodeRow(details)
                 }
+                if let saga = details.saga {
+                    SagaRow(saga: saga)
+                }
                 if !details.cast.isEmpty {
                     CastRow(cast: details.cast)
                 }
@@ -92,6 +95,7 @@ struct DetailsScreen: View {
                     }
                     .focusSection()
                 }
+                CommentsRow(item: details.item, accounts: model.accounts)
             }
             .padding(.leading, 168)
             .padding(.trailing, 80)
@@ -119,7 +123,10 @@ struct DetailsScreen: View {
                 .lineLimit(2)
                 .minimumScaleFactor(0.6)
                 .frame(maxWidth: 1300, alignment: .leading)
-            MetaLine(item: details.item, details: details, showCertification: true)
+            HStack(spacing: 40) {
+                MetaLine(item: details.item, details: details, showCertification: true)
+                VotesLine(item: details.item)
+            }
             if !details.item.overview.isEmpty {
                 Text(verbatim: details.item.overview)
                     .font(Theme.body(27))
@@ -153,6 +160,9 @@ struct DetailsScreen: View {
                 Label(inList ? "Dans ma liste" : "Ma liste", systemImage: inList ? "checkmark" : "plus")
             }
             .buttonStyle(PillButtonStyle())
+
+            TitleActions(item: details.item)
+            CineGraphButton(entity: CineEntity(details.item))
 
             if let clip = trailerClip(details) {
                 Button { trailer = clip } label: {
@@ -221,14 +231,16 @@ struct DetailsScreen: View {
                 ForEach(episodes) { episode in
                     let s = season ?? 1
                     let progress = Library.progress(model.store.values, Library.episodeProgressKey(item.id, season: s, episode: episode.number))
+                    let seen = watched.contains("S\(s)E\(episode.number)") || progress.map(Library.isFinished) == true
                     Button { play(details, season: s, episode: episode) } label: {
                         EpisodeCard(
-                            episode: episode,
-                            watched: watched.contains("S\(s)E\(episode.number)") || progress.map(Library.isFinished) == true,
+                            episode: AntiSpoiler.read(model.store.values).masked(episode, watched: seen),
+                            watched: seen,
                             ratio: progress.map { $0.duration > 0 ? $0.position / $0.duration : 0 }
                         )
                     }
                     .buttonStyle(CardButtonStyle())
+                    .episodeMenu(show: details.item, season: s, episode: episode, watched: seen, episodes: episodes)
                 }
             }
             .padding(.vertical, 20)
@@ -256,6 +268,8 @@ struct DetailsScreen: View {
             guard blocked == nil else { return }
             let loaded = try await model.catalog.details(type: item.type, id: item.id)
             details = loaded
+            // Série cochée avant la sortie d'un épisode : la marque est revue.
+            if model.isIn(.watched, item) { model.settle(loaded.item) }
             if item.type == .tv, season == nil {
                 // Saison de l'épisode à reprendre, sinon la première saison réelle (la 0 est masquée).
                 let wanted = resume?.season

@@ -362,14 +362,15 @@ struct MetaLine: View {
 
 struct Badge: View {
     let text: LocalizedStringKey
+    var size: CGFloat = 26
 
     var body: some View {
         Text(text)
-            .font(Theme.body(26, weight: .bold))
+            .font(Theme.body(size, weight: .bold))
             .foregroundStyle(Theme.text)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 6)
-            .background(RoundedRectangle(cornerRadius: 10).fill(Theme.chip))
+            .padding(.horizontal, size * 0.6)
+            .padding(.vertical, size * 0.23)
+            .background(RoundedRectangle(cornerRadius: size * 0.4).fill(Theme.chip))
     }
 }
 

@@ -26,6 +26,13 @@ nonisolated enum SyncMerge {
             /watchlist_(?:movie|tv)/,
             /watched_(?:movie|tv)/,
             /watched_episodes_tv_\d+/,
+            /favorite_(?:movie|collections)/,
+            /favorites_tv/,
+            /watchlist_collections/,
+            /custom_lists/,
+            /episodeReleaseAlerts/,
+            /live_tv_favorite_channels/,
+            /anti_spoiler/,
         ]
     }
 
@@ -119,6 +126,13 @@ nonisolated enum SyncMerge {
         if same(local, base) { return remote }
         // Titre ouvert des deux côtés : la dernière ouverture gagne.
         if let l = lastAccessed(local), let r = lastAccessed(remote), r > l { return remote }
+        // Liste perso changée des deux côtés : ses titres sont réunis.
+        if var l = local as? [String: Any], let r = remote as? [String: Any], let li = l["items"] as? [Any], let ri = r["items"] as? [Any] {
+            let b = base as? [String: Any]
+            l["items"] = unionLists(li, ri, base: b?["items"] as? [Any] ?? [])
+            if same(l["name"], b?["name"]) { l["name"] = r["name"] }
+            return l
+        }
         return local
     }
 

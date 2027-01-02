@@ -22,7 +22,19 @@ final class SubtitleController {
     @ObservationIgnored private(set) var audioLanguage: String?
     /// Choix fait dans le menu, à retenir pour la version lue (code de langue ou `off`).
     @ObservationIgnored var onRemember: ((Lang, String) -> Void)?
+    /// Répliques du fichier, puis telles qu'elles s'affichent (traduites et décalées).
+    @ObservationIgnored private var original: [SubtitleCue] = []
     @ObservationIgnored private var cues: [SubtitleCue] = []
+    /// Décalage en secondes ; positif : les répliques arrivent plus tard.
+    @ObservationIgnored private(set) var delay: Double = 0
+    @ObservationIgnored private(set) var translation: SubtitleTranslation?
+    /// Message bref à montrer sur la vidéo.
+    @ObservationIgnored var onNotice: ((String) -> Void)?
+    @ObservationIgnored private var translationTask: Task<Void, Never>?
+    /// Traductions faites pour ce titre, par piste et par langue.
+    @ObservationIgnored private var translated: [String: [String: String]] = [:]
+    @ObservationIgnored private var position: Double = 0
+    @ObservationIgnored private let translator: SubtitleTranslator
     @ObservationIgnored private var source: PlaybackSource?
     /// Choix fait dans le menu : il passe avant la règle automatique.
     @ObservationIgnored private var userChoice: SubtitleTrack??
@@ -32,6 +44,7 @@ final class SubtitleController {
 
     init(session: URLSession) {
         self.session = session
+        translator = SubtitleTranslator(session: session)
     }
 
     /// Pistes de la source lue, puis celles trouvées en ligne.
@@ -44,6 +57,8 @@ final class SubtitleController {
         source = nil
         userChoice = nil
         audioLanguage = nil
+        delay = 0
+        translated = [:]
         apply(nil)
     }
 
@@ -94,6 +109,7 @@ final class SubtitleController {
     }
 
     func update(position: Double) {
+        self.position = position
         let now = cues.isEmpty ? nil : Subtitles.text(cues, at: position)
         if now != text { text = now }
     }
@@ -123,7 +139,10 @@ final class SubtitleController {
     private func apply(_ track: SubtitleTrack?) {
         guard track != selected else { return }
         selected = track
-        cues = []
+        translationTask?.cancel()
+        translation = nil
+        original = []
+        rebuild()
         text = nil
         loadTask?.cancel()
         loadTask = nil
@@ -135,10 +154,79 @@ final class SubtitleController {
             guard let (data, _) = try? await session.data(for: request), !Task.isCancelled else { return }
             let parsed = await Task.detached { Subtitles.parse(Subtitles.decode(data)) }.value
             guard !Task.isCancelled, self.selected == track else { return }
-            self.cues = parsed
+            self.original = parsed
+            self.rebuild()
+            self.onChange?()
             self.loadTask = nil
             log.info("sous-titres \(track.lang, privacy: .public) : \(parsed.count) réplique(s)")
         }
+    }
+
+    // MARK: Décalage et traduction
+
+    private func rebuild() {
+        cues = Subtitles.shown(original, delay: delay, translation: translation?.texts ?? [:])
+    }
+
+    /// Décalages proposés, d'un seul geste : le menu du lecteur se ferme après chaque choix.
+    static let delaySteps: [Double] = [0.5, 1, 1.5, 2, 3, 5, 10]
+
+    func setDelay(_ seconds: Double) {
+        delay = Subtitles.clampedDelay(seconds)
+        rebuild()
+        onNotice?(delayTitle)
+        onChange?()
+    }
+
+    private var delayTitle: String { String(localized: "Décalage : \(Self.delayLabel(delay, locale: L10n.locale))", bundle: L10n.bundle) }
+
+    /// Traduit la piste affichée, en commençant par les répliques à venir ;
+    /// `nil` rend le texte d'origine.
+    func translate(to language: String?) {
+        translationTask?.cancel()
+        translation = nil
+        defer {
+            rebuild()
+            onChange?()
+        }
+        guard let language, let track = selected, !original.isEmpty else { return }
+        let key = "\(track.url)|\(language)"
+        let known = translated[key] ?? [:]
+        let chunks = SubtitleTranslator.chunks(original.filter { known[$0.text] == nil }, from: position - delay)
+        translation = SubtitleTranslation(language: language, texts: known, running: !chunks.isEmpty)
+        guard !chunks.isEmpty else { return }
+        translationTask = Task { [translator, log] in
+            // Trois blocs à la fois, comme sur le site.
+            for start in stride(from: 0, to: chunks.count, by: 3) {
+                let found = await withTaskGroup(of: [String: String].self) { group in
+                    for chunk in chunks[start..<min(start + 3, chunks.count)] {
+                        group.addTask { await translator.translate(chunk, to: language) }
+                    }
+                    var all: [String: String] = [:]
+                    for await part in group { all.merge(part) { $1 } }
+                    return all
+                }
+                guard !Task.isCancelled else { return }
+                // Tous les services refusent : les blocs suivants le seraient aussi.
+                if found.isEmpty { break }
+                self.translation?.texts.merge(found) { $1 }
+                self.rebuild()
+            }
+            let texts = self.translation?.texts ?? [:]
+            self.translated[key] = texts
+            self.translation?.running = false
+            log.info("sous-titres traduits : \(texts.count) réplique(s)")
+            if texts.isEmpty {
+                self.translation = nil
+                self.onNotice?(String(localized: "Traduction impossible pour le moment.", bundle: L10n.bundle))
+            }
+            self.onChange?()
+        }
+    }
+
+    /// Langues de traduction proposées : celle de l'appli, puis l'autre, sauf celle de la piste.
+    static func translationLanguages(track: String, app: String) -> [String] {
+        ([app] + ["fr", "en"].filter { $0 != app }).filter { $0 != track }
     }
 
     // MARK: Menu
@@ -156,6 +244,8 @@ final class SubtitleController {
             }
         }
         var children: [UIMenuElement] = [off]
+        // Avant les pistes, qui peuvent être nombreuses.
+        if selected != nil { children.append(UIMenu(options: .displayInline, children: [delayMenu(), translationMenu()].compactMap { $0 })) }
         if !own.isEmpty { children.append(UIMenu(options: .displayInline, children: own.map(action))) }
         let online = Self.shortlist(searched)
         if !online.isEmpty {
@@ -164,6 +254,37 @@ final class SubtitleController {
         }
         return UIMenu(title: String(localized: "Sous-titres", bundle: L10n.bundle),
                       image: UIImage(systemName: "captions.bubble"), children: children)
+    }
+
+    /// « +0,5 s », « 0 s », selon la langue de l'appli.
+    static func delayLabel(_ seconds: Double, locale: Locale) -> String {
+        seconds.formatted(.number.precision(.fractionLength(0...1)).sign(strategy: .always(includingZero: false)).locale(locale)) + " s"
+    }
+
+    private func delayMenu() -> UIMenu {
+        func row(_ value: Double) -> UIAction {
+            UIAction(title: Self.delayLabel(value, locale: L10n.locale), state: value == delay ? .on : .off) { [weak self] _ in self?.setDelay(value) }
+        }
+        return UIMenu(title: delayTitle, image: UIImage(systemName: "timer"), children: [
+            UIMenu(options: .displayInline, children: [row(0)]),
+            UIMenu(title: String(localized: "Plus tard", bundle: L10n.bundle), options: .displayInline, children: Self.delaySteps.map(row)),
+            UIMenu(title: String(localized: "Plus tôt", bundle: L10n.bundle), options: .displayInline, children: Self.delaySteps.map { row(-$0) }),
+        ])
+    }
+
+    private func translationMenu() -> UIMenu? {
+        guard let selected, !original.isEmpty else { return nil }
+        func name(_ code: String) -> String { L10n.locale.localizedString(forLanguageCode: code)?.capitalized(with: L10n.locale) ?? code }
+        let app = L10n.locale.language.languageCode?.identifier ?? "fr"
+        var rows = [UIAction(title: String(localized: "Texte d'origine", bundle: L10n.bundle), state: translation == nil ? .on : .off) {
+            [weak self] _ in self?.translate(to: nil)
+        }]
+        rows += Self.translationLanguages(track: selected.lang, app: app).map { code in
+            let running = translation?.language == code && translation?.running == true
+            return UIAction(title: name(code), subtitle: running ? String(localized: "traduction…", bundle: L10n.bundle) : nil,
+                            state: translation?.language == code ? .on : .off) { [weak self] _ in self?.translate(to: code) }
+        }
+        return UIMenu(title: String(localized: "Traduire", bundle: L10n.bundle), image: UIImage(systemName: "translate"), children: rows)
     }
 
     /// Trois pistes au plus par langue, dans l'ordre de la recherche, 24 en tout.
@@ -179,6 +300,14 @@ final class SubtitleController {
         let name = L10n.locale.localizedString(forLanguageCode: t.lang)?.capitalized(with: L10n.locale) ?? t.lang.uppercased()
         return t.source == nil && t.label != t.lang && t.label != t.lang.uppercased() ? t.label : name
     }
+}
+
+/// Traduction en cours ou finie de la piste affichée.
+nonisolated struct SubtitleTranslation: Equatable, Sendable {
+    var language: String
+    /// Traduction de chaque réplique ; absente, elle garde son texte d'origine.
+    var texts: [String: String] = [:]
+    var running = false
 }
 
 /// Réplique en bas de l'image, au-dessus de la vidéo et sous les commandes.

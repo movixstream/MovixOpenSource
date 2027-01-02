@@ -30,10 +30,22 @@ nonisolated enum Settings {
     static let tmdbKeyName = "movix_tv_tmdb_key"
     static let languageName = "movix_tv_language"
     static let profilePromptName = "movix_tv_profile_prompt"
+    static let liveSoundDelaysName = "movix_tv_live_sound_delays"
 
     /// « Qui regarde ? » au lancement quand le compte a plusieurs profils (oui par défaut).
     static var profilePrompt: Bool {
         UserDefaults.standard.object(forKey: profilePromptName) as? Bool ?? true
+    }
+
+    /// Décalage du son réglé pour un serveur de chaîne, en secondes ; positif : le son arrive plus tard.
+    static func liveSoundDelay(_ server: String) -> Double {
+        UserDefaults.standard.dictionary(forKey: liveSoundDelaysName)?[server] as? Double ?? 0
+    }
+
+    static func setLiveSoundDelay(_ seconds: Double, _ server: String) {
+        var all = UserDefaults.standard.dictionary(forKey: liveSoundDelaysName) ?? [:]
+        all[server] = seconds == 0 ? nil : seconds
+        UserDefaults.standard.set(all, forKey: liveSoundDelaysName)
     }
 
     static var userTmdbKey: String? {
@@ -75,6 +87,7 @@ final class AppModel {
     let registry: RowRegistry
     let api: TmdbClient
     let catalog: Catalog
+    let cineGraph: CineGraphLoader
     let accounts: AccountManager
     let sync: SyncManager
     let movix: MovixApi
@@ -85,6 +98,9 @@ final class AppModel {
     /// Session réseau de l'appli (sous-titres, extraction).
     let session: URLSession
     let updates = UpdateChecker()
+    /// Salon en cours (« Regarder ensemble »), et son invitation à l'écran.
+    var party: WatchParty?
+    var partyPanel = false
     /// Version montrée par l'avis (`Overlay.update`).
     var updateShown: TvUpdateManifest?
 
@@ -97,6 +113,7 @@ final class AppModel {
         self.store = store
         self.registry = registry
         api = TmdbClient(session: session, keyProvider: { Settings.tmdbKey }, languageProvider: { Settings.language.tmdbCode })
+        cineGraph = CineGraphLoader(api: api) { Settings.language.tmdbCode }
         #if DEBUG
         // Tests d'interface : part d'une télé sans code parental ni limite.
         if ProcessInfo.processInfo.environment["MOVIX_PARENTAL_RESET"] == "1" {
@@ -276,8 +293,10 @@ final class AppModel {
 
     // MARK: Bibliothèque locale
 
+    @ObservationIgnored let shelfIndex = ShelfIndex()
+
     func isInWatchlist(_ item: MediaItem) -> Bool {
-        Library.isInWatchlist(store.values, item)
+        isIn(.watchlist, item)
     }
 
     func toggleWatchlist(_ item: MediaItem) {

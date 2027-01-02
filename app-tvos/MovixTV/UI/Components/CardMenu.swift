@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension View {
-    /// Appui long sur l'affiche d'un titre : lire tout de suite, Ma liste.
+    /// Appui long sur l'affiche d'un titre : lire tout de suite, listes, déjà vu.
     func titleMenu(_ item: MediaItem) -> some View {
         modifier(TitleMenu(item: item))
     }
@@ -23,7 +23,7 @@ private struct TitleMenu: ViewModifier {
             Button { play(resume) } label: {
                 Label(resume == nil ? "Lire" : "Reprendre", systemImage: "play.fill")
             }
-            WatchlistMenuButton(item: item)
+            ShelfButtons(item: item)
         }
     }
 
@@ -48,7 +48,7 @@ private struct ContinueMenu: ViewModifier {
             Button { router.open(item) } label: {
                 Label("Voir la fiche", systemImage: "info.circle")
             }
-            WatchlistMenuButton(item: item)
+            ShelfButtons(item: item)
             Button(role: .destructive) { model.hideFromContinue(entry) } label: {
                 Label("Retirer de « Reprendre »", systemImage: "eye.slash")
             }
@@ -56,25 +56,35 @@ private struct ContinueMenu: ViewModifier {
     }
 }
 
-/// Ajoute à Ma liste ou en retire ; sans affiche connue, la fiche est lue d'abord
-/// pour que Ma liste ait son image, comme depuis la fiche.
-private struct WatchlistMenuButton: View {
+/// Ma liste, favoris, déjà vu et listes perso.
+private struct ShelfButtons: View {
     let item: MediaItem
     @Environment(AppModel.self) private var model
+    @Environment(Router.self) private var router
 
     var body: some View {
-        let inList = model.isInWatchlist(item)
-        Button {
-            Task {
-                var target = item
-                if target.posterPath == nil || target.title.isEmpty,
-                   let details = try? await model.catalog.details(type: item.type, id: item.id) {
-                    target = details.item
-                }
-                model.toggleWatchlist(target)
+        let listed = model.isIn(.watchlist, item), favorite = model.isIn(.favorites, item), watched = model.isIn(.watched, item)
+        Button { toggle(.watchlist) } label: {
+            Label(listed ? "Retirer de ma liste" : "Ajouter à ma liste", systemImage: listed ? "minus" : "plus")
+        }
+        Button { toggle(.favorites) } label: {
+            Label(favorite ? "Retirer des favoris" : "Ajouter aux favoris", systemImage: favorite ? "heart.slash" : "heart")
+        }
+        Button { toggle(.watched) } label: {
+            Label(watched ? "Retirer de « Vu »" : "Marquer comme vu", systemImage: watched ? "eye.slash" : "eye")
+        }
+        Button { router.overlay = .lists(item.listItem) } label: { Label("Ajouter à une liste", systemImage: "bookmark") }
+    }
+
+    /// Sans affiche connue, la fiche est lue d'abord : le titre a son image dans la liste.
+    private func toggle(_ shelf: Shelf) {
+        Task {
+            var target = item
+            if target.posterPath == nil || target.title.isEmpty,
+               let details = try? await model.catalog.details(type: item.type, id: item.id) {
+                target = details.item
             }
-        } label: {
-            Label(inList ? "Retirer de ma liste" : "Ajouter à ma liste", systemImage: inList ? "minus" : "plus")
+            model.toggle(shelf, target)
         }
     }
 }

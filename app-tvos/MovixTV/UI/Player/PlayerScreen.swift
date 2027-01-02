@@ -19,6 +19,7 @@ struct PlayerScreen: View {
                 SystemPlayer(controller: controller)
                     .ignoresSafeArea()
                 overlay(controller)
+                if controller.phase == .playing { PartyOverlay(controller: controller) }
                 if controller.phase == .playing, let notice = controller.notice {
                     PlayerNotice(text: notice)
                 }
@@ -40,9 +41,16 @@ struct PlayerScreen: View {
         .task {
             let made = PlayerController(target: target, model: model, onFinish: close)
             controller = made
+            if let party = model.party {
+                party.attach(made)
+                party.start()
+            }
             await made.start()
         }
-        .onDisappear { controller?.stop() }
+        .onDisappear {
+            controller?.stop()
+            model.leaveParty()
+        }
     }
 
     private func close() {

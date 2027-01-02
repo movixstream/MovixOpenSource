@@ -69,9 +69,10 @@ nonisolated struct RowSpec: Decodable, Sendable, Identifiable, Hashable {
         }
     }
 
-    static func isoDay(_ date: Date) -> String {
+    /// Jour de la date, à l'heure de l'appareil : en UTC, la soirée serait déjà demain en Amérique.
+    static func isoDay(_ date: Date, in zone: TimeZone = .current) -> String {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC")!
+        calendar.timeZone = zone
         let c = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
     }
