@@ -2771,7 +2771,7 @@ const TVDetails: React.FC = () => {
         };
       } else {
         const airing = getEpisodeAiring(selectedSeason!, ep.episode_number);
-        const name = shouldHide('episodeNames')
+        const name = shouldHide('episodeNames', watchStatus?.episodeWatched?.[`s${selectedSeason}e${ep.episode_number}`])
           ? getMaskedContent(ep.name, 'episodeNames', undefined, ep.episode_number)
           : `${ep.episode_number}. ${ep.name}`;
         return {
@@ -2975,7 +2975,7 @@ const TVDetails: React.FC = () => {
                         {/* ... Grid item content for standard episodes ... */}
                         <div className="flex flex-col flex-1">
                           <div className="relative aspect-video w-full">
-                            {(ep.still_path || ep.still_url) && !shouldHide('episodeImages') ? (
+                            {(ep.still_path || ep.still_url) && !shouldHide('episodeImages', isEpisodeWatched) ? (
                               (() => {
                                 // `still_url` : image TVmaze complète, laissée telle quelle.
                                 const imageUrl = detailsMediaSlot.width > 0
@@ -3008,7 +3008,7 @@ const TVDetails: React.FC = () => {
                               })()
                             ) : (
                               <div className="w-full h-full bg-white/5 flex items-center justify-center min-h-[150px]">
-                                {shouldHide('episodeImages') ? (
+                                {shouldHide('episodeImages', isEpisodeWatched) ? (
                                   <div className="flex flex-col items-center gap-2 text-gray-400">
                                     <EyeOff className="w-8 h-8" />
                                     <span className="text-sm">{t('details.imageMasked')}</span>
@@ -3064,8 +3064,8 @@ const TVDetails: React.FC = () => {
                             <div className="flex items-start justify-between gap-4">
                               <div className="min-w-0">
                                 {/* Hauteur fixe de deux lignes : la date reste au même niveau sur toutes les cartes. */}
-                                <h4 className="text-lg leading-7 h-14 line-clamp-2 font-medium group-hover:text-red-500 transition-colors" title={shouldHide('episodeNames') ? undefined : ep.name}>
-                                  {shouldHide('episodeNames') ? getMaskedContent(ep.name, 'episodeNames', undefined, ep.episode_number) : `${ep.episode_number}. ${ep.name}`}
+                                <h4 className="text-lg leading-7 h-14 line-clamp-2 font-medium group-hover:text-red-500 transition-colors" title={shouldHide('episodeNames', isEpisodeWatched) ? undefined : ep.name}>
+                                  {shouldHide('episodeNames', isEpisodeWatched) ? getMaskedContent(ep.name, 'episodeNames', undefined, ep.episode_number) : `${ep.episode_number}. ${ep.name}`}
                                 </h4>
                                 <div className="flex flex-wrap items-center gap-3 mt-1 text-sm text-white/60">
                                   {(airing.date || airing.timestamp !== null) && (
@@ -3083,7 +3083,7 @@ const TVDetails: React.FC = () => {
                                 </div>
                                 {ep.overview && (
                                   <EpisodeOverview
-                                    text={shouldHide('episodeOverviews') ? getMaskedContent(ep.overview, 'episodeOverviews') : ep.overview}
+                                    text={shouldHide('episodeOverviews', isEpisodeWatched) ? getMaskedContent(ep.overview, 'episodeOverviews') : ep.overview}
                                     expanded={!!expandedCards[`s${selectedSeason}e${ep.episode_number}`]}
                                     onToggle={toggleCardExpansion(`s${selectedSeason}e${ep.episode_number}`)}
                                     t={t}
@@ -4427,7 +4427,7 @@ const TVDetails: React.FC = () => {
                         >
                           <h4 className="text-gray-400 text-sm mb-1">{t(lastBroadcastAiring.kind === 'aired' ? 'details.lastEpisodeAired' : 'details.airing.lastAnnouncedEpisode')}</h4>
                           <p className="text-gray-200 font-semibold">
-                            {shouldHide('episodeNames') ? (
+                            {shouldHide('episodeNames', watchStatus?.episodeWatched?.[`s${lastBroadcastEpisode.season_number}e${lastBroadcastEpisode.episode_number}`]) ? (
                               getMaskedContent(t('details.maskedInfo'), 'episodeNames')
                             ) : (
                               <>

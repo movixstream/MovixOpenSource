@@ -810,6 +810,17 @@ function normalizeLastUpdated(rawValue) {
   return 0;
 }
 
+// Une lecture ratée n'est pas un compte vide : le prochain envoi écrirait ce
+// vide par-dessus les données.
+// JSON abîmé : on repart de zéro, sinon le compte resterait bloqué.
+function rejectFailedRead(error) {
+  if (error.name === 'SyntaxError') return;
+  throw Object.assign(
+    new SyncPolicyError('Donnees momentanement illisibles', 503, 'DATA_READ_FAILED'),
+    { statusCode: 503 } // lu par les routes OAuth, qui répondraient 401 sinon
+  );
+}
+
 async function readUserData(userType, userId) {
   const filePath = getUserDataFilePath({ usersDir: USERS_DIR, guestsDir: GUESTS_DIR }, userType, userId);
 
@@ -822,6 +833,7 @@ async function readUserData(userType, userId) {
     if (error.code === 'ENOENT') return {};
 
     console.error(`Erreur lors de la lecture des donnees utilisateur ${userType}:${userId}:`, error.message);
+    rejectFailedRead(error);
     return {};
   }
 }
@@ -831,7 +843,7 @@ async function readUserData(userType, userId) {
  * jamais modifier) : vérifier qu'un profil appartient au compte ne demande
  * pas la copie complète des données du compte que fait readUserData.
  * Mêmes erreurs que readUserData : identifiant invalide → SyncPolicyError,
- * fichier absent ou illisible → aucun profil.
+ * fichier absent ou abîmé → aucun profil, lecture ratée → 503.
  */
 async function readAccountProfiles(userType, userId) {
   const filePath = getUserDataFilePath({ usersDir: USERS_DIR, guestsDir: GUESTS_DIR }, userType, userId);
@@ -843,6 +855,7 @@ async function readAccountProfiles(userType, userId) {
     if (error.code === 'ENOENT') return [];
 
     console.error(`Erreur lors de la lecture des donnees utilisateur ${userType}:${userId}:`, error.message);
+    rejectFailedRead(error);
     return [];
   }
 }
@@ -892,7 +905,8 @@ async function readProfileSnapshot(userType, userId, profileId) {
     if (error instanceof SyncPolicyError) throw error;
 
     console.error(`Erreur lors de la lecture des donnees de profil ${userType}:${userId}:${profileId}:`, error.message);
-    return sanitizeProfileData({});
+    rejectFailedRead(error);
+    return { ...sanitizeProfileData({}), unreadable: true };
   }
 }
 
@@ -909,8 +923,11 @@ function scheduleProfileCleanup(userType, userId, profileId) {
   });
 }
 
-async function readProfileData(userType, userId, profileId) {
+// `nullIfUnreadable` : null pour un fichier abîmé, au lieu d'un profil vide
+// qui passerait pour un profil sans aucun réglage choisi.
+async function readProfileData(userType, userId, profileId, { nullIfUnreadable = false } = {}) {
   const snapshot = await readProfileSnapshot(userType, userId, profileId);
+  if (snapshot.unreadable && nullIfUnreadable) return null;
   if (snapshot.changed) scheduleProfileCleanup(userType, userId, profileId);
   return snapshot.data;
 }

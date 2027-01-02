@@ -12,9 +12,13 @@ import AdWaitingScreen from '@/components/AdWaitingScreen';
 import { getAdPopupMode } from '../../utils/adPopupMode';
 import { openInNewTab } from '../../utils/openInNewTab';
 import { safeEmbedUrl } from '../../utils/safeEmbedUrl';
+import { resolveEpisodeAiring } from '../../utils/tvAiring';
+import { followingEpisode, isAired } from '../../utils/nextEpisode';
+import { fetchTmdb } from '../../components/profile/storage';
 import { extractM3u8FromEmbed, extractUqloadFile, extractVidzyM3u8, extractFsvidM3u8, registerServerResolvedSources, type M3u8Result } from '../../utils/extractM3u8';
 import type { SeekStreamingHlsSource } from '../../utils/seekStreamingCandidates';
 import { runExtractionPass, type ExtractionPassResult } from '../../utils/runExtractionPass';
+import { isQualityActive } from '../../utils/sourceQuality';
 import { sortByQuality, sortSourcesByQuality } from '../../utils/sourceQualitySort';
 import { pickAutoSelectedSource, sortHostersByPriority, hosterKeyOf, type SourceAvailability } from '../../utils/sourceAutoSelect';
 import {
@@ -25,7 +29,7 @@ import { detectHoster } from '../../utils/hosterRegistry';
 import { setLastPlayer } from '../../utils/lastPlayerPref';
 import type { TopLevelSourceId } from '../../types/sourcePriority';
 import { getTmdbId, encodeId } from '../../utils/idEncoder';
-import { useAntiSpoilerSettings } from '../../hooks/useAntiSpoilerSettings';
+import { useAntiSpoilerSettings, useSeenEpisodes } from '../../hooks/useAntiSpoilerSettings';
 import { useWrappedTracker } from '../../hooks/useWrappedTracker';
 import { useTmdbImages, withTmdbImageSize } from '../../hooks/useTmdbImages';
 import WatchLoadingScreen from '@/components/watch/loading/WatchLoadingScreen';
@@ -94,6 +98,7 @@ interface NextEpisodeType {
   air_date: string;
   vote_average: number;
   still_path?: string | null;
+  aired: boolean;
   show_id: number;
   show_name: string;
 }
@@ -879,6 +884,7 @@ const WatchTv: React.FC = () => {
 
   // état pour le menu des épisodes
   const [showEpisodesMenu, setShowEpisodesMenu] = useState(false);
+  const isSeen = useSeenEpisodes(id, `${seasonNumber}:${episodeNumber}:${showEpisodesMenu}`);
   const [seasons, setSeasons] = useState<Season[]>([]);
   const [episodes, setEpisodes] = useState<EpisodeInfo[]>([]);
   const [currentEpisodeInfo, setCurrentEpisodeInfo] = useState<EpisodeInfo | null>(null);
@@ -1009,48 +1015,19 @@ const WatchTv: React.FC = () => {
     setLoadingNextEpisode(true);
 
     try {
-      // Check if there's a next episode in the current season
-      const nextEpisodeInCurrentSeason = await isNextEpisodeAvailable(id, seasonNumber, episodeNumber + 1);
-
-      if (nextEpisodeInCurrentSeason) {
-        setNextEpisodeData({
-          season_number: seasonNumber,
-          episode_number: episodeNumber + 1,
-          name: nextEpisodeInCurrentSeason.name,
-          overview: nextEpisodeInCurrentSeason.overview,
-          air_date: nextEpisodeInCurrentSeason.air_date,
-          vote_average: nextEpisodeInCurrentSeason.vote_average,
-          still_path: nextEpisodeInCurrentSeason.still_path,
-          show_id: parseInt(id),
-          show_name: showTitle
-        });
-      } else {
-        // Check if there's a next season
-        const nextSeason = await isNextSeasonAvailable(id, seasonNumber + 1);
-
-        if (nextSeason) {
-          // Check if the first episode of next season is available
-          const firstEpisodeOfNextSeason = await isNextEpisodeAvailable(id, seasonNumber + 1, 1);
-
-          if (firstEpisodeOfNextSeason) {
-            setNextEpisodeData({
-              season_number: seasonNumber + 1,
-              episode_number: 1,
-              name: firstEpisodeOfNextSeason.name,
-              overview: firstEpisodeOfNextSeason.overview,
-              air_date: firstEpisodeOfNextSeason.air_date,
-              vote_average: firstEpisodeOfNextSeason.vote_average,
-              still_path: firstEpisodeOfNextSeason.still_path,
-              show_id: parseInt(id),
-              show_name: showTitle
-            });
-          } else {
-            setNextEpisodeData(null);
-          }
-        } else {
-          setNextEpisodeData(null);
-        }
-      }
+      const found = await findNextEpisode(id, seasonNumber, episodeNumber);
+      setNextEpisodeData(found && {
+        season_number: found.season,
+        episode_number: found.episode,
+        name: found.details.name,
+        overview: found.details.overview,
+        air_date: found.details.air_date,
+        vote_average: found.details.vote_average,
+        still_path: found.details.still_path,
+        aired: found.aired,
+        show_id: parseInt(id),
+        show_name: showTitle
+      });
     } catch (error) {
       console.error('Error checking next episode:', error);
       setNextEpisodeData(null);
@@ -1078,20 +1055,35 @@ const WatchTv: React.FC = () => {
     }
   };
 
-  // Helper function to check if next season exists
-  const isNextSeasonAvailable = async (showId: string, season: number) => {
-    const tvmazeSeasons = await getTvmazeSeasonsOverride(showId);
-    if (tvmazeSeasons) return tvmazeSeasons[season] ? { season_number: season } : null;
-    try {
-      const response = await axios.get(
-        `https://api.themoviedb.org/3/tv/${showId}/season/${season}`,
-        { params: { api_key: TMDB_API_KEY, language: getTmdbLanguage() } }
-      );
-
-      return response.data;
-    } catch (error) {
-      return null;
+  // L'épisode suivant, et s'il est déjà diffusé (le lecteur n'enchaîne que ceux-là).
+  const findNextEpisode = async (showId: string, season: number, episode: number) => {
+    const listed = await getTvmazeSeasonsOverride(showId);
+    if (listed) {
+      // Autre découpage que TMDB (une partie peut aller de 11 à 21) : seules ses propres dates valent.
+      const later = Object.keys(listed).map(Number).filter((n) => n > season && listed[n].length > 0);
+      const details = listed[season]?.find((item) => item.episode_number === episode + 1)
+        ?? (later.length ? listed[Math.min(...later)][0] : null);
+      return details && {
+        season: details.season_number, episode: details.episode_number, details,
+        aired: resolveEpisodeAiring(details, null).kind === 'aired',
+      };
     }
+    const show = await fetchTmdb<{
+      seasons?: Array<{ season_number: number; episode_count: number }>;
+      last_episode_to_air?: { season_number: number; episode_number: number } | null;
+    }>(`/tv/${showId}`);
+    const target = show?.seasons
+      ? followingEpisode(show.seasons.map((s) => ({ season: s.season_number, episodes: s.episode_count })), { season, episode })
+      : { season, episode: episode + 1 };
+    const details = target && await isNextEpisodeAvailable(showId, target.season, target.episode);
+    if (!target || !details) return null;
+    const last = show?.last_episode_to_air;
+    return {
+      ...target, details,
+      aired: last
+        ? isAired(target, { season: last.season_number, episode: last.episode_number })
+        : resolveEpisodeAiring(details, null).kind === 'aired',
+    };
   };
 
   // Check loading states to finish overall loading
@@ -2630,7 +2622,7 @@ const WatchTv: React.FC = () => {
                 })),
                 { category: 'moviesTv', topLevel: 'bravo' },
               );
-              const allUnknownBv = qualitySort === 'manual' && sortedBravo.every((s: any) => s.type === 'unknown');
+              const allUnknownBv = !isQualityActive(qualitySort) && sortedBravo.every((s: any) => s.type === 'unknown');
               const bestBravo = allUnknownBv
                 ? localBravoSources[localBravoSources.length - 1]
                 : sortedBravo[0];
@@ -2904,7 +2896,7 @@ const WatchTv: React.FC = () => {
         };
 
         const { qualitySort } = getSourcePriorityPrefs().categories.moviesTv;
-        const measuring = qualitySort === 'manual' ? null : sortSourcesByQuality({
+        const measuring = !isQualityActive(qualitySort) ? null : sortSourcesByQuality({
           nexus_hls: finalHlsSources,
           bravo: canUseBravo ? localBravoSources : [],
           mp4: fetchedMp4Sources,
@@ -2968,7 +2960,7 @@ const WatchTv: React.FC = () => {
             { id: 'nexus_file', hasData: finalFileSources.length > 0 },
             { id: 'bravo', hasData: localBravoSources.length > 0 && canUseBravo, items: localBravoSources },
             { id: 'mp4', hasData: fetchedMp4Sources.length > 0, items: fetchedMp4Sources },
-            { id: 'darkino', hasData: !!(darkinoResult && darkinoResult.available && darkinoResult.sources.length > 0) },
+            { id: 'darkino', hasData: !!(darkinoResult && darkinoResult.available && darkinoResult.sources.length > 0), items: (darkinoResult || undefined)?.sources },
             { id: 'fstream', hasData: fstreamProcessedSources.length > 0, items: fstreamProcessedSources },
             { id: 'omega', hasData: !!(isOmegaAvailable && rawOmegaData) },
             { id: 'wiflix', hasData: wiflixProcessedSources.length > 0, items: wiflixProcessedSources },
@@ -3881,7 +3873,8 @@ const WatchTv: React.FC = () => {
   }), [showTitle, backdropPath]);
 
   const hlsNextEpisodeProp = useMemo(() => (
-    nextEpisodeData ? {
+    // Pas encore sorti : le lecteur ne le propose pas et n'enchaîne pas.
+    nextEpisodeData?.aired ? {
       seasonNumber: nextEpisodeData.season_number,
       episodeNumber: nextEpisodeData.episode_number,
       name: nextEpisodeData.name,
@@ -4517,7 +4510,7 @@ const WatchTv: React.FC = () => {
                 {currentEpisodeInfo && (
                   <div className="p-4 border-b border-gray-800/50 flex gap-3">
                     {currentEpisodeInfo.still_path && (
-                      shouldHide('episodeImages') ? (
+                      shouldHide('episodeImages', isSeen(seasonNumber, episodeNumber)) ? (
                         <div className="w-24 h-auto rounded object-cover bg-gray-800 flex items-center justify-center min-h-[60px]">
                           <span className="text-xs text-gray-400">{t('watch.hiddenImage')}</span>
                         </div>
@@ -4534,12 +4527,12 @@ const WatchTv: React.FC = () => {
                         S{seasonNumber} E{episodeNumber} — {t('watch.watching')}
                       </div>
                       <h4 className="text-white font-medium mb-1">
-                        {shouldHide('episodeNames')
+                        {shouldHide('episodeNames', isSeen(seasonNumber, episodeNumber))
                           ? getMaskedContent(currentEpisodeInfo.name, 'episodeNames', undefined, episodeNumber)
                           : `${episodeNumber}. ${currentEpisodeInfo.name}`}
                       </h4>
                       <p className="text-xs text-gray-300 line-clamp-3">
-                        {shouldHide('episodeOverviews')
+                        {shouldHide('episodeOverviews', isSeen(seasonNumber, episodeNumber))
                           ? getMaskedContent(currentEpisodeInfo.overview || t('watch.noDescriptionAvailable'), 'episodeOverviews', undefined, episodeNumber)
                           : (currentEpisodeInfo.overview || t('watch.noDescriptionAvailable'))}
                       </p>
@@ -4563,7 +4556,7 @@ const WatchTv: React.FC = () => {
                           }`}
                       >
                         {episode.still_path ? (
-                          shouldHide('episodeImages') ? (
+                          shouldHide('episodeImages', isSeen(selectedSeasonNumber, episode.episode_number)) ? (
                             <div className="w-20 h-12 bg-gray-800 rounded flex items-center justify-center">
                               <span className="text-xs text-gray-400">{t('watch.hiddenImage')}</span>
                             </div>
@@ -4582,7 +4575,7 @@ const WatchTv: React.FC = () => {
                         <div className="flex-1 text-left">
                           <div className="text-xs text-gray-400">{t('watch.episodeN', { n: episode.episode_number })}</div>
                           <h5 className="text-sm text-white font-medium line-clamp-1">
-                            {shouldHide('episodeNames')
+                            {shouldHide('episodeNames', isSeen(selectedSeasonNumber, episode.episode_number))
                               ? getMaskedContent(episode.name, 'episodeNames', undefined, episode.episode_number)
                               : `${episode.episode_number}. ${episode.name}`}
                           </h5>

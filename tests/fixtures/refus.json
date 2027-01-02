@@ -1,0 +1,14 @@
+{
+  "refus": [
+    {"name": "Changement mal formé : abandonné", "status": 400, "dropped": true},
+    {"name": "Accès refusé : abandonné", "status": 403, "dropped": true},
+    {"name": "Profil supprimé : abandonné", "status": 404, "dropped": true},
+    {"name": "Trop de données : abandonné", "status": 413, "dropped": true},
+    {"name": "Session à renouveler : gardé", "status": 401, "dropped": false},
+    {"name": "Délai dépassé : gardé", "status": 408, "dropped": false},
+    {"name": "Trop de demandes : gardé", "status": 429, "dropped": false},
+    {"name": "Panne du serveur : gardé", "status": 500, "dropped": false},
+    {"name": "Serveur en redémarrage : gardé", "status": 503, "dropped": false},
+    {"name": "Pas de réponse : gardé", "status": null, "dropped": false}
+  ]
+}
