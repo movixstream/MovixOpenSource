@@ -14,6 +14,7 @@ Jetpack Compose for TV et Media3.
   ([`ffmpeg/`](ffmpeg/README.md)).
 - Extraction des lecteurs embed directement sur la télé, sans WebView : le
   userscript Movix tourne dans QuickJS (module `extractor/`).
+- TV en direct : chaînes, favoris et rencontres sportives (avec une clé VIP).
 - Lecteur web avec bloqueur de pubs ([`adblock/`](adblock/README.md)).
 - Liaison au compte Movix par un code affiché sur la télé ; profils du compte,
   avec la restriction d'âge des profils enfant.
