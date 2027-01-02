@@ -41,4 +41,10 @@
     <string name="player_quality_down">not responding</string>
     <string name="player_quality_unknown">quality not reported</string>
     <string name="player_quality_unreadable">can\'t play on this TV (%1$s)</string>
+
+    <!-- Aucune source ne se lance : la vraie raison, et la page du site en QR. -->
+    <string name="player_watch_site">Watch on the website</string>
+    <string name="player_season_missing">Season %1$d not found.</string>
+    <string name="player_episode_missing">Episode %1$d not found in season %2$d.</string>
+    <string name="player_players_down">This episode\'s players are not responding right now. Try again in a minute.</string>
 </resources>

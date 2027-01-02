@@ -38,6 +38,7 @@ const { recordEvent: recordOAuthAppEvent, grantVip: grantVipFromAppBalance } = r
 const { verifyAccessKey } = require('../checkVip');
 const { settleSeriesMarks } = require('../utils/historyRules');
 const { ensureSafeProfileId, getProfileFilePath, validateProfileName, SyncPolicyError } = require('../utils/syncPolicy');
+const parental = require('../utils/parentalCode');
 const { v4: uuidv4 } = require('uuid');
 const {
   createVipInvoice,
@@ -46,6 +47,7 @@ const {
   refreshInvoiceStatus,
   serializePublicInvoice,
 } = require('../utils/vipDonations');
+const { readAlerts, writeTitleAlerts } = require('../utils/profileAlerts');
 
 const router = express.Router();
 
@@ -71,7 +73,7 @@ const oauthPreviewLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   validate: { xForwardedForHeader: false, ip: false },
-  message: { error: 'too_many_requests', error_description: 'Trop de requêtes OAuth, réessayez dans un instant.' },
+  message: { error: 'too_many_requests', error_description: 'Trop de requêtes OAuth, réessaie dans un instant.' },
 });
 
 const oauthTokenLimiter = rateLimit({
@@ -83,7 +85,7 @@ const oauthTokenLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   validate: { xForwardedForHeader: false, ip: false },
-  message: { error: 'too_many_requests', error_description: 'Trop de requêtes de token, réessayez dans un instant.' },
+  message: { error: 'too_many_requests', error_description: 'Trop de requêtes de token, réessaie dans un instant.' },
 });
 
 // Même plafond que la route publique /vip/invoices/:publicId/check : chaque
@@ -98,7 +100,7 @@ const oauthInvoiceCheckLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   validate: { xForwardedForHeader: false, ip: false },
-  message: { error: 'too_many_requests', error_description: 'Trop de vérifications de facture, réessayez plus tard.' },
+  message: { error: 'too_many_requests', error_description: 'Trop de vérifications de facture, réessaie plus tard.' },
 });
 
 const OAUTH_SCOPE_IMPLICATIONS = {
@@ -519,7 +521,7 @@ router.get('/authorize/preview', oauthPreviewLimiter, async (req, res) => {
       return res.status(400).json({
         success: false,
         error: 'invalid_grant',
-        error_description: 'Cette demande OAuth a déjà été utilisée. Regénérez une nouvelle demande depuis Movix Translate.',
+        error_description: 'Cette demande OAuth a déjà été utilisée. Regénère une nouvelle demande depuis Movix Translate.',
         client: getOAuthClientPublicMetadata(authorizeRequest.client),
       });
     }
@@ -984,6 +986,11 @@ router.post('/vip/invoices/:publicId/check', setNoStore, oauthInvoiceCheckLimite
 // Profile endpoints (scopes: profile.list, profile.manage)
 // ---------------------------------------------------------------------------
 
+// Même règle que les routes de profils du site : `code` distingue les refus.
+function sendParentalRefusal(res, { status, code, error }) {
+  return res.status(status).json({ error: 'access_denied', error_description: error, code });
+}
+
 function serializeProfile(profile) {
   return {
     id: profile.id,
@@ -1070,6 +1077,8 @@ router.post('/profiles', async (req, res) => {
     if (profiles.length >= 5) {
       return sendOauthJsonError(res, 400, 'invalid_request', 'Maximum 5 profils autorisés');
     }
+    const refused = await parental.refusal(tokenRecord, userData, req.body?.parentalCode);
+    if (refused) return sendParentalRefusal(res, refused);
 
     const newProfile = {
       id: uuidv4(),
@@ -1139,9 +1148,12 @@ router.put('/profiles/:profileId', async (req, res) => {
     if (avatar) profiles[profileIndex].avatar = avatar;
     if (ageRestriction !== undefined) {
       const validAgeRestrictions = [0, 7, 12, 16, 18];
-      profiles[profileIndex].ageRestriction = validAgeRestrictions.includes(Number(ageRestriction))
-        ? Number(ageRestriction)
-        : 0;
+      const target = validAgeRestrictions.includes(Number(ageRestriction)) ? Number(ageRestriction) : 0;
+      if (parental.loosens(profiles[profileIndex].ageRestriction || 0, target)) {
+        const refused = await parental.refusal(tokenRecord, userData, req.body?.parentalCode);
+        if (refused) return sendParentalRefusal(res, refused);
+      }
+      profiles[profileIndex].ageRestriction = target;
     }
 
     userData.profiles = profiles;
@@ -1176,6 +1188,9 @@ router.delete('/profiles/:profileId', async (req, res) => {
     if (profileIndex === -1) {
       return sendOauthJsonError(res, 404, 'not_found', 'Profil introuvable');
     }
+
+    const refused = await parental.refusal(tokenRecord, userData, req.body?.parentalCode);
+    if (refused) return sendParentalRefusal(res, refused);
 
     const isLastProfile = profiles.length <= 1;
     const wasDefault = profiles[profileIndex].isDefault;
@@ -1984,13 +1999,11 @@ router.get('/continue-watching', async (req, res) => {
 });
 
 // ────────────────────────────────────────────────────────────────────────────
-// ALERTES — episodeReleaseAlerts (notifications nouvelles saisons / sorties)
+// ALERTES (stockage : utils/profileAlerts.js)
 //
-// Stockées dans le profile data sous la clé `episodeReleaseAlerts` comme
-// array d'objets `{ id, type, title, ...}`. On expose 3 routes :
-//   GET    /alerts             → liste
-//   POST   /alerts             → souscrit  body { tmdb_id, media_type, title? }
-//   DELETE /alerts/:type/:id   → désabonne
+//   GET    /alerts             → liste ; `target` : `episode` (posée sur le site) ou `title`
+//   POST   /alerts             → souscrit à un titre  body { tmdb_id, media_type, title? }
+//   DELETE /alerts/:type/:id   → désabonne d'un titre
 // ────────────────────────────────────────────────────────────────────────────
 
 router.get('/alerts', async (req, res) => {
@@ -1998,7 +2011,8 @@ router.get('/alerts', async (req, res) => {
     const tokenRecord = await getOauthTokenAuth(req, ['alerts.read']);
     const profileId = await resolveLibraryProfileId(tokenRecord, req.query?.profileId);
     const profileData = await readProfileData(tokenRecord.userType, tokenRecord.userId, profileId);
-    const alerts = parseJsonArray(profileData.episodeReleaseAlerts);
+    const { episodes, titles } = readAlerts(profileData);
+    const alerts = [...episodes.map((it) => ({ ...it, target: 'episode' })), ...titles.map((it) => ({ ...it, target: 'title' }))];
     return res.json({ success: true, profileId, alerts });
   } catch (error) {
     return sendOauthJsonError(res, error.statusCode || 401, error.oauthError || 'invalid_token', error.message || 'Impossible de récupérer les alertes');
@@ -2016,10 +2030,10 @@ router.post('/alerts', async (req, res) => {
 
     const profileId = await resolveLibraryProfileId(tokenRecord, req.body?.profileId);
     const result = await withProfileMutation(tokenRecord, profileId, (profileData) => {
-      const current = parseJsonArray(profileData.episodeReleaseAlerts).filter((it) => it && typeof it === 'object');
+      const current = readAlerts(profileData).titles;
       const filtered = current.filter((it) => !(it.id === tmdbId && it.type === mediaType));
       const newItem = { id: tmdbId, type: mediaType, title, addedAt: new Date().toISOString() };
-      profileData.episodeReleaseAlerts = JSON.stringify([newItem, ...filtered]);
+      writeTitleAlerts(profileData, [newItem, ...filtered]);
       return { item: newItem };
     });
 
@@ -2038,10 +2052,10 @@ router.delete('/alerts/:mediaType/:tmdbId', async (req, res) => {
     if (!Number.isInteger(tmdbId) || tmdbId <= 0 || tmdbId > 10_000_000) return sendOauthJsonError(res, 400, 'invalid_request', 'tmdbId invalide');
     const profileId = await resolveLibraryProfileId(tokenRecord, req.query?.profileId);
     const result = await withProfileMutation(tokenRecord, profileId, (profileData) => {
-      const current = parseJsonArray(profileData.episodeReleaseAlerts).filter((it) => it && typeof it === 'object');
+      const current = readAlerts(profileData).titles;
       const next = current.filter((it) => !(it.id === tmdbId && it.type === mediaType));
       // Idempotent : réécrit même si alerte absente.
-      profileData.episodeReleaseAlerts = JSON.stringify(next);
+      writeTitleAlerts(profileData, next);
       return { removed: next.length < current.length };
     });
     return res.json({ success: true, profileId, ...result });

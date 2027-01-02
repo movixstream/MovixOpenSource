@@ -6,7 +6,8 @@ import {
   getAnimeMatcherForId, getSearchNameForId, searchWithFallback, shouldDefaultAnimeModeToOff,
   shouldHideAnimeModeForId,
 } from '@/utils/searchUtils';
-import type { AnimeData, TVShow } from './tvData';
+import { latestLocalEpisode } from '@/utils/titleHistoryMerge';
+import { animeSeasonNumber, type AnimeData, type TVShow } from './tvData';
 
 const MAIN_API = import.meta.env.VITE_MAIN_API;
 
@@ -15,6 +16,20 @@ const withoutEmptySeasons = (anime: AnimeSamaCandidate): AnimeData => ({
   ...(anime as AnimeData),
   seasons: (anime as AnimeData).seasons.filter((season) => season?.episodes?.length > 0),
 });
+
+/**
+ * Mode anime ouvert d'office : pas pour les séries réglées pour démarrer en
+ * mode standard, ni quand l'épisode en cours n'existe pas dans Anime-Sama
+ * (la fiche proposerait un autre épisode).
+ */
+const opensInAnimeMode = (id: string, anime: AnimeData | null): boolean => {
+  if (!anime?.seasons?.length || shouldDefaultAnimeModeToOff(id)) return false;
+  const current = latestLocalEpisode(id, localStorage);
+  return !current || anime.seasons.some((season, index) => (
+    animeSeasonNumber(season, index) === current.season
+    && season.episodes.some((episode) => episode.index === current.episode)
+  ));
+};
 
 /**
  * Mode anime de la fiche série : l'œuvre Anime-Sama qui correspond à la série
@@ -89,14 +104,13 @@ export function useTvAnime({ id, tvShow, looksLikeAnime, englishName, alternativ
     }
   }, [tvShow, englishName, alternativeTitles]);
 
-  // Profil d'anime : on cherche l'œuvre et on passe en mode anime, sauf pour
-  // les séries réglées pour démarrer en mode standard.
+  // Profil d'anime : on cherche l'œuvre et on passe en mode anime.
   useEffect(() => {
     if (!looksLikeAnime) return;
     let cancelled = false;
     void loadAnimeData().then((found) => {
       if (cancelled) return;
-      setAnimeMode(Boolean(found?.seasons?.length) && !shouldDefaultAnimeModeToOff(id || ''));
+      setAnimeMode(opensInAnimeMode(id || '', found));
     });
     return () => { cancelled = true; };
   }, [id, looksLikeAnime, loadAnimeData]);
@@ -117,7 +131,7 @@ export function useTvAnime({ id, tvShow, looksLikeAnime, englishName, alternativ
       if (!found.seasons.length) return;
       setAnimeData(found);
       setLinkedByTmdb(true);
-      setAnimeMode(!shouldDefaultAnimeModeToOff(id || ''));
+      setAnimeMode(opensInAnimeMode(id || '', found));
     });
     return () => { cancelled = true; };
   }, [id, tvShow?.id, looksLikeAnime]);

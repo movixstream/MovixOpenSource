@@ -4,7 +4,7 @@ import { ListOrdered, GripVertical, Pin, Settings, RotateCcw } from 'lucide-reac
 import TutoLayout, { TutoSection } from '../../components/TutoLayout';
 
 const inlineIconClass =
-  'inline-block w-4 h-4 align-text-bottom mx-0.5 text-zinc-200';
+  'inline-block w-4 h-4 align-text-bottom mx-0.5 text-gray-200';
 
 const PrioriteSourcesPage: React.FC = () => {
   const { t } = useTranslation();

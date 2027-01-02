@@ -25,11 +25,11 @@ nonisolated enum ContinueHidden {
         defaults.set(all, forKey: key(scope))
     }
 
-    /// Retiré, et pas relu depuis.
+    /// Retiré, et pas rouvert depuis.
     static func isHidden(_ entry: ContinueEntry, in hidden: [String: String]) -> Bool {
         guard let at = hidden[entry.mediaKey].flatMap(date) else { return false }
-        guard let watched = date(entry.progress.timestamp) else { return true }
-        return watched <= at
+        let seen = [entry.progress.timestamp, entry.openedAt ?? ""].compactMap(date).max()
+        return seen.map { $0 <= at } ?? true
     }
 
     static func date(_ raw: String) -> Date? {

@@ -116,7 +116,7 @@ function Thumb({ episode, onPlay }: { episode: TvEpisodeItem; onPlay: () => void
         className={cn(
           'relative block aspect-video w-full overflow-hidden rounded-[10px] bg-gray-900 md:rounded-xl',
           DETAILS_IMAGE_EDGE,
-          'transition-transform duration-200 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100',
+          'transition-transform duration-200 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100',
           outlined && cn(CURRENT_OUTLINE, 'outline-offset-2 md:outline-offset-[3px]'),
         )}
       >

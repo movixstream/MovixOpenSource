@@ -53,16 +53,14 @@ nonisolated struct StreamProbe: Sendable {
         }
     }
 
-    /// Variantes des sources qui ont répondu avant `total`, par `PlaybackSource.id` ;
-    /// lues avant de lancer, sans faire attendre davantage.
+    /// Réponses des sources, par `PlaybackSource.id` ; lues avant de lancer, sans
+    /// attendre au-delà de `total`.
     @concurrent
-    func variants(_ sources: [PlaybackSource], total: Duration = .seconds(4)) async -> [String: [Variant]] {
+    func outcomes(_ sources: [PlaybackSource], total: Duration = .seconds(4)) async -> [String: ProbeOutcome] {
         await withTaskGroup(of: (String, ProbeOutcome).self) { group in
             for source in sources { group.addTask { (source.id, await probe(source, total: total)) } }
-            var out: [String: [Variant]] = [:]
-            for await (id, outcome) in group {
-                if case .found(let variants) = outcome { out[id] = variants }
-            }
+            var out: [String: ProbeOutcome] = [:]
+            for await (id, outcome) in group { out[id] = outcome }
             return out
         }
     }

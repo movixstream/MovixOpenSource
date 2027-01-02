@@ -31,6 +31,8 @@ class ApiHostRedirectTest {
     private val server = MockWebServer()
     private val moved = mutableSetOf("api.movix.miami")
     private val good = mutableSetOf("api.movix.luxe", "ailleurs.test")
+    /** Réponse de movix.online, injoignable si elle est vide. */
+    private var announced = ""
     private val hostsWithKey = CopyOnWriteArrayList<String>()
 
     @Before
@@ -38,6 +40,7 @@ class ApiHostRedirectTest {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val host = request.url.host
+                if (host == "movix.online") return MockResponse(body = announced)
                 if (request.headers["x-access-key"] != null) hostsWithKey += host
                 return if (host in moved) {
                     MockResponse.Builder().code(302).setHeader("Location", "http://ailleurs.test:${server.port}/").build()
@@ -56,7 +59,7 @@ class ApiHostRedirectTest {
     private val base = OkHttpClient.Builder()
         .dns(object : Dns {
             override fun lookup(hostname: String): List<InetAddress> =
-                if (hostname in moved || hostname in good) listOf(InetAddress.getLoopbackAddress()) else throw UnknownHostException(hostname)
+                if (hostname in moved || hostname in good || hostname == "movix.online" && announced.isNotEmpty()) listOf(InetAddress.getLoopbackAddress()) else throw UnknownHostException(hostname)
         })
         .addInterceptor { chain ->
             val url = chain.request().url.newBuilder().scheme("http").port(server.port).build()
@@ -69,7 +72,7 @@ class ApiHostRedirectTest {
             if (method.returnType == SharedPreferences.Editor::class.java) self else null
         }
         val prefs = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(SharedPreferences::class.java)) { _, method, _ ->
-            if (method.name == "edit") editor else kept
+            when (method.name) { "edit" -> editor; "getString" -> kept; else -> null }
         } as SharedPreferences
         val context = object : ContextWrapper(null) {
             override fun getSharedPreferences(name: String?, mode: Int) = prefs
@@ -94,24 +97,62 @@ class ApiHostRedirectTest {
     @Test
     fun searchSkipsADomainThatRedirects() = assertEquals("api.movix.luxe", resolver(kept = null).current())
 
-    /** Tous redirigent : un seul nouvel essai, et la clé ne va jamais ailleurs. */
+    /** Tous redirigent : la clé ne va jamais ailleurs. */
     @Test
     fun allDomainsRedirect() {
         moved += "api.movix.luxe"
         good -= "api.movix.luxe"
         assertThrows(IOException::class.java) { runBlocking { api(resolver(kept = "api.movix.miami")).checkVip("VIP-essai") } }
-        assertEquals(listOf("api.movix.miami", "api.movix.luxe"), hostsWithKey)
+        assertEquals(listOf("api.movix.miami"), hostsWithKey)
     }
 
-    /** Aucun autre domaine : celui qui redirige reste utilisé, car il sert encore les appels sans clé. */
+    /** Un domaine qui renvoie ailleurs n'est jamais retenu, même seul. */
     @Test
-    fun theOnlyDomainIsKeptForKeylessCalls() {
+    fun aRedirectingDomainIsNeverKept() {
         good -= "api.movix.luxe"
         val hosts = resolver(kept = "api.movix.miami")
         assertThrows(IOException::class.java) { runBlocking { api(hosts).checkVip("VIP-essai") } }
-        assertEquals(listOf("api.movix.miami"), hostsWithKey)
-        assertEquals("api.movix.miami", hosts.current())
-        assertEquals("api.movix.miami", resolver(kept = null).current())
-        assertEquals("""{"vip":true}""", runBlocking { api(hosts).getSource("api/fstream/movie/1", emptyMap()) }?.body)
+        assertEquals("api.movix.men", hosts.current())
+        assertEquals("api.movix.men", resolver(kept = null).current())
+    }
+
+    private fun announce(vararg domains: String) {
+        announced = domains.joinToString(",", """{"active":[""", "]}") { """{"url":"https://$it"}""" }
+    }
+
+    /** Domaine inconnu : proposé, jamais utilisé avant l'accord. */
+    @Test
+    fun anUnknownDomainWaitsForConsent() {
+        announce("inconnu.test")
+        good += "api.inconnu.test"
+        val hosts = resolver(kept = "api.inconnu.test")
+        assertEquals("api.movix.luxe", hosts.current())
+        assertEquals("inconnu.test", hosts.proposed.value)
+        assertEquals(true, runBlocking { api(hosts).checkVip("VIP-essai") }.vip)
+        assertEquals(listOf("api.movix.luxe"), hostsWithKey)
+        hosts.accept("inconnu.test")
+        assertEquals("api.inconnu.test", hosts.current())
+        assertEquals(null, hosts.proposed.value)
+    }
+
+    @Test
+    fun aRefusedDomainIsNotProposedAgain() {
+        announce("inconnu.test")
+        good += "api.inconnu.test"
+        val hosts = resolver(kept = null)
+        hosts.current()
+        hosts.refuse("inconnu.test")
+        hosts.refresh(failed = "api.movix.luxe")
+        assertEquals(null, hosts.proposed.value)
+    }
+
+    /** Une adresse connue est encore annoncée et répond : rien à demander. */
+    @Test
+    fun nothingIsAskedWhileAKnownDomainIsAnnounced() {
+        announce("inconnu.test", "movix.luxe")
+        good += "api.inconnu.test"
+        val hosts = resolver(kept = null)
+        assertEquals("api.movix.luxe", hosts.current())
+        assertEquals(null, hosts.proposed.value)
     }
 }

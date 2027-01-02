@@ -93,13 +93,13 @@ const EmblaCarouselPlatforms: React.FC<EmblaCarouselPlatformsProps> = ({ title, 
   return (
     <div className="w-full relative group/carousel -mx-3 md:-mx-4">
       {title && (
-        <div className="flex justify-between items-center mb-2 px-4 md:px-6 relative z-10">
+        <div className="flex justify-between items-center mb-2 px-3 md:px-4 relative z-10">
           <h2 className="section-title">{title}</h2>
         </div>
       )}
       <div className="relative w-full">
         <div className="overflow-visible" ref={emblaRef}>
-          <div className="flex gap-6 pr-8 md:pr-16 py-8 pl-4 md:pl-6 touch-pan-y touch-pinch-zoom">
+          <div className="flex gap-6 pr-8 md:pr-16 py-8 pl-3 md:pl-4 touch-pan-y touch-pinch-zoom">
             {items.map((platform) => (
               <div key={platform.id} className="flex-none">
                 <Link to={platform.route} className="platform-link block w-[250px] h-[150px] group select-none">
@@ -186,7 +186,7 @@ const EmblaCarouselPlatforms: React.FC<EmblaCarouselPlatformsProps> = ({ title, 
           data-carousel-arrow="prev"
           className={`group/icon hidden md:flex absolute left-6 md:left-8 top-1/2 z-20
                      w-12 h-32 rounded-2xl items-center justify-center text-white/90 hover:text-white
-                     bg-gradient-to-b from-neutral-900/70 via-black/80 to-neutral-900/70 backdrop-blur-md
+                     bg-gradient-to-b from-gray-900/70 via-black/80 to-gray-900/70 backdrop-blur-md
                      ring-1 ring-white/10 hover:ring-red-500/40
                      shadow-2xl shadow-black/70
                      transition-all duration-300 ease-out
@@ -205,7 +205,7 @@ const EmblaCarouselPlatforms: React.FC<EmblaCarouselPlatformsProps> = ({ title, 
           data-carousel-arrow="next"
           className={`group/icon hidden md:flex absolute right-6 md:right-8 top-1/2 z-20
                      w-12 h-32 rounded-2xl items-center justify-center text-white/90 hover:text-white
-                     bg-gradient-to-b from-neutral-900/70 via-black/80 to-neutral-900/70 backdrop-blur-md
+                     bg-gradient-to-b from-gray-900/70 via-black/80 to-gray-900/70 backdrop-blur-md
                      ring-1 ring-white/10 hover:ring-red-500/40
                      shadow-2xl shadow-black/70
                      transition-all duration-300 ease-out

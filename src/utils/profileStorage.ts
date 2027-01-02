@@ -1,7 +1,24 @@
 import {
+  getSyncableLocalStorageEntries,
+  isLibraryStorageKey,
   isSyncableStorageKey,
   shouldPreserveStorageKeyOnProfileLoad,
 } from './syncStorage.ts';
+
+// Peut-être laissés par le compte précédent : ils ne décident pas pour un autre compte.
+const PRIVACY_KEYS = ['settings_disable_history', 'privacy_data_collection'];
+
+/** Réglages faits ici sans compte et que le profil n'a pas : gardés et envoyés, comme sur les télés. */
+export function missingSettings(
+  entries: Record<string, string>,
+  storage: Storage = window.localStorage,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(getSyncableLocalStorageEntries(storage)).filter(
+      ([key]) => !(key in entries) && !PRIVACY_KEYS.includes(key) && !isLibraryStorageKey(key) && !shouldPreserveStorageKeyOnProfileLoad(key),
+    ),
+  );
+}
 
 export function replaceProfileStorage(
   entries: Record<string, string>,

@@ -32,6 +32,7 @@ import androidx.tv.material3.Text
 import com.movix.tv.R
 import com.movix.tv.data.tmdb.GenrePage
 import com.movix.tv.data.tmdb.Genres
+import com.movix.tv.data.tmdb.TmdbNamed
 import com.movix.tv.ui.components.pressProgress
 import com.movix.tv.ui.components.pressScale
 import com.movix.tv.ui.nav.Section
@@ -50,7 +51,7 @@ internal fun Section.genrePage(): GenrePage? = when (this) {
 }
 
 /** Nom affiché d'un genre TMDB (les mêmes identifiants pour les films et les séries quand ils existent des deux côtés). */
-private fun genreLabel(id: Int): Int? = when (id) {
+internal fun genreLabel(id: Int): Int? = when (id) {
     GENRE_ALL -> R.string.genre_all
     28 -> R.string.genre_28
     12 -> R.string.genre_12
@@ -76,8 +77,15 @@ private fun genreLabel(id: Int): Int? = when (id) {
     10764 -> R.string.genre_10764
     10766 -> R.string.genre_10766
     10768 -> R.string.genre_10768
+    10763 -> R.string.genre_10763
+    10767 -> R.string.genre_10767
+    10770 -> R.string.genre_10770
     else -> null
 }
+
+/** Noms des genres d'un titre, les mêmes que ceux de la barre ; un genre inconnu garde le nom de TMDB. */
+@Composable
+internal fun genreNames(genres: List<TmdbNamed>): List<String> = genres.map { g -> genreLabel(g.id)?.let { stringResource(it) } ?: g.name }
 
 /**
  * Barre de genres, en haut de la page, au-dessus du bandeau : toujours visible,

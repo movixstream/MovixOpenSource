@@ -7,7 +7,7 @@
 
 import type { SagaFilmProgress, SagaProgress } from '../hooks/useSagaProgress';
 import type { TitleHistory } from '../services/historyService';
-import { localProgressFinished, movieResume } from './titleHistoryMerge';
+import { movieResume } from './titleHistoryMerge';
 
 /** Ce que cet appareil sait d'un film : la marque « Vu » et la valeur brute de `progress_<id>`. */
 export interface SagaLocalFilm {
@@ -66,14 +66,14 @@ function localPosition(raw: string): { position: number; duration: number } | nu
 }
 
 /**
- * État d'un film. Vu : marqué « Vu » ici ou d'après le serveur ; sans réponse
- * du serveur (invité), fini dans le lecteur suffit. En cours : la reprise que
+ * État d'un film. Vu : marqué « Vu » ici ou d'après le serveur ; fini dans le
+ * lecteur sans cette marque ne suffit pas. En cours : la reprise que
  * proposerait la fiche (plus de 30 s, moins de 95 %) ; une clé `progress_<id>`
  * locale, même illisible ou trop courte, écarte la position du serveur.
  */
 export function sagaFilmProgress(local: SagaLocalFilm | undefined, server: TitleHistory | null): SagaFilmProgress {
   const progress = local?.progress ?? null;
-  const watched = local?.watched === true || (server ? server.status === 'finished' : localProgressFinished(progress));
+  const watched = local?.watched === true || server?.status === 'finished';
   if (watched) return { status: 'watched', ratio: null };
 
   const resume = progress ? movieResume(localPosition(progress), null) : movieResume(null, server);
@@ -95,12 +95,20 @@ export function computeSagaProgress(
 ): SagaProgress {
   const films = new Map<number, SagaFilmProgress>();
   let watchedCount = 0;
-  let nextId: number | null = null;
   for (const id of uniqueMovieIds(movieIds)) {
     const film = sagaFilmProgress(local.get(id), server?.get(id) ?? null);
     films.set(id, film);
     if (film.status === 'watched') watchedCount++;
-    else if (nextId === null) nextId = id;
   }
-  return { films, watchedCount, total: films.size, nextId, loading };
+  return { films, watchedCount, total: films.size, loading };
+}
+
+/** Prochain film à voir : le premier sorti et pas encore vu, dans l'ordre reçu. `today` : `AAAA-MM-JJ`. */
+export function nextSagaFilm(
+  films: readonly { id: number; release_date?: string | null }[],
+  progress: ReadonlyMap<number, SagaFilmProgress>,
+  today: string,
+): number | null {
+  const next = films.find((film) => !!film.release_date && film.release_date <= today && progress.get(film.id)?.status !== 'watched');
+  return next ? next.id : null;
 }

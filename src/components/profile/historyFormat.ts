@@ -1,25 +1,16 @@
-// Logique pure de l'onglet « Historique » : durées, épisodes, pages, ligne
-// de date et lien de reprise. Module sans import (l'encodeur d'identifiant
-// est passé en paramètre) : testé directement par node --test.
+// Logique pure de l'onglet « En cours » : durées, épisodes, pages, ligne
+// de date et lien de reprise. L'encodeur d'identifiant est passé en
+// paramètre : testé directement par node --test.
+
+import { formatDuration } from '../../utils/duration.ts';
 
 const safeSeconds = (value: number) => (Number.isFinite(value) && value > 0 ? Math.floor(value) : 0);
 const pad = (value: number) => String(value).padStart(2, '0');
-const isEnglish = (language: string) => language.toLowerCase().startsWith('en');
 
-/**
- * Durée longue. Français (et toute langue autre que l'anglais) : « 12h27 »,
- * « 1h00 », « 45 min ». Anglais : « 12h 27m », « 1h », « 45m ».
- */
-export function formatHoursMinutes(seconds: number, language = 'fr'): string {
-  const total = safeSeconds(seconds);
-  const hours = Math.floor(total / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  if (isEnglish(language)) {
-    if (hours === 0) return `${minutes}m`;
-    return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
-  }
-  return hours > 0 ? `${hours}h${pad(minutes)}` : `${minutes} min`;
-}
+/** Durée en secondes, écrite comme partout ailleurs. */
+export const formatHoursMinutes = (seconds: number, language = 'fr'): string => (
+  formatDuration(safeSeconds(seconds) / 60, language)
+);
 
 /**
  * Chiffre « Visionné » : en grand le temps réel passé dans le lecteur
@@ -47,7 +38,7 @@ export function formatClock(seconds: number): string {
   return hours > 0 ? `${hours}:${pad(minutes)}:${pad(rest)}` : `${minutes}:${pad(rest)}`;
 }
 
-/** « 27:52 / 3h17 » (« 27:52 / 3h 17m » en anglais) ; la position seule si la durée est inconnue. */
+/** « 27:52 / 3 h 17 » (« 27:52 / 3h 17m » en anglais) ; la position seule si la durée est inconnue. */
 export function formatProgress(position: number, duration: number, language = 'fr'): string {
   const length = safeSeconds(duration);
   if (length === 0) return formatClock(position);
@@ -71,7 +62,7 @@ interface MovieProgress {
 /**
  * Marqué et sans lecture en cours (rien, ou 95 % et plus) → « Vu » ; lecteur
  * web → « ≈ 47 % · estimé » (jamais sans durée connue) ; sinon le temps
- * « 27:52 / 3h17 » (la durée seule pour un film ouvert jamais lancé).
+ * « 27:52 / 3 h 17 » (la durée seule pour un film ouvert jamais lancé).
  */
 export function movieMeta(item: MovieProgress, language = 'fr'): MovieMeta {
   const position = safeSeconds(item.position ?? 0);
@@ -129,7 +120,7 @@ interface SeriesProgress {
 /**
  * Total connu → « 3/10 épisodes (30 %) » (le serveur met vus = total pour
  * une série marquée en entier) ; total inconnu → « Vu » si la série est
- * marquée « Déjà vu », sinon « 3 épisodes ».
+ * marquée « Vu », sinon « 3 épisodes ».
  */
 export function seriesMeta(item: SeriesProgress): SeriesMeta {
   const watched = typeof item.episodesWatched === 'number' && Number.isFinite(item.episodesWatched) && item.episodesWatched > 0
@@ -165,11 +156,11 @@ function episodeTarget(season: number | null, episode: number | null) {
   return { season: seasonOk ? season : null, episode: episodeOk ? episode : null };
 }
 
-/** « S01E01 », « S00E03 » (spécial) ; null sans saison ni épisode valides. */
-export function episodeCode(season: number | null, episode: number | null): string | null {
+/** Saison et épisode à écrire (saison 0 : spécial) ; null si l'un des deux manque. */
+export function episodeCode(season: number | null, episode: number | null): { season: number; episode: number } | null {
   const target = episodeTarget(season, episode);
   if (target.season === null || target.episode === null) return null;
-  return `S${pad(target.season)}E${pad(target.episode)}`;
+  return { season: target.season, episode: target.episode };
 }
 
 interface WatchTarget {
@@ -199,7 +190,7 @@ export function watchPath(item: WatchTarget, encode: (id: number) => string): st
 
 /**
  * « Dernière lecture · 27 mars » seulement pour une série lancée (comme la
- * maquette). Un film, une série jamais lancée ou seulement marquée « Déjà vu »
+ * maquette). Un film, une série jamais lancée ou seulement marquée « Vu »
  * (date de la marque) affichent la date seule.
  */
 export function isLastPlayedDate(item: { mediaType: 'movie' | 'tv'; position: number | null }): boolean {

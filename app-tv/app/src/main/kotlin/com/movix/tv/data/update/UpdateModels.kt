@@ -75,8 +75,8 @@ data class UpdateState(
 object UpdateRules {
     const val MANIFEST_URL = "https://raw.githubusercontent.com/movixstream/MovixOpenSource/main/app-tv/version.json"
 
-    /** Vérification automatique au plus une fois toutes les 12 h. */
-    const val CHECK_INTERVAL_MS = 12L * 60 * 60 * 1000
+    /** Vérification automatique au plus une fois par jour, comme sur LG et Apple TV. */
+    const val CHECK_INTERVAL_MS = 24L * 60 * 60 * 1000
 
     /** Garde-fou : une APK de télé fait quelques Mo ; au-delà, le manifeste est suspect. */
     const val MAX_APK_SIZE = 200L * 1024 * 1024

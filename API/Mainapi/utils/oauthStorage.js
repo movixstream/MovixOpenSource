@@ -237,7 +237,7 @@ async function claimAuthorizationRequest(connection, payload, decision) {
   }
 
   if (requestRecord.consumedAt) {
-    throw createOAuthStorageError('Cette demande OAuth a déjà été utilisée. Regénérez une nouvelle demande depuis Movix Translate.', 400, 'invalid_grant');
+    throw createOAuthStorageError('Cette demande OAuth a déjà été utilisée. Regénère une nouvelle demande depuis Movix Translate.', 400, 'invalid_grant');
   }
 
   const [updateResult] = await connection.execute(
@@ -246,7 +246,7 @@ async function claimAuthorizationRequest(connection, payload, decision) {
   );
 
   if (!updateResult || updateResult.affectedRows !== 1) {
-    throw createOAuthStorageError('Cette demande OAuth a déjà été utilisée. Regénérez une nouvelle demande depuis Movix Translate.', 400, 'invalid_grant');
+    throw createOAuthStorageError('Cette demande OAuth a déjà été utilisée. Regénère une nouvelle demande depuis Movix Translate.', 400, 'invalid_grant');
   }
 
   return requestRecord;

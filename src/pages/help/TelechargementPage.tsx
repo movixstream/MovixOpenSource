@@ -51,7 +51,7 @@ const TelechargementPage: React.FC = () => {
 
   return (
     <TutoLayout
-      icon={<HardDriveDownload className="w-10 h-10 text-blue-400" />}
+      icon={<HardDriveDownload className="w-10 h-10 text-red-400" />}
       title={t('help.telechargement.title')}
       heroSub={t('help.telechargement.heroSub')}
       sections={sections}

@@ -41,7 +41,7 @@ export function TvAppFaq({ calm }: { calm: boolean }) {
                 aria-expanded={isOpen}
                 aria-controls={panelId}
                 onClick={() => setOpen(isOpen ? null : index)}
-                className="flex w-full items-center justify-between gap-4 p-5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-500"
+                className="flex w-full items-center justify-between gap-4 p-5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white"
               >
                 <span className="text-sm font-semibold text-white sm:text-base">{t(`tvApp.faq.items.${key}.q`)}</span>
                 <motion.span
@@ -63,7 +63,7 @@ export function TvAppFaq({ calm }: { calm: boolean }) {
               transition={{ duration: calm ? 0 : 0.25, ease: TV_EASE }}
               className="overflow-hidden"
             >
-              <div className="px-5 pb-5 text-sm leading-relaxed text-zinc-300">
+              <div className="px-5 pb-5 text-sm leading-relaxed text-gray-300">
                 <p>{t(`tvApp.faq.items.${key}.a`)}</p>
                 {key === 'playProtect' && (
                   <p className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
@@ -72,7 +72,7 @@ export function TvAppFaq({ calm }: { calm: boolean }) {
                         key={guide.to}
                         to={guide.to}
                         tabIndex={isOpen ? undefined : -1}
-                        className="font-semibold text-white underline decoration-white/30 underline-offset-4 hover:decoration-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                        className="font-semibold text-white underline decoration-white/30 underline-offset-4 hover:decoration-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                       >
                         {t('tvApp.faq.guideLink', { device: t(guide.labelKey) })}
                       </Link>

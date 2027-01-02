@@ -4,7 +4,7 @@ import { History, ToggleRight, ListOrdered } from 'lucide-react';
 import TutoLayout, { TutoSection } from '../../components/TutoLayout';
 
 const inlineIconClass =
-  'inline-block w-4 h-4 align-text-bottom mx-0.5 text-zinc-200';
+  'inline-block w-4 h-4 align-text-bottom mx-0.5 text-gray-200';
 
 const DernierLecteurPage: React.FC = () => {
   const { t } = useTranslation();
@@ -41,7 +41,7 @@ const DernierLecteurPage: React.FC = () => {
 
   return (
     <TutoLayout
-      icon={<History className="w-10 h-10 text-indigo-400" />}
+      icon={<History className="w-10 h-10 text-red-400" />}
       title={t('help.dernierLecteur.title')}
       heroSub={t('help.dernierLecteur.heroSub')}
       sections={sections}

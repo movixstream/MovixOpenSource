@@ -33,7 +33,13 @@ const loadMpegts = async (): Promise<typeof MpegtsType> => {
   return MpegtsLib;
 };
 import { motion, AnimatePresence } from 'framer-motion';
-import { Play, Pause, Volume2, VolumeX, Maximize, Minimize, X, Loader2, Volume1, Cast, Airplay, Settings, ArrowLeft, ExternalLink } from 'lucide-react';
+import { Play, Pause, Volume2, VolumeX, Maximize, Minimize, X, Loader2, Volume1, Cast, Airplay, Settings, ArrowLeft, ExternalLink, ChevronDown, ChevronUp, List } from 'lucide-react';
+import { SmoothRange } from '@/components/ui/SmoothRange';
+import { formatVolumePercent } from '@/utils/playerVolume';
+import { Button } from './ui/button';
+import { Input } from './ui/input';
+import ReusableModal from './ui/reusable-modal';
+import { channelNear } from '../utils/liveTvPrefs';
 import { isExtensionAvailable, fetchFromExtension } from '../utils/extensionProxy';
 import { isLiveTvSourceEnabled, type LiveTvSourceKey } from '../utils/extractionPrefs';
 import {
@@ -55,6 +61,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { getVipHeaders, isUserVip } from '../utils/vipUtils';
 import { releaseTvSpatialNav, suppressTvSpatialNav } from '@/utils/tvSpatialNav';
+import { followPlayback } from '@/utils/playerActivity';
 import {
     initializeCastApi,
     requestCastSession,
@@ -316,12 +323,26 @@ interface StreamRequestOptions {
     sourceIndex?: number;
 }
 
-interface LiveTVPlayerProps {
+/** Chaînes montrées de chaque côté de celle à l'écran, comme sur les télés : une liste en compte des centaines. */
+const CHANNELS_AROUND = 40;
+
+// Hors du composant : une fonction recréée à chaque rendu ramènerait sans cesse la liste à cette chaîne.
+const showInList = (node: HTMLElement | null) => node?.scrollIntoView({ block: 'center' });
+
+interface PlaylistChannel {
+    id: string;
+    name: string;
+}
+
+interface LiveTVPlayerProps<T extends PlaylistChannel = PlaylistChannel> {
     channelId: string;
     channelName: string;
     channelPoster?: string;
     // Vavoo: every server/quality variant is resolved concurrently on open.
     vavooVariants?: VavooChannelVariant[];
+    /** Chaînes à parcourir sans fermer le lecteur. */
+    channels: T[];
+    onPick: (channel: T) => void;
     onClose: () => void;
 }
 
@@ -380,13 +401,15 @@ const mergeHeadersIntoProxyUrl = (url: string, headers: Record<string, string>):
     }
 };
 
-const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
+const LiveTVPlayer = <T extends PlaylistChannel>({
     channelId,
     channelName,
     channelPoster,
     vavooVariants,
+    channels,
+    onPick,
     onClose,
-}) => {
+}: LiveTVPlayerProps<T>) => {
     const { t } = useTranslation();
     // ... (refs and state)
     const videoRef = useRef<HTMLVideoElement>(null);
@@ -446,6 +469,9 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
 
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    /** Augmente à chaque « Réessayer » : la chaîne est rouverte depuis le début. */
+    const [attempt, setAttempt] = useState(0);
+    const [showChannels, setShowChannels] = useState(false);
     const [playerLoadError, setPlayerLoadError] = useState<Error | null>(null);
     const [isPlaying, setIsPlaying] = useState(false);
     const [isUserPaused, setIsUserPaused] = useState(false);
@@ -456,6 +482,7 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [showControls, setShowControls] = useState(true);
     const [showSettings, setShowSettings] = useState(false);
+    const [vlcLink, setVlcLink] = useState<string | null>(null);
     const [useProxy, setUseProxy] = useState(false);
     const [playerReinitKey, setPlayerReinitKey] = useState(0); // Increment to force player reinit
 
@@ -469,10 +496,9 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
         isConnecting: false
     });
 
-    const MAX_404_RETRIES = 12;
+    /** Réparations d'un même serveur avant de passer au suivant, comme sur les télés. */
+    const MAX_REPAIRS = 2;
     const RETRY_INTERVAL_MS = 500;
-    const MAX_458_RETRIES = 30;
-    const RETRY_458_INTERVAL_MS = 500;
     const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
     const clearControlsTimeout = useCallback(() => {
@@ -738,7 +764,7 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
         });
 
         if (!response.ok) {
-            const httpError = new Error(t('liveTV.cannotFetchStreams')) as Error & { status?: number };
+            const httpError = new Error(t('liveTV.noServer')) as Error & { status?: number };
             httpError.status = response.status;
             throw httpError;
         }
@@ -815,7 +841,7 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
                 ));
 
                 if (validStreams.length === 0) {
-                    const emptyStreamsError = new Error(t('liveTV.noStreamsAvailable')) as Error & { isEmptyStreams?: boolean };
+                    const emptyStreamsError = new Error(t('liveTV.noServer')) as Error & { isEmptyStreams?: boolean };
                     emptyStreamsError.isEmptyStreams = true;
                     throw emptyStreamsError;
                 }
@@ -823,11 +849,7 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
                 loaded = true;
             }
 
-            // Un 404 sur une chaîne veut souvent dire « le flux n'est pas
-            // encore publié » — d'où les tentatives espacées. Sur un match
-            // c'est autre chose : le backend vient d'interroger l'amont et
-            // n'a trouvé aucun serveur. Insister n'apporte rien, on abrège.
-            const maxAttempts = channelId.startsWith('match_') || channelId.startsWith('streamed_') ? 3 : MAX_404_RETRIES;
+            const maxAttempts = MAX_REPAIRS + 1;
 
             for (let attempt = 0; attempt < maxAttempts && !loaded; attempt++) {
                 try {
@@ -839,7 +861,7 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
                     );
 
                     if (validStreams.length === 0) {
-                        const emptyStreamsError = new Error(t('liveTV.noStreamsAvailable')) as Error & { isEmptyStreams?: boolean };
+                        const emptyStreamsError = new Error(t('liveTV.noServer')) as Error & { isEmptyStreams?: boolean };
                         emptyStreamsError.isEmptyStreams = true;
                         throw emptyStreamsError;
                     }
@@ -861,7 +883,7 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
                     const isRetryable = is404 || isEmptyStreams || is458;
 
                     if (isRetryable && attempt < maxAttempts - 1) {
-                        const delayMs = is458 ? RETRY_458_INTERVAL_MS : RETRY_INTERVAL_MS;
+                        const delayMs = RETRY_INTERVAL_MS;
                         console.warn(`[LiveTV] Flux indisponible (${status || 'vide'}), retry ${attempt + 1}/${maxAttempts} dans ${delayMs}ms`);
                         await wait(delayMs);
                         continue;
@@ -872,7 +894,7 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
             }
 
             if (!loaded) {
-                throw new Error(t('liveTV.cannotFetchStreams'));
+                throw new Error(t('liveTV.noServer'));
             }
         } catch (err) {
             if (signal?.aborted) return;
@@ -881,7 +903,7 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
         } finally {
             if (!signal?.aborted) setIsLoading(false);
         }
-    }, [MAX_404_RETRIES, RETRY_458_INTERVAL_MS, RETRY_INTERVAL_MS, channelId, fetchChannelPayload, t, vavooVariants]);
+    }, [MAX_REPAIRS, RETRY_INTERVAL_MS, channelId, fetchChannelPayload, t, vavooVariants]);
 
     // Fetch streams for the channel (utilise notre backend qui résout les URLs)
     useEffect(() => {
@@ -906,91 +928,7 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
 
         void loadResolvedStreams({}, streamLoadController.signal);
         return cancelStreamLoad;
-
-        const fetchStreams = async () => {
-            setIsLoading(true);
-            setError(null);
-
-            try {
-                // Utilise notre API backend qui résout automatiquement les URLs m3u8
-                let data: any;
-                let loaded = false;
-
-                // northlive et Matches doivent toujours passer par l'API locale, même si l'extension est présente
-                const isNorthlive = channelId.startsWith('northlive');
-                const isMatch = channelId.startsWith('match');
-
-                for (let attempt = 0; attempt < MAX_404_RETRIES && !loaded; attempt++) {
-                    try {
-                        if (isExtensionAvailable() && !isNorthlive && !isMatch) {
-                            const srcKey2 = channelId.split('_')[0] as LiveTvSourceKey;
-                            if (!isLiveTvSourceEnabled(srcKey2)) {
-                                const disabledError = new Error(t('liveTV.sourceDisabledByUser', { source: srcKey2 })) as Error & { isDisabledByUser?: boolean };
-                                disabledError.isDisabledByUser = true;
-                                throw disabledError;
-                            }
-                            data = await fetchFromExtension('GET_STREAM', { type: 'tv', id: channelId });
-                        } else {
-                            const response = await fetch(`${API_BASE}/api/livetv/stream/tv/${channelId}`, {
-                                headers: { ...getVipHeaders() }
-                            });
-
-                            if (!response.ok) {
-                                const httpError = new Error(t('liveTV.cannotFetchStreams')) as Error & { status?: number };
-                                httpError.status = response.status;
-                                throw httpError;
-                            }
-
-                            data = await response.json();
-                        }
-
-                        // Streams are already pre-parsed by the backend (each source is a separate stream entry)
-                        const rawStreams = await resolveFctvStubs(data.streams || []);
-                        const validStreams = rawStreams.filter((stream: Stream) =>
-                            stream.url && !hasNonStandardPort(stream.url)
-                        );
-
-                        if (validStreams.length === 0) {
-                            const emptyStreamsError = new Error(t('liveTV.noStreamsAvailable')) as Error & { isEmptyStreams?: boolean };
-                            emptyStreamsError.isEmptyStreams = true;
-                            throw emptyStreamsError;
-                        }
-
-                        setStreams(validStreams);
-                        setCurrentStreamIndex(0);
-                        loaded = true;
-                    } catch (innerErr: any) {
-                        const status = innerErr?.status || innerErr?.response?.status;
-                        const is404 = status === 404 || String(innerErr?.message || '').includes('(404)');
-                        const isEmptyStreams = !!innerErr?.isEmptyStreams;
-
-                        const is458 = status === 458;
-
-                        if ((is404 || isEmptyStreams || is458) && attempt < MAX_404_RETRIES - 1) {
-                            const delayMs = is458 ? RETRY_458_INTERVAL_MS : RETRY_INTERVAL_MS;
-                            console.warn(`[LiveTV] Flux indisponible (${status || 'vide'}), retry ${attempt + 1}/${MAX_404_RETRIES} dans ${delayMs}ms`);
-                            await wait(delayMs);
-                            continue;
-                        }
-
-                        throw innerErr;
-                    }
-                }
-
-                if (!loaded) {
-                    throw new Error(t('liveTV.cannotFetchStreams'));
-                }
-            } catch (err) {
-                console.error('Error fetching streams:', err);
-                setError(err instanceof Error ? err.message : t('liveTV.loadingError'));
-            } finally {
-                // Only stop loading here if we haven't already finished via cache
-                setIsLoading(false);
-            }
-        };
-
-        fetchStreams();
-    }, [channelId, loadResolvedStreams, resetPauseState]);
+    }, [channelId, attempt, loadResolvedStreams, resetPauseState]);
 
     // Reset proxy when changing channel or stream
     useEffect(() => {
@@ -1077,6 +1015,9 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
     const hasActiveStream = !!activeStream;
     const isEmbedStream = !!activeStream?._isEmbed;
     const activeEmbedUrl = activeStream?.originalUrl || activeStream?.url || '';
+
+    // Temps regardé : ni pause, ni chargement. Une chaîne diffusée continue de compter.
+    useEffect(() => followPlayback(videoRef.current, isCasting || undefined), [isEmbedStream, isCasting]);
 
     // Initialize Player (HLS or DASH)
     useEffect(() => {
@@ -1311,8 +1252,8 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
             player.on(MediaPlayer.events.ERROR, (e: any) => {
                 console.error('DASH Error:', e);
 
-                if (!tryNextOrWaitForVavoo(t('liveTV.playbackError'))) {
-                    setError(t('liveTV.playbackError'));
+                if (!tryNextOrWaitForVavoo(t('liveTV.noServer'))) {
+                    setError(t('liveTV.noServer'));
                     setIsLoading(false);
                 }
             });
@@ -1486,8 +1427,8 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
                     console.warn(`[LiveTV] Accès refusé (${status}), abandon de ce serveur`);
                     hls.destroy();
                     hlsRef.current = null;
-                    if (!tryNextOrWaitForVavoo(t('liveTV.playbackError'))) {
-                        setError(t('liveTV.playbackError'));
+                    if (!tryNextOrWaitForVavoo(t('liveTV.noServer'))) {
+                        setError(t('liveTV.noServer'));
                         setIsLoading(false);
                     }
                     return;
@@ -1495,39 +1436,31 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
 
                 // 458 = proxy rate-limit/transitoire — retry agressif au chargement initial
                 if (status === 458) {
-                    if (hls458RetryRef.current < MAX_458_RETRIES) {
+                    if (hls458RetryRef.current < MAX_REPAIRS) {
                         hls458RetryRef.current += 1;
                         const attempt = hls458RetryRef.current;
-                        console.warn(`[LiveTV] 458 rate-limit, retry ${attempt}/${MAX_458_RETRIES} dans ${RETRY_458_INTERVAL_MS}ms`);
+                        console.warn(`[LiveTV] 458 rate-limit, retry ${attempt}/${MAX_REPAIRS} dans ${RETRY_INTERVAL_MS}ms`);
                         setTimeout(() => {
                             if (hlsRef.current !== hls) return;
                             try {
-                                // Toutes les 10 tentatives, faire un full reinit du player
-                                if (attempt % 10 === 0) {
-                                    console.log(`[LiveTV] 458 reinit complète (tentative ${attempt})`);
-                                    hls.destroy();
-                                    hlsRef.current = null;
-                                    setPlayerReinitKey(k => k + 1);
-                                } else {
-                                    // loadSource relance le manifest même après une erreur fatale
-                                    // (stopLoad/startLoad ne fait rien après fatal)
-                                    hls.loadSource(finalUrl);
-                                }
+                                // loadSource relance le manifest même après une erreur fatale
+                                // (stopLoad/startLoad ne fait rien après fatal)
+                                hls.loadSource(finalUrl);
                             } catch (e) {
                                 console.error('[LiveTV] 458 retry failed:', e);
                             }
-                        }, RETRY_458_INTERVAL_MS);
+                        }, RETRY_INTERVAL_MS);
                         return;
                     }
                     // Budget épuisé. Le compteur n'est PAS remis à zéro : il
                     // l'était, et comme un 458 non fatal ne déclenchait aucune
                     // autre branche, l'erreur suivante repartait d'un budget
                     // neuf — la boucle ne s'arrêtait jamais.
-                    console.warn(`[LiveTV] 458 persistant après ${MAX_458_RETRIES} tentatives, abandon de ce serveur`);
+                    console.warn(`[LiveTV] 458 persistant après ${MAX_REPAIRS} tentatives, abandon de ce serveur`);
                     hls.destroy();
                     hlsRef.current = null;
-                    if (!tryNextOrWaitForVavoo(t('liveTV.playbackError'))) {
-                        setError(t('liveTV.playbackError'));
+                    if (!tryNextOrWaitForVavoo(t('liveTV.noServer'))) {
+                        setError(t('liveTV.noServer'));
                         setIsLoading(false);
                     }
                     return;
@@ -1535,10 +1468,10 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
 
                 // 404 ou réponse vide — retriable
                 if (status === 404 || isLikelyEmpty200) {
-                    if (hls404RetryRef.current < MAX_404_RETRIES) {
+                    if (hls404RetryRef.current < MAX_REPAIRS) {
                         hls404RetryRef.current += 1;
                         const retryDelay = RETRY_INTERVAL_MS;
-                        console.warn(`[LiveTV] HLS retry (${status || 'empty'}), ${hls404RetryRef.current}/${MAX_404_RETRIES} dans ${retryDelay}ms`);
+                        console.warn(`[LiveTV] HLS retry (${status || 'empty'}), ${hls404RetryRef.current}/${MAX_REPAIRS} dans ${retryDelay}ms`);
                         setTimeout(() => {
                             if (hlsRef.current === hls) {
                                 try {
@@ -1552,11 +1485,11 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
                         return;
                     }
                     // Même raison qu'au-dessus : ne pas réarmer le compteur.
-                    console.warn(`[LiveTV] 404 persistant après ${MAX_404_RETRIES} tentatives, abandon de ce serveur`);
+                    console.warn(`[LiveTV] 404 persistant après ${MAX_REPAIRS} tentatives, abandon de ce serveur`);
                     hls.destroy();
                     hlsRef.current = null;
-                    if (!tryNextOrWaitForVavoo(t('liveTV.playbackError'))) {
-                        setError(t('liveTV.playbackError'));
+                    if (!tryNextOrWaitForVavoo(t('liveTV.noServer'))) {
+                        setError(t('liveTV.noServer'));
                         setIsLoading(false);
                     }
                     return;
@@ -1627,8 +1560,8 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
                 if (data.details === 'bufferAddCodecError' || (data.details === 'bufferAppendError' && data.fatal)) {
                     hls.destroy();
                     hlsRef.current = null;
-                    if (!tryNextOrWaitForVavoo(t('liveTV.codecNotSupportedFull'))) {
-                        setError(t('liveTV.codecNotSupportedFull'));
+                    if (!tryNextOrWaitForVavoo(t('liveTV.codecNotSupported'))) {
+                        setError(t('liveTV.codecNotSupported'));
                         setIsLoading(false);
                     }
                     return;
@@ -1643,8 +1576,8 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
                 if (data.fatal) {
                     hls.destroy();
                     hlsRef.current = null;
-                    if (!tryNextOrWaitForVavoo(t('liveTV.playbackError'))) {
-                        setError(t('liveTV.playbackError'));
+                    if (!tryNextOrWaitForVavoo(t('liveTV.noServer'))) {
+                        setError(t('liveTV.noServer'));
                         setIsLoading(false);
                     }
                 }
@@ -2090,10 +2023,16 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
         return () => releaseTvSpatialNav();
     }, []);
 
+    const zap = (step: 1 | -1) => {
+        const next = channelNear(channels, channelId, step);
+        if (next) onPick(next);
+    };
+    const channelIndex = Math.max(0, channels.findIndex(({ id }) => id === channelId));
+
     // Keyboard shortcuts (e.code, pattern HLSPlayer)
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+            if (e.defaultPrevented || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
 
             switch (e.code) {
                 case 'Space':
@@ -2121,6 +2060,12 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
                     }
                     handleMouseMove();
                     break;
+                case 'PageUp':
+                case 'PageDown':
+                    e.preventDefault();
+                    zap(e.code === 'PageUp' ? 1 : -1);
+                    handleMouseMove();
+                    break;
                 case 'KeyF':
                     e.preventDefault();
                     toggleFullscreen();
@@ -2130,7 +2075,9 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
                     toggleMute();
                     break;
                 case 'Escape':
-                    if (showSettings) {
+                    if (showChannels) {
+                        setShowChannels(false);
+                    } else if (showSettings) {
                         setShowSettings(false);
                     } else if (!document.fullscreenElement) {
                         onClose();
@@ -2141,7 +2088,7 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
 
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [volume, onClose, showSettings, handleMouseMove]);
+    }, [volume, onClose, showSettings, showChannels, handleMouseMove, channels, channelId, onPick]);
 
     const VolumeIcon = volume === 0 ? VolumeX : volume < 0.5 ? Volume1 : Volume2;
     const shouldShowPausedOverlay =
@@ -2157,11 +2104,22 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
         isPlaying &&
         !showControls &&
         !showSettings &&
+        !showChannels &&
         !isUserPaused &&
         !isLoading &&
         !error;
 
     if (playerLoadError) throw playerLoadError;
+
+    const channelButtons = (className: string, size: number) => channels.length > 1 && ([
+        { label: t('liveTV.previousChannel'), icon: <ChevronDown size={size} />, act: () => zap(-1) },
+        { label: t('liveTV.nextChannel'), icon: <ChevronUp size={size} />, act: () => zap(1) },
+        { label: t('liveTV.channels'), icon: <List size={size} />, act: () => { setShowSettings(false); setShowChannels(true); } },
+    ].map(({ label, icon, act }) => (
+        <button key={label} type="button" title={label} aria-label={label} className={className} onClick={(e) => { e.stopPropagation(); act(); }}>
+            {icon}
+        </button>
+    )));
 
     return (
         <motion.div
@@ -2181,7 +2139,7 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
             onMouseMove={isEmbedStream ? undefined : handleMouseMove}
             onClick={isEmbedStream ? undefined : handleMouseMove}
             onMouseLeave={isEmbedStream ? undefined : (() => {
-                if (isPlaying && !showSettings && !isUserPaused) {
+                if (isPlaying && !showSettings && !showChannels && !isUserPaused) {
                     clearControlsTimeout();
                     setShowControls(false);
                 }
@@ -2237,7 +2195,7 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
                         >
                             <button
                                 onClick={onClose}
-                                className="pointer-events-auto flex items-center gap-2 rounded-lg bg-black/50 px-3 py-2 text-white shadow-lg backdrop-blur-sm transition-colors hover:bg-black/70"
+                                className="pointer-events-auto flex items-center gap-2 rounded-[10px] bg-black/50 px-3 py-2 text-white shadow-lg backdrop-blur-sm transition-colors hover:bg-black/70"
                             >
                                 <ArrowLeft size={18} />
                                 <span className="hidden sm:inline">{t('common.back')}</span>
@@ -2248,6 +2206,7 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
                             </p>
 
                             <div className="pointer-events-auto flex items-center gap-1.5">
+                                {channelButtons('rounded-lg bg-black/50 p-2 text-white shadow-lg backdrop-blur-sm transition-colors hover:bg-black/70', 18)}
                                 <button
                                     onClick={() => window.open(activeEmbedUrl, '_blank', 'noopener,noreferrer')}
                                     className="rounded-lg bg-black/50 p-2 text-white shadow-lg backdrop-blur-sm transition-colors hover:bg-black/70"
@@ -2315,7 +2274,7 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
                                 whileHover={{ scale: 1.06 }}
                                 whileTap={{ scale: 0.96 }}
                                 transition={{ duration: 0.18, ease: 'easeOut' }}
-                                className="flex h-16 w-16 items-center justify-center rounded-full bg-white text-black shadow-[0_12px_40px_rgba(255,255,255,0.18)] transition-colors hover:bg-white/90 md:h-20 md:w-20"
+                                className="flex h-16 w-16 items-center justify-center rounded-full bg-red-600 text-white shadow-xl transition-colors hover:bg-red-700 md:h-20 md:w-20"
                             >
                                 <Play size={32} className="ml-1" fill="currentColor" />
                             </motion.button>
@@ -2365,26 +2324,28 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
                             animate={{ opacity: 1, scale: 1, y: 0 }}
                             exit={{ opacity: 0, scale: 0.97, y: 12 }}
                             transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-                            className="flex w-full max-w-3xl flex-col items-center gap-4 rounded-3xl border border-white/10 bg-neutral-950/85 px-6 py-7 shadow-2xl"
+                            className="flex w-full max-w-3xl flex-col items-center gap-4 rounded-2xl border border-white/10 bg-gray-800 px-6 py-7 shadow-2xl"
                         >
                     <p className="text-white text-lg text-center px-4 max-w-lg">{error}</p>
                     <div className="flex flex-wrap justify-center gap-3">
                         {playbackStream?._streamedNative && (
                             <button
                                 onClick={() => handleServerChange(streams.findIndex(stream => stream._isEmbed && stream._streamedKey === playbackStream._streamedKey))}
-                                className="px-4 py-2 bg-red-600 hover:bg-red-700 rounded-lg transition-colors"
+                                className="px-4 py-2 bg-red-600 hover:bg-red-700 rounded-[14px] transition-colors"
                             >
                                 {t('liveTV.streamedTryEmbed')}
                             </button>
                         )}
-                        <button
-                            onClick={onClose}
-                            className="px-4 py-2 bg-gray-600 hover:bg-gray-700 rounded-lg transition-colors"
-                        >
-                            {t('common.back')}
-                        </button>
-                        {streams[currentStreamIndex] && (error === t('liveTV.codecNotSupported') || error === t('liveTV.codecNotSupportedFull')) && (
-                            <button
+                        <Button onClick={() => setAttempt((n) => n + 1)}>{t('common.retry')}</Button>
+                        {channels.length > 1 && (
+                            <Button variant="secondary" onClick={() => setShowChannels(true)}>
+                                <List size={16} className="mr-2" /> {t('liveTV.channels')}
+                            </Button>
+                        )}
+                        <Button variant="secondary" onClick={onClose}>{t('common.back')}</Button>
+                        {streams[currentStreamIndex] && error === t('liveTV.codecNotSupported') && (
+                            <Button
+                                variant="secondary"
                                 onClick={() => {
                                     /* Attempt to open in VLC via protocol handler or copy link */
                                     const url = streams[currentStreamIndex].url;
@@ -2396,14 +2357,13 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
                                         if (copied) {
                                             toast.success(t('liveTV.linkCopiedVlc'));
                                         } else {
-                                            prompt(t('liveTV.copyLinkForVlc'), url);
+                                            setVlcLink(url);
                                         }
                                     });
                                 }}
-                                className="px-4 py-2 bg-orange-600 hover:bg-orange-700 rounded-lg transition-colors flex items-center gap-2"
                             >
-                                <Play size={16} /> {t('liveTV.openInVlc')}
-                            </button>
+                                <Play size={16} className="mr-2 text-orange-500" /> {t('liveTV.openInVlc')}
+                            </Button>
                         )}
                     </div>
 
@@ -2411,7 +2371,7 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
                     {streams.length > 1 && (hasStreamedChoices ? (
                         <button
                             onClick={() => setShowSettings(true)}
-                            className="flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-sm text-gray-300 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
+                            className="flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-sm text-gray-300 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                         >
                             <Settings size={16} />
                             {t('liveTV.streamedChangeServer')}
@@ -2428,7 +2388,7 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
                                             setError(null);
                                             setIsLoading(true);
                                         }}
-                                        className={`px-3 py-1 text-sm rounded border transition-colors ${
+                                        className={`px-3 py-1 text-sm rounded-[10px] border transition-colors ${
                                             index === currentStreamIndex 
                                                 ? 'bg-red-600 border-red-600 text-white cursor-default' 
                                                 : 'border-gray-600 text-gray-300 hover:bg-gray-700 hover:border-gray-500'
@@ -2504,7 +2464,7 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
                                             }
                                         }
                                     }}
-                                    className="flex items-center gap-1.5 px-2 py-1 bg-red-600 hover:bg-red-700 rounded text-xs font-bold transition-colors cursor-pointer text-white"
+                                    className="flex items-center gap-1.5 px-2 py-1 bg-red-600 hover:bg-red-700 rounded-[10px] text-xs font-bold transition-colors cursor-pointer text-white"
                                     title={t('liveTV.backToLive')}
                                 >
                                     <span className="w-2 h-2 bg-white rounded-full animate-pulse" />
@@ -2524,20 +2484,8 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
                                         </button>
 
                                         <div className="overflow-hidden transition-all duration-200 flex items-center h-full w-0 group-hover/volume:w-[112px] ml-0 group-hover/volume:ml-2">
-                                            <div className="w-[100px] mx-[6px] flex items-center h-full">
-                                                <input
-                                                    type="range"
-                                                    min="0"
-                                                    max="1"
-                                                    step="0.01"
-                                                    value={volume}
-                                                    onChange={(e) => { e.stopPropagation(); setVolume(parseFloat(e.target.value)); }}
-                                                    onClick={(e) => e.stopPropagation()}
-                                                    className="w-full accent-red-600 appearance-none h-1 rounded-full cursor-pointer"
-                                                    style={{
-                                                        background: `linear-gradient(to right, #dc2626 ${volume * 100}%, rgba(255, 255, 255, 0.2) ${volume * 100}%)`
-                                                    }}
-                                                />
+                                            <div className="w-[92px] mx-[10px] flex items-center h-full" onClick={(e) => e.stopPropagation()}>
+                                                <SmoothRange size="sm" label={t('watch.volume')} min={0} max={1} step={0.01} value={volume} formatValue={formatVolumePercent} animateExternalValue={false} onPreview={setVolume} />
                                             </div>
                                         </div>
                                     </div>
@@ -2547,6 +2495,7 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
 
                         {/* Right controls */}
                         <div className="flex items-center gap-2">
+                            {channelButtons('p-2 hover:bg-white/10 rounded-full transition-colors cursor-pointer text-white', 24)}
                             {/* Settings gear (server selector) — only if >1 server */}
                             {streams.length > 1 && (
                                 <motion.div
@@ -2618,6 +2567,54 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
                 </motion.div>
             )}
 
+            {/* Chaînes de la liste ouverte */}
+            <AnimatePresence>
+                {showChannels && (
+                    <motion.div
+                        key="channels-panel"
+                        initial={{ opacity: 0, x: '100%' }}
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={{ opacity: 0, x: '100%' }}
+                        transition={{ duration: 0.3, ease: [0.25, 1, 0.5, 1] }}
+                        onUpdate={() => undefined}
+                        role="region"
+                        aria-label={t('liveTV.channels')}
+                        onClick={(e) => e.stopPropagation()}
+                        onKeyDown={(e) => { if (e.key !== 'Escape') e.stopPropagation(); }}
+                        className="absolute inset-y-0 right-0 z-[10002] flex w-80 max-w-[90vw] flex-col border-l border-white/10 bg-gray-800"
+                    >
+                        <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
+                            <h3 className="text-sm font-medium text-white">{t('liveTV.channels')}</h3>
+                            <button
+                                onClick={() => setShowChannels(false)}
+                                aria-label={t('common.close')}
+                                autoFocus
+                                className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-white/50 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+                        <div className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-2" data-lenis-prevent>
+                            {channels.slice(Math.max(0, channelIndex - CHANNELS_AROUND), channelIndex + CHANNELS_AROUND).map((channel) => {
+                                const current = channel.id === channelId;
+                                return (
+                                    <button
+                                        key={channel.id}
+                                        ref={current ? showInList : undefined}
+                                        aria-current={current || undefined}
+                                        onClick={() => { setShowChannels(false); if (!current) onPick(channel); }}
+                                        className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${current ? 'bg-red-600 font-medium text-white' : 'text-white/70 hover:bg-white/5'}`}
+                                    >
+                                        <span className="min-w-0 flex-1 truncate">{channel.name}</span>
+                                        {current && <span className="shrink-0 text-xs text-white/80">{t('liveTV.onScreen')}</span>}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+
             {/* Settings panel — slide-in right (server selector) */}
             <AnimatePresence>
                 {showSettings && streams.length > 1 && (
@@ -2631,7 +2628,7 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
                         role="region"
                         aria-label={hasStreamedChoices ? t('liveTV.streamedServers') : t('liveTV.server')}
                         onKeyDown={event => { if (event.key !== 'Escape') event.stopPropagation(); }}
-                        className={`absolute inset-y-0 right-0 z-[10002] flex max-w-[90vw] flex-col border-l border-gray-800 ${hasStreamedChoices ? 'w-80 bg-neutral-950' : 'w-[280px] bg-black'}`}
+                        className={`absolute inset-y-0 right-0 z-[10002] flex max-w-[90vw] flex-col border-l border-white/10 bg-gray-800 ${hasStreamedChoices ? 'w-80' : 'w-[280px]'}`}
                     >
                         {/* Header */}
                         <div className="flex items-center justify-between px-4 py-3 border-b border-gray-800">
@@ -2642,7 +2639,7 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
                                 onClick={() => setShowSettings(false)}
                                 aria-label={t('common.close')}
                                 autoFocus
-                                className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-gray-400 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
+                                className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-gray-400 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                             >
                                 <X size={18} />
                             </button>
@@ -2660,14 +2657,14 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
                                     key={index}
                                     onClick={() => handleServerChange(index)}
                                     className={`w-full text-left px-3 py-2.5 rounded-lg text-sm transition-colors cursor-pointer flex items-center gap-2 ${
-                                        index === currentStreamIndex ? 'bg-red-600/20 text-red-400' : 'text-gray-300 hover:bg-white/5'
+                                        index === currentStreamIndex ? 'bg-red-600 text-white' : 'text-gray-300 hover:bg-white/5'
                                     }`}
                                 >
                                     {index === currentStreamIndex && (
-                                        <span className="w-2 h-2 bg-red-500 rounded-full flex-shrink-0" />
+                                        <span className="w-2 h-2 bg-white rounded-full flex-shrink-0" />
                                     )}
                                     <span className={index === currentStreamIndex ? '' : 'ml-4'}>{stream.title || `${t('watch.source')} ${index + 1}`}</span>
-                                    {index === currentStreamIndex && <span className="ml-auto text-red-400">✓</span>}
+                                    {index === currentStreamIndex && <span className="ml-auto text-white">✓</span>}
                                 </button>
                             ))}
                                     </div>
@@ -2677,6 +2674,10 @@ const LiveTVPlayer: React.FC<LiveTVPlayerProps> = ({
                     </motion.div>
                 )}
             </AnimatePresence>
+            {/* La copie a échoué : le lien reste à copier à la main. */}
+            <ReusableModal isOpen={vlcLink !== null} onClose={() => setVlcLink(null)} title={t('liveTV.copyLinkForVlc')} className="max-w-lg">
+                <Input readOnly autoFocus value={vlcLink ?? ''} onFocus={(event) => event.target.select()} aria-label={t('liveTV.copyLinkForVlc')} />
+            </ReusableModal>
         </motion.div>
     );
 };

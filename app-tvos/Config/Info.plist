@@ -27,6 +27,17 @@
 	</array>
 	<key>MovixSharedKeychainGroup</key>
 	<string>$(AppIdentifierPrefix)com.movix.tvos.shared</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSExceptionDomains</key>
+		<dict>
+			<key>0.0.0.0/0</key>
+			<dict>
+				<key>NSExceptionAllowsInsecureHTTPLoads</key>
+				<true/>
+			</dict>
+		</dict>
+	</dict>
 	<key>UIUserInterfaceStyle</key>
 	<string>Dark</string>
 </dict>

@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/profile/ui';
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
@@ -84,7 +85,7 @@ const PersonDetailsLegacy: React.FC = () => {
         setCredits(sortedCredits);
       } catch (err) {
         console.error('Error fetching person data:', err);
-        setError(t('details.loadError'));
+        setError(t('errors.serverSilent'));
       } finally {
         setLoading(false);
       }
@@ -143,7 +144,7 @@ const PersonDetailsLegacy: React.FC = () => {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-16 w-16 border-t-2 border-b-2 border-purple-500"></div>
+        <Spinner />
       </div>
     );
   }

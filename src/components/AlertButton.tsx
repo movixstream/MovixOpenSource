@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import { Bell, BellRing } from 'lucide-react';
 import { AlertService } from '../services/alertService';
-import { AlertButtonProps } from '../types/alerts';
+import { AlertButtonProps, NotifyBeforeDays } from '../types/alerts';
 import AlertMenu from './AlertMenu';
 
 const AlertButton: React.FC<AlertButtonProps> = ({
@@ -40,7 +40,7 @@ const AlertButton: React.FC<AlertButtonProps> = ({
     }
   };
 
-  const handleConfirmAlert = (notifyBeforeDays: 0 | 1 | 2) => {
+  const handleConfirmAlert = (notifyBeforeDays: NotifyBeforeDays) => {
     const success = AlertService.addAlert(
       showId,
       showName,
@@ -68,8 +68,8 @@ const AlertButton: React.FC<AlertButtonProps> = ({
         onClick={handleButtonClick}
         className={`p-2 rounded transition-colors ${
           hasAlert 
-            ? 'text-yellow-500 hover:text-yellow-400 hover:bg-yellow-500/10' 
-            : 'text-gray-400 hover:text-yellow-500 hover:bg-gray-800'
+            ? 'text-red-500 hover:text-red-400 hover:bg-white/10' 
+            : 'text-gray-400 hover:text-white hover:bg-white/10'
         } ${className}`}
         title={hasAlert ? t('alerts.removeAlert') : t('alerts.createAlert')}
         whileHover={{ scale: 1.1 }}
@@ -86,10 +86,8 @@ const AlertButton: React.FC<AlertButtonProps> = ({
         isOpen={showMenu}
         onClose={handleCloseMenu}
         onConfirm={handleConfirmAlert}
-        showName={showName}
-        season={season}
-        episode={episode}
-        episodeName={episodeName}
+        title={showName}
+        detail={`${t('alerts.season')} ${season}, ${t('alerts.episode')} ${episode}${episodeName ? ` - ${episodeName}` : ''}`}
         airDate={airDate}
       />
     </>

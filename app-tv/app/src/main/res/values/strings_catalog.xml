@@ -32,4 +32,7 @@
     <string name="genre_10764">Téléréalité</string>
     <string name="genre_10766">Feuilleton</string>
     <string name="genre_10768">Guerre et politique</string>
+    <string name="genre_10763">Actualités</string>
+    <string name="genre_10767">Talk-show</string>
+    <string name="genre_10770">Téléfilm</string>
 </resources>

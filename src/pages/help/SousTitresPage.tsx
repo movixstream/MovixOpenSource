@@ -20,7 +20,7 @@ const SousTitresPage: React.FC = () => {
 
   return (
     <TutoLayout
-      icon={<Captions className="w-10 h-10 text-blue-400" />}
+      icon={<Captions className="w-10 h-10 text-red-400" />}
       title={t('help.sousTitres.title')}
       heroSub={t('help.sousTitres.heroSub')}
       sections={sections}

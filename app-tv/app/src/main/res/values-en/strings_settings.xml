@@ -3,11 +3,13 @@
 <resources>
     <!-- Who's watching? -->
     <string name="profiles_title">Who\'s watching?</string>
-    <string name="profiles_body">Continue watching, history and My list follow the chosen profile.</string>
+    <string name="profiles_body">Continue watching, history and watchlist follow the chosen profile.</string>
     <string name="profiles_current">Current profile</string>
     <string name="profiles_loading">Loading profiles…</string>
     <string name="profiles_switching">Switching profile…</string>
     <string name="profiles_error">The Movix server is not responding. Check your connection.</string>
+    <string name="profiles_switch_error">The Movix server is not responding. Try again in a moment.</string>
+    <string name="profiles_gone">Your profile was deleted on the website: choose another one.</string>
     <string name="profiles_retry">Try again</string>
     <string name="profiles_dont_ask">Don\'t ask at launch</string>
 
@@ -41,11 +43,12 @@
     <string name="subs_background">Background</string>
     <string name="subs_position">Position</string>
     <string name="subs_outline">Outline</string>
-    <string name="subs_percent">%1$d %%</string>
+    <string name="subs_percent">%1$d%%</string>
     <string name="subs_color_white">White</string>
     <string name="subs_color_yellow">Yellow</string>
     <string name="subs_color_cyan">Cyan</string>
     <string name="subs_color_green">Green</string>
+    <string name="subs_color_other">Other</string>
     <string name="subs_font">Font</string>
     <string name="subs_font_standard">Standard</string>
     <string name="subs_font_atkinson">Atkinson Hyperlegible</string>
@@ -57,8 +60,8 @@
     <string name="subs_bg_none">None</string>
     <string name="subs_pos_bottom">Bottom</string>
     <string name="subs_pos_raised">Higher</string>
-    <string name="subs_yes">On</string>
-    <string name="subs_no">Off</string>
+    <string name="subs_yes">Yes</string>
+    <string name="subs_no">No</string>
     <string name="subs_preview_line">See you tomorrow at dawn.\nAnd this time, don\'t be late.</string>
     <string name="subs_reset">Reset to default style</string>
 
@@ -75,6 +78,7 @@
     <string name="home_screensaver_body">After this long without touching the remote.</string>
     <string name="home_screensaver_off">Off</string>
     <string name="home_screensaver_min">%1$d min</string>
+    <string name="home_screensaver_sec">%1$d s</string>
 
     <!-- Side menu -->
     <string name="rail_body">Hide the entries you don\'t use. Settings always stays.</string>
@@ -83,26 +87,44 @@
     <!-- Playback -->
     <string name="playback_autoplay">Play next episode automatically</string>
     <string name="playback_autoplay_body">When an episode ends, the next one starts on its own.</string>
+    <string name="spoiler_title">Anti-spoiler</string>
+    <string name="spoiler_body">Hides episodes you haven\'t watched yet. Synced with the website.</string>
+    <string name="spoiler_what">What\'s hidden</string>
+    <string name="spoiler_episodeNames">Titles</string>
+    <string name="spoiler_episodeImages">Images</string>
+    <string name="spoiler_episodeOverviews">Overviews</string>
+    <string name="spoiler_nextEpisodeInfo">Next episode</string>
     <string name="playback_dolby">5.1 sound as Dolby Digital</string>
     <string name="playback_dolby_body">For a soundbar or receiver that only gets stereo. Applies from the next video.</string>
     <string name="playback_dolby_auto">Auto (soundbar)</string>
     <string name="playback_dolby_always">Always</string>
     <string name="playback_dolby_never">Never</string>
     <string name="playback_prefs_title">Playback preferences</string>
-    <string name="playback_prefs_profile">For the %1$s profile on this TV.</string>
+    <string name="playback_prefs_profile">For the %1$s profile.</string>
     <string name="playback_prefs_device">For this TV.</string>
     <string name="playback_audio">Audio language</string>
     <string name="playback_audio_body">Track picked by default when the source has several.</string>
     <string name="playback_version">Preferred version</string>
     <string name="playback_version_body">Used to pick the source when a movie or an episode starts.</string>
+    <string name="playback_quality">How the source is picked at launch</string>
+    <string name="playback_quality_body">Best and Lowest first measure the sources of the preferred version.</string>
+    <string name="playback_quality_manual">Auto</string>
+    <string name="playback_quality_best">Best quality</string>
+    <string name="playback_quality_lowest">Lowest quality</string>
+    <string name="playback_max">Maximum quality</string>
+    <string name="playback_max_body">On this TV, for every profile. A larger picture is launched only when nothing else exists in the preferred version.</string>
+    <string name="playback_max_none">No limit</string>
     <string name="playback_subs">Subtitles</string>
-    <string name="playback_subs_body">Per version, looked for in the source, in the stream, then online. Auto: French by default on a VOSTFR that has them.</string>
-    <string name="playback_subs_vo">In VO</string>
+    <string name="playback_subs_body">Per version, looked for in the source, in the stream, then online. Auto: French by default on a VOSTFR or an original version that has them.</string>
+    <string name="playback_subs_vo">In original version</string>
     <string name="playback_subs_vostfr">In VOSTFR</string>
-    <string name="playback_subs_vf">In VF</string>
+    <string name="playback_subs_vf">In VF (French dub)</string>
     <string name="playback_subs_auto">Auto</string>
     <string name="playback_subs_off">Off</string>
     <string name="playback_remember">Remember my last choices</string>
     <string name="playback_remember_body">Subtitles, audio language and version picked during playback become the preferences.</string>
     <string name="playback_prefs_reset">Reset playback preferences</string>
+    <string name="playback_prefs_reset_title">Reset playback preferences?</string>
+    <string name="playback_prefs_reset_body">Audio, version, quality and subtitles go back to the defaults for this profile.</string>
+    <string name="playback_prefs_reset_do">Reset</string>
 </resources>

@@ -246,7 +246,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   buttonDefault: {
-    backgroundColor: '#8b5cf6',
+    backgroundColor: '#dc2626',
   },
   buttonCancel: {
     backgroundColor: 'transparent',

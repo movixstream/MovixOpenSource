@@ -494,11 +494,11 @@ test('GET continue appelle ensureImported puis renvoie {items} du magasin', asyn
   assert.equal(f.store.calls.listContinue[0].language, 'en-US');
 });
 
-test('GET continue : réglage « Faire revenir les séries terminées » du profil transmis au magasin, désactivé par défaut', async () => {
+test('GET continue : réglage « Faire revenir les séries terminées » du profil transmis au magasin, activé sauf choix contraire, coupé si le profil est illisible', async () => {
   for (const [profileData, returnFinishedSeries] of [
     [{ settings_return_finished_series: 'true' }, true],
     [{ settings_return_finished_series: 'false' }, false],
-    [{}, false],
+    [{}, true],
     [null, false],
   ]) {
     const f = await fixture({ profileData });
@@ -514,6 +514,7 @@ test('GET continue : une série finie revenue perd son « Vu » ; série en cour
   // réglage, séries « Vu » → séries à démarquer, magasin relu
   for (const [setting, marked, expected, readsStore] of [
     ['true', [1399, 42, 7], [1399], true], // 42 affichée mais en cours, 7 pas affichée
+    [undefined, [1399], [1399], true], // réglage jamais touché
     ['true', [42], [], true],
     ['true', [7], [], false], // aucune série affichée n'est « Vu » : magasin pas relu
     ['false', [1399], [], false],
@@ -628,7 +629,7 @@ test('DELETE continue sans type ni id : hideAll du profil en une fois, 204', asy
 });
 
 test('DELETE continue : seules les cartes affichées, selon le réglage « Faire revenir les séries terminées »', async () => {
-  for (const [profileData, returnFinishedSeries] of [[{ settings_return_finished_series: 'true' }, true], [{}, false]]) {
+  for (const [profileData, returnFinishedSeries] of [[{}, true], [{ settings_return_finished_series: 'false' }, false], [null, false]]) {
     const f = await fixture({ profileData });
     await f.request('delete', '/history/continue', { query: { profileId: 'profile-one' } });
     assert.deepEqual(plain(f.store.calls.hideAll[0].options), { onlyCards: true, returnFinishedSeries });

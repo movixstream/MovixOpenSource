@@ -36,7 +36,7 @@ const ListesPartageesPage: React.FC = () => {
 
   return (
     <TutoLayout
-      icon={<List className="w-10 h-10 text-purple-400" />}
+      icon={<List className="w-10 h-10 text-red-400" />}
       title={t('help.listesPartagees.title')}
       heroSub={t('help.listesPartagees.heroSub')}
       sections={sections}

@@ -1,9 +1,12 @@
+import { formatRating } from '@/components/sagas/sagaFormat';
+import i18n from '@/i18n';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import useEmblaCarousel from '@/hooks/useFlexGapEmblaCarousel';
 import type { EmblaOptionsType } from 'embla-carousel';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import { Play, Info, Star, Calendar, Pause } from 'lucide-react';
 import { motion, AnimatePresence, useMotionValue } from 'framer-motion';
+import { useTitleFacts } from '@/hooks/useTitleFacts';
 import { useTranslation } from 'react-i18next';
 import { encodeId } from '../utils/idEncoder';
 import ShinyText from './ui/shiny-text';
@@ -22,6 +25,7 @@ import { HERO_OVERVIEW_SLOT, HERO_TITLE_SLOT } from './heroLayout';
 import { MorphContent, type MorphFrame } from './hero/MorphContent';
 import type { MorphBackdropProps, MorphStatus } from './hero/MorphBackdrop';
 import { HeroPromoContent } from './hero/HeroPromoContent';
+import { detailsButtonClass } from './details/detailsButtonClass';
 import { HERO_PROMO_FOCUS_Y, HERO_PROMO_OBJECT_POSITIONS } from './hero/heroPromoStyle';
 import { useHeroPromos, type HeroPromoDisplay } from '@/hooks/useHeroPromos';
 import type { HeroPromoPage } from '@/services/heroPromoService';
@@ -141,6 +145,17 @@ const HeroSlideMetadata: React.FC<HeroSlideMetadataProps> = ({ item, image, colo
     {children(displayLogo)}
   </>;
 };
+
+/** Durée ou saisons, et genres : seule la diapositive affichée les demande. */
+const HeroFacts: React.FC<{ item: Media; enabled: boolean }> = ({ item, enabled }) => (
+  <>
+    {useTitleFacts(item.media_type === 'tv' ? 'tv' : 'movie', item.id, enabled).map((fact) => (
+      <span key={fact} className="inline-flex items-center px-2.5 sm:px-3 py-1 rounded-full bg-white/10 border border-white/10 text-white/80 text-[10px] sm:text-xs font-medium">
+        {fact}
+      </span>
+    ))}
+  </>
+);
 
 // Inner component holds the heavy logic (Embla, timers, image fetches). When
 // the user disables the hero in Settings, the outer wrapper unmounts this
@@ -400,7 +415,7 @@ const HeroSliderInner: React.FC<HeroSliderInnerProps> = ({ items, promos }) => {
     }
     const { item } = slide;
     const year = getYear(item);
-    const rating = item.vote_average ? item.vote_average.toFixed(1) : null;
+    const rating = item.vote_average ? formatRating(item.vote_average, i18n.language) : null;
     return (
       <HeroSlideMetadata
         key={slide.key}
@@ -437,6 +452,7 @@ const HeroSliderInner: React.FC<HeroSliderInnerProps> = ({ items, promos }) => {
                           {year}
                         </span>
                       )}
+                      <HeroFacts item={item} enabled={isActive} />
                       {rating && (
                         <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-yellow-500/25 border border-yellow-500/30 text-yellow-300 text-[10px] sm:text-xs font-semibold">
                           <Star className="w-3 h-3 fill-current" />
@@ -476,16 +492,14 @@ const HeroSliderInner: React.FC<HeroSliderInnerProps> = ({ items, promos }) => {
 
                     {/* Buttons */}
                     <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                      <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
-                        <Link
-                          to={`/${item.media_type}/${encodeId(item.id)}`}
-                          data-hero-cta
-                          className="inline-flex items-center justify-center gap-2 bg-white/15 hover:bg-white/25 text-white px-5 sm:px-6 md:px-7 py-3 sm:py-3 min-h-[48px] rounded-xl sm:rounded-2xl text-sm sm:text-base font-medium border border-white/20 transition-colors touch-manipulation"
-                        >
-                          <Info className="w-4 h-4 sm:w-5 sm:h-5" />
-                          {t('home.hero.moreInfo')}
-                        </Link>
-                      </motion.div>
+                      <Link
+                        to={`/${item.media_type}/${encodeId(item.id)}`}
+                        data-hero-cta
+                        className={detailsButtonClass({ size: 'compact' }, 'touch-manipulation')}
+                      >
+                        <Info aria-hidden="true" />
+                        {t('home.hero.moreInfo')}
+                      </Link>
                     </div>
                   </motion.div>
                 )}

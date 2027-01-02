@@ -7,9 +7,9 @@ export type ProfileItemType = ProfileMediaItemType | ProfileExtraFavoriteType;
 /** Onglets accessibles par `?tab=…` (sessions reste caché, lien direct seulement). */
 export type ProfileTabId =
   | 'watchlist'
-  | 'favorites'
+  | 'in-progress'
   | 'watched'
-  | 'history'
+  | 'favorites'
   | 'alerts'
   | 'custom-lists'
   | 'sessions';

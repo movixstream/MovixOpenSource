@@ -63,8 +63,8 @@ interface ExploreRowProps {
 
 /** Ligne du menu : icône, nom et description. Reprise par le menu des canaux. */
 export const ExploreRow: React.FC<ExploreRowProps> = ({ item, active, onNavigate, hoverClassName = '' }) => {
-  const className = `group flex items-center gap-3 rounded-xl px-3 py-2.5 outline-none transition-colors duration-150 active:bg-white/[0.07] focus-visible:ring-1 focus-visible:ring-white/25 ${hoverClassName} ${
-    active ? 'bg-white/[0.04]' : ''
+  const className = `group flex items-center gap-3 rounded-xl px-3 py-2.5 outline-none transition-colors duration-150 active:bg-white/[0.07] focus-visible:ring-2 focus-visible:ring-white ${hoverClassName} ${
+    active ? 'bg-red-600' : ''
   }`;
   const body = (
     <>
@@ -72,7 +72,7 @@ export const ExploreRow: React.FC<ExploreRowProps> = ({ item, active, onNavigate
           éclaircirait les croisements de ses tracés. Icône centrée sur le
           bloc titre + description, svg en bloc : en ligne, il se posait sur
           la ligne de base d'une ligne de texte invisible, qui le remontait. */}
-      <span className={`flex shrink-0 items-center [&>svg]:block transition-[color,opacity] duration-150 ${active ? 'text-red-400' : 'text-white opacity-45 group-hover:opacity-90'}`}>
+      <span className={`flex shrink-0 items-center [&>svg]:block transition-[color,opacity] duration-150 ${active ? 'text-white' : 'text-white opacity-45 group-hover:opacity-90'}`}>
         {item.icon}
       </span>
       <span className="min-w-0">
@@ -80,7 +80,7 @@ export const ExploreRow: React.FC<ExploreRowProps> = ({ item, active, onNavigate
           {item.name}
           {item.external && <ArrowUpRight size={13} className="shrink-0 text-white opacity-30" />}
         </span>
-        <span className="mt-0.5 block truncate text-[12.5px] leading-4 text-white/40 lg:text-xs">{item.desc}</span>
+        <span className={`mt-0.5 block truncate text-[12.5px] leading-4 lg:text-xs ${active ? 'text-white/80' : 'text-white/40'}`}>{item.desc}</span>
       </span>
     </>
   );
@@ -169,7 +169,7 @@ export const ExploreMobileSheet: React.FC<ExploreMobileSheetProps> = ({
               to={item.path}
               onClick={onClose}
               aria-current={item.isActive ? 'page' : undefined}
-              className={`flex items-center gap-2.5 rounded-2xl px-3 text-[28px] font-semibold leading-[44px] tracking-[-0.02em] outline-none transition-colors duration-150 active:bg-white/[0.06] focus-visible:bg-white/[0.07] ${
+              className={`flex items-center gap-2.5 rounded-2xl px-3 text-[28px] font-semibold leading-[44px] tracking-[-0.02em] outline-none transition-colors duration-150 active:bg-white/[0.06] focus-visible:bg-white/[0.07] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white ${
                 item.isActive ? 'text-white' : 'text-white/75'
               }`}
             >

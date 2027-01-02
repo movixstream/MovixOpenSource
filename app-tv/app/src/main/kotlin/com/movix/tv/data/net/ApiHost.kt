@@ -2,6 +2,9 @@ package com.movix.tv.data.net
 
 import android.content.Context
 import android.util.Log
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -9,6 +12,8 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.CacheControl
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -17,6 +22,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.io.IOException
 import java.net.ConnectException
 import java.net.UnknownHostException
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
 
@@ -28,8 +35,12 @@ import javax.net.ssl.SSLException
  * Les FAI bloquent les anciens domaines par DNS (Bouygues : tous sauf le
  * principal) : on garde le premier `api.<domaine>` qui répond vraiment en
  * HTTPS. Une page de blocage n'a pas de certificat valide, elle est écartée.
- * Un domaine qui redirige vers un autre ne sert qu'en dernier recours : la clé
- * VIP ne suit pas la redirection.
+ * Un domaine qui redirige vers un autre est écarté lui aussi : la clé VIP ne
+ * suit pas la redirection.
+ *
+ * Ces listes ne font qu'ordonner les domaines connus ([OFFICIAL_DOMAINS], plus
+ * ceux acceptés sur la télé). Un domaine inconnu ne sert qu'une fois accepté :
+ * voir [proposed].
  */
 class ApiHostResolver(context: Context, base: OkHttpClient, private val json: Json) {
     private val prefs = context.getSharedPreferences("movix_api_host", Context.MODE_PRIVATE)
@@ -40,7 +51,21 @@ class ApiHostResolver(context: Context, base: OkHttpClient, private val json: Js
         .build()
     private val lock = Any()
 
-    @Volatile private var host: String? = prefs.getString(KEY, null)
+    /** Domaines acceptés sur la télé, en plus de ceux du projet. */
+    @Volatile private var accepted: Set<String> = prefs.getStringSet(ACCEPTED, null).orEmpty()
+
+    @Volatile private var host: String? = prefs.getString(KEY, null)?.takeIf { it.removePrefix("api.") in trusted() }
+
+    /** Refusés jusqu'au prochain lancement : chaque appel en échec relance la recherche. */
+    private val refused = ConcurrentHashMap.newKeySet<String>()
+    private val _proposed = MutableStateFlow<String?>(null)
+    /** Domaine inconnu annoncé quand aucun domaine connu ne l'est plus : à accepter ([accept]) ou non ([refuse]). */
+    val proposed: StateFlow<String?> = _proposed.asStateFlow()
+
+    private fun trusted() = OFFICIAL_DOMAINS + (accepted - OFFICIAL_DOMAINS.toSet())
+
+    /** Domaine du site déjà connu, sans recherche ; `null` avant la première. */
+    val site: String? get() = host?.removePrefix("api.")
 
     /** Hôte à utiliser : celui gardé, sinon une recherche bloquante (premier lancement). */
     fun current(): String = host ?: synchronized(lock) { host ?: resolve(exclude = null) }
@@ -50,22 +75,55 @@ class ApiHostResolver(context: Context, base: OkHttpClient, private val json: Js
         host?.takeIf { it != failed } ?: resolve(exclude = failed)
     }
 
+    /** À appeler hors du fil de l'écran : une recherche en cours est attendue. */
+    fun accept(domain: String) = synchronized(lock) {
+        _proposed.value = null
+        accepted = accepted + domain
+        prefs.edit().putStringSet(ACCEPTED, accepted).apply()
+        keep("api.$domain")
+    }
+
+    fun refuse(domain: String) {
+        refused += domain
+        _proposed.value = null
+    }
+
     private fun resolve(exclude: String?): String {
-        val domains = (activeDomains() + FALLBACK_DOMAINS).distinct()
-        var redirecting: String? = null
-        val chosen = domains.asSequence()
-            .map { "api.$it" }
-            .filter { it != exclude }
-            .firstOrNull { api ->
-                val answering = answeringHost(api)
-                if (answering != null && answering != api && redirecting == null) redirecting = api
-                answering == api
-            }
-            ?: redirecting ?: exclude ?: CANONICAL
+        val active = activeDomains()
+        val trusted = trusted()
+        val known = (active.filter { it in trusted } + trusted).distinct().map { "api.$it" }
+        val found = firstAnswering(known - setOfNotNull(exclude))
+        // Une adresse encore annoncée répond : rien à demander.
+        if (found == null || (active.isNotEmpty() && active.none { it in trusted })) {
+            val unknown = active.filter { it !in trusted && it !in refused && PLAIN_DOMAIN.matches(it) }
+            firstAnswering(unknown.map { "api.$it" })?.let { _proposed.value = it.removePrefix("api.") }
+        }
+        return keep(found ?: CANONICAL)
+    }
+
+    private fun keep(chosen: String): String {
         Log.i(TAG, "API : $chosen")
         host = chosen
         prefs.edit().putString(KEY, chosen).apply()
         return chosen
+    }
+
+    /** Essayés tous ensemble ; rend le premier de la liste qui répond, dès que ceux d'avant ont échoué. */
+    private fun firstAnswering(hosts: List<String>): String? {
+        val tries = hosts.map { api ->
+            val answer = CompletableFuture<Boolean>()
+            val call = probe.newCall(Request.Builder().url("https://$api/").head().cacheControl(CacheControl.FORCE_NETWORK).build())
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) { answer.complete(false) }
+                override fun onResponse(call: Call, response: Response) = response.use { answer.complete(it.request.url.host == api); Unit }
+            })
+            Triple(api, answer, call)
+        }
+        return try {
+            tries.firstOrNull { (_, answer) -> answer.get() }?.first
+        } finally {
+            tries.forEach { (_, _, call) -> call.cancel() }
+        }
     }
 
     /** Domaines actifs d'après address.json, en passant par le miroir de rentry. */
@@ -94,12 +152,6 @@ class ApiHostResolver(context: Context, base: OkHttpClient, private val json: Js
             .firstOrNull { !it.endsWith("rentry.co") && it.contains('.') }
     }
 
-    /** Hôte qui répond pour [apiHost], redirections suivies ; `null` si rien ne répond. */
-    private fun answeringHost(apiHost: String): String? = runCatching {
-        probe.newCall(Request.Builder().url("https://$apiHost/").head().cacheControl(CacheControl.FORCE_NETWORK).build())
-            .execute().use { it.request.url.host }
-    }.getOrNull()
-
     private fun fetch(url: String): String? = runCatching {
         probe.newCall(Request.Builder().url(url).cacheControl(CacheControl.FORCE_NETWORK).build()).execute().use {
             if (it.isSuccessful) it.body.string() else null
@@ -110,10 +162,16 @@ class ApiHostResolver(context: Context, base: OkHttpClient, private val json: Js
         /** Hôte écrit dans le code (MovixApi) ; remplacé à la volée par l'intercepteur. */
         const val CANONICAL = "api.movix.men"
         private const val KEY = "host"
+        private const val ACCEPTED = "accepted"
         private const val TAG = "MovixApiHost"
         private val RESOLVER_HOSTS = listOf("movix.online")
-        // Si rentry et address.json sont injoignables : ordre de address.json au 2026-11-07.
-        private val FALLBACK_DOMAINS = listOf("movix.miami", "movix.dog","movix.luxe", "movix.college", "movix.men", "movix.fun", "movix.cash")
+        /** Domaines du projet, les mêmes sur Apple TV et LG. Un domaine abandonné doit en sortir. */
+        private val OFFICIAL_DOMAINS = listOf(
+            "movix.ninja", "movix.tokyo", "movix.miami", "movix.dog", "movix.luxe", "movix.men", "movix.fun",
+            "movix.show", "movix.date", "movix.chat", "movix.golf", "movix.cloud", "movix.cash",
+        )
+        /** Nom en ASCII simple : montré tel quel, il ne peut pas en imiter un autre. */
+        private val PLAIN_DOMAIN = Regex("(?!.*xn--)[a-z0-9-]+(\\.[a-z0-9-]+)+")
     }
 }
 

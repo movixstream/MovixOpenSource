@@ -127,7 +127,7 @@ const AdsSection: React.FC<AdsSectionProps> = ({ settings, errors, modified, sta
             type="button"
             onClick={handleAdd}
             disabled={isFull}
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-amber-300/30 bg-amber-300/10 px-3 text-sm font-medium text-amber-100 transition-colors hover:bg-amber-300/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50 disabled:pointer-events-none disabled:opacity-40"
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-[10px] border border-amber-300/30 bg-amber-300/10 px-3 text-sm font-medium text-amber-100 transition-colors hover:bg-amber-300/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:pointer-events-none disabled:opacity-40"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             {t('admin.monetization.ads.add')}
@@ -167,7 +167,7 @@ const AdsSection: React.FC<AdsSectionProps> = ({ settings, errors, modified, sta
           <button
             type="button"
             onClick={handleAdd}
-            className="group flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-white/15 px-3 py-3 text-sm font-medium text-white/60 transition-colors hover:border-amber-300/40 hover:text-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50"
+            className="group flex w-full items-center justify-center gap-1.5 rounded-[14px] border border-dashed border-white/15 px-3 py-3 text-sm font-medium text-white/60 transition-colors hover:border-amber-300/40 hover:text-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
             {/* Couleur pleine + opacité : les deux traits du « + » ne se cumulent pas. */}
             <Plus

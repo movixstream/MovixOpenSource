@@ -1,3 +1,4 @@
+import { DETAILS_GRID } from '@/components/details/layout';
 import { useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight, X } from 'lucide-react';
@@ -28,7 +29,7 @@ export default function WrappedHomeBanner({ year }: { year: number }) {
     };
 
     return (
-        <section aria-labelledby="wrapped-home-banner-title" className="home-section px-4 md:px-8">
+        <section aria-labelledby="wrapped-home-banner-title" className={`home-section ${DETAILS_GRID}`}>
             <div className="relative grid overflow-hidden rounded-2xl border border-white/10 bg-[#0b0d12] text-[#f4efe6] sm:grid-cols-[minmax(0,1fr)_auto] [--crop-top:-81.78%] [--screen-top:18.49%] sm:[--crop-top:-68.93%] sm:[--screen-top:31.34%]">
                 <div aria-hidden="true" className="relative aspect-[3/2] w-full overflow-hidden [grid-area:1/1] sm:order-2 sm:h-[200px] sm:w-[300px] sm:[grid-area:auto] lg:h-[230px] lg:w-[345px]">
                     <img src={cinemaRoom} alt="" draggable={false} decoding="async" loading="lazy"

@@ -10,10 +10,12 @@ import { useTranslation } from 'react-i18next';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ChevronDown, Eye, ListVideo, Trash2, X } from 'lucide-react';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
+import { airedEpisodeCount } from '../../utils/tvSeasons';
 import type { WatchItem } from './types';
 import { fetchTmdb, readStoredArray, readStoredRecord } from './storage';
 import { applyValues, unmarkEpisode } from './watchMarks';
-import { IconButton, buttonClass } from './ui';
+import { buttonClass } from '@/components/ui/buttonClass';
+import { IconButton } from './ui';
 
 type EpisodeListType = 'watched' | 'watchlist';
 
@@ -151,7 +153,7 @@ function SeasonBlock({ title, episodes, expanded, onToggle, formatEpisode, onRem
         type="button"
         onClick={onToggle}
         aria-expanded={expanded}
-        className="flex min-h-11 w-full items-center justify-between gap-3 px-4 py-3 text-left text-[15px] font-medium text-white transition-colors hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70"
+        className="flex min-h-11 w-full items-center justify-between gap-3 px-4 py-3 text-left text-[15px] font-medium text-white transition-colors hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white"
       >
         <span className="tabular-nums">{title}</span>
         <ChevronDown
@@ -218,14 +220,14 @@ export default function TvEpisodePanel({ showId, showTitle, listType, onClose, d
     setState({ episodes: readEpisodeKeys(showId, episodeList), isFullSeries: isInWholeSeriesList(showId, episodeList) });
   }, [showId, episodeList]);
 
-  // « Vus » : la série compte comme entière si tous les épisodes TMDB sont vus.
+  // « Vus » : la série compte comme entière si tous ses épisodes sortis sont vus.
   useEffect(() => {
     if (episodeList !== 'watched') return;
     let cancelled = false;
-    const watchedCount = Object.keys(readStoredRecord(`watched_episodes_tv_${showId}`)).length;
+    const watchedCount = Object.keys(readStoredRecord(`watched_episodes_tv_${showId}`)).filter((key) => !key.startsWith('S0E')).length;
     if (watchedCount === 0) return;
-    fetchTmdb<{ number_of_episodes?: number }>(`/tv/${showId}`).then((data) => {
-      const total = data?.number_of_episodes ?? 0;
+    fetchTmdb<Parameters<typeof airedEpisodeCount>[0]>(`/tv/${showId}`).then((data) => {
+      const total = data ? airedEpisodeCount(data) : 0;
       if (!cancelled && total > 0 && watchedCount >= total) {
         setState((prev) => ({ ...prev, isFullSeries: true }));
       }
@@ -340,7 +342,7 @@ export default function TvEpisodePanel({ showId, showTitle, listType, onClose, d
       animate={{ opacity: 1, y: 0 }}
       exit={reduceMotion ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: -4 }}
       transition={{ duration: reduceMotion ? 0 : 0.2, ease: [0.25, 0.1, 0.25, 1] }}
-      className="col-span-full rounded-xl bg-gray-900 p-5"
+      className="col-span-full rounded-xl bg-white/5 p-5"
     >
       <header className="mb-4 flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
@@ -348,7 +350,7 @@ export default function TvEpisodePanel({ showId, showTitle, listType, onClose, d
           {heading && <p className="mt-0.5 text-[15px] text-white/60">{heading}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <Link to={detailsPath} className={buttonClass('secondary', 'sm')}>
+          <Link to={detailsPath} className={buttonClass({ variant: 'secondary', size: 'sm' }, 'shrink-0 gap-2')}>
             {t('profilePage.episodes.viewDetails', 'Voir la fiche')}
           </Link>
           <IconButton tone="light" label={t('profilePage.episodes.closePanel', 'Fermer le panneau des épisodes')} onClick={onClose}>

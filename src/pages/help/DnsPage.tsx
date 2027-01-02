@@ -79,7 +79,7 @@ const DnsPage: React.FC = () => {
       {INSTALL_TARGETS.map((target) => (
         <div
           key={target.key}
-          className="rounded-lg border border-white/10 bg-white/5 p-4"
+          className="rounded-xl border border-white/10 bg-white/5 p-4"
         >
           <div className="flex items-center gap-2 mb-2 text-white">
             <span className="text-red-400">{target.icon}</span>
@@ -87,7 +87,7 @@ const DnsPage: React.FC = () => {
               {t(`helpDns.install${target.key}`)}
             </h3>
           </div>
-          <p className="text-sm text-zinc-300 leading-relaxed mb-3">
+          <p className="text-sm text-gray-300 leading-relaxed mb-3">
             {t(`helpDns.install${target.key}Body`)}
           </p>
           {target.storeUrl && (
@@ -114,7 +114,7 @@ const DnsPage: React.FC = () => {
             href={r.href}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 text-zinc-300 hover:text-white transition-colors"
+            className="inline-flex items-center gap-2 text-gray-300 hover:text-white transition-colors"
           >
             <ExternalLink className="w-4 h-4 text-red-400" />
             {t(r.labelKey)}

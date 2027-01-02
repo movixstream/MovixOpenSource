@@ -11,30 +11,26 @@ struct SubtitleStyleSettingsView: View {
     private var style: SubtitleStyle { SubtitleStyle.decode(stored) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 32) {
-            Text("S'applique à toutes les vidéos.")
-                .font(Theme.body(24))
-                .foregroundStyle(Theme.textMuted)
+        VStack(alignment: .leading, spacing: 8) {
             preview
+                .padding(.bottom, 12)
             row("Taille") {
-                ForEach(SubtitleStyle.sizes, id: \.self) { size in
+                ForEach(Self.with(style.size, SubtitleStyle.sizes), id: \.self) { size in
                     pill(Text(verbatim: Self.percent(size)), selected: style.size == size) { update { $0.size = size } }
                 }
             }
             row("Couleur") {
-                ForEach(SubtitleStyle.colors, id: \.self) { color in
+                ForEach(Self.with(style.color, SubtitleStyle.colors), id: \.self) { color in
                     pill(Text(Self.colorName(color)), selected: style.color == color) { update { $0.color = color } }
                 }
             }
             row("Police") {
                 ForEach(SubtitleStyle.fonts, id: \.self) { font in
-                    // Chaque nom est écrit dans sa police.
-                    pill(Text(Self.fontName(font)).font(SubtitleStyle.font(font, size: 26)),
-                         selected: style.font == font) { update { $0.font = font } }
+                    pill(Text(Self.fontName(font)), selected: style.font == font) { update { $0.font = font } }
                 }
             }
             row("Fond") {
-                ForEach(SubtitleStyle.backgrounds, id: \.self) { value in
+                ForEach(Self.with(style.background, SubtitleStyle.backgrounds), id: \.self) { value in
                     pill(value == 0 ? Text("Aucun") : Text(verbatim: Self.percent(value)),
                          selected: style.background == value) { update { $0.background = value } }
                 }
@@ -47,8 +43,9 @@ struct SubtitleStyleSettingsView: View {
                 pill(Text("Oui"), selected: style.outline) { update { $0.outline = true } }
                 pill(Text("Non"), selected: !style.outline) { update { $0.outline = false } }
             }
-            Button { stored = nil } label: { Text("Rétablir le style par défaut") }
+            Button { save(SubtitleStyle()) } label: { Text("Rétablir le style par défaut") }
                 .buttonStyle(PillButtonStyle())
+                .padding(.top, 12)
         }
         .task(id: model.accounts.ageLimit) { await loadBackdrop() }
     }
@@ -59,17 +56,18 @@ struct SubtitleStyleSettingsView: View {
             LinearGradient(colors: [Color(hex: 0x3A4A5C), Color(hex: 0x1C232B), Color(hex: 0x2B2118)],
                            startPoint: .top, endPoint: .bottom)
             if let backdrop {
+                // Bornée : l'image, plus haute que l'aperçu, pousserait la réplique hors du cadre.
                 RemoteImage(url: backdrop, maxPixel: 1280, placeholder: .clear)
+                    .frame(width: SettingsLayout.width, height: 300)
             }
-            // L'aperçu fait un tiers de l'écran : le texte suit la même échelle.
             SubtitleLine(text: String(localized: "On se retrouve demain à l'aube.\nEt cette fois, ne sois pas en retard.",
                                       bundle: L10n.bundle),
-                         style: style, baseSize: 18)
+                         style: style, baseSize: 26)
                 .padding(.horizontal, 24)
-                .padding(.bottom, style.raised ? 90 : 24)
+                .padding(.bottom, style.raised ? 80 : 24)
         }
-        .frame(width: 640, height: 360)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Layout.cornerRadius))
+        .frame(width: SettingsLayout.width, height: 300)
+        .clipShape(RoundedRectangle(cornerRadius: 20))
         .animation(.easeOut(duration: 0.15), value: style)
     }
 
@@ -82,28 +80,27 @@ struct SubtitleStyleSettingsView: View {
     private func update(_ change: (inout SubtitleStyle) -> Void) {
         var next = style
         change(&next)
+        save(next)
+    }
+
+    private func save(_ next: SubtitleStyle) {
         stored = SubtitleStyle.encode(next)
+        model.settings.save(FollowedSettings(subtitles: next))
+    }
+
+    /// Valeur choisie sur le site et absente de la liste : ajoutée au bout.
+    private static func with<T: Equatable>(_ current: T, _ list: [T]) -> [T] {
+        list.contains(current) ? list : list + [current]
     }
 
     // MARK: Éléments
 
     private func row<Content: View>(_ name: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text(name)
-                .font(Theme.body(30, weight: .semibold))
-                .foregroundStyle(Theme.text)
-            ScrollView(.horizontal) {
-                HStack(spacing: 16) { content() }
-                    .padding(.vertical, 12)
-            }
-            .scrollClipDisabled()
-            .focusSection()
-        }
+        SettingsChoiceRow(label: name, content: content)
     }
 
     private func pill(_ label: Text, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) { label }
-            .buttonStyle(PillButtonStyle(selected: selected))
+        SettingsChoice(label: label, selected: selected, action: action)
     }
 
     static func percent(_ value: Int) -> String {
@@ -115,7 +112,8 @@ struct SubtitleStyleSettingsView: View {
         case "yellow": "Jaune"
         case "cyan": "Cyan"
         case "green": "Vert"
-        default: "Blanc"
+        case "white": "Blanc"
+        default: "Autre"
         }
     }
 
@@ -137,7 +135,7 @@ struct SubtitleStyleSettingsView: View {
 struct SubtitleLine: View {
     let text: String
     let style: SubtitleStyle
-    var baseSize: CGFloat = 46
+    var baseSize: CGFloat = 42
 
     private var size: CGFloat { baseSize * style.scale }
 

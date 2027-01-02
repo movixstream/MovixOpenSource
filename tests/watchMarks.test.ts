@@ -420,6 +420,32 @@ test('serverStorageWrites : les listes « Vu » du serveur remplacent celles d�
   const writes = marks.serverStorageWrites([...storage.data.keys()], storage.read, { watched_movie: '[{"id":2}]', watched_tv: '[]', progress_1: '{"a":1}' });
   assert.deepEqual(writes, { watched_movie: '[{"id":2}]', watched_episodes_tv_9: null });
   assert.deepEqual(marks.serverStorageWrites([...storage.data.keys()], storage.read, {}), {});
+  // « À voir » suit aussi, chaque liste avec sa propre garde.
+  assert.deepEqual(marks.serverStorageWrites(['watched_movie', 'watchlist_movie'], () => '[{"id":1}]', { watchlist_movie: '[]' }), { watchlist_movie: '[]' });
+});
+
+test('cas communs aux télés (quitte-a-voir.json) : un titre commencé ou vu quitte « À voir »', () => {
+  for (const { nom, before, after } of JSON.parse(readFileSync(new URL('./fixtures/quitte-a-voir.json', import.meta.url), 'utf8'))) {
+    const storage = memoryStorage(Object.fromEntries(Object.entries(before).map(([key, value]) => [key, JSON.stringify(value)])));
+    const writes = marks.settleWatchlist([...storage.data.keys()], storage.read);
+    assert.deepEqual(Object.fromEntries(Object.entries(writes).map(([key, value]) => [key, value && JSON.parse(value)])), after, nom);
+  }
+});
+
+test('leftWatchlistWrites : la réponse du serveur, entrées abîmées ignorées', () => {
+  const storage = memoryStorage({ watchlist_movie: '[{"id":1},{"id":2},{"id":3}]', watchlist_tv: '[{"id":1}]' });
+  const leftWatchlist = [{ mediaType: 'movie', tmdbId: 1 }, { mediaType: 'movie', tmdbId: 3 }, { mediaType: 'x', tmdbId: 2 }, null];
+  assert.deepEqual(marks.leftWatchlistWrites(storage.read, { leftWatchlist }), { watchlist_movie: '[{"id":2}]' });
+  assert.deepEqual(marks.leftWatchlistWrites(storage.read, {}), {});
+});
+
+test('isTitleInProgress : le serveur d’abord, sinon 5 % en local', () => {
+  const storage = memoryStorage({ progress_1: '{"position":300,"duration":6000}', progress_tv_7_s1_e1: '{"position":10,"duration":6000}' });
+  const keys = [...storage.data.keys()];
+  assert.equal(marks.isTitleInProgress(null, keys, storage.read, 'movie', 1), true);
+  assert.equal(marks.isTitleInProgress(null, keys, storage.read, 'tv', 7), false);
+  assert.equal(marks.isTitleInProgress({ status: 'in_progress', retired: true }, keys, storage.read, 'movie', 1), false);
+  assert.equal(marks.isTitleInProgress({ status: 'in_progress', retired: false }, keys, storage.read, 'tv', 7), true);
 });
 
 test('marksDiffer : le serveur et cet appareil ne disent pas la même chose', () => {
@@ -432,4 +458,41 @@ test('marksDiffer : le serveur et cet appareil ne disent pas la même chose', ()
   assert.equal(marks.marksDiffer(storage.read, show(1)), false);
   assert.equal(marks.marksDiffer(storage.read, show(2)), true);
   assert.equal(marks.marksDiffer(storage.read, show(2, true)), false);
+});
+
+test('seenEpisodes : anciens formats compris, pour ne masquer que ce qui n\'est pas vu', () => {
+  const store = memoryStorage({
+    watched_episodes_tv_7: JSON.stringify({ S1E1: true, s1e2: true, S1E3: false }),
+    watched_tv_episodes: JSON.stringify([{ id: 7, episodeInfo: { season: 1, episode: 4 } }, { id: 8, episodeInfo: { season: 1, episode: 5 } }]),
+  });
+  assert.deepEqual([...marks.seenEpisodes(store.read, 7)].sort(), ['S1E1', 'S1E2', 'S1E4']);
+});
+
+test('cas communs aux télés (vu-manuel.json) : marques et anti-spoil', () => {
+  const cases = JSON.parse(readFileSync(new URL('./fixtures/vu-manuel.json', import.meta.url), 'utf8'));
+  const item = { id: cases.item.id, title: cases.item.title, posterPath: cases.item.poster };
+  const aired = marks.airedEpisodes(cases.seasons, false, cases.now);
+  for (const c of cases.marks) {
+    const store = memoryStorage(Object.fromEntries(Object.entries(c.before).map(([key, value]) => [key, JSON.stringify(value)])));
+    const write = (values?: Record<string, string | null> | null) => marks.applyValues(store, values ?? {});
+    const episodes = c.episodes?.map(([season, episode]: number[]) => ({ season, episode }));
+    if (!episodes) {
+      const change = c.action === 'unmark' ? marks.unmarkTitle(store.read, c.type, item.id)
+        : c.type === 'tv' ? marks.markSeries(store.read, item, aired, cases.now) : marks.markTitle(store.read, c.type, item, cases.now);
+      write(change?.after);
+    } else if (c.action === 'unmark') {
+      write(marks.serverMarkWrites(store.read, { unmarked: episodes.map((e: object) => ({ mediaType: 'tv', tmdbId: item.id, ...e })) }));
+    } else {
+      const out = episodes.filter((e: { season: number; episode: number }) => aired.some((a) => a.season === e.season && a.episode === e.episode));
+      const { change } = marks.markEpisodes(store.read, item.id, out);
+      write(change?.after);
+      if (change) write(marks.settleSeries(store.read, item, aired, cases.now));
+    }
+    assert.deepEqual(Object.fromEntries([...store.data].map(([key, value]) => [key, JSON.parse(value)])), c.after, c.name);
+  }
+  for (const c of cases.hides) {
+    const store = memoryStorage({ watched_episodes_tv_7: JSON.stringify(Object.fromEntries(c.watched.map((e: string) => [e, true]))) });
+    const seen = marks.seenEpisodes(store.read, 7).has(`S${c.episode[0]}E${c.episode[1]}`);
+    assert.equal(Boolean(marks.hidesSpoiler(c.saved, 'episodeNames', seen)), c.hidden, c.name);
+  }
 });

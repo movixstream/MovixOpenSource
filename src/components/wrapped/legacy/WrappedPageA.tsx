@@ -22,6 +22,7 @@ import { getTmdbLanguage } from '@/i18n';
 import { toast } from 'sonner';
 import { areSoundEffectsEnabled, SOUND_EFFECTS_CHANGED_EVENT } from '@/utils/soundSettings';
 import { copyText } from '@/utils/clipboard';
+import { wrappedGenre } from '@/utils/wrappedPresentation';
 
 const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
 const TMDB_IMAGE_BASE = 'https://image.tmdb.org/t/p/w500';
@@ -907,7 +908,7 @@ const SlideTopGenres: React.FC<{ slide: WrappedSlide; topGenres?: WrappedData['t
                                     transition={{ duration: 1, delay: 0.7 + i * 0.1 }}
                                     className="h-full bg-gradient-to-r from-rose-500 to-pink-400 rounded-lg"
                                 />
-                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-white text-sm font-medium">{genre.name}</span>
+                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-white text-sm font-medium">{wrappedGenre(genre.name, i18n.t)}</span>
                             </div>
                         </motion.div>
                     ))}
@@ -918,7 +919,7 @@ const SlideTopGenres: React.FC<{ slide: WrappedSlide; topGenres?: WrappedData['t
         {/* Only show subtext if it mentions genres not already displayed in the bars (top 5) */}
         {slide.subtext && topGenres && topGenres.length > 5 && (
             <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.2 }} className="text-rose-400/60 text-sm italic">
-                {i18n.t('wrapped.andAlso')}{topGenres.slice(5).map(g => g.name).join(', ')}
+                {i18n.t('wrapped.andAlso')}{topGenres.slice(5).map(g => wrappedGenre(g.name, i18n.t)).join(', ')}
             </motion.p>
         )}
     </WrappedCenteredSlide>
@@ -2895,7 +2896,7 @@ const WrappedPage: React.FC<{ data: WrappedData; onClose: () => void }> = ({ dat
                 if (w > 150) {
                     ctx.fillStyle = 'rgba(10,10,12,0.85)';
                     ctx.font = '800 17px Inter, system-ui, sans-serif';
-                    ctx.fillText(`${g.name} ${g.percent}%`, segX + 14, barY + 23);
+                    ctx.fillText(`${wrappedGenre(g.name, i18n.t)} ${g.percent}%`, segX + 14, barY + 23);
                 }
                 segX += w;
             });

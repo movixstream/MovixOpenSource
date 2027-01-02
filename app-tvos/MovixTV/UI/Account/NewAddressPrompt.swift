@@ -7,38 +7,44 @@ private struct NewAddressPrompt: ViewModifier {
 
     @Environment(AppModel.self) private var model
     @State private var parentalRequest: ParentalRequest?
+    /// Adresse proposée, gardée pendant que la question se referme.
+    @State private var domain = ""
+    @State private var asking = false
 
     func body(content: Content) -> some View {
-        content.alert("Nouvelle adresse de Movix ?", isPresented: shown, presenting: model.proposedDomain) { domain in
-            // En premier, donc avec le focus : un appui distrait n'envoie rien.
-            // (Avec le rôle `cancel`, tvOS le mettrait en dernier.)
-            Button("Plus tard") { model.refuseDomain() }
-            Button("Utiliser \(domain)") { accept(domain) }
-        } message: { domain in
-            Text("Une liste publique annonce \(domain), que l'appli ne connaît pas. Accepte seulement si c'est bien l'adresse du site que tu utilises : ton compte et ta clé VIP y seront envoyés.")
-        }
-        .parentalGate($parentalRequest)
+        content
+            .onChange(of: active ? model.proposedDomain : nil, initial: true) { _, proposed in
+                if let proposed { domain = proposed }
+                asking = proposed != nil
+            }
+            // Menu ferme la question et vaut « Plus tard », comme Retour sur Android TV et LG.
+            .onChange(of: asking) { if !asking, active, model.proposedDomain != nil { model.refuseDomain() } }
+            // « Plus tard » en premier, donc avec le focus : un appui distrait n'envoie rien.
+            .dialog("Nouvelle adresse de Movix ?",
+                    message: "Une liste publique annonce \(domain), que l'appli ne connaît pas. Accepte seulement si c'est bien l'adresse du site que tu utilises : ton compte et ta clé VIP y seront envoyés.",
+                    isPresented: $asking,
+                    actions: [
+                        DialogAction(label: "Plus tard") { model.refuseDomain() },
+                        DialogAction(label: "Utiliser \(domain)") { accept(domain) },
+                    ])
+            .parentalGate($parentalRequest)
     }
 
     private func accept(_ domain: String) {
-        // Réponse donnée : l'alerte se ferme, même si le code n'est pas donné ensuite.
+        // Réponse donnée, même si le code n'est pas donné ensuite.
         model.refuseDomain()
         let trust = { _ = Task { await model.acceptDomain(domain) } }
         if model.accounts.parental.locks(limit: model.accounts.ageLimit) {
-            parentalRequest = ParentalRequest(kind: .verify, action: trust)
+            // L'ancienne adresse ne répond peut-être plus : le code ne peut pas toujours être vérifié.
+            parentalRequest = ParentalRequest(kind: .verify, trustingCopy: true) { _ in trust() }
         } else {
             trust()
         }
     }
-
-    private var shown: Binding<Bool> {
-        // Seuls les boutons ferment l'alerte : sans rôle `cancel`, Menu ne fait rien.
-        Binding(get: { active && model.proposedDomain != nil }, set: { _ in })
-    }
 }
 
 extension View {
-    /// À poser sur chaque écran plein : une alerte ne passe pas par-dessus un autre écran.
+    /// À poser sur chaque écran plein : une question ne passe pas par-dessus un autre écran.
     func newAddressPrompt(active: Bool = true) -> some View {
         modifier(NewAddressPrompt(active: active))
     }

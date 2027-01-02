@@ -42,6 +42,19 @@ class VipProfileRuleTest {
     }
 
     @Test
+    fun aKeyRemovedOnTheTvLeavesTheProfileInsteadOfComingBack() {
+        assertEquals(Action.REMOVE, VipProfileRule.action(VipState(), "VIP-tv", removed = "VIP-tv"))
+        assertEquals(Action.IMPORT, VipProfileRule.action(VipState(), "VIP-other", removed = "VIP-tv"))
+        assertEquals(Action.NONE, VipProfileRule.action(VipState(), null, removed = "VIP-tv"))
+    }
+
+    @Test
+    fun numericExpiryIsSentAsIso() {
+        assertEquals("2027-01-15T08:00:00Z", VipProfileRule.isoExpiry("1800000000"))
+        assertEquals("2027-01-15T08:00:00Z", VipProfileRule.isoExpiry("1800000000000"))
+    }
+
+    @Test
     fun shareOpsUseTheSiteFormat() {
         assertEquals(
             listOf(

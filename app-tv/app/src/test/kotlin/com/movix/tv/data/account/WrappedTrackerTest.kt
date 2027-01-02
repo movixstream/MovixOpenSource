@@ -1,5 +1,6 @@
 package com.movix.tv.data.account
 
+import com.movix.tv.data.live.LiveChannel
 import com.movix.tv.data.movix.PlayRequest
 import com.movix.tv.data.tmdb.MediaType
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -7,7 +8,13 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import mockwebserver3.MockResponse
@@ -18,6 +25,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.util.Calendar
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -89,6 +97,56 @@ class WrappedTrackerTest {
         assertEquals(0.0, t.pendingSeconds, 0.0)
     }
 
+    /** Règles communes à toutes les plateformes : `tests/fixtures/temps-regarde.json`, à la racine du dépôt. */
+    private val shared by lazy {
+        val file = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "tests/fixtures/temps-regarde.json") }.first { it.exists() }
+        Json.parseToJsonElement(file.readText()).jsonObject
+    }
+
+    @Test
+    fun sharedTrackerCases() {
+        for (case in shared.getValue("tracker").jsonArray.map { it.jsonObject }) runTest {
+            sent.clear()
+            var network = true
+            var collection = true
+            // Collecte refusée : même garde que dans PlayerController.
+            val t = WrappedTracker<String>(
+                now = { clock },
+                send = { target, s -> if (collection && network) sent += target to s; !collection || network },
+                ownerScope = this,
+                detachedScope = this,
+            )
+            for ((step, value) in case.getValue("steps").jsonArray.map { it.jsonObject.entries.single() }) {
+                when (step) {
+                    "target" -> t.setTarget(value.jsonPrimitive.contentOrNull)
+                    "active" -> t.setActive(value.jsonPrimitive.boolean)
+                    "visible" -> t.setVisible(value.jsonPrimitive.boolean)
+                    "network" -> network = value.jsonPrimitive.boolean
+                    "collection" -> collection = value.jsonPrimitive.boolean
+                    "wait" -> clock += value.jsonPrimitive.int * 1000L
+                    "tick" -> t.tick()
+                    else -> error(step)
+                }
+                advanceUntilIdle()
+            }
+            val expected = case.getValue("sent").jsonArray.map { it.jsonArray[0].jsonPrimitive.content to it.jsonArray[1].jsonPrimitive.int }
+            assertEquals(case["name"].toString(), expected, sent)
+        }
+    }
+
+    @Test
+    fun sharedViewCases() {
+        for (case in shared.getValue("view").jsonArray.map { it.jsonObject }) {
+            val type = if (case.getValue("type").jsonPrimitive.content == "tv") MediaType.TV else MediaType.MOVIE
+            fun JsonObject.number(name: String) = getValue(name).jsonPrimitive.intOrNull
+            val request = PlayRequest(type, case.number("id")!!, case.number("season"), case.number("episode"), anime = case.getValue("anime").jsonPrimitive.booleanOrNull)
+            val expected = (case["view"] as? JsonObject)?.let {
+                WrappedView(it.getValue("contentType").jsonPrimitive.content, it.getValue("contentId").jsonPrimitive.content, it.number("seasonNumber"), it.number("episodeNumber"))
+            }
+            assertEquals(case["name"].toString(), expected, WrappedView.of(request))
+        }
+    }
+
     @Test
     fun viewOfRequest() {
         assertEquals(WrappedView("movie", "550"), WrappedView.of(PlayRequest(MediaType.MOVIE, 550)))
@@ -122,6 +180,12 @@ class WrappedTrackerTest {
             assertEquals(2, body["seasonNumber"]!!.jsonPrimitive.int)
             assertEquals(3, body["episodeNumber"]!!.jsonPrimitive.int)
             assertEquals(21, body["hourOfDay"]!!.jsonPrimitive.int)
+
+            val channel = LiveChannel("vavoo-1", "Chaîne 1", null, null, emptyList(), null)
+            server.enqueue(MockResponse.Builder().body("{}").build())
+            assertTrue(api.track(account, WrappedView.of(channel), 30, now))
+            val live = Json.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject
+            assertEquals(listOf("live-tv", "vavoo-1", "Chaîne 1"), listOf("contentType", "contentId", "contentTitle").map { live[it]!!.jsonPrimitive.content })
 
             server.enqueue(MockResponse.Builder().code(429).build())
             assertFalse(api.track(account, WrappedView("movie", "550"), 30, now))

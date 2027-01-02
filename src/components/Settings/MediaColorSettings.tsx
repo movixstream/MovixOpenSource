@@ -7,7 +7,8 @@ import {
 import { useHeroHidden } from '@/hooks/useHeroVisibility';
 import { createMediaColorFilePreview, releaseMediaColorFilePreview, type MediaColorPreviewImage } from '@/services/mediaColorService';
 import { BgColorPickerPanel } from './BgColorPickerPanel';
-import { SettingsToggle } from './SettingsToggle';
+import { Switch } from '../ui/switch';
+import { Tabs } from '../ui/Tabs';
 import { MediaColorAlgorithmSettings } from './MediaColorAlgorithmSettings';
 import { SettingsDisclosure } from './SettingsDisclosure';
 import {
@@ -40,7 +41,6 @@ export function MediaColorSettings() {
   // Keep a test image across tabs without saving it as a catalogue preference.
   const [previewImage, setPreviewImage] = useState<MediaColorPreviewImage | null>(null);
   const localPreviewUrl = useRef<string | null>(null);
-  const tabs = useRef<Record<MediaColorTarget, HTMLButtonElement | null>>({ hero: null, cards: null });
   const positions = useRef<Partial<Record<HeroGradientPosition, HTMLButtonElement | null>>>({});
   const sharedFixedColor = useRef(settings.sharedFixedColor);
   sharedFixedColor.current = settings.sharedFixedColor;
@@ -73,17 +73,6 @@ export function MediaColorSettings() {
       : { cardsMode: mode, sharedFixedColor: false });
   };
 
-  const navigateTabs = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    let next: MediaColorTarget;
-    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') next = TARGETS[1 - index];
-    else if (event.key === 'Home') next = 'hero';
-    else if (event.key === 'End') next = 'cards';
-    else return;
-    event.preventDefault();
-    setActiveTarget(next);
-    tabs.current[next]?.focus();
-  };
-
   const navigatePositions = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     let nextIndex: number;
     if (event.key === 'Home') nextIndex = 0;
@@ -104,33 +93,23 @@ export function MediaColorSettings() {
     <div
       data-settings-search-title
       data-settings-search-keywords="couleur,dominante,dominant,color,colour,hero,heroslider,slider,bandeau,carte,cards,affiche,poster,automatique,fixed,fixe,commune,algorithme,algorithm,color thief,oklch,rgb,rvb,exemple,aperçu,url,lien,image,tester,upload,importer,fichier,glisser,déposer,drag,drop,lisibilité,readability,position,beige"
-      className="rounded-xl border border-gray-700/40 bg-gray-800/30 p-4"
+      className="rounded-xl border border-white/10 bg-white/5 p-4"
     >
       <h4 className="text-sm font-medium text-white">{t('settings.mediaColors.title')}</h4>
       <p className="mt-1 max-w-prose text-sm leading-relaxed text-gray-300">{t('settings.mediaColors.description')}</p>
 
-      <div role="tablist" aria-label={t('settings.mediaColors.tabsLabel')} className="mt-5 grid max-w-md grid-cols-2 gap-1 rounded-lg bg-white/5 p-1">
-        {TARGETS.map((target, index) => (
-          <button
-            key={target}
-            ref={(element) => { tabs.current[target] = element; }}
-            type="button"
-            role="tab"
-            id={`media-color-${target}-tab`}
-            aria-selected={activeTarget === target}
-            aria-controls={`media-color-${target}-panel`}
-            tabIndex={activeTarget === target ? 0 : -1}
-            onClick={() => setActiveTarget(target)}
-            onKeyDown={(event) => navigateTabs(event, index)}
-            className={`min-h-11 min-w-0 rounded-md px-3 py-2 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-reduce:transition-none ${activeTarget === target ? 'bg-gray-700 text-white' : 'text-gray-300 hover:bg-white/5 hover:text-white'}`}
-          >
-            <span className="block text-sm font-medium">{t(`settings.mediaColors.${target}Tab`)}</span>
-            <span className="mt-0.5 block text-xs text-gray-300">
-              {t(`settings.mediaColors.modes.${target === 'hero' ? settings.heroMode : settings.cardsMode}`)}
-            </span>
-          </button>
-        ))}
-      </div>
+      <Tabs
+        id="media-color"
+        className="mt-3"
+        label={t('settings.mediaColors.tabsLabel')}
+        active={activeTarget}
+        onChange={setActiveTarget}
+        tabs={TARGETS.map((target) => ({
+          id: target,
+          label: t(`settings.mediaColors.${target}Tab`),
+          count: t(`settings.mediaColors.modes.${target === 'hero' ? settings.heroMode : settings.cardsMode}`),
+        }))}
+      />
 
       {TARGETS.map((target) => {
         const mode = target === 'hero' ? settings.heroMode : settings.cardsMode;
@@ -162,11 +141,11 @@ export function MediaColorSettings() {
                           className="peer sr-only"
                         />
                         <span className={`block h-full min-h-11 rounded-xl border p-3 text-left transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-white motion-reduce:transition-none ${mode === option
-                          ? 'border-red-500/30 bg-red-600/10 text-white'
-                          : 'border-gray-700/40 bg-gray-700/20 text-gray-300 hover:bg-gray-700/40 hover:text-white'
+                          ? 'border-red-600 bg-red-600 text-white'
+                          : 'border-white/10 bg-gray-700/20 text-gray-300 hover:bg-gray-700/40 hover:text-white'
                         }`}>
                           <span id={`${id}-${option}-title`} className="block text-sm font-medium">{t(`settings.mediaColors.modes.${option}`)}</span>
-                          <span id={`${id}-${option}-description`} className="mt-1 block text-xs leading-relaxed text-gray-300">{t(`settings.mediaColors.modes.${option}Description`)}</span>
+                          <span id={`${id}-${option}-description`} className="mt-1 block text-xs leading-relaxed opacity-80">{t(`settings.mediaColors.modes.${option}Description`)}</span>
                         </span>
                       </label>
                     ))}
@@ -198,11 +177,11 @@ export function MediaColorSettings() {
                           </label>
                           <p id={`${id}-shared-description`} className="mt-1 text-xs leading-relaxed text-gray-300">{t('settings.mediaColors.sharedDescription')}</p>
                         </div>
-                        <SettingsToggle
+                        <Switch
                           id={`${id}-shared`}
                           checked={settings.sharedFixedColor}
                           aria-describedby={`${id}-shared-description`}
-                          onToggle={() => save({
+                          onCheckedChange={() => save({
                             sharedFixedColor: !settings.sharedFixedColor,
                             ...(!settings.sharedFixedColor && target === 'cards' ? { heroColor: settings.cardsColor } : {}),
                           })}
@@ -211,18 +190,18 @@ export function MediaColorSettings() {
                     </div>
                   )}
 
-                  <div className="mt-4 divide-y divide-gray-700/40 border-t border-gray-700/40">
+                  <div className="mt-4 divide-y divide-gray-700/40 border-t border-white/10">
                     {mode === 'auto' && (
                       <div className="flex items-center justify-between gap-3 py-4">
                         <div className="min-w-0">
                           <label htmlFor={`${id}-ignore-light-bg`} className="cursor-pointer text-sm font-medium text-white">{t('settings.mediaColors.ignoreLightBackgrounds')}</label>
                           <p id={`${id}-ignore-light-bg-description`} className="mt-1 max-w-prose text-xs leading-relaxed text-gray-300">{t('settings.mediaColors.ignoreLightBackgroundsDescription')}</p>
                         </div>
-                        <SettingsToggle
+                        <Switch
                           id={`${id}-ignore-light-bg`}
                           checked={target === 'hero' ? settings.heroIgnoreLightBackgrounds : settings.cardsIgnoreLightBackgrounds}
                           aria-describedby={`${id}-ignore-light-bg-description`}
-                          onToggle={() => save(target === 'hero'
+                          onCheckedChange={() => save(target === 'hero'
                             ? { heroIgnoreLightBackgrounds: !settings.heroIgnoreLightBackgrounds }
                             : { cardsIgnoreLightBackgrounds: !settings.cardsIgnoreLightBackgrounds })}
                         />
@@ -233,11 +212,11 @@ export function MediaColorSettings() {
                         <label htmlFor={`${id}-base-gradient`} className="cursor-pointer text-sm font-medium text-white">{t('settings.mediaColors.readability')}</label>
                         <p id={`${id}-base-gradient-description`} className="mt-1 max-w-prose text-xs leading-relaxed text-gray-300">{t(`settings.mediaColors.${target}BaseGradientDescription`)}</p>
                       </div>
-                      <SettingsToggle
+                      <Switch
                         id={`${id}-base-gradient`}
                         checked={target === 'hero' ? settings.heroBaseGradient : settings.cardsBaseGradient}
                         aria-describedby={`${id}-base-gradient-description`}
-                        onToggle={() => save(target === 'hero'
+                        onCheckedChange={() => save(target === 'hero'
                           ? { heroBaseGradient: !settings.heroBaseGradient }
                           : { cardsBaseGradient: !settings.cardsBaseGradient })}
                       />
@@ -247,14 +226,14 @@ export function MediaColorSettings() {
                   {target === 'hero' && mode !== 'off' && (
                     <SettingsDisclosure
                       title={t('settings.mediaColors.advancedSettings')}
-                      className="border-t border-gray-700/40"
+                      className="border-t border-white/10"
                       triggerClassName="py-3 text-gray-300 hover:text-white"
                     >
                       <div className="pb-4 pt-1">
                         <p id="media-hero-position-title" className="text-sm font-medium text-white">{t('settings.mediaColors.positionTitle')}</p>
                         <p id="media-hero-position-description" className="mt-1 text-xs leading-relaxed text-gray-300">{t('settings.mediaColors.positionDescription')}</p>
                         <div className="mt-3 flex flex-wrap items-center gap-4">
-                          <div role="radiogroup" aria-labelledby="media-hero-position-title" aria-describedby="media-hero-position-description" className="grid shrink-0 grid-cols-3 gap-1 rounded-xl border border-gray-700/60 bg-gray-900/60 p-1">
+                          <div role="radiogroup" aria-labelledby="media-hero-position-title" aria-describedby="media-hero-position-description" className="grid shrink-0 grid-cols-3 gap-1 rounded-xl border border-white/10 bg-white/5 p-1">
                             {HERO_GRADIENT_POSITIONS.map((position, index) => {
                               const selected = settings.heroGradientPosition === position;
                               const Icon = POSITION_ICONS[position];

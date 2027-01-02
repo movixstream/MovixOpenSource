@@ -28,10 +28,9 @@ nonisolated struct VideoClip: Sendable, Hashable, Identifiable {
 
 nonisolated enum VideoClips {
     static let order = ["Trailer", "Teaser", "Clip", "Featurette", "Behind the Scenes", "Bloopers"]
-    static let maxCount = 12
 
     /// Comme Android TV : YouTube seulement, par genre (bande-annonce d'abord),
-    /// puis dans la langue de l'appli, puis officielles ; sans doublon, 12 au plus.
+    /// puis dans la langue de l'appli, puis officielles ; sans doublon.
     static func sorted(_ entries: [TmdbVideoEntry], language: String) -> [VideoClip] {
         let lang = String(language.prefix(2)).lowercased()
         func rank(_ type: String?) -> Int { type.flatMap { order.firstIndex(of: $0) } ?? order.count }
@@ -50,7 +49,6 @@ nonisolated enum VideoClips {
         for (_, entry) in ordered {
             guard let key = entry.key, seen.insert(key).inserted else { continue }
             clips.append(VideoClip(key: key, name: entry.name ?? "", type: entry.type ?? ""))
-            if clips.count == maxCount { break }
         }
         return clips
     }

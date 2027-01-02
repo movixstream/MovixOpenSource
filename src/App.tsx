@@ -1,3 +1,4 @@
+import { Button, Spinner } from '@/components/profile/ui';
 import React, { useEffect, useLayoutEffect, useState, useRef, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigationType, useNavigate } from 'react-router-dom';
 import { Toaster } from './components/ui/sonner';
@@ -7,12 +8,17 @@ import Home from './pages/Home';
 import DnsBlockBanner from './components/DnsBlockBanner';
 import DomainMovedNotice from './components/DomainMovedNotice';
 import WatchPartyMediaChangeNotice from './components/WatchPartyMediaChangeNotice';
+import { AgeBlocked } from './components/AgeBlocked';
+import { WatchAgeGate } from './routing/WatchAgeGate';
+import { useAgeUnrestricted } from './hooks/useAgeUnrestricted';
+import { isAgeFreePath } from './utils/ageLimit';
 import { AdFreePopupProvider } from './context/AdFreePopupContext';
 import { SearchProvider } from './context/SearchContext';
 import { AuthProvider } from './context/AuthContext';
 import { AdWarningProvider } from './context/AdWarningContext';
 import { VipModalProvider } from './context/VipModalContext';
-import { ProfileProvider, replayOutboxIfAny, useProfile } from './context/ProfileContext';
+import { isPermanentSyncError, ProfileProvider, replayOutboxIfAny, useProfile } from './context/ProfileContext';
+import { ParentalCodeProvider } from './context/ParentalCodeContext';
 import { TurnstileProvider } from './context/TurnstileContext';
 import { LightModeProvider, useLightMode } from './context/LightModeContext';
 
@@ -44,15 +50,18 @@ import ScreenSaver from './components/ScreenSaver';
 import { HalloweenAtmosphere } from './components/HalloweenAtmosphere';
 import { ChristmasAtmosphere } from './components/ChristmasAtmosphere';
 import { useIdleTimer } from './hooks/useIdleTimer';
-import { startVipVerification } from './utils/vipUtils';
+import { startVipVerification, VIP_KEY_REFUSED_EVENT } from './utils/vipUtils';
 import { readLocalStorage, readSessionStorage } from './utils/browserStorage';
-import { broadcastAuthChange, clearStoredAuthSession, getResolvedAccountContext } from './utils/accountAuth';
-import { isSyncableStorageKey, splitObjectDelta, SYNC_OUTBOX_STORAGE_KEY } from './utils/syncStorage';
-import { serverMarkWrites, serverStorageWrites } from './components/profile/watchMarks';
+import { endSession, getResolvedAccountContext } from './utils/accountAuth';
+import { isSyncableStorageKey, MAX_SYNC_OPS_PER_REQUEST, SYNC_OUTBOX_STORAGE_KEY, SYNC_RETRY_MS } from './utils/syncStorage';
+import { computeObjectPatch, computeSyncOps } from './utils/syncOps';
+import { leftWatchlistWrites, serverMarkWrites, serverStorageWrites } from './components/profile/watchMarks';
 import { isWrappedTestRoute } from './utils/wrappedExperiment';
 import i18n, { detectInitialLanguage } from './i18n';
 import { useTranslation } from 'react-i18next';
-import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
+import { MotionConfig } from 'framer-motion';
+import { UserRound } from 'lucide-react';
+import { toast } from 'sonner';
 import { IntroProvider, useIntro } from './context/IntroContext';
 import { APRIL_FOOLS_ADMIN_PATH, isAprilFoolsAdminEnabled } from './utils/aprilFools';
 import { PLAYER_FULLSCREEN_HOST_ID, releaseHostFullscreen } from './utils/playerFullscreenPersistence';
@@ -76,7 +85,6 @@ detectInitialLanguage();
 
 // Global 401 handler: on any 401 from axios, clear storage and redirect to /
 // 403 is NOT intercepted here — it can come from Turnstile, admin checks, etc.
-// Uses __forceClearInProgress flag to prevent sync operations during forced clear
 (function setupAxios401Handler() {
   if ((window as any).__axios401Set) return;
   (window as any).__axios401Set = true;
@@ -105,19 +113,8 @@ detectInitialLanguage();
 
         // N'appliquer le clear/redirect que pour le domaine API configuré et pas pour /api/admin/check
         if (API_HOSTNAME && hostname === API_HOSTNAME && !isAdminCheckRoute) {
-          // Marquer qu'on est en train de faire un clear forcé pour éviter le sync
-          (window as any).__forceClearInProgress = true;
-
-          try {
-            clearStoredAuthSession();
-            broadcastAuthChange();
-          } catch { }
+          try { endSession(); } catch { }
           try { sessionStorage.clear(); } catch { }
-
-          // Réinitialiser le flag après un court délai
-          setTimeout(() => {
-            (window as any).__forceClearInProgress = false;
-          }, 1000);
 
           window.location.href = '/';
         }
@@ -143,7 +140,7 @@ const AlertNotificationManager: React.FC = () => {
   const navigate = useNavigate();
 
   // Function to check and display alerts
-  const checkAlerts = (forceCheck = false) => {
+  const checkAlerts = async (forceCheck = false) => {
     debugAppLog('Checking alerts...', forceCheck ? '(forced)' : '');
 
     // Only proceed if it's time to check (unless forced)
@@ -152,31 +149,27 @@ const AlertNotificationManager: React.FC = () => {
       return;
     }
 
+    // Une sortie repoussée change la date de l'alerte, avant de la montrer ou de la retirer.
+    const datesRead = await AlertService.refreshReleaseDates();
     const { alertsToShow, alertsToRemove } = AlertService.checkAlertsToTrigger();
 
     debugAppLog('Alerts to show:', alertsToShow);
     debugAppLog('Alerts to remove:', alertsToRemove);
 
     // Remove expired alerts
-    alertsToRemove.forEach(alertId => {
-      AlertService.removeAlert(alertId);
-    });
+    if (datesRead) {
+      alertsToRemove.forEach(alertId => {
+        AlertService.removeAlert(alertId);
+      });
+    }
 
     // Show new notifications and mark them as notified
     if (alertsToShow.length > 0) {
-      // Double-check that none of the alerts are dismissed before showing
-      const validAlerts = alertsToShow.filter(alert => {
-        const alertData = AlertService.getAlert(alert.showId, alert.season, alert.episode);
-        return alertData && !alertData.dismissed;
+      setNotifications(prev => [...prev, ...alertsToShow]);
+      // Mark alerts as notified
+      alertsToShow.forEach(alert => {
+        AlertService.markAsNotified(alert.id);
       });
-
-      if (validAlerts.length > 0) {
-        setNotifications(prev => [...prev, ...validAlerts]);
-        // Mark alerts as notified
-        validAlerts.forEach(alert => {
-          AlertService.markAsNotified(alert.id);
-        });
-      }
     }
 
     // Update last check time
@@ -185,48 +178,47 @@ const AlertNotificationManager: React.FC = () => {
 
   useEffect(() => {
     // Force check immediately on mount/refresh (regardless of last check time)
-    checkAlerts(true);
+    void checkAlerts(true);
 
     // Set up interval to check every 5 minutes after the initial check
-    const interval = setInterval(() => checkAlerts(false), 5 * 60 * 1000); // 5 minutes
+    const interval = setInterval(() => void checkAlerts(false), 5 * 60 * 1000); // 5 minutes
 
     return () => clearInterval(interval);
   }, []);
 
   const handleDismissNotification = (notificationId: string) => {
-    setNotifications(prev => prev.filter(n => n.id !== notificationId));
+    setNotifications([]);
     // Dismiss the alert permanently (only when user explicitly clicks "Ignorer")
     AlertService.dismissAlert(notificationId);
   };
 
-  const handleRemindLater = (notificationId: string) => {
-    setNotifications(prev => prev.filter(n => n.id !== notificationId));
-    // Reset notification status so it can be shown again later
-    AlertService.resetNotificationStatus(notificationId);
+  const handleRemindLater = () => {
+    // Déjà marquée comme montrée : elle revient dans 12 h, avec celles annoncées en même temps.
+    setNotifications([]);
   };
 
-  const handleGoToShow = (showId: string, notificationId: string) => {
-    setNotifications(prev => prev.filter(n => n.id !== notificationId));
+  const handleGoToTitle = (path: string, notificationId: string) => {
+    setNotifications([]);
     // Mark as dismissed since user took action
     AlertService.dismissAlert(notificationId);
     // Navigation SPA : recharger la page entière pour aller voir une série
     // rejetait tout ce qui était déjà chargé — bundle, données, images — pour
     // un déplacement que le routeur fait sans rien perdre.
-    navigate(`/tv/${showId}`);
+    navigate(path);
   };
 
+  // Une seule à l'écran : la première sortie, et le nombre des autres.
+  const [notification, ...others] = notifications;
+  if (!notification) return null;
   return (
-    <>
-      {notifications.map(notification => (
-        <NotificationToast
-          key={notification.id}
-          notification={notification}
-          onDismiss={() => handleDismissNotification(notification.id)}
-          onGoToShow={() => handleGoToShow(notification.showId, notification.id)}
-          onRemindLater={() => handleRemindLater(notification.id)}
-        />
-      ))}
-    </>
+    <NotificationToast
+      key={notification.id}
+      notification={notification}
+      others={others.length}
+      onDismiss={() => handleDismissNotification(notification.id)}
+      onGoToShow={() => handleGoToTitle(notification.path, notification.id)}
+      onRemindLater={handleRemindLater}
+    />
   );
 };
 
@@ -500,6 +492,13 @@ const IOSHomeScreenHandler = () => {
   return null;
 };
 
+const AgeUnrestrictedRoute = ({ reason, children }: { reason: RouteEntry['ageReason']; children: React.ReactNode }) => {
+  const { t } = useTranslation();
+  return useAgeUnrestricted()
+    ? children
+    : <AgeBlocked title={t('ageBlocked.title')} description={t(`ageBlocked.${reason}`)} />;
+};
+
 const PrivateRoute = ({ children }: { children: React.ReactNode }) => {
   const isDiscordAuth = readLocalStorage('discord_auth') === 'true';
   const isGoogleAuth = readLocalStorage('google_auth') === 'true';
@@ -589,7 +588,10 @@ const renderRouteEntry = (entry: RouteEntry) => {
   );
   if (entry.guard === 'private') {
     element = <PrivateRoute>{element}</PrivateRoute>;
+  } else if (entry.guard === 'ageUnrestricted') {
+    element = <AgeUnrestrictedRoute reason={entry.ageReason}>{element}</AgeUnrestrictedRoute>;
   }
+  if (entry.ageCheck) element = <WatchAgeGate mediaType={entry.ageCheck}>{element}</WatchAgeGate>;
   return <Route key={entry.path} path={entry.path} element={element} />;
 };
 
@@ -603,7 +605,6 @@ const PersistenceManager = () => {
   const progressOpsMapRef = useRef<Map<string, any>>(new Map());
   const suppressSyncRef = useRef<boolean>(false);
 
-  const MAX_SYNC_OPS_PER_REQUEST = 100;
   const isProgressKey = (k: string) => k.startsWith('progress_');
 
   // Track if we're in the middle of loading profile data to avoid sync.
@@ -820,7 +821,7 @@ const PersistenceManager = () => {
       const isBusy = () => isProfileDataLoadingRef.current || sendsInFlight > 0 || pendingDiffs.length > 0
         || generalOpsRef.current.length > 0 || storage.getItem(SYNC_OUTBOX_STORAGE_KEY) !== null;
       try {
-        await replayOutboxIfAny();
+        await inOrder(replayOutboxIfAny);
         if (isBusy()) return;
         const changesBefore = syncDiag.diffsQueued;
         const response = await axios.get(`${API_URL}/api/profiles/${profileId}/data`, {
@@ -837,6 +838,112 @@ const PersistenceManager = () => {
       }
     };
     const handleStaleMarks = () => void refreshMarks(5_000);
+
+    // Garde des envois pour plus tard, à la suite de ceux du même profil déjà
+    // gardés. Rend le contenu écrit s'il n'y en avait pas, sinon null.
+    const addToOutbox = (pending: Array<Record<string, unknown>>, userInfo: ReturnType<typeof getUserInfo>, authToken: string): string | null => {
+      // Session quittée pendant l'envoi : le navigateur ne garde rien du compte.
+      if (storage.getItem('auth_token') !== authToken) return null;
+      // We MERGE with any existing outbox for the same user/profile rather
+      // than overwriting. Without merge, a chain of partial failures (replay
+      // 5xx → next-session writes → next unload) would silently drop the
+      // older un-replayed ops every cycle. A hard cap on op count prevents
+      // unbounded growth across many failed cycles; oldest ops are dropped
+      // first since newer ops reflect later state and ops are idempotent.
+      // Drop ops whose keys are no longer in the syncable allowlist. Legacy
+      // outboxes may carry keys removed for security (e.g. `is_vip` per audit
+      // P0); leaving them in causes the next replay to 400 → permanent drop
+      // of the entire outbox, including the legitimate ops we just merged.
+      const isValidSyncOp = (op: unknown): op is Record<string, unknown> & { key: string } => {
+        if (!op || typeof op !== 'object') return false;
+        const candidateKey = (op as { key?: unknown }).key;
+        return typeof candidateKey === 'string' && isSyncableStorageKey(candidateKey);
+      };
+
+      let ownOutbox: string | null = null;
+      try {
+        const MAX_OUTBOX_OPS = 10000;
+        let mergedOps: Array<Record<string, unknown>> = pending;
+        try {
+          const existingRaw = localStorage.getItem(SYNC_OUTBOX_STORAGE_KEY);
+          if (existingRaw) {
+            const parsed = JSON.parse(existingRaw) as {
+              userType?: string;
+              profileId?: string;
+              ops?: unknown;
+            } | null;
+            if (parsed
+                && parsed.userType === userInfo.type
+                && parsed.profileId === userInfo.profileId
+                && Array.isArray(parsed.ops)
+                && parsed.ops.length > 0) {
+              const existingOps = (parsed.ops as unknown[]).filter(isValidSyncOp);
+              mergedOps = [
+                ...existingOps,
+                ...pending
+              ];
+            }
+          }
+        } catch { /* noop */ }
+
+        mergedOps = mergedOps.filter(isValidSyncOp);
+
+        if (mergedOps.length > MAX_OUTBOX_OPS) {
+          mergedOps = mergedOps.slice(mergedOps.length - MAX_OUTBOX_OPS);
+        }
+
+        if (mergedOps.length === 0) {
+          try { localStorage.removeItem(SYNC_OUTBOX_STORAGE_KEY); } catch { /* noop */ }
+          return null;
+        }
+
+        const outboxPayload = {
+          userType: userInfo.type,
+          profileId: userInfo.profileId,
+          userId: userInfo.id || undefined,
+          ops: mergedOps,
+          ts: Date.now()
+        };
+        const serialized = JSON.stringify(outboxPayload);
+        localStorage.setItem(SYNC_OUTBOX_STORAGE_KEY, serialized);
+        if (mergedOps.length <= pending.length) ownOutbox = serialized;
+      } catch (outboxErr) {
+        // Quota exceeded or other write error — proceed with keepalive anyway.
+        console.warn('[outbox] failed to persist outbox:', outboxErr);
+      }
+      return ownOutbox;
+    };
+
+    const hasOutboxFor = (profileId: string) => {
+      try {
+        return JSON.parse(storage.getItem(SYNC_OUTBOX_STORAGE_KEY) || 'null')?.profileId === profileId;
+      } catch {
+        return false;
+      }
+    };
+
+    // Un envoi à la fois, dans l'ordre des changements : un envoi raté puis
+    // refait ne passe jamais après un changement plus récent.
+    let lastSend: Promise<unknown> = Promise.resolve();
+    const inOrder = <T,>(work: () => Promise<T>): Promise<T> => {
+      const run = lastSend.then(work);
+      lastSend = run.catch(() => undefined);
+      return run;
+    };
+
+    let retryTimeout: ReturnType<typeof setTimeout> | null = null;
+    const retryOutbox = () => {
+      if (retryTimeout) clearTimeout(retryTimeout);
+      retryTimeout = null;
+      void inOrder(async () => {
+        await replayOutboxIfAny();
+        const { profileId } = getUserInfo();
+        if (profileId && hasOutboxFor(profileId)) scheduleRetry();
+      });
+    };
+    const scheduleRetry = () => {
+      if (!retryTimeout) retryTimeout = setTimeout(retryOutbox, SYNC_RETRY_MS);
+    };
 
     const sendOps = async (ops: any[]) => {
       if (!ops.length) { syncDiag.sendOpsEmpty++; return; }
@@ -863,6 +970,7 @@ const PersistenceManager = () => {
         syncDiag.lastUserInfo = JSON.stringify(userInfo);
         return;
       }
+      const { profileId } = userInfo;
 
       const authToken = localStorage.getItem('auth_token');
       if (!authToken) {
@@ -873,49 +981,57 @@ const PersistenceManager = () => {
       syncDiag.sendOpsAttempted++;
       sendsInFlight++;
 
-      try {
-        for (let index = 0; index < ops.length; index += MAX_SYNC_OPS_PER_REQUEST) {
-          const batch = ops.slice(index, index + MAX_SYNC_OPS_PER_REQUEST);
-          const syncPayload: any = {
-            userType: userInfo.type,
-            profileId: userInfo.profileId,
-            ops: batch
-          };
+      let sent = 0;
+      await inOrder(async () => {
+        try {
+          // Des changements plus anciens attendent : ils partent d'abord.
+          if (hasOutboxFor(profileId)) await replayOutboxIfAny();
+          if (hasOutboxFor(profileId)) {
+            addToOutbox(ops, userInfo, authToken);
+            scheduleRetry();
+            return;
+          }
+          for (let index = 0; index < ops.length; index += MAX_SYNC_OPS_PER_REQUEST) {
+            const batch = ops.slice(index, index + MAX_SYNC_OPS_PER_REQUEST);
+            const syncPayload: any = {
+              userType: userInfo.type,
+              profileId: userInfo.profileId,
+              ops: batch
+            };
 
-          if (userInfo.id) {
-            syncPayload.userId = userInfo.id;
+            if (userInfo.id) {
+              syncPayload.userId = userInfo.id;
+            }
+
+            debugAppLog(`Sending sync request (${batch.length} operations) - route: ${location.pathname}`);
+            const response = await axios.post(`${API_URL}/api/sync`, syncPayload, {
+              headers: { Authorization: `Bearer ${authToken}` }
+            });
+            sent = index + batch.length;
+            // « Vu » posé ou retiré par le serveur (fin de lecture, série et ses
+            // épisodes). Ignoré si le profil ou la session a changé pendant l'envoi.
+            if (storage.getItem('auth_token') === authToken && storage.getItem('selected_profile_id') === userInfo.profileId) {
+              writeFromServer(serverMarkWrites((key) => storage.getItem(key), response.data));
+              // Un titre commencé ou vu quitte « À voir ».
+              writeFromServer(leftWatchlistWrites((key) => storage.getItem(key), response.data));
+            }
           }
 
-          debugAppLog(`Sending sync request (${batch.length} operations) - route: ${location.pathname}`);
-          const response = await axios.post(`${API_URL}/api/sync`, syncPayload, {
-            headers: { Authorization: `Bearer ${authToken}` }
-          });
-          // « Vu » posé ou retiré par le serveur (fin de lecture, série et ses
-          // épisodes). Ignoré si le profil a changé pendant l'envoi.
-          if (storage.getItem('selected_profile_id') === userInfo.profileId) {
-            writeFromServer(serverMarkWrites((key) => storage.getItem(key), response.data));
+          syncDiag.sendOpsSuccess++;
+          debugAppLog('Sync request successful');
+          window.dispatchEvent(new CustomEvent('sync_storage_updated'));
+        } catch (e) {
+          syncDiag.sendOpsError++;
+          syncDiag.lastError = (e instanceof Error ? e.message : String(e)).slice(0, 200);
+          console.error('Delta sync failed', e);
+          if (!isPermanentSyncError(e)) {
+            addToOutbox(ops.slice(sent), userInfo, authToken);
+            scheduleRetry();
           }
+        } finally {
+          sendsInFlight--;
         }
-
-        // NOTE: don't clear SYNC_OUTBOX_STORAGE_KEY here. The outbox holds
-        // un-replayed ops from previous sessions; in-session sendOps only
-        // sees current-session ops. The two sets are disjoint, so clearing
-        // here would silently drop a previous session's ops that hadn't yet
-        // succeeded a replay. ProfileContext.replayOutboxIfAny owns the
-        // outbox lifecycle; backend ops are idempotent so leaving stale
-        // outbox entries doesn't cause incorrect state, only one extra POST
-        // on next boot.
-
-        syncDiag.sendOpsSuccess++;
-        debugAppLog('Sync request successful');
-        window.dispatchEvent(new CustomEvent('sync_storage_updated'));
-      } catch (e) {
-        syncDiag.sendOpsError++;
-        syncDiag.lastError = (e instanceof Error ? e.message : String(e)).slice(0, 200);
-        console.error('Delta sync failed', e);
-      } finally {
-        sendsInFlight--;
-      }
+      });
     };
 
     const flushGeneralOps = () => {
@@ -947,174 +1063,6 @@ const PersistenceManager = () => {
       }
       progressOpsMapRef.current.clear();
       if (ops.length) sendOps(ops);
-    };
-
-    const getArrayItemIdentity = (item: any) => {
-      if (!item || typeof item !== 'object') {
-        return null;
-      }
-
-      if (typeof item.shareCode === 'string' && item.shareCode) {
-        return `shareCode:${item.shareCode}`;
-      }
-
-      if (typeof item.key === 'string' && item.key) {
-        return `key:${item.key}`;
-      }
-
-      const parts: string[] = [];
-
-      if ((typeof item.type === 'string' || typeof item.type === 'number') && item.type !== '') {
-        parts.push(`type:${String(item.type)}`);
-      }
-
-      if ((typeof item.id === 'string' || typeof item.id === 'number') && item.id !== '') {
-        parts.push(`id:${String(item.id)}`);
-      }
-
-      if (item.episodeInfo && typeof item.episodeInfo === 'object') {
-        const { season, episode } = item.episodeInfo;
-        if (typeof season === 'string' || typeof season === 'number') {
-          parts.push(`season:${String(season)}`);
-        }
-        if (typeof episode === 'string' || typeof episode === 'number') {
-          parts.push(`episode:${String(episode)}`);
-        }
-      }
-
-      return parts.length ? parts.join('|') : null;
-    };
-
-    const computeArrayDiffOps = (key: string, oldStr: string | null, newStr: string) => {
-      let oldArr: any[] = [];
-      let newArr: any[] = [];
-      try { oldArr = oldStr ? JSON.parse(oldStr) : []; } catch { }
-      try { newArr = newStr ? JSON.parse(newStr) : []; } catch { }
-      // Only handle true top-level arrays; for objects or non-arrays, let object patch handle
-      if (!Array.isArray(oldArr) || !Array.isArray(newArr)) return null as any;
-
-      const oldMapById = new Map<string, any>();
-      oldArr.forEach((it: any) => {
-        const identity = getArrayItemIdentity(it);
-        if (identity) {
-          oldMapById.set(identity, it);
-        }
-      });
-
-      const ops: any[] = [];
-
-      // Additions and updates
-      newArr.forEach((it: any) => {
-        const identity = getArrayItemIdentity(it);
-        if (identity && oldMapById.has(identity)) {
-          const prev = oldMapById.get(identity);
-          if (JSON.stringify(prev) !== JSON.stringify(it)) {
-            // Model as remove then add for updated item
-            ops.push({ op: 'arrayRemove', key, value: prev });
-            ops.push({ op: 'arrayAdd', key, value: it });
-          }
-        } else if (identity) {
-          ops.push({ op: 'arrayAdd', key, value: it });
-        } else {
-          // Primitive arrays or objects without id - fallback to full set
-          ops.length = 0;
-          ops.push({ op: 'set', key, value: newStr });
-        }
-      });
-
-      // Removals
-      const newIds = new Set(
-        newArr
-          .map((item: any) => getArrayItemIdentity(item))
-          .filter((identity): identity is string => Boolean(identity))
-      );
-      oldArr.forEach((it: any) => {
-        const identity = getArrayItemIdentity(it);
-        if (identity && !newIds.has(identity)) {
-          ops.push({ op: 'arrayRemove', key, value: it });
-        }
-      });
-
-      return ops.length ? ops : [{ op: 'set', key, value: newStr }];
-    };
-
-    const computeObjectPatch = (oldStr: string | null, newStr: string) => {
-      let oldObj: any = {};
-      let newObj: any = {};
-      try { oldObj = oldStr ? JSON.parse(oldStr) : {}; } catch { }
-      try { newObj = newStr ? JSON.parse(newStr) : {}; } catch { }
-      if (typeof oldObj !== 'object' || typeof newObj !== 'object') return null;
-      const set: any = {};
-      const remove: string[] = [];
-      const oldKeys = new Set(Object.keys(oldObj));
-      const newKeys = new Set(Object.keys(newObj));
-
-      // Generic nested array diff for any array valued field with identifiable ids
-      for (const k of newKeys) {
-        const oldVal = oldObj[k];
-        const newVal = newObj[k];
-        if (Array.isArray(newVal)) {
-          const oldArr = Array.isArray(oldVal) ? oldVal : [];
-          const newArr = newVal;
-
-          // Build id maps
-          const oldById = new Map<any, any>();
-          oldArr.forEach((it: any) => {
-            const identity = getArrayItemIdentity(it);
-            if (identity) {
-              oldById.set(identity, it);
-            }
-          });
-          const newById = new Map<any, any>();
-          newArr.forEach((it: any) => {
-            const identity = getArrayItemIdentity(it);
-            if (identity) {
-              newById.set(identity, it);
-            }
-          });
-
-          // If items don't have ids, fallback to full set
-          const canId = newArr.every((it: any) => !it || Boolean(getArrayItemIdentity(it)));
-          if (!canId) {
-            if (JSON.stringify(oldArr) !== JSON.stringify(newArr)) set[k] = newArr;
-            continue;
-          }
-
-          const add: any[] = [];
-          const update: any[] = [];
-          const removeIds: Array<string | number> = [];
-
-          newArr.forEach((it: any) => {
-            const id = getArrayItemIdentity(it);
-            if (!id) return;
-            const prev = oldById.get(id);
-            if (!prev) add.push(it);
-            else if (JSON.stringify(prev) !== JSON.stringify(it)) update.push(it);
-          });
-          oldArr.forEach((it: any) => {
-            const id = getArrayItemIdentity(it);
-            if (!id) return;
-            if (!newById.has(id)) removeIds.push(id);
-          });
-
-          if (add.length || update.length || removeIds.length) {
-            set[k] = { __arrayPatch: { add, update, removeIds } };
-          }
-        }
-      }
-      // Changed or added (fallback generic for non-array fields)
-      for (const k of newKeys) {
-        if (Array.isArray(newObj[k])) continue; // handled above
-        if (!oldKeys.has(k) || JSON.stringify(oldObj[k]) !== JSON.stringify(newObj[k])) {
-          set[k] = newObj[k];
-        }
-      }
-      // Removed
-      for (const k of oldKeys) {
-        if (!newKeys.has(k)) remove.push(k);
-      }
-      if (Object.keys(set).length || remove.length) return { set, remove };
-      return null;
     };
 
     const processSet = (key: string, oldVal: string | null, newVal: string) => {
@@ -1154,20 +1102,7 @@ const PersistenceManager = () => {
         return;
       }
 
-      // Try array diff first
-      const arrayOps = computeArrayDiffOps(key, oldVal, newVal);
-      if (arrayOps && arrayOps.length) {
-        arrayOps.forEach(enqueueGeneralOp);
-        return;
-      }
-
-      // Try object patch with generic nested array support
-      const delta = computeObjectPatch(oldVal, newVal);
-      if (delta) {
-        for (const part of splitObjectDelta(delta)) enqueueGeneralOp({ op: 'objPatch', key, delta: part });
-      } else {
-        enqueueGeneralOp({ op: 'set', key, value: newVal });
-      }
+      computeSyncOps(key, oldVal, newVal).forEach(enqueueGeneralOp);
     };
 
     const processRemove = (key: string) => {
@@ -1405,18 +1340,8 @@ const PersistenceManager = () => {
       }
     }, 10000); // every 10s
 
-    // Flush any pending debounced ops when the tab is hidden or unloaded so
-    // fast refresh / close after a toggle doesn't silently drop the change.
-    // Uses fetch with keepalive so the request survives page unload.
-    const flushPendingOpsSync = () => {
-      if (isProfileDataLoadingRef.current) return;
-      if ((window as unknown as { __forceClearInProgress?: boolean }).__forceClearInProgress) return;
-
-      const userInfo = getUserInfo();
-      if (!userInfo.type || !userInfo.profileId || !['oauth', 'bip39'].includes(userInfo.type)) return;
-      const authToken = readLocalStorage('auth_token');
-      if (!authToken) return;
-
+    // Changements pas encore partis, retirés des files d'attente en mémoire.
+    const takePendingOps = () => {
       // Synchronously drain pendingDiffs FIRST. The microtask scheduled by
       // the wrapped setItem/removeItem may not have run yet on Firefox: its
       // unload sequencing can fire pagehide before the microtask checkpoint
@@ -1455,6 +1380,22 @@ const PersistenceManager = () => {
         }
       }
       progressOpsMapRef.current.clear();
+      return pending;
+    };
+
+    // Flush any pending debounced ops when the tab is hidden or unloaded so
+    // fast refresh / close after a toggle doesn't silently drop the change.
+    // Uses fetch with keepalive so the request survives page unload.
+    const flushPendingOpsSync = () => {
+      if (isProfileDataLoadingRef.current) return;
+      if ((window as unknown as { __forceClearInProgress?: boolean }).__forceClearInProgress) return;
+
+      const userInfo = getUserInfo();
+      if (!userInfo.type || !userInfo.profileId || !['oauth', 'bip39'].includes(userInfo.type)) return;
+      const authToken = readLocalStorage('auth_token');
+      if (!authToken) return;
+
+      const pending = takePendingOps();
       if (!pending.length) return;
 
       // Persist a recovery outbox to localStorage BEFORE the keepalive fetch.
@@ -1464,75 +1405,8 @@ const PersistenceManager = () => {
       // server-side, the next page load would otherwise wipe localStorage and
       // restore stale backend state — losing the user's write. ProfileContext
       // .replayOutboxIfAny reads this on boot and POSTs before the wipe runs.
-      //
-      // We MERGE with any existing outbox for the same user/profile rather
-      // than overwriting. Without merge, a chain of partial failures (replay
-      // 5xx → next-session writes → next unload) would silently drop the
-      // older un-replayed ops every cycle. A hard cap on op count prevents
-      // unbounded growth across many failed cycles; oldest ops are dropped
-      // first since newer ops reflect later state and ops are idempotent.
-      // Drop ops whose keys are no longer in the syncable allowlist. Legacy
-      // outboxes may carry keys removed for security (e.g. `is_vip` per audit
-      // P0); leaving them in causes the next replay to 400 → permanent drop
-      // of the entire outbox, including the legitimate ops we just merged.
-      const isValidSyncOp = (op: unknown): op is Record<string, unknown> & { key: string } => {
-        if (!op || typeof op !== 'object') return false;
-        const candidateKey = (op as { key?: unknown }).key;
-        return typeof candidateKey === 'string' && isSyncableStorageKey(candidateKey);
-      };
-
       // Contenu écrit ici, s'il ne reste rien d'une visite précédente.
-      let ownOutbox: string | null = null;
-      try {
-        const MAX_OUTBOX_OPS = 10000;
-        let mergedOps: Array<Record<string, unknown>> = pending;
-        try {
-          const existingRaw = localStorage.getItem(SYNC_OUTBOX_STORAGE_KEY);
-          if (existingRaw) {
-            const parsed = JSON.parse(existingRaw) as {
-              userType?: string;
-              profileId?: string;
-              ops?: unknown;
-            } | null;
-            if (parsed
-                && parsed.userType === userInfo.type
-                && parsed.profileId === userInfo.profileId
-                && Array.isArray(parsed.ops)
-                && parsed.ops.length > 0) {
-              const existingOps = (parsed.ops as unknown[]).filter(isValidSyncOp);
-              mergedOps = [
-                ...existingOps,
-                ...pending
-              ];
-            }
-          }
-        } catch { /* noop */ }
-
-        mergedOps = mergedOps.filter(isValidSyncOp);
-
-        if (mergedOps.length > MAX_OUTBOX_OPS) {
-          mergedOps = mergedOps.slice(mergedOps.length - MAX_OUTBOX_OPS);
-        }
-
-        if (mergedOps.length === 0) {
-          try { localStorage.removeItem(SYNC_OUTBOX_STORAGE_KEY); } catch { /* noop */ }
-          return;
-        }
-
-        const outboxPayload = {
-          userType: userInfo.type,
-          profileId: userInfo.profileId,
-          userId: userInfo.id || undefined,
-          ops: mergedOps,
-          ts: Date.now()
-        };
-        const serialized = JSON.stringify(outboxPayload);
-        localStorage.setItem(SYNC_OUTBOX_STORAGE_KEY, serialized);
-        if (mergedOps.length <= pending.length) ownOutbox = serialized;
-      } catch (outboxErr) {
-        // Quota exceeded or other write error — proceed with keepalive anyway.
-        console.warn('[outbox] failed to persist outbox at unload:', outboxErr);
-      }
+      const ownOutbox = addToOutbox(pending, userInfo, authToken);
 
       try {
         const requests: Array<Promise<boolean>> = [];
@@ -1569,6 +1443,13 @@ const PersistenceManager = () => {
       }
     };
 
+    // Déconnexion (accountAuth.ts) : ce qui attend part avant l'effacement.
+    const syncWindow = window as unknown as { sendPendingSync?: () => Promise<void> };
+    syncWindow.sendPendingSync = () => {
+      const pending = isProfileDataLoadingRef.current ? [] : takePendingOps();
+      return pending.length ? sendOps(pending) : inOrder(replayOutboxIfAny);
+    };
+
     const handlePageHide = () => flushPendingOpsSync();
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') flushPendingOpsSync();
@@ -1576,11 +1457,15 @@ const PersistenceManager = () => {
     };
     window.addEventListener('watch_marks_stale', handleStaleMarks);
     window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('online', retryOutbox);
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
+      delete syncWindow.sendPendingSync;
       window.removeEventListener('storage', storageListener);
       window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('online', retryOutbox);
+      if (retryTimeout) clearTimeout(retryTimeout);
       window.removeEventListener('watch_marks_stale', handleStaleMarks);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       if (generalFlushTimeoutRef.current) clearTimeout(generalFlushTimeoutRef.current);
@@ -1666,7 +1551,6 @@ const DefaultProfileNudge: React.FC = () => {
   }
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const [visible, setVisible] = useState(false);
   const [dismissed, setDismissed] = useState(false);
 
   // Show nudge when user still has the default name AND default avatar
@@ -1678,78 +1562,42 @@ const DefaultProfileNudge: React.FC = () => {
     currentProfile.avatar === '/avatars/disney/disney_avatar_1.png';
 
   useEffect(() => {
-    if (!isDefault || dismissed) { setVisible(false); return; }
     // Don't show if already dismissed
-    if (readSessionStorage('profile_nudge_dismissed')) { return; }
-    const timer = setTimeout(() => setVisible(true), 2500);
-    return () => clearTimeout(timer);
+    if (!isDefault || dismissed || readSessionStorage('profile_nudge_dismissed')) return;
+    const id = 'default-profile';
+    const handleDismiss = () => {
+      setDismissed(true);
+      try { sessionStorage.setItem('profile_nudge_dismissed', 'true'); } catch { /* Masqué pour ce montage. */ }
+    };
+    const timer = setTimeout(() => {
+      toast(t('profile.defaultProfileNudgeTitle'), {
+        id,
+        icon: <UserRound className="h-5 w-5 text-gray-400" />,
+        description: (
+          <>
+            <p>{t('profile.defaultProfileNudgeMessage')}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button variant="default" size="sm" onClick={() => { toast.dismiss(id); navigate('/profile'); }}>{t('profile.defaultProfileNudgeCta')}</Button>
+              <Button size="sm" onClick={() => toast.dismiss(id)}>{t('profile.defaultProfileNudgeDismiss')}</Button>
+            </div>
+          </>
+        ),
+        duration: Infinity,
+        onDismiss: handleDismiss,
+      });
+    }, 2500);
+    return () => {
+      clearTimeout(timer);
+      toast.dismiss(id);
+    };
   }, [isDefault, dismissed]);
 
-  const handleDismiss = () => {
-    setDismissed(true);
-    setVisible(false);
-    try { sessionStorage.setItem('profile_nudge_dismissed', 'true'); } catch { /* Masqué pour ce montage. */ }
-  };
-
-  const handleCustomize = () => {
-    handleDismiss();
-    navigate('/profile');
-  };
-
-  return (
-    <AnimatePresence>
-      {visible && (
-        <motion.div
-          initial={{ opacity: 0, y: 40, scale: 0.95 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: 40, scale: 0.95 }}
-          transition={{ type: 'spring', stiffness: 300, damping: 28 }}
-          className="fixed bottom-6 right-4 sm:right-6 z-[10000] max-w-xs w-[calc(100vw-32px)] sm:w-80"
-        >
-          <div className="bg-gray-900/95 backdrop-blur-md border border-gray-700/80 rounded-2xl shadow-2xl overflow-hidden">
-            <div className="p-4">
-              <div className="flex items-start gap-3 mb-3">
-                <div className="w-10 h-10 rounded-full overflow-hidden ring-2 ring-red-500/50 flex-shrink-0">
-                  <img
-                    src="/avatars/disney/disney_avatar_1.png"
-                    alt=""
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-white">{t('profile.defaultProfileNudgeTitle')}</p>
-                  <p className="text-xs text-gray-400 mt-0.5 leading-relaxed">{t('profile.defaultProfileNudgeMessage')}</p>
-                </div>
-              </div>
-              <div className="flex gap-2">
-                <motion.button
-                  whileHover={{ scale: 1.03 }}
-                  whileTap={{ scale: 0.97 }}
-                  onClick={handleCustomize}
-                  className="flex-1 px-3 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-medium rounded-lg transition-colors"
-                >
-                  {t('profile.defaultProfileNudgeCta')}
-                </motion.button>
-                <motion.button
-                  whileHover={{ scale: 1.03 }}
-                  whileTap={{ scale: 0.97 }}
-                  onClick={handleDismiss}
-                  className="px-3 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs font-medium rounded-lg transition-colors"
-                >
-                  {t('profile.defaultProfileNudgeDismiss')}
-                </motion.button>
-              </div>
-            </div>
-          </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
+  return null;
 };
 
 // Profile Gate Component - checks if user needs to select a profile
 const ProfileGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { currentProfile, profiles, isLoading } = useProfile();
+  const { currentProfile, ageLimit, profiles, isLoading, reloadProfiles } = useProfile();
   const location = useLocation();
   const [loadingTimedOut, setLoadingTimedOut] = React.useState(false);
 
@@ -1803,6 +1651,13 @@ const ProfileGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     };
   }, [isLoading, profiles.length, isAuthenticated, loadingTimedOut]);
 
+  // Lecteurs et VIP n'attendent pas les profils : sans limite connue, ils passeraient outre.
+  if (ageLimit === null && !isAgeFreePath(location.pathname)) {
+    return loadingTimedOut
+      ? <AgeBlocked title={i18n.t('ageBlocked.unknownTitle')} description={i18n.t('ageBlocked.unknown')} onRetry={reloadProfiles} />
+      : <RouteProgressBar />;
+  }
+
   // La démonstration Wrapped utilise exclusivement des fixtures, sans profil.
   if (!isAuthenticated || isVipUser || isVipAuth || isWatchRoute || isBip39LinkRoute || isOauthAuthorizeRoute || isWrappedTestRoute(location.pathname, location.search)) {
     if (isWatchRoute || isBip39LinkRoute || isOauthAuthorizeRoute) {
@@ -1821,10 +1676,7 @@ const ProfileGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   if (isLoading || (profiles.length === 0 && isAuthenticated)) {
     return (
       <div className="min-h-screen bg-black flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-red-600 mx-auto mb-4"></div>
-          <p className="text-white">{i18n.t('profile.loadingProfiles')}</p>
-        </div>
+        <Spinner label={i18n.t('profile.loadingProfiles')} />
       </div>
     );
   }
@@ -1887,8 +1739,20 @@ const AppWithIntro: React.FC = () => {
       const t = readLocalStorage('screensaver_timeout');
       setScreensaverTimeout(t ? parseInt(t, 10) : 60);
     };
+    // Réglages changés sur un autre appareil, reçus avec le profil.
+    const handleProfileData = () => {
+      handleSettingsChange();
+      if (readLocalStorage('user_language')) void detectInitialLanguage();
+    };
+    const handleVipKeyRefused = () => toast.error(i18n.t('vip.keyRefused'), { id: 'vip-key-refused', duration: 10_000 });
     window.addEventListener('screensaver_settings_changed', handleSettingsChange);
-    return () => window.removeEventListener('screensaver_settings_changed', handleSettingsChange);
+    window.addEventListener('sync_storage_updated', handleProfileData);
+    window.addEventListener(VIP_KEY_REFUSED_EVENT, handleVipKeyRefused);
+    return () => {
+      window.removeEventListener('screensaver_settings_changed', handleSettingsChange);
+      window.removeEventListener('sync_storage_updated', handleProfileData);
+      window.removeEventListener(VIP_KEY_REFUSED_EVENT, handleVipKeyRefused);
+    };
   }, []);
   // Pages avec hero header (pas d'espace top): Home, ProviderContent, Movies, TVShows,
   // les fiches film, série et saga, et la page 4K, dont la grande image passe sous l'en-tête.
@@ -2054,9 +1918,9 @@ const MAINTENANCE_MODE = false; // Mettre à `false` pour désactiver le mode ma
 // Composant pour bloquer l'embed depuis wavewatch.xyz
 const EmbedBlockPage = () => (
   <div className="flex flex-col items-center justify-center min-h-screen bg-black text-white p-4 text-center sm:p-6 lg:p-8">
-    <h1 className="text-4xl font-bold mb-4 sm:text-5xl lg:text-6xl">{i18n.t('embed.blocked')}</h1>
-    <div className="border-2 border-red-700 bg-red-950/60 rounded-lg p-6 max-w-md w-full shadow-lg sm:max-w-lg lg:max-w-2xl">
-      <h2 className="text-2xl font-semibold mb-3 sm:text-3xl lg:text-4xl">{i18n.t('embed.unauthorized')}</h2>
+    <h1 className="text-3xl font-bold mb-4">{i18n.t('embed.blocked')}</h1>
+    <div className="p-6 max-w-md w-full sm:max-w-lg lg:max-w-2xl">
+      <h2 className="text-xl font-semibold mb-3">{i18n.t('embed.unauthorized')}</h2>
       <p className="text-base mb-4 sm:text-lg lg:text-xl">
         {i18n.t('embed.message')}
       </p>
@@ -2064,7 +1928,7 @@ const EmbedBlockPage = () => (
         href={SITE_URL}
         target="_blank"
         rel="noopener noreferrer"
-        className="mt-2 inline-block bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded transition sm:py-3 sm:px-6 lg:py-4 lg:px-8"
+        className="mt-2 inline-block bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-[14px] transition sm:py-3 sm:px-6 lg:py-4 lg:px-8"
       >
         {i18n.t('embed.goToSite')}
       </a>
@@ -2074,15 +1938,15 @@ const EmbedBlockPage = () => (
 
 const MaintenancePage = ({ onContinue }: { onContinue: () => void }) => (
   <div className="flex flex-col items-center justify-center min-h-screen bg-black text-white p-4 text-center sm:p-6 lg:p-8">
-    <h1 className="text-4xl font-bold mb-4 sm:text-5xl lg:text-6xl">{i18n.t('maintenance.title')}</h1>
-    <div className="border-2 border-red-700 bg-red-950/60 rounded-lg p-6 max-w-md w-full shadow-lg sm:max-w-lg lg:max-w-2xl">
-      <h2 className="text-2xl font-semibold mb-3 sm:text-3xl lg:text-4xl">{i18n.t('maintenance.subtitle')}</h2>
+    <h1 className="text-3xl font-bold mb-4">{i18n.t('maintenance.title')}</h1>
+    <div className="p-6 max-w-md w-full sm:max-w-lg lg:max-w-2xl">
+      <h2 className="text-xl font-semibold mb-3">{i18n.t('maintenance.subtitle')}</h2>
       <p className="text-base mb-4 sm:text-lg lg:text-xl">
         {i18n.t('maintenance.message')}
       </p>
       <button
         onClick={onContinue}
-        className="mt-2 inline-block bg-yellow-600 hover:bg-yellow-700 text-white font-bold py-2 px-4 rounded transition sm:py-3 sm:px-6 lg:py-4 lg:px-8"
+        className="mt-2 inline-block bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-[14px] transition sm:py-3 sm:px-6 lg:py-4 lg:px-8"
       >
         {i18n.t('maintenance.continueAnyway')}
       </button>
@@ -2135,13 +1999,14 @@ function App() {
           <AuthProvider>
             <AdWarningProvider>
               <VipModalProvider>
+                <ParentalCodeProvider>
                 <ProfileProvider>
                   <TurnstileProvider>
                     <IntroProvider>
                       <IOSHomeScreenHandler />
                       <AppWithIntro />
                       <TopProgressBar />
-                      <Toaster position="bottom-right" richColors />
+                      <Toaster position="bottom-right" />
                       <DnsBlockBanner />
                       <DomainMovedNotice />
                       <WatchPartyMediaChangeNotice />
@@ -2150,6 +2015,7 @@ function App() {
                     </IntroProvider>
                   </TurnstileProvider>
                 </ProfileProvider>
+                </ParentalCodeProvider>
               </VipModalProvider>
             </AdWarningProvider>
           </AuthProvider>

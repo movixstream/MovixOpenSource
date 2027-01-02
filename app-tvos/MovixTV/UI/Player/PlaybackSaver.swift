@@ -24,19 +24,21 @@ final class PlaybackSaver {
         return p.position
     }
 
-    /// Progression au format du site ; titre fini : épisode marqué vu.
-    func save(_ target: PlayTarget, position: Double, duration: Double, ended: Bool) {
-        guard duration > 0, ended || !finished else { return }
+    /// Progression au format du site ; titre fini : film ou épisode marqué vu.
+    func save(_ target: PlayTarget, position: Double, duration: Double, ended: Bool, creditsStart: Double? = nil) {
+        guard position.isFinite || ended, duration > 0, ended || !finished else { return }
         finished = ended
-        let pos = ended ? duration : position
-        guard pos.isFinite else { return }
+        guard let pos = Library.positionToSave(position, duration: duration, ended: ended, creditsStart: creditsStart) else { return }
         let r = target.request
-        if let value = Library.progressOnStop(position: pos, duration: duration) {
-            store.set(target.progressKey, value)
-        }
-        if r.isTv, pos / duration >= Library.finishedRatio {
+        let crossed = Library.crossesFinish(store.values, key: target.progressKey, position: pos, duration: duration)
+        store.set(target.progressKey, Library.encodeProgress(position: pos, duration: duration))
+        guard crossed else { return }
+        if r.isTv {
             store.set(Library.watchedEpisodesKey(r.tmdbId),
                       Library.markWatched(store.values, tvId: r.tmdbId, season: r.season ?? 1, episode: r.episode ?? 1))
+        } else {
+            store.setAll(Library.mark(store.values, MediaItem(id: r.tmdbId, type: .movie, title: target.title, posterPath: nil,
+                                                              backdropPath: nil, overview: "", rating: nil, year: nil)))
         }
     }
 
@@ -50,8 +52,10 @@ final class PlaybackSaver {
         meta.title = target.title.isEmpty ? meta.title : target.title
         meta.backdropPath = target.backdropPath ?? known?.backdropPath
         meta.episodeName = target.episodeTitle ?? known?.episodeName
+        meta.language = Settings.language.tmdbCode
         store.set(TvKeys.watchMeta, Library.putWatchMeta(store.values, key: key, meta: meta))
         let r = target.request
+        guard !Library.historyDisabled(store.values) else { return }
         store.set(Library.continueKey, Library.touchContinue(store.values, type: r.type, id: r.tmdbId, season: r.season, episode: r.episode))
     }
 }

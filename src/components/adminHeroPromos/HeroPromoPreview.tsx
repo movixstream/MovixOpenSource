@@ -43,7 +43,7 @@ const HeroPromoPreview: React.FC<HeroPromoPreviewProps> = ({ promo, language }) 
   return (
     <div ref={containerRef} className="w-full">
       <div
-        className="relative overflow-hidden rounded-xl border border-white/10 bg-neutral-950"
+        className="relative overflow-hidden rounded-xl border border-white/10 bg-gray-950"
         style={{ height: FRAME_HEIGHT * scale }}
       >
         <div

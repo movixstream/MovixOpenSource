@@ -16,7 +16,7 @@ const ACTION = cn(
 );
 
 const BADGES = {
-  admin: 'border-red-500/40 bg-red-600/25 text-red-200',
+  admin: 'border-white/10 bg-white/10 text-red-400',
   vip: 'border-yellow-500/30 bg-yellow-500/25 text-yellow-300',
 } as const;
 

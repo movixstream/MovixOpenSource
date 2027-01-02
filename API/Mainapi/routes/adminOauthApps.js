@@ -40,7 +40,7 @@ const ALLOWED_ICON_MIME = {
 const MAX_ICON_SIZE_BYTES = 256 * 1024; // 256 KB
 
 const CLIENT_ID_RE = /^[a-z0-9][a-z0-9-]{1,64}$/;
-const PUBLIC_CLIENT_SCOPE_ERROR = 'vip.grant exige une application confidentielle (avec client_secret) : décochez « client public » ou retirez cette permission';
+const PUBLIC_CLIENT_SCOPE_ERROR = 'vip.grant exige une application confidentielle (avec client_secret) : décoche « client public » ou retire cette permission';
 
 // Petit rate-limiter pour les routes admin OAuth (anti-bruteforce sur les secrets).
 const adminOauthAppsLimiter = rateLimit({

@@ -174,16 +174,16 @@ struct ExtractorRuntimeTests {
         let real = try #require(realScripts()).userscript
         let quick = real.replacing("FSVID_VIDZY_QUICKJS_TIMEOUT_MS = 1500;", with: "FSVID_VIDZY_QUICKJS_TIMEOUT_MS = 200;")
         try #require(quick != real, "délai du bac à sable introuvable dans le userscript")
-        let runtime = try runtime(quick, http: VidzyBridge(script: "jwplayer; while (true) {}"))
-        // Chargement hors chrono : il prend plusieurs secondes quand toute la suite tourne en parallèle.
-        await runtime.warmUp()
-        let clock = ContinuousClock()
-        let start = clock.now
-        // Deux fois : le premier script arrêté ne gêne pas le suivant.
+        // Toute la suite tourne en parallèle : sur un Mac chargé, lire la page peut dépasser les 3 s du userscript.
+        let patient = quick.replacing("controller.abort(), 3000)", with: "controller.abort(), 60000)")
+        try #require(patient != quick, "délai de lecture introuvable dans le userscript")
+        let runtime = try runtime(patient, http: VidzyBridge(script: "jwplayer; while (true) {}"))
+        // Deux fois : le premier script arrêté ne gêne pas le suivant. L'erreur exacte dit que la page a été lue
+        // et que l'extraction est allée au bout ; la rapidité de l'arrêt est mesurée dans `ScriptSandboxTests`.
         for id in ["abc123", "def456"] {
-            #expect(await !runtime.extract(embedUrl: "https://vidzy.org/embed-\(id).html").ok)
+            let r = await runtime.extract(embedUrl: "https://vidzy.org/embed-\(id).html", timeout: .seconds(120))
+            #expect(r.error == "Vidzy: M3U8 not found in page")
         }
-        #expect(clock.now - start < .seconds(15))
         await runtime.close()
     }
 

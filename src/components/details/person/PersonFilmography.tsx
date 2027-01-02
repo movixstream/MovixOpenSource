@@ -104,7 +104,7 @@ export function PersonFilmography({ credits, knownForDepartment, gender, progres
   const { t } = useTranslation();
   const [media, setMedia] = useState<MediaFilter>('all');
   const [department, setDepartment] = useState<string>('all');
-  const [sort, setSort] = useState<SortOrder>('date');
+  const [sort, setSort] = useState<SortOrder>('popular');
   const [expanded, setExpanded] = useState(false);
 
   const hasMovies = credits.some((credit) => credit.media_type === 'movie');

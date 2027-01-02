@@ -66,8 +66,9 @@ const resolveLoadedLanguage = (lang?: string | null): LoadedLanguage => {
     : DEFAULT_LANGUAGE;
 };
 
+// `language` d'abord : `resolvedLanguage` vaut 'fr' tant que le fichier anglais n'est pas chargé.
 export const getResolvedAppLanguage = (): LoadedLanguage =>
-  resolveLoadedLanguage(i18n.resolvedLanguage || i18n.language || getStoredLanguage());
+  resolveLoadedLanguage(i18n.language || getStoredLanguage());
 
 // Retrieve stored language from localStorage (set by user in settings or loaded from server)
 const getStoredLanguage = (): LoadedLanguage | null => {
@@ -84,6 +85,8 @@ const loadEnglishBundle = (): Promise<void> => {
   if (!englishBundlePromise) {
     englishBundlePromise = import('./locales/en.json').then((mod) => {
       i18n.addResourceBundle('en', 'translation', mod.default, true, true);
+      // i18next ne recalcule `resolvedLanguage` que lors d'un changement de langue.
+      void i18n.changeLanguage(i18n.language);
     });
   }
   return englishBundlePromise;
@@ -137,7 +140,7 @@ i18n
   .then(() => {
     // Couvre le cas où la langue résolue au boot (stockage ou détection
     // navigateur synchrone) est déjà l'anglais.
-    maybeLoadEnglishBundle(i18n.resolvedLanguage || i18n.language);
+    maybeLoadEnglishBundle(getResolvedAppLanguage());
   });
 
 // Registre des namespaces utilisés, posé avant le premier useTranslation.
@@ -200,6 +203,13 @@ const applyLanguage = async (lang: SupportedLanguage, expectedRevision: number):
 export const changeLanguage = async (lang: SupportedLanguage): Promise<void> => {
   const revision = ++languageChoiceRevision;
   await applyLanguage(lang, revision);
+};
+
+/** « Automatique » : oublie le choix et reprend la langue devinée à la première visite. */
+export const resetLanguage = async (): Promise<void> => {
+  languageChoiceRevision++;
+  localStorage.removeItem('user_language');
+  await detectInitialLanguage();
 };
 
 /** Maps country codes to the most commonly spoken language supported by the app */

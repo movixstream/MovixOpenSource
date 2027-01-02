@@ -93,7 +93,7 @@ export const SagaStats: React.FC<SagaStatsProps> = ({ stats }) => {
     <dl className={GRID}>
       <Stat
         label={t('collections.totalDuration')}
-        value={formatRuntime(stats.totalRuntime, t)}
+        value={formatRuntime(stats.totalRuntime, i18n.language)}
         detail={t('collections.filmCount', { count: stats.totalMovies })}
         detailFromMd
       />

@@ -59,10 +59,10 @@ struct PlayerMenuRulesTests {
 
     @Test func titleShowsMeasuredQualityThenNote() {
         let vodix = server(.vodix, quality: "HD")
-        #expect(PlayerMenuRules.title(vodix, device: false, result: nil, note: nil) == "Vodix · VF · HD")
+        #expect(PlayerMenuRules.title(vodix, device: false, result: nil, note: nil) == "VF · HD · Vodix")
         let measured = QualityResult.measured(SourceSelector.Rating(height: 1000))
-        #expect(PlayerMenuRules.title(vodix, device: false, result: measured, note: nil) == "Vodix · VF · 1080p")
-        #expect(PlayerMenuRules.title(device("voe"), device: true, result: nil, note: "ne répond pas") == "voe VF — ne répond pas")
+        #expect(PlayerMenuRules.title(vodix, device: false, result: measured, note: nil) == "VF · 1080p · Vodix")
+        #expect(PlayerMenuRules.title(device("voe"), device: true, result: nil, note: "ne répond pas") == "VF · voe · ne répond pas")
     }
 
     @Test func checkRowFollowsProgress() {
@@ -77,10 +77,10 @@ struct PlayerMenuRulesTests {
     }
 
     @Test func speedLabelsFollowTheLanguage() {
-        #expect(PlayerMenuRules.speedLabel(0.75, locale: Locale(identifier: "fr_FR")) == "0,75×")
-        #expect(PlayerMenuRules.speedLabel(0.5, locale: Locale(identifier: "en_US")) == "0.5×")
-        #expect(PlayerMenuRules.speedLabel(1, locale: Locale(identifier: "fr_FR")) == "1×")
-        #expect(PlayerMenuRules.speeds.first == 0.5 && PlayerMenuRules.speeds.last == 2)
+        #expect(PlayerMenuRules.speedLabel(0.75, locale: Locale(identifier: "fr_FR")) == "×0,75")
+        #expect(PlayerMenuRules.speedLabel(0.5, locale: Locale(identifier: "en_US")) == "×0.5")
+        #expect(PlayerMenuRules.speedLabel(1, locale: Locale(identifier: "fr_FR")) == String(localized: "Normale", bundle: L10n.bundle))
+        #expect(PlayerMenuRules.speeds == [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2])
     }
 
     @Test func episodeTitleFallsBackToItsNumber() {

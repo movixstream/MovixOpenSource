@@ -172,8 +172,9 @@ export function readMainList(type: MainListType): WatchItem[] {
       searchText: `${favorite.name} ${favorite.source} ${favorite.kind}`,
     }));
     allItems = [...allItems, ...sharedLists, ...liveTv];
-  } else {
+  } else if (type === 'watchlist') {
     // Anciens formats : `*_tv_episodes` (tableau) et `*_episodes_tv_{id}` (objet).
+    // Pas pour « Vu » : une série dont seuls des épisodes sont vus est « En cours ».
     const inMainList = new Set(tvItems.map((item) => item.id));
     const legacyShows = new Map<number, WatchItem>();
     readStoredArray<WatchItem>(`${type}_tv_episodes`).forEach((episode) => {

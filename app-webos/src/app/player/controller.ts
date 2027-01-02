@@ -1,15 +1,24 @@
 import Hls from 'hls.js';
+import { playheadPosition } from '../../../../src/utils/playheadPosition';
 import { AnimeTarget, Lang, MediaType, Source, SourceRequest, Subtitle } from '../../shared/types';
+import { playedHeight } from '../../../../src/utils/qualityRule';
 import * as account from '../lib/account';
 import * as anime from '../lib/anime';
 import { allows, limit } from '../lib/age';
-import { t } from '../lib/i18n';
+import { langName, releasing, scheduled, seasonName, t } from '../lib/i18n';
+import { creditsStartOf } from '../../../../src/utils/watchProgress';
 import * as library from '../lib/library';
 import * as select from '../lib/select';
 import * as service from '../lib/service';
-import { deviceId, playback, setPlayback } from '../lib/store';
+import { deviceId, get, json, playback, prefs, setJson, setPlayback } from '../lib/store';
+import { applyProviderPreferences, mergeTrustedProposals } from '../../../../src/utils/segmentConsensus';
+import { hasAnyActiveSegmentKind, parseSkipSettings, resolveSegmentMode, SegmentKind, STORAGE_KEY as SKIP_KEY } from '../../../../src/utils/skipSegmentPrefs';
 import { Cue, langOf, parseSubtitles, searchSubtitles, textAt, translate } from '../lib/subs';
 import * as tmdb from '../lib/tmdb';
+import { viewOf, watchedTime } from '../lib/watched';
+import { startWrappedSending } from '../../../../src/utils/wrappedTrackerCore';
+import { AutoTrack, pickAutoAudio, pickAutoSubtitle } from '../../../../src/utils/autoTracks';
+import { isLanguageMissing } from '../../../../src/utils/missingLanguage';
 
 /** Lecture d'un film ou d'un épisode, du choix de la source à la suite (port de `PlayerController.kt`). */
 export interface Target {
@@ -23,7 +32,7 @@ export interface Target {
   animeMode?: boolean;
 }
 export interface Segment {
-  kind: string;
+  kind: SegmentKind;
   start: number;
   end: number;
 }
@@ -32,14 +41,27 @@ export type SubChoice = { kind: 'off' } | { kind: 'file'; track: Subtitle } | { 
 /** Mesure de la qualité d'une source ; `down` : ne répond pas, `unknown` : non annoncée. */
 export type Quality = 'checking' | 'down' | 'unknown' | select.Rating;
 
+/** Décalage des sous-titres gardé pour la dernière vidéo réglée, comme sur le site. */
+const OFFSET = 'tv_sub_offset';
 const START_MS = 45000;
+/** Deux pannes plus proches que ça (secondes) : c'est la source, pas son adresse. */
+const RENEW_GAP = 30;
 const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** Nom donné par le flux, sauf un simple code de langue (« fre ») ou un « Track 1 » : vide, et l'écran nomme la langue. */
+export const trackName = (name?: string): string => {
+  const n = (name || '').trim();
+  return GENERIC.test(n) || (n.length <= 3 && langOf(n)) ? '' : n;
+};
+const GENERIC = /^(?:(?:track|piste|audio|sound|son|subtitle|sous-titres?)\s*#?\d*|\d+)$/i;
+const langText = (lang: string, i: number) => (lang ? langName(lang) : t('player_track_n', i + 1));
 
 /** L'hébergeur dit que la vidéo n'y est plus (ou sa page n'en contient aucune). */
 export const isGone = (error: string | null) => /\b(404|410)\b|not found|no m3u8|no_stream|deleted|removed/i.test(error || '');
 
 export class Player {
-  phase: 'loading' | 'playing' | 'none' | 'blocked' = 'loading';
+  /** `unchecked` : fiche injoignable, la limite d'âge n'a pas pu être vérifiée. */
+  phase: 'loading' | 'playing' | 'none' | 'blocked' | 'unchecked' = 'loading';
   /** Codecs que la télé ne sait pas lire dans la source lancée. */
   unsupported: string[] = [];
   qualities: { [id: string]: Quality } = {};
@@ -74,6 +96,8 @@ export class Player {
   segments: Segment[] = [];
   next: { season: number; episode: number } | null = null;
   episodeTitle = '';
+  /** Pourquoi aucune source ne se lance. */
+  reason = '';
   ended = false;
   /** Épisodes enchaînés sans toucher la télécommande. */
   chained = 0;
@@ -84,12 +108,18 @@ export class Player {
   private startAt = 0;
   private started = false;
   private swapped = false;
+  /** Position de la dernière adresse redemandée pour la source en cours. */
+  private renewedAt: number | null = null;
   private recovered = 0;
   private watch: any = null;
   private noticeTimer: any = null;
   private cues: Cue[] = [];
   private translated = new Map<string, string>();
   private translating = 0;
+  /** Échec déjà dit pour la langue en cours. */
+  private translateFailed = false;
+  /** Langue choisie à la main sur une source précédente : cherchée dans la nouvelle. */
+  private subKept: string | null = null;
   private streamCues: { [track: string]: Cue[] } = {};
   private subManual = false;
   private lastSave = 0;
@@ -98,8 +128,13 @@ export class Player {
   private extractions = new Map<string, Promise<Source | null>>();
   private info: tmdb.Details | null = null;
   private closed = false;
+  /** Source choisie à la main : gardée même si son format est illisible ici. */
+  private picked: string | null = null;
+  private readonly watched = watchedTime();
+  private watchedKey = '';
+  private readonly stopSending = startWrappedSending(this.watched);
 
-  constructor(private readonly video: HTMLVideoElement, public target: Target, private readonly changed: () => void) {
+  constructor(private readonly video: HTMLVideoElement, public target: Target, private readonly redraw: () => void) {
     video.addEventListener('timeupdate', this.tick);
     video.addEventListener('playing', this.onPlaying);
     video.addEventListener('waiting', this.onWaiting);
@@ -115,6 +150,10 @@ export class Player {
   get age(): number | null {
     return this.info ? this.info.age : null;
   }
+  /** Vidéo lancée : sa position compte. */
+  get live(): boolean {
+    return this.started && !this.closed;
+  }
   get request(): SourceRequest {
     const { type, id, season, episode, animeMode } = this.target;
     return { type, tmdbId: id, season, episode, animeMode: !!animeMode, imdbId: this.info && this.info.imdb };
@@ -126,9 +165,29 @@ export class Player {
     return playback().version;
   }
 
+  private changed = (): void => {
+    if (!this.closed) this.count();
+    this.redraw();
+  };
+  /** Temps regardé : seulement quand l'image avance, comme sur Android TV. Un autre titre envoie d'abord le reste de l'ancien. */
+  private count(): void {
+    this.watched.setActive(this.phase === 'playing' && this.started && !this.paused && !this.waiting);
+    const view = viewOf(this.target);
+    const key = JSON.stringify(view);
+    if (!view || key === this.watchedKey) return;
+    this.watchedKey = key;
+    this.watched.setTarget(view);
+  }
+  /** Appli cachée : elle peut être fermée, le temps compté part tout de suite. */
+  setVisible(visible: boolean): void {
+    this.watched.setVisible(visible);
+  }
+
   close(): void {
     this.save();
     this.closed = true;
+    this.stopSending();
+    this.watched.setTarget(null);
     this.run++;
     this.playing++;
     this.stop();
@@ -153,6 +212,27 @@ export class Player {
     }
   }
 
+  // ---------- limite d'âge ----------
+
+  /** Pourquoi le titre ne peut pas être montré sous la limite en vigueur ; `null` : il peut. */
+  private refused(): 'blocked' | 'unchecked' | null {
+    if (!limit()) return null;
+    return !this.info ? 'unchecked' : allows(limit(), this.info.age) ? null : 'blocked';
+  }
+  /** Limite changée pendant la lecture : la vidéo laisse place à « Contenu restreint » si le titre n'est plus permis. */
+  limitChanged(): void {
+    const refused = this.refused();
+    if (!refused || this.phase === 'blocked' || this.phase === 'unchecked') return;
+    this.save();
+    // Pas de fiche : l'ouverture la redemande et vérifie.
+    if (refused === 'unchecked') return void this.open(this.target);
+    this.run++;
+    this.playing++;
+    this.stop();
+    this.phase = refused;
+    this.changed();
+  }
+
   // ---------- ouverture ----------
 
   async open(target: Target): Promise<void> {
@@ -162,8 +242,8 @@ export class Player {
     this.stop();
     Object.assign(this, {
       target, phase: 'loading', loadingText: 'player_loading', sources: [], device: [], ratings: {}, failed: new Set(), gone: new Set(), checking: new Set(), current: null, position: 0, duration: 0, buffered: 0,
-      subtitle: '', sub: { kind: 'off' }, subOffset: 0, searched: [], segments: [], next: null, episodeTitle: '', ended: false, asked: false, subManual: false, cues: [], height: 0, extracting: null,
-      unsupported: [], qualities: {}, qualityCheck: null,
+      subtitle: '', sub: { kind: 'off' }, subOffset: this.keptOffset(target), searched: [], segments: [], next: null, episodeTitle: '', ended: false, asked: false, subManual: false, subKept: null, cues: [], height: 0, extracting: null,
+      reason: '', picked: null, unsupported: [], qualities: {}, qualityCheck: null,
     });
     this.extractions.clear();
     this.changed();
@@ -173,8 +253,9 @@ export class Player {
     if (!alive()) return;
     if (this.info) this.target = { ...this.target, title: this.target.title || this.info.title, backdrop: this.target.backdrop || this.info.backdrop };
     // L'épisode suivant est de la même série : la vérification vaut pour lui aussi.
-    if (!allows(limit(), this.info ? this.info.age : null)) {
-      this.phase = 'blocked';
+    const refused = this.refused();
+    if (refused) {
+      this.phase = refused;
       return this.changed();
     }
     const isAnime = !!this.info && this.info.animation;
@@ -210,12 +291,15 @@ export class Player {
       .then(() => {
         done = true;
       });
-    // Les routes lentes ne retardent pas le lancement quand une bonne source est déjà là.
+    const { quality } = playback();
+    const max = prefs().maxQuality;
+    // Choisir par qualité demande de voir les sources des routes lentes ; sinon une bonne source déjà là suffit.
+    const byQuality = quality !== 'manual' || max > 0;
     const ready = () => all.some((s) => select.isPlayable(s) && s.language === this.prefer && s.provider !== 'COFLIX' && s.provider !== 'KISSKH');
     await Promise.race([
       loading,
       (async () => {
-        await pause(3500);
+        await pause(byQuality ? 10000 : 3500);
         while (!done && !ready()) await pause(250);
       })(),
     ]);
@@ -229,24 +313,31 @@ export class Player {
       : {};
     if (!alive()) return;
     candidates.forEach((s) => {
-      const r = select.rate(probes[s.id]);
+      const p = probes[s.id];
+      const r = byQuality && (!p || p.state === 'unreachable') ? { height: null, missing: [], dead: true } : select.rate(p, undefined, max);
       if (r) this.ratings[s.id] = r;
     });
-    this.sources = select.byQuality(list, this.ratings, this.prefer);
+    this.sources = select.byQuality(list, this.ratings, this.prefer, quality, max);
     const saved = library.progress(this.key);
     const start = saved && !library.finished(saved) ? saved.position : 0;
     const first = select.pick(this.sources, tv);
-    const wanted = (s: Source) => s.language === this.prefer;
-    if (first && (wanted(first) || !this.device.some(wanted) || !(await this.playExtracted(start, wanted, 1)))) {
+    const lang = first && select.extractFirst(first.language, select.overLimit(first, this.ratings, max), this.prefer, this.device.map((s) => s.language));
+    if (first && !(lang && (await this.playExtracted(start, (s) => s.language === lang, 1)))) {
       if (alive()) this.play(first, start);
     } else if (!first && !(await this.playExtracted(start))) {
       await loading;
       if (!alive() || this.phase === 'playing') return;
       const late = select.pick(this.sources, tv);
       if (late) this.play(late, start);
-      else this.phase = 'none';
+      else await this.fail(run);
       this.changed();
     }
+    // Rien dans la langue voulue : la suivante est lancée, et on le dit.
+    // La recherche doit être finie : une route lente peut encore apporter la bonne langue.
+    const launched = alive() && this.phase === 'playing' && this.current;
+    if (!launched) return;
+    await loading;
+    if (alive() && isLanguageMissing(this.prefer, launched.language, all.map((s) => s.language))) this.say(t('player_language_missing', this.prefer, launched.language));
   }
 
   private async setDevice(all: Source[]): Promise<void> {
@@ -284,7 +375,7 @@ export class Player {
   /** Saisons proposées, dans la numérotation en cours. */
   seasons(): Array<{ number: number; name: string }> {
     if (this.target.animeMode && this.work) return this.work.seasons.map((s, i) => ({ number: i + 1, name: s.name || t('season_n', i + 1) }));
-    return this.info ? this.info.seasons.map((s) => ({ number: s.number, name: t('season_n', s.number) })) : [];
+    return this.info ? this.info.seasons.map((s) => ({ number: s.number, name: seasonName(s.number, s.upcoming) })) : [];
   }
   async episodes(season: number): Promise<tmdb.Episode[]> {
     if (this.target.animeMode && this.work) return this.work.seasons[season - 1] ? anime.modeEpisodes(this.work.seasons[season - 1]) : [];
@@ -297,7 +388,9 @@ export class Player {
     if (!alive()) return;
     const mine = list.filter((e) => e.number === episode)[0];
     this.episodeTitle = mine ? mine.title : '';
-    if (list.some((e) => e.number === episode! + 1)) this.next = { season: season!, episode: episode! + 1 };
+    if (this.info && !this.target.animeMode) this.next = library.nextEpisode(this.info, season!, episode!);
+    else if (!this.target.animeMode) this.next = library.nextUnread(list, episode!) ? { season: season!, episode: episode! + 1 } : null;
+    else if (list.some((e) => e.number === episode! + 1)) this.next = { season: season!, episode: episode! + 1 };
     else {
       const s = this.seasons().filter((x) => x.number > season!)[0];
       this.next = s ? { season: s.number, episode: 1 } : null;
@@ -310,11 +403,26 @@ export class Player {
   async play(source: Source, at: number, kind = source.kind): Promise<void> {
     const token = ++this.playing;
     const alive = () => token === this.playing;
-    if (this.current !== source) this.swapped = false;
+    if (this.current !== source) {
+      this.swapped = false;
+      this.renewedAt = null;
+    }
+    // Une piste ne vaut que pour sa source ; « Désactivés » et un fichier trouvé en ligne restent.
+    const own = this.sub.kind === 'stream' || (this.sub.kind === 'file' && !this.sub.track.source && this.current !== source);
+    if (own) {
+      if (this.subManual) this.subKept = this.subLangOf(this.sub) || null;
+      this.subManual = false;
+      this.sub = { kind: 'off' };
+      this.cues = [];
+    }
     this.stop();
     Object.assign(this, { current: source, phase: 'playing', started: false, waiting: true, startAt: at, recovered: 0, streamCues: {}, height: 0, ended: false, unsupported: (this.ratings[source.id] && this.ratings[source.id].missing) || [] });
-    if (this.sub.kind === 'stream') this.sub = { kind: 'off' };
     this.changed();
+    // Format illisible ici : une autre source part toute seule ; la fenêtre ne vient que s'il n'y en a plus.
+    if (this.unsupported.length && this.picked !== source.id && this.sources.some((x) => x.id !== source.id && !this.failed.has(x.id))) {
+      this.failOver();
+      return;
+    }
     clearTimeout(this.watch);
     this.watch = setTimeout(() => alive() && this.failOver(), START_MS);
     try {
@@ -355,6 +463,7 @@ export class Player {
     this.hls = hls;
     hls.on(Hls.Events.MANIFEST_PARSED, () => {
       if (hls !== this.hls) return;
+      this.capLevels();
       this.autoAudio();
       this.resume();
       this.changed();
@@ -370,22 +479,36 @@ export class Player {
     hls.on(Hls.Events.ERROR, (_e, data) => {
       if (!data.fatal || hls !== this.hls) return;
       console.warn('hls', data.type, data.details);
-      if (this.recovered++ < 2 && this.started) {
-        if (data.type === Hls.ErrorTypes.NETWORK_ERROR) return hls.startLoad();
-        if (data.type === Hls.ErrorTypes.MEDIA_ERROR) return hls.recoverMediaError();
-      }
+      if (data.type === Hls.ErrorTypes.MEDIA_ERROR && this.redecode()) return;
+      if (data.type === Hls.ErrorTypes.NETWORK_ERROR && this.started && this.recovered++ < 2) return hls.startLoad();
       this.broken(url);
     });
     hls.loadSource(url);
     hls.attachMedia(this.video);
     this.video.playbackRate = this.speed;
   }
+  /** Nouveau décodeur, deux fois au plus par source : hls.js remet la position, pas la lecture. */
+  private redecode(): boolean {
+    if (!this.hls || !this.started || this.recovered++ >= 2) return false;
+    if (!this.paused) this.hls.once(Hls.Events.MEDIA_ATTACHED, () => this.resume());
+    this.waiting = true;
+    this.hls.recoverMediaError();
+    this.video.playbackRate = this.speed;
+    return true;
+  }
   /** Lecture cassée : lecteur HLS de la télé, puis l'autre type de flux, puis la source suivante. */
   private broken(url?: string): void {
     const s = this.current;
     if (!s) return;
+    // Adresse à usage unique refusée ou expirée : une neuve. Deux pannes au même endroit : la suite.
+    const at = this.started ? this.position : this.startAt;
+    if (s.onDemand && (this.renewedAt === null || Math.abs(at - this.renewedAt) >= RENEW_GAP)) {
+      this.renewedAt = at;
+      this.play(s, at);
+      return;
+    }
     if (url && this.hls && this.video.canPlayType('application/vnd.apple.mpegurl')) {
-      this.startAt = this.video.currentTime || this.startAt;
+      if (this.started) this.startAt = this.position;
       this.hls.destroy();
       this.hls = null;
       this.native(url);
@@ -409,13 +532,33 @@ export class Player {
     const run = this.run;
     this.failed.add(s.id);
     this.say(t('player_source_failed'));
-    const following = this.sources.filter((x) => !this.failed.has(x.id))[0];
+    const left = this.sources.filter((x) => !this.failed.has(x.id));
+    // Les sources arrivées après le lancement sont en fin de liste : elles passent avant une image trop grande.
+    const following = left.filter((x) => x.language === left[0].language && !select.overLimit(x, this.ratings, prefs().maxQuality))[0] || left[0];
     if (following) return this.play(following, at);
     this.playing++;
     this.stop();
     this.phase = 'loading';
-    if (!(await this.playExtracted(at)) && run === this.run) this.phase = 'none';
+    if (!(await this.playExtracted(at)) && run === this.run) await this.fail(run);
     this.changed();
+  }
+
+  /** Rien à lancer : la vraie raison, comme sur le site. */
+  private async fail(run: number): Promise<void> {
+    const reason = await this.whyNone();
+    if (run !== this.run) return;
+    this.reason = reason;
+    this.phase = 'none';
+  }
+  private async whyNone(): Promise<string> {
+    const { type, season, episode, animeMode } = this.target;
+    if (!this.info) return `${t('error_title')}. ${t('error_body')}`;
+    if (type === 'movie') return releasing(this.info.date) || t('player_no_source');
+    const list = await this.episodes(season!);
+    const mine = list.filter((e) => e.number === episode)[0];
+    if (!mine && !this.seasons().some((s) => s.number === season)) return t('player_season_missing', season!);
+    if (list.length && !mine) return t('player_episode_missing', episode!, season!);
+    return scheduled(mine && mine.airDate) || t(animeMode ? 'player_players_down' : 'player_no_source');
   }
 
   /** Extrait un lecteur, une seule fois par lien. */
@@ -432,7 +575,7 @@ export class Player {
     }
     return job;
   }
-  /** Essaie les lecteurs trois par trois, dans l'ordre ; lance le premier qui donne un flux. */
+  /** Essaie les lecteurs trois par trois, dans l'ordre ; lance le premier qui donne un flux. Une seule série : une autre source est prête, les lents ne sont pas attendus. */
   private async playExtracted(at: number, only: (s: Source) => boolean = () => true, batches = 8): Promise<boolean> {
     const run = this.run;
     const list = this.device.filter((s) => !this.failed.has(s.id) && only(s));
@@ -445,7 +588,7 @@ export class Player {
         let left = jobs.length;
         jobs.forEach((j) => j.then((r) => (r ? resolve(r) : --left || resolve(null))));
         // Un hébergeur muet ne retient pas la série suivante.
-        setTimeout(() => resolve(null), i + 3 >= list.length ? 25000 : 4000);
+        setTimeout(() => resolve(null), batches > 1 && i + 3 >= list.length ? 25000 : 4000);
       });
       if (run !== this.run) return true;
       if (found) {
@@ -497,11 +640,12 @@ export class Player {
       }
       this.sources = this.sources.concat(source);
     }
+    this.picked = source.id;
     if (source.language !== 'UNKNOWN' && playback().remember) setPlayback({ version: source.language });
     this.play(source, this.started ? this.position : this.startAt);
   }
 
-  private say(text: string): void {
+  say(text: string): void {
     this.notice = text;
     clearTimeout(this.noticeTimer);
     this.noticeTimer = setTimeout(() => {
@@ -517,12 +661,13 @@ export class Player {
     const v = this.video;
     if (this.phase !== 'playing' || this.closed) return;
     if (v.duration > 0 && isFinite(v.duration)) this.duration = v.duration;
-    if (this.started) this.position = v.currentTime;
+    if (this.started) this.position = playheadPosition(v, this.position);
     for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= v.currentTime + 0.5) this.buffered = v.buffered.end(i);
     if (v.videoHeight) this.height = Math.max(v.videoHeight, Math.floor((v.videoWidth * 9) / 16));
     this.subtitle = this.sub.kind === 'off' ? '' : textAt(this.activeCues(), v.currentTime - this.subOffset, (x) => this.translated.get(x) || x);
     if (this.started && !v.paused && Date.now() - this.lastSave > 10000) this.save();
     if (!this.asked && this.duration > 60) this.loadSegments();
+    if (this.started && !this.ended) this.autoSkip();
     this.changed();
   };
   private onPlaying = () => {
@@ -548,19 +693,21 @@ export class Player {
     // Fin annoncée trop tôt : flux coupé, pas la fin du film.
     if (this.duration > 0 && this.video.currentTime < this.duration * 0.9) return this.broken();
     this.position = this.duration;
-    this.save();
+    this.save(true);
     this.ended = true;
     this.changed();
   };
   private onError = () => {
-    // Les erreurs d'un flux lu par hls.js passent par lui.
-    if (!this.hls && this.video.getAttribute('src')) this.broken();
+    // hls.js ne répare une panne du décodeur qu'à l'ajout d'un morceau : jamais si l'avance est pleine.
+    if (this.hls) {
+      if (this.video.error && !this.redecode()) this.broken(this.hls.url || undefined);
+    } else if (this.video.getAttribute('src')) this.broken();
   };
-  save(): void {
+  save(ended = false): void {
     if (!this.started || !this.duration) return;
     this.lastSave = Date.now();
-    const { type, id, season, episode } = this.target;
-    library.saveProgress(type, id, season, episode, this.position, this.duration);
+    const { type, id, season, episode, title } = this.target;
+    library.saveProgress(type, id, season, episode, this.position, this.duration, ended, this.creditsStart, title);
   }
 
   // ---------- commandes ----------
@@ -593,8 +740,13 @@ export class Player {
     this.changed();
   }
   setOffset(seconds: number): void {
-    this.subOffset = seconds;
+    this.subOffset = Math.max(-30, Math.min(30, seconds));
+    setJson(OFFSET, { key: this.key, seconds: this.subOffset });
     this.changed();
+  }
+  private keptOffset(t: Target): number {
+    const kept = json<{ key?: string; seconds?: number }>(OFFSET, {});
+    return kept.key === library.progressKey(t.type, t.id, t.season, t.episode) ? kept.seconds || 0 : 0;
   }
   /** Autre épisode de la même série. */
   go(season: number, episode: number): void {
@@ -609,8 +761,21 @@ export class Player {
     this.open({ ...this.target, ...this.next });
   }
 
+  /** hls.js réduit `maxMaxBufferLength` quand la mémoire de la télé est pleine. */
+  get bufferTarget(): number | null {
+    return this.hls ? Math.min(this.hls.config.maxBufferLength, this.hls.config.maxMaxBufferLength) : null;
+  }
+
   // ---------- pistes ----------
 
+  /** Qualité maximale : le choix automatique ne la dépasse pas, un choix à la main passe outre. */
+  private capLevels(): void {
+    const list = this.levels();
+    const max = prefs().maxQuality;
+    if (!max || !list.length) return;
+    const height = playedHeight(list.map((l) => l.height), max);
+    this.hls!.autoLevelCapping = Math.max(...list.filter((l) => l.height === height).map((l) => l.index));
+  }
   levels(): Array<{ index: number; height: number }> {
     if (!this.hls) return [];
     return this.hls.levels.map((l, index) => ({ index, height: Math.max(l.height, Math.floor((l.width * 9) / 16)) })).filter((l) => l.height).sort((a, b) => b.height - a.height);
@@ -622,8 +787,12 @@ export class Player {
     if (this.hls) this.hls.currentLevel = i;
     this.changed();
   }
+  /** Saga d'un anime, telle qu'anime-sama la nomme ; vide hors du mode anime. */
+  arc(season: number): string {
+    return (this.target.animeMode && this.work && this.work.seasons[season - 1] && this.work.seasons[season - 1].name) || '';
+  }
   audios(): Array<{ id: number; name: string; lang: string }> {
-    return this.hls ? this.hls.audioTracks.map((a, id) => ({ id, name: a.name || a.lang || t('player_track_n', id + 1), lang: langOf(a.lang || a.name) })) : [];
+    return this.hls ? this.hls.audioTracks.map((a, id) => ({ id, name: trackName(a.name), lang: langOf(a.lang || a.name) })) : [];
   }
   get audio(): number {
     return this.hls ? this.hls.audioTrack : -1;
@@ -632,8 +801,14 @@ export class Player {
     if (this.hls) this.hls.audioTrack = id;
     const a = this.audios()[id];
     if (a && a.lang && playback().remember) setPlayback({ audio: a.lang });
-    if (!this.subManual) this.autoSubtitle();
+    this.audioChanged();
     this.changed();
+  }
+  /** Le son change de langue : les sous-titres ouverts d'office sont rechoisis. */
+  private audioChanged(): void {
+    if (this.subManual) return;
+    this.setSub({ kind: 'off' }, false);
+    this.autoSubtitle();
   }
   private audioChosen: Hls | null = null;
   private autoAudio(): void {
@@ -641,17 +816,22 @@ export class Player {
     if (!this.hls || !list.length || this.audioChosen === this.hls) return;
     this.audioChosen = this.hls;
     const lang = playback().audio;
-    const original = this.prefer !== 'VF' && lang === 'fr';
-    const want = list.filter((a) => (original ? a.lang && a.lang !== 'fr' : a.lang === lang))[0];
-    if (want && want.id !== this.hls.audioTrack) this.hls.audioTrack = want.id;
+    const original = this.prefer !== 'VF' || (!!this.current && this.current.language === 'VOSTFR');
+    const want = pickAutoAudio(list.map((a) => a.lang || null), lang, original);
+    if (want < 0 || want === this.hls.audioTrack) return;
+    this.hls.audioTrack = want;
+    this.audioChanged();
   }
-  streamSubs(): Array<{ id: number; name: string; lang: string; forced: boolean }> {
-    return this.hls ? this.hls.subtitleTracks.map((s, id) => ({ id, name: s.name || s.lang || t('player_track_n', id + 1), lang: langOf(s.lang || s.name), forced: !!s.forced })) : [];
+  streamSubs(): Array<{ id: number; name: string; lang: string; forced: boolean; isDefault: boolean }> {
+    return this.hls ? this.hls.subtitleTracks.map((s, id) => ({ id, name: trackName(s.name) || langText(langOf(s.lang || s.name), id), lang: langOf(s.lang || s.name), forced: !!s.forced, isDefault: !!s.default })) : [];
+  }
+  private subLangOf(c: SubChoice): string {
+    return c.kind === 'off' ? 'off' : c.kind === 'file' ? langOf(c.track.lang) : (this.streamSubs()[c.id] || { lang: '' }).lang;
   }
   async setSub(c: SubChoice, manual = true): Promise<void> {
     if (manual) {
       this.subManual = true;
-      const lang = c.kind === 'off' ? 'off' : c.kind === 'file' ? langOf(c.track.lang) : (this.streamSubs()[c.id] || { lang: '' }).lang;
+      const lang = this.subLangOf(c);
       const p = playback();
       if (lang && p.remember) setPlayback({ subtitles: { ...p.subtitles, [this.version]: lang } });
     }
@@ -663,12 +843,16 @@ export class Player {
     if (c.kind !== 'file') return;
     try {
       const cues = parseSubtitles(await service.subtitleText(c.track.url, c.track.headers));
+      if (!cues.length) throw new Error('sous-titres vides');
       if (this.sub === c) {
         this.cues = cues;
         this.translateCues();
       }
     } catch (e) {
-      if (this.sub === c) this.sub = { kind: 'off' };
+      if (this.sub === c) {
+        this.sub = { kind: 'off' };
+        this.say(t('player_subtitles_failed'));
+      }
     }
     this.changed();
   }
@@ -677,6 +861,7 @@ export class Player {
   }
   setTranslation(to: string | null): void {
     this.translateTo = to;
+    this.translateFailed = false;
     this.translating++;
     this.translated.clear();
     this.translateCues();
@@ -697,6 +882,10 @@ export class Player {
     translate(fresh, to, () => run === this.translating && !this.closed, (pairs) => {
       pairs.forEach(([from, text]) => this.translated.set(from, text));
       this.changed();
+    }, () => {
+      if (this.translateFailed) return;
+      this.translateFailed = true;
+      this.say(t('player_translate_failed'));
     });
   }
   /** Version entendue, clé des préférences de sous-titres : le son lu d'abord, sinon ce qu'annonce la source. */
@@ -727,7 +916,7 @@ export class Player {
       if (!ready) return 'down';
       const probes = await service.probe([{ id: s.id, url: ready.streamUrl!, headers: ready.headers, kind: ready.kind }], 8000);
       const rating = select.rate(probes[s.id]);
-      if (rating) this.ratings[s.id] = rating;
+      if (rating) this.ratings[s.id] = select.rate(probes[s.id], undefined, prefs().maxQuality)!;
       return rating || (probes[s.id] && probes[s.id].state === 'found' ? 'unknown' : 'down');
     };
     const worker = async () => {
@@ -765,66 +954,77 @@ export class Player {
   private autoSubtitle(): void {
     const s = this.current;
     if (this.subManual || !s || this.sub.kind !== 'off') return;
-    const pref = playback().subtitles[this.version];
-    if (pref === 'off') return;
+    const pref = this.subKept || playback().subtitles[this.version];
     const heard = this.audios()[this.audio];
-    const foreign = !!heard && !!heard.lang && heard.lang !== 'fr';
-    const original = foreign || s.language === 'VOSTFR';
-    const own = s.subtitles.filter((x) => !foreign || !x.forced);
-    if (!pref) {
-      const fr = own.filter((x) => langOf(x.lang) === 'fr' && (!original || !x.forced))[0] || own.filter((x) => x.isDefault)[0];
-      if (fr && (original || fr.isDefault)) this.setSub({ kind: 'file', track: fr }, false);
-      else if (original) {
-        const inside = this.streamSubs().filter((x) => x.lang === 'fr' && !x.forced)[0];
-        // Une VOSTFR sans piste a presque toujours ses sous-titres dans l'image.
-        const online = foreign && s.language !== 'VOSTFR' ? this.searched.filter((x) => x.lang === 'fr')[0] : undefined;
-        if (inside) this.setSub({ kind: 'stream', id: inside.id }, false);
-        else if (online) this.setSub({ kind: 'file', track: online }, false);
-      }
-      return;
-    }
-    const file = own.filter((x) => langOf(x.lang) === pref)[0];
-    const inside = this.streamSubs().filter((x) => x.lang === pref && !x.forced)[0];
-    const online = this.searched.filter((x) => x.lang === pref)[0];
-    if (file) this.setSub({ kind: 'file', track: file }, false);
-    else if (inside) this.setSub({ kind: 'stream', id: inside.id }, false);
-    else if (online) this.setSub({ kind: 'file', track: online }, false);
+    const audio = (heard && heard.lang) || null;
+    type Track = AutoTrack & { choice: SubChoice };
+    const file = (x: Subtitle): Track => ({ lang: langOf(x.lang), forced: x.forced, isDefault: x.isDefault, choice: { kind: 'file', track: x } });
+    const stream = this.streamSubs().map((x): Track => ({ ...x, choice: { kind: 'stream', id: x.id } }));
+    const found = pickAutoSubtitle({ wanted: pref, audio, vostfr: s.language === 'VOSTFR', source: s.subtitles.map(file).concat(stream), online: this.searched.map(file) });
+    if (found) this.setSub(found.choice, false);
   }
 
   // ---------- passages ----------
 
+  skipSettings = parseSkipSettings(null);
+  /** Passages déjà sautés tout seuls : revenir en arrière permet de les revoir. */
+  private autoSkipped: { [start: number]: true } = {};
+  /** Salon conduit par quelqu'un d'autre : rien à sauter ici. */
+  guided = false;
+
   private async loadSegments(): Promise<void> {
     this.asked = true;
     const { type, id, season, episode, animeMode } = this.target;
-    if (animeMode) return;
+    // Choix du site, reçus du compte ; la télé ne les modifie pas.
+    const settings = (this.skipSettings = parseSkipSettings(get(SKIP_KEY)));
+    this.autoSkipped = {};
+    if (animeMode || !hasAnyActiveSegmentKind(settings)) return;
     const run = this.run;
     const total = this.duration;
     const query = `duration=${Math.floor(total)}${type === 'tv' ? `&season=${season}&episode=${episode}` : ''}`;
     const r = await service.api(`api/segments/${type}/${id}?${query}`).catch(() => null);
     if (run !== this.run || !r || !Array.isArray(r.segments)) return;
-    this.segments = r.segments
-      .map((s: any) => ({ kind: String(s.type), start: Number(s.start), end: Number(s.end) }))
-      .filter((s: Segment) => ['intro', 'recap', 'outro', 'credits', 'preview'].indexOf(s.kind) >= 0 && s.end > s.start && s.end - s.start <= total / 2 && !(/intro|recap/.test(s.kind) && s.end - s.start > 600))
-      .sort((a: Segment, b: Segment) => a.start - b.start);
+    let found = applyProviderPreferences(r.segments, settings, total);
+    if (settings.trustPendingProposals) found = mergeTrustedProposals(found, r.community || [], settings, total);
+    this.segments = found
+      .filter((s) => s.start >= 0 && s.end > s.start && s.end <= total + 1 && resolveSegmentMode(settings, s.type) !== 'off')
+      .map((s) => ({ kind: s.type, start: s.start, end: s.end }));
     this.changed();
   }
   isClosing(s: Segment): boolean {
     return /outro|credits/.test(s.kind) && s.start >= this.duration / 2;
   }
-  get segment(): Segment | null {
+  /** Début du générique de fin, s'il est annoncé. */
+  private get creditsStart(): number | null {
+    return creditsStartOf(this.segments.filter((s) => this.isClosing(s)).map((s) => s.start), this.duration);
+  }
+  private get passage(): Segment | null {
     return this.segments.filter((s) => this.position >= s.start && this.position < s.end - 1)[0] || null;
   }
-  skip(): boolean {
+  /** Passage en cours à proposer de sauter. */
+  get segment(): Segment | null {
+    const s = this.passage;
+    return s && resolveSegmentMode(this.skipSettings, s.kind) === 'button' && this.position >= s.start + this.skipSettings.promptDelay ? s : null;
+  }
+  /** Saut tout seul, une fois par passage. Un générique qui mène au bout termine la vidéo. */
+  private autoSkip(): void {
+    const s = this.passage;
+    if (!s || this.guided || this.autoSkipped[s.start] || resolveSegmentMode(this.skipSettings, s.kind) !== 'auto') return;
+    this.autoSkipped[s.start] = true;
+    this.seek(/outro|credits/.test(s.kind) && this.duration - s.end < 5 ? this.duration : s.end);
+  }
+  /** [onward] : un générique de fin lance la suite ; sinon, il se passe seulement. */
+  skip(onward = true): boolean {
     const s = this.segment;
     if (!s) return false;
-    if (this.isClosing(s) && this.duration - s.end < 5 && this.next) this.playNext(true);
+    if (this.isClosing(s) && this.duration - s.end < 5 && this.next && onward) this.playNext(true);
     else this.seek(s.end);
     return true;
   }
   /** Fin d'épisode : générique annoncé, sinon les 25 dernières secondes. */
   get nearEnd(): boolean {
     if (!this.next || !this.started || this.duration < 60) return false;
-    const outro = this.segments.filter((s) => this.isClosing(s))[0];
-    return this.position >= (outro ? outro.start : this.duration - 25);
+    const credits = this.creditsStart;
+    return this.position >= (credits === null ? this.duration - 25 : credits);
   }
 }

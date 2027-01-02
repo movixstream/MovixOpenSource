@@ -1,14 +1,14 @@
+import { EmptyState } from '@/components/profile/ui';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
-import { ChevronDown, Film, RotateCw, Search, X } from 'lucide-react';
+import { ChevronDown, Search, X, WifiOff } from 'lucide-react';
 import SEO from '../components/SEO';
 import { cn } from '@/lib/utils';
-import { DETAILS_FOCUS, DETAILS_GRID, DETAILS_IMAGE_EDGE } from '@/components/details/layout';
+import { DETAILS_FOCUS, DETAILS_GRID } from '@/components/details/layout';
+import { POSTER_GRID, PosterGridCard, PosterGridSkeleton } from '@/components/PosterGrid';
 import { DetailsButton } from '@/components/details/DetailsButton';
-import { useImageQuality } from '@/hooks/useImageQuality';
-import { getTmdbImageProps } from '@/utils/tmdbImages';
-import { PrefetchLink as Link } from '@/routing/PrefetchLink';
+import { useAgeRestrictedContent } from '@/hooks/useAgeRestrictedContent';
 import { useWrappedTracker } from '@/hooks/useWrappedTracker';
 import {
   fetchAnimeCatalogue,
@@ -23,6 +23,8 @@ import {
   foldGenre,
   type AnimeSamaGenre,
 } from '@/utils/animeSamaGenres';
+import { Select } from '@/components/ui/select';
+import { Input } from '@/components/ui/input';
 
 // Le serveur rend 60 œuvres au plus par page.
 const PAGE_SIZE = 48;
@@ -32,12 +34,14 @@ const GENRES_CACHE_KEY = 'movix_anime_catalog_genres_v1';
 const GENRES_CACHE_TTL_MS = 60 * 60 * 1000;
 const SEARCH_DELAY_MS = 300;
 
-const POSTER_GRID = 'grid grid-cols-3 gap-x-2.5 gap-y-4 md:grid-cols-4 md:gap-x-3.5 md:gap-y-5 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7';
 
 type Lang = '' | 'vf' | 'vostfr';
 type Kind = '' | 'tv' | 'movie';
 type Status = '' | 'ongoing' | 'finished';
 type Sort = 'recent' | 'added' | 'name';
+
+/** Sans fiche TMDB : pas d'âge, donc masqué sous une limite. */
+const asTitle = (item: AnimeCatalogueItem) => ({ id: item.tmdb?.id ?? NaN, media_type: item.tmdb?.type });
 
 const pick = <T extends string>(value: string | null, allowed: readonly T[], fallback: T): T =>
   (allowed as readonly string[]).includes(value ?? '') ? (value as T) : fallback;
@@ -51,81 +55,6 @@ const readCachedGenres = (): AnimeSamaGenre[] | null => {
   }
   return null;
 };
-
-const detailsPath = (item: AnimeCatalogueItem) => (item.tmdb ? `/${item.tmdb.type}/${item.tmdb.id}` : '/anime');
-
-function Poster({ item }: { item: AnimeCatalogueItem }) {
-  const { effectiveImageQuality: quality } = useImageQuality();
-  // Affiche TMDB d'abord, celle d'anime-sama ensuite, puis une case vide.
-  const sources = useMemo(() => {
-    const list: Array<React.ImgHTMLAttributes<HTMLImageElement>> = [];
-    if (item.posterPath) {
-      list.push(getTmdbImageProps(item.posterPath, {
-        kind: 'poster', quality, role: 'card',
-        sizes: '(min-width: 1536px) 13vw, (min-width: 1280px) 15vw, (min-width: 1024px) 18vw, (min-width: 768px) 23vw, 31vw',
-      }));
-    }
-    if (item.image) list.push({ src: item.image });
-    return list;
-  }, [item.posterPath, item.image, quality]);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => { setAttempt(0); }, [sources]);
-
-  const source = sources[attempt];
-  if (!source) {
-    return (
-      <span aria-hidden="true" className="flex aspect-[2/3] items-center justify-center rounded-[10px] bg-white/[.06]">
-        <Film className="size-5 text-white opacity-25" />
-      </span>
-    );
-  }
-  return (
-    <img
-      {...source}
-      alt=""
-      loading="lazy"
-      decoding="async"
-      onError={() => setAttempt((current) => current + 1)}
-      className="block aspect-[2/3] w-full rounded-[10px] bg-white/[.06] object-cover transition-[filter] duration-200 group-hover:brightness-110 motion-reduce:transition-none"
-    />
-  );
-}
-
-function CatalogCard({ item }: { item: AnimeCatalogueItem }) {
-  const { t } = useTranslation();
-  const dubbed = item.languages.includes('vf');
-  const kind = item.tmdb?.type === 'movie' ? t('animeCatalog.card.movie') : null;
-  const meta = [item.year, kind].filter(Boolean).join(', ');
-  return (
-    <li>
-      <Link to={detailsPath(item)} className={cn('group block rounded-[10px]', DETAILS_FOCUS)}>
-        <span className={cn('relative block rounded-[10px]', DETAILS_IMAGE_EDGE)}>
-          <Poster item={item} />
-          {dubbed && (
-            <span className="absolute left-1.5 top-1.5 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white backdrop-blur-sm">
-              VF
-            </span>
-          )}
-        </span>
-        <span className="mt-2 block truncate text-[13px] font-medium text-white/90 md:text-sm">{item.name}</span>
-        {meta && <span className="mt-0.5 block truncate text-xs text-white/45">{meta}</span>}
-      </Link>
-    </li>
-  );
-}
-
-function GridSkeleton({ count }: { count: number }) {
-  return (
-    <ul className={POSTER_GRID} aria-hidden="true">
-      {Array.from({ length: count }, (_, index) => (
-        <li key={index}>
-          <span className="block aspect-[2/3] animate-pulse-soft rounded-[10px] bg-white/[.06]" />
-          <span className="mt-2 block h-3.5 w-3/4 animate-pulse-soft rounded bg-white/[.06]" />
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 /** Groupe de choix exclusifs (langue, format, statut), en petites pastilles. */
 function Segmented<T extends string>({
@@ -149,7 +78,7 @@ function Segmented<T extends string>({
             onClick={() => onChange(option.value)}
             className={cn(
               'h-8 whitespace-nowrap rounded-full px-3 text-[13px] font-medium transition-colors duration-150 motion-reduce:transition-none',
-              active ? 'bg-white text-black' : 'text-white/65 hover:text-white',
+              active ? 'bg-red-600 text-white' : 'text-white/65 hover:text-white',
               DETAILS_FOCUS,
             )}
           >
@@ -242,7 +171,8 @@ const AnimeCatalogPage: React.FC = () => {
     ...(query ? { q: query } : {}),
   }), [genre, kind, lang, query, sort, status]);
 
-  const [items, setItems] = useState<AnimeCatalogueItem[]>([]);
+  const [loaded, setItems] = useState<AnimeCatalogueItem[]>([]);
+  const { items, isFiltering } = useAgeRestrictedContent(loaded, asTitle);
   const [total, setTotal] = useState<number | null>(null);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
@@ -287,13 +217,13 @@ const AnimeCatalogPage: React.FC = () => {
   const sentinel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const node = sentinel.current;
-    if (!node || !hasMore || typeof IntersectionObserver === 'undefined') return undefined;
+    if (!node || !hasMore || isFiltering || typeof IntersectionObserver === 'undefined') return undefined;
     const observer = new IntersectionObserver((entries) => {
       if (entries.some((entry) => entry.isIntersecting)) loadMore();
     }, { rootMargin: '900px 0px' });
     observer.observe(node);
     return () => observer.disconnect();
-  }, [hasMore, loadMore]);
+  }, [hasMore, isFiltering, loadMore]);
 
   const hasFilters = Boolean(genre || lang || kind || status || query);
   const clearFilters = () => {
@@ -322,7 +252,7 @@ const AnimeCatalogPage: React.FC = () => {
 
       <div className={DETAILS_GRID}>
         <header className="flex flex-col gap-1.5">
-          <h1 className="text-[34px] font-extrabold leading-[1.05] tracking-[-0.02em] md:text-5xl 2xl:text-6xl">{title}</h1>
+          <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
           <p className="min-h-5 text-sm text-white/55 md:text-[15px]">
             {total !== null && !failed ? t('animeCatalog.count', { count: total }) : ' '}
           </p>
@@ -332,12 +262,12 @@ const AnimeCatalogPage: React.FC = () => {
           <label className="relative flex w-full items-center md:max-w-md">
             <span className="sr-only">{t('animeCatalog.searchPlaceholder')}</span>
             <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 size-4 text-white opacity-45" />
-            <input
+            <Input
               type="search"
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               placeholder={t('animeCatalog.searchPlaceholder')}
-              className="h-11 w-full rounded-full border border-white/[.12] bg-white/[.06] pl-10 pr-10 text-sm text-white outline-none transition-colors placeholder:text-white/40 focus:border-red-500/50 focus:bg-white/[.09] [&::-webkit-search-cancel-button]:hidden"
+              className="h-11 pl-10 pr-10 [&::-webkit-search-cancel-button]:hidden"
             />
             {draft && (
               <button
@@ -421,22 +351,17 @@ const AnimeCatalogPage: React.FC = () => {
                 { value: 'finished', label: t('animeCatalog.finished') },
               ]}
             />
-            <label className="relative flex items-center">
-              <span className="sr-only">{t('animeCatalog.sort')}</span>
-              <select
-                value={sort}
-                onChange={(event) => setParam('sort', event.target.value === 'recent' ? '' : event.target.value)}
-                className={cn(
-                  'h-9 appearance-none rounded-full border border-white/[.1] bg-white/[.04] pl-3.5 pr-9 text-[13px] font-medium text-white/80 outline-none transition-colors hover:text-white',
-                  DETAILS_FOCUS,
-                )}
-              >
-                <option value="recent" className="bg-neutral-900">{t('animeCatalog.sortRecent')}</option>
-                <option value="added" className="bg-neutral-900">{t('animeCatalog.sortAdded')}</option>
-                <option value="name" className="bg-neutral-900">{t('animeCatalog.sortName')}</option>
-              </select>
-              <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 size-4 text-white opacity-50" />
-            </label>
+            <Select
+              fit
+              value={sort}
+              onChange={(value) => setParam('sort', value === 'recent' ? '' : value)}
+              aria-label={t('animeCatalog.sort')}
+              options={[
+                { value: 'recent', label: t('animeCatalog.sortRecent') },
+                { value: 'added', label: t('animeCatalog.sortAdded') },
+                { value: 'name', label: t('animeCatalog.sortName') },
+              ]}
+            />
             {hasFilters && (
               <button
                 type="button"
@@ -451,27 +376,31 @@ const AnimeCatalogPage: React.FC = () => {
 
         <div className="mt-8 md:mt-10">
           {failed && items.length === 0 ? (
-            <div className="flex flex-col items-start gap-4 py-10">
-              <p className="text-white/70">{t('animeCatalog.error')}</p>
-              <DetailsButton variant="glass" size="compact" icon={<RotateCw />} onClick={() => load(1)}>
-                {t('animeCatalog.retry')}
-              </DetailsButton>
+            <div role="alert">
+              <EmptyState icon={<WifiOff />} title={t('animeCatalog.error')} action={{ label: t('animeCatalog.retry'), onClick: () => load(1) }} />
             </div>
-          ) : items.length === 0 && loading ? (
-            <GridSkeleton count={18} />
-          ) : items.length === 0 ? (
-            <div className="flex flex-col items-start gap-4 py-10">
-              <p className="text-white/70">{t('animeCatalog.empty')}</p>
-              {hasFilters && (
-                <DetailsButton variant="glass" size="compact" onClick={clearFilters}>
-                  {t('animeCatalog.clearFilters')}
-                </DetailsButton>
-              )}
-            </div>
+          ) : items.length === 0 && (loading || isFiltering) ? (
+            <PosterGridSkeleton count={18} />
+          ) : items.length === 0 && !hasMore ? (
+            <EmptyState
+              icon={<Search />}
+              title={t('animeCatalog.empty')}
+              action={hasFilters ? { label: t('animeCatalog.clearFilters'), onClick: clearFilters } : undefined}
+            />
           ) : (
             <>
               <ul className={POSTER_GRID}>
-                {items.map((item) => <CatalogCard key={item.slug} item={item} />)}
+                {items.map((item) => (
+                  <PosterGridCard
+                    key={item.slug}
+                    href={item.tmdb ? `/${item.tmdb.type}/${item.tmdb.id}` : '/anime'}
+                    title={item.name}
+                    meta={[item.year, item.tmdb?.type === 'movie' ? t('animeCatalog.card.movie') : null].filter(Boolean).join(', ')}
+                    posterPath={item.posterPath}
+                    image={item.image}
+                    dubbed={item.languages.includes('vf')}
+                  />
+                ))}
               </ul>
               <div ref={sentinel} aria-hidden="true" />
               {hasMore && (

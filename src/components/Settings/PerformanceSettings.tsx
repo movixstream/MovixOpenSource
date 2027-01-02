@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useLightMode } from '@/context/LightModeContext';
 import { setImageQuality, useImageQuality } from '@/hooks/useImageQuality';
 import { isLowLatencyEnabled, setLowLatencyEnabled, LOW_LATENCY_CHANGED_EVENT, type LowLatencyScope } from '@/utils/lowLatencyPref';
+import { Switch } from '../ui/switch';
 
 const ANIMATION_ROWS = [
   { key: 'bgAnimations', title: 'animBgTitle', description: 'animBgDesc' },
@@ -43,24 +44,15 @@ function PerformanceToggle({ id, title, description, checked, disabled = false, 
       <div className="min-w-0">
         <h4 id={`${id}-label`} className="text-sm font-medium text-white">{title}</h4>
         {description && <p id={`${id}-description`} className="mt-1 text-sm leading-relaxed text-gray-400">{description}</p>}
-        {saved && <p id={`${id}-saved`} className="mt-1 text-xs leading-relaxed text-emerald-200">{saved}</p>}
+        {saved && <p id={`${id}-saved`} className="mt-1 text-xs leading-relaxed text-white/80">{saved}</p>}
       </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
+      <Switch
+        checked={checked}
         aria-labelledby={`${id}-label`}
         aria-describedby={[description && `${id}-description`, saved && `${id}-saved`].filter(Boolean).join(' ') || undefined}
         disabled={disabled}
-        onClick={onChange}
-        className="group flex h-11 w-12 shrink-0 items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-950 disabled:cursor-not-allowed"
-      >
-        <span aria-hidden="true" className={`relative h-7 w-12 rounded-full border transition-colors ${checked ? 'border-emerald-400 bg-emerald-500 group-hover:bg-emerald-400' : 'border-gray-500 bg-gray-700 group-enabled:group-hover:bg-gray-600'}`}>
-          <span className={`absolute left-1 top-1 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-white transition-transform ${checked ? 'translate-x-5' : 'translate-x-0'}`}>
-            {checked && <Check className="h-3 w-3 text-emerald-800" strokeWidth={3} />}
-          </span>
-        </span>
-      </button>
+        onCheckedChange={onChange}
+      />
     </div>
   );
 }
@@ -104,18 +96,18 @@ export function PerformanceSettings() {
   return (
     <section id="performance" aria-labelledby="performance-title" className="scroll-mt-24">
       <div className="mb-6 flex items-center gap-3">
-        <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-2"><Gauge aria-hidden="true" className="h-5 w-5 text-emerald-400" /></div>
+        <div className="p-2 rounded-xl bg-gradient-to-br from-white/10 to-white/5 border border-white/20"><Gauge aria-hidden="true" className="h-5 w-5 text-red-400" /></div>
         <div>
           <h2 id="performance-title" className="text-xl font-semibold text-white">{t('settings.sections.performance')}</h2>
           <p className="mt-1 text-sm text-gray-400">{t('settings.performanceDesc')}</p>
         </div>
       </div>
 
-      <div className="rounded-xl border border-gray-700/50 bg-gray-800/30 p-4 sm:p-5">
+      <div className="rounded-xl border border-white/10 bg-white/5 p-4 sm:p-5">
         <div data-settings-search-title>
           <div className="flex flex-wrap items-center gap-3">
             <h3 id="light-mode-title" className="text-base font-semibold text-white">{t('settings.lightMode')}</h3>
-            <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${isLightMode ? 'bg-emerald-500/15 text-emerald-200' : 'bg-gray-700/70 text-gray-200'}`}>
+            <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${isLightMode ? 'bg-red-600 text-white' : 'bg-white/10 text-white/80'}`}>
               {t(isLightMode ? 'settings.lightModeAutoOn' : 'settings.lightModeAutoOff')}
             </span>
           </div>
@@ -126,12 +118,12 @@ export function PerformanceSettings() {
           {MODE_OPTIONS.map((option) => (
             <label key={option.value} className="relative cursor-pointer">
               <input type="radio" name="performance-light-mode" value={option.value} checked={lightModeSetting === option.value} onChange={() => setLightModeSetting(option.value)} aria-labelledby={`light-mode-${option.value}`} aria-describedby={`light-mode-${option.value}-description`} className="peer sr-only" />
-              <span className="flex h-full items-start justify-between gap-2 rounded-lg border border-gray-600 bg-gray-900/40 p-3 transition-colors hover:border-gray-400 peer-checked:border-emerald-400 peer-checked:bg-emerald-500/10 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-emerald-300">
+              <span className="flex h-full items-start justify-between gap-2 rounded-lg border border-white/10 bg-white/5 p-3 transition-colors hover:border-gray-400 peer-checked:border-red-600 peer-checked:bg-red-600 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-white">
                 <span>
                   <span id={`light-mode-${option.value}`} className="block text-sm font-medium text-white">{t(`settings.${option.title}`)}</span>
-                  <span id={`light-mode-${option.value}-description`} className="mt-1 block text-xs leading-relaxed text-gray-300">{t(`settings.${option.description}`)}</span>
+                  <span id={`light-mode-${option.value}-description`} className="mt-1 block text-xs leading-relaxed text-white/80">{t(`settings.${option.description}`)}</span>
                 </span>
-                <span aria-hidden="true" className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${lightModeSetting === option.value ? 'border-emerald-300 bg-emerald-400 text-gray-950' : 'border-gray-500'}`}>
+                <span aria-hidden="true" className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${lightModeSetting === option.value ? 'border-white bg-white text-red-600' : 'border-gray-500'}`}>
                   {lightModeSetting === option.value && <Check className="h-3 w-3" strokeWidth={3} />}
                 </span>
               </span>
@@ -139,12 +131,12 @@ export function PerformanceSettings() {
           ))}
         </fieldset>
         <p id="light-mode-reason" role="status" className="mt-3 text-sm leading-relaxed text-gray-300">{t(reasonKey)}</p>
-        {isLightMode && <p className="mt-2 text-sm leading-relaxed text-emerald-200">{t('settings.lightModeSavings')}</p>}
+        {isLightMode && <p className="mt-2 text-sm leading-relaxed text-white/80">{t('settings.lightModeSavings')}</p>}
         <p className="mt-2 text-xs leading-relaxed text-gray-400">{t('settings.lightModeAutoHint')}</p>
         {storageUnavailable && <p role="status" className="mt-3 text-sm text-amber-200">{t('settings.performanceSessionOnly')}</p>}
       </div>
 
-      <div className="mt-6 rounded-xl border border-gray-700/50 bg-gray-800/20 p-4 sm:p-5">
+      <div className="mt-6 rounded-xl border border-white/10 bg-white/5 p-4 sm:p-5">
         <div data-settings-search-title>
           <h3 id="image-quality-title" className="text-base font-semibold text-white">{t('settings.imageQualityTitle')}</h3>
           <p id="image-quality-description" className="mt-2 max-w-prose text-sm leading-relaxed text-gray-400">{t('settings.imageQualityDesc')}</p>
@@ -154,12 +146,12 @@ export function PerformanceSettings() {
           {IMAGE_QUALITY_OPTIONS.map((option) => (
             <label key={option.value} className="relative cursor-pointer">
               <input type="radio" name="performance-image-quality" value={option.value} checked={imageQuality === option.value} onChange={() => setNotice(setImageQuality(option.value) ? '' : 'performanceStorageError')} aria-labelledby={`image-quality-${option.value}`} aria-describedby={`image-quality-${option.value}-description`} className="peer sr-only" />
-              <span className="flex h-full items-start justify-between gap-2 rounded-lg border border-gray-600 bg-gray-900/40 p-3 transition-colors hover:border-gray-400 peer-checked:border-emerald-400 peer-checked:bg-emerald-500/10 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-emerald-300">
+              <span className="flex h-full items-start justify-between gap-2 rounded-lg border border-white/10 bg-white/5 p-3 transition-colors hover:border-gray-400 peer-checked:border-red-600 peer-checked:bg-red-600 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-white">
                 <span>
                   <span id={`image-quality-${option.value}`} className="block text-sm font-medium text-white">{t(`settings.${option.title}`)}</span>
-                  <span id={`image-quality-${option.value}-description`} className="mt-1 block text-xs leading-relaxed text-gray-300">{t(`settings.${option.description}`)}</span>
+                  <span id={`image-quality-${option.value}-description`} className="mt-1 block text-xs leading-relaxed text-white/80">{t(`settings.${option.description}`)}</span>
                 </span>
-                <span aria-hidden="true" className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${imageQuality === option.value ? 'border-emerald-300 bg-emerald-400 text-gray-950' : 'border-gray-500'}`}>
+                <span aria-hidden="true" className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${imageQuality === option.value ? 'border-white bg-white text-red-600' : 'border-gray-500'}`}>
                   {imageQuality === option.value && <Check className="h-3 w-3" strokeWidth={3} />}
                 </span>
               </span>
@@ -172,11 +164,11 @@ export function PerformanceSettings() {
       <div className="mt-6">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <h3 className="text-base font-semibold text-white">{t('settings.animPrefsTitle')}</h3>
-          <button type="button" onClick={() => { resetPrefs(); setNotice('animPrefsResetDone'); }} disabled={allEnabled} className="flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm text-gray-300 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 disabled:cursor-not-allowed disabled:text-gray-500">
+          <button type="button" onClick={() => { resetPrefs(); setNotice('animPrefsResetDone'); }} disabled={allEnabled} className="flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm text-gray-300 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:cursor-not-allowed disabled:text-gray-500">
             <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" />{t('settings.animPrefsReset')}
           </button>
         </div>
-        <p className={`mt-1 text-sm leading-relaxed ${isLightMode || systemReducedMotion ? 'text-emerald-200' : 'text-gray-400'}`}>
+        <p className={`mt-1 text-sm leading-relaxed ${isLightMode || systemReducedMotion ? 'text-white/80' : 'text-gray-400'}`}>
           {t(isLightMode ? 'settings.animPrefsHintLightModeOn' : systemReducedMotion ? 'settings.animPrefsSystemHint' : 'settings.animPrefsHint')}
         </p>
         <div className="mt-2 divide-y divide-gray-700/50">
@@ -195,7 +187,7 @@ export function PerformanceSettings() {
         </div>
       </div>
 
-      <div className="mt-6 rounded-xl border border-gray-700/50 bg-gray-800/20 p-4 sm:p-5">
+      <div className="mt-6 rounded-xl border border-white/10 bg-white/5 p-4 sm:p-5">
         <h3 className="text-base font-semibold text-white">{t('settings.lowLatency')}</h3>
         <p className="mt-2 text-sm leading-relaxed text-gray-400">{t('settings.lowLatencyDesc')}</p>
         <p className="mt-3 text-sm leading-relaxed text-amber-200">{t('settings.lowLatencyWarning')}</p>

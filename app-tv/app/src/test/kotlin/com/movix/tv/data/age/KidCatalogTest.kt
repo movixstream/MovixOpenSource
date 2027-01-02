@@ -165,10 +165,10 @@ class KidCatalogTest {
         KidCatalog.fill(queries, enough, fake::load, fake::keep, { it }, maxLists)
 
     @Test
-    fun unePageSuffitQuandElleRemplitLaRangee() = runTest {
+    fun unePageDeChaqueListeMelangeeUnTitreALaFois() = runTest {
         val fake = Fake(mapOf(a to listOf(listOf("1", "2", "3", "4", "5"), listOf("6")), b to listOf(listOf("9"))))
-        assertEquals(listOf("1", "2", "3", "4", "5"), fill(fake, listOf(a, b)))
-        assertEquals(listOf("/a" to 1), fake.asked)
+        assertEquals(listOf("1", "9", "2", "3", "4", "5"), fill(fake, listOf(a, b)))
+        assertEquals(listOf("/a" to 1, "/b" to 1), fake.asked)
     }
 
     @Test

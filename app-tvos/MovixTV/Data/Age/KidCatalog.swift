@@ -144,10 +144,10 @@ nonisolated enum KidCatalog {
         }
     }
 
-    /// Remplit une rangée : une liste à la fois (`queries` dans l'ordre, page 1
-    /// de chacune, puis page 2…), jusqu'à `enough` titres gardés par `keep` (le
-    /// filtre d'âge) ou `maxLists` listes. Une liste à la fois, parce que chaque
-    /// titre nouveau coûte une vérification d'âge : on ne demande que ce qui manque.
+    /// Remplit une rangée : la page 1 de chaque liste, mélangées un titre à la
+    /// fois (`interleave`, comme les grilles, le site et les autres télés), puis la
+    /// page 2…, jusqu'à `enough` titres gardés par `keep` (le filtre d'âge) ou
+    /// `maxLists` listes.
     ///
     /// - un titre déjà vu (gardé ou refusé) n'est pas revérifié ;
     /// - une source épuisée n'est plus demandée ;
@@ -170,23 +170,31 @@ nonisolated enum KidCatalog {
         var open = queries
         var lists = 0
         var page = 1
-        do {
-            while !open.isEmpty {
-                for query in open {
-                    if kept.count >= enough || lists >= maxLists { return kept }
-                    let found = try await load(query, page)
+        while !open.isEmpty && kept.count < enough && lists < maxLists {
+            var found: [[T]] = []
+            var failure: (any Error)?
+            for query in open where lists < maxLists {
+                do {
+                    let list = try await load(query, page)
                     lists += 1
-                    if !found.hasMore { open.removeAll { $0 == query } }
-                    let fresh = found.items.filter { seen.insert(key($0)).inserted }
-                    if !fresh.isEmpty { kept += await keep(fresh) }
-                    if kept.isEmpty && lists >= giveUpAfter { return kept }
+                    if !list.hasMore { open.removeAll { $0 == query } }
+                    found.append(list.items)
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch {
+                    if Task.isCancelled { throw error }
+                    failure = error
+                    break
                 }
-                page += 1
             }
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
-            if Task.isCancelled || kept.isEmpty { throw error }
+            let fresh = interleave(found, key: key).filter { seen.insert(key($0)).inserted }
+            if !fresh.isEmpty { kept += await keep(fresh) }
+            if let failure {
+                if kept.isEmpty { throw failure }
+                return kept
+            }
+            if kept.isEmpty && lists >= giveUpAfter { return kept }
+            page += 1
         }
         return kept
     }

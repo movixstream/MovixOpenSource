@@ -72,7 +72,7 @@ const GridCardSkeleton: React.FC<{ compactActions: boolean }> = ({ compactAction
 
 /** Grande carte : deux colonnes sur deux rangées, titre, chiffres et résumé. */
 const FeaturedCardSkeleton: React.FC<{ compactActions: boolean }> = ({ compactActions }) => (
-  <div className="relative col-span-2 h-[250px] min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-white/5 md:row-span-2 md:h-auto md:min-h-[330px] md:rounded-[14px]">
+  <div className="relative col-span-2 h-[250px] min-w-0 overflow-hidden rounded-xl border border-white/10 bg-white/5 md:row-span-2 md:h-auto md:min-h-[330px]">
     <div className="absolute inset-0">
       <Skeleton width="100%" height="100%" className="!rounded-none" />
     </div>
@@ -100,7 +100,7 @@ const FeaturedCardSkeleton: React.FC<{ compactActions: boolean }> = ({ compactAc
 const ListRowSkeleton: React.FC<{ compactActions: boolean }> = ({ compactActions }) => (
   <div className="flex min-w-0 items-center gap-2 overflow-hidden rounded-[14px] border border-white/10 bg-white/5 p-3 md:gap-4 md:p-4">
     <div className="flex min-w-0 flex-1 items-center gap-3 md:gap-5">
-      <div className="relative aspect-[2/3] w-[70px] flex-none overflow-hidden rounded-[9px] border border-white/10 md:w-20">
+      <div className="relative aspect-[2/3] w-[70px] flex-none overflow-hidden rounded-lg border border-white/10 md:w-20">
         <div className="absolute inset-0">
           <Skeleton width="100%" height="100%" className="!rounded-none" />
         </div>
