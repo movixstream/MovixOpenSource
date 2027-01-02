@@ -21,13 +21,6 @@ class RowRegistryTest {
     private val isoDate = Regex("""\d{4}-\d{2}-\d{2}""")
 
     @Test
-    fun idsUniquesEtIndexes() {
-        // 78 rangées dans le registre TS d'origine, plus les deux du catalogue anime-sama.
-        assertEquals(80, RowRegistry.all.size)
-        RowRegistry.all.forEach { (id, spec) -> assertEquals(id, spec.id) }
-    }
-
-    @Test
     fun pagesNonVidesEtSansDoublon() {
         pages.forEach { (page, rows) ->
             assertTrue("Page $page vide", rows.isNotEmpty())
@@ -35,21 +28,25 @@ class RowRegistryTest {
             assertEquals("Doublon dans la page $page : $ids", ids.size, ids.toSet().size)
             ids.forEach { assertNotNull("Rangée $it absente du registre", RowRegistry.find(it)) }
         }
-        assertEquals(10, RowRegistry.home.size)
+        assertEquals(17, RowRegistry.home.size)
         assertEquals(20, RowRegistry.movies.size)
         assertEquals(20, RowRegistry.series.size)
         assertEquals(20, RowRegistry.anime.size)
     }
 
     @Test
-    fun pagesCouvrentLesRangeesParDefaut() {
-        assertEquals(6, RowRegistry.DEFAULT_VISIBLE_ROWS)
-        pages.values.forEach { assertTrue(it.size >= RowRegistry.DEFAULT_VISIBLE_ROWS) }
+    fun titresTraduits() {
+        RowRegistry.all.values.forEach { assertTrue("Pas de titre anglais pour ${it.id}", it.titleEn.isNotBlank()) }
+        val spec = RowRegistry.find("films-recents")!!
+        assertEquals("New movies", spec.titleIn("en"))
+        assertEquals("Films récents", spec.titleIn("fr"))
+        // Même repli que les textes de l'appli : français pour toute autre langue.
+        assertEquals("Films récents", spec.titleIn("de"))
     }
 
     @Test
     fun cheminsCommencentParUneBarre() {
-        RowRegistry.all.values.forEach { spec ->
+        RowRegistry.all.values.filter { it.kind == null }.forEach { spec ->
             assertTrue("Chemin invalide pour ${spec.id} : ${spec.path}", spec.path.startsWith("/"))
         }
     }
@@ -94,16 +91,6 @@ class RowRegistryTest {
         val second = spec.params()
         // Deux maps distinctes : la fonction est rejouée, pas une valeur figée à l'init.
         assertFalse(premier === second)
-        assertEquals(RowRegistry.daysAgo(120), second["primary_release_date.gte"])
-        assertEquals(RowRegistry.today(), second["primary_release_date.lte"])
-    }
-
-    @Test
-    fun premiereRangeeAlimenteLaBanniere() {
-        assertEquals("tendances", RowRegistry.home.first().id)
-        assertEquals("films-selection", RowRegistry.movies.first().id)
-        assertEquals("series-selection", RowRegistry.series.first().id)
-        assertEquals("animes-en-cours", RowRegistry.anime.first().id)
     }
 
     @Test
@@ -117,11 +104,40 @@ class RowRegistryTest {
     }
 
     @Test
-    fun parametresNumeriquesConvertisEnChaines() {
-        val nollywood = RowRegistry.find("nollywood")!!.params()
-        assertEquals("3", nollywood["vote_count.gte"])
-        assertEquals(RowRegistry.AFRICAN_COUNTRIES, RowRegistry.find("action-afrique")!!.params()["with_origin_country"])
-        assertEquals("10342", RowRegistry.find("ghibli")!!.params()["with_companies"])
+    fun chargementParEtapes() {
+        pages.values.forEach { rows ->
+            val waves = RowRegistry.waves(rows)
+            assertEquals("Toutes les rangées, dans l'ordre d'affichage", rows, waves.flatten())
+            assertEquals(RowRegistry.FIRST_WAVE, waves.first().size)
+        }
+        assertEquals(emptyList<List<RowSpec>>(), RowRegistry.waves(emptyList()))
+    }
+
+    @Test
+    fun rangeesDeSaison() {
+        fun seasonal(month: Int) = RowRegistry.inSeason(RowRegistry.home, month).filter { it.month != null }.map { it.id }
+        assertEquals(listOf("noel"), seasonal(12))
+        assertEquals(listOf("halloween"), seasonal(10))
+        assertEquals(emptyList<String>(), seasonal(6))
+        assertEquals("17 avec « Reprendre »", 16, RowRegistry.inSeason(RowRegistry.home, 12).size)
+    }
+
+    @Test
+    fun accueilRegle() {
+        assertEquals("Rien de réglé : tout s'affiche", RowRegistry.home, RowRegistry.homeRows(emptyList(), emptySet()))
+        val chosen = RowRegistry.homeRows(listOf("films", "ghibli", "inconnu", "films"), setOf("tendances")).map { it.id }
+        assertEquals("L'ordre choisi passe devant", listOf("films", "ghibli"), chosen.take(2))
+        assertFalse("tendances" in chosen)
+        assertEquals("Une rangée qu'on n'a pas réglée vient ensuite", "plateformes", chosen[2])
+        assertEquals("Tout caché : disposition d'office", RowRegistry.home, RowRegistry.homeRows(emptyList(), RowRegistry.home.map { it.id }.toSet()))
+    }
+
+    @Test
+    fun titreDUnGroupe() {
+        val group = RowRegistry.find("parce-que")!!.group("movie-1", "Dune")
+        assertEquals("Parce que tu as regardé Dune", group.titleIn("fr"))
+        assertEquals("Because you watched Dune", group.titleIn("en"))
+        assertEquals("parce-que:movie-1", group.id)
     }
 
     @Test

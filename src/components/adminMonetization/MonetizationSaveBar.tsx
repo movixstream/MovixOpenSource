@@ -21,7 +21,7 @@ export interface MonetizationSaveBarState {
   onDiscard: () => void;
 }
 
-const saveButtonClass = 'bg-amber-400 font-semibold text-black shadow-lg shadow-amber-500/20 hover:bg-amber-300 focus-visible:ring-amber-400/60';
+const saveButtonClass = 'bg-amber-400 font-semibold text-black shadow-lg shadow-amber-500/20 hover:bg-amber-300 focus-visible:ring-white';
 
 const SaveStatus: React.FC<{ isDirty: boolean; errorCount: number }> = ({ isDirty, errorCount }) => {
   const { t } = useTranslation();

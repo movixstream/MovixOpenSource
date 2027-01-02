@@ -10,6 +10,11 @@ const debugAlertLog = (...args: unknown[]) => {
   console.log(...args);
 };
 
+/** Jours du calendrier entre aujourd'hui, à l'heure de la personne, et le jour de sortie, comme sur les télés. */
+const daysUntil = (airDate: string, now: Date): number => (
+  (Date.parse(airDate.slice(0, 10)) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86_400_000
+);
+
 export class AlertService {
   /**
    * Get all alerts from localStorage
@@ -17,7 +22,9 @@ export class AlertService {
   static getAllAlerts(): AlertStorage {
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
-      return stored ? JSON.parse(stored) : {};
+      const alerts = stored ? JSON.parse(stored) : {};
+      // Une liste vient de l'API OAuth : une alerte ajoutée dedans serait perdue à l'enregistrement.
+      return Array.isArray(alerts) ? {} : alerts;
     } catch (error) {
       console.error('Error reading alerts from localStorage:', error);
       return {};
@@ -151,13 +158,10 @@ export class AlertService {
     debugAlertLog('All alerts:', alerts);
 
     Object.values(alerts).forEach(alert => {
-      const airDate = new Date(alert.airDate);
-      const timeDiff = airDate.getTime() - now.getTime();
-      const daysDiff = Math.ceil(timeDiff / (1000 * 3600 * 24));
+      const daysDiff = daysUntil(alert.airDate, now);
 
       debugAlertLog(`Alert ${alert.id}:`, {
-        airDate: airDate.toISOString(),
-        timeDiff,
+        airDate: alert.airDate,
         daysDiff,
         notifyBeforeDays: alert.notifyBeforeDays,
         dismissed: alert.dismissed,
@@ -202,6 +206,10 @@ export class AlertService {
         });
       }
     });
+
+    // La première sortie est la seule nommée ; le même jour, l'ordre des numéros, comme sur les télés.
+    const rank = (alert: NotificationData) => alert.airDate.slice(0, 10) + alert.id;
+    alertsToShow.sort((a, b) => (rank(a) < rank(b) ? -1 : 1));
 
     debugAlertLog('Final result:', { alertsToShow, alertsToRemove });
     return { alertsToShow, alertsToRemove };
@@ -285,8 +293,7 @@ export class AlertService {
     let removedCount = 0;
 
     Object.values(alerts).forEach(alert => {
-      const airDate = new Date(alert.airDate);
-      if (airDate < now) {
+      if (daysUntil(alert.airDate, now) < 0) {
         delete alerts[alert.id];
         removedCount++;
       }
@@ -353,25 +360,6 @@ export class AlertService {
       return false;
     } catch (error) {
       console.error('Error dismissing alert:', error);
-      return false;
-    }
-  }
-
-  /**
-   * Reset alert notification status (for "remind me later")
-   */
-  static resetNotificationStatus(alertId: string): boolean {
-    try {
-      const alerts = this.getAllAlerts();
-      if (alerts[alertId]) {
-        delete alerts[alertId].lastNotified;
-        alerts[alertId].dismissed = false;
-        this.saveAlerts(alerts);
-        return true;
-      }
-      return false;
-    } catch (error) {
-      console.error('Error resetting notification status:', error);
       return false;
     }
   }

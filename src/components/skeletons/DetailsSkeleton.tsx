@@ -430,7 +430,7 @@ function Episodes() {
   return (
     <div className="pt-5 md:pt-9">
       <div className="md:mb-3 md:flex md:flex-wrap md:items-center md:justify-between md:gap-4">
-        {/* Menu des saisons (`TvSeasonPills` → `DetailsSelect` en largeur ajustée). */}
+        {/* Menu des saisons (`TvSeasonPills` → `Select` en largeur ajustée). */}
         <Ghost className="inline-flex h-11 max-w-full items-center gap-3 rounded-[14px] border border-transparent px-4 text-sm font-medium" bar="inset-y-0" radius="!rounded-[14px]">
           <span className="flex min-w-0 items-center gap-2.5">
             <span>{t('details.seasonNumber', { number: 1 })}</span>

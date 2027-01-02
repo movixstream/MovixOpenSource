@@ -467,7 +467,7 @@ async function respondWithMp4(req, res, { kind, tmdbId, season, episode, index }
       ? await withCache(`movie-${tmdbId}`, () => fetchMovie(tmdbId))
       : await withCache(`tv-${tmdbId}`, () => fetchSeries(tmdbId));
     if (!env) {
-      return res.status(503).json({ success: false, error: 'Catalogue en cours de chargement, réessayez' });
+      return res.status(503).json({ success: false, error: 'Catalogue en cours de chargement, réessaie' });
     }
 
     const items = kind === 'movie'
@@ -516,7 +516,7 @@ router.post('/mp4/resolve', async (req, res) => {
     // B : chaque widget a sa clé secrète, il faut vérifier avec la bonne.
     const secret = turnstileSecretFor(req, turnstileKind === 'invisible' ? 'invisible' : 'visible');
     if (!(await verifyTurnstile(turnstileToken, ip, secret))) {
-      return res.status(403).json({ success: false, error: 'Vérification de sécurité échouée. Réessayez.' });
+      return res.status(403).json({ success: false, error: 'Vérification de sécurité échouée. Réessaie.' });
     }
   }
 

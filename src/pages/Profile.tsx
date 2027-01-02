@@ -21,7 +21,8 @@ import { useOptimizedFilter } from '@/hooks/useOptimizedFilter';
 import MemberCard from '@/components/profile/MemberCard';
 import ResumePanel from '@/components/profile/ResumePanel';
 import ReferralCard from '@/components/referral/ReferralCard';
-import ProfileTabs, { tabButtonId, tabPanelId, type ProfileTab } from '@/components/profile/ProfileTabs';
+import { Tabs, type Tab } from '@/components/ui/Tabs';
+import { tabId, tabPanelId } from '@/components/ui/tabNavigation';
 import LibraryGrid from '@/components/profile/LibraryGrid';
 import AlertsTab from '@/components/profile/AlertsTab';
 import HistoryTab from '@/components/profile/HistoryTab';
@@ -217,7 +218,7 @@ const Profile: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [t, account]);
 
-  const tabs: ProfileTab[] = [
+  const tabs: Tab<ProfileTabId>[] = [
     { id: 'watchlist', label: t('profilePage.tabs.watchlist'), count: library.watchlist.length },
     { id: 'favorites', label: t('profilePage.tabs.favorites'), count: library.favorites.length },
     { id: 'watched', label: t('profilePage.tabs.watched'), count: library.watched.length },
@@ -304,15 +305,15 @@ const Profile: React.FC = () => {
       {/* Parrainage : rien pour un compte à code d'accès seul ou si l'admin l'a coupé. */}
       <ReferralCard className="mt-3" />
 
-      <section className="mt-12 sm:mt-16" aria-labelledby={tabButtonId(activeTab)}>
+      <section className="mt-12 sm:mt-16" aria-labelledby={tabId('profile', activeTab)}>
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <h2 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">{t('profilePage.library.title', 'Ta bibliothèque')}</h2>
         </div>
         <div className="mt-4">
-          <ProfileTabs tabs={tabs} active={activeTab} onChange={changeTab} label={t('profilePage.library.title', 'Ta bibliothèque')} />
+          <Tabs id="profile" className="-mx-4 max-w-none px-4 sm:mx-0 sm:px-0" tabs={tabs} active={activeTab} onChange={changeTab} label={t('profilePage.library.title', 'Ta bibliothèque')} />
         </div>
 
-        <div id={tabPanelId} role="tabpanel" aria-labelledby={tabButtonId(activeTab)} className="mt-6 min-h-[40vh]">
+        <div id={tabPanelId('profile', activeTab)} role="tabpanel" aria-labelledby={tabId('profile', activeTab)} className="mt-6 min-h-[40vh]">
           {activeFilter && activeSource.length > 0 && (
             <FilterSystem
               onFiltersChange={handleFiltersChange}

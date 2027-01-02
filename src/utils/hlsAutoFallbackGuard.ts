@@ -7,6 +7,8 @@ export interface HlsAutoFallbackGuard {
     owner?: object,
   ): HlsAutoFallbackDecision;
   getAutomaticSwitchCount(): number;
+  /** Vrai si cette source est déjà tombée en panne pour ce titre. */
+  hasFailed(source: string): boolean;
   activate(): void;
   invalidate(): void;
 }
@@ -85,6 +87,7 @@ export const createHlsAutoFallbackGuard = (
   let automaticSwitchCount = 0;
   let invalidated = false;
   let activeOwner: object | null = null;
+  const failed = new Set<string>();
 
   return {
     syncActiveSource(source, owner) {
@@ -111,6 +114,7 @@ export const createHlsAutoFallbackGuard = (
       ) {
         return 'stale';
       }
+      failed.add(fromSource);
       if (automaticSwitchCount >= maxAutomaticSwitches) {
         return 'limit-reached';
       }
@@ -121,6 +125,10 @@ export const createHlsAutoFallbackGuard = (
 
     getAutomaticSwitchCount() {
       return automaticSwitchCount;
+    },
+
+    hasFailed(source) {
+      return failed.has(source);
     },
 
     activate() {

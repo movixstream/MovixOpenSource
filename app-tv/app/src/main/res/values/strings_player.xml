@@ -5,7 +5,7 @@
     <string name="player_eps_now">En cours</string>
     <string name="player_eps_number">%1$d. %2$s</string>
     <string name="player_next_kicker">Épisode suivant · S%1$d É%2$d</string>
-    <string name="player_still_title">Vous regardez toujours ?</string>
+    <string name="player_still_title">Tu regardes toujours ?</string>
     <string name="player_still_body">La lecture est en pause après plusieurs épisodes enchaînés sans toucher la télécommande.</string>
     <string name="player_still_continue">Continuer</string>
     <string name="player_still_stop">Arrêter</string>
@@ -41,4 +41,10 @@
     <string name="player_quality_down">ne répond pas</string>
     <string name="player_quality_unknown">qualité non annoncée</string>
     <string name="player_quality_unreadable">illisible sur cette télé (%1$s)</string>
+
+    <!-- Aucune source ne se lance : la vraie raison, et la page du site en QR. -->
+    <string name="player_watch_site">Regarder sur le site</string>
+    <string name="player_season_missing">Saison %1$d introuvable.</string>
+    <string name="player_episode_missing">Épisode %1$d introuvable dans la saison %2$d.</string>
+    <string name="player_players_down">Les lecteurs de cet épisode ne répondent pas pour le moment. Réessaie dans une minute.</string>
 </resources>

@@ -153,7 +153,7 @@ const MonthGrid: React.FC<MonthGridProps> = ({ month, locale, maxDate, shown, pe
                   aria-hidden="true"
                   className={cn(
                     'absolute inset-y-1',
-                    pending ? 'bg-amber-300/10' : 'bg-amber-300/[0.16]',
+                    pending ? 'bg-white/5' : 'bg-white/10',
                     isFrom ? 'left-1/2 right-0' : isTo ? 'left-0 right-1/2' : 'inset-x-0',
                     !isFrom && column === 0 && 'rounded-l-full',
                     !isTo && column === 6 && 'rounded-r-full'
@@ -170,11 +170,11 @@ const MonthGrid: React.FC<MonthGridProps> = ({ month, locale, maxDate, shown, pe
                 onFocus={() => onHover(day)}
                 className={cn(
                   'relative z-[1] flex h-9 w-9 items-center justify-center rounded-full text-sm tabular-nums transition-colors',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
                   disabled
                     ? 'cursor-default text-white/20'
                     : isEdge
-                      ? 'bg-amber-300 font-semibold text-neutral-950'
+                      ? 'bg-red-600 font-semibold text-white'
                       : inRange
                         ? 'text-white hover:bg-white/10'
                         : 'text-white/80 hover:bg-white/10 hover:text-white',
@@ -308,7 +308,7 @@ const DateRangePicker: React.FC<DateRangePickerProps> = ({
 
   const navButtonClass = cn(
     'inline-flex h-8 w-8 items-center justify-center rounded-full text-white/60 transition-colors',
-    'hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70',
+    'hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
     'disabled:pointer-events-none disabled:opacity-25'
   );
 
@@ -353,7 +353,7 @@ const DateRangePicker: React.FC<DateRangePickerProps> = ({
       }}
       className={cn(
         'flex max-w-[calc(100vw-16px)] flex-col overflow-y-auto overscroll-contain rounded-2xl border border-white/10',
-        'bg-neutral-950/95 text-white shadow-2xl shadow-black/60 backdrop-blur-xl sm:flex-row',
+        'bg-gray-800 text-white shadow-2xl shadow-black/60 sm:flex-row',
         'motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 motion-safe:[animation-duration:150ms]'
       )}
     >
@@ -369,8 +369,8 @@ const DateRangePicker: React.FC<DateRangePickerProps> = ({
               onClick={() => choosePreset(preset)}
               className={cn(
                 'self-start rounded-full px-3 py-1.5 text-sm transition-colors',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70',
-                active ? 'bg-amber-300 font-medium text-neutral-950' : 'bg-white/[0.08] text-white/80 hover:bg-white/[0.14] hover:text-white'
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
+                active ? 'bg-red-600 font-medium text-white' : 'bg-white/[0.08] text-white/80 hover:bg-white/[0.14] hover:text-white'
               )}
             >
               {preset.label}
@@ -417,7 +417,7 @@ const DateRangePicker: React.FC<DateRangePickerProps> = ({
         className={cn(
           'flex h-10 w-full min-w-0 items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 text-left text-sm text-white',
           'transition-colors hover:border-white/20 hover:bg-white/10',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/60',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
           open && 'border-white/25 bg-white/10',
           className
         )}

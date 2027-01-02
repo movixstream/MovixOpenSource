@@ -1,9 +1,12 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { EmptyState } from '@/components/profile/ui';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Film, Search } from 'lucide-react';
 import AddToListMenu from '../components/AddToListMenu';
 import { getTmdbLanguage } from '../i18n';
+import { SAGA_IDS } from '@/utils/catalogRows';
 import { SagaCard } from '@/components/sagas/SagaCard';
+import { useAgeRestrictedContent } from '@/hooks/useAgeRestrictedContent';
 import {
   SAGA_GRID_CLASS,
   SAGA_LIST_CLASS,
@@ -14,6 +17,8 @@ import { SagaViewToggle } from '@/components/sagas/SagaViewToggle';
 import { useCompactSagaActions } from '@/components/sagas/useCompactSagaActions';
 import { useSagaLibrary } from '@/components/sagas/useSagaLibrary';
 import type { SagaSummary, SagaViewMode } from '@/components/sagas/types';
+import { hasAdultFilm } from '../utils/searchExtras';
+import { Input } from '@/components/ui/input';
 
 interface Collection {
   id: number;
@@ -197,71 +202,25 @@ const Collections: React.FC = () => {
         ]);
 
         setLoadingProgress(t('collections.addingPopularCollections'));
-        // Ajouter quelques collections populaires manuellement si on en a pas assez
-        const popularCollectionIds = [
-          10, // Star Wars Collection
-          1241, // Harry Potter Collection
-          531241, // Spider-Man (Avengers) Collection
-          623, // X-Men Collection
-          2344, // The Matrix Collection
-          8091, // Alien Collection
-          8250, // Fast & Furious Collection
-          9485, // The Fast and the Furious Collection
-          86311, // The Avengers Collection
-          131295, // Iron Man Collection
-          131296, // Thor Collection
-          131292, // Captain America Collection
-          748, // The Lord of the Rings Collection
-          121938, // The Hobbit Collection
-          1570, // Die Hard Collection
-          528, // The Terminator Collection
-          945, // Jurassic Park Collection
-          295, // Pirates of the Caribbean Collection
-          87359, // Mission: Impossible Collection
-          8917 // Shrek Collection
-        ];
-
-        // Ajouter les collections populaires manquantes
-        for (const collectionId of popularCollectionIds) {
-          if (!collectionsMap.has(collectionId)) {
-            try {
-              const collectionResponse = await fetch(
-                `${BASE_URL}/collection/${collectionId}?api_key=${API_KEY}&language=${getTmdbLanguage()}`
-              );
-              if (collectionResponse.ok) {
-                const collectionData = await collectionResponse.json();
-                const adultKeywords = ['365', 'fifty shades', 'nymphomaniac', 'love', 'erotic', 'sex', 'adult', 'xxx'];
-                const isAdultCollection = (collection: TmdbCollectionData) => {
-                  const name = collection.name.toLowerCase();
-                  const overview = (collection.overview || '').toLowerCase();
-                  return adultKeywords.some(keyword =>
-                    name.includes(keyword) || overview.includes(keyword)
-                  ) || collection.parts?.some((movie) => movie.adult === true);
-                };
-
-                if (collectionData.parts &&
-                    collectionData.parts.length >= 2 &&
-                    (collectionData.backdrop_path || collectionData.poster_path) &&
-                    !isAdultCollection(collectionData)) {
-                  const moviesWithImages = collectionData.parts.filter((movie: TmdbCollectionPart) => movie.poster_path);
-                  if (moviesWithImages.length >= 2) {
-                    collectionsMap.set(collectionId, collectionData);
-                  }
-                }
-              }
-            } catch (error) {
-              console.error(`Erreur lors de la récupération de la collection populaire ${collectionId}:`, error);
-            }
+        // La liste de départ, commune à toutes les plateformes : toujours là, en tête et dans son ordre.
+        const starters = (await Promise.all(SAGA_IDS.map(async (collectionId): Promise<Collection | null> => {
+          try {
+            const response = await fetch(`${BASE_URL}/collection/${collectionId}?api_key=${API_KEY}&language=${getTmdbLanguage()}`);
+            return response.ok ? await response.json() : null;
+          } catch (error) {
+            console.error(`Erreur lors de la récupération de la collection populaire ${collectionId}:`, error);
+            return null;
           }
-        }
+        }))).filter((collection): collection is Collection => !!collection?.parts?.length);
+        for (const { id } of starters) collectionsMap.delete(id);
 
         setLoadingProgress(t('collections.finalizing'));
         // Trier les collections par popularité (nombre de films et note moyenne)
-        const sortedCollections = Array.from(collectionsMap.values()).sort((a, b) => {
+        const sortedCollections = [...starters, ...Array.from(collectionsMap.values()).sort((a, b) => {
           const scoreA = a.parts.length * (a.parts.reduce((sum, movie) => sum + (movie.vote_average || 0), 0) / a.parts.length || 0);
           const scoreB = b.parts.length * (b.parts.reduce((sum, movie) => sum + (movie.vote_average || 0), 0) / b.parts.length || 0);
           return scoreB - scoreA;
-        });
+        })];
 
         setCollections(sortedCollections);
         setFilteredCollections(sortedCollections);
@@ -471,7 +430,7 @@ const Collections: React.FC = () => {
               const detailData = await detailResponse.json();
               // Filtrer seulement si on a des images et au moins 2 films avec images
               if ((detailData.backdrop_path || detailData.poster_path) &&
-                  detailData.parts &&
+                  detailData.parts && !hasAdultFilm(detailData.parts) &&
                   detailData.parts.filter((movie: TmdbCollectionPart) => movie.poster_path).length >= 2) {
                 return detailData;
               }
@@ -542,6 +501,19 @@ const Collections: React.FC = () => {
     };
   }, [searchQuery, loadingMore, hasMoreCollections, loadMoreCollections]);
 
+  // Une saga dont aucun film n'est permis au profil ne compte pas.
+  const listed = searchQuery ? searchResults : filteredCollections;
+  const listedFilms = useMemo(
+    () => listed.flatMap(({ parts }) => (parts ?? []).map((film) => ({ ...film, media_type: 'movie' as const }))),
+    [listed],
+  );
+  const { items: allowedFilms, isFiltering } = useAgeRestrictedContent(listedFilms);
+  const shownCollections = useMemo(() => {
+    const allowed = new Set(allowedFilms.map(({ id }) => id));
+    return listed.filter(({ parts }) => !parts?.length || parts.some(({ id }) => allowed.has(id)));
+  }, [listed, allowedFilms]);
+  const checkingAge = isFiltering && shownCollections.length === 0;
+
   const viewMode: SagaViewMode = debouncedDisplayMode === 'list' ? 'list' : 'grid';
   const showLoadingCell = loadingMore && hasMoreCollections;
 
@@ -590,14 +562,14 @@ const Collections: React.FC = () => {
                 className="pointer-events-none absolute left-[15px] top-[14px] h-5 w-5 text-white opacity-60 md:left-4"
                 aria-hidden="true"
               />
-              <input
+              <Input
                 type="text"
                 enterKeyHint="search"
                 placeholder={t('collections.searchPlaceholder')}
                 aria-label={t('collections.searchPlaceholder')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="h-12 w-full rounded-[14px] border border-white/[0.18] bg-white/5 pl-11 pr-3 text-[15px] text-white outline-none transition-colors duration-200 placeholder:text-white/50 hover:border-white/30 focus-visible:border-white/70 motion-reduce:transition-none md:pl-[46px] md:pr-3.5"
+                className="h-12 pl-11 pr-3 md:pl-[46px]"
               />
             </label>
             <SagaViewToggle
@@ -614,15 +586,14 @@ const Collections: React.FC = () => {
             <h2 className="mb-4 text-xl font-bold leading-tight tracking-[-0.01em] md:mb-5 md:text-2xl">
               {t('collections.searchResultsTitle')}
             </h2>
-            {searchResults.length > 0 ? (
-              renderCollections(searchResults, false)
-            ) : searchLoading ? (
+            {shownCollections.length > 0 ? (
+              renderCollections(shownCollections, false)
+            ) : searchLoading || checkingAge ? (
               <SagaGridSkeleton mode={viewMode} count={6} compactActions={compactActions} />
+            ) : searchResults.length > 0 ? (
+              <EmptyState icon={<Film />} title={t('collections.emptyForProfile')} />
             ) : searchQuery.length >= 2 ? (
-              <div className="py-12 text-center text-white/60">
-                <Search className="mx-auto mb-4 h-12 w-12 text-white opacity-40" aria-hidden="true" />
-                <p>{t('collections.noSearchResults', { query: searchQuery })}</p>
-              </div>
+              <EmptyState icon={<Search />} title={t('collections.noSearchResults', { query: searchQuery })} />
             ) : null}
           </section>
         )}
@@ -641,12 +612,14 @@ const Collections: React.FC = () => {
                 </div>
                 <SagaGridSkeleton mode={viewMode} featured compactActions={compactActions} />
               </>
-            ) : filteredCollections.length > 0 ? (
+            ) : shownCollections.length > 0 || checkingAge || (filteredCollections.length > 0 && hasMoreCollections) ? (
               <>
-                {renderCollections(filteredCollections, true)}
+                {shownCollections.length > 0
+                  ? renderCollections(shownCollections, true)
+                  : <SagaGridSkeleton mode={viewMode} featured compactActions={compactActions} />}
 
                 <p className="mt-7 text-center text-[13px] leading-normal text-white/55 md:mt-9 md:text-[14px]">
-                  {t('collections.shownCount', { count: filteredCollections.length })}
+                  {t('collections.shownCount', { count: shownCollections.length })}
                   {hasMoreCollections && ` ${t('collections.moreOnScroll')}`}
                 </p>
 
@@ -654,10 +627,7 @@ const Collections: React.FC = () => {
                 <div id="infinity-scroll-trigger" className="h-4" />
               </>
             ) : (
-              <div className="py-12 text-center text-white/60">
-                <Film className="mx-auto mb-4 h-12 w-12 text-white opacity-40" aria-hidden="true" />
-                <p>{t('collections.noCollectionsAvailable')}</p>
-              </div>
+              <EmptyState icon={<Film />} title={t(filteredCollections.length > 0 ? 'collections.emptyForProfile' : 'collections.noCollectionsAvailable')} />
             )}
           </section>
         )}

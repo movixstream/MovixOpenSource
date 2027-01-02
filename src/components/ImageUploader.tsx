@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/profile/ui';
 import React, { useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Upload, X, Camera } from 'lucide-react';
@@ -96,7 +97,7 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({ onImageUpload, currentIma
       <div
         className={`relative w-full h-64 border-2 border-dashed rounded-xl transition-all duration-300 ${
           isDragging 
-            ? 'border-red-500 bg-red-500/10' 
+            ? 'border-white/60 bg-white/10' 
             : 'border-gray-600 hover:border-red-500'
         }`}
         onDragOver={handleDragOver}
@@ -139,7 +140,7 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({ onImageUpload, currentIma
                   onClick={() => {
                     setPreviewImage(null);
                   }}
-                  className="p-2 bg-gray-600 rounded-full text-white hover:bg-gray-700 transition-colors"
+                  className="p-2 bg-white/10 rounded-full text-white hover:bg-white/20 transition-colors"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -182,7 +183,7 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({ onImageUpload, currentIma
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
         >
-          <div className="w-8 h-8 border-2 border-red-500 border-t-transparent rounded-full animate-spin"></div>
+          <Spinner className="py-0" />
         </motion.div>
       )}
     </motion.div>

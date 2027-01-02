@@ -112,3 +112,30 @@ test('semantic versions reject numeric prerelease leading zeroes', async () => {
   assert.equal(isNewerSemanticVersion('2.5.13', '2.5.13-rc.1'), true);
   assert.equal(isNewerSemanticVersion('2.5.13-rc.1', '2.5.13'), false);
 });
+
+test('an AltStore PAL build announces only the version its source offers', async () => {
+  const { altStoreManifest } = await loadUpdateHelpersWithReactNativeURL();
+  const release = {
+    version: '2.6.18',
+    buildNumber: 55,
+    bundleIdentifier: 'com.example.movix',
+  };
+  const official = {
+    version: '2.6.19',
+    mandatory: true,
+    releaseNotes: { fr: 'Pas encore acceptée', en: '' },
+  };
+
+  const pending = altStoreManifest(release, official);
+  assert.equal(pending.version, '2.6.18');
+  assert.equal(pending.mandatory, false);
+  assert.equal(pending.releaseNotes.fr, '');
+  assert.equal(
+    pending.iosAction.url,
+    'altstore-pal://viewapp?bundleid=com.example.movix',
+  );
+
+  const published = altStoreManifest({ ...release, version: '2.6.19' }, official);
+  assert.equal(published.mandatory, true);
+  assert.equal(published.releaseNotes.fr, 'Pas encore acceptée');
+});

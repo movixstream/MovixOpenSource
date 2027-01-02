@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Page « À voir » : favoris, déjà vus et listes perso. -->
+    <string name="library_favorites">Favoris</string>
+    <string name="library_watched">Déjà vu</string>
+    <string name="library_empty_favorites">Ajoute un favori depuis une fiche, avec le cœur.</string>
+    <string name="library_empty_watched">Les films et les séries vus en entier arrivent ici.</string>
+    <string name="library_empty_list">Cette liste est vide. Ajoute un titre depuis sa fiche, avec le bouton « Listes ».</string>
+    <string name="action_favorite_add">Favori</string>
+    <string name="action_favorite_remove">Retirer des favoris</string>
+    <string name="action_lists">Listes</string>
+
+    <string name="list_new">Nouvelle liste</string>
+    <string name="list_rename">Renommer</string>
+    <string name="list_rename_title">Renommer la liste</string>
+    <string name="list_name">Nom de la liste</string>
+    <string name="list_save">Enregistrer</string>
+    <string name="list_cancel">Annuler</string>
+    <string name="list_delete">Supprimer</string>
+    <string name="list_delete_title">Supprimer cette liste ?</string>
+    <string name="list_delete_body">« %1$s » sera supprimée partout.</string>
+    <string name="list_add_title">Ajouter à une liste</string>
+    <string name="list_done">Terminé</string>
+</resources>

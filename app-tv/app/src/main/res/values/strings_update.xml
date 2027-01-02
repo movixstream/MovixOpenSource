@@ -24,4 +24,7 @@
     <string name="update_err_conflict">Cette copie de Movix est signée avec une autre clé : désinstalle-la, puis installe la nouvelle version.</string>
     <string name="update_err_blocked">La télé bloque l\'installation. Autorise les sources inconnues pour Movix dans les réglages de la télé.</string>
     <string name="update_err_install">L\'installation a échoué. Réessaie.</string>
+    <string name="update_show">Voir la nouvelle version</string>
+    <string name="update_page">Page d\'installation</string>
+    <string name="update_page_how">Pour l\'installer, ouvre la page du projet sur ton téléphone ou ton ordinateur et suis les mêmes étapes que la première fois.</string>
 </resources>

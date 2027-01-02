@@ -6,13 +6,17 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.put
 import okhttp3.CacheControl
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.IOException
 import java.net.ConnectException
@@ -32,6 +36,12 @@ data class VipCheck(
 ) {
     /** `expiresAt` est une date ISO ou `null` (clé à vie) selon la base. */
     val expiresAtText: String? get() = (expiresAt as? JsonPrimitive)?.contentOrNull
+}
+
+@Serializable
+private data class ExactKey(val data: Data? = null) {
+    @Serializable
+    data class Data(val key: String? = null)
 }
 
 /**
@@ -58,6 +68,19 @@ class MovixApi(
         client.newCall(req).execute().use { res ->
             if (!res.isSuccessful) throw MovixHttpException(res.code, "check-vip ${res.code}")
             json.decodeFromString(VipCheck.serializer(), res.body.string())
+        }
+    }
+
+    /**
+     * Route de saisie du site : corrige une lettre confondue (« l » pour « I »)
+     * et rend la clé exacte, ou `null`. Cinq essais par quart d'heure : seulement
+     * pour une clé tapée. L'en-tête est là pour [keepVipKeyOnHost].
+     */
+    suspend fun exactVipKey(typed: String): String? = withContext(Dispatchers.IO) {
+        val body = buildJsonObject { put("code", typed) }.toString().toRequestBody("application/json".toMediaType())
+        val req = Request.Builder().url(url("api/verify-access-code")).vipKey(typed).post(body).build()
+        client.newCall(req).execute().use { res ->
+            if (res.isSuccessful) json.decodeFromString(ExactKey.serializer(), res.body.string()).data?.key?.takeIf { it.isNotBlank() } else null
         }
     }
 

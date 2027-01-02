@@ -78,7 +78,7 @@ const AdminHelpFeedback: React.FC = () => {
           type="button"
           onClick={load}
           disabled={loading}
-          className="ml-auto inline-flex items-center gap-2 px-3 py-1.5 rounded-md border border-white/15 bg-white/5 hover:bg-white/10 text-sm text-zinc-200 disabled:opacity-50"
+          className="ml-auto inline-flex items-center gap-2 px-3 py-1.5 rounded-[10px] border border-white/15 bg-white/5 hover:bg-white/10 text-sm text-zinc-200 disabled:opacity-50"
         >
           {loading ? (
             <Loader2 className="w-4 h-4 animate-spin" />
@@ -90,7 +90,7 @@ const AdminHelpFeedback: React.FC = () => {
       </div>
 
       {error && (
-        <div className="flex items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">
+        <div className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/10 p-3 text-sm text-red-400">
           <AlertTriangle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>

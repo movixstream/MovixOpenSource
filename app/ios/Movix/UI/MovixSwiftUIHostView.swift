@@ -1,9 +1,9 @@
 import SwiftUI
 import UIKit
 
-/// Couleur d'accent de Movix (#8b5cf6), partagée par les vues SwiftUI natives.
+/// Couleur d'accent de Movix (#dc2626), partagée par les vues SwiftUI natives.
 enum MovixGlassPalette {
-  static let accent = Color(red: 0x8B / 255, green: 0x5C / 255, blue: 0xF6 / 255)
+  static let accent = Color(red: 0xDC / 255, green: 0x26 / 255, blue: 0x26 / 255)
 }
 
 /// Vue UIKit qui héberge une hiérarchie SwiftUI pour React Native.

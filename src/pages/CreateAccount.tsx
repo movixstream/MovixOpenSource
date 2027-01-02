@@ -1,9 +1,11 @@
+import { Spinner } from '@/components/profile/ui';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Copy, Check, Eye, EyeOff, ArrowLeft, Camera, Shield } from 'lucide-react';
+import { Copy, Check, Eye, EyeOff, ArrowLeft, Camera, Shield, Loader2 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Checkbox } from '../components/ui/checkbox';
 import AvatarSelector from '../components/AvatarSelector';
 import {
   broadcastAuthChange,
@@ -16,6 +18,8 @@ import { useTurnstileBypass } from '../hooks/useTurnstileBypass';
 import { TURNSTILE_SITE_KEY } from '../utils/turnstileKeys';
 import { copyText } from '../utils/clipboard';
 import ReferralCodeField from '../components/referral/ReferralCodeField';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 
 const API_URL = import.meta.env.VITE_MAIN_API;
 
@@ -108,7 +112,7 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
 
   useEffect(() => {
     if (!isLinkMode || hasLinkSession) return;
-    toast.error(t('auth.bip39.linkSessionMissing', 'Session de liaison introuvable. Retournez dans Paramètres et recommencez.'));
+    toast.error(t('auth.bip39.linkSessionMissing', 'Session de liaison introuvable. Retourne dans Paramètres et recommence.'));
     navigate('/settings#accounts', { replace: true });
   }, [hasLinkSession, isLinkMode, navigate, t]);
 
@@ -197,7 +201,7 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
     }
 
     if (isTurnstileEnabled && !turnstileToken) {
-      toast.error(t('auth.captchaRequired', 'Veuillez compléter la vérification de sécurité'));
+      toast.error(t('auth.captchaRequired', 'Complète la vérification de sécurité'));
       return;
     }
 
@@ -206,7 +210,7 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
       const currentAuthToken = isLinkMode ? localStorage.getItem('auth_token') : null;
       if (isLinkMode && !currentAuthToken) {
         clearPendingAuthAction();
-        throw new Error(t('auth.bip39.linkSessionMissing', 'Session de liaison introuvable. Retournez dans Paramètres et recommencez.'));
+        throw new Error(t('auth.bip39.linkSessionMissing', 'Session de liaison introuvable. Retourne dans Paramètres et recommence.'));
       }
 
       const response = await fetch(`${API_URL}/api/auth/bip39/create`, {
@@ -288,8 +292,8 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
       animate={{ opacity: 1, y: 0 }}
       className="text-center space-y-6"
     >
-      <div className="bg-gradient-to-br from-blue-500/10 to-purple-600/10 border border-blue-500/30 rounded-xl p-6">
-        <Shield className="w-12 h-12 text-blue-400 mx-auto mb-4" />
+      <div className="bg-gradient-to-br from-white/10 to-white/5 border border-white/20 rounded-xl p-6">
+        <Shield className="w-12 h-12 text-red-400 mx-auto mb-4" />
         <h3 className="text-xl font-semibold text-white mb-2">{t('auth.bip39.maxSecurity')}</h3>
         <p className="text-gray-300 text-sm">
           {t('auth.bip39.maxSecurityDesc')}
@@ -297,17 +301,14 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
       </div>
 
       {isGenerating ? (
-        <div className="flex items-center justify-center py-8">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-red-500"></div>
-          <span className="ml-3 text-gray-300">{t('auth.bip39.generating')}</span>
-        </div>
+        <Spinner label={t('auth.bip39.generating')} className="py-8" />
       ) : (
         <motion.button
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.98 }}
           onClick={() => setCurrentStep(2)}
           disabled={!mnemonic || isGenerating}
-          className="w-full bg-gradient-to-r from-red-600 to-red-700 text-white py-3 rounded-xl font-medium hover:from-red-700 hover:to-red-800 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="w-full bg-red-600 text-white py-3 rounded-[14px] font-medium hover:bg-red-700 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {isGenerating ? t('auth.bip39.generating') : t('common.continue')}
         </motion.button>
@@ -330,7 +331,7 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
         </p>
       </div>
 
-      <div className="bg-gray-800/50 border border-gray-700 rounded-xl p-4">
+      <div className="bg-white/5 border border-white/10 rounded-xl p-4">
         <div className="flex items-center justify-between mb-3">
           <span className="text-sm text-gray-400">{t('auth.bip39.yourPhrase12')}</span>
           <button
@@ -344,7 +345,7 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
         <div className="bg-black/30 rounded-lg p-4 mb-4">
           <div className="grid grid-cols-3 gap-2 text-sm">
             {(showMnemonic ? mnemonic.split(' ') : Array(12).fill('•••••')).map((word, index) => (
-              <div key={index} className="bg-gray-700/50 rounded px-2 py-1 text-center">
+              <div key={index} className="bg-white/10 rounded px-2 py-1 text-center">
                 <span className="text-gray-400 text-xs">{index + 1}.</span>
                 <span className="text-white ml-1">{word}</span>
               </div>
@@ -357,7 +358,7 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
             onClick={copyToClipboard}
-            className="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg transition-colors flex items-center justify-center gap-2"
+            className="flex-1 bg-red-600 hover:bg-red-700 text-white py-2 rounded-[14px] transition-colors flex items-center justify-center gap-2"
           >
             {isCopied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
             {isCopied ? t('common.copied') : t('common.copy')}
@@ -373,7 +374,7 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
               generateMnemonic();
             }}
             disabled={isGenerating}
-            className="px-4 bg-gray-600 hover:bg-gray-700 text-white py-2 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-4 bg-white/10 hover:bg-white/20 text-white py-2 rounded-[14px] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             title={t('auth.generateNewPhrase')}
           >
             🔄
@@ -383,12 +384,7 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
 
       <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-xl p-4 mb-4">
         <label className="flex items-start gap-3 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={isConfirmed}
-            onChange={(e) => setIsConfirmed(e.target.checked)}
-            className="mt-1 w-4 h-4 text-green-600 bg-gray-700 border-gray-600 rounded focus:ring-green-500 focus:ring-2"
-          />
+          <Checkbox checked={isConfirmed} onCheckedChange={setIsConfirmed} />
           <span className="text-sm text-gray-300">
             {t('auth.bip39.savedConfirmation')}
           </span>
@@ -400,7 +396,7 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
         whileTap={{ scale: 0.98 }}
         onClick={handleConfirmed}
         disabled={!isConfirmed}
-        className="w-full bg-gradient-to-r from-green-600 to-green-700 text-white py-3 rounded-xl font-medium hover:from-green-700 hover:to-green-800 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
+        className="w-full bg-red-600 text-white py-3 rounded-[14px] font-medium hover:bg-red-700 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
       >
         {t('auth.bip39.notedContinue')}
       </motion.button>
@@ -442,11 +438,11 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
       {/* Username Input */}
       <div>
         <label className="block text-sm font-medium text-gray-300 mb-2">{t('auth.username', "Nom d'utilisateur")}</label>
-        <input
+        <Input
           type="text"
           value={username}
           onChange={(e) => setUsername(e.target.value)}
-          className="w-full bg-gray-800/70 text-white px-4 py-3 rounded-xl border border-gray-700 focus:ring-2 focus:ring-red-500 outline-none transition-all duration-300"
+          className="h-12 px-4"
           placeholder={t('auth.bip39.usernamePlaceholder')}
           maxLength={20}
         />
@@ -460,7 +456,7 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
         whileTap={{ scale: 0.98 }}
         onClick={() => setCurrentStep(4)}
         disabled={!username.trim() || !selectedAvatar}
-        className="w-full bg-gradient-to-r from-red-600 to-red-700 text-white py-3 rounded-xl font-medium hover:from-red-700 hover:to-red-800 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
+        className="w-full bg-red-600 text-white py-3 rounded-[14px] font-medium hover:bg-red-700 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
       >
         {t('common.continue')}
       </motion.button>
@@ -473,7 +469,7 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
       animate={{ opacity: 1, y: 0 }}
       className="space-y-6"
     >
-      <div className="bg-gradient-to-br from-green-500/10 to-blue-600/10 border border-green-500/30 rounded-xl p-4">
+      <div className="bg-gradient-to-br from-green-500/10 to-white/5 border border-green-500/30 rounded-xl p-4">
         <h3 className="text-green-400 font-semibold mb-2">{t('auth.bip39.lastStep')}</h3>
         <p className="text-gray-300 text-sm">
           {t('auth.bip39.confirmDesc')}
@@ -484,10 +480,9 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
         <label className="block text-sm font-medium text-gray-300 mb-2">
           {t('auth.bip39.confirmPhrase')}
         </label>
-        <textarea
+        <Textarea
           value={verificationMnemonic}
           onChange={(e) => setVerificationMnemonic(e.target.value)}
-          className="w-full bg-gray-800/70 text-white px-4 py-3 rounded-xl border border-gray-700 focus:ring-2 focus:ring-red-500 outline-none transition-all duration-300 resize-none"
           placeholder={t('auth.bip39.phrasePlaceholder')}
           rows={3}
         />
@@ -505,7 +500,7 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.98 }}
           onClick={() => setCurrentStep(3)}
-          className="flex-1 bg-gray-700 hover:bg-gray-600 text-white py-3 rounded-xl font-medium transition-colors"
+          className="flex-1 bg-white/10 hover:bg-white/20 text-white py-3 rounded-[14px] font-medium transition-colors"
         >
           {t('common.back')}
         </motion.button>
@@ -514,11 +509,11 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
           whileTap={{ scale: 0.98 }}
           onClick={createAccount}
           disabled={!verificationMnemonic.trim() || isCreating || (isTurnstileEnabled && !turnstileToken)}
-          className="flex-1 bg-gradient-to-r from-green-600 to-green-700 text-white py-3 rounded-xl font-medium hover:from-green-700 hover:to-green-800 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+          className="flex-1 bg-red-600 text-white py-3 rounded-[14px] font-medium hover:bg-red-700 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
         >
           {isCreating ? (
             <>
-              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               {isLinkMode
                 ? t('auth.bip39.createAndLinkLoading', 'Création et liaison en cours...')
                 : t('auth.bip39.creating')}
@@ -554,7 +549,7 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
           </h1>
           <p className="text-gray-400">
             {isLinkMode
-              ? t('auth.bip39.linkCreateDescription', 'Générez une phrase secrète puis liez ce nouveau compte BIP39 à votre compte actuel.')
+              ? t('auth.bip39.linkCreateDescription', 'Génère une phrase secrète puis lie ce nouveau compte BIP39 à ton compte actuel.')
               : t('auth.bip39.secureConnectionDesc')}
           </p>
         </div>
@@ -580,7 +575,7 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ mode = 'create' }) => {
         </div>
 
         {/* Step Content */}
-        <div className="bg-gray-900/50 border border-gray-800 rounded-2xl p-6 backdrop-blur-sm">
+        <div className="bg-white/5 border border-white/10 rounded-2xl p-6 backdrop-blur-sm">
           <div className="mb-6">
             <h2 className="text-xl font-semibold text-white mb-2">
               {steps[currentStep - 1]?.title}

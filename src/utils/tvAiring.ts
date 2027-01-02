@@ -1,26 +1,20 @@
 import type { TFunction } from 'i18next';
 import type { TvAiringSchedule, TvAiringStatus, TvEpisodeDate } from '@/types/tvAiring';
 import { getNumericDateParts } from '@/utils/dateParts';
+import { formatDay, validDay } from '@/utils/episodeDates';
 
 const DAY_MS = 86_400_000;
-
-const validDate = (value: string | null | undefined): string | null => {
-  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
-  const timestamp = Date.parse(`${value}T00:00:00Z`);
-  return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === value
-    ? value : null;
-};
 
 export const resolveEpisodeAiring = (
   episode: TvEpisodeDate,
   schedule: TvAiringSchedule | null,
   now = Date.now(),
 ): TvAiringStatus => {
-  const tmdbDate = validDate(episode.air_date);
+  const tmdbDate = validDay(episode.air_date);
   const candidate = schedule?.episodes[`${episode.season_number}:${episode.episode_number}`];
   // Les découpages de saisons peuvent différer entre les deux catalogues.
   const match = candidate && (!tmdbDate || candidate.date === tmdbDate) ? candidate : null;
-  const date = tmdbDate ?? validDate(match?.date);
+  const date = tmdbDate ?? validDay(match?.date);
   const stamp = match?.timestamp;
   const timestamp = stamp && /T\d{2}:\d{2}.*(?:Z|[+-]\d{2}:\d{2})$/.test(stamp)
     ? Date.parse(stamp) : NaN;
@@ -80,9 +74,7 @@ export const formatAiringDate = (
       timeZoneName: 'short', timeZone,
     }).format(airing.timestamp);
   }
-  return airing.date ? new Intl.DateTimeFormat(language, {
-    year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC',
-  }).format(Date.parse(`${airing.date}T00:00:00Z`)) : null;
+  return airing.date ? formatDay(airing.date, language) : null;
 };
 
 export const getAiringLabel = (

@@ -2,6 +2,16 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  /* Contour clavier commun. En couche de base : un composant qui dessine le
+     sien (`focus-visible:ring-…`) l'emporte, grâce à `:where` (priorité nulle). Un bloc qui reçoit le focus par
+     le code (fenêtre, titre de page) n'est pas une cible du clavier. */
+  :where(:focus-visible):not(:where(:is(div, section, main, h1, h2, h3)[tabindex="-1"])) {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+  }
+}
+
 @layer utilities {
   /* Les anciens WebKit ignorent `dvh`. Ces classes gardent `vh` comme valeur
      de repli, tandis que les variantes responsive Tailwind restent libres de
@@ -658,7 +668,7 @@ body {
 * {
   scrollbar-width: thin;
   /* Keep it thin */
-  scrollbar-color: #4b5563 transparent;
+  scrollbar-color: #525252 transparent;
   /* thumb track - gray-600, transparent track */
 }
 
@@ -676,7 +686,7 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background-color: #4b5563;
+  background-color: #525252;
   /* gray-600 - Subtle gray thumb */
   border-radius: 2px;
   /* Minimal rounding */
@@ -1249,8 +1259,8 @@ body {
 
   50% {
     transform: scale(1.5);
-    color: rgb(59, 130, 246);
-    /* blue-500 */
+    color: rgb(239, 68, 68);
+    /* red-500 */
   }
 
   100% {
@@ -1330,7 +1340,7 @@ body {
 }
 
 .ad-free-popup-content {
-  background-color: #1f2937;
+  background-color: #1f1f1f;
   border-radius: 0.5rem;
   max-width: 32rem;
   width: 100%;
@@ -1888,9 +1898,7 @@ iframe[data-app-fullscreen] {
    (`background-clip: text` + `color: transparent`). Sélectionnés,
    il ne restait qu'un rectangle de surlignage vide : le texte était
    bien copié, mais invisible pendant la sélection. On lui redonne
-   une couleur pleine. Posé ici, et non dans le bloc de styles d'une
-   page, parce que la même classe sert sur l'accueil, Films, Animés
-   et les pages fournisseur.
+   une couleur pleine.
    ═══════════════════════════════════════════════════════════════ */
 .section-title::selection,
 .section-title *::selection {
@@ -1937,10 +1945,10 @@ html.tv-mode.tv-pointer-active * {
    Volontairement plus marqué que le focus desktop. */
 html.tv-mode :focus-visible,
 html.tv-mode :focus {
-  outline: 4px solid #a855f7;
+  outline: 4px solid #fff;
   outline-offset: 3px;
   border-radius: 6px;
-  box-shadow: 0 0 0 8px rgba(168, 85, 247, 0.28);
+  box-shadow: 0 0 0 8px rgba(0, 0, 0, 0.6);
 }
 
 /*
@@ -2008,3 +2016,57 @@ html.tv-mode :focus {
     radial-gradient(circle at calc(100% - var(--stub)) 100%, #0000 var(--notch), #000 calc(var(--notch) + 0.5px)) bottom / 100% 51% no-repeat;
 }
 .wrapped-ticket[data-size=chip] { --notch: 2.5px; }
+
+/* Titre d'une rangée d'affiches, le même sur toutes les pages. À la fin du
+   fichier : il doit passer après les classes de taille de Tailwind. */
+.section-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  position: relative;
+  background: linear-gradient(90deg, #ffffff, #e2e2e2);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: 0px 2px 4px rgba(0, 0, 0, 0.3);
+  letter-spacing: 0.5px;
+  padding-bottom: 0.5rem;
+  text-transform: uppercase;
+  display: inline-block;
+  animation: section-title-in 0.8s ease-out forwards;
+  /* Pas `all` : animer le dégradé découpé sur le texte repeint à chaque image. */
+  transition: transform 0.3s ease, text-shadow 0.3s ease;
+}
+.section-title:hover {
+  background: linear-gradient(90deg, #ff3333, #ff9999);
+  -webkit-background-clip: text;
+  background-clip: text;
+  transform: translateY(-2px);
+  text-shadow: 0px 4px 8px rgba(255, 51, 51, 0.4);
+}
+.section-title::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 40px;
+  height: 3px;
+  background: linear-gradient(90deg, #f11 0%, #f66 100%);
+  border-radius: 3px;
+  transform-origin: left;
+  /* `backwards`, pas `forwards` : une valeur figée par l'animation empêcherait
+     le trait de s'étirer au survol. */
+  animation: section-title-line 0.6s ease-out 0.3s backwards;
+  transition: width 0.3s ease, background 0.3s ease;
+}
+.section-title:hover::after {
+  width: 100%;
+  background: linear-gradient(90deg, #ff3333, #ff9999);
+}
+@keyframes section-title-in {
+  0% { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes section-title-line {
+  0% { width: 0; }
+  100% { width: 40px; }
+}

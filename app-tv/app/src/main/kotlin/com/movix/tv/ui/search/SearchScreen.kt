@@ -1,11 +1,13 @@
 package com.movix.tv.ui.search
 
+import com.movix.tv.ui.components.failureText
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,10 +24,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
@@ -44,6 +49,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.utf16CodePoint
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -51,15 +57,27 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Text
 import com.movix.tv.R
 import com.movix.tv.container
-import com.movix.tv.data.local.TvKeys
+import com.movix.tv.data.explore.Extras
+import com.movix.tv.data.explore.Found
+import com.movix.tv.data.explore.Job
+import com.movix.tv.data.explore.Saga
+import com.movix.tv.data.local.UiPrefs
+import com.movix.tv.data.tmdb.CastMember
 import com.movix.tv.data.tmdb.MediaItem
 import com.movix.tv.data.tmdb.TmdbImage
+import com.movix.tv.data.tmdb.TmdbPersonHit
 import com.movix.tv.ui.components.MovixIcons
 import com.movix.tv.ui.components.PillButton
+import com.movix.tv.ui.components.LocalTitleMenu
 import com.movix.tv.ui.components.PosterCard
+import com.movix.tv.ui.details.CastCard
+import com.movix.tv.ui.explore.SagaCard
+import com.movix.tv.ui.home.PosterCells
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -76,12 +94,14 @@ private const val GOOGLE_TV_VOICE = "com.google.android.katniss"
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SearchScreen(onOpen: (MediaItem) -> Unit, modifier: Modifier = Modifier) {
+fun SearchScreen(onOpen: (MediaItem) -> Unit, onSaga: (Int) -> Unit, onPerson: (TmdbPersonHit) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val container = context.container
     var query by rememberSaveable { mutableStateOf("") }
     var page by rememberSaveable { mutableStateOf(KeyPage.LETTERS) }
     var results by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
+    // Sagas et personnes, en rangées au-dessus des films.
+    var extras by remember { mutableStateOf(Extras()) }
     // Titres assez connus pour les titres proposés (IMDb, TMDB bien voté).
     var known by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     // Résultats masqués par la restriction d'âge du profil (message adapté si rien ne reste).
@@ -102,7 +122,8 @@ fun SearchScreen(onOpen: (MediaItem) -> Unit, modifier: Modifier = Modifier) {
     var openedKey by rememberSaveable { mutableStateOf<String?>(null) }
     // Retour d'une fiche : la recherche gardée repart sans attendre l'anti-rebond.
     var skipDebounce by remember { mutableStateOf(query.isNotEmpty()) }
-    val focusIndex = results.indexOfFirst { it.key == openedKey }.coerceAtLeast(0)
+    val keys = remember(extras, results) { extras.sagas.map { it.focusKey } + extras.people.map { it.focusKey } + results.map { it.key } }
+    val target = openedKey?.takeIf { it in keys } ?: keys.firstOrNull()
 
     // Un élément qui a le focus et disparaît laisse l'écran sans focus : avant de
     // remplacer la colonne de droite, le focus attend sur le clavier, puis saute
@@ -113,41 +134,58 @@ fun SearchScreen(onOpen: (MediaItem) -> Unit, modifier: Modifier = Modifier) {
             runCatching { firstKey.requestFocus() }
         }
     }
-    LaunchedEffect(query) {
+    var again by remember { mutableStateOf(0) }
+    LaunchedEffect(query, again) {
         val q = SearchInput.searchable(query)
         if (q == null) {
             parkFocus()
             results = emptyList()
+            extras = Extras()
             known = emptyList()
             status = SearchStatus.IDLE
             return@LaunchedEffect
         }
         if (skipDebounce) skipDebounce = false else delay(350) // anti-rebond : une requête par pause de frappe
         status = SearchStatus.LOADING
-        val found = try {
-            container.catalog.search(q)
+        val (found, more) = try {
+            coroutineScope {
+                val more = async { container.explore.search(q) }
+                container.catalog.search(q) to more.await()
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            null
+            null to Extras()
         }
-        if (found?.items != results) parkFocus()
+        if (found?.items.orEmpty() != results || more != extras) parkFocus()
         results = found?.items.orEmpty()
+        extras = more
         known = found?.known.orEmpty()
         hidden = found?.hidden ?: 0
         status = if (found == null) SearchStatus.FAILED else SearchStatus.DONE
     }
     // Nouveaux résultats : la grille repart du haut (sauf saut de focus, qui place la grille lui-même).
-    LaunchedEffect(results) { if (!focusResults && results.isNotEmpty()) gridState.scrollToItem(0) }
-    LaunchedEffect(results, status) {
+    LaunchedEffect(keys) { if (!focusResults && keys.isNotEmpty()) gridState.scrollToItem(0) }
+    LaunchedEffect(keys, status) {
         if (!focusResults || status == SearchStatus.LOADING) return@LaunchedEffect
         focusResults = false
-        if (results.isEmpty()) {
+        if (keys.isEmpty()) {
             openedKey = null
             runCatching { firstKey.requestFocus() }
             return@LaunchedEffect
         }
-        gridState.scrollToItem(focusIndex)
+        // Cases avant les personnes, puis avant les films : titres compris, les personnes en une seule case.
+        val people = if (extras.sagas.isEmpty()) 0 else 1 + extras.sagas.size
+        val titles = people + if (extras.people.isEmpty()) 0 else 2
+        val poster = results.indexOfFirst { it.key == target }
+        gridState.scrollToItem(
+            when {
+                poster > 0 -> titles + poster + if (titles > 0) 1 else 0
+                poster == 0 -> titles
+                extras.people.any { it.focusKey == target } -> people
+                else -> 0
+            },
+        )
         // La carte visée n'est parfois composée qu'une ou deux images plus tard.
         var tries = 0
         while (!resultsFocused && tries++ < 10) {
@@ -158,11 +196,13 @@ fun SearchScreen(onOpen: (MediaItem) -> Unit, modifier: Modifier = Modifier) {
     }
 
     val values by container.store.values.collectAsStateWithLifecycle()
-    val recent = remember(values[TvKeys.SEARCH_RECENT]) { SearchInput.decodeRecent(values[TvKeys.SEARCH_RECENT]) }
+    val account by container.accounts.state.collectAsStateWithLifecycle()
+    val recentKey = SearchInput.recentKey(UiPrefs.playbackScope(account?.userId, account?.profileId))
+    val recent = remember(values[recentKey]) { SearchInput.decodeRecent(values[recentKey]) }
     // Portée de l'appli : ouvrir un résultat quitte l'écran, l'écriture doit finir.
     // writeAll et non set : clé propre à la télé, la synchro n'a pas à la voir.
     val saveRecent = { list: List<String> ->
-        container.appScope.launch { container.store.writeAll(mapOf(TvKeys.SEARCH_RECENT to SearchInput.encodeRecent(list))) }
+        container.appScope.launch { container.store.writeAll(mapOf(recentKey to SearchInput.encodeRecent(list))) }
         Unit
     }
 
@@ -171,7 +211,7 @@ fun SearchScreen(onOpen: (MediaItem) -> Unit, modifier: Modifier = Modifier) {
     // en attendant, le focus attend sur le clavier.
     val pick = { text: String ->
         val q = SearchInput.fromVoice(text)
-        if (q == query && status == SearchStatus.DONE && results.isNotEmpty()) {
+        if (q == query && status == SearchStatus.DONE && keys.isNotEmpty()) {
             runCatching { resultFocus.requestFocus() }
         } else {
             query = q
@@ -225,7 +265,8 @@ fun SearchScreen(onOpen: (MediaItem) -> Unit, modifier: Modifier = Modifier) {
                     // cliquer la touche à l'écran. Certaines télécommandes envoient
                     // Entrée pour OK : elles ne tapent jamais de lettre, OK reste un clic.
                     (e.key == Key.Enter || e.key == Key.NumPadEnter) && typing -> {
-                        if (results.isNotEmpty()) runCatching { resultFocus.requestFocus() }
+                        typing = false
+                        if (keys.isNotEmpty()) runCatching { resultFocus.requestFocus() }
                         true
                     }
                     code > 0 && !Character.isISOControl(code) && Character.isBmpCodePoint(code) -> {
@@ -278,33 +319,58 @@ fun SearchScreen(onOpen: (MediaItem) -> Unit, modifier: Modifier = Modifier) {
                         }
                     }
                     val message = when {
-                        status == SearchStatus.FAILED -> stringResource(R.string.error_body)
-                        status == SearchStatus.DONE && results.isEmpty() && hidden > 0 -> stringResource(R.string.age_search_empty, query.trim())
-                        status == SearchStatus.DONE && results.isEmpty() -> stringResource(R.string.search_empty, query.trim())
-                        status != SearchStatus.DONE && results.isEmpty() -> stringResource(R.string.search_loading)
+                        status == SearchStatus.FAILED -> failureText(context)
+                        status == SearchStatus.DONE && keys.isEmpty() && hidden > 0 -> stringResource(R.string.age_search_empty, query.trim())
+                        status == SearchStatus.DONE && keys.isEmpty() -> stringResource(R.string.search_empty, query.trim())
+                        status != SearchStatus.DONE && keys.isEmpty() -> stringResource(R.string.search_loading)
                         else -> null
                     }
                     if (message != null) {
                         Text(message, style = MovixType.Body, modifier = Modifier.padding(start = 12.dp, top = 12.dp))
                     }
+                    if (status == SearchStatus.FAILED) {
+                        // Le bouton disparaît pendant la recherche : le focus attend sur le clavier.
+                        PillButton(stringResource(R.string.action_retry), { runCatching { firstKey.requestFocus() }; skipDebounce = true; again++ }, Modifier.padding(start = 12.dp, top = 14.dp))
+                    }
+                    val menu = LocalTitleMenu.current
+                    val opening = { key: String ->
+                        saveRecent(SearchInput.pushRecent(recent, query))
+                        openedKey = key
+                    }
+                    val at = { key: String -> if (key == target) Modifier.focusRequester(resultFocus) else Modifier }
                     LazyVerticalGrid(
-                        columns = GridCells.Adaptive(92.dp),
+                        columns = PosterCells,
                         state = gridState,
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(top = 14.dp, bottom = 60.dp, start = 12.dp, end = 48.dp),
+                        contentPadding = PaddingValues(top = 14.dp, bottom = 60.dp, start = GridStart, end = GridEnd),
                         horizontalArrangement = Arrangement.spacedBy(22.dp),
-                        verticalArrangement = Arrangement.spacedBy(26.dp),
+                        verticalArrangement = Arrangement.spacedBy(28.dp),
                     ) {
-                        itemsIndexed(results, key = { _, it -> it.key }) { i, item ->
+                        if (extras.sagas.isNotEmpty()) {
+                            heading(R.string.sagas_title)
+                            items(extras.sagas, key = { it.focusKey }) { s -> SagaCard(s, values, { opening(s.focusKey); onSaga(s.id) }, at(s.focusKey)) }
+                        }
+                        if (extras.people.isNotEmpty()) {
+                            heading(R.string.search_people)
+                            peopleRow {
+                                extras.people.forEach { p ->
+                                    val job = Found.job(p.department, p.gender)?.let { stringResource(it.label) }
+                                    CastCard(CastMember(p.name, job, p.profilePath, p.id), { opening(p.focusKey); onPerson(p) }, at(p.focusKey))
+                                }
+                            }
+                        }
+                        if (results.isNotEmpty() && results.size < keys.size) heading(R.string.search_titles)
+                        items(results, key = { it.key }) { item ->
                             PosterCard(
                                 TmdbImage.poster(item.posterPath),
                                 onClick = {
-                                    saveRecent(SearchInput.pushRecent(recent, query))
-                                    openedKey = item.key
+                                    opening(item.key)
                                     onOpen(item)
                                 },
                                 onFocused = {},
-                                modifier = if (i == focusIndex) Modifier.focusRequester(resultFocus) else Modifier,
+                                onHold = { menu(item) },
+                                title = item.title,
+                                modifier = at(item.key),
                             )
                         }
                     }
@@ -318,6 +384,35 @@ fun SearchScreen(onOpen: (MediaItem) -> Unit, modifier: Modifier = Modifier) {
         delay(32)
         if (!resultsFocused) runCatching { firstKey.requestFocus() }
     }
+}
+
+private val GridStart = 12.dp
+private val GridEnd = 48.dp
+
+private val Saga.focusKey get() = "saga:$id"
+private val TmdbPersonHit.focusKey get() = "person:$id"
+private val Job.label
+    get() = when (this) {
+        Job.ACTRESS -> R.string.search_job_actress
+        Job.ACTOR -> R.string.search_job_actor
+        Job.DIRECTING -> R.string.search_job_directing
+    }
+
+private fun LazyGridScope.heading(title: Int) = item(key = "title:$title", span = { GridItemSpan(maxLineSpan) }) {
+    Text(stringResource(title), style = MovixType.Row)
+}
+
+/** Rangée courte, composée en entier : le retour y retrouve toujours sa carte. Elle défile jusqu'aux bords de l'écran. */
+private fun LazyGridScope.peopleRow(cards: @Composable RowScope.() -> Unit) = item(key = "people", span = { GridItemSpan(maxLineSpan) }) {
+    Row(
+        Modifier.layout { measurable, c ->
+            val start = GridStart.roundToPx()
+            val row = measurable.measure(c.copy(minWidth = 0, maxWidth = c.maxWidth + start + GridEnd.roundToPx()))
+            layout(c.maxWidth, row.height) { row.place(-start, 0) }
+        }.horizontalScroll(rememberScrollState()).padding(start = GridStart - 8.dp, end = GridEnd), // 8 dp : marge autour de la photo ronde
+        horizontalArrangement = Arrangement.spacedBy(22.dp),
+        content = cards,
+    )
 }
 
 /** Champ vide : les dernières recherches ouvertes, sinon une aide d'une ligne. */

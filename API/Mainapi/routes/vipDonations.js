@@ -80,7 +80,7 @@ const createInvoiceRateLimit = rateLimit({
   validate: { xForwardedForHeader: false, ip: false },
   message: {
     success: false,
-    error: 'Trop de créations d\'invoice. Réessayez plus tard.'
+    error: 'Trop de créations d\'invoice. Réessaie plus tard.'
   }
 });
 
@@ -95,7 +95,7 @@ const invoiceCheckRateLimit = rateLimit({
   validate: { xForwardedForHeader: false, ip: false },
   message: {
     success: false,
-    error: 'Trop de vérifications d\'invoice. Réessayez plus tard.'
+    error: 'Trop de vérifications d\'invoice. Réessaie plus tard.'
   }
 });
 
@@ -135,7 +135,7 @@ const giftUnsealRateLimit = rateLimit({
   validate: { xForwardedForHeader: false, ip: false },
   message: {
     success: false,
-    error: 'Trop de tentatives de descellement. Réessayez plus tard.'
+    error: 'Trop de tentatives de descellement. Réessaie plus tard.'
   }
 });
 

@@ -13,14 +13,16 @@ import { useVipModal } from '../context/VipModalContext';
 import { isUserVip } from '../utils/authUtils';
 import { checkVipStatus } from '../utils/vipUtils';
 import { useProfile } from '../context/ProfileContext';
-import { broadcastAuthChange, clearStoredAuthSession } from '../utils/accountAuth';
+import { useParentalCode } from '../context/ParentalCodeContext';
+import { limitOf, loosens } from '../utils/parentalCode';
+import { endSession, sendPendingSync, waitBeforeLogout } from '../utils/accountAuth';
 import { readLocalStorage } from '../utils/browserStorage';
 import { isTvPlatform } from '../utils/tvPlatform';
 import { getOverlayPortalRoot } from '../utils/overlayPortal';
 import { useIsDesktopNav } from '../hooks/useIsDesktopNav';
 import { HoverHighlight, HoverHighlightItem } from './ui/hover-highlight';
 import { LiquidButton } from './ui/liquid-button';
-import HoldButton from './ui/hold-button';
+import ConfirmDialog from './ui/confirm-dialog';
 import { LiquidDropdown, LiquidSheet } from './header/liquidMenu';
 import { useSheetScrollLock } from './header/useSheetScrollLock';
 import { HeaderPanelsContext } from './header/headerPanels';
@@ -61,7 +63,7 @@ const ICON_CLASS = 'h-[18px] w-[18px] shrink-0 text-white opacity-45 transition-
 const SHEET_HOVER = '[@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/[0.05]';
 
 const rowClass = (variant: MenuVariant, extra?: string) => cn(
-  'group flex w-full items-center gap-3 rounded-xl px-3 text-left outline-none transition-colors duration-150 active:bg-white/[0.07] focus-visible:ring-1 focus-visible:ring-white/25',
+  'group flex w-full items-center gap-3 rounded-xl px-3 text-left outline-none transition-colors duration-150 active:bg-white/[0.07] focus-visible:ring-2 focus-visible:ring-white',
   variant === 'sheet' ? cn('py-3 text-base', SHEET_HOVER) : 'py-2.5 text-sm',
   extra ?? 'text-white/85',
 );
@@ -91,6 +93,7 @@ const ProfileMenu: React.FC = () => {
   const { host: panelHost, onProfileOpenChange } = useContext(HeaderPanelsContext);
   const menuId = useId();
   const [isOpen, setIsOpen] = useState(false);
+  const [confirmingLogout, setConfirmingLogout] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isVip, setIsVip] = useState(false);
   const [provider, setProvider] = useState<Provider>(null);
@@ -108,6 +111,8 @@ const ProfileMenu: React.FC = () => {
   } catch {
     // ProfileProvider might not be available yet
   }
+
+  const { hasCode, askCode } = useParentalCode();
 
   const profileImage = currentProfile?.avatar || DEFAULT_AVATAR;
   const username = currentProfile?.name || '';
@@ -243,28 +248,31 @@ const ProfileMenu: React.FC = () => {
   useSheetScrollLock(isOpen && !isDesktopNav, scrollerRef);
 
   const handleLogout = async () => {
+    setConfirmingLogout(false);
+    // Se déconnecter fait sortir de la limite d'âge : même règle que les télés.
+    if (hasCode && loosens(limitOf(currentProfile), 0) && await askCode() === null) return;
+    await sendPendingSync();
     const sessionId = localStorage.getItem('session_id');
     const token = localStorage.getItem('auth_token');
 
     // Tenter de supprimer la session courante côté serveur si possible
     try {
       if (sessionId && token) {
-        await fetch(`${import.meta.env.VITE_MAIN_API}/api/sessions/delete`, {
+        await waitBeforeLogout(fetch(`${import.meta.env.VITE_MAIN_API}/api/sessions/delete`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${token}`
           },
           body: JSON.stringify({ sessionId })
-        });
+        }), 5_000);
       }
     } catch (err) {
       console.error('Erreur suppression de la session lors de la déconnexion:', err);
     }
 
     try {
-      clearStoredAuthSession();
-      broadcastAuthChange();
+      endSession();
     } catch { /* Stockage inaccessible : la redirection déconnecte quand même l'affichage. */ }
     setIsAuthenticated(false);
     setIsOpen(false);
@@ -401,28 +409,10 @@ const ProfileMenu: React.FC = () => {
       )}
 
       <div data-sheet-item className="px-1 pb-1 pt-2">
-          {/* Déconnexion à maintenir (HoldButton de React Bits) : le rouge
-              du site monte en vague dans le bouton, un clic de travers ne
-              déconnecte plus. */}
-          <HoldButton
-            onHold={handleLogout}
-            hint={t('auth.holdToLogout')}
-            icon={<LogOut className="h-4 w-4" aria-hidden="true" />}
-            doneIcon={<LogOut className="h-4 w-4" aria-hidden="true" />}
-            doneLabel={t('auth.logout')}
-            backgroundColor="rgba(255, 255, 255, 0.04)"
-            fillColor="#dc2626"
-            textColor="rgba(255, 255, 255, 0.75)"
-            fillTextColor="#ffffff"
-            radius={12}
-            holdTime={1200}
-            glow={false}
-            resetAfter={0}
-            size={variant === 'sheet' ? 'lg' : 'md'}
-            className="w-full text-sm"
-          >
-            {t('auth.holdToLogout')}
-          </HoldButton>
+          <LiquidButton onClick={() => { close(); setConfirmingLogout(true); }}>
+            <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{t('auth.logout')}</span>
+          </LiquidButton>
       </div>
     </div>
   );
@@ -493,7 +483,7 @@ const ProfileMenu: React.FC = () => {
         aria-label={isAuthenticated ? (username || t('header.profile')) : t('auth.login')}
         onClick={() => setIsOpen((open) => !open)}
         className={cn(
-          'flex h-9 min-w-9 shrink-0 items-center justify-center gap-2 rounded-full border outline-none transition-[color,background-color,border-color] duration-200 focus-visible:ring-2 focus-visible:ring-white/40 sm:pl-1 sm:pr-2.5',
+          'flex h-9 min-w-9 shrink-0 items-center justify-center gap-2 rounded-full border outline-none transition-[color,background-color,border-color] duration-200 focus-visible:ring-2 focus-visible:ring-white sm:pl-1 sm:pr-2.5',
           isOpen
             ? 'border-transparent bg-transparent text-white'
             : 'border-transparent text-white/85 hover:text-white sm:border-white/10 sm:hover:border-white/20 sm:hover:bg-white/5',
@@ -567,6 +557,15 @@ const ProfileMenu: React.FC = () => {
         </AnimatePresence>,
         getOverlayPortalRoot(),
       )}
+
+      <ConfirmDialog
+        isOpen={confirmingLogout}
+        title={t('auth.logoutTitle')}
+        message={t('auth.logoutBody')}
+        confirmLabel={t('auth.logoutConfirm')}
+        onConfirm={() => void handleLogout()}
+        onCancel={() => setConfirmingLogout(false)}
+      />
     </div>
   );
 };

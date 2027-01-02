@@ -44,16 +44,12 @@ test('le texte du « top X % » existe dans les deux langues', () => {
     assert.match(JSON.parse(readFileSync(new URL('../src/i18n/locales/fr.json', import.meta.url), 'utf8')).wrappedTime.rankTitle, /\}\}\u00a0%$/);
 });
 
-test('le bouton vers l’année passée a son texte dans les deux langues', () => {
-    for (const locale of ['fr', 'en']) {
-        const messages = JSON.parse(readFileSync(new URL(`../src/i18n/locales/${locale}.json`, import.meta.url), 'utf8'));
-        assert.match(messages.wrapped.viewPreviousYear, /\{\{year\}\}/);
-    }
-    // La page ne propose pas d'année antérieure à la première année de collecte.
-    const page = readFileSync(new URL('../src/pages/WrappedPage.tsx', import.meta.url), 'utf8');
-    assert.ok(page.includes('{year - 1 >= 2024 && <button'));
-    assert.ok(page.includes('navigate(`/wrapped/${year - 1}`)'));
-    assert.ok(page.includes("t('wrapped.viewPreviousYear', { year: year - 1 })"));
+test('le bilan propose chaque année, depuis la première année de collecte', () => {
+    const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+    for (const locale of ['fr', 'en']) assert.ok(JSON.parse(read(`../src/i18n/locales/${locale}.json`)).wrappedStory.years);
+    assert.ok(read('../src/components/wrapped/WrappedYears.tsx').includes('const FIRST_YEAR = 2024;'));
+    // Dans le bilan, et sur la page d'une année presque vide.
+    for (const file of ['pages/WrappedPage.tsx', 'components/wrapped/WrappedDetails.tsx']) assert.match(read(`../src/${file}`), /<WrappedYears year=/);
 });
 
 const fixture = (): WrappedData => ({

@@ -13,7 +13,7 @@ const externalLink = (href: string) => (
     href={href}
     target="_blank"
     rel="noopener noreferrer"
-    className="font-medium text-indigo-400 hover:text-indigo-300 underline underline-offset-2 decoration-indigo-500/40 hover:decoration-indigo-400"
+    className="font-medium text-red-400 hover:text-red-300 underline underline-offset-2 decoration-red-500/40 hover:decoration-red-400"
   />
 );
 
@@ -69,7 +69,7 @@ const PremidPage: React.FC = () => {
 
   return (
     <TutoLayout
-      icon={<Gamepad2 className="w-10 h-10 text-indigo-400" />}
+      icon={<Gamepad2 className="w-10 h-10 text-red-400" />}
       title={t('help.premid.title')}
       heroSub={t('help.premid.heroSub')}
       sections={sections}

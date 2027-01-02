@@ -52,6 +52,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
+import { buttonClass } from '@/components/ui/buttonClass';
 import NewListModal from '@/components/NewListModal';
 import AgeRestrictedMedia from '@/components/AgeRestrictedMedia';
 import TurnstileWidget from '@/components/TurnstileWidget';
@@ -61,6 +62,7 @@ import { TURNSTILE_SITE_KEY } from '@/utils/turnstileKeys';
 import { copyText } from '@/utils/clipboard';
 import { fetchTmdb, getWatchItemTitle, posterUrl } from './storage';
 import type { CustomList, CustomListItem, SharedListStatus } from './types';
+import { useAgeUnrestricted } from '@/hooks/useAgeUnrestricted';
 import {
   Button,
   EmptyState,
@@ -69,7 +71,6 @@ import {
   PosterGrid,
   PosterTicket,
   Spinner,
-  buttonClass,
   ticketToneAt,
 } from './ui';
 
@@ -79,15 +80,15 @@ const API_URL = import.meta.env.VITE_MAIN_API;
 // d'une ref (menu Radix, poignée dnd-kit).
 const LIGHT_ICON_BUTTON =
   'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white [&_svg]:opacity-80 ' +
-  'transition-[background-color,color,transform] duration-150 hover:bg-white/[0.16] hover:[&_svg]:opacity-100 active:scale-[0.94] ' +
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70';
+  'transition-[background-color,color,transform] duration-150 hover:bg-white/[0.16] hover:[&_svg]:opacity-100 active:scale-95 ' +
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white';
 
 const DARK_ICON_BUTTON =
   'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/70 text-white ' +
-  'transition-[background-color,transform] duration-150 hover:bg-black active:scale-[0.94] ' +
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 cursor-grab active:cursor-grabbing';
+  'transition-[background-color,transform] duration-150 hover:bg-black active:scale-95 ' +
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white cursor-grab active:cursor-grabbing';
 
-const MENU_CONTENT_CLASS = 'min-w-[200px] border-white/10 bg-gray-900 backdrop-blur-none';
+const MENU_CONTENT_CLASS = 'min-w-[200px] border-white/10 bg-gray-800 backdrop-blur-none';
 const MENU_ITEM_CLASS = 'gap-2 text-white/85 focus:text-white [&_svg]:text-white [&_svg]:opacity-85 focus:[&_svg]:opacity-100';
 
 type ListViewMode = 'items' | 'flat';
@@ -245,7 +246,7 @@ function RenameField({ initial, placeholder, className, inputRef, onSave, onCanc
             settle(false);
           }
         }}
-        className={`w-full min-w-0 rounded-lg bg-black px-3 text-white outline-none ring-1 ring-white/15 placeholder:text-white/40 focus:ring-2 focus:ring-red-600 ${className}`}
+        className={`w-full min-w-0 rounded-lg bg-black px-3 text-white outline-none ring-1 ring-white/15 placeholder:text-white/40 focus:ring-2 focus:ring-white ${className}`}
       />
     </form>
   );
@@ -260,6 +261,7 @@ interface CustomListsTabProps {
 }
 
 export default function CustomListsTab({ lists, saveLists, loading }: CustomListsTabProps): JSX.Element {
+  const ageUnrestricted = useAgeUnrestricted();
   const { t } = useTranslation();
 
   const [selectedListId, setSelectedListId] = useState<number | null>(null);
@@ -562,7 +564,7 @@ export default function CustomListsTab({ lists, saveLists, loading }: CustomList
     <ConfirmDialog
       isOpen={!!pendingDelete}
       title={t('profilePage.lists.deleteTitle', 'Supprimer cette liste ?')}
-      message={t('profilePage.lists.deleteMessage', '« {{name}} » et tout son contenu seront supprimés. Cette action est définitive.', { name: pendingDelete?.name ?? '' })}
+      message={t('profilePage.lists.deleteMessage', '« {{name}} » sera supprimée partout.', { name: pendingDelete?.name ?? '' })}
       confirmLabel={t('profilePage.sharing.delete')}
       variant="destructive"
       onConfirm={confirmDelete}
@@ -589,7 +591,7 @@ export default function CustomListsTab({ lists, saveLists, loading }: CustomList
           </IconButton>
           <h2 className="min-w-0 truncate text-2xl font-semibold tracking-tight text-white">{collection.name}</h2>
         </div>
-        <Link to={`/collection/${collection.id}`} className={buttonClass('secondary')}>
+        <Link to={`/collection/${collection.id}`} className={buttonClass({ variant: 'secondary' }, 'shrink-0 gap-2')}>
           <Info className="h-4 w-4" aria-hidden="true" />
           {t('profilePage.collectionView.viewCollection')}
         </Link>
@@ -659,7 +661,7 @@ export default function CustomListsTab({ lists, saveLists, loading }: CustomList
                       <Layers className="h-4 w-4" aria-hidden="true" />
                       {t('profilePage.lists.openSaga', 'Ouvrir la saga')}
                     </Button>
-                    <Button size="sm" variant="danger" onClick={() => removeItem(list.id, saga)}>
+                    <Button size="sm" variant="destructive" onClick={() => removeItem(list.id, saga)}>
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                       {t('profilePage.lists.removeSaga', 'Retirer cette saga')}
                     </Button>
@@ -807,7 +809,7 @@ export default function CustomListsTab({ lists, saveLists, loading }: CustomList
                   type="button"
                   onClick={() => startRenaming(list.id)}
                   title={t('profilePage.customLists.clickToRename')}
-                  className="max-w-full truncate rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+                  className="max-w-full truncate rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
                   {list.name}
                 </button>
@@ -839,7 +841,7 @@ export default function CustomListsTab({ lists, saveLists, loading }: CustomList
           <div className="flex flex-wrap gap-2">
             {shareInfo ? (
               <>
-                <Button variant="primary" onClick={() => copyShareLink(shareInfo.shareCode)}>
+                <Button variant="default" onClick={() => copyShareLink(shareInfo.shareCode)}>
                   <Link2 className="h-4 w-4" aria-hidden="true" />
                   {t('profilePage.sharing.copyLink')}
                 </Button>
@@ -860,7 +862,7 @@ export default function CustomListsTab({ lists, saveLists, loading }: CustomList
               </>
             ) : (
               <>
-                <Button variant="primary" onClick={() => shareList(list.id, false)} disabled={!canShare} loading={isSharing}>
+                <Button variant="default" onClick={() => shareList(list.id, false)} disabled={!canShare} loading={isSharing}>
                   {!isSharing && <Share2 className="h-4 w-4" aria-hidden="true" />}
                   {isSharing ? t('profilePage.sharing.sharingInProgress') : t('profilePage.sharing.shareByCode')}
                 </Button>
@@ -876,7 +878,7 @@ export default function CustomListsTab({ lists, saveLists, loading }: CustomList
                 {isFlat ? t('profilePage.collectionView.editList') : t('profilePage.collectionView.viewAllMovies')}
               </Button>
             )}
-            <Button variant="danger" onClick={() => setPendingDelete(list)}>
+            <Button variant="destructive" onClick={() => setPendingDelete(list)}>
               <Trash2 className="h-4 w-4" aria-hidden="true" />
               {t('profilePage.sharing.delete')}
             </Button>
@@ -895,7 +897,7 @@ export default function CustomListsTab({ lists, saveLists, loading }: CustomList
 
     return (
       <div
-        className="cursor-pointer rounded-xl bg-gray-900 p-5 transition-colors duration-150 hover:bg-gray-800"
+        className="cursor-pointer rounded-xl bg-white/5 p-5 transition-colors duration-150 hover:bg-white/10"
         onClick={() => {
           if (!isRenaming && !activeListDragId) openList(list);
         }}
@@ -908,7 +910,7 @@ export default function CustomListsTab({ lists, saveLists, loading }: CustomList
             openList(list);
           }}
           aria-label={t('profilePage.lists.openList', 'Ouvrir {{name}}', { name: list.name })}
-          className="grid w-full grid-cols-4 gap-1.5 overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+          className="grid w-full grid-cols-4 gap-1.5 overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
           {Array.from({ length: 4 }, (_, index) => {
             const item = previews[index];
@@ -941,7 +943,7 @@ export default function CustomListsTab({ lists, saveLists, loading }: CustomList
                     startRenaming(list.id);
                   }}
                   title={t('profilePage.customLists.clickToRename')}
-                  className="block max-w-full truncate rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+                  className="block max-w-full truncate rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
                   {list.name}
                 </button>
@@ -1027,11 +1029,13 @@ export default function CustomListsTab({ lists, saveLists, loading }: CustomList
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-2xl font-semibold tracking-tight text-white">{t('profilePage.customLists.title')}</h2>
           <div className="flex flex-wrap gap-2">
-            <Link to="/list-catalog" className={buttonClass('secondary')}>
-              <Globe className="h-4 w-4" aria-hidden="true" />
-              {t('profilePage.customLists.listCatalog')}
-            </Link>
-            <Button variant="primary" onClick={() => setShowNewListModal(true)}>
+            {ageUnrestricted && (
+              <Link to="/list-catalog" className={buttonClass({ variant: 'secondary' }, 'shrink-0 gap-2')}>
+                <Globe className="h-4 w-4" aria-hidden="true" />
+                {t('profilePage.customLists.listCatalog')}
+              </Link>
+            )}
+            <Button variant="default" onClick={() => setShowNewListModal(true)}>
               <Plus className="h-4 w-4" aria-hidden="true" />
               {t('profilePage.customLists.createList')}
             </Button>
@@ -1066,7 +1070,7 @@ export default function CustomListsTab({ lists, saveLists, loading }: CustomList
             </SortableContext>
             <DragOverlay dropAnimation={{ duration: 200, easing: 'ease' }}>
               {draggedList ? (
-                <div className="rounded-xl bg-gray-800 p-5 ring-2 ring-red-600">
+                <div className="rounded-xl bg-white/5 p-5 ring-2 ring-red-600">
                   <p className="truncate text-lg font-semibold text-white">{draggedList.name}</p>
                   <p className="mt-1 text-sm text-white/55">
                     {t('profilePage.customLists.itemCount', { count: countListItems(draggedList) })}

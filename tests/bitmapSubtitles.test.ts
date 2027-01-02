@@ -41,7 +41,9 @@ test('une liste illisible ou vide ne donne rien', () => {
 });
 
 test('le rendu ne reconnaît que les marques suivies d’une image Vodix', () => {
+  bitmapCuesToWebVtt('[{"start":1,"end":2,"url":"sub-2-frame-4.png"}]', BASE);
   assert.equal(bitmapCueUrl(`${BITMAP_CUE_PREFIX}${FOLDER}sub-2-frame-4.png`), `${FOLDER}sub-2-frame-4.png`);
+  assert.equal(bitmapCueUrl(`${BITMAP_CUE_PREFIX}https://pirate.example/sub-2-frame-4.png`), null);
   assert.equal(bitmapCueUrl('Bonjour'), null);
   assert.equal(bitmapCueUrl(`${BITMAP_CUE_PREFIX}javascript:alert(1)`), null);
   assert.equal(bitmapCueUrl(`${BITMAP_CUE_PREFIX}http://vodix.example/sub-2-frame-4.png`), null);

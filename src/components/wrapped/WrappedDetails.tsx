@@ -1,11 +1,12 @@
 import { useTranslation } from 'react-i18next';
 import type { WrappedData } from '@/services/wrappedService';
-import { formatWrappedDuration, wrappedDate, wrappedGenre, wrappedMediaKey, wrappedMonth, wrappedTraits, wrappedTypeLabel } from '@/utils/wrappedPresentation';
+import { formatWrappedDuration, wrappedDate, wrappedGenre, wrappedMediaKey, wrappedMonth, wrappedTopPercent, wrappedTraits, wrappedTypeLabel } from '@/utils/wrappedPresentation';
 import WrappedCommunity from './WrappedCommunity';
 import { hasWrappedCommunity, hasWrappedRace, wrappedEras } from '@/utils/wrappedStory';
 import WrappedEras from './WrappedEras';
 import WrappedRace from './WrappedRace';
 import WrappedComment from './WrappedComment';
+import WrappedYears from './WrappedYears';
 
 export default function WrappedDetails({ data }: { data: WrappedData }) {
     const { t, i18n } = useTranslation();
@@ -19,13 +20,14 @@ export default function WrappedDetails({ data }: { data: WrappedData }) {
         [t('wrapped.activeDaysLabel'), number(data.stats.totalActiveDays || 0)],
         [t('wrapped.bestStreak'), t('wrapped.shareStreakValue', { days: data.stats.longestStreak || 0 })],
     ];
-    if (data.stats.percentile != null) stats.push([t('wrapped.percentileLabel'), t('wrapped.percentileValue', { percent: Math.max(1, 100 - data.stats.percentile) })]);
+    const top = wrappedTopPercent(data.stats.percentile);
+    if (top !== null) stats.push([t('wrapped.percentileLabel'), t('wrapped.percentileValue', { percent: top })]);
     if (data.peakHour != null) stats.push([t('wrappedStory.peakHour'), `${data.peakHour} h`]);
     if (data.watchAgeYear) stats.push([t('wrappedStory.medianYear'), String(data.watchAgeYear)]);
 
     return (
         <article className="space-y-9 pb-6">
-            <header><h1 className="text-3xl font-black tracking-tight">{t('wrapped.yourStatistics')}</h1><p className="mt-3 text-sm leading-relaxed text-white/75">{t('wrappedStory.detailsCaption', { year: data.year })}</p></header>
+            <header><h1 className="text-3xl font-black tracking-tight">{t('wrapped.yourStatistics')}</h1><p className="mt-3 text-sm leading-relaxed text-white/75">{t('wrappedStory.detailsCaption', { year: data.year })}</p><div className="mt-5"><WrappedYears year={data.year} /></div></header>
             <dl className="grid grid-cols-2 gap-x-5 gap-y-6">{stats.map(([label, value]) => <div key={label}><dt className="text-xs text-white/70">{label}</dt><dd className="mt-1 break-words text-xl font-bold">{value}</dd></div>)}</dl>
             {hasWrappedCommunity(data) && data.community && <WrappedCommunity community={data.community} compact />}
             {data.community?.highlight && hasWrappedCommunity(data) && <WrappedComment highlight={data.community.highlight} />}

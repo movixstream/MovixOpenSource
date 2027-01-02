@@ -1,5 +1,6 @@
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import { cn } from '@/lib/utils';
+import { personInitials } from '@/utils/personInitials';
 import { DETAILS_FOCUS, DETAILS_PHONE_SCROLL } from './layout';
 
 export interface DetailsPerson {
@@ -28,14 +29,13 @@ export interface DetailsPeopleRowProps {
   className?: string;
 }
 
-const initial = (name: string) => name.trim().charAt(0).toUpperCase();
 
 function Portrait({ person, className }: { person: DetailsPerson; className: string }) {
   return person.imageUrl ? (
     <img src={person.imageUrl} alt="" loading="lazy" decoding="async" className={cn('block bg-gray-900 object-cover', className)} />
   ) : (
     <span aria-hidden="true" className={cn('flex items-center justify-center bg-white/10 font-semibold text-white', className)}>
-      {initial(person.name)}
+      {personInitials(person.name)}
     </span>
   );
 }

@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/profile/ui';
 import { useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
@@ -9,10 +10,11 @@ import { buildSiteUrl } from '@/config/runtime';
 import { useAgeRestrictedContent } from '@/hooks/useAgeRestrictedContent';
 import { useSagaProgress } from '@/hooks/useSagaProgress';
 import { cn } from '@/lib/utils';
+import { personInitials } from '@/utils/personInitials';
 import {
   DETAILS_FOCUS, DETAILS_GRID,
-  DetailsActionButton, DetailsActionRow, DetailsBarIconButton, DetailsButton, DetailsFacts, DetailsHero,
-  DetailsLinkButton, DetailsMetaLine, DetailsPill, DetailsSection, DetailsSectionHeader, DetailsSectionNav,
+  DetailsActionButton, DetailsActionRow, DetailsBarIconButton, DetailsButton, DetailsFacts, DetailsHero, DetailsLoadError,
+  DetailsMetaLine, DetailsPill, DetailsSection, DetailsSectionHeader, DetailsSectionNav,
   DetailsSynopsis, DetailsTitle, DetailsTmdbNote,
   detailsHeroImages, formatDetailsLongDate, scrollToDetailsSection, useDetailsImageSizing,
   type DetailsSectionLink,
@@ -51,14 +53,14 @@ function externalLinks(personId: number, ids: PersonExternalIds, imdbId: string 
   ].filter((link): link is { key: string; label: string; href: string } => Boolean(link));
 }
 
-/** Portrait du haut de page ; sans photo, l'initiale. */
+/** Portrait du haut de page ; sans photo, ses initiales. */
 function PersonPortrait({ name, url }: { name: string; url: string | null }) {
   const [failed, setFailed] = useState(false);
   const box = 'block aspect-[4/5] w-[104px] flex-none overflow-hidden rounded-2xl shadow-[0_18px_48px_rgb(0_0_0/0.55)] ring-1 ring-inset ring-white/15 md:w-[160px] 2xl:w-[184px]';
   if (!url || failed) {
     return (
       <span aria-hidden="true" className={cn(box, 'flex items-center justify-center bg-white/10 text-4xl font-semibold text-white md:text-6xl')}>
-        {name.trim().charAt(0).toUpperCase()}
+        {personInitials(name)}
       </span>
     );
   }
@@ -76,7 +78,7 @@ function PersonPortrait({ name, url }: { name: string; url: string | null }) {
   );
 }
 
-const PersonDetails = (): JSX.Element => {
+const PersonDetails = ({ onRetry }: { onRetry: () => void }): JSX.Element => {
   const { t, i18n } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const sizing = useDetailsImageSizing();
@@ -98,13 +100,15 @@ const PersonDetails = (): JSX.Element => {
   // écrans sans image la remettent eux-mêmes.
   if (loading || (credits.length > 0 && isFiltering)) return <PersonDetailsSkeleton />;
   if (error || !person) {
-    const failed = error === 'failed';
+    if (error === 'failed') return <DetailsLoadError message={t('errors.serverSilent')} onRetry={onRetry} />;
     return (
-      <div className="min-h-screen bg-black px-4 pb-24 pt-32 text-center text-white">
-        <UserRound className="mx-auto mb-4 size-16 text-white opacity-40" aria-hidden="true" />
-        <h1 className="mb-3 text-2xl font-bold">{failed ? t('common.error') : t('details.person.notFoundTitle')}</h1>
-        <p className="mx-auto mb-8 max-w-[44ch] text-white/60">{failed ? t('details.loadError') : t('details.personNotFound')}</p>
-        <DetailsLinkButton to="/" variant="primary" size="compact">{t('details.person.backHome')}</DetailsLinkButton>
+      <div className="min-h-screen bg-black px-4 pb-24 pt-32 text-white">
+        <EmptyState
+          icon={<UserRound />}
+          title={t('details.person.notFoundTitle')}
+          description={t('details.personNotFound')}
+          action={{ label: t('details.person.backHome'), to: '/' }}
+        />
       </div>
     );
   }
@@ -371,4 +375,10 @@ const PersonDetails = (): JSX.Element => {
   );
 };
 
-export default PersonDetails;
+/** « Réessayer » remonte la fiche. */
+const PersonDetailsPage = (): JSX.Element => {
+  const [attempt, setAttempt] = useState(0);
+  return <PersonDetails key={attempt} onRetry={() => setAttempt((count) => count + 1)} />;
+};
+
+export default PersonDetailsPage;

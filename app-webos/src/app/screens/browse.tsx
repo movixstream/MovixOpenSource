@@ -1,32 +1,62 @@
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { account, continueRow } from '../lib/account';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { toDateKey } from '../../../../src/utils/calendarEntries';
+import { stripSagaSuffix } from '../../../../src/utils/sagaInfo';
+import { account, continueRow, hideContinue } from '../lib/account';
 import { limit } from '../lib/age';
-import { focusDefault, focusRail, untouched } from '../lib/focus';
-import { t, uiLang } from '../lib/i18n';
+import { sagaProgress } from '../lib/explore';
+import { focus, focusDefault, untouched } from '../lib/focus';
+import { failure, genresText, lengthText, stars, t, uiLang } from '../lib/i18n';
 import * as library from '../lib/library';
+import { isMarked, toggleMarked } from '../lib/marks';
 import * as nav from '../lib/nav';
-import { HOME_EXTRAS, PAGES, ROWS } from '../lib/rows';
+import { Tastes, tastes, tastesOn } from '../lib/members';
+import { homeProviders, Provider, Saga, sagas } from '../lib/releases';
+import { groupRow, HOME_EXTRAS, inSeason, PAGES, ROWS, unseen } from '../lib/rows';
 import { trailerUrl } from '../lib/service';
+import * as shelves from '../lib/shelves';
+import { start } from '../lib/start';
+import { hides } from '../lib/spoiler';
 import * as store from '../lib/store';
-import { allowed, details, image, Item, keyOf, list, Page, RowSpec, tmdb, toItem } from '../lib/tmdb';
-import { bgImage, Button, Chip, ContinueCard, Message, placeholder, Poster, SeeAll, Strip, useLoad } from '../ui/parts';
+import { allowed, Details, details, Episode, episodes, image, Item, keyOf, list, row as titles, Page, RowSpec, tmdb, toItem } from '../lib/tmdb';
+import { Action, bgImage, Brackets, Button, Chip, ContinueCard, F, FocusProps, Menu, Message, placeholder, Poster, SeeAll, Strip, Spinner } from '../ui/parts';
 
 export const openItem = (i: Item) => nav.open('details', { type: i.type, id: i.id, preview: i });
+/** Affiche d'un titre : OK ouvre sa fiche, l'appui long son menu. */
+export const TitlePoster = ({ item, ...p }: FocusProps & { item: Item; rank?: number }) => <Poster onOk={() => openItem(item)} {...p} item={item} onHold={() => nav.open('titlemenu', { item })} />;
+/** Plateforme : OK ouvre ses films, filtre déjà choisi. */
+export const ProviderCard = ({ p, ...rest }: FocusProps & { p: Provider }) => (
+  <F {...rest} class="card prov" onOk={() => nav.open('discover', { filter: { type: 'movie', provider: p.id } })}>
+    <div class="fw">
+      <div class="im" style={bgImage(image(p.logo, 'w185'))} />
+      <Brackets />
+    </div>
+  </F>
+);
+export const Watched = ({ s, watched }: { s: Saga; watched: number[] }) => <span>{t('saga_watched', watched.length, s.films.length)}</span>;
+export const SagaCard = ({ s, ...rest }: FocusProps & { s: Saga }) => (
+  <div class="nc">
+    <Poster {...rest} item={s} onOk={() => nav.open('saga', { id: s.id })} />
+    <div class="ct clamp two">{stripSagaSuffix(s.name)}</div>
+    <div class="cs">
+      <Watched s={s} watched={sagaProgress(s.films).watched} />
+    </div>
+  </div>
+);
 const titleOf = (r: RowSpec) => (uiLang() === 'fr' ? r.fr : r.en);
 
-/** Rangées de l'accueil (port de `RowRegistry.homeRows`) : les six premières tant que rien n'est réglé. */
+/** Rangées de l'accueil (port de `RowRegistry.homeRows`) : l'ordre choisi, puis les autres ; tout caché, la disposition d'office. */
 export function homeRows(): string[] {
   const { rowOrder, rowHidden } = store.prefs();
   const known = PAGES.home.concat(HOME_EXTRAS);
   const picked = rowOrder.filter((id, i) => known.indexOf(id) >= 0 && rowOrder.indexOf(id) === i);
-  const rows = (rowOrder.length ? picked.concat(PAGES.home.filter((id) => picked.indexOf(id) < 0)) : PAGES.home).filter((id) => rowHidden.indexOf(id) < 0);
-  return rows.length ? (rowOrder.length ? rows : rows.slice(0, 6)) : PAGES.home.slice(0, 6);
+  const rows = picked.concat(PAGES.home.filter((id) => picked.indexOf(id) < 0)).filter((id) => rowHidden.indexOf(id) < 0);
+  return rows.length ? rows : PAGES.home;
 }
 export const homeChoices = () => PAGES.home.concat(HOME_EXTRAS).map((id) => ({ id, title: titleOf(ROWS[id]) }));
 
 const GENRES: { [page: string]: number[] } = {
-  movies: [28, 12, 35, 18, 27, 53, 878, 10749, 16, 80, 14, 10751, 9648, 99, 10752, 36, 10402, 37],
-  series: [10759, 35, 18, 80, 10765, 9648, 16, 10751, 10762, 99, 10764, 10766, 10768, 37],
+  movies: [28, 12, 35, 18, 27, 53, 878, 10749, 16, 80, 14, 10751, 9648, 99, 10752, 36, 10402, 37, 10770],
+  series: [10759, 35, 18, 80, 10765, 9648, 16, 10751, 10762, 99, 10764, 10766, 10768, 37, 10763, 10767],
   anime: [10759, 10765, 35, 18, 9648, 80, 10751, 10762],
 };
 function genreSpec(page: string, genre: number): RowSpec {
@@ -37,7 +67,6 @@ function genreSpec(page: string, genre: number): RowSpec {
   return { id: `genre-${page}-${genre}`, fr: name, en: name, path: tv ? '/discover/tv' : '/discover/movie', type: tv ? 'tv' : 'movie', params };
 }
 
-export const stars = (rating: number) => `★ ${rating.toFixed(1).replace('.', ',')}`;
 export const Badge = ({ type }: { type: string }) => <span class="badge">{t(type === 'tv' ? 'badge_tv' : 'badge_movie')}</span>;
 
 interface HeroInfo {
@@ -45,12 +74,16 @@ interface HeroInfo {
   kicker?: string;
   /** Repos sur un genre ou « Voir tout » : pas de bande-annonce. */
   still?: boolean;
+  /** Clé d'une carte « Reprendre » : le bandeau suit la rangée, relue au retour du lecteur. */
+  resume?: string;
 }
+/** Télé réglée avec moins d'animations. */
+const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Bande-annonce muette derrière le titre, après deux secondes sur une carte et pendant trente au plus. */
 function useBanner(hero: HeroInfo | null, on: boolean): { src: string | null; shown: boolean } {
   const [src, setSrc] = useState<string | null>(null);
   const [shown, setShown] = useState(false);
-  const key = hero && on && !hero.still ? keyOf(hero.item) : '';
+  const key = hero && on && !still && !hero.still ? keyOf(hero.item) : '';
   useEffect(() => {
     setShown(false);
     setSrc(null);
@@ -75,7 +108,7 @@ function useBanner(hero: HeroInfo | null, on: boolean): { src: string | null; sh
     const timer = setTimeout(async () => {
       try {
         const d = await details(hero!.item.type, hero!.item.id);
-        const url = d.videos[0] && (await trailerUrl(d.videos[0].key));
+        const url = d.trailer && (await trailerUrl(d.trailer.key));
         if (alive && url) setSrc(`${url}?banner`);
       } catch (e) {
         // L'image reste.
@@ -94,20 +127,22 @@ function useBanner(hero: HeroInfo | null, on: boolean): { src: string | null; sh
 /** Titre choisi, en grand au-dessus des rangées. */
 const Hero = ({ info, video }: { info: HeroInfo; video: boolean }) => {
   const { kicker } = info;
-  const [full, setFull] = useState<Item | null>(null);
+  const [full, setFull] = useState<Details | null>(null);
   const key = keyOf(info.item);
+  // Le catalogue anime n'a ni image de fond ni résumé : la fiche les donne.
+  const bare = !info.item.backdrop && !kicker;
   useEffect(() => {
     setFull(null);
-    // Le catalogue anime n'a ni image de fond ni résumé : la fiche les donne.
-    if (info.item.backdrop || kicker) return;
     let alive = true;
-    const timer = setTimeout(() => details(info.item.type, info.item.id).then((d) => alive && setFull(d), () => {}), 90);
+    const timer = setTimeout(() => details(info.item.type, info.item.id, false).then((d) => alive && setFull(d), () => {}), bare ? 90 : 250);
     return () => {
       alive = false;
       clearTimeout(timer);
     };
   }, [key]);
-  const item = full && keyOf(full) === key ? full : info.item;
+  const facts = full && keyOf(full) === key ? full : null;
+  const item = bare && facts ? facts : info.item;
+  const length = facts && lengthText(facts.type, facts.seasons.filter((s) => !s.upcoming).length, facts.runtime);
   const banner = useBanner(info, video);
   return (
     <div>
@@ -124,6 +159,8 @@ const Hero = ({ info, video }: { info: HeroInfo; video: boolean }) => {
         <div class="meta">
           {item.rating > 0 && <span class="mts">{stars(item.rating)}</span>}
           {item.year && <span class="mt">{item.year}</span>}
+          {length && <span class="mt">{length}</span>}
+          {facts && facts.genres.length > 0 && <span class="mt cut">{genresText(facts.type, facts.genres)}</span>}
         </div>
         <p class="body clamp two">{item.overview}</p>
       </div>
@@ -131,10 +168,23 @@ const Hero = ({ info, video }: { info: HeroInfo; video: boolean }) => {
   );
 };
 
-type Resume = Array<{ entry: library.Continue; item: Item | null }>;
+type Resume = Array<{ entry: library.Continue; item: Item | null; ep: Pick<Episode, 'title' | 'overview'> | null }>;
+
+/** Épisode suivant deviné ici (le serveur, lui, connaît la série) : celui qui existe et qui est sorti, ou rien. */
+async function existing(e: library.Continue): Promise<library.Continue | null> {
+  if (e.item || e.type !== 'tv' || e.progress.duration > 0) return e;
+  const list = await episodes(e.id, e.season!).catch(() => []);
+  const ep = list.filter((x) => x.number === e.episode)[0];
+  if (!list.length || (ep && !(ep.airDate && ep.airDate > toDateKey(new Date())))) return e;
+  const show = await details('tv', e.id, false).catch(() => null);
+  const next = show && library.nextEpisode(show, e.season!, e.episode! - 1);
+  if (!next) return show ? null : e;
+  const key = library.progressKey('tv', e.id, next.season, next.episode);
+  return { ...e, ...next, key, progress: library.progress(key) || e.progress, meta: null };
+}
 
 /** Affiches d'une liste, page après page. */
-function usePages(spec: RowSpec | null) {
+export function usePages(spec: RowSpec | null) {
   const [items, setItems] = useState<Item[]>([]);
   const [state, setState] = useState<'loading' | 'ready' | 'end' | 'error'>('loading');
   const page = useRef(0);
@@ -146,16 +196,17 @@ function usePages(spec: RowSpec | null) {
     busy.current = true;
     setState('loading');
     try {
-      // Sous une limite d'âge, une page peut ne rien laisser : on en lit quelques-unes.
+      // Sous une limite d'âge, une page peut ne rien laisser : cinq de suite au plus, comme sur Android TV.
       let fresh: Item[] = [];
       let left = true;
-      for (let i = 0; i < 4 && left && fresh.length < 12; i++) {
+      for (let i = 0; i < 5 && left && fresh.length < 12; i++) {
         const p = await list(spec, page.current + 1);
         if (mine !== run.current) return;
         page.current++;
         fresh = fresh.concat(p.items);
         left = p.more;
       }
+      if (!fresh.length) left = false;
       if (!left) page.current = -1;
       setItems((old) => {
         const seen = new Set(old.map(keyOf));
@@ -182,17 +233,16 @@ function usePages(spec: RowSpec | null) {
 }
 
 /** Grille d'affiches qui se remplit en descendant. */
-const PosterGrid = ({ pages, auto, onFocus }: { pages: ReturnType<typeof usePages>; auto: boolean; onFocus: (i: Item) => void }) => {
+export const PosterGrid = ({ pages, auto, onFocus }: { pages: ReturnType<typeof usePages>; auto: boolean; onFocus: (i: Item) => void }) => {
   const { items, state, more } = pages;
   return (
     <div>
       <div class="grid">
         {items.map((i, n) => (
-          <Poster
+          <TitlePoster
             key={keyOf(i)}
             item={i}
             auto={auto && n === 0}
-            onOk={() => openItem(i)}
             onFocus={() => {
               onFocus(i);
               if (n > items.length - 22 && state === 'ready') more();
@@ -201,8 +251,8 @@ const PosterGrid = ({ pages, auto, onFocus }: { pages: ReturnType<typeof usePage
         ))}
       </div>
       <div class="note">
-        {state === 'loading' && <div class="mt">{t('grid_loading')}</div>}
-        {state === 'error' && <div class="body">{t('grid_more_failed')}</div>}
+        {state === 'loading' && (items.length ? <div class="mt">{t('grid_loading')}</div> : <Spinner />)}
+        {state === 'error' && <div class="body">{items.length ? t('grid_more_failed') : failure()}</div>}
         {state === 'error' && <Button label={t('action_retry')} onOk={more} />}
         {state === 'end' && !items.length && <div class="body">{t(limit() ? 'age_grid_empty' : 'grid_empty')}</div>}
       </div>
@@ -210,68 +260,220 @@ const PosterGrid = ({ pages, auto, onFocus }: { pages: ReturnType<typeof usePage
   );
 };
 
+/** Ma liste, favoris, « Vu » et listes perso : communs aux deux menus de l'appui long. */
+function shelfActions(item: Item): Action[] {
+  const listed = shelves.has('watchlist', item);
+  const liked = shelves.has('favorites', item);
+  const seen = isMarked(item);
+  return [
+    { icon: listed ? 'check' : 'plus', label: t(listed ? 'action_watchlist_remove' : 'menu_watchlist_add'), onOk: () => shelves.toggle('watchlist', item) },
+    { icon: 'heart', label: t(liked ? 'action_favorite_remove' : 'menu_favorite_add'), onOk: () => shelves.toggle('favorites', item) },
+    {
+      icon: seen ? 'eyeoff' : 'eye',
+      label: t(seen ? 'action_watched_remove' : 'action_watched_add'),
+      onOk: () => toggleMarked(item, !seen),
+    },
+    { icon: 'mark', label: t('list_add_title'), onOk: () => nav.open('lists', { item }) },
+  ];
+}
+/** Appui long sur une affiche. */
+export function TitleMenu({ item }: { item: Item }) {
+  const tv = item.type === 'tv';
+  const at = tv ? library.resume(item.id) : null;
+  const film = tv ? null : library.progress(library.progressKey('movie', item.id));
+  const saved = tv ? at : film && !library.finished(film);
+  const { season, episode } = at || { season: 1, episode: 1 };
+  return (
+    <Menu
+      title={item.title}
+      sub={[t(tv ? 'badge_tv' : 'badge_movie'), item.year].filter(Boolean).join(' · ')}
+      picture={image(item.backdrop, 'w500') || image(item.poster, 'w342')}
+      onClose={() => nav.close()}
+      actions={[
+        {
+          icon: 'play',
+          label: t(saved ? 'action_resume' : 'menu_play'),
+          onOk: () => start({ type: item.type, id: item.id, title: item.title, backdrop: item.backdrop, season: tv ? season : undefined, episode: tv ? episode : undefined }),
+        },
+        ...shelfActions(item),
+      ]}
+    />
+  );
+}
+/** Appui long sur une carte « Reprendre ». */
+const ResumeMenu = ({ held: { entry }, item, onHide, onClose }: { held: Resume[0]; item: Item; onHide: () => void; onClose: () => void }) => (
+  <Menu
+    title={item.title}
+    sub={entry.type === 'tv' ? t('player_episode_short', entry.season!, entry.episode!) : t('badge_movie')}
+    picture={image(item.backdrop, 'w500')}
+    onClose={onClose}
+    actions={[
+      { icon: 'info', label: t('action_open'), onOk: () => openItem(item) },
+      ...shelfActions(item),
+      {
+        icon: 'minus',
+        label: t('action_continue_remove'),
+        onOk: () => {
+          hideContinue(entry.type, entry.id);
+          onHide();
+        },
+      },
+    ]}
+  />
+);
+
+/** Contenu d'une rangée : des titres, ou des cartes qui mènent à une page. */
+interface Row extends Page {
+  sagas?: Saga[];
+  providers?: Provider[];
+}
+const HOME_SAGAS = 20;
+/** Cartes d'Explorer : plateformes et sagas. */
+const Links = ({ row, auto, onFocus }: { row: Row; auto: boolean; onFocus: () => void }) => (
+  <>
+    {(row.providers || []).map((p, k) => (
+      <ProviderCard key={p.id} p={p} auto={auto && k === 0} onFocus={onFocus} />
+    ))}
+    {(row.sagas || []).map((s, k) => (
+      <SagaCard key={s.id} s={s} auto={auto && k === 0} onFocus={onFocus} />
+    ))}
+  </>
+);
+/** Un groupe recommandé peut être court : le serveur en donne trois titres au moins. */
+const enough = (r: RowSpec) => (r.rank || r.kind ? 3 : 6);
+const linksOf = (cards: Row | null) => cards && (cards.providers || cards.sagas);
+async function load(s: RowSpec): Promise<Row> {
+  const none = { items: [], more: false };
+  if (s.kind === 'sagas') return { ...none, sagas: await sagas(HOME_SAGAS) };
+  if (s.kind === 'providers') return { ...none, providers: await homeProviders() };
+  return titles(s);
+}
+
 export function Browse({ page }: { page: string }) {
   const home = page === 'home';
-  const specs = (home ? homeRows() : (PAGES as { [p: string]: string[] })[page]).map((id) => ROWS[id]);
+  const chosen = home ? inSeason(homeRows()) : PAGES[page];
+  /** Recommandations du profil ; `null` : pas encore là. */
+  const [taste, setTaste] = useState<Tastes | null>(null);
+  const specs = useMemo(
+    () =>
+      chosen.reduce((all: RowSpec[], id) => {
+        const s = ROWS[id];
+        const groups = s.kind && s.kind !== 'providers' && s.kind !== 'sagas' ? (taste && taste[s.kind]) || [] : null;
+        return all.concat(groups ? groups.map((g) => (s.each ? groupRow(s, g.key, g.name) : s)) : s);
+      }, []),
+    [chosen.join(), taste],
+  );
+  /** Groupe recommandé d'une rangée, déjà rempli. */
+  const personalOf = (s: RowSpec) => (taste && s.kind && taste[s.kind] ? taste[s.kind].filter((g) => s.id === (s.each ? `${s.id.split(':')[0]}:${g.key}` : s.id))[0] : null);
   const [genre, setGenre] = useState(0);
   const [hero, setHero] = useState<HeroInfo | null>(null);
-  const [rows, setRows] = useState<{ [id: string]: Page | 'error' }>({});
-  const [at, setAt] = useState(0);
+  const [rows, setRows] = useState<{ [id: string]: Row | 'error' }>({});
+  /** Rangée qui a le focus : par son nom, car les recommandations arrivent au-dessus. */
+  const [atId, setAt] = useState('');
+  const at = Math.max(0, specs.map((s) => s.id).indexOf(atId));
+  /** Carte « Reprendre » qui a le focus. */
+  const [card0, setCard0] = useState(0);
   const [resume, setResume] = useState<Resume>([]);
+  /** Carte « Reprendre » dont le menu est ouvert. */
+  const [held, setHeld] = useState<Resume[0] | null>(null);
   const [again, setAgain] = useState(0);
   const asked = useRef<{ [id: string]: boolean }>({});
   const timer = useRef<any>(null);
   const linked = account();
-  const scope = [specs.map((s) => s.id).join(), limit(), uiLang(), linked ? linked.profileId : '', again].join('|');
+  const scope = [chosen.join(), limit(), uiLang(), linked ? linked.profileId : '', again].join('|');
 
+  const opened = useRef(0);
   useEffect(() => {
+    opened.current = Date.now();
     asked.current = {};
     setRows({});
     setHero(null);
-    setAt(0);
+    setAt('');
   }, [scope]);
+
+  const personal = chosen.some((id) => ['because', 'genres', 'also'].indexOf(ROWS[id].kind || '') >= 0);
+  useEffect(() => {
+    setTaste(null);
+    if (!personal) return;
+    let alive = true;
+    tastes().then((found) => alive && setTaste(found));
+    return () => {
+      alive = false;
+    };
+  }, [scope, tastesOn()]);
+  // Rangées arrivées au-dessus du focus : la page se recale sur lui.
+  useLayoutEffect(() => {
+    const now = document.activeElement as HTMLElement | null;
+    if (taste && now && list0.current && list0.current.contains(now)) focus(now);
+  }, [taste]);
 
   // Reprise : relue à chaque retour sur l'accueil.
   const front = nav.top()!.name === page;
+  // Relue aussi toutes les trois minutes à l'écran, et au réveil (le délai laisse au réseau le temps de revenir).
+  const [turn, setTurn] = useState(0);
+  useEffect(() => {
+    if (!home || !front) return;
+    const next = () => setTurn((n) => n + 1);
+    let wake: any;
+    const woken = () => {
+      clearTimeout(wake);
+      if (!document.hidden) wake = setTimeout(next, 3000);
+    };
+    const every = setInterval(() => document.hidden || next(), 3 * 60000);
+    document.addEventListener('visibilitychange', woken);
+    return () => {
+      clearInterval(every);
+      clearTimeout(wake);
+      document.removeEventListener('visibilitychange', woken);
+    };
+  }, [home, front]);
   useEffect(() => {
     if (!home || !front) return;
     let alive = true;
     continueRow().then(async (all) => {
-      const first = all.slice(0, 20);
-      const items = await Promise.all(first.map((e) => tmdb(`/${e.type}/${e.id}`).then((d) => toItem(d, e.type), () => null)));
-      const ok = limit() ? new Set((await allowed(items.filter(Boolean) as Item[])).map(keyOf)) : null;
-      if (alive) setResume(first.map((entry, i) => ({ entry, item: items[i] })).filter((r) => (r.item || r.entry.meta) && (!ok || ok.has(keyOf(r.entry)))));
+      const found: Resume = [];
+      // Par paquets : la rangée n'a pas de limite, et TMDB n'est demandé que pour ce que le serveur n'a pas donné.
+      for (let n = 0; n < all.length && alive; n += 20) {
+        const first = (await Promise.all(all.slice(n, n + 20).map(existing))).filter((e): e is library.Continue => !!e);
+        const [items, eps] = await Promise.all([
+          Promise.all(first.map((e) => e.item || tmdb(`/${e.type}/${e.id}`).then((d) => toItem(d, e.type), () => null))),
+          // Nom et résumé de l'épisode en cours, pour le bandeau.
+          Promise.all(first.map((e) => (e.item ? { title: (e.meta && e.meta.episodeName) || '', overview: e.episodeOverview || '' } : e.type === 'tv' ? episodes(e.id, e.season!).then((all) => all.filter((x) => x.number === e.episode)[0] || null, () => null) : null))),
+        ]);
+        const ok = limit() ? new Set((await allowed(items.filter(Boolean) as Item[])).map(keyOf)) : null;
+        found.push(...first.map((entry, i) => ({ entry, item: items[i], ep: eps[i] })).filter((r) => (r.item || r.entry.meta) && (!ok || ok.has(keyOf(r.entry)))));
+        // Pas raccourcie pendant la relecture : le focus peut être loin dans la rangée.
+        if (alive) setResume((now) => (n + 20 >= all.length || found.length > now.length ? found.slice() : now));
+      }
+      if (alive && !all.length) setResume([]);
     });
     return () => {
       alive = false;
     };
-  }, [scope, front]);
-
-  // La reprise arrive après les autres rangées : l'accueil s'ouvre quand même dessus.
-  const opened = useRef(Date.now());
-  useEffect(() => {
-    if (resume.length && front && untouched(opened.current)) focusDefault();
-  }, [resume.length > 0]);
+  }, [scope, front, turn]);
 
   // Rangées chargées à l'approche du focus.
   useEffect(() => {
     let alive = true;
-    specs.slice(0, at + 4).forEach((s) => {
-      if (asked.current[s.id]) return;
+    let ahead = 0;
+    specs.forEach((s, n) => {
+      // Trois rangées d'avance ; une rangée en panne ne compte pas, la suivante est essayée.
+      if (n > at && rows[s.id] !== 'error') ahead++;
+      if (ahead > 3 || asked.current[s.id] || personalOf(s)) return;
       asked.current[s.id] = true;
       const marks = asked.current;
-      const put = (p: Page | 'error') => marks === asked.current && setRows((r) => ({ ...r, [s.id]: p }));
-      list(s).then(put, () => put('error'));
+      const put = (p: Row | 'error') => marks === asked.current && setRows((r) => ({ ...r, [s.id]: p }));
+      load(s).then(put, () => put('error'));
     });
     return () => {
       alive = false;
       void alive;
     };
-  }, [at, scope]);
+  }, [at, scope, rows, specs]);
 
-  const show = (item: Item, kicker?: string) => {
+  const show = (info: HeroInfo) => {
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => setHero({ item, kicker }), 160);
+    timer.current = setTimeout(() => setHero(info), 160);
   };
   /** Le bandeau garde son titre, sans bande-annonce. */
   const rest = () => {
@@ -290,54 +492,75 @@ export function Browse({ page }: { page: string }) {
     // Genre choisi : le bandeau prend son premier titre.
     if (lead0) setHero({ item: lead0, still: true });
   }, [genre, lead0 && keyOf(lead0)]);
+  // Retour sur « Tout » : il revient au premier titre de la page.
+  const all = useRef(true);
+  useEffect(() => {
+    if (!genre && !all.current) setHero(null);
+    all.current = !genre;
+  }, [genre]);
 
-  // Un titre n'est montré que dans la première rangée où il apparaît (hors Top 10).
   const shown = useMemo(() => {
     const seen = new Set<string>();
     return specs.map((spec) => {
-      const p = rows[spec.id];
-      if (!p || p === 'error') return { spec, items: null, error: p === 'error' };
-      const fresh = p.items.filter((i) => !seen.has(keyOf(i)));
-      const items = spec.rank || fresh.length < 8 ? p.items : fresh;
-      if (!spec.rank) items.forEach((i) => seen.add(keyOf(i)));
-      return { spec, items, error: false };
+      const group = personalOf(spec);
+      const p = group ? { items: group.items, more: false } : rows[spec.id];
+      if (!p || p === 'error') return { spec, items: null, error: p === 'error', cards: null };
+      return { spec, items: unseen(p.items, seen, !!spec.rank), error: false, cards: p as Row };
     });
-  }, [rows, scope]);
+  }, [rows, scope, specs]);
 
-  if (shown.slice(0, 4).every((r) => r.error)) return <Message title={t('error_title')} body={t('error_body')} action={t('action_retry')} onOk={() => setAgain(again + 1)} />;
-  if (shown.every((r) => r.items && !r.items.length))
+  // Les rangées arrivent dans le désordre : tant que rien n'est touché, la page s'ouvre sur la plus haute.
+  const highest = shown.filter(({ spec, items, cards }) => {
+    const links = linksOf(cards);
+    return links ? links.length : items && items.length >= enough(spec);
+  })[0];
+  const top = resume.length ? 'resume' : highest && highest.spec.id;
+  useEffect(() => {
+    if (top && front && untouched(opened.current)) focusDefault();
+  }, [top]);
+
+  if (shown.every((r) => r.error)) return <Message title={t('error_title')} body={failure()} action={t('action_retry')} onOk={() => setAgain(again + 1)} />;
+  if (shown.every((r) => r.items && !r.items.length && !r.cards.sagas && !r.cards.providers))
     return <Message title={t('age_page_empty_title')} body={t('age_page_empty_body', limit())} action={t('action_retry')} onOk={() => setAgain(again + 1)} />;
 
-  const resumeHero = ({ entry, item }: Resume[0]): HeroInfo => {
-    const name = entry.meta && entry.meta.episodeName;
+  const resumeHero = ({ entry, item, ep }: Resume[0]): HeroInfo => {
+    const hidden = (what: 'episodeNames' | 'episodeOverviews') => entry.type === 'tv' && hides(what, entry.id, entry.season!, entry.episode!);
+    const name = hidden('episodeNames') ? '' : (ep && ep.title) || (entry.meta && entry.meta.episodeName);
     const base = item || { id: entry.id, type: entry.type, title: entry.meta!.title, overview: '', poster: null, backdrop: entry.meta!.backdrop, year: '', rating: 0 };
+    // Résumé de l'épisode s'il existe, sinon celui de la série ou du film.
+    const about = (ep && ep.overview) || base.overview;
     return {
-      item: { ...base, overview: [placeholder(name) ? '' : name, base.overview].filter(Boolean).join(' · ') },
+      item: { ...base, overview: [placeholder(name) ? '' : name, about && hidden('episodeOverviews') ? t('spoiler_overview') : about].filter(Boolean).join(' · ') },
       kicker: entry.type === 'tv' ? t('resume_kicker', entry.season!, entry.episode!) : undefined,
+      resume: keyOf(entry),
     };
   };
   const first = shown.filter((r) => r.items && r.items.length)[0];
-  const lead = hero || (resume[0] ? resumeHero(resume[0]) : first ? { item: first.items![0] } : null);
+  const card = hero && hero.resume && resume.filter((r) => keyOf(r.entry) === hero.resume)[0];
+  const lead = card ? { ...resumeHero(card), still: hero!.still } : hero || (resume[0] ? resumeHero(resume[0]) : first ? { item: first.items![0] } : null);
   return (
     <div>
+      {held && <ResumeMenu held={held} item={{ ...resumeHero(held).item, ...held.item }} onHide={() => setResume(resume.filter((r) => r !== held))} onClose={() => setHeld(null)} />}
       {lead && <Hero info={lead} video={!!hero && front && store.prefs().banner} />}
       <div class="rows" data-sy={genre ? '72' : 'row'} ref={list0}>
-        {genre > 0 && <PosterGrid pages={pages} auto={false} onFocus={(i) => show(i)} />}
+        {genre > 0 && <PosterGrid pages={pages} auto={false} onFocus={(item) => show({ item })} />}
         {!genre && home && resume.length > 0 && (
           <Strip title={t('row_continue')} kind="resume" pad={54}>
-            {resume.map((r) => (
+            {resume.map((r, k) => (
               <ContinueCard
                 key={keyOf(r.entry)}
                 entry={r.entry}
                 item={r.item}
+                far={Math.abs(k - card0) > 8}
+                onHold={() => setHeld(r)}
                 onFocus={() => {
-                  setAt(0);
-                  const h = resumeHero(r);
-                  show(h.item, h.kicker);
+                  setAt('');
+                  setCard0(k);
+                  show(resumeHero(r));
                 }}
                 onOk={() =>
-                  nav.open('player', {
-                    target: { type: r.entry.type, id: r.entry.id, season: r.entry.season, episode: r.entry.episode, title: (r.item && r.item.title) || r.entry.meta!.title, backdrop: r.item && r.item.backdrop },
+                  start({
+                    type: r.entry.type, id: r.entry.id, season: r.entry.season, episode: r.entry.episode, animeMode: r.entry.animeMode, title: (r.item && r.item.title) || r.entry.meta!.title, backdrop: r.item && r.item.backdrop,
                   })
                 }
               />
@@ -345,13 +568,15 @@ export function Browse({ page }: { page: string }) {
           </Strip>
         )}
         {!genre &&
-          shown.map(({ spec, items, error }, n) => {
-            if (error || (items && items.length < (spec.rank ? 3 : 6))) return null;
+          shown.map(({ spec, items, error, cards }, n) => {
+            const links = linksOf(cards);
+            if (error || (links ? !links.length : items && items.length < enough(spec))) return null;
             // Rangées loin du focus : cases vides, pour ménager la mémoire de la télé.
             const near = Math.abs(n - at) <= 3;
             return (
               <Strip title={titleOf(spec)} key={spec.id}>
-                {(!items || !near) &&
+                {links && <Links row={cards!} auto={n === 0 && !resume.length} onFocus={() => (setAt(spec.id), rest())} />}
+                {!links && (!items || !near) &&
                   [0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
                     <div class="card post" key={`vide${i}`}>
                       <div class="im" />
@@ -359,22 +584,21 @@ export function Browse({ page }: { page: string }) {
                   ))}
                 {near &&
                   (items || []).map((i, k) => (
-                    <Poster
+                    <TitlePoster
                       key={keyOf(i)}
                       item={i}
                       rank={spec.rank ? k + 1 : undefined}
                       auto={n === 0 && k === 0 && !resume.length}
                       onFocus={() => {
-                        setAt(n);
-                        show(i);
+                        setAt(spec.id);
+                        show({ item: i });
                       }}
-                      onOk={() => openItem(i)}
                     />
                   ))}
-                {items && near && !spec.rank && (
+                {items && near && !spec.rank && !spec.kind && (
                   <SeeAll
                     onFocus={() => {
-                      setAt(n);
+                      setAt(spec.id);
                       rest();
                     }}
                     onOk={() => nav.open('collection', { spec })}
@@ -386,7 +610,7 @@ export function Browse({ page }: { page: string }) {
         {!genre && <div style={{ height: '560px' }} />}
       </div>
       {!home && (
-        <div class="genres">
+        <div class="genres" data-late>
           <div class="chips" data-row data-sx="24">
             {[0].concat(GENRES[page]).map((g) => (
               <Chip key={g} label={t(g ? `genre_${g}` : 'genre_all')} on={g === genre} onFocus={rest} onOk={() => setGenre(g)} />
@@ -416,42 +640,6 @@ export function Collection({ spec }: { spec: RowSpec }) {
       <div class="collg" data-sy="24">
         <PosterGrid pages={pages} auto onFocus={setAt} />
       </div>
-    </div>
-  );
-}
-
-export function Watchlist() {
-  store.useStore();
-  const saved = (['movie', 'tv'] as const).reduce<any[]>((all, type) => all.concat(library.watchlist(type).map((w) => ({ ...w, type }))), []);
-  saved.sort((a, b) => ((a.addedAt || '') < (b.addedAt || '') ? 1 : -1));
-  const l = useLoad(async () => {
-    const items = await Promise.all(
-      saved.map(async (s): Promise<Item | null> => {
-        if (s.poster_path) return { id: Number(s.id), type: s.type, title: s.title || '', overview: '', poster: s.poster_path, backdrop: null, year: '', rating: 0 };
-        return tmdb(`/${s.type}/${s.id}`).then((d) => toItem(d, s.type), () => null);
-      }),
-    );
-    return allowed(items.filter(Boolean) as Item[]);
-  }, [saved.map(keyOf).join(), limit()]);
-  const empty = !!l.value && !l.value.length;
-  useEffect(() => {
-    if (empty) focusRail();
-  }, [empty]);
-  return (
-    <div class="page">
-      <h1 class="tt">{t('nav_watchlist')}</h1>
-      <div class="wish" data-sy>
-        <div class="grid">
-          {(l.value || []).map((i, n) => (
-            <Poster key={keyOf(i)} item={i} auto={n === 0} onOk={() => openItem(i)} />
-          ))}
-        </div>
-      </div>
-      {empty && (
-        <p class="body" style={{ marginTop: '40px' }}>
-          {t(saved.length ? 'age_watchlist_hidden' : 'empty_watchlist')}
-        </p>
-      )}
     </div>
   );
 }

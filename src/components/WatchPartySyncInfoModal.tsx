@@ -75,7 +75,7 @@ const WatchPartySyncInfoModal: React.FC<WatchPartySyncInfoModalProps> = ({
       className="max-w-3xl"
     >
       <div className="space-y-6 text-white">
-        <div className="rounded-2xl border border-red-500/20 bg-red-500/10 p-5">
+        <div className="rounded-2xl border border-white/10 bg-white/10 p-5">
           <div className="mb-2 flex items-center gap-2 text-red-200">
             <HelpCircle className="h-5 w-5" />
             <p className="text-sm font-semibold">{t('watchParty.syncModeHelpIntroTitle')}</p>

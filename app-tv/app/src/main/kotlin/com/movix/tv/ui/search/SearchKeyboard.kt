@@ -160,7 +160,7 @@ private fun PageTab(label: String, selected: Boolean, modifier: Modifier, onClic
 }
 
 @Composable
-private fun TextKey(label: String, modifier: Modifier, large: Boolean = false, onClick: () -> Unit) {
+internal fun TextKey(label: String, modifier: Modifier, large: Boolean = false, onClick: () -> Unit) {
     KeyBox(modifier, onClick) { focused ->
         Text(
             label,
@@ -174,7 +174,7 @@ private fun TextKey(label: String, modifier: Modifier, large: Boolean = false, o
 }
 
 @Composable
-private fun IconKey(icon: ImageVector, description: String, modifier: Modifier, onClick: () -> Unit) {
+internal fun IconKey(icon: ImageVector, description: String, modifier: Modifier, onClick: () -> Unit) {
     KeyBox(modifier.semantics { contentDescription = description }, onClick) { focused ->
         Image(
             rememberVectorPainter(icon),

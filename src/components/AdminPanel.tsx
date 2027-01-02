@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Lock, Trash2, Plus, Film } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { Input } from '@/components/ui/input';
 
 interface AdminLink {
   movieId: string;
@@ -90,36 +91,36 @@ const AdminPanel: React.FC = () => {
       <motion.div 
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        className="min-h-screen bg-gray-900 flex items-center justify-center px-4"
+        className="min-h-screen bg-black flex items-center justify-center px-4"
       >
-        <div className="bg-gray-800 p-8 rounded-lg shadow-lg w-full max-w-md">
+        <div className="bg-white/5 p-8 rounded-lg shadow-lg w-full max-w-md">
           <div className="flex items-center justify-center mb-8">
             <Lock className="w-12 h-12 text-red-600" />
           </div>
           <h2 className="text-2xl font-bold text-center mb-8 text-white">{t('admin.adminPanel')}</h2>
           <form onSubmit={handleLogin} className="space-y-6">
             <div>
-              <input
+              <Input
                 type="text"
                 placeholder={t('admin.username')}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                className="w-full p-3 bg-gray-700 rounded-lg text-white"
+                className="h-12"
               />
             </div>
             <div>
-              <input
+              <Input
                 type="password"
                 placeholder={t('admin.passwordLabel')}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full p-3 bg-gray-700 rounded-lg text-white"
+                className="h-12"
               />
             </div>
             {error && <p className="text-red-500 text-center">{error}</p>}
             <button
               type="submit"
-              className="w-full bg-red-600 text-white p-3 rounded-lg hover:bg-red-700 transition-colors"
+              className="w-full bg-red-600 text-white p-3 rounded-[14px] hover:bg-red-700 transition-colors"
             >
               {t('admin.connection')}
             </button>
@@ -133,32 +134,32 @@ const AdminPanel: React.FC = () => {
     <motion.div 
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      className="min-h-screen bg-gray-900 p-8"
+      className="min-h-screen bg-black p-8"
     >
       <div className="max-w-4xl mx-auto">
         <h1 className="text-3xl font-bold text-white mb-8">{t('admin.adminPanel')}</h1>
 
-        <div className="bg-gray-800 p-6 rounded-lg mb-8">
+        <div className="bg-white/5 p-6 rounded-lg mb-8">
           <h2 className="text-xl font-bold text-white mb-4">{t('admin.addSecondaryLink')}</h2>
           <div className="space-y-4">
-            <input
+            <Input
               type="text"
               placeholder={t('admin.movieIdLabel')}
               value={newMovieId}
               onChange={(e) => setNewMovieId(e.target.value)}
-              className="w-full p-3 bg-gray-700 rounded-lg text-white"
+              className="h-12"
             />
-            <input
+            <Input
               type="text"
               placeholder={t('admin.secondaryLinkLabel')}
               value={newLink}
               onChange={(e) => setNewLink(e.target.value)}
-              className="w-full p-3 bg-gray-700 rounded-lg text-white"
+              className="h-12"
             />
             {error && <p className="text-red-500">{error}</p>}
             <button
               onClick={handleAddLink}
-              className="bg-red-600 text-white px-6 py-3 rounded-lg hover:bg-red-700 transition-colors flex items-center gap-2"
+              className="bg-red-600 text-white px-6 py-3 rounded-[14px] hover:bg-red-700 transition-colors flex items-center gap-2"
             >
               <Plus className="w-5 h-5" />
               {t('admin.add')}
@@ -166,13 +167,13 @@ const AdminPanel: React.FC = () => {
           </div>
         </div>
 
-        <div className="bg-gray-800 p-6 rounded-lg">
+        <div className="bg-white/5 p-6 rounded-lg">
           <h2 className="text-xl font-bold text-white mb-4">{t('admin.existingSecondaryLinks')}</h2>
           <div className="space-y-4">
             {links.map((link) => (
               <div
                 key={link.movieId}
-                className="flex items-center justify-between bg-gray-700 p-4 rounded-lg"
+                className="flex items-center justify-between bg-white/10 p-4 rounded-lg"
               >
                 <div className="flex items-center gap-4">
                   <Film className="w-5 h-5 text-red-600" />

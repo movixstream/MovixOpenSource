@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Plus, Trash2 } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { Input } from '@/components/ui/input';
 
 interface CustomList {
   id: string;
@@ -58,7 +59,7 @@ const CustomLists: React.FC = () => {
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
           onClick={() => setShowNewListInput(true)}
-          className="flex items-center gap-2 bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition-colors"
+          className="flex items-center gap-2 bg-red-600 text-white px-4 py-2 rounded-[14px] hover:bg-red-700 transition-colors"
         >
           <Plus className="w-4 h-4" />
           {t('lists.createList')}
@@ -71,12 +72,12 @@ const CustomLists: React.FC = () => {
           animate={{ opacity: 1, y: 0 }}
           className="flex gap-2"
         >
-          <input
+          <Input
             type="text"
             value={newListName}
             onChange={(e) => setNewListName(e.target.value)}
             placeholder={t('lists.listNamePlaceholder')}
-            className="flex-grow p-2 bg-gray-800 rounded-lg text-white"
+            className="flex-grow"
             autoFocus
           />
           <button
@@ -90,7 +91,7 @@ const CustomLists: React.FC = () => {
               setShowNewListInput(false);
               setNewListName('');
             }}
-            className="bg-gray-600 text-white px-4 py-2 rounded-lg hover:bg-gray-700"
+            className="bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-[14px]"
           >
             {t('common.cancel')}
           </button>
@@ -101,7 +102,7 @@ const CustomLists: React.FC = () => {
         {lists.map(list => (
           <motion.div
             key={list.id}
-            className="bg-gray-800 p-4 rounded-lg"
+            className="bg-white/5 p-4 rounded-lg"
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
           >

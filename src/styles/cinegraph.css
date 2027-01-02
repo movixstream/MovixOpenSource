@@ -23,7 +23,7 @@
   width: 160%;
   height: 160%;
   background:
-    radial-gradient(ellipse at 20% 50%, rgba(229, 9, 20, 0.08) 0%, transparent 50%),
+    radial-gradient(ellipse at 20% 50%, rgb(var(--movix-red-600) / 0.08) 0%, transparent 50%),
     radial-gradient(ellipse at 80% 20%, rgba(59, 130, 246, 0.06) 0%, transparent 50%),
     radial-gradient(ellipse at 50% 80%, rgba(139, 92, 246, 0.05) 0%, transparent 50%);
   pointer-events: none;
@@ -57,7 +57,7 @@
   font-size: 2.4rem;
   font-weight: 800;
   letter-spacing: -0.03em;
-  background: linear-gradient(135deg, #fff 0%, #e50914 50%, #ff6b6b 100%);
+  background: linear-gradient(135deg, #fff 0%, rgb(var(--movix-red-600)) 50%, #ff6b6b 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -95,8 +95,8 @@
 
 .cinegraph-help-btn:hover {
   color: #fff;
-  background: rgba(229, 9, 20, 0.15);
-  border-color: rgba(229, 9, 20, 0.4);
+  background: rgb(var(--movix-red-600) / 0.15);
+  border-color: rgb(var(--movix-red-600) / 0.4);
   transform: scale(1.1);
 }
 
@@ -116,10 +116,9 @@
 .cinegraph-search-input {
   width: 100%;
   padding: 14px 48px;
-  background: rgba(17, 17, 17, 0.8);
-  backdrop-filter: blur(12px);
+  background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 16px;
+  border-radius: 8px;
   color: #fff;
   font-size: 1rem;
   transition: border-color 0.3s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -127,10 +126,7 @@
 }
 
 .cinegraph-search-input:focus {
-  border-color: rgba(229, 9, 20, 0.6);
-  box-shadow:
-    0 0 0 3px rgba(229, 9, 20, 0.15),
-    0 0 40px rgba(229, 9, 20, 0.1);
+  box-shadow: 0 0 0 2px #fff;
 }
 
 .cinegraph-search-input::placeholder {
@@ -215,7 +211,7 @@
 
 .cinegraph-search-result-item:hover,
 .cinegraph-search-result-item:focus-visible {
-  background: rgba(229, 9, 20, 0.12);
+  background: rgb(var(--movix-red-600) / 0.12);
   outline: none;
 }
 
@@ -243,7 +239,7 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  color: #4b5563;
+  color: #525252;
 }
 
 .cinegraph-search-result-info {
@@ -311,7 +307,7 @@
 }
 
 .cinegraph-type-badge.movie {
-  background: rgba(229, 9, 20, 0.2);
+  background: rgb(var(--movix-red-600) / 0.2);
   color: #f87171;
 }
 
@@ -363,14 +359,14 @@
 }
 
 .cinegraph-detail-link.primary {
-  background: linear-gradient(135deg, #e50914, #b91c1c);
+  background: linear-gradient(135deg, rgb(var(--movix-red-600)), rgb(var(--movix-red-700)));
   color: #fff;
   border: 0;
 }
 
 .cinegraph-detail-link.primary:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 25px rgba(229, 9, 20, 0.35);
+  box-shadow: 0 8px 25px rgb(var(--movix-red-600) / 0.35);
 }
 
 .cinegraph-detail-link.secondary {
@@ -429,13 +425,13 @@ button.cg-trail-step:hover {
 }
 
 .cg-trail-step.is-current {
-  background: rgba(229, 9, 20, 0.18);
-  border-color: rgba(229, 9, 20, 0.45);
+  background: rgb(var(--movix-red-600) / 0.18);
+  border-color: rgb(var(--movix-red-600) / 0.45);
   color: #fff;
 }
 
 .cg-trail-sep {
-  color: #4b5563;
+  color: #525252;
   flex-shrink: 0;
 }
 
@@ -606,18 +602,6 @@ button.cg-trail-step:hover {
   background: rgba(0, 0, 0, 0.72);
 }
 
-.cg-error {
-  position: relative;
-  z-index: 10;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-  padding: 60px 24px;
-  color: #d1d5db;
-  text-align: center;
-}
-
 .cg-empty {
   display: flex;
   flex-direction: column;
@@ -692,7 +676,7 @@ button.cg-trail-step:hover {
 
 .cg-fullscreen-title svg {
   flex-shrink: 0;
-  color: #e50914;
+  color: rgb(var(--movix-red-600));
 }
 
 .cg-fullscreen-bar .cg-zone-chips {
@@ -826,21 +810,21 @@ button.cg-trail-step:hover {
   text-align: left;
   cursor: pointer;
   border-radius: 20px;
-  border: 1px solid rgba(229, 9, 20, 0.45);
-  background: linear-gradient(180deg, rgba(229, 9, 20, 0.16), rgba(18, 18, 22, 0.97) 45%);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), 0 0 60px rgba(229, 9, 20, 0.12);
+  border: 1px solid rgb(var(--movix-red-600) / 0.45);
+  background: linear-gradient(180deg, rgb(var(--movix-red-600) / 0.16), rgba(18, 18, 22, 0.97) 45%);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), 0 0 60px rgb(var(--movix-red-600) / 0.12);
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 
 .cg-root:hover,
 .cg-root:focus-visible {
-  border-color: rgba(229, 9, 20, 0.85);
+  border-color: rgb(var(--movix-red-600) / 0.85);
   outline: none;
 }
 
 .cg-root.is-selected {
-  border-color: #e50914;
-  box-shadow: 0 0 0 2px rgba(229, 9, 20, 0.6), 0 20px 50px rgba(0, 0, 0, 0.5);
+  border-color: rgb(var(--movix-red-600));
+  box-shadow: 0 0 0 2px rgb(var(--movix-red-600) / 0.6), 0 20px 50px rgba(0, 0, 0, 0.5);
 }
 
 .cg-root-media {
@@ -1016,7 +1000,7 @@ button.cg-trail-step:hover {
 }
 
 .cg-zone-focus:focus-visible {
-  outline: 2px solid var(--zone);
+  outline: 2px solid #fff;
   outline-offset: 4px;
 }
 
@@ -1390,8 +1374,8 @@ button.cg-trail-step:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #4b5563;
-  background: linear-gradient(135deg, #1f2937, #111827);
+  color: #525252;
+  background: #1f1f1f;
 }
 
 /* ─── Vue « liste » ──────────────────────────────────────────────────────── */
@@ -1422,7 +1406,7 @@ button.cg-trail-step:hover {
   bottom: 26px;
   width: 2px;
   border-radius: 2px;
-  background: linear-gradient(180deg, rgba(229, 9, 20, 0.75), rgba(255, 255, 255, 0.08));
+  background: linear-gradient(180deg, rgb(var(--movix-red-600) / 0.75), rgba(255, 255, 255, 0.08));
 }
 
 .cg-list-zone {
@@ -1616,7 +1600,7 @@ button.cg-trail-step:hover {
 }
 
 .cg-why-close:hover {
-  background: rgba(229, 9, 20, 0.6);
+  background: rgb(var(--movix-red-600) / 0.6);
 }
 
 .cg-why-body {
@@ -1965,8 +1949,8 @@ button.cg-trail-step:hover {
 }
 
 .cinegraph-start-item:hover {
-  border-color: rgba(229, 9, 20, 0.4);
-  box-shadow: 0 12px 30px rgba(229, 9, 20, 0.15);
+  border-color: rgb(var(--movix-red-600) / 0.4);
+  box-shadow: 0 12px 30px rgb(var(--movix-red-600) / 0.15);
 }
 
 .cinegraph-start-item img,
@@ -1981,7 +1965,7 @@ button.cg-trail-step:hover {
   align-items: center;
   justify-content: center;
   background: #1a1a1a;
-  color: #4b5563;
+  color: #525252;
 }
 
 .cinegraph-start-item-info {
@@ -2033,8 +2017,8 @@ button.cg-trail-step:hover {
 }
 
 .cinegraph-loading-orb::before {
-  border-top-color: #e50914;
-  border-right-color: #e50914;
+  border-top-color: rgb(var(--movix-red-600));
+  border-right-color: rgb(var(--movix-red-600));
   animation: cinegraph-spin 1s linear infinite;
 }
 

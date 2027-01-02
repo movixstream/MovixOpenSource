@@ -58,6 +58,8 @@ export interface AlertButtonProps {
 
 export interface NotificationToastProps {
   notification: NotificationData;
+  /** Nombre d'autres sorties annoncées en même temps. */
+  others: number;
   onDismiss: () => void;
   onGoToShow: () => void;
   onRemindLater: () => void;
